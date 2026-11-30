@@ -168,7 +168,7 @@ pub struct ReturnRegisters {
 pub enum ReturnCtr {
     /// The caller keeps its CTR.
     Kept,
-    /// This value.
+    /// CTR gets this value.
     Value(u64),
     /// lv1 writes CTR, and CellGov does not know the value: no capture
     /// gives the live hypercall table of the firmware.

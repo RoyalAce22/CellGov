@@ -21,9 +21,13 @@ pub type OutputRegisters = [u64; MAX_OUTPUTS as usize];
 pub struct ConsoleWrite {
     /// The console id the send named, from r3.
     pub console: u64,
+    /// The byte count the send named, from r4. It can be more than
+    /// [`LOGICAL_CONSOLE_SEND_MAX`].
+    pub count: u64,
     /// The bytes, of which the first `len` count.
     pub data: [u8; LOGICAL_CONSOLE_SEND_MAX],
-    /// How many bytes of `data` the send carried.
+    /// How many bytes of `data` the sink takes: `count`, but at most
+    /// [`LOGICAL_CONSOLE_SEND_MAX`].
     pub len: u8,
 }
 

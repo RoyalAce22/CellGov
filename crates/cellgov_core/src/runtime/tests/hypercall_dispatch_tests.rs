@@ -237,6 +237,35 @@ fn a_console_send_reaches_the_trace_and_the_sink_and_no_guest_memory() {
 }
 
 #[test]
+fn a_4_93_console_send_past_32_bytes_answers_the_count_and_the_sink_takes_32_bytes() {
+    let text = *b"lv2(0): # system software ver...";
+    let word = |i: usize| u64::from_be_bytes(text[8 * i..8 * i + 8].try_into().expect("8"));
+    let (mut rt, received) = runtime(107, [1, 40, word(0), word(1), word(2), word(3), 0, 0]);
+    rt.set_hypervisor_firmware("4.93");
+    let before = rt.memory().content_hash();
+    step(&mut rt).expect("the hypercall step");
+    assert_eq!(rt.memory().content_hash(), before, "no guest byte moves");
+    assert_eq!(rt.hypervisor().refusal(), None);
+    step(&mut rt).expect("the caller's next step");
+    let writes = vec![(4, 40), (5, 0), (6, 0), (7, 0), (8, 0), (9, 0), (10, 0)];
+    assert_eq!(*received.borrow(), Some((Some(0), writes)));
+    assert_eq!(rt.hypervisor().console_text(), &text);
+    let console: Vec<_> = records(&rt)
+        .into_iter()
+        .filter(|r| matches!(r, TraceRecord::HypervisorConsole { .. }))
+        .collect();
+    assert_eq!(
+        console,
+        vec![TraceRecord::HypervisorConsole {
+            unit: UnitId::new(0),
+            console: 1,
+            len: 32,
+            bytes: text,
+        }]
+    );
+}
+
+#[test]
 fn a_hypercall_answer_writes_memory_through_the_hypervisor_host_writer() {
     let (mut rt, _) = runtime(74, [0; 8]);
     let unit = UnitId::new(0);

@@ -1,8 +1,8 @@
 //! The logical console: the guest TTY sink that hypercalls 105 to 107
 //! and 109 reach.
 //!
-//! CellGov's console holds no buffer. A send gives its bytes to the sink
-//! whole, so a flush has nothing left to move. The console takes bytes
+//! CellGov's console holds no buffer. A send gives the sink the bytes it
+//! takes at once, so a flush has nothing left to move. The console takes bytes
 //! for any console id.
 //!
 //! The answers are the ones lv1 gives with its console gate off, as on
@@ -41,7 +41,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[
         number: LOGICAL_CONSOLE_SEND,
         name: "comm_dev_logical_console_send",
         cost: None,
-        handler: |request, _| send(request),
+        handler: |request, input| send(request, input.firmware),
     },
     Hypercall {
         number: LOGICAL_CONSOLE_FLUSH,
@@ -56,38 +56,46 @@ pub(crate) fn construct() -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::success([]))
 }
 
-/// Hypercall 107: the sink takes the first r4 bytes of r5 to r8, and the
-/// answer puts that count in r4.
+/// Hypercall 107: the answer puts 0 in r3 and the count from r4 in r4,
+/// and the sink takes the first r4 bytes of r5 to r8.
 ///
-/// A count above [`LOGICAL_CONSOLE_SEND_MAX`] is a refusal: no source
-/// says what lv1 does with it.
-pub(crate) fn send(request: &HypercallRequest) -> HypercallDisposition {
-    let len = request.r(4);
-    let Ok(n) = u8::try_from(len) else {
-        return too_long(request);
+/// With the gate off, lv1 gives that answer for any count and moves no
+/// byte [OFW-4.93 lv1 a:0x312FA8-0x312FB4]. The sink takes at most the
+/// [`LOGICAL_CONSOLE_SEND_MAX`] bytes that r5 to r8 hold. It records the
+/// count, and it adds no byte past those.
+///
+/// A count above [`LOGICAL_CONSOLE_SEND_MAX`] is a refusal at a firmware
+/// where no console capture shows the gate off.
+pub(crate) fn send(request: &HypercallRequest, firmware: Option<&str>) -> HypercallDisposition {
+    let count = request.r(4);
+    let len = match u8::try_from(count) {
+        Ok(n) if usize::from(n) <= LOGICAL_CONSOLE_SEND_MAX => n,
+        _ if firmware.is_some_and(console_gate_off) => SEND_MAX_LEN,
+        _ => return too_long(request),
     };
-    if usize::from(n) > LOGICAL_CONSOLE_SEND_MAX {
-        return too_long(request);
-    }
     let mut data = [0u8; LOGICAL_CONSOLE_SEND_MAX];
     for (chunk, reg) in data.chunks_exact_mut(8).zip(5..=8) {
         chunk.copy_from_slice(&request.r(reg).to_be_bytes());
     }
-    let mut answer = HypercallAnswer::success([len]);
+    let mut answer = HypercallAnswer::success([count]);
     answer.console = Some(ConsoleWrite {
         console: request.r(3),
+        count,
         data,
-        len: n,
+        len,
     });
     HypercallDisposition::Answered(answer)
 }
+
+const SEND_MAX_LEN: u8 = LOGICAL_CONSOLE_SEND_MAX as u8;
+const _: () = assert!(LOGICAL_CONSOLE_SEND_MAX <= u8::MAX as usize);
 
 fn too_long(request: &HypercallRequest) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: LOGICAL_CONSOLE_SEND,
         unit: request.unit,
         pc: request.pc,
-        what: "a console send longer than the 32 bytes r5 to r8 hold",
+        what: "a console send longer than the 32 bytes r5 to r8 hold, at a firmware whose console gate no capture gives",
     })
 }
 

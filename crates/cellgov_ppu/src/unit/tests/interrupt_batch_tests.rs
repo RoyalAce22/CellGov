@@ -4,7 +4,7 @@
 //! - the reservation stays;
 //! - a machine check, a checkstop and a CellGov stop end the thread;
 //! - `sc` with LEV = 1 yields a hypercall from either processor state,
-//!   and ends a thread with no supervisor registers.
+//!   on a thread with or without supervisor registers.
 
 use super::interrupt_support::*;
 use crate::exec::{PpuFault, PpuInterrupt};
@@ -210,10 +210,6 @@ fn sc_with_lev_1_in_supervisor_state_yields_a_hypercall_and_reports_no_problem_s
 }
 
 /// [PPC-Book3 p:12 s:2.3.1] `sc` with LEV = 1 invokes the hypervisor, even from problem state.
-///
-/// A thread with no supervisor registers runs a title with no kernel, in
-/// problem state. The console's lv1 answers its `sc 1` calls, as the
-/// `lv1_sc_return_registers` capture shows.
 #[test]
 fn sc_with_lev_1_yields_a_hypercall_in_problem_state_on_a_thread_without_supervisor_registers() {
     let mut mem = memory(&[SC_1]);

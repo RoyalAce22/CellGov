@@ -608,7 +608,7 @@ impl Runtime {
 
 /// The SRR1 that each PPE hardware thread's `sc` sets, as lv1 saves it.
 ///
-/// A thread that no unit gives a save/restore pair for keeps a `None`
+/// A thread with no unit that gives a save/restore pair keeps a `None`
 /// slot.
 pub(in crate::runtime) fn saved_msrs(registry: &UnitRegistry) -> SavedMsrs {
     let mut msrs = SavedMsrs::default();
