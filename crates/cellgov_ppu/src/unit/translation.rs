@@ -141,6 +141,16 @@ fn read_pteg(
     Some((range, group))
 }
 
+/// The fault of a page table entry group at real address `addr` that
+/// [`read_pteg`] could not read: the device-owned byte it holds, or the
+/// checkstop when no storage holds it.
+fn unread_group_fault(mem: &GuestMemory, addr: u64) -> PpuFault {
+    match mem.owned_in(addr, PTEG_BYTES as u64) {
+        Some((ra, _)) => PpuFault::DeviceOwnedTable { ra },
+        None => PpuFault::Checkstop,
+    }
+}
+
 /// Whether a misaligned caching-inhibited store takes its alignment
 /// interrupt ahead of the page-protection refusal of `t`'s page.
 ///
@@ -914,7 +924,11 @@ impl PpuExecutionUnit {
     ///
     /// # Errors
     ///
-    /// Returns the checkstop of a group no storage holds.
+    /// Returns one of these for the first group that the search cannot
+    /// read:
+    /// - [`PpuFault::DeviceOwnedTable`] when a device owns a byte of the
+    ///   group;
+    /// - the checkstop when no storage holds the group.
     fn search_table(
         &self,
         mem: &GuestMemory,
@@ -927,9 +941,10 @@ impl PpuExecutionUnit {
                 "a translation refill on a thread that does not translate",
             ));
         };
-        // The table search reads its groups from storage; a group no
-        // storage holds is an access to nonexistent storage.
-        let unbacked = std::cell::Cell::new(false);
+        // The table search reads its groups from storage. A group no
+        // storage holds is an access to nonexistent storage. The PPE reads
+        // a group that holds a device-owned byte, but its value is unknown.
+        let unread = std::cell::Cell::new(None);
         let read = std::cell::RefCell::new(Vec::with_capacity(2));
         let (result, entry) =
             translate_entry(ea, access, sup, |addr| match read_pteg(mem, addr, writes) {
@@ -938,12 +953,12 @@ impl PpuExecutionUnit {
                     Some(group)
                 }
                 None => {
-                    unbacked.set(true);
+                    unread.set(unread.take().or(Some(unread_group_fault(mem, addr))));
                     None
                 }
             });
-        if unbacked.get() {
-            return Err(PpuFault::Checkstop);
+        if let Some(fault) = unread.take() {
+            return Err(fault);
         }
         Ok(TableSearch {
             result,

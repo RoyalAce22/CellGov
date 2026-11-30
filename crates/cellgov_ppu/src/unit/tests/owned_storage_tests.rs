@@ -234,3 +234,6 @@ fn the_owned_storage_stop_is_the_unmodelled_class_with_detail_2() {
         Some(PpuFaultClass::Unmodelled)
     );
 }
+
+#[path = "owned_table_tests.rs"]
+mod owned_table_tests;
