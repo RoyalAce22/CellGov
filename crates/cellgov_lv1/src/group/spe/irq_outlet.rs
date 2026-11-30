@@ -51,8 +51,19 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// [OFW-4.93 lv1 a:0x2FC880-0x2FC8A0]. But no failure path writes the
 /// outlet slot that the handler gives the worker
 /// [OFW-4.93 lv1 a:0x2FC968-0x2FCA94] [OFW-4.93 lv1 a:0x2FC738-0x2FC8BC].
-/// So r4 is a stack value, and no source gives that value. The call is a
-/// refusal in these cases:
+/// The handler copies that slot, the first local of its 160-byte frame,
+/// into the r4 of the reply [OFW-4.93 lv1 a:0x2FC968]
+/// [OFW-4.93 lv1 a:0x2FCA04-0x2FCA14]. Before the worker, the handler
+/// calls only code that writes below r1 [OFW-4.93 lv1 a:0x27CC-0x27E0].
+/// The vector loads each handler's stack from the thread's area and
+/// opens one frame [OFW-4.93 lv1 a:0x0F94] [OFW-4.93 lv1 a:0x0FB4-0x0FB8].
+/// The only stores to that word that a search of the image finds are in
+/// the setup of the thread's area, which clears it
+/// [OFW-4.93 lv1 a:0x2C3D10] [OFW-4.93 lv1 a:0x2C3EA4] and then gives it
+/// a new stack [OFW-4.93 lv1 a:0x2C4008-0x2C4034]. So on a failure, r4 is the
+/// doubleword that the last code to run at that depth on that thread
+/// left there, for example the outlet id of an earlier 78. CellGov does
+/// not hold lv1's stack, so the call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r4 is above 2, which lv1 refuses;
 /// - r3 names no SPE that the hypervisor holds;
