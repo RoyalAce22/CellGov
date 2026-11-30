@@ -200,6 +200,9 @@ pub(crate) fn scan(
 /// - each word that [`Code::real_branch_aliases`] gives for a target of
 ///   `bound` whose writer is in `real_mode`;
 /// - each word at the real address of a real-mode switch of `bound`;
+/// - each word of [`IndirectBound::mode32_switches`], such as the word
+///   at the low-order 32 bits of CIA + 4 after an `mtmsrd` above 4 GiB
+///   that clears MSR\[SF\] and keeps translation on;
 /// - when a `bcctr` or `bclr` may run in real mode, each word that
 ///   [`real_indirect_words`] gives;
 /// - each word that [`return_aliases`] gives for a branch in
@@ -213,9 +216,11 @@ pub(crate) fn scan(
 ///
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+/// [PPC-Book1 p:15 s:1.12] A change from 64-bit mode to 32-bit mode sets the high-order 32 bits of the next instruction address to 0.
 fn entered(code: &Code, bound: &IndirectBound, real_mode: &RealMode) -> BTreeSet<u64> {
     let mut entries = bound.entries.clone();
     entries.extend(switched_words(code, bound));
+    entries.extend(bound.mode32_switches.iter().copied());
     entries.extend(return_aliases(code, |call| real_mode.contains(call)));
     if real_mode.branches_indirectly() {
         entries.extend(real_indirect_words(code, bound));
