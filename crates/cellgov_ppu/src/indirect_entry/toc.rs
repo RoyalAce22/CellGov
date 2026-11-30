@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::bound::FileSegment;
 use super::constants::{never_falls_through, sets_srr_target, Value};
 use crate::caller_census::written_gprs;
-use crate::hypercall_cfg::{branch_target, Code};
+use crate::hypercall_cfg::{branch_target, direct_reach, next_words, Code};
 use crate::instruction::PpuInstruction;
 use crate::local_cfg::falls_through;
 
@@ -269,30 +269,51 @@ impl<'a> FunctionWords<'a> {
             let code = self.code;
             for raw in code.words_at(at) {
                 let steps = FunctionSteps::of(at, raw);
-                let stepped = if steps.writes_r2 {
-                    WordToc::WRITTEN
-                } else {
-                    toc
-                };
-                if let Some(next) = at.checked_add(4).filter(|_| steps.next) {
-                    self.step(next, stepped);
-                    if steps.links {
-                        self.returns.insert(next);
-                        self.reach(next, self.left);
-                        if steps.target.is_none_or(|target| !code.holds(target)) {
-                            self.reach(next, WordToc::WRITTEN);
-                        }
-                    }
-                }
-                if let Some(target) = steps.target {
-                    self.step(target, stepped);
-                }
+                self.step_from(at, &steps, toc);
                 if steps.indirect && self.indirect.join(toc) != self.indirect {
                     self.indirect = self.indirect.join(toc);
                     self.carried.clear();
                     self.carry(named);
                 }
             }
+        }
+    }
+
+    /// Steps from the word at `at`, which has `toc`, along each step of
+    /// `steps` except an indirect branch.
+    fn step_from(&mut self, at: u64, steps: &FunctionSteps, toc: WordToc) {
+        let stepped = if steps.writes_r2 {
+            WordToc::WRITTEN
+        } else {
+            toc
+        };
+        let targets: Vec<u64> = steps
+            .target
+            .into_iter()
+            .flat_map(|target| direct_reach(at, target))
+            .collect();
+        for next in next_words(at).filter(|_| steps.next) {
+            self.step(next, stepped);
+            if steps.links {
+                self.return_point(next, &targets);
+            }
+        }
+        for &target in &targets {
+            self.step(target, stepped);
+        }
+    }
+
+    /// Records `next` as the return point of a call to `targets`, and
+    /// gives it the TOC that the call can leave there.
+    ///
+    /// The TOC is [`Self::left`] and, when the call can go to a word that
+    /// no segment holds or the targets are not known, the mark of a word
+    /// that wrote r2.
+    fn return_point(&mut self, next: u64, targets: &[u64]) {
+        self.returns.insert(next);
+        self.reach(next, self.left);
+        if targets.is_empty() || targets.iter().any(|&to| !self.code.holds(to)) {
+            self.reach(next, WordToc::WRITTEN);
         }
     }
 

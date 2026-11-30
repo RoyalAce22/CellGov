@@ -12,7 +12,7 @@ use super::reach::Reach;
 use super::slot_set::{Slot, SlotSet};
 use super::toc::FunctionSteps;
 use crate::caller_census::surely_written_gprs;
-use crate::hypercall_cfg::{branch_target, Code, CodeSegment};
+use crate::hypercall_cfg::{branch_target, direct_reach, next_words, Code, CodeSegment};
 use crate::instruction::PpuInstruction;
 use crate::local_cfg::falls_through;
 
@@ -51,7 +51,7 @@ fn after_next_word_links(code: &Code) -> impl Iterator<Item = u64> + '_ {
         .iter()
         .flat_map(CodeSegment::addressed)
         .filter(|&(address, raw)| links_to_next_word(address, raw))
-        .filter_map(|(address, _)| address.checked_add(4))
+        .flat_map(|(address, _)| next_words(address))
 }
 
 /// The address of the word after each call of `code`, where its routine
@@ -63,7 +63,7 @@ fn after_calls(code: &Code) -> impl Iterator<Item = u64> + '_ {
         .iter()
         .flat_map(CodeSegment::addressed)
         .filter(|&(address, raw)| calls(address, raw))
-        .filter_map(|(address, _)| address.checked_add(4))
+        .flat_map(|(address, _)| next_words(address))
 }
 
 /// What the paths to one word bring in CTR.
@@ -1163,9 +1163,12 @@ impl<'a> CtrFlow<'a> {
             let address = segment.vaddr + (word as u64) * 4;
             let raw = segment.words[word];
             let (next, taken) = self.steps((index, word), address, raw);
-            let next = next.and_then(|ctr| Some((address.checked_add(4)?, ctr)));
+            let next = next
+                .into_iter()
+                .flat_map(|ctr| next_words(address).map(move |to| (to, ctr.clone())));
             let taken = taken.into_iter().flat_map(|(target, ctr)| {
-                code.real_aliases(target)
+                direct_reach(address, target)
+                    .flat_map(|to| code.real_aliases(to))
                     .map(move |alias| (alias, ctr.clone()))
             });
             for (to, ctr) in next.into_iter().chain(taken) {

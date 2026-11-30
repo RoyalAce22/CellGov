@@ -12,7 +12,9 @@ use super::bound::IndirectBound;
 use super::constants::{Constants, Value};
 use super::reach::Reach;
 use super::toc::{FunctionSteps, WordTocs};
-use crate::hypercall_cfg::{low_indirect_words, real_indirect_words, Code, CodeSegment};
+use crate::hypercall_cfg::{
+    direct_reach, low_indirect_words, next_words, real_indirect_words, Code, CodeSegment,
+};
 use crate::instruction::spr_number;
 
 /// The real-mode switches and the 32-bit switches of the code.
@@ -148,15 +150,7 @@ impl Switches {
         for ir in [true, false] {
             match constants.mode32_switch(address, raw, ir) {
                 Switch::None => {}
-                Switch::To(addresses) if ir => {
-                    for next in addresses {
-                        if code.holds(next) {
-                            self.mode32.insert(next);
-                        } else {
-                            self.unheld_mode32 = true;
-                        }
-                    }
-                }
+                Switch::To(addresses) if ir => self.add_fetched_mode32(code, addresses),
                 Switch::To(addresses) => self.mode32.extend(
                     addresses
                         .into_iter()
@@ -165,6 +159,18 @@ impl Switches {
                 Switch::Unbounded => {
                     self.unbounded_mode32.insert(address);
                 }
+            }
+        }
+    }
+
+    /// Adds each of `addresses` that a segment holds to [`Self::mode32`],
+    /// and records in [`Self::unheld_mode32`] each that no segment holds.
+    fn add_fetched_mode32(&mut self, code: &Code, addresses: BTreeSet<u64>) {
+        for next in addresses {
+            if code.holds(next) {
+                self.mode32.insert(next);
+            } else {
+                self.unheld_mode32 = true;
             }
         }
     }
@@ -197,12 +203,13 @@ fn joins(code: &Code, bound: &IndirectBound) -> BTreeSet<u64> {
         .iter()
         .flat_map(CodeSegment::addressed)
         .flat_map(|(address, raw)| {
-            let next = address.checked_add(4);
+            let next: Vec<u64> = next_words(address).collect();
             FunctionSteps::of(address, raw)
                 .target
                 .into_iter()
+                .flat_map(move |target| direct_reach(address, target))
                 .flat_map(|target| code.real_aliases(target))
-                .filter(move |&alias| Some(alias) != next)
+                .filter(move |alias| !next.contains(alias))
         });
     real_indirect_words(code, bound)
         .chain(low_indirect_words(code, bound))

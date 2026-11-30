@@ -300,3 +300,7 @@ mod srr_carry_tests;
 #[cfg(test)]
 #[path = "../tests/indirect_entry_real_rfid_lost_tests.rs"]
 mod real_rfid_lost_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_mode32_direct_tests.rs"]
+mod mode32_direct_tests;

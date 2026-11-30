@@ -1201,3 +1201,7 @@ mod hypercall_real_low_alias_tests;
 #[cfg(test)]
 #[path = "tests/caller_census_hypercall_mode32_successor_tests.rs"]
 mod hypercall_mode32_successor_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_mode32_direct_tests.rs"]
+mod hypercall_mode32_direct_tests;

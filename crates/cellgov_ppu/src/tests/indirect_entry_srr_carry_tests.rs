@@ -47,7 +47,7 @@ fn b(words: i32, link: bool) -> u32 {
 /// drops constants past any bound: `li r3,0x100`, then a loop of
 /// `addi r3,r3,4; clrldi r3,r3,1` that `bne` closes. The `clrldi` makes
 /// the step of the loop more than one constant add.
-fn lost_r3() -> [u32; 4] {
+pub(super) fn lost_r3() -> [u32; 4] {
     [
         li(3, 0x100),
         word(PpuInstruction::Addi {

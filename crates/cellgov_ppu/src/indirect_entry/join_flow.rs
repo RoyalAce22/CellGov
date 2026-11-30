@@ -10,7 +10,7 @@ use super::progression::{Congruence, Residue};
 use super::reach::Reach;
 use super::toc::WordTocs;
 use crate::caller_census::{JoinDrop, JoinRegister};
-use crate::hypercall_cfg::{branch_target, Code};
+use crate::hypercall_cfg::{branch_target, direct_reach, next_words, Code};
 use crate::instruction::PpuInstruction;
 
 /// The largest number of constants that the flow keeps for one GPR, or
@@ -884,7 +884,7 @@ fn call_target(address: u64, raw: u32) -> Option<u64> {
 }
 
 /// A direct branch that [`taken`] gives, and the join words at the real
-/// aliases of its target.
+/// aliases of each address that [`direct_reach`] gives for its target.
 struct Branch {
     /// The index of the segment and of the word there of the branch.
     from: (usize, usize),
@@ -907,8 +907,8 @@ impl<'a> JoinWords<'a> {
                     .enumerate()
                     .filter_map(move |(word, (address, raw))| {
                         let target = taken(address, raw)?;
-                        let to = code
-                            .real_aliases(target)
+                        let to = direct_reach(address, target)
+                            .flat_map(|to| code.real_aliases(to))
                             .flat_map(|alias| positions(code, alias))
                             .collect();
                         Some(Branch {
@@ -943,10 +943,12 @@ impl<'a> JoinWords<'a> {
                 // last word of a segment returns into the segment that
                 // starts there.
                 // [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
-                let entered = address
-                    .checked_add(4)
-                    .into_iter()
-                    .chain(call_target(address, raw))
+                let entered = next_words(address)
+                    .chain(
+                        call_target(address, raw)
+                            .into_iter()
+                            .flat_map(|target| direct_reach(address, target)),
+                    )
                     .flat_map(|to| code.real_aliases(to))
                     .flat_map(|alias| positions(code, alias));
                 for (into, at) in entered {

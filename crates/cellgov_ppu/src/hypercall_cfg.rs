@@ -354,6 +354,57 @@ pub(crate) fn low_word(address: u64) -> u64 {
     address & u64::from(u32::MAX) & !0b11
 }
 
+/// The address of the last word below 4 GiB.
+///
+/// In 32-bit mode the effective address is the low-order 32 bits of the
+/// 64-bit result. So a word that runs in 32-bit mode lies at or below
+/// this address, and the word after it is the word at 0.
+///
+/// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
+const LAST_LOW_WORD: u64 = 0xFFFF_FFFC;
+
+/// The addresses that the direct branch at `address` with the 64-bit
+/// target `target` can reach.
+///
+/// The census does not record which words run in 32-bit mode. So a word
+/// at or below [`LAST_LOW_WORD`] can run in either mode, and its branch
+/// reaches these addresses:
+/// - `target`;
+/// - the low-order 32 bits of `target`.
+///
+/// A word above 4 GiB runs only in 64-bit mode, so its branch reaches
+/// only `target`.
+///
+/// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
+/// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
+pub(crate) fn direct_reach(address: u64, target: u64) -> impl Iterator<Item = u64> {
+    let low = low_word(target);
+    std::iter::once(target).chain((address <= LAST_LOW_WORD && low != target).then_some(low))
+}
+
+/// The addresses of the word after the word at `address`, on its
+/// fall-through or as the return point of a branch that links:
+/// - CIA + 4;
+/// - in 32-bit mode, the word at 0 after the word at [`LAST_LOW_WORD`].
+///
+/// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
+/// [PPC-Book1 p:15 s:1.12] In 32-bit mode, a branch with LK = 1 places its effective address into LR with the high-order 32 bits at 0.
+/// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
+pub(crate) fn next_words(address: u64) -> impl Iterator<Item = u64> {
+    address
+        .checked_add(4)
+        .into_iter()
+        .chain((address == LAST_LOW_WORD).then_some(0))
+}
+
+/// The address of each word whose [`next_words`] holds `address`.
+fn previous_words(address: u64) -> impl Iterator<Item = u64> {
+    address
+        .checked_sub(4)
+        .into_iter()
+        .chain((address == 0).then_some(LAST_LOW_WORD))
+}
+
 /// Whether a `bcctr` or `bclr` of `code` may run in 32-bit mode, with
 /// MSR\[SF\] and MSR bit 1 at 0.
 ///
@@ -394,7 +445,7 @@ pub(crate) fn branches_in_mode32(code: &Code, bound: &IndirectBound) -> bool {
                 return true;
             }
             if flow(raw) != Flow::Stops {
-                pending.extend(at.checked_add(4));
+                pending.extend(next_words(at));
             }
             pending.extend(direct_targets(code, at, raw, true));
         }
@@ -411,7 +462,7 @@ fn return_points(code: &Code) -> impl Iterator<Item = u64> + '_ {
         .iter()
         .flat_map(CodeSegment::addressed)
         .filter(|&(_, raw)| links(raw))
-        .filter_map(|(address, _)| address.checked_add(4))
+        .flat_map(|(address, _)| next_words(address))
 }
 
 /// Each word at a real address of a return point of `code`, other than
@@ -432,7 +483,7 @@ pub(crate) fn return_aliases<'a>(
         .iter()
         .flat_map(CodeSegment::addressed)
         .filter(move |&(address, raw)| links(raw) && calls(address))
-        .filter_map(|(address, _)| address.checked_add(4))
+        .flat_map(|(address, _)| next_words(address))
         .flat_map(|next| code.real_aliases(next).filter(move |&alias| alias != next))
 }
 
@@ -482,19 +533,24 @@ fn branch_sources(code: &Code, real_mode: &RealMode) -> BTreeMap<u64, Vec<u64>> 
 /// The words of `code` that the direct branch `raw` at `address` can
 /// reach, or no words when `raw` is not a direct branch.
 ///
-/// When `real_mode` is set, the branch may run in real mode. An absolute
+/// The branch reaches each address that [`direct_reach`] gives. When
+/// `real_mode` is set, the branch may run in real mode. An absolute
 /// branch there also reaches each word whose real address is the real
-/// address of its target.
+/// address of one of those addresses.
 fn direct_targets(code: &Code, address: u64, raw: u32, real_mode: bool) -> BTreeSet<u64> {
     let (displacement, absolute) = match crate::decode::decode(raw) {
         Ok(PpuInstruction::B { offset, aa, .. }) => (i64::from(offset), aa),
         Ok(PpuInstruction::Bc { offset, aa, .. }) => (i64::from(offset), aa),
         _ => return BTreeSet::new(),
     };
-    let target = branch_target(address, displacement, absolute);
-    let mut targets: BTreeSet<u64> = code.holds(target).then_some(target).into_iter().collect();
-    if absolute && real_mode {
-        targets.extend(code.real_aliases(target));
+    let mut targets = BTreeSet::new();
+    for target in direct_reach(address, branch_target(address, displacement, absolute)) {
+        if code.holds(target) {
+            targets.insert(target);
+        }
+        if absolute && real_mode {
+            targets.extend(code.real_aliases(target));
+        }
     }
     targets
 }
@@ -578,7 +634,7 @@ fn real_mode_words(code: &Code, starts: &BTreeSet<u64>, bound: &IndirectBound) -
             let after = lr.after(raw);
             let ends_real_mode = returns_from_interrupt(raw) || bound.translation_on.contains(&at);
             if flow(raw) != Flow::Stops && !ends_real_mode {
-                pending.extend(at.checked_add(4).map(|next| (next, after)));
+                pending.extend(next_words(at).map(|next| (next, after)));
             }
             pending.extend(
                 direct_targets(code, at, raw, true)
@@ -586,9 +642,8 @@ fn real_mode_words(code: &Code, starts: &BTreeSet<u64>, bound: &IndirectBound) -
                     .map(|target| (target, after)),
             );
             if links(raw) {
-                let returns = at.checked_add(4).into_iter();
                 pending.extend(
-                    returns
+                    next_words(at)
                         .flat_map(|next| code.real_aliases(next))
                         .map(|alias| (alias, Lr::Return)),
                 );
@@ -696,7 +751,7 @@ fn resolve(
         let mut next = branches.get(&at).cloned().unwrap_or_default();
         match flow_into(code, at) {
             Flow::Stops => {}
-            Flow::Keeps => next.push(at - 4),
+            Flow::Keeps => next.extend(previous_words(at)),
             Flow::Loads(loaded) if number.is_some_and(|earlier| earlier != loaded) => return None,
             Flow::Loads(loaded) => number = Some(loaded),
             Flow::Unknown => return None,
@@ -713,13 +768,13 @@ fn resolve(
 /// What the word before `at` does to r11 on the path that falls through
 /// it into `at`.
 ///
-/// When two segments hold words there with different flows, the walk
-/// cannot know which flow runs, so the flow is unknown.
+/// The words before `at` are the words at [`previous_words`]. When two
+/// of them have different flows, the walk cannot know which flow runs,
+/// so the flow is unknown.
 fn flow_into(code: &Code, at: u64) -> Flow {
-    let Some(before) = at.checked_sub(4) else {
-        return Flow::Stops;
-    };
-    let mut flows = code.words_at(before).map(flow);
+    let mut flows = previous_words(at)
+        .flat_map(|before| code.words_at(before))
+        .map(flow);
     let Some(first) = flows.next() else {
         return Flow::Stops;
     };
