@@ -46,6 +46,7 @@
 mod answer;
 mod cost;
 mod decrementer_wake;
+mod device_interrupt;
 mod external;
 mod group;
 mod handlers;
@@ -63,6 +64,7 @@ pub use answer::{
 };
 pub use cost::cost;
 pub use decrementer_wake::DecrementerWake;
+pub use device_interrupt::{DeviceInterrupt, DeviceInterruptAnswer};
 pub use group::device_bus::{
     DeviceBusChange, DeviceBusState, DmaMapping, DmaRegion, MmioMapping, OpenDevice,
     StorageBusOpen, StorageDeviceOpen, StorageDevicePort,
@@ -73,6 +75,7 @@ pub use group::interrupt::bitmap::{
     SHADOW_DOUBLEWORDS,
 };
 pub use group::interrupt::event_port::{EventReceivePort, EventReceivePortState};
+pub use group::interrupt::io_irq_outlet::{IoIrqBinding, IoIrqBindingState};
 pub use group::interrupt::pause::{PausedThread, PausedThreadState};
 pub use group::interrupt::{InterruptChange, InterruptGroupState};
 pub use group::memory::address_space::{AddressSpace, AddressSpaceChange, AddressSpaceState};

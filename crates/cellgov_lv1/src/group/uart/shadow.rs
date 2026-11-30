@@ -125,7 +125,7 @@ pub(super) fn status_step(
     });
     let first_bit = shadow == [0; UART_SHADOW_DOUBLEWORDS] && value != 0;
     if first_bit {
-        raise::event(request, &input.raise, irq.outlet, answer)?;
+        raise::event(request.into(), &input.raise, irq.outlet, answer)?;
     }
     Ok(())
 }

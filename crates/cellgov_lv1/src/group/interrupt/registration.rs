@@ -5,8 +5,9 @@ use cellgov_mem::scheme::{HashedSurface, Stamp};
 
 use super::bitmap::{self, IrqStateBitmapRegistration, IrqStateBitmapState, StatusShadowWrite};
 use super::event_port::{self, EventReceivePort, EventReceivePortState};
+use super::io_irq_outlet::{self, IoIrqBinding, IoIrqBindingState};
 use super::pause::{self, PausedThread, PausedThreadState};
-use super::{end_of_interrupt, io_irq_outlet, irq_plug, mask, send_event};
+use super::{end_of_interrupt, irq_plug, mask, send_event};
 use crate::group::state::StateChange;
 use crate::group::table::Group;
 
@@ -56,6 +57,11 @@ pub(crate) const GROUP: Group = Group {
             stamp: Stamp::Version(38),
         },
         HashedSurface {
+            name: "the irq outlet bound to each device interrupt id",
+            source: Some(IO_IRQ_BINDING_SOURCE),
+            stamp: Stamp::Version(39),
+        },
+        HashedSurface {
             name: "the paused PPE hardware threads and their decrementer wake flags",
             source: Some(PAUSED_THREAD_SOURCE),
             stamp: Stamp::Version(28),
@@ -102,16 +108,22 @@ pub(crate) const PENDING_EVENT_SOURCE: u8 = 146;
 /// logical PPE thread in key order.
 pub(crate) const IRQ_STATUS_SHADOW_SOURCE: u8 = 147;
 
+/// The lane source of the bindings of device interrupt ids to irq
+/// outlets, one object per binding in interrupt id order.
+pub(crate) const IO_IRQ_BINDING_SOURCE: u8 = 148;
+
 /// The interrupt group's state.
 ///
 /// The state holds:
 /// - the interrupt state bitmaps and the status shadows;
 /// - the event receive ports, the irq outlets and the pending events;
+/// - the irq outlet bound to each device interrupt id;
 /// - the paused threads.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InterruptGroupState {
     bitmaps: IrqStateBitmapState,
     ports: EventReceivePortState,
+    bindings: IoIrqBindingState,
     paused: PausedThreadState,
 }
 
@@ -127,6 +139,11 @@ impl InterruptGroupState {
         &self.ports
     }
 
+    /// The irq outlet bound to each device interrupt id.
+    pub fn bindings(&self) -> &IoIrqBindingState {
+        &self.bindings
+    }
+
     /// The PPE hardware threads that lv1 paused.
     pub fn paused(&self) -> &PausedThreadState {
         &self.paused
@@ -140,6 +157,7 @@ impl InterruptGroupState {
             InterruptChange::PlugConnect(port) => self.ports.connect(port),
             InterruptChange::OutletConstructed(outlet) => self.ports.construct_outlet(outlet),
             InterruptChange::OutletPlugConnect(outlet) => self.ports.connect_outlet(outlet),
+            InterruptChange::OutletBound(binding) => self.bindings.bind(binding),
             InterruptChange::ThreadPaused(paused) => self.paused.pause(paused),
             InterruptChange::EventPending(id) => self.ports.set_pending(id),
             InterruptChange::EventCleared(id) => self.ports.clear_pending(id),
@@ -161,12 +179,13 @@ impl InterruptGroupState {
         after
     }
 
-    /// The sync-state terms of the bitmaps, the ports, the irq outlets and
-    /// the paused threads.
+    /// The sync-state terms of the bitmaps, the ports, the irq outlets,
+    /// the bindings and the paused threads.
     pub fn sync_term(&self) -> u128 {
         self.bitmaps
             .sync_term()
             .wrapping_add(self.ports.sync_term())
+            .wrapping_add(self.bindings.sync_term())
             .wrapping_add(self.paused.sync_term())
     }
 }
@@ -187,6 +206,8 @@ pub enum InterruptChange {
     /// The call's connect step left the irq outlet with this id in this
     /// state, as [`Self::PlugConnect`] leaves a port.
     OutletPlugConnect(EventReceivePort),
+    /// The call bound an irq outlet to a device interrupt id.
+    OutletBound(IoIrqBinding),
     /// The call paused this thread.
     ThreadPaused(PausedThread),
     /// The call set the pending byte of the port or irq outlet with this

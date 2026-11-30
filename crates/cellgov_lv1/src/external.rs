@@ -142,6 +142,58 @@ pub(crate) fn wake_return(
     })
 }
 
+/// The [`ThreadResume`] of each thread that `changes` wake, and the
+/// [`ThreadInterrupt`] of each running thread that they signal, for
+/// changes that no call gives.
+///
+/// Each test reads the state that `groups` holds after `changes`, as
+/// [`returns`] reads it. With no logical PPE id `ppe_id`, a woken thread's
+/// return makes no test.
+///
+/// # Errors
+///
+/// Returns the case that the model does not cover, as [`returns`] refuses
+/// it for a woken or a signalled thread. A signal with no `ppe_id` is
+/// such a case.
+pub(crate) fn wake_returns(
+    ppe_id: Option<u64>,
+    groups: &GroupStates,
+    storage: &GuestMemory,
+    msrs: &SavedMsrs,
+    running: &RunningThreads,
+    changes: &[StateChange],
+) -> Result<(Vec<ThreadResume>, Vec<ThreadInterrupt>), UnmodelledError> {
+    let mut signalled: Vec<u8> = changes.iter().filter_map(signalled_thread).collect();
+    signalled.sort_unstable();
+    signalled.dedup();
+    let woken: Vec<u8> = changes.iter().filter_map(woken_thread).collect();
+    let Some(ppe_id) = ppe_id else {
+        if !signalled.is_empty() {
+            return Err(UnmodelledError::new(
+                "an interprocessor interrupt at a firmware whose logical PPE id no table gives",
+            ));
+        }
+        let resumed = woken
+            .iter()
+            .map(|&thread| ThreadResume {
+                thread,
+                external: None,
+                clears_decrementer: false,
+            })
+            .collect();
+        return Ok((resumed, Vec::new()));
+    };
+    let test = ReturnTest {
+        after: groups.interrupt().after(changes),
+        ppe_id,
+        storage,
+        msrs,
+        running,
+    };
+    let (_, resumed) = test.deliveries(None, &woken)?;
+    Ok((resumed, test.interrupts(&signalled)?))
+}
+
 /// What the test of each return reads.
 struct ReturnTest<'a> {
     /// The interrupt state after the answer's changes.

@@ -124,7 +124,7 @@ pub(crate) fn send_event(
         );
     }
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
-    if let Err(error) = raise::event(request, &state.raise, id, &mut answer) {
+    if let Err(error) = raise::event(request.into(), &state.raise, id, &mut answer) {
         return error.refusal(request);
     }
     HypercallDisposition::Answered(answer)

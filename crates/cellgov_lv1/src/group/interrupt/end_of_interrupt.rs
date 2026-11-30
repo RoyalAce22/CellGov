@@ -156,7 +156,7 @@ pub(crate) fn end_of_interrupt(
             paused: after.paused(),
             storage: state.storage,
         };
-        if let Err(error) = raise::event(request, &raise_state, id, &mut answer) {
+        if let Err(error) = raise::event(request.into(), &raise_state, id, &mut answer) {
             return error.refusal(request);
         }
     }

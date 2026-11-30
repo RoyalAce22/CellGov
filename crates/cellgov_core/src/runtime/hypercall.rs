@@ -643,7 +643,8 @@ fn traced_disposition(disposition: &HypercallDisposition) -> TracedHypercallDisp
             | HypercallRefusal::RepositorySecondValueUnobserved { .. }
             | HypercallRefusal::SystemManagerRequest { .. }
             | HypercallRefusal::DispatcherRequest { .. }
-            | HypercallRefusal::MediatedExternal { .. },
+            | HypercallRefusal::MediatedExternal { .. }
+            | HypercallRefusal::DeviceInterrupt { .. },
         ) => TracedHypercallDisposition::Refused,
     }
 }

@@ -135,7 +135,7 @@ fn a_raise_on_the_caller_writes_its_status_doubleword_and_wakes_nothing() {
     };
     let mut answer = empty();
     assert_eq!(
-        raise(&request(0), &state, key(0), PLUG, &mut answer),
+        raise((&request(0)).into(), &state, key(0), PLUG, &mut answer),
         Ok(())
     );
     let mut expected = empty();
@@ -170,7 +170,7 @@ fn a_raise_on_a_running_thread_other_than_the_caller_writes_its_status_and_signa
     };
     let mut answer = empty();
     assert_eq!(
-        raise(&request(0), &state, key(1), PLUG, &mut answer),
+        raise((&request(0)).into(), &state, key(1), PLUG, &mut answer),
         Ok(())
     );
     let mut expected = empty();
@@ -211,6 +211,12 @@ fn an_event_on_a_pending_port_changes_nothing() {
         storage: &storage,
     };
     let mut answer = empty();
-    assert_eq!(event(&request(0), &state, PORT, &mut answer), Ok(()));
+    assert_eq!(
+        event((&request(0)).into(), &state, PORT, &mut answer),
+        Ok(())
+    );
     assert_eq!(answer, empty());
 }
+
+#[path = "raise_unnamed_tests.rs"]
+mod unnamed;

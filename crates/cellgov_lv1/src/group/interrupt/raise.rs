@@ -12,11 +12,16 @@
 //! wakes it when its mask holds the bit, and the thread then returns. A
 //! raise on a running thread other than the caller reaches that thread
 //! through an interprocessor interrupt; see [`crate::interprocessor`].
+//!
+//! A device interrupt gives an event with no hypercall; see
+//! [`crate::device_interrupt`].
 
 use cellgov_effects::{Effect, WritePayload};
+use cellgov_event::UnitId;
 use cellgov_mem::{be::read_u64, ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::lv1::interrupt::{IRQ_MASK_OFFSET, IRQ_STATUS_BYTES};
 use cellgov_ps3_abi::lv1::irq_plug::plug_status_bit;
+use cellgov_time::GuestTicks;
 
 use super::bitmap::{
     IrqStateBitmapKey, IrqStateBitmapState, StatusShadowWrite, SHADOW_DOUBLEWORDS,
@@ -29,6 +34,39 @@ use crate::request::HypercallRequest;
 
 /// The bytes of one status or mask doubleword.
 const DOUBLEWORD_BYTES: u64 = std::mem::size_of::<u64>() as u64;
+
+/// What runs lv1's event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Caller {
+    /// A hypercall from this PPE hardware thread.
+    Thread(u8),
+    /// A hypercall from a unit that names no hardware thread.
+    Unnamed,
+    /// A device interrupt, which no thread's hypercall gives.
+    Device,
+}
+
+/// What runs lv1's event, and the unit and the time that the event's
+/// memory writes carry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct RaiseOrigin {
+    /// What runs the event.
+    pub caller: Caller,
+    /// The unit that the memory writes carry.
+    pub unit: UnitId,
+    /// The guest time that the memory writes carry.
+    pub tick: GuestTicks,
+}
+
+impl From<&HypercallRequest> for RaiseOrigin {
+    fn from(request: &HypercallRequest) -> Self {
+        Self {
+            caller: request.thread.map_or(Caller::Unnamed, Caller::Thread),
+            unit: request.unit,
+            tick: request.tick,
+        }
+    }
+}
 
 /// The interrupt state that an event reads.
 pub(crate) struct RaiseState<'a> {
@@ -57,7 +95,7 @@ pub(crate) struct RaiseState<'a> {
 ///
 /// Returns the refusal text of [`raise`].
 pub(crate) fn event(
-    request: &HypercallRequest,
+    origin: RaiseOrigin,
     state: &RaiseState<'_>,
     id: u64,
     answer: &mut HypercallAnswer,
@@ -72,7 +110,7 @@ pub(crate) fn event(
         .or_else(|| state.ports.outlet(id))
         .and_then(|object| object.connection.map(|key| (key, object.plug)));
     match connected {
-        Some((key, plug)) => raise(request, state, key, plug, answer),
+        Some((key, plug)) => raise(origin, state, key, plug, answer),
         None => Ok(()),
     }
 }
@@ -93,19 +131,20 @@ pub(crate) fn event(
 ///    interprocessor interrupt [OFW-4.93 lv1 a:0x2C663C-0x2C6650]
 ///    [OFW-4.93 lv1 a:0x2C6720-0x2C672C]. For a running thread, the
 ///    answer carries [`InterruptChange::ThreadSignalled`]; see
-///    [`crate::interprocessor`].
+///    [`crate::interprocessor`]. A device interrupt has no caller, so a
+///    running thread of its plug gets the signal.
 ///
 /// # Errors
 ///
 /// Returns the refusal text for these inputs:
-/// - a plug of a running thread, from a unit that names no hardware
-///   thread;
+/// - a plug of a running thread, from a hypercall of a unit that names
+///   no hardware thread;
 /// - a thread with no registered bitmap, whose shadow lv1 copies to its
 ///   own doublewords;
 /// - a bitmap whose status or mask doubleword CellGov holds no storage
 ///   for.
 pub(crate) fn raise(
-    request: &HypercallRequest,
+    origin: RaiseOrigin,
     state: &RaiseState<'_>,
     key: IrqStateBitmapKey,
     plug: u8,
@@ -118,12 +157,12 @@ pub(crate) fn raise(
         return Ok(());
     }
     let paused = state.paused.thread(key.thread).is_some();
-    if request.thread.is_none() && !paused {
+    if origin.caller == Caller::Unnamed && !paused {
         return Err(UnmodelledError::new(
             "an event on a plug of a running thread, from a unit that names no hardware thread",
         ));
     }
-    let signalled = !paused && request.thread != Some(key.thread);
+    let signalled = !paused && origin.caller != Caller::Thread(key.thread);
     let Some(bitmap) = state.bitmaps.bitmap(key) else {
         return Err(UnmodelledError::new(
             "an event on a plug of a thread that registered no interrupt state bitmap",
@@ -145,8 +184,8 @@ pub(crate) fn raise(
     answer.effects.push(Effect::SharedWriteIntent {
         range: status,
         bytes: WritePayload::new(value.to_be_bytes().to_vec()),
-        source: request.unit,
-        source_time: request.tick,
+        source: origin.unit,
+        source_time: origin.tick,
     });
     answer.push_change(InterruptChange::StatusShadow(StatusShadowWrite {
         key,

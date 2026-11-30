@@ -340,11 +340,20 @@ pub enum HypercallRefusal {
         /// The case that the model does not cover.
         what: &'static str,
     },
+    /// lv1's event for a device interrupt is a case that the model does
+    /// not cover.
+    #[error("the device interrupt {interrupt}: CellGov does not model {what}")]
+    DeviceInterrupt {
+        /// The device interrupt id.
+        interrupt: u64,
+        /// The case that the model does not cover.
+        what: &'static str,
+    },
 }
 
 impl HypercallRefusal {
     /// The hypercall number the refusal names, or `None` for the take of
-    /// a mediated external interrupt.
+    /// a mediated external interrupt or a device interrupt.
     pub fn number(&self) -> Option<u64> {
         match self {
             Self::Unmodelled { number, .. }
@@ -356,7 +365,7 @@ impl HypercallRefusal {
             Self::SystemManagerRequest { .. } | Self::DispatcherRequest { .. } => {
                 Some(cellgov_ps3_abi::lv1::call::WRITE_VIRTUAL_UART)
             }
-            Self::MediatedExternal { .. } => None,
+            Self::MediatedExternal { .. } | Self::DeviceInterrupt { .. } => None,
         }
     }
 }
@@ -376,8 +385,9 @@ impl std::fmt::Display for RequestId {
 /// A case that CellGov does not model, which a call or a take finds.
 ///
 /// The refusal of a call is [`HypercallRefusal::UnmodelledInput`]. The
-/// refusal of a take is [`HypercallRefusal::MediatedExternal`]. Each
-/// refusal names `what`.
+/// refusal of a take is [`HypercallRefusal::MediatedExternal`]. The
+/// refusal of a device interrupt's event is
+/// [`HypercallRefusal::DeviceInterrupt`]. Each refusal names `what`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the model does not cover {what}")]
 pub(crate) struct UnmodelledError {

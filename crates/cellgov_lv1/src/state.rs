@@ -11,6 +11,7 @@ use cellgov_time::GuestTicks;
 
 use super::answer::{HypercallDisposition, HypercallRefusal, ThreadResume};
 use super::decrementer_wake::{wake_entry, DecrementerWake};
+use super::device_interrupt::{device_entry, DeviceInterrupt, DeviceInterruptAnswer};
 use super::external::returns;
 use super::handlers::{answer, answers};
 use super::interprocessor::RunningThreads;
@@ -329,6 +330,40 @@ impl Hypervisor {
         }
         Ok(resume)
     }
+
+    /// Runs lv1's event for the request line of `device` on the irq outlet
+    /// bound to its interrupt id, and returns what the runtime applies.
+    /// `storage` holds the bitmaps, `msrs` gives each thread's saved MSR,
+    /// and `running` gives the registers of each running thread.
+    ///
+    /// The answer is `None`, and the state does not change, when the event
+    /// changes nothing. Otherwise the event's changes apply to the
+    /// interrupt group's state.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusal of the event when the model does not cover it.
+    /// The state does not change. The hypervisor keeps the refusal as the
+    /// first one when it keeps no earlier refusal.
+    pub fn raise_device_interrupt(
+        &mut self,
+        device: &DeviceInterrupt,
+        storage: &GuestMemory,
+        msrs: &SavedMsrs,
+        running: &RunningThreads,
+    ) -> Result<Option<DeviceInterruptAnswer>, HypercallRefusal> {
+        let firmware = self.firmware.as_deref();
+        let event = device_entry(device, firmware, &self.groups, storage, msrs, running)
+            .inspect_err(|refusal| {
+                self.refusal.get_or_insert(*refusal);
+            })?;
+        Ok(event.map(|(answer, changes)| {
+            for change in changes {
+                self.groups.apply(change);
+            }
+            answer
+        }))
+    }
 }
 
 #[cfg(test)]
@@ -342,3 +377,7 @@ mod settle_tests;
 #[cfg(test)]
 #[path = "tests/repository_log_tests.rs"]
 mod repository_log_tests;
+
+#[cfg(test)]
+#[path = "tests/state_device_interrupt_tests.rs"]
+mod device_interrupt_tests;

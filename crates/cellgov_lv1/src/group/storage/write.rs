@@ -281,7 +281,7 @@ pub(crate) fn storage_write(
         completion: Some(NOTIFY_COMPLETION_STATUS),
     }));
     if let Some(port) = state.devices.storage_bus_port() {
-        if let Err(error) = raise::event(request, &state.raise, port, &mut answer) {
+        if let Err(error) = raise::event(request.into(), &state.raise, port, &mut answer) {
             return error.refusal(request);
         }
     }
