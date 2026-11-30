@@ -251,6 +251,12 @@ ABI-honest, per-syscall, traced "not implemented" response
 (typically `CELL_ENOSYS`), never a blanket `CELL_OK`.
 [README.md](README.md#the-null-backend-honest-vs-contaminating-divergence)
 
+**Object table.** The ids lv1 keeps for one partition. lv1 gives each
+new event receive port, irq outlet, logical SPE and virtual address
+space the lowest id that is free in it. Each id is held by an object,
+free, or released. A captured id is lv1's answer to a call only while
+every lower id is held. [lv1/README.md](../lv1/README.md)
+
 **Observation.** The typed, JSON-serialisable record of everything
 the guest did that is observable from outside the CPU, captured at
 a checkpoint: outcome, named memory regions, ordered events, optional
@@ -353,6 +359,13 @@ under other profiles are peers too.
 label, page-size class, and access mode (`ReadWrite`,
 `ReservedZeroReadable`, `ReservedStrict`).
 [guest_memory.md](../architecture/guest_memory.md)
+
+**Released id.** An id of the object table that a destruct call
+(`destruct_io_irq_outlet`, `destruct_event_receive_port`) gave back.
+lv1 frees it at a time CellGov does not know, so CellGov counts it as
+neither held nor free and refuses a captured id at or above it. The
+released ids are part of the hashed state.
+[lv1/README.md](../lv1/README.md)
 
 **Reservation.** The load-reserve / store-conditional state shared
 by PPU `lwarx` / `stwcx.` and SPU `MFC_GETLLAR` / `MFC_PUTLLC`: a

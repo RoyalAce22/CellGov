@@ -84,7 +84,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the released ids of destroyed irq outlets and event receive ports",
             source: Some(RELEASED_ID_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(42),
         },
     ],
 };
