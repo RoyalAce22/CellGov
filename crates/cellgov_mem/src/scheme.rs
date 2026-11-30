@@ -73,6 +73,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: None,
         stamp: Stamp::Version(39),
     },
+    HashedSurface {
+        name: "the walk record words of each companion controller's register file",
+        source: None,
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

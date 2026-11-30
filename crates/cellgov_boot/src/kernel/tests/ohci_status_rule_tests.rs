@@ -9,7 +9,7 @@ use cellgov_ps3_abi::lv1::device_bus::MMIO_REAL_BASE;
 
 use super::*;
 
-const UNKNOWN: [RegisterWord; REGISTER_COUNT] = [RegisterWord::UNKNOWN; REGISTER_COUNT];
+const UNKNOWN: [RegisterWord; WORDS] = [RegisterWord::UNKNOWN; WORDS];
 
 /// The enable word that the kernel's setup stores: MIE, RHSC, UE, WDH and SO.
 const SETUP_ENABLE: u32 = 0x8000_0053;
@@ -22,17 +22,17 @@ fn own(value: u32) -> RegisterStore {
 }
 
 fn apply(
-    words: [RegisterWord; REGISTER_COUNT],
+    words: [RegisterWord; WORDS],
     index: usize,
     store: RegisterStore,
-) -> Option<[RegisterWord; REGISTER_COUNT]> {
+) -> Option<[RegisterWord; WORDS]> {
     let mem = GuestMemory::new(0x1000);
     let mut words = words;
     store_register(&mut words, index, store, mem.dma_view()).then_some(words)
 }
 
 /// `words` with HcInterruptStatus and HcInterruptEnable set.
-fn with(status: RegisterWord, enable: RegisterWord) -> [RegisterWord; REGISTER_COUNT] {
+fn with(status: RegisterWord, enable: RegisterWord) -> [RegisterWord; WORDS] {
     let mut words = UNKNOWN;
     words[STATUS] = status;
     words[ENABLE] = enable;
@@ -173,7 +173,7 @@ fn an_enabled_source_with_an_unknown_status_bit_is_unknown() {
 
 #[test]
 fn words_of_another_length_are_unknown() {
-    let short = [RegisterWord::known(0); REGISTER_COUNT - 1];
+    let short = [RegisterWord::known(0); WORDS - 1];
     assert_eq!(request(&short), Line::Unknown);
 }
 

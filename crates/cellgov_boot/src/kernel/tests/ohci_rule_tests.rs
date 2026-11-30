@@ -4,7 +4,7 @@ use cellgov_mem::{GuestMemory, RegisterStore, RegisterWord};
 
 use super::*;
 
-const UNKNOWN: [RegisterWord; REGISTER_COUNT] = [RegisterWord::UNKNOWN; REGISTER_COUNT];
+const UNKNOWN: [RegisterWord; WORDS] = [RegisterWord::UNKNOWN; WORDS];
 
 fn own(value: u32) -> RegisterStore {
     RegisterStore {
@@ -16,17 +16,17 @@ fn own(value: u32) -> RegisterStore {
 /// Applies `store` to the word at `index` of a copy of `words`, or returns
 /// `None` when the rule refuses it.
 fn apply(
-    words: [RegisterWord; REGISTER_COUNT],
+    words: [RegisterWord; WORDS],
     index: usize,
     store: RegisterStore,
-) -> Option<[RegisterWord; REGISTER_COUNT]> {
+) -> Option<[RegisterWord; WORDS]> {
     let mem = GuestMemory::new(0x1000);
     let mut words = words;
     store_register(&mut words, index, store, mem.dma_view()).then_some(words)
 }
 
 /// The words after the kernel's interrupt disable store.
-fn disabled() -> [RegisterWord; REGISTER_COUNT] {
+fn disabled() -> [RegisterWord; WORDS] {
     apply(UNKNOWN, DISABLE, own(u32::MAX)).unwrap()
 }
 
@@ -256,10 +256,10 @@ fn a_second_root_hub_store_keeps_the_fields_that_the_first_made_known() {
 #[test]
 fn a_store_to_a_file_of_another_length_is_refused() {
     let mem = GuestMemory::new(0x1000);
-    let mut short = [RegisterWord::UNKNOWN; REGISTER_COUNT - 1];
+    let mut short = [RegisterWord::UNKNOWN; WORDS - 1];
     let accepted = store_register(&mut short, DISABLE, own(u32::MAX), mem.dma_view());
     assert!(!accepted);
-    let mut long = [RegisterWord::UNKNOWN; REGISTER_COUNT + 1];
+    let mut long = [RegisterWord::UNKNOWN; WORDS + 1];
     let accepted = store_register(&mut long, DISABLE, own(u32::MAX), mem.dma_view());
     assert!(!accepted);
 }

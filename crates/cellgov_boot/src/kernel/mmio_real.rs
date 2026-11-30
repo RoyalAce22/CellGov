@@ -145,6 +145,21 @@ pub enum DeviceMmioError {
         /// The device id of the controller's device.
         device: u64,
     },
+    /// No row of the OpenHCI controller table is the device of an OpenHCI
+    /// controller, so CellGov has no expiry for its register file. The run
+    /// declares none of the device MMIO.
+    #[error(
+        "the OpenHCI controller of device {device} of bus {bus} at firmware {firmware} has no \
+         register expiry"
+    )]
+    NoOhciExpiry {
+        /// The firmware version.
+        firmware: String,
+        /// The bus id of the controller's device.
+        bus: u64,
+        /// The device id of the controller's device.
+        device: u64,
+    },
     /// The real-mode address space refused a declaration.
     #[error("real-mode kernel address space: {0}")]
     Memory(#[from] MemError),

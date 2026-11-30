@@ -7,12 +7,8 @@ use super::*;
 
 /// The words of a file whose only known bits are the given status,
 /// enable and InterruptRouting words.
-fn words(
-    status: RegisterWord,
-    enable: RegisterWord,
-    ir: Option<bool>,
-) -> [RegisterWord; REGISTER_COUNT] {
-    let mut words = [RegisterWord::UNKNOWN; REGISTER_COUNT];
+fn words(status: RegisterWord, enable: RegisterWord, ir: Option<bool>) -> [RegisterWord; WORDS] {
+    let mut words = [RegisterWord::UNKNOWN; WORDS];
     words[STATUS] = status;
     words[ENABLE] = enable;
     words[CONTROL] = match ir {
@@ -27,7 +23,7 @@ fn words(
 
 /// RHSC is pending: its status bit, its enable bit and MIE are known 1,
 /// and every other status bit is a known 0.
-fn rhsc_pending(ir: Option<bool>) -> [RegisterWord; REGISTER_COUNT] {
+fn rhsc_pending(ir: Option<bool>) -> [RegisterWord; WORDS] {
     words(
         RegisterWord::known(HC_INTERRUPT_RHSC),
         RegisterWord::known(HC_INTERRUPT_MIE | HC_INTERRUPT_RHSC),

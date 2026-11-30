@@ -184,6 +184,8 @@ fn words_of<'a>(
 ///   controller has no real address. The function then declares nothing;
 /// - [`DeviceMmioError::NoEhciRule`] when an EHCI controller is at a
 ///   firmware with no register rule. The function then declares nothing;
+/// - [`DeviceMmioError::NoOhciExpiry`] when an OpenHCI controller has no
+///   register expiry. The function then declares nothing;
 /// - the refusal of [`GuestMemory::declare_unmodelled`] when a region
 ///   overlaps a region of `mem` or another span, or runs past the end of
 ///   the address space;
@@ -226,7 +228,7 @@ fn declare_from(
 /// # Errors
 ///
 /// Returns the refusal of [`declare_device_mmio`] for a controller with no
-/// real address or no interrupt id.
+/// register expiry, no real address or no interrupt id.
 pub(super) fn device_interrupt_routes(firmware: &str) -> Result<Vec<(u64, u64)>, DeviceMmioError> {
     let companions = ohci::controllers_of(SHIPPED, firmware)?;
     Ok(companions

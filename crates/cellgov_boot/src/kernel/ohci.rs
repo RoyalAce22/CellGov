@@ -39,11 +39,16 @@
 //! [`request`] is the line of each controller's register file, which the
 //! run routes to the controller's device interrupt.
 //!
+//! After the registers, each file holds a walk record: the bytes that a
+//! walk of the periodic schedule read. A write that changes a recorded
+//! byte, or a change to the device's DMA windows, forgets the walk.
+//!
 //! [`OHCI_CONTROLLERS`]: cellgov_ps3_abi::hw::ohci::OHCI_CONTROLLERS
 //! [`OHCI_ROOT_HUB_PORTS`]: cellgov_ps3_abi::hw::ohci::OHCI_ROOT_HUB_PORTS
 
 use cellgov_mem::{
-    DmaView, GuestMemory, Line, MemError, RegisterPassBack, RegisterStore, RegisterWord,
+    DmaView, GuestMemory, Line, MemError, RegisterExpiry, RegisterPassBack, RegisterStore,
+    RegisterWord,
 };
 use cellgov_ps3_abi::hw::ohci::{
     FM_INTERVAL_FI, FM_INTERVAL_FI_NOMINAL, FM_INTERVAL_WRITABLE, HCFS_USB_RESET, HCFS_USB_SUSPEND,
@@ -69,6 +74,9 @@ use super::mmio_real::{DeviceMmioError, MmioTables};
 )]
 #[path = "ohci_walk.rs"]
 mod walk;
+
+#[path = "ohci_record.rs"]
+mod record;
 
 #[cfg(test)]
 #[path = "tests/ohci_rule_tests.rs"]
@@ -102,6 +110,27 @@ const STATUS: usize = 11;
 
 /// The number of registers in a controller's register file.
 const REGISTER_COUNT: usize = 12;
+
+/// The most byte ranges that the walk record holds: one range for the
+/// interrupt table, and one for each ED that a walk can reach
+/// ([`walk::ED_WALK_LIMIT`]).
+const RECORD_SLOTS: usize = 1 + walk::ED_WALK_LIMIT;
+
+/// The words of one slot of the walk record.
+const SLOT_WORDS: usize = 3;
+
+/// The index of the first record word of a controller's register file.
+///
+/// Each slot of the record holds one range of real addresses that a walk
+/// read, in [`SLOT_WORDS`] words: bits 63:32 of the start, bits 31:0 of
+/// the start, then the length. A slot of length 0 is empty. The filled
+/// slots come first, in the order of their start, and no two of them
+/// overlap or touch.
+const RECORD: usize = REGISTER_COUNT;
+
+/// The number of words in a controller's register file: the registers,
+/// then the record words.
+const WORDS: usize = REGISTER_COUNT + SLOT_WORDS * RECORD_SLOTS;
 
 /// The offset of each register of the file from the register base, in the
 /// order of the indexes.
@@ -137,37 +166,32 @@ const REGISTERS: [u64; REGISTER_COUNT] = [
 /// controller that faulted in an earlier session is outside this
 /// configuration. The run touches no controller before the kernel does.
 ///
+/// The record words start with no known bit and a value of 0, so each slot
+/// of the walk record is empty.
+///
 /// [OHCI p:124 s:7.4.1] DT has the reset value 0b and should always read 0.
 /// [OHCI p:114 s:7.1.4] HCD clears UE after HC has been reset.
-const INITIAL: [RegisterWord; REGISTER_COUNT] = [
-    RegisterWord::UNKNOWN,
-    RegisterWord::UNKNOWN,
-    RegisterWord::UNKNOWN,
-    RegisterWord::UNKNOWN,
-    RegisterWord {
+const INITIAL: [RegisterWord; WORDS] = {
+    let mut words = [RegisterWord::UNKNOWN; WORDS];
+    words[HCCA] = RegisterWord {
         value: 0,
         known: !HC_HCCA_BASE,
-    },
-    RegisterWord {
+    };
+    words[CONTROL_HEAD] = RegisterWord {
         value: 0,
         known: !HC_HEAD_ED_POINTER,
-    },
-    RegisterWord {
-        value: 0,
-        known: !HC_HEAD_ED_POINTER,
-    },
-    RegisterWord {
+    };
+    words[BULK_HEAD] = words[CONTROL_HEAD];
+    words[RH_A] = RegisterWord {
         value: 0,
         known: RH_A_DT,
-    },
-    RegisterWord::UNKNOWN,
-    RegisterWord::UNKNOWN,
-    RegisterWord::UNKNOWN,
-    RegisterWord {
+    };
+    words[STATUS] = RegisterWord {
         value: 0,
         known: HC_INTERRUPT_UE,
-    },
-];
+    };
+    words
+};
 
 /// The list bits of HcControl: ControlBulkServiceRatio and the four list
 /// enables.
@@ -194,7 +218,7 @@ const CONTROL_KEPT: u32 = HC_CONTROL_IR | HC_CONTROL_RWC;
 const CONTROL_OVERWRITES: u32 = !CONTROL_RESET;
 
 /// An OpenHCI controller whose registers the run declares.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub(super) struct Companion {
     /// The real address of the registers.
     pub(super) base: u64,
@@ -203,6 +227,9 @@ pub(super) struct Companion {
     pub(super) ports: Option<u32>,
     /// The device interrupt id of the controller.
     pub(super) interrupt: u64,
+    /// The expiry of the controller's register file, which reads the DMA
+    /// windows of the controller's own device.
+    pub(super) expiry: RegisterExpiry,
 }
 
 impl Companion {
@@ -230,11 +257,16 @@ const LOWEST_REGISTER: u64 = {
 /// - its port count from [`OHCI_ROOT_HUB_PORTS`];
 /// - its interrupt id, the value v2 of the repository node of interrupt
 ///   0 of its device. The node of bus 1 device 1 holds type 3 and id 0x10
-///   in the console's repository.
+///   in the console's repository;
+/// - its expiry, the entry of [`record::EXPIRIES`] for its row of
+///   [`OHCI_CONTROLLERS`](cellgov_ps3_abi::hw::ohci::OHCI_CONTROLLERS).
 ///
 /// # Errors
 ///
-/// Returns one of these for the first controller that has no such value:
+/// Returns the first of these that holds for the first controller that
+/// has no such value:
+/// - [`DeviceMmioError::NoOhciExpiry`] when no row of
+///   [`OHCI_CONTROLLERS`](cellgov_ps3_abi::hw::ohci::OHCI_CONTROLLERS) is its device at `firmware`;
 /// - [`DeviceMmioError::NoRealAddress`] when its region has no real
 ///   address;
 /// - [`DeviceMmioError::NoInterrupt`] when no repository node gives its
@@ -248,6 +280,13 @@ pub(super) fn controllers_of(
         .iter()
         .filter(|c| c.firmware == firmware)
         .map(|c| {
+            let expiry = record::expiry_of(firmware, c.bus, c.device).ok_or_else(|| {
+                DeviceMmioError::NoOhciExpiry {
+                    firmware: firmware.to_owned(),
+                    bus: c.bus,
+                    device: c.device,
+                }
+            })?;
             let base = tables.real(firmware, c.bus, c.device, c.region)?;
             let ports = OHCI_ROOT_HUB_PORTS
                 .iter()
@@ -264,6 +303,7 @@ pub(super) fn controllers_of(
                 base,
                 ports,
                 interrupt,
+                expiry,
             })
         })
         .collect()
@@ -287,7 +327,9 @@ fn device_interrupt(firmware: &str, bus: u64, device: u64) -> Option<u64> {
 }
 
 /// Declares the registers of each controller of `controllers` as a
-/// register file of `mem`, whose line is [`request`].
+/// register file of `mem`, whose line is [`request`]. The file holds the
+/// walk record words after the registers, and the controller's expiry
+/// forgets the walk ([`Companion::expiry`]).
 ///
 /// The function also declares these at `firmware`:
 /// - the readers of [`OHCI_HALT_READERS`], [`OHCI_ROOT_HUB_READERS`] and
@@ -311,7 +353,13 @@ pub(super) fn declare_ohci(
     firmware: &str,
     controllers: &[Companion],
 ) -> Result<(), MemError> {
-    for &Companion { base, ports, .. } in controllers {
+    for &Companion {
+        base,
+        ports,
+        expiry,
+        ..
+    } in controllers
+    {
         let mut initial = INITIAL;
         if let Some(ports) = ports {
             let word = &mut initial[RH_A];
@@ -320,7 +368,13 @@ pub(super) fn declare_ohci(
         }
         let words: [(u64, RegisterWord); REGISTER_COUNT] =
             std::array::from_fn(|i| (base + REGISTERS[i], initial[i]));
-        mem.declare_registers_with_line(&words, 0, store_register, None, request)?;
+        mem.declare_registers_with_line(
+            &words,
+            WORDS - REGISTER_COUNT,
+            store_register,
+            Some(expiry),
+            request,
+        )?;
         let reads = OHCI_HALT_READERS
             .iter()
             .chain(OHCI_ROOT_HUB_READERS)
@@ -357,16 +411,18 @@ pub(super) fn declare_ohci(
 }
 
 /// The rule of a controller's register file. The rule refuses every store
-/// to a file of another length.
+/// to a file of another length. Before each store, the rule expires a walk
+/// record that no longer holds ([`record::expire_record`]).
 fn store_register(
     words: &mut [RegisterWord],
     index: usize,
     store: RegisterStore,
-    _: DmaView<'_>,
+    dma: DmaView<'_>,
 ) -> bool {
-    let Ok(words) = <&mut [RegisterWord; REGISTER_COUNT]>::try_from(words) else {
+    let Ok(words) = <&mut [RegisterWord; WORDS]>::try_from(words) else {
         return false;
     };
+    record::expire_record(words, dma);
     match index {
         CONTROL => store_control(words, store),
         COMMAND => store_command(words, store),
@@ -387,7 +443,7 @@ fn store_register(
 /// store clears status bits only, so it raises no interrupt.
 ///
 /// [OHCI p:113 s:7.1.4] HCD clears a bit by a write of 1 to it, and HCD cannot set a bit.
-fn store_status(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStore) -> bool {
+fn store_status(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
     if store.own != u32::MAX {
         return false;
     }
@@ -425,7 +481,7 @@ const HOST_BUS_SOURCES: u32 = HC_INTERRUPT_SOURCES & !HC_INTERRUPT_OC;
 /// [OHCI p:115 s:7.1.5] HC requests an interrupt only when a status bit, its enable bit and MIE are all set.
 /// [OHCI p:111 s:7.1.2] IR clear routes interrupts to the host bus interrupt, and IR set routes them to the System Management Interrupt.
 pub(super) fn request(words: &[RegisterWord]) -> Line {
-    let Ok(words) = <&[RegisterWord; REGISTER_COUNT]>::try_from(words) else {
+    let Ok(words) = <&[RegisterWord; WORDS]>::try_from(words) else {
         return Line::Unknown;
     };
     let (status, enable, control) = (words[STATUS], words[ENABLE], words[CONTROL]);
@@ -467,11 +523,7 @@ const fn frame_writable(index: usize) -> u32 {
 /// [OHCI p:89 s:6.2.2] In USBRESET, HC processes no list and sends no SOF.
 /// [OHCI p:121 s:7.3.1] HCD can read and write FI, FSMPS and FIT, and HC can only read them.
 /// [OHCI p:122 s:7.3.4] HCD can read and write PS, and HC can only read it.
-fn store_frame(
-    words: &mut [RegisterWord; REGISTER_COUNT],
-    index: usize,
-    store: RegisterStore,
-) -> bool {
+fn store_frame(words: &mut [RegisterWord; WORDS], index: usize, store: RegisterStore) -> bool {
     if store.own != u32::MAX || !in_usb_reset(words) {
         return false;
     }
@@ -484,7 +536,7 @@ fn store_frame(
 }
 
 /// Whether the functional state of HcControl is a known USBRESET.
-fn in_usb_reset(words: &[RegisterWord; REGISTER_COUNT]) -> bool {
+fn in_usb_reset(words: &[RegisterWord; WORDS]) -> bool {
     let control = words[CONTROL];
     control.known & HC_CONTROL_HCFS == HC_CONTROL_HCFS
         && control.value & HC_CONTROL_HCFS == HCFS_USB_RESET
@@ -511,11 +563,7 @@ const fn root_hub_writable(index: usize) -> u32 {
 ///
 /// [OHCI p:123 s:7.4] HCD can write HcRhDescriptorA and HcRhDescriptorB in any HC USB state.
 /// [OHCI p:124 s:7.4.1] HCD can only read NDP and DT.
-fn store_root_hub(
-    words: &mut [RegisterWord; REGISTER_COUNT],
-    index: usize,
-    store: RegisterStore,
-) -> bool {
+fn store_root_hub(words: &mut [RegisterWord; WORDS], index: usize, store: RegisterStore) -> bool {
     if store.own != u32::MAX || !in_usb_reset(words) {
         return false;
     }
@@ -538,7 +586,7 @@ fn store_root_hub(
 /// [OHCI p:124 s:7.4.1] NDP, NPS and PSM have implementation-specific reset values.
 /// [OHCI p:125 s:7.4.1] OCPM, NOCP and POTPGT have implementation-specific reset values.
 /// [OHCI p:126 s:7.4.2] DR and PPCM have implementation-specific reset values.
-fn reset_root_hub(words: &mut [RegisterWord; REGISTER_COUNT]) {
+fn reset_root_hub(words: &mut [RegisterWord; WORDS]) {
     for index in [RH_A, RH_B] {
         let writable = root_hub_writable(index);
         let word = words[index];
@@ -557,7 +605,7 @@ fn reset_root_hub(words: &mut [RegisterWord; REGISTER_COUNT]) {
 /// stays low while each enabled source has a known 0 in its status bit.
 ///
 /// [OHCI p:115 s:7.1.5] A 1 written to a bit of HcInterruptEnable sets that enable bit, and a 0 leaves it unchanged.
-fn store_enable(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStore) -> bool {
+fn store_enable(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
     if store.own != u32::MAX {
         return false;
     }
@@ -580,7 +628,7 @@ fn store_enable(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStore
 /// interrupt.
 ///
 /// [OHCI p:116 s:7.1.6] A 1 written to a bit of HcInterruptDisable clears that bit of HcInterruptEnable, and a 0 leaves it unchanged. A read returns HcInterruptEnable.
-fn store_disable(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStore) -> bool {
+fn store_disable(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
     if store.own != u32::MAX {
         return false;
     }
@@ -635,7 +683,7 @@ fn store_disable(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStor
 /// [OHCI p:116 s:7.1.6] MIE has the reset value 0, but the text also says that the field is set after a software reset.
 /// [OHCI p:121 s:7.3.1] A set HostControllerReset resets FI to its nominal value.
 /// [OHCI p:122 s:7.3.4] PS is cleared after a hardware reset.
-fn store_command(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStore) -> bool {
+fn store_command(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
     if store.own != u32::MAX || store.value != HC_COMMAND_STATUS_HCR {
         return false;
     }
@@ -704,11 +752,7 @@ fn store_command(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStor
 /// [OHCI p:117 s:7.2.1] HCD finds the alignment of HcHCCA from the low bits that read as 0 after a write of all ones; the minimum is 256 bytes.
 /// [OHCI p:118 s:7.2.3] HC traverses the Control list from HcControlHeadED.
 /// [OHCI p:119 s:7.2.5] HC traverses the Bulk list from HcBulkHeadED.
-fn store_pointer(
-    words: &mut [RegisterWord; REGISTER_COUNT],
-    index: usize,
-    store: RegisterStore,
-) -> bool {
+fn store_pointer(words: &mut [RegisterWord; WORDS], index: usize, store: RegisterStore) -> bool {
     if store.own != u32::MAX || !in_usb_reset(words) {
         return false;
     }
@@ -746,7 +790,7 @@ fn store_pointer(
 /// [OHCI p:111 s:7.1.2] HCD can read and write HCFS, and a write of it changes the functional state.
 /// [OHCI p:89 s:6.2.2] HC can enter USBRESET from any state at any time, and in USBRESET it processes no list and sends no SOF.
 /// [OHCI p:43 s:5.1.2.1] In USBRESET, HC keeps the content of each operational register except the Root Hub registers.
-fn store_control(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStore) -> bool {
+fn store_control(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
     let enables = words[ENABLE];
     let disabled = enables.known & HC_INTERRUPT_SOURCES == HC_INTERRUPT_SOURCES
         && enables.value & HC_INTERRUPT_SOURCES == 0;

@@ -12,24 +12,24 @@ fn own(value: u32) -> RegisterStore {
 }
 
 fn apply(
-    words: [RegisterWord; REGISTER_COUNT],
+    words: [RegisterWord; WORDS],
     index: usize,
     store: RegisterStore,
-) -> Option<[RegisterWord; REGISTER_COUNT]> {
+) -> Option<[RegisterWord; WORDS]> {
     let mem = GuestMemory::new(0x1000);
     let mut words = words;
     store_register(&mut words, index, store, mem.dma_view()).then_some(words)
 }
 
 /// The declared words with HcControl set to `control`.
-fn with_control(control: RegisterWord) -> [RegisterWord; REGISTER_COUNT] {
+fn with_control(control: RegisterWord) -> [RegisterWord; WORDS] {
     let mut words = INITIAL;
     words[CONTROL] = control;
     words
 }
 
 /// The words with a known USBRESET functional state.
-fn in_reset() -> [RegisterWord; REGISTER_COUNT] {
+fn in_reset() -> [RegisterWord; WORDS] {
     with_control(RegisterWord {
         value: HCFS_USB_RESET,
         known: HC_CONTROL_HCFS,
