@@ -6,6 +6,7 @@ use cellgov_ps3_abi::lv1::device_bus::{mmio_region, MMIO_REAL_BASE};
 fn census_access(pc: Option<u64>) -> DeviceMmioAccess {
     let region = *mmio_region("4.93", 1, 1, 0x381_0000).expect("the 4.93 region");
     DeviceMmioAccess {
+        cause: DeviceMmioCause::Unmodelled,
         thread: 1,
         pc,
         region,
@@ -36,3 +37,6 @@ fn a_device_mmio_stop_with_no_pc_leaves_the_pc_out() {
          which CellGov does not model"
     );
 }
+
+#[path = "repository_census_refused_stop_tests.rs"]
+mod refused;

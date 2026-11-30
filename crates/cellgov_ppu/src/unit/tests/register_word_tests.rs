@@ -2,7 +2,7 @@
 //! the bits the reader keeps are known. It takes a whole-word store that
 //! its device accepts. The batch ends after either access.
 
-use crate::fault_codes::FAULT_UNMODELLED_STORAGE;
+use crate::fault_codes::{FAULT_REFUSED_REGISTER, FAULT_UNMODELLED_STORAGE};
 use crate::instruction::{FusedPair, PpuInstruction};
 use crate::mmu::{Access, Translation};
 use crate::supervisor::{SlbEntry, SupervisorState};
@@ -135,8 +135,8 @@ fn writes(effects: &[Effect]) -> Vec<(u64, Vec<u8>)> {
         .collect()
 }
 
-const STOP_AT_WORD: (Option<FaultKind>, Option<u64>, Option<u64>) = (
-    Some(FaultKind::Guest(FAULT_UNMODELLED_STORAGE)),
+const REFUSED_AT_WORD: (Option<FaultKind>, Option<u64>, Option<u64>) = (
+    Some(FaultKind::Guest(FAULT_REFUSED_REGISTER)),
     Some(PAGE_EA + OFFSET),
     Some(SPAN + OFFSET),
 );
@@ -197,7 +197,7 @@ fn the_readers_load_stops_while_a_bit_it_keeps_is_unknown() {
     };
     let mem = memory(&[LWZ], word);
     let (r, unit, _) = run(&mem, 1, 0x5A);
-    assert_eq!(stop(&r), STOP_AT_WORD);
+    assert_eq!(stop(&r), REFUSED_AT_WORD);
     assert_eq!(unit.state().gpr.as_array()[4], 0x5A);
 }
 
@@ -215,7 +215,7 @@ fn an_accepted_store_publishes_one_word_write_and_ends_the_batch() {
 fn a_store_that_the_device_refuses_stops_at_the_word() {
     let mem = memory(&[STW], RegisterWord::UNKNOWN);
     let (r, _, effects) = run(&mem, 1, 0x5B);
-    assert_eq!(stop(&r), STOP_AT_WORD);
+    assert_eq!(stop(&r), REFUSED_AT_WORD);
     assert_eq!(writes(&effects), []);
 }
 
@@ -223,12 +223,15 @@ fn a_store_that_the_device_refuses_stops_at_the_word() {
 fn a_partial_store_stops_at_the_word() {
     let mem = memory(&[STB], RegisterWord::UNKNOWN);
     let (r, _, effects) = run(&mem, 1, 0x5A);
-    assert_eq!(stop(&r), STOP_AT_WORD);
+    assert_eq!(stop(&r), REFUSED_AT_WORD);
     assert_eq!(writes(&effects), []);
 }
 
 #[path = "register_store_batch_tests.rs"]
 mod store_batch_tests;
+
+#[path = "refused_register_tests.rs"]
+mod refused_register_tests;
 
 /// [CBE-Handbook p:90 s:4.2.6.8] A store's table lookup sets C from 0 to 1 unless the access takes a storage exception.
 #[test]

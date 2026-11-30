@@ -301,8 +301,12 @@ impl PpuExecutionUnit {
     ///     end of the batch ahead of the store;
     ///   - a load or a store that a register word of `mem` answers: the
     ///     view of that word ([`Self::register_view`]);
-    ///   - any other access: the unmodelled stop at that address. The
-    ///     machine has the storage, so the PPE performs the access.
+    ///   - any other access that is no fused pair and reaches a register
+    ///     word of `mem`: the stop of an access that the word's model
+    ///     refuses ([`PpuFault::RefusedRegister`]);
+    ///   - any other access: the unmodelled stop at that address.
+    ///
+    ///   The machine has the storage, so the PPE performs the access.
     /// - A caching-inhibited load with MSR\[ME\] = 1: the machine check.
     /// - Any other access to a real address no storage holds: the
     ///   checkstop.
@@ -352,9 +356,13 @@ impl PpuExecutionUnit {
             if let Some(view) = self.register_view(insn, mem, views, &t, (ra, access), pc) {
                 return Unbacked::Answered(view);
             }
-            return Unbacked::Step(MissStep::Stop(FaultExit::Verdict(
-                PpuFault::UnmodelledStorage { ea, ra },
-            )));
+            // A fused pair gets no view and runs again as two instructions.
+            let refused = !insn.is_super_pair() && mem.register_word(ra & !3).is_some();
+            return Unbacked::Step(MissStep::Stop(FaultExit::Verdict(if refused {
+                PpuFault::RefusedRegister { ea, ra }
+            } else {
+                PpuFault::UnmodelledStorage { ea, ra }
+            })));
         }
         let inhibited = held.is_some_and(|t| t.inhibited);
         let checks = self

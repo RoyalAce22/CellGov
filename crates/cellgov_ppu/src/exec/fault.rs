@@ -10,8 +10,8 @@ use crate::fault_codes::{
     kind_index, PpuFaultClass, FAULT_ALIGNMENT, FAULT_CHECKSTOP, FAULT_DATA_SEGMENT,
     FAULT_DATA_STORAGE, FAULT_DEBUG_BREAK, FAULT_DEVICE_OWNED_STORAGE, FAULT_FP_UNAVAILABLE,
     FAULT_INSTRUCTION_SEGMENT, FAULT_INSTRUCTION_STORAGE, FAULT_INTERNAL, FAULT_MACHINE_CHECK,
-    FAULT_PROGRAM, FAULT_SYSTEM_CALL, FAULT_UNIMPLEMENTED_INSN, FAULT_UNMODELLED,
-    FAULT_UNMODELLED_STORAGE, FAULT_VXU_UNAVAILABLE,
+    FAULT_PROGRAM, FAULT_REFUSED_REGISTER, FAULT_SYSTEM_CALL, FAULT_UNIMPLEMENTED_INSN,
+    FAULT_UNMODELLED, FAULT_UNMODELLED_STORAGE, FAULT_VXU_UNAVAILABLE,
 };
 use crate::instruction::PpuInstructionKind;
 
@@ -69,6 +69,24 @@ pub enum PpuFault {
     #[error("PPU access to a byte a device owns: EA 0x{ea:016x}, real 0x{ra:x}")]
     DeviceOwnedStorage {
         /// The effective address of the first owned byte of the access.
+        ea: u64,
+        /// The real address of that byte.
+        ra: u64,
+    },
+    /// An access reaches a register word that the memory declares
+    /// ([`cellgov_mem::GuestMemory::register_word`]), and the word's
+    /// model refuses it. The model refuses each of these accesses:
+    /// - a load whose instruction is not a reader of the word, or that
+    ///   keeps a bit the model does not know;
+    /// - a store that is not one whole aligned word, that is a
+    ///   conditional store, or that the memory does not accept for the
+    ///   word ([`cellgov_mem::GuestMemory::register_store_accepted`]).
+    ///
+    /// The PPE performs the access, so it takes no interrupt.
+    #[error("PPU access that a register word's model refuses: EA 0x{ea:016x}, real 0x{ra:x}")]
+    RefusedRegister {
+        /// The effective address of the first byte of the access in the
+        /// word.
         ea: u64,
         /// The real address of that byte.
         ra: u64,
@@ -423,11 +441,17 @@ impl PpuFault {
     /// Fills the fault fields of `diag` for this fault at `pc`: the EA
     /// of the fault, the refused access and the interrupt registers.
     ///
-    /// An access to unmodelled storage or to a byte that a device owns
-    /// fills only the EA and the real address. Every other CellGov stop
-    /// fills none.
+    /// These stops fill only the EA and the real address:
+    /// - an access to unmodelled storage;
+    /// - an access to a byte that a device owns;
+    /// - an access that a register word's model refuses.
+    ///
+    /// Every other CellGov stop fills none.
     pub fn annotate(&self, pc: u64, diag: &mut LocalDiagnostics) {
-        if let Self::UnmodelledStorage { ea, ra } | Self::DeviceOwnedStorage { ea, ra } = *self {
+        if let Self::UnmodelledStorage { ea, ra }
+        | Self::DeviceOwnedStorage { ea, ra }
+        | Self::RefusedRegister { ea, ra } = *self
+        {
             diag.faulting_ea = Some(ea);
             diag.faulting_ra = Some(ra);
             return;
@@ -461,7 +485,8 @@ impl PpuFault {
             Self::Checkstop => PpuFaultClass::Checkstop,
             Self::Unmodelled(_)
             | Self::UnmodelledStorage { .. }
-            | Self::DeviceOwnedStorage { .. } => PpuFaultClass::Unmodelled,
+            | Self::DeviceOwnedStorage { .. }
+            | Self::RefusedRegister { .. } => PpuFaultClass::Unmodelled,
         }
     }
 
@@ -478,6 +503,7 @@ impl PpuFault {
             Self::Unmodelled(_) => FAULT_UNMODELLED,
             Self::UnmodelledStorage { .. } => FAULT_UNMODELLED_STORAGE,
             Self::DeviceOwnedStorage { .. } => FAULT_DEVICE_OWNED_STORAGE,
+            Self::RefusedRegister { .. } => FAULT_REFUSED_REGISTER,
         }
     }
 }

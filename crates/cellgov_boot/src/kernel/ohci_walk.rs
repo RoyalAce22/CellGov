@@ -122,11 +122,11 @@ pub(super) fn walk_periodic(
 /// - Read big-endian, 0x00004000 is the sKip bit. Read little-endian, it is
 ///   a MaximumPacketSize of 0x40 with sKip clear.
 ///
-/// The byte order is a mode of the controller, and not a fixed property.
-/// Linux runs these controllers with little-endian descriptors:
-/// `arch/powerpc/platforms/ps3/Kconfig`, `config PPC_PS3`, selects
-/// `USB_OHCI_LITTLE_ENDIAN` and not `USB_OHCI_BIG_ENDIAN_DESC`. No source
-/// tells what sets the mode for the kernel's partition.
+/// The byte order is a mode of the controller. Linux runs these controllers
+/// with little-endian descriptors: `config PPC_PS3` in
+/// `arch/powerpc/platforms/ps3/Kconfig` selects `USB_OHCI_LITTLE_ENDIAN`
+/// and leaves `USB_OHCI_BIG_ENDIAN_DESC` unselected. No source gives the
+/// setting of the mode for the kernel's partition.
 ///
 /// [OHCI p:16 s:4.2.1] Dword 0 of an ED holds MPS in bits 26:16 and K in bit 14.
 ///

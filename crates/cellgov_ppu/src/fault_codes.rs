@@ -38,8 +38,11 @@ pub const FAULT_MACHINE_CHECK: u32 = 0x0115_0000;
 /// CellGov stop: the processor entered the checkstop state.
 pub const FAULT_CHECKSTOP: u32 = 0x0116_0000;
 /// CellGov stop: a state the PPE runs that CellGov does not model. The
-/// detail half is 0, 1 for [`FAULT_UNMODELLED_STORAGE`], or 2 for
-/// [`FAULT_DEVICE_OWNED_STORAGE`].
+/// detail half is one of these:
+/// - 0 for any other state;
+/// - 1 for [`FAULT_UNMODELLED_STORAGE`];
+/// - 2 for [`FAULT_DEVICE_OWNED_STORAGE`];
+/// - 3 for [`FAULT_REFUSED_REGISTER`].
 pub const FAULT_UNMODELLED: u32 = 0x0117_0000;
 /// CellGov stop: an access reaches storage that the machine has and
 /// CellGov does not model. The step's diagnostics hold the access's
@@ -49,6 +52,10 @@ pub const FAULT_UNMODELLED_STORAGE: u32 = FAULT_UNMODELLED | 1;
 /// owns, so its value is not known. The step's diagnostics hold the
 /// access's effective and real addresses.
 pub const FAULT_DEVICE_OWNED_STORAGE: u32 = FAULT_UNMODELLED | 2;
+/// CellGov stop: an access reaches a register word that the memory
+/// declares, and the word's model refuses the access. The step's
+/// diagnostics hold the access's effective and real addresses.
+pub const FAULT_REFUSED_REGISTER: u32 = FAULT_UNMODELLED | 3;
 
 /// The class half of a fault code.
 const CLASS_MASK: u32 = 0xFFFF_0000;

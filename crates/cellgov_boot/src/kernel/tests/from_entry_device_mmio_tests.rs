@@ -9,7 +9,7 @@ use super::page_table::{
     hypercall, li, lis, mr, ori, oris, vas_id, DATA_PAGE, ESID_EA, PP_READ_WRITE, SLOT, VSID,
 };
 use super::*;
-use crate::kernel::DeviceMmioAccess;
+use crate::kernel::{DeviceMmioAccess, DeviceMmioCause};
 
 /// The bus address of the region in slot 2 of device 1 of bus 1.
 const REGION: u32 = 0x381_0000;
@@ -84,6 +84,7 @@ fn run_and_expect(access: u32) -> (KernelRunStop, KernelRunStop) {
     let region = *mmio_region("4.93", 1, 1, u64::from(REGION)).expect("the 4.93 region");
     let bus_address = region.address + u64::from(OFFSET);
     let expected = KernelRunStop::DeviceMmio(DeviceMmioAccess {
+        cause: DeviceMmioCause::Unmodelled,
         thread: 0,
         pc: Some(ENTRY + 4 * at as u64),
         region,

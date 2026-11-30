@@ -20,7 +20,7 @@
 use cellgov_effects::FaultKind;
 use cellgov_exec::ExecutionStepResult;
 use cellgov_mem::GuestMemory;
-use cellgov_ppu::FAULT_UNMODELLED_STORAGE;
+use cellgov_ppu::{FAULT_REFUSED_REGISTER, FAULT_UNMODELLED_STORAGE};
 use cellgov_ps3_abi::hw::device_register::DeviceRegisterRead;
 use cellgov_ps3_abi::lv1::device_bus::MmioRegion;
 
@@ -119,9 +119,25 @@ mod ehci_load_expiry_tests;
 #[path = "tests/ehci_byte_record_tests.rs"]
 mod ehci_byte_record_tests;
 
+/// Why CellGov stops at an access to the MMIO of a device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeviceMmioCause {
+    /// CellGov models no word that holds the stop byte, which is the first
+    /// byte of the access that no register word answers. A register word
+    /// can answer an earlier byte, and a register word can hold a later
+    /// byte.
+    Unmodelled,
+    /// A register word that CellGov models holds the stop byte, and the
+    /// word's model refuses the access
+    /// ([`cellgov_ppu::FAULT_REFUSED_REGISTER`]).
+    Refused,
+}
+
 /// An access of a hardware thread to the MMIO of a device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DeviceMmioAccess {
+    /// Why CellGov stops at the access.
+    pub cause: DeviceMmioCause,
     /// The PPE hardware thread that made the access.
     pub thread: u8,
     /// The address of the instruction that made the access, when the
@@ -265,7 +281,8 @@ fn region_at<'a>(
 /// in `result` gives, or `None` for any other fault.
 ///
 /// The fault counts when all of these hold:
-/// - it is the PPU's stop at unmodelled storage;
+/// - it is the PPU's stop at unmodelled storage, or at an access that a
+///   register word's model refuses;
 /// - the step's diagnostics hold the access's effective and real
 ///   addresses;
 /// - an MMIO region of a device at `firmware` holds the real address.
@@ -275,13 +292,16 @@ pub(super) fn device_access(
     fault: FaultKind,
     result: &ExecutionStepResult,
 ) -> Option<DeviceMmioAccess> {
-    if fault != FaultKind::Guest(FAULT_UNMODELLED_STORAGE) {
-        return None;
-    }
+    let cause = match fault {
+        FaultKind::Guest(FAULT_UNMODELLED_STORAGE) => DeviceMmioCause::Unmodelled,
+        FaultKind::Guest(FAULT_REFUSED_REGISTER) => DeviceMmioCause::Refused,
+        _ => return None,
+    };
     let diag = &result.local_diagnostics;
     let (ea, real) = (diag.faulting_ea?, diag.faulting_ra?);
     let (region, bus_address) = region_at(SHIPPED, firmware, real)?;
     Some(DeviceMmioAccess {
+        cause,
         thread,
         pc: diag.pc,
         region: *region,

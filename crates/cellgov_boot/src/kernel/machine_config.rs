@@ -8,9 +8,7 @@
 /// The state that the run declares for each port of a USB root hub.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct PortState {
-    /// Whether a device is attached to the port.
     pub(super) device_attached: bool,
-    /// Whether the port has an over-current condition.
     pub(super) over_current: bool,
 }
 

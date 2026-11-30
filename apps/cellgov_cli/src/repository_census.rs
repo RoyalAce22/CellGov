@@ -11,8 +11,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use cellgov_boot::kernel::{
-    run_kernel_from_entry, DeviceMmioAccess, KernelPosition, KernelRun, KernelRunError,
-    KernelRunStop,
+    run_kernel_from_entry, DeviceMmioAccess, DeviceMmioCause, KernelPosition, KernelRun,
+    KernelRunError, KernelRunStop,
 };
 use cellgov_lv1::HypercallRefusal;
 use cellgov_lv1_archive::{self as lv1_archive, RepositoryReadRow, REPOSITORY_READ};
@@ -109,18 +109,21 @@ pub(crate) fn run(
     Ok(())
 }
 
-/// One clause that names the device, the region, the addresses and the
-/// instruction of an access to a device's MMIO.
+/// One clause that names the device, the region, the addresses, the
+/// instruction and the cause of the stop at an access to a device's MMIO.
 fn device_mmio_text(access: &DeviceMmioAccess) -> String {
     let region = &access.region;
     let at = match access.pc {
         Some(pc) => format!(" at pc 0x{pc:016x}"),
         None => String::new(),
     };
+    let cause = match access.cause {
+        DeviceMmioCause::Unmodelled => "which CellGov does not model",
+        DeviceMmioCause::Refused => "which the model of a register word refuses",
+    };
     format!(
         "an access to the MMIO of bus {} device {} region 0x{:x} (slot {}) at bus address \
-         0x{:x}, real address 0x{:x} and EA 0x{:016x} by hardware thread {}{at}, which CellGov \
-         does not model",
+         0x{:x}, real address 0x{:x} and EA 0x{:016x} by hardware thread {}{at}, {cause}",
         region.bus,
         region.device,
         region.address,

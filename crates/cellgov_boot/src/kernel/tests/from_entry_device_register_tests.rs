@@ -4,7 +4,7 @@ use cellgov_ps3_abi::lv1::device_bus::{mmio_region, MMIO_REAL_BASE};
 use super::device_mmio::program;
 use super::page_table::{DATA_PAGE, ESID_EA};
 use super::*;
-use crate::kernel::DeviceMmioAccess;
+use crate::kernel::{DeviceMmioAccess, DeviceMmioCause};
 
 /// The stop of the run of [`program`] with `access` at USBCMD of device
 /// 1's controller, and the access the run should stop at.
@@ -18,6 +18,7 @@ fn run_at_usbcmd(access: u32) -> (KernelRunStop, KernelRunStop) {
     let region = *mmio_region("4.93", bus, device, controller.region).expect("the 4.93 region");
     let bus_address = controller.region + controller.operational + USBCMD;
     let expected = KernelRunStop::DeviceMmio(DeviceMmioAccess {
+        cause: DeviceMmioCause::Refused,
         thread: 0,
         pc: Some(ENTRY + 4 * at as u64),
         region,
@@ -36,3 +37,6 @@ fn a_store_of_a_constant_0_to_usbcmd_stops_at_the_word() {
     let (stop, expected) = run_at_usbcmd(36 << 26);
     assert_eq!(stop, expected);
 }
+
+#[path = "from_entry_device_refusal_tests.rs"]
+mod refusal;
