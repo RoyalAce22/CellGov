@@ -3,7 +3,7 @@
 
 use cellgov_mem::{GuestMemory, RegisterStore, RegisterWord};
 use cellgov_ps3_abi::hw::ohci::{
-    HC_INTERRUPT_OC, HC_INTERRUPT_RHSC, HC_INTERRUPT_SO, HC_INTERRUPT_WDH, OHCI_CONTROLLERS,
+    HC_INTERRUPT_RHSC, HC_INTERRUPT_SO, HC_INTERRUPT_WDH, OHCI_CONTROLLERS,
 };
 use cellgov_ps3_abi::lv1::device_bus::MMIO_REAL_BASE;
 
@@ -128,7 +128,7 @@ fn each_source_with_a_known_zero_status_or_enable_requests_nothing() {
 
 #[test]
 fn a_set_status_bit_with_its_enable_and_the_master_enable_requests_an_interrupt() {
-    for bit in [HC_INTERRUPT_SO, HC_INTERRUPT_RHSC, HC_INTERRUPT_OC] {
+    for bit in [HC_INTERRUPT_SO, HC_INTERRUPT_RHSC] {
         let status = RegisterWord {
             value: bit,
             known: bit,
@@ -137,7 +137,12 @@ fn a_set_status_bit_with_its_enable_and_the_master_enable_requests_an_interrupt(
             value: HC_INTERRUPT_MIE | bit,
             known: HC_INTERRUPT_MIE | bit,
         };
-        assert_eq!(request(&with(status, enable)), Line::High, "{bit:x}");
+        let mut words = with(status, enable);
+        words[CONTROL] = RegisterWord {
+            value: 0,
+            known: HC_CONTROL_IR,
+        };
+        assert_eq!(request(&words), Line::High, "{bit:x}");
     }
 }
 
@@ -148,7 +153,12 @@ fn an_unknown_master_enable_over_a_pending_source_is_unknown() {
         value: HC_INTERRUPT_WDH,
         known: HC_INTERRUPT_WDH,
     };
-    assert_eq!(request(&with(status, enable)), Line::Unknown);
+    let mut words = with(status, enable);
+    words[CONTROL] = RegisterWord {
+        value: 0,
+        known: HC_CONTROL_IR,
+    };
+    assert_eq!(request(&words), Line::Unknown);
 }
 
 #[test]

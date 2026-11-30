@@ -57,6 +57,10 @@ mod ohci;
 mod ohci_line_tests;
 
 #[cfg(test)]
+#[path = "tests/ohci_enable_rule_tests.rs"]
+mod ohci_enable_rule_tests;
+
+#[cfg(test)]
 #[path = "tests/ohci_declare_tests.rs"]
 mod ohci_declare_tests;
 

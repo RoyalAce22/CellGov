@@ -26,7 +26,7 @@ impl DeviceLines {
         self.interrupts.insert(base, interrupt);
     }
 
-    /// Whether no line is routed.
+    /// Whether the run routes no line.
     pub fn is_empty(&self) -> bool {
         self.interrupts.is_empty()
     }
@@ -47,7 +47,7 @@ impl DeviceLines {
     /// The request line of the device interrupt `interrupt` in `storage`,
     /// or `None` when no routed register file of `storage` gives it.
     ///
-    /// Two or more lines routed to one interrupt id share it. The result
+    /// When two or more lines route to one interrupt id, they share it. The result
     /// is then these:
     /// - [`Line::High`] when one line is high;
     /// - [`Line::Unknown`] when no line is high and one line is unknown;

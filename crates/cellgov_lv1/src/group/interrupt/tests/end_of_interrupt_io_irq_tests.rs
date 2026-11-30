@@ -105,7 +105,6 @@ fn an_unknown_line_is_a_refusal() {
     );
 }
 
-/// The hypervisor gives hypercall 30 the lines that the run routed.
 #[test]
 fn the_hypervisor_s_end_of_interrupt_reads_its_routed_line() {
     let storage = device_storage(RegisterWord { value: 1, known: 1 });
@@ -136,8 +135,6 @@ fn the_hypervisor_s_end_of_interrupt_reads_its_routed_line() {
     assert_eq!(hv.irq_state_bitmaps().shadow(thread_1())[0], PLUG_BIT);
 }
 
-/// The node is the one of the outlet on the plug, so the binding of
-/// another outlet to a device whose line is high gives no event.
 #[test]
 fn an_outlet_that_no_call_bound_stays_a_refusal_beside_a_bound_outlet() {
     let storage = device_storage(RegisterWord { value: 1, known: 1 });

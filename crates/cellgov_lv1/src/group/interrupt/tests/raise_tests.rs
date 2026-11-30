@@ -189,8 +189,6 @@ fn a_raise_on_a_running_thread_other_than_the_caller_writes_its_status_and_signa
     assert_eq!(answer, expected);
 }
 
-/// The origin of a request names its thread, its unit and its tick; a
-/// request that names no thread is an unnamed caller.
 #[test]
 fn the_origin_of_a_request_carries_its_thread_unit_and_tick() {
     let mut r = request(1);
@@ -208,8 +206,6 @@ fn the_origin_of_a_request_carries_its_thread_unit_and_tick() {
     assert_eq!(RaiseOrigin::from(&r).caller, Caller::Unnamed);
 }
 
-/// The memory write of a raise carries the unit and the tick of its
-/// origin.
 #[test]
 fn a_raise_writes_its_status_doubleword_with_the_origin_s_unit_and_tick() {
     let bitmaps = registered(0);

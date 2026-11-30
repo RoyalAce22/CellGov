@@ -137,8 +137,8 @@ impl StagingMemory {
 
     /// Check every pending write against `target` via
     /// [`GuestMemory::settle_batch`], and return the register words that
-    /// the drain installs, or the first refusal. Mutates neither the
-    /// staging buffer nor `target`.
+    /// the drain installs, or the first refusal. The check changes neither
+    /// the staging buffer nor `target`.
     ///
     /// The check refuses the batch at its second register store with
     /// [`MemError::SecondRegisterStore`].

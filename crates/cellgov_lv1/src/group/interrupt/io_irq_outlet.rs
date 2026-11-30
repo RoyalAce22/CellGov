@@ -95,7 +95,6 @@ impl IoIrqBindingState {
         &self.outlets
     }
 
-    /// Keeps `binding`.
     pub(crate) fn bind(&mut self, binding: IoIrqBinding) {
         let earlier = self.outlets.insert(binding.interrupt, binding.outlet);
         debug_assert!(earlier.is_none(), "a second binding for {binding:?}");
@@ -122,18 +121,21 @@ impl IoIrqBindingState {
 ///
 /// The call is a refusal when `bindings` already binds an outlet to r3.
 /// lv1 loads its io irq table from one global word, so every partition
-/// shares it [OFW-4.93 lv1 a:0x2C06AC-0x2C06B8]. Whether the bind fails
-/// also depends on the word at +8 of the bound outlet and on a second word
-/// of that table [OFW-4.93 lv1 a:0x2C03F8-0x2C0424]
-/// [OFW-4.93 lv1 a:0x2C0428-0x2C0438], and CellGov holds neither word.
-/// When lv1's bind fails, the handler returns
+/// shares it [OFW-4.93 lv1 a:0x2C06AC-0x2C06B8].
+///
+/// Whether the bind fails also depends on two more words:
+/// - the word at +8 of the bound outlet
+///   [OFW-4.93 lv1 a:0x2C03F8-0x2C0424];
+/// - a second word of that table [OFW-4.93 lv1 a:0x2C0428-0x2C0438].
+///
+/// CellGov holds neither word. When lv1's bind fails, the handler returns
 /// [`cellgov_ps3_abi::lv1::io_irq_outlet::IO_IRQ_OUTLET_BUSY_R3`]
 /// [OFW-4.93 lv1 a:0x2C0770-0x2C0778] [OFW-4.93 lv1 a:0x2C0940-0x2C0950].
 /// That path does not destroy the outlet that the handler constructed
-/// before the bind, and the constructor took the outlet's id from the
+/// before the bind. The constructor took the outlet's id from the
 /// partition's free-id bitmap [OFW-4.93 lv1 a:0x2CA3DC-0x2CA3EC]. So a
-/// failed call keeps an object id that no object of the hypervisor holds,
-/// and that id changes the ids of later objects.
+/// failed call keeps an object id that no object of the hypervisor holds.
+/// That id changes the ids of later objects.
 pub(crate) fn construct_and_bind(
     request: &HypercallRequest,
     firmware: Option<&str>,

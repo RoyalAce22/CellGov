@@ -109,10 +109,8 @@ fn pending(rt: &Runtime, outlet: u64) -> bool {
         .is_pending(outlet)
 }
 
-/// The line is high from the start, so the sample after thread 1's
-/// `pause` raises outlet 30. Thread 1's mask holds plug 9, so lv1 wakes
-/// it [OFW-4.93 lv1 a:0x2C6680-0x2C66DC], and it runs into its interrupt.
-/// The event's status write lands in thread 1's bitmap.
+/// Thread 1's mask holds plug 9, so lv1 wakes it
+/// [OFW-4.93 lv1 a:0x2C6680-0x2C66DC].
 #[test]
 fn a_high_line_raises_its_bound_outlet_and_wakes_the_paused_plug_thread() {
     let mut rt = runtime_with(&[(DEVICE, HIGH)]);
@@ -139,9 +137,6 @@ fn a_high_line_raises_its_bound_outlet_and_wakes_the_paused_plug_thread() {
     assert_eq!(rt.hypervisor().refusal(), None);
 }
 
-/// An unknown line on a bound outlet whose pending byte is clear is a
-/// refusal. The next step stops the run with it, and the outlet stays as
-/// it was.
 #[test]
 fn an_unknown_line_on_a_bound_outlet_stops_the_run_with_the_device_refusal() {
     let mut rt = runtime_with(&[(DEVICE, RegisterWord::UNKNOWN)]);
@@ -160,8 +155,6 @@ fn an_unknown_line_on_a_bound_outlet_stops_the_run_with_the_device_refusal() {
     assert!(!pending(&rt, OUTLET));
 }
 
-/// With no outlet bound, a high line and an unknown line reach no thread
-/// and are not a refusal.
 #[test]
 fn a_line_with_no_bound_outlet_raises_nothing_and_is_not_refused() {
     let words = [HIGH, RegisterWord::UNKNOWN];
@@ -176,10 +169,6 @@ fn a_line_with_no_bound_outlet_raises_nothing_and_is_not_refused() {
     }
 }
 
-/// A line that the run does not route reaches no interrupt, even when an
-/// outlet is bound to the interrupt id. A second file's low line is routed
-/// to that id, so the sample is not empty and only the route picks the
-/// lines it takes.
 #[test]
 fn a_line_with_no_route_is_not_sampled() {
     let mut rt = runtime_with(&[(DEVICE, RegisterWord::UNKNOWN), (DEVICE + 4, LOW)]);
@@ -191,9 +180,6 @@ fn a_line_with_no_route_is_not_sampled() {
     assert!(!pending(&rt, OUTLET));
 }
 
-/// The sample takes the lines in the order of the file's lowest address,
-/// and a refusal ends it. So the lower file's unknown line stops the run
-/// before the higher file's high line raises its outlet.
 #[test]
 fn a_refused_line_ends_the_sample_before_a_line_at_a_higher_address() {
     let mut rt = runtime_with(&[(DEVICE + 4, HIGH), (DEVICE, RegisterWord::UNKNOWN)]);
@@ -206,9 +192,8 @@ fn a_refused_line_ends_the_sample_before_a_line_at_a_higher_address() {
     assert!(!pending(&rt, OTHER_OUTLET));
 }
 
-/// A low line raises nothing on a bound outlet: lv1's poll gives the
-/// outlet its event only while the device still requests
-/// [OFW-4.93 lv1 a:0x2C0CBC-0x2C0CF4].
+/// The poll gives the outlet its event only while the device still
+/// requests [OFW-4.93 lv1 a:0x2C0CBC-0x2C0CF4].
 #[test]
 fn a_low_line_raises_nothing_on_its_bound_outlet() {
     let mut rt = runtime_with(&[(DEVICE, LOW)]);

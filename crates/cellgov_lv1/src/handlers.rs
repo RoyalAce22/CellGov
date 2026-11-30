@@ -37,7 +37,7 @@ pub fn answers(number: u64) -> bool {
 /// 2. the handler that a group registers for the number;
 /// 3. the null backend.
 ///
-/// No device register file line is routed to an interrupt id.
+/// This function routes no device register file line to an interrupt id.
 pub fn answer(
     request: &HypercallRequest,
     caller: CallerTranslation,

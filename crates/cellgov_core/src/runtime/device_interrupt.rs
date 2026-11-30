@@ -1,7 +1,7 @@
 //! The delivery of a device's interrupt request line to lv1.
 //!
-//! A device register file can give the state of the device's line from
-//! its words ([`cellgov_mem::Line`]). The run routes a file's line to a
+//! A device register file gives the state of the device's line from its
+//! words ([`cellgov_mem::Line`]). The run routes a file's line to a
 //! device interrupt id ([`Runtime::route_register_line`]). After the
 //! staging drain of each committed batch, the runtime samples the line
 //! of each routed file and gives it to the hypervisor's device entry:
@@ -12,8 +12,8 @@
 //! - it samples after the batch's system call, so a bind or an end of
 //!   interrupt in the batch counts;
 //! - a batch that did not apply has no drain, and so no sample;
-//! - nothing lands after a run-stopping refusal. A refusal of the device
-//!   entry ends the sample, and the next step stops the run with it.
+//! - a refusal of the device entry ends the sample, and the next step
+//!   stops the run with it.
 //!
 //! The commit's fast path samples nothing. Its batch has no effect and no
 //! system call, so it changes no line, no binding and no pending byte,

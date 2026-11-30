@@ -488,7 +488,7 @@ fn record_walk(words: &mut [RegisterWord; WORDS], memory: ControllerMemory<'_>) 
 ///
 /// The check of a batch runs [`expire_walk`] for each write before the
 /// store, so the record that the rule reads already holds. This check
-/// covers the writes of the batch before the store again, in the view.
+/// also covers the earlier writes of the batch, in the view.
 fn expire_record(words: &mut [RegisterWord; WORDS], memory: ControllerMemory<'_>) {
     if recorded(words).any(|range| memory.dma.written_earlier(range)) {
         forget_walk(words);

@@ -176,8 +176,22 @@ fn a_usbreset_store_while_the_reset_bit_is_unknown_or_set_is_refused() {
 }
 
 #[test]
-fn a_store_to_hcinterruptenable_is_refused() {
-    assert_eq!(apply(disabled(), ENABLE, own(0)), None);
+fn a_store_to_hcinterruptenable_that_passes_bits_back_is_refused() {
+    // (stored word, own bits)
+    let cases: &[(u32, u32)] = &[(0x8000_0053, 0), (0x8000_0053, !0x40), (0, !0x8000_0000)];
+    assert_eq!(cases.len(), 3);
+    for &(value, own_bits) in cases {
+        let passed = RegisterStore {
+            value,
+            own: own_bits,
+        };
+        assert_eq!(
+            apply(disabled(), ENABLE, passed),
+            None,
+            "{value:x} {own_bits:x}"
+        );
+    }
+    assert!(apply(disabled(), ENABLE, own(0x8000_0053)).is_some());
 }
 
 #[test]

@@ -23,6 +23,8 @@
 //! these stores, and a refused store stops the run:
 //! - a store to HcInterruptStatus that the code sets itself. It makes each
 //!   status bit that it writes as 1 a known 0;
+//! - a store to HcInterruptEnable that the code sets itself. It makes
+//!   each enable bit that it writes as 1 a known 1;
 //! - a store to HcInterruptDisable that the code sets itself. It makes
 //!   each enable bit that it writes as 1 a known 0;
 //! - a store to HcCommandStatus of HostControllerReset alone. The software
@@ -49,9 +51,10 @@ use cellgov_ps3_abi::hw::ohci::{
     HC_CONTROL, HC_CONTROL_BLE, HC_CONTROL_CBSR, HC_CONTROL_CLE, HC_CONTROL_DEFINED,
     HC_CONTROL_HCFS, HC_CONTROL_HEAD_ED, HC_CONTROL_IE, HC_CONTROL_IR, HC_CONTROL_PLE,
     HC_CONTROL_RWC, HC_CONTROL_RWE, HC_FM_INTERVAL, HC_HCCA, HC_HCCA_BASE, HC_HEAD_ED_POINTER,
-    HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_MIE, HC_INTERRUPT_SOURCES,
-    HC_INTERRUPT_STATUS, HC_INTERRUPT_STATUS_DEFINED, HC_INTERRUPT_UE, HC_PERIODIC_START,
-    HC_RH_DESCRIPTOR_A, HC_RH_DESCRIPTOR_B, OHCI_FRAME_STORES, OHCI_HALT_READERS, OHCI_HALT_STORES,
+    HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_MIE, HC_INTERRUPT_OC,
+    HC_INTERRUPT_SOURCES, HC_INTERRUPT_STATUS, HC_INTERRUPT_STATUS_DEFINED, HC_INTERRUPT_UE,
+    HC_PERIODIC_START, HC_RH_DESCRIPTOR_A, HC_RH_DESCRIPTOR_B, OHCI_ENABLE_STORES,
+    OHCI_FRAME_STORES, OHCI_HALT_READERS, OHCI_HALT_STORES, OHCI_OPERATIONAL_READERS,
     OHCI_POINTER_STORES, OHCI_ROOT_HUB_PORTS, OHCI_ROOT_HUB_READERS, OHCI_ROOT_HUB_STORES,
     OHCI_STATUS_STORES, PERIODIC_START_WRITABLE, RH_A_DT, RH_A_NDP, RH_A_WRITABLE, RH_B_WRITABLE,
 };
@@ -71,6 +74,10 @@ mod pointer_rule_tests;
 #[cfg(test)]
 #[path = "tests/ohci_status_rule_tests.rs"]
 mod status_rule_tests;
+
+#[cfg(test)]
+#[path = "tests/ohci_routing_line_tests.rs"]
+mod routing_line_tests;
 
 /// The index of each register in a controller's register file.
 const CONTROL: usize = 0;
@@ -276,12 +283,14 @@ fn device_interrupt(firmware: &str, bus: u64, device: u64) -> Option<u64> {
 /// register file of `mem`, whose line is [`request`].
 ///
 /// The function also declares these at `firmware`:
-/// - the readers of [`OHCI_HALT_READERS`] and [`OHCI_ROOT_HUB_READERS`];
+/// - the readers of [`OHCI_HALT_READERS`], [`OHCI_ROOT_HUB_READERS`] and
+///   [`OHCI_OPERATIONAL_READERS`];
 /// - the store of each row of [`OHCI_HALT_STORES`], as a writer of its
 ///   register that overwrites [`CONTROL_OVERWRITES`] of HcControl;
 /// - the store of each row of [`OHCI_POINTER_STORES`],
-///   [`OHCI_ROOT_HUB_STORES`], [`OHCI_FRAME_STORES`] and
-///   [`OHCI_STATUS_STORES`], as a writer of its register.
+///   [`OHCI_ROOT_HUB_STORES`], [`OHCI_FRAME_STORES`],
+///   [`OHCI_STATUS_STORES`] and [`OHCI_ENABLE_STORES`], as a writer of its
+///   register.
 ///
 /// # Errors
 ///
@@ -308,6 +317,7 @@ pub(super) fn declare_ohci(
         let reads = OHCI_HALT_READERS
             .iter()
             .chain(OHCI_ROOT_HUB_READERS)
+            .chain(OHCI_OPERATIONAL_READERS)
             .filter(|r| r.firmware == firmware);
         for read in reads {
             let pass_back = read.writer.map(|store| RegisterPassBack {
@@ -330,6 +340,7 @@ pub(super) fn declare_ohci(
             .chain(OHCI_ROOT_HUB_STORES)
             .chain(OHCI_FRAME_STORES)
             .chain(OHCI_STATUS_STORES)
+            .chain(OHCI_ENABLE_STORES)
             .filter(|s| s.firmware == firmware);
         for store in writers {
             mem.declare_register_writer(base + store.register, store.store)?;
@@ -352,6 +363,7 @@ fn store_register(
     match index {
         CONTROL => store_control(words, store),
         COMMAND => store_command(words, store),
+        ENABLE => store_enable(words, store),
         DISABLE => store_disable(words, store),
         HCCA | CONTROL_HEAD | BULK_HEAD => store_pointer(words, index, store),
         RH_A | RH_B => store_root_hub(words, index, store),
@@ -367,8 +379,6 @@ fn store_register(
 /// and each other bit keeps its state. A reserved bit stays unknown. The
 /// store clears status bits only, so it raises no interrupt.
 ///
-/// No modelled controller event sets a status bit yet.
-///
 /// [OHCI p:113 s:7.1.4] HCD clears a bit by a write of 1 to it, and HCD cannot set a bit.
 fn store_status(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStore) -> bool {
     if store.own != u32::MAX {
@@ -383,34 +393,47 @@ fn store_status(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStore
     true
 }
 
-/// The interrupt request line that the words of a controller's register
-/// file give. It is the line of the file.
+/// The interrupt sources that can raise the host bus interrupt: every
+/// source except OwnershipChange, which always raises the System
+/// Management Interrupt.
+///
+/// [OHCI p:114 s:7.1.4] OC, when unmasked, always generates a System Management Interrupt immediately.
+const HOST_BUS_SOURCES: u32 = HC_INTERRUPT_SOURCES & !HC_INTERRUPT_OC;
+
+/// The host bus interrupt request line that the words of a controller's
+/// register file give. It is the line of the file.
 ///
 /// The result is:
-/// - [`Line::Low`] when MasterInterruptEnable is a known 0, or when each
-///   interrupt source has a known 0 in its status bit or its enable bit;
-/// - [`Line::High`] when MasterInterruptEnable and the status and enable
-///   bits of one source are each a known 1;
+/// - [`Line::Low`] when MasterInterruptEnable is a known 0;
+/// - [`Line::Low`] when each source other than OwnershipChange has a
+///   known 0 in its status bit or its enable bit;
+/// - [`Line::Low`] when InterruptRouting is a known 1, because each
+///   interrupt then goes to the System Management Interrupt;
+/// - [`Line::High`] when InterruptRouting is a known 0, and
+///   MasterInterruptEnable and the status and enable bits of one source
+///   other than OwnershipChange are each a known 1;
 /// - [`Line::Unknown`] otherwise, and for words of another length.
 ///
 /// [OHCI p:113 s:7.1.4] A set status bit generates an interrupt when its enable bit and MIE are set.
 /// [OHCI p:115 s:7.1.5] HC requests an interrupt only when a status bit, its enable bit and MIE are all set.
+/// [OHCI p:111 s:7.1.2] IR clear routes interrupts to the host bus interrupt, and IR set routes them to the System Management Interrupt.
 pub(super) fn request(words: &[RegisterWord]) -> Line {
     let Ok(words) = <&[RegisterWord; REGISTER_COUNT]>::try_from(words) else {
         return Line::Unknown;
     };
-    let (status, enable) = (words[STATUS], words[ENABLE]);
+    let (status, enable, control) = (words[STATUS], words[ENABLE], words[CONTROL]);
     let zero = |word: RegisterWord, bits: u32| word.known & !word.value & bits;
     let one = |word: RegisterWord, bits: u32| word.known & word.value & bits;
     if zero(enable, HC_INTERRUPT_MIE) != 0 {
         return Line::Low;
     }
-    let quiet = zero(status, HC_INTERRUPT_SOURCES) | zero(enable, HC_INTERRUPT_SOURCES);
-    if quiet == HC_INTERRUPT_SOURCES {
+    let quiet = zero(status, HOST_BUS_SOURCES) | zero(enable, HOST_BUS_SOURCES);
+    if quiet == HOST_BUS_SOURCES || one(control, HC_CONTROL_IR) != 0 {
         return Line::Low;
     }
-    let pending = one(status, HC_INTERRUPT_SOURCES) & one(enable, HC_INTERRUPT_SOURCES);
-    if one(enable, HC_INTERRUPT_MIE) != 0 && pending != 0 {
+    let pending = one(status, HOST_BUS_SOURCES) & one(enable, HOST_BUS_SOURCES);
+    let host_bus = zero(control, HC_CONTROL_IR) != 0;
+    if host_bus && one(enable, HC_INTERRUPT_MIE) != 0 && pending != 0 {
         return Line::High;
     }
     Line::Unknown
@@ -517,6 +540,29 @@ fn reset_root_hub(words: &mut [RegisterWord; REGISTER_COUNT]) {
             known: word.known & !writable,
         };
     }
+}
+
+/// A store to HcInterruptEnable that the code sets itself.
+///
+/// Each enable bit that the store writes as 1 becomes a known 1, and each
+/// other enable bit keeps its state. A reserved bit stays unknown. The
+/// line of the file ([`request`]) gives whether an interrupt follows: it
+/// stays low while each enabled source has a known 0 in its status bit.
+///
+/// [OHCI p:115 s:7.1.5] A 1 written to a bit of HcInterruptEnable sets that enable bit, and a 0 leaves it unchanged.
+fn store_enable(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStore) -> bool {
+    if store.own != u32::MAX {
+        return false;
+    }
+    let set = store.value & (HC_INTERRUPT_SOURCES | HC_INTERRUPT_MIE);
+    let enables = words[ENABLE];
+    let word = RegisterWord {
+        value: enables.value | set,
+        known: enables.known | set,
+    };
+    words[ENABLE] = word;
+    words[DISABLE] = word;
+    true
 }
 
 /// A store to HcInterruptDisable that the code sets itself.

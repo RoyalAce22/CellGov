@@ -548,6 +548,43 @@ pub const OHCI_STATUS_STORES: &[OhciRegisterStore] = &[
     },
 ];
 
+/// The store of the kernel's controller setup that enables the
+/// controller's interrupts, at each controller of [`OHCI_CONTROLLERS`].
+///
+/// It follows the stores of [`OHCI_FRAME_STORES`] and takes the register
+/// base from the same doubleword at offset 136 of the controller's record.
+/// The word sets MasterInterruptEnable and the source enables of
+/// SchedulingOverrun, WritebackDoneHead, UnrecoverableError and
+/// RootHubStatusChange.
+pub const OHCI_ENABLE_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
+    firmware: "4.93",
+    register: HC_INTERRUPT_ENABLE,
+    // [OFW-4.93 lv2_kernel a:0x800000000024ECC8] stw r11,16(r9), with
+    // r11 = 0x80000053 from the lis at +0xCAC and the ori at +0xCB8.
+    store: 0x8000_0000_0024_ECC8,
+}];
+
+/// The load of HcControl that follows the store of [`OHCI_ENABLE_STORES`],
+/// at each controller of [`OHCI_CONTROLLERS`].
+///
+/// The code sets ControlBulkServiceRatio, the four list enables and bit 7
+/// of HostControllerFunctionalState in the loaded word, and stores it back.
+/// It keeps no bit for anything else. The store enters USBOPERATIONAL with
+/// the lists enabled, and the run does not declare it a writer of
+/// HcControl.
+pub const OHCI_OPERATIONAL_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {
+    firmware: "4.93",
+    register: HC_CONTROL,
+    // [OFW-4.93 lv2_kernel a:0x800000000024ECCC] lwz r0,4(r9); the ori
+    // r0,r0,0xBF at +0xCD0 sets bits 7 and 5:0, and the stw at +0xCD4
+    // stores r0.
+    reader: 0x8000_0000_0024_ECCC,
+    kept: 0,
+    passes: !0xBF,
+    // [OFW-4.93 lv2_kernel a:0x800000000024ECD4] stw r0,4(r9).
+    writer: Some(0x8000_0000_0024_ECD4),
+}];
+
 /// The load of HcRhDescriptorA that follows the stores of
 /// [`OHCI_ROOT_HUB_STORES`], at each controller of [`OHCI_CONTROLLERS`].
 pub const OHCI_ROOT_HUB_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {

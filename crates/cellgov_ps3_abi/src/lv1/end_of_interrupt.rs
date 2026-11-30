@@ -153,11 +153,14 @@
 //! [OFW-4.93 lv1 a:0x2C0E0C-0x2C0E18]. The poll reads the controller's
 //! pending doubleword at +0x8100, takes each bit that the mask does not
 //! hold, and sets those bits in the mask
-//! [OFW-4.93 lv1 a:0x2C09C8-0x2C09EC]. For such a bit, when the table's
-//! doubleword at +1560 + 8 * id is 0 [OFW-4.93 lv1 a:0x2C0AB4-0x2C0AC0],
-//! as the bind requires, it gives the event function the object that the
-//! table's doubleword at +40 + 24 * id points to, if the object's word at
-//! +8 shifted right by 2 is not 0 [OFW-4.93 lv1 a:0x2C0CBC-0x2C0CF4].
+//! [OFW-4.93 lv1 a:0x2C09C8-0x2C09EC]. For each such bit, the poll gives
+//! the event function the object that the table's doubleword at
+//! +40 + 24 * id points to. It does so when both of these hold:
+//! - the table's doubleword at +1560 + 8 * id is 0
+//!   [OFW-4.93 lv1 a:0x2C0AB4-0x2C0AC0], which the bind requires;
+//! - the object's word at +8 shifted right by 2 is not 0
+//!   [OFW-4.93 lv1 a:0x2C0CBC-0x2C0CF4].
+//!
 //! The bind stores the outlet in that doubleword
 //! [OFW-4.93 lv1 a:0x2C0538-0x2C057C]
 //! [OFW-4.93 lv1 a:0x2BEDD4]. So while the device still requests, the call

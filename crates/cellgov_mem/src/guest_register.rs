@@ -150,13 +150,11 @@ pub enum Line {
 ///
 /// `words` holds the words of the file, then its record words, as the
 /// rule gets them. The memory reads the line from the words that the
-/// commit installed, so the line cannot disagree with the words that the
-/// check of the commit accepted. The result must depend only on `words`.
+/// last commit installed. The result must depend only on `words`.
 pub type RegisterLine = fn(words: &[RegisterWord]) -> Line;
 
 /// The words of each register file after a change, as the check of the
-/// change computes them. The apply of the change installs them, so the
-/// check and the apply cannot disagree.
+/// change computes them. The apply of the change installs them.
 #[derive(Debug)]
 #[must_use = "the apply installs the settled words"]
 pub(crate) struct RegisterSettlement {
@@ -790,7 +788,7 @@ impl GuestMemory {
     /// it.
     ///
     /// The answer writes `writes` and makes the DMA window changes of
-    /// `changes`, as [`Self::settle_change`] states.
+    /// `changes`, as `settle_change` states.
     pub fn unsettled_by(&self, writes: &[ByteRange], changes: &[DmaWindowChange]) -> Option<u64> {
         match self.settle_change(writes, changes) {
             ChangeSettlement::Settled(_) => None,
