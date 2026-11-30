@@ -233,6 +233,9 @@ mod store_batch_tests;
 #[path = "refused_register_tests.rs"]
 mod refused_register_tests;
 
+#[path = "register_conditional_store_tests.rs"]
+mod conditional_store_tests;
+
 /// [CBE-Handbook p:90 s:4.2.6.8] A store's table lookup sets C from 0 to 1 unless the access takes a storage exception.
 #[test]
 fn an_accepted_store_through_an_entry_with_c_0_writes_c() {
