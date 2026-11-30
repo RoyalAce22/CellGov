@@ -89,7 +89,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the released ids of destroyed logical SPEs",
             source: Some(RELEASED_ID_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(42),
         },
     ],
 };

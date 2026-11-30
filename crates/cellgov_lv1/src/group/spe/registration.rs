@@ -52,7 +52,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the regions of each destroyed logical SPE",
             source: Some(LOGICAL_SPE_DESTROYED_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(43),
         },
     ],
 };

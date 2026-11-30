@@ -289,6 +289,13 @@ discipline: extracted, generated, curated or attributed. Every table
 names exactly one.
 [lv2/README.md](../lv2/README.md)
 
+**Past the table.** A hypercall number at or above the entry count of
+lv1's hypercall table (`cellgov_ps3_abi::lv1::table::HYPERCALL_TABLE_ENTRIES`).
+lv1's `sc` vector answers such a call itself, with the unknown-hypercall
+status, and leaves r4 to r10 as they were. CellGov gives this answer only
+at a firmware whose lv1 image shows the entry count.
+[lv1/README.md](../lv1/README.md#kernel-hypercalls)
+
 **Pending byte.** A divergent byte no `DivergenceClass` covers yet.
 Visible in `compare_report.txt` and `cross_runner_summary.json`
 (`unclassified_runs`); investigation backlog, not regression.
@@ -417,6 +424,14 @@ non-semantic when no guest code reads the byte or acts on it. Raw
 divergence is what the tool prints; classification is the human
 verdict. [README.md](README.md#semantic-vs-non-semantic-divergence)
 
+**Service thunk.** The lv1 routine that the live 4.93 hypercall table
+holds for each number that lv1 sends to a service, such as the memory
+calls. It calls the service through CTR, then copies the reply words in
+a loop that counts CTR down to 0. So CellGov returns from a call that
+runs it with CTR at 0, and from the other calls it answers with CTR at
+the address of the number's table entry.
+[lv1/README.md](../lv1/README.md#kernel-hypercalls)
+
 **Shared mapping.** A cross-process segment registered as a set of
 `(space, base)` views; a committed write through one view fans out
 to all. Formed from the guest's own keyed `sys_mmapper` calls.
@@ -433,6 +448,15 @@ into it or is a compile error.
 one commit. Step counts are the unit of anchors, checkpoints, and
 divergence localization.
 [runtime_pipeline.md](../architecture/runtime_pipeline.md#per-step-pipeline)
+
+**Stepped copy** (stepped slot). In the hypercall census's scan of a
+routine whose return point it does not know: a value that an
+instruction computes from a copy of that LR, other than an unchanged
+copy, such as the LR plus 4. A GPR that holds one is lost, because a
+stepped return point is not the return point. A stepped slot is a
+stack slot at a constant offset from r1 that can hold a byte of a
+stepped copy; a load of any byte of it gives a stepped copy.
+[lv1/README.md](../lv1/README.md#kernel-hypercalls)
 
 **Sticky scheduling.** The optional round-robin scheduler reselecting the
 previous unit while it holds an lwmutex or after a non-waking
