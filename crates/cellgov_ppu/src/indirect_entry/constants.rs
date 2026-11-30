@@ -8,6 +8,7 @@ use std::rc::Rc;
 use cellgov_ps3_abi::hw::ppu_supervisor::{
     MSR_BIT1, MSR_IR, MSR_PR, MSR_SF, SPR_HSRR0, SPR_HSRR1, SPR_SRR0, SPR_SRR1,
 };
+use cellgov_ps3_abi::lv1::dispatch::{HRFID_EARLY_LR, HRFID_LR};
 
 use super::cells::{
     cell_writes, computed_cells, read_cells, vector_write, CellMarks, CellWrite, Cells,
@@ -355,14 +356,21 @@ impl Constants {
             | PpuInstruction::Bclr { bo, link, .. }
             | PpuInstruction::Bcctr { bo, link, .. } => self.after_branch(address, bo, link),
             _ if never_falls_through(&decoded) => *self = Self::default(),
-            PpuInstruction::Sc { .. } => {
-                self.forget_srrs();
-                self.forget_written(&decoded);
-            }
+            PpuInstruction::Sc { lev } => self.step_sc(lev, address, &decoded),
             PpuInstruction::PpePrivileged { raw } => self.step_privileged(raw, &decoded),
             _ => self.step_unfollowed(&decoded),
         }
         None
+    }
+
+    /// Steps over the `sc` word `decoded` at `address` with level `lev`.
+    fn step_sc(&mut self, lev: u8, address: u64, decoded: &PpuInstruction) {
+        self.forget_srrs();
+        self.forget_written(decoded);
+        // An `sc` with LEV = 1 calls the hypervisor.
+        if lev == 1 {
+            self.after_hypercall(address);
+        }
     }
 
     /// Steps over `decoded`, a word that the scan follows no constant
@@ -528,6 +536,29 @@ impl Constants {
         self.srr1 = None;
         self.marks.srr0_lost = None;
         self.marks.srr1_lost = None;
+    }
+
+    /// Adds to LR the values that lv1's return from the hypercall at
+    /// `address` can leave there.
+    ///
+    /// The return through `hrfid` writes [`HRFID_EARLY_LR`] or
+    /// [`HRFID_LR`], by the firmware. The return past the table keeps the
+    /// LR of the caller. The scan does not know the firmware or which
+    /// return a number takes. So LR keeps its constants and marks, and it
+    /// gains both values, keyed by the `sc`. An LR with no constant before
+    /// the `sc` can then also hold a value that the scan does not know, as
+    /// a join gives it.
+    ///
+    /// [OFW-4.93 lv1 a:0x1050] The return's last `bnel` writes LR = 0x1054.
+    /// [OFW-1.94 lv1 a:0x0A98] The return's last `bnel` writes LR = 0x0A9C.
+    /// [PPC-Book1 p:26 s:2.4.2] The registers that `sc` alters depend on the system service.
+    fn after_hypercall(&mut self, address: u64) {
+        self.marks.lr_unknown |= self.lr.is_empty();
+        let returned = Value::sorted(vec![HRFID_EARLY_LR, HRFID_LR]);
+        self.lr
+            .entry(address)
+            .and_modify(|own| *own = own.clone().union(&returned))
+            .or_insert(returned);
     }
 
     /// The GPR that the word `raw` copies SRR0, SRR1, HSRR0 or HSRR1 into

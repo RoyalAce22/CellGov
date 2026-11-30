@@ -209,7 +209,7 @@ pub struct PpuState {
     /// for a title process.
     supervisor: Option<Box<SupervisorState>>,
     /// The MSR bits FP and VXU that a thread with no supervisor
-    /// registers turned on by use of the unit.
+    /// registers set by use of the unit.
     ///
     /// In the `lv1_sc_unit_use` capture (CECH-2001A, 4.93 CEX), the SRR1
     /// that lv1 returns in r12 for an `sc` with LEV = 1 holds each unit
@@ -570,7 +570,7 @@ impl PpuState {
     }
 
     /// The MSR bits FP and VXU that a thread with no supervisor registers
-    /// turned on by use. The state hash and the `sc` SRR1 ignore them while
+    /// set by use. The state hash and the `sc` SRR1 ignore them while
     /// the thread has supervisor registers.
     #[inline]
     pub fn units_used(&self) -> u64 {

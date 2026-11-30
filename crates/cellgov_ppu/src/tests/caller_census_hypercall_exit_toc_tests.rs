@@ -10,6 +10,7 @@ use super::hypercall_written_r2_tests::andc;
 use super::*;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BLR;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, MSR_IR, MSR_SF, SPR_SRR0, SPR_SRR1};
+use cellgov_ps3_abi::lv1::dispatch::{HRFID_EARLY_LR, HRFID_LR};
 
 /// A TOC with MSR\[SF\] and MSR\[IR\] at 1, so an `mtmsrd` of it keeps
 /// the mode.
@@ -33,6 +34,15 @@ const BA_TARGET: u64 = 0x3004;
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 pub(super) fn translated_past() -> Segment {
     code(BA_TARGET, &[branch(BA_TARGET, BA_TARGET, false)])
+}
+
+/// The segments at the two LRs that lv1's return from a hypercall can
+/// leave, [`HRFID_EARLY_LR`] and [`HRFID_LR`], that each run `b .`.
+///
+/// The window's `blr` after its `sc` can go to either, so the path past
+/// that `blr` stays in the code.
+pub(super) fn lv1_returns() -> [Segment; 2] {
+    [HRFID_EARLY_LR, HRFID_LR].map(|at| code(at, &[branch(at, at, false)]))
 }
 
 /// A branch at `from` to `to`, which links when `link` is set.
@@ -78,11 +88,14 @@ fn call_site_with(leaf: &[u32], functions: &[u64]) -> Vec<(u64, Option<u16>)> {
         .chain(functions.iter().copied())
         .flat_map(|first| descriptor(first, TOC_IR))
         .collect();
+    let [early, late] = lv1_returns();
     let segments = [
         code(OUTSIDE, &words),
         code(LEAF, leaf),
         window(76),
         translated_past(),
+        early,
+        late,
         data_bytes(DESCRIPTORS, descriptors),
     ];
     ordinals(0, &segments)
@@ -202,6 +215,7 @@ fn alias_site(words: &[u32]) -> Vec<(u64, Option<u16>)> {
         link: false,
     }));
     let descriptors = [descriptor(OUTSIDE, TOC_IR), descriptor(CLEAN, TOC_IR)].concat();
+    let [early, late] = lv1_returns();
     let segments = [
         code(OUTSIDE, &words),
         code(
@@ -211,6 +225,8 @@ fn alias_site(words: &[u32]) -> Vec<(u64, Option<u16>)> {
         code(CLEAN, &[branch(CLEAN, BRANCHED, false)]),
         window(76),
         translated_past(),
+        early,
+        late,
         data_bytes(DESCRIPTORS, descriptors),
     ];
     ordinals(0, &segments)

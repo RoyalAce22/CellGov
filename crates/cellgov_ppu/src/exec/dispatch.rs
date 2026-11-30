@@ -356,11 +356,11 @@ fn execute_typed(
     }
 }
 
-/// Turn on the unit-use bit of the facility that `insn` needs, for a
+/// Set the unit-use bit of the facility that `insn` needs, for a
 /// thread with no supervisor registers.
 ///
-/// Such a thread takes no unavailable interrupt: the kernel turns the
-/// unit on at the thread's first use of it.
+/// Such a thread takes no unavailable interrupt: the kernel enables the
+/// unit at the thread's first use of it.
 #[inline]
 fn note_unit_use(insn: &PpuInstruction, state: &mut PpuState) {
     use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_FP, MSR_VXU};

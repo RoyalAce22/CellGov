@@ -1,4 +1,4 @@
-//! `execute` turns on the unit-use bit of the facility that an
+//! `execute` sets the unit-use bit of the facility that an
 //! instruction needs, for a thread with no supervisor registers and
 //! after the instruction completes.
 

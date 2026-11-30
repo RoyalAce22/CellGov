@@ -205,7 +205,7 @@ pub struct PpuFingerprint {
     /// Vector status and control register.
     pub vscr: u32,
     /// The supervisor registers' digest. For a thread with no supervisor
-    /// registers, the MSR bits FP and VXU that the thread turned on by
+    /// registers, the MSR bits FP and VXU that the thread set by
     /// use.
     pub supervisor: u64,
 }

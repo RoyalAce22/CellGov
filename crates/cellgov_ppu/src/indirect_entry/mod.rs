@@ -367,3 +367,11 @@ mod seam_tests;
 #[cfg(test)]
 #[path = "../tests/indirect_entry_counted_shape_tests.rs"]
 mod counted_shape_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_hypercall_lr_tests.rs"]
+mod hypercall_lr_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_hypercall_lr_console_tests.rs"]
+mod hypercall_lr_console_tests;

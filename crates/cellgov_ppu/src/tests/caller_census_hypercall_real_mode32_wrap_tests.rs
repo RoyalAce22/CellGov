@@ -1,6 +1,6 @@
 use super::hypercall_constant_join_tests::{descriptor, DESCRIPTORS};
 use super::hypercall_entry_tests::{code, data_bytes, ordinals, word, Segment};
-use super::hypercall_exit_toc_tests::translated_past;
+use super::hypercall_exit_toc_tests::{lv1_returns, translated_past};
 use super::hypercall_real_mode_switch_tests::{mtmsr, mtmsrd, mtspr, window, OUTSIDE, RFID, SC};
 use super::hypercall_tests::{b, li, KERNEL, NOP};
 use super::*;
@@ -221,12 +221,15 @@ fn rfid_wrap_site(real_0: bool) -> Vec<(u64, Option<u16>)> {
         mtspr(SPR_SRR1, 4),
         RFID,
     ];
+    let [early, late] = lv1_returns();
     let mut segments = vec![
         code(OUTSIDE, &[mask, call, mtmsrd(2, false), past]),
         code(routine, &leave),
         code(KERNEL | 0xFFFF_FFF8, &[NOP, NOP, b(0)]),
         window(76),
         translated_past(),
+        early,
+        late,
         data_bytes(DESCRIPTORS, descriptor(OUTSIDE, toc)),
     ];
     if real_0 {

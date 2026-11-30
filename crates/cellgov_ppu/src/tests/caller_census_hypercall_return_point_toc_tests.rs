@@ -1,6 +1,6 @@
 use super::hypercall_constant_join_tests::{descriptor, mtctr, DESCRIPTORS};
 use super::hypercall_entry_tests::{code, data_bytes, ordinals, word};
-use super::hypercall_exit_toc_tests::translated_past;
+use super::hypercall_exit_toc_tests::{lv1_returns, translated_past};
 use super::hypercall_real_mode_switch_tests::{
     lis_sf, mtmsrd, mtspr, ori, shift_left, window, OUTSIDE, RFID, SC,
 };
@@ -61,11 +61,14 @@ fn switch_then_past(at: u64) -> [u32; 2] {
 fn call_site(to: u64, leaf: &[u32]) -> Vec<(u64, Option<u16>)> {
     let mut words = vec![mask(), branch(OUTSIDE + 4, to, true)];
     words.extend(switch_then_past(OUTSIDE + 8));
+    let [early, late] = lv1_returns();
     let segments = [
         code(OUTSIDE, &words),
         code(LEAF, leaf),
         window(76),
         translated_past(),
+        early,
+        late,
         data_bytes(DESCRIPTORS, descriptor(OUTSIDE, TOC_IR)),
     ];
     ordinals(0, &segments)
@@ -130,12 +133,15 @@ fn rfid_site(words: &[u32]) -> Vec<(u64, Option<u16>)> {
         RFID,
     ]);
     let descriptors = [descriptor(OUTSIDE, TOC_IR), descriptor(RETURNS, TOC_IR)].concat();
+    let [early, late] = lv1_returns();
     let segments = [
         code(OUTSIDE, &words),
         code(ENTERED, &switch_then_past(ENTERED)),
         code(RETURNS, &[PPC_BLR]),
         window(76),
         translated_past(),
+        early,
+        late,
         data_bytes(DESCRIPTORS, descriptors),
     ];
     ordinals(0, &segments)

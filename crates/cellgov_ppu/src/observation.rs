@@ -44,7 +44,7 @@ pub struct PpuArchitecturalState {
     /// The supervisor registers; `None` for a title process.
     pub supervisor: Option<SupervisorState>,
     /// The MSR bits FP and VXU that a thread with no supervisor registers
-    /// turned on by use.
+    /// set by use.
     pub units_used: u64,
 }
 
