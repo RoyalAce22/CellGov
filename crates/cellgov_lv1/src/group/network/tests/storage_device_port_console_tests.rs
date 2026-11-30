@@ -168,6 +168,10 @@ fn connect_new_port(hv: &mut Hypervisor, device: u64) -> HypercallAnswer {
 fn each_storage_device_call_connects_the_port_that_the_console_game_os_slot_holds() {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(
+        cellgov_ps3_abi::lv1::event_port::game_os_port_id("4.93", 0, KERNEL_PORT_SC)
+            .expect("the captured id of the port call"),
+    );
     let open = kernel_call(OPEN_DEVICE, KERNEL_BUS_OPEN_SC, [4, u64::MAX, 0, 0]);
     assert_eq!(
         answer(&mut hv, &open).r3,

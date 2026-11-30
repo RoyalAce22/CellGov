@@ -368,7 +368,8 @@ fn setup() -> Vec<Step> {
 }
 
 /// A 4.93 runtime whose real memory holds `mask` in thread 1's first mask
-/// doubleword.
+/// doubleword. Its hypervisor holds the boot's objects below [`PORT`], so
+/// thread 1's record call takes that id.
 fn runtime(mask: u64) -> Runtime {
     let mut memory = GuestMemory::new(0x0037_0000);
     let range = ByteRange::new(GuestAddr::new(BITMAP + IRQ_MASK_OFFSET), 8).expect("a range");
@@ -378,6 +379,7 @@ fn runtime(mask: u64) -> Runtime {
     let mut rt = Runtime::new(memory, Budget::new(4), STEP_CAP);
     rt.set_mode(RuntimeMode::FullTrace);
     rt.set_hypervisor_firmware("4.93");
+    rt.hypervisor.hold_boot_objects_below(PORT);
     rt
 }
 

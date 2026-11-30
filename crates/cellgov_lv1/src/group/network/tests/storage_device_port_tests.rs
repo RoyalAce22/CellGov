@@ -260,6 +260,10 @@ fn a_device_call_at_a_firmware_with_no_bus_table_is_a_refusal() {
 fn the_hypervisor_connects_a_storage_device_port_after_its_open_and_then_gets_busy() {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(
+        cellgov_ps3_abi::lv1::event_port::game_os_port_id("4.93", 0, KERNEL_PORT_SC)
+            .expect("the captured id of the port call"),
+    );
     let open = HypercallRequest {
         number: OPEN_DEVICE,
         ..request(3, KERNEL_OPEN_R5, 0)

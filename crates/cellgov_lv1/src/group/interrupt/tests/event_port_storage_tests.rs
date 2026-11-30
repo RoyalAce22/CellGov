@@ -137,15 +137,23 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     })
 }
 
-/// A 4.93 hypervisor after the network device's call.
+/// A 4.93 hypervisor after the network device's call, with each boot
+/// object below its port id held.
 fn after_network_call() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(network_port());
     assert_eq!(
         hv.dispatch(&construct(0, NETWORK_SC)),
         constructed(network_port())
     );
     hv
+}
+
+/// The ids of the ports that `hv` holds at or above `lowest`.
+fn ports_from(hv: &Hypervisor, lowest: u64) -> Vec<u64> {
+    let ports = hv.event_receive_ports().ports().keys().copied();
+    ports.filter(|&id| id >= lowest).collect()
 }
 
 #[test]
@@ -154,7 +162,7 @@ fn the_storage_call_gets_the_captured_id_with_r5_to_r10_cleared_and_is_kept() {
     let before = hv.sync_term();
     let storage = storage_port();
     assert_eq!(hv.dispatch(&construct(0, STORAGE_SC)), constructed(storage));
-    let ids: Vec<u64> = hv.event_receive_ports().ports().keys().copied().collect();
+    let ids: Vec<u64> = ports_from(&hv, network_port());
     assert_eq!(ids, [network_port(), storage]);
     assert_eq!(
         hv.event_receive_ports().port(storage),
@@ -175,6 +183,6 @@ fn the_storage_sc_on_thread_1_is_refused() {
             "an event receive port call whose port id no source gives for its thread and address"
         )
     );
-    let ids: Vec<u64> = hv.event_receive_ports().ports().keys().copied().collect();
+    let ids: Vec<u64> = ports_from(&hv, network_port());
     assert_eq!(ids, [network_port()]);
 }

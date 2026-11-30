@@ -1,4 +1,5 @@
 use super::*;
+use crate::group::interrupt::object_table::support::boot_table_before_uart;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::uart::{GAME_OS_VIRTUAL_UART_IRQ_CALLS, VIRTUAL_UART_IRQ_HANDLERS};
 use cellgov_time::GuestTicks;
@@ -38,7 +39,7 @@ fn configure_from(
         Some("4.93"),
         &IrqState {
             uart: &UartState::default(),
-            ports: &EventReceivePortState::default(),
+            objects: boot_table_before_uart(),
             storage: &GuestMemory::new(0x2_0000),
         },
         real_mode_size,
@@ -78,7 +79,7 @@ fn a_real_mode_bitmap_gets_r3_0_with_the_repository_real_mode_size() {
             Some("4.93"),
             &IrqState {
                 uart: &UartState::default(),
-                ports: &EventReceivePortState::default(),
+                objects: boot_table_before_uart(),
                 storage: &GuestMemory::new(0x2_0000),
             },
         ),

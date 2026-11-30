@@ -286,6 +286,10 @@ fn the_hypervisor_connects_the_storage_port_after_the_open_and_then_gets_busy() 
     assert!(answered_numbers().contains(&CONNECT_INTERRUPT_EVENT_RECEIVE_PORT));
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(
+        cellgov_ps3_abi::lv1::event_port::game_os_port_id("4.93", 0, KERNEL_PORT_SC)
+            .expect("the captured id of the port call"),
+    );
     let open = HypercallRequest {
         number: OPEN_DEVICE,
         ..request(u64::MAX, 0, 0)

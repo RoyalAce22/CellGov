@@ -1,5 +1,6 @@
 use super::tests::{boot_ports, boot_spes, constructed, refused, request, LOWER_FREE};
 use super::*;
+use cellgov_ps3_abi::lv1::io_irq_outlet::GAME_OS_IO_IRQ_OUTLETS;
 
 /// Each id from the first object id to 27 that the 4.93 boot state holds.
 fn boot_held_ids() -> Vec<u64> {

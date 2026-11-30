@@ -23,9 +23,9 @@
 //! Console captures give the port id of each call of the GameOS kernel's
 //! boot, by the call's hardware thread, its `sc` address and its place
 //! among the calls there. So the handler reads
-//! [`HypercallRequest::thread`], [`HypercallRequest::pc`] and the ports
-//! that the hypervisor holds, although lv1 reads neither the thread nor
-//! the address.
+//! [`HypercallRequest::thread`], [`HypercallRequest::pc`] and the ports,
+//! irq outlets and logical SPEs that the hypervisor holds, although lv1
+//! reads neither the thread nor the address.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -35,6 +35,7 @@ use cellgov_ps3_abi::lv1::event_port::{event_receive_port_handler, game_os_port_
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::bitmap::IrqStateBitmapKey;
+use super::object_table::{CapturedIdRefusal, ObjectTable};
 use super::{InterruptChange, EVENT_RECEIVE_PORT_SOURCE, IRQ_OUTLET_SOURCE, PENDING_EVENT_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
@@ -46,7 +47,11 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     name: "construct_event_receive_port",
     cost: None,
     handler: |request, input| {
-        construct_port(request, input.firmware, input.groups.interrupt().ports())
+        let table = ObjectTable {
+            ports: input.groups.interrupt().ports(),
+            spes: input.groups.spe().spes(),
+        };
+        construct_port(request, input.firmware, table)
     },
 }];
 
@@ -248,12 +253,16 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - no lv1 image read shows the handler for `firmware`;
 /// - no source gives a port id for the thread and the address at
 ///   `firmware`;
-/// - the hypervisor already holds a port or an irq outlet with each of
-///   those ids.
+/// - no source gives the object ids held before the kernel's first port
+///   call at `firmware`;
+/// - the hypervisor already holds a port, an irq outlet or a logical SPE
+///   with each of those ids;
+/// - an object id below the answered id is free, so lv1 would give the
+///   call that lower id; see [`ObjectTable::check_captured`].
 pub(crate) fn construct_port(
     request: &HypercallRequest,
     firmware: Option<&str>,
-    ports: &EventReceivePortState,
+    table: ObjectTable<'_>,
 ) -> HypercallDisposition {
     let Some(firmware) = firmware.filter(|fw| event_receive_port_handler(fw).is_some()) else {
         return refuse(
@@ -272,14 +281,26 @@ pub(crate) fn construct_port(
             "an event receive port call whose port id no source gives for its thread and address",
         );
     }
-    // An outlet takes its id from the same object table as a port; see
-    // [`cellgov_ps3_abi::lv1::spe`]. So lv1 never gives a port an outlet's id.
-    let Some(id) = ids.find(|&id| ports.port(id).is_none() && ports.outlet(id).is_none()) else {
-        return refuse(
-            request,
-            "an event receive port call whose port id the hypervisor already holds",
-        );
+    let held = "an event receive port call whose port id the hypervisor already holds";
+    let Some(id) = ids.find(|&id| !table.holds(id)) else {
+        return refuse(request, held);
     };
+    match table.check_captured(firmware, id) {
+        Ok(()) => {}
+        Err(CapturedIdRefusal::NoHeldIdSource) => {
+            return refuse(
+                request,
+                "an event receive port call at a firmware whose held object ids no source gives",
+            )
+        }
+        Err(CapturedIdRefusal::Held) => return refuse(request, held),
+        Err(CapturedIdRefusal::LowerFree) => {
+            return refuse(
+                request,
+                "an event receive port call while a lower object id is free, so lv1 would give it that id",
+            )
+        }
+    }
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), [id]);
     answer.push_change(InterruptChange::PortConstructed(EventReceivePort::new(id)));
     HypercallDisposition::Answered(answer)
@@ -316,3 +337,7 @@ mod storage_tests;
 #[cfg(test)]
 #[path = "tests/event_port_storage_device_tests.rs"]
 mod storage_device_tests;
+
+#[cfg(test)]
+#[path = "tests/event_port_lower_id_tests.rs"]
+mod lower_id_tests;

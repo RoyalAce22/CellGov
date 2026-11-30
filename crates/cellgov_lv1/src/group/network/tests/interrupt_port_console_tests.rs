@@ -105,6 +105,10 @@ fn answer(hv: &mut Hypervisor, request: &HypercallRequest) -> HypercallAnswer {
 fn the_kernel_call_connects_the_port_that_the_console_connection_holds() {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(
+        cellgov_ps3_abi::lv1::event_port::game_os_port_id("4.93", 0, KERNEL_PORT_SC)
+            .expect("the captured id of the port call"),
+    );
     let open = kernel_call(OPEN_DEVICE, KERNEL_SC, [1, 0, 0, 0]);
     assert_eq!(answer(&mut hv, &open).r3, 0, "open_device");
     let made = answer(

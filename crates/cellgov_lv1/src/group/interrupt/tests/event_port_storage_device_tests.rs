@@ -137,6 +137,7 @@ fn after_storage_bus_call() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let network = game_os_port_id("4.93", 0, NETWORK_SC).expect("the network call's port id");
+    hv.hold_boot_objects_below(network);
     assert_eq!(hv.dispatch(&construct(0, NETWORK_SC)), constructed(network));
     assert_eq!(
         hv.dispatch(&construct(0, STORAGE_SC)),
@@ -159,7 +160,9 @@ fn the_five_storage_device_calls_get_the_captured_ids_in_ascending_order_and_are
         );
         assert_ne!(hv.sync_term(), before, "port {id}");
     }
-    let held: Vec<u64> = hv.event_receive_ports().ports().keys().copied().collect();
+    let network = game_os_port_id("4.93", 0, NETWORK_SC).expect("the network call's port id");
+    let ports = hv.event_receive_ports().ports().keys().copied();
+    let held: Vec<u64> = ports.filter(|&id| id >= network).collect();
     assert_eq!(held[2..], ids[..]);
     assert_eq!(held.len(), 7);
     assert_eq!(hv.refusal(), None);

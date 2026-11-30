@@ -22,12 +22,12 @@ use std::collections::BTreeMap;
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::CONSTRUCT_IO_IRQ_OUTLET;
 use cellgov_ps3_abi::lv1::io_irq_outlet::{
-    game_os_io_irq_outlet_id, io_irq_outlet_handler, GAME_OS_IO_IRQ_OUTLETS,
-    IO_IRQ_INTERRUPT_ID_MAX, IO_IRQ_OUTLET_ID_R3,
+    game_os_io_irq_outlet_id, io_irq_outlet_handler, IO_IRQ_INTERRUPT_ID_MAX, IO_IRQ_OUTLET_ID_R3,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::event_port::{EventReceivePort, EventReceivePortState};
+use super::object_table::{CapturedIdRefusal, ObjectTable};
 use super::{InterruptChange, IO_IRQ_BINDING_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
@@ -189,14 +189,10 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - no lv1 image read shows the handler for `firmware`;
 /// - no source gives the outlet id for the call's address and interrupt
 ///   id at `firmware`;
-/// - the hypervisor already holds a port or an irq outlet with that id;
+/// - the hypervisor already holds a port, an irq outlet or a logical SPE
+///   with that id;
 /// - an object id below that id is free, so lv1 would give the call that
-///   lower id.
-///
-/// An id is free when it is at or above the source's first object id, no
-/// port, irq outlet or logical SPE of the hypervisor holds it, and the
-/// source does not name it as held by an object CellGov does not
-/// construct.
+///   lower id; see [`ObjectTable::check_captured`].
 pub(crate) fn construct_outlet(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -216,37 +212,25 @@ pub(crate) fn construct_outlet(
             [],
         ));
     }
-    let calls = GAME_OS_IO_IRQ_OUTLETS
-        .iter()
-        .find(|calls| calls.firmware == firmware);
-    let (Some(calls), Some(id)) = (
-        calls,
-        game_os_io_irq_outlet_id(firmware, request.pc, interrupt),
-    ) else {
-        return refuse(
-            request,
-            "an io irq outlet call whose outlet id no source gives for its address and interrupt id",
-        );
+    let no_source =
+        "an io irq outlet call whose outlet id no source gives for its address and interrupt id";
+    let Some(id) = game_os_io_irq_outlet_id(firmware, request.pc, interrupt) else {
+        return refuse(request, no_source);
     };
-    // The outlet takes its id from the object table that holds the ports
-    // too, so lv1 never gives it the id of a held port or outlet.
-    let held = |id: u64| ports.port(id).is_some() || ports.outlet(id).is_some();
-    if held(id) {
-        return refuse(
-            request,
-            "an io irq outlet call whose outlet id the hypervisor already holds",
-        );
-    }
-    // lv1 gives the lowest free id [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C], so
-    // the captured id is lv1's answer only while each lower id is held.
-    let free = |lower: &u64| {
-        !held(*lower) && spes.spe(*lower).is_none() && !calls.unnamed_held_ids.contains(lower)
-    };
-    if (calls.first_object_id..id).any(|lower| free(&lower)) {
-        return refuse(
+    let table = ObjectTable { ports, spes };
+    match table.check_captured(firmware, id) {
+        Ok(()) => {}
+        Err(CapturedIdRefusal::NoHeldIdSource) => return refuse(request, no_source),
+        Err(CapturedIdRefusal::Held) => {
+            return refuse(
+                request,
+                "an io irq outlet call whose outlet id the hypervisor already holds",
+            )
+        }
+        Err(CapturedIdRefusal::LowerFree) => return refuse(
             request,
             "an io irq outlet call while a lower object id is free, so lv1 would give it that id",
-        );
+        ),
     }
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), [id]);
     answer.push_change(InterruptChange::OutletConstructed(EventReceivePort::new(

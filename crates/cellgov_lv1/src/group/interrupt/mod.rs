@@ -15,6 +15,7 @@ pub(crate) mod event_port;
 pub(crate) mod io_irq_outlet;
 pub(crate) mod irq_plug;
 pub(crate) mod mask;
+pub(crate) mod object_table;
 pub(crate) mod pause;
 pub(crate) mod raise;
 mod registration;

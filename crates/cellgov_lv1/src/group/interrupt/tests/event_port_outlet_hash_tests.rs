@@ -3,6 +3,7 @@
 //! an outlet.
 
 use super::*;
+use crate::group::interrupt::object_table::support::ports_only;
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{contribution, LaneIndex};
 use cellgov_ps3_abi::lv1::event_port::game_os_port_id;
@@ -114,7 +115,11 @@ fn a_port_call_whose_id_an_outlet_holds_is_refused() {
     };
     let id = game_os_port_id("4.93", 0, r.pc).expect("the port id of thread 0's record call");
     assert_eq!(
-        construct_port(&r, Some("4.93"), &outlets(&[EventReceivePort::new(id)])),
+        construct_port(
+            &r,
+            Some("4.93"),
+            ports_only(&outlets(&[EventReceivePort::new(id)]))
+        ),
         HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
             number: CONSTRUCT_EVENT_RECEIVE_PORT,
             unit: r.unit,

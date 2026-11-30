@@ -202,6 +202,10 @@ fn the_kernel_notify_write_gets_the_console_tag_and_sends_an_event_on_the_storag
     let memory = kernel_memory();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(
+        cellgov_ps3_abi::lv1::event_port::game_os_port_id("4.93", 0, KERNEL_PORT_SC)
+            .expect("the captured id of the port call"),
+    );
     let ppe = game_os_logical_ppe_id("4.93").expect("the game OS PPE");
     let bitmap = kernel_call(
         CONFIGURE_IRQ_STATE_BITMAP,

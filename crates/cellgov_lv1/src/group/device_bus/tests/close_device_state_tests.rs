@@ -251,6 +251,10 @@ fn the_hypervisor_close_tears_the_network_device_down_and_a_reopen_sets_it_up_wi
     assert!(answered_numbers().contains(&CLOSE_DEVICE));
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(
+        cellgov_ps3_abi::lv1::event_port::game_os_port_id("4.93", 0, KERNEL_PORT_SC)
+            .expect("the captured id of the port call"),
+    );
     let port = construct_port(&mut hv);
     let before_open = hv.clone();
     set_up_network_device(&mut hv, port);

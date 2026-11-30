@@ -462,6 +462,7 @@ fn the_return_after_a_uart_raise_again_raises_the_external_interrupt() {
 fn booted(storage: &GuestMemory) -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(PORT);
     let bitmap = call(
         CONFIGURE_IRQ_STATE_BITMAP,
         &[PPE, 1, THREAD_1_BITMAP],

@@ -2,6 +2,7 @@
 //! copies the bit to the bitmap and gives the new outlet an event.
 
 use super::*;
+use crate::group::interrupt::object_table::support::boot_table_before_uart;
 use crate::VirtualUartShadowWrite;
 use cellgov_event::UnitId;
 use cellgov_time::GuestTicks;
@@ -61,7 +62,7 @@ fn a_configuration_after_a_raised_port_bit_copies_the_bit_and_gives_the_outlet_a
     let storage = GuestMemory::new(0x0038_0000);
     let state = IrqState {
         uart: &uart,
-        ports: &EventReceivePortState::default(),
+        objects: boot_table_before_uart(),
         storage: &storage,
     };
     assert_eq!(

@@ -84,6 +84,10 @@ fn a_device_report_sends_an_event_on_the_connected_storage_port() {
     let memory = kernel_memory();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(
+        cellgov_ps3_abi::lv1::event_port::game_os_port_id("4.93", 0, KERNEL_PORT_SC)
+            .expect("the captured id of the port call"),
+    );
     let open = call(OPEN_DEVICE, KERNEL_OPEN_SC, &[4, u64::MAX, 0]);
     assert_eq!(answered(&mut hv, &open, &memory).r3, 0, "open");
     let write = call(

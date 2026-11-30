@@ -68,7 +68,8 @@ fn construct(thread: u8, pc: u64) -> HypercallRequest {
     }
 }
 
-/// A 4.93 hypervisor after the eight per-thread calls.
+/// A 4.93 hypervisor after the eight per-thread calls, with each boot
+/// object below the boot SPE's port id held.
 fn after_per_thread_calls() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
@@ -81,6 +82,7 @@ fn after_per_thread_calls() -> Hypervisor {
             "thread {thread} at {pc:#018x}"
         );
     }
+    hv.hold_boot_objects_below(spe_port_id());
     hv
 }
 
@@ -95,6 +97,6 @@ fn thread_0_s_boot_spe_call_gets_the_captured_id_and_the_hypervisor_keeps_it() {
         HypercallDisposition::Answered(expected)
     );
     let held: Vec<u64> = hv.event_receive_ports().ports().keys().copied().collect();
-    assert_eq!(held, [3, 4, 5, 6, 7, 8, 9, 10, id]);
+    assert_eq!(held, [3, 4, 5, 6, 7, 8, 9, 10, 12, id]);
     assert_eq!(hv.refusal(), None);
 }

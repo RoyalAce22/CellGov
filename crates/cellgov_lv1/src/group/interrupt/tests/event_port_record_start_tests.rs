@@ -1,5 +1,6 @@
 //! The port id of the call that each thread's start makes with the
-//! thread's record, after the boot SPE's call on thread 0.
+//! thread's record: thread 1's before the boot SPE's call on thread 0,
+//! and thread 0's after it.
 
 use super::*;
 use crate::Hypervisor;
@@ -90,12 +91,18 @@ fn constructed(id: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(answer)
 }
 
-/// A 4.93 hypervisor after the eight per-thread calls and the boot SPE's
-/// call.
-fn after_boot_spe_call() -> Hypervisor {
+/// The port id of the call at `pc` on `thread`.
+fn port_id(thread: u8, pc: u64) -> u64 {
+    game_os_port_id("4.93", thread, pc)
+        .unwrap_or_else(|| panic!("the port id of thread {thread} at {pc:#018x}"))
+}
+
+/// A 4.93 hypervisor after the eight per-thread calls, with each boot
+/// object below `id` held.
+fn after_per_thread_calls_holding_below(id: u64) -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
-    for (thread, pc) in PER_THREAD.into_iter().chain([(0, SPE)]) {
+    for (thread, pc) in PER_THREAD {
         assert!(
             matches!(
                 hv.dispatch(&construct(thread, pc)),
@@ -104,6 +111,15 @@ fn after_boot_spe_call() -> Hypervisor {
             "thread {thread} at {pc:#018x}"
         );
     }
+    hv.hold_boot_objects_below(id);
+    hv
+}
+
+/// A 4.93 hypervisor after the boot's calls up to the boot SPE's call.
+fn after_boot_spe_call() -> Hypervisor {
+    let spe_port = port_id(0, SPE);
+    let mut hv = after_per_thread_calls_holding_below(spe_port);
+    assert_eq!(hv.dispatch(&construct(0, SPE)), constructed(spe_port));
     hv
 }
 
@@ -114,11 +130,8 @@ fn thread_0_s_record_call_after_the_boot_spe_call_gets_the_id_at_0x38_of_its_rec
     assert_eq!(hv.dispatch(&construct(0, RECORD_START)), constructed(id));
     let expected: Vec<u64> = PER_THREAD
         .into_iter()
-        .chain([(0, SPE)])
-        .map(|(thread, pc)| {
-            game_os_port_id("4.93", thread, pc)
-                .unwrap_or_else(|| panic!("the port id of thread {thread} at {pc:#018x}"))
-        })
+        .chain([(1, RECORD_START), (0, SPE)])
+        .map(|(thread, pc)| port_id(thread, pc))
         .chain([id])
         .collect();
     let held: Vec<u64> = hv.event_receive_ports().ports().keys().copied().collect();
@@ -128,7 +141,7 @@ fn thread_0_s_record_call_after_the_boot_spe_call_gets_the_id_at_0x38_of_its_rec
 
 #[test]
 fn thread_1_s_record_call_gets_the_id_at_0x38_of_its_record() {
-    let mut hv = after_boot_spe_call();
+    let mut hv = after_per_thread_calls_holding_below(record_port_id(1));
     assert_eq!(
         hv.dispatch(&construct(1, RECORD_START)),
         constructed(record_port_id(1))

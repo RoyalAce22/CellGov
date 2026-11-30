@@ -34,7 +34,9 @@ const PLUG: u64 = 9;
 /// The bit of [`PLUG`] in the bitmap's status and mask doublewords.
 const PLUG_BIT: u64 = 1 << 54;
 
-/// The id that lv1 gives the first event receive port.
+/// The port id that the console gave thread 1's port call in the setup of
+/// its record (`GAME_OS_PORT_CALLS`). The boot's first port call, on
+/// thread 0, took id 3.
 const PORT: u64 = 4;
 
 /// The tick at which each wake of the test is due.
@@ -134,6 +136,7 @@ fn call(rt: &mut Runtime, unit: UnitId, pc: u64, number: u64, inputs: &[u64]) ->
 /// pause raises an external interrupt that CellGov does not model.
 fn paused_with_a_pending_event(rt: &mut Runtime, paused: UnitId, sender: UnitId) {
     rt.set_hypervisor_firmware("4.93");
+    rt.hypervisor.hold_boot_objects_below(PORT);
     let setup = [
         (
             paused,

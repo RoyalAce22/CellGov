@@ -116,6 +116,7 @@ fn answered(disposition: HypercallDisposition) -> HypercallAnswer {
 fn booted(connect: bool, pause: bool, storage: &GuestMemory) -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(PORT);
     let bitmap = call(CONFIGURE_IRQ_STATE_BITMAP, &[1, 1, THREAD_1_BITMAP], 1);
     answered(hv.dispatch_with(&bitmap, storage));
     let port = HypercallRequest {
@@ -344,6 +345,7 @@ fn paused_on(plugs: &[u64], bitmap: bool, storage: &GuestMemory) -> (Hypervisor,
     assert!(plugs.len() <= 2, "two port sites only");
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(PORT);
     if bitmap {
         let r = call(CONFIGURE_IRQ_STATE_BITMAP, &[1, 1, THREAD_1_BITMAP], 1);
         answered(hv.dispatch_with(&r, storage));

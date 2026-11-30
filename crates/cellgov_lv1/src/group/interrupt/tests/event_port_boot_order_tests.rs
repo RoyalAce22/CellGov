@@ -2,6 +2,7 @@
 //! `lv2_event_port_ids` reads, and the connections of those ports.
 
 use super::*;
+use crate::group::interrupt::object_table::support::ports_only;
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{CONNECT_IRQ_PLUG_EXT, CONSTRUCT_EVENT_RECEIVE_PORT};
@@ -94,9 +95,19 @@ fn after_thread_0_record() -> Hypervisor {
     hv
 }
 
-/// A 4.93 hypervisor after thread 0's record call and its start calls.
-fn after_thread_0_start() -> Hypervisor {
+/// A 4.93 hypervisor after thread 0's record call and thread 1's record
+/// and start calls, in the order of the boot.
+fn after_thread_1_calls() -> Hypervisor {
     let mut hv = after_thread_0_record();
+    for (pc, id) in [RECORD].into_iter().chain(START).zip(thread_1_ids()) {
+        assert_eq!(hv.dispatch(&construct(Some(1), pc)), constructed(id));
+    }
+    hv
+}
+
+/// A 4.93 hypervisor after the boot's calls up to thread 0's start calls.
+fn after_thread_0_start() -> Hypervisor {
+    let mut hv = after_thread_1_calls();
     for (pc, id) in START.into_iter().zip(thread_0_start_ids()) {
         assert_eq!(hv.dispatch(&construct(Some(0), pc)), constructed(id));
     }
@@ -104,8 +115,8 @@ fn after_thread_0_start() -> Hypervisor {
 }
 
 #[test]
-fn thread_0_s_start_calls_get_the_ids_the_capture_reads_after_its_record_call() {
-    let mut hv = after_thread_0_record();
+fn thread_0_s_start_calls_get_the_ids_the_capture_reads_after_thread_1_s_calls() {
+    let mut hv = after_thread_1_calls();
     for (pc, id) in START.into_iter().zip(thread_0_start_ids()) {
         assert_eq!(
             hv.dispatch(&construct(Some(0), pc)),
@@ -115,6 +126,7 @@ fn thread_0_s_start_calls_get_the_ids_the_capture_reads_after_its_record_call() 
     }
     let held: Vec<u64> = hv.event_receive_ports().ports().keys().copied().collect();
     let mut expected = vec![thread_0_record_id()];
+    expected.extend(thread_1_ids());
     expected.extend(thread_0_start_ids());
     expected.sort_unstable();
     assert_eq!(held, expected);
@@ -179,7 +191,11 @@ fn a_call_at_an_address_the_capture_does_not_read_is_refused() {
 fn a_call_from_a_unit_that_names_no_hardware_thread_is_refused() {
     let r = construct(None, RECORD);
     assert_eq!(
-        construct_port(&r, Some("4.93"), &EventReceivePortState::default()),
+        construct_port(
+            &r,
+            Some("4.93"),
+            ports_only(&EventReceivePortState::default())
+        ),
         refused(
             &r,
             "an event receive port call whose port id no source gives for its thread and address"
@@ -189,7 +205,7 @@ fn a_call_from_a_unit_that_names_no_hardware_thread_is_refused() {
 
 #[test]
 fn a_repeated_start_call_is_refused_and_leaves_the_connected_port() {
-    let mut hv = after_thread_0_record();
+    let mut hv = after_thread_1_calls();
     let id = thread_0_start_ids()[0];
     assert_eq!(hv.dispatch(&construct(Some(0), START[0])), constructed(id));
     let ppe_id = game_os_logical_ppe_id("4.93").expect("the 4.93 logical PPE id");

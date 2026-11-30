@@ -29,7 +29,8 @@ use super::shadow::UART_SHADOW_DOUBLEWORDS;
 use super::{UartChange, UartState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
-use crate::group::interrupt::event_port::{EventReceivePort, EventReceivePortState};
+use crate::group::interrupt::event_port::EventReceivePort;
+use crate::group::interrupt::object_table::{CapturedIdRefusal, ObjectTable};
 use crate::group::interrupt::InterruptChange;
 use crate::group::memory::region as memory;
 use crate::request::HypercallRequest;
@@ -45,7 +46,10 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             input.firmware,
             &IrqState {
                 uart: input.groups.uart(),
-                ports: input.groups.interrupt().ports(),
+                objects: ObjectTable {
+                    ports: input.groups.interrupt().ports(),
+                    spes: input.groups.spe().spes(),
+                },
                 storage: input.storage,
             },
         )
@@ -74,9 +78,9 @@ impl LaneValue for VirtualUartIrq {
 pub(crate) struct IrqState<'a> {
     /// The virtual UART's interrupt configuration.
     pub uart: &'a UartState,
-    /// The event receive ports and the irq outlets, whose ids the outlet
+    /// The objects of the partition's object table, whose ids the outlet
     /// must not take.
-    pub ports: &'a EventReceivePortState,
+    pub objects: ObjectTable<'a>,
     /// The caller's real address space, which holds the bitmap.
     pub storage: &'a GuestMemory,
 }
@@ -118,7 +122,12 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - the bitmap and its next byte are in two 4 KB pages, because no
 ///   source gives the region's page size;
 /// - no source gives the outlet id for the call's address at `firmware`;
-/// - the hypervisor already holds a port or an irq outlet with that id;
+/// - no source gives the object ids that are held before the kernel's
+///   first port call at `firmware`;
+/// - the hypervisor already holds a port, an irq outlet or a logical SPE
+///   with that id;
+/// - an object id below that id is free, so lv1 would give the call that
+///   lower id; see [`ObjectTable::check_captured`];
 /// - no storage holds the bitmap.
 pub(crate) fn configure_irq(
     request: &HypercallRequest,
@@ -178,13 +187,28 @@ fn configure_irq_with(
             "a virtual UART interrupt call whose outlet id no source gives for its address",
         );
     };
-    // The outlet takes its id from the object table of the ports and the
-    // other outlets; see [`cellgov_ps3_abi::lv1::uart`].
-    if state.ports.port(outlet).is_some() || state.ports.outlet(outlet).is_some() {
-        return refuse(
-            request,
-            "a virtual UART interrupt call whose outlet id the hypervisor already holds",
-        );
+    // The outlet takes its id from the object table of the ports, the
+    // other outlets and the logical SPEs; see [`cellgov_ps3_abi::lv1::uart`].
+    match state.objects.check_captured(firmware, outlet) {
+        Ok(()) => {}
+        Err(CapturedIdRefusal::NoHeldIdSource) => {
+            return refuse(
+                request,
+                "a virtual UART interrupt call at a firmware whose held object ids no source gives",
+            )
+        }
+        Err(CapturedIdRefusal::Held) => {
+            return refuse(
+                request,
+                "a virtual UART interrupt call whose outlet id the hypervisor already holds",
+            )
+        }
+        Err(CapturedIdRefusal::LowerFree) => {
+            return refuse(
+                request,
+                "a virtual UART interrupt call while a lower object id is free, so lv1 would give it that id",
+            )
+        }
     }
     let Some(range) = ByteRange::new(GuestAddr::new(address), VIRTUAL_UART_IRQ_BITMAP_BYTES)
         .filter(|range| state.storage.holds(range.start().raw(), range.length()))
@@ -232,3 +256,7 @@ mod shadow_tests;
 #[cfg(test)]
 #[path = "tests/irq_real_mode_size_tests.rs"]
 mod real_mode_size_tests;
+
+#[cfg(test)]
+#[path = "tests/irq_lower_id_tests.rs"]
+mod lower_id_tests;
