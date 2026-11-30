@@ -159,7 +159,15 @@
 //!       enter;
 //!     - the routine of a call;
 //!     - an `sc`;
-//!     - a word that the scan does not follow.
+//!     - a word that the scan does not follow;
+//! - a GPR whose drop is at the head of a counted loop, which the CTR
+//!   gives a constant count, holds only the sums that the count allows.
+//!   The drop holds the constants that the paths brought to the head,
+//!   each plus the step of the loop up to N times. The add of the loop
+//!   keeps the mark unstepped. An `mtctr` or a `bclr` of such a mark
+//!   names the word at each of those values, and is not lost. A mark
+//!   that enters the loop again keeps no step, and a word after the loop
+//!   steps it as it steps any mark.
 //!
 //! A second scan finds where an `rfid`, `hrfid`, `mtmsr` or `mtmsrd` can
 //! put control into real mode. It forgets each constant at a word that
@@ -210,6 +218,7 @@
 mod bound;
 mod cells;
 mod constants;
+mod counted;
 mod ctr_flow;
 mod fp_vector;
 mod join_flow;

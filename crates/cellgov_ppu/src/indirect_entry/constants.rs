@@ -306,7 +306,7 @@ impl Constants {
     /// constants it writes into a GPR.
     fn step_decoded(&mut self, address: u64, decoded: PpuInstruction) -> Option<Value> {
         if let Some((gpr, value)) = self.written(decoded) {
-            let lost = self.copied_lost(decoded);
+            let lost = self.copied_lost(decoded, address);
             let unheld = self.written_unheld(decoded);
             self.marks.lost_gprs.set(gpr, lost);
             self.marks.unheld =
@@ -775,15 +775,15 @@ impl Constants {
         self.marks.lost_gprs.get(gpr)
     }
 
-    /// The origins of the GPR that `decoded` builds, when its source can
-    /// hold a constant that the scan dropped.
+    /// The origins of the GPR that `decoded` at `address` builds, when its
+    /// source can hold a constant that the scan dropped.
     ///
     /// These steps give these origins:
     /// - a word that copies its source unchanged gives the origins of the
     ///   source;
     /// - an add of a constant gives them as [`Origins::added`] states;
     /// - any other step gives them stepped.
-    fn copied_lost(&self, decoded: PpuInstruction) -> Option<Origins> {
+    fn copied_lost(&self, decoded: PpuInstruction, address: u64) -> Option<Origins> {
         if let PpuInstruction::Mflr { .. } = decoded {
             return self.marks.lr_lost.clone();
         }
@@ -791,7 +791,7 @@ impl Constants {
         let origins = self.lost(step.source?)?;
         Some(match step.step {
             step if step.keeps_value() => origins.clone(),
-            Step::Add(add) => origins.added(add),
+            Step::Add(add) => origins.added(add, address),
             Step::Or(_) | Step::RotateAnd { .. } => origins.stepped(),
         })
     }

@@ -1071,6 +1071,10 @@ mod hypercall_progression_tests;
 mod hypercall_progression_mode32_tests;
 
 #[cfg(test)]
+#[path = "tests/caller_census_hypercall_counted_loop_tests.rs"]
+mod hypercall_counted_loop_tests;
+
+#[cfg(test)]
 #[path = "tests/caller_census_hypercall_loaded_step_tests.rs"]
 mod hypercall_loaded_step_tests;
 

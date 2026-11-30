@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::constants::{ends_path, sets_srr_target, Constants, Marks, Value};
+use super::counted::{CountedAdd, CountedLoop};
 use super::ctr_flow::{calls, links_to_next_word, positions};
 use super::lost::{join_origins, Origins, Steps};
 use super::progression::{Congruence, Residue};
@@ -69,9 +70,23 @@ impl Brought {
     fn join(&mut self, path: &Constants, join: JoinAt<'_>, drops: &mut Drops) -> bool {
         let mut changed = self.marks.join(path);
         for gpr in 0..32u8 {
-            let Some(value) = path.gpr(gpr) else {
+            let Some(mut value) = path.gpr(gpr) else {
                 continue;
             };
+            let admitted;
+            if let Some(admits) = join.admitted {
+                let kept: Vec<u64> = value
+                    .constants()
+                    .iter()
+                    .copied()
+                    .filter(|&constant| admits.admits(gpr, constant))
+                    .collect();
+                if kept.is_empty() {
+                    continue;
+                }
+                admitted = Value::sorted(kept);
+                value = &admitted;
+            }
             let register = JoinRegister::Gpr(gpr);
             let limit = join.limit(register);
             let joined = match self.gprs.binary_search_by_key(&gpr, |&(own, _)| own) {
@@ -92,7 +107,10 @@ impl Brought {
                         brought: value.constants().iter().copied(),
                         only_tocs: || drops_only_tocs(join.every, own, value),
                     };
-                    let origins = drops.record(join.slot, register, dropped);
+                    let counted = join
+                        .counted
+                        .and_then(|counted| Some((counted.passes, counted.add(gpr)?)));
+                    let origins = drops.record(join.slot, register, dropped, counted);
                     changed |= self.marks.lost_gprs.join_gpr(gpr, &origins);
                 }
             }
@@ -121,7 +139,7 @@ impl Brought {
                 brought: dropped.iter().map(|&(_, constant)| constant),
                 only_tocs: || false,
             };
-            let origins = drops.record(join.slot, JoinRegister::Lr, lr);
+            let origins = drops.record(join.slot, JoinRegister::Lr, lr, None);
             changed |= join_origins(&mut self.marks.lr_lost, Some(&origins));
         }
         changed
@@ -179,12 +197,56 @@ fn drops_only_tocs(every: &Value, own: Option<&Value>, value: &Value) -> bool {
 }
 
 /// The join word that a path joins into: its slot, the bounds that
-/// [`Bounds`] raises there, and each TOC that a descriptor gives.
+/// [`Bounds`] raises there, each TOC that a descriptor gives, and the
+/// counted loop that it is the head of.
 #[derive(Clone, Copy)]
 struct JoinAt<'b> {
     slot: usize,
     raised: Option<&'b BTreeMap<JoinRegister, usize>>,
     every: &'b Value,
+    counted: Option<&'b CountedLoop>,
+    /// The constants that the `bdnz` of a counted loop brings back to its
+    /// head, for a path from that `bdnz`.
+    admitted: Option<Admitted<'b>>,
+}
+
+/// The constants that the `bdnz` of a counted loop can bring back to its
+/// head in a GPR that the loop steps.
+#[derive(Clone, Copy)]
+struct Admitted<'b> {
+    counted: &'b CountedLoop,
+    slot: usize,
+    entered: &'b BTreeMap<(usize, u8), CountedEntry>,
+}
+
+impl Admitted<'_> {
+    /// Whether the `bdnz` can bring `constant` back to the head in `gpr`.
+    ///
+    /// The head holds the value `e` that the path into the loop brought,
+    /// plus `j` steps, with `j` below the count. So the `bdnz` brings back
+    /// only `e + j * step`, with `j` from 1 and below the count. No pass
+    /// gives any other constant.
+    ///
+    /// These cases admit each constant:
+    /// - a GPR that the loop does not step;
+    /// - paths into the loop that brought more constants than the record
+    ///   keeps.
+    fn admits(self, gpr: u8, constant: u64) -> bool {
+        let Some(add) = self.counted.add(gpr) else {
+            return true;
+        };
+        let Some(entry) = self.entered.get(&(self.slot, gpr)) else {
+            return false;
+        };
+        entry.more
+            || entry.constants.iter().any(|&from| {
+                let steps = constant.wrapping_sub(from).cast_signed();
+                steps.checked_rem(add.step) == Some(0)
+                    && steps
+                        .checked_div(add.step)
+                        .is_some_and(|j| (1..i64::from(self.counted.passes)).contains(&j))
+            })
+    }
 }
 
 impl JoinAt<'_> {
@@ -315,6 +377,10 @@ pub(super) struct JoinFlow<'a> {
     /// flow last stepped from each start.
     carried_grew: bool,
     drops: Drops,
+    /// The constants that the paths that fall through into the head of
+    /// each counted loop bring, by the slot of the head and the GPR that
+    /// the loop steps.
+    entered: BTreeMap<(usize, u8), CountedEntry>,
 }
 
 /// The words that an indirect branch, an `rfid` or an interrupt can
@@ -405,6 +471,7 @@ impl<'a> JoinFlow<'a> {
                 counting,
                 ..Drops::default()
             },
+            entered: BTreeMap::new(),
         };
         let mut work = Worklist::new(&words.steps);
         loop {
@@ -551,18 +618,96 @@ impl<'a> JoinFlow<'a> {
     /// The result holds one class for each drop that the mark names, as
     /// [`Congruence::residue`] gives it from the constants that the paths
     /// brought there. It is `None` when a class holds each word.
+    ///
+    /// A mark that no word stepped, and whose drops are each counted,
+    /// holds only the values of [`Self::counted_values`]. The result then
+    /// holds the class of each value, as [`Residue::exact`] gives it.
     pub(super) fn progression(&self, origins: &Origins) -> Option<Vec<Residue>> {
-        let Steps::By(step) = origins.steps() else {
-            return None;
-        };
         if origins.has_more() || origins.drops().is_empty() {
             return None;
         }
-        origins
+        let records = origins
             .drops()
             .iter()
-            .map(|&id| self.drops.records.get(id as usize)?.brought.residue(step))
-            .collect()
+            .map(|&id| self.drops.records.get(id as usize));
+        match origins.steps() {
+            Steps::By(step) => records
+                .map(|record| self.congruence(record?)?.residue(step))
+                .collect(),
+            Steps::Unstepped => self.unstepped_classes(records),
+            Steps::Any => None,
+        }
+    }
+
+    /// The residue classes that hold each value of the drops `records` of
+    /// a mark that no word stepped, as [`Self::progression`] gives them.
+    fn unstepped_classes<'r>(
+        &self,
+        records: impl Iterator<Item = Option<&'r DropRecord>>,
+    ) -> Option<Vec<Residue>> {
+        let mut classes = BTreeSet::new();
+        for record in records {
+            let record = record?;
+            let Some(values) = self.counted_values(record)? else {
+                classes.insert(self.congruence(record)?.residue(0)?);
+                continue;
+            };
+            classes.extend(values.into_iter().map(Residue::exact));
+        }
+        Some(classes.into_iter().collect())
+    }
+
+    /// The low-order bits that each value of the drop `record` shares.
+    ///
+    /// Each value of a counted drop is a constant that a path into its
+    /// loop brought, plus `j` steps of the loop. Its values share only the
+    /// low-order bits that those constants and their sums with one step
+    /// share. The result is `None` when the record of those constants
+    /// does not hold them all.
+    fn congruence(&self, record: &DropRecord) -> Option<Congruence> {
+        let Some(drop) = record.counted else {
+            return Some(record.brought);
+        };
+        let mut congruence = Congruence::default();
+        for &constant in self.counted_entry(record)? {
+            congruence.note(constant);
+            congruence.note(constant.wrapping_add_signed(drop.step));
+        }
+        Some(congruence)
+    }
+
+    /// Each value of the counted drop `record`, or `Some(None)` when there
+    /// are more than [`COUNTED_VALUES`] of them.
+    ///
+    /// A value is a constant that a path into the loop brought, plus `j`
+    /// times the step of the loop, with `j` from 0 to the count of the
+    /// loop. The result is `None` for a drop that is not counted, or when
+    /// the record of those constants does not hold them all.
+    fn counted_values(&self, record: &DropRecord) -> Option<Option<BTreeSet<u64>>> {
+        let drop = record.counted?;
+        let mut values = BTreeSet::new();
+        for &constant in self.counted_entry(record)? {
+            let mut value = constant;
+            for _ in 0..=drop.passes {
+                values.insert(value);
+                if values.len() > COUNTED_VALUES {
+                    return Some(None);
+                }
+                value = value.wrapping_add_signed(drop.step);
+            }
+        }
+        Some(Some(values))
+    }
+
+    /// The constants that the paths into the counted loop of the drop
+    /// `record` brought in its GPR, or `None` when the record of them does
+    /// not hold them all.
+    fn counted_entry(&self, record: &DropRecord) -> Option<&BTreeSet<u64>> {
+        let JoinRegister::Gpr(gpr) = record.register else {
+            return None;
+        };
+        let entry = self.entered.get(&(record.slot, gpr))?;
+        (!entry.more).then_some(&entry.constants)
     }
 
     /// Steps from the word at `start` to the next join word or to the end
@@ -582,13 +727,17 @@ impl<'a> JoinFlow<'a> {
             }
             let step = &steps[word];
             if let Some(slot) = step.join.filter(|_| word != first) {
+                self.enter_counted(slot, &mut constants, work);
                 self.join_into(slot, &constants, work);
                 return;
             }
             self.enter((index, word), &mut constants);
             constants.enter_toc(toc, self.every);
             for &slot in &step.targets {
-                self.join_into(slot, &constants, work);
+                let back = self
+                    .counted(slot)
+                    .filter(|counted| (index, word) == (self.words.joins[slot].0, counted.back));
+                self.join_from(slot, &constants, back, work);
             }
             self.carry(&constants, step.leaves);
             if step.ends {
@@ -601,9 +750,72 @@ impl<'a> JoinFlow<'a> {
         }
     }
 
+    /// The counted loop whose head is the join word at `slot`, when no
+    /// word of it from the word after its `li` is in [`Self::entries`].
+    fn counted(&self, slot: usize) -> Option<&'a CountedLoop> {
+        let counted = self.words.counted.get(slot)?.as_ref()?;
+        let (index, _) = self.words.joins[slot];
+        (counted.first..=counted.back)
+            .all(|word| !self.entries.contains(index, word))
+            .then_some(counted)
+    }
+
+    /// Records the constants that a path that falls through into the head
+    /// of the counted loop at `slot` brings in each GPR that the loop
+    /// steps. Gives each such GPR the mark that [`Origins::entering`]
+    /// gives.
+    ///
+    /// Only the `bdnz` branches to the head, so such a path enters the
+    /// loop. The values of a counted drop hold the sums of one run of the
+    /// loop only. When the recorded constants grow, the flow queues the
+    /// head again, because the `bdnz` admits more constants.
+    fn enter_counted(&mut self, slot: usize, constants: &mut Constants, work: &mut Worklist) {
+        let Some(counted) = self.counted(slot) else {
+            return;
+        };
+        let mut grew = false;
+        for add in counted.adds() {
+            constants.marks.lost_gprs.enter_counted(add.gpr, add.at);
+            let entry = self.entered.entry((slot, add.gpr)).or_default();
+            for &constant in constants
+                .gpr(add.gpr)
+                .map(Value::constants)
+                .unwrap_or_default()
+            {
+                if entry.constants.contains(&constant) {
+                    continue;
+                }
+                if entry.constants.len() >= COUNTED_ENTRIES {
+                    grew |= !entry.more;
+                    entry.more = true;
+                    break;
+                }
+                entry.constants.insert(constant);
+                grew = true;
+            }
+        }
+        if grew {
+            work.push(self.words.joins[slot]);
+        }
+    }
+
     /// Joins `constants` into the join word at `slot`, and queues the word
     /// when what it gets changes.
     fn join_into(&mut self, slot: usize, constants: &Constants, work: &mut Worklist) {
+        self.join_from(slot, constants, None, work);
+    }
+
+    /// Joins `constants` into the join word at `slot`, as
+    /// [`Self::join_into`] does. When `back` holds the counted loop whose
+    /// `bdnz` brings the path, the join takes only the constants of a
+    /// stepped GPR that [`Admitted::admits`] admits.
+    fn join_from(
+        &mut self,
+        slot: usize,
+        constants: &Constants,
+        back: Option<&'a CountedLoop>,
+        work: &mut Worklist,
+    ) {
         let (index, word) = self.words.joins[slot];
         if !self.reach.contains(index, word) {
             return;
@@ -612,6 +824,12 @@ impl<'a> JoinFlow<'a> {
             slot,
             raised: self.bounds.0.get(&slot),
             every: self.every,
+            counted: self.counted(slot),
+            admitted: back.map(|counted| Admitted {
+                counted,
+                slot,
+                entered: &self.entered,
+            }),
         };
         if self.at[slot].join(constants, at, &mut self.drops) {
             work.push(self.words.joins[slot]);
@@ -678,7 +896,34 @@ struct DropRecord {
     /// The low-order bits that each constant that a path brought with a
     /// drop shares, over each join of the record.
     brought: Congruence,
+    /// The count and the step of the counted loop whose head is the join
+    /// word, when the loop steps the register.
+    counted: Option<CountedDrop>,
 }
+
+/// The drop of a GPR at the head of a counted loop that steps the GPR.
+#[derive(Debug, Clone, Copy)]
+struct CountedDrop {
+    passes: u32,
+    step: i64,
+}
+
+/// The constants that the paths that fall through into the head of a
+/// counted loop bring in a GPR that the loop steps.
+#[derive(Debug, Default)]
+struct CountedEntry {
+    /// The constants, at most [`COUNTED_ENTRIES`] of them.
+    constants: BTreeSet<u64>,
+    /// Whether the paths brought more constants than `constants` keeps.
+    more: bool,
+}
+
+/// The most constants that a [`CountedEntry`] keeps.
+const COUNTED_ENTRIES: usize = 4 * RAISED_LIMIT;
+
+/// The most values of one counted drop that [`JoinFlow::progression`]
+/// names one by one. Past it, it names the class of the drop.
+const COUNTED_VALUES: usize = 4096;
 
 /// What one join dropped from one register.
 struct Dropped<I, B, T> {
@@ -701,6 +946,11 @@ impl Drops {
     /// of the record dropped only TOCs. It notes the constants of
     /// `dropped.brought` until they share too few low-order bits.
     ///
+    /// `counted` holds the count of the counted loop whose head is the
+    /// join word and its add of the register, when the loop steps it. A
+    /// counted drop does not drop TOCs only: its values are also sums of
+    /// the step.
+    ///
     /// A drop past the last id that a `u32` holds gets no id: its mark
     /// names no drop and has more, so the register stays lost.
     fn record<I, B, T>(
@@ -708,6 +958,7 @@ impl Drops {
         slot: usize,
         register: JoinRegister,
         dropped: Dropped<I, B, T>,
+        counted: Option<(u32, CountedAdd)>,
     ) -> Origins
     where
         I: Iterator<Item = (u64, u64)>,
@@ -725,8 +976,12 @@ impl Drops {
                     slot,
                     register,
                     dropped: BTreeSet::new(),
-                    only_tocs: true,
+                    only_tocs: counted.is_none(),
                     brought: Congruence::default(),
+                    counted: counted.map(|(passes, add)| CountedDrop {
+                        passes,
+                        step: add.step,
+                    }),
                 });
                 id
             }
@@ -747,7 +1002,10 @@ impl Drops {
                 record.dropped.insert(item);
             }
         }
-        Origins::of(id)
+        match counted {
+            Some((_, add)) => Origins::counted(id, add.at),
+            None => Origins::of(id),
+        }
     }
 }
 
@@ -816,6 +1074,8 @@ pub(super) struct JoinWords<'a> {
     /// The index of the segment and of the word there of each join word,
     /// by its slot.
     joins: Vec<(usize, usize)>,
+    /// The counted loop whose head is each join word, by its slot.
+    counted: Vec<Option<CountedLoop>>,
 }
 
 /// What one word does to the paths through it.
@@ -967,6 +1227,7 @@ impl<'a> JoinWords<'a> {
                 }
             }
         }
+        let counted = counted_loops(code, &steps, &joins, branches.iter().chain(&falls));
         for branch in branches {
             // Each target is a join word, so each has a slot.
             let targets = branch
@@ -985,8 +1246,53 @@ impl<'a> JoinWords<'a> {
                 .filter_map(|&(into, at)| steps[into][at].join)
                 .collect();
         }
-        Self { code, steps, joins }
+        Self {
+            code,
+            steps,
+            joins,
+            counted,
+        }
     }
+}
+
+/// The counted loop whose head is each join word of `joins`, by its slot.
+///
+/// A join word is such a head only when one edge of `edges` enters it,
+/// from the `bdnz` of the loop, and no call returns to it. The other
+/// words of the loop are no join words, and no call returns to them.
+fn counted_loops<'e>(
+    code: &Code,
+    steps: &[Vec<Step>],
+    joins: &[(usize, usize)],
+    edges: impl Iterator<Item = &'e Branch>,
+) -> Vec<Option<CountedLoop>> {
+    let mut entered: Vec<(u32, (usize, usize))> = vec![(0, (0, 0)); joins.len()];
+    for branch in edges {
+        for &(index, word) in &branch.to {
+            if let Some(slot) = steps[index][word].join {
+                let (count, from) = &mut entered[slot];
+                *count = count.saturating_add(1);
+                *from = branch.from;
+            }
+        }
+    }
+    joins
+        .iter()
+        .zip(entered)
+        .map(|(&(index, head), (count, (from_index, back)))| {
+            if count != 1 || from_index != index || steps[index][head].carries_in {
+                return None;
+            }
+            let segment = &code.segments()[index];
+            let plain = |word: usize| {
+                steps[index]
+                    .get(word)
+                    .is_some_and(|step| step.join.is_none() && !step.carries_in)
+            };
+            CountedLoop::at(&segment.words, segment.vaddr, head, plain)
+                .filter(|counted| counted.back == back)
+        })
+        .collect()
 }
 
 /// The fall-through of each word of `code` into a word other than the next

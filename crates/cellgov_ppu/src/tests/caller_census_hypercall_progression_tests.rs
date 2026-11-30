@@ -27,7 +27,7 @@ const AWAY: u64 = VECTOR + 0x6F00;
 /// value in each GPR, so the cases run their loop past the vectors.
 ///
 /// [PPC-Book1 p:24 s:2.4] `b` and `bc` reach CIA + EXTS(displacement), or EXTS(displacement) when AA = 1.
-fn away_sites(words: &[u32]) -> Vec<(u64, Option<u16>)> {
+pub(super) fn away_sites(words: &[u32]) -> Vec<(u64, Option<u16>)> {
     let jump = word(PpuInstruction::B {
         offset: 0x6F00,
         aa: false,

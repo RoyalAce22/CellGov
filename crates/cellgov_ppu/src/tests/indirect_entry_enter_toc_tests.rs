@@ -15,7 +15,7 @@ fn lost_r2_that_can_hold_an_unheld_value() -> Constants {
     constants
         .marks
         .lost_gprs
-        .set(2, Some(Origins::unnamed().added(8)));
+        .set(2, Some(Origins::unnamed().added(8, 0)));
     constants.marks.unheld = R2;
     constants
 }

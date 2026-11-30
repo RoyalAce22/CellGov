@@ -24,6 +24,12 @@ pub(super) struct Origins {
     more: bool,
     /// What the words on the way computed from a dropped constant.
     steps: Steps,
+    /// The address of the add of a counted loop whose step the values of
+    /// the drops already hold, or `None`.
+    ///
+    /// Only a mark of one counted drop has it. That add keeps such a mark
+    /// unstepped, as [`Self::added`] states.
+    absorbs: Option<u64>,
 }
 
 /// What the words on the way to a register computed from the dropped
@@ -68,6 +74,19 @@ impl Origins {
             drops: Rc::from([drop]),
             more: false,
             steps: Steps::Unstepped,
+            absorbs: None,
+        }
+    }
+
+    /// The origins of a register that the counted drop `drop` marks,
+    /// where `at` is the address of the add of the loop.
+    ///
+    /// The values of a counted drop hold each sum that the add of the loop
+    /// gives on each pass, so that add keeps the mark unstepped.
+    pub(super) fn counted(drop: u32, at: u64) -> Self {
+        Self {
+            absorbs: Some(at),
+            ..Self::of(drop)
         }
     }
 
@@ -78,6 +97,7 @@ impl Origins {
             drops: Rc::from([]),
             more: true,
             steps: Steps::Unstepped,
+            absorbs: None,
         }
     }
 
@@ -87,25 +107,31 @@ impl Origins {
     pub(super) fn stepped(&self) -> Self {
         Self {
             steps: Steps::Any,
+            absorbs: None,
             ..self.clone()
         }
     }
 
-    /// The origins of a value that a word computes by adding `add` to a
-    /// register with these origins.
+    /// The origins of a value that the word at `at` computes by adding
+    /// `add` to a register with these origins.
     ///
-    /// An add of 0 copies the value. A first add, or an add of the step
-    /// that the mark holds, keeps one progression. Any other add gives
-    /// [`Steps::Any`].
-    pub(super) fn added(&self, add: i64) -> Self {
+    /// These rules give the steps of the result:
+    /// - an add of 0 copies the value;
+    /// - the add that the mark absorbs keeps the mark unstepped;
+    /// - a first add, or an add of the step that the mark holds, keeps one
+    ///   progression;
+    /// - any other add gives [`Steps::Any`].
+    pub(super) fn added(&self, add: i64, at: u64) -> Self {
         let steps = match self.steps {
             _ if add == 0 => self.steps,
+            Steps::Unstepped if self.absorbs == Some(at) => self.steps,
             Steps::Unstepped => Steps::By(add),
             Steps::By(step) if step == add => self.steps,
             Steps::By(_) | Steps::Any => Steps::Any,
         };
         Self {
             steps,
+            absorbs: self.absorbs.filter(|_| steps == Steps::Unstepped),
             ..self.clone()
         }
     }
@@ -115,11 +141,27 @@ impl Origins {
     ///
     /// A word that the scan does not follow can step a dropped constant
     /// into such a value. So a mark stepped by one constant becomes
-    /// [`Steps::Any`]. An unstepped mark stays as it is.
+    /// [`Steps::Any`], and so does a mark that absorbs an add. Any other
+    /// unstepped mark stays as it is.
     pub(super) fn without_one_step(&self) -> Self {
         match self.steps {
             Steps::By(_) => self.stepped(),
+            Steps::Unstepped if self.absorbs.is_some() => self.stepped(),
             Steps::Unstepped | Steps::Any => self.clone(),
+        }
+    }
+
+    /// The origins of a register with these origins that enters a counted
+    /// loop whose add is at `at`.
+    ///
+    /// The values of the drop hold the sums of one run of the loop only.
+    /// So a mark that absorbs that add and enters the loop again becomes
+    /// [`Steps::Any`].
+    fn entering(&self, at: u64) -> Self {
+        if self.absorbs == Some(at) {
+            self.stepped()
+        } else {
+            self.clone()
         }
     }
 
@@ -162,6 +204,7 @@ impl Origins {
             drops: drops.into(),
             more,
             steps: self.steps.join(other.steps),
+            absorbs: self.absorbs.filter(|_| self.absorbs == other.absorbs),
         }
     }
 
@@ -169,9 +212,13 @@ impl Origins {
     ///
     /// `self` holds a drop when it names the drop, or when it names
     /// [`ORIGIN_LIMIT`] drops and has more, and the drop is above each
-    /// of them.
+    /// of them. A mark that absorbs an add holds only a mark that absorbs
+    /// the same add.
     fn holds_all(&self, other: &Self) -> bool {
-        if (!self.more && other.more) || !self.steps.holds(other.steps) {
+        if (!self.more && other.more)
+            || !self.steps.holds(other.steps)
+            || self.absorbs.is_some_and(|_| self.absorbs != other.absorbs)
+        {
             return false;
         }
         if Rc::ptr_eq(&self.drops, &other.drops) {
@@ -246,6 +293,15 @@ impl LostGprs {
             if gprs.checked_shr(u32::from(*gpr)).unwrap_or(0) & 1 != 0 {
                 *origins = origins.without_one_step();
             }
+        }
+    }
+
+    /// Gives the mark of `gpr` as [`Origins::entering`] gives it for the
+    /// counted loop whose add is at `at`.
+    pub(super) fn enter_counted(&mut self, gpr: u8, at: u64) {
+        if let Some(origins) = self.get(gpr) {
+            let entering = origins.entering(at);
+            self.set(gpr, Some(entering));
         }
     }
 

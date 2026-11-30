@@ -6,8 +6,10 @@
 //! holds `d`, and that only words which add `s` change, can hold each
 //! `d + k * s` with `k` from 0. These are the values with the low-order
 //! `t` bits of `d`, where `t` is the number of trailing zero bits of `s`.
-//! The scan does not read the condition that ends a loop, so it bounds
-//! no count of passes, and the class holds each value of the register.
+//! The scan reads no condition that ends a loop, other than the CTR count
+//! of a counted loop. So for any other loop it bounds no count of passes,
+//! and the class holds each value of the register. For a counted loop,
+//! [`Residue::exact`] gives the word at each value that the count allows.
 //!
 //! [PPC-Book1 p:51 s:3.3.8] `addi` and `addis` add EXTS(SI) or EXTS(SI || 0x0000) to RA, or to 0 when RA is 0.
 //! [PPC-Book1 p:15 s:1.12.2] Effective address arithmetic wraps from 2^64 - 1 to 0 in 64-bit mode, and from 2^32 - 1 to 0 in 32-bit mode.
@@ -98,6 +100,16 @@ pub(super) struct Residue {
 }
 
 impl Residue {
+    /// The class of the words that an indirect branch to `value` can
+    /// enter, in each mode: those with the low-order [`KEPT_BITS`] bits of
+    /// `value`, with bits 62 and 63 at 0.
+    pub(super) fn exact(value: u64) -> Self {
+        Self {
+            low: value & low_mask(KEPT_BITS) & !0b11,
+            bits: KEPT_BITS,
+        }
+    }
+
     /// The address of each word of `code` in the class.
     pub(super) fn words(self, code: &Code) -> impl Iterator<Item = u64> + '_ {
         let mask = low_mask(self.bits);
