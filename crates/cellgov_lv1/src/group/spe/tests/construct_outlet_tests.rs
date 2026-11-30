@@ -75,8 +75,12 @@ fn the_hypervisor_keeps_the_boot_spe_s_three_outlets_unconnected_and_adds_no_por
     );
 }
 
+/// An outlet holds the port's class at +48 but another word at +136. So
+/// it fails the worker's +136 check [OFW-4.93 lv1 a:0x2FCE28-0x2FCE34],
+/// which returns `LV1_NO_ENTRY` marked for r5
+/// [OFW-4.93 lv1 a:0x2FCD78-0x2FCD88].
 #[test]
-fn the_transition_notifier_call_refuses_an_outlet_as_its_port() {
+fn the_transition_notifier_call_answers_no_entry_for_an_outlet_as_its_port() {
     let mut hv = constructed();
     let spe = super::capture_tests::captured("spe_id");
     for outlet in captured_outlets() {
@@ -87,13 +91,10 @@ fn the_transition_notifier_call_refuses_an_outlet_as_its_port() {
         );
         assert_eq!(
             hv.dispatch(&r),
-            HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
-                number: SET_SPE_TRANSITION_NOTIFIER,
-                unit: r.unit,
-                pc: r.pc,
-                what: "an SPE transition notifier call on a port id that names no event receive \
-                       port the hypervisor constructed",
-            }),
+            HypercallDisposition::Answered(crate::answer::HypercallAnswer::lv1_status(
+                0x0000_0004_FFFF_FFFA,
+                []
+            )),
             "outlet {outlet}"
         );
     }

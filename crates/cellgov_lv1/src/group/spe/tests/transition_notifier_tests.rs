@@ -1,6 +1,7 @@
 use super::*;
-use crate::group::interrupt::event_port::EventReceivePort;
-use crate::group::spe::LogicalSpe;
+use crate::group::interrupt::event_port::{EventReceivePort, EventReceivePortState};
+use crate::group::memory::address_space::AddressSpaceState;
+use crate::group::spe::{LogicalSpe, LogicalSpeState};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::event_port::game_os_port_id;
 use cellgov_ps3_abi::lv1::spe::{game_os_spe_call, GameOsSpeCall};
@@ -69,6 +70,22 @@ fn ports(id: u64) -> EventReceivePortState {
     ports
 }
 
+/// The call on a table of `spes` and `ports`, with no address space.
+fn call(
+    r: &HypercallRequest,
+    firmware: Option<&str>,
+    spes: &LogicalSpeState,
+    ports: &EventReceivePortState,
+) -> HypercallDisposition {
+    let spaces = AddressSpaceState::default();
+    let table = ObjectTable {
+        ports,
+        spes,
+        spaces: &spaces,
+    };
+    set_notifier(r, firmware, &table)
+}
+
 fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: SET_SPE_TRANSITION_NOTIFIER,
@@ -88,7 +105,7 @@ fn answered(r3: u64, changes: &[SpeChange]) -> HypercallDisposition {
 
 #[test]
 fn the_boot_call_keeps_the_notifier_with_r3_to_r10_cleared() {
-    let d = set_notifier(
+    let d = call(
         &request(boot_spe_id(), BOOT_MASK, boot_port_id()),
         Some("4.93"),
         &spes(boot_spe_id()),
@@ -118,7 +135,7 @@ fn the_boot_call_keeps_the_notifier_with_r3_to_r10_cleared() {
 fn port_0_removes_the_notifier_whatever_the_mask() {
     for mask in [0, BOOT_MASK, 0b1000, u64::MAX] {
         assert_eq!(
-            set_notifier(
+            call(
                 &request(boot_spe_id(), mask, 0),
                 Some("4.93"),
                 &spes(boot_spe_id()),
@@ -135,7 +152,7 @@ fn port_0_on_an_spe_of_another_type_removes_the_notifier() {
     let mut held = LogicalSpeState::default();
     held.construct(spe(boot_spe_id(), 2));
     assert_eq!(
-        set_notifier(
+        call(
             &request(boot_spe_id(), 0, 0),
             Some("4.93"),
             &held,
@@ -149,7 +166,7 @@ fn port_0_on_an_spe_of_another_type_removes_the_notifier() {
 fn a_mask_bit_above_2_answers_minus_17_with_r4_marked_and_keeps_no_notifier() {
     for mask in [0b1000, 0b1001, 1 << 32, 1 << 63, u64::MAX] {
         assert_eq!(
-            set_notifier(
+            call(
                 &request(boot_spe_id(), mask, boot_port_id()),
                 Some("4.93"),
                 &spes(boot_spe_id()),
@@ -165,7 +182,7 @@ fn a_mask_bit_above_2_answers_minus_17_with_r4_marked_and_keeps_no_notifier() {
 fn each_mask_inside_the_type_1_mask_is_kept() {
     for mask in 0..=7 {
         assert_eq!(
-            set_notifier(
+            call(
                 &request(boot_spe_id(), mask, boot_port_id()),
                 Some("4.93"),
                 &spes(boot_spe_id()),
@@ -184,15 +201,13 @@ fn each_mask_inside_the_type_1_mask_is_kept() {
     }
 }
 
-/// The boot port id and the id 2 name an event receive port and the boot
-/// address space, which are objects of other classes.
 #[test]
-fn an_spe_id_that_names_no_constructed_spe_is_refused() {
-    let what = "an SPE transition notifier call on an spe id that the hypervisor did not construct";
-    for id in [boot_spe_id() + 1, boot_port_id(), 2, 0] {
+fn an_spe_id_that_names_no_held_object_is_refused() {
+    let what = "an SPE transition notifier call whose spe id names no object CellGov holds";
+    for id in [boot_spe_id() + 1, 0] {
         let r = request(id, BOOT_MASK, boot_port_id());
         assert_eq!(
-            set_notifier(
+            call(
                 &r,
                 Some("4.93"),
                 &spes(boot_spe_id()),
@@ -208,11 +223,11 @@ fn an_spe_id_that_names_no_constructed_spe_is_refused() {
 /// [OFW-4.93 lv1 a:0x2FCAC0-0x2FCC5C].
 #[test]
 fn the_spe_lookup_comes_before_the_port_and_the_mask() {
-    let what = "an SPE transition notifier call on an spe id that the hypervisor did not construct";
+    let what = "an SPE transition notifier call whose spe id names no object CellGov holds";
     for (mask, port) in [(BOOT_MASK, 0), (BOOT_MASK, 17), (u64::MAX, boot_port_id())] {
         let r = request(boot_spe_id() + 1, mask, port);
         assert_eq!(
-            set_notifier(
+            call(
                 &r,
                 Some("4.93"),
                 &spes(boot_spe_id()),
@@ -224,17 +239,16 @@ fn the_spe_lookup_comes_before_the_port_and_the_mask() {
     }
 }
 
-/// The first id names the class 0 irq outlet of the boot SPE, and 12
-/// names an object that no read gives.
+/// The first id names the class 0 irq outlet of the boot SPE, which this
+/// table does not hold, and 12 names an object that no read gives.
 #[test]
-fn a_port_id_that_names_no_constructed_port_is_refused() {
-    let what = "an SPE transition notifier call on a port id that names no event receive port \
-                the hypervisor constructed";
+fn a_port_id_that_names_no_held_object_is_refused() {
+    let what = "an SPE transition notifier call whose port id names no object CellGov holds";
     let outlet_0 = boot_spe().outlets[0];
-    for port in [outlet_0, 12, boot_spe_id(), boot_port_id() + 1, u64::MAX] {
+    for port in [outlet_0, 12, boot_port_id() + 1, u64::MAX] {
         let r = request(boot_spe_id(), BOOT_MASK, port);
         assert_eq!(
-            set_notifier(
+            call(
                 &r,
                 Some("4.93"),
                 &spes(boot_spe_id()),
@@ -252,7 +266,7 @@ fn a_port_id_that_names_no_constructed_port_is_refused() {
 fn the_port_lookup_comes_before_the_mask_check() {
     let r = request(boot_spe_id(), u64::MAX, boot_port_id() + 1);
     assert_eq!(
-        set_notifier(
+        call(
             &r,
             Some("4.93"),
             &spes(boot_spe_id()),
@@ -260,8 +274,7 @@ fn the_port_lookup_comes_before_the_mask_check() {
         ),
         refused(
             &r,
-            "an SPE transition notifier call on a port id that names no event receive port the \
-             hypervisor constructed"
+            "an SPE transition notifier call whose port id names no object CellGov holds"
         )
     );
 }
@@ -274,7 +287,7 @@ fn a_port_on_an_spe_that_is_not_type_1_is_refused() {
         held.construct(spe(boot_spe_id(), spe_type));
         let r = request(boot_spe_id(), BOOT_MASK, boot_port_id());
         assert_eq!(
-            set_notifier(&r, Some("4.93"), &held, &ports(boot_port_id())),
+            call(&r, Some("4.93"), &held, &ports(boot_port_id())),
             refused(&r, what),
             "type {spe_type}"
         );
@@ -287,7 +300,7 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
     let r = request(boot_spe_id(), BOOT_MASK, boot_port_id());
     for firmware in [None, Some("4.92"), Some("3.55")] {
         assert_eq!(
-            set_notifier(&r, firmware, &spes(boot_spe_id()), &ports(boot_port_id())),
+            call(&r, firmware, &spes(boot_spe_id()), &ports(boot_port_id())),
             refused(&r, what),
             "{firmware:?}"
         );

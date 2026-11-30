@@ -28,8 +28,10 @@
 //!   [`SPE_IRQ_CLASSES`].
 //! - `set_spe_transition_notifier` (64):
 //!   [`SPE_TRANSITION_NOTIFIER_HANDLERS`],
-//!   [`LOGICAL_SPE_TYPE_1_TRANSITION_MASK`] and
-//!   [`SET_SPE_TRANSITION_NOTIFIER_MASK_R3`].
+//!   [`LOGICAL_SPE_TYPE_1_TRANSITION_MASK`],
+//!   [`SET_SPE_TRANSITION_NOTIFIER_MASK_R3`],
+//!   [`SET_SPE_TRANSITION_NOTIFIER_SPE_NO_ENTRY_R3`] and
+//!   [`SET_SPE_TRANSITION_NOTIFIER_PORT_NO_ENTRY_R3`].
 //! - `logical_spu_set_run_timeout` (138): [`SPE_RUN_TIMEOUT_HANDLERS`] and
 //!   [`SPE_RUN_TIMEOUT_NO_ENTRY_R3`].
 //! - `enable_logical_spe` (207): [`ENABLE_LOGICAL_SPE_HANDLERS`],
@@ -442,6 +444,33 @@ pub const LOGICAL_SPE_TYPE_1_TRANSITION_MASK: u64 = 0b111;
 /// SPE does not accept: `LV1_ILLEGAL_PARAMETER_VALUE` (-17), with r4
 /// marked [OFW-4.93 lv1 a:0x2FA4FC-0x2FA52C].
 pub const SET_SPE_TRANSITION_NOTIFIER_MASK_R3: u64 = 0x0000_0002_FFFF_FFEF;
+
+/// The r3 of `set_spe_transition_notifier` for an r3 that names an object
+/// of another class: `LV1_NO_ENTRY` (-6), marked with bit 0 for r3.
+///
+/// The worker looks up r3 in the partition's object table and checks
+/// that the object's class doubleword at +48 is the SPE class
+/// [OFW-4.93 lv1 a:0x2FCBD4-0x2FCBE0]. A failed check returns this value
+/// [OFW-4.93 lv1 a:0x2FCBE4-0x2FCBF0]. The handler writes no return slot
+/// [OFW-4.93 lv1 a:0x2FD070], and the vector's entry zeroes the slots
+/// [OFW-4.93 lv1 a:0x0C08].
+pub const SET_SPE_TRANSITION_NOTIFIER_SPE_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
+
+/// The r3 of `set_spe_transition_notifier` for a nonzero r5 that names no
+/// event receive port: `LV1_NO_ENTRY` (-6), marked with bit 2 for r5.
+///
+/// The worker checks that the object's class doubleword at +48 is the
+/// class in the TOC slot at r2 - 4688 [OFW-4.93 lv1 a:0x2FCD68-0x2FCD74].
+/// That slot holds the class of a port and of an irq outlet
+/// [OFW-4.93 lv1 a:0x358DE8] [OFW-4.93 lv1 a:0x3580D8]. The worker then
+/// checks that the byte at +148 is not 0
+/// [OFW-4.93 lv1 a:0x2FCDE4-0x2FCE0C] and that the doubleword at +136 is
+/// the word in the TOC slot at r2 - 4680
+/// [OFW-4.93 lv1 a:0x2FCE28-0x2FCE34]. That slot holds the port's word
+/// [OFW-4.93 lv1 a:0x358DF0], which no irq outlet holds; see
+/// [`super::io_irq_outlet`]. A failed check returns this value
+/// [OFW-4.93 lv1 a:0x2FCD78-0x2FCD88].
+pub const SET_SPE_TRANSITION_NOTIFIER_PORT_NO_ENTRY_R3: u64 = 0x0000_0004_FFFF_FFFA;
 
 /// The handler of hypercall 61 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

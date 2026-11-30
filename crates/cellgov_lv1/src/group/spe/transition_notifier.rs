@@ -5,8 +5,8 @@
 //! +144 and the mask at +152; see [`cellgov_ps3_abi::lv1::spe`]. So the
 //! hypervisor keeps the notifier of each SPE, and hashes it.
 //!
-//! lv1 looks up the port in the partition's object table. So the handler
-//! reads the event receive ports that the interrupt group keeps.
+//! lv1 looks up the SPE and the port in the partition's object table. So
+//! the handler reads the objects of that table that CellGov holds.
 
 use std::collections::BTreeMap;
 
@@ -14,15 +14,15 @@ use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::SET_SPE_TRANSITION_NOTIFIER;
 use cellgov_ps3_abi::lv1::spe::{
     spe_transition_notifier_handler, LOGICAL_SPE_TYPE_1, LOGICAL_SPE_TYPE_1_TRANSITION_MASK,
-    SET_SPE_TRANSITION_NOTIFIER_MASK_R3,
+    SET_SPE_TRANSITION_NOTIFIER_MASK_R3, SET_SPE_TRANSITION_NOTIFIER_PORT_NO_ENTRY_R3,
+    SET_SPE_TRANSITION_NOTIFIER_SPE_NO_ENTRY_R3,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::construct::LogicalSpeState;
 use super::{SpeChange, LOGICAL_SPE_NOTIFIER_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
-use crate::group::interrupt::event_port::EventReceivePortState;
+use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -31,12 +31,12 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     name: "set_spe_transition_notifier",
     cost: None,
     handler: |request, input| {
-        set_notifier(
-            request,
-            input.firmware,
-            input.groups.spe().spes(),
-            input.groups.interrupt().ports(),
-        )
+        let table = ObjectTable {
+            ports: input.groups.interrupt().ports(),
+            spes: input.groups.spe().spes(),
+            spaces: input.groups.memory().spaces(),
+        };
+        set_notifier(request, input.firmware, &table)
     },
 }];
 
@@ -113,45 +113,56 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
     })
 }
 
+/// The lookup failure `r3`, with r4 to r10 cleared.
+fn no_entry(r3: u64) -> HypercallDisposition {
+    HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
+}
+
 /// Hypercall 64: the transition notifier of the SPE r3 gets the mask r4
 /// and the event receive port r5, with r4 to r10 cleared.
 ///
 /// The answers:
+/// - r3 names a port, an irq outlet, an address space, the logical PPE or
+///   a released id: [`SET_SPE_TRANSITION_NOTIFIER_SPE_NO_ENTRY_R3`]. lv1
+///   does not read r4 or r5 on this path.
 /// - r5 = 0: success, and the SPE has no notifier. lv1 does not read r4.
+/// - r5 names an SPE, an irq outlet, an address space, the logical PPE or
+///   a released id: [`SET_SPE_TRANSITION_NOTIFIER_PORT_NO_ENTRY_R3`].
 /// - r4 has a bit that a type 1 SPE does not accept:
-///   [`SET_SPE_TRANSITION_NOTIFIER_MASK_R3`], and the notifier does not
-///   change.
+///   [`SET_SPE_TRANSITION_NOTIFIER_MASK_R3`].
 /// - otherwise: success, and the SPE keeps the notifier.
 ///
-/// No call that CellGov answers changes the doubleword at +184 of an SPE.
-/// So each SPE passes the check of lv1's call function.
+/// No failure changes the notifier. No call that CellGov answers changes
+/// the doubleword at +184 of an SPE. So each SPE passes the check of
+/// lv1's call function.
 ///
 /// The partition's object table holds objects that the hypervisor does
-/// not keep. So lv1 can find an SPE or a port that the hypervisor does
-/// not hold, and the call is a refusal in these cases:
+/// not keep. So the call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
-/// - r3 names no SPE that the hypervisor holds;
-/// - r5 is not 0 and names no event receive port that the hypervisor
-///   holds;
+/// - r3 names no object that CellGov holds;
+/// - r5 is not 0 and names no object that CellGov holds;
 /// - r5 is not 0 and the SPE is not type 1, whose accepted mask no read
 ///   gives.
 pub(crate) fn set_notifier(
     request: &HypercallRequest,
     firmware: Option<&str>,
-    spes: &LogicalSpeState,
-    ports: &EventReceivePortState,
+    table: &ObjectTable<'_>,
 ) -> HypercallDisposition {
-    if firmware.is_none_or(|fw| spe_transition_notifier_handler(fw).is_none()) {
+    let Some(firmware) = firmware.filter(|fw| spe_transition_notifier_handler(fw).is_some()) else {
         return refuse(
             request,
             "an SPE transition notifier call at a firmware whose lv1 handler is not read",
         );
-    }
-    let Some(spe) = spes.spe(request.r(3)) else {
-        return refuse(
-            request,
-            "an SPE transition notifier call on an spe id that the hypervisor did not construct",
-        );
+    };
+    let spe = match table.held(firmware, request.r(3)) {
+        Some(HeldObject::Spe(spe)) => spe,
+        Some(_) => return no_entry(SET_SPE_TRANSITION_NOTIFIER_SPE_NO_ENTRY_R3),
+        None => {
+            return refuse(
+                request,
+                "an SPE transition notifier call whose spe id names no object CellGov holds",
+            )
+        }
     };
     let port = request.r(5);
     if port == 0 {
@@ -159,12 +170,15 @@ pub(crate) fn set_notifier(
         answer.push_change(SpeChange::NotifierCleared(spe.id));
         return HypercallDisposition::Answered(answer);
     }
-    if ports.port(port).is_none() {
-        return refuse(
-            request,
-            "an SPE transition notifier call on a port id that names no event receive port the \
-             hypervisor constructed",
-        );
+    match table.held(firmware, port) {
+        Some(HeldObject::Port) => {}
+        Some(_) => return no_entry(SET_SPE_TRANSITION_NOTIFIER_PORT_NO_ENTRY_R3),
+        None => {
+            return refuse(
+                request,
+                "an SPE transition notifier call whose port id names no object CellGov holds",
+            )
+        }
     }
     if spe.spe_type != LOGICAL_SPE_TYPE_1 {
         return refuse(
@@ -199,3 +213,7 @@ mod hash_tests;
 #[cfg(test)]
 #[path = "tests/transition_notifier_capture_tests.rs"]
 mod capture_tests;
+
+#[cfg(test)]
+#[path = "tests/transition_notifier_class_tests.rs"]
+mod class_tests;
