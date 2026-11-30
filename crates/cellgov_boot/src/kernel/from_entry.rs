@@ -557,19 +557,9 @@ fn hypercall_of(result: &ExecutionStepResult, step: usize) -> Option<KernelHyper
     })
 }
 
-/// The real address space of a kernel run:
-/// - one region at real address 0, `rm_size` bytes long, that holds each
-///   segment of the kernel ELF `elf` at its real address;
-/// - the storage of CellGov's hypervisor for its page table;
-/// - the storage of CellGov's hypervisor for the shadow pages of the
-///   logical SPEs;
-/// - the storage of CellGov's hypervisor for the pages of the regions
-///   that `allocate_memory` creates;
-/// - an unmodelled span over each MMIO region of the devices at
-///   `firmware`.
-///
-/// `rm_size` is the partition's real mode size, so each real-mode access
-/// that the partition admits finds memory.
+/// The real address space of [`real_mode_memory`], with each segment of
+/// the kernel ELF `elf` at its real address in the region at real
+/// address 0.
 ///
 /// The caller has mapped `elf` with `map_kernel`, which checks the
 /// segments and bounds their span by
@@ -582,15 +572,7 @@ fn real_mode_image(
     firmware: &str,
 ) -> Result<GuestMemory, KernelRunError> {
     let segments = checked_pt_loads(elf).map_err(|source| KernelMapError::Elf { source })?;
-    let mut mem = GuestMemory::from_regions(vec![
-        Region::new(0, rm_size as usize, "lv2 real", PageSize::Page64K),
-        page_table_storage(),
-        shadow_storage(),
-        allocated_storage(),
-    ])
-    .map_err(|source| KernelRunError::RealMode { source })?;
-    declare_device_mmio(&mut mem, firmware)
-        .map_err(|source| KernelRunError::DeviceMmio { source })?;
+    let mut mem = real_mode_memory(rm_size, firmware)?;
     for s in segments.iter().filter(|s| s.memsz != 0) {
         // [PPC-Book3 p:29 s:4.2.6] Real addressing ignores EA bit 1, and EA bit 0 picks the mechanism that forms the real address.
         let real = s.vaddr & !REAL_MODE_IGNORED_EA;
@@ -613,6 +595,31 @@ fn real_mode_image(
     Ok(mem)
 }
 
+/// The real address space of a kernel run, before the kernel's segments:
+/// - one zeroed region at real address 0, `rm_size` bytes long;
+/// - the storage of CellGov's hypervisor for its page table;
+/// - the storage of CellGov's hypervisor for the shadow pages of the
+///   logical SPEs;
+/// - the storage of CellGov's hypervisor for the pages of the regions
+///   that `allocate_memory` creates;
+/// - an unmodelled span over each MMIO region of the devices at
+///   `firmware`.
+///
+/// `rm_size` is the partition's real mode size, so each real-mode access
+/// that the partition admits finds memory.
+fn real_mode_memory(rm_size: u64, firmware: &str) -> Result<GuestMemory, KernelRunError> {
+    let mut mem = GuestMemory::from_regions(vec![
+        Region::new(0, rm_size as usize, "lv2 real", PageSize::Page64K),
+        page_table_storage(),
+        shadow_storage(),
+        allocated_storage(),
+    ])
+    .map_err(|source| KernelRunError::RealMode { source })?;
+    declare_device_mmio(&mut mem, firmware)
+        .map_err(|source| KernelRunError::DeviceMmio { source })?;
+    Ok(mem)
+}
+
 /// Writes `bytes` at real address `at`.
 fn commit(mem: &mut GuestMemory, at: u64, bytes: &[u8]) -> Result<(), KernelRunError> {
     let len = bytes.len() as u64;
@@ -625,3 +632,7 @@ fn commit(mem: &mut GuestMemory, at: u64, bytes: &[u8]) -> Result<(), KernelRunE
 #[cfg(test)]
 #[path = "tests/from_entry_route_tests.rs"]
 mod route_tests;
+
+#[cfg(test)]
+#[path = "tests/from_entry_storage_tests.rs"]
+mod storage_tests;
