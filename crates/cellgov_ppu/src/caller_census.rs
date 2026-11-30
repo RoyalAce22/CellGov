@@ -1221,3 +1221,7 @@ mod hypercall_loaded_ctr_call_toc_tests;
 #[cfg(test)]
 #[path = "tests/caller_census_hypercall_direct_target_join_tests.rs"]
 mod hypercall_direct_target_join_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_real_mode32_wrap_tests.rs"]
+mod hypercall_real_mode32_wrap_tests;

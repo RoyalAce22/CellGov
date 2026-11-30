@@ -357,52 +357,165 @@ pub(crate) fn low_word(address: u64) -> u64 {
 /// The address of the last word below 4 GiB.
 ///
 /// In 32-bit mode the effective address is the low-order 32 bits of the
-/// 64-bit result. So a word that runs in 32-bit mode lies at or below
-/// this address, and the word after it is the word at 0.
+/// 64-bit result. So a word that runs in 32-bit mode has a fetch address
+/// at or below this address, and the word after it is the word at 0.
 ///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
 const LAST_LOW_WORD: u64 = 0xFFFF_FFFC;
 
+/// Whether the word at `address` lies above 4 GiB and has a real address
+/// at or below [`LAST_LOW_WORD`].
+///
+/// With MSR\[IR\] at 0 such a word runs at its real address. So it can
+/// run in 32-bit mode, but only in real mode.
+///
+/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+fn high_with_low_real(address: u64) -> bool {
+    address > LAST_LOW_WORD && address & !REAL_MODE_IGNORED_EA <= LAST_LOW_WORD
+}
+
 /// The addresses that the direct branch at `address` with the 64-bit
 /// target `target` can reach.
 ///
-/// The census does not record which words run in 32-bit mode. So a word
-/// at or below [`LAST_LOW_WORD`] can run in either mode, and its branch
-/// reaches these addresses:
+/// The census does not record which words run in 32-bit mode. So the
+/// branch reaches these addresses:
 /// - `target`;
-/// - the low-order 32 bits of `target`.
+/// - for a word at or below [`LAST_LOW_WORD`], the low-order 32 bits of
+///   `target`;
+/// - for a word that [`high_with_low_real`] holds, each address that
+///   [`real_forms`] gives for the low-order 32 bits of `target`, when
+///   their real address is not the real address of `target`.
 ///
-/// A word above 4 GiB runs only in 64-bit mode, so its branch reaches
-/// only `target`.
+/// Another word above 4 GiB runs only in 64-bit mode, so its branch
+/// reaches only `target`.
 ///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 pub(crate) fn direct_reach(address: u64, target: u64) -> impl Iterator<Item = u64> {
     let low = low_word(target);
-    std::iter::once(target).chain((address <= LAST_LOW_WORD && low != target).then_some(low))
+    let real = high_with_low_real(address) && low != target & !REAL_MODE_IGNORED_EA;
+    std::iter::once(target)
+        .chain((address <= LAST_LOW_WORD && low != target).then_some(low))
+        .chain(real.then(|| real_forms(low)).into_iter().flatten())
 }
 
 /// The addresses of the word after the word at `address`, on its
 /// fall-through or as the return point of a branch that links:
 /// - CIA + 4;
-/// - in 32-bit mode, the word at 0 after the word at [`LAST_LOW_WORD`].
+/// - in 32-bit mode, the word at 0 after the word at [`LAST_LOW_WORD`];
+/// - in 32-bit real mode, each address that [`real_forms`] gives for 0
+///   after a word that [`high_with_low_real`] holds at the real address
+///   [`LAST_LOW_WORD`].
 ///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode, a branch with LK = 1 places its effective address into LR with the high-order 32 bits at 0.
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 pub(crate) fn next_words(address: u64) -> impl Iterator<Item = u64> {
+    let wraps_real =
+        high_with_low_real(address) && address & !REAL_MODE_IGNORED_EA == LAST_LOW_WORD;
     address
         .checked_add(4)
         .into_iter()
         .chain((address == LAST_LOW_WORD).then_some(0))
+        .chain(wraps_real.then(|| real_forms(0)).into_iter().flatten())
 }
 
 /// The address of each word whose [`next_words`] holds `address`.
 fn previous_words(address: u64) -> impl Iterator<Item = u64> {
+    let high_last = real_forms(LAST_LOW_WORD).filter(|&form| form > LAST_LOW_WORD);
     address
         .checked_sub(4)
         .into_iter()
         .chain((address == 0).then_some(LAST_LOW_WORD))
+        .chain(
+            (address & !REAL_MODE_IGNORED_EA == 0)
+                .then_some(high_last)
+                .into_iter()
+                .flatten(),
+        )
+}
+
+/// Whether the step from the word at `address` to `to` runs only in
+/// 32-bit real mode, where `step` is its step in 64-bit mode.
+///
+/// A word above 4 GiB runs in 32-bit mode only in real mode. So each of
+/// its steps that [`direct_reach`] or [`next_words`] gives, other than
+/// `step`, goes to a real address. When no segment holds that address,
+/// control leaves the held code only if the word can run in 32-bit mode,
+/// as [`leaves_in_real_mode32`] finds it.
+pub(crate) fn real_mode32_step(address: u64, step: u64, to: u64) -> bool {
+    address > LAST_LOW_WORD && to != step
+}
+
+/// Whether a word above 4 GiB that can run in 32-bit real mode has a step
+/// in that mode to a real address that no segment holds.
+///
+/// The words that can run in 32-bit mode are the words that control can
+/// reach from a word of `mode32` by fall-throughs and direct branches,
+/// as [`branches_in_mode32`] walks them. When `unbounded` is set, or the
+/// walk reaches a `bcctr` or `bclr`, control can run any word in 32-bit
+/// mode.
+///
+/// The walk also goes to each word at the real address of each step. An
+/// `mtmsr` can clear MSR\[IR\] and keep 32-bit mode, and in real mode a
+/// step goes to its real address, also when no segment holds the step
+/// address itself.
+///
+/// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
+/// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
+/// [PPC-Book3 p:91 s:8.3] `mtmsr` with L = 0 sets MSR\[IR\] from RS and does not alter the high-order 32 bits of the MSR.
+/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+pub(crate) fn leaves_in_real_mode32(code: &Code, mode32: &BTreeSet<u64>, unbounded: bool) -> bool {
+    let any_word = || {
+        code.segments
+            .iter()
+            .flat_map(CodeSegment::addressed)
+            .any(|(address, raw)| leaves_in_real_mode32_at(code, address, raw))
+    };
+    if unbounded {
+        return any_word();
+    }
+    let mut reached = BTreeSet::new();
+    let mut pending: Vec<u64> = mode32.iter().copied().collect();
+    while let Some(at) = pending.pop() {
+        if !reached.insert(at) {
+            continue;
+        }
+        for raw in code.words_at(at) {
+            if is_indirect_branch(raw) {
+                return any_word();
+            }
+            if leaves_in_real_mode32_at(code, at, raw) {
+                return true;
+            }
+            if flow(raw) != Flow::Stops {
+                pending.extend(next_words(at).flat_map(real_forms));
+            }
+            let taken = direct_target(at, raw)
+                .into_iter()
+                .flat_map(|target| direct_reach(at, target));
+            pending.extend(taken.flat_map(real_forms));
+        }
+    }
+    false
+}
+
+/// Whether the word `raw` at `address` has a step that runs only in 32-bit
+/// real mode, as [`real_mode32_step`] states, to a real address that no
+/// segment holds.
+fn leaves_in_real_mode32_at(code: &Code, address: u64, raw: u32) -> bool {
+    let unheld = |forms: Vec<u64>| !forms.is_empty() && !forms.iter().any(|&to| code.holds(to));
+    let after = address.wrapping_add(4);
+    let falls: Vec<u64> = next_words(address)
+        .filter(|&next| flow(raw) != Flow::Stops && real_mode32_step(address, after, next))
+        .collect();
+    let taken: Vec<u64> = direct_target(address, raw)
+        .into_iter()
+        .flat_map(|target| {
+            direct_reach(address, target).filter(move |&to| real_mode32_step(address, target, to))
+        })
+        .collect();
+    unheld(falls) || unheld(taken)
 }
 
 /// Whether a `bcctr` or `bclr` of `code` may run in 32-bit mode, with
@@ -538,13 +651,15 @@ fn branch_sources(code: &Code, real_mode: &RealMode) -> BTreeMap<u64, Vec<u64>> 
 /// branch there also reaches each word whose real address is the real
 /// address of one of those addresses.
 fn direct_targets(code: &Code, address: u64, raw: u32, real_mode: bool) -> BTreeSet<u64> {
-    let (displacement, absolute) = match crate::decode::decode(raw) {
-        Ok(PpuInstruction::B { offset, aa, .. }) => (i64::from(offset), aa),
-        Ok(PpuInstruction::Bc { offset, aa, .. }) => (i64::from(offset), aa),
+    let absolute = match crate::decode::decode(raw) {
+        Ok(PpuInstruction::B { aa, .. } | PpuInstruction::Bc { aa, .. }) => aa,
         _ => return BTreeSet::new(),
     };
     let mut targets = BTreeSet::new();
-    for target in direct_reach(address, branch_target(address, displacement, absolute)) {
+    let reached = direct_target(address, raw)
+        .into_iter()
+        .flat_map(|target| direct_reach(address, target));
+    for target in reached {
         if code.holds(target) {
             targets.insert(target);
         }
@@ -721,6 +836,17 @@ impl Lr {
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets NIA to SRR0 0:61 || 0b00, and `hrfid` sets NIA to HSRR0 0:61 || 0b00.
 fn returns_from_interrupt(raw: u32) -> bool {
     raw >> 26 == 19 && matches!((raw >> 1) & 0x3FF, 18 | 274)
+}
+
+/// The address that the word `raw` at `address` reaches in 64-bit mode
+/// when it is a `b` or a `bc`.
+fn direct_target(address: u64, raw: u32) -> Option<u64> {
+    let (displacement, absolute) = match crate::decode::decode(raw) {
+        Ok(PpuInstruction::B { offset, aa, .. }) => (i64::from(offset), aa),
+        Ok(PpuInstruction::Bc { offset, aa, .. }) => (i64::from(offset), aa),
+        _ => return None,
+    };
+    Some(branch_target(address, displacement, absolute))
 }
 
 /// The address that a direct branch at `address` reaches in 64-bit mode.

@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::bound::FileSegment;
 use super::constants::{never_falls_through, sets_srr_target, Value};
 use crate::caller_census::written_gprs;
-use crate::hypercall_cfg::{branch_target, direct_reach, next_words, Code};
+use crate::hypercall_cfg::{branch_target, direct_reach, next_words, real_mode32_step, Code};
 use crate::instruction::PpuInstruction;
 use crate::local_cfg::falls_through;
 
@@ -277,12 +277,19 @@ impl<'a> FunctionWords<'a> {
         } else {
             toc
         };
+        // A step that runs only in 32-bit real mode goes to a word that a
+        // segment holds. The bound decides whether it can leave the code.
+        let code = self.code;
+        let held_or_64 =
+            move |step: u64, to: u64| code.holds(to) || !real_mode32_step(at, step, to);
         let targets: Vec<u64> = steps
             .target
             .into_iter()
-            .flat_map(|target| direct_reach(at, target))
+            .flat_map(|target| direct_reach(at, target).filter(move |&to| held_or_64(target, to)))
             .collect();
-        for next in next_words(at).filter(|_| steps.next) {
+        let after = at.wrapping_add(4);
+        let nexts = next_words(at).filter(|&next| steps.next && held_or_64(after, next));
+        for next in nexts {
             self.step(next, stepped);
             if steps.links {
                 self.return_point(next, &targets);

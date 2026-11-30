@@ -338,3 +338,7 @@ mod hsrr_interrupt_carry_tests;
 #[cfg(test)]
 #[path = "../tests/indirect_entry_segment_fall_through_tests.rs"]
 mod segment_fall_through_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_real_mode32_tests.rs"]
+mod real_mode32_tests;

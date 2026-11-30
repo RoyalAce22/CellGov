@@ -194,10 +194,14 @@ impl Switches {
 /// word with the constants of the fall-through. A branch that links
 /// still makes that word a join, as a return point.
 ///
+/// The set also holds each word at the real address of a word that
+/// [`next_words`] gives other than CIA + 4, where a fall-through wraps in
+/// 32-bit mode.
+///
 /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
 /// [PPC-Book1 p:25 s:2.4] `bclr` branches to LR 0:61 || 0b00.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
-fn joins(code: &Code, bound: &IndirectBound) -> BTreeSet<u64> {
+pub(super) fn joins(code: &Code, bound: &IndirectBound) -> BTreeSet<u64> {
     let direct = code
         .segments()
         .iter()
@@ -211,9 +215,18 @@ fn joins(code: &Code, bound: &IndirectBound) -> BTreeSet<u64> {
                 .flat_map(|target| code.real_aliases(target))
                 .filter(move |alias| !next.contains(alias))
         });
+    let wrapped = code
+        .segments()
+        .iter()
+        .flat_map(CodeSegment::addressed)
+        .flat_map(|(address, _)| {
+            next_words(address).filter(move |&next| Some(next) != address.checked_add(4))
+        })
+        .flat_map(|next| code.real_aliases(next));
     real_indirect_words(code, bound)
         .chain(low_indirect_words(code, bound))
         .chain(direct)
+        .chain(wrapped)
         .collect()
 }
 

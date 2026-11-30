@@ -16,8 +16,8 @@ use super::real_mode::{real_mode_entries, Switches};
 use super::toc::{function_tocs, FunctionWords, WordToc};
 use crate::caller_census::{CallerScanError, JoinDrop};
 use crate::hypercall_cfg::{
-    branches_in_mode32, branches_in_real_mode, low_word, real_forms, return_aliases, Code,
-    CodeSegment,
+    branches_in_mode32, branches_in_real_mode, leaves_in_real_mode32, low_word, real_forms,
+    return_aliases, Code, CodeSegment,
 };
 use crate::instruction::PpuInstruction;
 
@@ -887,7 +887,9 @@ impl Bound<'_> {
     /// - an `rfid` that enters such an address with MSR\[IR\] at 1;
     /// - a real-mode switch with a target that no segment holds at its
     ///   real address;
-    /// - a 32-bit switch with MSR\[IR\] at 1 to such an address.
+    /// - a 32-bit switch with MSR\[IR\] at 1 to such an address;
+    /// - a word above 4 GiB that runs in 32-bit real mode and steps to
+    ///   such a real address, as [`leaves_in_real_mode32`] finds it.
     ///
     /// The routine at that address can write r2 and then return through
     /// LR to the return point of an earlier call.
@@ -909,6 +911,11 @@ impl Bound<'_> {
                 .targets
                 .iter()
                 .any(|&target| code.real_aliases(target).next().is_none())
+            || leaves_in_real_mode32(
+                code,
+                &switches.mode32,
+                !switches.unbounded_mode32.is_empty(),
+            )
     }
 
     /// Sets each of [`Self::real_branches`] and [`Self::low_branches`] that
