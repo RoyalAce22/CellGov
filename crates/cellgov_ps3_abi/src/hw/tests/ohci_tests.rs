@@ -50,7 +50,7 @@ fn each_controller_region_holds_every_modelled_register() {
         let region = mmio_region(c.firmware, c.bus, c.device, c.region)
             .unwrap_or_else(|| panic!("no MMIO region for {c:?}"));
         assert_eq!(region.slot, 1, "{c:?}");
-        assert!(HC_INTERRUPT_DISABLE + 4 <= region.size, "{c:?}");
+        assert!(HC_BULK_HEAD_ED + 4 <= region.size, "{c:?}");
     }
 }
 

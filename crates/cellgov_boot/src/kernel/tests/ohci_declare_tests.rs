@@ -12,20 +12,20 @@ use super::declare_device_mmio;
 use super::ehci_setup_tests::store;
 
 /// [OFW-4.93 lv2_kernel a:0x800000000024A820] stw r0,20(r11).
-const DISABLE_STORE: u64 = 0x8000_0000_0024_A820;
+pub(super) const DISABLE_STORE: u64 = 0x8000_0000_0024_A820;
 /// [OFW-4.93 lv2_kernel a:0x800000000024A824] lwz r0,4(r11).
 const CONTROL_READ: u64 = 0x8000_0000_0024_A824;
 /// [OFW-4.93 lv2_kernel a:0x800000000024A830] stw r0,4(r11).
-const LIST_STORE: u64 = 0x8000_0000_0024_A830;
+pub(super) const LIST_STORE: u64 = 0x8000_0000_0024_A830;
 /// [OFW-4.93 lv2_kernel a:0x800000000024A838] stw r9,8(r11).
-const RESET_STORE: u64 = 0x8000_0000_0024_A838;
+pub(super) const RESET_STORE: u64 = 0x8000_0000_0024_A838;
 /// [OFW-4.93 lv2_kernel a:0x800000000024A83C] stw r0,4(r11).
-const STATE_STORE: u64 = 0x8000_0000_0024_A83C;
+pub(super) const STATE_STORE: u64 = 0x8000_0000_0024_A83C;
 /// [OFW-4.93 lv2_kernel a:0x800000000024A840] lwz r9,4(r11).
 const FLUSH_READ: u64 = 0x8000_0000_0024_A840;
 
 /// The real register base of each 4.93 companion controller.
-fn bases() -> Vec<u64> {
+pub(super) fn bases() -> Vec<u64> {
     OHCI_CONTROLLERS
         .iter()
         .filter(|c| c.firmware == "4.93")
@@ -33,7 +33,7 @@ fn bases() -> Vec<u64> {
         .collect()
 }
 
-fn declared() -> GuestMemory {
+pub(super) fn declared() -> GuestMemory {
     let mut mem = GuestMemory::new(0x1000);
     declare_device_mmio(&mut mem, "4.93").unwrap();
     mem
@@ -41,7 +41,7 @@ fn declared() -> GuestMemory {
 
 /// Asks the memory for a store by the instruction at `pc`, then commits
 /// it. Returns whether the memory accepted it.
-fn step(mem: &mut GuestMemory, real: u64, value: u32, pc: u64) -> bool {
+pub(super) fn step(mem: &mut GuestMemory, real: u64, value: u32, pc: u64) -> bool {
     let accepted = mem.register_store_accepted(real, value, pc);
     if accepted {
         store(mem, real, value).unwrap();

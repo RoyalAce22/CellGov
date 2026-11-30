@@ -57,6 +57,10 @@ mod ohci;
 mod ohci_declare_tests;
 
 #[cfg(test)]
+#[path = "tests/ohci_pointer_tests.rs"]
+mod ohci_pointer_tests;
+
+#[cfg(test)]
 #[path = "tests/ehci_tests.rs"]
 mod ehci_tests;
 

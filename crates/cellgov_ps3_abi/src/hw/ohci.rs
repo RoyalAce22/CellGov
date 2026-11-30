@@ -38,6 +38,31 @@ pub const HC_INTERRUPT_ENABLE: u64 = 0x10;
 /// The offset of HcInterruptDisable from the register base.
 pub const HC_INTERRUPT_DISABLE: u64 = 0x14;
 
+/// The offset of HcHCCA from the register base.
+///
+/// [OHCI p:108 s:7] Table 7-1 puts HcHCCA at 18h, HcControlHeadED at 20h and HcBulkHeadED at 28h.
+pub const HC_HCCA: u64 = 0x18;
+
+/// The offset of HcControlHeadED from the register base.
+pub const HC_CONTROL_HEAD_ED: u64 = 0x20;
+
+/// The offset of HcBulkHeadED from the register base.
+pub const HC_BULK_HEAD_ED: u64 = 0x28;
+
+/// The bits of HcHCCA that can hold the base address of the Host
+/// Controller Communications Area, bits 31 to 8. Bits 7 to 0 read as 0.
+///
+/// [OHCI p:117 s:7.2.1] Figure 7-7 puts HCCA in bits 31:8. The minimum alignment is 256 bytes, so bits 7:0 always read 0.
+pub const HC_HCCA_BASE: u32 = 0xFFFF_FF00;
+
+/// The bits of HcControlHeadED and HcBulkHeadED that hold the address of
+/// the first Endpoint Descriptor of the list, bits 31 to 4. Bits 3 to 0
+/// read as 0.
+///
+/// [OHCI p:118 s:7.2.3] Figure 7-9 puts CHED in bits 31:4 and shows bits 3:0 as 0.
+/// [OHCI p:119 s:7.2.5] Figure 7-11 puts BHED in bits 31:4 and shows bits 3:0 as 0.
+pub const HC_HEAD_ED_POINTER: u32 = 0xFFFF_FFF0;
+
 /// The ControlBulkServiceRatio field of HcControl, bits 1 to 0.
 ///
 /// [OHCI p:109 s:7.1.2] Figure 7-2 puts CBSR in bits 1:0.
@@ -255,6 +280,41 @@ pub const OHCI_HALT_STORES: &[OhciRegisterStore] = &[
         // [OFW-4.93 lv2_kernel a:0x800000000024A83C] stw r0,4(r11) with
         // r0 = 0 from the li at +0x834.
         store: 0x8000_0000_0024_A83C,
+    },
+];
+
+/// The stores of the kernel's controller setup that write the bus address
+/// of a memory area to a pointer register, at each controller of
+/// [`OHCI_CONTROLLERS`].
+///
+/// The function that holds them follows the halt of
+/// [`OHCI_HALT_READERS`]. Each store takes the register base from the
+/// doubleword at offset 136 of the controller's record in r31. The call
+/// before each store returns the stored word in r3. The stores to
+/// HcControlHeadED and HcBulkHeadED store a copy of r3 in r0.
+pub const OHCI_POINTER_STORES: &[OhciRegisterStore] = &[
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_HCCA,
+        // [OFW-4.93 lv2_kernel a:0x800000000024EAE0] stw r3,24(r29), with
+        // r29 from the ld at +0xA90 and r3 from the bl at +0xACC.
+        store: 0x8000_0000_0024_EAE0,
+    },
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_CONTROL_HEAD_ED,
+        // [OFW-4.93 lv2_kernel a:0x800000000024EBB8] stw r0,32(r27), with
+        // r27 from the ld at +0xB88 and r0 from the mr r0,r3 at +0xBA8
+        // after the bl at +0xB9C.
+        store: 0x8000_0000_0024_EBB8,
+    },
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_BULK_HEAD_ED,
+        // [OFW-4.93 lv2_kernel a:0x800000000024EBD8] stw r0,40(r26), with
+        // r26 from the ld at +0xBA4 and r0 from the mr r0,r3 at +0xBC8
+        // after the bl at +0xBC0.
+        store: 0x8000_0000_0024_EBD8,
     },
 ];
 

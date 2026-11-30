@@ -4,10 +4,12 @@
 //! The run models these registers of each controller of
 //! [`OHCI_CONTROLLERS`] as register words:
 //! - HcControl and HcCommandStatus;
-//! - HcInterruptEnable and HcInterruptDisable, which hold the same word.
+//! - HcInterruptEnable and HcInterruptDisable, which hold the same word;
+//! - HcHCCA, HcControlHeadED and HcBulkHeadED, the pointer registers.
 //!
-//! No source gives their state when the kernel starts, so each word starts
-//! with no known bit. No store or reset makes a reserved bit known. The
+//! No source gives their state when the kernel starts. So each word starts
+//! with no known bit, except the low bits of a pointer register, which
+//! always read as 0. No store or reset makes a reserved bit known. The
 //! rule accepts only these stores, and a refused store stops the run:
 //! - a store to HcInterruptDisable that the code sets itself. It makes
 //!   each enable bit that it writes as 1 a known 0;
@@ -15,17 +17,20 @@
 //!   reset ends at the store;
 //! - a store to HcControl while each interrupt source enable is a known 0,
 //!   when the store sets no list bit, keeps or writes USBRESET to the
-//!   functional state, and sets none of the bits above it.
+//!   functional state, and sets none of the bits above it;
+//! - a store to a pointer register that the code sets itself, while the
+//!   functional state is a known USBRESET.
 //!
 //! [`OHCI_CONTROLLERS`]: cellgov_ps3_abi::hw::ohci::OHCI_CONTROLLERS
 
 use cellgov_mem::{DmaView, GuestMemory, MemError, RegisterPassBack, RegisterStore, RegisterWord};
 use cellgov_ps3_abi::hw::ohci::{
-    HCFS_USB_RESET, HCFS_USB_SUSPEND, HC_COMMAND_STATUS, HC_COMMAND_STATUS_DEFINED,
-    HC_COMMAND_STATUS_HCR, HC_CONTROL, HC_CONTROL_BLE, HC_CONTROL_CBSR, HC_CONTROL_CLE,
-    HC_CONTROL_DEFINED, HC_CONTROL_HCFS, HC_CONTROL_IE, HC_CONTROL_IR, HC_CONTROL_PLE,
-    HC_CONTROL_RWC, HC_CONTROL_RWE, HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_MIE,
-    HC_INTERRUPT_SOURCES, OHCI_HALT_READERS, OHCI_HALT_STORES,
+    HCFS_USB_RESET, HCFS_USB_SUSPEND, HC_BULK_HEAD_ED, HC_COMMAND_STATUS,
+    HC_COMMAND_STATUS_DEFINED, HC_COMMAND_STATUS_HCR, HC_CONTROL, HC_CONTROL_BLE, HC_CONTROL_CBSR,
+    HC_CONTROL_CLE, HC_CONTROL_DEFINED, HC_CONTROL_HCFS, HC_CONTROL_HEAD_ED, HC_CONTROL_IE,
+    HC_CONTROL_IR, HC_CONTROL_PLE, HC_CONTROL_RWC, HC_CONTROL_RWE, HC_HCCA, HC_HCCA_BASE,
+    HC_HEAD_ED_POINTER, HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_MIE,
+    HC_INTERRUPT_SOURCES, OHCI_HALT_READERS, OHCI_HALT_STORES, OHCI_POINTER_STORES,
 };
 
 use super::mmio_real::{DeviceMmioError, MmioTables};
@@ -34,14 +39,21 @@ use super::mmio_real::{DeviceMmioError, MmioTables};
 #[path = "tests/ohci_rule_tests.rs"]
 mod rule_tests;
 
+#[cfg(test)]
+#[path = "tests/ohci_pointer_rule_tests.rs"]
+mod pointer_rule_tests;
+
 /// The index of each register in a controller's register file.
 const CONTROL: usize = 0;
 const COMMAND: usize = 1;
 const ENABLE: usize = 2;
 const DISABLE: usize = 3;
+const HCCA: usize = 4;
+const CONTROL_HEAD: usize = 5;
+const BULK_HEAD: usize = 6;
 
 /// The number of registers in a controller's register file.
-const REGISTER_COUNT: usize = 4;
+const REGISTER_COUNT: usize = 7;
 
 /// The offset of each register of the file from the register base, in the
 /// order of the indexes.
@@ -50,6 +62,31 @@ const REGISTERS: [u64; REGISTER_COUNT] = [
     HC_COMMAND_STATUS,
     HC_INTERRUPT_ENABLE,
     HC_INTERRUPT_DISABLE,
+    HC_HCCA,
+    HC_CONTROL_HEAD_ED,
+    HC_BULK_HEAD_ED,
+];
+
+/// The state of each word of the file when the run declares it, in the
+/// order of the indexes. The low bits of each pointer register are a
+/// known 0, and every other bit is unknown.
+const INITIAL: [RegisterWord; REGISTER_COUNT] = [
+    RegisterWord::UNKNOWN,
+    RegisterWord::UNKNOWN,
+    RegisterWord::UNKNOWN,
+    RegisterWord::UNKNOWN,
+    RegisterWord {
+        value: 0,
+        known: !HC_HCCA_BASE,
+    },
+    RegisterWord {
+        value: 0,
+        known: !HC_HEAD_ED_POINTER,
+    },
+    RegisterWord {
+        value: 0,
+        known: !HC_HEAD_ED_POINTER,
+    },
 ];
 
 /// The list bits of HcControl: ControlBulkServiceRatio and the four list
@@ -101,13 +138,16 @@ pub(super) fn controllers_of(
 /// The function also declares these at `firmware`:
 /// - the readers of [`OHCI_HALT_READERS`];
 /// - the store of each row of [`OHCI_HALT_STORES`], as a writer of its
-///   register that overwrites [`CONTROL_OVERWRITES`] of HcControl.
+///   register that overwrites [`CONTROL_OVERWRITES`] of HcControl;
+/// - the store of each row of [`OHCI_POINTER_STORES`], as a writer of its
+///   register.
 ///
 /// # Errors
 ///
 /// Returns the refusal of [`GuestMemory::declare_registers`],
-/// [`GuestMemory::declare_register_reader`] or
-/// [`GuestMemory::declare_register_overwriter`]. The memory refuses a
+/// [`GuestMemory::declare_register_reader`],
+/// [`GuestMemory::declare_register_overwriter`] or
+/// [`GuestMemory::declare_register_writer`]. The memory refuses a
 /// register outside the controller's unmodelled span.
 pub(super) fn declare_ohci(
     mem: &mut GuestMemory,
@@ -115,7 +155,8 @@ pub(super) fn declare_ohci(
     controllers: &[u64],
 ) -> Result<(), MemError> {
     for &base in controllers {
-        let words = REGISTERS.map(|offset| (base + offset, RegisterWord::UNKNOWN));
+        let words: [(u64, RegisterWord); REGISTER_COUNT] =
+            std::array::from_fn(|i| (base + REGISTERS[i], INITIAL[i]));
         mem.declare_registers(&words, store_register)?;
         let reads = OHCI_HALT_READERS.iter().filter(|r| r.firmware == firmware);
         for read in reads {
@@ -133,6 +174,12 @@ pub(super) fn declare_ohci(
                 0
             };
             mem.declare_register_overwriter(base + store.register, store.store, overwrites)?;
+        }
+        let pointers = OHCI_POINTER_STORES
+            .iter()
+            .filter(|s| s.firmware == firmware);
+        for store in pointers {
+            mem.declare_register_writer(base + store.register, store.store)?;
         }
     }
     Ok(())
@@ -153,6 +200,7 @@ fn store_register(
         CONTROL => store_control(words, store),
         COMMAND => store_command(words, store),
         DISABLE => store_disable(words, store),
+        HCCA | CONTROL_HEAD | BULK_HEAD => store_pointer(words, index, store),
         _ => false,
     }
 }
@@ -191,9 +239,17 @@ fn store_disable(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStor
 ///   RemoteWakeupConnected keep their state;
 /// - HcCommandStatus: each defined bit to 0;
 /// - HcInterruptEnable: each interrupt source enable to 0, and
-///   MasterInterruptEnable to an unknown value.
+///   MasterInterruptEnable to an unknown value;
+/// - each pointer register: back to its declared state. The reset value
+///   of each pointer is 0, and the reset text names no pointer register
+///   that the reset keeps. But no modelled behaviour reads a pointer
+///   register, and the pointer rule does not read the earlier state. So
+///   the rule makes known only the bits that always read as 0.
 ///
 /// [OHCI p:112 s:7.1.3] In any functional state, a software reset moves HC to USBSUSPEND and resets most operational registers. The bit clears when the reset completes, within 10 us.
+/// [OHCI p:117 s:7.2.1] HCCA has the reset value 0h.
+/// [OHCI p:118 s:7.2.3] CHED has the reset value 0h.
+/// [OHCI p:119 s:7.2.5] BHED has the reset value 0h.
 /// [OHCI p:111 s:7.1.2] A software reset does not alter InterruptRouting or RemoteWakeupConnected.
 /// [OHCI p:116 s:7.1.6] MIE has the reset value 0, but the text also says that the field is set after a software reset.
 fn store_command(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStore) -> bool {
@@ -215,6 +271,55 @@ fn store_command(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStor
     };
     words[ENABLE] = enables;
     words[DISABLE] = enables;
+    for pointer in [HCCA, CONTROL_HEAD, BULK_HEAD] {
+        words[pointer] = INITIAL[pointer];
+    }
+    true
+}
+
+/// A store to a pointer register that the code sets itself.
+///
+/// The rule accepts the store only while the functional state is a known
+/// USBRESET. In USBRESET the controller processes no list and sends no
+/// SOF. So it reads no pointer register and accesses no memory area that
+/// one names, and the store changes no other modelled word. The HcControl
+/// rule refuses each move out of USBRESET. A software reset moves to
+/// USBSUSPEND, which also processes no list, and sets each pointer
+/// register back to its declared state. So the run assumes nothing about
+/// the areas.
+///
+/// The store sets the word as follows:
+/// - HcControlHeadED or HcBulkHeadED: bits 31 to 4 to the stored bits, and
+///   bits 3 to 0 to 0;
+/// - HcHCCA: bits 7 to 0 to 0, and each bit above that the store writes as
+///   0 to a known 0. Each bit above that the store writes as 1 becomes
+///   unknown, because the controller can need an alignment above 256
+///   bytes, and no source gives the alignment of this controller.
+///
+/// [OHCI p:89 s:6.2.2] In USBRESET, HC processes no list and sends no SOF.
+/// [OHCI p:89 s:6.2.3] In USBSUSPEND, which a software reset enters, list processing is off.
+/// [OHCI p:117 s:7.2.1] HCD finds the alignment of HcHCCA from the low bits that read as 0 after a write of all ones; the minimum is 256 bytes.
+/// [OHCI p:118 s:7.2.3] HC traverses the Control list from HcControlHeadED.
+/// [OHCI p:119 s:7.2.5] HC traverses the Bulk list from HcBulkHeadED.
+fn store_pointer(
+    words: &mut [RegisterWord; REGISTER_COUNT],
+    index: usize,
+    store: RegisterStore,
+) -> bool {
+    let control = words[CONTROL];
+    let in_reset = control.known & HC_CONTROL_HCFS == HC_CONTROL_HCFS
+        && control.value & HC_CONTROL_HCFS == HCFS_USB_RESET;
+    if store.own != u32::MAX || !in_reset {
+        return false;
+    }
+    words[index] = if index == HCCA {
+        RegisterWord {
+            value: 0,
+            known: !HC_HCCA_BASE | (!store.value & HC_HCCA_BASE),
+        }
+    } else {
+        RegisterWord::known(store.value & HC_HEAD_ED_POINTER)
+    };
     true
 }
 
