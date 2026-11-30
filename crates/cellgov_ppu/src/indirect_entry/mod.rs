@@ -334,3 +334,7 @@ mod join_marks_tests;
 #[cfg(test)]
 #[path = "../tests/indirect_entry_hsrr_interrupt_carry_tests.rs"]
 mod hsrr_interrupt_carry_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_segment_fall_through_tests.rs"]
+mod segment_fall_through_tests;

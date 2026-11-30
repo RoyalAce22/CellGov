@@ -600,6 +600,9 @@ impl<'a> JoinFlow<'a> {
                 return;
             }
             constants.step(segment.vaddr + (word as u64) * 4, raw);
+            for &slot in &step.falls_into {
+                self.join_into(slot, &constants, work);
+            }
         }
     }
 
@@ -832,6 +835,9 @@ struct Step {
     /// The slot of each join word at a real alias of the target that
     /// [`taken`] gives for the word.
     targets: Box<[usize]>,
+    /// The slot of each join word that the word falls through into, as
+    /// [`fall_throughs`] gives them.
+    falls_into: Box<[usize]>,
     /// Whether the word passes SRR0, SRR1, HSRR0 and HSRR1 to a word that
     /// the flow does not step to from it, as [`leaves`] gives it.
     leaves: bool,
@@ -912,6 +918,7 @@ impl<'a> JoinWords<'a> {
                     })
             })
             .collect();
+        let falls = fall_throughs(code);
         let mut steps: Vec<Vec<Step>> = code
             .segments()
             .iter()
@@ -922,6 +929,7 @@ impl<'a> JoinWords<'a> {
                         join: None,
                         ends: ends_path(raw),
                         targets: Box::default(),
+                        falls_into: Box::default(),
                         leaves: leaves(address, raw),
                         carries_in: false,
                     })
@@ -951,7 +959,8 @@ impl<'a> JoinWords<'a> {
             }
         }
         // Marks each join word. The loop after this one gives each its slot.
-        for &(index, word) in branches.iter().flat_map(|branch| &branch.to) {
+        let edges = branches.iter().chain(&falls);
+        for &(index, word) in edges.flat_map(|branch| &branch.to) {
             steps[index][word].join = Some(0);
         }
         let mut joins = Vec::new();
@@ -973,8 +982,47 @@ impl<'a> JoinWords<'a> {
             let (index, word) = branch.from;
             steps[index][word].targets = targets;
         }
+        for fall in falls {
+            let (index, word) = fall.from;
+            steps[index][word].falls_into = fall
+                .to
+                .iter()
+                .filter_map(|&(into, at)| steps[into][at].join)
+                .collect();
+        }
         Self { code, steps, joins }
     }
+}
+
+/// The fall-through of each word of `code` into a word other than the next
+/// word of its own segment.
+///
+/// The word after the last word of a segment can be the first word of
+/// another segment. In 32-bit mode the word at 0 also follows the word at
+/// 0xFFFF_FFFC. The flow joins into each such word the constants after the
+/// word that falls through.
+///
+/// [PPC-Book1 p:15 s:1.12] In 32-bit mode the effective address arithmetic wraps from 2^32 - 1 to 0.
+fn fall_throughs(code: &Code) -> Vec<Branch> {
+    let segments = code.segments().iter().enumerate();
+    segments
+        .flat_map(|(index, segment)| {
+            segment
+                .addressed()
+                .enumerate()
+                .filter(|&(_, (_, raw))| !ends_path(raw))
+                .filter_map(move |(word, (address, _))| {
+                    let to: Vec<(usize, usize)> = next_words(address)
+                        .flat_map(|next| positions(code, next))
+                        .filter(|&position| position != (index, word + 1))
+                        .collect();
+                    (!to.is_empty()).then_some(Branch {
+                        from: (index, word),
+                        to,
+                    })
+                })
+        })
+        .collect()
 }
 
 /// The words that [`JoinFlow::run`] has yet to step from, by the index of
