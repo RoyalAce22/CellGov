@@ -237,3 +237,6 @@ fn the_owned_storage_stop_is_the_unmodelled_class_with_detail_2() {
 
 #[path = "owned_table_tests.rs"]
 mod owned_table_tests;
+
+#[path = "owned_access_tests.rs"]
+mod owned_access_tests;

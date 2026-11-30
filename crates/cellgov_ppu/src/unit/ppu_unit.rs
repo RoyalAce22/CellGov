@@ -99,8 +99,8 @@ pub struct PpuExecutionUnit {
     /// byte's real range and its new value. They publish ahead of the
     /// block's stores at the block boundary.
     pub(super) table_writes: Vec<(cellgov_mem::ByteRange, u8)>,
-    /// Whether a sourced word or a register word answered an access of the
-    /// batch, which then ends after that access.
+    /// Whether a sourced word, a register word or a device-owned block
+    /// answered an access of the batch, which then ends after that access.
     pub(super) device_access: bool,
     /// The issue model that prices each retired instruction in core
     /// cycles.

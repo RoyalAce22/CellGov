@@ -8,7 +8,9 @@ use crate::exec::{PpuFault, PpuInterrupt};
 use crate::instruction;
 use crate::mmu::{Access, Translation};
 use crate::unit::ppu_unit::PpuExecutionUnit;
-use crate::unit::translation::{RefillStop, Unbacked, CHANGE_UNSET, PAGE_PROTECTION};
+use crate::unit::translation::{
+    owned_block_view, region_inhibited, RefillStop, Unbacked, CHANGE_UNSET, PAGE_PROTECTION,
+};
 use cellgov_effects::Effect;
 
 #[cfg(test)]
@@ -37,6 +39,7 @@ impl PpuExecutionUnit {
         translating: bool,
     ) -> RegionTable<'m> {
         if !translating {
+            self.device_access = false;
             return RegionTable::new(mem.region_views());
         }
         self.follow_translation();
@@ -82,9 +85,10 @@ impl PpuExecutionUnit {
         // A search reads committed memory, so the batch ends and the next
         // one searches after the stores commit.
         let table_synced = matches!(insn, instruction::PpuInstruction::Sync { l: 2 });
-        // An access that a sourced word or a register word answered ends
-        // the batch. The view of the word serves no later instruction, and
-        // a register store commits before the next access to the device.
+        // An access that a sourced word, a register word or a device-owned
+        // block answered ends the batch. The view of the answer serves no
+        // later instruction, and a register store commits before the next
+        // access to the device.
         retranslates || aliased || table_synced || self.device_access
     }
 
@@ -206,13 +210,14 @@ impl PpuExecutionUnit {
         // whether the store reaches a caching-inhibited page that the
         // cache does not hold. A refused load waits in the same way.
         // A thread that does not translate meets an owned byte as a byte
-        // that no view holds, at its own address.
+        // that no view holds, at its own address. A cache-block
+        // instruction runs again with the view of that byte, as on a
+        // translating thread.
         if let (false, FaultExit::Mem(cellgov_mem::MemError::Unmapped(miss), _)) =
             (translating, &exit)
         {
-            if mem.owned_in(miss.addr, 1).is_some() {
-                let (ea, ra) = (miss.addr, miss.addr);
-                return MissStep::Stop(FaultExit::Verdict(PpuFault::DeviceOwnedStorage { ea, ra }));
+            if let Some(step) = self.owned_byte_step(mem, regions, attempt, miss.addr) {
+                return step;
             }
         }
         let (true, FaultExit::Mem(refused, store)) = (translating, &exit) else {
@@ -259,6 +264,37 @@ impl PpuExecutionUnit {
             ),
         }
         step
+    }
+
+    /// What a thread that does not translate does when its access at
+    /// `addr` reaches a byte that a device owns: run a cache-block
+    /// instruction again with the view of that byte, or stop. `None` when
+    /// no device owns the byte.
+    #[inline]
+    fn owned_byte_step<'m>(
+        &mut self,
+        mem: &'m cellgov_mem::GuestMemory,
+        regions: &mut RegionTable<'m>,
+        attempt: &Attempt,
+        addr: u64,
+    ) -> Option<MissStep> {
+        mem.owned_in(addr, 1)?;
+        let (ea, ra) = (addr, addr);
+        let inhibited = region_inhibited(mem, ra);
+        let Some(view) = owned_block_view(&attempt.insn, (ea, ra), inhibited) else {
+            return Some(MissStep::Stop(FaultExit::Verdict(
+                PpuFault::DeviceOwnedStorage { ea, ra },
+            )));
+        };
+        *regions = regions.with_answer(mem.region_views(), view);
+        self.device_access = true;
+        // The rerun visits this pc again, so the unit hands back the
+        // break skip it spent ahead of the fetch, as
+        // `retract_missed_attempt` does on a translating thread.
+        if self.break_pc == Some(attempt.step_pc) {
+            self.break_skip += 1;
+        }
+        Some(MissStep::Rerun)
     }
 
     /// What a translating thread's access at `ea` that no view held does

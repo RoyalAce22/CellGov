@@ -269,8 +269,12 @@ impl PpuExecutionUnit {
         if matches!(attempt.insn, instruction::PpuInstruction::Isync) {
             cur.synced_stores = self.store_buf.span();
         }
+        // An answered access ends the batch on a thread that does not
+        // translate too, because the view of the answer serves no later
+        // instruction.
         cur.remaining == 0
             || reached_window
+            || self.device_access
             || (cur.translating
                 && self.translation_ends_batch(&attempt.insn, attempt.stores_before))
             || self.leads_sibling(ctx, entry)

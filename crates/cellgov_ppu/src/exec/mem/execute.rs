@@ -20,7 +20,7 @@ const _: () = assert!(
     "the memory arms implement big-endian mode only"
 );
 
-use super::helpers::{holds_reservation_for, read_aligned_16};
+use super::helpers::{holds_reservation_for, read_aligned_16, read_quadword_part};
 use super::scalar::{load, scalar, store, Scalar};
 use super::string::{bytes_before_collision, string_load, string_loads_into, string_store};
 
@@ -270,13 +270,16 @@ pub(crate) fn execute(
         // [CBE-Handbook p:744 s:A.3.3] lvlxl / lvrxl: identical to lvlx / lvrx,
         // with the LRU cache hint that CellGov's no-cache model ignores.
         // [CBE-Handbook p:290 s:9.10] A VSU load or store, left or right, that references caching-inhibited storage takes the alignment interrupt.
+        // [CBE-Handbook p:744 s:A.3.3 Table A-9] Note 4: lvlx and lvrx access data only up to a 16-byte boundary.
+        // So lvlx reads the bytes from EA to the end of the quadword, and
+        // lvrx reads the bytes from the start of the quadword to EA.
         PpuInstruction::Lvlx { vt, ra, rb } | PpuInstruction::Lvlxl { vt, ra, rb } => {
             let addr = state.ea_x_form(ra, rb);
             if caching_inhibited(region_views, addr, 16 - (addr & 15)) {
                 return inhibited_load(region_views, addr, addr, 16 - (addr & 15));
             }
             let mut port = LoadPort::new(region_views, store_buf, effects, unit_id);
-            let val = match read_aligned_16(&mut port, addr & !15u64) {
+            let val = match read_quadword_part(&mut port, addr & !15u64, (addr & 15) as usize..16) {
                 Ok(v) => v,
                 Err(ea) => return ExecuteVerdict::MemFault(ea),
             };
@@ -299,7 +302,7 @@ pub(crate) fn execute(
                 return inhibited_load(region_views, addr, addr & !15u64, lo);
             }
             let mut port = LoadPort::new(region_views, store_buf, effects, unit_id);
-            let val = match read_aligned_16(&mut port, addr & !15u64) {
+            let val = match read_quadword_part(&mut port, addr & !15u64, 0..lo as usize) {
                 Ok(v) => v,
                 Err(ea) => return ExecuteVerdict::MemFault(ea),
             };

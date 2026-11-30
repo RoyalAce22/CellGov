@@ -39,14 +39,34 @@ pub(super) fn read_aligned_16(
     port: &mut LoadPort<'_, '_>,
     aligned: u64,
 ) -> Result<u128, cellgov_mem::MemError> {
-    if let Some(v) = port.forward(aligned, 16) {
-        return Ok(v);
-    }
+    read_quadword_part(port, aligned, 0..16)
+}
+
+/// Resolve the bytes `part` of the 16-byte aligned line at `aligned`, with
+/// store-buffer overlay. The other bytes of the line are zero.
+///
+/// The read reaches and records only the bytes of `part`, so a byte
+/// outside it can lie in no view.
+///
+/// # Errors
+///
+/// Returns an `Unmapped` `MemError` at the first byte of `part` that no
+/// region view holds.
+pub(super) fn read_quadword_part(
+    port: &mut LoadPort<'_, '_>,
+    aligned: u64,
+    part: std::ops::Range<usize>,
+) -> Result<u128, cellgov_mem::MemError> {
+    let (ea, len) = (aligned + part.start as u64, part.len());
     let mut bytes = [0u8; 16];
-    if !port.read_committed(aligned, &mut bytes) {
-        return Err(port.refusal(aligned, 16));
+    if let Some(v) = port.forward(ea, len as u8) {
+        bytes[part.clone()].copy_from_slice(&v.to_be_bytes()[16 - len..]);
+        return Ok(u128::from_be_bytes(bytes));
     }
-    port.overlay(aligned, &mut bytes);
+    if !port.read_committed(ea, &mut bytes[part.clone()]) {
+        return Err(port.refusal(ea, len as u64));
+    }
+    port.overlay(ea, &mut bytes[part]);
     Ok(u128::from_be_bytes(bytes))
 }
 

@@ -232,8 +232,9 @@ fn a_vector_load_records_the_whole_aligned_line() {
     assert_eq!(read_ranges(&effects), [(0x1000, 16)]);
 }
 
+/// [CBE-Handbook p:744 s:A.3.3 Table A-9] Note 4: lvrx accesses data only up to a 16-byte boundary.
 #[test]
-fn an_unaligned_lvrx_records_the_aligned_line_it_reads() {
+fn an_unaligned_lvrx_records_only_the_line_bytes_below_ea() {
     let mem = vec![0u8; 0x2000];
     let mut s = PpuState::new();
     s.set_gpr(1, 0x1003);
@@ -251,7 +252,141 @@ fn an_unaligned_lvrx_records_the_aligned_line_it_reads() {
         &mut effects,
     );
     assert_eq!(v, ExecuteVerdict::Continue);
-    assert_eq!(read_ranges(&effects), [(0x1000, 16)]);
+    assert_eq!(read_ranges(&effects), [(0x1000, 3)]);
+}
+
+/// [CBE-Handbook p:744 s:A.3.3 Table A-9] Note 4: lvlx and lvrx access data only up to a 16-byte boundary.
+#[test]
+fn an_unaligned_lvlx_or_lvrx_whose_bytes_a_buffered_store_holds_loads_them_and_records_no_read() {
+    let mem = vec![0u8; 0x2000];
+    // lvlx at 0x100C takes the last 4 bytes of the line into the first
+    // lanes; lvrx at 0x1004 takes the first 4 into the last lanes.
+    let cases = [
+        (
+            PpuInstruction::Lvlx {
+                vt: 7,
+                ra: 1,
+                rb: 2,
+            },
+            0x100C,
+            0x100C,
+            0xDEAD_BEEFu128 << 96,
+        ),
+        (
+            PpuInstruction::Lvrx {
+                vt: 7,
+                ra: 1,
+                rb: 2,
+            },
+            0x1004,
+            0x1000,
+            0xDEAD_BEEFu128,
+        ),
+    ];
+    let mut ran = 0;
+    for (insn, ea, store_at, expected) in cases {
+        let mut s = PpuState::new();
+        s.set_gpr(1, ea);
+        s.set_gpr(2, 0);
+        let mut store_buf = StoreBuffer::new();
+        store_buf.insert(store_at, 4, 0xDEAD_BEEF).expect("staged");
+        let mut effects = Vec::new();
+        let v = execute(
+            &insn,
+            &mut s,
+            uid(),
+            &[cellgov_mem::RegionView::plain(0, &mem)],
+            &mut effects,
+            &mut store_buf,
+        );
+        assert_eq!(v, ExecuteVerdict::Continue, "{insn:?}");
+        assert_eq!(s.vr[7], expected, "{insn:?}");
+        assert!(read_ranges(&effects).is_empty(), "{insn:?}: {effects:?}");
+        ran += 1;
+    }
+    assert_eq!(ran, 2);
+}
+
+/// [CBE-Handbook p:744 s:A.3.3 Table A-9] Note 4: lvlx accesses data only up to a 16-byte boundary.
+#[test]
+fn an_unaligned_lvlx_records_only_the_line_bytes_from_ea() {
+    let mem = vec![0u8; 0x2000];
+    let mut s = PpuState::new();
+    s.set_gpr(1, 0x1003);
+    s.set_gpr(2, 0);
+    let mut effects = Vec::new();
+    let v = exec_with_mem(
+        &PpuInstruction::Lvlx {
+            vt: 7,
+            ra: 1,
+            rb: 2,
+        },
+        &mut s,
+        0,
+        &mem,
+        &mut effects,
+    );
+    assert_eq!(v, ExecuteVerdict::Continue);
+    assert_eq!(read_ranges(&effects), [(0x1003, 13)]);
+}
+
+/// [CBE-Handbook p:744 s:A.3.3 Table A-9] Note 4: lvlx and lvrx access data only up to a 16-byte boundary.
+#[test]
+fn an_unaligned_lvlx_or_lvrx_merges_a_buffered_store_that_holds_part_of_its_bytes() {
+    let mut mem = vec![0u8; 0x2000];
+    for i in 0..16 {
+        mem[0x1000 + i] = 0x10 + i as u8;
+    }
+    // Both loads are at 0x1008. lvlx reads line bytes 8..16 and the store
+    // holds 12..16; lvrx reads line bytes 0..8 and the store holds 4..8.
+    let cases = [
+        (
+            PpuInstruction::Lvlx {
+                vt: 7,
+                ra: 1,
+                rb: 2,
+            },
+            0x100C,
+            (0x1008, 8),
+            [
+                0x18, 0x19, 0x1A, 0x1B, 0xDE, 0xAD, 0xBE, 0xEF, 0, 0, 0, 0, 0, 0, 0, 0,
+            ],
+        ),
+        (
+            PpuInstruction::Lvrx {
+                vt: 7,
+                ra: 1,
+                rb: 2,
+            },
+            0x1004,
+            (0x1000, 8),
+            [
+                0, 0, 0, 0, 0, 0, 0, 0, 0x10, 0x11, 0x12, 0x13, 0xDE, 0xAD, 0xBE, 0xEF,
+            ],
+        ),
+    ];
+    let mut ran = 0;
+    for (insn, store_at, read, expected) in cases {
+        let mut s = PpuState::new();
+        s.set_gpr(1, 0x1008);
+        s.set_gpr(2, 0);
+        let mut store_buf = StoreBuffer::new();
+        store_buf.insert(store_at, 4, 0xDEAD_BEEF).expect("staged");
+        let mut effects = Vec::new();
+        let v = execute(
+            &insn,
+            &mut s,
+            uid(),
+            &[cellgov_mem::RegionView::plain(0, &mem)],
+            &mut effects,
+            &mut store_buf,
+        );
+        assert_eq!(v, ExecuteVerdict::Continue, "{insn:?}");
+        assert_eq!(s.vr[7], u128::from_be_bytes(expected), "{insn:?}");
+        assert_eq!(read_ranges(&effects), [read], "{insn:?}");
+        ran += 1;
+    }
+    assert_eq!(ran, 2);
 }
 
 /// [CBE-Handbook p:744 s:A.3.3 Table A-9] a quadword-aligned `lvrx`
