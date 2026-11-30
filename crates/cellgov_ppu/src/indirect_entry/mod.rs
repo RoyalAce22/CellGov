@@ -341,6 +341,10 @@ mod mode32_alias_tests;
 mod join_marks_tests;
 
 #[cfg(test)]
+#[path = "../tests/indirect_entry_join_stepped_slots_tests.rs"]
+mod join_stepped_slots_tests;
+
+#[cfg(test)]
 #[path = "../tests/indirect_entry_hsrr_interrupt_carry_tests.rs"]
 mod hsrr_interrupt_carry_tests;
 

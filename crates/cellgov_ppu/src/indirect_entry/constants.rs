@@ -179,9 +179,16 @@ pub(super) struct Marks {
     /// an unstepped copy of an LR that the scan does not know.
     ///
     /// A store of a GPR of [`Self::lr_copies`] puts its slot here. A load
-    /// of a doubleword slot of this set gives a copy. A load of any other
-    /// byte of a slot of this set gives a stepped copy.
+    /// of a doubleword slot of this set gives a copy when no other slot of
+    /// either set holds one of its bytes. A load of any other byte of a
+    /// slot of this set gives a stepped copy.
     pub(super) lr_copy_slots: BTreeSet<Slot>,
+    /// The stack slots at a constant offset from r1 that can hold a byte of
+    /// a stepped copy of an LR that the scan does not know.
+    ///
+    /// A store of a GPR of [`Self::lr_stepped`] puts its slot here. A load
+    /// of any byte of a slot of this set gives a stepped copy.
+    pub(super) lr_stepped_slots: BTreeSet<Slot>,
     /// Whether LR can also hold, on a path, a value for which the scan
     /// keeps no constant and no lost mark.
     pub(super) lr_unheld: bool,
@@ -224,6 +231,7 @@ impl Marks {
             lr_stepped,
             unheld,
             lr_copy_slots,
+            lr_stepped_slots,
             lr_unheld,
             srr0_lost,
             srr1_lost,
@@ -241,9 +249,15 @@ impl Marks {
         );
         let mut changed = flags != (*lr_unknown, *lr_copies, *lr_stepped, *unheld, *lr_unheld);
         (*lr_unknown, *lr_copies, *lr_stepped, *unheld, *lr_unheld) = flags;
-        let slots = lr_copy_slots.len();
-        lr_copy_slots.extend(brought.lr_copy_slots.iter().copied());
-        changed |= lr_copy_slots.len() != slots;
+        let slot_sets = [
+            (lr_copy_slots, &brought.lr_copy_slots),
+            (lr_stepped_slots, &brought.lr_stepped_slots),
+        ];
+        for (own, mark) in slot_sets {
+            let slots = own.len();
+            own.extend(mark.iter().copied());
+            changed |= own.len() != slots;
+        }
         changed |= lost_gprs.join(&brought.lost_gprs);
         changed |= join_origins(lr_lost, brought.lr_lost.as_ref());
         let srrs = [srr0_lost, srr1_lost, hsrr0_lost, hsrr1_lost];
@@ -911,7 +925,8 @@ impl Constants {
     /// - LR can also hold a value that the scan does not know.
     ///
     /// A load at a constant offset from r1 also writes a GPR from the slots
-    /// of [`Marks::lr_copy_slots`], as [`Self::loaded_lr_copies`] gives.
+    /// of [`Marks::lr_copy_slots`] and [`Marks::lr_stepped_slots`], as
+    /// [`Self::loaded_lr_copies`] gives.
     ///
     /// [PPC-Book1 p:82 s:3.3.13] `mflr`, a form of `mfspr`, copies LR into RT.
     fn lr_copy_write(&self, decoded: &PpuInstruction) -> LrCopyWrites {
@@ -945,17 +960,18 @@ impl Constants {
     }
 
     /// The GPRs that the load `decoded` fills from the slots of
-    /// [`Marks::lr_copy_slots`].
+    /// [`Marks::lr_copy_slots`] and [`Marks::lr_stepped_slots`].
     ///
-    /// A GPR gets a copy when it loads all eight bytes of one such slot,
-    /// and no other slot of the set holds one of those bytes. A GPR that
-    /// loads any other byte of such a slot gets a stepped copy, because a
-    /// part of the return point is not the return point.
+    /// A GPR gets a copy when it loads all eight bytes of one slot of
+    /// [`Marks::lr_copy_slots`], and no other slot of either set holds one
+    /// of those bytes. A GPR that loads any other byte of a slot of either
+    /// set gets a stepped copy, because a part of the return point or a
+    /// stepped return point is not the return point.
     ///
     /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
     fn loaded_lr_copies(&self, decoded: &PpuInstruction) -> LrCopyWrites {
         let mut writes = LrCopyWrites::default();
-        if self.marks.lr_copy_slots.is_empty() {
+        if self.marks.lr_copy_slots.is_empty() && self.marks.lr_stepped_slots.is_empty() {
             return writes;
         }
         let Some(access) = StackAccess::of(decoded).filter(|access| access.load != Load::None)
@@ -968,11 +984,18 @@ impl Constants {
             };
             let (offset, width) = part.slot;
             let end = offset + i64::from(width);
-            let mut held = self
+            let overlaps =
+                |&&(held, held_width): &&Slot| held < end && offset < held + i64::from(held_width);
+            if self
                 .marks
-                .lr_copy_slots
+                .lr_stepped_slots
                 .iter()
-                .filter(|&&(held, held_width)| held < end && offset < held + i64::from(held_width));
+                .any(|slot| overlaps(&slot))
+            {
+                writes.stepped |= gpr_bit(gpr);
+                continue;
+            }
+            let mut held = self.marks.lr_copy_slots.iter().filter(overlaps);
             match (held.next(), held.next()) {
                 (None, _) => {}
                 (Some(&slot), None) if slot == part.slot && width == 8 && part.shift == 0 => {
@@ -984,16 +1007,21 @@ impl Constants {
         writes
     }
 
-    /// Updates [`Marks::lr_copy_slots`] for a store at a constant offset
-    /// from r1 or a write of r1 that `decoded` makes.
+    /// Updates [`Marks::lr_copy_slots`] and [`Marks::lr_stepped_slots`] for
+    /// a store at a constant offset from r1 or a write of r1 that `decoded`
+    /// makes.
     ///
     /// The update reads the copies in the GPRs before the step. A write of
     /// r1 by a constant moves each slot, and drops each slot that the move
-    /// takes out of [`SLOT_REACH`]. Each other write of r1 clears the set.
+    /// takes out of [`SLOT_REACH`]. Each other write of r1 clears both sets.
     ///
     /// [PPC-Book1 p:40 s:3.3.3] A store with update places EA into RA.
     fn step_lr_copy_slots(&mut self, decoded: &PpuInstruction) {
-        if self.marks.lr_copy_slots.is_empty() && self.marks.lr_copies == 0 {
+        let marks = &self.marks;
+        if marks.lr_copy_slots.is_empty()
+            && marks.lr_stepped_slots.is_empty()
+            && marks.lr_copies | marks.lr_stepped == 0
+        {
             return;
         }
         let access = StackAccess::of(decoded);
@@ -1007,48 +1035,50 @@ impl Constants {
         if written_gprs(decoded) & gpr_bit(1) == 0 {
             return;
         }
-        let Some(by) = r1_move(decoded, access.as_ref()) else {
-            self.marks.lr_copy_slots.clear();
-            return;
-        };
-        self.marks.lr_copy_slots = self
-            .marks
-            .lr_copy_slots
-            .iter()
-            .filter_map(|&(offset, width)| {
-                let offset = offset.checked_sub(by)?;
-                SLOT_REACH.contains(&offset).then_some((offset, width))
-            })
-            .collect();
+        let by = r1_move(decoded, access.as_ref());
+        for slots in [
+            &mut self.marks.lr_copy_slots,
+            &mut self.marks.lr_stepped_slots,
+        ] {
+            let Some(by) = by else {
+                slots.clear();
+                continue;
+            };
+            *slots = slots
+                .iter()
+                .filter_map(|&(offset, width)| {
+                    let offset = offset.checked_sub(by)?;
+                    SLOT_REACH.contains(&offset).then_some((offset, width))
+                })
+                .collect();
+        }
     }
 
-    /// Updates [`Marks::lr_copy_slots`] for the store of one register into
-    /// the slot of `part`.
+    /// Updates [`Marks::lr_copy_slots`] and [`Marks::lr_stepped_slots`] for
+    /// the store of one register into the slot of `part`.
     ///
-    /// The store removes each slot that it writes a byte of. A slot that it
-    /// writes in part leaves the bytes that it does not write as slots of
-    /// their own. A store of a GPR of [`Marks::lr_copies`] adds its own
-    /// slot.
+    /// The store removes each slot of both sets that it writes a byte of. A
+    /// slot that it writes in part leaves the bytes that it does not write
+    /// as slots of their own. These stores add their own slot:
+    /// - a store of a GPR of [`Marks::lr_copies`] adds it to
+    ///   [`Marks::lr_copy_slots`];
+    /// - a store of a GPR of [`Marks::lr_stepped`] adds it to
+    ///   [`Marks::lr_stepped_slots`].
     ///
     /// [PPC-Book1 p:42 s:3.3.3] `stw` stores RS 32:63 into the word at EA.
     /// [PPC-Book1 p:43 s:3.3.3] `std` stores RS into the doubleword at EA.
     fn store_lr_copy_slot(&mut self, part: &Part) {
-        let (offset, width) = part.slot;
-        let end = offset + i64::from(width);
-        let mut rest = Vec::new();
-        self.marks.lr_copy_slots.retain(|&(held, held_width)| {
-            let held_end = held + i64::from(held_width);
-            if held_end <= offset || end <= held {
-                return true;
+        let bit = part.gpr.map_or(0, gpr_bit);
+        let marks = &mut self.marks;
+        let sets = [
+            (&mut marks.lr_copy_slots, marks.lr_copies),
+            (&mut marks.lr_stepped_slots, marks.lr_stepped),
+        ];
+        for (slots, held_by) in sets {
+            overwrite_slot(slots, part.slot);
+            if held_by & bit != 0 {
+                slots.insert(part.slot);
             }
-            rest.extend(byte_run(held, offset));
-            rest.extend(byte_run(end, held_end));
-            false
-        });
-        self.marks.lr_copy_slots.extend(rest);
-        let copies = self.marks.lr_copies;
-        if part.gpr.is_some_and(|gpr| copies & gpr_bit(gpr) != 0) {
-            self.marks.lr_copy_slots.insert(part.slot);
         }
     }
 
@@ -1260,6 +1290,26 @@ struct LrCopyWrites {
 /// The mask with bit `gpr` set.
 pub(super) fn gpr_bit(gpr: u8) -> u32 {
     1u32.checked_shl(u32::from(gpr)).unwrap_or(0)
+}
+
+/// Removes from `slots` each byte that a store into the slot at `offset`
+/// with `width` bytes writes.
+///
+/// A slot that the store writes in part leaves the bytes that it does not
+/// write as slots of their own.
+fn overwrite_slot(slots: &mut BTreeSet<Slot>, (offset, width): Slot) {
+    let end = offset + i64::from(width);
+    let mut rest = Vec::new();
+    slots.retain(|&(held, held_width)| {
+        let held_end = held + i64::from(held_width);
+        if held_end <= offset || end <= held {
+            return true;
+        }
+        rest.extend(byte_run(held, offset));
+        rest.extend(byte_run(end, held_end));
+        false
+    });
+    slots.extend(rest);
 }
 
 /// The slot that covers the bytes from `offset` up to `end`, or `None`
