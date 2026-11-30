@@ -171,6 +171,7 @@ pub(crate) fn scan(
     };
     let lost = !bound.lost_targets.is_empty();
     let branches = branch_sources(code, &real_mode);
+    let falls = real_fall_sources(code, &real_mode, bound);
     let mut entries = entered(code, bound, &real_mode);
     // [PPC-Book3 p:13 s:2.3] `rfid` fetches from 32 zeros || SRR0 32:61 || 0b00 when SF = 0 in the new MSR.
     // An unbounded 32-bit switch itself enters the low word of an SRR0
@@ -187,7 +188,7 @@ pub(crate) fn scan(
             ordinal: if lost {
                 None
             } else {
-                resolve(code, &branches, &entries, address)
+                resolve(code, &branches, &falls, &entries, address)
             },
         })
         .collect()
@@ -656,14 +657,14 @@ fn branch_sources(code: &Code, real_mode: &RealMode) -> BTreeMap<u64, Vec<u64>> 
 /// reach, or no words when `raw` is not a direct branch.
 ///
 /// The branch reaches each address that [`direct_reach`] gives. When
-/// `real_mode` is set, the branch may run in real mode. An absolute
-/// branch there also reaches each word whose real address is the real
-/// address of one of those addresses.
+/// `real_mode` is set, the branch may run in real mode. The branch there
+/// also reaches each word whose real address is the real address of one
+/// of those addresses. A relative target has the same real address at
+/// each form of the branch word.
+///
+/// [PPC-Book1 p:24 s:2.4] `b` and `bc` reach CIA + EXTS(displacement), or EXTS(displacement) when AA = 1.
+/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 fn direct_targets(code: &Code, address: u64, raw: u32, real_mode: bool) -> BTreeSet<u64> {
-    let absolute = match crate::decode::decode(raw) {
-        Ok(PpuInstruction::B { aa, .. } | PpuInstruction::Bc { aa, .. }) => aa,
-        _ => return BTreeSet::new(),
-    };
     let mut targets = BTreeSet::new();
     let reached = direct_target(address, raw)
         .into_iter()
@@ -672,11 +673,41 @@ fn direct_targets(code: &Code, address: u64, raw: u32, real_mode: bool) -> BTree
         if code.holds(target) {
             targets.insert(target);
         }
-        if absolute && real_mode {
+        if real_mode {
             targets.extend(code.real_aliases(target));
         }
     }
     targets
+}
+
+/// Each word of `code` that a real-mode fall-through enters at another
+/// form of its address, with the words that fall through into it.
+///
+/// A word in `real_mode` falls through to the real address of each of
+/// its [`next_words`]. A segment can hold that real address at another
+/// form, which [`previous_words`] does not give. A word that ends real
+/// mode, as [`real_mode_words`] finds it, falls through in another mode.
+///
+/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+fn real_fall_sources(
+    code: &Code,
+    real_mode: &RealMode,
+    bound: &IndirectBound,
+) -> BTreeMap<u64, BTreeSet<u64>> {
+    let mut sources: BTreeMap<u64, BTreeSet<u64>> = BTreeMap::new();
+    let words = code.segments.iter().flat_map(CodeSegment::addressed);
+    for (address, raw) in words.filter(|&(address, _)| real_mode.contains(address)) {
+        let ends_real_mode = returns_from_interrupt(raw) || bound.translation_on.contains(&address);
+        if flow(raw) == Flow::Stops || ends_real_mode {
+            continue;
+        }
+        for next in next_words(address) {
+            for alias in code.real_aliases(next).filter(|&alias| alias != next) {
+                sources.entry(alias).or_default().insert(address);
+            }
+        }
+    }
+    sources
 }
 
 /// The words of `code` that may run in real mode: each word that control
@@ -758,7 +789,11 @@ fn real_mode_words(code: &Code, starts: &BTreeSet<u64>, bound: &IndirectBound) -
             let after = lr.after(raw);
             let ends_real_mode = returns_from_interrupt(raw) || bound.translation_on.contains(&at);
             if flow(raw) != Flow::Stops && !ends_real_mode {
-                pending.extend(next_words(at).map(|next| (next, after)));
+                pending.extend(
+                    next_words(at)
+                        .flat_map(real_forms)
+                        .map(|next| (next, after)),
+                );
             }
             pending.extend(
                 direct_targets(code, at, raw, true)
@@ -871,6 +906,7 @@ pub(crate) fn branch_target(address: u64, displacement: i64, absolute: bool) -> 
 fn resolve(
     code: &Code,
     branches: &BTreeMap<u64, Vec<u64>>,
+    falls: &BTreeMap<u64, BTreeSet<u64>>,
     entries: &BTreeSet<u64>,
     site: u64,
 ) -> Option<u16> {
@@ -884,9 +920,10 @@ fn resolve(
         }
         visited += 1;
         let mut next = branches.get(&at).cloned().unwrap_or_default();
-        match flow_into(code, at) {
+        match flow_into(code, falls, at) {
             Flow::Stops => {}
-            Flow::Keeps => next.extend(previous_words(at)),
+            Flow::Keeps => next
+                .extend(fall_sources(falls, at).filter(|&before| may_fall_through(code, before))),
             Flow::Loads(loaded) if number.is_some_and(|earlier| earlier != loaded) => return None,
             Flow::Loads(loaded) => number = Some(loaded),
             Flow::Unknown => return None,
@@ -900,16 +937,41 @@ fn resolve(
     number
 }
 
+/// The address of each word that falls through into the word at `at`:
+/// each address of [`previous_words`], and each word that `falls` gives,
+/// which [`real_fall_sources`] builds.
+fn fall_sources<'a>(
+    falls: &'a BTreeMap<u64, BTreeSet<u64>>,
+    at: u64,
+) -> impl Iterator<Item = u64> + 'a {
+    previous_words(at).chain(falls.get(&at).into_iter().flatten().copied())
+}
+
+/// Whether control can fall through the word at `address` into the next
+/// word.
+///
+/// A word whose flow is [`Flow::Stops`] cannot, so the walk does not step
+/// back to it, as [`flow_into`] does not take its flow. An address that no
+/// segment holds can, because the walk does not know its word.
+///
+/// [PPC-Book1 p:24 s:2.4] `b` sets NIA to its target in all cases, so no path falls through it.
+fn may_fall_through(code: &Code, address: u64) -> bool {
+    let mut words = code.words_at(address).peekable();
+    words.peek().is_none() || words.any(|raw| flow(raw) != Flow::Stops)
+}
+
 /// What the word before `at` does to r11 on the path that falls through
 /// it into `at`.
 ///
-/// The words before `at` are the words at [`previous_words`]. When two
-/// of them have different flows, the walk cannot know which flow runs,
-/// so the flow is unknown.
-fn flow_into(code: &Code, at: u64) -> Flow {
-    let mut flows = previous_words(at)
+/// The words before `at` are the words that [`fall_sources`] gives. A word
+/// whose flow is [`Flow::Stops`] has no path into `at`, so the walk skips
+/// it. When two of the others have different flows, the walk cannot know
+/// which flow runs, so the flow is unknown.
+fn flow_into(code: &Code, falls: &BTreeMap<u64, BTreeSet<u64>>, at: u64) -> Flow {
+    let mut flows = fall_sources(falls, at)
         .flat_map(|before| code.words_at(before))
-        .map(flow);
+        .map(flow)
+        .filter(|&flow| flow != Flow::Stops);
     let Some(first) = flows.next() else {
         return Flow::Stops;
     };
@@ -969,3 +1031,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/hypercall_cfg_mode32_real_forms_tests.rs"]
 mod mode32_real_forms_tests;
+
+#[cfg(test)]
+#[path = "tests/hypercall_cfg_real_fall_sources_tests.rs"]
+mod real_fall_sources_tests;

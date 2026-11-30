@@ -147,15 +147,18 @@ fn a_real_mode_return_enters_the_word_at_the_real_address_of_its_return_point() 
     assert_eq!(aliased_sites(low, Vec::new()), [(0x108, None)]);
 }
 
-/// A `nop` in place of the call writes no LR, so no real-mode return
-/// comes back to the vector's second word, and nothing enters the
-/// second word of `low` at real address 0x104.
+/// A `b` to itself in place of the call writes no LR and does not fall
+/// through. So no real-mode return comes to the vector's second word,
+/// and nothing other than the `li` enters the `nop` at real address
+/// 0x104. The vector holds the same `nop` there, so both forms fetch
+/// one word.
 ///
+/// [PPC-Book1 p:24 s:2.4] A branch with LK = 0 does not set LR.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 #[test]
 fn a_real_mode_word_that_does_not_link_enters_no_word_at_the_real_address_after_it() {
     let low = code(0x100, &[li(11, 78), NOP, PPC_SC_1]);
-    let vector = code(VECTOR, &[NOP, trap(), PPC_BLR]);
+    let vector = code(VECTOR, &[b(0, false), NOP, PPC_BLR]);
     let mut sites = ordinals(0, &[vector, low]);
     sites.sort_unstable();
     assert_eq!(sites, [(0x108, Some(78))]);

@@ -1231,5 +1231,9 @@ mod hypercall_direct_target_join_tests;
 mod hypercall_real_mode32_wrap_tests;
 
 #[cfg(test)]
+#[path = "tests/caller_census_hypercall_real_forms_tests.rs"]
+mod hypercall_real_forms_tests;
+
+#[cfg(test)]
 #[path = "tests/caller_census_hypercall_ctr_srr0_copy_tests.rs"]
 mod hypercall_ctr_srr0_copy_tests;
