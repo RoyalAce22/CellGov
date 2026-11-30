@@ -7,6 +7,10 @@
 //! when they disagree. The runner refuses a peek whose page overlaps a
 //! listed range before the peek waits.
 //!
+//! [`LV1_RAM_BOUND`] records the end of lv1 RAM and the committed capture
+//! that gives it. The runner refuses an lv1 peek whose page is not
+//! wholly below that end, and every lv1 peek while no record exists.
+//!
 //! A peek row of the ledger names its space as `` `peek.lv1` `` or
 //! `` `peek.lv2` ``, and its range as `of 0x<first> to 0x<last>`, both
 //! ends inside the range.
@@ -25,6 +29,12 @@ pub const STOP_LIST: &str = "tests/micro/console_crashes.tsv";
 /// The stop list's first line.
 pub const HEADER: &str = "space\tfirst\tlast\tstatus";
 
+/// The record of the end of lv1 RAM, under the workspace root.
+pub const LV1_RAM_BOUND: &str = "tests/micro/lv1_ram_bound.tsv";
+
+/// The lv1 RAM bound record's first line.
+pub const LV1_RAM_BOUND_HEADER: &str = "end\tsource";
+
 /// How sure the ledger is that a range takes the console down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
@@ -32,6 +42,8 @@ pub enum Status {
     Suspected,
     /// A run whose only new read was this one crashed.
     Confirmed,
+    /// An operator ruling forbids every peek of it. No crash names it.
+    Banned,
 }
 
 impl Status {
@@ -39,6 +51,7 @@ impl Status {
         match word {
             "suspected" => Some(Self::Suspected),
             "confirmed" => Some(Self::Confirmed),
+            "banned" => Some(Self::Banned),
             _ => None,
         }
     }
@@ -49,6 +62,7 @@ impl fmt::Display for Status {
         f.write_str(match self {
             Self::Suspected => "suspected",
             Self::Confirmed => "confirmed",
+            Self::Banned => "banned",
         })
     }
 }
@@ -119,6 +133,150 @@ pub enum LedgerError {
         /// The listed range it overlaps.
         listed: StopRange,
     },
+    /// No committed capture records the end of lv1 RAM, so the runner
+    /// cannot show that an lv1 page is RAM.
+    #[error(
+        "refused: the lv1 page 0x{first:016x} to 0x{last:016x} cannot be shown to lie inside \
+         lv1 RAM, because {LV1_RAM_BOUND} does not exist; record the end of lv1 RAM from a \
+         committed capture first"
+    )]
+    NoLv1Bound {
+        /// The page's first address.
+        first: u64,
+        /// The page's last address.
+        last: u64,
+    },
+    /// The lv1 page reaches the end of lv1 RAM or lies above it.
+    #[error(
+        "refused: the lv1 page 0x{first:016x} to 0x{last:016x} is not inside lv1 RAM, which \
+         ends at 0x{end:016x} as {source_dir} records ({LV1_RAM_BOUND}); peek below the end"
+    )]
+    OutsideLv1Ram {
+        /// The page's first address.
+        first: u64,
+        /// The page's last address.
+        last: u64,
+        /// The first address above lv1 RAM.
+        end: u64,
+        /// The committed capture that records `end`.
+        source_dir: String,
+    },
+}
+
+/// The end of lv1 RAM, as a committed capture records it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lv1RamBound {
+    /// The first address above lv1 RAM.
+    end: u64,
+    /// The committed capture directory, under the workspace root.
+    source_dir: String,
+}
+
+impl Lv1RamBound {
+    /// Read [`LV1_RAM_BOUND`] under `workspace_root`. The result is
+    /// `None` when the file does not exist.
+    ///
+    /// # Errors
+    ///
+    /// [`LedgerError::Io`] for a file that exists and does not read,
+    /// and the errors of [`Lv1RamBound::parse`].
+    pub fn load(workspace_root: &Path) -> Result<Option<Self>, LedgerError> {
+        let path = workspace_root.join(LV1_RAM_BOUND);
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(source) => return Err(LedgerError::Io { path, source }),
+        };
+        Self::parse(&text, workspace_root).map(Some)
+    }
+
+    /// The bound that `text` records. Its source must be a directory
+    /// under `workspace_root`.
+    ///
+    /// # Errors
+    ///
+    /// [`LedgerError::Malformed`] in each of these cases:
+    /// - the header is not [`LV1_RAM_BOUND_HEADER`];
+    /// - the file does not hold exactly one row of two fields;
+    /// - the end is not `0x` hex, or is 0;
+    /// - the source names no directory under `workspace_root`, because
+    ///   it is one of these:
+    ///   - empty or absolute;
+    ///   - a path that starts with a `.` part, or holds a `..` part or a `\`;
+    ///   - a name with space at either end;
+    ///   - not a directory.
+    pub fn parse(text: &str, workspace_root: &Path) -> Result<Self, LedgerError> {
+        let malformed = |line: usize, reason: String| LedgerError::Malformed {
+            file: LV1_RAM_BOUND,
+            line,
+            reason,
+        };
+        let mut lines = text.lines();
+        if lines.next() != Some(LV1_RAM_BOUND_HEADER) {
+            return Err(malformed(
+                1,
+                format!("the header is not {LV1_RAM_BOUND_HEADER:?}"),
+            ));
+        }
+        let rows: Vec<&str> = lines.collect();
+        let [row] = rows[..] else {
+            return Err(malformed(2, format!("{} rows, not 1", rows.len())));
+        };
+        let fields: Vec<&str> = row.split('\t').collect();
+        let [end, source_dir] = fields[..] else {
+            return Err(malformed(2, format!("{} fields, not 2", fields.len())));
+        };
+        let end = hex(end)
+            .filter(|&end| end != 0)
+            .ok_or_else(|| malformed(2, format!("end {end:?} is not nonzero 0x hex")))?;
+        // join() lets an absolute source replace the root and keeps `..`,
+        // and Windows drops space at a name's end and reads `\` as a
+        // separator; so only plain `/`-separated names stay under the root
+        // on every host.
+        let under_root = !source_dir.is_empty()
+            && source_dir.trim() == source_dir
+            && !source_dir.contains('\\')
+            && Path::new(source_dir)
+                .components()
+                .all(|c| matches!(c, std::path::Component::Normal(_)));
+        if !under_root || !workspace_root.join(source_dir).is_dir() {
+            return Err(malformed(
+                2,
+                format!("source {source_dir:?} is not a committed capture directory"),
+            ));
+        }
+        Ok(Self {
+            end,
+            source_dir: source_dir.to_string(),
+        })
+    }
+
+    /// The first address above lv1 RAM.
+    pub fn end(&self) -> u64 {
+        self.end
+    }
+}
+
+/// Admit an lv1 peek of the page from `first` to `last` only when
+/// `bound` shows that the whole page lies inside lv1 RAM.
+///
+/// # Errors
+///
+/// - [`LedgerError::NoLv1Bound`] when `bound` is `None`;
+/// - [`LedgerError::OutsideLv1Ram`] when `last` is at or above the end.
+pub fn admit_lv1(bound: Option<&Lv1RamBound>, first: u64, last: u64) -> Result<(), LedgerError> {
+    let Some(bound) = bound else {
+        return Err(LedgerError::NoLv1Bound { first, last });
+    };
+    if last >= bound.end {
+        return Err(LedgerError::OutsideLv1Ram {
+            first,
+            last,
+            end: bound.end,
+            source_dir: bound.source_dir.clone(),
+        });
+    }
+    Ok(())
 }
 
 /// The ledger's peek ranges, checked against its prose.
@@ -238,7 +396,7 @@ fn list_ranges(list: &str) -> Result<Vec<StopRange>, LedgerError> {
         let status = Status::from_name(status).ok_or_else(|| {
             malformed(
                 line,
-                format!("status {status:?} is not suspected or confirmed"),
+                format!("status {status:?} is not suspected, confirmed or banned"),
             )
         })?;
         if first > last {
@@ -294,8 +452,11 @@ fn ledger_ranges(ledger: &str) -> Result<Vec<StopRange>, LedgerError> {
                 "a peek row names no range: write `of 0x<first> to 0x<last>`".to_string(),
             ));
         };
-        let status = Status::from_name(status)
-            .ok_or_else(|| malformed(format!("status {status:?} is not suspected or confirmed")))?;
+        let status = Status::from_name(status).ok_or_else(|| {
+            malformed(format!(
+                "status {status:?} is not suspected, confirmed or banned"
+            ))
+        })?;
         if first > last {
             return Err(malformed(
                 "the range's first address is above its last".to_string(),
@@ -322,3 +483,11 @@ mod shadow_window_tests;
 #[cfg(test)]
 #[path = "tests/ledger_large_page_area_tests.rs"]
 mod large_page_area_tests;
+
+#[cfg(test)]
+#[path = "tests/ledger_lv1_ram_bound_tests.rs"]
+mod lv1_ram_bound_tests;
+
+#[cfg(test)]
+#[path = "tests/ledger_banned_page_tests.rs"]
+mod banned_page_tests;

@@ -185,7 +185,7 @@ fn a_console_that_does_not_answer_is_marked_down_for_every_waiter() {
         bench.console = refusing(*refusals);
         let words: Vec<&str> = match *verb {
             "unlock" => vec!["unlock"],
-            "peek" => vec!["peek", "--space", "lv1", "--width", "1", "--address", "0x0"],
+            "peek" => vec!["peek", "--space", "lv2", "--width", "1", "--address", "0x0"],
             _ => std::iter::once("status").chain(OPERATOR).collect(),
         };
         let result = bench.execute(&words);

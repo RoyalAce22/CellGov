@@ -22,6 +22,9 @@ mod session;
 #[path = "verbs_queue_tests.rs"]
 mod queue_turns;
 
+#[path = "verbs_lv1_bound_tests.rs"]
+mod lv1_bound;
+
 const PAGE: &str = include_str!("fixtures/cpursx.html");
 
 const HOST: &str = "192.0.2.2";

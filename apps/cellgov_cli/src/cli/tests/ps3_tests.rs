@@ -462,12 +462,29 @@ fn each_runner_failure_maps_to_its_status() {
             50,
         ),
         (
+            RunnerPs3Error::from(LedgerError::NoLv1Bound {
+                first: 0x37_4000,
+                last: 0x37_41ff,
+            }),
+            50,
+        ),
+        (
+            RunnerPs3Error::from(LedgerError::OutsideLv1Ram {
+                first: 0x1000_0000,
+                last: 0x1000_01ff,
+                end: 0x1000_0000,
+                source_dir: "tests/micro/ram".to_string(),
+            }),
+            50,
+        ),
+        (
             RunnerPs3Error::from(runner_ps3::peek::PeekError::NotServed {
                 path: "/peek.lv1?0000000000374000".to_string(),
             }),
             51,
         ),
     ];
+    assert_eq!(cases.len(), 39);
     for (error, code) in &cases {
         assert_eq!(exit_code(error), *code, "{error}");
     }

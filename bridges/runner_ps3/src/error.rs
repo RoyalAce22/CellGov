@@ -35,7 +35,9 @@ pub enum ExitCode {
     /// - a full `/dev_hdd0`;
     /// - a probe whose PPU relink holds a UART or gamepad call number;
     /// - a wait in the console queue that ran out;
-    /// - a peek of a range the crash ledger lists.
+    /// - a peek of a range the crash ledger lists;
+    /// - an lv1 peek of a page not wholly below the recorded end of lv1
+    ///   RAM, or any lv1 peek while no capture records that end.
     Refused = 2,
     /// The console did not answer as the protocol requires, or is down.
     Transport = 3,
@@ -228,9 +230,12 @@ impl RunnerPs3Error {
                 | LedgerError::Malformed { .. }
                 | LedgerError::Disagree { .. },
             ) => ExitCode::Usage,
-            Self::Queue(QueueError::Timeout { .. }) | Self::Ledger(LedgerError::Listed { .. }) => {
-                ExitCode::Refused
-            }
+            Self::Queue(QueueError::Timeout { .. })
+            | Self::Ledger(
+                LedgerError::Listed { .. }
+                | LedgerError::NoLv1Bound { .. }
+                | LedgerError::OutsideLv1Ram { .. },
+            ) => ExitCode::Refused,
             Self::Queue(QueueError::ConsoleDown { .. }) | Self::Peek(_) => ExitCode::Transport,
             Self::Refused { .. }
             | Self::PassiveOnlySyscall { .. }

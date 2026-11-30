@@ -21,9 +21,9 @@ use crate::console::{self, StatusReport};
 use crate::deploy::{self, Package};
 use crate::error::RunnerPs3Error;
 use crate::lease::{self, Lease, LeaseError};
-use crate::ledger::StopList;
+use crate::ledger::{self, Lv1RamBound, StopList};
 use crate::load::{self, Interlock};
-use crate::peek::{self, PAGE};
+use crate::peek::{self, Space, PAGE};
 use crate::queue::{self, Queue, Turn};
 use crate::run::{self, ConsoleOps, Reclaim, Target};
 use crate::transcript::Transcript;
@@ -310,8 +310,9 @@ fn unlock<C: ConsoleOps>(
     })
 }
 
-/// `peek`: refuse a page the stop list lists, take the queue, then read
-/// the plan's pages and write their words as TSV.
+/// `peek`: refuse a page the stop list lists, or an lv1 page outside lv1
+/// RAM, take the queue, then read the plan's pages and write their words
+/// as TSV.
 fn peek<C: ConsoleOps>(
     command: &Command,
     context: &Context,
@@ -321,8 +322,13 @@ fn peek<C: ConsoleOps>(
     let host = command.host(context.host_env.as_deref())?;
     let plan = command.peek_plan()?;
     let stop_list = StopList::load(&context.workspace_root)?;
+    let bound = Lv1RamBound::load(&context.workspace_root)?;
     for page in plan.pages() {
-        stop_list.admit(plan.space(), page, page + (PAGE - 1))?;
+        let last = page + (PAGE - 1);
+        stop_list.admit(plan.space(), page, last)?;
+        if plan.space() == Space::Lv1 {
+            ledger::admit_lv1(bound.as_ref(), page, last)?;
+        }
     }
     let mut console = connect(&host);
     let mut transcript = Transcript::for_host(&host);

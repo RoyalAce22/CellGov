@@ -146,12 +146,20 @@ page answers.
 records every call and read that took the reference console down.
 [`tests/micro/console_crashes.tsv`](../../tests/micro/console_crashes.tsv)
 lists the ranges of its peek rows: space, first and last address, and
-status. Every verb but `convert` loads both before it waits, and
-refuses (class 1) while they do not name the same ranges in the same
-order. `peek` refuses a page that overlaps a listed range (class 2, or
-50) before it waits or sends a request. A new peek row in the ledger
-names its range as `of 0x<first> to 0x<last>` and gets its line in the
-TSV in the same commit.
+status (`suspected`, `confirmed`, or `banned` for a range that an
+operator ruling forbids and no crash names). Every verb but `convert`
+loads both before it waits, and refuses (class 1) while they do not
+name the same ranges in the same order. `peek` refuses a page that
+overlaps a listed range (class 2, or 50) before it waits or sends a
+request. A new peek row in the ledger names its range as
+`of 0x<first> to 0x<last>` and gets its line in the TSV in the same
+commit.
+
+`tests/micro/lv1_ram_bound.tsv` records the end of lv1 RAM and the
+committed capture directory that gives it. `peek --space lv1` refuses
+a page that is not wholly below that end (class 2, or 50). While the
+file does not exist, it refuses every lv1 peek the same way. No
+committed capture records the end yet.
 
 ### Peek captures
 
@@ -162,7 +170,8 @@ read count, whether every read agrees, and the value at the first
 read. `--out` writes the TSV to a file. Each address must be a multiple
 of the width. The committed peek captures under
 `tests/micro/<name>/peek/<profile>/` with this shape are reproduced by
-the same command; for example, the console gate is
+the same command once the lv1 RAM bound is recorded; for example, the
+console gate is
 
 ```text
 cellgov ps3 peek --space lv1 --width 1 --address 0x374000 \
@@ -200,7 +209,7 @@ caught at the next verb, not during it.
 | success | 0 | 0 |
 | a bad or missing flag | 1 | 2 |
 | an input file that does not load | 1 | 1 |
-| refused before changing the console, a wait in the queue that ran out, or a listed peek range | 2 | 50 |
+| refused before changing the console, a wait in the queue that ran out, a listed peek range, or an lv1 peek that the lv1 RAM bound does not admit | 2 | 50 |
 | the console did not answer as the protocol requires, or is down | 3 | 51 |
 | no result within the manifest's budget | 4 | 52 |
 | the fetched bytes are not one whole `CGOV` frame | 5 | 53 |
