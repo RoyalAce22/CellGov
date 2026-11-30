@@ -71,13 +71,23 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///   the three teardowns store a value with the bit: type 0
 ///   [OFW-4.93 lv1 a:0x2FB468], type 1 [OFW-4.93 lv1 a:0x315DE8-0x315DFC]
 ///   and type 2 [OFW-4.93 lv1 a:0x318620]. A teardown is slot +40 of its
-///   type's method table, and the destroy method of this call is the SPE
-///   code that calls that slot [OFW-4.93 lv1 a:0x2FB0A0-0x2FB0B0]. The
-///   destroy method then releases the id
+///   type's method table: type 0 [OFW-4.93 lv1 a:0x362850], type 1
+///   [OFW-4.93 lv1 a:0x363CA0] and type 2 [OFW-4.93 lv1 a:0x363CE0]. Each
+///   type's worker stores that table at +0 after the constructor returns
+///   [OFW-4.93 lv1 a:0x2FB7DC-0x2FB7E4] [OFW-4.93 lv1 a:0x31594C-0x315954]
+///   [OFW-4.93 lv1 a:0x318774-0x31877C]. Before that, and after a
+///   destructor resets +0 [OFW-4.93 lv1 a:0x318250-0x318254], slot +40
+///   of the table at +0 is the shared stub [OFW-4.93 lv1 a:0x2B9884]
+///   that the base table also holds [OFW-4.93 lv1 a:0x3627A8]. The
+///   destroy method of this call is the SPE code that calls that slot
+///   [OFW-4.93 lv1 a:0x2FB0A0-0x2FB0B0]. The destroy method then
+///   releases the id
 ///   [OFW-4.93 lv1 a:0x2FB168-0x2FB178], so a second call finds the id
 ///   released.
 /// - lv1 also copies +192 into +184 with no mask
-///   [OFW-4.93 lv1 a:0x2FACBC] [OFW-4.93 lv1 a:0x2FACE0]. The SPE
+///   [OFW-4.93 lv1 a:0x2FACBC] [OFW-4.93 lv1 a:0x2FACE0]. Each of the
+///   three teardowns calls that copy [OFW-4.93 lv1 a:0x2FB450]
+///   [OFW-4.93 lv1 a:0x315ED8] [OFW-4.93 lv1 a:0x3185F4]. The SPE
 ///   constructor stores its r7 at +192 [OFW-4.93 lv1 a:0x2FA638]
 ///   [OFW-4.93 lv1 a:0x2FA6B4] and its r8 at +184
 ///   [OFW-4.93 lv1 a:0x2FA64C] [OFW-4.93 lv1 a:0x2FA6AC]. Its two callers
