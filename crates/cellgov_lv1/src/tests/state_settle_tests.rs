@@ -50,7 +50,7 @@ fn memory() -> GuestMemory {
 
 fn request() -> HypercallRequest {
     HypercallRequest {
-        unit: UnitId::new(0),
+        unit: UnitId::new(3),
         number: 7,
         inputs: [0; 8],
         pc: 0x8000_0000_0000_1234,
@@ -80,9 +80,10 @@ fn refused(disposition: &HypercallDisposition) -> bool {
         disposition,
         HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
             number: 7,
+            unit,
             pc: 0x8000_0000_0000_1234,
-            ..
-        })
+            what: "a memory write or DMA window change that a device register file cannot settle",
+        }) if *unit == UnitId::new(3)
     )
 }
 

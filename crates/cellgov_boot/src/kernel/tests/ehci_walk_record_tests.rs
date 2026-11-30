@@ -73,7 +73,6 @@ fn enabled() -> (GuestMemory, [RegisterWord; WORDS]) {
     (mem, words)
 }
 
-/// The real address of the byte at `bus_address` of `window`.
 fn real(window: DmaWindow, bus_address: u32) -> u64 {
     window.real + u64::from(bus_address) - window.bus_address
 }
@@ -148,14 +147,15 @@ fn the_start_of_the_asynchronous_schedule_records_the_words_of_its_queue_head() 
 fn a_write_to_an_unread_byte_of_a_walked_window_keeps_the_walk() {
     let (mem, words) = enabled();
     let words = interrupts(words, &mem, KERNEL_INTERRUPTS).expect("the store lands");
-    // Word 8 of the first queue head, the word after the walked entries,
-    // and the last word of the window.
+    // Word 8 of the first queue head, the word before the walked entries,
+    // the word after them, and the last word of the window.
     let unread = [
         real(WINDOW, QHS + 0x20),
+        real(WINDOW, FRAME_LIST) - 4,
         real(WINDOW, FRAME_LIST) + KERNEL_ENTRIES * 4,
         WINDOW.real + WINDOW.length - 4,
     ];
-    assert_eq!(unread.len(), 3);
+    assert_eq!(unread.len(), 4);
     for at in unread {
         let mut after = words;
         assert!(expire_write(&mut after, at), "{at:#x}");
@@ -174,6 +174,46 @@ fn a_write_to_a_recorded_byte_makes_the_walked_sources_unknown() {
     assert_eq!(disabled[STS].known & WALKED, 0);
     assert_eq!(disabled[STS].known | WALKED | HCHALTED, words[STS].known);
     assert_eq!(recorded(&disabled).count(), 0);
+}
+
+#[test]
+fn a_forgotten_walk_changes_no_bit_but_the_ones_it_makes_unknown() {
+    let (_, words) = enabled();
+    let mut dirty = words;
+    let all = RegisterWord {
+        value: u32::MAX,
+        known: u32::MAX,
+    };
+    dirty[STS] = all;
+    dirty[CMD] = all;
+    dirty[INTR] = RegisterWord::known(0);
+    let mut forgotten = dirty;
+    assert!(expire_write(
+        &mut forgotten,
+        real(WINDOW, FRAME_LIST) + 0x3C
+    ));
+    let stopped = WALKED | HCHALTED;
+    assert_eq!(
+        forgotten[STS],
+        RegisterWord {
+            value: !stopped,
+            known: !stopped
+        }
+    );
+    assert_eq!(
+        forgotten[CMD],
+        RegisterWord {
+            value: !RUN_STOP,
+            known: !RUN_STOP
+        }
+    );
+    assert_eq!(recorded(&forgotten).count(), 0);
+}
+
+#[test]
+fn a_walk_that_read_above_4_gib_records_the_high_half_of_its_start() {
+    let words = record(BTreeSet::from([0x1_0000_0100, 0x1_0000_0104])).expect("the record lands");
+    assert_eq!(ranges(&words), [(0x1_0000_0100, 8)]);
 }
 
 #[test]
@@ -257,6 +297,15 @@ fn a_halt_empties_the_walk_record_so_later_writes_keep_the_walked_sources() {
 /// The record after a walk that read the word at each address of `read`,
 /// or `None` when the record refuses the walk.
 fn record(read: BTreeSet<u64>) -> Option<[RegisterWord; WORDS]> {
+    record_more(running_words(), read)
+}
+
+/// The record of `words` after a walk that read the word at each address
+/// of `read`, or `None` when the record refuses the walk.
+fn record_more(
+    mut words: [RegisterWord; WORDS],
+    read: BTreeSet<u64>,
+) -> Option<[RegisterWord; WORDS]> {
     let mem = GuestMemory::new(0);
     let read = RefCell::new(read);
     let memory = ControllerMemory {
@@ -265,14 +314,21 @@ fn record(read: BTreeSet<u64>) -> Option<[RegisterWord; WORDS]> {
         device: 1,
         read: &read,
     };
-    let mut words = running_words();
     record_walk(&mut words, memory).then_some(words)
 }
 
 #[test]
 fn the_record_joins_the_words_that_touch_or_overlap() {
-    let words = record(BTreeSet::from([0x100, 0x104, 0x10C])).expect("the record lands");
-    assert_eq!(ranges(&words), [(0x100, 8), (0x10C, 4)]);
+    let words = record(BTreeSet::from([0x100, 0x104, 0x10C, 0x10E])).expect("the record lands");
+    assert_eq!(ranges(&words), [(0x100, 8), (0x10C, 6)]);
+}
+
+#[test]
+fn a_later_walk_inside_a_recorded_range_keeps_the_whole_range() {
+    let first = record(BTreeSet::from([0x100, 0x104, 0x108, 0x10C])).expect("the record lands");
+    assert_eq!(ranges(&first), [(0x100, 16)]);
+    let words = record_more(first, BTreeSet::from([0x104])).expect("the record lands");
+    assert_eq!(ranges(&words), [(0x100, 16)]);
 }
 
 #[test]

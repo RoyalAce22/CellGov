@@ -46,7 +46,6 @@ fn described(base: u64) -> GuestMemory {
     mem
 }
 
-/// The Root Hub descriptor words of the controller at `base`.
 fn descriptor(mem: &GuestMemory, base: u64) -> [Option<RegisterWord>; 2] {
     [HC_RH_DESCRIPTOR_A, HC_RH_DESCRIPTOR_B].map(|r| mem.register_word(base + r))
 }

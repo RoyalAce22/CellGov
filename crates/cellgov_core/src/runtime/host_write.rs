@@ -173,10 +173,10 @@ impl Runtime {
     /// `None` when the write landed nothing.
     ///
     /// A register file that could not settle the write has stopped the
-    /// run ([`UnsettledHostWrite`]). Any other refusal is one the caller
-    /// holds impossible, and `why` says why. A debug build panics on it.
-    /// A release build logs `site` as an invariant break, and the caller
-    /// goes on as for a write that landed nothing.
+    /// run ([`UnsettledHostWrite`]). The caller holds any other refusal
+    /// impossible, and `why` says why. A debug build panics on it. A
+    /// release build logs `site` as an invariant break, and the caller
+    /// continues as for a write that landed nothing.
     pub(super) fn landed_or_stopped(
         &mut self,
         written: Result<usize, MemError>,

@@ -158,6 +158,15 @@ pub struct GameOsIoIrqOutlets {
     pub firmware: &'static str,
     /// The calls, in ascending interrupt id.
     pub outlets: &'static [GameOsIoIrqOutlet],
+    /// The id that lv1 gave the kernel's first port call. lv1 gives the
+    /// lowest free id, so each lower id was held before that call. The
+    /// kernel's boot address space holds one of them; see
+    /// [`GAME_OS_BOOT_VAS_ID`](super::address_space::GAME_OS_BOOT_VAS_ID).
+    pub first_object_id: u64,
+    /// The ids below the first call's outlet id that objects hold on the
+    /// console, where no source names the object. CellGov does not
+    /// construct these objects, so it takes each id as held at every call.
+    pub unnamed_held_ids: &'static [u64],
 }
 
 const fn outlet(interrupt: u64, id: u64) -> GameOsIoIrqOutlet {
@@ -180,8 +189,19 @@ const fn outlet(interrupt: u64, id: u64) -> GameOsIoIrqOutlet {
 ///
 /// Each row is true only for the first call with its interrupt id. A
 /// later call with the same interrupt id finds the outlet bound. Each row
-/// is also true only after the calls of the rows with lower ids, because
-/// lv1 gives a call the lowest free id.
+/// is also true only while each lower object id is held, because lv1
+/// gives a call the lowest free id.
+///
+/// At 4.93 these ids are held before the first call:
+/// - ids 0 to 2, before the kernel's first port call, which lv1 gave
+///   id 3; see
+///   [`GAME_OS_PORT_CALLS`](super::event_port::GAME_OS_PORT_CALLS). The
+///   kernel's boot address space takes its id from the same table
+///   [OFW-4.93 lv1 a:0x2CC6EC] and holds id 2;
+/// - the ids of the kernel's ports, its logical SPE, the SPE's outlets
+///   and the virtual UART's outlet, which the hypervisor holds;
+/// - ids 26 and 27. The outlet of the first call is 28, so objects held
+///   both ids, but no capture or image read names them.
 pub const GAME_OS_IO_IRQ_OUTLETS: &[GameOsIoIrqOutlets] = &[GameOsIoIrqOutlets {
     firmware: "4.93",
     outlets: &[
@@ -190,6 +210,8 @@ pub const GAME_OS_IO_IRQ_OUTLETS: &[GameOsIoIrqOutlets] = &[GameOsIoIrqOutlets {
         outlet(16, 30),
         outlet(47, 31),
     ],
+    first_object_id: 3,
+    unnamed_held_ids: &[26, 27],
 }];
 
 /// The outlet id that lv1 gave the GameOS kernel's call at the `sc`

@@ -66,14 +66,16 @@ fn an_overwriter_takes_a_zero_store_over_the_passed_back_bits_it_overwrites() {
 
 #[test]
 fn overwrite_bits_widen_no_other_writer() {
-    let mem = declared(PASSED);
+    let mut mem = declared(PASSED);
+    mem.declare_register_writer(WORD, OVERWRITER + 4).unwrap();
     // (store instruction, accepted)
     let cases: &[(u64, bool)] = &[
         (PASS_BACK, true),
         (OVERWRITER, true),
         (OVERWRITER + 4, false),
+        (OVERWRITER + 8, false),
     ];
-    assert_eq!(cases.len(), 3);
+    assert_eq!(cases.len(), 4);
     for &(store, accepted) in cases {
         assert_eq!(
             mem.register_store_accepted(WORD, 0, store),

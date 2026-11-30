@@ -9,8 +9,8 @@ const SPAN: (u64, u64) = (0x240_0381_0000, 0x1_0000);
 const WORD: u64 = SPAN.0 + 0x10;
 
 const WINDOW: DmaWindow = DmaWindow {
-    bus: 1,
-    device: 1,
+    bus: 2,
+    device: 3,
     bus_address: 0xC000_0000,
     real: 0x1000,
     length: 0x1000,
@@ -31,7 +31,9 @@ fn record(
     store: RegisterStore,
     dma: DmaView<'_>,
 ) -> bool {
-    let Some((_, generation)) = dma.window_generation(1, 1, WINDOW.bus_address) else {
+    let Some((_, generation)) =
+        dma.window_generation(WINDOW.bus, WINDOW.device, WINDOW.bus_address)
+    else {
         return false;
     };
     if store.value != 1 {
@@ -136,16 +138,16 @@ fn a_window_change_the_file_cannot_settle_is_refused_and_changes_nothing() {
     let before = snapshot(&mem);
     assert_eq!(before.windows.len(), 1);
     let unmap = DmaWindowChange::Unmap {
-        bus: 1,
-        device: 1,
+        bus: 2,
+        device: 3,
         bus_address: WINDOW.bus_address,
     };
     assert_eq!(
         mem.apply_dma_window_change(unmap),
         Err(MemError::RegisterWindowChangeUnsettled {
             real: WORD,
-            bus: 1,
-            device: 1,
+            bus: 2,
+            device: 3,
         })
     );
     assert_eq!(snapshot(&mem), before);

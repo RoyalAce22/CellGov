@@ -36,7 +36,6 @@ pub(super) const WINDOW: DmaWindow = DmaWindow {
 /// The first test queue head.
 pub(super) const QHS: u32 = 0xC000_0000;
 
-/// The size of each test queue head.
 pub(super) const QH: u32 = 0x40;
 
 /// The frame list, at the start of the window's second page.
@@ -205,6 +204,8 @@ fn an_enable_outside_the_modelled_running_state_is_refused() {
     let mut halted = running_words();
     halted[CMD].value &= !1;
     halted[STS].value |= 0x1000;
+    let mut written_unknown = running_words();
+    written_unknown[CMD].known &= !0x40;
     let cases = [
         ("already enabled", enabled, KERNEL_ENABLE),
         ("status unknown", status_unknown, KERNEL_ENABLE),
@@ -217,8 +218,9 @@ fn an_enable_outside_the_modelled_running_state_is_refused() {
             KERNEL_ENABLE & !0x20,
         ),
         ("doorbell", running_words(), KERNEL_ENABLE | 0x40),
+        ("written bit unknown", written_unknown, KERNEL_ENABLE),
     ];
-    assert_eq!(cases.len(), 7);
+    assert_eq!(cases.len(), 8);
     let mem = frame_list(LINK_TERMINATE);
     for (what, words, value) in cases {
         assert_eq!(enable(words, &mem, value), None, "{what}");

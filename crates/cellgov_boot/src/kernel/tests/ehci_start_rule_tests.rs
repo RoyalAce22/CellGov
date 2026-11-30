@@ -27,7 +27,6 @@ const WINDOW: DmaWindow = DmaWindow {
 /// The first queue head of the asynchronous list.
 const LIST: u32 = 0xC000_0000;
 
-/// The size of each test queue head.
 const QH: u32 = 0x40;
 
 /// The overlay token that the kernel writes to each queue head: Halted = 1
@@ -185,9 +184,12 @@ fn a_start_store_outside_the_modelled_start_is_refused() {
     running[CMD] = RegisterWord::known(0x0008_0001);
     let mut unhalted = reset_words();
     unhalted[STS] = RegisterWord::UNKNOWN;
+    let mut run_stop_unknown = reset_words();
+    run_stop_unknown[CMD].known &= !0x1;
     let cases = [
         ("periodic schedule", reset_words(), KERNEL_START | 0x10),
         ("already running", running, KERNEL_START),
+        ("run stop unknown", run_stop_unknown, KERNEL_START),
         ("halted unknown", unhalted, KERNEL_START),
         (
             "invalid threshold",
@@ -203,7 +205,7 @@ fn a_start_store_outside_the_modelled_start_is_refused() {
             KERNEL_START | 0xC,
         ),
     ];
-    assert_eq!(cases.len(), 8);
+    assert_eq!(cases.len(), 9);
     let mem = ring(4);
     for (what, words, value) in cases {
         assert_eq!(start(words, &mem, value), None, "{what}");

@@ -44,8 +44,8 @@ pub struct DmaWindow {
 
 impl DmaWindow {
     /// Whether the write over `[start, start + length)` writes a byte of
-    /// the window's real addresses. A write of no byte writes none, and
-    /// no write writes a byte of a window of no byte.
+    /// the window's real addresses. A write of zero length and a window of
+    /// zero length never overlap.
     pub(crate) fn written_by(&self, start: u64, length: u64) -> bool {
         let end = start.saturating_add(length);
         length != 0
@@ -190,8 +190,7 @@ impl DmaView<'_> {
             .any(|w| window.written_by(w.range.start().raw(), w.range.length()))
     }
 
-    /// The real address of the word at `bus_address` of the device, or
-    /// `None` when no window of the device holds all 4 bytes of it.
+    /// As [`Self::real_address`].
     fn real_of(&self, bus: u64, device: u64, bus_address: u64) -> Option<u64> {
         self.window_of(bus, device, bus_address)
             .map(|(_, real)| real)

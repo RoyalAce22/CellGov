@@ -64,14 +64,25 @@ pub(super) fn before_start(mapped: bool) -> GuestMemory {
     mem
 }
 
-#[test]
-fn the_kernels_start_lands_and_its_read_back_gets_the_running_word() {
+/// A memory after the kernel's start, and the real address of USBCMD.
+fn started() -> (GuestMemory, u64) {
     let mut mem = before_start(true);
     let [cmd, _] = registers();
     assert!(mem.register_store_accepted(cmd, KERNEL_START, START));
     store(&mut mem, cmd, KERNEL_START).unwrap();
+    (mem, cmd)
+}
+
+#[test]
+fn the_kernels_start_lands_and_its_read_back_gets_the_running_word() {
+    let (mem, cmd) = started();
     let (_, bytes) = mem.register_read(cmd, READ_BACK).expect("the read back");
     assert_eq!(bytes, 0x0002_0029u32.to_be_bytes());
+}
+
+#[test]
+fn the_write_back_of_the_read_back_word_is_refused_with_no_frame_list_base() {
+    let (mem, cmd) = started();
     assert!(!mem.register_store_accepted(cmd, 0x0002_0039, WRITE_BACK));
 }
 

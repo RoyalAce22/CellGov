@@ -62,15 +62,19 @@ fn a_reserved_frame_list_size_refuses_the_enable() {
 
 #[test]
 fn an_unknown_frame_list_size_reads_1024_entries() {
-    let walk = |mem: &GuestMemory| {
+    let walk = |mem: &GuestMemory, unknown: u32| {
         let mut words = running_words();
-        words[CMD].known &= !FLS;
+        words[CMD].known &= !unknown;
         let store = RegisterStore {
             value: KERNEL_ENABLE,
             own: !(START_UNKNOWN | FLS),
         };
         apply_store("4.93", &[], &[], &mut words, CMD, store, test_memory(mem))
     };
-    assert!(walk(&frame_list(LINK_TERMINATE)));
-    assert!(!walk(&bad_entry(1023)));
+    let unknown_bits = [FLS, 0x04, 0x08];
+    assert_eq!(unknown_bits.len(), 3);
+    for unknown in unknown_bits {
+        assert!(walk(&frame_list(LINK_TERMINATE), unknown), "{unknown:#x}");
+        assert!(!walk(&bad_entry(1023), unknown), "{unknown:#x}");
+    }
 }

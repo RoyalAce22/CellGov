@@ -6,7 +6,8 @@
 //! - HcControl and HcCommandStatus;
 //! - HcInterruptEnable and HcInterruptDisable, which hold the same word;
 //! - HcHCCA, HcControlHeadED and HcBulkHeadED, the pointer registers;
-//! - HcRhDescriptorA and HcRhDescriptorB, the Root Hub descriptor.
+//! - HcRhDescriptorA and HcRhDescriptorB, the Root Hub descriptor;
+//! - HcFmInterval and HcPeriodicStart, the frame timing registers.
 //!
 //! No source gives their state when the kernel starts. So each word starts
 //! with no known bit, except these bits:
@@ -24,22 +25,25 @@
 //! - a store to HcControl while each interrupt source enable is a known 0,
 //!   when the store sets no list bit, keeps or writes USBRESET to the
 //!   functional state, and sets none of the bits above it;
-//! - a store to a pointer register or a Root Hub descriptor register that
-//!   the code sets itself, while the functional state is a known USBRESET.
+//! - a store to a pointer register, a Root Hub descriptor register or a
+//!   frame timing register that the code sets itself, while the functional
+//!   state is a known USBRESET.
 //!
 //! [`OHCI_CONTROLLERS`]: cellgov_ps3_abi::hw::ohci::OHCI_CONTROLLERS
 //! [`OHCI_ROOT_HUB_PORTS`]: cellgov_ps3_abi::hw::ohci::OHCI_ROOT_HUB_PORTS
 
 use cellgov_mem::{DmaView, GuestMemory, MemError, RegisterPassBack, RegisterStore, RegisterWord};
 use cellgov_ps3_abi::hw::ohci::{
-    HCFS_USB_RESET, HCFS_USB_SUSPEND, HC_BULK_HEAD_ED, HC_COMMAND_STATUS,
-    HC_COMMAND_STATUS_DEFINED, HC_COMMAND_STATUS_HCR, HC_CONTROL, HC_CONTROL_BLE, HC_CONTROL_CBSR,
-    HC_CONTROL_CLE, HC_CONTROL_DEFINED, HC_CONTROL_HCFS, HC_CONTROL_HEAD_ED, HC_CONTROL_IE,
-    HC_CONTROL_IR, HC_CONTROL_PLE, HC_CONTROL_RWC, HC_CONTROL_RWE, HC_HCCA, HC_HCCA_BASE,
-    HC_HEAD_ED_POINTER, HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_MIE,
-    HC_INTERRUPT_SOURCES, HC_RH_DESCRIPTOR_A, HC_RH_DESCRIPTOR_B, OHCI_HALT_READERS,
-    OHCI_HALT_STORES, OHCI_POINTER_STORES, OHCI_ROOT_HUB_PORTS, OHCI_ROOT_HUB_READERS,
-    OHCI_ROOT_HUB_STORES, RH_A_DT, RH_A_NDP, RH_A_WRITABLE, RH_B_WRITABLE,
+    FM_INTERVAL_FI, FM_INTERVAL_FI_NOMINAL, FM_INTERVAL_WRITABLE, HCFS_USB_RESET, HCFS_USB_SUSPEND,
+    HC_BULK_HEAD_ED, HC_COMMAND_STATUS, HC_COMMAND_STATUS_DEFINED, HC_COMMAND_STATUS_HCR,
+    HC_CONTROL, HC_CONTROL_BLE, HC_CONTROL_CBSR, HC_CONTROL_CLE, HC_CONTROL_DEFINED,
+    HC_CONTROL_HCFS, HC_CONTROL_HEAD_ED, HC_CONTROL_IE, HC_CONTROL_IR, HC_CONTROL_PLE,
+    HC_CONTROL_RWC, HC_CONTROL_RWE, HC_FM_INTERVAL, HC_HCCA, HC_HCCA_BASE, HC_HEAD_ED_POINTER,
+    HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_MIE, HC_INTERRUPT_SOURCES,
+    HC_PERIODIC_START, HC_RH_DESCRIPTOR_A, HC_RH_DESCRIPTOR_B, OHCI_FRAME_STORES,
+    OHCI_HALT_READERS, OHCI_HALT_STORES, OHCI_POINTER_STORES, OHCI_ROOT_HUB_PORTS,
+    OHCI_ROOT_HUB_READERS, OHCI_ROOT_HUB_STORES, PERIODIC_START_WRITABLE, RH_A_DT, RH_A_NDP,
+    RH_A_WRITABLE, RH_B_WRITABLE,
 };
 
 use super::mmio_real::{DeviceMmioError, MmioTables};
@@ -62,9 +66,11 @@ const CONTROL_HEAD: usize = 5;
 const BULK_HEAD: usize = 6;
 const RH_A: usize = 7;
 const RH_B: usize = 8;
+const FM_INTERVAL: usize = 9;
+const PERIODIC_START: usize = 10;
 
 /// The number of registers in a controller's register file.
-const REGISTER_COUNT: usize = 9;
+const REGISTER_COUNT: usize = 11;
 
 /// The offset of each register of the file from the register base, in the
 /// order of the indexes.
@@ -78,6 +84,8 @@ const REGISTERS: [u64; REGISTER_COUNT] = [
     HC_BULK_HEAD_ED,
     HC_RH_DESCRIPTOR_A,
     HC_RH_DESCRIPTOR_B,
+    HC_FM_INTERVAL,
+    HC_PERIODIC_START,
 ];
 
 /// The state of each word of the file when the run declares it, in the
@@ -111,6 +119,8 @@ const INITIAL: [RegisterWord; REGISTER_COUNT] = [
         value: 0,
         known: RH_A_DT,
     },
+    RegisterWord::UNKNOWN,
+    RegisterWord::UNKNOWN,
     RegisterWord::UNKNOWN,
 ];
 
@@ -181,8 +191,9 @@ pub(super) fn controllers_of(
 /// - the readers of [`OHCI_HALT_READERS`] and [`OHCI_ROOT_HUB_READERS`];
 /// - the store of each row of [`OHCI_HALT_STORES`], as a writer of its
 ///   register that overwrites [`CONTROL_OVERWRITES`] of HcControl;
-/// - the store of each row of [`OHCI_POINTER_STORES`] and
-///   [`OHCI_ROOT_HUB_STORES`], as a writer of its register.
+/// - the store of each row of [`OHCI_POINTER_STORES`],
+///   [`OHCI_ROOT_HUB_STORES`] and [`OHCI_FRAME_STORES`], as a writer of its
+///   register.
 ///
 /// # Errors
 ///
@@ -229,6 +240,7 @@ pub(super) fn declare_ohci(
         let writers = OHCI_POINTER_STORES
             .iter()
             .chain(OHCI_ROOT_HUB_STORES)
+            .chain(OHCI_FRAME_STORES)
             .filter(|s| s.firmware == firmware);
         for store in writers {
             mem.declare_register_writer(base + store.register, store.store)?;
@@ -254,8 +266,46 @@ fn store_register(
         DISABLE => store_disable(words, store),
         HCCA | CONTROL_HEAD | BULK_HEAD => store_pointer(words, index, store),
         RH_A | RH_B => store_root_hub(words, index, store),
+        FM_INTERVAL | PERIODIC_START => store_frame(words, index, store),
         _ => false,
     }
+}
+
+/// The fields of the frame timing register at `index` that software can
+/// write.
+const fn frame_writable(index: usize) -> u32 {
+    if index == FM_INTERVAL {
+        FM_INTERVAL_WRITABLE
+    } else {
+        PERIODIC_START_WRITABLE
+    }
+}
+
+/// A store to HcFmInterval or HcPeriodicStart that the code sets itself.
+///
+/// The rule accepts the store only while the functional state is a known
+/// USBRESET. Each field that software can write takes the stored bits, and
+/// the controller writes none of them. A reserved bit stays unknown. In
+/// USBRESET the controller sends no SOF and processes no list, so it uses
+/// neither register, and the store changes no other modelled word.
+///
+/// [OHCI p:89 s:6.2.2] In USBRESET, HC processes no list and sends no SOF.
+/// [OHCI p:121 s:7.3.1] HCD can read and write FI, FSMPS and FIT, and HC can only read them.
+/// [OHCI p:122 s:7.3.4] HCD can read and write PS, and HC can only read it.
+fn store_frame(
+    words: &mut [RegisterWord; REGISTER_COUNT],
+    index: usize,
+    store: RegisterStore,
+) -> bool {
+    if store.own != u32::MAX || !in_usb_reset(words) {
+        return false;
+    }
+    let writable = frame_writable(index);
+    words[index] = RegisterWord {
+        value: store.value & writable,
+        known: writable,
+    };
+    true
 }
 
 /// Whether the functional state of HcControl is a known USBRESET.
@@ -368,7 +418,12 @@ fn store_disable(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStor
 ///   write to an unknown value ([`reset_root_hub`]). The reset text says
 ///   that the reset does not reset the Root Hub, but it names no Root Hub
 ///   register that the reset keeps. No modelled behaviour reads such a
-///   field, so the rule assumes nothing about it.
+///   field, so the rule assumes nothing about it;
+/// - HcFmInterval: FrameInterval to its nominal value, and each other bit
+///   to an unknown value. The reset text names no other field of the word;
+/// - HcPeriodicStart: each bit to an unknown value. The PeriodicStart text
+///   says that a hardware reset clears it, and no source says what a
+///   software reset does to it.
 ///
 /// [OHCI p:112 s:7.1.3] In any functional state, a software reset moves HC to USBSUSPEND and resets most operational registers. The bit clears when the reset completes, within 10 us.
 /// [OHCI p:112 s:7.1.3] A software reset should not reset the Root Hub or signal reset on its downstream ports.
@@ -377,6 +432,8 @@ fn store_disable(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStor
 /// [OHCI p:119 s:7.2.5] BHED has the reset value 0h.
 /// [OHCI p:111 s:7.1.2] A software reset does not alter InterruptRouting or RemoteWakeupConnected.
 /// [OHCI p:116 s:7.1.6] MIE has the reset value 0, but the text also says that the field is set after a software reset.
+/// [OHCI p:121 s:7.3.1] A set HostControllerReset resets FI to its nominal value.
+/// [OHCI p:122 s:7.3.4] PS is cleared after a hardware reset.
 fn store_command(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStore) -> bool {
     if store.own != u32::MAX || store.value != HC_COMMAND_STATUS_HCR {
         return false;
@@ -400,6 +457,11 @@ fn store_command(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStor
         words[pointer] = INITIAL[pointer];
     }
     reset_root_hub(words);
+    words[FM_INTERVAL] = RegisterWord {
+        value: FM_INTERVAL_FI_NOMINAL,
+        known: FM_INTERVAL_FI,
+    };
+    words[PERIODIC_START] = RegisterWord::UNKNOWN;
     true
 }
 

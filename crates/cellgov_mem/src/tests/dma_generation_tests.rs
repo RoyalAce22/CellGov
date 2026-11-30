@@ -45,6 +45,9 @@ fn a_write_over_a_window_gives_it_a_new_generation_and_a_write_beside_it_does_no
     assert_eq!(first.len(), 1);
     mem.apply_commit(range(BESIDE, 4), &[1; 4]).unwrap();
     assert_eq!(generations(&mem, 1), first);
+    mem.apply_commit(range(WINDOW.real - 4, 4), &[1; 4])
+        .unwrap();
+    assert_eq!(generations(&mem, 1), first);
     mem.apply_commit(range(INSIDE, 4), &[0; 4]).unwrap();
     let second = generations(&mem, 1);
     assert_ne!(second, first);
@@ -125,6 +128,35 @@ fn a_change_to_a_window_of_a_device_renews_each_window_of_that_device_only() {
     mem.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 })
         .unwrap();
     assert!(!mem.dma_view().generation_holds(1, 1, kept[0]));
+    assert_eq!(mem.dma_windows().filter(|w| w.device == 1).count(), 0);
+    assert_eq!(generations(&mem, 2), apart);
+}
+
+#[test]
+fn a_view_after_an_earlier_write_reads_the_windows_that_it_overlaps_as_pending() {
+    let mem = memory();
+    let committed = generations(&mem, 1)[0];
+    assert_ne!(committed, DMA_GENERATION_PENDING);
+    let beside = [StagedWrite::new(range(BESIDE, 4), &[0; 4])];
+    let view = mem.dma_view_after(&beside);
+    assert_eq!(
+        view.window_generation(1, 1, WINDOW.bus_address)
+            .map(|(_, g)| g),
+        Some(committed)
+    );
+    assert!(view.generation_holds(1, 1, committed));
+    assert!(view.written_earlier(range(BESIDE + 3, 4)));
+    assert!(!view.written_earlier(range(BESIDE + 4, 4)));
+    let inside = [StagedWrite::new(range(INSIDE, 4), &[0; 4])];
+    let view = mem.dma_view_after(&inside);
+    assert_eq!(
+        view.window_generation(1, 1, WINDOW.bus_address)
+            .map(|(_, g)| g),
+        Some(DMA_GENERATION_PENDING)
+    );
+    assert!(!view.generation_holds(1, 1, committed));
+    assert!(view.written_earlier(range(INSIDE + 3, 4)));
+    assert!(!view.written_earlier(range(INSIDE + 4, 4)));
 }
 
 /// A rule whose store of 1 records the generation of the device's window

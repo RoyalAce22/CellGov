@@ -265,3 +265,25 @@ fn a_held_mapping_adds_only_the_removal_of_the_devices_windows_to_the_close_answ
     expected.push_change(NetworkChange::TornDown);
     assert_eq!(answer, expected);
 }
+
+#[test]
+fn a_close_removes_the_windows_of_only_the_device_that_holds_a_mapping() {
+    let state = state_with(&[
+        DeviceBusChange::Opened(NETWORK_DEVICE),
+        DeviceBusChange::Opened(DEVICE_1),
+        DeviceBusChange::Opened(DEVICE_2),
+        DeviceBusChange::DmaRegionMapped(MAPPING),
+        DeviceBusChange::DmaRegionMapped(DmaMapping {
+            device: 2,
+            ..MAPPING
+        }),
+    ]);
+    let mut without = HypercallAnswer::lv1_status(0, [0; 7]);
+    without.push_change(DeviceBusChange::Closed(DEVICE_1));
+    assert_eq!(close(&state, 1, 1), HypercallDisposition::Answered(without));
+    let mut with = HypercallAnswer::lv1_status(0, [0; 7]);
+    with.push_change(DeviceBusChange::Closed(DEVICE_2));
+    with.dma_windows
+        .push(DmaWindowChange::Close { bus: 1, device: 2 });
+    assert_eq!(close(&state, 1, 2), HypercallDisposition::Answered(with));
+}

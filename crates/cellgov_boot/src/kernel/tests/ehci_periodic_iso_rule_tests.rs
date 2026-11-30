@@ -10,10 +10,8 @@ use super::periodic_enable_rule_tests::{
     QH, QHS, WINDOW,
 };
 
-/// The test siTD.
 const SITD: u32 = 0xC000_0400;
 
-/// The test iTD.
 const ITD: u32 = 0xC000_0500;
 
 /// An siTD that the controller can execute.

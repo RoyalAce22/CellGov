@@ -63,6 +63,38 @@ pub const HC_HCCA_BASE: u32 = 0xFFFF_FF00;
 /// [OHCI p:119 s:7.2.5] Figure 7-11 puts BHED in bits 31:4 and shows bits 3:0 as 0.
 pub const HC_HEAD_ED_POINTER: u32 = 0xFFFF_FFF0;
 
+/// The offset of HcFmInterval from the register base.
+///
+/// [OHCI p:108 s:7] Table 7-1 puts HcFmInterval at 34h and HcPeriodicStart at 40h.
+pub const HC_FM_INTERVAL: u64 = 0x34;
+
+/// The offset of HcPeriodicStart from the register base.
+pub const HC_PERIODIC_START: u64 = 0x40;
+
+/// The FrameInterval field of HcFmInterval, bits 13 to 0.
+///
+/// [OHCI p:120 s:7.3.1] Figure 7-14 puts FI in bits 13:0, bits 15:14 reserved, FSMPS in bits 30:16 and FIT in bit 31.
+pub const FM_INTERVAL_FI: u32 = 0x3FFF;
+
+/// The value that a software reset gives to FrameInterval, 11999 bit times.
+///
+/// [OHCI p:121 s:7.3.1] FI has the reset value 2EDFh, and a set HostControllerReset resets FI to its nominal value of 11,999.
+pub const FM_INTERVAL_FI_NOMINAL: u32 = 0x2EDF;
+
+/// The fields of HcFmInterval that software can write: FrameInterval (bits
+/// 13 to 0), FSLargestDataPacket (bits 30 to 16) and FrameIntervalToggle
+/// (bit 31). The controller writes none of them. Bits 15 and 14 are
+/// reserved.
+///
+/// [OHCI p:121 s:7.3.1] HCD can read and write FI, FSMPS and FIT, and HC can only read them.
+pub const FM_INTERVAL_WRITABLE: u32 = 0xFFFF_3FFF;
+
+/// The PeriodicStart field of HcPeriodicStart, bits 13 to 0, which software
+/// can write and the controller can only read. Bits 31 to 14 are reserved.
+///
+/// [OHCI p:122 s:7.3.4] Figure 7-17 puts PS in bits 13:0 and marks bits 31:14 reserved. HCD can read and write PS, and HC can only read it.
+pub const PERIODIC_START_WRITABLE: u32 = 0x3FFF;
+
 /// The offset of HcRhDescriptorA from the register base.
 ///
 /// [OHCI p:108 s:7] Table 7-1 puts HcRhDescriptorA at 48h and HcRhDescriptorB at 4Ch.
@@ -375,6 +407,29 @@ pub const OHCI_ROOT_HUB_STORES: &[OhciRegisterStore] = &[
         // [OFW-4.93 lv2_kernel a:0x800000000024EC5C] stw r9,76(r11), with
         // r9 = 0x60000 from the lis at +0xC54.
         store: 0x8000_0000_0024_EC5C,
+    },
+];
+
+/// The stores of the kernel's controller setup that set the frame timing,
+/// at each controller of [`OHCI_CONTROLLERS`].
+///
+/// They follow the read of [`OHCI_ROOT_HUB_READERS`] in the same function.
+/// Each store takes the register base from the doubleword at offset 136 of
+/// the controller's record [OFW-4.93 lv2_kernel a:0x800000000024ECA4].
+pub const OHCI_FRAME_STORES: &[OhciRegisterStore] = &[
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_FM_INTERVAL,
+        // [OFW-4.93 lv2_kernel a:0x800000000024ECC0] stw r0,52(r9), with
+        // r0 = 0x27782EDF from the lis at +0xCA8 and the ori at +0xCB0.
+        store: 0x8000_0000_0024_ECC0,
+    },
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_PERIODIC_START,
+        // [OFW-4.93 lv2_kernel a:0x800000000024ECC4] stw r10,64(r9), with
+        // r10 = 0x2A2F from the li at +0xCB4.
+        store: 0x8000_0000_0024_ECC4,
     },
 ];
 

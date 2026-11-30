@@ -2,17 +2,15 @@
 //! USBINTR enables none of the sources that the walk supported.
 
 use cellgov_mem::{ByteRange, GuestAddr, RegisterChange, RegisterWord};
+use cellgov_ps3_abi::hw::ehci::EHCI_CONTROLLERS;
 
 use super::periodic_enable_rule_tests::running_words;
 use super::{expire_walk, recorded, INTR, RECORD, WORDS};
 
-/// The start of the range that the record holds.
 const RECORDED: u64 = 0x1_0000_0100;
 
-/// The length of the range that the record holds.
 const RECORDED_LENGTH: u32 = 8;
 
-/// A generation that the change ends.
 const ENDED: u64 = 7;
 
 /// [OFW-4.93 lv2_kernel a:0x8000000000245EC0-0x8000000000245ED8] The kernel stores r11 = 23 to USBINTR after the periodic enable.
@@ -84,16 +82,24 @@ fn a_write_beside_each_recorded_byte_settles_and_changes_nothing() {
 }
 
 #[test]
-fn a_remap_of_the_controllers_device_is_refused_and_another_device_settles() {
+fn a_remap_of_the_controllers_bus_and_device_is_refused_and_any_other_pair_settles() {
     let before = words(RegisterWord::known(KERNEL_INTERRUPTS));
-    for (device, settles) in [(2, true), (1, false)] {
+    let controller = EHCI_CONTROLLERS[0];
+    let cases = [
+        (controller.bus, controller.device + 1, true),
+        (controller.bus + 1, controller.device, true),
+        (controller.bus, controller.device, false),
+    ];
+    assert_eq!(cases.len(), 3);
+    for (bus, device, settles) in cases {
         let mut after = before;
         let change = RegisterChange {
             ended: &[ENDED],
             written: &[],
-            remapped: &[(1, device)],
+            remapped: &[(bus, device)],
         };
-        assert_eq!(expire_walk::<0>(&mut after, &change), settles, "{device}");
-        assert_eq!(after == before, settles, "{device}");
+        let settled = expire_walk::<0>(&mut after, &change);
+        assert_eq!(settled, settles, "{bus} {device}");
+        assert_eq!(after == before, settles, "{bus} {device}");
     }
 }

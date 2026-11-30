@@ -66,3 +66,73 @@ fn a_page_in_an_allocated_region_with_no_storage_is_the_no_storage_refusal() {
         NO_STORAGE.refusal(&request)
     );
 }
+
+#[test]
+fn an_uncaptured_page_in_a_region_with_no_storage_is_the_uncaptured_refusal() {
+    let captured = device_1_page(0xC008_0000);
+    let moved = DmaMapping {
+        lpar_address: PAGE_MEMORY.lpar_address + 0x8_0000,
+        ..captured
+    };
+    let mut memory = MemoryState::default();
+    memory.create(MemoryRegion {
+        size: ALLOCATED_STORAGE_BYTES + 0x10_0000,
+        ..PAGE_MEMORY
+    });
+    let request = call(moved);
+    assert_eq!(
+        map_region(&request, Some("4.93"), &slot_devices_allocated(), &memory),
+        UNCAPTURED_MAP.refusal(&request)
+    );
+}
+
+#[test]
+fn a_range_in_the_real_mode_region_has_its_own_address_as_real_address_up_to_the_region_end() {
+    let rm_size = real_mode_size("4.93").expect("the 4.93 real mode size");
+    let memory = MemoryState::default();
+    assert_eq!(
+        real_of("4.93", &memory, rm_size - 0x1000, 0x1000),
+        Some(rm_size - 0x1000)
+    );
+    assert_eq!(real_of("4.93", &memory, 0, 0x1000), Some(0));
+    assert_eq!(real_of("4.93", &memory, rm_size - 0x1000, 0x1001), None);
+    assert_eq!(real_of("4.93", &memory, rm_size, 0x1000), None);
+    assert_eq!(real_of("4.93", &memory, u64::MAX, 2), None);
+}
+
+#[test]
+fn a_range_in_an_allocated_region_has_the_offset_in_that_regions_own_storage() {
+    let first = PAGE_MEMORY;
+    let second = MemoryRegion {
+        lpar_address: 0x6000_0000_0000,
+        size: 0x20_0000,
+        counter: 6,
+        ..PAGE_MEMORY
+    };
+    let mut memory = MemoryState::default();
+    memory.create(first);
+    memory.create(second);
+    let first_storage = ALLOCATED_STORAGE_BASE;
+    let second_storage = ALLOCATED_STORAGE_BASE + first.size;
+    assert_eq!(memory.storage_of(&memory.regions()[0]), Some(first_storage));
+    assert_eq!(
+        memory.storage_of(&memory.regions()[1]),
+        Some(second_storage)
+    );
+    let real = |lpar_address, length| real_of("4.93", &memory, lpar_address, length);
+    assert_eq!(real(first.lpar_address, 0x1000), Some(first_storage));
+    assert_eq!(
+        real(first.lpar_address + 0xF_F000, 0x1000),
+        Some(first_storage + 0xF_F000)
+    );
+    assert_eq!(real(first.lpar_address + 0xF_F000, 0x1001), None);
+    assert_eq!(real(first.lpar_address - 0x1000, 0x1000), None);
+    assert_eq!(
+        real(second.lpar_address + 0x1_0000, 0x1000),
+        Some(second_storage + 0x1_0000)
+    );
+    assert_eq!(
+        real(second.lpar_address + 0x1F_F000, 0x1000),
+        Some(second_storage + 0x1F_F000)
+    );
+}

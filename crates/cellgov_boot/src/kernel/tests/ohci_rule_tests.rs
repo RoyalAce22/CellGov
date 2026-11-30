@@ -64,17 +64,17 @@ fn a_disable_store_with_a_passed_back_bit_is_refused() {
 #[test]
 fn the_software_reset_sets_the_reset_words_and_keeps_routing_and_wakeup_connected() {
     let mut words = UNKNOWN;
-    // IR known 1, RWC unknown, every list bit known 1.
+    // IR a known 1, RWC a known 0, every list bit a known 1.
     words[CONTROL] = RegisterWord {
         value: 0x13F,
-        known: 0x13F,
+        known: 0x33F,
     };
     let after = apply(words, COMMAND, own(HC_COMMAND_STATUS_HCR)).unwrap();
     assert_eq!(
         after[CONTROL],
         RegisterWord {
             value: 0x1C0,
-            known: 0x5FF,
+            known: 0x7FF,
         }
     );
     assert_eq!(
@@ -178,4 +178,74 @@ fn a_usbreset_store_while_the_reset_bit_is_unknown_or_set_is_refused() {
 #[test]
 fn a_store_to_hcinterruptenable_is_refused() {
     assert_eq!(apply(disabled(), ENABLE, own(0)), None);
+}
+
+#[test]
+fn a_usbreset_store_keeps_the_state_of_each_bit_it_passes_back() {
+    let mut reset = apply(disabled(), COMMAND, own(HC_COMMAND_STATUS_HCR)).unwrap();
+    // InterruptRouting is a known 1 after the reset.
+    reset[CONTROL] = RegisterWord {
+        value: 0x1C0,
+        known: 0x5FF,
+    };
+    let store = RegisterStore {
+        value: 0,
+        own: 0x4FF,
+    };
+    let after = apply(reset, CONTROL, store).unwrap();
+    assert_eq!(
+        after[CONTROL],
+        RegisterWord {
+            value: 0x100,
+            known: 0x5FF,
+        }
+    );
+}
+
+#[test]
+fn a_root_hub_or_frame_store_with_a_passed_back_bit_is_refused() {
+    let mut in_reset = UNKNOWN;
+    in_reset[CONTROL] = RegisterWord {
+        value: HCFS_USB_RESET,
+        known: HC_CONTROL_HCFS,
+    };
+    let store = RegisterStore {
+        value: 0,
+        own: !0x1000,
+    };
+    let registers = [RH_A, RH_B, FM_INTERVAL, PERIODIC_START];
+    assert_eq!(registers.len(), 4);
+    for index in registers {
+        assert!(apply(in_reset, index, own(0)).is_some(), "{index}");
+        assert_eq!(apply(in_reset, index, store), None, "{index}");
+    }
+}
+
+#[test]
+fn a_second_root_hub_store_keeps_the_fields_that_the_first_made_known() {
+    let mut in_reset = UNKNOWN;
+    in_reset[CONTROL] = RegisterWord {
+        value: HCFS_USB_RESET,
+        known: HC_CONTROL_HCFS,
+    };
+    for index in [RH_A, RH_B] {
+        let first = apply(in_reset, index, own(u32::MAX)).expect("the first store lands");
+        assert_ne!(first[index].known, 0, "{index}");
+        let again = apply(first, index, own(u32::MAX)).expect("the second store lands");
+        assert_eq!(again[index], first[index], "{index}");
+        let other = apply(first, index, own(0)).expect("the other store lands");
+        assert_eq!(other[index].known, first[index].known, "{index}");
+        assert_ne!(other[index].value, first[index].value, "{index}");
+    }
+}
+
+#[test]
+fn a_store_to_a_file_of_another_length_is_refused() {
+    let mem = GuestMemory::new(0x1000);
+    let mut short = [RegisterWord::UNKNOWN; REGISTER_COUNT - 1];
+    let accepted = store_register(&mut short, DISABLE, own(u32::MAX), mem.dma_view());
+    assert!(!accepted);
+    let mut long = [RegisterWord::UNKNOWN; REGISTER_COUNT + 1];
+    let accepted = store_register(&mut long, DISABLE, own(u32::MAX), mem.dma_view());
+    assert!(!accepted);
 }

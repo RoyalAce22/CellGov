@@ -71,6 +71,19 @@ fn refuse(words: &mut [RegisterWord], change: &crate::RegisterChange<'_>) -> boo
     !forget(words, change)
 }
 
+/// As [`refuse`], and forgets the record first when the change writes
+/// the register word.
+fn refuse_after_a_write_of_the_word(
+    words: &mut [RegisterWord],
+    change: &crate::RegisterChange<'_>,
+) -> bool {
+    if change.written.iter().any(|w| w.start().raw() == WORD) {
+        words[0] = RegisterWord::UNKNOWN;
+        words[1] = RegisterWord::known(0);
+    }
+    refuse(words, change)
+}
+
 /// A memory with [`WINDOW`] and one register file with `expiry`.
 fn memory(expiry: RegisterExpiry) -> GuestMemory {
     let mut mem =
@@ -143,6 +156,24 @@ fn a_write_after_the_batchs_register_store_is_checked_against_the_words_the_stor
 }
 
 #[test]
+fn the_register_store_is_no_write_that_the_expiry_of_a_later_write_sees_as_earlier() {
+    // The write between the store and the checked write ends the
+    // generation of a second window, so the expiry runs for it.
+    let second = DmaWindow {
+        bus_address: 0xC100_0000,
+        real: 0x3000,
+        ..WINDOW
+    };
+    let mut mem = memory(refuse_after_a_write_of_the_word);
+    mem.apply_dma_window_change(DmaWindowChange::Map(second))
+        .unwrap();
+    let mut staging = batch(&[(WORD, 1), (second.real + 0x100, 5), (INSIDE, 7)]);
+    assert_eq!(staging.drain_into(&mut mem), unsettled(INSIDE));
+    staging.clear();
+    assert_eq!(mem.register_word(WORD), Some(RegisterWord::UNKNOWN));
+}
+
+#[test]
 fn a_write_after_the_register_store_into_a_window_written_before_it_is_refused() {
     let mut mem = memory(settle);
     let mut staging = batch(&[(INSIDE, 7), (WORD, 1), (INSIDE + 4, 7)]);
@@ -150,6 +181,9 @@ fn a_write_after_the_register_store_into_a_window_written_before_it_is_refused()
     staging.clear();
     let mut beside = batch(&[(INSIDE, 7), (WORD, 1), (BESIDE, 7)]);
     assert_eq!(beside.drain_into(&mut mem), Ok(3));
+    let mut fresh = memory(settle);
+    let mut other_window = batch(&[(BESIDE, 7), (WORD, 1), (INSIDE, 7)]);
+    assert_eq!(other_window.drain_into(&mut fresh), Ok(3));
 }
 
 #[test]
@@ -172,4 +206,52 @@ fn unsettled_by_names_the_file_for_a_hypervisor_change_of_a_recorded_window() {
     assert_eq!(mem.unsettled_by(&[range(INSIDE, 8)], &[]), Some(WORD));
     assert_eq!(mem.unsettled_by(&[range(BESIDE, 8)], &[other_device]), None);
     assert_eq!(recorded(settle).unsettled_by(&[], &[unmap]), None);
+}
+
+/// Refuses each change that names the device of [`WINDOW`] as remapped.
+fn refuse_remapped(_: &mut [RegisterWord], change: &crate::RegisterChange<'_>) -> bool {
+    !change.remapped.contains(&(1, 1))
+}
+
+/// Forgets the register word and empties the record when the change names
+/// the device of [`WINDOW`] as remapped, and settles every change.
+fn forget_remapped(words: &mut [RegisterWord], change: &crate::RegisterChange<'_>) -> bool {
+    if change.remapped.contains(&(1, 1)) {
+        words[0] = RegisterWord::UNKNOWN;
+        words[1] = RegisterWord::known(0);
+    }
+    true
+}
+
+#[test]
+fn the_expiry_of_a_hypervisor_change_gets_the_device_it_names_and_a_write_names_none() {
+    let mut mem = memory(refuse_remapped);
+    let unmap = DmaWindowChange::Unmap {
+        bus: 1,
+        device: 1,
+        bus_address: WINDOW.bus_address,
+    };
+    assert_eq!(mem.unsettled_by(&[], &[unmap]), Some(WORD));
+    assert_eq!(mem.unsettled_by(&[range(INSIDE, 8)], &[]), None);
+    let before = mem.content_hash();
+    assert_eq!(
+        mem.apply_dma_window_change(unmap),
+        Err(MemError::RegisterWindowChangeUnsettled {
+            real: WORD,
+            bus: 1,
+            device: 1,
+        })
+    );
+    assert_eq!(mem.content_hash(), before);
+    assert_eq!(mem.dma_windows().count(), 1);
+}
+
+#[test]
+fn the_expiry_that_a_window_change_runs_gets_the_device_and_a_write_gets_none() {
+    let mut mem = recorded(forget_remapped);
+    mem.apply_commit(range(INSIDE, 4), &[0; 4]).unwrap();
+    assert_eq!(mem.register_word(WORD), Some(RegisterWord::known(1)));
+    mem.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 })
+        .unwrap();
+    assert_eq!(mem.register_word(WORD), Some(RegisterWord::UNKNOWN));
 }

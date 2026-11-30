@@ -15,8 +15,12 @@ const USB_INTERRUPT_ENABLE: u32 = 0x01;
 const WALKED_TOKEN: u64 = 0x18;
 
 /// The bytes that the start does not walk: word 8 of the first queue
-/// head, and memory after the ring of queue heads in the same window.
-const UNWALKED: [u64; 2] = [0x20, 0x200];
+/// head, memory after the ring of queue heads in the same window, and
+/// word 7 of the first queue head, which follows the walked overlay token.
+const UNWALKED: [u64; 3] = [0x20, 0x200, 0x1C];
+
+/// The bytes that the unwalked writes put over zero memory.
+const WRITTEN: [u8; 8] = [0xAA; 8];
 
 fn range(real: u64) -> ByteRange {
     ByteRange::new(GuestAddr::new(WINDOW.real + real), 8).unwrap()
@@ -34,22 +38,31 @@ fn enabled() -> GuestMemory {
 
 fn drain(mem: &mut GuestMemory, real: u64) -> Result<usize, MemError> {
     let mut staged = StagingMemory::new();
-    staged.stage(StagedWrite::new(range(real), &[0; 8]));
+    staged.stage(StagedWrite::new(range(real), &WRITTEN));
     let drained = staged.drain_into(mem);
-    // A refused batch stays staged.
     staged.clear();
     drained
 }
 
 #[test]
 fn a_write_to_bytes_that_the_walk_did_not_read_lands_and_keeps_the_read_back() {
-    assert_eq!(UNWALKED.len(), 2);
+    assert_eq!(UNWALKED.len(), 3);
     for real in UNWALKED {
         let mut mem = enabled();
         let [cmd, _] = registers();
         let before = mem.register_read(cmd, READ_BACK).map(|(_, b)| b.to_vec());
         assert!(before.is_some(), "{real:#x}");
-        mem.apply_commit(range(real), &[0; 8]).unwrap();
+        assert_ne!(
+            mem.read(range(real)).unwrap().to_vec(),
+            WRITTEN,
+            "{real:#x}"
+        );
+        mem.apply_commit(range(real), &WRITTEN).unwrap();
+        assert_eq!(
+            mem.read(range(real)).unwrap().to_vec(),
+            WRITTEN,
+            "{real:#x}"
+        );
         let after = mem.register_read(cmd, READ_BACK).map(|(_, b)| b.to_vec());
         assert_eq!(after, before, "{real:#x}");
     }
@@ -60,6 +73,11 @@ fn a_staged_write_to_bytes_that_the_walk_did_not_read_lands() {
     for real in UNWALKED {
         let mut mem = enabled();
         assert_eq!(drain(&mut mem, real), Ok(1), "{real:#x}");
+        assert_eq!(
+            mem.read(range(real)).unwrap().to_vec(),
+            WRITTEN,
+            "{real:#x}"
+        );
     }
 }
 
@@ -81,10 +99,10 @@ fn a_write_to_a_walked_byte_is_refused_while_the_walked_source_is_enabled() {
 #[test]
 fn a_walked_byte_written_after_an_unwalked_write_of_its_batch_is_refused() {
     let mut mem = enabled();
-    let [unwalked, _] = UNWALKED;
+    let [unwalked, ..] = UNWALKED;
     let before = mem.read(range(unwalked)).unwrap().to_vec();
     let mut staged = StagingMemory::new();
-    staged.stage(StagedWrite::new(range(unwalked), &[0xAA; 8]));
+    staged.stage(StagedWrite::new(range(unwalked), &WRITTEN));
     staged.stage(StagedWrite::new(range(WALKED_TOKEN), &[0; 8]));
     let refused = staged.drain_into(&mut mem);
     staged.clear();

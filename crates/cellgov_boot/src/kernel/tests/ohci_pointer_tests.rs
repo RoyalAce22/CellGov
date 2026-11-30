@@ -41,6 +41,9 @@ pub(super) fn halted(base: u64) -> GuestMemory {
 fn each_pointer_register_starts_with_only_its_low_bits_known() {
     let mem = declared();
     let base = bases()[0];
+    // [OHCI p:117 s:7.2.1] Bits 7:0 of HcHCCA always read 0.
+    // [OHCI p:118 s:7.2.3] Bits 3:0 of HcControlHeadED read 0.
+    // [OHCI p:119 s:7.2.5] Bits 3:0 of HcBulkHeadED read 0.
     let hcca = mem.register_word(base + HC_HCCA).unwrap();
     assert_eq!(
         hcca,

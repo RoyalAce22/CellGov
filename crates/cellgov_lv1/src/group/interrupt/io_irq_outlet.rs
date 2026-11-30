@@ -24,6 +24,7 @@ use super::event_port::{EventReceivePort, EventReceivePortState};
 use super::InterruptChange;
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
+use crate::group::spe::LogicalSpeState;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -32,7 +33,12 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     name: "construct_io_irq_outlet",
     cost: None,
     handler: |request, input| {
-        construct_outlet(request, input.firmware, input.groups.interrupt().ports())
+        construct_outlet(
+            request,
+            input.firmware,
+            input.groups.interrupt().ports(),
+            input.groups.spe().spes(),
+        )
     },
 }];
 
@@ -57,12 +63,18 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - no source gives the outlet id for the call's address and interrupt
 ///   id at `firmware`;
 /// - the hypervisor already holds a port or an irq outlet with that id;
-/// - the hypervisor holds no port or irq outlet with one of the capture's
-///   lower ids, so lv1 would give the call that lower id.
+/// - an object id below that id is free, so lv1 would give the call that
+///   lower id.
+///
+/// An id is free when it is at or above the source's first object id, no
+/// port, irq outlet or logical SPE of the hypervisor holds it, and the
+/// source does not name it as held by an object CellGov does not
+/// construct.
 pub(crate) fn construct_outlet(
     request: &HypercallRequest,
     firmware: Option<&str>,
     ports: &EventReceivePortState,
+    spes: &LogicalSpeState,
 ) -> HypercallDisposition {
     let Some(firmware) = firmware.filter(|fw| io_irq_outlet_handler(fw).is_some()) else {
         return refuse(
@@ -77,7 +89,13 @@ pub(crate) fn construct_outlet(
             [],
         ));
     }
-    let Some(id) = game_os_io_irq_outlet_id(firmware, request.pc, interrupt) else {
+    let calls = GAME_OS_IO_IRQ_OUTLETS
+        .iter()
+        .find(|calls| calls.firmware == firmware);
+    let (Some(calls), Some(id)) = (
+        calls,
+        game_os_io_irq_outlet_id(firmware, request.pc, interrupt),
+    ) else {
         return refuse(
             request,
             "an io irq outlet call whose outlet id no source gives for its address and interrupt id",
@@ -93,17 +111,14 @@ pub(crate) fn construct_outlet(
         );
     }
     // lv1 gives the lowest free id [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C], so
-    // the captured id is lv1's answer only once each lower captured id is
-    // taken.
-    if GAME_OS_IO_IRQ_OUTLETS
-        .iter()
-        .filter(|calls| calls.firmware == firmware)
-        .flat_map(|calls| calls.outlets)
-        .any(|call| call.id < id && !held(call.id))
-    {
+    // the captured id is lv1's answer only while each lower id is held.
+    let free = |lower: &u64| {
+        !held(*lower) && spes.spe(*lower).is_none() && !calls.unnamed_held_ids.contains(lower)
+    };
+    if (calls.first_object_id..id).any(|lower| free(&lower)) {
         return refuse(
             request,
-            "an io irq outlet call before the calls whose outlets take the lower captured ids",
+            "an io irq outlet call while a lower object id is free, so lv1 would give it that id",
         );
     }
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), [id]);
@@ -120,3 +135,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/io_irq_outlet_console_tests.rs"]
 mod console_tests;
+
+#[cfg(test)]
+#[path = "tests/io_irq_outlet_lower_id_tests.rs"]
+mod lower_id_tests;

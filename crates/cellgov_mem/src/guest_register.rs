@@ -83,8 +83,9 @@ pub struct RegisterPassBack {
 ///
 /// The rule applies `store` to the word at `index` of `words`, which holds
 /// the words in the order of the declaration, then the record words of the
-/// file. It returns `false` when the device refuses the store. The memory gives the rule a copy of the words
-/// and keeps the copy only when the rule returns `true`.
+/// file. It returns `false` when the device refuses the store. The memory
+/// gives the rule a copy of the words and keeps the copy only when the
+/// rule returns `true`.
 ///
 /// The rule can read the memory that a device reads by DMA through `dma`,
 /// which views committed memory.
@@ -92,7 +93,7 @@ pub struct RegisterPassBack {
 /// The commit pipeline calls the rule once to validate a store and again
 /// to apply it, so the result must depend only on the arguments. The
 /// `dma` of the validation also holds the writes of the batch that land
-/// before the store. So the validation and the apply read the same bytes.
+/// before the store, so the validation and the apply read the same bytes.
 pub type RegisterRule =
     fn(words: &mut [RegisterWord], index: usize, store: RegisterStore, dma: DmaView<'_>) -> bool;
 
@@ -117,20 +118,19 @@ pub struct RegisterChange<'a> {
 /// memory, or on the windows of a device. The expiry changes the words
 /// only when the change ends what its record rests on. It returns `false`
 /// when the file cannot settle the change, because the device could then
-/// act with no later load or store to its words. It returns `false` only
-/// when one of these holds:
+/// act with no later load or store to its words. This happens only when
+/// one of these holds:
 /// - its record names a generation of `ended`;
 /// - its record holds a byte of `written`;
 /// - its record rests on a window of a device of `remapped`.
 ///
-/// A staged write also ends the new generation that an earlier write of
-/// its batch gave a window, and the validation of the batch does not
-/// judge that generation. The validation judges each byte of `written`:
-/// for a write whose windows each have an earlier write of the batch, it
-/// calls the expiry with an empty `ended`.
+/// A staged write also ends the generation that an earlier write of its
+/// batch gave a window. The validation of the batch cannot know that
+/// generation. For a write whose windows each have an earlier write in the
+/// batch, it calls the expiry with an empty `ended` and the full `written`.
 ///
 /// The memory calls the expiry in the commit that changed the windows,
-/// after the change and before the commit is hashed. So the stored words
+/// after the change and before the next content hash. So the stored words
 /// hold what a load returns, and a load stays a plain read. The memory
 /// also calls it on a copy of the words before the change, to refuse a
 /// change that the file cannot settle:
@@ -611,13 +611,13 @@ impl GuestMemory {
     /// register store of `earlier` when that store reaches the file. The
     /// expiry gets `range` and the committed generation of each window
     /// that the write overlaps and no write of `earlier` overlaps. It runs
-    /// when the write overlaps a window, also when it then gets no
-    /// generation, because the apply runs it for each such write.
+    /// when the write overlaps a window, even when no generation ends,
+    /// because the apply runs it for each such write.
     ///
-    /// A write after that register store is refused when it overlaps a
-    /// window that a write before the store overlaps. The validation of
-    /// the store reads that window's generation as pending, so it cannot
-    /// know what the store records.
+    /// The check refuses a write after that register store when the write
+    /// overlaps a window that a write before the store overlaps. The
+    /// validation of the store reads that window's generation as pending,
+    /// so it cannot know what the store records.
     ///
     /// # Errors
     ///
@@ -661,9 +661,6 @@ impl GuestMemory {
             let mut words = self
                 .words_before_write(file, store, &windows, earlier)
                 .ok_or_else(unsettled)?;
-            // The apply runs the expiry with `range` also when `ended` is
-            // empty: it ends the generation that an earlier write of the
-            // batch gave each window ([`Self::renew_written_windows`]).
             if !expiry(&mut words, &change) {
                 return Err(unsettled());
             }
@@ -823,8 +820,8 @@ impl GuestMemory {
     ///
     /// Each caller ends only generations that each file settles:
     /// - [`Self::apply_commit`] and [`Self::apply_dma_window_change`]
-    ///   refuse a change that a file cannot settle before they change
-    ///   anything;
+    ///   refuse a change that a file cannot settle, before they change
+    ///   the memory;
     /// - [`Self::validate_commit`] refuses such a write of a staged batch
     ///   before the drain applies the batch.
     ///

@@ -72,9 +72,8 @@ impl Runtime {
     /// one comparing the run's state -- reads it here instead of
     /// draining. A refusal depends on the region layout and the
     /// thread-group table, which a completion never changes. The probe
-    /// also ends where a drain ends,
-    /// at a transfer whose landing a register file cannot settle. So the
-    /// answer is the drain's.
+    /// also ends where a drain ends: at a transfer whose landing a
+    /// register file cannot settle. So the answer is the drain's.
     pub fn mfc_exception_at_drain(&self) -> Option<MfcException> {
         if self.mfc_exception.is_some() {
             return self.mfc_exception;

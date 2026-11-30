@@ -50,9 +50,9 @@ impl Runtime {
     ///
     /// While the runtime holds a run-stopping refusal, the call does
     /// nothing: each of these actions is guest-visible, and the refusal is
-    /// the run's last guest-visible event. An exit whose own landing
-    /// reaches a held transfer lands the transfers ahead of it, and LV2
-    /// does not settle the exit.
+    /// the run's last guest-visible event. When the landing of an exit
+    /// reaches a held transfer, the call lands the transfers ahead of it,
+    /// and LV2 does not settle the exit.
     ///
     /// Returns the transfers an exit landed, for the commit's DMA
     /// completions.

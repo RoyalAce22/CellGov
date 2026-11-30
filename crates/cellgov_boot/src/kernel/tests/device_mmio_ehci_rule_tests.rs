@@ -2,12 +2,16 @@
 //! of the rule array gets the rule of its device, and a row with no rule
 //! gets a refusal.
 
-use cellgov_mem::{GuestMemory, RegisterWord};
-use cellgov_ps3_abi::hw::ehci::{EhciController, USBCMD, USBINTR, USBSTS};
+use cellgov_mem::{ByteRange, DmaWindow, DmaWindowChange, GuestAddr, GuestMemory, RegisterWord};
+use cellgov_ps3_abi::hw::ehci::{EhciController, ASYNCLISTADDR, USBCMD, USBINTR, USBSTS};
 use cellgov_ps3_abi::lv1::device_bus::{MmioDeviceIndex, MMIO_REAL_BASE};
 
 use super::ehci_setup_tests::store;
+use super::ehci_start_tests::{KERNEL_START, WINDOW};
 use super::*;
+
+/// [OFW-4.93 lv2_kernel a:0x8000000000245EC8] stw r0,0(r10): the start store.
+const START: u64 = 0x8000_0000_0024_5EC8;
 
 /// A firmware at which no shipped EHCI controller is.
 const OTHER: &str = "another firmware";
@@ -51,6 +55,57 @@ fn a_4_93_controller_row_past_the_rule_array_gets_the_rule_of_its_device() {
             mem.register_word(base + USBINTR),
             Some(RegisterWord::known(0)),
             "{c:?}"
+        );
+    }
+}
+
+fn put(mem: &mut GuestMemory, real: u64, value: u32) {
+    let range = ByteRange::new(GuestAddr::new(real), 4).unwrap();
+    mem.apply_commit(range, &value.to_be_bytes()).unwrap();
+}
+
+/// A memory declared with `tables`, with a ring of 4 halted queue heads at
+/// real 0 under a window of device `device`, and the controller whose
+/// operational registers are at `base` reset, with the ring as its
+/// asynchronous list.
+fn before_start(tables: MmioTables<'_>, base: u64, device: u64) -> GuestMemory {
+    let mut mem = GuestMemory::new(0x1000);
+    declare_from(&mut mem, tables, "4.93").unwrap();
+    for i in 0..4u32 {
+        let at = u64::from(i) * 0x40;
+        let next = WINDOW.bus_address as u32 + ((i + 1) % 4) * 0x40;
+        put(&mut mem, at, next | 2);
+        put(&mut mem, at + 0x18, 0x40);
+    }
+    mem.apply_dma_window_change(DmaWindowChange::Map(DmaWindow { device, ..WINDOW }))
+        .unwrap();
+    store(&mut mem, base + USBCMD, 0).unwrap();
+    store(&mut mem, base + USBCMD, 2).unwrap();
+    store(&mut mem, base + ASYNCLISTADDR, WINDOW.bus_address as u32).unwrap();
+    mem
+}
+
+#[test]
+fn a_controller_row_past_the_rule_array_reads_the_windows_of_its_device() {
+    let first = shipped_controller();
+    let extra = EhciController {
+        operational: first.operational + 0x1000,
+        ..first
+    };
+    let mut controllers = SHIPPED.controllers.to_vec();
+    controllers.push(extra);
+    let tables = MmioTables {
+        controllers: &controllers,
+        ..SHIPPED
+    };
+    let base = MMIO_REAL_BASE + extra.region + extra.operational;
+    assert_eq!(WINDOW.device, extra.device);
+    for (device, lands) in [(extra.device, true), (2, false)] {
+        let mem = before_start(tables, base, device);
+        assert_eq!(
+            mem.register_store_accepted(base + USBCMD, KERNEL_START, START),
+            lands,
+            "window of device {device}"
         );
     }
 }

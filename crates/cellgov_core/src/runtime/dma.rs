@@ -81,8 +81,8 @@ fn reach_transfer(
     }
 }
 
-/// What a drain probe that lands nothing does with transfer `c`: what
-/// [`reach_transfer`] does, with the held stop discarded.
+/// What a drain probe does with transfer `c`: [`reach_transfer`] with the
+/// held stop discarded. The probe lands nothing.
 ///
 /// The refusal reads the region layout and the thread-group table, and a
 /// completion changes neither. A transfer through the SPU thread window

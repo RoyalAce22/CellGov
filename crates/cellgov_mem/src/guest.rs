@@ -1224,10 +1224,11 @@ impl GuestMemory {
     ///
     /// Each region contributes its base, its size and the sum of its
     /// page terms; an all-zero page adds nothing. Each register word
-    /// contributes its address, value and known bits, and each record word
-    /// of a file its value and known bits. Each DMA window contributes its
-    /// fields and its generation after the count of windows; a memory with
-    /// no window adds nothing for them. The call brings up to
+    /// contributes its address, value and known bits. Each record word of
+    /// a file contributes its value and known bits. Each DMA window
+    /// contributes its fields and its generation after the count of
+    /// windows; a memory with no window adds nothing for them. The call
+    /// brings up to
     /// date only the pages written since the previous call, so a commit
     /// pays for the pages it wrote, not for every page the run wrote.
     /// The result is cached until the next write.

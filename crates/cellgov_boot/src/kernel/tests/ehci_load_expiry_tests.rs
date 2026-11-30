@@ -17,7 +17,6 @@ const HCHALTED: u32 = 0x1000;
 /// [EHCI p:21 s:2.3.2] USBINT, USBERRINT and Host System Error: bits 0, 1 and 4 of USBSTS.
 const WALKED: u32 = 0x13;
 
-/// The real address of USBSTS beside the USBCMD at `cmd`.
 fn status_of(cmd: u64) -> u64 {
     cmd - USBCMD + USBSTS
 }
@@ -64,11 +63,21 @@ fn a_window_change_of_another_device_keeps_the_read_back() {
     let [cmd, _] = registers();
     let before = mem.register_word(status_of(cmd)).unwrap();
     assert_eq!(before.known & (WALKED | HCHALTED), WALKED | HCHALTED);
-    mem.apply_dma_window_change(DmaWindowChange::Map(DmaWindow {
+    let other = DmaWindow {
         device: WINDOW.device + 1,
         ..WINDOW
-    }))
+    };
+    mem.apply_dma_window_change(DmaWindowChange::Map(other))
+        .unwrap();
+    assert!(mem.dma_windows().any(|w| *w == WINDOW));
+    // This change ends the generation of a window of the other device.
+    mem.apply_dma_window_change(DmaWindowChange::Unmap {
+        bus: other.bus,
+        device: other.device,
+        bus_address: other.bus_address,
+    })
     .unwrap();
+    assert!(mem.dma_windows().any(|w| *w == WINDOW));
     assert!(mem.register_read(cmd, READ_BACK).is_some());
     assert_eq!(mem.register_word(status_of(cmd)), Some(before));
 }

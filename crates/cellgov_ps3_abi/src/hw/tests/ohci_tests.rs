@@ -60,7 +60,7 @@ fn the_halt_read_back_passes_every_hccontrol_bit_but_the_list_enables() {
         panic!("{OHCI_HALT_READERS:?}");
     };
     // rlwinm r0,r0,26,4,31 then rlwinm r0,r0,6,0,31 keeps ControlBulkServiceRatio.
-    assert_eq!(first.passes, 0xFFFF_FFC3);
+    assert_eq!((first.kept, first.passes), (0, 0xFFFF_FFC3));
     assert_eq!(first.writer, Some(OHCI_HALT_STORES[0].store));
     assert_eq!((flush.kept, flush.passes, flush.writer), (0, 0, None));
 }

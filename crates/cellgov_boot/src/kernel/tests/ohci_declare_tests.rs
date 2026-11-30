@@ -77,6 +77,7 @@ fn the_kernel_halt_lands_on_each_companion_controller() {
         assert!(mem.register_read(control, FLUSH_READ).is_some());
         let word = mem.register_word(control).unwrap();
         // HCFS, the list bits and RWE are known; IR and RWC stay unknown.
+        // [OHCI p:111 s:7.1.2] A software reset does not alter InterruptRouting or RemoteWakeupConnected.
         assert_eq!(word.known & 0x7FF, 0x4FF, "{base:x}");
         assert_eq!(word.value & HC_CONTROL_HCFS, HCFS_USB_RESET, "{base:x}");
         let enables = mem.register_word(base + HC_INTERRUPT_ENABLE).unwrap();

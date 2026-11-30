@@ -2,8 +2,8 @@
 //! calls, held to the `lv1_io_irq_outlet_ids` capture of the outlets that
 //! lv1 bound to device interrupts on the reference console.
 
+use super::tests::{boot_ports, boot_spes};
 use super::*;
-use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::io_irq_outlet::{IO_IRQ_OUTLET_CAPTURE, PORT_SETUP_SC};
 use cellgov_time::GuestTicks;
@@ -79,13 +79,14 @@ fn kernel_call(interrupt: u64) -> HypercallRequest {
 }
 
 #[test]
-fn the_kernels_calls_for_the_console_bound_interrupt_ids_get_and_keep_the_console_outlet_ids() {
+fn the_kernels_calls_for_the_console_bound_interrupt_ids_get_the_console_outlet_ids() {
     let console = console_outlet_ids();
     assert_eq!(console.len(), 4);
-    let mut hv = Hypervisor::new();
-    hv.set_firmware("4.93");
+    let mut ports = boot_ports();
+    let spes = boot_spes();
     for &(interrupt, id) in &console {
-        let HypercallDisposition::Answered(answer) = hv.dispatch(&kernel_call(interrupt)) else {
+        let disposition = construct_outlet(&kernel_call(interrupt), Some("4.93"), &ports, &spes);
+        let HypercallDisposition::Answered(answer) = disposition else {
             panic!("interrupt {interrupt}: refused");
         };
         assert_eq!(answer.r3, 0, "interrupt {interrupt}");
@@ -94,15 +95,6 @@ fn the_kernels_calls_for_the_console_bound_interrupt_ids_get_and_keep_the_consol
             Some([id, 0, 0, 0, 0, 0, 0]),
             "interrupt {interrupt}"
         );
+        ports.construct_outlet(EventReceivePort::new(id));
     }
-    let held: Vec<u64> = hv
-        .groups()
-        .interrupt()
-        .ports()
-        .outlets()
-        .keys()
-        .copied()
-        .collect();
-    let ids: Vec<u64> = console.iter().map(|&(_, id)| id).collect();
-    assert_eq!(held, ids);
 }
