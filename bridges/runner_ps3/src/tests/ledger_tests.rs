@@ -99,10 +99,10 @@ fn a_peek_whose_page_overlaps_a_listed_range_is_refused() {
 }
 
 #[test]
-fn the_committed_ledger_and_stop_list_agree_and_refuse_the_page_table_window() {
+fn the_committed_ledger_and_stop_list_agree_and_refuse_their_listed_pages() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let list = StopList::load(&root).expect("the committed ledger and stop list agree");
-    assert_eq!(list.ranges().len(), 4);
+    assert_eq!(list.ranges().len(), 5);
     let window = StopRange {
         space: Space::Lv2,
         first: 0x8000_0000_0f00_0000,
@@ -162,6 +162,27 @@ fn the_committed_ledger_and_stop_list_agree_and_refuse_the_page_table_window() {
     match list.admit(Space::Lv1, 0x240_0381_0000, 0x240_0381_01ff) {
         Err(LedgerError::Listed { listed, .. }) => assert_eq!(listed, ehci),
         other => panic!("the USB host controller's first MMIO page: {other:?}"),
+    }
+    let above_ram = StopRange {
+        space: Space::Lv1,
+        first: 0x4_0000_0000,
+        last: u64::MAX,
+        status: Status::Suspected,
+    };
+    let lv1_cases: &[(&str, u64, bool)] = &[
+        ("the page the chased read crashed on", 0x4_0000_0000, false),
+        ("the last lv1 page", 0xffff_ffff_ffff_fe00, false),
+        ("the page below the range", 0x3_ffff_fe00, true),
+    ];
+    for (name, page, admitted) in lv1_cases {
+        match list.admit(Space::Lv1, *page, page + 0x1ff) {
+            Ok(()) => assert!(admitted, "{name}: admitted"),
+            Err(LedgerError::Listed { listed, .. }) => {
+                assert!(!admitted, "{name}: refused");
+                assert_eq!(listed, above_ram, "{name}");
+            }
+            Err(other) => panic!("{name}: {other}"),
+        }
     }
 }
 
