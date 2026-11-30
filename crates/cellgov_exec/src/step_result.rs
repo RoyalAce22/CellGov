@@ -24,11 +24,8 @@ pub struct LocalDiagnostics {
     /// Set on `YieldReason::Syscall`:
     /// - 0 for an LV2 call, which a thread with no supervisor registers
     ///   yields;
-    /// - 1 for a hypercall, which a thread with supervisor registers
-    ///   yields from either processor state.
-    ///
-    /// On a thread with no supervisor registers, `sc` with LEV = 1 stops
-    /// the thread and yields no syscall.
+    /// - 1 for a hypercall, which every thread yields from either
+    ///   processor state.
     ///
     /// [PPC-Book1 p:26 s:2.4.2 System Call Instruction] LEV=0 user-mode kernel syscall path.
     /// [PPC-Book3 p:12 s:2.3.1] LEV=1 invokes the hypervisor; LEV>1 reserved.

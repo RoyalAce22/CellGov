@@ -58,7 +58,7 @@ fn each_producer_names_the_class_it_raises() {
         ("mfmsr", 0x7C60_00A6, &[C::ProgramPrivileged]),
         ("popcntb", (31 << 26) | (122 << 1), &[C::ProgramIllegal]),
         ("sc", 0x4400_0002, &[]),
-        ("sc 1", 0x4400_0022, &[C::SystemCall]),
+        ("sc 1", 0x4400_0022, &[]),
         (
             "dcbz",
             (31 << 26) | (1014 << 1),
@@ -68,6 +68,17 @@ fn each_producer_names_the_class_it_raises() {
     for (name, raw, want) in cases {
         assert_eq!(faults(raw), want, "{name}");
     }
+}
+
+/// [PPC-Book3 p:12 s:2.3.1] `sc` with LEV = 1 invokes the hypervisor, and the PPU yields it as a call on every thread, so it has no fault outcome.
+#[test]
+fn an_sc_with_lev_1_has_the_syscall_outcome_and_names_no_fault_class() {
+    let raw = 0x4400_0022;
+    let insn = crate::decode::decode(raw).unwrap_or_else(|e| panic!("0x{raw:08x}: {e:?}"));
+    assert!(matches!(insn, PpuInstruction::Sc { lev: 1 }));
+    let descriptor = insn.fuzz_descriptor(raw);
+    assert_eq!(descriptor.outcomes, &[PpuOutcomeClass::Syscall]);
+    assert_eq!(descriptor.faults, &[] as &[C]);
 }
 
 #[test]

@@ -166,9 +166,7 @@ impl PpuExecutionUnit {
     /// - a machine check: the 4.93 kernel's machine check vector loops on
     ///   itself, so CellGov keeps the stop.
     ///
-    /// `sc` with LEV = 1 reaches here only from a thread with no
-    /// supervisor registers. A thread with them yields a hypercall in
-    /// either processor state.
+    /// No step faults with the system call interrupt: every `sc` yields.
     pub(super) fn delivered_interrupt(&self, fault: &PpuFault) -> Option<PpuInterrupt> {
         if !self.translates() {
             return None;

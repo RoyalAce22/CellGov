@@ -121,9 +121,9 @@ fn an_sc_word_classifies_as_a_hypercall_exactly_when_lev_bit_26_is_set() {
 }
 
 #[test]
-fn every_odd_lev_stops_the_thread() {
+fn every_odd_lev_yields_a_hypercall() {
     for lev in (1u32..=0x7F).step_by(2) {
         let raw = 0x4400_0002 | (lev << 5);
-        assert_eq!(run_sc(raw), (YieldReason::Fault, None), "0x{raw:08x}");
+        assert_eq!(run_sc(raw), (YieldReason::Syscall, Some(1)), "0x{raw:08x}");
     }
 }

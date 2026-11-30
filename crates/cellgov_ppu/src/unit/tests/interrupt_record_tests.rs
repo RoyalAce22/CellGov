@@ -218,17 +218,6 @@ fn a_fired_tw_takes_the_trap_program_interrupt() {
     );
 }
 
-/// [PPC-Book3 p:12 s:2.3.1] A system call interrupt sets SRR0 to the instruction after `sc`.
-#[test]
-fn sc_one_takes_the_system_call_interrupt_with_srr0_after_it() {
-    let r = fault_of(0x4400_0022, 0);
-    assert_eq!(
-        r.local_diagnostics.interrupt,
-        Some(record(irq::VECTOR_SYSTEM_CALL, 4, 0, None, None))
-    );
-    assert_eq!(r.local_diagnostics.pc, Some(0));
-}
-
 #[test]
 fn a_debug_break_is_no_interrupt() {
     let mem = memory(&[(14 << 26) | (3 << 21) | 1]);

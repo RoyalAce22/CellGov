@@ -8,7 +8,7 @@
 
 use super::interrupt_support::*;
 use crate::exec::{PpuFault, PpuInterrupt};
-use crate::fault_codes::{FAULT_CHECKSTOP, FAULT_MACHINE_CHECK, FAULT_SYSTEM_CALL};
+use crate::fault_codes::{FAULT_CHECKSTOP, FAULT_MACHINE_CHECK};
 use crate::PpuExecutionUnit;
 use cellgov_effects::{Effect, FaultKind};
 use cellgov_event::UnitId;
@@ -209,16 +209,23 @@ fn sc_with_lev_1_in_supervisor_state_yields_a_hypercall_and_reports_no_problem_s
     assert!(!unit.in_problem_state());
 }
 
+/// [PPC-Book3 p:12 s:2.3.1] `sc` with LEV = 1 invokes the hypervisor, even from problem state.
+///
+/// A thread with no supervisor registers runs a title with no kernel, in
+/// problem state. The console's lv1 answers its `sc 1` calls, as the
+/// `lv1_sc_return_registers` capture shows.
 #[test]
-fn sc_with_lev_1_stays_terminal_on_a_thread_without_supervisor_registers() {
+fn sc_with_lev_1_yields_a_hypercall_in_problem_state_on_a_thread_without_supervisor_registers() {
     let mut mem = memory(&[SC_1]);
     put_words(&mut mem, 0, &[SC_1]);
     let mut unit = PpuExecutionUnit::new(UnitId::new(0));
     let (r, _) = run(&mut unit, &mem, 4);
-    assert_eq!(r.yield_reason, YieldReason::Fault);
-    assert_eq!(fault_code(r.fault), Some(FAULT_SYSTEM_CALL | 1));
-    assert_eq!(unit.status(), UnitStatus::Faulted);
-    assert!(!unit.in_problem_state());
+    assert_eq!(r.yield_reason, YieldReason::Syscall);
+    assert_eq!(r.fault, None);
+    assert_eq!(r.local_diagnostics.syscall_lev, Some(1));
+    assert_eq!(unit.status(), UnitStatus::Runnable);
+    assert!(unit.in_problem_state());
+    assert_eq!(unit.state().pc, 0);
 }
 
 #[test]

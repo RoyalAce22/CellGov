@@ -370,14 +370,15 @@ pub trait ExecutionUnit {
     }
 
     /// Whether this unit's thread is in problem state, `MSR[PR]` = 1, at
-    /// the end of its last step. A unit with no machine state register
-    /// answers false.
+    /// the end of its last step. A processor thread that runs a title with
+    /// no kernel is in problem state. A unit that is not a processor
+    /// thread answers false.
     fn in_problem_state(&self) -> bool {
         false
     }
 
     /// The SRR0 and SRR1 that a system call interrupt of the `sc` at this
-    /// unit's pc sets, or `None` for a unit with no supervisor registers.
+    /// unit's pc sets, or `None` for a unit that is not a processor thread.
     fn system_call_save_restore(&self) -> Option<SaveRestore> {
         None
     }

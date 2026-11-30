@@ -6,7 +6,7 @@ use cellgov_ps3_abi::lv1::dispatch::{
 };
 use cellgov_time::GuestTicks;
 
-use super::{table, ReturnRegisters};
+use super::{table, ReturnCtr, ReturnRegisters};
 use crate::{HypercallAnswer, HypercallDisposition, HypercallRequest, Hypervisor};
 
 fn request(number: u64, problem_state: bool) -> HypercallRequest {
@@ -48,7 +48,7 @@ fn the_table_return_leaves_0x1054_in_lr_and_0xa9c_where_the_last_bnel_is_at_0xa9
 #[test]
 fn the_past_the_table_return_writes_no_lr_and_no_ctr() {
     let returned = returned_at_4_93(&request(0x100, true));
-    assert_eq!((returned.lr, returned.ctr), (None, None));
+    assert_eq!((returned.lr, returned.ctr), (None, ReturnCtr::Kept));
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn a_4_93_table_return_gives_ctr_the_code_address_of_the_numbers_entry() {
         let returned = returned_at_4_93(&request(number, problem_state));
         assert_eq!(
             returned.ctr,
-            Some(ctr),
+            ReturnCtr::Value(ctr),
             "{number}, problem state {problem_state}"
         );
         assert_eq!(returned.lr, Some(0x1054), "{number}");
@@ -87,7 +87,10 @@ fn every_image_up_to_2_17_leaves_0xa9c_in_lr_and_2_20_leaves_0x1054() {
 fn a_privileged_answer_through_the_service_thunk_leaves_ctr_0() {
     let answer = HypercallAnswer::success([]);
     let privileged = answer.return_registers(&request(91, false), Some("4.93"));
-    assert_eq!((privileged.lr, privileged.ctr), (Some(0x1054), Some(0)));
+    assert_eq!(
+        (privileged.lr, privileged.ctr),
+        (Some(0x1054), ReturnCtr::Value(0))
+    );
     let refused = answer.return_registers(&request(91, true), Some("4.93"));
-    assert_eq!(refused.ctr, Some(0x2C_89CC));
+    assert_eq!(refused.ctr, ReturnCtr::Value(0x2C_89CC));
 }

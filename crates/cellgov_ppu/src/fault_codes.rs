@@ -21,7 +21,7 @@ pub const FAULT_UNIMPLEMENTED_INSN: u32 = 0x0109_0000;
 pub const FAULT_PROGRAM: u32 = 0x010A_0000;
 /// Alignment interrupt.
 pub const FAULT_ALIGNMENT: u32 = 0x010B_0000;
-/// System call interrupt with LEV = 1. The detail half is LEV.
+/// System call interrupt. No step stops with it. The detail half is LEV.
 pub const FAULT_SYSTEM_CALL: u32 = 0x010F_0000;
 /// Data segment interrupt. The detail half is DSISR bits 0:15.
 pub const FAULT_DATA_SEGMENT: u32 = 0x0110_0000;
@@ -94,7 +94,7 @@ pub enum PpuFaultClass {
     FpUnavailable,
     /// VXU unavailable interrupt.
     VxuUnavailable,
-    /// System call interrupt with LEV = 1.
+    /// System call interrupt. No step stops with it.
     SystemCall,
     /// CellGov stop: a decoded instruction with no execution arm.
     Unimplemented,

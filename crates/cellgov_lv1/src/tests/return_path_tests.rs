@@ -7,7 +7,7 @@ use cellgov_ps3_abi::lv1::dispatch::{
 use cellgov_ps3_abi::lv1::table::{entry_address, HYPERCALL_TABLE_SITES};
 use cellgov_time::GuestTicks;
 
-use super::{past_the_table, table, Compare, ReturnPair, ReturnRegisters};
+use super::{past_the_table, table, Compare, ReturnCtr, ReturnPair, ReturnRegisters};
 use crate::{HypercallDisposition, HypercallRequest, Hypervisor};
 
 fn request(number: u64, problem_state: bool) -> HypercallRequest {
@@ -58,7 +58,7 @@ fn the_past_the_table_return_gives_tsrl_the_number_shifted_left_3_and_the_table_
                 },
                 cr: cr0_only(cr0),
                 lr: None,
-                ctr: None,
+                ctr: ReturnCtr::Kept,
             },
             "number {number:#x}"
         );
@@ -105,7 +105,7 @@ fn the_table_return_gives_tsrl_the_save_restore_pair_and_the_vectors_compares() 
             r11_r12: ReturnPair::SaveRestore,
             cr: privileged,
             lr: Some(HRFID_LR),
-            ctr: None,
+            ctr: ReturnCtr::Unknown,
         }
     );
     let mut problem_state = privileged;

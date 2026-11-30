@@ -6,7 +6,7 @@
 use cellgov_event::UnitId;
 use cellgov_time::GuestTicks;
 
-use super::{Compare, ReturnPair, ReturnRegisters};
+use super::{Compare, ReturnCtr, ReturnPair, ReturnRegisters};
 use crate::{HypercallDisposition, HypercallRequest, Hypervisor};
 
 const PROBE: &str = "lv1_sc_return_registers";
@@ -166,7 +166,11 @@ fn assert_cases_match(numbers: std::ops::Range<usize>) {
             assert_eq!(
                 (
                     returned.lr.unwrap_or(mark(32, case)),
-                    returned.ctr.unwrap_or(mark(33, case))
+                    match returned.ctr {
+                        ReturnCtr::Kept => mark(33, case),
+                        ReturnCtr::Value(ctr) => ctr,
+                        ReturnCtr::Unknown => panic!("case {case}: 4.93 gives every CTR"),
+                    }
                 ),
                 (c.lr, c.ctr),
                 "case {case}: LR and CTR"

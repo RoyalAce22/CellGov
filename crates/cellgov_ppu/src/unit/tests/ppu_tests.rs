@@ -1731,7 +1731,7 @@ fn sc_zero_yields_with_syscall_lev_zero() {
 }
 
 #[test]
-fn sc_one_stops_the_thread_with_the_hypervisor_call_fault() {
+fn sc_one_yields_the_hypercall_and_leaves_r3_until_the_answer() {
     let mut mem = GuestMemory::new(256);
     place_insn(&mut mem, 0, 0x4400_0022);
 
@@ -1741,10 +1741,10 @@ fn sc_one_stops_the_thread_with_the_hypervisor_call_fault() {
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(10), &ctx, &mut effects);
 
-    assert_eq!(result.yield_reason, YieldReason::Fault);
-    assert_eq!(result.fault, Some(FaultKind::Guest(FAULT_SYSTEM_CALL | 1)));
+    assert_eq!(result.yield_reason, YieldReason::Syscall);
+    assert_eq!(result.fault, None);
     assert_eq!(result.local_diagnostics.pc, Some(0));
-    assert_eq!(result.local_diagnostics.syscall_lev, None);
+    assert_eq!(result.local_diagnostics.syscall_lev, Some(1));
     assert_eq!(unit.state().gpr[3], 0x1234, "no value comes back in r3");
 }
 

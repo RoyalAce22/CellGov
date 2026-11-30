@@ -132,6 +132,22 @@ pub(super) fn run_trace_writer(
     trace
 }
 
+/// Binds the run's verified firmware, or its absence, into `rt`.
+///
+/// - The LV2 host takes the PUP identity, so the boot's state hash is a
+///   function of the firmware revision that fed it.
+/// - The hypervisor answers for the firmware's version. With no verified
+///   firmware it answers for none, and it refuses each call whose answer
+///   depends on the firmware.
+fn bind_verified_firmware(rt: &mut Runtime, verified_firmware: Option<&VerifiedFirmware>) {
+    let Some(fw) = verified_firmware else {
+        return;
+    };
+    rt.lv2_host_mut()
+        .set_firmware_identity(&fw.image_version, fw.pup_sha256);
+    rt.set_hypervisor_firmware(&fw.version);
+}
+
 /// Build the runtime and bind the boot's identity into its LV2 host.
 ///
 /// Runs before any `module_start` so every PRX's init runs in the same
@@ -152,12 +168,7 @@ pub(super) fn build_runtime(
     // An MFC transfer takes the time the console measures for it.
     rt.use_measured_dma_latency();
     rt.lv2_host_mut().set_mem_alloc_base(alloc_base);
-    // Bind the manifest-verified PUP identity so the boot's state hash
-    // is a function of which firmware revision fed it.
-    if let Some(fw) = verified_firmware {
-        rt.lv2_host_mut()
-            .set_firmware_identity(&fw.image_version, fw.pup_sha256);
-    }
+    bind_verified_firmware(&mut rt, verified_firmware);
     // Plumb the title's recorded SDK version into the LV2 host so
     // `sys_process_get_sdk_version` reports the value cellSysutil's
     // SDK-keyed init dispatcher gates on. An absent param segment
@@ -295,3 +306,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/run_trace_tests.rs"]
 mod run_trace_tests;
+
+#[cfg(test)]
+#[path = "tests/hypervisor_firmware_tests.rs"]
+mod hypervisor_firmware_tests;

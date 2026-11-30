@@ -159,9 +159,20 @@ pub struct ReturnRegisters {
     pub cr: [Option<Compare>; 8],
     /// The value for LR, or `None` where the caller keeps its LR.
     pub lr: Option<u64>,
-    /// The value for CTR, or `None` where CellGov gives no value. See
-    /// `table` and `past_the_table`.
-    pub ctr: Option<u64>,
+    /// What the return leaves in CTR.
+    pub ctr: ReturnCtr,
+}
+
+/// What one of lv1's returns leaves in CTR.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReturnCtr {
+    /// The caller keeps its CTR.
+    Kept,
+    /// This value.
+    Value(u64),
+    /// lv1 writes CTR, and CellGov does not know the value: no capture
+    /// gives the live hypercall table of the firmware.
+    Unknown,
 }
 
 /// The registers that the past-the-table return gives for hypercall
@@ -187,7 +198,7 @@ pub(crate) fn past_the_table(number: u64, table_base: u32) -> ReturnRegisters {
         },
         cr,
         lr: None,
-        ctr: None,
+        ctr: ReturnCtr::Kept,
     }
 }
 
@@ -205,8 +216,10 @@ pub(crate) fn past_the_table(number: u64, table_base: u32) -> ReturnRegisters {
 /// - LR: [`HRFID_EARLY_LR`] at a firmware of [`HRFID_EARLY_LR_FIRMWARE`],
 ///   else [`HRFID_LR`].
 /// - CTR: `ctr`, from
-///   [`return_ctr`](cellgov_ps3_abi::lv1::table::return_ctr). It is
-///   `None` where no capture gives the firmware's table.
+///   [`return_ctr`](cellgov_ps3_abi::lv1::table::return_ctr). Where it is
+///   `None`, no capture gives the firmware's table, and the CTR is
+///   [`ReturnCtr::Unknown`]. lv1's vector always moves the entry's code
+///   address into CTR [OFW-4.93 lv1 a:0x0F68-0x0F80].
 ///
 /// A handler can also change CR1, CR5 and CR6, and CellGov does not
 /// model those changes. At a firmware whose vector no reading gives, the
@@ -233,7 +246,7 @@ pub(crate) fn table(
         r11_r12: ReturnPair::SaveRestore,
         cr,
         lr: Some(if early_lr { HRFID_EARLY_LR } else { HRFID_LR }),
-        ctr,
+        ctr: ctr.map_or(ReturnCtr::Unknown, ReturnCtr::Value),
     }
 }
 
@@ -274,6 +287,10 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/console_sc_return_registers_tests.rs"]
 mod console_tests;
+
+#[cfg(test)]
+#[path = "tests/return_path_ctr_tests.rs"]
+mod ctr_tests;
 
 #[cfg(test)]
 #[path = "tests/return_path_branch_registers_tests.rs"]

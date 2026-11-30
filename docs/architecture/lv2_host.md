@@ -14,9 +14,7 @@ How a guest `sc` reaches an answer:
 ```mermaid
 flowchart TD
   sc["guest sc"] --> lev{"LEV = 0?"}
-  lev -->|no| hvs{"thread in supervisor state?"}
-  hvs -->|yes| hv["CellGov's hypervisor, no request"]
-  hvs -->|no| hyp["PPU fault: the thread stops, no request"]
+  lev -->|no| hv["CellGov's hypervisor, no request"]
   lev -->|yes| sup{"thread has supervisor registers?"}
   sup -->|yes| vec["system call interrupt at the kernel's vector, no request"]
   sup -->|no| timer{"141 / 142?"}
@@ -96,8 +94,8 @@ gives it beside what the other committed sources say.
 
 **Three requests have no ordinal.**
 
-- `Hypercall` -- a request with LEV != 0. The PPU yields LEV=1 only
-  from a thread with supervisor registers, and the runtime sends that
+- `Hypercall` -- a request with LEV != 0. The PPU yields every LEV=1
+  sc, and the runtime sends that
   call to CellGov's hypervisor (`crates/cellgov_lv1/`)
   before it classifies anything, so no such request reaches LV2. If one does, it
   returns CELL_EINVAL with an invariant break.

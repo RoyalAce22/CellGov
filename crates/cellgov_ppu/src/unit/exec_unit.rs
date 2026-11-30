@@ -142,11 +142,11 @@ impl ExecutionUnit for PpuExecutionUnit {
     }
 
     fn in_problem_state(&self) -> bool {
-        self.state.supervisor().is_some_and(|s| s.problem_state())
+        self.state.supervisor().is_none_or(|s| s.problem_state())
     }
 
     fn system_call_save_restore(&self) -> Option<SaveRestore> {
-        self.save_restore_at_sc()
+        Some(self.save_restore_at_sc())
     }
 
     fn boundary_registers(&self, tick: GuestTicks, time_base: u64) -> Option<BoundaryRegisters> {

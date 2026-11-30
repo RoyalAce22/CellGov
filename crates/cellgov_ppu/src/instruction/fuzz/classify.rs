@@ -440,37 +440,33 @@ pub(super) fn fault_classes(
         K::PpePrivileged => &[Class::ProgramPrivileged],
         K::Tw | K::Td | K::Twi | K::Tdi => &[Class::ProgramTrap],
         K::Vx => &[Class::Unimplemented],
-        K::Sc => &[Class::SystemCall],
         _ if memory => &[Class::ProgramIllegal, Class::DataStorage],
         _ => &[Class::ProgramIllegal],
     }
 }
 
 /// The fault classes of `instruction` given its kind's `faults`, under
-/// the same two overrides as [`instruction_outcomes`].
+/// the same override as [`instruction_outcomes`].
 pub(super) fn instruction_faults(
     instruction: PpuInstruction,
     faults: &'static [Class],
 ) -> &'static [Class] {
     match instruction {
         PpuInstruction::Vx { op, rc, .. } if crate::exec::vx_executes(op, rc) => &[],
-        PpuInstruction::Sc { lev: 1 } => &[Class::SystemCall],
         _ => faults,
     }
 }
 
 /// The outcomes of `instruction` given its kind's `outcomes`.
 ///
-/// Two instruction forms override their kind:
-/// - A VX op the interpreter executes always continues.
-/// - `sc` with LEV = 1 always faults.
+/// A VX op the interpreter executes overrides its kind: it always
+/// continues.
 pub(super) fn instruction_outcomes(
     instruction: PpuInstruction,
     outcomes: &'static [PpuOutcomeClass],
 ) -> &'static [PpuOutcomeClass] {
     match instruction {
         PpuInstruction::Vx { op, rc, .. } if crate::exec::vx_executes(op, rc) => CONTINUE,
-        PpuInstruction::Sc { lev: 1 } => FAULT,
         _ => outcomes,
     }
 }

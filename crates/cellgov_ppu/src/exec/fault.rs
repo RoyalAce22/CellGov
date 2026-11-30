@@ -107,8 +107,9 @@ pub enum PpuFault {
 /// fields.
 ///
 /// On a thread with no supervisor registers every one of them ends the
-/// thread. A thread with supervisor registers takes each one at the
-/// kernel's vector, except [`Self::MachineCheck`] and `sc` with LEV = 1.
+/// thread, except [`Self::SystemCall`], which no step stops with. A
+/// thread with supervisor registers takes each one at the kernel's
+/// vector, except [`Self::MachineCheck`] and `sc` with LEV = 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum PpuInterrupt {
     /// A caching-inhibited load, with MSR\[ME\] = 1, whose translation
@@ -198,25 +199,19 @@ pub enum PpuInterrupt {
     /// [CBE-Handbook p:258 s:9.5.15] VXU unavailable needs MSR\[VXU\] = 0, and SRR0 holds the instruction the processor would have attempted to execute next.
     #[error("PPU VXU unavailable interrupt")]
     VxuUnavailable,
-    /// `sc` with LEV = 1 on a thread with no supervisor registers, which
-    /// invokes the hypervisor. Another `sc` is one of these:
-    /// - any other LEV on a thread with no supervisor registers: a
-    ///   syscall the unit yields;
+    /// The system call interrupt of an `sc`. No step stops with it. It
+    /// gives the interrupt record of two yields of an `sc`:
+    /// - LEV = 1 on any thread: a hypercall, whose SRR0 and SRR1 cause
+    ///   bits it gives;
     /// - any other LEV on a thread with supervisor registers: the system
-    ///   call interrupt at the kernel's vector, whose record this variant
-    ///   also gives;
-    /// - LEV = 1 on a thread with supervisor registers, in either
-    ///   processor state: a hypercall the unit yields.
+    ///   call interrupt at the kernel's vector.
     ///
-    /// For this variant the thread stops, and neither LV2 nor CellGov's
-    /// hypervisor receives a request. Such a thread runs a title with no
-    /// kernel. On the console, lv1's vector answers the call in r3
-    /// (`cellgov_ps3_abi::lv1::dispatch`), and the thread continues.
-    /// CellGov does not model that answer for such a thread.
+    /// Any other LEV on a thread with no supervisor registers yields an
+    /// LV2 call, which carries no interrupt record.
     ///
     /// [PPC-Book3 p:12 s:2.3.1] `sc` with LEV = 1 invokes the hypervisor, even from problem state, and the architecture calls that a programming error.
     /// [CBE-Handbook p:256 s:9.5.13] On the PPE, LEV = 1 sets MSR\[HV\].
-    #[error("PPU hypervisor call: sc with LEV = {lev} from problem state")]
+    #[error("PPU system call interrupt: sc with LEV = {lev}")]
     SystemCall {
         /// The `sc` instruction's LEV field.
         lev: u8,

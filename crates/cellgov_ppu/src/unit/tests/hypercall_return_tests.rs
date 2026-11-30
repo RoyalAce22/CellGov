@@ -89,9 +89,17 @@ fn the_save_restore_pair_clears_the_interrupt_bits_of_srr1() {
 }
 
 #[test]
-fn a_thread_with_no_supervisor_registers_gives_no_save_restore_pair() {
-    let unit = crate::PpuExecutionUnit::new(cellgov_event::UnitId::new(0));
-    assert_eq!(unit.system_call_save_restore(), None);
+fn a_thread_with_no_supervisor_registers_gives_the_address_after_sc_and_the_console_srr1() {
+    let console_msr = console_hrfid_cases()[0].r12;
+    let mut unit = crate::PpuExecutionUnit::new(cellgov_event::UnitId::new(0));
+    unit.state_mut().pc = CODE;
+    assert_eq!(
+        unit.system_call_save_restore(),
+        Some(SaveRestore {
+            srr0: CODE + 4,
+            srr1: console_msr,
+        })
+    );
 }
 
 #[test]

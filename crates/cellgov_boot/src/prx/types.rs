@@ -61,6 +61,8 @@ pub struct HostLinkMaps {
 pub struct VerifiedFirmware {
     /// `[firmware].image_version` from the manifest.
     pub image_version: String,
+    /// `[firmware].version` from the manifest, such as `"4.93"`.
+    pub version: String,
     /// `[firmware].pup_sha256` digest bytes.
     pub pup_sha256: [u8; 32],
 }

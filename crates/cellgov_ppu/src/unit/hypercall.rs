@@ -1,9 +1,10 @@
-//! The hypercall yield of a thread with supervisor registers.
+//! The hypercall yield.
 //!
-//! On such a thread, `sc` with LEV = 1 is a hypercall in either
-//! processor state. The thread yields it to the runtime, which answers
-//! as the hypervisor. The answer arrives as the runtime's committed
-//! inputs of the next batch:
+//! On every thread, `sc` with LEV = 1 is a hypercall in either processor
+//! state. A thread with no supervisor registers runs a title with no
+//! kernel, in problem state. The thread yields the call to the runtime,
+//! which answers as the hypervisor. The answer arrives as the runtime's
+//! committed inputs of the next batch:
 //!
 //! - r3
 //! - the outputs from r4
@@ -22,6 +23,7 @@ use cellgov_exec::{
 };
 use cellgov_ps3_abi::hw::ppu::PPU_TIME_BASE_ORIGIN;
 use cellgov_ps3_abi::hw::ppu_spr::CTRL_CT_THREAD1;
+use cellgov_ps3_abi::hw::ppu_supervisor::GAME_THREAD_MSR;
 use cellgov_time::GuestTicks;
 
 use super::batch::BatchEntry;
@@ -48,51 +50,30 @@ pub(super) fn take_compare_fields(state: &mut PpuState, fields: CompareFields) {
 }
 
 impl PpuExecutionUnit {
-    /// Ends the batch at the `sc` at `pc` on a thread with supervisor registers.
-    ///
-    /// The `sc` retired with LEV `lev`:
-    /// - LEV = 1 yields a hypercall;
-    /// - any other LEV takes the system call interrupt at the kernel's
-    ///   vector.
-    ///
-    /// The hypervisor reads the processor state of a LEV = 1 call from
-    /// `ExecutionUnit::in_problem_state`.
-    pub(super) fn supervisor_sc_yield(
-        &mut self,
-        entry: &BatchEntry,
-        effects: &mut Vec<Effect>,
-        pc: u64,
-        lev: u8,
-    ) -> ExecutionStepResult {
-        if lev == 1 {
-            return self.hypercall_yield(entry, effects, pc);
-        }
-        self.system_call_yield(entry, effects, pc, lev)
-    }
-
     /// Yields the hypercall of the `sc` at `pc`: its number from r11 and
     /// its inputs from r3 to r10.
     ///
-    /// The thread takes the SRR0 and SRR1 of [`Self::save_restore_at_sc`],
-    /// as the `sc` interrupt sets them. lv1's returns do not change them.
+    /// A thread with supervisor registers takes the SRR0 and SRR1 of
+    /// [`Self::save_restore_at_sc`], as the `sc` interrupt sets them.
+    /// lv1's returns do not change them. The hypervisor reads the
+    /// processor state of the call from `ExecutionUnit::in_problem_state`.
     ///
     /// The `sc` stays the thread's pc until the runtime's answer moves it
     /// past. The issue model charges nothing past the `sc`, because no
     /// hypercall number has a measured cost.
     ///
     /// [PPC-Book3 p:12 s:2.3.1] `sc` sets SRR0 to the address of the next instruction and SRR1 from the MSR.
-    fn hypercall_yield(
+    pub(super) fn hypercall_yield(
         &mut self,
         entry: &BatchEntry,
         effects: &mut Vec<Effect>,
         pc: u64,
     ) -> ExecutionStepResult {
-        if let Some(pair) = self.save_restore_at_sc() {
-            self.state.update_supervisor(|s| {
-                s.srr0 = pair.srr0;
-                s.srr1 = pair.srr1;
-            });
-        }
+        let pair = self.save_restore_at_sc();
+        self.state.update_supervisor(|s| {
+            s.srr0 = pair.srr0;
+            s.srr1 = pair.srr1;
+        });
         self.timing.drop_pending_syscall();
         self.close_block(effects);
         ExecutionStepResult {
@@ -105,18 +86,20 @@ impl PpuExecutionUnit {
     }
 
     /// The SRR0 and SRR1 that the system call interrupt of the `sc` at
-    /// the thread's pc sets, or `None` for a thread with no supervisor
-    /// registers.
+    /// the thread's pc sets.
+    ///
+    /// SRR1 comes from the thread's MSR. A thread with no supervisor
+    /// registers runs with [`GAME_THREAD_MSR`].
     ///
     /// The hypervisor's return through `hrfid` puts these values in r11
     /// and r12.
-    pub(super) fn save_restore_at_sc(&self) -> Option<SaveRestore> {
-        let msr = self.state.supervisor()?.msr;
+    pub(super) fn save_restore_at_sc(&self) -> SaveRestore {
+        let msr = self.state.supervisor().map_or(GAME_THREAD_MSR, |s| s.msr);
         let record = PpuInterrupt::SystemCall { lev: 1 }.record(self.state.pc);
-        Some(SaveRestore {
+        SaveRestore {
             srr0: record.srr0,
             srr1: entry_srr1(msr, record.srr1),
-        })
+        }
     }
 
     /// The registers at the thread's next instruction boundary, or `None`

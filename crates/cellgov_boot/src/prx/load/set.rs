@@ -169,6 +169,7 @@ pub fn load_firmware_set_from(
     let out = assemble_load_infos(&image, &id_to_stem, tramp_region)?;
     let identity = VerifiedFirmware {
         image_version: candidates.manifest.firmware.image_version.clone(),
+        version: candidates.manifest.firmware.version.clone(),
         pup_sha256: candidates.manifest.firmware.pup_sha256.0,
     };
     Ok((out, identity, host_link))

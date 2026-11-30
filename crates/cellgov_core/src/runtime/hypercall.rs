@@ -1,6 +1,6 @@
 //! The hypercall entry: CellGov's hypervisor answers the `sc` with LEV =
-//! 1 of a thread with supervisor registers, in either processor state,
-//! and the runtime applies the answer.
+//! 1 of a thread, in either processor state, and the runtime applies the
+//! answer.
 //!
 //! The hypervisor reads the page table in the caller's address space.
 //! The answer reaches the guest in four parts:
@@ -41,8 +41,8 @@ use cellgov_exec::{
 };
 use cellgov_lv1::{
     cost, CallerTranslation, Compare, ExternalRaise, HypercallAnswer, HypercallDisposition,
-    HypercallRefusal, HypercallRequest, MediatedEntry, MediatedTake, PageTableLoad, ReturnPair,
-    RunningThread, RunningThreads, SavedMsrs, ThreadInterrupt, ThreadResume,
+    HypercallRefusal, HypercallRequest, MediatedEntry, MediatedTake, PageTableLoad, ReturnCtr,
+    ReturnPair, RunningThread, RunningThreads, SavedMsrs, ThreadInterrupt, ThreadResume,
 };
 use cellgov_mem::DmaWindowChange;
 use cellgov_ps3_abi::hw::ppu_interrupt::{SRR1_MEDIATED_EXTERNAL, VECTOR_EXTERNAL};
@@ -409,9 +409,13 @@ impl Runtime {
     /// fields that lv1's return for `answer` leaves.
     ///
     /// The return through `hrfid` gives r11 and r12 the SRR0 and SRR1 of
-    /// the caller's `sc`. A unit with no supervisor registers gives none:
-    /// the runtime then logs an invariant break, and r11 and r12 keep
-    /// their values.
+    /// the caller's `sc`. A unit that is not a processor thread gives
+    /// none: the runtime then logs an invariant break, and r11 and r12
+    /// keep their values.
+    ///
+    /// A return whose CTR CellGov does not know leaves the caller's CTR.
+    /// The runtime records it at the site
+    /// `dispatch.hypervisor_return_ctr_unknown` and does not stop the run.
     ///
     /// # Panics
     ///
@@ -422,8 +426,17 @@ impl Runtime {
         if let Some(lr) = returned.lr {
             self.registry.push_register_write(unit, LR_WRITE, lr);
         }
-        if let Some(ctr) = returned.ctr {
-            self.registry.push_register_write(unit, CTR_WRITE, ctr);
+        match returned.ctr {
+            ReturnCtr::Kept => {}
+            ReturnCtr::Value(ctr) => self.registry.push_register_write(unit, CTR_WRITE, ctr),
+            ReturnCtr::Unknown => self.lv2_host.log_invariant_break(
+                "dispatch.hypervisor_return_ctr_unknown",
+                format_args!(
+                    "hypercall {:#x} from {unit:?} returns with a CTR that no capture of the \
+                     firmware's live table gives; the caller keeps its CTR",
+                    request.number
+                ),
+            ),
         }
         self.registry.push_register_write(unit, 0, returned.r0);
         let pair = match returned.r11_r12 {
@@ -595,7 +608,8 @@ impl Runtime {
 
 /// The SRR1 that each PPE hardware thread's `sc` sets, as lv1 saves it.
 ///
-/// A thread whose unit holds no supervisor registers keeps a `None` slot.
+/// A thread that no unit gives a save/restore pair for keeps a `None`
+/// slot.
 pub(in crate::runtime) fn saved_msrs(registry: &UnitRegistry) -> SavedMsrs {
     let mut msrs = SavedMsrs::default();
     for (_, unit) in registry.iter() {
@@ -693,6 +707,10 @@ mod hypercall_vector_tests;
 #[cfg(test)]
 #[path = "tests/hypercall_return_path_tests.rs"]
 mod hypercall_return_path_tests;
+
+#[cfg(test)]
+#[path = "tests/hypercall_return_ctr_tests.rs"]
+mod hypercall_return_ctr_tests;
 
 #[cfg(test)]
 #[path = "tests/hypercall_external_tests.rs"]

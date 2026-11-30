@@ -108,6 +108,6 @@ pub use interprocessor::{RunningThread, RunningThreads};
 pub use mediated::{MediatedEntry, MediatedTake};
 pub use request::{CallerTranslation, HypercallRequest};
 pub use return_path::{
-    Compare, ExternalDelivery, ExternalRaise, ReturnPair, ReturnRegisters, SavedMsrs,
+    Compare, ExternalDelivery, ExternalRaise, ReturnCtr, ReturnPair, ReturnRegisters, SavedMsrs,
 };
 pub use state::{HypercallWitness, Hypervisor};

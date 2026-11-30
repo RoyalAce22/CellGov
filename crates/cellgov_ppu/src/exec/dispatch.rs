@@ -311,19 +311,8 @@ pub fn execute(
         }
 
         // [PPC-Book1 p:26 s:2.4.2] sc surfaces LEV to the system; service dispatch is runtime-defined.
-        // [PPC-Book3 p:12 s:2.3.1] LEV = 1 invokes the hypervisor.
-        // CellGov's hypervisor answers it from either processor state on a
-        // thread with supervisor registers; see `PpuInterrupt::SystemCall`
-        // for the stop on a thread with none.
-        PpuInstruction::Sc { lev: 1 } => {
-            if state.supervisor().is_some() {
-                ExecuteVerdict::Syscall { lev: 1 }
-            } else {
-                ExecuteVerdict::Fault(super::PpuFault::Interrupt(
-                    super::PpuInterrupt::SystemCall { lev: 1 },
-                ))
-            }
-        }
+        // [PPC-Book3 p:12 s:2.3.1] LEV = 1 invokes the hypervisor, also from problem state.
+        // CellGov's hypervisor answers it on every thread.
         PpuInstruction::Sc { lev } => ExecuteVerdict::Syscall { lev },
 
         // One unit's accesses run in program order and each step's

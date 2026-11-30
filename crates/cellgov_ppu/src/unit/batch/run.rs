@@ -249,10 +249,11 @@ impl PpuExecutionUnit {
         crate::unit::interrupt::trace_srr0(insn, step_pc, self.state.pc, msr_before?, msr_after)
     }
 
-    /// Retires the `sc` at `step_pc` and yields its LV2 call.
-    ///
-    /// A thread with supervisor registers takes the system call
-    /// interrupt at the kernel's vector instead, or yields a hypercall.
+    /// Retires the `sc` at `step_pc` and yields its call:
+    /// - LEV = 1 yields a hypercall on every thread;
+    /// - any other LEV takes the system call interrupt at the kernel's
+    ///   vector on a thread with supervisor registers;
+    /// - any other LEV yields an LV2 call on a thread with none.
     #[allow(clippy::too_many_arguments)]
     #[inline(always)]
     fn sc_yield(
@@ -266,8 +267,11 @@ impl PpuExecutionUnit {
         translating: bool,
     ) -> ExecutionStepResult {
         self.retire_syscall(ctx, step_pc, ops);
+        if lev == 1 {
+            return self.hypercall_yield(entry, effects, step_pc);
+        }
         if translating {
-            return self.supervisor_sc_yield(entry, effects, step_pc, lev);
+            return self.system_call_yield(entry, effects, step_pc, lev);
         }
         self.syscall_yield(entry, effects, step_pc, lev)
     }
