@@ -48,18 +48,19 @@
 //! reader that keeps no bit. Each other load of a setup register stops
 //! the run.
 //!
-//! Each accepted walk of a schedule records the generation of each DMA
-//! window that it read through in record words of the file. When a recorded
-//! window gets a new generation or goes, the rule makes USB Interrupt,
-//! USB Error Interrupt, Host System Error and HCHalted unknown in USBSTS,
-//! and Run/Stop unknown in USBCMD.
+//! Each accepted walk of a schedule records the real addresses of the
+//! words that it read in record words of the file. When a write changes a
+//! recorded byte, or the hypervisor changes the DMA windows of the
+//! controller's device, the rule makes USB Interrupt, USB Error
+//! Interrupt, Host System Error and HCHalted unknown in USBSTS, and
+//! Run/Stop unknown in USBCMD.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use cellgov_mem::{
-    DmaView, DmaWindow, GuestMemory, MemError, RegisterPassBack, RegisterRule, RegisterStore,
-    RegisterWord,
+    ByteRange, DmaView, GuestAddr, GuestMemory, MemError, RegisterChange, RegisterExpiry,
+    RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
 };
 use cellgov_ps3_abi::hw::ehci::{
     EhciSetupBitSet, EhciSetupStore, ASYNCLISTADDR, ASYNCLISTADDR_ZERO_BITS, CONFIGFLAG,
@@ -124,12 +125,11 @@ mod page_span_tests;
 mod walk_record_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_expiry_settle_tests.rs"]
-mod expiry_settle_tests;
-
-#[cfg(test)]
 #[path = "tests/ehci_configflag_rule_tests.rs"]
 mod configflag_rule_tests;
+#[cfg(test)]
+#[path = "tests/ehci_expiry_settle_tests.rs"]
+mod expiry_settle_tests;
 
 /// The memory of the controller of bus 1 device 1, as `mem` holds it.
 /// Each call leaks one empty set of read windows.
@@ -157,18 +157,30 @@ const CFG: usize = 8;
 /// The number of registers in a controller's register file.
 const REGISTER_COUNT: usize = 9;
 
-/// The most DMA windows of the controller that the walk record holds.
-const RECORD_SLOTS: usize = 4;
+/// The most byte ranges that the walk record holds.
+///
+/// A walk that the limits accept reads these ranges at most:
+/// - one range of frame list entries;
+/// - two ranges for each queue head or siTD, and one for each iTD;
+/// - at most [`WALK_LIMIT`] elements of the asynchronous schedule and
+///   [`PERIODIC_WALK_LIMIT`] elements of the periodic schedule.
+const RECORD_SLOTS: usize = 1 + 2 * (WALK_LIMIT + PERIODIC_WALK_LIMIT);
+
+/// The words of one slot of the walk record.
+const SLOT_WORDS: usize = 3;
 
 /// The index of the first record word of a controller's register file.
 ///
-/// Each slot of the record holds one generation of a DMA window in two
-/// words: bits 63:32, then bits 31:0. A slot that holds 0 is empty.
+/// Each slot of the record holds one range of real addresses that a walk
+/// read, in [`SLOT_WORDS`] words: bits 63:32 of the start, bits 31:0 of
+/// the start, then the length. A slot of length 0 is empty. The filled
+/// slots come first, in the order of their start, and no two of them
+/// overlap or touch.
 const RECORD: usize = REGISTER_COUNT;
 
 /// The number of words in a controller's register file: the registers,
 /// then the record words.
-const WORDS: usize = REGISTER_COUNT + 2 * RECORD_SLOTS;
+const WORDS: usize = REGISTER_COUNT + SLOT_WORDS * RECORD_SLOTS;
 
 /// The USBSTS interrupt bits that are known 0 only while the walked
 /// schedules stay idle: USB Interrupt, USB Error Interrupt and Host
@@ -195,10 +207,16 @@ const REGISTERS: [u64; REGISTER_COUNT] = [
 const RULES: [RegisterRule; EHCI_CONTROLLERS.len()] =
     [store_operational::<0>, store_operational::<1>];
 
+/// The expiry of each controller of [`EHCI_CONTROLLERS`], in the order of
+/// the table.
+const EXPIRIES: [RegisterExpiry; EHCI_CONTROLLERS.len()] = [expire_walk::<0>, expire_walk::<1>];
+
 /// The real address of the operational registers of each EHCI controller
-/// of `tables` at `firmware`, with the rule of that controller.
+/// of `tables` at `firmware`, with the rule and the expiry of that
+/// controller.
 ///
-/// Each controller gets the rule of its own device ([`rule_of`]).
+/// Each controller gets the rule and the expiry of its own device
+/// ([`rule_of`]).
 ///
 /// # Errors
 ///
@@ -209,42 +227,46 @@ const RULES: [RegisterRule; EHCI_CONTROLLERS.len()] =
 pub(super) fn controllers_of(
     tables: MmioTables<'_>,
     firmware: &str,
-) -> Result<Vec<(u64, RegisterRule)>, DeviceMmioError> {
+) -> Result<Vec<(u64, RegisterRule, RegisterExpiry)>, DeviceMmioError> {
     tables
         .controllers
         .iter()
         .filter(|c| c.firmware == firmware)
         .map(|c| {
-            let rule =
+            let (rule, expiry) =
                 rule_of(firmware, c.bus, c.device).ok_or_else(|| DeviceMmioError::NoEhciRule {
                     firmware: firmware.to_owned(),
                     bus: c.bus,
                     device: c.device,
                 })?;
             let real = tables.real(firmware, c.bus, c.device, c.region)?;
-            Ok((real + c.operational, rule))
+            Ok((real + c.operational, rule, expiry))
         })
         .collect()
 }
 
-/// The rule of the EHCI controller of device `device` of bus `bus` at
-/// `firmware`, or `None` when no controller of [`EHCI_CONTROLLERS`] is
-/// that device.
+/// The rule and the expiry of the EHCI controller of device `device` of
+/// bus `bus` at `firmware`, or `None` when no controller of
+/// [`EHCI_CONTROLLERS`] is that device.
 ///
-/// The rule is the entry of [`RULES`] at the index of that controller.
-/// The rule reads guest memory through the DMA windows of that device
-/// only.
-fn rule_of(firmware: &str, bus: u64, device: u64) -> Option<RegisterRule> {
-    EHCI_CONTROLLERS.iter().zip(RULES).find_map(|(c, rule)| {
-        ((c.firmware, c.bus, c.device) == (firmware, bus, device)).then_some(rule)
-    })
+/// They are the entries of [`RULES`] and [`EXPIRIES`] at the index of
+/// that controller. The rule reads guest memory through the DMA windows
+/// of that device only.
+fn rule_of(firmware: &str, bus: u64, device: u64) -> Option<(RegisterRule, RegisterExpiry)> {
+    EHCI_CONTROLLERS
+        .iter()
+        .zip(RULES.into_iter().zip(EXPIRIES))
+        .find_map(|(c, pair)| {
+            ((c.firmware, c.bus, c.device) == (firmware, bus, device)).then_some(pair)
+        })
 }
 
 /// Declares the registers of each controller of `controllers` as a
 /// register file of `mem`.
 ///
 /// Each entry of `controllers` holds the real address of one controller's
-/// operational registers and the rule of that controller. The function
+/// operational registers, and the rule and the expiry of that controller.
+/// The function
 /// also declares these:
 /// - the readers of [`EHCI_RESET_READERS`];
 /// - the store instruction of each row of [`EHCI_SETUP_STORES`] at
@@ -264,11 +286,11 @@ fn rule_of(firmware: &str, bus: u64, device: u64) -> Option<RegisterRule> {
 pub(super) fn declare_ehci(
     mem: &mut GuestMemory,
     firmware: &str,
-    controllers: &[(u64, RegisterRule)],
+    controllers: &[(u64, RegisterRule, RegisterExpiry)],
 ) -> Result<(), MemError> {
-    for &(base, rule) in controllers {
+    for &(base, rule, expiry) in controllers {
         let words = REGISTERS.map(|offset| (base + offset, RegisterWord::UNKNOWN));
-        mem.declare_registers_with_record(&words, WORDS - REGISTER_COUNT, rule, Some(expire_walk))?;
+        mem.declare_registers_with_record(&words, WORDS - REGISTER_COUNT, rule, Some(expiry))?;
         let reads = EHCI_RESET_READERS.iter().filter(|r| r.firmware == firmware);
         for read in reads {
             let real = base + read.register;
@@ -340,15 +362,14 @@ struct ControllerMemory<'a> {
     dma: DmaView<'a>,
     bus: u64,
     device: u64,
-    /// Each DMA window that a word of one rule call was read through,
-    /// with its generation.
-    read: &'a RefCell<BTreeMap<DmaWindow, u64>>,
+    /// The real address of each word that one rule call read.
+    read: &'a RefCell<BTreeSet<u64>>,
 }
 
 impl ControllerMemory<'_> {
     /// The big-endian word at `bus_address`, or `None` when no DMA window
-    /// of the controller holds it. The window of a word that the call
-    /// reads goes into `read`.
+    /// of the controller holds it. The real address of a word that the
+    /// call reads goes into `read`.
     ///
     /// The kernel writes each word of its schedule with a big-endian
     /// `stw` [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8].
@@ -357,10 +378,8 @@ impl ControllerMemory<'_> {
     fn word(&self, bus_address: u64) -> Option<u32> {
         let dma = self.dma;
         let word = dma.read_be_u32(self.bus, self.device, bus_address)?;
-        // A word whose window has no generation is unreadable, so no
-        // walk rests on a window that the record misses.
-        let (window, generation) = dma.window_generation(self.bus, self.device, bus_address)?;
-        self.read.borrow_mut().insert(window, generation);
+        let real = dma.real_address(self.bus, self.device, bus_address)?;
+        self.read.borrow_mut().insert(real);
         Some(word)
     }
 }
@@ -402,12 +421,17 @@ fn known_clear(word: RegisterWord, bit: u32) -> bool {
     word.known & bit != 0 && word.value & bit == 0
 }
 
-/// The generations of the DMA windows that the walk record holds.
-fn recorded(words: &[RegisterWord; WORDS]) -> impl Iterator<Item = u64> + '_ {
+/// The ranges of real addresses that the walk record holds, in the order
+/// of their start.
+fn recorded(words: &[RegisterWord; WORDS]) -> impl Iterator<Item = ByteRange> + '_ {
     words[RECORD..]
-        .chunks_exact(2)
-        .map(|slot| (u64::from(slot[0].value) << 32) | u64::from(slot[1].value))
-        .filter(|&generation| generation != 0)
+        .chunks_exact(SLOT_WORDS)
+        .map(|slot| {
+            let start = (u64::from(slot[0].value) << 32) | u64::from(slot[1].value);
+            (start, u64::from(slot[2].value))
+        })
+        .take_while(|&(_, length)| length != 0)
+        .filter_map(|(start, length)| ByteRange::new(GuestAddr::new(start), length))
 }
 
 /// Empties each slot of the walk record.
@@ -415,57 +439,77 @@ fn clear_record(words: &mut [RegisterWord; WORDS]) {
     words[RECORD..].fill(RegisterWord::known(0));
 }
 
-/// Adds the generation of each DMA window that the walk of a schedule
-/// read through to the walk record. Returns `false` when the record would
-/// then hold more windows than [`RECORD_SLOTS`].
+/// Adds the bytes of each word that the walk of a schedule read to the
+/// walk record. The record joins the ranges that overlap or touch.
+/// Returns `false` when the record would then hold more ranges than
+/// [`RECORD_SLOTS`].
 ///
-/// The record keeps the windows of earlier walks. A periodic enable
+/// The record keeps the ranges of earlier walks. A periodic enable
 /// leaves the asynchronous schedule of the start running, so the known 0s
-/// still rest on the windows of the start's walk. [`expire_record`] ran
-/// before the store, so each generation that the record still holds is
-/// current, and it equals the generation that a new read of its window
-/// gives.
+/// still rest on the bytes that the start's walk read. [`expire_record`]
+/// ran before the store, so no write changed a recorded byte since the
+/// walk read it.
 fn record_walk(words: &mut [RegisterWord; WORDS], memory: ControllerMemory<'_>) -> bool {
     let read = memory.read.borrow();
-    let kept: Vec<u64> = recorded(words)
-        .filter(|&generation| !read.values().any(|&g| g == generation))
+    let mut ranges: Vec<(u64, u64)> = recorded(words)
+        .map(|r| (r.start().raw(), r.end().raw()))
+        .chain(read.iter().map(|&real| (real, real.saturating_add(4))))
         .collect();
-    if kept.len() + read.len() > RECORD_SLOTS {
+    ranges.sort_unstable();
+    let mut joined: Vec<(u64, u64)> = Vec::new();
+    for (start, end) in ranges {
+        match joined.last_mut() {
+            Some(last) if start <= last.1 => last.1 = last.1.max(end),
+            _ => joined.push((start, end)),
+        }
+    }
+    if joined.len() > RECORD_SLOTS {
         return false;
     }
-    let generations: Vec<u64> = kept.into_iter().chain(read.values().copied()).collect();
+    let mut slots = Vec::with_capacity(joined.len());
+    for (start, end) in joined {
+        let Ok(length) = u32::try_from(end - start) else {
+            return false;
+        };
+        slots.push((start, length));
+    }
     clear_record(words);
-    for (slot, generation) in words[RECORD..].chunks_exact_mut(2).zip(generations) {
-        // Each half of the generation fills one word.
-        slot[0] = RegisterWord::known((generation >> 32) as u32);
-        slot[1] = RegisterWord::known(generation as u32);
+    for (slot, (start, length)) in words[RECORD..].chunks_exact_mut(SLOT_WORDS).zip(slots) {
+        // Each half of the start fills one word.
+        slot[0] = RegisterWord::known((start >> 32) as u32);
+        slot[1] = RegisterWord::known(start as u32);
+        slot[2] = RegisterWord::known(length);
     }
     true
 }
 
-/// Runs [`forget_walk`] when a recorded DMA window has a new generation
-/// or is gone in the view of `memory`.
+/// Runs [`forget_walk`] when an earlier write of the batch in the view of
+/// `memory` writes a recorded byte.
 ///
-/// The commit runs [`expire_walk`] when it ends a recorded generation, so
-/// the record that a store's apply reads always holds. The validation of
-/// a store also sees the writes of the batch before the store, and this
-/// check covers those writes.
+/// The commit runs [`expire_walk`] for each write, so the record that a
+/// store's apply reads always holds. The validation of a store also sees
+/// the writes of the batch before the store, and this check covers those
+/// writes.
 fn expire_record(words: &mut [RegisterWord; WORDS], memory: ControllerMemory<'_>) {
-    let holds = recorded(words).all(|generation| {
-        memory
-            .dma
-            .generation_holds(memory.bus, memory.device, generation)
-    });
-    if !holds {
+    if recorded(words).any(|range| memory.dma.written_earlier(range)) {
         forget_walk(words);
     }
 }
 
-/// The expiry of a controller's register file: runs [`forget_walk`] when
-/// the walk record holds a generation of `ended`. The memory runs it in
-/// the commit that ends the generation, so a load of USBCMD or USBSTS
-/// never gets a bit that the record no longer supports. The expiry
-/// changes no file of another length.
+/// The expiry of the register file of the controller at index `C` of
+/// [`EHCI_CONTROLLERS`]. It runs [`forget_walk`] when the walk record
+/// holds a range and one of these holds:
+/// - a write of `change` writes a recorded byte;
+/// - the hypervisor changed the DMA windows of the controller's device,
+///   so a bus address that the walk read can map to other memory.
+///
+/// A write to a byte that the walk did not read keeps the walk. The walk
+/// read each word that decides what the controller does with an idle
+/// element, so such a write cannot change what the controller does.
+///
+/// The memory runs the expiry in the commit that makes the change, so a
+/// load of USBCMD or USBSTS never gets a bit that the record no longer
+/// supports. The expiry changes no file of another length.
 ///
 /// The expiry returns `false` when it forgets the walk while USBINTR
 /// enables, or may enable, a source of [`WALKED_SOURCES`]. That source
@@ -473,11 +517,17 @@ fn expire_record(words: &mut [RegisterWord; WORDS], memory: ControllerMemory<'_>
 /// not deliver the interrupt. So the memory refuses the change.
 ///
 /// [EHCI p:22 s:2.3.3] The host controller interrupts when a USBINTR enable bit and its USBSTS bit are both 1.
-fn expire_walk(words: &mut [RegisterWord], ended: &[u64]) -> bool {
+fn expire_walk<const C: usize>(words: &mut [RegisterWord], change: &RegisterChange<'_>) -> bool {
     let Ok(words) = <&mut [RegisterWord; WORDS]>::try_from(words) else {
         return true;
     };
-    if !recorded(words).any(|generation| ended.contains(&generation)) {
+    let controller = const { EHCI_CONTROLLERS[C] };
+    let remapped = change
+        .remapped
+        .contains(&(controller.bus, controller.device));
+    let rests =
+        recorded(words).any(|range| remapped || change.written.iter().any(|w| w.overlaps(range)));
+    if !rests {
         return true;
     }
     forget_walk(words);
@@ -489,7 +539,7 @@ fn expire_walk(words: &mut [RegisterWord], ended: &[u64]) -> bool {
 /// and empties the walk record.
 ///
 /// The known 0s of those bits rest on walks that found each element of
-/// the schedules idle. A new generation means that a guest write or the
+/// the schedules idle. The expiry means that a guest write or the
 /// hypervisor changed the memory that the walk read. The controller can
 /// then execute an element, complete it and write it back as inactive
 /// before the next store. So a new walk does not show that the bits
@@ -823,7 +873,7 @@ const WALK_LIMIT: usize = 64;
 /// - the store leaves Periodic Schedule Enable at 0;
 /// - when the store sets Asynchronous Schedule Enable, each queue head of
 ///   the schedule is idle ([`async_schedule_idle`]), and the walk record
-///   holds each DMA window that the walk read through ([`record_walk`]).
+///   holds each word that the walk read ([`record_walk`]).
 ///
 /// USBCMD then holds the stored word, with the bits of [`START_UNKNOWN`]
 /// unknown. USBSTS gets HCHalted = 0. Frame List Rollover becomes unknown,
@@ -833,8 +883,8 @@ const WALK_LIMIT: usize = 64;
 ///   schedule that the rules accept holds only idle elements;
 /// - Host System Error needs a failed access, and the walks read each
 ///   word that the controller fetches inside a DMA window;
-/// - these three bits stay known only while each window of the walk
-///   record keeps its generation ([`expire_record`]). So do the known 1
+/// - these three bits stay known only while no change ends the walk
+///   record ([`expire_walk`]). So do the known 1
 ///   Run/Stop and the known 0 HCHalted, which a host system error ends;
 /// - Port Change Detect needs a change on a port with Port Owner 0, or a
 ///   store that sets the Port Owner bit of a connected port. The run
@@ -959,7 +1009,7 @@ const PERIODIC_WALK_LIMIT: usize = 2 * FRAME_LIST_MAX_ENTRIES as usize;
 /// - each other own bit of the store is known and keeps its value;
 /// - the frame list reaches only idle elements
 ///   ([`periodic_schedule_idle`]);
-/// - the walk record holds each DMA window that the walk read through
+/// - the walk record holds each word that the walk read
 ///   ([`record_walk`]).
 ///
 /// A bit that the store passes back keeps its state, so a bit of

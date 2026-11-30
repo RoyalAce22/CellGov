@@ -70,7 +70,8 @@ fn record(
 }
 
 /// Settles no change that the record names.
-fn refuse(words: &mut [RegisterWord], ended: &[u64]) -> bool {
+fn refuse(words: &mut [RegisterWord], change: &cellgov_mem::RegisterChange<'_>) -> bool {
+    let ended = change.ended;
     !(words[1].value != 0 && ended.contains(&u64::from(words[1].value)))
 }
 

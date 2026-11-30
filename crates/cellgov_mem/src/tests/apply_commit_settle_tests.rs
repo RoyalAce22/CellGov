@@ -44,7 +44,8 @@ fn record(
 
 /// Forgets the register word and empties the record when the record names
 /// a generation of `ended`. Returns whether the record named one.
-fn forget(words: &mut [RegisterWord], ended: &[u64]) -> bool {
+fn forget(words: &mut [RegisterWord], change: &crate::RegisterChange<'_>) -> bool {
+    let ended = change.ended;
     let named = words[1].value != 0 && ended.contains(&u64::from(words[1].value));
     if named {
         words[0] = RegisterWord::UNKNOWN;
@@ -54,19 +55,22 @@ fn forget(words: &mut [RegisterWord], ended: &[u64]) -> bool {
 }
 
 /// As [`forget`], and settles every change.
-fn settle(words: &mut [RegisterWord], ended: &[u64]) -> bool {
-    forget(words, ended);
+fn settle(words: &mut [RegisterWord], change: &crate::RegisterChange<'_>) -> bool {
+    forget(words, change);
     true
 }
 
 /// As [`forget`], and settles no change that its record names.
-fn refuse(words: &mut [RegisterWord], ended: &[u64]) -> bool {
-    !forget(words, ended)
+fn refuse(words: &mut [RegisterWord], change: &crate::RegisterChange<'_>) -> bool {
+    !forget(words, change)
 }
 
-/// Settles only the end of the first generation that the memory gives.
-fn first_generation_only(_words: &mut [RegisterWord], ended: &[u64]) -> bool {
-    ended == [1]
+/// Settles a change that ends no generation, and the end of the first
+/// generation that the memory gives. It refuses a generation that its
+/// record does not name, so it breaks the contract of [`RegisterExpiry`].
+fn first_generation_only(_words: &mut [RegisterWord], change: &crate::RegisterChange<'_>) -> bool {
+    let ended = change.ended;
+    ended.is_empty() || ended == [1]
 }
 
 /// A memory with [`WINDOW`] and one register file with `expiry`, after a

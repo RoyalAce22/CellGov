@@ -60,7 +60,8 @@ fn record(
 
 /// Forgets the register word and empties the record when the record
 /// names a generation of `ended`, and says whether it did.
-fn forget(words: &mut [RegisterWord], ended: &[u64]) -> bool {
+fn forget(words: &mut [RegisterWord], change: &cellgov_mem::RegisterChange<'_>) -> bool {
+    let ended = change.ended;
     let named = words[1].value != 0 && ended.contains(&u64::from(words[1].value));
     if named {
         words[0] = RegisterWord::UNKNOWN;
@@ -70,14 +71,14 @@ fn forget(words: &mut [RegisterWord], ended: &[u64]) -> bool {
 }
 
 /// As [`forget`], and settles every change.
-fn settle(words: &mut [RegisterWord], ended: &[u64]) -> bool {
-    forget(words, ended);
+fn settle(words: &mut [RegisterWord], change: &cellgov_mem::RegisterChange<'_>) -> bool {
+    forget(words, change);
     true
 }
 
 /// As [`forget`], and settles no change that its record names.
-fn refuse(words: &mut [RegisterWord], ended: &[u64]) -> bool {
-    !forget(words, ended)
+fn refuse(words: &mut [RegisterWord], change: &cellgov_mem::RegisterChange<'_>) -> bool {
+    !forget(words, change)
 }
 
 /// A runtime whose memory maps [`WINDOW`] and holds one register file

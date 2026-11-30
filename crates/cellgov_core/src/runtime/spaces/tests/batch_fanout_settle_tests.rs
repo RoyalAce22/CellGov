@@ -69,12 +69,14 @@ fn ends(words: &[RegisterWord], slot: usize, ended: &[u64]) -> bool {
 }
 
 /// Settles no write into a recorded window.
-fn refuse_any(words: &mut [RegisterWord], ended: &[u64]) -> bool {
+fn refuse_any(words: &mut [RegisterWord], change: &cellgov_mem::RegisterChange<'_>) -> bool {
+    let ended = change.ended;
     !(ends(words, 1, ended) || ends(words, 2, ended))
 }
 
 /// Settles a write set unless it reaches both recorded windows.
-fn refuse_both(words: &mut [RegisterWord], ended: &[u64]) -> bool {
+fn refuse_both(words: &mut [RegisterWord], change: &cellgov_mem::RegisterChange<'_>) -> bool {
+    let ended = change.ended;
     !(ends(words, 1, ended) && ends(words, 2, ended))
 }
 

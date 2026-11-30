@@ -22,7 +22,7 @@
 //! A register rule gets a [`DmaView`]. The view reads committed memory
 //! through the windows, as the device reads it. It changes nothing.
 
-use super::{GuestMemory, MemError, RegionAccess};
+use super::{GuestMemory, MemError, RegionAccess, RegisterChange};
 use crate::range::ByteRange;
 use crate::staging::StagedWrite;
 
@@ -160,6 +160,17 @@ impl DmaView<'_> {
             .any(|(w, &g)| g == generation && !self.overlapped_earlier(w))
     }
 
+    /// The real address of the word at `bus_address` of the device, or
+    /// `None` when no window of the device holds all 4 bytes of it.
+    pub fn real_address(&self, bus: u64, device: u64, bus_address: u64) -> Option<u64> {
+        self.real_of(bus, device, bus_address)
+    }
+
+    /// Whether an earlier write of the batch writes a byte of `range`.
+    pub fn written_earlier(&self, range: ByteRange) -> bool {
+        self.earlier.iter().any(|w| w.range.overlaps(range))
+    }
+
     /// The windows of the device, with their generations.
     fn device_windows(
         &self,
@@ -277,7 +288,11 @@ impl GuestMemory {
             *clock += 1;
             *generation = *clock;
         }
-        self.expire_registers(&ended);
+        self.expire_registers(&RegisterChange {
+            ended: &ended,
+            written: &[],
+            remapped: &[(bus, device)],
+        });
         self.cached_hash.set(None);
         Ok(())
     }
@@ -298,7 +313,11 @@ impl GuestMemory {
             *clock += 1;
             *generation = *clock;
         }
-        self.expire_registers(&ended);
+        self.expire_registers(&RegisterChange {
+            ended: &ended,
+            written: &[range],
+            remapped: &[],
+        });
     }
 
     /// Feed the count of DMA windows, then each window's fields and its

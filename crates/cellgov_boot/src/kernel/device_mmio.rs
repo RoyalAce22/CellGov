@@ -88,6 +88,10 @@ mod ehci_second_controller_tests;
 #[path = "tests/ehci_load_expiry_tests.rs"]
 mod ehci_load_expiry_tests;
 
+#[cfg(test)]
+#[path = "tests/ehci_byte_record_tests.rs"]
+mod ehci_byte_record_tests;
+
 /// An access of a hardware thread to the MMIO of a device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DeviceMmioAccess {

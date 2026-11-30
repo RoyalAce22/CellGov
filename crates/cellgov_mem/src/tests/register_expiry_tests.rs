@@ -48,7 +48,8 @@ fn record_fact(
 
 /// An expiry that forgets the register word and empties the record when
 /// the record names a generation of `ended`.
-fn forget_fact(words: &mut [RegisterWord], ended: &[u64]) -> bool {
+fn forget_fact(words: &mut [RegisterWord], change: &crate::RegisterChange<'_>) -> bool {
+    let ended = change.ended;
     if ended.contains(&u64::from(words[1].value)) {
         words[0] = RegisterWord::UNKNOWN;
         words[1] = RegisterWord::known(0);

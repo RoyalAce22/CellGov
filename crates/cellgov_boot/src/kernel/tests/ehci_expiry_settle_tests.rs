@@ -1,57 +1,99 @@
-//! The controller's expiry settles a change to a walked DMA window only
-//! while USBINTR enables none of the sources that the walk supported.
+//! The controller's expiry settles a change to a walked byte only while
+//! USBINTR enables none of the sources that the walk supported.
 
-use cellgov_mem::RegisterWord;
+use cellgov_mem::{ByteRange, GuestAddr, RegisterChange, RegisterWord};
 
 use super::periodic_enable_rule_tests::running_words;
 use super::{expire_walk, recorded, INTR, RECORD, WORDS};
 
-/// A generation that the record holds.
-const RECORDED: u64 = 0x1_0000_0007;
+/// The start of the range that the record holds.
+const RECORDED: u64 = 0x1_0000_0100;
+
+/// The length of the range that the record holds.
+const RECORDED_LENGTH: u32 = 8;
+
+/// A generation that the change ends.
+const ENDED: u64 = 7;
 
 /// [OFW-4.93 lv2_kernel a:0x8000000000245EC0-0x8000000000245ED8] The kernel stores r11 = 23 to USBINTR after the periodic enable.
 const KERNEL_INTERRUPTS: u32 = 0x17;
 
-/// [EHCI p:22 s:2.3.3] Bit 2 of USBINTR is Port Change Interrupt Enable, which no walk supports.
+/// [EHCI p:23 s:2.3.3] Bit 2 of USBINTR is Port Change Interrupt Enable, which no walk supports.
 const PORT_CHANGE_ENABLE: u32 = 0x04;
 
-/// The running words with `interrupts` in USBINTR and [`RECORDED`] in
-/// the record.
+/// The running words with `interrupts` in USBINTR and the range of
+/// [`RECORDED`] in the record.
 fn words(interrupts: RegisterWord) -> [RegisterWord; WORDS] {
     let mut words = running_words();
     words[INTR] = interrupts;
     words[RECORD] = RegisterWord::known((RECORDED >> 32) as u32);
     words[RECORD + 1] = RegisterWord::known(RECORDED as u32);
+    words[RECORD + 2] = RegisterWord::known(RECORDED_LENGTH);
     words
 }
 
+fn range(start: u64, length: u64) -> ByteRange {
+    ByteRange::new(GuestAddr::new(start), length).unwrap()
+}
+
+/// The expiry of the controller of bus 1 device 1 for a write over
+/// `written` that ends [`ENDED`].
+fn expire_write(words: &mut [RegisterWord; WORDS], written: ByteRange) -> bool {
+    let change = RegisterChange {
+        ended: &[ENDED],
+        written: &[written],
+        remapped: &[],
+    };
+    expire_walk::<0>(words, &change)
+}
+
 #[test]
-fn an_ended_recorded_generation_is_refused_while_usbintr_enables_a_walked_source() {
+fn a_write_to_a_recorded_byte_is_refused_while_usbintr_enables_a_walked_source() {
     let mut after = words(RegisterWord::known(KERNEL_INTERRUPTS));
-    assert!(!expire_walk(&mut after, &[RECORDED]));
+    assert!(!expire_write(&mut after, range(RECORDED + 7, 1)));
     assert_eq!(recorded(&after).count(), 0);
 }
 
 #[test]
-fn an_ended_recorded_generation_is_refused_while_a_walked_enable_bit_is_unknown() {
+fn a_write_to_a_recorded_byte_is_refused_while_a_walked_enable_bit_is_unknown() {
     let mut after = words(RegisterWord {
         value: 0,
         known: !0x01,
     });
-    assert!(!expire_walk(&mut after, &[RECORDED]));
+    assert!(!expire_write(&mut after, range(RECORDED, 4)));
 }
 
 #[test]
-fn an_ended_recorded_generation_settles_while_usbintr_enables_only_port_change() {
+fn a_write_to_a_recorded_byte_settles_while_usbintr_enables_only_port_change() {
     let mut after = words(RegisterWord::known(PORT_CHANGE_ENABLE));
-    assert!(expire_walk(&mut after, &[RECORDED]));
+    assert!(expire_write(&mut after, range(RECORDED, 4)));
     assert_eq!(recorded(&after).count(), 0);
 }
 
 #[test]
-fn a_generation_that_the_record_does_not_hold_settles_and_changes_nothing() {
+fn a_write_beside_each_recorded_byte_settles_and_changes_nothing() {
     let before = words(RegisterWord::known(KERNEL_INTERRUPTS));
-    let mut after = before;
-    assert!(expire_walk(&mut after, &[RECORDED + 1]));
-    assert_eq!(after, before);
+    let end = RECORDED + u64::from(RECORDED_LENGTH);
+    let cases = [range(RECORDED - 8, 8), range(end, 8)];
+    assert_eq!(cases.len(), 2);
+    for written in cases {
+        let mut after = before;
+        assert!(expire_write(&mut after, written), "{written:?}");
+        assert_eq!(after, before, "{written:?}");
+    }
+}
+
+#[test]
+fn a_remap_of_the_controllers_device_is_refused_and_another_device_settles() {
+    let before = words(RegisterWord::known(KERNEL_INTERRUPTS));
+    for (device, settles) in [(2, true), (1, false)] {
+        let mut after = before;
+        let change = RegisterChange {
+            ended: &[ENDED],
+            written: &[],
+            remapped: &[(1, device)],
+        };
+        assert_eq!(expire_walk::<0>(&mut after, &change), settles, "{device}");
+        assert_eq!(after == before, settles, "{device}");
+    }
 }

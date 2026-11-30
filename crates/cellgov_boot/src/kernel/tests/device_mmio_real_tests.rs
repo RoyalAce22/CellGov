@@ -125,7 +125,7 @@ fn each_4_93_ehci_controller_lies_at_the_mmio_real_address_of_its_region_plus_it
         .collect();
     assert_eq!(controllers.len(), 2);
     assert_eq!(controllers.len(), rows.len());
-    for ((base, _), c) in controllers.into_iter().zip(rows) {
+    for ((base, ..), c) in controllers.into_iter().zip(rows) {
         let expected = abi_real(c.bus, c.device, c.region) + c.operational;
         assert_eq!(base, expected, "{c:?}");
         for offset in [USBCMD, USBSTS, USBINTR] {

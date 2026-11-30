@@ -27,7 +27,8 @@ fn refuse_store(_: &mut [RegisterWord], _: usize, _: RegisterStore, _: DmaView<'
 }
 
 /// An expiry that settles no ended generation.
-fn settle_nothing(_: &mut [RegisterWord], ended: &[u64]) -> bool {
+fn settle_nothing(_: &mut [RegisterWord], change: &cellgov_mem::RegisterChange<'_>) -> bool {
+    let ended = change.ended;
     ended.is_empty()
 }
 

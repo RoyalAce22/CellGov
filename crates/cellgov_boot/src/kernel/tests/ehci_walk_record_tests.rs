@@ -1,9 +1,13 @@
 //! The walk record: the known 0s of the interrupt sources that the walks
-//! of the schedules support hold only while each recorded DMA window
-//! keeps its generation.
+//! of the schedules support hold only while no write changes a byte that
+//! a walk read.
+
+use std::cell::RefCell;
+use std::collections::BTreeSet;
 
 use cellgov_mem::{
-    ByteRange, DmaWindow, DmaWindowChange, GuestAddr, GuestMemory, RegisterStore, RegisterWord,
+    ByteRange, DmaWindow, DmaWindowChange, GuestAddr, GuestMemory, RegisterChange, RegisterStore,
+    RegisterWord,
 };
 use cellgov_ps3_abi::hw::ehci::{
     LINK_TERMINATE, PERIODICLISTBASE_RESERVED_BITS, USBCMD_PARK_BITS, USBCMD_RESET_VALUE,
@@ -12,9 +16,12 @@ use cellgov_ps3_abi::hw::ehci::{
 
 use super::periodic_enable_rule_tests::{
     enable, frame_list, put, queue_head, running_words, FRAME_LIST, HALTED_TOKEN, KERNEL_ENABLE,
-    QHS, START_UNKNOWN, WINDOW,
+    QH, QHS, START_UNKNOWN, WINDOW,
 };
-use super::{apply_store, recorded, test_memory, ASYNC, CMD, INTR, PERIODIC, STS, WORDS};
+use super::{
+    apply_store, expire_walk, record_walk, recorded, test_memory, ControllerMemory, ASYNC, CMD,
+    INTR, PERIODIC, RECORD_SLOTS, STS, WORDS,
+};
 
 /// [EHCI p:20 s:2.3.1] Bit 0 of USBCMD is Run/Stop.
 const RUN_STOP: u32 = 0x01;
@@ -34,14 +41,15 @@ const ASYNC_WINDOW: DmaWindow = DmaWindow {
 /// [OFW-4.93 lv2_kernel a:0x8000000000245EC0-0x8000000000245ED8] The kernel stores r11 = 23 to USBINTR after the periodic enable.
 const KERNEL_INTERRUPTS: u32 = 0x17;
 
-/// [EHCI p:22 s:2.3.2] Bit 2 of USBSTS is Port Change Detect, which no walk supports.
-const PORT_CHANGE_DETECT: u32 = 0x04;
-
 /// [EHCI p:21 s:2.3.2] USBINT, USBERRINT and Host System Error: bits 0, 1 and 4 of USBSTS.
 const WALKED: u32 = 0x13;
 
 /// [OFW-4.93 lv2_kernel a:0x8000000000245EBC-0x8000000000245EC8] The kernel's start store: lis r0,0x2; ori r0,r0,0xb29; stw r0,0(r10).
 const KERNEL_START: u32 = 0x0002_0B29;
+
+/// The number of frame list entries that the kernel's enable selects:
+/// Frame List Size 10b [EHCI p:19 s:2.3.1].
+const KERNEL_ENTRIES: u64 = 256;
 
 /// The words after the code's own store of `value` to USBINTR over `mem`,
 /// or `None` when the rule refuses it.
@@ -65,37 +73,50 @@ fn enabled() -> (GuestMemory, [RegisterWord; WORDS]) {
     (mem, words)
 }
 
-fn write(mem: &mut GuestMemory, real: u64) {
-    let range = ByteRange::new(GuestAddr::new(real), 4).unwrap();
-    mem.apply_commit(range, &[0; 4]).unwrap();
+/// The real address of the byte at `bus_address` of `window`.
+fn real(window: DmaWindow, bus_address: u32) -> u64 {
+    window.real + u64::from(bus_address) - window.bus_address
 }
 
-/// The generation of [`WINDOW`] in `mem`.
-fn generations(mem: &GuestMemory) -> Vec<u64> {
-    let view = mem.dma_view();
-    vec![view.window_generation(1, 1, WINDOW.bus_address).unwrap().1]
+/// The expiry of the controller of bus 1 device 1 for a write of 4 bytes
+/// at `real`.
+fn expire_write(words: &mut [RegisterWord; WORDS], real: u64) -> bool {
+    let written = [ByteRange::new(GuestAddr::new(real), 4).unwrap()];
+    let change = RegisterChange {
+        ended: &[1],
+        written: &written,
+        remapped: &[],
+    };
+    expire_walk::<0>(words, &change)
 }
 
-/// A window of the controller at bus address 0xD000_0000 + `i` * 64K
-/// over the real memory of [`WINDOW`].
-fn alias(i: u32) -> DmaWindow {
-    DmaWindow {
-        bus_address: 0xD000_0000 + u64::from(i) * 0x1_0000,
-        ..WINDOW
-    }
+/// The start and the length of each range that the record holds.
+fn ranges(words: &[RegisterWord; WORDS]) -> Vec<(u64, u64)> {
+    recorded(words)
+        .map(|r| (r.start().raw(), r.length()))
+        .collect()
+}
+
+/// The ranges that the walk of the halted queue head at `at` of `window`
+/// reads: the link and the characteristics, then the overlay token.
+fn queue_head_ranges(window: DmaWindow, at: u32) -> [(u64, u64); 2] {
+    let base = real(window, at);
+    [(base, 8), (base + 0x18, 4)]
 }
 
 #[test]
-fn the_periodic_enable_records_the_generation_of_each_window_that_the_walk_read() {
-    let mut mem = frame_list(LINK_TERMINATE);
-    mem.apply_dma_window_change(DmaWindowChange::Map(alias(1)))
-        .unwrap();
-    let words = enable(running_words(), &mem, KERNEL_ENABLE).expect("the enable lands");
-    assert_eq!(recorded(&words).collect::<Vec<_>>(), generations(&mem));
+fn the_periodic_enable_records_the_entries_and_the_queue_head_words_that_it_read() {
+    let (_, words) = enabled();
+    let mut expected: Vec<(u64, u64)> = (0..8)
+        .flat_map(|i| queue_head_ranges(WINDOW, QHS + i * QH))
+        .collect();
+    expected.push((real(WINDOW, FRAME_LIST), KERNEL_ENTRIES * 4));
+    assert_eq!(expected.len(), 17);
+    assert_eq!(ranges(&words), expected);
 }
 
 #[test]
-fn the_start_of_the_asynchronous_schedule_records_the_generation_of_each_window() {
+fn the_start_of_the_asynchronous_schedule_records_the_words_of_its_queue_head() {
     let mut mem = frame_list(LINK_TERMINATE);
     let list = QHS + 0x400;
     queue_head(&mut mem, list, list | 2, 0x8000, HALTED_TOKEN);
@@ -120,44 +141,55 @@ fn the_start_of_the_asynchronous_schedule_records_the_generation_of_each_window(
         store,
         test_memory(&mem)
     ));
-    assert_eq!(recorded(&words).collect::<Vec<_>>(), generations(&mem));
+    assert_eq!(ranges(&words), queue_head_ranges(WINDOW, list));
 }
 
 #[test]
-fn the_interrupt_enable_lands_after_a_write_beside_each_recorded_window() {
-    let (mut mem, words) = enabled();
-    write(&mut mem, WINDOW.real + WINDOW.length);
-    let after = interrupts(words, &mem, KERNEL_INTERRUPTS).expect("the store lands");
-    assert_eq!(after[STS], words[STS]);
+fn a_write_to_an_unread_byte_of_a_walked_window_keeps_the_walk() {
+    let (mem, words) = enabled();
+    let words = interrupts(words, &mem, KERNEL_INTERRUPTS).expect("the store lands");
+    // Word 8 of the first queue head, the word after the walked entries,
+    // and the last word of the window.
+    let unread = [
+        real(WINDOW, QHS + 0x20),
+        real(WINDOW, FRAME_LIST) + KERNEL_ENTRIES * 4,
+        WINDOW.real + WINDOW.length - 4,
+    ];
+    assert_eq!(unread.len(), 3);
+    for at in unread {
+        let mut after = words;
+        assert!(expire_write(&mut after, at), "{at:#x}");
+        assert_eq!(after, words, "{at:#x}");
+    }
 }
 
 #[test]
-fn a_write_into_a_recorded_window_makes_the_walked_sources_unknown() {
-    let (mut mem, words) = enabled();
+fn a_write_to_a_recorded_byte_makes_the_walked_sources_unknown() {
+    let (mem, words) = enabled();
     assert_eq!(words[STS].known & WALKED, WALKED);
-    write(&mut mem, WINDOW.real + 0x3C);
-    assert_eq!(interrupts(words, &mem, KERNEL_INTERRUPTS), None);
-    let disabled = interrupts(words, &mem, 0).expect("the store lands");
+    let mut forgotten = words;
+    expire_write(&mut forgotten, real(WINDOW, FRAME_LIST) + 0x3C);
+    assert_eq!(interrupts(forgotten, &mem, KERNEL_INTERRUPTS), None);
+    let disabled = interrupts(forgotten, &mem, 0).expect("the store lands");
     assert_eq!(disabled[STS].known & WALKED, 0);
     assert_eq!(disabled[STS].known | WALKED | HCHALTED, words[STS].known);
     assert_eq!(recorded(&disabled).count(), 0);
 }
 
 #[test]
-fn a_write_into_a_recorded_window_makes_run_stop_and_hchalted_unknown() {
-    let (mut mem, words) = enabled();
+fn a_write_to_a_recorded_byte_makes_run_stop_and_hchalted_unknown() {
+    let (_, words) = enabled();
     assert_eq!(words[CMD].known & RUN_STOP, RUN_STOP);
     assert_eq!(words[STS].known & HCHALTED, HCHALTED);
-    write(&mut mem, WINDOW.real + 0x3C);
-    assert_eq!(interrupts(words, &mem, PORT_CHANGE_DETECT), None);
-    let disabled = interrupts(words, &mem, 0).expect("the store lands");
-    assert_eq!(disabled[CMD].known & RUN_STOP, 0);
-    assert_eq!(disabled[CMD].known | RUN_STOP, words[CMD].known);
-    assert_eq!(disabled[STS].known & HCHALTED, 0);
+    let mut forgotten = words;
+    expire_write(&mut forgotten, real(WINDOW, QHS + 0x18));
+    assert_eq!(forgotten[CMD].known & RUN_STOP, 0);
+    assert_eq!(forgotten[CMD].known | RUN_STOP, words[CMD].known);
+    assert_eq!(forgotten[STS].known & HCHALTED, 0);
 }
 
 #[test]
-fn the_periodic_enable_keeps_the_windows_that_the_start_recorded() {
+fn the_periodic_enable_keeps_the_ranges_that_the_start_recorded() {
     let mut mem = frame_list(LINK_TERMINATE);
     mem.apply_dma_window_change(DmaWindowChange::Map(ASYNC_WINDOW))
         .unwrap();
@@ -191,46 +223,16 @@ fn the_periodic_enable_keeps_the_windows_that_the_start_recorded() {
         test_memory(&mem)
     ));
     let words = enable(words, &mem, KERNEL_ENABLE).expect("the enable lands");
-    assert_eq!(recorded(&words).count(), 2);
-    write(&mut mem, ASYNC_WINDOW.real + 0x18);
-    assert_eq!(interrupts(words, &mem, KERNEL_INTERRUPTS), None);
-}
-
-#[test]
-fn a_change_to_the_windows_of_the_controller_refuses_the_enable_of_a_walked_source() {
-    type Change = fn(&mut GuestMemory);
-    let cases: [(&str, Change); 3] = [
-        ("close", |m| {
-            m.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 })
-                .unwrap()
-        }),
-        ("unmap", |m| {
-            m.apply_dma_window_change(DmaWindowChange::Unmap {
-                bus: 1,
-                device: 1,
-                bus_address: WINDOW.bus_address,
-            })
-            .unwrap()
-        }),
-        ("map of another window", |m| {
-            m.apply_dma_window_change(DmaWindowChange::Map(DmaWindow {
-                bus_address: 0xD000_0000,
-                ..WINDOW
-            }))
-            .unwrap()
-        }),
-    ];
-    assert_eq!(cases.len(), 3);
-    for (what, change) in cases {
-        let (mut mem, words) = enabled();
-        change(&mut mem);
-        assert_eq!(interrupts(words, &mem, 0x01), None, "{what}");
-    }
+    let start_ranges = queue_head_ranges(ASYNC_WINDOW, list);
+    assert!(ranges(&words).ends_with(&start_ranges));
+    let mut after = words;
+    expire_write(&mut after, start_ranges[1].0);
+    assert_eq!(recorded(&after).count(), 0);
 }
 
 #[test]
 fn a_halt_empties_the_walk_record_so_later_writes_keep_the_walked_sources() {
-    let (mut mem, words) = enabled();
+    let (mem, words) = enabled();
     let store = RegisterStore {
         value: (KERNEL_ENABLE | 0x10) & !1,
         own: !START_UNKNOWN,
@@ -246,23 +248,37 @@ fn a_halt_empties_the_walk_record_so_later_writes_keep_the_walked_sources() {
         test_memory(&mem)
     ));
     assert_eq!(recorded(&halted).count(), 0);
-    write(&mut mem, WINDOW.real + 0x3C);
-    let after = interrupts(halted, &mem, 0).expect("the store lands");
+    let mut after = halted;
+    assert!(expire_write(&mut after, real(WINDOW, FRAME_LIST) + 0x3C));
+    assert_eq!(after, halted);
     assert_eq!(after[STS].known & WALKED, WALKED);
 }
 
+/// The record after a walk that read the word at each address of `read`,
+/// or `None` when the record refuses the walk.
+fn record(read: BTreeSet<u64>) -> Option<[RegisterWord; WORDS]> {
+    let mem = GuestMemory::new(0);
+    let read = RefCell::new(read);
+    let memory = ControllerMemory {
+        dma: mem.dma_view(),
+        bus: 1,
+        device: 1,
+        read: &read,
+    };
+    let mut words = running_words();
+    record_walk(&mut words, memory).then_some(words)
+}
+
 #[test]
-fn a_walk_through_more_windows_than_the_record_holds_is_refused() {
-    for (extra, lands) in [(3u32, true), (4, false)] {
-        let mut mem = frame_list(LINK_TERMINATE);
-        // Entry i reaches the first queue head through window i.
-        for i in 1..=extra {
-            mem.apply_dma_window_change(DmaWindowChange::Map(alias(i)))
-                .unwrap();
-            let link = (alias(i).bus_address as u32 + (QHS - WINDOW.bus_address as u32)) | 2;
-            put(&mut mem, WINDOW, FRAME_LIST + i * 4, link);
-        }
-        let words = enable(running_words(), &mem, KERNEL_ENABLE);
-        assert_eq!(words.is_some(), lands, "{extra} more windows");
-    }
+fn the_record_joins_the_words_that_touch_or_overlap() {
+    let words = record(BTreeSet::from([0x100, 0x104, 0x10C])).expect("the record lands");
+    assert_eq!(ranges(&words), [(0x100, 8), (0x10C, 4)]);
+}
+
+#[test]
+fn a_walk_of_more_ranges_than_the_record_holds_is_refused() {
+    let separate = |count: usize| (0..count as u64).map(|i| i * 8).collect::<BTreeSet<_>>();
+    let full = record(separate(RECORD_SLOTS)).expect("the record lands");
+    assert_eq!(recorded(&full).count(), RECORD_SLOTS);
+    assert!(record(separate(RECORD_SLOTS + 1)).is_none());
 }

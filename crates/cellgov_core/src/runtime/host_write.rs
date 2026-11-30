@@ -168,6 +168,7 @@ impl Runtime {
         self.unsettled_host_write.get_or_insert(stop);
         Some(stop)
     }
+
     /// The count of cleared reservations that a host write returned, or
     /// `None` when the write landed nothing.
     ///

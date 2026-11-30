@@ -1374,9 +1374,15 @@ mod register_settle_tests;
 #[path = "tests/apply_commit_settle_tests.rs"]
 mod apply_commit_settle_tests;
 
+#[cfg(test)]
+#[path = "tests/register_written_settle_tests.rs"]
+mod register_written_settle_tests;
+
 #[path = "guest_register.rs"]
 mod register;
-pub use register::{RegisterExpiry, RegisterPassBack, RegisterRule, RegisterStore, RegisterWord};
+pub use register::{
+    RegisterChange, RegisterExpiry, RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
+};
 use register::{RegisterFile, RegisterReader, RegisterWriter};
 
 #[cfg(test)]
