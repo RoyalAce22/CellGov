@@ -134,6 +134,26 @@ pub struct RegisterChange<'a> {
 /// The result must depend only on the arguments.
 pub type RegisterExpiry = fn(words: &mut [RegisterWord], change: &RegisterChange<'_>) -> bool;
 
+/// The state of a device's line that its register words give.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Line {
+    /// The words make the line low.
+    Low,
+    /// The words make the line high.
+    High,
+    /// The known bits of the words do not settle the line.
+    Unknown,
+}
+
+/// The line of a register file, which gives the state of the device's
+/// line from its words.
+///
+/// `words` holds the words of the file, then its record words, as the
+/// rule gets them. The memory reads the line from the words that the
+/// commit installed, so the line cannot disagree with the words that the
+/// check of the commit accepted. The result must depend only on `words`.
+pub type RegisterLine = fn(words: &[RegisterWord]) -> Line;
+
 /// The words of each register file after a change, as the check of the
 /// change computes them. The apply of the change installs them, so the
 /// check and the apply cannot disagree.
@@ -175,6 +195,7 @@ pub(crate) struct RegisterFile {
     initial: Vec<RegisterWord>,
     rule: RegisterRule,
     expiry: Option<RegisterExpiry>,
+    line: Option<RegisterLine>,
 }
 
 impl RegisterFile {
@@ -294,6 +315,64 @@ impl GuestMemory {
         rule: RegisterRule,
         expiry: Option<RegisterExpiry>,
     ) -> Result<(), MemError> {
+        self.declare_register_file(words, record, rule, expiry, None)
+    }
+
+    /// Declare `words` as [`Self::declare_registers_with_record`] does,
+    /// and give the file `line` ([`RegisterLine`]).
+    ///
+    /// [`Self::register_lines`] reports the line with the file's lowest
+    /// word. A file with no line reports nothing.
+    ///
+    /// # Errors
+    ///
+    /// Declares nothing on an error, and returns one of these:
+    /// - [`MemError::RegisterLineWithoutWords`] when `words` is empty, so
+    ///   no lowest word names the line;
+    /// - otherwise, as [`Self::declare_registers`].
+    pub fn declare_registers_with_line(
+        &mut self,
+        words: &[(u64, RegisterWord)],
+        record: usize,
+        rule: RegisterRule,
+        expiry: Option<RegisterExpiry>,
+        line: RegisterLine,
+    ) -> Result<(), MemError> {
+        if words.is_empty() {
+            return Err(MemError::RegisterLineWithoutWords);
+        }
+        self.declare_register_file(words, record, rule, expiry, Some(line))
+    }
+
+    /// The state of the line of each register file that has one, with the
+    /// real address of the file's lowest word, in the order of that
+    /// address.
+    ///
+    /// Each line comes from the words that the last commit installed.
+    pub fn register_lines(&self) -> Vec<(u64, Line)> {
+        let mut lines: Vec<(u64, Line)> = self
+            .register_files
+            .iter()
+            .filter_map(|file| {
+                let line = file.line?;
+                let base = file.reals.iter().copied().min()?;
+                Some((base, line(&file.words)))
+            })
+            .collect();
+        lines.sort_by_key(|&(base, _)| base);
+        lines
+    }
+
+    /// Declare a register file as [`Self::declare_registers_with_line`]
+    /// does, with `line` when it is `Some`.
+    fn declare_register_file(
+        &mut self,
+        words: &[(u64, RegisterWord)],
+        record: usize,
+        rule: RegisterRule,
+        expiry: Option<RegisterExpiry>,
+        line: Option<RegisterLine>,
+    ) -> Result<(), MemError> {
         for (i, &(real, word)) in words.iter().enumerate() {
             let held = real.is_multiple_of(4)
                 && self.unmodelled_spans.iter().any(|&(lo, hi)| {
@@ -326,6 +405,7 @@ impl GuestMemory {
             initial: states.clone(),
             rule,
             expiry,
+            line,
         };
         file.set(states);
         self.register_files.push(file);

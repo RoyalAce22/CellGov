@@ -610,6 +610,10 @@ pub enum MemError {
         /// The real address of the word.
         real: u64,
     },
+    /// A register file with a line and no word, whose line no lowest word
+    /// can name; see [`GuestMemory::declare_registers_with_line`].
+    #[error("a register file with a line declares no register word")]
+    RegisterLineWithoutWords,
     /// A reader or writer declaration at an address that holds no register
     /// word; see [`GuestMemory::declare_register_reader`] and
     /// [`GuestMemory::declare_register_writer`].
@@ -1360,7 +1364,8 @@ mod register_written_settle_tests;
 mod register;
 pub(crate) use register::{ChangeSettlement, RegisterSettlement};
 pub use register::{
-    RegisterChange, RegisterExpiry, RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
+    Line, RegisterChange, RegisterExpiry, RegisterLine, RegisterPassBack, RegisterRule,
+    RegisterStore, RegisterWord,
 };
 use register::{RegisterFile, RegisterReader, RegisterWriter};
 
@@ -1427,3 +1432,11 @@ mod region_view_real_tests;
 #[cfg(test)]
 #[path = "tests/spanning_read_tests.rs"]
 mod spanning_read_tests;
+
+#[cfg(test)]
+#[path = "tests/register_line_tests.rs"]
+mod register_line_tests;
+
+#[cfg(test)]
+#[path = "tests/register_line_refusal_tests.rs"]
+mod register_line_refusal_tests;
