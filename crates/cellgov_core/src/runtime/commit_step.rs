@@ -25,7 +25,8 @@ impl Runtime {
     /// [`Runtime::step`], a refused one included, and a restore close it.
     ///
     /// Epoch advances on every commit boundary including validation
-    /// failures, so a pipeline `Err` still mutates `self.epoch`. Fault
+    /// failures, so a pipeline `Err` still mutates `self.epoch`. A step
+    /// whose batch the pipeline refuses dispatches no system call. Fault
     /// and atomic-batch semantics: see
     /// [`crate::commit::CommitPipeline::process`].
     ///
@@ -205,9 +206,10 @@ impl Runtime {
         if result.yield_reason == YieldReason::Syscall {
             fired = self.fire_events_before_dispatch();
             // The batch or an event before the call can latch a
-            // run-stopping refusal. Nothing lands after it, so the
-            // commit does not dispatch the call.
-            if self.landed_refusal().is_none() {
+            // run-stopping refusal, and the pipeline can refuse the
+            // batch. Every caller stops the run at either, so the commit
+            // does not dispatch the call.
+            if outcome.is_ok() && self.landed_refusal().is_none() {
                 self.dispatch_syscall(result, source);
             }
         }
@@ -921,3 +923,7 @@ mod trivial_commit_switch_tests;
 #[cfg(test)]
 #[path = "tests/stop_lands_nothing_after_tests.rs"]
 mod stop_lands_nothing_after_tests;
+
+#[cfg(test)]
+#[path = "tests/refused_batch_syscall_tests.rs"]
+mod refused_batch_syscall_tests;

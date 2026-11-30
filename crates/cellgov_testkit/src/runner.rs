@@ -39,7 +39,9 @@ pub enum ScenarioOutcome {
     TimeOverflow,
     /// The commit pipeline refused a step's batch. Its effects never
     /// reached guest state, so every later step would run on a state the
-    /// schedule did not produce, and the run stops here.
+    /// schedule did not produce, and the run stops here. The step's system
+    /// call is not dispatched, and the end of the run lands no queued
+    /// transfer.
     CommitRefused(CommitError),
     /// CellGov's hypervisor refused a hypercall, and the caller saw no
     /// answer. The run stops here, and no queued transfer lands.
@@ -216,11 +218,13 @@ fn run_internal(fixture: ScenarioFixture, memory: GuestMemory) -> (ScenarioResul
 
     // DMA completions still in flight at a stall land before the final
     // memory snapshot. A run-stopping refusal is the run's last
-    // guest-visible event, so no transfer lands after one. The runtime's
-    // latched state decides. A commit that the pipeline refuses still
-    // dispatches its system call, and that dispatch can latch a refusal
-    // under a `CommitRefused` outcome.
-    if rt.landed_refusal().is_none() {
+    // guest-visible event, so no transfer lands after one. These are the
+    // run-stopping refusals:
+    // - a refusal that the runtime latched;
+    // - a commit that the pipeline refused, which dispatches no system
+    //   call and latches nothing.
+    let commit_refused = matches!(outcome, ScenarioOutcome::CommitRefused(_));
+    if rt.landed_refusal().is_none() && !commit_refused {
         rt.drain_pending_dma();
     }
 

@@ -233,8 +233,8 @@ fn a_hypercall_refusal_stop_leaves_a_queued_put_unlanded_in_the_final_memory() {
 }
 
 #[test]
-fn a_refused_commit_whose_dispatch_latches_a_hypercall_refusal_leaves_a_queued_put_unlanded() {
-    // Neither copy of lv1call.h lists 5.
+fn a_refused_commit_of_a_call_step_leaves_a_queued_put_unlanded() {
+    // Neither copy of lv1call.h lists 5, so a dispatch would refuse.
     let args = [5u64; 9];
     let result = run_with_late_call_refused(args, 1, true);
     assert_eq!(
