@@ -145,6 +145,16 @@ pub const USBCMD_PARK_BITS: u32 = 0x0000_0B00;
 /// [EHCI p:19 s:2.3.1] Bits 3:2 are Frame List Size. The field is R/W only when the Programmable Frame List Flag of HCCPARAMS is 1.
 pub const USBCMD_FLS_BITS: u32 = 0x0000_000C;
 
+/// The most entries that a periodic frame list holds.
+///
+/// [EHCI p:32 s:3.1] A frame list whose length is not programmable has 1024 entries; a programmable one has 256, 512 or 1024.
+pub const FRAME_LIST_MAX_ENTRIES: u64 = 1024;
+
+/// The size of a periodic frame list entry in bytes.
+///
+/// [EHCI p:32 s:3.1] The frame list is an array of Frame List Link pointers on DWORD boundaries.
+pub const FRAME_LIST_ENTRY_BYTES: u64 = 4;
+
 /// The Asynchronous Schedule Park Mode Enable bit of USBCMD.
 ///
 /// [EHCI p:18 s:2.3.1] Bit 11 is Park Mode Enable, R/W only with the park capability of HCCPARAMS.
@@ -180,6 +190,7 @@ pub const USBSTS_RECLAMATION: u32 = 1 << 13;
 /// The Terminate bit of a horizontal link pointer.
 ///
 /// [EHCI p:47 s:3.6.1] Bit 0 is Terminate. The controller ignores it for a queue head in the asynchronous schedule.
+/// [EHCI p:32 s:3.1] The controller never uses a frame list entry whose T-bit is 1 as a memory pointer.
 pub const LINK_TERMINATE: u32 = 1;
 
 /// The Typ field of a horizontal link pointer, bits 2 to 1.

@@ -17,6 +17,9 @@
 //!   when the schedule that it enables holds no active descriptor. The
 //!   rule reads the schedule in guest memory through the controller's
 //!   DMA windows;
+//! - a store to USBCMD that sets Periodic Schedule Enable while the
+//!   controller runs, when each entry of the largest frame list reaches
+//!   only idle queue heads;
 //! - a store to USBCMD that sets HCRESET while HCHalted is 1: the reset
 //!   ends at the store. It sets USBCMD, USBSTS and USBINTR to their
 //!   initial values. It sets PERIODICLISTBASE, ASYNCLISTADDR and the
@@ -39,13 +42,16 @@
 //! reader that keeps no bit. Each other load of a setup register stops
 //! the run.
 
+use std::collections::BTreeSet;
+
 use cellgov_mem::{
     DmaView, GuestMemory, MemError, RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
 };
 use cellgov_ps3_abi::hw::ehci::{
     EhciSetupBitSet, EhciSetupStore, ASYNCLISTADDR, ASYNCLISTADDR_ZERO_BITS, EHCI_ADDRESS_STORES,
-    EHCI_CONTROLLERS, EHCI_RESET_READERS, EHCI_SETUP_BIT_SETS, EHCI_SETUP_STORES, INSNREG01,
-    INSNREG02, INSNREG03, LINK_ADDRESS_BITS, LINK_TYPE_BITS, LINK_TYPE_QH, PERIODICLISTBASE,
+    EHCI_CONTROLLERS, EHCI_RESET_READERS, EHCI_SETUP_BIT_SETS, EHCI_SETUP_STORES,
+    FRAME_LIST_ENTRY_BYTES, FRAME_LIST_MAX_ENTRIES, INSNREG01, INSNREG02, INSNREG03,
+    LINK_ADDRESS_BITS, LINK_TERMINATE, LINK_TYPE_BITS, LINK_TYPE_QH, PERIODICLISTBASE,
     PERIODICLISTBASE_RESERVED_BITS, QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN, TOKEN_ACTIVE,
     TOKEN_HALTED, USBCMD, USBCMD_ASE, USBCMD_FLS_BITS, USBCMD_HCRESET, USBCMD_ITC_BITS,
     USBCMD_ITC_VALUES, USBCMD_PARK_BITS, USBCMD_PARK_COUNT_BITS, USBCMD_PARK_ENABLE, USBCMD_PSE,
@@ -74,6 +80,10 @@ mod periodic_list_rule_tests;
 #[cfg(test)]
 #[path = "tests/ehci_start_rule_tests.rs"]
 mod start_rule_tests;
+
+#[cfg(test)]
+#[path = "tests/ehci_periodic_enable_rule_tests.rs"]
+mod periodic_enable_rule_tests;
 
 /// The memory of the controller of bus 1 device 1, as `mem` holds it.
 #[cfg(test)]
@@ -444,8 +454,11 @@ fn store_usbintr(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 /// A store may also hold bits that the code stores back unchanged. Those
 /// bits keep their state. Only the store that a reader names as the store
 /// of its loaded word passes a bit back; each 0 of any other store is the
-/// code's own. A store whose own Run/Stop bit is 1 starts the controller
-/// ([`store_start`]). The rule refuses any other store when one of its
+/// code's own. A store whose own Run/Stop bit is 1 goes to one of these:
+/// - [`store_periodic_enable`] when USBCMD holds a known 1 Run/Stop bit;
+/// - [`store_start`] otherwise.
+///
+/// The rule refuses any other store when one of its
 /// own bits outside Run/Stop and HCRESET is one of these in USBCMD:
 /// - unknown;
 /// - of another value.
@@ -463,6 +476,9 @@ fn store_usbcmd(
 ) -> bool {
     let cmd = words[CMD];
     if store.own & store.value & USBCMD_RS != 0 {
+        if cmd.known & cmd.value & USBCMD_RS != 0 {
+            return store_periodic_enable(words, store, memory);
+        }
         return store_start(words, store, memory);
     }
     let unmodelled = store.own & !(USBCMD_RS | USBCMD_HCRESET);
@@ -547,8 +563,7 @@ const WALK_LIMIT: usize = 64;
 /// asynchronous schedule enabled, Asynchronous Schedule Status and
 /// Reclamation become unknown too, and ASYNCLISTADDR keeps only its bits
 /// 4:0 known, because the running controller moves it along the list. The
-/// rule refuses a store that enables the periodic schedule, because the
-/// frame list size is unknown.
+/// rule refuses a start that enables the periodic schedule.
 ///
 /// [EHCI p:21 s:2.3.2] HCHalted is 0 whenever Run/Stop is 1.
 /// [EHCI p:19 s:2.3.1] Frame List Size 11b is reserved.
@@ -629,6 +644,117 @@ fn async_schedule_idle(list: RegisterWord, memory: ControllerMemory<'_>) -> bool
             return false;
         }
         at = link & LINK_ADDRESS_BITS;
+    }
+    true
+}
+
+/// The most distinct queue heads that the walk of the periodic schedule
+/// reads: two for each entry of the largest frame list. The kernel's frame
+/// list holds 256 entries, which reach a tree of 511 queue heads
+/// [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8].
+const PERIODIC_WALK_LIMIT: usize = 2 * FRAME_LIST_MAX_ENTRIES as usize;
+
+/// A store to USBCMD that sets Periodic Schedule Enable while the
+/// controller runs.
+///
+/// The rule accepts the store only when all of these hold:
+/// - USBCMD holds a known 1 Run/Stop bit and a known 0 Periodic Schedule
+///   Enable bit;
+/// - USBSTS holds a known 0 HCHalted bit and a known 0 Periodic Schedule
+///   Status bit;
+/// - the store sets Periodic Schedule Enable as the code's own bit;
+/// - each other own bit of the store is known and keeps its value;
+/// - the frame list reaches only idle queue heads
+///   ([`periodic_schedule_idle`]).
+///
+/// A bit that the store passes back keeps its state, so a bit of
+/// [`START_UNKNOWN`] stays unknown. USBCMD then holds a known 1 Periodic
+/// Schedule Enable bit. USBSTS gets an unknown Periodic Schedule Status
+/// bit.
+///
+/// [EHCI p:66 s:4.6] Software must not change Periodic Schedule Enable unless it equals Periodic Schedule Status.
+/// [EHCI p:21 s:2.3.2] The controller need not enable the periodic schedule at once when software sets Periodic Schedule Enable.
+fn store_periodic_enable(
+    words: &mut [RegisterWord; WORDS],
+    store: RegisterStore,
+    memory: ControllerMemory<'_>,
+) -> bool {
+    let (cmd, status) = (words[CMD], words[STS]);
+    let others = store.own & !USBCMD_PSE;
+    let accepted = cmd.known & cmd.value & USBCMD_RS != 0
+        && known_clear(cmd, USBCMD_PSE)
+        && known_clear(status, USBSTS_HCHALTED)
+        && known_clear(status, USBSTS_PSS)
+        && store.own & store.value & USBCMD_PSE != 0
+        && others & !cmd.known == 0
+        && (store.value ^ cmd.value) & others == 0
+        && periodic_schedule_idle(words[PERIODIC], memory);
+    if !accepted {
+        return false;
+    }
+    words[CMD] = RegisterWord {
+        value: cmd.value | USBCMD_PSE,
+        known: cmd.known | USBCMD_PSE,
+    };
+    words[STS] = RegisterWord {
+        value: status.value & !USBSTS_PSS,
+        known: status.known & !USBSTS_PSS,
+    };
+    true
+}
+
+/// Whether the periodic frame list at `base` reaches only idle queue
+/// heads, so the running controller writes nothing to guest memory.
+///
+/// The walk reads [`FRAME_LIST_MAX_ENTRIES`] entries. Each smaller frame
+/// list is a prefix of them, so the walk holds for every Frame List Size.
+/// It gives `false` when one of these holds:
+/// - a bit of 31:12 of `base` is not known;
+/// - an entry is outside the controller's DMA windows;
+/// - an entry does not keep only idle queue heads ([`periodic_links_idle`]);
+/// - the entries reach more than [`PERIODIC_WALK_LIMIT`] queue heads.
+fn periodic_schedule_idle(base: RegisterWord, memory: ControllerMemory<'_>) -> bool {
+    if !base.known & !PERIODICLISTBASE_RESERVED_BITS != 0 {
+        return false;
+    }
+    let base = u64::from(base.value & !PERIODICLISTBASE_RESERVED_BITS);
+    let mut seen = BTreeSet::new();
+    (0..FRAME_LIST_MAX_ENTRIES).all(|entry| {
+        memory
+            .word(base + entry * FRAME_LIST_ENTRY_BYTES)
+            .is_some_and(|link| periodic_links_idle(link, &mut seen, memory))
+    })
+}
+
+/// Whether the periodic link `link` reaches only idle queue heads.
+///
+/// The walk follows each horizontal link until it meets a Terminate bit or
+/// an address in `seen`. It adds each queue head that it reads to `seen`.
+/// It gives `false` when one of these holds:
+/// - a link references an iTD, an siTD or an FSTN;
+/// - a queue head is not idle, or a word of it is unreadable
+///   ([`idle_queue_head`]);
+/// - `seen` grows past [`PERIODIC_WALK_LIMIT`] queue heads.
+fn periodic_links_idle(
+    mut link: u32,
+    seen: &mut BTreeSet<u32>,
+    memory: ControllerMemory<'_>,
+) -> bool {
+    while link & LINK_TERMINATE == 0 {
+        if link & LINK_TYPE_BITS != LINK_TYPE_QH {
+            return false;
+        }
+        let at = link & LINK_ADDRESS_BITS;
+        if !seen.insert(at) {
+            return true;
+        }
+        if seen.len() > PERIODIC_WALK_LIMIT {
+            return false;
+        }
+        let Some(next) = idle_queue_head(at, memory) else {
+            return false;
+        };
+        link = next;
     }
     true
 }
