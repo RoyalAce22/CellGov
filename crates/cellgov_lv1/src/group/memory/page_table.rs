@@ -807,6 +807,10 @@ mod vas_tests;
 mod spe_tests;
 
 #[cfg(test)]
+#[path = "tests/page_table_destroyed_spe_tests.rs"]
+mod destroyed_spe_tests;
+
+#[cfg(test)]
 #[path = "tests/page_table_allocated_tests.rs"]
 mod allocated_tests;
 

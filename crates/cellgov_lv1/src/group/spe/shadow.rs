@@ -13,7 +13,8 @@
 use cellgov_mem::{PageSize, Region};
 use cellgov_ps3_abi::lv1::page_table::{read_only, STORED_MEMORY_LIMIT};
 use cellgov_ps3_abi::lv1::spe::{
-    LOGICAL_SPE_AREA_SIZE, WRITE_HTAB_SHADOW_PAGE_SIZE_R3, WRITE_HTAB_SHADOW_WRITABLE_R3,
+    LOGICAL_SPE_AREA_SIZE, WRITE_HTAB_DEAD_SPE_REGION_R3, WRITE_HTAB_SHADOW_PAGE_SIZE_R3,
+    WRITE_HTAB_SHADOW_WRITABLE_R3,
 };
 
 use super::construct::{LogicalSpeState, SHADOW_PAGE_SHIFT};
@@ -71,8 +72,9 @@ pub(crate) enum SpeRegionPage {
 /// the logical partition address `address`.
 ///
 /// The answer is `None` when no region of an SPE in `spes`, held or
-/// destroyed, holds the address. A page in a destroyed SPE's region is a
-/// refusal. lv1 finds the region by the page's address alone, and its
+/// destroyed, holds the address. A page in a destroyed SPE's region gets
+/// [`WRITE_HTAB_DEAD_SPE_REGION_R3`] for each size and each read only
+/// flag. lv1 finds the region by the page's address alone, and its
 /// translation checks the page's size; see [`cellgov_ps3_abi::lv1::spe`].
 /// No lv1 image read shows the translation of an SPE's area, so a page
 /// in an area is a refusal.
@@ -89,16 +91,14 @@ pub(crate) fn region_page(
     // +416, which the region constructor [OFW-4.93 lv1 a:0x2FF4EC] gave
     // at the construct [OFW-4.93 lv1 a:0x3159FC-0x315A08], through
     // [OFW-4.93 lv1 a:0x2FF390], and the region at +408 through
-    // [OFW-4.93 lv1 a:0x2FF23C]. No read shows whether lv1's lookup still
-    // finds a torn-down region, or what r3 the translation then gives.
+    // [OFW-4.93 lv1 a:0x2FF23C]. Each teardown kills its region, and
+    // lv1's lookup then gives the dead region's r3.
     if spes
         .destroyed()
         .values()
         .any(|spe| inside(spe.area, LOGICAL_SPE_AREA_SIZE) || inside(spe.shadow, shadow_size))
     {
-        return Some(SpeRegionPage::Refused(
-            "a valid entry whose page lies in a region of a destroyed logical SPE",
-        ));
+        return Some(SpeRegionPage::Lv1(WRITE_HTAB_DEAD_SPE_REGION_R3));
     }
     for spe in spes.spes().values() {
         if inside(spe.area, LOGICAL_SPE_AREA_SIZE) {

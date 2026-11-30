@@ -7,6 +7,7 @@ use cellgov_mem::lanes::{contribution, LaneIndex};
 use cellgov_ps3_abi::hw::ppu_mmu::{PTE_N, PTE_PP};
 use cellgov_ps3_abi::lv1::call::DESTRUCT_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::page_table::PTE_M;
+use cellgov_ps3_abi::lv1::spe::WRITE_HTAB_DEAD_SPE_REGION_R3;
 use cellgov_time::GuestTicks;
 
 /// The area of the 4.93 kernel's boot SPE, from the capture
@@ -89,19 +90,29 @@ fn a_construct_after_a_destroy_gets_the_page_after_the_destroyed_spes_page() {
 }
 
 #[test]
-fn a_page_in_a_destroyed_spes_shadow_page_or_area_is_a_refusal() {
-    let what = "a valid entry whose page lies in a region of a destroyed logical SPE";
+fn a_page_in_a_destroyed_spes_shadow_page_or_area_gets_the_dead_region_r3() {
     let mut spes = LogicalSpeState::default();
     spes.construct(boot());
     spes.construct(second());
     spes.destruct(boot().id);
-    for address in [SHADOW, AREA, AREA + 0x7_F000] {
+    let writable = |address| d1(address) & !PTE_PP | 0b10;
+    let cases = [
+        (SHADOW, 12, d1(SHADOW)),
+        (SHADOW, 12, writable(SHADOW)),
+        (SHADOW, 16, d1(SHADOW)),
+        (AREA, 12, d1(AREA)),
+        (AREA + 0x7_F000, 12, writable(AREA + 0x7_F000)),
+        (AREA, 16, d1(AREA)),
+    ];
+    assert_eq!(cases.len(), 6);
+    for (address, shift, doubleword1) in cases {
         assert_eq!(
-            region_page(&spes, address, 12, d1(address)),
-            Some(SpeRegionPage::Refused(what)),
-            "{address:#x}"
+            region_page(&spes, address, shift, doubleword1),
+            Some(SpeRegionPage::Lv1(WRITE_HTAB_DEAD_SPE_REGION_R3)),
+            "{address:#x} shift {shift}"
         );
     }
+    assert_eq!(WRITE_HTAB_DEAD_SPE_REGION_R3, 0x0000_0000_FFFF_FFFB);
     assert_eq!(
         region_page(&spes, second().shadow, 12, d1(second().shadow)),
         Some(SpeRegionPage::Shadow(second().shadow_real))

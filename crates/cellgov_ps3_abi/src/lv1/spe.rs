@@ -22,8 +22,9 @@
 //!   [`LOGICAL_SPE_TYPE_0_STATE`], and the area from
 //!   [`LOGICAL_SPE_AREA_SIZE`].
 //! - The shadow page in `write_htab_entry` (1):
-//!   [`WRITE_HTAB_SHADOW_PAGE_SIZE_R3`] and
-//!   [`WRITE_HTAB_SHADOW_WRITABLE_R3`].
+//!   [`WRITE_HTAB_SHADOW_PAGE_SIZE_R3`],
+//!   [`WRITE_HTAB_SHADOW_WRITABLE_R3`] and
+//!   [`WRITE_HTAB_DEAD_SPE_REGION_R3`].
 //! - `get_spe_irq_outlet` (78): [`SPE_IRQ_OUTLET_HANDLERS`] and
 //!   [`SPE_IRQ_CLASSES`].
 //! - `set_spe_transition_notifier` (64):
@@ -217,6 +218,47 @@ pub const WRITE_HTAB_SHADOW_PAGE_SIZE_R3: u64 = 0x0000_0008_FFFF_FFFB;
 /// code [OFW-4.93 lv1 a:0x2ED5E0-0x2ED604]. See
 /// [`super::page_table::read_only`] for the flag.
 pub const WRITE_HTAB_SHADOW_WRITABLE_R3: u64 = zero_extended(LV1_ACCESS_VIOLATION);
+
+/// The r3 of `write_htab_entry` for a valid entry whose page lies in the
+/// area or the shadow page of a destroyed type 1 SPE:
+/// `LV1_ACCESS_VIOLATION` (-5), zero-extended.
+///
+/// The teardown of each region calls 0x2D0778
+/// [OFW-4.93 lv1 a:0x2FF310] [OFW-4.93 lv1 a:0x2FF454]. 0x2D0778 kills a
+/// live region with 0x2D066C [OFW-4.93 lv1 a:0x2D07A0-0x2D07D0]
+/// [OFW-4.93 lv1 a:0x2D0824]. 0x2D066C does these steps:
+/// - It sets the dead byte at +164 to 1 [OFW-4.93 lv1 a:0x2D06C4]. A
+///   region whose byte is already 1 is not killed again
+///   [OFW-4.93 lv1 a:0x2D068C-0x2D0694].
+/// - It clears the region that a region map holds at the region's
+///   address, and the map entry stays
+///   [OFW-4.93 lv1 a:0x2D06FC-0x2D0710] [OFW-4.93 lv1 a:0x2CF208-0x2CF234].
+///
+/// The writer's region lookup then returns the code 0x997997D2B58E3C01
+/// on each of its paths:
+/// - A cached entry that holds no region
+///   [OFW-4.93 lv1 a:0x2D25A4-0x2D25AC] [OFW-4.93 lv1 a:0x2D2704-0x2D2718].
+/// - An address whose region map entry holds no region or a dead
+///   region: the map read returns 0 for both
+///   [OFW-4.93 lv1 a:0x2CE614-0x2CE62C] [OFW-4.93 lv1 a:0x2CE6AC-0x2CE6DC]
+///   [OFW-4.93 lv1 a:0x2D262C-0x2D2638] [OFW-4.93 lv1 a:0x2D26E4-0x2D26FC].
+/// - An entry that holds the dead region. The translation of each
+///   region class calls the live check first, and returns the code for
+///   a dead region [OFW-4.93 lv1 a:0x2FF78C-0x2FF7B8]
+///   [OFW-4.93 lv1 a:0x2FF81C] [OFW-4.93 lv1 a:0x2FF15C-0x2FF198].
+///
+/// The live check returns the byte at +164 xor 1
+/// [OFW-4.93 lv1 a:0x2FF384-0x2FF38C] [OFW-4.93 lv1 a:0x2FECD0-0x2FECD8].
+/// It is slot +16 of the method table that holds each translation at
+/// slot +24 [OFW-4.93 lv1 a:0x3628D8-0x3628E7]
+/// [OFW-4.93 lv1 a:0x362928-0x362937], and 0x2D0778 calls the same slot.
+/// The handler gives this r3 for the code
+/// [OFW-4.93 lv1 a:0x2ED55C-0x2ED574] [OFW-4.93 lv1 a:0x2ED5FC-0x2ED604].
+/// The lookup runs before the translation checks the page's size and the
+/// read only flag, so this r3 holds for each flag and for each page size
+/// that passes the writer's large page checks. Those checks run before
+/// the lookup [OFW-4.93 lv1 a:0x2D36EC] [OFW-4.93 lv1 a:0x2D38D8-0x2D3938].
+pub const WRITE_HTAB_DEAD_SPE_REGION_R3: u64 = zero_extended(LV1_ACCESS_VIOLATION);
 
 /// The handler of hypercall 78 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
