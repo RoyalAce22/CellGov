@@ -5,8 +5,10 @@
 //! ([`crate::ledger::admit_lv1`]). A committed capture read each such
 //! page, and the console went on answering.
 //!
-//! A capture of lv1 is a directory `tests/micro/lv1_<name>/`. Each of
-//! its TSV files under `peek/<profile>/` names the pages of these cells:
+//! A capture of lv1 is a directory `tests/micro/lv1_<name>/`. A TSV file
+//! under `peek/<profile>/` can hold `peek.lv2` reads, so
+//! [`LV1_PEEK_SPACES`] gives the memory of each file. Each file that the
+//! record declares `lv1` names the pages of these cells:
 //! - a cell in a column whose header is `address`;
 //! - a cell in a row whose `reads` cell is a number of 1 or more.
 //!
@@ -15,17 +17,25 @@
 //! address space names no page. A file with no `reads` column or no
 //! `address` column names no page.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use cellgov_observation::console_profile::MICRO_DIR;
 use cellgov_ps3_abi::hw::ppu_mmu::PPE_REAL_ADDRESS_BITS;
 
 use crate::ledger::LedgerError;
-use crate::peek::PAGE;
+use crate::peek::{Space, PAGE};
 
 /// The name prefix of a capture directory that reads lv1.
 const LV1_CAPTURE_PREFIX: &str = "lv1_";
+
+/// The record of the memory each lv1 capture TSV read, under the
+/// workspace root.
+pub const LV1_PEEK_SPACES: &str = "tests/micro/lv1_peek_spaces.tsv";
+
+/// The first line of [`LV1_PEEK_SPACES`]. A row holds a capture TSV's
+/// path under [`MICRO_DIR`] with `/` separators, and `lv1` or `lv2`.
+pub const LV1_PEEK_SPACES_HEADER: &str = "file\tspace";
 
 /// The first address of each lv1 page that a committed capture names.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -34,19 +44,44 @@ pub struct CapturedLv1Pages {
 }
 
 impl CapturedLv1Pages {
-    /// Read every lv1 capture TSV under `workspace_root`. A missing
-    /// [`MICRO_DIR`], or a capture with no `peek` directory, names no page.
+    /// Read every lv1 capture TSV under `workspace_root` that
+    /// [`LV1_PEEK_SPACES`] declares `lv1`. A missing [`MICRO_DIR`], or a
+    /// capture with no `peek` directory, names no page.
     ///
     /// # Errors
     ///
-    /// [`LedgerError::Io`] for a directory or a TSV file that exists and
-    /// does not read.
+    /// - [`LedgerError::Io`] for a directory or a file that exists and
+    ///   does not read;
+    /// - [`LedgerError::Malformed`] for a line of [`LV1_PEEK_SPACES`]
+    ///   that does not parse, or a row that names no lv1 capture TSV;
+    /// - [`LedgerError::UndeclaredSpace`] for an lv1 capture TSV that
+    ///   [`LV1_PEEK_SPACES`] gives no row, or whose path is not UTF-8.
     pub fn load(workspace_root: &Path) -> Result<Self, LedgerError> {
+        let spaces = load_spaces(workspace_root)?;
+        let mut found = BTreeSet::new();
         let mut pages = BTreeSet::new();
         for capture in entries(&workspace_root.join(MICRO_DIR))? {
-            if is_lv1_capture(&capture) {
-                read_capture_pages(&capture, &mut pages)?;
+            if !is_lv1_capture(&capture) {
+                continue;
             }
+            for (file, path) in capture_tsvs(&capture)? {
+                let Some(declared) = spaces.get(&file) else {
+                    return Err(LedgerError::UndeclaredSpace { file });
+                };
+                if declared.space == Space::Lv1 {
+                    let text = std::fs::read_to_string(&path)
+                        .map_err(|source| LedgerError::Io { path, source })?;
+                    pages.extend(pages_of_tsv(&text));
+                }
+                found.insert(file);
+            }
+        }
+        if let Some((file, declared)) = spaces.iter().find(|(file, _)| !found.contains(*file)) {
+            return Err(LedgerError::Malformed {
+                file: LV1_PEEK_SPACES,
+                line: declared.line,
+                reason: format!("{file} is not a TSV under an lv1 capture's peek directory"),
+            });
         }
         Ok(Self { pages })
     }
@@ -66,6 +101,55 @@ impl CapturedLv1Pages {
     }
 }
 
+/// One row of [`LV1_PEEK_SPACES`].
+struct Declared {
+    /// The row's line, counted from 1.
+    line: usize,
+    space: Space,
+}
+
+/// The rows of [`LV1_PEEK_SPACES`] by file. A missing file holds none.
+fn load_spaces(workspace_root: &Path) -> Result<BTreeMap<String, Declared>, LedgerError> {
+    let path = workspace_root.join(LV1_PEEK_SPACES);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
+        Err(source) => return Err(LedgerError::Io { path, source }),
+    };
+    let malformed = |line: usize, reason: String| LedgerError::Malformed {
+        file: LV1_PEEK_SPACES,
+        line,
+        reason,
+    };
+    let mut lines = text.lines();
+    let header = lines.next().unwrap_or_default();
+    if header != LV1_PEEK_SPACES_HEADER {
+        return Err(malformed(
+            1,
+            format!("header {header:?} is not {LV1_PEEK_SPACES_HEADER:?}"),
+        ));
+    }
+    let mut spaces = BTreeMap::new();
+    for (index, row) in lines.enumerate() {
+        let line = index + 2;
+        let Some((file, word)) = row
+            .split_once('\t')
+            .filter(|(_, word)| !word.contains('\t'))
+        else {
+            return Err(malformed(line, format!("{row:?} is not two fields")));
+        };
+        let space = Space::from_name(word)
+            .ok_or_else(|| malformed(line, format!("space {word:?} is not lv1 or lv2")))?;
+        if spaces
+            .insert(file.to_owned(), Declared { line, space })
+            .is_some()
+        {
+            return Err(malformed(line, format!("{file} has an earlier row")));
+        }
+    }
+    Ok(spaces)
+}
+
 /// The first address of the page that holds `address`.
 fn page_of(address: u64) -> u64 {
     address & !(PAGE - 1)
@@ -80,9 +164,10 @@ fn is_lv1_capture(path: &Path) -> bool {
     is_lv1 && path.is_dir()
 }
 
-/// Add the pages that the TSV files of one capture's `peek` directory
-/// name, whatever the profile directory.
-fn read_capture_pages(capture: &Path, pages: &mut BTreeSet<u64>) -> Result<(), LedgerError> {
+/// The TSV files of one capture's `peek` directory, whatever the profile
+/// directory. Each comes with its [`LV1_PEEK_SPACES`] path.
+fn capture_tsvs(capture: &Path) -> Result<Vec<(String, PathBuf)>, LedgerError> {
+    let mut files = Vec::new();
     for profile in entries(&capture.join("peek"))? {
         if !profile.is_dir() {
             continue;
@@ -91,12 +176,20 @@ fn read_capture_pages(capture: &Path, pages: &mut BTreeSet<u64>) -> Result<(), L
             if !(file.extension().is_some_and(|ext| ext == "tsv") && file.is_file()) {
                 continue;
             }
-            let text = std::fs::read_to_string(&file)
-                .map_err(|source| LedgerError::Io { path: file, source })?;
-            pages.extend(pages_of_tsv(&text));
+            let names = [capture, profile.as_path(), file.as_path()]
+                .map(|path| path.file_name().unwrap_or_default());
+            let [capture_name, profile_name, file_name] = names.map(|name| name.to_string_lossy());
+            let key = format!("{capture_name}/peek/{profile_name}/{file_name}");
+            // The record is UTF-8 text, so it can give no row to a name
+            // that is not UTF-8. Its lossy key can stand for several such
+            // files, and one row would then give each of them its space.
+            if names.iter().any(|name| name.to_str().is_none()) {
+                return Err(LedgerError::UndeclaredSpace { file: key });
+            }
+            files.push((key, file));
         }
     }
-    Ok(())
+    Ok(files)
 }
 
 /// The paths in `dir`, sorted. A `dir` that does not exist holds none.
@@ -159,3 +252,7 @@ fn pages_of_tsv(text: &str) -> BTreeSet<u64> {
 #[cfg(test)]
 #[path = "tests/captured_lv1_pages_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/captured_lv1_spaces_tests.rs"]
+mod spaces_tests;

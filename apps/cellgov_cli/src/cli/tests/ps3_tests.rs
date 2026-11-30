@@ -448,6 +448,12 @@ fn each_runner_failure_maps_to_its_status() {
             1,
         ),
         (
+            RunnerPs3Error::from(LedgerError::UndeclaredSpace {
+                file: "lv1_walk/peek/profile/walk.tsv".to_string(),
+            }),
+            1,
+        ),
+        (
             RunnerPs3Error::from(LedgerError::Listed {
                 space: runner_ps3::peek::Space::Lv2,
                 first: 0x8000_0000_0f00_0000,
@@ -484,7 +490,7 @@ fn each_runner_failure_maps_to_its_status() {
             51,
         ),
     ];
-    assert_eq!(cases.len(), 39);
+    assert_eq!(cases.len(), 40);
     for (error, code) in &cases {
         assert_eq!(exit_code(error), *code, "{error}");
     }

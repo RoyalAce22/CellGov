@@ -1,4 +1,5 @@
 use super::*;
+use crate::captured::LV1_PEEK_SPACES;
 use crate::ledger::{LedgerError, LV1_RAM_BOUND, LV1_RAM_BOUND_HEADER};
 
 fn lv1_peek(address: &str) -> [&str; 7] {
@@ -23,6 +24,11 @@ fn commit_capture(bench: &Bench) {
         "address\treads\tagree\tdoubleword\n0x0000000000689d40\t2\tyes\t0x0000000000000000\n",
     )
     .expect("capture");
+    std::fs::write(
+        bench.scratch.join(LV1_PEEK_SPACES),
+        "file\tspace\nlv1_walk/peek/profile/walk.tsv\tlv1\n",
+    )
+    .expect("spaces");
 }
 
 #[test]

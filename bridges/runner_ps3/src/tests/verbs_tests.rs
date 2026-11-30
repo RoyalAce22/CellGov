@@ -31,6 +31,9 @@ mod malformed_lv1_bound;
 #[path = "verbs_lv1_captured_page_tests.rs"]
 mod lv1_captured_page;
 
+#[path = "verbs_lv1_undeclared_space_tests.rs"]
+mod lv1_undeclared_space;
+
 const PAGE: &str = include_str!("fixtures/cpursx.html");
 
 const HOST: &str = "192.0.2.2";

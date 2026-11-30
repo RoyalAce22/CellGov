@@ -52,4 +52,6 @@ committed capture that gives it. The runner refuses an lv1 peek whose
 page is not wholly below that end. While the file does not exist, it
 admits an lv1 peek only of a page that a committed lv1 capture
 (`tests/micro/lv1_<name>/peek/`) already read, and refuses every other.
+`tests/micro/lv1_peek_spaces.tsv` gives the space of each capture
+file, and only a file declared `lv1` names a page.
 The capture `lv1_repository_mu` records the end: 0x10000000.

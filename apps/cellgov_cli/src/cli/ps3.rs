@@ -248,7 +248,10 @@ pub(crate) fn exit_code(error: &RunnerPs3Error) -> i32 {
         | RunnerPs3Error::Serialize(_)
         | RunnerPs3Error::Queue(QueueError::Io { .. } | QueueError::GuardBusy { .. })
         | RunnerPs3Error::Ledger(
-            LedgerError::Io { .. } | LedgerError::Malformed { .. } | LedgerError::Disagree { .. },
+            LedgerError::Io { .. }
+            | LedgerError::Malformed { .. }
+            | LedgerError::UndeclaredSpace { .. }
+            | LedgerError::Disagree { .. },
         ) => exit_codes::FAILED,
         RunnerPs3Error::Queue(QueueError::Timeout { .. })
         | RunnerPs3Error::Ledger(

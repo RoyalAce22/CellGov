@@ -42,6 +42,13 @@ fn only_address_cells_of_read_rows_in_lv1_capture_tsvs_name_pages() {
         "tests/micro/lv2_walk/peek/p/walk.tsv",
         "address\treads\n0xd000\t2\n",
     );
+    put(
+        &root,
+        LV1_PEEK_SPACES,
+        "file\tspace\n\
+         lv1_walk/peek/p/no_reads.tsv\tlv1\n\
+         lv1_walk/peek/p/walk.tsv\tlv1\n",
+    );
     let captured = CapturedLv1Pages::load(&root).expect("loads");
     // [CBE-Handbook p:79 s:4.2.1] The PPE implements a 42-bit real address:
     // the last byte below 1 << 42 is named, and 1 << 42 is not.

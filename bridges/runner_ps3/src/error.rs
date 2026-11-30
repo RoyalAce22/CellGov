@@ -228,6 +228,7 @@ impl RunnerPs3Error {
             Self::Ledger(
                 LedgerError::Io { .. }
                 | LedgerError::Malformed { .. }
+                | LedgerError::UndeclaredSpace { .. }
                 | LedgerError::Disagree { .. },
             ) => ExitCode::Usage,
             Self::Queue(QueueError::Timeout { .. })
