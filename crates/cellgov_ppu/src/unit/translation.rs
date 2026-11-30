@@ -63,30 +63,30 @@ const SOURCED_WORD: &str = "sourced word";
 /// The view serves one load and refuses every store.
 const REGISTER_WORD: &str = "register word";
 
-/// The region label of the view of a device-owned byte that answers a
-/// cache-block instruction. The view serves one instruction and refuses
-/// every store.
-const OWNED_BLOCK: &str = "device-owned block";
+/// The region label of the view of a device-owned or unmodelled byte
+/// that answers a cache-block instruction. The view serves one
+/// instruction and refuses every store.
+const CACHE_BLOCK: &str = "cache-block instruction";
 
 /// What an access that no view holds does next, when its translation
 /// reaches no storage.
 pub(super) enum Unbacked<'m> {
     /// The access stops, or its batch ends ahead of it.
     Step(MissStep),
-    /// A sourced word, a register word or a device-owned block answers
+    /// A sourced word, a register word or a cache-block view answers
     /// the access. The instruction runs again with the view of that word.
     Answered(RegionView<'m>),
 }
 
-/// The view of the device-owned byte at `ea` that answers `insn`, or
-/// `None` when `insn` takes a value from the byte.
+/// The view of the device-owned or unmodelled byte at `ea` that answers
+/// `insn`, or `None` when `insn` takes a value from the byte.
 ///
 /// dcbst, dcbf and icbi read and write no byte value, so no instruction
 /// reads the zero byte of the view. `ra` is the real address of `ea`.
 ///
 /// [PPC-Book2 p:18 s:3.2] A cache management instruction is treated as a Load only for translation, program order, protection, R and C recording and access ordering.
 /// [PPC-Book2 p:21 s:3.2.2] dcbst writes modified locations of the block from the data cache to main storage.
-pub(in crate::unit) fn owned_block_view(
+pub(in crate::unit) fn cache_block_view(
     insn: &PpuInstruction,
     (ea, ra): (u64, u64),
     caching_inhibited: bool,
@@ -102,7 +102,7 @@ pub(in crate::unit) fn owned_block_view(
         real: ra,
         bytes: &STAND_IN[..1],
         provisional: None,
-        write_refused_by: Some(OWNED_BLOCK),
+        write_refused_by: Some(CACHE_BLOCK),
         caching_inhibited,
         store_alignment_first: false,
     })
@@ -373,10 +373,12 @@ impl PpuExecutionUnit {
     /// - An access whose real address is a byte that a device owns. The
     ///   views leave owned bytes out ([`GuestMemory::region_views`]).
     ///   - dcbst, dcbf or icbi: the view of that byte
-    ///     ([`owned_block_view`]).
+    ///     ([`cache_block_view`]).
     ///   - any other access: the stop at that byte
     ///     ([`PpuFault::DeviceOwnedStorage`]).
     /// - An access whose real address an unmodelled span of `mem` holds:
+    ///   - dcbst, dcbf or icbi: the view of that byte
+    ///     ([`cache_block_view`]);
     ///   - a load of the instruction at `pc` that a sourced word of `mem`
     ///     answers: the view of that word ([`Self::sourced_view`]);
     ///   - a store to a register word of `mem` after a buffered store: the
@@ -420,11 +422,15 @@ impl PpuExecutionUnit {
             }
         }
         let unmodelled = held.and_then(|t| Some((t, t.real(ea)?)));
-        if let Some((t, ra)) = unmodelled.filter(|&(_, ra)| mem.owned_in(ra, 1).is_some()) {
+        let blocked =
+            unmodelled.filter(|&(_, ra)| mem.owned_in(ra, 1).is_some() || mem.is_unmodelled(ra));
+        if let Some((t, ra)) = blocked {
             let inhibited = t.inhibited || region_inhibited(mem, ra);
-            if let Some(view) = owned_block_view(insn, (ea, ra), inhibited) {
+            if let Some(view) = cache_block_view(insn, (ea, ra), inhibited) {
                 return Unbacked::Answered(view);
             }
+        }
+        if let Some((_, ra)) = unmodelled.filter(|&(_, ra)| mem.owned_in(ra, 1).is_some()) {
             return Unbacked::Step(MissStep::Stop(FaultExit::Verdict(
                 PpuFault::DeviceOwnedStorage { ea, ra },
             )));

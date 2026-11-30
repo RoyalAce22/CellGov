@@ -243,3 +243,6 @@ mod owned_access_tests;
 
 #[path = "owned_table_half_tests.rs"]
 mod owned_table_half_tests;
+
+#[path = "unmodelled_block_tests.rs"]
+mod unmodelled_block_tests;
