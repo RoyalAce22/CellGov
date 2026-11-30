@@ -38,7 +38,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::funcmap::{self, FuncMapError, FunctionName};
 use crate::hypercall_cfg::{Code, CodeSegment};
-use crate::indirect_entry::{indirect_entries, real_mode_entries, FileSegment, LostOrigins};
+use crate::indirect_entry::{
+    indirect_entries, real_mode_entries, seam_windows, FileSegment, LostOrigins,
+};
 use crate::instruction::PpuInstruction;
 use crate::loader::{pt_load_segments, LoadError, LoadSegment};
 use cellgov_ps3_abi::format::elf::{ELF_E_MACHINE_OFFSET, ELF_HEADER_SIZE, EM_PPC64};
@@ -184,6 +186,8 @@ pub fn scan_hypercalls(elf: &[u8]) -> Result<Vec<CallerSite>, CallerScanError> {
         validate_segment_extent,
     )?);
     let files = file_segments(elf, &segments)?;
+    let seams = seam_windows(&files, &memory_sizes(&segments));
+    let files = with_seams(files, &seams);
     let bound = indirect_entries(elf, &files, &code)?;
     let mut sites = crate::hypercall_cfg::scan(&code, &bound, &real_mode_entries(elf, &code));
     sites.sort_by_key(|site| site.address);
@@ -257,6 +261,8 @@ pub fn hypercall_losses(elf: &[u8]) -> Result<HypercallLosses, CallerScanError> 
         validate_segment_extent,
     )?);
     let files = file_segments(elf, &segments)?;
+    let seams = seam_windows(&files, &memory_sizes(&segments));
+    let files = with_seams(files, &seams);
     let bound = indirect_entries(elf, &files, &code)?;
     let dropped = bound
         .lost_origins
@@ -293,6 +299,27 @@ fn file_segments<'elf>(
                 bytes,
             })
         })
+        .collect()
+}
+
+/// The memory size of every segment in `segments`, in program-header
+/// order.
+fn memory_sizes(segments: &[LoadSegment]) -> Vec<u64> {
+    segments.iter().map(|segment| segment.memsz).collect()
+}
+
+/// The file bytes in `files`, then a segment over each window of
+/// `seams`, which [`seam_windows`] gives.
+fn with_seams<'a>(
+    files: Vec<FileSegment<'a>>,
+    seams: &'a [(u64, Vec<u8>)],
+) -> Vec<FileSegment<'a>> {
+    files
+        .into_iter()
+        .chain(seams.iter().map(|(vaddr, bytes)| FileSegment {
+            vaddr: *vaddr,
+            bytes,
+        }))
         .collect()
 }
 
@@ -1241,3 +1268,7 @@ mod hypercall_real_forms_tests;
 #[cfg(test)]
 #[path = "tests/caller_census_hypercall_ctr_srr0_copy_tests.rs"]
 mod hypercall_ctr_srr0_copy_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_seam_tests.rs"]
+mod hypercall_seam_tests;

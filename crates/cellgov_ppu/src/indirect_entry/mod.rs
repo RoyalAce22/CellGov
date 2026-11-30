@@ -232,7 +232,7 @@ mod srr_restore;
 mod toc;
 
 pub(crate) use bound::{
-    indirect_entries, FileSegment, IndirectBound, LostOrigins, JUMP_TABLE_LIMIT,
+    indirect_entries, seam_windows, FileSegment, IndirectBound, LostOrigins, JUMP_TABLE_LIMIT,
 };
 pub(crate) use real_mode::real_mode_entries;
 
@@ -355,3 +355,7 @@ mod segment_fall_through_tests;
 #[cfg(test)]
 #[path = "../tests/indirect_entry_real_mode32_tests.rs"]
 mod real_mode32_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_seam_tests.rs"]
+mod seam_tests;

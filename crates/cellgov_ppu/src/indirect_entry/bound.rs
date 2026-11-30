@@ -131,6 +131,75 @@ impl FileSegment<'_> {
     }
 }
 
+/// The most bytes before or after a seam that one read of the bound can
+/// span: a function descriptor less one byte.
+const SEAM_REACH: u64 = descriptor::SIZE as u64 - 1;
+
+/// The memory bytes around each seam of the segments in `files`, each
+/// with the address of its first byte.
+///
+/// `memory_sizes` holds the memory size of each segment of `files`, in
+/// the same order. The loader fills the bytes past a segment's file
+/// bytes, up to its memory size, with zeros. A seam is one of these
+/// places:
+/// - the end of a segment's file bytes, when its memory size is larger;
+/// - the end of a segment, when another segment starts at the next
+///   address.
+///
+/// A window holds every byte that a read across its seam can take, up
+/// to a byte that no segment holds. Where segments overlap, a byte comes
+/// from the one with the lowest address.
+/// [`FileSegment`]s over the windows give the loads, the names and the
+/// descriptors that the file bytes of one segment do not hold.
+pub(crate) fn seam_windows(files: &[FileSegment<'_>], memory_sizes: &[u64]) -> Vec<(u64, Vec<u8>)> {
+    let mut pieces: Vec<(FileSegment<'_>, u64)> = files
+        .iter()
+        .zip(memory_sizes)
+        .map(|(&file, &size)| (file, size.max(file.bytes.len() as u64)))
+        .collect();
+    pieces.sort_by_key(|(file, _)| file.vaddr);
+    // The byte at `address`, from the first segment in address order whose
+    // memory holds it, or `None` when no segment holds it.
+    let byte_at = |address: u64| {
+        let (file, _) = pieces
+            .iter()
+            .find(|(file, size)| address >= file.vaddr && address - file.vaddr < *size)?;
+        let offset = usize::try_from(address - file.vaddr).ok()?;
+        Some(file.bytes.get(offset).copied().unwrap_or(0))
+    };
+    let starts: BTreeSet<u64> = pieces.iter().map(|(file, _)| file.vaddr).collect();
+    let mut seams = BTreeSet::new();
+    for &(file, size) in &pieces {
+        if size > file.bytes.len() as u64 {
+            seams.extend(file.vaddr.checked_add(file.bytes.len() as u64));
+        }
+        seams.extend(
+            file.vaddr
+                .checked_add(size)
+                .filter(|end| starts.contains(end)),
+        );
+    }
+    seams
+        .into_iter()
+        .map(|seam| {
+            // The window starts at the word boundary at or below
+            // `seam - SEAM_REACH`, or at the first byte after a byte that
+            // no segment holds. A `FileSegment` aligns its reads to the
+            // address, so the start of a window moves no aligned read.
+            let lowest = seam.saturating_sub(SEAM_REACH) & !0b11;
+            let from = (lowest..seam)
+                .rev()
+                .take_while(|&address| byte_at(address).is_some())
+                .last()
+                .unwrap_or(seam);
+            let bytes = (from..seam.saturating_add(SEAM_REACH))
+                .map_while(byte_at)
+                .collect();
+            (from, bytes)
+        })
+        .collect()
+}
+
 /// The mode of the code that reads a relative jump table and branches
 /// through it: the bits of an address that the load and the `bcctr` use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
