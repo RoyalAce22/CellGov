@@ -81,6 +81,7 @@ fn a_port_call_after_the_boot_address_space_gets_its_captured_id() {
     hv.set_firmware("4.93");
     hv.hold_boot_address_space();
     let id = game_os_port_id("4.93", 0, RECORD).expect("thread 0's record port id");
+    assert_eq!(id, first_port_id());
     let HypercallDisposition::Answered(answer) = hv.dispatch(&record_call()) else {
         panic!("refused");
     };
@@ -97,4 +98,16 @@ fn holding_the_boot_address_space_twice_keeps_one_address_space() {
     let spaces = hv.groups().memory().spaces().spaces();
     assert_eq!(spaces.len(), 1);
     assert_eq!(spaces[0].vas_id, BOOT_VAS_ID);
+}
+
+#[test]
+fn the_boot_address_space_is_held_only_below_a_bound_above_its_vas_id() {
+    let held_below = |bound: u64| {
+        let mut hv = Hypervisor::new();
+        hv.hold_boot_objects_below(bound);
+        hv.groups().memory().spaces().spaces().len()
+    };
+    assert_eq!(held_below(BOOT_VAS_ID - 1), 0);
+    assert_eq!(held_below(BOOT_VAS_ID), 0);
+    assert_eq!(held_below(BOOT_VAS_ID + 1), 1);
 }

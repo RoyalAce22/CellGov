@@ -10,13 +10,20 @@ use cellgov_ps3_abi::lv1::uart::GAME_OS_VIRTUAL_UART_IRQ_CALLS;
 /// this id.
 const NETWORK_PORT: u64 = 19;
 
+/// The vas id that the console capture `tests/micro/lv2_vas_boot_record`
+/// reads from the 4.93 kernel's record of its boot address space.
+const BOOT_VAS_ID: u64 = 2;
+
 #[test]
 fn the_boot_objects_below_the_network_port_hold_the_boot_vas_id_and_every_id_from_3_to_18() {
     let boot = boot_objects_below(NETWORK_PORT);
     let held: Vec<u64> = (0..32).filter(|&id| boot.table().holds(id)).collect();
     assert_eq!(
         held,
-        [2].into_iter().chain(3..NETWORK_PORT).collect::<Vec<u64>>()
+        [BOOT_VAS_ID]
+            .into_iter()
+            .chain(3..NETWORK_PORT)
+            .collect::<Vec<u64>>()
     );
     assert_eq!(boot.table().check_captured("4.93", NETWORK_PORT), Ok(()));
 }

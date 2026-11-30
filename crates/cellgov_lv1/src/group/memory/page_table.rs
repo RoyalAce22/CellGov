@@ -14,11 +14,11 @@
 //! memory writes. The PPU writes R and C into the same bytes, so a read
 //! returns them.
 
+use std::borrow::Cow;
+
 use cellgov_effects::{Effect, WritePayload};
-use cellgov_mem::{be::read_u64, ByteRange, GuestAddr, GuestMemory, PageSize, Region};
-use cellgov_ps3_abi::hw::ppu_mmu::{
-    PTEG_BYTES, PTES_PER_PTEG, PTE_BYTES, PTE_RPN, SMALL_PAGE_LOG2,
-};
+use cellgov_mem::{be::read_u64, ByteRange, GuestAddr, GuestMemory, MemError, PageSize, Region};
+use cellgov_ps3_abi::hw::ppu_mmu::{PTES_PER_PTEG, PTE_BYTES, PTE_RPN, SMALL_PAGE_LOG2};
 use cellgov_ps3_abi::lv1::address_space::{htab_size, HTAB_SIZE_EXP_MAX};
 use cellgov_ps3_abi::lv1::call::{MAP_HTAB, READ_HTAB_ENTRIES, WRITE_HTAB_ENTRY};
 use cellgov_ps3_abi::lv1::page_table::{
@@ -224,6 +224,62 @@ fn entry_address(table: u64, index: u64) -> u64 {
     table + index * PTE_BYTES as u64
 }
 
+/// Why a page table call reads no bytes of a table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TableUnread {
+    /// No storage holds a byte of the read.
+    NoStorage,
+    /// A device owns the byte at the real address `addr`. `owner` is the
+    /// real address of the first word of the device's register file.
+    Owned { addr: u64, owner: u64 },
+}
+
+impl TableUnread {
+    /// The refusal of `request`, whose access `what` reads the table.
+    ///
+    /// `no_storage` is the case that the refusal names when no storage
+    /// holds the read.
+    fn refusal(
+        self,
+        request: &HypercallRequest,
+        what: &'static str,
+        no_storage: &'static str,
+    ) -> HypercallDisposition {
+        match self {
+            Self::NoStorage => refuse(request, no_storage),
+            Self::Owned { addr, owner } => {
+                HypercallDisposition::Refused(HypercallRefusal::DeviceOwnedByte {
+                    number: request.number,
+                    unit: request.unit,
+                    pc: request.pc,
+                    what,
+                    addr,
+                    owner,
+                })
+            }
+        }
+    }
+}
+
+/// The `len` bytes of the page table at the real address `table` from
+/// entry `first`.
+///
+/// `table` is `None` when the table has no storage.
+fn read_table(
+    storage: &GuestMemory,
+    table: Option<u64>,
+    first: u64,
+    len: u64,
+) -> Result<Cow<'_, [u8]>, TableUnread> {
+    let range = table
+        .and_then(|table| ByteRange::new(GuestAddr::new(entry_address(table, first)), len))
+        .ok_or(TableUnread::NoStorage)?;
+    storage.read_checked(range).map_err(|error| match error {
+        MemError::OwnedByDevice { addr, real } => TableUnread::Owned { addr, owner: real },
+        _ => TableUnread::NoStorage,
+    })
+}
+
 /// Hypercall 95: four entries of the page table from the index in r4.
 ///
 /// r4 to r7 get doubleword 0 of each entry. r8 gets the low halfword of
@@ -238,7 +294,9 @@ fn entry_address(table: u64, index: u64) -> u64 {
 /// The call is a refusal in these cases:
 /// - [`named_space`] refuses it;
 /// - the index plus 4 overflows, which lv1's check does not catch;
-/// - no storage holds the entries.
+/// - no storage holds the entries;
+/// - a device owns a byte of the entries, so CellGov does not know its
+///   value.
 pub(crate) fn read_entries(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -260,12 +318,15 @@ pub(crate) fn read_entries(
         return lv1_answer(READ_HTAB_INDEX_R3);
     }
     let len = READ_HTAB_ENTRY_COUNT * PTE_BYTES as u64;
-    let bytes = spaces
-        .table_real(space.vas_id)
-        .and_then(|table| ByteRange::new(GuestAddr::new(entry_address(table, index)), len))
-        .and_then(|range| storage.read(range));
-    let Some(bytes) = bytes else {
-        return refuse(request, "a page table read with no storage for the table");
+    let bytes = match read_table(storage, spaces.table_real(space.vas_id), index, len) {
+        Ok(bytes) => bytes,
+        Err(unread) => {
+            return unread.refusal(
+                request,
+                "a page table read",
+                "a page table read with no storage for the table",
+            )
+        }
     };
     let mut outputs = [0u64; READ_HTAB_ENTRY_COUNT as usize + 1];
     let mut doubleword1 = [0u64; READ_HTAB_ENTRY_COUNT as usize];
@@ -341,45 +402,55 @@ fn doubleword_check(doubleword0: u64, doubleword1: u64) -> Option<u64> {
     }
 }
 
-/// Doubleword 0 of each entry of the group from entry `first` of the
-/// page table at the real address `table`, or `None` when no storage
-/// holds the group.
-fn group_doublewords0(storage: &GuestMemory, table: u64, first: u64) -> Option<Vec<(u64, u64)>> {
-    let range = ByteRange::new(
-        GuestAddr::new(entry_address(table, first)),
-        PTEG_BYTES as u64,
-    )?;
-    let bytes = storage.read(range)?;
-    Some(
-        (first..)
-            .zip(bytes.chunks_exact(PTE_BYTES))
-            .map(|(index, entry)| (index, read_u64(entry, 0)))
-            .collect(),
-    )
+/// Doubleword 0 of entry `index` of the page table at the real address
+/// `table`.
+///
+/// `table` is `None` when the table has no storage.
+fn doubleword0_at(
+    storage: &GuestMemory,
+    table: Option<u64>,
+    index: u64,
+) -> Result<u64, TableUnread> {
+    let bytes = read_table(storage, table, index, std::mem::size_of::<u64>() as u64)?;
+    Ok(read_u64(&bytes, 0))
 }
 
 /// Whether a valid `doubleword0` at entry `index` duplicates an entry of `space`'s table.
 ///
 /// `table` is the real address of the table, or `None` when the table
-/// has no storage. The value is `None` when no storage holds the two
-/// groups. See [`duplicates`].
+/// has no storage. See [`duplicates`].
+///
+/// lv1 searches the entry's own group and then the other group. It loads
+/// only doubleword 0 of one entry at a time, skips the written slot, and
+/// stops at the first duplicate [OFW-4.93 lv1 a:0x2D2F48-0x2D2FC4]. So the
+/// search here reads no doubleword 1, no byte of the written slot and no
+/// entry after the first duplicate.
+///
+/// # Errors
+///
+/// Returns why the search reads no bytes of the first entry that it
+/// cannot read.
 fn duplicate(
     storage: &GuestMemory,
     space: &AddressSpace,
     table: Option<u64>,
     index: u64,
     doubleword0: u64,
-) -> Option<bool> {
-    let table = table?;
-    let own = index & !(PTES_PER_PTEG as u64 - 1);
+) -> Result<bool, TableUnread> {
+    let group = PTES_PER_PTEG as u64;
+    let own = index & !(group - 1);
+    for slot in (own..own + group).filter(|&slot| slot != index) {
+        if duplicates(doubleword0_at(storage, table, slot)?, doubleword0, true) {
+            return Ok(true);
+        }
+    }
     let other = other_group(index, space.htab_size_exp);
-    let in_own = group_doublewords0(storage, table, own)?
-        .into_iter()
-        .any(|(slot, existing)| slot != index && duplicates(existing, doubleword0, true));
-    let in_other = group_doublewords0(storage, table, other)?
-        .into_iter()
-        .any(|(_, existing)| duplicates(existing, doubleword0, false));
-    Some(in_own || in_other)
+    for slot in other..other + group {
+        if duplicates(doubleword0_at(storage, table, slot)?, doubleword0, false) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Why a valid entry gets no real page.
@@ -555,7 +626,10 @@ fn real_mode_page(
 /// - [`named_space`] refuses it;
 /// - a valid entry that duplicates no entry in its group maps a page that
 ///   [`real_page`] refuses;
-/// - no storage holds the entry's two groups.
+/// - no storage holds the entry, or a doubleword 0 that the duplicate
+///   search of a valid entry reads;
+/// - a device owns a byte of a doubleword 0 that the duplicate search of
+///   a valid entry reads.
 pub(crate) fn write_entry(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -608,9 +682,15 @@ fn write_entry_with(
         // any translation result, a CellGov refusal included.
         let translated = real_page(firmware, regions, storage, page, doubleword1);
         match duplicate(storage, space, table, index, doubleword0) {
-            Some(true) => return lv1_answer(WRITE_HTAB_DUPLICATE_R3),
-            Some(false) => {}
-            None => return refuse(request, "a page table write with no storage for the table"),
+            Ok(true) => return lv1_answer(WRITE_HTAB_DUPLICATE_R3),
+            Ok(false) => {}
+            Err(unread) => {
+                return unread.refusal(
+                    request,
+                    "a page table write's duplicate search",
+                    "a page table write with no storage for the table",
+                )
+            }
         }
         real = match translated {
             Ok(real) => real,
@@ -746,3 +826,7 @@ mod real_mode_size_tests;
 #[cfg(test)]
 #[path = "tests/page_table_storage_tests.rs"]
 mod storage_tests;
+
+#[cfg(test)]
+#[path = "tests/page_table_owned_tests.rs"]
+mod owned_tests;

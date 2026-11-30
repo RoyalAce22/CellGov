@@ -5,7 +5,9 @@ use std::sync::OnceLock;
 
 use super::tests::{boot_ports, boot_spes, request, table};
 use super::*;
-use crate::group::interrupt::bitmap::{IrqStateBitmapKey, IrqStateBitmapState, StatusShadowWrite};
+use crate::group::interrupt::bitmap::{
+    IrqStateBitmapKey, IrqStateBitmapRegistration, IrqStateBitmapState, StatusShadowWrite,
+};
 use crate::group::interrupt::event_port::EventReceivePortState;
 use crate::group::memory::address_space::AddressSpaceState;
 use crate::group::spe::{LogicalSpeState, SpeChange};
@@ -297,7 +299,8 @@ fn a_construct_for_the_unbound_interrupt_id_is_refused_while_its_old_id_is_relea
 }
 
 #[test]
-fn a_released_id_at_or_below_the_captured_id_gives_released_and_one_above_does_not() {
+fn a_released_id_at_or_below_the_captured_id_gives_released_and_a_held_captured_id_below_it_gives_held(
+) {
     let mut ports = boot_ports();
     for outlet in [28, 29, OUTLET] {
         ports.construct_outlet(EventReceivePort::new(outlet));
@@ -319,7 +322,7 @@ fn a_released_id_at_or_below_the_captured_id_gives_released_and_one_above_does_n
 }
 
 #[test]
-fn a_released_id_adds_a_hash_term_that_its_outlet_did_not() {
+fn a_destroyed_outlet_leaves_a_hash_term_for_its_released_id_that_differs_by_id() {
     let mut released = EventReceivePortState::default();
     released.construct_outlet(EventReceivePort::new(OUTLET));
     released.destruct_outlet(OUTLET);
@@ -352,6 +355,84 @@ fn the_virtual_uarts_outlet_gets_no_entry_and_changes_nothing() {
     assert_eq!(hv.refusal(), None);
     assert_eq!(hv.sync_term(), before);
     assert!(hv.event_receive_ports().outlet(uart).is_some());
+}
+
+#[test]
+fn the_destruct_of_one_of_two_bound_outlets_unbinds_that_outlets_interrupt_id_only() {
+    let mut hv = bound();
+    assert!(
+        matches!(
+            hv.dispatch(&request(47)),
+            HypercallDisposition::Answered(HypercallAnswer { r3: 0, .. })
+        ),
+        "{:?}",
+        hv.refusal()
+    );
+    let mut expected = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
+    expected.push_change(InterruptChange::OutletUnbound(IoIrqBinding {
+        interrupt: 47,
+        outlet: 31,
+    }));
+    expected.push_change(InterruptChange::OutletDestructed(31));
+    assert_eq!(
+        hv.dispatch(&destruct(31)),
+        HypercallDisposition::Answered(expected)
+    );
+    let bindings = hv.groups().interrupt().bindings();
+    assert_eq!(bindings.outlet(47), None);
+    assert_eq!(bindings.outlet(INTERRUPT), Some(OUTLET));
+    assert!(hv.event_receive_ports().outlet(OUTLET).is_some());
+    assert!(!hv.event_receive_ports().is_released(OUTLET));
+    assert!(hv.event_receive_ports().is_released(31));
+}
+
+#[test]
+fn destroying_an_outlet_drops_its_pending_event_and_leaves_only_its_released_id() {
+    let mut ports = EventReceivePortState::default();
+    ports.construct_outlet(EventReceivePort::new(OUTLET));
+    ports.set_pending(OUTLET);
+    ports.destruct_outlet(OUTLET);
+    assert!(!ports.is_pending(OUTLET));
+    let mut released_only = EventReceivePortState::default();
+    released_only.construct_outlet(EventReceivePort::new(OUTLET));
+    released_only.destruct_outlet(OUTLET);
+    assert_eq!(ports.sync_term(), released_only.sync_term());
+}
+
+#[test]
+fn a_connected_outlet_whose_plug_status_doubleword_has_no_storage_is_refused() {
+    let mut ports = EventReceivePortState::default();
+    ports.construct_outlet(EventReceivePort {
+        id: OUTLET,
+        connection: Some(KEY),
+        plug: 70,
+    });
+    let mut bitmaps = IrqStateBitmapState::default();
+    bitmaps.register(IrqStateBitmapRegistration {
+        key: KEY,
+        lpar_address: 0x10_0000,
+    });
+    let mut bindings = IoIrqBindingState::default();
+    bindings.bind(IoIrqBinding {
+        interrupt: INTERRUPT,
+        outlet: OUTLET,
+    });
+    let r = destruct(OUTLET);
+    assert_eq!(
+        destruct_outlet(
+            &r,
+            Some("4.93"),
+            &state(&ports, &bitmaps, &GuestMemory::new(0x1000)),
+            &bindings,
+            None
+        ),
+        HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
+            number: DESTRUCT_IO_IRQ_OUTLET,
+            unit: r.unit,
+            pc: r.pc,
+            what: "an IRQ plug whose status doubleword CellGov holds no storage for",
+        })
+    );
 }
 
 #[test]

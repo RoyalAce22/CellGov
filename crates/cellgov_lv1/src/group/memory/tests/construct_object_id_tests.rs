@@ -4,6 +4,8 @@ use cellgov_time::GuestTicks;
 use super::*;
 use crate::group::interrupt::event_port::EventReceivePort;
 use crate::group::interrupt::InterruptChange;
+use crate::group::spe::{LogicalSpe, SpeChange};
+use crate::group::state::StateChange;
 use crate::state::Hypervisor;
 
 /// The vas id that the console capture `tests/micro/lv2_vas_boot_record`
@@ -29,18 +31,41 @@ fn kernel_call() -> HypercallRequest {
     }
 }
 
-/// A 4.93 hypervisor that holds a port with the id `id`.
-fn holding_port(id: u64) -> Hypervisor {
+/// A 4.93 hypervisor that holds the object that `change` constructs.
+fn holding(change: impl Into<StateChange>) -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
-    let change = InterruptChange::PortConstructed(EventReceivePort::new(id));
     hv.apply_change_unchecked(change.into());
     hv
 }
 
-#[test]
-fn a_construction_while_a_port_holds_the_boot_vas_id_is_refused_and_keeps_no_address_space() {
-    let mut hv = holding_port(BOOT_VAS_ID);
+/// A 4.93 hypervisor that holds a port with the id `id`.
+fn holding_port(id: u64) -> Hypervisor {
+    holding(InterruptChange::PortConstructed(EventReceivePort::new(id)))
+}
+
+/// A 4.93 hypervisor that holds an irq outlet with the id `id`.
+fn holding_outlet(id: u64) -> Hypervisor {
+    holding(InterruptChange::OutletConstructed(EventReceivePort::new(
+        id,
+    )))
+}
+
+/// A 4.93 hypervisor that holds a logical SPE with the spe id `id`.
+fn holding_spe(id: u64) -> Hypervisor {
+    holding(SpeChange::Constructed(LogicalSpe {
+        id,
+        spe_type: 0,
+        vas_id: 0,
+        area: 0,
+        shadow: 0,
+        shadow_real: 0,
+    }))
+}
+
+/// Checks that the kernel's construction at `hv` refuses because an object
+/// holds the boot vas id, and that the hypervisor keeps no address space.
+fn assert_refused_as_held(mut hv: Hypervisor) {
     let r = kernel_call();
     assert_eq!(
         hv.dispatch(&r),
@@ -50,6 +75,21 @@ fn a_construction_while_a_port_holds_the_boot_vas_id_is_refused_and_keeps_no_add
         )
     );
     assert!(hv.groups().memory().spaces().spaces().is_empty());
+}
+
+#[test]
+fn a_construction_while_a_port_holds_the_boot_vas_id_is_refused_and_keeps_no_address_space() {
+    assert_refused_as_held(holding_port(BOOT_VAS_ID));
+}
+
+#[test]
+fn a_construction_while_an_outlet_holds_the_boot_vas_id_is_refused_and_keeps_no_address_space() {
+    assert_refused_as_held(holding_outlet(BOOT_VAS_ID));
+}
+
+#[test]
+fn a_construction_while_an_spe_holds_the_boot_vas_id_is_refused_and_keeps_no_address_space() {
+    assert_refused_as_held(holding_spe(BOOT_VAS_ID));
 }
 
 #[test]
@@ -63,4 +103,17 @@ fn a_construction_while_a_port_holds_another_id_gets_the_boot_vas_id() {
         Some(BOOT_VAS_ID)
     );
     assert!(hv.groups().memory().spaces().space(BOOT_VAS_ID).is_some());
+}
+
+#[test]
+fn the_kernel_boot_space_helper_is_the_address_space_that_the_kernel_call_constructs() {
+    let mut hv = Hypervisor::new();
+    hv.set_firmware("4.93");
+    let HypercallDisposition::Answered(_) = hv.dispatch(&kernel_call()) else {
+        panic!("refused");
+    };
+    assert_eq!(
+        hv.groups().memory().spaces().space(BOOT_VAS_ID),
+        Some(&kernel_boot_space(BOOT_VAS_ID))
+    );
 }

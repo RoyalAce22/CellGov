@@ -59,11 +59,17 @@ fn a_free_port_spe_or_outlet_id_below_the_captured_id_is_a_refusal() {
 }
 
 #[test]
-fn ids_below_3_and_the_unnamed_ids_26_and_27_are_taken_as_held() {
+fn ids_0_and_1_and_the_unnamed_ids_26_and_27_are_taken_as_held_and_id_2_is_the_boot_address_space()
+{
     let ports = boot_ports();
     let spes = boot_spes();
     for id in [0, 1, 2, 26, 27] {
         assert!(ports.port(id).is_none() && ports.outlet(id).is_none() && spes.spe(id).is_none());
+    }
+    let objects = table(&ports, &spes);
+    assert!(objects.holds(2));
+    for id in [0, 1, 26, 27] {
+        assert!(!objects.holds(id), "id {id}");
     }
     let calls = GAME_OS_IO_IRQ_OUTLETS
         .iter()

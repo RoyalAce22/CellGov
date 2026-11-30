@@ -258,6 +258,26 @@ pub enum HypercallRefusal {
         /// The inputs the model does not cover.
         what: &'static str,
     },
+    /// A handler must read a byte that a device owns, so CellGov does not
+    /// know the byte's value. The storage of the byte exists.
+    #[error(
+        "hypercall {number} from {unit:?} at pc 0x{pc:016x}: {what} reaches the byte at real \
+         0x{addr:016x}, which the device of the register file at real 0x{owner:016x} owns"
+    )]
+    DeviceOwnedByte {
+        /// The hypercall number.
+        number: u64,
+        /// The unit that made the call.
+        unit: UnitId,
+        /// The address of its `sc`.
+        pc: u64,
+        /// The access that reaches the byte.
+        what: &'static str,
+        /// The real address of the first owned byte of the access.
+        addr: u64,
+        /// The real address of the first word of the owner's register file.
+        owner: u64,
+    },
     /// A repository read named a node that no source gives values for.
     #[error(
         "repository read from {unit:?} at pc 0x{pc:016x}: no source gives the node \
@@ -358,7 +378,8 @@ impl HypercallRefusal {
         match self {
             Self::Unmodelled { number, .. }
             | Self::ProblemState { number, .. }
-            | Self::UnmodelledInput { number, .. } => Some(*number),
+            | Self::UnmodelledInput { number, .. }
+            | Self::DeviceOwnedByte { number, .. } => Some(*number),
             Self::RepositoryNode { .. } | Self::RepositorySecondValueUnobserved { .. } => {
                 Some(cellgov_ps3_abi::lv1::call::READ_REPOSITORY_NODE)
             }

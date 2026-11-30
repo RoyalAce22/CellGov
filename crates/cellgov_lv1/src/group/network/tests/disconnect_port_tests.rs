@@ -156,6 +156,46 @@ fn a_call_for_a_storage_object_and_its_port_gets_0_and_disconnects_it() {
     assert!(devices.storage_device_open(0).is_some());
 }
 
+/// The device object is the one that r4 names, at +3816 + 8 x id of the
+/// storage bus object [OFW-4.93 lv1 a:0x2366E0-0x2366F8], so a device other
+/// than 0 takes its own open and its own port.
+#[test]
+fn a_storage_device_other_than_0_takes_its_own_open_and_port() {
+    const DEVICE_1_PORT: u64 = 23;
+    let mut held = Held::connected(20);
+    held.devices
+        .apply(DeviceBusChange::StorageDeviceOpened(StorageDeviceOpen {
+            device: 1,
+            r5: 0x8000_0000_0000_0000,
+        }));
+    held.devices
+        .apply(DeviceBusChange::StorageDevicePortConnected(
+            StorageDevicePort {
+                device: 1,
+                port: DEVICE_1_PORT,
+            },
+        ));
+    assert_eq!(
+        held.disconnect(&request(4, 1, DEVICE_1_PORT, 0)),
+        disconnected_by(DeviceBusChange::StorageDevicePortDisconnected(1))
+    );
+    assert_eq!(
+        held.disconnect(&request(4, 1, DEVICE_0_PORT, 0)),
+        answered(DISCONNECT_PORT_NO_PORT_R3)
+    );
+    assert_eq!(
+        held.disconnect(&request(4, 2, DEVICE_1_PORT, 0)),
+        answered(STORAGE_PORT_NOT_OPEN_R3)
+    );
+    let mut devices = held.devices.clone();
+    devices.apply(DeviceBusChange::StorageDevicePortDisconnected(1));
+    assert_eq!(devices.storage_device_port(1), None);
+    assert_eq!(
+        devices.storage_device_port(0).map(|slot| slot.port),
+        Some(DEVICE_0_PORT)
+    );
+}
+
 /// [OFW-4.93 lv1 a:0x245E74-0x245E94] and
 /// [OFW-4.93 lv1 a:0x2559C4-0x2559F0] give -6 for a port other than the
 /// connected one, and for no connected port;

@@ -49,7 +49,7 @@ fn with_boot_spe() -> Hypervisor {
     assert!(
         matches!(
             hv.dispatch_with(&space, &storage()),
-            HypercallDisposition::Answered(_)
+            HypercallDisposition::Answered(HypercallAnswer { r3: 0, .. })
         ),
         "address space: {:?}",
         hv.refusal()

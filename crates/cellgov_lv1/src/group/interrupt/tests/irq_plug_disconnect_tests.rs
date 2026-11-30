@@ -1,6 +1,7 @@
 use super::*;
 use crate::group::interrupt::bitmap::StatusShadowWrite;
 use crate::Hypervisor;
+use crate::IrqStateBitmapRegistration;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{
     CONFIGURE_IRQ_STATE_BITMAP, CONNECT_IRQ_PLUG_EXT, CONSTRUCT_EVENT_RECEIVE_PORT,
@@ -106,7 +107,7 @@ fn the_hypervisor_disconnects_the_port_on_the_plug_keeps_its_plug_and_hashes_it(
 }
 
 #[test]
-fn a_disconnected_plug_takes_a_new_connect_and_a_second_disconnect_finds_it_free() {
+fn a_disconnected_port_reconnects_to_another_plug_and_the_old_plug_is_free() {
     let mut hv = connected();
     assert_eq!(lv1_r3(&disconnect(&mut hv, &[1, 0, 9])), Some(0));
     assert_eq!(
@@ -137,6 +138,10 @@ fn a_free_plug_gets_wrong_state_with_r5_marked_and_changes_nothing() {
     assert_eq!(hv.sync_term(), before);
 }
 
+/// lv1 checks r3, then r4, then r5
+/// [OFW-4.93 lv1 a:0x2E9D0C-0x2E9D14] [OFW-4.93 lv1 a:0x2E9D18-0x2E9D24]
+/// [OFW-4.93 lv1 a:0x2E9D28-0x2E9D2C]; a value above 8 bits fails its
+/// check, as in the connect call.
 #[test]
 fn the_checks_run_in_lv1s_order_and_each_failure_changes_nothing() {
     let mut hv = connected();
@@ -184,9 +189,35 @@ fn an_irq_outlet_on_the_plug_is_disconnected_as_an_outlet() {
         connection: None,
         ..outlet
     };
+    assert_eq!(answer.r3, 0);
     assert_eq!(
         answer.changes,
         vec![InterruptChange::OutletPlugDisconnect(unconnected).into()]
+    );
+}
+
+#[test]
+fn the_hypervisor_keeps_a_disconnected_irq_outlet_an_outlet_with_its_plug() {
+    let mut hv = connected();
+    let outlet = EventReceivePort {
+        id: 40,
+        connection: Some(KEY),
+        plug: 5,
+    };
+    hv.apply_change_unchecked(InterruptChange::OutletConstructed(outlet).into());
+    assert_eq!(lv1_r3(&disconnect(&mut hv, &[1, 0, 5])), Some(0));
+    assert_eq!(
+        hv.event_receive_ports().outlet(40),
+        Some(&EventReceivePort {
+            connection: None,
+            ..outlet
+        })
+    );
+    assert_eq!(hv.event_receive_ports().port(40), None);
+    assert_eq!(hv.event_receive_ports().port_on_plug(KEY, 5), None);
+    assert_eq!(
+        hv.event_receive_ports().port_on_plug(KEY, 9).map(|p| p.id),
+        Some(FIRST_PORT_ID)
     );
 }
 
@@ -222,6 +253,34 @@ fn a_set_plug_bit_is_cleared_in_the_shadow_before_the_port_is_disconnected() {
     assert_eq!(
         disconnect_plug(&r, Some("4.93"), &state(&ports, &bitmaps, &storage())),
         HypercallDisposition::Answered(expected)
+    );
+}
+
+#[test]
+fn a_plug_whose_status_doubleword_has_no_storage_is_refused_and_changes_nothing() {
+    let port = EventReceivePort {
+        id: FIRST_PORT_ID,
+        connection: Some(KEY),
+        plug: 70,
+    };
+    let mut ports = EventReceivePortState::default();
+    ports.construct(port);
+    let mut bitmaps = IrqStateBitmapState::default();
+    bitmaps.register(IrqStateBitmapRegistration {
+        key: KEY,
+        lpar_address: 0x1000,
+    });
+    // Plug 70 is in status doubleword 1, at 0x1008, past the storage.
+    let short = GuestMemory::new(0x1000);
+    let r = call(DISCONNECT_IRQ_PLUG_EXT, &[1, 0, 70]);
+    assert_eq!(
+        disconnect_plug(&r, Some("4.93"), &state(&ports, &bitmaps, &short)),
+        HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
+            number: DISCONNECT_IRQ_PLUG_EXT,
+            unit: r.unit,
+            pc: r.pc,
+            what: "an IRQ plug whose status doubleword CellGov holds no storage for",
+        })
     );
 }
 

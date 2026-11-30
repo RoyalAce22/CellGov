@@ -10,6 +10,7 @@ use super::tests::{after_boot_ports, memory, request};
 use super::*;
 use crate::group::interrupt::event_port::EventReceivePortState;
 use crate::group::interrupt::object_table::support::boot_space_and_ports;
+use crate::group::memory::address_space::AddressSpaceState;
 
 const LOWER_FREE: &str =
     "a logical SPE construct while a lower object id is free, so lv1 would give it that id";
@@ -64,7 +65,7 @@ fn each_boot_port_id_left_free_below_the_spe_id_is_a_lower_free_refusal() {
 }
 
 #[test]
-fn a_construct_on_a_fresh_table_is_a_lower_free_refusal() {
+fn a_construct_with_only_the_boot_address_space_held_is_a_lower_free_refusal() {
     assert_eq!(
         answer(&EventReceivePortState::default()),
         refused(LOWER_FREE)
@@ -121,5 +122,78 @@ fn the_boot_call_is_answered_while_the_id_between_the_spe_and_its_outlets_is_fre
     assert_eq!(
         answer.outputs().map(|outputs| outputs[5]),
         Some(boot_call().id)
+    );
+}
+
+const SPE_RELEASED: &str =
+    "a logical SPE construct at or above a released object id, which lv1 frees at an unknown time";
+
+const OUTLET_RELEASED: &str =
+    "a logical SPE construct whose outlet id is released, which lv1 frees at an unknown time";
+
+#[test]
+fn a_released_id_at_or_below_the_spe_id_is_a_released_refusal() {
+    let spe = boot_call().id;
+    let mut at = boot_ports();
+    at.construct(EventReceivePort::new(spe));
+    at.destruct_port(spe);
+    assert_eq!(answer(&at), refused(SPE_RELEASED), "spe id {spe}");
+    for released in [3, spe - 1] {
+        let mut below = boot_ports();
+        below.destruct_port(released);
+        assert!(below.is_released(released) && below.port(released).is_none());
+        assert_eq!(answer(&below), refused(SPE_RELEASED), "id {released}");
+    }
+}
+
+#[test]
+fn a_released_outlet_id_is_a_released_refusal() {
+    let outlets = boot_call().outlets;
+    assert_eq!(outlets.len(), 3);
+    for id in outlets {
+        let mut ports = boot_ports();
+        ports.construct_outlet(EventReceivePort::new(id));
+        ports.destruct_outlet(id);
+        assert!(ports.is_released(id) && ports.outlet(id).is_none());
+        assert_eq!(answer(&ports), refused(OUTLET_RELEASED), "outlet {id}");
+    }
+}
+
+#[test]
+fn a_released_id_between_the_spe_and_its_outlets_leaves_the_boot_call_answered() {
+    let between = boot_call().id + 1;
+    assert!(between < boot_call().outlets[0]);
+    let mut ports = boot_ports();
+    ports.construct_outlet(EventReceivePort::new(between));
+    ports.destruct_outlet(between);
+    assert!(ports.is_released(between));
+    let HypercallDisposition::Answered(answer) = answer(&ports) else {
+        panic!("refused");
+    };
+    assert_eq!(
+        answer.outputs().map(|outputs| outputs[5]),
+        Some(boot_call().id)
+    );
+}
+
+#[test]
+fn the_boot_call_is_a_lower_free_refusal_while_only_the_boot_address_space_is_missing() {
+    let boot = boot_ports();
+    let spes = LogicalSpeState::default();
+    let spaces = AddressSpaceState::default();
+    let table = ObjectTable {
+        ports: &boot,
+        spes: &spes,
+        spaces: &spaces,
+    };
+    assert_eq!(
+        construct(
+            &request(),
+            Some("4.93"),
+            &memory(Some(5)),
+            table,
+            &HeldRegions::default(),
+        ),
+        refused(LOWER_FREE)
     );
 }
