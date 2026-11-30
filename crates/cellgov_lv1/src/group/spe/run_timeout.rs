@@ -69,6 +69,12 @@ impl RunTimeoutState {
         }
     }
 
+    /// Removes the limit of the SPE with the spe id `spe`, which a
+    /// destruct call destroyed.
+    pub(crate) fn remove_spe(&mut self, spe: u64) {
+        self.timeouts.remove(&spe);
+    }
+
     /// The sync-state terms of the limits.
     ///
     /// Each limit is one object of the lane source

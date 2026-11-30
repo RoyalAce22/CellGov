@@ -25,7 +25,7 @@ use cellgov_ps3_abi::lv1::spe::{
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::shadow::shadow_page_real;
-use super::{SpeChange, LOGICAL_SPE_SOURCE};
+use super::{SpeChange, LOGICAL_SPE_DESTROYED_SOURCE, LOGICAL_SPE_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::event_port::EventReceivePort;
@@ -103,6 +103,7 @@ impl LaneValue for LogicalSpe {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LogicalSpeState {
     spes: BTreeMap<u64, LogicalSpe>,
+    destroyed: BTreeMap<u64, LogicalSpe>,
 }
 
 impl LogicalSpeState {
@@ -131,17 +132,44 @@ impl LogicalSpeState {
         self.spes.insert(spe.id, spe);
     }
 
-    /// The sync-state terms of the SPEs.
+    /// Each SPE that a destruct call destroyed, by its spe id, with the
+    /// regions it held.
+    pub fn destroyed(&self) -> &BTreeMap<u64, LogicalSpe> {
+        &self.destroyed
+    }
+
+    /// The number of shadow pages of CellGov's storage that constructs
+    /// gave: one per SPE, held or destroyed. It only goes up, so no two
+    /// SPEs get the same page.
+    pub(crate) fn pages_given(&self) -> u64 {
+        (self.spes.len() + self.destroyed.len()) as u64
+    }
+
+    /// Removes the SPE with the spe id `id`, and keeps it as destroyed.
+    pub(crate) fn destruct(&mut self, id: u64) {
+        let spe = self.spes.remove(&id);
+        debug_assert!(spe.is_some(), "a destruct of no SPE {id}");
+        if let Some(spe) = spe {
+            self.destroyed.insert(id, spe);
+        }
+    }
+
+    /// The sync-state terms of the SPEs and the destroyed SPEs.
     ///
     /// Each SPE is one object of the lane source `LOGICAL_SPE_SOURCE`,
-    /// keyed by its index in spe id order. A state with no SPE adds no
-    /// term.
+    /// and each destroyed SPE one object of
+    /// `LOGICAL_SPE_DESTROYED_SOURCE`, keyed by its index in spe id order.
+    /// A state with no SPE and no destroyed SPE adds no term.
     pub fn sync_term(&self) -> u128 {
-        (0u64..)
-            .zip(self.spes.values())
-            .fold(0u128, |sum, (index, spe)| {
-                sum.wrapping_add(lanes::value_term(LOGICAL_SPE_SOURCE, index, spe))
-            })
+        let term = |source: u8, spes: &BTreeMap<u64, LogicalSpe>| {
+            (0u64..)
+                .zip(spes.values())
+                .fold(0u128, |sum, (index, spe)| {
+                    sum.wrapping_add(lanes::value_term(source, index, spe))
+                })
+        };
+        term(LOGICAL_SPE_SOURCE, &self.spes)
+            .wrapping_add(term(LOGICAL_SPE_DESTROYED_SOURCE, &self.destroyed))
     }
 }
 
@@ -281,7 +309,7 @@ pub(crate) fn construct(
     if let Some(refusal) = object_id_refusal(table, firmware, call) {
         return refuse(request, refusal);
     }
-    let Some(shadow_real) = shadow_page_real(spes.spes().len() as u64) else {
+    let Some(shadow_real) = shadow_page_real(spes.pages_given()) else {
         return refuse(
             request,
             "a logical SPE construct past CellGov's shadow page storage",
@@ -354,3 +382,7 @@ mod wrap_tests;
 #[cfg(test)]
 #[path = "tests/construct_lower_id_tests.rs"]
 mod lower_id_tests;
+
+#[cfg(test)]
+#[path = "tests/construct_destroyed_tests.rs"]
+mod destroyed_tests;

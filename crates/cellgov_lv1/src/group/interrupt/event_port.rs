@@ -261,6 +261,16 @@ impl EventReceivePortState {
         self.released.insert(id);
     }
 
+    /// Keeps `id` as released: the id of an object of another group, such
+    /// as a logical SPE, that a destruct call destroyed.
+    pub(crate) fn release(&mut self, id: u64) {
+        debug_assert!(
+            !self.ports.contains_key(&id) && !self.outlets.contains_key(&id),
+            "a release of id {id}, which a port or an outlet holds"
+        );
+        self.released.insert(id);
+    }
+
     /// Removes the port with the id `id` and its pending event, and keeps
     /// `id` as released.
     pub(crate) fn destruct_port(&mut self, id: u64) {

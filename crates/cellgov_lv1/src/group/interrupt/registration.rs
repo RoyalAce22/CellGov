@@ -86,6 +86,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(RELEASED_ID_SOURCE),
             stamp: Stamp::Version(42),
         },
+        HashedSurface {
+            name: "the released ids of destroyed logical SPEs",
+            source: Some(RELEASED_ID_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -174,6 +179,7 @@ impl InterruptGroupState {
             InterruptChange::OutletUnbound(binding) => self.bindings.unbind(binding),
             InterruptChange::OutletDestructed(id) => self.ports.destruct_outlet(id),
             InterruptChange::PortDestructed(id) => self.ports.destruct_port(id),
+            InterruptChange::IdReleased(id) => self.ports.release(id),
             InterruptChange::ThreadPaused(paused) => self.paused.pause(paused),
             InterruptChange::EventPending(id) => self.ports.set_pending(id),
             InterruptChange::EventCleared(id) => self.ports.clear_pending(id),
@@ -240,6 +246,9 @@ pub enum InterruptChange {
     /// The call destroyed the event receive port with this id, and
     /// released the id.
     PortDestructed(u64),
+    /// The call destroyed an object of another group, a logical SPE, with
+    /// this id, and released the id.
+    IdReleased(u64),
     /// The call paused this thread.
     ThreadPaused(PausedThread),
     /// The call set the pending byte of the port or irq outlet with this

@@ -22,6 +22,15 @@
 /// [`crate::lv1::spe`].
 pub const CONSTRUCT_LOGICAL_SPE: u64 = 57;
 
+/// `destruct_logical_spe`: one input and no output.
+///
+/// The input is the spe id in r3.
+///
+/// Linux `arch/powerpc/platforms/ps3/spu.c`, `destruct_spu`, makes the
+/// call in this form. The lv1 handler [OFW-4.93 lv1 a:0x2FD878] reads r3
+/// and writes no output; see [`crate::lv1::spe`].
+pub const DESTRUCT_LOGICAL_SPE: u64 = 54;
+
 /// `get_spe_irq_outlet`: two inputs and one output.
 ///
 /// The inputs are the spe id in r3 and the interrupt class in r4. The

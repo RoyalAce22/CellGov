@@ -77,6 +77,12 @@ impl InterruptMaskState {
         }
     }
 
+    /// Removes the mask of each class of the SPE with the spe id `spe`,
+    /// which a destruct call destroyed.
+    pub(crate) fn remove_spe(&mut self, spe: u64) {
+        self.masks.retain(|&(id, _), _| id != spe);
+    }
+
     /// The sync-state terms of the masks.
     ///
     /// Each mask is one object of the lane source

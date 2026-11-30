@@ -31,6 +31,9 @@
 //! - `enable_logical_spe` (207): [`ENABLE_LOGICAL_SPE_HANDLERS`],
 //!   [`LOGICAL_SPE_TYPE_1_STATE`], [`ENABLE_LOGICAL_SPE_STATE`] and
 //!   [`ENABLE_LOGICAL_SPE_NO_ENTRY_R3`].
+//! - `destruct_logical_spe` (54): [`DESTRUCT_LOGICAL_SPE_HANDLERS`],
+//!   [`DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3`] and
+//!   [`DESTRUCT_LOGICAL_SPE_BUSY_BIT`].
 //! - `set_spe_interrupt_mask` (61): [`SPE_INTERRUPT_MASK_HANDLERS`],
 //!   [`SPE_INTERRUPT_CLASS_MASKS`] and
 //!   [`SET_SPE_INTERRUPT_MASK_CLASS_R3`].
@@ -259,6 +262,84 @@ pub const ENABLE_LOGICAL_SPE_STATE: u64 = 0x0001_0000_0000_0000;
 /// [OFW-4.93 lv1 a:0x2FD548-0x2FD554].
 pub const ENABLE_LOGICAL_SPE_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
 
+/// The handler of hypercall 54 in one firmware's lv1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DestructLogicalSpeHandler {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The address of the `destruct_logical_spe` handler.
+    pub handler: u32,
+}
+
+/// Each firmware whose lv1 image shows the handler, ascending.
+///
+/// The address is the entry of hypercall 54 in the live 4.93 hypercall
+/// table ([`super::table::LIVE_TABLE_HANDLERS`]). The handler
+/// [OFW-4.93 lv1 a:0x2FD878] calls the worker [OFW-4.93 lv1 a:0x2FD684],
+/// which does these steps in this order:
+/// 1. It looks up r3 in the partition's object table
+///    [OFW-4.93 lv1 a:0x2FD6A4-0x2FD7A8].
+/// 2. It checks that the object's class doubleword at +48 is the SPE
+///    class in the TOC slot at r2 - 4704
+///    [OFW-4.93 lv1 a:0x2FD7B4-0x2FD7C0], as hypercall 207 does.
+/// 3. It gives the destroy method [OFW-4.93 lv1 a:0x2FB018] to the helper
+///    [OFW-4.93 lv1 a:0x2F999C], which takes the SPE's lock and returns
+///    the method's r3 [OFW-4.93 lv1 a:0x2FD840-0x2FD874]
+///    [OFW-4.93 lv1 a:0x2F9AB0-0x2F9B44]. When the doubleword at +184
+///    holds [`DESTRUCT_LOGICAL_SPE_BUSY_BIT`], the helper returns
+///    [`DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3`] and does not call the method
+///    [OFW-4.93 lv1 a:0x2F9B48-0x2F9B58]
+///    [OFW-4.93 lv1 a:0x2F9C90-0x2F9CA0].
+///
+/// The destroy method returns 0 [OFW-4.93 lv1 a:0x2FB018-0x2FB1C0]. In
+/// it, a type 1 SPE's teardown [OFW-4.93 lv1 a:0x315D7C] clears the
+/// SPE's transition notifier and drops its port reference
+/// [OFW-4.93 lv1 a:0x315DD0-0x315DE4]. The method then releases the
+/// SPE's id [OFW-4.93 lv1 a:0x2FB168-0x2FB178], and destroys the SPE's
+/// three irq outlets with the function of hypercall 121
+/// [OFW-4.93 lv1 a:0x2FB17C-0x2FB194].
+///
+/// No read gives these other steps of the method:
+/// - Before and after the teardown, it calls each entry of the SPE's list
+///   at +88, with the codes 2 and 3 [OFW-4.93 lv1 a:0x2FB03C-0x2FB114].
+/// - It drops the reference at +176 [OFW-4.93 lv1 a:0x2FB150-0x2FB164].
+/// - The type 1 teardown passes the objects at +408 and +416 to two
+///   functions and clears both slots. When the object at +104 is not 0,
+///   it passes that object to two more functions and then calls a third
+///   with 1 [OFW-4.93 lv1 a:0x315E0C-0x315E40]. The two objects are the
+///   regions that the construct built at +408 [OFW-4.93 lv1 a:0x3159EC-0x3159F4]
+///   and +416 [OFW-4.93 lv1 a:0x3159FC-0x315A08]. The teardown of +416
+///   passes the region's doublewords at +176 and +168 to a function that
+///   no read covers [OFW-4.93 lv1 a:0x2FF45C-0x2FF46C].
+///
+/// A failed step returns [`DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3`]. The
+/// handler writes no return slot, and the vector's entry zeroes the slots
+/// [OFW-4.93 lv1 a:0x0C08]. So r4 to r10 return 0.
+pub const DESTRUCT_LOGICAL_SPE_HANDLERS: &[DestructLogicalSpeHandler] =
+    &[DestructLogicalSpeHandler {
+        firmware: "4.93",
+        handler: 0x2FD878,
+    }];
+
+/// The handler of the firmware version `firmware`, or `None` when no lv1
+/// image read shows it.
+pub fn destruct_logical_spe_handler(firmware: &str) -> Option<&'static DestructLogicalSpeHandler> {
+    DESTRUCT_LOGICAL_SPE_HANDLERS
+        .iter()
+        .find(|handler| handler.firmware == firmware)
+}
+
+/// The r3 of `destruct_logical_spe` for a failed step of its handler:
+/// `LV1_NO_ENTRY` (-6), marked with bit 0 for r3
+/// [OFW-4.93 lv1 a:0x2FD7C4-0x2FD7E8].
+pub const DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
+
+/// The bit of the doubleword at +184 of an SPE that makes the helper of
+/// `destruct_logical_spe` return [`DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3`]
+/// [OFW-4.93 lv1 a:0x2F9B48-0x2F9B58]. A type 1 SPE's teardown sets it
+/// [OFW-4.93 lv1 a:0x315DE8-0x315DFC].
+pub const DESTRUCT_LOGICAL_SPE_BUSY_BIT: u64 = 0x0000_0010_0000_0000;
+
 /// The mask bits that `set_spe_transition_notifier` accepts for a type 1
 /// SPE: the type 1 worker sets the doubleword at +160 of the SPE to 7
 /// [OFW-4.93 lv1 a:0x3159C4-0x3159CC].
@@ -408,6 +489,10 @@ mod interrupt_mask_tests;
 #[cfg(test)]
 #[path = "tests/spe_enable_tests.rs"]
 mod enable_tests;
+
+#[cfg(test)]
+#[path = "tests/spe_destruct_tests.rs"]
+mod destruct_tests;
 
 #[cfg(test)]
 #[path = "tests/spe_interrupt_mask_console_tests.rs"]

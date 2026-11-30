@@ -13,9 +13,9 @@ use cellgov_ps3_abi::lv1::spe::{
     enable_logical_spe_handler, ENABLE_LOGICAL_SPE_NO_ENTRY_R3, LOGICAL_SPE_TYPE_1,
 };
 
-use super::construct::LogicalSpeState;
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
+use crate::group::interrupt::irq_plug::PlugState;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -23,8 +23,15 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     number: ENABLE_LOGICAL_SPE,
     name: "enable_logical_spe",
     cost: None,
-    handler: |request, input| enable(request, input.firmware, input.groups.spe().spes()),
+    handler: |request, input| enable(request, input.firmware, &PlugState::of(input)),
 }];
+
+fn no_entry() -> HypercallDisposition {
+    HypercallDisposition::Answered(HypercallAnswer::lv1_status(
+        ENABLE_LOGICAL_SPE_NO_ENTRY_R3,
+        [],
+    ))
+}
 
 fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
@@ -45,15 +52,19 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///
 /// [`ENABLE_LOGICAL_SPE_STATE`]: cellgov_ps3_abi::lv1::spe::ENABLE_LOGICAL_SPE_STATE
 ///
+/// r3 also gets [`ENABLE_LOGICAL_SPE_NO_ENTRY_R3`], with r4 to r10
+/// cleared, when r3 names an event receive port, an irq outlet, an
+/// address space or a released id: each fails the handler's class step.
+///
 /// The partition's object table holds objects that the hypervisor does
 /// not keep. So the call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
-/// - r3 names no SPE that the hypervisor holds;
+/// - r3 names no object that CellGov holds;
 /// - the SPE is not type 1, whose doubleword at +192 no read gives.
 pub(crate) fn enable(
     request: &HypercallRequest,
     firmware: Option<&str>,
-    spes: &LogicalSpeState,
+    state: &PlugState<'_>,
 ) -> HypercallDisposition {
     if firmware.is_none_or(|fw| enable_logical_spe_handler(fw).is_none()) {
         return refuse(
@@ -61,10 +72,18 @@ pub(crate) fn enable(
             "an SPE enable call at a firmware whose lv1 handler is not read",
         );
     }
-    let Some(spe) = spes.spe(request.r(3)) else {
+    let id = request.r(3);
+    let Some(spe) = state.spes.spe(id) else {
+        if state.ports.port(id).is_some()
+            || state.ports.outlet(id).is_some()
+            || state.spaces.space(id).is_some()
+            || state.ports.is_released(id)
+        {
+            return no_entry();
+        }
         return refuse(
             request,
-            "an SPE enable call on an spe id that the hypervisor did not construct",
+            "an SPE enable call whose spe id names no object CellGov holds",
         );
     };
     if spe.spe_type != LOGICAL_SPE_TYPE_1 {
@@ -73,10 +92,7 @@ pub(crate) fn enable(
             "an SPE enable call on an SPE whose type's +192 doubleword no read gives",
         );
     }
-    HypercallDisposition::Answered(HypercallAnswer::lv1_status(
-        ENABLE_LOGICAL_SPE_NO_ENTRY_R3,
-        [],
-    ))
+    no_entry()
 }
 
 #[cfg(test)]

@@ -6,8 +6,9 @@
 //! [`cellgov_ps3_abi::lv1::spe`]. CellGov keeps the pages in guest
 //! storage at [`SHADOW_STORAGE_BASE`], so that the PPU reads them
 //! through the page table. Each SPE gets the next page of the storage,
-//! and no two SPEs get the same page. So each page that an SPE gets
-//! holds 0, as lv1's page does after the construct.
+//! and no two SPEs get the same page, also after a destruct: a destroyed
+//! SPE keeps its page. So each page that an SPE gets holds 0, as lv1's
+//! page does after the construct.
 
 use cellgov_mem::{PageSize, Region};
 use cellgov_ps3_abi::lv1::page_table::{read_only, STORED_MEMORY_LIMIT};
@@ -69,8 +70,9 @@ pub(crate) enum SpeRegionPage {
 /// The answer for a valid entry whose page of 2^`shift` bytes lies at
 /// the logical partition address `address`.
 ///
-/// The answer is `None` when no region of an SPE in `spes` holds the
-/// address. lv1 finds the region by the page's address alone, and its
+/// The answer is `None` when no region of an SPE in `spes`, held or
+/// destroyed, holds the address. A page in a destroyed SPE's region is a
+/// refusal. lv1 finds the region by the page's address alone, and its
 /// translation checks the page's size; see [`cellgov_ps3_abi::lv1::spe`].
 /// No lv1 image read shows the translation of an SPE's area, so a page
 /// in an area is a refusal.
@@ -82,6 +84,22 @@ pub(crate) fn region_page(
 ) -> Option<SpeRegionPage> {
     let inside = |base: u64, size: u64| address >= base && address - base < size;
     let shadow_size = 1u64 << SHADOW_PAGE_SHIFT;
+    // [OFW-4.93 lv1 a:0x315E0C-0x315E24] A destroyed type 1 SPE's
+    // teardown tears down both its regions: the shadow page's region at
+    // +416, which the region constructor [OFW-4.93 lv1 a:0x2FF4EC] gave
+    // at the construct [OFW-4.93 lv1 a:0x3159FC-0x315A08], through
+    // [OFW-4.93 lv1 a:0x2FF390], and the region at +408 through
+    // [OFW-4.93 lv1 a:0x2FF23C]. No read shows whether lv1's lookup still
+    // finds a torn-down region, or what r3 the translation then gives.
+    if spes
+        .destroyed()
+        .values()
+        .any(|spe| inside(spe.area, LOGICAL_SPE_AREA_SIZE) || inside(spe.shadow, shadow_size))
+    {
+        return Some(SpeRegionPage::Refused(
+            "a valid entry whose page lies in a region of a destroyed logical SPE",
+        ));
+    }
     for spe in spes.spes().values() {
         if inside(spe.area, LOGICAL_SPE_AREA_SIZE) {
             return Some(SpeRegionPage::Refused(
