@@ -300,6 +300,12 @@ impl DeviceBusState {
             DeviceBusChange::StorageDevicePortConnected(port) => {
                 self.storage_device_ports.insert(port.device, port);
             }
+            DeviceBusChange::StorageBusPortDisconnected => {
+                self.storage_bus_port = None;
+            }
+            DeviceBusChange::StorageDevicePortDisconnected(device) => {
+                self.storage_device_ports.remove(&device);
+            }
             DeviceBusChange::MmioRegionMapped(mapping) => {
                 self.mmio_mappings.insert(mapping);
             }
@@ -423,6 +429,12 @@ pub enum DeviceBusChange {
     /// The call connected this event receive port to the partition's slot
     /// of a storage device.
     StorageDevicePortConnected(StorageDevicePort),
+    /// The call disconnected the event receive port of the partition's
+    /// slot of the storage bus.
+    StorageBusPortDisconnected,
+    /// The call disconnected the event receive port of the partition's
+    /// slot of the storage device with this id.
+    StorageDevicePortDisconnected(u64),
     /// lv1 made this MMIO mapping for the partition.
     MmioRegionMapped(MmioMapping),
     /// lv1 removed this MMIO mapping of the partition.

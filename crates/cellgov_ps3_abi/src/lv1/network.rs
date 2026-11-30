@@ -376,6 +376,112 @@
 //! [`STORAGE_DEVICE_OPEN_CAPTURE`]: super::device_bus::STORAGE_DEVICE_OPEN_CAPTURE
 //! [`STORAGE_DEVICE_PORT_CAPTURE`]: super::event_port::STORAGE_DEVICE_PORT_CAPTURE
 //!
+//! # `disconnect_interrupt_event_receive_port`
+//!
+//! The handler [OFW-4.93 lv1 a:0x305B8C] keeps r3 to r6
+//! [OFW-4.93 lv1 a:0x305BA0] [OFW-4.93 lv1 a:0x305BBC-0x305BC4] and does
+//! these steps:
+//! 1. It refuses a bus id above [`STATUS_INDICATOR_BUS_MAX`] with
+//!    [`DISCONNECT_PORT_BUS_RANGE_R3`] [OFW-4.93 lv1 a:0x305C24-0x305C28]
+//!    [OFW-4.93 lv1 a:0x305CDC-0x305CEC].
+//! 2. It calls the disconnect function [OFW-4.93 lv1 a:0x236664] with the
+//!    caller's partition and r3 to r6 [OFW-4.93 lv1 a:0x305C2C-0x305C4C].
+//! 3. It returns that function's r3 [OFW-4.93 lv1 a:0x305C50]
+//!    [OFW-4.93 lv1 a:0x305CB8]. It writes no return slot, and the
+//!    vector's entry zeroes the slots [OFW-4.93 lv1 a:0x0C08]. So r4 to
+//!    r10 return 0.
+//!
+//! The disconnect function first runs the access check of the connect
+//! function with the same inputs, and marks its status in the same way
+//! [OFW-4.93 lv1 a:0x2366A4-0x2366AC] [OFW-4.93 lv1 a:0x236888-0x2368A8].
+//! So these calls get the r3 of the connect function:
+//! - bus 0 gets [`INTERRUPT_PORT_NO_BUS_R3`];
+//! - a partition that did not open the network device gets
+//!   [`INTERRUPT_PORT_NOT_OPEN_R3`];
+//! - a device id of bus 4 above 6, other than -1, gets
+//!   [`STORAGE_PORT_NO_DEVICE_R3`];
+//! - a partition that did not open the storage bus or storage device gets
+//!   [`STORAGE_PORT_NOT_OPEN_R3`].
+//!
+//! The function then looks up the device
+//! [OFW-4.93 lv1 a:0x2366B0-0x2366C4]. For bus 1 and bus 4 this is the
+//! lookup of the access check, so it finds the device.
+//!
+//! For device 0 of bus 1, the function does these steps. The first
+//! failure is the answer:
+//! 1. An r6 other than 0 gets [`DISCONNECT_PORT_INTERRUPT_R3`]
+//!    [OFW-4.93 lv1 a:0x236750-0x236754] [OFW-4.93 lv1 a:0x236854-0x236884].
+//! 2. The network device's state word, under the lock at +40 of the
+//!    global object [OFW-4.93 lv1 a:0x236758-0x23679C]. A word other than
+//!    2 gives -6, zero-extended [OFW-4.93 lv1 a:0x2367A0-0x2367AC].
+//!    `open_device` sets the word to 2.
+//! 3. The port disconnect function [OFW-4.93 lv1 a:0x245BD8], with the
+//!    connection object of the connect function and r5
+//!    [OFW-4.93 lv1 a:0x2368D8-0x2368E4]. Its -6 gives
+//!    [`DISCONNECT_PORT_NO_PORT_R3`] [OFW-4.93 lv1 a:0x2368E8-0x236900].
+//!    Its 0 gives 0 [OFW-4.93 lv1 a:0x2368EC].
+//!
+//! The port disconnect function holds the connection's lock at +8
+//! [OFW-4.93 lv1 a:0x245BE0-0x245C34] and does these steps:
+//! 1. It looks up r5 in the calling partition's object table at +88
+//!    [OFW-4.93 lv1 a:0x245C38-0x245D4C]. An id that names no object of
+//!    the port class gets -6 [OFW-4.93 lv1 a:0x245D50-0x245D60].
+//! 2. A port whose byte at +148 is 0 gets -6
+//!    [OFW-4.93 lv1 a:0x245E44-0x245E70].
+//! 3. A port other than the connection's port at +32 with a reference
+//!    gets -6 [OFW-4.93 lv1 a:0x245E74-0x245E94]
+//!    [OFW-4.93 lv1 a:0x245EC4-0x245EC8].
+//! 4. It unlinks the port from the connection, releases the port's list
+//!    node, clears +40, +48 and +72 of the connection, and returns 0
+//!    [OFW-4.93 lv1 a:0x245E98-0x245EA0] [OFW-4.93 lv1 a:0x2457CC-0x24584C].
+//!
+//! For bus 4, the function does these steps. The first failure is the
+//! answer:
+//! 1. An r6 other than 0 gets [`DISCONNECT_PORT_INTERRUPT_R3`]
+//!    [OFW-4.93 lv1 a:0x2366D8-0x2366DC].
+//! 2. It takes the device object D: the storage bus object for device -1,
+//!    or the object at +3816 + 8 x id of the storage bus object for a
+//!    device id up to 6 [OFW-4.93 lv1 a:0x2366E0-0x2366F8]
+//!    [OFW-4.93 lv1 a:0x236734-0x236744].
+//! 3. The storage disconnect [OFW-4.93 lv1 a:0x2556E0], with D and r5
+//!    [OFW-4.93 lv1 a:0x2366FC-0x236700]. Its -6 gives
+//!    [`DISCONNECT_PORT_NO_PORT_R3`] [OFW-4.93 lv1 a:0x236704-0x23670C]
+//!    [OFW-4.93 lv1 a:0x236820-0x236850]. Any other status returns
+//!    zero-extended [OFW-4.93 lv1 a:0x236708].
+//!
+//! The storage disconnect holds the lock at D + 2536
+//! [OFW-4.93 lv1 a:0x255718-0x25573C] and does these steps:
+//! 1. It looks up r5 in the calling partition's object table. An id that
+//!    names no object of the port class gets -6
+//!    [OFW-4.93 lv1 a:0x255740-0x255868].
+//! 2. A port whose byte at +148 is 0 gets -6
+//!    [OFW-4.93 lv1 a:0x25595C-0x255988].
+//! 3. It takes the slot that holds the caller's partition, as the storage
+//!    connect does. A partition with no slot gets -6
+//!    [OFW-4.93 lv1 a:0x255994-0x2559C0] [OFW-4.93 lv1 a:0x255A58-0x255A68].
+//! 4. A port other than the port with a reference at +16 of the slot's
+//!    handle gets -6 [OFW-4.93 lv1 a:0x2559C4-0x2559F0].
+//! 5. It unlinks the port from the handle, releases the port's list node,
+//!    clears +2592 + 64 x slot of D, and returns 0
+//!    [OFW-4.93 lv1 a:0x2559F4-0x255A04] [OFW-4.93 lv1 a:0x255AB8-0x255AC8].
+//!
+//! So for bus 1 and bus 4, a call that passes the checks before the port
+//! gets 0 for the connected port and [`DISCONNECT_PORT_NO_PORT_R3`] for
+//! any other id.
+//!
+//! The 4.93 kernel's interrupt teardown sends the call for an interrupt
+//! object of type 2 [OFW-4.93 lv2_kernel a:0x8000000000096378-0x8000000000096388]
+//! with these inputs
+//! [OFW-4.93 lv2_kernel a:0x80000000000963B4-0x80000000000963C8]:
+//! - r3 and r4: the bus id and the device id at +80 and +88 of the
+//!   object;
+//! - r5: the port id that its second argument points to;
+//! - r6: the interrupt id at +24 of the object.
+//!
+//! The teardown then sends `destruct_event_receive_port` for that port id
+//! whatever r3 the call gets
+//! [OFW-4.93 lv2_kernel a:0x80000000000963CC-0x80000000000963D4].
+//!
 //! # `net_control`
 //!
 //! The handler [OFW-4.93 lv1 a:0x307D2C] keeps r3 to r8
@@ -779,6 +885,48 @@ pub fn storage_device_port_read(firmware: &str, device: u64) -> bool {
         && registration(firmware).is_some_and(|table| table.device(device).is_some())
 }
 
+/// The handler of hypercall 198 in one firmware's lv1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DisconnectPortHandler {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The address of the `disconnect_interrupt_event_receive_port`
+    /// handler.
+    pub handler: u32,
+}
+
+/// Each firmware whose lv1 image shows the handler, ascending.
+///
+/// The address is the entry of hypercall 198 in the live 4.93 hypercall
+/// table ([`super::table::LIVE_TABLE_HANDLERS`]).
+pub const DISCONNECT_PORT_HANDLERS: &[DisconnectPortHandler] = &[DisconnectPortHandler {
+    firmware: "4.93",
+    handler: 0x305B8C,
+}];
+
+/// The handler of the firmware version `firmware`, or `None` when no lv1
+/// image read shows it.
+pub fn disconnect_port_handler(firmware: &str) -> Option<&'static DisconnectPortHandler> {
+    DISCONNECT_PORT_HANDLERS
+        .iter()
+        .find(|handler| handler.firmware == firmware)
+}
+
+/// The r3 of `disconnect_interrupt_event_receive_port` for a bus id above
+/// [`STATUS_INDICATOR_BUS_MAX`]: `LV1_ILLEGAL_PARAMETER_VALUE` (-17), with
+/// r3 marked [OFW-4.93 lv1 a:0x305CDC-0x305CE8].
+pub const DISCONNECT_PORT_BUS_RANGE_R3: u64 = 0x0000_0001_FFFF_FFEF;
+
+/// The r3 of `disconnect_interrupt_event_receive_port` for an r6 other
+/// than 0: `LV1_NO_ENTRY` (-6), with r6 marked
+/// [OFW-4.93 lv1 a:0x236854-0x236880].
+pub const DISCONNECT_PORT_INTERRUPT_R3: u64 = 0x0000_0008_FFFF_FFFA;
+
+/// The r3 of `disconnect_interrupt_event_receive_port` for a port id that
+/// names no connected port: `LV1_NO_ENTRY` (-6), with r5 marked
+/// [OFW-4.93 lv1 a:0x2368F4-0x236900].
+pub const DISCONNECT_PORT_NO_PORT_R3: u64 = 0x0000_0004_FFFF_FFFA;
+
 /// The handler of hypercall 194 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NetControlHandler {
@@ -1168,6 +1316,10 @@ mod interrupt_port_tests;
 #[cfg(test)]
 #[path = "tests/network_storage_device_port_tests.rs"]
 mod storage_device_port_tests;
+
+#[cfg(test)]
+#[path = "tests/network_disconnect_port_tests.rs"]
+mod disconnect_port_tests;
 
 #[cfg(test)]
 #[path = "tests/network_control_tests.rs"]

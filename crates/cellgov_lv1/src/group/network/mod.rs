@@ -5,12 +5,14 @@
 //! - `net_set_interrupt_status_indicator`, whose indicator the state
 //!   holds;
 //! - `connect_interrupt_event_receive_port`, whose port the state holds;
+//! - `disconnect_interrupt_event_receive_port`, which removes that port;
 //! - `net_control`, for the request that gives the MAC address;
 //! - `net_set_interrupt_mask`, whose mask the state holds.
 //!
 //! `connect_interrupt_event_receive_port` also connects a port to the
 //! storage bus object, device -1 of bus 4, and to each device of the
-//! firmware's storage bus table. The device bus state holds those ports.
+//! firmware's storage bus table. The device bus state holds those ports,
+//! and `disconnect_interrupt_event_receive_port` removes them.
 //!
 //! The device bus group's `close_device` of the network device carries
 //! [`NetworkChange::TornDown`], and its `open_device` carries
@@ -21,6 +23,7 @@
 //! device interrupt, sends an event on the port or writes the indicator.
 
 mod control;
+mod disconnect_port;
 mod indicator;
 mod interrupt_mask;
 mod interrupt_port;

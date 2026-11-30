@@ -5,7 +5,7 @@ use cellgov_mem::lanes;
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 use cellgov_ps3_abi::lv1::network::TORN_DOWN_STATE_WORD;
 
-use super::{control, indicator, interrupt_mask, interrupt_port};
+use super::{control, disconnect_port, indicator, interrupt_mask, interrupt_port};
 use crate::group::state::StateChange;
 use crate::group::table::Group;
 
@@ -15,6 +15,7 @@ pub(crate) const GROUP: Group = Group {
     hypercalls: &[
         indicator::HYPERCALLS,
         interrupt_port::HYPERCALLS,
+        disconnect_port::HYPERCALLS,
         control::HYPERCALLS,
         interrupt_mask::HYPERCALLS,
     ],
@@ -115,6 +116,7 @@ impl NetworkState {
         match change {
             NetworkChange::StatusIndicatorSet(address) => self.indicator = Some(address),
             NetworkChange::InterruptPortConnected(id) => self.interrupt_port = Some(id),
+            NetworkChange::InterruptPortDisconnected => self.interrupt_port = None,
             NetworkChange::InterruptMaskSet(mask) => self.interrupt_mask = Some(mask),
             NetworkChange::SetUp => self.torn_down = false,
             NetworkChange::TornDown => {
@@ -160,6 +162,9 @@ pub enum NetworkChange {
     /// The call connected the event receive port with this id to the
     /// network device's interrupt.
     InterruptPortConnected(u64),
+    /// The call disconnected the event receive port of the network
+    /// device's interrupt.
+    InterruptPortDisconnected,
     /// The call set this interrupt mask for the network device.
     InterruptMaskSet(u64),
     /// lv1's open of the network device ran the device's setup. The setup
