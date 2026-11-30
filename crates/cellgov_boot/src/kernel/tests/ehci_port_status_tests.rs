@@ -102,39 +102,35 @@ fn port_owner_follows_the_configure_flag() {
     ];
     assert_eq!(cases.len(), 6);
     for (before, flag, owner) in cases {
-        assert_eq!(port_owner_after(before, flag), owner, "{before:?} {flag}");
+        assert_eq!(
+            port_owner_after(before, flag, RegisterWord::UNKNOWN),
+            owner,
+            "{before:?} {flag}"
+        );
     }
 }
 
 #[test]
-fn a_set_over_a_configure_flag_that_is_not_a_known_0_leaves_each_port_owner_unknown() {
+fn a_set_over_an_unknown_configure_flag_leaves_a_port_owner_of_1_unknown() {
     let held = RegisterWord {
         value: PORTSC_PO | PORTSC_PR,
         known: PORTSC_PO | PORTSC_PR,
     };
-    let befores = [RegisterWord::known(1), RegisterWord::UNKNOWN];
-    assert_eq!(befores.len(), 2);
-    for before in befores {
-        let mut words = [RegisterWord::UNKNOWN; WORDS];
-        words[CFG] = before;
-        words[PORT..REGISTER_COUNT].fill(held);
-        let store = RegisterStore {
-            value: 1,
-            own: u32::MAX,
-        };
-        assert!(
-            store_configflag(&mut words, store, MACHINE.ports),
-            "{before:?}"
-        );
-        assert_eq!(words[CFG], RegisterWord::known(1), "{before:?}");
-        // Port Owner is unknown; the other known bit is kept.
-        let kept = RegisterWord {
-            value: PORTSC_PR,
-            known: PORTSC_PR,
-        };
-        for word in &words[PORT..REGISTER_COUNT] {
-            assert_eq!(*word, kept, "{before:?}");
-        }
+    let mut words = [RegisterWord::UNKNOWN; WORDS];
+    words[PORT..REGISTER_COUNT].fill(held);
+    let store = RegisterStore {
+        value: 1,
+        own: u32::MAX,
+    };
+    assert!(store_configflag(&mut words, store, MACHINE.ports));
+    assert_eq!(words[CFG], RegisterWord::known(1));
+    // Port Owner is unknown; the other known bit is kept.
+    let kept = RegisterWord {
+        value: PORTSC_PR,
+        known: PORTSC_PR,
+    };
+    for word in &words[PORT..REGISTER_COUNT] {
+        assert_eq!(*word, kept);
     }
 }
 

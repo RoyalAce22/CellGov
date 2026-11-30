@@ -45,13 +45,18 @@
 //!   instruction of each such row as a writer of the register;
 //! - a store to a setup register that writes back the word that a row of
 //!   [`EHCI_SETUP_BIT_SETS`] loads, with the row's bits set. This rule
-//!   rests on an assumption that no source supports.
+//!   rests on an assumption that no source supports;
+//! - a store to PORTSC that writes back the word that a row of
+//!   [`EHCI_PORT_POWER_SETS`] loads, with Port Power set, while the ports
+//!   are idle ([`store_port_bits`]). Port Power is then a known 1.
 //!
 //! The run declares the load of each [`EHCI_SETUP_BIT_SETS`] row as a
 //! reader that keeps no bit. Each other load of a setup register stops
 //! the run. The run declares the load of each [`EHCI_PORT_READERS`] row as a
 //! reader of each PORTSC word, so the load gets its word only while each
-//! bit that it keeps is known.
+//! bit that it keeps is known. It declares the load of each
+//! [`EHCI_PORT_POWER_SETS`] row the same way, keeping the row's bits, and
+//! its store as the writer that passes back each other bit.
 //!
 //! Each accepted walk of a schedule records the real addresses of the
 //! words that it read in record words of the file. When a write changes a
@@ -68,17 +73,17 @@ use cellgov_mem::{
     RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
 };
 use cellgov_ps3_abi::hw::ehci::{
-    EhciSetupBitSet, EhciSetupStore, ASYNCLISTADDR, ASYNCLISTADDR_ZERO_BITS, CONFIGFLAG,
-    CONFIGFLAG_CF, CONFIGFLAG_RESET_VALUE, EHCI_ADDRESS_STORES, EHCI_CONTROLLERS, EHCI_PORTS,
-    EHCI_PORT_READERS, EHCI_RESET_READERS, EHCI_SETUP_BIT_SETS, EHCI_SETUP_STORES,
-    FRAME_LIST_ENTRIES, FRAME_LIST_ENTRY_BYTES, FRAME_LIST_MAX_ENTRIES, INSNREG01, INSNREG02,
-    INSNREG03, ITD_ACTIVE, ITD_BYTES, ITD_TRANSACTIONS, LINK_ADDRESS_BITS, LINK_TERMINATE,
-    LINK_TYPE_BITS, LINK_TYPE_ITD, LINK_TYPE_QH, LINK_TYPE_SITD, PERIODICLISTBASE,
-    PERIODICLISTBASE_RESERVED_BITS, PORTSC, PORTSC_LINE_STATUS, PORTSC_PO, PORTSC_PP, PORTSC_PR,
-    PORTSC_RESET_VALUE, QH_BYTES, QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN, SCHEDULE_PAGE_BYTES,
-    SITD_ACTIVE, SITD_C_MASK_BITS, SITD_SCHEDULE_CONTROL, SITD_S_MASK_BITS, SITD_TRANSFER_STATE,
-    TOKEN_ACTIVE, TOKEN_HALTED, USBCMD, USBCMD_ASE, USBCMD_FLS_BITS, USBCMD_HCRESET,
-    USBCMD_ITC_BITS, USBCMD_ITC_VALUES, USBCMD_PARK_BITS, USBCMD_PARK_COUNT_BITS,
+    EhciPortBitSet, EhciSetupBitSet, EhciSetupStore, ASYNCLISTADDR, ASYNCLISTADDR_ZERO_BITS,
+    CONFIGFLAG, CONFIGFLAG_CF, CONFIGFLAG_RESET_VALUE, EHCI_ADDRESS_STORES, EHCI_CONTROLLERS,
+    EHCI_PORTS, EHCI_PORT_POWER_SETS, EHCI_PORT_READERS, EHCI_RESET_READERS, EHCI_SETUP_BIT_SETS,
+    EHCI_SETUP_STORES, FRAME_LIST_ENTRIES, FRAME_LIST_ENTRY_BYTES, FRAME_LIST_MAX_ENTRIES,
+    INSNREG01, INSNREG02, INSNREG03, ITD_ACTIVE, ITD_BYTES, ITD_TRANSACTIONS, LINK_ADDRESS_BITS,
+    LINK_TERMINATE, LINK_TYPE_BITS, LINK_TYPE_ITD, LINK_TYPE_QH, LINK_TYPE_SITD, PERIODICLISTBASE,
+    PERIODICLISTBASE_RESERVED_BITS, PORTSC, PORTSC_CHANGE_BITS, PORTSC_LINE_STATUS, PORTSC_PO,
+    PORTSC_PP, PORTSC_PR, PORTSC_RESET_VALUE, QH_BYTES, QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN,
+    SCHEDULE_PAGE_BYTES, SITD_ACTIVE, SITD_C_MASK_BITS, SITD_SCHEDULE_CONTROL, SITD_S_MASK_BITS,
+    SITD_TRANSFER_STATE, TOKEN_ACTIVE, TOKEN_HALTED, USBCMD, USBCMD_ASE, USBCMD_FLS_BITS,
+    USBCMD_HCRESET, USBCMD_ITC_BITS, USBCMD_ITC_VALUES, USBCMD_PARK_BITS, USBCMD_PARK_COUNT_BITS,
     USBCMD_PARK_ENABLE, USBCMD_PSE, USBCMD_RESET_VALUE, USBCMD_RS, USBINTR, USBINTR_RESERVED_BITS,
     USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS, USBSTS_FLR, USBSTS_HCHALTED, USBSTS_HSE, USBSTS_PSS,
     USBSTS_RECLAMATION, USBSTS_RESET_VALUE, USBSTS_USBERRINT, USBSTS_USBINT,
@@ -145,6 +150,14 @@ mod port_config_tests;
 #[cfg(test)]
 #[path = "tests/ehci_port_status_tests.rs"]
 mod port_status_tests;
+
+#[cfg(test)]
+#[path = "tests/ehci_port_power_tests.rs"]
+mod port_power_tests;
+
+#[cfg(test)]
+#[path = "tests/ehci_port_owner_tests.rs"]
+mod port_owner_tests;
 
 /// The memory of the controller of bus 1 device 1, as `mem` holds it.
 /// Each call leaks one empty set of read windows.
@@ -349,6 +362,20 @@ pub(super) fn declare_ehci(
                 )?;
             }
         }
+        let power_sets = EHCI_PORT_POWER_SETS
+            .iter()
+            .filter(|s| s.firmware == firmware);
+        for set in power_sets {
+            for port in 0..EHCI_PORTS {
+                let real = base + port_offset(port);
+                let pass_back = RegisterPassBack {
+                    store: set.store,
+                    bits: !set.bits,
+                };
+                mem.declare_register_reader(real, set.reader, set.bits, Some(pass_back))?;
+                mem.declare_register_writer(real, set.store)?;
+            }
+        }
         let stores = EHCI_SETUP_STORES.iter().filter(|s| s.firmware == firmware);
         for store in stores {
             mem.declare_register_writer(base + store.register, store.store)?;
@@ -461,8 +488,61 @@ fn apply_store(
         ASYNC => store_async_list(words, store),
         PERIODIC => store_periodic_list(words, store),
         CFG => store_configflag(words, store, MACHINE.ports),
+        port if (PORT..REGISTER_COUNT).contains(&port) => store_port_bits(
+            firmware,
+            EHCI_PORT_POWER_SETS,
+            words,
+            port,
+            store,
+            MACHINE.ports,
+        ),
         _ => false,
     }
+}
+
+/// A store to PORTSC that writes back the word that a `sets` row at
+/// `firmware` loads, with the row's bits set.
+///
+/// The rule accepts the store only when all of these hold:
+/// - `ports` is idle;
+/// - the code sets each bit of the row itself;
+/// - each other bit that the code sets itself is known and equal to the
+///   bit in the word;
+/// - the code writes no 1 to a change bit, which the store would clear.
+///
+/// The word then holds the row's bits as known 1s. Each bit that the
+/// store passes back keeps its state, so an unknown bit stays unknown.
+/// With idle ports, power to a port connects no device, so no status or
+/// change bit moves.
+///
+/// [EHCI p:27 s:2.3.9] Port Power is a read-only 1 when PPC = 0, and the port's power switch when PPC = 1. A store of 1 leaves it 1 under either PPC.
+/// [EHCI p:29 s:2.3.9] Port Enable/Disable Change and Over-current Change are R/WC: a write of 1 clears them.
+/// [EHCI p:29 s:2.3.9] Connect Status Change is R/WC: a write of 1 clears it.
+/// [EHCI p:30 s:2.3.9] Current Connect Status is 1 only when a device is present on the port.
+fn store_port_bits(
+    firmware: &str,
+    sets: &[EhciPortBitSet],
+    words: &mut [RegisterWord; WORDS],
+    index: usize,
+    store: RegisterStore,
+    ports: PortState,
+) -> bool {
+    let Some(set) = sets.iter().find(|s| s.firmware == firmware) else {
+        return false;
+    };
+    let word = words[index];
+    let others = store.own & !set.bits;
+    let sets_bits = store.own & store.value & set.bits == set.bits;
+    let clears_change = store.own & store.value & PORTSC_CHANGE_BITS != 0;
+    let changes_other = others & !word.known != 0 || (store.value ^ word.value) & others != 0;
+    if !ports.is_idle() || !sets_bits || clears_change || changes_other {
+        return false;
+    }
+    words[index] = RegisterWord {
+        value: word.value | set.bits,
+        known: word.known | set.bits,
+    };
+    true
 }
 
 /// Returns true when `bit` of `word` is known and 0.
@@ -796,8 +876,8 @@ fn store_configflag(
     }
     let before = words[CFG];
     words[CFG] = RegisterWord::known(store.value);
-    let owner = port_owner_after(before, store.value);
     for port in &mut words[PORT..REGISTER_COUNT] {
+        let owner = port_owner_after(before, store.value, *port);
         *port = RegisterWord {
             value: (port.value & !PORTSC_PO) | (owner.value & PORTSC_PO),
             known: (port.known & !PORTSC_PO) | (owner.known & PORTSC_PO),
@@ -806,21 +886,32 @@ fn store_configflag(
     true
 }
 
-/// The Port Owner bit of each port after a store of `flag` to CONFIGFLAG,
-/// which held `before`, in bit [`PORTSC_PO`] of the result:
+/// The Port Owner bit of a port that held `port` after a store of `flag`
+/// to CONFIGFLAG, which held `before`, in bit [`PORTSC_PO`] of the result:
 /// - a known 1 when `flag` is 0;
 /// - a known 0 when `flag` is 1 and `before` held a known 0 Configure
 ///   Flag;
-/// - unknown when `flag` is 1 and the Configure Flag was not a known 0.
-///   A port then keeps the owner that it had, and that owner can be
-///   either controller.
+/// - the Port Owner of `port` when `flag` is 1 and `before` held a known
+///   1 Configure Flag. The store does not change the flag;
+/// - a known 0 when `flag` is 1, the Configure Flag was unknown and the
+///   Port Owner of `port` is a known 0. Both values of the flag give 0;
+/// - unknown in the other cases.
 ///
 /// [EHCI p:27 s:2.3.9] Port Owner goes to 0 when the Configure Flag changes from 0 to 1, and it is 1 whenever the Configure Flag is 0.
-fn port_owner_after(before: RegisterWord, flag: u32) -> RegisterWord {
-    let was_clear = before.known & CONFIGFLAG_CF != 0 && before.value & CONFIGFLAG_CF == 0;
+fn port_owner_after(before: RegisterWord, flag: u32, port: RegisterWord) -> RegisterWord {
+    let flag_known = before.known & CONFIGFLAG_CF != 0;
+    let was_set = before.value & CONFIGFLAG_CF != 0;
+    let owner_clear = port.known & PORTSC_PO != 0 && port.value & PORTSC_PO == 0;
     if flag & CONFIGFLAG_CF == 0 {
         RegisterWord::known(PORTSC_PO)
-    } else if was_clear {
+    } else if flag_known && !was_set {
+        RegisterWord::known(0)
+    } else if flag_known {
+        RegisterWord {
+            value: port.value & PORTSC_PO,
+            known: port.known & PORTSC_PO,
+        }
+    } else if owner_clear {
         RegisterWord::known(0)
     } else {
         RegisterWord::UNKNOWN

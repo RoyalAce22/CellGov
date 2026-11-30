@@ -449,6 +449,55 @@ pub const EHCI_PORT_READERS: &[EhciPortRead] = &[EhciPortRead {
     kept: PORTSC_CCS | PORTSC_PED | PORTSC_OCA | PORTSC_SUSPEND | PORTSC_PR | PORTSC_PP,
 }];
 
+/// The Connect Status Change bit of PORTSC.
+///
+/// [EHCI p:29 s:2.3.9] Bit 1 is Connect Status Change, R/WC: software clears it by writing a 1.
+pub const PORTSC_CSC: u32 = 1 << 1;
+
+/// The Port Enable/Disable Change bit of PORTSC.
+///
+/// [EHCI p:29 s:2.3.9] Bit 3 is Port Enable/Disable Change, R/WC: software clears it by writing a 1.
+pub const PORTSC_PEC: u32 = 1 << 3;
+
+/// The Over-current Change bit of PORTSC.
+///
+/// [EHCI p:29 s:2.3.9] Bit 5 is Over-current Change, R/WC: software clears it by writing a 1.
+pub const PORTSC_OCC: u32 = 1 << 5;
+
+/// The change bits of PORTSC. A store of 1 to one of them clears it.
+pub const PORTSC_CHANGE_BITS: u32 = PORTSC_CSC | PORTSC_PEC | PORTSC_OCC;
+
+/// A load of PORTSC of any port and the store that writes the loaded word
+/// back with some bits set, by two kernel instructions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EhciPortBitSet {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The effective address of the instruction that makes the load.
+    pub reader: u64,
+    /// The effective address of the store instruction.
+    pub store: u64,
+    /// The bits that the code tests in the loaded word and sets before
+    /// the store. The store writes each other bit back unchanged.
+    pub bits: u32,
+}
+
+/// The loads of PORTSC that the kernel writes back with Port Power set, at
+/// each port of each controller of [`EHCI_CONTROLLERS`].
+///
+/// The function at [OFW-4.93 lv2_kernel a:0x8000000000243BE8] gets the
+/// port number in r4. It loads PORTSC of that port once. When Port Power
+/// is 0, it stores the loaded word back with Port Power set
+/// [OFW-4.93 lv2_kernel a:0x8000000000243C18-0x8000000000243C2C].
+pub const EHCI_PORT_POWER_SETS: &[EhciPortBitSet] = &[EhciPortBitSet {
+    firmware: "4.93",
+    // [OFW-4.93 lv2_kernel a:0x8000000000243C18] lwz r9,68(r4).
+    reader: 0x8000_0000_0024_3C18,
+    // [OFW-4.93 lv2_kernel a:0x8000000000243C2C] stw r0,68(r4).
+    store: 0x8000_0000_0024_3C2C,
+    bits: PORTSC_PP,
+}];
+
 /// An EHCI host controller in the MMIO of a system bus device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EhciController {
