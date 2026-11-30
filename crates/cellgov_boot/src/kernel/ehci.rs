@@ -28,9 +28,8 @@
 //!   ends at the store. It sets USBCMD, USBSTS, USBINTR and CONFIGFLAG to
 //!   their initial values. It sets PERIODICLISTBASE, ASYNCLISTADDR and the
 //!   setup registers to unknown values;
-//! - a store to CONFIGFLAG of 0 or of the Configure Flag alone, while
-//!   USBINTR holds a known 0 Port Change Detect enable. Each such store,
-//!   except a store of 0 over a known 0, makes Port Change Detect unknown;
+//! - a store to CONFIGFLAG of 0 or of the Configure Flag alone. The
+//!   register then holds the stored word, and no other word changes;
 //! - a store to PERIODICLISTBASE by the instruction of a row of
 //!   [`EHCI_ADDRESS_STORES`], while the periodic schedule is known to be
 //!   disabled. The register then holds bits 31:12 of the stored word;
@@ -74,7 +73,7 @@ use cellgov_ps3_abi::hw::ehci::{
     USBCMD, USBCMD_ASE, USBCMD_FLS_BITS, USBCMD_HCRESET, USBCMD_ITC_BITS, USBCMD_ITC_VALUES,
     USBCMD_PARK_BITS, USBCMD_PARK_COUNT_BITS, USBCMD_PARK_ENABLE, USBCMD_PSE, USBCMD_RESET_VALUE,
     USBCMD_RS, USBINTR, USBINTR_RESERVED_BITS, USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS, USBSTS_FLR,
-    USBSTS_HCHALTED, USBSTS_HSE, USBSTS_PCD, USBSTS_PSS, USBSTS_RECLAMATION, USBSTS_RESET_VALUE,
+    USBSTS_HCHALTED, USBSTS_HSE, USBSTS_PSS, USBSTS_RECLAMATION, USBSTS_RESET_VALUE,
     USBSTS_USBERRINT, USBSTS_USBINT,
 };
 
@@ -664,39 +663,32 @@ fn store_usbintr(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 
 /// A store to CONFIGFLAG that the code sets itself.
 ///
-/// The rule accepts the store only when all of these hold:
-/// - bits 31:1 of the store are 0;
-/// - USBINTR holds a known 0 Port Change Detect enable.
+/// The rule accepts a store whose bits 31:1 are 0, in each state of
+/// USBINTR. CONFIGFLAG then holds the stored word, and USBSTS keeps Port
+/// Change Detect.
 ///
-/// CONFIGFLAG then holds the stored word. A store of 0 while CONFIGFLAG
-/// holds a known 0 changes no other word. Each other store makes Port
-/// Change Detect unknown in USBSTS:
-/// - a store of 1 can make the Configure Flag change from 0 to 1, which
-///   gives each port to this controller;
-/// - while the Configure Flag is 1, a change on a port of this controller
-///   sets Port Change Detect;
-/// - the model holds no port state, so it cannot show that no port
-///   changes.
+/// The rule rests on the machine configuration that the run declares for
+/// each port of the controller: no device attached and no over-current.
+/// No capture gives the ports' state. With that configuration, a change
+/// of the Configure Flag moves the ports between controllers and sets no
+/// source of Port Change Detect:
+/// - Connect Status Change needs a change of Current Connect Status, and
+///   no port has a device;
+/// - Port Enable/Disable Change needs an enabled port that a port error
+///   disables, and only the reset of a high-speed device enables a port;
+/// - Over-current Change needs a change of Over-current Active;
+/// - the controller sets Force Port Resume only on a suspended port, and
+///   a disabled port is not suspended.
 ///
-/// So the store raises no interrupt at once, and the USBINTR rule then
-/// refuses an enable of Port Change Detect.
-///
+/// [EHCI p:22 s:2.3.2] The controller sets Port Change Detect when a port whose Port Owner is 0 has a change bit transition from 0 to 1, or a Force Port Resume from a J-K transition.
+/// [EHCI p:55 s:4.2.1] A change of the Configure Flag routes every port to this controller (from 0 to 1) or to the companion controllers (from 1 to 0).
 /// [EHCI p:27 s:2.3.9] Port Owner goes to 0 when the Configure Flag changes from 0 to 1, and to 1 whenever the Configure Flag is 0.
-/// [EHCI p:22 s:2.3.2] The controller sets Port Change Detect when a port whose Port Owner is 0 has a change bit transition from 0 to 1.
+/// [EHCI p:26 s:2.3.9] A host controller reset leaves each port with no device connected and disabled.
+/// [EHCI p:29 s:2.3.9] The controller sets each change bit of PORTSC only on a change of its status bit, and Force Port Resume only on a J-to-K transition while the port is suspended.
+/// [EHCI p:28 s:2.3.9] A port is in the suspend state only while Port Enabled is 1.
 fn store_configflag(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
-    if store.own != u32::MAX
-        || store.value & !CONFIGFLAG_CF != 0
-        || !known_clear(words[INTR], USBSTS_PCD)
-    {
+    if store.own != u32::MAX || store.value & !CONFIGFLAG_CF != 0 {
         return false;
-    }
-    let unchanged_clear = store.value == 0 && known_clear(words[CFG], CONFIGFLAG_CF);
-    if !unchanged_clear {
-        let status = words[STS];
-        words[STS] = RegisterWord {
-            value: status.value & !USBSTS_PCD,
-            known: status.known & !USBSTS_PCD,
-        };
     }
     words[CFG] = RegisterWord::known(store.value);
     true
@@ -844,11 +836,10 @@ const WALK_LIMIT: usize = 64;
 /// - these three bits stay known only while each window of the walk
 ///   record keeps its generation ([`expire_record`]). So do the known 1
 ///   Run/Stop and the known 0 HCHalted, which a host system error ends;
-/// - Port Change Detect needs a port with Port Owner 0, or a store that
-///   sets the Port Owner bit of a connected port. The host controller
-///   reset that makes the bit known gives each port to the companion
-///   controllers. The CONFIGFLAG rule makes the bit unknown when a store
-///   can give a port to this controller. PORTSC is not a word of the
+/// - Port Change Detect needs a change on a port with Port Owner 0, or a
+///   store that sets the Port Owner bit of a connected port. The run
+///   declares each port with no device attached and no over-current, so
+///   no port changes ([`store_configflag`]). PORTSC is not a word of the
 ///   file, so a store to it stops the run;
 /// - Interrupt on Async Advance needs the doorbell, which the rules
 ///   refuse.

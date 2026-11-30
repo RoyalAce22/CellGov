@@ -62,19 +62,13 @@ fn enabled(enables: u32) -> [RegisterWord; WORDS] {
 }
 
 #[test]
-fn the_kernels_configflag_store_after_its_interrupt_enable_is_refused() {
-    assert_eq!(stored(enabled(KERNEL_INTERRUPTS), CFG, 1, u32::MAX), None);
-}
-
-#[test]
-fn a_set_of_the_configure_flag_makes_only_port_change_detect_unknown() {
-    let before = enabled(NO_PORT_CHANGE);
+fn the_kernels_configflag_store_after_its_interrupt_enable_keeps_port_change_detect_a_known_0() {
+    let before = enabled(KERNEL_INTERRUPTS);
+    assert_eq!(before[STS].known & before[STS].value & PORT_CHANGE, 0);
+    assert_ne!(before[STS].known & PORT_CHANGE, 0);
     let words = stored(before, CFG, 1, u32::MAX).expect("the store lands");
-    assert_eq!(words[CFG], RegisterWord::known(1));
     let mut expected = before;
     expected[CFG] = RegisterWord::known(1);
-    expected[STS].known &= !PORT_CHANGE;
-    expected[STS].value &= !PORT_CHANGE;
     assert_eq!(words, expected);
 }
 
@@ -86,38 +80,48 @@ fn a_store_of_0_over_a_known_0_changes_no_other_word() {
 }
 
 #[test]
-fn a_clear_of_a_set_configure_flag_makes_port_change_detect_unknown() {
-    let mut before = enabled(NO_PORT_CHANGE);
+fn a_clear_of_a_set_configure_flag_changes_only_configflag() {
+    let mut before = enabled(KERNEL_INTERRUPTS);
     before[CFG] = RegisterWord::known(1);
     let words = stored(before, CFG, 0, u32::MAX).expect("the store lands");
-    assert_eq!(words[CFG], RegisterWord::known(0));
-    assert_eq!(words[STS].known & PORT_CHANGE, 0);
+    let mut expected = before;
+    expected[CFG] = RegisterWord::known(0);
+    assert_eq!(words, expected);
 }
 
 #[test]
-fn a_configflag_store_the_rule_cannot_settle_is_refused() {
-    type Change = fn(&mut [RegisterWord; WORDS]);
-    // (what the case is, the stored value, the store's own bits, the change)
-    let cases: [(&str, u32, u32, Change); 4] = [
-        ("reserved bit", 0x3, u32::MAX, |_| {}),
-        ("passed-back bit", 1, !0x2, |_| {}),
-        ("enable unknown", 1, u32::MAX, |w| {
-            w[INTR].known &= !PORT_CHANGE
-        }),
-        ("enable set", 0, u32::MAX, |w| w[INTR].value |= PORT_CHANGE),
+fn a_set_of_the_configure_flag_leaves_an_unknown_port_change_detect_and_usbintr_unknown() {
+    let mut before = enabled(KERNEL_INTERRUPTS);
+    before[STS].known &= !PORT_CHANGE;
+    before[INTR] = RegisterWord::UNKNOWN;
+    let words = stored(before, CFG, 1, u32::MAX).expect("the store lands");
+    let mut expected = before;
+    expected[CFG] = RegisterWord::known(1);
+    assert_eq!(words, expected);
+}
+
+#[test]
+fn a_configflag_store_with_a_bit_outside_the_configure_flag_is_refused() {
+    // (what the case is, the stored value, the store's own bits)
+    let cases: [(&str, u32, u32); 2] = [
+        ("reserved bit", 0x3, u32::MAX),
+        ("passed-back bit", 1, !0x2),
     ];
-    assert_eq!(cases.len(), 4);
-    for (what, value, own, change) in cases {
-        let mut words = enabled(NO_PORT_CHANGE);
-        change(&mut words);
-        assert_eq!(stored(words, CFG, value, own), None, "{what}");
+    assert_eq!(cases.len(), 2);
+    for (what, value, own) in cases {
+        assert_eq!(
+            stored(enabled(KERNEL_INTERRUPTS), CFG, value, own),
+            None,
+            "{what}"
+        );
     }
 }
 
 #[test]
-fn after_a_set_of_the_configure_flag_an_enable_of_port_change_detect_is_refused() {
+fn after_a_set_of_the_configure_flag_an_enable_of_port_change_detect_lands() {
     let words = stored(enabled(NO_PORT_CHANGE), CFG, 1, u32::MAX).expect("the store lands");
-    assert_eq!(stored(words, INTR, KERNEL_INTERRUPTS, u32::MAX), None);
+    let words = stored(words, INTR, KERNEL_INTERRUPTS, u32::MAX).expect("the enable lands");
+    assert_eq!(words[INTR], RegisterWord::known(KERNEL_INTERRUPTS));
 }
 
 /// The real address of CONFIGFLAG, USBCMD, USBSTS and USBINTR of the
@@ -177,7 +181,7 @@ fn the_reset_makes_configflag_a_known_0_that_the_kernels_load_reads() {
 }
 
 #[test]
-fn the_kernels_store_lands_while_every_interrupt_is_disabled() {
+fn the_kernels_store_after_the_reset_sets_the_configure_flag_and_keeps_usbsts() {
     let mut mem = reset_memory();
     let [cfg, _, sts, intr] = registers();
     assert_eq!(mem.register_word(intr), Some(RegisterWord::known(0)));
@@ -186,10 +190,7 @@ fn the_kernels_store_lands_while_every_interrupt_is_disabled() {
     assert_eq!(mem.register_word(cfg), Some(RegisterWord::known(1)));
     assert_eq!(
         mem.register_word(sts),
-        Some(RegisterWord {
-            value: USBSTS_RESET_VALUE,
-            known: !PORT_CHANGE,
-        })
+        Some(RegisterWord::known(USBSTS_RESET_VALUE))
     );
 }
 
