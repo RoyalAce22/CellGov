@@ -303,10 +303,10 @@ pub struct CommitContext<'a> {
     pub rsx_flip: &'a mut crate::rsx::flip::RsxFlipState,
     /// Count of `RsxLabelWrite` effects that reach the label-area check.
     ///
-    /// `process()` increments it beside that `debug_assert!`, so in a
+    /// `validate()` increments it beside that `debug_assert!`, so in a
     /// debug build the count equals the number of times the assert ran.
     pub rsx_label_writes_committed: &'a mut u64,
-    /// The debug observer that [`CommitPipeline::process`] reports each
+    /// The debug observer that `CommitPipeline::land` reports each
     /// drained write to.
     pub tap: Option<&'a mut (dyn crate::runtime::RuntimeTap + 'static)>,
 }
@@ -338,57 +338,128 @@ impl CommitPipeline {
         effects: &[Effect],
         ctx: &mut CommitContext<'_>,
     ) -> Result<CommitOutcome, CommitError> {
+        match Self::validate(result, effects, ctx, false) {
+            Validated::Done(outcome) => outcome,
+            Validated::Staged(batch) => Self::land(batch, effects, ctx),
+        }
+    }
+
+    /// The first half of [`Self::process`]: check each effect of the
+    /// batch and stage its memory writes. Nothing lands.
+    ///
+    /// The batch ends here when the step faulted, when it has no
+    /// effects, or when an effect is refused. With `record_ranges` set,
+    /// the staged batch also keeps the range of each staged write;
+    /// otherwise validation allocates no range list.
+    pub(crate) fn validate(
+        result: &ExecutionStepResult,
+        effects: &[Effect],
+        ctx: &mut CommitContext<'_>,
+        record_ranges: bool,
+    ) -> Validated {
         if result.yield_reason == YieldReason::Fault {
-            return Ok(CommitOutcome {
+            return Validated::Done(Ok(CommitOutcome {
                 fault_discarded: true,
                 effects_discarded_on_fault: effects.len(),
                 ..CommitOutcome::default()
-            });
+            }));
         }
 
         if effects.is_empty() {
-            return Ok(CommitOutcome::default());
+            return Validated::Done(Ok(CommitOutcome::default()));
         }
 
-        let mut staging = StagingMemory::new();
-        let mut outcome = CommitOutcome::default();
-        // Every validation failure clears the staged writes;
-        // `StagingMemory`'s Drop debug-asserts an empty buffer.
-        if let Err(e) = validate_batch(result, effects, ctx, &mut staging, &mut outcome) {
-            staging.clear();
-            return Err(e);
+        let mut batch = StagedBatch {
+            staging: StagingMemory::new(),
+            ranges: record_ranges.then(Vec::new),
+            outcome: CommitOutcome::default(),
+        };
+        match validate_batch(result, effects, ctx, &mut batch) {
+            Ok(()) => Validated::Staged(batch),
+            Err(e) => Validated::Done(Err(e)),
         }
+    }
 
+    /// The second half of [`Self::process`]: drain the staged writes of
+    /// `batch`, then apply every other effect of `effects`.
+    ///
+    /// `effects` is the batch that [`Self::validate`] staged `batch`
+    /// from, and `ctx` targets the same space.
+    pub(crate) fn land(
+        mut batch: StagedBatch,
+        effects: &[Effect],
+        ctx: &mut CommitContext<'_>,
+    ) -> Result<CommitOutcome, CommitError> {
         // The drain is the one fallible operation in the apply pass, and
         // it validates the whole batch before it applies a write, so the
         // observer sees no write from a refused batch. A refused drain
-        // leaves the buffer populated; the clear keeps `StagingMemory`'s
-        // Drop guard true.
+        // leaves the buffer populated; the batch's drop clears it.
         let tap = &mut ctx.tap;
-        let drained = staging.drain_into_observed(ctx.memory, |range, bytes| {
-            if let Some(tap) = tap.as_deref_mut() {
-                tap.write(ctx.space, range.start().raw(), bytes);
-            }
-        });
-        if let Err(e) = drained {
-            staging.clear();
-            return Err(CommitError::Memory(e));
-        }
+        batch
+            .staging
+            .drain_into_observed(ctx.memory, |range, bytes| {
+                if let Some(tap) = tap.as_deref_mut() {
+                    tap.write(ctx.space, range.start().raw(), bytes);
+                }
+            })
+            .map_err(CommitError::Memory)?;
+        let mut outcome = std::mem::take(&mut batch.outcome);
         apply_batch(effects, ctx, &mut outcome);
         Ok(outcome)
     }
 }
 
-/// The validation pass: check each effect of the batch in order, stage
-/// its memory writes, and count what it validates into `outcome`.
+/// What [`CommitPipeline::validate`] leaves of a batch.
+pub(crate) enum Validated {
+    /// The batch needs no drain. Its outcome or its refusal is final.
+    Done(Result<CommitOutcome, CommitError>),
+    /// Every effect passed its check, and the memory writes are staged.
+    Staged(StagedBatch),
+}
+
+/// A batch whose effects passed validation. Its memory writes sit in
+/// staging and have not landed.
 ///
-/// The first refused effect ends the pass; the caller clears `staging`.
+/// Dropping a batch before [`CommitPipeline::land`] lands nothing.
+pub(crate) struct StagedBatch {
+    staging: StagingMemory,
+    ranges: Option<Vec<ByteRange>>,
+    outcome: CommitOutcome,
+}
+
+impl StagedBatch {
+    /// The range of each staged write, in stage order, or `None` when
+    /// [`CommitPipeline::validate`] did not record them.
+    pub(crate) fn ranges(&self) -> Option<&[ByteRange]> {
+        self.ranges.as_deref()
+    }
+
+    fn stage(&mut self, range: ByteRange, bytes: &[u8]) {
+        self.staging.stage(StagedWrite::new(range, bytes));
+        if let Some(ranges) = &mut self.ranges {
+            ranges.push(range);
+        }
+    }
+}
+
+impl Drop for StagedBatch {
+    fn drop(&mut self) {
+        // `StagingMemory`'s Drop debug-asserts an empty buffer, and a
+        // batch that does not land must leave nothing staged.
+        self.staging.clear();
+    }
+}
+
+/// The validation pass: check each effect of the batch in order, stage
+/// its memory writes into `batch`, and count what it validates into the
+/// batch's outcome.
+///
+/// The first refused effect ends the pass; dropping `batch` clears it.
 fn validate_batch(
     result: &ExecutionStepResult,
     effects: &[Effect],
     ctx: &mut CommitContext<'_>,
-    staging: &mut StagingMemory,
-    outcome: &mut CommitOutcome,
+    batch: &mut StagedBatch,
 ) -> Result<(), CommitError> {
     // Pops this batch takes from each mailbox so far; the next pop
     // from the same mailbox names the message after them.
@@ -397,12 +468,12 @@ fn validate_batch(
         match effect {
             Effect::SharedWriteIntent { range, bytes, .. } => {
                 check_write_target(ctx.memory, range, bytes.len(), idx)?;
-                staging.stage(StagedWrite::new(*range, bytes.bytes()));
-                outcome.writes_committed += 1;
+                batch.stage(*range, bytes.bytes());
+                batch.outcome.writes_committed += 1;
             }
             Effect::MailboxSend { mailbox, .. } => {
                 require_mailbox(ctx.mailboxes, *mailbox, idx)?;
-                outcome.mailbox_sends_committed += 1;
+                batch.outcome.mailbox_sends_committed += 1;
             }
             Effect::MailboxReceiveAttempt {
                 mailbox, source, ..
@@ -441,15 +512,15 @@ fn validate_batch(
                         signal: *signal,
                     });
                 }
-                outcome.signal_updates_committed += 1;
+                batch.outcome.signal_updates_committed += 1;
             }
             Effect::DmaEnqueue { request, payload } => {
                 validate_dma_enqueue(ctx.units, request, payload.as_deref(), idx)?;
-                outcome.dma_enqueued += 1;
+                batch.outcome.dma_enqueued += 1;
             }
             Effect::MfcInvalidCommand { issuer, .. } => {
                 require_unit(ctx.units, *issuer, idx)?;
-                outcome.dma_enqueued += 1;
+                batch.outcome.dma_enqueued += 1;
             }
             Effect::WakeUnit { target, .. } => {
                 if ctx.units.get(*target).is_none() {
@@ -458,11 +529,11 @@ fn validate_batch(
                         target: *target,
                     });
                 }
-                outcome.wakes_committed += 1;
+                batch.outcome.wakes_committed += 1;
             }
             Effect::WaitOnEvent { source, .. } => {
                 require_unit(ctx.units, *source, idx)?;
-                outcome.waits_committed += 1;
+                batch.outcome.waits_committed += 1;
             }
             Effect::ConditionalStore {
                 range,
@@ -472,16 +543,16 @@ fn validate_batch(
             } => {
                 check_write_target(ctx.memory, range, bytes.len(), idx)?;
                 require_unit(ctx.units, *source, idx)?;
-                staging.stage(StagedWrite::new(*range, bytes.bytes()));
-                outcome.conditional_stores_committed += 1;
+                batch.stage(*range, bytes.bytes());
+                batch.outcome.conditional_stores_committed += 1;
             }
             Effect::ReservationAcquire { source, .. } => {
                 require_unit(ctx.units, *source, idx)?;
             }
             Effect::RsxLabelWrite { offset, value } => {
                 let range = validate_rsx_label_write(ctx, *offset, idx)?;
-                staging.stage(StagedWrite::new(range, &value.to_be_bytes()));
-                outcome.writes_committed += 1;
+                batch.stage(range, &value.to_be_bytes());
+                batch.outcome.writes_committed += 1;
             }
             Effect::FaultRaised { kind, source } => {
                 // The discard runs off `YieldReason::Fault`, which
@@ -495,10 +566,10 @@ fn validate_batch(
                     source.raw(),
                     result.yield_reason,
                 );
-                outcome.effects_deferred += 1;
+                batch.outcome.effects_deferred += 1;
             }
             _ => {
-                outcome.effects_deferred += 1;
+                batch.outcome.effects_deferred += 1;
             }
         }
     }

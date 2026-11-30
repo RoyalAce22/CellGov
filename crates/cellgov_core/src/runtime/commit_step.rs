@@ -8,7 +8,9 @@ use cellgov_exec::{ExecutionStepResult, StallWake, UnitStatus, YieldReason};
 use cellgov_mem::ByteRange;
 use cellgov_trace::HostWriter;
 
-use crate::commit::{BlockReason, CommitContext, CommitError, CommitOutcome};
+use crate::commit::{
+    BlockReason, CommitContext, CommitError, CommitOutcome, CommitPipeline, Validated,
+};
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::state::Runtime;
 use crate::runtime::types::RuntimeStep;
@@ -116,11 +118,6 @@ impl Runtime {
         let (combined_storage, deferred_rsx_effect_count) =
             self.take_deferred_rsx_effects(source_space, result, effects);
         let effects: &[Effect] = combined_storage.as_deref().unwrap_or(effects);
-        // The views stay coherent at a stop only when no part of the batch
-        // lands, so the siblings of every write are checked first. A fault
-        // discards the batch, so its writes need no check.
-        let fanout_refused = result.yield_reason != YieldReason::Fault
-            && self.latch_unsettled_batch_fanout(source_space, effects);
 
         // Snapshot so the post-apply DONE transition fires only for flips
         // pending at entry; a flip queued in this batch must be observable
@@ -129,36 +126,40 @@ impl Runtime {
         let flip_status_at_entry = self.rsx_flip.status();
 
         // `rsx_label_writes_committed` is threaded through CommitContext
-        // so `process()` increments it adjacent to the guard it witnesses.
+        // so `validate()` increments it adjacent to the guard it witnesses.
         let rsx_label_base = self.resolved_rsx_label_base();
         let code_writes = self.code_writes_before(source_space, effects);
         let code_events = self.code_coherence.take(source);
         let code_event_old_words = self.code_event_old_words(source_space, &code_events);
-        let (space_memory, space_reservations) = crate::runtime::spaces::resolve_commit_targets(
-            &mut self.memory,
-            &mut self.reservations,
-            &mut self.spaces,
-            source_space,
+        // A batch has siblings to check only while a shared segment is
+        // mapped, so only then does the validation record the staged ranges.
+        let has_siblings = !self.spaces.shared.is_empty();
+        let validated = CommitPipeline::validate(
+            result,
+            effects,
+            &mut self.commit_context(source_space, rsx_label_base),
+            has_siblings,
         );
-        let mut ctx = CommitContext {
-            space: source_space.raw(),
-            memory: space_memory,
-            units: &mut self.registry,
-            mailboxes: &mut self.mailbox_registry,
-            signals: &mut self.signal_registry,
-            dma_queue: &mut self.dma_queue,
-            dma_latency: self.dma_latency.as_ref(),
-            now: self.time,
-            reservations: space_reservations,
-            rsx_label_base,
-            rsx_flip: &mut self.rsx_flip,
-            rsx_label_writes_committed: &mut self.rsx_label_writes_committed,
-            tap: self.tap.as_deref_mut(),
-        };
-        let mut outcome = if fanout_refused {
-            Ok(CommitOutcome::default())
-        } else {
-            self.commit_pipeline.process(result, effects, &mut ctx)
+        // The views stay coherent at a stop only when no part of the batch
+        // lands. So the siblings of the staged writes are checked after
+        // the batch's own checks and before its first write lands.
+        let mut fanout_refused = false;
+        let mut outcome = match validated {
+            Validated::Done(outcome) => outcome,
+            Validated::Staged(batch) => {
+                fanout_refused = batch.ranges().is_some_and(|staged| {
+                    self.latch_unsettled_batch_fanout(source_space, effects, staged)
+                });
+                if fanout_refused {
+                    Ok(CommitOutcome::default())
+                } else {
+                    CommitPipeline::land(
+                        batch,
+                        effects,
+                        &mut self.commit_context(source_space, rsx_label_base),
+                    )
+                }
+            }
         };
         if (fanout_refused || outcome.is_err()) && deferred_rsx_effect_count != 0 {
             self.pending_rsx_effects
@@ -347,6 +348,32 @@ impl Runtime {
         self.wake_reservation_lost_waiters();
         self.registry.sync_clocks(self.time);
         self.fire_due_events(self.time)
+    }
+
+    /// The commit pipeline's view of the runtime for a batch that commits
+    /// into `space`.
+    fn commit_context(&mut self, space: AddressSpaceId, rsx_label_base: u32) -> CommitContext<'_> {
+        let (memory, reservations) = crate::runtime::spaces::resolve_commit_targets(
+            &mut self.memory,
+            &mut self.reservations,
+            &mut self.spaces,
+            space,
+        );
+        CommitContext {
+            space: space.raw(),
+            memory,
+            units: &mut self.registry,
+            mailboxes: &mut self.mailbox_registry,
+            signals: &mut self.signal_registry,
+            dma_queue: &mut self.dma_queue,
+            dma_latency: self.dma_latency.as_ref(),
+            now: self.time,
+            reservations,
+            rsx_label_base,
+            rsx_flip: &mut self.rsx_flip,
+            rsx_label_writes_committed: &mut self.rsx_label_writes_committed,
+            tap: self.tap.as_deref_mut(),
+        }
     }
 
     /// Trivial-step fast path under FaultDriven: the step left nothing

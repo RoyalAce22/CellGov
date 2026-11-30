@@ -20,9 +20,9 @@ use crate::runtime::state::Runtime;
 use crate::runtime::{StepError, UnsettledHostWrite};
 
 const SPAN: (u64, u64) = (0x240_0381_0000, 0x1_0000);
-const WORD: u64 = SPAN.0 + 0x10;
+pub(super) const WORD: u64 = SPAN.0 + 0x10;
 
-const W1: DmaWindow = DmaWindow {
+pub(super) const W1: DmaWindow = DmaWindow {
     bus: 1,
     device: 1,
     bus_address: 0xC000_0000,
@@ -30,17 +30,17 @@ const W1: DmaWindow = DmaWindow {
     length: 0x1000,
 };
 
-const W2: DmaWindow = DmaWindow {
+pub(super) const W2: DmaWindow = DmaWindow {
     bus_address: 0xD000_0000,
     real: 0x2000,
     ..W1
 };
 
-const S1: AddressSpaceId = AddressSpaceId::new(1);
+pub(super) const S1: AddressSpaceId = AddressSpaceId::new(1);
 const S2: AddressSpaceId = AddressSpaceId::new(2);
-const SEG_SIZE: u64 = 0x40;
+pub(super) const SEG_SIZE: u64 = 0x40;
 
-fn range(addr: u64, len: u64) -> ByteRange {
+pub(super) fn range(addr: u64, len: u64) -> ByteRange {
     ByteRange::new(GuestAddr::new(addr), len).expect("in-range test address")
 }
 
@@ -69,20 +69,26 @@ fn ends(words: &[RegisterWord], slot: usize, ended: &[u64]) -> bool {
 }
 
 /// Settles no write into a recorded window.
-fn refuse_any(words: &mut [RegisterWord], change: &cellgov_mem::RegisterChange<'_>) -> bool {
+pub(super) fn refuse_any(
+    words: &mut [RegisterWord],
+    change: &cellgov_mem::RegisterChange<'_>,
+) -> bool {
     let ended = change.ended;
     !(ends(words, 1, ended) || ends(words, 2, ended))
 }
 
 /// Settles a write set unless it reaches both recorded windows.
-fn refuse_both(words: &mut [RegisterWord], change: &cellgov_mem::RegisterChange<'_>) -> bool {
+pub(super) fn refuse_both(
+    words: &mut [RegisterWord],
+    change: &cellgov_mem::RegisterChange<'_>,
+) -> bool {
     let ended = change.ended;
     !(ends(words, 1, ended) && ends(words, 2, ended))
 }
 
 /// Maps each window of `windows` in `mem`, declares one register file
 /// with `expiry`, and records the windows with a store of 1.
-fn record_windows(mem: &mut GuestMemory, windows: &[DmaWindow], expiry: RegisterExpiry) {
+pub(super) fn record_windows(mem: &mut GuestMemory, windows: &[DmaWindow], expiry: RegisterExpiry) {
     for &window in windows {
         mem.apply_dma_window_change(DmaWindowChange::Map(window))
             .expect("no register file is declared yet");
@@ -100,7 +106,7 @@ fn record_windows(mem: &mut GuestMemory, windows: &[DmaWindow], expiry: Register
     );
 }
 
-fn bytes_in(rt: &Runtime, space: AddressSpaceId, addr: u64) -> Vec<u8> {
+pub(super) fn bytes_in(rt: &Runtime, space: AddressSpaceId, addr: u64) -> Vec<u8> {
     rt.space_memory(space)
         .expect("a live space")
         .read(range(addr, 4))

@@ -72,25 +72,36 @@ impl Runtime {
         cleared
     }
 
-    /// Checks the sibling writes of the whole batch `effects` before any
-    /// of the batch lands. Returns whether a register file cannot settle
-    /// them, in which case the caller lands none of the batch.
+    /// Checks the sibling writes of the validated batch `effects` before
+    /// any of the batch lands. Returns whether a register file cannot
+    /// settle them, in which case the caller lands none of the batch.
     ///
-    /// The siblings of every `SharedWriteIntent` are judged together. A
-    /// sibling in `source_space` is also judged together with the
-    /// batch's own writes there. A refusal latches the stop
+    /// `staged` is the range of each write that the commit pipeline
+    /// staged from `effects`. The check judges:
+    ///
+    /// - the siblings of every `SharedWriteIntent` together;
+    /// - a sibling in `source_space` together with every staged write.
+    ///
+    /// A refusal latches the stop
     /// ([`crate::runtime::UnsettledHostWrite`]), which names a sibling
     /// write.
     ///
-    /// A batch whose own writes a file cannot settle passes this check.
-    /// The commit pipeline then refuses the batch with its own memory
-    /// error.
+    /// A batch whose staged writes a file cannot settle passes this
+    /// check. The commit pipeline then refuses the batch with its own
+    /// memory error.
     pub(in crate::runtime) fn latch_unsettled_batch_fanout(
         &mut self,
         source_space: AddressSpaceId,
         effects: &[cellgov_effects::Effect],
+        staged: &[ByteRange],
     ) -> bool {
         if self.spaces.shared.is_empty() {
+            return false;
+        }
+        let own_unsettled = super::resolve_space_memory(&self.memory, &self.spaces, source_space)
+            .unsettled_by(staged, &[])
+            .is_some();
+        if own_unsettled {
             return false;
         }
         let sources: Vec<ByteRange> = effects
@@ -116,14 +127,11 @@ impl Runtime {
             return false;
         };
         let mem = super::resolve_space_memory(&self.memory, &self.spaces, source_space);
-        if mem.unsettled_by(&sources, &[]).is_some() {
-            return false;
-        }
         let joint: Vec<ByteRange> = targets
             .iter()
             .filter(|t| t.space == source_space)
             .map(|t| t.range)
-            .chain(sources.iter().copied())
+            .chain(staged.iter().copied())
             .collect();
         let Some(register_file) = mem.unsettled_by(&joint, &[]) else {
             return false;
@@ -269,6 +277,10 @@ pub(in crate::runtime) fn fanout_targets(
 #[cfg(test)]
 #[path = "tests/batch_fanout_settle_tests.rs"]
 mod batch_settle_tests;
+
+#[cfg(test)]
+#[path = "tests/batch_fanout_order_tests.rs"]
+mod batch_order_tests;
 
 impl Runtime {
     /// Whether `range` lies inside any shared view of `space`.
