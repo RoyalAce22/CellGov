@@ -2,11 +2,13 @@
 //! - the handler of `construct_io_irq_outlet` (hypercall 120);
 //! - its interrupt id check and the r3 values of its failures;
 //! - the outlet object that lv1 constructs and the id it returns;
-//! - the kernel's call.
+//! - the kernel's call;
+//! - the outlet id of each of the kernel's calls in its boot.
 //!
 //! The facts come from the 4.93 `lv1.self` and `lv2_kernel.self`,
-//! decrypted offline and read with `cellgov dev disasm`. The repository
-//! holds no byte of either image, only these facts.
+//! decrypted offline and read with `cellgov dev disasm`, and from the
+//! console capture [`IO_IRQ_OUTLET_CAPTURE`]. The repository holds no
+//! byte of either image, only these facts.
 //!
 //! # The handler
 //!
@@ -44,7 +46,8 @@
 //! event receive port constructor does; see [`super::event_port`]. So
 //! the outlet takes the lowest free id of the partition's object table,
 //! and the partition's other objects decide that id. No image read gives
-//! it.
+//! it. The capture [`IO_IRQ_OUTLET_CAPTURE`] gives the ids of the kernel's
+//! boot calls; see [`GAME_OS_IO_IRQ_OUTLETS`].
 //!
 //! The outlet constructor leaves +128 at 0, for no connection
 //! [OFW-4.93 lv1 a:0x2DF734], as the port constructor does.
@@ -126,6 +129,88 @@ pub const IO_IRQ_OUTLET_ID_R3: u64 = (1 << 32) | zero_extended(LV1_NO_ENTRY);
 /// [OFW-4.93 lv1 a:0x2C0770-0x2C0778] [OFW-4.93 lv1 a:0x2C0940-0x2C094C].
 pub const IO_IRQ_OUTLET_BUSY_R3: u64 = (1 << 32) | zero_extended(LV1_BUSY);
 
+/// The `sc` of the kernel's port setup for an interrupt object of type 1
+/// [OFW-4.93 lv2_kernel a:0x8000000000096438].
+pub const PORT_SETUP_SC: u64 = 0x8000_0000_0009_6438;
+
+/// The console capture of the irq outlet that lv1 binds to each device
+/// interrupt, and of each outlet's id.
+///
+/// The path is relative to the workspace root. Its README gives the
+/// method and the analysis.
+pub const IO_IRQ_OUTLET_CAPTURE: &str = "tests/micro/lv1_io_irq_outlet_ids";
+
+/// One `construct_io_irq_outlet` call of the GameOS kernel's boot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GameOsIoIrqOutlet {
+    /// The address of the call's `sc`.
+    pub sc: u64,
+    /// The interrupt id in r3.
+    pub interrupt: u64,
+    /// The outlet id that lv1 returned in r4.
+    pub id: u64,
+}
+
+/// The kernel's calls at one firmware version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GameOsIoIrqOutlets {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The calls, in ascending interrupt id.
+    pub outlets: &'static [GameOsIoIrqOutlet],
+}
+
+const fn outlet(interrupt: u64, id: u64) -> GameOsIoIrqOutlet {
+    GameOsIoIrqOutlet {
+        sc: PORT_SETUP_SC,
+        interrupt,
+        id,
+    }
+}
+
+/// The outlet id of each `construct_io_irq_outlet` call of the GameOS
+/// kernel's boot, for each firmware that a source gives the ids for.
+///
+/// The partition's other objects decide each id, so no image read gives
+/// it. The capture [`IO_IRQ_OUTLET_CAPTURE`] reads the outlet that lv1
+/// binds to each interrupt id, after boot to the XMB. Four interrupt ids
+/// hold an outlet of the game OS partition, with the ids 28 to 31 in the
+/// order of the interrupt ids. lv1 gives the lowest free id each time
+/// [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C], so the calls came in that order.
+///
+/// Each row is true only for the first call with its interrupt id. A
+/// later call with the same interrupt id finds the outlet bound. Each row
+/// is also true only after the calls of the rows with lower ids, because
+/// lv1 gives a call the lowest free id.
+pub const GAME_OS_IO_IRQ_OUTLETS: &[GameOsIoIrqOutlets] = &[GameOsIoIrqOutlets {
+    firmware: "4.93",
+    outlets: &[
+        outlet(10, 28),
+        outlet(11, 29),
+        outlet(16, 30),
+        outlet(47, 31),
+    ],
+}];
+
+/// The outlet id that lv1 gave the GameOS kernel's call at the `sc`
+/// address `sc` with the interrupt id `interrupt`.
+///
+/// The value is `None` when no source gives that id at the firmware
+/// version `firmware`.
+pub fn game_os_io_irq_outlet_id(firmware: &str, sc: u64, interrupt: u64) -> Option<u64> {
+    GAME_OS_IO_IRQ_OUTLETS
+        .iter()
+        .find(|calls| calls.firmware == firmware)?
+        .outlets
+        .iter()
+        .find(|call| call.sc == sc && call.interrupt == interrupt)
+        .map(|call| call.id)
+}
+
 #[cfg(test)]
 #[path = "tests/io_irq_outlet_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/io_irq_outlet_console_tests.rs"]
+mod console_tests;

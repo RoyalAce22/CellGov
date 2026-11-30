@@ -1,0 +1,108 @@
+//! The 4.93 hypervisor's answers to the kernel's `construct_io_irq_outlet`
+//! calls, held to the `lv1_io_irq_outlet_ids` capture of the outlets that
+//! lv1 bound to device interrupts on the reference console.
+
+use super::*;
+use crate::Hypervisor;
+use cellgov_event::UnitId;
+use cellgov_ps3_abi::lv1::io_irq_outlet::{IO_IRQ_OUTLET_CAPTURE, PORT_SETUP_SC};
+use cellgov_time::GuestTicks;
+
+/// The global that holds the io irq table T
+/// [OFW-4.93 lv1 a:0x2C06AC-0x2C06B8] [OFW-4.93 lv1 a:0x357718-0x35771C].
+const TABLE_GLOBAL: u64 = 0x37_40E0;
+
+/// The offset in T of the outlet of interrupt id 0. Interrupt id `id` is
+/// 24 x `id` higher [OFW-4.93 lv1 a:0x2C03F8-0x2C0424]
+/// [OFW-4.93 lv1 a:0x2BEDD4].
+const ENTRY_OFFSET: u64 = 40;
+
+/// The offset in an object of its id in the partition's object table
+/// [OFW-4.93 lv1 a:0x2CC6DC-0x2CC6EC].
+const ID_OFFSET: u64 = 72;
+
+/// The doubleword at `address` in the capture's file `name`. Panics
+/// unless the file holds a row for it and both reads of it agree.
+fn captured(name: &str, address: u64) -> u64 {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(IO_IRQ_OUTLET_CAPTURE)
+        .join("peek/cech20-cex-493")
+        .join(name);
+    let file = path.display().to_string();
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
+    let mut lines = text.lines();
+    assert_eq!(
+        lines.next(),
+        Some("address\treads\tagree\tdoubleword"),
+        "{file}: header"
+    );
+    let hex = |cell: &str| {
+        let digits = cell
+            .strip_prefix("0x")
+            .unwrap_or_else(|| panic!("{file}: {cell} is not 0x hex"));
+        u64::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{file}: {cell}: {e}"))
+    };
+    let row: Vec<&str> = lines
+        .map(|line| line.split('\t').collect::<Vec<_>>())
+        .find(|row| row.first().map(|cell| hex(cell)) == Some(address))
+        .unwrap_or_else(|| panic!("{file}: no row for {address:#x}"));
+    assert_eq!(row.len(), 4, "{file}: {address:#x} columns");
+    assert_eq!(row[1..3], ["2", "yes"], "{file}: {address:#x}");
+    hex(row[3])
+}
+
+/// Each interrupt id whose console table entry holds an outlet, with that
+/// outlet's id, in interrupt id order.
+fn console_outlet_ids() -> Vec<(u64, u64)> {
+    let table = captured("table.tsv", TABLE_GLOBAL);
+    (0..=IO_IRQ_INTERRUPT_ID_MAX)
+        .map(|id| (id, captured("entries.tsv", table + ENTRY_OFFSET + 24 * id)))
+        .filter(|&(_, outlet)| outlet != 0)
+        .map(|(id, outlet)| (id, captured("outlets.tsv", outlet + ID_OFFSET)))
+        .collect()
+}
+
+fn kernel_call(interrupt: u64) -> HypercallRequest {
+    let mut inputs = [0; 8];
+    inputs[0] = interrupt;
+    HypercallRequest {
+        unit: UnitId::new(1),
+        number: CONSTRUCT_IO_IRQ_OUTLET,
+        inputs,
+        pc: PORT_SETUP_SC,
+        lr: 0,
+        thread: Some(1),
+        problem_state: false,
+        tick: GuestTicks::new(0),
+    }
+}
+
+#[test]
+fn the_kernels_calls_for_the_console_bound_interrupt_ids_get_and_keep_the_console_outlet_ids() {
+    let console = console_outlet_ids();
+    assert_eq!(console.len(), 4);
+    let mut hv = Hypervisor::new();
+    hv.set_firmware("4.93");
+    for &(interrupt, id) in &console {
+        let HypercallDisposition::Answered(answer) = hv.dispatch(&kernel_call(interrupt)) else {
+            panic!("interrupt {interrupt}: refused");
+        };
+        assert_eq!(answer.r3, 0, "interrupt {interrupt}");
+        assert_eq!(
+            answer.outputs(),
+            Some([id, 0, 0, 0, 0, 0, 0]),
+            "interrupt {interrupt}"
+        );
+    }
+    let held: Vec<u64> = hv
+        .groups()
+        .interrupt()
+        .ports()
+        .outlets()
+        .keys()
+        .copied()
+        .collect();
+    let ids: Vec<u64> = console.iter().map(|&(_, id)| id).collect();
+    assert_eq!(held, ids);
+}
