@@ -117,6 +117,30 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// [OFW-4.93 lv1 a:0x315DD0-0x315DDC], and the notifier send returns
 /// without an event when that port is 0 [OFW-4.93 lv1 a:0x2F997C-0x2F9984].
 ///
+/// The answer cancels no watcher. For code 3 the entry's target unlinks
+/// and releases its owner [OFW-4.93 lv1 a:0x394730]. No SPE that the
+/// hypervisor holds has such an entry, by construction:
+/// - The constructor that pushes the entry [OFW-4.93 lv1 a:0x393524] has
+///   one caller [OFW-4.93 lv1 a:0x394B60]. That caller has two callers
+///   [OFW-4.93 lv1 a:0x39023C] [OFW-4.93 lv1 a:0x3960A4]. Each chain up
+///   from them has one call site per function, and ends in the handler of
+///   hypercall 156 [OFW-4.93 lv1 a:0x391DE4] [OFW-4.93 lv1 a:0x39ADD0] or
+///   of hypercall 145 [OFW-4.93 lv1 a:0x396C5C] [OFW-4.93 lv1 a:0x39E630].
+///   No word in the image points to the descriptor of a function in these
+///   chains, other than the TOC slots of the two handlers.
+/// - A static initializer stores the two handlers in the records for 145
+///   and 156 [OFW-4.93 lv1 a:0x397614] [OFW-4.93 lv1 a:0x39766C]. For
+///   each record, lv1 writes the code address of the record's handler
+///   into the slot of the record's number in the hypercall table
+///   [OFW-4.93 lv1 a:0x3AF43C-0x3AF478].
+/// - lv1 then puts the Invalid HV Call function in the slots of 140 to
+///   157 and 243 [OFW-4.93 lv1 a:0x3152D8-0x315388]. It does this when
+///   its one-time switch gets r3 0 and the check that the switch calls
+///   fails [OFW-4.93 lv1 a:0x30174C-0x301770]. The live 4.93 table holds
+///   that function for 145 and 156 (see
+///   [`LIVE_TABLE_HANDLERS`](cellgov_ps3_abi::lv1::table::LIVE_TABLE_HANDLERS)),
+///   so no hypercall reaches the two handlers.
+///
 /// r3 gets [`DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3`], with r4 to r10 cleared,
 /// when r3 names an event receive port, an irq outlet, an address space,
 /// the logical PPE or a released id. Each fails the handler's class step.
