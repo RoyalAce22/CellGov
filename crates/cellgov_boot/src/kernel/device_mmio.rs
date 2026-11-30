@@ -46,6 +46,9 @@ mod ehci_rule_tests;
 #[path = "ehci.rs"]
 mod ehci;
 
+#[path = "machine_config.rs"]
+mod machine_config;
+
 #[path = "mmio_real.rs"]
 mod mmio_real;
 

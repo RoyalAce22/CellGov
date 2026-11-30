@@ -16,8 +16,8 @@
 //! - DeviceType of HcRhDescriptorA, which always reads as 0;
 //! - NumberDownstreamPorts of HcRhDescriptorA, when
 //!   [`OHCI_ROOT_HUB_PORTS`] gives the controller's count;
-//! - UnrecoverableError of HcInterruptStatus, a known 0 by a declared
-//!   configuration of the machine ([`INITIAL`]).
+//! - UnrecoverableError of HcInterruptStatus, a known 0 by the declared
+//!   configuration of the machine ([`initial_words`]).
 //!
 //! No store or reset makes a reserved bit known. The rule accepts only
 //! these stores, and a refused store stops the run:
@@ -70,16 +70,18 @@ use cellgov_ps3_abi::hw::ohci::{
     HC_CONTROL_DEFINED, HC_CONTROL_HCFS, HC_CONTROL_HEAD_ED, HC_CONTROL_IE, HC_CONTROL_IR,
     HC_CONTROL_PLE, HC_CONTROL_RWC, HC_CONTROL_RWE, HC_FM_INTERVAL, HC_HCCA, HC_HCCA_BASE,
     HC_HEAD_ED_POINTER, HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_FNO,
-    HC_INTERRUPT_MIE, HC_INTERRUPT_OC, HC_INTERRUPT_SF, HC_INTERRUPT_SOURCES, HC_INTERRUPT_STATUS,
-    HC_INTERRUPT_STATUS_DEFINED, HC_INTERRUPT_UE, HC_PERIODIC_START, HC_RH_DESCRIPTOR_A,
-    HC_RH_DESCRIPTOR_B, OHCI_CONTROLLERS, OHCI_ENABLE_STORES, OHCI_FRAME_STORES, OHCI_HALT_READERS,
-    OHCI_HALT_STORES, OHCI_OPERATIONAL_READERS, OHCI_POINTER_STORES, OHCI_ROOT_HUB_PORTS,
-    OHCI_ROOT_HUB_READERS, OHCI_ROOT_HUB_STORES, OHCI_START_STORES, OHCI_STATUS_STORES,
-    PERIODIC_START_WRITABLE, RH_A_DT, RH_A_NDP, RH_A_WRITABLE, RH_B_WRITABLE,
+    HC_INTERRUPT_MIE, HC_INTERRUPT_OC, HC_INTERRUPT_RD, HC_INTERRUPT_RHSC, HC_INTERRUPT_SF,
+    HC_INTERRUPT_SOURCES, HC_INTERRUPT_STATUS, HC_INTERRUPT_STATUS_DEFINED, HC_INTERRUPT_UE,
+    HC_PERIODIC_START, HC_RH_DESCRIPTOR_A, HC_RH_DESCRIPTOR_B, OHCI_CONTROLLERS,
+    OHCI_ENABLE_STORES, OHCI_FRAME_STORES, OHCI_HALT_READERS, OHCI_HALT_STORES,
+    OHCI_OPERATIONAL_READERS, OHCI_POINTER_STORES, OHCI_ROOT_HUB_PORTS, OHCI_ROOT_HUB_READERS,
+    OHCI_ROOT_HUB_STORES, OHCI_START_STORES, OHCI_STATUS_STORES, PERIODIC_START_WRITABLE, RH_A_DT,
+    RH_A_NDP, RH_A_WRITABLE, RH_B_WRITABLE,
 };
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_PME;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, lookup, RepositoryKey, SecondValue};
 
+use super::machine_config::{MachineConfiguration, PortState, MACHINE};
 use super::mmio_real::{DeviceMmioError, MmioTables};
 
 #[path = "ohci_walk.rs"]
@@ -121,6 +123,10 @@ mod reset_record_tests;
 #[cfg(test)]
 #[path = "tests/ohci_start_tests.rs"]
 mod start_tests;
+
+#[cfg(test)]
+#[path = "tests/ohci_port_config_tests.rs"]
+mod port_config_tests;
 
 /// The index of each register in a controller's register file.
 const CONTROL: usize = 0;
@@ -187,28 +193,30 @@ const REGISTERS: [u64; REGISTER_COUNT] = [
 ];
 
 /// The state of each word of the file when the run declares it, in the
-/// order of the indexes. These bits are a known 0, and every other bit is
-/// unknown:
+/// order of the indexes, under the machine configuration ([`MACHINE`]).
+const INITIAL: [RegisterWord; WORDS] = initial_words(MACHINE);
+
+/// The state of each word of the file when the run declares it under
+/// `machine`. These bits are a known 0, and every other bit is unknown:
 /// - the low bits of each pointer register;
 /// - DeviceType of HcRhDescriptorA;
-/// - UnrecoverableError of HcInterruptStatus.
+/// - UnrecoverableError of HcInterruptStatus, only while `machine`
+///   declares that no unrecoverable error is pending before the kernel's
+///   software reset.
 ///
 /// [`declare_ohci`] also makes NumberDownstreamPorts known when a source
 /// gives the controller's count.
 ///
 /// No source gives UnrecoverableError when the kernel starts, and the
-/// kernel's software reset does not clear it. So the run declares a
-/// configuration of the machine: no unrecoverable error is pending in a
-/// controller, or occurs in it, before the kernel's software reset. A
-/// controller that faulted in an earlier session is outside this
-/// configuration. The run touches no controller before the kernel does.
+/// kernel's software reset does not clear it. The run touches no
+/// controller before the kernel does.
 ///
 /// The record words start with no known bit and a value of 0, so each slot
 /// of the walk record is empty.
 ///
 /// [OHCI p:124 s:7.4.1] DT has the reset value 0b and should always read 0.
 /// [OHCI p:114 s:7.1.4] HCD clears UE after HC has been reset.
-const INITIAL: [RegisterWord; WORDS] = {
+const fn initial_words(machine: MachineConfiguration) -> [RegisterWord; WORDS] {
     let mut words = [RegisterWord::UNKNOWN; WORDS];
     words[HCCA] = RegisterWord {
         value: 0,
@@ -223,12 +231,14 @@ const INITIAL: [RegisterWord; WORDS] = {
         value: 0,
         known: RH_A_DT,
     };
-    words[STATUS] = RegisterWord {
-        value: 0,
-        known: HC_INTERRUPT_UE,
-    };
+    if !machine.companion_error_before_reset {
+        words[STATUS] = RegisterWord {
+            value: 0,
+            known: HC_INTERRUPT_UE,
+        };
+    }
     words
-};
+}
 
 /// The list bits of HcControl: ControlBulkServiceRatio and the four list
 /// enables.
@@ -567,7 +577,7 @@ fn store_status(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool
         return false;
     }
     let cleared = store.value & HC_INTERRUPT_STATUS_DEFINED;
-    let settable = settable_status(words);
+    let settable = settable_status(words, MACHINE.ports);
     let status = words[STATUS];
     words[STATUS] = RegisterWord {
         value: status.value & !cleared,
@@ -582,35 +592,45 @@ fn store_status(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool
 /// [OHCI p:114 s:7.1.4] SF is set at the start of each frame, and FNO when the MSb of HcFmNumber toggles.
 const FRAME_SOURCES: u32 = HC_INTERRUPT_SF | HC_INTERRUPT_FNO;
 
-/// The status bits that the controller can set with no store by the code.
-/// They are:
+/// The status bits that the controller can set with no store by the code,
+/// while each Root Hub port is in the state `ports`. They are:
 /// - no bit, while the functional state is a known USBRESET or a known
 ///   USBSUSPEND. The controller then processes no list and sends no SOF;
 /// - otherwise, [`FRAME_SOURCES`];
 /// - otherwise, while the walk record holds no range, also the walked
 ///   sources ([`record::WALKED_SOURCES`]). A walk on record shows that
-///   the periodic schedule is idle and does not change.
+///   the periodic schedule is idle and does not change;
+/// - in each functional state, RD and RHSC while `ports` is not idle
+///   ([`PORT_SOURCES`]).
 ///
-/// The controller sets none of RD, RHSC and OC:
-/// - the run declares each Root Hub port of a companion controller with
-///   no device attached and no over-current, as it does for the EHCI
-///   ports. So no port signals resume and no Root Hub status changes;
-/// - OC follows only a store that sets OwnershipChangeRequest, and the
-///   HcCommandStatus rule accepts HostControllerReset alone.
+/// The controller does not set OC: OC follows only a store that sets
+/// OwnershipChangeRequest, and the HcCommandStatus rule accepts
+/// HostControllerReset alone.
 ///
 /// [OHCI p:114 s:7.1.4] HC sets OC when HCD sets OwnershipChangeRequest in HcCommandStatus.
 /// [OHCI p:89 s:6.2.2] In USBRESET, HC processes no list and sends no SOF.
 /// [OHCI p:89 s:6.2.3] In USBSUSPEND, list processing is off.
 /// [OHCI p:113 s:7.1.4] HC sets a status bit when its event occurs.
-fn settable_status(words: &[RegisterWord; WORDS]) -> u32 {
-    if processes_no_list(words) {
+fn settable_status(words: &[RegisterWord; WORDS], ports: PortState) -> u32 {
+    let port_sources = if ports.is_idle() { 0 } else { PORT_SOURCES };
+    let frame_sources = if processes_no_list(words) {
         0
     } else if record::holds_walk(words) {
         FRAME_SOURCES
     } else {
         FRAME_SOURCES | record::WALKED_SOURCES
-    }
+    };
+    frame_sources | port_sources
 }
+
+/// The status bits that a Root Hub port with a device or an over-current
+/// can set. A change of the port's status sets RootHubStatusChange, and
+/// only a device's resume signaling sets ResumeDetected. An idle port
+/// signals no resume and changes no Root Hub status.
+///
+/// [OHCI p:114 s:7.1.4] HC sets RD when a device on the USB starts to assert resume signaling.
+/// [OHCI p:107 s:6.5.7] HC sets RHSC on each change of a bit of HcRhStatus or HcRhPortStatus.
+const PORT_SOURCES: u32 = HC_INTERRUPT_RD | HC_INTERRUPT_RHSC;
 
 /// Whether the functional state of HcControl is a known USBRESET or a
 /// known USBSUSPEND. The controller then processes no list, sends no SOF

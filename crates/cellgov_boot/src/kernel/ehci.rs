@@ -78,6 +78,7 @@ use cellgov_ps3_abi::hw::ehci::{
     USBSTS_USBERRINT, USBSTS_USBINT,
 };
 
+use super::machine_config::{PortState, MACHINE};
 use super::mmio_real::{DeviceMmioError, MmioTables};
 
 #[cfg(test)]
@@ -127,9 +128,13 @@ mod walk_record_tests;
 #[cfg(test)]
 #[path = "tests/ehci_configflag_rule_tests.rs"]
 mod configflag_rule_tests;
+
 #[cfg(test)]
 #[path = "tests/ehci_expiry_settle_tests.rs"]
 mod expiry_settle_tests;
+#[cfg(test)]
+#[path = "tests/ehci_port_config_tests.rs"]
+mod port_config_tests;
 
 /// The memory of the controller of bus 1 device 1, as `mem` holds it.
 /// Each call leaks one empty set of read windows.
@@ -411,7 +416,7 @@ fn apply_store(
         INSN02 => store_setup_bits(firmware, bit_sets, words, index, store),
         ASYNC => store_async_list(words, store),
         PERIODIC => store_periodic_list(words, store),
-        CFG => store_configflag(words, store),
+        CFG => store_configflag(words, store, MACHINE.ports),
         _ => false,
     }
 }
@@ -713,14 +718,14 @@ fn store_usbintr(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 /// A store to CONFIGFLAG that the code sets itself.
 ///
 /// The rule accepts a store whose bits 31:1 are 0, in each state of
-/// USBINTR. CONFIGFLAG then holds the stored word, and USBSTS keeps Port
-/// Change Detect.
+/// USBINTR, while `ports` is idle. CONFIGFLAG then holds the stored
+/// word, and USBSTS keeps Port Change Detect. The rule refuses each store
+/// while `ports` has a device or an over-current.
 ///
-/// The rule rests on the machine configuration that the run declares for
-/// each port of the controller: no device attached and no over-current.
-/// No capture gives the ports' state. With that configuration, a change
-/// of the Configure Flag moves the ports between controllers and sets no
-/// source of Port Change Detect:
+/// `ports` is the state that the machine configuration declares for each
+/// port of the controller ([`MACHINE`]). With idle ports, a change of the
+/// Configure Flag moves the ports between controllers and sets no source
+/// of Port Change Detect:
 /// - Connect Status Change needs a change of Current Connect Status, and
 ///   no port has a device;
 /// - Port Enable/Disable Change needs an enabled port that a port error
@@ -735,8 +740,12 @@ fn store_usbintr(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 /// [EHCI p:26 s:2.3.9] A host controller reset leaves each port with no device connected and disabled.
 /// [EHCI p:29 s:2.3.9] The controller sets each change bit of PORTSC only on a change of its status bit, and Force Port Resume only on a J-to-K transition while the port is suspended.
 /// [EHCI p:28 s:2.3.9] A port is in the suspend state only while Port Enabled is 1.
-fn store_configflag(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
-    if store.own != u32::MAX || store.value & !CONFIGFLAG_CF != 0 {
+fn store_configflag(
+    words: &mut [RegisterWord; WORDS],
+    store: RegisterStore,
+    ports: PortState,
+) -> bool {
+    if !ports.is_idle() || store.own != u32::MAX || store.value & !CONFIGFLAG_CF != 0 {
         return false;
     }
     words[CFG] = RegisterWord::known(store.value);
@@ -886,9 +895,9 @@ const WALK_LIMIT: usize = 64;
 ///   record ([`expire_walk`]). So do the known 1
 ///   Run/Stop and the known 0 HCHalted, which a host system error ends;
 /// - Port Change Detect needs a change on a port with Port Owner 0, or a
-///   store that sets the Port Owner bit of a connected port. The run
-///   declares each port with no device attached and no over-current, so
-///   no port changes ([`store_configflag`]). PORTSC is not a word of the
+///   store that sets the Port Owner bit of a connected port. The machine
+///   configuration declares each port idle ([`MACHINE`]), so no port
+///   changes ([`store_configflag`]). PORTSC is not a word of the
 ///   file, so a store to it stops the run;
 /// - Interrupt on Async Advance needs the doorbell, which the rules
 ///   refuse.
