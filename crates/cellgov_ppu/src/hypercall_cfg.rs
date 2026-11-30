@@ -536,6 +536,12 @@ fn leaves_in_real_mode32_at(code: &Code, address: u64, raw: u32) -> bool {
 /// branches only at a `bcctr` or `bclr`, so the walk stops at the first
 /// one.
 ///
+/// The walk also goes to each word at the real address of each step. An
+/// `mtmsr` can clear MSR\[IR\] and keep 32-bit mode. In real mode a step
+/// goes to its real address, which a segment can hold at another form.
+///
+/// [PPC-Book3 p:91 s:8.3] `mtmsr` with L = 0 sets MSR\[IR\] from RS and does not alter the high-order 32 bits of the MSR.
+/// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 /// [PPC-Book3 p:13 s:2.3] `hrfid` places the OR of HSRR1 bits 0 and 1 into MSR\[SF\].
 /// [PPC-Book3 p:62 s:5.4] An interrupt sets MSR bits IR and DR to 0 and MSR bit SF to 1.
 /// [PPC-Book1 p:25 s:2.4] The registers that `bclr` and `bcctr` alter are CTR and LR, so the MSR at the target is the MSR at the branch.
@@ -558,9 +564,12 @@ pub(crate) fn branches_in_mode32(code: &Code, bound: &IndirectBound) -> bool {
                 return true;
             }
             if flow(raw) != Flow::Stops {
-                pending.extend(next_words(at));
+                pending.extend(next_words(at).flat_map(real_forms));
             }
-            pending.extend(direct_targets(code, at, raw, true));
+            let taken = direct_target(at, raw)
+                .into_iter()
+                .flat_map(|target| direct_reach(at, target));
+            pending.extend(taken.flat_map(real_forms));
         }
     }
     false
@@ -956,3 +965,7 @@ fn after_branch(unconditional: bool, link: bool) -> Flow {
 #[cfg(test)]
 #[path = "tests/hypercall_cfg_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/hypercall_cfg_mode32_real_forms_tests.rs"]
+mod mode32_real_forms_tests;
