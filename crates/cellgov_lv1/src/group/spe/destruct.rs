@@ -74,6 +74,17 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///
 /// [`DESTRUCT_LOGICAL_SPE_BUSY_BIT`]: cellgov_ps3_abi::lv1::spe::DESTRUCT_LOGICAL_SPE_BUSY_BIT
 ///
+/// The answer sends no event on the notifier's port. lv1's destroy
+/// method calls each entry of the SPE's list at +88 with the code 2
+/// before the teardown, and with the code 3 after it
+/// [OFW-4.93 lv1 a:0x2FB03C-0x2FB114]. The only atomic push onto a list
+/// head at +88 in lv1 adds an entry whose target returns for each code
+/// other than 3 [OFW-4.93 lv1 a:0x3935F8-0x393610]
+/// [OFW-4.93 lv1 a:0x3948DC-0x3948E4]. Before the code 3 calls, the type 1
+/// teardown sets the notifier port at +144 to 0
+/// [OFW-4.93 lv1 a:0x315DD0-0x315DDC], and the notifier send returns
+/// without an event when that port is 0 [OFW-4.93 lv1 a:0x2F997C-0x2F9984].
+///
 /// r3 gets [`DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3`], with r4 to r10 cleared,
 /// when r3 names an event receive port, an irq outlet, an address space,
 /// the logical PPE or a released id. Each fails the handler's class step.
