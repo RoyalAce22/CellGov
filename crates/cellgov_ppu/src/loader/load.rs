@@ -99,6 +99,17 @@ pub enum LoadError {
         /// Declared memory-image size.
         memsz: u64,
     },
+    /// Guest memory refused the write of a LOAD segment's bytes or its
+    /// zero-filled BSS. A register file that cannot settle the write
+    /// refuses it, for example.
+    #[error("PPU ELF LOAD segment[{segment_index}] write refused: {source}")]
+    SegmentWriteRefused {
+        /// Index of the offending PT_LOAD in the program-header table.
+        segment_index: usize,
+        /// The refusal of guest memory.
+        #[source]
+        source: cellgov_mem::MemError,
+    },
     /// `e_phentsize` is not the ELF64 program-header size, so the
     /// table cannot be strided.
     #[error("PPU ELF declares program-header entry size {phentsize}, not {ELF_PHENTSIZE}")]
@@ -279,12 +290,16 @@ fn commit_segment(
         });
     }
 
+    let refused = |source| LoadError::SegmentWriteRefused {
+        segment_index: i,
+        source,
+    };
     let p_filesz_usz = p_filesz as usize;
     if p_filesz > 0 {
         let range = ByteRange::new(GuestAddr::new(p_vaddr), p_filesz).expect("valid range");
         memory
             .apply_commit(range, &data[p_offset..p_offset + p_filesz_usz])
-            .expect("segment fits in memory");
+            .map_err(refused)?;
     }
 
     if p_memsz > p_filesz {
@@ -293,7 +308,7 @@ fn commit_segment(
         let range = ByteRange::new(GuestAddr::new(bss_start), bss_size).expect("valid range");
         memory
             .apply_commit(range, &vec![0u8; bss_size as usize])
-            .expect("BSS fits in memory");
+            .map_err(refused)?;
     }
     Ok(Some(p_vaddr..end))
 }

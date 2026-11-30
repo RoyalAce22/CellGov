@@ -26,6 +26,10 @@ mod tests;
 mod pt_load_tests;
 
 #[cfg(test)]
+#[path = "tests/loader_segment_refusal_tests.rs"]
+mod segment_refusal_tests;
+
+#[cfg(test)]
 #[path = "tests/process_param_console_tests.rs"]
 mod process_param_console_tests;
 

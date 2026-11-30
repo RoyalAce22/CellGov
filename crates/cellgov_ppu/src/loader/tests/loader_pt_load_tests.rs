@@ -5,11 +5,11 @@ use super::*;
 use cellgov_ps3_abi::format::elf::{ELF_MAGIC, ELF_PN_XNUM, EM_PPC64, EV_CURRENT, PT_LOAD};
 
 /// One PT_LOAD: `(p_offset, p_vaddr, p_filesz, p_memsz)`.
-type Load = (u64, u64, u64, u64);
+pub(super) type Load = (u64, u64, u64, u64);
 
 /// A PPU ELF64 header and one program header per entry of `loads`, in a
 /// file `len` bytes long.
-fn elf(loads: &[Load], len: usize) -> Vec<u8> {
+pub(super) fn elf(loads: &[Load], len: usize) -> Vec<u8> {
     let mut data = vec![0u8; len.max(64 + 56 * loads.len())];
     data[0..4].copy_from_slice(&ELF_MAGIC);
     data[4] = 2;
