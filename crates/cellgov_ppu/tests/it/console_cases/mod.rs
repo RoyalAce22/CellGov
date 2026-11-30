@@ -25,7 +25,7 @@ pub use replay::{cellgov_after, replay, run_with_branches, varies, RUN_BASE};
 /// The table-driven probes, each with its own `cases.tsv`.
 /// `ppu_reference_vectors` takes its table from the `cellgov_fuzz`
 /// module `ppu_documented`, which replays its capture.
-pub const PROBES: [&str; 132] = [
+pub const PROBES: [&str; 133] = [
     "ppu_int_edges",
     "ppu_vmx_float_cr6",
     "ppu_vmx_float_arith",
@@ -115,6 +115,7 @@ pub const PROBES: [&str; 132] = [
     "ppu_may_trap_mfspr280",
     "ppu_may_trap_mfspr287",
     "ppu_may_trap_mfspr1022",
+    "ppu_may_trap_mfspr1009",
     "ppu_may_trap_mfmsr",
     "ppu_may_trap_mfspr284",
     "ppu_may_trap_mfspr152",

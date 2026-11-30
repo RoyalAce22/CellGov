@@ -1,0 +1,2 @@
+id	asm	words	inputs	record	may_end_process
+mfspr1009	mfspr r3, 1009	0x7c71faa6	r3=0x5a5a	r3	1

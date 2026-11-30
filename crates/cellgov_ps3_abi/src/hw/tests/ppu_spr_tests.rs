@@ -5,7 +5,7 @@ fn the_map_is_sorted_and_names_no_number_twice() {
     for pair in PPU_SPR_MAP.windows(2) {
         assert!(pair[0].spr < pair[1].spr, "{pair:?}");
     }
-    assert_eq!(PPU_SPR_MAP.len(), 55);
+    assert_eq!(PPU_SPR_MAP.len(), 56);
 }
 
 /// [PPC-Book3 p:21 s:3.4.2] spr0, the 0x10 bit of the number's low half, is 1 iff the access is privileged.

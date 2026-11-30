@@ -97,6 +97,8 @@ fn privileged_and_reserved_reads_end_the_process_on_the_console_and_refuse_in_ce
         ("ppu_may_trap_mfspr272", PpuFault::privileged("mfspr")),
         ("ppu_may_trap_mfspr287", PpuFault::privileged("mfspr")),
         ("ppu_may_trap_mfspr1022", PpuFault::privileged("mfspr")),
+        // HID1: the hypervisor class refuses a problem-state read as privileged.
+        ("ppu_may_trap_mfspr1009", PpuFault::privileged("mfspr")),
         ("ppu_may_trap_mfmsr", PpuFault::privileged("mfmsr")),
         // The figures list SPR 284 (TBL) and SPR 152 (CTRL) for mtspr only.
         ("ppu_may_trap_mfspr284", PpuFault::privileged("mfspr")),

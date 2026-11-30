@@ -140,10 +140,14 @@ fn directed_spr_numbers_take_the_documented_refusal() {
     assert_refused(spr_word(339, 272), PpuFault::privileged("mfspr"));
     assert_refused(spr_word(467, 310), PpuFault::privileged("mtspr"));
     assert_refused(spr_word(339, 287), PpuFault::privileged("mfspr"));
+    // [CBE-Handbook p:789 s:C.2.1] HID1 is SPR 1009.
+    // [PPC-Book3 p:7 s:1.7.5] The HID registers are hypervisor resources.
+    assert_refused(spr_word(339, 1009), PpuFault::privileged("mfspr"));
+    assert_refused(spr_word(467, 1009), PpuFault::privileged("mtspr"));
     // Each SPR here is reserved:
     // - 280: the v2.02 tables have no ASR.
     // - 282: the PPE has no EAR.
-    // - 1008: no document on disk gives the number of HID0.
+    // - 1008: no available document gives the number of HID0.
     for spr in [280, 282, 1008] {
         assert_refused(spr_word(339, spr), PpuFault::illegal("mfspr"));
         assert_refused(spr_word(467, spr), PpuFault::illegal("mtspr"));

@@ -12,11 +12,13 @@
 //! gives an illegal one. The table follows the handbook. A problem-state
 //! program cannot tell the two apart.
 //!
-//! No available document gives the numbers of the PPE implementation
-//! registers (HID0-6, TSCR, TTR and others). The table holds them as
-//! reserved, although the PPE can answer privileged for some of them.
-//! The optional External Control and Performance Monitor facilities of
-//! Book III are not PPE SPRs, so EAR and SPRs 768-799 are reserved too.
+//! The CBE handbook numbers HID1 as SPR 1009, and the table holds it in
+//! the hypervisor class. The available documents give no number for the
+//! other PPE implementation registers (HID0, HID4-6, TSCR, TTR and
+//! others). The table holds those numbers as reserved, although the PPE
+//! can answer privileged for some of them. The optional External Control
+//! and Performance Monitor facilities of Book III are not PPE SPRs, so
+//! the table holds EAR and SPRs 768-799 as reserved too.
 // [PPC-Book3 p:19 s:3.4.2] Figure 17 lists the mtspr encodings; spr0=1 iff writing is privileged; an optional SPR the implementation lacks is as if not listed.
 // [PPC-Book3 p:19 s:3.4.2] Figure 17 marks the SPRs that only hypervisor state can write "hypv"; in supervisor state an mtspr of one has no effect or takes a privileged-instruction interrupt.
 // [PPC-Book3 p:21 s:3.4.2] Figure 18 marks HSPRG0, HSPRG1, RMOR, HRMOR, HSRR0, HSRR1, LPCR and LPIDR "hypv" for mfspr, and SDR1, PURR, HDEC, DABR and DABRX privileged.
@@ -34,6 +36,8 @@
 // [CBEA p:312 s:Appendix E] E.4: a problem-state access to an inaccessible SPR takes a privileged or illegal interrupt by the high-order bit of the SPR number.
 // [CBEA p:313 s:Appendix E] E.4 names reads of write-only SPRs among the inaccessible accesses.
 // [CBE-Handbook p:254 s:9.5.9] The PPE takes a privileged-instruction interrupt for a problem-state access to a privileged SPR, and an illegal-instruction interrupt for a reserved SPR.
+// [CBE-Handbook p:789 s:C.2.1] The PPU signal-selection table gives SPR address 1009 for HID1.
+// [PPC-Book3 p:7 s:1.7.5] Implementation-specific registers such as the HID registers are hypervisor resources.
 
 /// The processor states in which the PPE runs an `mfspr` or `mtspr` of an SPR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,6 +138,7 @@ pub const PPU_SPR_MAP: &[SprRow] = &[
     row(979, "IRSR1", P, P),
     row(980, "IRMR1", P, P),
     row(981, "ICIDR1", P, P),
+    row(1009, "HID1", H, H),
     row(1013, "DABR", P, H),
     row(1015, "DABRX", P, H),
     row(1022, "BP_VR", P, P),
@@ -222,3 +227,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/ppu_spr_hypervisor_tests.rs"]
 mod hypervisor_tests;
+
+#[cfg(test)]
+#[path = "tests/ppu_spr_hid1_tests.rs"]
+mod hid1_tests;
