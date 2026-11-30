@@ -187,6 +187,13 @@ impl Runtime {
     /// Gives the running thread of `interrupt` the exception that lv1's
     /// handler raises when the thread takes the interprocessor interrupt.
     ///
+    /// lv1 sends the interprocessor interrupt to a running thread other
+    /// than its own [OFW-4.93 lv1 a:0x2C663C-0x2C6650]
+    /// [OFW-4.93 lv1 a:0x2C6720-0x2C672C]. With MSR\[EE\] set, its handler
+    /// enters the thread's external interrupt vector
+    /// [OFW-4.93 lv1 a:0x1870-0x187C] [OFW-4.93 lv1 a:0x188C-0x18BC]
+    /// [OFW-4.93 lv1 a:0x1AF8-0x1B10] [OFW-4.93 lv1 a:0x1B3C-0x1B84].
+    ///
     /// The thread takes the interrupt at its next instruction boundary:
     /// the first instruction of its next step. The handler reloads the
     /// LPCR, which clears LPCR\[MER\] [OFW-4.93 lv1 a:0x1A40]
