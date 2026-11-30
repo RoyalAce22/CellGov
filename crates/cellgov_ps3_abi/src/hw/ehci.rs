@@ -360,6 +360,95 @@ pub const CONFIGFLAG_RESET_VALUE: u32 = 0;
 /// [EHCI p:25 s:2.3.8] Bit 0 is the Configure Flag: at 1, the port routing logic routes each port to this controller. Bits 31:1 should be set to 0.
 pub const CONFIGFLAG_CF: u32 = 1;
 
+/// The offset of PORTSC of port 1 from the operational base. PORTSC of
+/// port n is at this offset plus 4 * (n - 1).
+///
+/// [EHCI p:26 s:2.3.9] PORTSC is at operational base + 44h + 4 * (Port Number - 1).
+pub const PORTSC: u64 = 0x44;
+
+/// The number of ports of each controller of [`EHCI_CONTROLLERS`]: the
+/// N_PORTS field of HCSPARAMS.
+///
+/// The capture [`super::device_register::DEVICE_REGISTER_CAPTURE`] gives
+/// the kernel's copy of the low 4 bits of HCSPARAMS as 2 for each
+/// controller.
+///
+/// [EHCI p:15 s:2.2.3] Bits 3:0 of HCSPARAMS are N_PORTS, the number of physical downstream ports.
+pub const EHCI_PORTS: usize = 2;
+
+/// The Current Connect Status bit of PORTSC.
+///
+/// [EHCI p:30 s:2.3.9] Bit 0 is Current Connect Status: 1 when a device is present on the port. It is 0 while Port Power is 0.
+pub const PORTSC_CCS: u32 = 1 << 0;
+
+/// The Port Enabled bit of PORTSC.
+///
+/// [EHCI p:29 s:2.3.9] Bit 2 is Port Enabled. Only the host controller sets it, when the reset sequence finds a high-speed device.
+pub const PORTSC_PED: u32 = 1 << 2;
+
+/// The Over-current Active bit of PORTSC.
+///
+/// [EHCI p:29 s:2.3.9] Bit 4 is Over-current Active: 1 while the port has an over-current condition.
+pub const PORTSC_OCA: u32 = 1 << 4;
+
+/// The Suspend bit of PORTSC.
+///
+/// [EHCI p:28 s:2.3.9] Bit 7 is Suspend. A port is in the suspend state only while Port Enabled is 1.
+pub const PORTSC_SUSPEND: u32 = 1 << 7;
+
+/// The Port Reset bit of PORTSC.
+///
+/// [EHCI p:28 s:2.3.9] Bit 8 is Port Reset. Software writes 1 to start the bus reset sequence and 0 to end it.
+pub const PORTSC_PR: u32 = 1 << 8;
+
+/// The Line Status field of PORTSC.
+///
+/// [EHCI p:28 s:2.3.9] Bits 11:10 are Line Status, the logical levels of D+ and D-.
+pub const PORTSC_LINE_STATUS: u32 = 0x0000_0C00;
+
+/// The Port Power bit of PORTSC.
+///
+/// [EHCI p:27 s:2.3.9] Bit 12 is Port Power. It is a read-only 1 when HCSPARAMS gives PPC = 0, and the setting of the port's power switch when PPC = 1.
+pub const PORTSC_PP: u32 = 1 << 12;
+
+/// The Port Owner bit of PORTSC.
+///
+/// [EHCI p:27 s:2.3.9] Bit 13 is Port Owner. It goes to 0 when the Configure Flag changes from 0 to 1, and it is 1 whenever the Configure Flag is 0.
+pub const PORTSC_PO: u32 = 1 << 13;
+
+/// The value of PORTSC after a host controller reset, with Port Power 0.
+/// Port Power is the inverse of PPC.
+///
+/// [EHCI p:26 s:2.3.9] A host controller reset resets PORTSC. Its default is 00002000h with PPC = 1 and 00003000h with PPC = 0.
+pub const PORTSC_RESET_VALUE: u32 = 0x0000_2000;
+
+/// A load of PORTSC of any port by one kernel instruction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EhciPortRead {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The effective address of the instruction that makes the load.
+    pub reader: u64,
+    /// The bits of the loaded word that the code uses.
+    pub kept: u32,
+}
+
+/// The loads of PORTSC that the kernel makes at each port of each
+/// controller of [`EHCI_CONTROLLERS`].
+///
+/// The function at [OFW-4.93 lv2_kernel a:0x8000000000243898] gets the
+/// port number in the low byte of r4. It loads PORTSC of that port once
+/// and builds a port status in the halfword at r5
+/// [OFW-4.93 lv2_kernel a:0x80000000002438C4-0x8000000000243A64]. The
+/// status takes one bit from each of Current Connect Status, Port
+/// Enabled, Over-current Active, Suspend, Port Reset and Port Power.
+pub const EHCI_PORT_READERS: &[EhciPortRead] = &[EhciPortRead {
+    firmware: "4.93",
+    // [OFW-4.93 lv2_kernel a:0x80000000002438DC] lwz r3,68(r9).
+    reader: 0x8000_0000_0024_38DC,
+    kept: PORTSC_CCS | PORTSC_PED | PORTSC_OCA | PORTSC_SUSPEND | PORTSC_PR | PORTSC_PP,
+}];
+
 /// An EHCI host controller in the MMIO of a system bus device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EhciController {
@@ -679,3 +768,7 @@ mod setup_tests;
 #[cfg(test)]
 #[path = "tests/ehci_bit_set_tests.rs"]
 mod bit_set_tests;
+
+#[cfg(test)]
+#[path = "tests/ehci_port_tests.rs"]
+mod port_tests;

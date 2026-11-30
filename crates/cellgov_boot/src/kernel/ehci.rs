@@ -6,6 +6,7 @@
 //! - USBCMD, USBSTS and USBINTR;
 //! - PERIODICLISTBASE and ASYNCLISTADDR;
 //! - CONFIGFLAG;
+//! - PORTSC of each port;
 //! - the PS3 setup registers `insnreg01`, `insnreg02` and `insnreg03`.
 //!
 //! No source gives their state when the kernel starts, so each word
@@ -27,9 +28,11 @@
 //! - a store to USBCMD that sets HCRESET while HCHalted is 1: the reset
 //!   ends at the store. It sets USBCMD, USBSTS, USBINTR and CONFIGFLAG to
 //!   their initial values. It sets PERIODICLISTBASE, ASYNCLISTADDR and the
-//!   setup registers to unknown values;
+//!   setup registers to unknown values. It sets each PORTSC word to its
+//!   default under the machine configuration ([`port_after_reset`]);
 //! - a store to CONFIGFLAG of 0 or of the Configure Flag alone. The
-//!   register then holds the stored word, and no other word changes;
+//!   register then holds the stored word, and the Port Owner bit of each
+//!   PORTSC follows it ([`port_owner_after`]). No other word changes;
 //! - a store to PERIODICLISTBASE by the instruction of a row of
 //!   [`EHCI_ADDRESS_STORES`], while the periodic schedule is known to be
 //!   disabled. The register then holds bits 31:12 of the stored word;
@@ -46,7 +49,9 @@
 //!
 //! The run declares the load of each [`EHCI_SETUP_BIT_SETS`] row as a
 //! reader that keeps no bit. Each other load of a setup register stops
-//! the run.
+//! the run. The run declares the load of each [`EHCI_PORT_READERS`] row as a
+//! reader of each PORTSC word, so the load gets its word only while each
+//! bit that it keeps is known.
 //!
 //! Each accepted walk of a schedule records the real addresses of the
 //! words that it read in record words of the file. When a write changes a
@@ -64,18 +69,19 @@ use cellgov_mem::{
 };
 use cellgov_ps3_abi::hw::ehci::{
     EhciSetupBitSet, EhciSetupStore, ASYNCLISTADDR, ASYNCLISTADDR_ZERO_BITS, CONFIGFLAG,
-    CONFIGFLAG_CF, CONFIGFLAG_RESET_VALUE, EHCI_ADDRESS_STORES, EHCI_CONTROLLERS,
-    EHCI_RESET_READERS, EHCI_SETUP_BIT_SETS, EHCI_SETUP_STORES, FRAME_LIST_ENTRIES,
-    FRAME_LIST_ENTRY_BYTES, FRAME_LIST_MAX_ENTRIES, INSNREG01, INSNREG02, INSNREG03, ITD_ACTIVE,
-    ITD_BYTES, ITD_TRANSACTIONS, LINK_ADDRESS_BITS, LINK_TERMINATE, LINK_TYPE_BITS, LINK_TYPE_ITD,
-    LINK_TYPE_QH, LINK_TYPE_SITD, PERIODICLISTBASE, PERIODICLISTBASE_RESERVED_BITS, QH_BYTES,
-    QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN, SCHEDULE_PAGE_BYTES, SITD_ACTIVE, SITD_C_MASK_BITS,
-    SITD_SCHEDULE_CONTROL, SITD_S_MASK_BITS, SITD_TRANSFER_STATE, TOKEN_ACTIVE, TOKEN_HALTED,
-    USBCMD, USBCMD_ASE, USBCMD_FLS_BITS, USBCMD_HCRESET, USBCMD_ITC_BITS, USBCMD_ITC_VALUES,
-    USBCMD_PARK_BITS, USBCMD_PARK_COUNT_BITS, USBCMD_PARK_ENABLE, USBCMD_PSE, USBCMD_RESET_VALUE,
-    USBCMD_RS, USBINTR, USBINTR_RESERVED_BITS, USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS, USBSTS_FLR,
-    USBSTS_HCHALTED, USBSTS_HSE, USBSTS_PSS, USBSTS_RECLAMATION, USBSTS_RESET_VALUE,
-    USBSTS_USBERRINT, USBSTS_USBINT,
+    CONFIGFLAG_CF, CONFIGFLAG_RESET_VALUE, EHCI_ADDRESS_STORES, EHCI_CONTROLLERS, EHCI_PORTS,
+    EHCI_PORT_READERS, EHCI_RESET_READERS, EHCI_SETUP_BIT_SETS, EHCI_SETUP_STORES,
+    FRAME_LIST_ENTRIES, FRAME_LIST_ENTRY_BYTES, FRAME_LIST_MAX_ENTRIES, INSNREG01, INSNREG02,
+    INSNREG03, ITD_ACTIVE, ITD_BYTES, ITD_TRANSACTIONS, LINK_ADDRESS_BITS, LINK_TERMINATE,
+    LINK_TYPE_BITS, LINK_TYPE_ITD, LINK_TYPE_QH, LINK_TYPE_SITD, PERIODICLISTBASE,
+    PERIODICLISTBASE_RESERVED_BITS, PORTSC, PORTSC_LINE_STATUS, PORTSC_PO, PORTSC_PP, PORTSC_PR,
+    PORTSC_RESET_VALUE, QH_BYTES, QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN, SCHEDULE_PAGE_BYTES,
+    SITD_ACTIVE, SITD_C_MASK_BITS, SITD_SCHEDULE_CONTROL, SITD_S_MASK_BITS, SITD_TRANSFER_STATE,
+    TOKEN_ACTIVE, TOKEN_HALTED, USBCMD, USBCMD_ASE, USBCMD_FLS_BITS, USBCMD_HCRESET,
+    USBCMD_ITC_BITS, USBCMD_ITC_VALUES, USBCMD_PARK_BITS, USBCMD_PARK_COUNT_BITS,
+    USBCMD_PARK_ENABLE, USBCMD_PSE, USBCMD_RESET_VALUE, USBCMD_RS, USBINTR, USBINTR_RESERVED_BITS,
+    USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS, USBSTS_FLR, USBSTS_HCHALTED, USBSTS_HSE, USBSTS_PSS,
+    USBSTS_RECLAMATION, USBSTS_RESET_VALUE, USBSTS_USBERRINT, USBSTS_USBINT,
 };
 
 use super::machine_config::{PortState, MACHINE};
@@ -136,6 +142,10 @@ mod expiry_settle_tests;
 #[path = "tests/ehci_port_config_tests.rs"]
 mod port_config_tests;
 
+#[cfg(test)]
+#[path = "tests/ehci_port_status_tests.rs"]
+mod port_status_tests;
+
 /// The memory of the controller of bus 1 device 1, as `mem` holds it.
 /// Each call leaks one empty set of read windows.
 #[cfg(test)]
@@ -158,9 +168,11 @@ const INSN02: usize = 5;
 const ASYNC: usize = 6;
 const PERIODIC: usize = 7;
 const CFG: usize = 8;
+/// The index of PORTSC of port 1. PORTSC of port n is at `PORT + n - 1`.
+const PORT: usize = 9;
 
 /// The number of registers in a controller's register file.
-const REGISTER_COUNT: usize = 9;
+const REGISTER_COUNT: usize = PORT + EHCI_PORTS;
 
 /// The most byte ranges that the walk record holds.
 ///
@@ -194,17 +206,36 @@ const WALKED_SOURCES: u32 = USBSTS_USBINT | USBSTS_USBERRINT | USBSTS_HSE;
 
 /// The offset of each register of the file from the operational base, in
 /// the order of the indexes.
-const REGISTERS: [u64; REGISTER_COUNT] = [
-    USBCMD,
-    USBSTS,
-    USBINTR,
-    INSNREG01,
-    INSNREG03,
-    INSNREG02,
-    ASYNCLISTADDR,
-    PERIODICLISTBASE,
-    CONFIGFLAG,
-];
+const REGISTERS: [u64; REGISTER_COUNT] = {
+    let mut offsets = [0; REGISTER_COUNT];
+    let named = [
+        USBCMD,
+        USBSTS,
+        USBINTR,
+        INSNREG01,
+        INSNREG03,
+        INSNREG02,
+        ASYNCLISTADDR,
+        PERIODICLISTBASE,
+        CONFIGFLAG,
+    ];
+    let mut index = 0;
+    while index < PORT {
+        offsets[index] = named[index];
+        index += 1;
+    }
+    while index < REGISTER_COUNT {
+        offsets[index] = port_offset(index - PORT);
+        index += 1;
+    }
+    offsets
+};
+
+/// The offset of PORTSC of the port at index `port` (port number
+/// `port + 1`) from the operational base.
+const fn port_offset(port: usize) -> u64 {
+    PORTSC + 4 * port as u64
+}
 
 /// The rule of each controller of [`EHCI_CONTROLLERS`], in the order of
 /// the table. The array has the length of the table, so a new controller
@@ -274,6 +305,8 @@ fn rule_of(firmware: &str, bus: u64, device: u64) -> Option<(RegisterRule, Regis
 /// The function
 /// also declares these:
 /// - the readers of [`EHCI_RESET_READERS`];
+/// - the load of each row of [`EHCI_PORT_READERS`] at `firmware`, as a
+///   reader of PORTSC of each port;
 /// - the store instruction of each row of [`EHCI_SETUP_STORES`] at
 ///   `firmware`, as a writer of its setup register;
 /// - for each row of [`EHCI_SETUP_BIT_SETS`] at `firmware`, its load as
@@ -304,6 +337,17 @@ pub(super) fn declare_ehci(
                 bits: read.passes,
             });
             mem.declare_register_reader(real, read.reader, read.kept, pass_back)?;
+        }
+        let port_reads = EHCI_PORT_READERS.iter().filter(|r| r.firmware == firmware);
+        for read in port_reads {
+            for port in 0..EHCI_PORTS {
+                mem.declare_register_reader(
+                    base + port_offset(port),
+                    read.reader,
+                    read.kept,
+                    None,
+                )?;
+            }
         }
         let stores = EHCI_SETUP_STORES.iter().filter(|s| s.firmware == firmware);
         for store in stores {
@@ -719,8 +763,10 @@ fn store_usbintr(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 ///
 /// The rule accepts a store whose bits 31:1 are 0, in each state of
 /// USBINTR, while `ports` is idle. CONFIGFLAG then holds the stored
-/// word, and USBSTS keeps Port Change Detect. The rule refuses each store
-/// while `ports` has a device or an over-current.
+/// word, the Port Owner bit of each PORTSC follows it
+/// ([`port_owner_after`]), and USBSTS keeps Port Change Detect. The
+/// rule refuses each store while `ports` has a device or an
+/// over-current.
 ///
 /// `ports` is the state that the machine configuration declares for each
 /// port of the controller ([`MACHINE`]). With idle ports, a change of the
@@ -748,8 +794,65 @@ fn store_configflag(
     if !ports.is_idle() || store.own != u32::MAX || store.value & !CONFIGFLAG_CF != 0 {
         return false;
     }
+    let before = words[CFG];
     words[CFG] = RegisterWord::known(store.value);
+    let owner = port_owner_after(before, store.value);
+    for port in &mut words[PORT..REGISTER_COUNT] {
+        *port = RegisterWord {
+            value: (port.value & !PORTSC_PO) | (owner.value & PORTSC_PO),
+            known: (port.known & !PORTSC_PO) | (owner.known & PORTSC_PO),
+        };
+    }
     true
+}
+
+/// The Port Owner bit of each port after a store of `flag` to CONFIGFLAG,
+/// which held `before`, in bit [`PORTSC_PO`] of the result:
+/// - a known 1 when `flag` is 0;
+/// - a known 0 when `flag` is 1 and `before` held a known 0 Configure
+///   Flag;
+/// - unknown when `flag` is 1 and the Configure Flag was not a known 0.
+///   A port then keeps the owner that it had, and that owner can be
+///   either controller.
+///
+/// [EHCI p:27 s:2.3.9] Port Owner goes to 0 when the Configure Flag changes from 0 to 1, and it is 1 whenever the Configure Flag is 0.
+fn port_owner_after(before: RegisterWord, flag: u32) -> RegisterWord {
+    let was_clear = before.known & CONFIGFLAG_CF != 0 && before.value & CONFIGFLAG_CF == 0;
+    if flag & CONFIGFLAG_CF == 0 {
+        RegisterWord::known(PORTSC_PO)
+    } else if was_clear {
+        RegisterWord::known(0)
+    } else {
+        RegisterWord::UNKNOWN
+    }
+}
+
+/// PORTSC of each port after a host controller reset while each port is
+/// in the state `ports`.
+///
+/// The word gets its default value with Port Power 0. These bits stay
+/// unknown:
+/// - Port Power, the inverse of PPC. No source gives PPC: the kernel
+///   keeps only bits 3:0 of HCSPARAMS;
+/// - Line Status, which follows the signal lines;
+/// - while `ports` is not idle, each status and change bit of a
+///   device or an over-current. Only Port Reset and Port Owner stay
+///   known.
+///
+/// With idle ports, no device connects, so no port enables or suspends,
+/// and no over-current occurs.
+///
+/// [EHCI p:26 s:2.3.9] A host controller reset resets PORTSC: no device connected and the port disabled. Its default is 00002000h with PPC = 1 and 00003000h with PPC = 0.
+fn port_after_reset(ports: PortState) -> RegisterWord {
+    let known = if ports.is_idle() {
+        !(PORTSC_PP | PORTSC_LINE_STATUS)
+    } else {
+        PORTSC_PR | PORTSC_PO
+    };
+    RegisterWord {
+        value: PORTSC_RESET_VALUE & known,
+        known,
+    }
 }
 
 /// A store to USBCMD.
@@ -813,6 +916,7 @@ fn store_usbcmd(
         words[INSN01] = RegisterWord::UNKNOWN;
         words[INSN02] = RegisterWord::UNKNOWN;
         words[INSN03] = RegisterWord::UNKNOWN;
+        words[PORT..REGISTER_COUNT].fill(port_after_reset(MACHINE.ports));
         clear_record(words);
         return true;
     }
@@ -897,8 +1001,8 @@ const WALK_LIMIT: usize = 64;
 /// - Port Change Detect needs a change on a port with Port Owner 0, or a
 ///   store that sets the Port Owner bit of a connected port. The machine
 ///   configuration declares each port idle ([`MACHINE`]), so no port
-///   changes ([`store_configflag`]). PORTSC is not a word of the
-///   file, so a store to it stops the run;
+///   changes ([`store_configflag`]). The rule refuses each store to
+///   PORTSC;
 /// - Interrupt on Async Advance needs the doorbell, which the rules
 ///   refuse.
 ///

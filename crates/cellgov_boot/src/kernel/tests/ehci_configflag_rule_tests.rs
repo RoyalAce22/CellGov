@@ -6,13 +6,14 @@ use cellgov_mem::{
     StagingMemory,
 };
 use cellgov_ps3_abi::hw::ehci::{
-    CONFIGFLAG, EHCI_CONTROLLERS, LINK_TERMINATE, USBCMD, USBINTR, USBSTS, USBSTS_RESET_VALUE,
+    CONFIGFLAG, EHCI_CONTROLLERS, LINK_TERMINATE, PORTSC_PO, USBCMD, USBINTR, USBSTS,
+    USBSTS_RESET_VALUE,
 };
 use cellgov_ps3_abi::lv1::device_bus::MMIO_REAL_BASE;
 
 use super::super::declare_device_mmio;
 use super::periodic_enable_rule_tests::{enable, frame_list, running_words, KERNEL_ENABLE};
-use super::{apply_store, test_memory, CFG, INTR, STS, WORDS};
+use super::{apply_store, test_memory, CFG, INTR, PORT, REGISTER_COUNT, STS, WORDS};
 
 /// [OFW-4.93 lv2_kernel a:0x8000000000245EC0-0x8000000000245ED8] The kernel stores r11 = 23 to USBINTR before its CONFIGFLAG store.
 const KERNEL_INTERRUPTS: u32 = 0x17;
@@ -58,17 +59,32 @@ fn enabled(enables: u32) -> [RegisterWord; WORDS] {
     let mut words = enable(running_words(), &frame_list(LINK_TERMINATE), KERNEL_ENABLE)
         .expect("the enable lands");
     words[CFG] = RegisterWord::known(0);
+    let words = owned_by(words, PORTSC_PO);
     stored(words, INTR, enables, u32::MAX).expect("the interrupt enable lands")
 }
 
+/// `words` with the Port Owner bit of each PORTSC a known `owner`, and
+/// every other PORTSC bit unknown.
+///
+/// [EHCI p:27 s:2.3.9] Port Owner goes to 0 when the Configure Flag changes from 0 to 1, and it is 1 whenever the Configure Flag is 0.
+fn owned_by(mut words: [RegisterWord; WORDS], owner: u32) -> [RegisterWord; WORDS] {
+    words[PORT..REGISTER_COUNT].fill(RegisterWord {
+        value: owner,
+        known: PORTSC_PO,
+    });
+    words
+}
+
 #[test]
-fn the_kernels_configflag_store_after_its_interrupt_enable_keeps_port_change_detect_a_known_0() {
+fn the_kernels_configflag_store_after_its_interrupt_enable_keeps_port_change_detect_a_known_0_and_takes_the_ports(
+) {
     let before = enabled(KERNEL_INTERRUPTS);
     assert_eq!(before[STS].known & before[STS].value & PORT_CHANGE, 0);
     assert_ne!(before[STS].known & PORT_CHANGE, 0);
     let words = stored(before, CFG, 1, u32::MAX).expect("the store lands");
     let mut expected = before;
     expected[CFG] = RegisterWord::known(1);
+    let expected = owned_by(expected, 0);
     assert_eq!(words, expected);
 }
 
@@ -80,12 +96,14 @@ fn a_store_of_0_over_a_known_0_changes_no_other_word() {
 }
 
 #[test]
-fn a_clear_of_a_set_configure_flag_changes_only_configflag() {
+fn a_clear_of_a_set_configure_flag_changes_only_configflag_and_the_port_owners() {
     let mut before = enabled(KERNEL_INTERRUPTS);
     before[CFG] = RegisterWord::known(1);
+    let before = owned_by(before, 0);
     let words = stored(before, CFG, 0, u32::MAX).expect("the store lands");
     let mut expected = before;
     expected[CFG] = RegisterWord::known(0);
+    let expected = owned_by(expected, PORTSC_PO);
     assert_eq!(words, expected);
 }
 
@@ -97,6 +115,7 @@ fn a_set_of_the_configure_flag_leaves_an_unknown_port_change_detect_and_usbintr_
     let words = stored(before, CFG, 1, u32::MAX).expect("the store lands");
     let mut expected = before;
     expected[CFG] = RegisterWord::known(1);
+    let expected = owned_by(expected, 0);
     assert_eq!(words, expected);
 }
 
