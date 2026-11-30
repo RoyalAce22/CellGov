@@ -330,3 +330,7 @@ mod mode32_alias_tests;
 #[cfg(test)]
 #[path = "../tests/indirect_entry_join_marks_tests.rs"]
 mod join_marks_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_hsrr_interrupt_carry_tests.rs"]
+mod hsrr_interrupt_carry_tests;

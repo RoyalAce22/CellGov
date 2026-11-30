@@ -33,6 +33,10 @@ const JOIN_LIMIT: usize = 16;
 /// join word.
 pub(super) const RAISED_LIMIT: usize = 64;
 
+/// The index of the HSRR0 mark in [`Constants::srr_marks`]; the HSRR1
+/// mark follows it.
+const HSRR_MARKS: usize = 2;
+
 /// What the paths to one join word bring in the GPRs and in LR, and the
 /// marks that they bring.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -283,6 +287,13 @@ fn taken(address: u64, raw: u32) -> Option<u64> {
 /// [`Self::enter_carried`] gives it back. The carried mark only grows, so
 /// the runs end.
 ///
+/// An interrupt that sets only SRR0 and SRR1 takes HSRR0 and HSRR1 to its
+/// vector. Such an interrupt can come before each word. So the flow joins
+/// the HSRR0 and HSRR1 marks of each word into one interrupted mark, which
+/// each word of the entries takes.
+///
+/// [PPC-Book3 p:73 s:5.5.13] A System Call interrupt sets SRR0 and SRR1 only; it leaves HSRR0 and HSRR1 unchanged.
+/// [PPC-Book3 p:72 s:5.5.11] A Decrementer interrupt occurs with MSR\[EE\] = 1 and sets SRR0 and SRR1.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 pub(super) struct JoinFlow<'a> {
     words: &'a JoinWords<'a>,
@@ -300,8 +311,11 @@ pub(super) struct JoinFlow<'a> {
     /// The lost marks of SRR0, SRR1, HSRR0 and HSRR1 that the flow
     /// carries, as [`Self::carry`] joins them.
     carried: [Option<Origins>; 4],
-    /// Whether [`Self::carried`] grew since the flow last stepped from
-    /// each start.
+    /// The lost marks of HSRR0 and HSRR1 that an interrupt can take to its
+    /// vector, as [`Self::carry`] joins them.
+    interrupted: [Option<Origins>; 2],
+    /// Whether [`Self::carried`] or [`Self::interrupted`] grew since the
+    /// flow last stepped from each start.
     carried_grew: bool,
     drops: Drops,
 }
@@ -388,6 +402,7 @@ impl<'a> JoinFlow<'a> {
             entries,
             at: vec![Brought::default(); words.joins.len()],
             carried: Default::default(),
+            interrupted: Default::default(),
             carried_grew: false,
             drops: Drops {
                 counting,
@@ -453,21 +468,42 @@ impl<'a> JoinFlow<'a> {
     /// - the word after each call, where its routine returns, at each
     ///   real alias and also in the next segment;
     /// - the target of each direct call, at each real alias.
+    ///
+    /// A word that [`Self::enters_unheld`] holds also takes the HSRR0 and
+    /// HSRR1 marks of [`Self::interrupted`].
     fn enter_carried(&self, position: (usize, usize), constants: &mut Constants) {
         let (index, word) = position;
-        if !self.enters_unheld(position) && !self.words.steps[index][word].carries_in {
+        let entry = self.enters_unheld(position);
+        if !entry && !self.words.steps[index][word].carries_in {
             return;
         }
-        for (mark, carried) in constants.srr_marks_mut().into_iter().zip(&self.carried) {
+        let mut marks = constants.srr_marks_mut();
+        for (mark, carried) in marks.iter_mut().zip(&self.carried) {
             join_origins(mark, carried.as_ref());
+        }
+        if entry {
+            for (mark, interrupted) in marks[HSRR_MARKS..].iter_mut().zip(&self.interrupted) {
+                join_origins(mark, interrupted.as_ref());
+            }
         }
     }
 
-    /// Joins the lost marks that [`Constants::srr_marks`] gives into
-    /// [`Self::carried`], for a word that [`Step::leaves`] holds.
-    fn carry(&mut self, constants: &Constants) {
-        for (carried, mark) in self.carried.iter_mut().zip(constants.srr_marks()) {
-            self.carried_grew |= join_origins(carried, mark);
+    /// Joins the lost marks before a word into [`Self::carried`] and
+    /// [`Self::interrupted`].
+    ///
+    /// [`Self::carried`] takes all four marks that
+    /// [`Constants::srr_marks`] gives, when `leaves` is set
+    /// ([`Step::leaves`]). [`Self::interrupted`] takes the HSRR0 and HSRR1
+    /// marks at each word.
+    fn carry(&mut self, constants: &Constants, leaves: bool) {
+        let marks = constants.srr_marks();
+        if leaves {
+            for (carried, mark) in self.carried.iter_mut().zip(marks) {
+                self.carried_grew |= join_origins(carried, mark);
+            }
+        }
+        for (interrupted, mark) in self.interrupted.iter_mut().zip(&marks[HSRR_MARKS..]) {
+            self.carried_grew |= join_origins(interrupted, *mark);
         }
     }
 
@@ -559,9 +595,7 @@ impl<'a> JoinFlow<'a> {
             for &slot in &step.targets {
                 self.join_into(slot, &constants, work);
             }
-            if step.leaves {
-                self.carry(&constants);
-            }
+            self.carry(&constants, step.leaves);
             if step.ends {
                 return;
             }
