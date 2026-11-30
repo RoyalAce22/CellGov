@@ -413,7 +413,7 @@ The census read 4 title(s), 7820066 PPU word(s).
 | `instruction:stvrx` | executes | yes | `stvrx.json` | 17 | - | 0 |
 | `instruction:stvrxl` | executes | yes | `stvrxl.json` | 17 | - | 0 |
 | `ppe_unimplemented` | refuses: illegal | yes | `ppe_unimplemented.json` | 4 | - | 175 |
-| `privileged` | refuses: privileged | yes | `privileged.json` | 10 | - | 0 |
+| `privileged` | refuses: privileged | yes | `privileged.json` | 11 | - | 0 |
 | `unassigned_opcodes` | not decoded | no | `unassigned_opcodes.json` | 0 | - | 20987 |
 | `facility:thread_entry` | facility | - | `facility_thread_entry.json` | 0 | - | 0 |
 | `facility:reservation` | facility | - | `facility_reservation.json` | 0 | - | 0 |
