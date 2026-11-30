@@ -167,3 +167,7 @@ mod exit_dma_tests;
 #[cfg(test)]
 #[path = "tests/spu_thread_stop_refusal_tests.rs"]
 mod refusal_tests;
+
+#[cfg(test)]
+#[path = "tests/refused_batch_exit_tests.rs"]
+mod refused_batch_exit_tests;

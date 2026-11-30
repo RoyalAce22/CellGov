@@ -28,8 +28,8 @@ impl Runtime {
     ///
     /// Epoch advances on every commit boundary including validation
     /// failures, so a pipeline `Err` still mutates `self.epoch`. A step
-    /// whose batch the pipeline refuses dispatches no system call and
-    /// advances no RSX work. Fault
+    /// whose batch the pipeline refuses dispatches no system call, fires
+    /// no due event, lands no transfer and advances no RSX work. Fault
     /// and atomic-batch semantics: see
     /// [`crate::commit::CommitPipeline::process`].
     ///
@@ -204,14 +204,16 @@ impl Runtime {
             self.route_raw_spu_window_accesses(source_space, effects);
         }
 
+        // Every caller stops the run at a batch that the pipeline refused,
+        // so after one the commit fires no event and lands nothing.
+        let refused = outcome.is_err();
         let mut fired = FiredEvents::default();
-        if result.yield_reason == YieldReason::Syscall {
+        if result.yield_reason == YieldReason::Syscall && !refused {
             fired = self.fire_events_before_dispatch();
-            // The batch or an event before the call can latch a
-            // run-stopping refusal, and the pipeline can refuse the
-            // batch. Every caller stops the run at either, so the commit
-            // does not dispatch the call.
-            if outcome.is_ok() && self.landed_refusal().is_none() {
+            // An event before the call can latch a run-stopping refusal.
+            // Every caller stops the run at it, so the commit does not
+            // dispatch the call.
+            if self.landed_refusal().is_none() {
                 self.dispatch_syscall(result, source);
             }
         }
@@ -254,10 +256,12 @@ impl Runtime {
         self.wake_reservation_lost_waiters();
         self.registry.sync_clocks(self.time);
         let (mut due, mut timer_due) = fired;
-        let (dispatch_due, dispatch_timer_due) = self.fire_due_events(self.time);
-        due.extend(dispatch_due);
-        timer_due.extend(dispatch_timer_due);
-        self.serve_spu_thread_interrupt_mailbox(source);
+        if !refused {
+            let (dispatch_due, dispatch_timer_due) = self.fire_due_events(self.time);
+            due.extend(dispatch_due);
+            timer_due.extend(dispatch_timer_due);
+            self.serve_spu_thread_interrupt_mailbox(source);
+        }
 
         // A unit that stopped itself reports the stop it can resume from.
         let stopped = if result.yield_reason == YieldReason::Finished {
@@ -267,7 +271,9 @@ impl Runtime {
                 .and_then(|unit| unit.stop_registers());
             // A thread exit lands the transfers the thread still had
             // queued.
-            due.extend(self.settle_finished_unit(source, stopped));
+            if !refused {
+                due.extend(self.settle_finished_unit(source, stopped));
+            }
             stopped
         } else {
             None
@@ -280,8 +286,8 @@ impl Runtime {
         self.place_ppe_threads();
         self.registry.sync_clocks(self.time);
         let lowest = match self.next_event_time() {
-            Some(_) => self.registry.lowest_runnable_clock(),
-            None => None,
+            Some(_) if !refused => self.registry.lowest_runnable_clock(),
+            _ => None,
         };
         if let Some(lowest) = lowest {
             let (later_due, later_timer_due) = self.fire_due_events(lowest);
@@ -300,7 +306,7 @@ impl Runtime {
         // A batch that the pipeline refused, or a refusal that this commit
         // latched, is the run's last guest-visible event. The RSX does not
         // consume the FIFO or complete a flip after either.
-        if outcome.is_ok() && self.landed_refusal().is_none() {
+        if !refused && self.landed_refusal().is_none() {
             self.run_rsx_advance_pass();
             if flip_pending_at_entry && self.rsx_flip.complete_pending_flip() {
                 self.publish_flip_done_to_driver_info();
@@ -959,3 +965,7 @@ mod refused_batch_syscall_tests;
 #[cfg(test)]
 #[path = "tests/refused_batch_rsx_tests.rs"]
 mod refused_batch_rsx_tests;
+
+#[cfg(test)]
+#[path = "tests/refused_batch_due_event_tests.rs"]
+mod refused_batch_due_event_tests;

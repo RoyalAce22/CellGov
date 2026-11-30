@@ -90,3 +90,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/spu_user_event_refusal_tests.rs"]
 mod refusal_tests;
+
+#[cfg(test)]
+#[path = "tests/refused_batch_mailbox_tests.rs"]
+mod refused_batch_mailbox_tests;
