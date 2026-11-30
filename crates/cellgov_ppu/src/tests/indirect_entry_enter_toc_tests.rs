@@ -13,9 +13,10 @@ const R2: u32 = 1 << 2;
 fn lost_r2_that_can_hold_an_unheld_value() -> Constants {
     let mut constants = Constants::default();
     constants
+        .marks
         .lost_gprs
         .set(2, Some(Origins::unnamed().added(8)));
-    constants.unheld = R2;
+    constants.marks.unheld = R2;
     constants
 }
 
@@ -32,7 +33,7 @@ fn a_toc_that_no_word_writing_r2_precedes_makes_r2_hold_no_unkept_value() {
         written: false,
     };
     constants.enter_toc(toc, &Value::One(TOC));
-    assert_eq!(constants.unheld & R2, 0);
+    assert_eq!(constants.marks.unheld & R2, 0);
     assert_eq!(constants.lost(2).map(Origins::steps), Some(Steps::By(8)));
 }
 
@@ -49,6 +50,6 @@ fn a_toc_that_a_word_writing_r2_can_precede_leaves_r2_able_to_hold_an_unkept_val
         written: true,
     };
     constants.enter_toc(toc, &Value::One(TOC));
-    assert_eq!(constants.unheld & R2, R2);
+    assert_eq!(constants.marks.unheld & R2, R2);
     assert_eq!(constants.lost(2).map(Origins::steps), Some(Steps::Any));
 }

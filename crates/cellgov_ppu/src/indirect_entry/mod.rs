@@ -326,3 +326,7 @@ mod enter_toc_tests;
 #[cfg(test)]
 #[path = "../tests/indirect_entry_mode32_alias_tests.rs"]
 mod mode32_alias_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_join_marks_tests.rs"]
+mod join_marks_tests;

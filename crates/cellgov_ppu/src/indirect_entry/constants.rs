@@ -114,15 +114,34 @@ impl Value {
 #[derive(Debug, Default)]
 pub(super) struct Constants {
     pub(super) gprs: [Option<Value>; 32],
-    /// The origins of each lost GPR.
-    pub(super) lost_gprs: LostGprs,
     /// The constants in LR, by the address of the word that wrote each
     /// one.
     pub(super) lr: BTreeMap<u64, Value>,
+    srr0: Option<Value>,
+    srr1: Option<Value>,
+    /// The lost and unheld marks of the registers on this path.
+    pub(super) marks: Marks,
+    /// The MSR bits that the scan knows in each GPR and in SRR1 on this
+    /// path.
+    msr: MsrValues,
+    /// The bits of each GPR, SRR0 and SRR1 that hold the interrupted
+    /// context on this path.
+    srr_restore: SrrRestore,
+}
+
+/// The lost and unheld marks of the registers, which a join word takes
+/// from each path that reaches it.
+///
+/// A new mark is a field of this type, so [`Self::join`] joins it and a
+/// join word enters it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct Marks {
+    /// The origins of each lost GPR.
+    pub(super) lost_gprs: LostGprs,
     /// The origins of LR when it is lost.
     pub(super) lr_lost: Option<Origins>,
     /// Whether LR can also hold a value that the scan does not know, when
-    /// [`Self::lr`] holds a constant.
+    /// [`Constants::lr`] holds a constant.
     pub(super) lr_unknown: bool,
     /// The GPRs that hold an unstepped copy of an LR that the scan does not
     /// know, as a mask with bit `n` set for GPR `n`.
@@ -140,7 +159,8 @@ pub(super) struct Constants {
     /// mark holds such a value, whatever its bit. A copy or a step of the
     /// GPR keeps its bit. Such a value can be a dropped constant that a
     /// word the scan does not follow stepped. So the lost mark of such a
-    /// GPR keeps no single step, as [`Self::forget_unheld_steps`] gives it.
+    /// GPR keeps no single step, as [`Constants::forget_unheld_steps`]
+    /// gives it.
     ///
     /// A join or an indirect entry brings such a value beside the
     /// constants and the mark of a GPR. These can also leave one in a GPR:
@@ -151,8 +171,6 @@ pub(super) struct Constants {
     /// Whether LR can also hold, on a path, a value for which the scan
     /// keeps no constant and no lost mark.
     pub(super) lr_unheld: bool,
-    srr0: Option<Value>,
-    srr1: Option<Value>,
     /// The origins of SRR0 when it is lost.
     pub(super) srr0_lost: Option<Origins>,
     /// The origins of SRR1 when it is lost.
@@ -172,12 +190,49 @@ pub(super) struct Constants {
     /// A move out takes the marks of the cells that it reads, and a word
     /// that adds XER\[CA\] into its result takes the mark of that cell.
     pub(super) cells: CellMarks,
-    /// The MSR bits that the scan knows in each GPR and in SRR1 on this
-    /// path.
-    msr: MsrValues,
-    /// The bits of each GPR, SRR0 and SRR1 that hold the interrupted
-    /// context on this path.
-    srr_restore: SrrRestore,
+}
+
+impl Marks {
+    /// Joins the marks that `path` brings into `self`, and returns whether
+    /// `self` changed.
+    ///
+    /// A GPR or an LR for which `path` keeps no constant and no lost mark
+    /// joins as unheld. An LR for which `path` keeps no constant joins as
+    /// unknown.
+    pub(super) fn join(&mut self, path: &Constants) -> bool {
+        let Self {
+            lost_gprs,
+            lr_lost,
+            lr_unknown,
+            lr_copies,
+            lr_stepped,
+            unheld,
+            lr_unheld,
+            srr0_lost,
+            srr1_lost,
+            hsrr0_lost,
+            hsrr1_lost,
+            cells,
+        } = self;
+        let brought = &path.marks;
+        let flags = (
+            *lr_unknown || brought.lr_unknown || path.lr.is_empty(),
+            *lr_copies | brought.lr_copies,
+            *lr_stepped | brought.lr_stepped,
+            *unheld | path.unheld_gprs(),
+            *lr_unheld || path.lr_is_unheld(),
+        );
+        let mut changed = flags != (*lr_unknown, *lr_copies, *lr_stepped, *unheld, *lr_unheld);
+        (*lr_unknown, *lr_copies, *lr_stepped, *unheld, *lr_unheld) = flags;
+        changed |= lost_gprs.join(&brought.lost_gprs);
+        changed |= join_origins(lr_lost, brought.lr_lost.as_ref());
+        let srrs = [srr0_lost, srr1_lost, hsrr0_lost, hsrr1_lost];
+        for (own, mark) in srrs.into_iter().zip(path.srr_marks()) {
+            changed |= join_origins(own, mark);
+        }
+        changed |= cells.join(&brought.cells);
+        changed
+    }
 }
 
 impl Constants {
@@ -187,7 +242,7 @@ impl Constants {
     /// A word that does not fall through ends the path, so the step
     /// forgets every constant.
     ///
-    /// The step takes the marks that the word writes into [`Self::cells`]
+    /// The step takes the marks that the word writes into [`Marks::cells`]
     /// from the GPRs and the cells before the word.
     pub(super) fn step(&mut self, address: u64, raw: u32) -> Option<Value> {
         let Ok(decoded) = crate::decode::decode(raw) else {
@@ -213,7 +268,7 @@ impl Constants {
         let value = self.step_decoded(address, decoded);
         self.after_lr_copy_write(&decoded, lr_copy);
         for (write, origins) in &written {
-            self.cells.write(write, origins.as_ref());
+            self.marks.cells.write(write, origins.as_ref());
         }
         self.forget_unheld_steps();
         value
@@ -223,18 +278,18 @@ impl Constants {
     /// its lost source GPRs, stepped, and the marks of its source cells.
     fn cell_write_lost(&self, write: &CellWrite) -> Option<Origins> {
         let mut origins = self.sources_lost(write.gprs);
-        join_origins(&mut origins, self.cells.read(write.from).as_ref());
+        join_origins(&mut origins, self.marks.cells.read(write.from).as_ref());
         origins
     }
 
-    /// Makes the lost mark of each GPR in [`Self::unheld`], and of LR when
+    /// Makes the lost mark of each GPR in [`Marks::unheld`], and of LR when
     /// [`Self::lr_is_unheld`] holds, keep no single step.
     ///
     /// [`Origins::without_one_step`] gives the new mark.
     fn forget_unheld_steps(&mut self) {
-        self.lost_gprs.forget_steps(self.unheld);
+        self.marks.lost_gprs.forget_steps(self.marks.unheld);
         if self.lr_is_unheld() {
-            if let Some(origins) = &mut self.lr_lost {
+            if let Some(origins) = &mut self.marks.lr_lost {
                 *origins = origins.without_one_step();
             }
         }
@@ -246,17 +301,18 @@ impl Constants {
         if let Some((gpr, value)) = self.written(decoded) {
             let lost = self.copied_lost(decoded);
             let unheld = self.written_unheld(decoded);
-            self.lost_gprs.set(gpr, lost);
-            self.unheld = (self.unheld & !gpr_bit(gpr)) | if unheld { gpr_bit(gpr) } else { 0 };
+            self.marks.lost_gprs.set(gpr, lost);
+            self.marks.unheld =
+                (self.marks.unheld & !gpr_bit(gpr)) | if unheld { gpr_bit(gpr) } else { 0 };
             self.gprs[usize::from(gpr)].clone_from(&value);
             return value;
         }
         match decoded {
             PpuInstruction::Mtlr { rs } => {
                 self.lr = self.written_by(rs, address);
-                self.lr_lost = self.lost(rs).cloned();
-                self.lr_unknown = self.lr_copies & gpr_bit(rs) != 0;
-                self.lr_unheld = self.is_unheld(rs);
+                self.marks.lr_lost = self.lost(rs).cloned();
+                self.marks.lr_unknown = self.marks.lr_copies & gpr_bit(rs) != 0;
+                self.marks.lr_unheld = self.is_unheld(rs);
             }
             PpuInstruction::B { link, .. } => self.after_branch(address, 0b10100, link),
             PpuInstruction::Bc { bo, link, .. }
@@ -284,12 +340,13 @@ impl Constants {
     ///   sources, stepped, as [`Self::computed_lost`] gives them.
     ///
     /// [`Self::step`] puts the marks of a move into such a register into
-    /// [`Self::cells`]. A GPR that the word does not surely write keeps
+    /// [`Marks::cells`]. A GPR that the word does not surely write keeps
     /// its own mark too.
     fn step_unfollowed(&mut self, decoded: &PpuInstruction) {
         let lost = match spr_move(decoded) {
             Some(SprMove::Into(_)) => None,
             Some(SprMove::OutOf(rt)) => self
+                .marks
                 .cells
                 .read(read_cells(decoded))
                 .map(|origins| (rt, origins)),
@@ -297,7 +354,7 @@ impl Constants {
         };
         self.forget_written(decoded);
         if let Some((rt, origins)) = lost {
-            self.lost_gprs.join_gpr(rt, &origins);
+            self.marks.lost_gprs.join_gpr(rt, &origins);
         }
     }
 
@@ -311,7 +368,7 @@ impl Constants {
         let mut origins = None;
         for gpr in gprs_of(sources) {
             join_origins(&mut origins, self.lost(gpr));
-            if (self.lr_copies | self.lr_stepped) & gpr_bit(gpr) != 0 {
+            if (self.marks.lr_copies | self.marks.lr_stepped) & gpr_bit(gpr) != 0 {
                 join_origins(&mut origins, Some(&Origins::unnamed()));
             }
         }
@@ -335,7 +392,7 @@ impl Constants {
         }
         join_origins(
             &mut origins,
-            self.cells.read(computed_cells(decoded)).as_ref(),
+            self.marks.cells.read(computed_cells(decoded)).as_ref(),
         );
         origins.map(|origins| (rt, origins.stepped()))
     }
@@ -345,11 +402,11 @@ impl Constants {
         match MsrWord::of(raw) {
             Some(MsrWord::MtSrr0 { rs }) => {
                 self.srr0 = self.gpr(rs).cloned();
-                self.srr0_lost = self.lost(rs).cloned();
+                self.marks.srr0_lost = self.lost(rs).cloned();
             }
             Some(MsrWord::MtSrr1 { rs }) => {
                 self.srr1 = self.gpr(rs).cloned();
-                self.srr1_lost = self.lost(rs).cloned();
+                self.marks.srr1_lost = self.lost(rs).cloned();
             }
             _ => {
                 self.note_hsrr_write(raw);
@@ -358,7 +415,7 @@ impl Constants {
                 if let Some((rt, origins)) = lost {
                     let mut joined = self.lost(rt).cloned();
                     join_origins(&mut joined, Some(&origins));
-                    self.lost_gprs.set(rt, joined);
+                    self.marks.lost_gprs.set(rt, joined);
                 }
             }
         }
@@ -372,20 +429,20 @@ impl Constants {
     /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR.
     pub(super) fn srr_marks(&self) -> [Option<&Origins>; 4] {
         [
-            self.srr0_lost.as_ref(),
-            self.srr1_lost.as_ref(),
-            self.hsrr0_lost.as_ref(),
-            self.hsrr1_lost.as_ref(),
+            self.marks.srr0_lost.as_ref(),
+            self.marks.srr1_lost.as_ref(),
+            self.marks.hsrr0_lost.as_ref(),
+            self.marks.hsrr1_lost.as_ref(),
         ]
     }
 
     /// The marks that [`Self::srr_marks`] gives, to write.
     pub(super) fn srr_marks_mut(&mut self) -> [&mut Option<Origins>; 4] {
         [
-            &mut self.srr0_lost,
-            &mut self.srr1_lost,
-            &mut self.hsrr0_lost,
-            &mut self.hsrr1_lost,
+            &mut self.marks.srr0_lost,
+            &mut self.marks.srr1_lost,
+            &mut self.marks.hsrr0_lost,
+            &mut self.marks.hsrr1_lost,
         ]
     }
 
@@ -400,8 +457,8 @@ impl Constants {
         let rs = ((raw >> 21) & 0x1F) as u8;
         let lost = self.lost(rs).cloned();
         match spr_number(raw) {
-            SPR_HSRR0 => self.hsrr0_lost = lost,
-            SPR_HSRR1 => self.hsrr1_lost = lost,
+            SPR_HSRR0 => self.marks.hsrr0_lost = lost,
+            SPR_HSRR1 => self.marks.hsrr1_lost = lost,
             _ => {}
         }
     }
@@ -421,7 +478,7 @@ impl Constants {
         if toc.toc != FunctionToc::Outside {
             self.msr.forget_gpr(2);
             if !toc.written {
-                self.unheld &= !gpr_bit(2);
+                self.marks.unheld &= !gpr_bit(2);
             }
         }
         self.forget_unheld_steps();
@@ -433,8 +490,8 @@ impl Constants {
     fn forget_srrs(&mut self) {
         self.srr0 = None;
         self.srr1 = None;
-        self.srr0_lost = None;
-        self.srr1_lost = None;
+        self.marks.srr0_lost = None;
+        self.marks.srr1_lost = None;
     }
 
     /// The GPR that the word `raw` copies SRR0, SRR1, HSRR0 or HSRR1 into
@@ -446,10 +503,10 @@ impl Constants {
             return None;
         }
         let lost = match spr_number(raw) {
-            SPR_SRR0 => self.srr0_lost.as_ref(),
-            SPR_SRR1 => self.srr1_lost.as_ref(),
-            SPR_HSRR0 => self.hsrr0_lost.as_ref(),
-            SPR_HSRR1 => self.hsrr1_lost.as_ref(),
+            SPR_SRR0 => self.marks.srr0_lost.as_ref(),
+            SPR_SRR1 => self.marks.srr1_lost.as_ref(),
+            SPR_HSRR0 => self.marks.hsrr0_lost.as_ref(),
+            SPR_HSRR1 => self.marks.hsrr1_lost.as_ref(),
             _ => None,
         };
         lost.map(|origins| (((raw >> 21) & 0x1F) as u8, origins.clone()))
@@ -573,7 +630,7 @@ impl Constants {
         {
             return None;
         }
-        self.srr0_lost.as_ref()
+        self.marks.srr0_lost.as_ref()
     }
 
     /// The origins of SRR0 when the word `raw` is an `rfid` that can
@@ -595,7 +652,7 @@ impl Constants {
         {
             return None;
         }
-        self.srr0_lost.as_ref()
+        self.marks.srr0_lost.as_ref()
     }
 
     /// The origins of the lost marks of the SPR cell and of HSRR0 when
@@ -614,15 +671,17 @@ impl Constants {
         if MsrWord::of(raw) != Some(MsrWord::Hrfid) {
             return None;
         }
-        let mut origins = self.cells.read(Cells::SPR);
-        join_origins(&mut origins, self.hsrr0_lost.as_ref());
+        let mut origins = self.marks.cells.read(Cells::SPR);
+        join_origins(&mut origins, self.marks.hsrr0_lost.as_ref());
         origins
     }
 
     /// The SRR1 constants, or `None` when SRR1 can also hold a constant
     /// that the scan dropped.
     fn known_srr1(&self) -> Option<&Value> {
-        self.srr1.as_ref().filter(|_| self.srr1_lost.is_none())
+        self.srr1
+            .as_ref()
+            .filter(|_| self.marks.srr1_lost.is_none())
     }
 
     /// Where the word `raw` at `address` can put control into 32-bit
@@ -689,12 +748,12 @@ impl Constants {
     /// the scan dropped, so it keeps its mark.
     fn forget_written(&mut self, decoded: &PpuInstruction) {
         let mut bits = written_gprs(decoded);
-        self.unheld |= bits;
+        self.marks.unheld |= bits;
         while bits != 0 {
             self.gprs[bits.trailing_zeros() as usize] = None;
             bits &= bits - 1;
         }
-        self.lost_gprs.forget(surely_written_gprs(decoded));
+        self.marks.lost_gprs.forget(surely_written_gprs(decoded));
     }
 
     /// Whether `gpr` can also hold a constant that the scan dropped.
@@ -706,7 +765,7 @@ impl Constants {
     /// The origins of `gpr` when it can also hold a constant that the
     /// scan dropped.
     pub(super) fn lost(&self, gpr: u8) -> Option<&Origins> {
-        self.lost_gprs.get(gpr)
+        self.marks.lost_gprs.get(gpr)
     }
 
     /// The origins of the GPR that `decoded` builds, when its source can
@@ -719,7 +778,7 @@ impl Constants {
     /// - any other step gives them stepped.
     fn copied_lost(&self, decoded: PpuInstruction) -> Option<Origins> {
         if let PpuInstruction::Mflr { .. } = decoded {
-            return self.lr_lost.clone();
+            return self.marks.lr_lost.clone();
         }
         let step = GprStep::of(decoded)?;
         let origins = self.lost(step.source?)?;
@@ -731,7 +790,7 @@ impl Constants {
     }
 
     /// Whether the GPR that `decoded` builds can hold a value for which
-    /// the scan keeps no constant and no lost mark, as [`Self::unheld`]
+    /// the scan keeps no constant and no lost mark, as [`Marks::unheld`]
     /// holds it.
     fn written_unheld(&self, decoded: PpuInstruction) -> bool {
         if let PpuInstruction::Mflr { .. } = decoded {
@@ -745,13 +804,16 @@ impl Constants {
     /// Whether `gpr` can hold a value for which the scan keeps no
     /// constant and no lost mark.
     fn is_unheld(&self, gpr: u8) -> bool {
-        self.unheld & gpr_bit(gpr) != 0 || (self.gpr(gpr).is_none() && self.lost(gpr).is_none())
+        self.marks.unheld & gpr_bit(gpr) != 0
+            || (self.gpr(gpr).is_none() && self.lost(gpr).is_none())
     }
 
     /// Whether LR can hold a value for which the scan keeps no constant
     /// and no lost mark.
     pub(super) fn lr_is_unheld(&self) -> bool {
-        self.lr_unheld || self.lr_unknown || (self.lr.is_empty() && self.lr_lost.is_none())
+        self.marks.lr_unheld
+            || self.marks.lr_unknown
+            || (self.lr.is_empty() && self.marks.lr_lost.is_none())
     }
 
     /// The GPRs that can hold a value for which the scan keeps no
@@ -777,8 +839,8 @@ impl Constants {
     /// keeps no constant and no lost mark, as at a word that an indirect
     /// branch can enter from a path that the scan does not follow.
     pub(super) fn enter_unheld(&mut self) {
-        self.unheld = u32::MAX;
-        self.lr_unheld = true;
+        self.marks.unheld = u32::MAX;
+        self.marks.lr_unheld = true;
         self.msr = MsrValues::default();
         self.srr_restore = SrrRestore::forgotten();
     }
@@ -829,9 +891,10 @@ impl Constants {
     /// [PPC-Book1 p:82 s:3.3.13] `mflr`, a form of `mfspr`, copies LR into RT.
     fn lr_copy_write(&self, decoded: &PpuInstruction) -> Option<(u8, LrCopyWrite)> {
         if let PpuInstruction::Mflr { rt } = *decoded {
-            return (self.lr.is_empty() || self.lr_unknown).then_some((rt, LrCopyWrite::Copy));
+            return (self.lr.is_empty() || self.marks.lr_unknown)
+                .then_some((rt, LrCopyWrite::Copy));
         }
-        let tracked = self.lr_copies | self.lr_stepped;
+        let tracked = self.marks.lr_copies | self.marks.lr_stepped;
         if tracked == 0 {
             return None;
         }
@@ -839,7 +902,7 @@ impl Constants {
         if sources & tracked == 0 {
             return None;
         }
-        let unchanged = sources & self.lr_stepped == 0
+        let unchanged = sources & self.marks.lr_stepped == 0
             && (matches!(decoded, PpuInstruction::Mr { .. })
                 || GprStep::of(*decoded).is_some_and(|step| step.step.keeps_value()));
         Some((
@@ -859,16 +922,16 @@ impl Constants {
     /// that the word surely writes holds no copy and no stepped copy, unless
     /// `write` puts one there.
     fn after_lr_copy_write(&mut self, decoded: &PpuInstruction, write: Option<(u8, LrCopyWrite)>) {
-        if self.lr_copies | self.lr_stepped != 0 {
+        if self.marks.lr_copies | self.marks.lr_stepped != 0 {
             let written = surely_written_gprs(decoded);
-            self.lr_copies &= !written;
-            self.lr_stepped &= !written;
+            self.marks.lr_copies &= !written;
+            self.marks.lr_stepped &= !written;
         }
         match write {
-            Some((rt, LrCopyWrite::Copy)) => self.lr_copies |= gpr_bit(rt),
+            Some((rt, LrCopyWrite::Copy)) => self.marks.lr_copies |= gpr_bit(rt),
             Some((rt, LrCopyWrite::Stepped)) => {
-                self.lr_stepped |= gpr_bit(rt);
-                self.lost_gprs.join_gpr(rt, &Origins::unnamed());
+                self.marks.lr_stepped |= gpr_bit(rt);
+                self.marks.lost_gprs.join_gpr(rt, &Origins::unnamed());
             }
             None => {}
         }
@@ -880,7 +943,7 @@ impl Constants {
     /// The routine that a branch with `link` calls can write SRR0 and
     /// SRR1, so the step forgets their constants. The routine can also
     /// leave these registers unchanged, so SRR0, SRR1, HSRR0, HSRR1 and
-    /// [`Self::cells`] keep their lost marks.
+    /// [`Marks::cells`] keep their lost marks.
     ///
     /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
     /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR.
@@ -893,12 +956,12 @@ impl Constants {
             // The scan does not join what the routine of the call leaves
             // in the GPRs back into the word after it. The routine can
             // write each GPR.
-            self.unheld = u32::MAX;
+            self.marks.unheld = u32::MAX;
             self.srr0 = None;
             self.srr1 = None;
-            self.lr_lost = None;
-            self.lr_unknown = false;
-            self.lr_unheld = false;
+            self.marks.lr_lost = None;
+            self.marks.lr_unknown = false;
+            self.marks.lr_unheld = false;
             self.lr = address
                 .checked_add(4)
                 .map(|value| BTreeMap::from([(address, Value::One(value))]))

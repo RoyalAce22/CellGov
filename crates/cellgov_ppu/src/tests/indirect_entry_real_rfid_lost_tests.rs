@@ -25,7 +25,7 @@ fn copied(srr1: u64, lost: u32) -> Constants {
     for gpr in (0..32u8).filter(|&gpr| lost & (1 << gpr) != 0) {
         gprs.set(gpr, Some(Origins::unnamed()));
     }
-    constants.lost_gprs = gprs;
+    constants.marks.lost_gprs = gprs;
     constants.step(0, mtspr(SPR_SRR0, 3));
     constants.step(4, mtspr(SPR_SRR1, 4));
     constants

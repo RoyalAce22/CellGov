@@ -35,7 +35,7 @@ fn copied(srr0: u64, srr1: u64, lost: u32) -> Constants {
     let mut constants = Constants::default();
     constants.gprs[3] = Some(Value::One(srr0));
     constants.gprs[4] = Some(Value::One(srr1));
-    constants.lost_gprs = marked(lost);
+    constants.marks.lost_gprs = marked(lost);
     constants.step(0, mtspr(SPR_SRR0, 3));
     constants.step(4, mtspr(SPR_SRR1, 4));
     constants
@@ -93,13 +93,13 @@ fn mfspr(rt: u8, spr: u16) -> u32 {
 #[test]
 fn an_mfspr_of_a_lost_srr0_or_srr1_marks_its_gpr_as_lost() {
     let mut constants = copied(HIGH, MSR_IR, (1 << 3) | (1 << 4));
-    constants.lost_gprs = LostGprs::default();
+    constants.marks.lost_gprs = LostGprs::default();
     constants.step(8, mfspr(5, SPR_SRR0));
     constants.step(12, mfspr(6, SPR_SRR1));
     assert!(constants.is_lost(5));
     assert!(constants.is_lost(6));
     let mut kept = copied(HIGH, MSR_IR, 0);
-    kept.lost_gprs = marked(1 << 5);
+    kept.marks.lost_gprs = marked(1 << 5);
     kept.step(8, mfspr(5, SPR_SRR0));
     assert!(!kept.is_lost(5));
 }

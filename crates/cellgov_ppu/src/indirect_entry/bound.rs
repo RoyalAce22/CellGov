@@ -1119,7 +1119,7 @@ impl Bound<'_> {
             let decoded = crate::decode::decode(raw);
             if let Ok(PpuInstruction::Bclr { .. }) = decoded {
                 let only_constants = !constants.lr.is_empty()
-                    && constants.lr_lost.is_none()
+                    && constants.marks.lr_lost.is_none()
                     && !constants.lr_is_unheld();
                 if joins.is_some() && only_constants {
                     self.closed_bclrs.insert(address);
@@ -1130,7 +1130,7 @@ impl Bound<'_> {
                         .or_default()
                         .extend(lr.constants().iter().map(|&lr| lr & !0b11));
                 }
-                if let Some(origins) = &constants.lr_lost {
+                if let Some(origins) = &constants.marks.lr_lost {
                     if self.lost_use(joins, origins) == LostUse::Lost {
                         note(&mut self.lost_returns, address, origins);
                     }

@@ -2,10 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::cells::CellMarks;
-use super::constants::{ends_path, sets_srr_target, Constants, Value};
+use super::constants::{ends_path, sets_srr_target, Constants, Marks, Value};
 use super::ctr_flow::{calls, links_to_next_word, positions};
-use super::lost::{join_origins, LostGprs, Origins, Steps};
+use super::lost::{join_origins, Origins, Steps};
 use super::progression::{Congruence, Residue};
 use super::reach::Reach;
 use super::toc::WordTocs;
@@ -34,44 +33,18 @@ const JOIN_LIMIT: usize = 16;
 /// join word.
 pub(super) const RAISED_LIMIT: usize = 64;
 
-/// What the paths to one join word bring in the GPRs and in LR.
+/// What the paths to one join word bring in the GPRs and in LR, and the
+/// marks that they bring.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Brought {
     /// The constants of each GPR that holds one, by GPR number in
     /// ascending order.
     gprs: Vec<(u8, Value)>,
-    /// The origins of each GPR that can also hold a constant that the
-    /// flow dropped.
-    lost_gprs: LostGprs,
     /// The constants in LR, by the address of the word that wrote each
     /// one.
     lr: BTreeMap<u64, Value>,
-    /// The origins of LR when it can also hold a constant that the flow
-    /// dropped.
-    lr_lost: Option<Origins>,
-    /// Whether LR can hold a value that the scan does not know on a path.
-    lr_unknown: bool,
-    /// The GPRs that hold a copy of an LR that the scan does not know on a
-    /// path, as a mask with bit `n` set for GPR `n`.
-    lr_copies: u32,
-    /// The GPRs that hold a stepped copy of an LR that the scan does not
-    /// know on a path, as [`Constants::lr_stepped`] holds them.
-    lr_stepped: u32,
-    /// The origins of SRR0, SRR1, HSRR0 and HSRR1 when each can also hold
-    /// a constant that the flow dropped, as [`Constants::srr_marks`]
-    /// orders them. The flow brings no constant of these registers to a
-    /// join word.
-    srrs_lost: [Option<Origins>; 4],
-    /// The origins of a lost value that a path put into a cell of CR,
-    /// XER or an SPR that the scan does not follow, as
-    /// [`Constants::cells`] holds them.
-    cells: CellMarks,
-    /// The GPRs that a path brings with a value for which the scan keeps
-    /// no constant and no lost mark, as [`Constants::unheld`] holds them.
-    unheld: u32,
-    /// Whether a path brings LR with a value for which the scan keeps no
-    /// constant and no lost mark.
-    lr_unheld: bool,
+    /// The joined marks of the paths.
+    marks: Marks,
 }
 
 impl Brought {
@@ -81,18 +54,8 @@ impl Brought {
         for (gpr, value) in &self.gprs {
             constants.gprs[usize::from(*gpr)] = Some(value.clone());
         }
-        constants.lost_gprs.clone_from(&self.lost_gprs);
         constants.lr.clone_from(&self.lr);
-        constants.lr_lost.clone_from(&self.lr_lost);
-        constants.lr_unknown = self.lr_unknown;
-        constants.lr_copies = self.lr_copies;
-        constants.lr_stepped = self.lr_stepped;
-        for (mark, brought) in constants.srr_marks_mut().into_iter().zip(&self.srrs_lost) {
-            mark.clone_from(brought);
-        }
-        constants.cells.clone_from(&self.cells);
-        constants.unheld = self.unheld;
-        constants.lr_unheld = self.lr_unheld;
+        constants.marks.clone_from(&self.marks);
         constants
     }
 
@@ -102,16 +65,9 @@ impl Brought {
     /// A join that would leave more constants in a register than the
     /// bound of the register keeps the constants of the register. It
     /// records the drop in `drops` and marks the register as lost with
-    /// that drop. The join also takes the origins of each register that
-    /// the path marks as lost.
+    /// that drop. The join also takes the marks of the path.
     fn join(&mut self, path: &Constants, join: JoinAt<'_>, drops: &mut Drops) -> bool {
-        let mut changed = self.lost_gprs.join(&path.lost_gprs);
-        let unheld = (
-            self.unheld | path.unheld_gprs(),
-            self.lr_unheld || path.lr_is_unheld(),
-        );
-        changed |= unheld != (self.unheld, self.lr_unheld);
-        (self.unheld, self.lr_unheld) = unheld;
+        let mut changed = self.marks.join(path);
         for gpr in 0..32u8 {
             let Some(value) = path.gpr(gpr) else {
                 continue;
@@ -137,17 +93,10 @@ impl Brought {
                         only_tocs: || drops_only_tocs(join.every, own, value),
                     };
                     let origins = drops.record(join.slot, register, dropped);
-                    changed |= self.lost_gprs.join_gpr(gpr, &origins);
+                    changed |= self.marks.lost_gprs.join_gpr(gpr, &origins);
                 }
             }
         }
-        changed |= join_origins(&mut self.lr_lost, path.lr_lost.as_ref());
-        let lr_unknown = self.lr_unknown || path.lr_unknown || path.lr.is_empty();
-        let lr_copies = self.lr_copies | path.lr_copies;
-        let lr_stepped = self.lr_stepped | path.lr_stepped;
-        let own = (self.lr_unknown, self.lr_copies, self.lr_stepped);
-        changed |= (lr_unknown, lr_copies, lr_stepped) != own;
-        (self.lr_unknown, self.lr_copies, self.lr_stepped) = (lr_unknown, lr_copies, lr_stepped);
         let limit = join.limit(JoinRegister::Lr);
         let mut dropped = Vec::new();
         for (&by, value) in &path.lr {
@@ -173,12 +122,8 @@ impl Brought {
                 only_tocs: || false,
             };
             let origins = drops.record(join.slot, JoinRegister::Lr, lr);
-            changed |= join_origins(&mut self.lr_lost, Some(&origins));
+            changed |= join_origins(&mut self.marks.lr_lost, Some(&origins));
         }
-        for (own, mark) in self.srrs_lost.iter_mut().zip(path.srr_marks()) {
-            changed |= join_origins(own, mark);
-        }
-        changed |= self.cells.join(&path.cells);
         changed
     }
 
