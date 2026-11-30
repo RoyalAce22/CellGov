@@ -1095,6 +1095,10 @@ mod hypercall_flag_lost_tests;
 mod hypercall_flag_cell_tests;
 
 #[cfg(test)]
+#[path = "tests/caller_census_hypercall_vector_cell_tests.rs"]
+mod hypercall_vector_cell_tests;
+
+#[cfg(test)]
 #[path = "tests/caller_census_hypercall_ctr_bcctr_return_copy_tests.rs"]
 mod hypercall_ctr_bcctr_return_copy_tests;
 

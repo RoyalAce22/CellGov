@@ -9,7 +9,9 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{
     MSR_BIT1, MSR_IR, MSR_PR, MSR_SF, SPR_HSRR0, SPR_HSRR1, SPR_SRR0, SPR_SRR1,
 };
 
-use super::cells::{cell_writes, computed_cells, read_cells, CellMarks, CellWrite, Cells};
+use super::cells::{
+    cell_writes, computed_cells, read_cells, vector_write, CellMarks, CellWrite, Cells,
+};
 use super::lost::{join_origins, LostGprs, Origins};
 use super::msr_bits::{MsrBits, MsrValues};
 use super::real_mode::{fetch_address, MsrWord, Switch};
@@ -97,6 +99,8 @@ impl Value {
 /// that the scan does not follow can make a GPR lost in these ways:
 /// - it computes the GPR from a lost GPR;
 /// - it moves a lost GPR through CR or an SPR;
+/// - it moves CR into the GPR after a vector compare set CR6 from a VR
+///   that took bits of a lost GPR;
 /// - it computes the GPR from XER\[CA\], or moves CR or XER into the GPR,
 ///   after a word set that bit or a CR field from a lost GPR.
 ///
@@ -179,13 +183,15 @@ pub(super) struct Marks {
     hsrr0_lost: Option<Origins>,
     /// The origins of HSRR1 when an `mtspr` put a lost GPR into it.
     hsrr1_lost: Option<Origins>,
-    /// The origins of a lost value that a word put into a cell of CR, XER
-    /// or an SPR that [`spr_move`] names.
+    /// The origins of a lost value that a word put into a cell of CR, XER,
+    /// an SPR that [`spr_move`] names, or the VRs.
     ///
     /// These words put such a value there:
     /// - a move of a lost GPR into one of these registers;
     /// - a word that sets a bit of XER or a CR field from a lost GPR or
-    ///   from a cell that holds a mark.
+    ///   from a cell that holds a mark;
+    /// - a vector word that places bits of its EA into a VR, when a GPR of
+    ///   the EA is lost.
     ///
     /// A move out takes the marks of the cells that it reads, and a word
     /// that adds XER\[CA\] into its result takes the mark of that cell.
@@ -261,7 +267,8 @@ impl Constants {
             .step(raw, &decoded, constant, written_gprs(&decoded));
         self.srr_restore
             .step(raw, &decoded, constant, written_gprs(&decoded));
-        let written = cell_writes(&decoded, spr_move(&decoded)).map(|write| {
+        let [first, second, third] = cell_writes(&decoded, spr_move(&decoded));
+        let written = [first, second, third, vector_write(&decoded)].map(|write| {
             let origins = self.cell_write_lost(&write);
             (write, origins)
         });

@@ -1,16 +1,17 @@
-//! The cells of CR, XER and the SPRs that the census scan keeps a lost
-//! mark in, and how each word writes and reads them.
+//! The cells of CR, XER, the SPRs and the VRs that the census scan keeps
+//! a lost mark in, and how each word writes and reads them.
 //!
 //! A word writes only the cells of the bits that it writes. So a compare
 //! of a lost GPR into one CR field leaves the other fields, XER and the
 //! SPRs without a mark.
 
 use super::constants::{computed_from, gpr_bit, SprMove};
+use super::fp_vector::address_into_vector;
 use super::lost::{join_origins, Origins};
 use crate::instruction::PpuInstruction;
 
 /// The number of cells.
-const CELL_COUNT: usize = 11;
+const CELL_COUNT: usize = 12;
 
 /// A set of cells, with bit `n` set for cell `n`.
 ///
@@ -19,10 +20,13 @@ const CELL_COUNT: usize = 11;
 /// - cell 8: XER\[CA\];
 /// - cell 9: XER\[OV\] and XER\[SO\];
 /// - cell 10: the other bits of XER, and each SPR that the scan does not
-///   follow on its own, the MSR and the SLB.
+///   follow on its own, the MSR and the SLB;
+/// - cell 11: each VR and VSCR.
 ///
 /// Cell 10 is one cell for all of its registers, so a move out of any of
-/// them takes the mark, also through an SPR alias.
+/// them takes the mark, also through an SPR alias. Cell 11 is one cell
+/// for the same reason, so a vector word that moves a value between these
+/// registers keeps the mark.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Cells(u16);
 
@@ -35,6 +39,8 @@ impl Cells {
     pub(super) const OV: Self = Self(1 << 9);
     /// Cell 10.
     pub(super) const SPR: Self = Self(1 << 10);
+    /// Cell 11.
+    pub(super) const VECTOR: Self = Self(1 << 11);
     /// Each cell that holds a bit of XER.
     pub(super) const XER: Self = Self(Self::CA.0 | Self::OV.0 | Self::SPR.0);
 
@@ -311,6 +317,31 @@ fn computed_flag_writes(decoded: &PpuInstruction) -> [CellWrite; 3] {
             none
         },
     ]
+}
+
+/// The write of `decoded` into the cells of the VRs and of CR6, for the
+/// scan of the code constants.
+///
+/// These words write cells:
+/// - each word of [`address_into_vector`] writes a part of cell 11 from
+///   the GPRs of its EA;
+/// - a vector compare with Rc = 1 writes CR6 from cell 11.
+///
+/// A write of one VR leaves the other VRs as they are, so the first write
+/// is a part write.
+///
+/// [AltiVec-PEM p:6-18 s:6.2] `lvsl` places a vector computed from sh = EA\[28:31\] into VD.
+/// [AltiVec-PEM p:6-54 s:6.2] `vcmpequb.` sets CR\[24:27\] to t || 0b0 || f || 0b0 from the elements of VD.
+pub(super) fn vector_write(decoded: &PpuInstruction) -> CellWrite {
+    match *decoded {
+        PpuInstruction::Vx { op, rc: true, .. } if op.is_vxr_compare() => {
+            CellWrite::full(Cells::cr_field(6), 0, Cells::VECTOR)
+        }
+        _ => match address_into_vector(decoded) {
+            0 => CellWrite::default(),
+            gprs => CellWrite::part(Cells::VECTOR, gprs, Cells::NONE),
+        },
+    }
 }
 
 /// Which flags a word of [`computed_from`] sets.
