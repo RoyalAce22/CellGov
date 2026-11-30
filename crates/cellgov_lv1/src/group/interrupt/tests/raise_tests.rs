@@ -271,3 +271,6 @@ fn an_event_on_a_pending_port_changes_nothing() {
 
 #[path = "raise_unnamed_tests.rs"]
 mod unnamed;
+
+#[path = "raise_held_bit_tests.rs"]
+mod held_bit;

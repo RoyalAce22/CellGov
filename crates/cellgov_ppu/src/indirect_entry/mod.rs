@@ -359,3 +359,7 @@ mod real_mode32_tests;
 #[cfg(test)]
 #[path = "../tests/indirect_entry_seam_tests.rs"]
 mod seam_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_counted_shape_tests.rs"]
+mod counted_shape_tests;
