@@ -20,7 +20,10 @@
 use cellgov_effects::FaultKind;
 use cellgov_exec::ExecutionStepResult;
 use cellgov_mem::GuestMemory;
-use cellgov_ppu::{FAULT_REFUSED_REGISTER, FAULT_UNMODELLED_STORAGE};
+use cellgov_ppu::{
+    FAULT_DEVICE_OWNED_STORAGE, FAULT_DEVICE_OWNED_TABLE, FAULT_REFUSED_REGISTER,
+    FAULT_UNMODELLED_STORAGE,
+};
 use cellgov_ps3_abi::hw::device_register::DeviceRegisterRead;
 use cellgov_ps3_abi::lv1::device_bus::MmioRegion;
 
@@ -74,6 +77,14 @@ mod ohci_start_memory_tests;
 #[cfg(test)]
 #[path = "tests/ohci_pointer_tests.rs"]
 mod ohci_pointer_tests;
+
+#[cfg(test)]
+#[path = "tests/device_owned_tests.rs"]
+mod device_owned_tests;
+
+#[cfg(test)]
+#[path = "tests/device_owned_overlap_tests.rs"]
+mod device_owned_overlap_tests;
 
 #[cfg(test)]
 #[path = "tests/ohci_root_hub_tests.rs"]
@@ -151,6 +162,50 @@ pub struct DeviceMmioAccess {
     pub real: u64,
     /// The effective address of that byte.
     pub ea: u64,
+}
+
+/// Which access of a hardware thread reaches a byte that a device owns.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeviceOwnedCause {
+    /// A load or a store of an instruction
+    /// ([`cellgov_ppu::FAULT_DEVICE_OWNED_STORAGE`]).
+    Storage {
+        /// The effective address of the first owned byte of the access.
+        ea: u64,
+    },
+    /// A page table search of the translation hardware
+    /// ([`cellgov_ppu::FAULT_DEVICE_OWNED_TABLE`]). The search reads real
+    /// storage, so it has no effective address.
+    Table,
+}
+
+/// An access of a hardware thread to a byte of guest memory that a device
+/// owns. The device writes the byte with no guest instruction behind the
+/// write, so CellGov does not know its value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceOwnedAccess {
+    /// Which access reaches the byte.
+    pub cause: DeviceOwnedCause,
+    /// The PPE hardware thread that made the access.
+    pub thread: u8,
+    /// The address of the instruction that made the access, when the
+    /// unit named it.
+    pub pc: Option<u64>,
+    /// The real address of the first owned byte of the access.
+    pub real: u64,
+    /// Each register file that owns the byte, in ascending order of bus
+    /// address. The list is never empty. It holds more than one owner when
+    /// the owned ranges of two register files overlap at the byte.
+    pub owners: Vec<DeviceOwner>,
+}
+
+/// A register file that owns a byte of guest memory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DeviceOwner {
+    /// The MMIO region of the device that holds the register file.
+    pub region: MmioRegion,
+    /// The bus address of the first word of the register file.
+    pub bus_address: u64,
 }
 
 /// The MMIO regions of `tables` at `firmware`, each with its real address
@@ -308,5 +363,54 @@ pub(super) fn device_access(
         bus_address,
         real,
         ea,
+    })
+}
+
+/// The access to a device-owned byte that the fault `fault` of hardware
+/// thread `thread` in `result` gives, or `None` for any other fault.
+///
+/// The fault counts when all of these hold:
+/// - it is the PPU's stop at a byte that a device owns, from an access or
+///   from a page table search;
+/// - the step's diagnostics hold the byte's real address;
+/// - `mem` names a register file that owns the byte;
+/// - an MMIO region of a device at `firmware` holds each register file
+///   that owns the byte.
+pub(super) fn device_owned(
+    firmware: &str,
+    thread: u8,
+    fault: FaultKind,
+    result: &ExecutionStepResult,
+    mem: &GuestMemory,
+) -> Option<DeviceOwnedAccess> {
+    let diag = &result.local_diagnostics;
+    let cause = match fault {
+        FaultKind::Guest(FAULT_DEVICE_OWNED_STORAGE) => DeviceOwnedCause::Storage {
+            ea: diag.faulting_ea?,
+        },
+        FaultKind::Guest(FAULT_DEVICE_OWNED_TABLE) => DeviceOwnedCause::Table,
+        _ => return None,
+    };
+    let real = diag.faulting_ra?;
+    let (byte, _) = mem.owned_in(real, 1)?;
+    // Every owner must map to a region, so no owner drops out of the stop.
+    let mut owners = mem
+        .owners_of(byte)
+        .into_iter()
+        .map(|file| {
+            let (region, bus_address) = region_at(SHIPPED, firmware, file)?;
+            Some(DeviceOwner {
+                region: *region,
+                bus_address,
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    owners.sort_unstable_by_key(|owner| owner.bus_address);
+    Some(DeviceOwnedAccess {
+        cause,
+        thread,
+        pc: diag.pc,
+        real,
+        owners,
     })
 }

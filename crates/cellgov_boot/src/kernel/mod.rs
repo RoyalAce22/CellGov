@@ -11,7 +11,10 @@ mod from_entry;
 mod map;
 
 pub use acquire::{kernel_of_record, KernelUnavailable, LoadedKernel};
-pub use device_mmio::{DeviceMmioAccess, DeviceMmioCause, DeviceMmioError, MmioRealRefusal};
+pub use device_mmio::{
+    DeviceMmioAccess, DeviceMmioCause, DeviceMmioError, DeviceOwnedAccess, DeviceOwnedCause,
+    DeviceOwner, MmioRealRefusal,
+};
 pub use from_entry::{
     kernel_partition, run_kernel_from_entry, KernelHypercall, KernelHypercallSite, KernelPosition,
     KernelRun, KernelRunError, KernelRunStop, RECENT_PCS,

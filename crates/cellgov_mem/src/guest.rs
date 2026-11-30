@@ -1537,3 +1537,7 @@ mod owned_bytes_tests;
 #[cfg(test)]
 #[path = "tests/owned_release_tests.rs"]
 mod owned_release_tests;
+
+#[cfg(test)]
+#[path = "tests/owned_overlap_tests.rs"]
+mod owned_overlap_tests;

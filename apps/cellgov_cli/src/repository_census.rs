@@ -11,8 +11,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use cellgov_boot::kernel::{
-    run_kernel_from_entry, DeviceMmioAccess, DeviceMmioCause, KernelPosition, KernelRun,
-    KernelRunError, KernelRunStop,
+    run_kernel_from_entry, DeviceMmioAccess, DeviceMmioCause, DeviceOwnedAccess, DeviceOwnedCause,
+    KernelPosition, KernelRun, KernelRunError, KernelRunStop,
 };
 use cellgov_lv1::HypercallRefusal;
 use cellgov_lv1_archive::{self as lv1_archive, RepositoryReadRow, REPOSITORY_READ};
@@ -135,6 +135,40 @@ fn device_mmio_text(access: &DeviceMmioAccess) -> String {
     )
 }
 
+/// One clause that names the addresses, the instruction and each owning
+/// device of the stop at a byte that a device owns.
+fn device_owned_text(access: &DeviceOwnedAccess) -> String {
+    let owners = access
+        .owners
+        .iter()
+        .map(|owner| {
+            let region = &owner.region;
+            format!(
+                "bus {} device {} owns through its register file at bus address 0x{:x} in region \
+                 0x{:x} (slot {})",
+                region.bus, region.device, owner.bus_address, region.address, region.slot
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", and ");
+    let at = match access.pc {
+        Some(pc) => format!(" at pc 0x{pc:016x}"),
+        None => String::new(),
+    };
+    let real = access.real;
+    let reach = match access.cause {
+        DeviceOwnedCause::Storage { ea } => {
+            format!("an access to real address 0x{real:x} and EA 0x{ea:016x}")
+        }
+        DeviceOwnedCause::Table => format!("a page table search at real address 0x{real:x}"),
+    };
+    format!(
+        "{reach} by hardware thread {}{at}, a byte that {owners}, so CellGov does not know its \
+         value",
+        access.thread
+    )
+}
+
 /// One line that names where a kernel boot stopped.
 fn stop_text(stop: &KernelRunStop) -> String {
     match stop {
@@ -156,6 +190,7 @@ fn stop_text(stop: &KernelRunStop) -> String {
             pc: None,
         } => format!("a fault {fault:?} of hardware thread {thread}"),
         KernelRunStop::DeviceMmio(access) => device_mmio_text(access),
+        KernelRunStop::DeviceOwned(access) => device_owned_text(access),
         KernelRunStop::NoWake { paused } => {
             let threads = paused
                 .iter()
@@ -312,3 +347,11 @@ mod stop_tests;
 #[cfg(test)]
 #[path = "tests/repository_census_device_stop_tests.rs"]
 mod device_stop_tests;
+
+#[cfg(test)]
+#[path = "tests/repository_census_owned_stop_tests.rs"]
+mod owned_stop_tests;
+
+#[cfg(test)]
+#[path = "tests/repository_census_owned_overlap_tests.rs"]
+mod owned_overlap_tests;

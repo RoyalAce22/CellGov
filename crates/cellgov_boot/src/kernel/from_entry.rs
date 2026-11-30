@@ -28,7 +28,8 @@ use cellgov_ps3_abi::hw::ppu_supervisor::MSR_SF;
 use cellgov_time::Budget;
 
 use super::device_mmio::{
-    declare_device_mmio, device_access, device_interrupt_routes, DeviceMmioAccess, DeviceMmioError,
+    declare_device_mmio, device_access, device_interrupt_routes, device_owned, DeviceMmioAccess,
+    DeviceMmioError, DeviceOwnedAccess,
 };
 use super::map::{map_kernel, KernelMapError};
 use crate::diag::is_hypercall;
@@ -82,6 +83,9 @@ pub enum KernelRunStop {
     /// A hardware thread accessed the MMIO of a device. The console
     /// performs the access, and no word that CellGov models answers it.
     DeviceMmio(DeviceMmioAccess),
+    /// A hardware thread reached a byte of guest memory that a device
+    /// owns, so CellGov does not know the byte's value.
+    DeviceOwned(DeviceOwnedAccess),
     /// lv1 paused every hardware thread, and no wake can come.
     ///
     /// On the console, one of these wakes a paused thread:
@@ -444,8 +448,8 @@ fn ppu_unit(rt: &Runtime, id: UnitId) -> Option<&PpuExecutionUnit> {
 }
 
 /// Steps `rt` until it stops, and says why. Each step of the unit of
-/// hardware thread `t` goes into `trails[t]`. A fault at the MMIO of a
-/// device at `firmware` stops the run as [`KernelRunStop::DeviceMmio`].
+/// hardware thread `t` goes into `trails[t]`. A fault stops the run with
+/// the stop that [`fault_stop`] gives.
 ///
 /// The loop has no bound of its own: the runtime's step cap ends it.
 fn drive(
@@ -464,13 +468,11 @@ fn drive(
         if let (Some(trail), Some(call)) = (trail, hypercall_of(&step.result, rt.steps_taken())) {
             trail.push_hypercall(call);
         }
-        let pc = step.result.local_diagnostics.pc;
-        let fault = step.result.fault.zip(thread).map(|(fault, thread)| {
-            match device_access(firmware, thread, fault, &step.result) {
-                Some(access) => KernelRunStop::DeviceMmio(access),
-                None => KernelRunStop::Fault { thread, fault, pc },
-            }
-        });
+        let fault = step
+            .result
+            .fault
+            .zip(thread)
+            .map(|(fault, thread)| fault_stop(rt, firmware, thread, fault, &step.result));
         if let Err(error) = rt.commit_step(&mut step) {
             return KernelRunStop::Commit(error.to_string());
         }
@@ -482,6 +484,31 @@ fn drive(
             trail.push_pc(unit.state().pc);
         }
     }
+}
+
+/// The stop for the fault `fault` of hardware thread `thread` in the
+/// uncommitted step `result` of `rt`, a run of the kernel at `firmware`.
+///
+/// The stop is one of these:
+/// - [`KernelRunStop::DeviceMmio`] for an access to the MMIO of a device;
+/// - [`KernelRunStop::DeviceOwned`] for an access to a byte that a device
+///   owns in `rt`'s memory;
+/// - [`KernelRunStop::Fault`] for any other fault.
+pub(super) fn fault_stop(
+    rt: &Runtime,
+    firmware: &str,
+    thread: u8,
+    fault: FaultKind,
+    result: &ExecutionStepResult,
+) -> KernelRunStop {
+    if let Some(access) = device_access(firmware, thread, fault, result) {
+        return KernelRunStop::DeviceMmio(access);
+    }
+    if let Some(access) = device_owned(firmware, thread, fault, result, rt.memory()) {
+        return KernelRunStop::DeviceOwned(access);
+    }
+    let pc = result.local_diagnostics.pc;
+    KernelRunStop::Fault { thread, fault, pc }
 }
 
 /// The stop for the step refusal `error` of `rt`.

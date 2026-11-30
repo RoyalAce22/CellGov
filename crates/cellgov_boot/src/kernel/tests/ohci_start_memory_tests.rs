@@ -5,7 +5,7 @@
 use cellgov_mem::{DmaWindow, DmaWindowChange, GuestMemory};
 use cellgov_ps3_abi::hw::ohci::{
     HC_COMMAND_STATUS, HC_COMMAND_STATUS_HCR, HC_CONTROL, HC_HCCA, HC_INTERRUPT_ENABLE,
-    OHCI_START_STORES,
+    OHCI_CONTROLLERS, OHCI_START_STORES,
 };
 
 use super::ohci_declare_tests::{bases, declared, step, RESET_STORE, STATE_STORE};
@@ -31,14 +31,19 @@ const START_BITS: u32 = 0xBF;
 /// the zeroed memory holds an interrupt table of empty lists.
 const HCCA_BUS: u32 = 0xC000_0000;
 
-/// A declared memory whose first controller stores its HCCA and its
-/// enables after the software reset, and whose window maps the HCCA.
-fn before_start() -> (GuestMemory, u64) {
-    let base = bases()[0];
-    let mut mem = declared();
+/// Maps the window of the 4.93 controller `index` of [`bases`] onto real
+/// address 0, then makes the controller store its HCCA and its enables
+/// after the software reset. Returns the controller's register base.
+pub(super) fn prepare(mem: &mut GuestMemory, index: usize) -> u64 {
+    let base = bases()[index];
+    let controller = OHCI_CONTROLLERS
+        .iter()
+        .filter(|c| c.firmware == "4.93")
+        .nth(index)
+        .unwrap();
     let window = DmaWindow {
-        bus: 1,
-        device: 1,
+        bus: controller.bus,
+        device: controller.device,
         bus_address: u64::from(HCCA_BUS),
         real: 0,
         length: 0x1000,
@@ -46,11 +51,36 @@ fn before_start() -> (GuestMemory, u64) {
     mem.apply_dma_window_change(DmaWindowChange::Map(window))
         .unwrap();
     let reset = HC_COMMAND_STATUS_HCR;
-    assert!(step(&mut mem, base + HC_COMMAND_STATUS, reset, RESET_STORE));
-    assert!(step(&mut mem, base + HC_CONTROL, 0, STATE_STORE));
-    assert!(step(&mut mem, base + HC_HCCA, HCCA_BUS, HCCA_STORE));
+    assert!(step(mem, base + HC_COMMAND_STATUS, reset, RESET_STORE));
+    assert!(step(mem, base + HC_CONTROL, 0, STATE_STORE));
+    assert!(step(mem, base + HC_HCCA, HCCA_BUS, HCCA_STORE));
     let enable = base + HC_INTERRUPT_ENABLE;
-    assert!(step(&mut mem, enable, SETUP_ENABLE, ENABLE_STORE));
+    assert!(step(mem, enable, SETUP_ENABLE, ENABLE_STORE));
+    base
+}
+
+/// A declared memory whose first controller stores its HCCA and its
+/// enables after the software reset, and whose window maps the HCCA.
+fn before_start() -> (GuestMemory, u64) {
+    let mut mem = declared();
+    let base = prepare(&mut mem, 0);
+    (mem, base)
+}
+
+/// Makes the prepared controller at register base `base` take the
+/// kernel's start store, so the controller owns its HCCA bytes.
+pub(super) fn start(mem: &mut GuestMemory, base: u64) {
+    let control = base + HC_CONTROL;
+    let operational = mem.register_word(control).unwrap().value | START_BITS;
+    assert!(step(mem, control, operational, START_STORE));
+}
+
+/// A declared memory whose first controller took the kernel's start
+/// store, so the controller owns its HCCA bytes. Returns the memory and
+/// the controller's register base.
+pub(super) fn started() -> (GuestMemory, u64) {
+    let (mut mem, base) = before_start();
+    start(&mut mem, base);
     (mem, base)
 }
 

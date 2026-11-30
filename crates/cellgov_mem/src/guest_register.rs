@@ -541,6 +541,22 @@ impl GuestMemory {
             .min()
     }
 
+    /// The real address of the first word of each register file that owns
+    /// the byte at `byte`, in ascending order.
+    ///
+    /// The list is empty when no device owns the byte. It holds more than
+    /// one address when the owned ranges of two register files overlap.
+    pub fn owners_of(&self, byte: u64) -> Vec<u64> {
+        let mut owners: Vec<u64> = self
+            .owned_ranges
+            .iter()
+            .filter(|&&(start, stop, _)| start <= byte && byte < stop)
+            .map(|&(_, _, owner)| owner)
+            .collect();
+        owners.sort_unstable();
+        owners
+    }
+
     /// Declare the instruction at the effective address `reader` a reader
     /// of the register word at `real`.
     ///
