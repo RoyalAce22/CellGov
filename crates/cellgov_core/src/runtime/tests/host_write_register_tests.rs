@@ -6,8 +6,8 @@ use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionStepResult, LocalDiagnostics, YieldReason};
 use cellgov_mem::{
-    ByteRange, FaultContext, GuestAddr, GuestMemory, MemError, PageSize, Region, RegisterStore,
-    RegisterWord,
+    ByteRange, DmaView, FaultContext, GuestAddr, GuestMemory, MemError, PageSize, Region,
+    RegisterStore, RegisterWord,
 };
 use cellgov_time::{Budget, GuestTicks, InstructionCost};
 use cellgov_trace::{HostWriter, TraceReader, TraceRecord};
@@ -26,7 +26,12 @@ const DECLARED: RegisterWord = RegisterWord {
 };
 
 /// A rule that accepts every store and makes the stored word known.
-fn take_value(words: &mut [RegisterWord], index: usize, store: RegisterStore) -> bool {
+fn take_value(
+    words: &mut [RegisterWord],
+    index: usize,
+    store: RegisterStore,
+    _: DmaView<'_>,
+) -> bool {
     words[index] = RegisterWord::known(store.value);
     true
 }

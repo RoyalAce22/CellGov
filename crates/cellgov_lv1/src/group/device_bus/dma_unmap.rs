@@ -4,6 +4,7 @@
 //! The handler answers the call for devices 0, 1 and 2 of bus 1; see
 //! [`cellgov_ps3_abi::lv1::device_bus`].
 
+use cellgov_mem::DmaWindowChange;
 use cellgov_ps3_abi::lv1::call::UNMAP_DEVICE_DMA_REGION;
 use cellgov_ps3_abi::lv1::device_bus::{
     dma_unmap_handler, lv1_dma_region, DMA_MAP_DEVICES, DMA_UNMAP_ADDRESS_R3,
@@ -58,7 +59,7 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// cleared. See [`cellgov_ps3_abi::lv1::device_bus`] for the checks and
 /// their order. A call that names the first byte and the length of a
 /// mapping of the device gets 0 in r3 and r4 to r10 cleared. The answer
-/// carries the removal of the mapping.
+/// carries the removal of the mapping and of its DMA window.
 ///
 /// lv1 finds the mapping in each region of the device and checks no
 /// partition. The regions of the partition and lv1's own regions hold
@@ -122,6 +123,11 @@ pub(crate) fn unmap_region(
     }
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.push_change(DeviceBusChange::DmaRegionUnmapped(mapping));
+    answer.dma_windows.push(DmaWindowChange::Unmap {
+        bus,
+        device,
+        bus_address,
+    });
     HypercallDisposition::Answered(answer)
 }
 

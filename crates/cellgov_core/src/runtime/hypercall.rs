@@ -3,11 +3,13 @@
 //! and the runtime applies the answer.
 //!
 //! The hypervisor reads the page table in the caller's address space.
-//! The answer reaches the guest in three parts:
+//! The answer reaches the guest in four parts:
 //! - its memory writes land at dispatch time through
 //!   [`Runtime::host_write`];
 //! - a page table load reaches the caller, and every other unit with
 //!   supervisor registers, at dispatch time;
+//! - its DMA window changes land in the memory of the caller's space at
+//!   dispatch time;
 //! - the caller's next step gets these committed inputs, as with an LV2
 //!   call's return, and then steps past `sc`:
 //!   - the status in r3 and the values for r4 to r10;
@@ -40,6 +42,7 @@ use cellgov_lv1::{
     HypercallRefusal, HypercallRequest, MediatedEntry, MediatedTake, PageTableLoad, ReturnPair,
     RunningThread, RunningThreads, SavedMsrs, ThreadInterrupt, ThreadResume,
 };
+use cellgov_mem::DmaWindowChange;
 use cellgov_ps3_abi::hw::ppu_interrupt::{SRR1_MEDIATED_EXTERNAL, VECTOR_EXTERNAL};
 use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_SEND_MAX, MAX_OUTPUTS};
 use cellgov_time::GuestTicks;
@@ -134,6 +137,7 @@ impl Runtime {
         if let Some(load) = answer.page_table {
             self.load_page_table(unit, load);
         }
+        self.apply_dma_windows(unit, &answer.dma_windows);
         let written = match answer.outputs() {
             Some(outputs) => {
                 for (reg, value) in (4u8..).zip(outputs) {
@@ -462,6 +466,27 @@ impl Runtime {
         }
     }
 
+    /// Applies the DMA window changes of a hypercall answer for `unit` to
+    /// the memory of `unit`'s space, in order.
+    pub(in crate::runtime) fn apply_dma_windows(
+        &mut self,
+        unit: UnitId,
+        changes: &[DmaWindowChange],
+    ) {
+        if changes.is_empty() {
+            return;
+        }
+        let space = self.spaces.space_of(unit);
+        let mem = crate::runtime::spaces::resolve_space_memory_for_write(
+            &mut self.memory,
+            &mut self.spaces,
+            space,
+        );
+        for &change in changes {
+            mem.apply_dma_window_change(change);
+        }
+    }
+
     /// Lands the memory writes of a hypercall answer for `unit`, all or
     /// none, at their real addresses in `unit`'s space.
     ///
@@ -625,3 +650,7 @@ mod hypercall_signal_tests;
 #[cfg(test)]
 #[path = "tests/hypercall_select_caller_tests.rs"]
 mod hypercall_select_caller_tests;
+
+#[cfg(test)]
+#[path = "tests/hypercall_dma_window_tests.rs"]
+mod hypercall_dma_window_tests;

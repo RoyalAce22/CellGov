@@ -36,7 +36,7 @@
 //! the run.
 
 use cellgov_mem::{
-    GuestMemory, MemError, RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
+    DmaView, GuestMemory, MemError, RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
 };
 use cellgov_ps3_abi::hw::ehci::{
     EhciSetupBitSet, EhciSetupStore, ASYNCLISTADDR, ASYNCLISTADDR_ZERO_BITS, EHCI_ADDRESS_STORES,
@@ -213,6 +213,7 @@ fn store_operational<const C: usize>(
     words: &mut [RegisterWord],
     index: usize,
     store: RegisterStore,
+    _dma: DmaView<'_>,
 ) -> bool {
     let firmware = const { EHCI_CONTROLLERS[C].firmware };
     apply_store(

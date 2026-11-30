@@ -16,7 +16,7 @@
 //! state of the storage devices. So a close of a storage bus that the
 //! partition holds open is a refusal.
 
-use cellgov_mem::GuestMemory;
+use cellgov_mem::{DmaWindowChange, GuestMemory};
 use cellgov_ps3_abi::lv1::call::CLOSE_DEVICE;
 use cellgov_ps3_abi::lv1::device_bus::{
     close_device_check_r3, close_device_handler, open_device_path_read, opens_storage_bus,
@@ -95,7 +95,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///   closes the device.
 ///
 /// The close of a device removes the device's DMA mappings, frees its
-/// DMA regions and removes its MMIO mappings. The close of device 0 also
+/// DMA regions and removes its MMIO mappings. When the device has a DMA
+/// mapping, the answer also removes the device's DMA windows. The close
+/// of device 0 also
 /// carries the teardown of the network device, which
 /// [`NetworkChange::TornDown`] describes.
 ///
@@ -154,6 +156,12 @@ pub(crate) fn close_device(
     }
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.push_change(DeviceBusChange::Closed(device));
+    if state.mappings_of(device).next().is_some() {
+        answer.dma_windows.push(DmaWindowChange::Close {
+            bus: device.bus,
+            device: device.device,
+        });
+    }
     if device == NETWORK_DEVICE {
         answer.push_change(NetworkChange::TornDown);
     }

@@ -10,7 +10,7 @@ use crate::*;
 use cellgov_effects::{Effect, FaultKind};
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit};
-use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, RegisterStore, RegisterWord};
+use cellgov_mem::{ByteRange, DmaView, GuestAddr, GuestMemory, RegisterStore, RegisterWord};
 use cellgov_ps3_abi::hw::ppu_mmu::{PTE_C, PTE_C_BYTE};
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, MSR_IR, MSR_ME, MSR_SF, SLB_VALID};
 use cellgov_time::Budget;
@@ -48,7 +48,12 @@ const LI: u32 = (14 << 26) | (6 << 21) | 1;
 
 /// The device's rule: it refuses a store with bit 0 set, and any other
 /// store becomes the known word.
-fn refuse_bit_0(words: &mut [RegisterWord], index: usize, store: RegisterStore) -> bool {
+fn refuse_bit_0(
+    words: &mut [RegisterWord],
+    index: usize,
+    store: RegisterStore,
+    _: DmaView<'_>,
+) -> bool {
     if store.value & 1 != 0 {
         return false;
     }
@@ -221,6 +226,9 @@ fn a_partial_store_stops_at_the_word() {
     assert_eq!(stop(&r), STOP_AT_WORD);
     assert_eq!(writes(&effects), []);
 }
+
+#[path = "register_store_batch_tests.rs"]
+mod store_batch_tests;
 
 /// [CBE-Handbook p:90 s:4.2.6.8] A store's table lookup sets C from 0 to 1 unless the access takes a storage exception.
 #[test]

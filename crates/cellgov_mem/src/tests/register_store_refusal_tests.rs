@@ -12,7 +12,12 @@ const NEXT: u64 = SPAN.0 + 0x14;
 
 /// A rule that refuses a store with bit 0 set and keeps the stored word
 /// otherwise.
-fn refuse_bit_0(words: &mut [RegisterWord], index: usize, store: RegisterStore) -> bool {
+fn refuse_bit_0(
+    words: &mut [RegisterWord],
+    index: usize,
+    store: RegisterStore,
+    _: DmaView<'_>,
+) -> bool {
     if store.value & 1 != 0 {
         return false;
     }
@@ -55,7 +60,7 @@ fn refusals() -> Vec<(&'static str, MemError)> {
     vec![
         (
             "validate_commit",
-            mem.validate_commit(range(WORD), &refused).unwrap_err(),
+            mem.validate_commit(range(WORD), &refused, &[]).unwrap_err(),
         ),
         (
             "apply_staged",

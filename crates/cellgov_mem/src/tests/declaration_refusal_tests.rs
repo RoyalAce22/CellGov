@@ -50,7 +50,12 @@ const SPLIT_WORDS: [u64; 3] = [SHORT.0 + 0x10, SPLIT.0 + 0x10, u64::MAX - 3];
 const WHOLE_WORDS: [u64; 4] = [SHORT.0 + 0xC, SPLIT.0 + 0xC, SPLIT.0 + 0x14, u64::MAX - 7];
 
 /// A rule that keeps every stored word.
-fn keep_value(words: &mut [RegisterWord], index: usize, store: RegisterStore) -> bool {
+fn keep_value(
+    words: &mut [RegisterWord],
+    index: usize,
+    store: RegisterStore,
+    _: DmaView<'_>,
+) -> bool {
     words[index] = RegisterWord::known(store.value);
     true
 }

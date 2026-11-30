@@ -290,6 +290,8 @@ impl PpuExecutionUnit {
     /// - An access whose real address an unmodelled span of `mem` holds:
     ///   - a load of the instruction at `pc` that a sourced word of `mem`
     ///     answers: the view of that word ([`Self::sourced_view`]);
+    ///   - a store to a register word of `mem` after a buffered store: the
+    ///     end of the batch ahead of the store;
     ///   - a load or a store that a register word of `mem` answers: the
     ///     view of that word ([`Self::register_view`]);
     ///   - any other access: the unmodelled stop at that address. The
@@ -328,6 +330,12 @@ impl PpuExecutionUnit {
         if let Some((t, ra)) = unmodelled.filter(|&(_, ra)| mem.is_unmodelled(ra)) {
             if let Some(view) = Self::sourced_view(insn, mem, &t, (ra, access), pc) {
                 return Unbacked::Answered(view);
+            }
+            // The device rule reads committed memory, so the earlier stores
+            // of the batch commit first.
+            let register_store = access == Access::Store && mem.register_word(ra & !3).is_some();
+            if register_store && !self.store_buf.is_empty() {
+                return Unbacked::Step(MissStep::EndBatch);
             }
             if let Some(view) = self.register_view(insn, mem, views, &t, (ra, access), pc) {
                 return Unbacked::Answered(view);

@@ -9,7 +9,7 @@
 
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use crate::range::ByteRange;
@@ -454,6 +454,9 @@ pub struct GuestMemory {
     /// The writers of the register words, sorted by real address and then
     /// by store; see [`Self::declare_register_writer`].
     register_writers: Vec<RegisterWriter>,
+    /// The DMA windows of the devices; see
+    /// [`Self::apply_dma_window_change`].
+    dma_windows: BTreeSet<DmaWindow>,
 }
 
 /// Diagnostic context for an out-of-region access.
@@ -709,6 +712,7 @@ impl GuestMemory {
             register_files: Vec::new(),
             register_readers: Vec::new(),
             register_writers: Vec::new(),
+            dma_windows: BTreeSet::new(),
         })
     }
 
@@ -1022,16 +1026,24 @@ impl GuestMemory {
     }
 
     /// Validate that [`Self::apply_staged`] accepts a write of `bytes` at
-    /// `range`.
+    /// `range` after the writes of `earlier` land in order.
+    ///
+    /// `earlier` holds the writes of the batch before this one. The
+    /// validation of each of them must pass first.
     ///
     /// # Errors
     ///
     /// - [`MemError::RegisterStoreRefused`] when the device refuses the
     ///   store to a register word.
     /// - Each error of [`Self::validate_write`] for any other write.
-    pub(crate) fn validate_commit(&self, range: ByteRange, bytes: &[u8]) -> Result<(), MemError> {
+    pub(crate) fn validate_commit(
+        &self,
+        range: ByteRange,
+        bytes: &[u8],
+        earlier: &[crate::StagedWrite],
+    ) -> Result<(), MemError> {
         if range.length() == 4 && !self.register_files.is_empty() {
-            if let Some(valid) = self.validate_register_store(range.start().raw(), bytes) {
+            if let Some(valid) = self.validate_register_store(range.start().raw(), bytes, earlier) {
                 return valid;
             }
         }
@@ -1114,6 +1126,7 @@ impl GuestMemory {
             r.reset_for_reuse();
         }
         self.reset_registers();
+        self.dma_windows.clear();
         self.cached_hash.set(None);
         self.provisional_read_count.set(0);
         self.provisional_reads.borrow_mut().clear();
@@ -1132,12 +1145,14 @@ impl GuestMemory {
         self.cached_hash.get().is_some()
     }
 
-    /// 64-bit digest of the byte content, the region map and the register
-    /// words.
+    /// 64-bit digest of the byte content, the region map, the register
+    /// words and the DMA windows.
     ///
     /// Each region contributes its base, its size and the sum of its
     /// page terms; an all-zero page adds nothing. Each register word
-    /// contributes its address, value and known bits. The call brings up to
+    /// contributes its address, value and known bits. Each DMA window
+    /// contributes its fields after the count of windows; a memory with
+    /// no window adds nothing for them. The call brings up to
     /// date only the pages written since the previous call, so a commit
     /// pays for the pages it wrote, not for every page the run wrote.
     /// The result is cached until the next write.
@@ -1154,6 +1169,7 @@ impl GuestMemory {
             hasher.write(&hashes.acc.to_le_bytes());
         }
         self.hash_registers(&mut hasher);
+        self.hash_dma_windows(&mut hasher);
         let h = hasher.finish();
         drop(page_hashes);
         debug_assert_eq!(
@@ -1182,6 +1198,7 @@ impl GuestMemory {
             hasher.write(&acc.to_le_bytes());
         }
         self.hash_registers(&mut hasher);
+        self.hash_dma_windows(&mut hasher);
         hasher.finish()
     }
 
@@ -1257,6 +1274,14 @@ use sourced::SourcedWord;
 #[cfg(test)]
 #[path = "tests/sourced_word_tests.rs"]
 mod sourced_word_tests;
+
+#[path = "guest_dma.rs"]
+mod dma;
+pub use dma::{DmaView, DmaWindow, DmaWindowChange};
+
+#[cfg(test)]
+#[path = "tests/dma_window_tests.rs"]
+mod dma_window_tests;
 
 #[path = "guest_register.rs"]
 mod register;

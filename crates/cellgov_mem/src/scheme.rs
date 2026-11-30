@@ -63,6 +63,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: Some(crate::lanes::source::TIMER_WAKE),
         stamp: Stamp::Version(37),
     },
+    HashedSurface {
+        name: "the DMA windows that the hypervisor mapped for the devices",
+        source: None,
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

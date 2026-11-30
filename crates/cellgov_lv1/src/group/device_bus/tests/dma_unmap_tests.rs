@@ -115,6 +115,11 @@ fn answered(r3: u64) -> HypercallDisposition {
 fn unmapped_answer(mapping: DmaMapping) -> HypercallDisposition {
     let mut answer = HypercallAnswer::lv1_status(0, [0; 7]);
     answer.push_change(DeviceBusChange::DmaRegionUnmapped(mapping));
+    answer.dma_windows.push(DmaWindowChange::Unmap {
+        bus: mapping.bus,
+        device: mapping.device,
+        bus_address: mapping.bus_address,
+    });
     HypercallDisposition::Answered(answer)
 }
 

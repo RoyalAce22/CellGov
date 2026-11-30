@@ -83,9 +83,7 @@ fn map(request: &HypercallRequest) -> HypercallDisposition {
 }
 
 fn mapped_answer(mapping: DmaMapping) -> HypercallDisposition {
-    let mut answer = HypercallAnswer::lv1_status(0, [0; 7]);
-    answer.push_change(DeviceBusChange::DmaRegionMapped(mapping));
-    HypercallDisposition::Answered(answer)
+    mapped_at(mapping, test_real(mapping.lpar_address, 0))
 }
 
 #[test]

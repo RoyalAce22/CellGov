@@ -1,7 +1,7 @@
 //! The firmware of an EHCI controller's rule: a setup register takes only
 //! the setup words of its controller's firmware.
 
-use cellgov_mem::{RegisterStore, RegisterWord};
+use cellgov_mem::{GuestMemory, RegisterStore, RegisterWord};
 use cellgov_ps3_abi::hw::ehci::{
     EhciSetupStore, EHCI_CONTROLLERS, EHCI_SETUP_STORES, INSNREG01, INSNREG03,
 };
@@ -85,6 +85,7 @@ fn each_controller_rule_takes_the_setup_words_of_its_own_firmware() {
         .collect();
     assert_eq!(at_4_93.len(), 2);
     assert!(at_4_93.iter().all(|s| s.store == HELPER_STORE));
+    let mem = GuestMemory::new(0);
     for (controller, rule) in EHCI_CONTROLLERS.iter().zip(RULES) {
         for row in EHCI_SETUP_STORES {
             let index = REGISTERS
@@ -97,7 +98,7 @@ fn each_controller_rule_takes_the_setup_words_of_its_own_firmware() {
                 own: u32::MAX,
             };
             assert_eq!(
-                rule(&mut words, index, store),
+                rule(&mut words, index, store, mem.dma_view()),
                 row.firmware == controller.firmware,
                 "{controller:?} {row:?}"
             );

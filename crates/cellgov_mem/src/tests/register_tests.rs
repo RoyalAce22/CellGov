@@ -29,14 +29,24 @@ fn memory() -> GuestMemory {
 
 /// A rule that makes the stored word's own bits the new value of every
 /// word.
-fn own_as_value(words: &mut [RegisterWord], _: usize, store: RegisterStore) -> bool {
+fn own_as_value(
+    words: &mut [RegisterWord],
+    _: usize,
+    store: RegisterStore,
+    _: DmaView<'_>,
+) -> bool {
     words.fill(RegisterWord::known(store.own));
     true
 }
 
 /// A rule that refuses a store with bit 0 set and keeps the stored word
 /// otherwise.
-fn refuse_bit_0(words: &mut [RegisterWord], index: usize, store: RegisterStore) -> bool {
+fn refuse_bit_0(
+    words: &mut [RegisterWord],
+    index: usize,
+    store: RegisterStore,
+    _: DmaView<'_>,
+) -> bool {
     if store.value & 1 != 0 {
         return false;
     }
@@ -143,7 +153,12 @@ fn a_stored_zero_passes_back_only_from_the_store_its_reader_names() {
 
 /// A rule that refuses a store that owns a 0 in a bit other than bit 0,
 /// and keeps the words otherwise.
-fn refuse_unknown_own(_: &mut [RegisterWord], _: usize, store: RegisterStore) -> bool {
+fn refuse_unknown_own(
+    _: &mut [RegisterWord],
+    _: usize,
+    store: RegisterStore,
+    _: DmaView<'_>,
+) -> bool {
     store.own & !store.value & !1 == 0
 }
 
@@ -156,7 +171,10 @@ fn a_refused_store_fails_validation_and_changes_no_word() {
     let refused = Err(MemError::RegisterStoreRefused { real: WORD });
     assert!(!mem.register_store_accepted(WORD, 1, STORE));
     assert!(mem.register_store_accepted(WORD, 2, STORE));
-    assert_eq!(mem.validate_commit(range(WORD), &[0, 0, 0, 1]), refused);
+    assert_eq!(
+        mem.validate_commit(range(WORD), &[0, 0, 0, 1], &[]),
+        refused
+    );
     assert_eq!(commit(&mut mem, WORD, &[0, 0, 0, 1]), refused);
     assert_eq!(mem.apply_staged(range(WORD), &[0, 0, 0, 1]), refused);
     assert_eq!(mem.register_word(WORD), Some(RegisterWord::UNKNOWN));
@@ -255,7 +273,7 @@ fn a_write_that_is_not_one_whole_register_word_fails_alike_at_validation_and_com
         let write = ByteRange::new(GuestAddr::new(start), length).unwrap();
         let bytes = vec![0xFF; length as usize];
         assert!(!mem.is_register(start, length), "{start:x}+{length}");
-        let validated = mem.validate_commit(write, &bytes);
+        let validated = mem.validate_commit(write, &bytes, &[]);
         assert!(
             matches!(
                 validated,

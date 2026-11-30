@@ -7,6 +7,9 @@ use cellgov_ps3_abi::lv1::device_bus::{
 };
 use cellgov_time::GuestTicks;
 
+#[path = "dma_map_window_tests.rs"]
+mod window_tests;
+
 /// The `sc` of the 4.93 kernel's wrapper
 /// [OFW-4.93 lv2_kernel a:0x800000000007D6B4].
 const KERNEL_SC: u64 = 0x8000_0000_0007_D6B4;
@@ -102,9 +105,10 @@ fn answered(r3: u64) -> HypercallDisposition {
 }
 
 fn mapped_answer(mapping: DmaMapping) -> HypercallDisposition {
-    let mut answer = HypercallAnswer::lv1_status(0, [0; 7]);
-    answer.push_change(DeviceBusChange::DmaRegionMapped(mapping));
-    HypercallDisposition::Answered(answer)
+    mapped_at(
+        mapping,
+        test_real(mapping.lpar_address, PAGE_MEMORY.lpar_address),
+    )
 }
 
 #[test]

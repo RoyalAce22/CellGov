@@ -18,7 +18,12 @@ fn memory() -> GuestMemory {
 }
 
 /// A rule that keeps every stored word.
-fn keep_value(words: &mut [RegisterWord], index: usize, store: RegisterStore) -> bool {
+fn keep_value(
+    words: &mut [RegisterWord],
+    index: usize,
+    store: RegisterStore,
+    _: DmaView<'_>,
+) -> bool {
     words[index] = RegisterWord::known(store.value);
     true
 }

@@ -17,8 +17,9 @@
 //! [`GuestMemory::register_store_accepted`] first, and stops at the span
 //! when the answer is `false`.
 
-use super::{GuestMemory, MemError};
+use super::{DmaView, GuestMemory, MemError};
 use crate::range::ByteRange;
+use crate::staging::StagedWrite;
 
 /// The state of one register word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,9 +75,15 @@ pub struct RegisterPassBack {
 /// device refuses the store. The memory gives the rule a copy of the words
 /// and keeps the copy only when the rule returns `true`.
 ///
+/// The rule can read the memory that a device reads by DMA through `dma`,
+/// which views committed memory.
+///
 /// The commit pipeline calls the rule once to validate a store and again
-/// to apply it, so the result must depend only on the arguments.
-pub type RegisterRule = fn(words: &mut [RegisterWord], index: usize, store: RegisterStore) -> bool;
+/// to apply it, so the result must depend only on the arguments. The
+/// `dma` of the validation also holds the writes of the batch that land
+/// before the store. So the validation and the apply read the same bytes.
+pub type RegisterRule =
+    fn(words: &mut [RegisterWord], index: usize, store: RegisterStore, dma: DmaView<'_>) -> bool;
 
 /// The words of one device that one rule changes.
 #[derive(Debug, Clone)]
@@ -113,9 +120,9 @@ impl RegisterFile {
 
     /// The words after a store of `value` to the word at `index`, or `None`
     /// when the rule refuses the store.
-    fn after_store(&self, index: usize, value: u32) -> Option<Vec<RegisterWord>> {
+    fn after_store(&self, index: usize, value: u32, dma: DmaView<'_>) -> Option<Vec<RegisterWord>> {
         let mut words = self.words.clone();
-        (self.rule)(&mut words, index, self.store(index, value)).then_some(words)
+        (self.rule)(&mut words, index, self.store(index, value), dma).then_some(words)
     }
 }
 
@@ -362,7 +369,7 @@ impl GuestMemory {
             let passed = unknown_zeros & self.passed_by(real, store);
             taken == passed
                 && self.writer_allowed(real, store)
-                && file.after_store(index, value).is_some()
+                && file.after_store(index, value, self.dma_view()).is_some()
         })
     }
 
@@ -371,19 +378,21 @@ impl GuestMemory {
         length == 4 && self.register_at(addr).is_some()
     }
 
-    /// Validate a store of `bytes` to the register word at `addr`. Returns
-    /// `None` when the range is not one register word.
+    /// Validate a store of `bytes` to the register word at `addr`, after
+    /// the writes of `earlier`. Returns `None` when the range is not one
+    /// register word.
     pub(crate) fn validate_register_store(
         &self,
         addr: u64,
         bytes: &[u8],
+        earlier: &[StagedWrite],
     ) -> Option<Result<(), MemError>> {
         let (file, index) = self.register_at(addr).filter(|_| bytes.len() == 4)?;
         let value = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
         let refused = MemError::RegisterStoreRefused { real: addr };
         Some(
             self.register_files[file]
-                .after_store(index, value)
+                .after_store(index, value, self.dma_view_after(earlier))
                 .map(|_| ())
                 .ok_or(refused),
         )
@@ -411,7 +420,8 @@ impl GuestMemory {
     fn apply_register_store(&mut self, addr: u64, bytes: &[u8]) -> Option<Result<(), MemError>> {
         let (file, index) = self.register_at(addr).filter(|_| bytes.len() == 4)?;
         let value = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
-        let Some(words) = self.register_files[file].after_store(index, value) else {
+        let Some(words) = self.register_files[file].after_store(index, value, self.dma_view())
+        else {
             return Some(Err(MemError::RegisterStoreRefused { real: addr }));
         };
         self.register_files[file].set(words);

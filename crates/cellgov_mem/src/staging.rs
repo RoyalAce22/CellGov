@@ -143,7 +143,7 @@ impl StagingMemory {
     /// [`MemError::SecondRegisterStore`].
     fn validate_pending(&self, target: &GuestMemory) -> Result<(), MemError> {
         let mut register_store = false;
-        for w in &self.pending {
+        for (i, w) in self.pending.iter().enumerate() {
             let (addr, len) = (w.range.start().raw(), w.range.length());
             if target.is_register(addr, len) {
                 if register_store {
@@ -151,7 +151,7 @@ impl StagingMemory {
                 }
                 register_store = true;
             }
-            target.validate_commit(w.range, w.bytes.as_slice())?;
+            target.validate_commit(w.range, w.bytes.as_slice(), &self.pending[..i])?;
         }
         Ok(())
     }

@@ -3,6 +3,7 @@
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
+use cellgov_mem::DmaWindowChange;
 use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_SEND_MAX, MAX_OUTPUTS};
 use cellgov_ps3_abi::lv1::repository::RepositoryKey;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
@@ -49,6 +50,9 @@ pub struct HypercallAnswer {
     /// The page table and large page sizes that the calling thread
     /// loads, which the runtime gives the thread.
     pub page_table: Option<PageTableLoad>,
+    /// The changes to the partition's device DMA windows, which the
+    /// runtime applies to the caller's memory in order.
+    pub dma_windows: Vec<DmaWindowChange>,
     /// The changes to the hypercall groups' state, which the hypervisor
     /// applies in order.
     pub changes: Vec<StateChange>,
@@ -194,6 +198,7 @@ impl HypercallAnswer {
             effects: Vec::new(),
             console: None,
             page_table: None,
+            dma_windows: Vec::new(),
             changes: Vec::new(),
             pauses_caller: false,
             external: None,

@@ -246,7 +246,7 @@ fn a_close_at_a_firmware_whose_handler_is_not_read_is_a_refusal() {
 /// The close entry returns 0 after the free step whatever the regions
 /// gave [OFW-4.93 lv1 a:0x229610-0x229614] [OFW-4.93 lv1 a:0x22968C-0x2296A0].
 #[test]
-fn a_held_region_and_mapping_leave_the_close_answer_as_it_is() {
+fn a_held_mapping_adds_only_the_removal_of_the_devices_windows_to_the_close_answer() {
     let state = state_with(&[
         DeviceBusChange::Opened(NETWORK_DEVICE),
         DeviceBusChange::DmaRegionAllocated(REGION),
@@ -258,6 +258,10 @@ fn a_held_region_and_mapping_leave_the_close_answer_as_it_is() {
     assert_eq!(answer.r3, 0);
     let mut expected = HypercallAnswer::lv1_status(0, [0; 7]);
     expected.push_change(DeviceBusChange::Closed(NETWORK_DEVICE));
+    expected.dma_windows.push(DmaWindowChange::Close {
+        bus: NETWORK_DEVICE.bus,
+        device: NETWORK_DEVICE.device,
+    });
     expected.push_change(NetworkChange::TornDown);
     assert_eq!(answer, expected);
 }

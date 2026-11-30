@@ -6,6 +6,7 @@
 //! that lv1 made for the partition.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
+use cellgov_mem::{DmaWindow, DmaWindowChange};
 use cellgov_ps3_abi::lv1::call::MAP_DEVICE_DMA_REGION;
 use cellgov_ps3_abi::lv1::device_bus::{
     dma_map_alignment_r3, dma_map_handler, dma_map_range_free, is_game_os_dma_mapping,
@@ -19,6 +20,7 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use super::{DeviceBusChange, DeviceBusState, OpenDevice};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
+use crate::group::memory::page_table::PAGE_TABLE_STORAGE_BASE;
 use crate::group::memory::region::{real_mode_size, MemoryState};
 use crate::request::HypercallRequest;
 
@@ -109,6 +111,13 @@ const UNCAPTURED_MAP: UnmodelledError = UnmodelledError::new(
      whose lv1 IOPTE writes read IOMMU state that no lv1 read or console capture gives",
 );
 
+/// A captured call whose memory CellGov holds no storage for, so the
+/// device's DMA window has no real address.
+const NO_STORAGE: UnmodelledError = UnmodelledError::new(
+    "a map_device_dma_region whose memory CellGov holds no storage for, so its DMA window has \
+     no real address",
+);
+
 /// The region that holds the bus address of a call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct HeldRegion {
@@ -183,13 +192,41 @@ fn in_partition_memory(
     })
 }
 
+/// The real address of the `length` bytes at `lpar_address`, or `None`
+/// when CellGov holds no storage for all of them.
+///
+/// CellGov holds the partition memory in two kinds of storage:
+/// - the real mode region of `firmware`, at real address 0 below the
+///   page table storage, so the real address is the logical partition
+///   address;
+/// - the storage of each region that `allocate_memory` created, at the
+///   same offset from the region's storage.
+fn real_of(firmware: &str, memory: &MemoryState, lpar_address: u64, length: u64) -> Option<u64> {
+    let end = lpar_address.checked_add(length)?;
+    let real_mode_end = real_mode_size(firmware).map(|size| size.min(PAGE_TABLE_STORAGE_BASE));
+    if real_mode_end.is_some_and(|limit| end <= limit) {
+        return Some(lpar_address);
+    }
+    let region = memory.regions().iter().find(|region| {
+        region.lpar_address <= lpar_address
+            && region
+                .lpar_address
+                .checked_add(region.size)
+                .is_some_and(|region_end| end <= region_end)
+    })?;
+    memory
+        .storage_of(region)
+        .map(|real| real + (lpar_address - region.lpar_address))
+}
+
 /// Hypercall 176: maps r7 bytes at logical partition address r5 to bus address r6.
 ///
 /// The call names device r4 of bus r3, and r8 holds the IOPTE flags.
 /// A call that fails one of lv1's checks gets lv1's own r3 and r4 to r10
 /// cleared. See [`cellgov_ps3_abi::lv1::device_bus`] for the checks and
 /// their order. A call that passes them gets 0 in r3 and r4 to r10
-/// cleared, and the answer carries the mapping.
+/// cleared. The answer carries the mapping, and the device's DMA window
+/// with the real address of the memory ([`real_of`]).
 ///
 /// lv1 runs the same checks for devices 0, 1 and 2 with each device's
 /// own regions and mappings. So two devices can map the same bus address.
@@ -210,7 +247,8 @@ fn in_partition_memory(
 /// - r4 names a device of bus 1 other than devices 0, 1 and 2;
 /// - r6 is in lv1's own region, and the call passes the length check;
 /// - the partition memory that CellGov holds does not hold the range;
-/// - [`is_game_os_dma_mapping`] does not hold the call.
+/// - [`is_game_os_dma_mapping`] does not hold the call;
+/// - CellGov holds no storage for the memory.
 pub(crate) fn map_region(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -283,6 +321,9 @@ pub(crate) fn map_region(
     ) {
         return UNCAPTURED_MAP.refusal(request);
     }
+    let Some(real) = real_of(firmware, memory, lpar_address, length) else {
+        return NO_STORAGE.refusal(request);
+    };
     let mapping = DmaMapping {
         bus,
         device,
@@ -292,7 +333,42 @@ pub(crate) fn map_region(
     };
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.push_change(DeviceBusChange::DmaRegionMapped(mapping));
+    answer.dma_windows.push(DmaWindowChange::Map(DmaWindow {
+        bus,
+        device,
+        bus_address,
+        real,
+        length,
+    }));
     HypercallDisposition::Answered(answer)
+}
+
+/// The answer to a call that maps `mapping` at the real address `real`.
+#[cfg(test)]
+fn mapped_at(mapping: DmaMapping, real: u64) -> HypercallDisposition {
+    let mut answer = HypercallAnswer::lv1_status(0, [0; 7]);
+    answer.push_change(DeviceBusChange::DmaRegionMapped(mapping));
+    answer.dma_windows.push(DmaWindowChange::Map(DmaWindow {
+        bus: mapping.bus,
+        device: mapping.device,
+        bus_address: mapping.bus_address,
+        real,
+        length: mapping.length,
+    }));
+    HypercallDisposition::Answered(answer)
+}
+
+/// The real address of `lpar_address` at 4.93 in a test: the address
+/// itself in the real mode region, else the same offset from the first
+/// region of the allocated storage, which starts at `first`.
+#[cfg(test)]
+fn test_real(lpar_address: u64, first: u64) -> u64 {
+    use crate::group::memory::storage::ALLOCATED_STORAGE_BASE;
+    if real_mode_size("4.93").is_some_and(|size| lpar_address < size) {
+        lpar_address
+    } else {
+        ALLOCATED_STORAGE_BASE + (lpar_address - first)
+    }
 }
 
 #[cfg(test)]

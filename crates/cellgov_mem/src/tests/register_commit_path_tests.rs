@@ -15,7 +15,12 @@ const DECLARED: RegisterWord = RegisterWord {
 };
 
 /// A rule that accepts every store and makes the stored word known.
-fn take_value(words: &mut [RegisterWord], index: usize, store: RegisterStore) -> bool {
+fn take_value(
+    words: &mut [RegisterWord],
+    index: usize,
+    store: RegisterStore,
+    _: DmaView<'_>,
+) -> bool {
     words[index] = RegisterWord::known(store.value);
     true
 }

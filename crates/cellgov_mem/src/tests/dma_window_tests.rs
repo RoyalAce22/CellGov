@@ -1,0 +1,200 @@
+use super::*;
+use crate::{GuestAddr, PageSize, Region, StagedWrite, StagingMemory};
+
+const SPAN: (u64, u64) = (0x240_0381_0000, 0x1_0000);
+const WORD: u64 = SPAN.0 + 0x10;
+
+const WINDOW: DmaWindow = DmaWindow {
+    bus: 1,
+    device: 1,
+    bus_address: 0xC000_0000,
+    real: 0x1000,
+    length: 0x1000,
+};
+
+/// The bus address of the word that the tests write, and its value.
+const DATA_BUS: u64 = WINDOW.bus_address + 0x100;
+const DATA: u32 = 0x1234_5678;
+
+fn range(addr: u64, len: u64) -> ByteRange {
+    ByteRange::new(GuestAddr::new(addr), len).unwrap()
+}
+
+/// A memory of 0x4000 bytes with `DATA` at real `WINDOW.real + 0x100`.
+fn memory() -> GuestMemory {
+    let mut mem =
+        GuestMemory::from_regions(vec![Region::new(0, 0x4000, "main", PageSize::Page4K)]).unwrap();
+    mem.apply_commit(range(WINDOW.real + 0x100, 4), &DATA.to_be_bytes())
+        .unwrap();
+    mem
+}
+
+#[test]
+fn a_word_reads_through_the_window_of_its_device_at_the_mapped_real_address() {
+    let mut mem = memory();
+    assert_eq!(mem.dma_view().read_be_u32(1, 1, DATA_BUS), None);
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    assert_eq!(mem.dma_view().read_be_u32(1, 1, DATA_BUS), Some(DATA));
+    assert_eq!(mem.dma_view().read_be_u32(1, 2, DATA_BUS), None);
+    assert_eq!(mem.dma_view().read_be_u32(2, 1, DATA_BUS), None);
+    assert_eq!(mem.dma_windows().copied().collect::<Vec<_>>(), [WINDOW]);
+}
+
+#[test]
+fn a_word_that_no_window_holds_in_full_reads_nothing() {
+    let mut mem = memory();
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    let end = WINDOW.bus_address + WINDOW.length;
+    let view = mem.dma_view();
+    assert_eq!(view.read_be_u32(1, 1, end - 4), Some(0));
+    assert_eq!(view.read_be_u32(1, 1, end - 2), None);
+    assert_eq!(view.read_be_u32(1, 1, end), None);
+    assert_eq!(view.read_be_u32(1, 1, WINDOW.bus_address - 4), None);
+}
+
+#[test]
+fn a_window_whose_real_range_no_read_write_region_holds_reads_nothing() {
+    let mut mem = memory();
+    mem.apply_dma_window_change(DmaWindowChange::Map(DmaWindow {
+        real: 0x8000,
+        ..WINDOW
+    }));
+    assert_eq!(mem.dma_view().read_be_u32(1, 1, DATA_BUS), None);
+}
+
+#[test]
+fn an_unmap_removes_the_window_at_its_bus_address_and_a_close_each_window_of_the_device() {
+    let other = DmaWindow {
+        bus_address: 0xC001_0000,
+        ..WINDOW
+    };
+    let mut mem = memory();
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    mem.apply_dma_window_change(DmaWindowChange::Map(other));
+    mem.apply_dma_window_change(DmaWindowChange::Unmap {
+        bus: 1,
+        device: 2,
+        bus_address: WINDOW.bus_address,
+    });
+    assert_eq!(mem.dma_windows().count(), 2);
+    mem.apply_dma_window_change(DmaWindowChange::Unmap {
+        bus: 1,
+        device: 1,
+        bus_address: WINDOW.bus_address,
+    });
+    assert_eq!(mem.dma_windows().copied().collect::<Vec<_>>(), [other]);
+    assert_eq!(mem.dma_view().read_be_u32(1, 1, DATA_BUS), None);
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    mem.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 });
+    assert_eq!(mem.dma_windows().count(), 0);
+}
+
+#[test]
+fn the_content_hash_covers_each_field_of_the_windows_and_no_window_adds_nothing() {
+    let mut mem = memory();
+    let none = mem.content_hash();
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    let mapped = mem.content_hash();
+    assert_ne!(mapped, none);
+    assert_eq!(mapped, mem.content_hash_from_scratch());
+    let fields = [
+        DmaWindow { bus: 2, ..WINDOW },
+        DmaWindow {
+            device: 2,
+            ..WINDOW
+        },
+        DmaWindow {
+            bus_address: 0xC001_0000,
+            ..WINDOW
+        },
+        DmaWindow {
+            real: 0x2000,
+            ..WINDOW
+        },
+        DmaWindow {
+            length: 0x2000,
+            ..WINDOW
+        },
+    ];
+    assert_eq!(fields.len(), 5);
+    for window in fields {
+        let mut changed = memory();
+        changed.apply_dma_window_change(DmaWindowChange::Map(window));
+        assert_ne!(changed.content_hash(), mapped, "{window:?}");
+    }
+    mem.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 });
+    assert_eq!(mem.content_hash(), none);
+}
+
+#[test]
+fn a_reset_for_reuse_removes_every_window() {
+    let mut mem = memory();
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    mem.reset_for_reuse();
+    assert_eq!(mem.dma_windows().count(), 0);
+}
+
+/// A rule that takes a store only when the device's word at `DATA_BUS`
+/// holds the stored value.
+fn take_device_word(
+    words: &mut [RegisterWord],
+    index: usize,
+    store: RegisterStore,
+    dma: DmaView<'_>,
+) -> bool {
+    if dma.read_be_u32(1, 1, DATA_BUS) != Some(store.value) {
+        return false;
+    }
+    words[index] = RegisterWord::known(store.value);
+    true
+}
+
+fn register_memory() -> GuestMemory {
+    let mut mem = memory();
+    mem.declare_unmodelled(SPAN.0, SPAN.1).unwrap();
+    mem.declare_registers(&[(WORD, RegisterWord::UNKNOWN)], take_device_word)
+        .unwrap();
+    mem
+}
+
+#[test]
+fn a_register_rule_reads_the_device_memory_through_the_windows() {
+    let mut mem = register_memory();
+    assert!(!mem.register_store_accepted(WORD, DATA, 0x100));
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    assert!(mem.register_store_accepted(WORD, DATA, 0x100));
+    assert!(!mem.register_store_accepted(WORD, DATA + 1, 0x100));
+    let mut staging = StagingMemory::new();
+    staging.stage(StagedWrite::new(range(WORD, 4), &DATA.to_be_bytes()));
+    assert_eq!(staging.drain_into(&mut mem), Ok(1));
+    assert_eq!(mem.register_word(WORD), Some(RegisterWord::known(DATA)));
+}
+
+/// A batch that writes `written` to the device word and then stores
+/// `stored` to the register word.
+fn device_word_then_store(written: u32, stored: u32) -> StagingMemory {
+    let mut staging = StagingMemory::new();
+    staging.stage(StagedWrite::new(
+        range(WINDOW.real + 0x100, 4),
+        &written.to_be_bytes(),
+    ));
+    staging.stage(StagedWrite::new(range(WORD, 4), &stored.to_be_bytes()));
+    staging
+}
+
+#[test]
+fn the_validation_of_a_register_store_reads_the_earlier_writes_of_its_batch() {
+    let mut mem = register_memory();
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    let mut stale = device_word_then_store(DATA + 1, DATA);
+    assert_eq!(
+        stale.drain_into(&mut mem),
+        Err(MemError::RegisterStoreRefused { real: WORD })
+    );
+    stale.clear();
+    assert_eq!(mem.dma_view().read_be_u32(1, 1, DATA_BUS), Some(DATA));
+    assert_eq!(mem.register_word(WORD), Some(RegisterWord::UNKNOWN));
+    let mut fresh = device_word_then_store(DATA + 1, DATA + 1);
+    assert_eq!(fresh.drain_into(&mut mem), Ok(2));
+    assert_eq!(mem.register_word(WORD), Some(RegisterWord::known(DATA + 1)));
+}
