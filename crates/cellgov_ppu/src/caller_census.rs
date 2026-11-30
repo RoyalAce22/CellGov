@@ -1169,3 +1169,7 @@ mod hypercall_closed_writer_tests;
 #[cfg(test)]
 #[path = "tests/caller_census_hypercall_mode32_join_tests.rs"]
 mod hypercall_mode32_join_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_switch_toc_tests.rs"]
+mod hypercall_switch_toc_tests;

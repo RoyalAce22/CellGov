@@ -109,8 +109,7 @@ impl Switches {
                 if joins.contains(&address) {
                     constants.enter_join();
                 }
-                constants.gprs[2] = toc.in_r2(constants.gprs[2].take(), every);
-                constants.msr.forget_gpr(2);
+                constants.enter_toc(toc, every);
                 match constants.real_mode_switch(address, raw) {
                     Switch::None => {}
                     Switch::To(addresses) => switches.targets.extend(addresses),

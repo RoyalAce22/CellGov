@@ -168,7 +168,7 @@ pub(super) struct Constants {
     pub(super) cells: CellMarks,
     /// The MSR bits that the scan knows in each GPR and in SRR1 on this
     /// path.
-    pub(super) msr: MsrValues,
+    msr: MsrValues,
     /// The bits of each GPR, SRR0 and SRR1 that hold the interrupted
     /// context on this path.
     srr_restore: SrrRestore,
