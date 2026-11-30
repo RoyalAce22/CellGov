@@ -28,7 +28,8 @@ impl Runtime {
     ///
     /// Epoch advances on every commit boundary including validation
     /// failures, so a pipeline `Err` still mutates `self.epoch`. A step
-    /// whose batch the pipeline refuses dispatches no system call. Fault
+    /// whose batch the pipeline refuses dispatches no system call and
+    /// advances no RSX work. Fault
     /// and atomic-batch semantics: see
     /// [`crate::commit::CommitPipeline::process`].
     ///
@@ -296,10 +297,10 @@ impl Runtime {
             .extend(due.iter().map(|(c, payload)| (*c, payload.is_some())));
         self.project_raw_spu_windows(source, stopped.is_some(), !due.is_empty());
 
-        // A refusal that this commit latched, at its dispatch for
-        // example, is the run's last guest-visible event. The RSX does
-        // not consume the FIFO or complete a flip after it.
-        if self.landed_refusal().is_none() {
+        // A batch that the pipeline refused, or a refusal that this commit
+        // latched, is the run's last guest-visible event. The RSX does not
+        // consume the FIFO or complete a flip after either.
+        if outcome.is_ok() && self.landed_refusal().is_none() {
             self.run_rsx_advance_pass();
             if flip_pending_at_entry && self.rsx_flip.complete_pending_flip() {
                 self.publish_flip_done_to_driver_info();
@@ -954,3 +955,7 @@ mod stop_lands_nothing_after_tests;
 #[cfg(test)]
 #[path = "tests/refused_batch_syscall_tests.rs"]
 mod refused_batch_syscall_tests;
+
+#[cfg(test)]
+#[path = "tests/refused_batch_rsx_tests.rs"]
+mod refused_batch_rsx_tests;
