@@ -102,7 +102,7 @@ fn a_peek_whose_page_overlaps_a_listed_range_is_refused() {
 fn the_committed_ledger_and_stop_list_agree_and_refuse_the_page_table_window() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let list = StopList::load(&root).expect("the committed ledger and stop list agree");
-    assert_eq!(list.ranges().len(), 3);
+    assert_eq!(list.ranges().len(), 4);
     let window = StopRange {
         space: Space::Lv2,
         first: 0x8000_0000_0f00_0000,
@@ -152,6 +152,16 @@ fn the_committed_ledger_and_stop_list_agree_and_refuse_the_page_table_window() {
             }
             Err(other) => panic!("{name}: {other}"),
         }
+    }
+    let ehci = StopRange {
+        space: Space::Lv1,
+        first: 0x240_0381_0000,
+        last: 0x240_0381_01ff,
+        status: Status::Confirmed,
+    };
+    match list.admit(Space::Lv1, 0x240_0381_0000, 0x240_0381_01ff) {
+        Err(LedgerError::Listed { listed, .. }) => assert_eq!(listed, ehci),
+        other => panic!("the USB host controller's first MMIO page: {other:?}"),
     }
 }
 
