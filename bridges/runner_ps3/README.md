@@ -158,8 +158,10 @@ commit.
 `tests/micro/lv1_ram_bound.tsv` records the end of lv1 RAM and the
 committed capture directory that gives it. `peek --space lv1` refuses
 a page that is not wholly below that end (class 2, or 50). While the
-file does not exist, it refuses every lv1 peek the same way. No
-committed capture records the end yet.
+file does not exist, it refuses every lv1 peek the same way. The end
+is a multiple of 0x200; a file that does not parse refuses every lv1
+peek (class 1) and no lv2 peek. No committed capture records the end
+yet.
 
 ### Peek captures
 

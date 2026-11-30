@@ -322,11 +322,15 @@ fn peek<C: ConsoleOps>(
     let host = command.host(context.host_env.as_deref())?;
     let plan = command.peek_plan()?;
     let stop_list = StopList::load(&context.workspace_root)?;
-    let bound = Lv1RamBound::load(&context.workspace_root)?;
+    // The bound applies only to lv1, so a malformed record refuses no lv2 peek.
+    let bound = match plan.space() {
+        Space::Lv1 => Some(Lv1RamBound::load(&context.workspace_root)?),
+        Space::Lv2 => None,
+    };
     for page in plan.pages() {
         let last = page + (PAGE - 1);
         stop_list.admit(plan.space(), page, last)?;
-        if plan.space() == Space::Lv1 {
+        if let Some(bound) = &bound {
             ledger::admit_lv1(bound.as_ref(), page, last)?;
         }
     }

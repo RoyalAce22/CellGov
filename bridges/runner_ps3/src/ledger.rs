@@ -18,7 +18,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use crate::peek::Space;
+use crate::peek::{Space, PAGE};
 
 /// The prose ledger, under the workspace root.
 pub const LEDGER: &str = "tests/micro/console_crashes.md";
@@ -198,7 +198,7 @@ impl Lv1RamBound {
     /// [`LedgerError::Malformed`] in each of these cases:
     /// - the header is not [`LV1_RAM_BOUND_HEADER`];
     /// - the file does not hold exactly one row of two fields;
-    /// - the end is not `0x` hex, or is 0;
+    /// - the end is not `0x` hex, is 0, or is not a multiple of [`PAGE`];
     /// - the source names no directory under `workspace_root`, because
     ///   it is one of these:
     ///   - empty or absolute;
@@ -226,9 +226,16 @@ impl Lv1RamBound {
         let [end, source_dir] = fields[..] else {
             return Err(malformed(2, format!("{} fields, not 2", fields.len())));
         };
+        // A peek page starts at a multiple of PAGE, so an end at a
+        // multiple of PAGE leaves no page that straddles the end.
         let end = hex(end)
-            .filter(|&end| end != 0)
-            .ok_or_else(|| malformed(2, format!("end {end:?} is not nonzero 0x hex")))?;
+            .filter(|&end| end != 0 && end % PAGE == 0)
+            .ok_or_else(|| {
+                malformed(
+                    2,
+                    format!("end {end:?} is not nonzero 0x hex at a multiple of 0x{PAGE:x}"),
+                )
+            })?;
         // join() lets an absolute source replace the root and keeps `..`,
         // and Windows drops space at a name's end and reads `\` as a
         // separator; so only plain `/`-separated names stay under the root
@@ -491,3 +498,7 @@ mod lv1_ram_bound_tests;
 #[cfg(test)]
 #[path = "tests/ledger_banned_page_tests.rs"]
 mod banned_page_tests;
+
+#[cfg(test)]
+#[path = "tests/ledger_lv1_ram_bound_alignment_tests.rs"]
+mod lv1_ram_bound_alignment_tests;

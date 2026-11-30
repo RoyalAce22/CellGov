@@ -25,6 +25,9 @@ mod queue_turns;
 #[path = "verbs_lv1_bound_tests.rs"]
 mod lv1_bound;
 
+#[path = "verbs_malformed_lv1_bound_tests.rs"]
+mod malformed_lv1_bound;
+
 const PAGE: &str = include_str!("fixtures/cpursx.html");
 
 const HOST: &str = "192.0.2.2";
