@@ -6,7 +6,7 @@ const BASE: u64 = 0x8000_0000_0010_0000;
 
 /// The state after `inject` joins `copies` into the word whose state is
 /// `state`, and whether it queued the word.
-fn injected(state: &CtrState, copies: &CtrState, before: &SlotSet) -> (CtrState, bool) {
+pub(super) fn injected(state: &CtrState, copies: &CtrState, before: &SlotSet) -> (CtrState, bool) {
     let code = Code::new(vec![CodeSegment {
         vaddr: BASE,
         words: vec![PPC_NOP],

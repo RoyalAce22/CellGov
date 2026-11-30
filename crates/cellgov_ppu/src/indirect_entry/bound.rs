@@ -240,7 +240,9 @@ pub(crate) struct IndirectBound {
     /// The set also holds each `rfid` that a path reaches with a lost
     /// SRR0, in either mode. A lost SRR0 can hold a constant
     /// that `JoinFlow` dropped. It also holds each `hrfid` that a path
-    /// reaches with a lost mark in the SPR cell or in HSRR0.
+    /// reaches with a lost mark in the SPR cell or in HSRR0. The CTR flow
+    /// adds each `rfid` or `hrfid` that a path reaches with a copy of CTR
+    /// in SRR0 or HSRR0.
     pub(crate) lost_targets: BTreeSet<u64>,
     /// The address of each `bcctr` and `bclr` that the paths reach only
     /// with constants in CTR or LR.
@@ -643,6 +645,7 @@ impl Bound<'_> {
             flow.run();
             let mut lost_targets = flow.bcctr_targets(&mut self.targets);
             lost_targets.extend(flow.bclr_targets(&mut self.targets));
+            lost_targets.extend(flow.srr_lost_targets());
             lost_targets.extend(self.lost_returns.keys());
             lost_targets.extend(self.lost_rfids.keys());
             let mut closed_branches = flow.closed_bcctrs(&self.open_ctr_writes);

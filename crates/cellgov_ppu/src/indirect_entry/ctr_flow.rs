@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_BIT2;
+use cellgov_ps3_abi::hw::ppu_supervisor::{SPR_HSRR0, SPR_SRR0};
 
 use super::cells::{cell_writes, read_cells, Cells};
 use super::constants::{ctr_flow_spr_move, never_falls_through, GprStep, SprMove, Step, Value};
@@ -13,7 +14,7 @@ use super::slot_set::{Slot, SlotSet};
 use super::toc::FunctionSteps;
 use crate::caller_census::surely_written_gprs;
 use crate::hypercall_cfg::{branch_target, direct_reach, next_words, Code, CodeSegment};
-use crate::instruction::PpuInstruction;
+use crate::instruction::{spr_number, PpuInstruction};
 use crate::local_cfg::falls_through;
 
 /// Whether the word `raw` at `address` is a branch that links, other
@@ -501,6 +502,10 @@ struct CtrState {
     slots: SlotCopies,
     /// The copy of CTR in LR.
     lr: Ctr,
+    /// The copy of CTR in SRR0, which an `rfid` branches to.
+    srr0: Ctr,
+    /// The copy of CTR in HSRR0, which an `hrfid` branches to.
+    hsrr0: Ctr,
     /// The cells of CR, XER and the SPRs of [`ctr_flow_spr_move`] that can
     /// hold a part of a copy.
     ///
@@ -541,11 +546,20 @@ impl CtrState {
         let ctr = self.ctr.join(&other.ctr);
         let copies = self.copies.join(&other.copies);
         let lr = self.lr.join(&other.lr);
+        let srrs = self.join_srrs(other);
         let moved = !other.moved.without(self.moved).is_empty();
         self.moved = self.moved.union(other.moved);
         let fp_vector = other.fp_vector && !self.fp_vector;
         self.fp_vector |= other.fp_vector;
-        self.slots.join(&other.slots) || ctr || copies || lr || moved || fp_vector
+        self.slots.join(&other.slots) || ctr || copies || lr || srrs || moved || fp_vector
+    }
+
+    /// Joins the copies in SRR0 and HSRR0 of `other` into `self`, and
+    /// returns whether `self` changed.
+    fn join_srrs(&mut self, other: &Self) -> bool {
+        let srr0 = self.srr0.join(&other.srr0);
+        let hsrr0 = self.hsrr0.join(&other.hsrr0);
+        srr0 || hsrr0
     }
 
     /// The copies in the registers and in the stack slots after the word
@@ -566,8 +580,8 @@ impl CtrState {
     /// the GPR. A store at a constant offset from r1 writes its slot, as
     /// [`SlotCopies::store`] gives. A word that moves r1 by a constant
     /// moves each slot, and each other word that surely writes r1 removes
-    /// each slot. [`Self::lr_after`] gives LR, and [`Self::moved_after`]
-    /// gives the cells.
+    /// each slot. [`Self::lr_after`] gives LR, [`Self::srr_after`] gives
+    /// SRR0 and HSRR0, and [`Self::moved_after`] gives the cells.
     ///
     /// These words set the mark of the FPRs and the VRs:
     /// - a floating-point or vector load that reads a byte of a slot that
@@ -630,6 +644,8 @@ impl CtrState {
             copies,
             slots,
             lr: self.lr_after(decoded),
+            srr0: self.srr_after(decoded, SPR_SRR0, &self.srr0),
+            hsrr0: self.srr_after(decoded, SPR_HSRR0, &self.hsrr0),
             moved: self.moved_after(decoded),
             fp_vector,
         }
@@ -668,6 +684,27 @@ impl CtrState {
             | PpuInstruction::Bclr { link: true, .. }
             | PpuInstruction::Bcctr { link: true, .. } => Ctr::default(),
             _ => self.lr.clone(),
+        }
+    }
+
+    /// The copy of CTR in the SPR `spr` after the word `decoded`, where
+    /// `copy` is the copy in it before the word.
+    ///
+    /// An `mtspr` of `spr` puts the copy of its GPR into it, or no copy.
+    /// No other word writes a copy into it. An interrupt writes an
+    /// address into SRR0 or HSRR0, but the flow keeps the copy there,
+    /// which can only add lost targets.
+    ///
+    /// [PPC-Book3 p:19 s:3.4] `mtspr` is primary opcode 31 with extended opcode 467, RS in bits 6:10 and the SPR number in bits 11:20 with its halves swapped.
+    fn srr_after(&self, decoded: &PpuInstruction, spr: u16, copy: &Ctr) -> Ctr {
+        match *decoded {
+            PpuInstruction::PpePrivileged { raw }
+                if raw >> 26 == 31 && (raw >> 1) & 0x3FF == 467 && spr_number(raw) == spr =>
+            {
+                let rs = ((raw >> 21) & 0x1F) as u8;
+                self.copies.get(rs).unwrap_or_default()
+            }
+            _ => copy.clone(),
         }
     }
 
@@ -744,6 +781,10 @@ struct Returned {
     slots: SlotSet,
     /// Whether LR holds a copy.
     lr: bool,
+    /// Whether SRR0 holds a copy.
+    srr0: bool,
+    /// Whether HSRR0 holds a copy.
+    hsrr0: bool,
     /// The cells of [`CtrState::moved`] that hold a copy.
     moved: Cells,
     /// Whether the mark of [`CtrState::fp_vector`] is set.
@@ -757,15 +798,21 @@ impl Returned {
         let gprs = brought.copies.mask();
         let slots = brought.slots.slots();
         let lr = brought.lr != Ctr::default();
+        let srr0 = brought.srr0 != Ctr::default();
+        let hsrr0 = brought.hsrr0 != Ctr::default();
         let grew = gprs & !self.gprs != 0
             || !slots.is_subset(&self.slots)
             || (lr && !self.lr)
+            || (srr0 && !self.srr0)
+            || (hsrr0 && !self.hsrr0)
             || !brought.moved.without(self.moved).is_empty()
             || (brought.fp_vector && !self.fp_vector);
         if grew {
             self.gprs |= gprs;
             self.slots = self.slots.widened(&slots, &SLOT_REACH);
             self.lr |= lr;
+            self.srr0 |= srr0;
+            self.hsrr0 |= hsrr0;
             self.moved = self.moved.union(brought.moved);
             self.fp_vector |= brought.fp_vector;
         }
@@ -777,6 +824,16 @@ impl Returned {
     fn lost_copies(&self) -> CtrState {
         CtrState {
             lr: if self.lr { Ctr::lost() } else { Ctr::default() },
+            srr0: if self.srr0 {
+                Ctr::lost()
+            } else {
+                Ctr::default()
+            },
+            hsrr0: if self.hsrr0 {
+                Ctr::lost()
+            } else {
+                Ctr::default()
+            },
             moved: self.moved,
             fp_vector: self.fp_vector,
             ..CtrState::lost_copies(self.gprs, &self.slots)
@@ -1038,6 +1095,7 @@ impl StackAccess {
 /// [`CtrState::after`] gives:
 /// - a stack slot at a constant offset from r1;
 /// - LR, from an `mtlr` into a `bclr` or an `mflr`;
+/// - SRR0 and HSRR0, from an `mtspr` into an `rfid` or an `hrfid`;
 /// - the cells of CR, XER and the SPRs of [`ctr_flow_spr_move`], which
 ///   keep each copy as one that the scan cannot prove;
 /// - one mark for the FPRs, the VRs, FPSCR and VSCR, which also keeps
@@ -1131,10 +1189,10 @@ impl<'a> CtrFlow<'a> {
     /// A move of r1 between the word after a call and a return brings the
     /// injected slots back at new offsets, one move at a time. So the flow
     /// keeps the slots as [`SlotSet::widened`] gives them. The set grows at
-    /// most 32 times for the GPRs, once for LR, once for each of the 11
-    /// cells, once for the mark of the FPRs and the VRs, and at most four
-    /// times for each width
-    /// and residue of a slot in [`SLOT_REACH`]. An `lmw` or an `stmw` near
+    /// most 32 times for the GPRs, once each for LR, SRR0 and HSRR0, once
+    /// for each of the 11 cells, once for the mark of the FPRs and the VRs,
+    /// and at most four times for each width and residue of a slot in
+    /// [`SLOT_REACH`]. An `lmw` or an `stmw` near
     /// the top of the displacements can put a slot past the end of
     /// [`SLOT_REACH`], and each such slot can add one more growth. The
     /// displacement and the 32 GPRs bound those slots, so the set grows a
@@ -1220,11 +1278,12 @@ impl<'a> CtrFlow<'a> {
             state.slots.lost = copies.slots.lost.clone();
             let gprs = state.copies.join(&copies.copies);
             let lr = state.lr.join(&copies.lr);
+            let srrs = state.join_srrs(copies);
             let moved = !copies.moved.without(state.moved).is_empty();
             state.moved = state.moved.union(copies.moved);
             let fp_vector = copies.fp_vector && !state.fp_vector;
             state.fp_vector |= copies.fp_vector;
-            gprs || lr || moved || fp_vector || grew
+            gprs || lr || srrs || moved || fp_vector || grew
         } else {
             state.join(copies)
         };
@@ -1282,6 +1341,8 @@ impl<'a> CtrFlow<'a> {
             } else {
                 state.lr.clone()
             },
+            srr0: state.srr0.clone(),
+            hsrr0: state.hsrr0.clone(),
             moved: state.moved,
             fp_vector: state.fp_vector,
         })
@@ -1295,7 +1356,8 @@ impl<'a> CtrFlow<'a> {
     /// word that does not decode passes no state, as the scan of the code
     /// constants forgets each constant there. A call passes to its target
     /// a CTR that no word of the scan writes, and no copy in a GPR, a slot
-    /// or LR. It passes the cells of [`CtrState::moved`] and the mark of
+    /// or LR. It passes the copies in SRR0 and HSRR0, the cells of
+    /// [`CtrState::moved`] and the mark of
     /// [`CtrState::fp_vector`]. CR, XER, the SPRs, the FPRs and the VRs keep
     /// their values across the branch.
     fn steps(
@@ -1319,6 +1381,8 @@ impl<'a> CtrFlow<'a> {
             let state = if calls(address, raw) {
                 CtrState {
                     ctr,
+                    srr0: after.srr0.clone(),
+                    hsrr0: after.hsrr0.clone(),
                     moved: after.moved,
                     fp_vector: after.fp_vector,
                     ..CtrState::default()
@@ -1423,6 +1487,31 @@ impl<'a> CtrFlow<'a> {
             |decoded| matches!(decoded, PpuInstruction::Bclr { .. }),
             |state| &state.lr,
         )
+    }
+
+    /// The address of each `rfid` whose SRR0 can hold a copy of CTR, and
+    /// of each `hrfid` whose HSRR0 can hold one.
+    ///
+    /// The flow does not model the translation that SRR1 or HSRR1 gives
+    /// the target. So a copy of a constant that the scan knows also makes
+    /// the word a lost target.
+    ///
+    /// [PPC-Book3 p:13 s:2.3] `rfid` fetches the next instruction from SRR0 under the MSR that SRR1 gives.
+    pub(super) fn srr_lost_targets(&self) -> BTreeSet<u64> {
+        let mut lost = BTreeSet::new();
+        for (index, (segment, states)) in self.code.segments().iter().zip(&self.at).enumerate() {
+            for (word, ((address, raw), state)) in segment.addressed().zip(states).enumerate() {
+                let copy = match (raw >> 26, (raw >> 1) & 0x3FF) {
+                    (19, 18) => &state.srr0,
+                    (19, 274) => &state.hsrr0,
+                    _ => continue,
+                };
+                if self.reach.contains(index, word) && copy.unproved().lost {
+                    lost.insert(address);
+                }
+            }
+        }
+        lost
     }
 
     /// The address of each `bcctr` that the paths reach only with CTR
@@ -1626,6 +1715,10 @@ mod bound_tests;
 #[cfg(test)]
 #[path = "../tests/indirect_entry_ctr_flow_inject_tests.rs"]
 mod inject_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_ctr_flow_srr_inject_tests.rs"]
+mod srr_inject_tests;
 
 #[cfg(test)]
 #[path = "../tests/indirect_entry_ctr_flow_ranged_tests.rs"]
