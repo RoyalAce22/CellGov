@@ -51,7 +51,6 @@ const HOST: &[&str] = &[
     "crates/cellgov_fuzz",
     "crates/cellgov_terminal",
     "apps/cellgov_cli",
-    "apps/cellgov_mkelf",
     "apps/cellgov_install",
     "bridges/rpcs3_to_observation",
     "bridges/runner_ps3",

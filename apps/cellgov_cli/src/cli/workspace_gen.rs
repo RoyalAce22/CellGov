@@ -183,7 +183,7 @@ const LAYERS: &[(&str, &[&str])] = &[
             "boot",
         ],
     ),
-    ("Binaries", &["cli", "mkelf", "rpcs3_to_observation"]),
+    ("Binaries", &["cli", "rpcs3_to_observation"]),
 ];
 
 /// How the diagram names a crate.

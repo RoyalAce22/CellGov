@@ -26,7 +26,6 @@ members = [
     "crates/cellgov_fuzz",
     "crates/cellgov_terminal",
     "apps/cellgov_cli",
-    "apps/cellgov_mkelf",
     "apps/cellgov_install",
     "bridges/rpcs3_to_observation",
     "bridges/runner_ps3",
@@ -65,7 +64,6 @@ default-members = [
     "crates/cellgov_fuzz",
     "crates/cellgov_terminal",
     "apps/cellgov_cli",
-    "apps/cellgov_mkelf",
     "apps/cellgov_install",
     "bridges/runner_ps3",
 ]

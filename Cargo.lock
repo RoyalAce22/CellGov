@@ -425,13 +425,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cellgov_mkelf"
-version = "0.0.0"
-dependencies = [
- "cellgov_ps3_abi",
-]
-
-[[package]]
 name = "cellgov_observation"
 version = "0.0.0"
 dependencies = [
