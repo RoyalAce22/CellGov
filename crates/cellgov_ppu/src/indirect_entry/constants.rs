@@ -523,6 +523,28 @@ impl Constants {
         self.srr0_lost.as_ref()
     }
 
+    /// The origins of SRR0 when the word `raw` is an `rfid` that can
+    /// clear MSR\[IR\] with a lost SRR0.
+    ///
+    /// A lost SRR0 can hold a constant that the scan dropped, and the
+    /// image need not name the real address of that constant. So the
+    /// `rfid` can enter a word that the bound does not hold, as for
+    /// [`Self::translated_rfid_lost`].
+    ///
+    /// A lost mark shows that a path wrote SRR0, so the context restore
+    /// premise of [`Self::real_mode_switch`] does not apply.
+    ///
+    /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0 under the new MSR.
+    /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+    pub(super) fn real_rfid_lost(&self, raw: u32) -> Option<&Origins> {
+        if MsrWord::of(raw) != Some(MsrWord::Rfid)
+            || fetch_kinds(self.known_srr1(), self.msr.srr1(), false).is_empty()
+        {
+            return None;
+        }
+        self.srr0_lost.as_ref()
+    }
+
     /// The origins of the SPR cell when the word `raw` is an `hrfid` and
     /// the cell holds a lost mark.
     ///

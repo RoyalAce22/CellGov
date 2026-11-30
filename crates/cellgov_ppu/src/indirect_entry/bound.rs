@@ -236,8 +236,8 @@ pub(crate) struct IndirectBound {
     /// A value of a progression does not make the branch lost either, once
     /// the bound names each word of its classes.
     ///
-    /// The set also holds each `rfid` that can leave MSR\[IR\] at 1 when a
-    /// path reaches it with a lost SRR0. A lost SRR0 can hold a constant
+    /// The set also holds each `rfid` that a path reaches with a lost
+    /// SRR0, in either mode. A lost SRR0 can hold a constant
     /// that `JoinFlow` dropped. It also holds each `hrfid` that a path
     /// reaches with a lost mark in the SPR cell, which holds HSRR0.
     pub(crate) lost_targets: BTreeSet<u64>,
@@ -522,7 +522,8 @@ pub(super) struct Bound<'a> {
     /// word of those classes.
     ranged_ctr_writes: BTreeSet<(usize, u64)>,
     /// The address of each `rfid` that [`Constants::translated_rfid_lost`]
-    /// gives, with the origins of SRR0, and of each `hrfid` that
+    /// or [`Constants::real_rfid_lost`] gives, with the origins of SRR0,
+    /// and of each `hrfid` that
     /// [`Constants::translated_hrfid_lost`] gives, with the origins of the
     /// SPR cell, from the TOCs of the latest round.
     lost_rfids: BTreeMap<u64, Origins>,
@@ -1066,8 +1067,9 @@ impl Bound<'_> {
     /// - keeps each `mtctr` and each `bclr` that takes a lost value, as
     ///   [`Self::lost_use`] takes its mark;
     /// - enters each word that an `rfid` can enter with MSR\[IR\] at 1;
-    /// - keeps each `rfid` that can enter a word with MSR\[IR\] at 1 from
-    ///   an SRR0 that can hold a constant that [`JoinFlow`] dropped;
+    /// - keeps each `rfid` that can enter a word from an SRR0 that can
+    ///   hold a constant that [`JoinFlow`] dropped, with MSR\[IR\] at 1 or
+    ///   at 0;
     /// - keeps each `hrfid` that a path reaches with a lost mark in the
     ///   SPR cell, which holds HSRR0.
     ///
@@ -1149,6 +1151,9 @@ impl Bound<'_> {
                 self.enter(target);
             }
             if let Some(origins) = constants.translated_rfid_lost(raw) {
+                note(&mut self.lost_rfids, address, origins);
+            }
+            if let Some(origins) = constants.real_rfid_lost(raw) {
                 note(&mut self.lost_rfids, address, origins);
             }
             if let Some(origins) = constants.translated_hrfid_lost(raw) {

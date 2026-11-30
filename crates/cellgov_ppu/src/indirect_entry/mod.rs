@@ -87,8 +87,8 @@
 //!   - a CTR from a GPR that can hold a constant that the scan dropped;
 //! - each `bclr` that a path reaches with an LR that can hold a constant
 //!   the scan dropped, or a copy of a CTR that the scan cannot prove;
-//! - each `rfid` that can leave MSR\[IR\] at 1, when a path reaches it
-//!   with an SRR0 that can hold a constant the scan dropped.
+//! - each `rfid` that a path reaches with an SRR0 that can hold a
+//!   constant the scan dropped, with MSR\[IR\] at 1 or at 0.
 //!
 //! [`CtrFlow`] gives the paths that bring CTR to a `bcctr`, and the paths
 //! that bring a copy of CTR in LR to a `bclr`. An `mtlr` puts a copy into
@@ -295,3 +295,7 @@ mod fp_vector_console_tests;
 #[cfg(test)]
 #[path = "../tests/indirect_entry_srr_carry_tests.rs"]
 mod srr_carry_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_real_rfid_lost_tests.rs"]
+mod real_rfid_lost_tests;
