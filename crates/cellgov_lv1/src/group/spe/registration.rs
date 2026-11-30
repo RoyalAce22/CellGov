@@ -4,6 +4,7 @@
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 
 use super::construct::{self, LogicalSpe, LogicalSpeState};
+use super::enable;
 use super::interrupt_mask::{self, InterruptMask, InterruptMaskState};
 use super::irq_outlet;
 use super::run_timeout::{self, RunTimeout, RunTimeoutState};
@@ -20,6 +21,7 @@ pub(crate) const GROUP: Group = Group {
         transition_notifier::HYPERCALLS,
         run_timeout::HYPERCALLS,
         interrupt_mask::HYPERCALLS,
+        enable::HYPERCALLS,
     ],
     lanes: &[192..=207],
     hashed_surfaces: &[

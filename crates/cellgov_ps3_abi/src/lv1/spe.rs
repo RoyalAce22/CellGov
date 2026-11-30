@@ -28,6 +28,9 @@
 //!   [`LOGICAL_SPE_TYPE_1_TRANSITION_MASK`] and
 //!   [`SET_SPE_TRANSITION_NOTIFIER_MASK_R3`].
 //! - `logical_spu_set_run_timeout` (138): [`SPE_RUN_TIMEOUT_HANDLERS`].
+//! - `enable_logical_spe` (207): [`ENABLE_LOGICAL_SPE_HANDLERS`],
+//!   [`LOGICAL_SPE_TYPE_1_STATE`], [`ENABLE_LOGICAL_SPE_STATE`] and
+//!   [`ENABLE_LOGICAL_SPE_NO_ENTRY_R3`].
 //! - `set_spe_interrupt_mask` (61): [`SPE_INTERRUPT_MASK_HANDLERS`],
 //!   [`SPE_INTERRUPT_CLASS_MASKS`] and
 //!   [`SET_SPE_INTERRUPT_MASK_CLASS_R3`].
@@ -194,6 +197,68 @@ pub fn spe_run_timeout_handler(firmware: &str) -> Option<&'static SpeRunTimeoutH
         .find(|handler| handler.firmware == firmware)
 }
 
+/// The handler of hypercall 207 in one firmware's lv1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EnableLogicalSpeHandler {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The address of the `enable_logical_spe` handler.
+    pub handler: u32,
+}
+
+/// Each firmware whose lv1 image shows the handler, ascending.
+///
+/// The address is the entry of hypercall 207 in the live 4.93 hypercall
+/// table ([`super::table::LIVE_TABLE_HANDLERS`]).
+///
+/// The handler [OFW-4.93 lv1 a:0x2FD394] does these steps in this order:
+/// 1. It looks up r3 in the partition's object table
+///    [OFW-4.93 lv1 a:0x2FD420-0x2FD534].
+/// 2. It checks that the object's class doubleword at +48 is the SPE
+///    class in the TOC slot at r2 - 4704
+///    [OFW-4.93 lv1 a:0x2FD538-0x2FD544]. That slot holds the class that
+///    the SPE constructor loads from the TOC slot at r2 - 5008
+///    [OFW-4.93 lv1 a:0x2FA634] and stores at +48
+///    [OFW-4.93 lv1 a:0x2CC6A8]: the two slots hold the same value
+///    [OFW-4.93 lv1 a:0x358DD8-0x358DDC] [OFW-4.93 lv1 a:0x358CA8-0x358CAC].
+/// 3. It checks that the doubleword at +192 of the SPE is
+///    [`ENABLE_LOGICAL_SPE_STATE`] [OFW-4.93 lv1 a:0x2FD63C-0x2FD64C].
+/// 4. It gives r4 to the method in the TOC slot at r2 - 4656, and returns
+///    the method's r3 [OFW-4.93 lv1 a:0x2FD658-0x2FD67C].
+///
+/// A failed step returns [`ENABLE_LOGICAL_SPE_NO_ENTRY_R3`]. The handler
+/// returns the r3 that it builds in r31 [OFW-4.93 lv1 a:0x2FD5BC], and
+/// writes no return slot. The vector's entry zeroes the slots
+/// [OFW-4.93 lv1 a:0x0C08]. So r4 to r10 return 0.
+pub const ENABLE_LOGICAL_SPE_HANDLERS: &[EnableLogicalSpeHandler] = &[EnableLogicalSpeHandler {
+    firmware: "4.93",
+    handler: 0x2FD394,
+}];
+
+/// The handler of the firmware version `firmware`, or `None` when no lv1
+/// image read shows it.
+pub fn enable_logical_spe_handler(firmware: &str) -> Option<&'static EnableLogicalSpeHandler> {
+    ENABLE_LOGICAL_SPE_HANDLERS
+        .iter()
+        .find(|handler| handler.firmware == firmware)
+}
+
+/// The doubleword at +192 of a type 1 SPE.
+///
+/// The type 1 worker gives the SPE constructor this value in r7
+/// [OFW-4.93 lv1 a:0x315928-0x315948]. The constructor stores r7 at +192
+/// [OFW-4.93 lv1 a:0x2FA638] [OFW-4.93 lv1 a:0x2FA6B4].
+pub const LOGICAL_SPE_TYPE_1_STATE: u64 = 0x0002_0000_0000_0000;
+
+/// The doubleword at +192 that `enable_logical_spe` requires of an SPE
+/// [OFW-4.93 lv1 a:0x2FD63C-0x2FD64C].
+pub const ENABLE_LOGICAL_SPE_STATE: u64 = 0x0001_0000_0000_0000;
+
+/// The r3 of `enable_logical_spe` for a failed step of its handler:
+/// `LV1_NO_ENTRY` (-6), marked with bit 0 for r3
+/// [OFW-4.93 lv1 a:0x2FD548-0x2FD554].
+pub const ENABLE_LOGICAL_SPE_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
+
 /// The mask bits that `set_spe_transition_notifier` accepts for a type 1
 /// SPE: the type 1 worker sets the doubleword at +160 of the SPE to 7
 /// [OFW-4.93 lv1 a:0x3159C4-0x3159CC].
@@ -339,6 +404,10 @@ mod run_timeout_tests;
 #[cfg(test)]
 #[path = "tests/spe_interrupt_mask_tests.rs"]
 mod interrupt_mask_tests;
+
+#[cfg(test)]
+#[path = "tests/spe_enable_tests.rs"]
+mod enable_tests;
 
 #[cfg(test)]
 #[path = "tests/spe_interrupt_mask_console_tests.rs"]

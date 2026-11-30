@@ -56,6 +56,16 @@ pub const SET_SPE_TRANSITION_NOTIFIER: u64 = 64;
 /// [`crate::lv1::spe`].
 pub const LOGICAL_SPU_SET_RUN_TIMEOUT: u64 = 138;
 
+/// `enable_logical_spe`: two inputs and no output.
+///
+/// The inputs are the spe id in r3 and a resource id in r4.
+///
+/// Linux `arch/powerpc/platforms/ps3/spu.c`, `enable_spu`, makes the call
+/// in this form. The lv1 handler [OFW-4.93 lv1 a:0x2FD394] reads r3 and
+/// gives r4 to its method [OFW-4.93 lv1 a:0x2FD3C0]
+/// [OFW-4.93 lv1 a:0x2FD65C]; see [`crate::lv1::spe`].
+pub const ENABLE_LOGICAL_SPE: u64 = 207;
+
 /// `set_spe_interrupt_mask`: three inputs and no output.
 ///
 /// The inputs:

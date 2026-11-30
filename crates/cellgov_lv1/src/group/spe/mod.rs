@@ -2,6 +2,7 @@
 //! decryption path.
 
 pub(crate) mod construct;
+mod enable;
 mod interrupt_mask;
 mod irq_outlet;
 mod registration;
