@@ -22,6 +22,10 @@ mod bp_vr_tests;
 mod hypervisor_spr_tests;
 
 #[cfg(test)]
+#[path = "tests/pir_tests.rs"]
+mod pir_tests;
+
+#[cfg(test)]
 #[path = "tests/facility_tests.rs"]
 mod facility_tests;
 

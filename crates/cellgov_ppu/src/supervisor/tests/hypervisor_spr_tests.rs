@@ -34,7 +34,7 @@ fn unmodelled(mnemonic: &'static str) -> ExecuteVerdict {
 #[test]
 fn a_supervisor_state_hypervisor_spr_move_refuses_as_privileged_and_changes_nothing() {
     let moves = hypervisor_moves();
-    assert_eq!(moves.len(), 33);
+    assert_eq!(moves.len(), 34);
     let mut state = kernel_state();
     state.set_gpr(3, 0x1234_5678_9ABC_DEF0);
     let before = PpuArchitecturalState::capture(&state);
@@ -60,7 +60,7 @@ fn a_supervisor_state_hypervisor_spr_move_refuses_as_privileged_and_changes_noth
 #[test]
 fn a_hypervisor_state_hypervisor_spr_move_is_not_refused() {
     let moves = hypervisor_moves();
-    assert_eq!(moves.len(), 33);
+    assert_eq!(moves.len(), 34);
     let mut state = kernel_state();
     state.update_supervisor(|s| s.msr |= MSR_HV);
     for (raw, mnemonic) in moves {

@@ -10,9 +10,10 @@ const HYPERVISOR_READS: [u16; 13] = [
 /// [PPC-Book3 p:19 s:3.4.2] Figure 17 marks SDR1, TBL, TBU, HSPRG0, HSPRG1, PURR, HDEC, RMOR, HRMOR, HSRR0, HSRR1, LPCR, LPIDR, DABR and DABRX "hypv" for mtspr.
 /// [CBE-Handbook p:332 s:11.2.3] Only the hypervisor can access the TLB facilities.
 /// [PPC-Book3 p:7 s:1.7.5] The HID registers are hypervisor resources; [CBE-Handbook p:789 s:C.2.1] HID1 is SPR 1009.
-const HYPERVISOR_WRITES: [u16; 20] = [
+/// [PPC-Book3 p:7 s:1.7.5] The PIR, SPR 1023, is a hypervisor resource too.
+const HYPERVISOR_WRITES: [u16; 21] = [
     25, 284, 285, 304, 305, 309, 310, 312, 313, 314, 315, 318, 319, 946, 947, 948, 949, 1009, 1013,
-    1015,
+    1015, 1023,
 ];
 
 #[test]

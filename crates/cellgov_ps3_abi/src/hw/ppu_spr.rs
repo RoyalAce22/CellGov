@@ -7,6 +7,10 @@
 //! - spr0 = 1: privileged.
 //! - spr0 = 0: reserved.
 //!
+//! The PIR departs from that rule. The mtspr figure omits it, but the
+//! table holds its write in the hypervisor class, because Book III names
+//! the PIR a hypervisor resource.
+//!
 //! Every other SPR number is reserved. For a reserved number with
 //! spr0 = 1, CBEA E.4 gives a privileged interrupt and the PPE handbook
 //! gives an illegal one. The table follows the handbook. A problem-state
@@ -142,7 +146,10 @@ pub const PPU_SPR_MAP: &[SprRow] = &[
     row(1013, "DABR", P, H),
     row(1015, "DABRX", P, H),
     row(1022, "BP_VR", P, P),
-    row(1023, "PIR", P, P),
+    // [PPC-Book3 p:17 s:3.3.6] Read access to the PIR is privileged.
+    // [PPC-Book3 p:7 s:1.7.5] The PIR is a hypervisor resource, which only hypervisor state can modify.
+    // [CBE-Handbook p:341 s:11.2.4.6] After power-on reset the PIR is read-only.
+    row(1023, "PIR", P, H),
 ];
 
 /// The row for SPR `spr`, or `None` for a reserved number.
@@ -227,6 +234,10 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/ppu_spr_hypervisor_tests.rs"]
 mod hypervisor_tests;
+
+#[cfg(test)]
+#[path = "tests/ppu_spr_pir_tests.rs"]
+mod pir_tests;
 
 #[cfg(test)]
 #[path = "tests/ppu_spr_hid1_tests.rs"]
