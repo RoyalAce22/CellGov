@@ -47,10 +47,14 @@ impl Switches {
     /// `tocs` holds the TOC of each word, and `every` holds each TOC that
     /// a descriptor gives. `bound` holds the bound without its switches.
     ///
-    /// A real-mode switch target is also a word that control enters other
-    /// than by a fall-through. So the scan repeats until no real-mode
-    /// switch adds a target.
-    /// The targets are words of the code, so the repeats end.
+    /// A switch target is also a word that control enters other than by a
+    /// fall-through:
+    /// - a real-mode switch enters each word at the real address of its
+    ///   target;
+    /// - a 32-bit switch enters each word of [`Self::mode32`].
+    ///
+    /// So the scan repeats until no switch adds a target. The targets are
+    /// words of the code, so the repeats end.
     ///
     /// The scan steps only the words that `reach` holds.
     pub(super) fn find(
@@ -68,7 +72,8 @@ impl Switches {
                 switches
                     .targets
                     .iter()
-                    .flat_map(|&target| code.real_aliases(target)),
+                    .flat_map(|&target| code.real_aliases(target))
+                    .chain(switches.mode32.iter().copied()),
             );
             if joins.len() == before {
                 return switches;

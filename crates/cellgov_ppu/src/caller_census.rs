@@ -1165,3 +1165,7 @@ mod hypercall_saved_srr_tests;
 #[cfg(test)]
 #[path = "tests/caller_census_hypercall_closed_writer_tests.rs"]
 mod hypercall_closed_writer_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_mode32_join_tests.rs"]
+mod hypercall_mode32_join_tests;
