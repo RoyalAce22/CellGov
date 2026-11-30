@@ -20,7 +20,7 @@ fn each_4_93_register_read_answers_its_reader_only() {
         .iter()
         .filter(|r| r.firmware == "4.93")
         .collect();
-    assert_eq!(reads.len(), 2);
+    assert_eq!(reads.len(), 4);
     for read in reads {
         let real = MMIO_REAL_BASE + read.region + read.offset;
         let word = read.value.to_be_bytes();
@@ -38,7 +38,7 @@ fn each_4_93_register_read_answers_its_reader_only() {
 fn a_firmware_with_no_device_regions_declares_no_register_word() {
     let mem = declared("4.92");
     assert!(mem.unmodelled_spans().is_empty());
-    assert_eq!(DEVICE_REGISTER_READS.len(), 2);
+    assert_eq!(DEVICE_REGISTER_READS.len(), 4);
     for read in DEVICE_REGISTER_READS {
         let real = MMIO_REAL_BASE + read.region + read.offset;
         assert_eq!(mem.sourced_word(real, read.reader), None, "{read:?}");

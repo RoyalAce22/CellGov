@@ -53,7 +53,7 @@ pub(super) fn assert_declares_nothing(mem: &GuestMemory) {
         .iter()
         .filter(|r| r.firmware == "4.93")
         .collect();
-    assert_eq!(reads.len(), 2);
+    assert_eq!(reads.len(), 4);
     for read in reads {
         let real = abi_real(read.bus, read.device, read.region) + read.offset;
         assert_eq!(mem.sourced_word(real, read.reader), None, "{read:?}");
@@ -63,7 +63,7 @@ pub(super) fn assert_declares_nothing(mem: &GuestMemory) {
         .iter()
         .filter(|c| c.firmware == "4.93")
         .collect();
-    assert_eq!(controllers.len(), 1);
+    assert_eq!(controllers.len(), 2);
     for c in controllers {
         let base = abi_real(c.bus, c.device, c.region) + c.operational;
         for offset in [USBCMD, USBSTS, USBINTR] {
@@ -100,7 +100,7 @@ fn each_4_93_span_lies_at_the_mmio_real_address_of_its_region() {
 fn each_4_93_register_word_lies_at_the_mmio_real_address_of_its_region_plus_its_offset() {
     let mem = declared();
     let words = words_of(SHIPPED, "4.93").unwrap();
-    assert_eq!(words.len(), 2);
+    assert_eq!(words.len(), 4);
     for (real, read) in words {
         let expected = abi_real(read.bus, read.device, read.region) + read.offset;
         assert_eq!(real, expected, "{read:?}");
@@ -123,7 +123,7 @@ fn each_4_93_ehci_controller_lies_at_the_mmio_real_address_of_its_region_plus_it
         .iter()
         .filter(|c| c.firmware == "4.93")
         .collect();
-    assert_eq!(controllers.len(), 1);
+    assert_eq!(controllers.len(), 2);
     assert_eq!(controllers.len(), rows.len());
     for ((base, _), c) in controllers.into_iter().zip(rows) {
         let expected = abi_real(c.bus, c.device, c.region) + c.operational;

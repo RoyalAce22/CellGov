@@ -30,12 +30,13 @@ pub struct DeviceRegisterRead {
     pub reader: u64,
 }
 
-/// The register words that the 4.93 kernel reads from the MMIO region of
-/// device 1 of bus 1 at the bus address 0x3810000, before its first store
-/// to that region.
+/// The register words that the 4.93 kernel reads from the MMIO regions of
+/// devices 1 and 2 of bus 1 at the bus addresses 0x3810000 and 0x3820000,
+/// before its first store to each region.
 ///
 /// The function at [OFW-4.93 lv2_kernel a:0x8000000000245818] reads the
-/// two words. It keeps only these bits:
+/// two words of the region of the controller that it receives. It keeps
+/// only these bits:
 /// - the low byte of the word at +0, as the offset of the registers that
 ///   it accesses next
 ///   [OFW-4.93 lv2_kernel a:0x8000000000245914-0x8000000000245924];
@@ -43,7 +44,7 @@ pub struct DeviceRegisterRead {
 ///   [OFW-4.93 lv2_kernel a:0x8000000000245918-0x800000000024592C].
 ///
 /// The capture [`DEVICE_REGISTER_CAPTURE`] reads the kernel's copies of
-/// those bits on the reference console: 0x10 and 2.
+/// those bits for each device on the reference console: 0x10 and 2.
 pub const DEVICE_REGISTER_READS: &[DeviceRegisterRead] = &[
     DeviceRegisterRead {
         firmware: "4.93",
@@ -61,6 +62,28 @@ pub const DEVICE_REGISTER_READS: &[DeviceRegisterRead] = &[
         bus: 1,
         device: 1,
         region: 0x381_0000,
+        offset: 4,
+        value: 2,
+        known: 0xF,
+        // [OFW-4.93 lv2_kernel a:0x8000000000245910] lwz r9,4(r11)
+        reader: 0x8000_0000_0024_5910,
+    },
+    DeviceRegisterRead {
+        firmware: "4.93",
+        bus: 1,
+        device: 2,
+        region: 0x382_0000,
+        offset: 0,
+        value: 0x10,
+        known: 0xFF,
+        // [OFW-4.93 lv2_kernel a:0x800000000024590C] lwz r0,0(r11)
+        reader: 0x8000_0000_0024_590C,
+    },
+    DeviceRegisterRead {
+        firmware: "4.93",
+        bus: 1,
+        device: 2,
+        region: 0x382_0000,
         offset: 4,
         value: 2,
         known: 0xF,

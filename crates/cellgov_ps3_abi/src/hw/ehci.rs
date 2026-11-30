@@ -380,14 +380,24 @@ pub struct EhciController {
 /// The EHCI controllers whose registers the kernel's reset accesses.
 ///
 /// The capture [`super::device_register::DEVICE_REGISTER_CAPTURE`] gives
-/// the capability length 0x10 as the offset that the kernel keeps.
-pub const EHCI_CONTROLLERS: &[EhciController] = &[EhciController {
-    firmware: "4.93",
-    bus: 1,
-    device: 1,
-    region: 0x381_0000,
-    operational: 0x10,
-}];
+/// the capability length 0x10 of each controller as the offset that the
+/// kernel keeps.
+pub const EHCI_CONTROLLERS: &[EhciController] = &[
+    EhciController {
+        firmware: "4.93",
+        bus: 1,
+        device: 1,
+        region: 0x381_0000,
+        operational: 0x10,
+    },
+    EhciController {
+        firmware: "4.93",
+        bus: 1,
+        device: 2,
+        region: 0x382_0000,
+        operational: 0x10,
+    },
+];
 
 /// A load of an operational register by one kernel instruction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

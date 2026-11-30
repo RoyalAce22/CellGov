@@ -192,52 +192,52 @@ const REGISTERS: [u64; REGISTER_COUNT] = [
 /// The rule of each controller of [`EHCI_CONTROLLERS`], in the order of
 /// the table. The array has the length of the table, so a new controller
 /// row does not compile without its own rule.
-const RULES: [RegisterRule; EHCI_CONTROLLERS.len()] = [store_operational::<0>];
+const RULES: [RegisterRule; EHCI_CONTROLLERS.len()] =
+    [store_operational::<0>, store_operational::<1>];
 
 /// The real address of the operational registers of each EHCI controller
 /// of `tables` at `firmware`, with the rule of that controller.
 ///
-/// Each controller at `firmware` gets the rule of `firmware`
-/// ([`rule_of`]).
+/// Each controller gets the rule of its own device ([`rule_of`]).
 ///
 /// # Errors
 ///
 /// Returns one of these for the first controller that fails:
-/// - [`DeviceMmioError::NoEhciRule`] when `firmware` has no rule;
+/// - [`DeviceMmioError::NoEhciRule`] when the controller has no rule;
 /// - [`DeviceMmioError::NoRealAddress`] when the controller's region has
 ///   no real address.
 pub(super) fn controllers_of(
     tables: MmioTables<'_>,
     firmware: &str,
 ) -> Result<Vec<(u64, RegisterRule)>, DeviceMmioError> {
-    let rule = rule_of(firmware);
     tables
         .controllers
         .iter()
         .filter(|c| c.firmware == firmware)
         .map(|c| {
-            let rule = rule.ok_or_else(|| DeviceMmioError::NoEhciRule {
-                firmware: firmware.to_owned(),
-                bus: c.bus,
-                device: c.device,
-            })?;
+            let rule =
+                rule_of(firmware, c.bus, c.device).ok_or_else(|| DeviceMmioError::NoEhciRule {
+                    firmware: firmware.to_owned(),
+                    bus: c.bus,
+                    device: c.device,
+                })?;
             let real = tables.real(firmware, c.bus, c.device, c.region)?;
             Ok((real + c.operational, rule))
         })
         .collect()
 }
 
-/// The rule of an EHCI controller at `firmware`, or `None` when no
-/// controller of [`EHCI_CONTROLLERS`] is at `firmware`.
+/// The rule of the EHCI controller of device `device` of bus `bus` at
+/// `firmware`, or `None` when no controller of [`EHCI_CONTROLLERS`] is
+/// that device.
 ///
-/// The rule is the entry of [`RULES`] at the index of the first such
-/// controller. That rule reads the firmware of that controller, which is
-/// `firmware`.
-fn rule_of(firmware: &str) -> Option<RegisterRule> {
-    EHCI_CONTROLLERS
-        .iter()
-        .zip(RULES)
-        .find_map(|(c, rule)| (c.firmware == firmware).then_some(rule))
+/// The rule is the entry of [`RULES`] at the index of that controller.
+/// The rule reads guest memory through the DMA windows of that device
+/// only.
+fn rule_of(firmware: &str, bus: u64, device: u64) -> Option<RegisterRule> {
+    EHCI_CONTROLLERS.iter().zip(RULES).find_map(|(c, rule)| {
+        ((c.firmware, c.bus, c.device) == (firmware, bus, device)).then_some(rule)
+    })
 }
 
 /// Declares the registers of each controller of `controllers` as a

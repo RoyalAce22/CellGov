@@ -72,6 +72,10 @@ mod ehci_periodic_list_tests;
 mod ehci_start_tests;
 
 #[cfg(test)]
+#[path = "tests/ehci_second_controller_tests.rs"]
+mod ehci_second_controller_tests;
+
+#[cfg(test)]
 #[path = "tests/ehci_load_expiry_tests.rs"]
 mod ehci_load_expiry_tests;
 

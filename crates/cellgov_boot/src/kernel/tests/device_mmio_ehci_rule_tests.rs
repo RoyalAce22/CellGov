@@ -1,6 +1,6 @@
 //! The register rule of each EHCI controller row: a row past the length
-//! of the rule array gets the rule of its firmware, and a row at a
-//! firmware with no rule gets a refusal.
+//! of the rule array gets the rule of its device, and a row with no rule
+//! gets a refusal.
 
 use cellgov_mem::{GuestMemory, RegisterWord};
 use cellgov_ps3_abi::hw::ehci::{EhciController, USBCMD, USBINTR, USBSTS};
@@ -12,25 +12,24 @@ use super::*;
 /// A firmware at which no shipped EHCI controller is.
 const OTHER: &str = "another firmware";
 
-/// The 4.93 EHCI controller of the shipped table.
+/// The 4.93 EHCI controller of device 1 of bus 1 in the shipped table.
 fn shipped_controller() -> EhciController {
-    let at_4_93: Vec<_> = SHIPPED
+    *SHIPPED
         .controllers
         .iter()
-        .filter(|c| c.firmware == "4.93")
-        .collect();
-    assert_eq!(at_4_93.len(), 1);
-    *at_4_93[0]
+        .find(|c| (c.firmware, c.bus, c.device) == ("4.93", 1, 1))
+        .expect("the 4.93 controller of device 1")
 }
 
 #[test]
-fn a_4_93_controller_row_past_the_rule_array_gets_the_4_93_rule() {
+fn a_4_93_controller_row_past_the_rule_array_gets_the_rule_of_its_device() {
     let first = shipped_controller();
-    let second = EhciController {
+    let extra = EhciController {
         operational: first.operational + 0x1000,
         ..first
     };
-    let controllers = [first, second];
+    let mut controllers = SHIPPED.controllers.to_vec();
+    controllers.push(extra);
     assert!(controllers.len() > SHIPPED.controllers.len());
     let tables = MmioTables {
         controllers: &controllers,

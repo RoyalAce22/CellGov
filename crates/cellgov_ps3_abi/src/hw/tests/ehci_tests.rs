@@ -21,7 +21,7 @@ fn bus_value(firmware: &str, bus: u64, n: [u64; 3]) -> Option<u64> {
 
 #[test]
 fn each_controller_region_has_the_ehci_region_type_of_a_usb_device() {
-    assert_eq!(EHCI_CONTROLLERS.len(), 1);
+    assert_eq!(EHCI_CONTROLLERS.len(), 2);
     for c in EHCI_CONTROLLERS {
         let dev = field(b"dev", c.device);
         let slot = (0..8)
@@ -47,7 +47,7 @@ fn each_controller_region_has_the_ehci_region_type_of_a_usb_device() {
 
 #[test]
 fn each_controller_operational_base_is_the_captured_capability_length() {
-    assert_eq!(EHCI_CONTROLLERS.len(), 1);
+    assert_eq!(EHCI_CONTROLLERS.len(), 2);
     for c in EHCI_CONTROLLERS {
         let region = mmio_region(c.firmware, c.bus, c.device, c.region)
             .unwrap_or_else(|| panic!("no MMIO region for {c:?}"));

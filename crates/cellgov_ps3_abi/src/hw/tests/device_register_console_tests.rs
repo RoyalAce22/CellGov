@@ -1,5 +1,5 @@
-//! The register words of device 1 of bus 1, held to the console capture
-//! of the kernel's copies of them.
+//! The register words of devices 1 and 2 of bus 1, held to the console
+//! capture of the kernel's copies of them.
 
 use std::collections::BTreeMap;
 
@@ -117,22 +117,29 @@ fn both_controllers_hold_the_offset_0x10_and_the_count_2() {
 }
 
 #[test]
-fn each_register_read_is_the_captured_bits_of_device_1() {
+fn each_register_read_is_the_captured_bits_of_its_device() {
     let words = words();
     let toc = words[&TOC_WORD];
     let manager = words[&words[&(toc + MANAGER_SLOT)]];
-    let device_1 = copies(&words, words[&(manager + 8)]);
-    assert_eq!(DEVICE_REGISTER_READS.len(), 2);
+    let captured = [
+        (1, copies(&words, words[&(manager + 8)])),
+        (2, copies(&words, words[&(manager + 24)])),
+    ];
+    assert_eq!(DEVICE_REGISTER_READS.len(), 4);
     for read in DEVICE_REGISTER_READS {
-        assert_eq!((read.firmware, read.bus, read.device), ("4.93", 1, 1));
-        assert_eq!(read.region, device_1.region);
+        assert_eq!((read.firmware, read.bus), ("4.93", 1));
+        let device = captured
+            .iter()
+            .find_map(|(device, copies)| (*device == read.device).then_some(copies))
+            .unwrap_or_else(|| panic!("no capture of {read:?}"));
+        assert_eq!(read.region, device.region);
         // The copy keeps the low byte of word +0
         // [OFW-4.93 lv2_kernel a:0x8000000000245914] clrldi r0,r0,56, and
         // the low 4 bits of word +4
         // [OFW-4.93 lv2_kernel a:0x8000000000245918] clrlwi r9,r9,28.
         let (captured, kept) = match read.offset {
-            0 => (device_1.word_0, 0xFF),
-            4 => (device_1.word_4, 0xF),
+            0 => (device.word_0, 0xFF),
+            4 => (device.word_4, 0xF),
             other => panic!("no capture of the word at +0x{other:x}"),
         };
         assert_eq!(read.known, kept, "{read:?}");
@@ -143,7 +150,7 @@ fn each_register_read_is_the_captured_bits_of_device_1() {
 
 #[test]
 fn each_register_read_is_an_aligned_word_of_its_region() {
-    assert_eq!(DEVICE_REGISTER_READS.len(), 2);
+    assert_eq!(DEVICE_REGISTER_READS.len(), 4);
     for read in DEVICE_REGISTER_READS {
         let region = mmio_region(read.firmware, read.bus, read.device, read.region)
             .unwrap_or_else(|| panic!("no region for {read:?}"));
