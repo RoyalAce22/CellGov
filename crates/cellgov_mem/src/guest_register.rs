@@ -16,6 +16,11 @@
 //! which instruction made a store. So the unit that runs the store asks
 //! [`GuestMemory::register_store_accepted`] first, and stops at the span
 //! when the answer is `false`.
+//!
+//! A file can name bytes of guest memory that its device owns
+//! ([`RegisterOwned`]). The device writes them with no guest instruction
+//! behind the write, so the memory refuses every load, store and host
+//! write that touches them.
 
 use std::collections::BTreeMap;
 
@@ -153,6 +158,33 @@ pub enum Line {
 /// last commit installed. The result must depend only on `words`.
 pub type RegisterLine = fn(words: &[RegisterWord]) -> Line;
 
+/// The owner of a register file, which gives the bytes of guest memory
+/// that the device writes with no guest instruction behind the write.
+///
+/// `words` holds the words of the file, then its record words, as the
+/// rule gets them. The memory reads the range from the words that the
+/// last commit installed, and refuses each load, store and host write that
+/// touches it ([`MemError::OwnedByDevice`]). The result must depend only
+/// on `words`.
+///
+/// The memory refuses each change of the words that gives
+/// [`OwnedBytes::Unnamed`]. It also refuses each change that releases or
+/// moves a named range of one or more bytes. So such a range stays owned
+/// until a reset of the whole memory.
+pub type RegisterOwned = fn(words: &[RegisterWord]) -> OwnedBytes;
+
+/// The bytes of guest memory that the words of a register file give to
+/// the device ([`RegisterOwned`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OwnedBytes {
+    /// The device owns no byte.
+    Nothing,
+    /// The device owns the bytes at these real addresses.
+    Range(ByteRange),
+    /// The device can own bytes that the words do not name.
+    Unnamed,
+}
+
 /// The words of each register file after a change, as the check of the
 /// change computes them. The apply of the change installs them.
 #[derive(Debug)]
@@ -194,6 +226,7 @@ pub(crate) struct RegisterFile {
     rule: RegisterRule,
     expiry: Option<RegisterExpiry>,
     line: Option<RegisterLine>,
+    owned: Option<RegisterOwned>,
 }
 
 impl RegisterFile {
@@ -222,8 +255,33 @@ impl RegisterFile {
         value: u32,
         dma: DmaView<'_>,
     ) -> Option<Vec<RegisterWord>> {
+        let before = words.clone();
         let store = self.store(&words, index, value);
-        (self.rule)(&mut words, index, store, dma).then_some(words)
+        let accepted = (self.rule)(&mut words, index, store, dma);
+        (accepted && self.keeps_owned(&before, &words)).then_some(words)
+    }
+
+    /// Whether `after` keeps the bytes that the owner gives for `before`.
+    ///
+    /// The result is `false` when one of these holds:
+    /// - the owner gives [`OwnedBytes::Unnamed`] for `after`;
+    /// - the owner names a range of one or more bytes for `before`, and
+    ///   gives anything else for `after`.
+    ///
+    /// A file with no owner keeps its bytes. An empty range names no owned
+    /// byte, as [`GuestMemory::owned_in`] reads it, so a change can release
+    /// or move it.
+    fn keeps_owned(&self, before: &[RegisterWord], after: &[RegisterWord]) -> bool {
+        let Some(owned) = self.owned else {
+            return true;
+        };
+        match (owned(before), owned(after)) {
+            (_, OwnedBytes::Unnamed) => false,
+            (OwnedBytes::Range(range), after) if !range.is_empty() => {
+                after == OwnedBytes::Range(range)
+            }
+            _ => true,
+        }
     }
 
     /// The words after the expiry of `change`, and whether the file
@@ -235,7 +293,10 @@ impl RegisterFile {
         change: &RegisterChange<'_>,
     ) -> (Vec<RegisterWord>, bool) {
         let settled = match self.expiry {
-            Some(expiry) if !change.ended.is_empty() => expiry(&mut words, change),
+            Some(expiry) if !change.ended.is_empty() => {
+                let before = words.clone();
+                expiry(&mut words, change) && self.keeps_owned(&before, &words)
+            }
             _ => true,
         };
         (words, settled)
@@ -404,11 +465,80 @@ impl GuestMemory {
             rule,
             expiry,
             line,
+            owned: None,
         };
         file.set(states);
         self.register_files.push(file);
         self.cached_hash.set(None);
         Ok(())
+    }
+
+    /// Give the register file that holds the word at `real` the owner
+    /// `owned` ([`RegisterOwned`]).
+    ///
+    /// # Errors
+    ///
+    /// Declares nothing on an error. Returns the first of these that holds:
+    /// - [`MemError::NoRegisterWord`] when the memory holds no register
+    ///   word at `real`;
+    /// - [`MemError::RegisterOwnerUnnamed`] when `owned` gives
+    ///   [`OwnedBytes::Unnamed`] for the words of the file, or for its words
+    ///   at the declaration, which a reset of the whole memory installs.
+    pub fn declare_register_owner(
+        &mut self,
+        real: u64,
+        owned: RegisterOwned,
+    ) -> Result<(), MemError> {
+        let (file, _) = self
+            .register_at(real)
+            .ok_or(MemError::NoRegisterWord { real })?;
+        let file = &mut self.register_files[file];
+        if owned(&file.words) == OwnedBytes::Unnamed || owned(&file.initial) == OwnedBytes::Unnamed
+        {
+            let real = file.reals.first().copied().unwrap_or(real);
+            return Err(MemError::RegisterOwnerUnnamed { real });
+        }
+        file.owned = Some(owned);
+        self.refresh_owned();
+        Ok(())
+    }
+
+    /// Compute the owned ranges again from the words of each register file
+    /// that has an owner.
+    fn refresh_owned(&mut self) {
+        let mut owned: Vec<(u64, u64, u64)> = self
+            .register_files
+            .iter()
+            .filter_map(|file| {
+                // An empty range names no owned byte. The memory refuses
+                // unnamed bytes at the declaration and at each change, so
+                // no installed words give them.
+                let OwnedBytes::Range(range) = (file.owned?)(&file.words) else {
+                    return None;
+                };
+                if range.is_empty() {
+                    return None;
+                }
+                let start = range.start().raw();
+                let first = file.reals.first().copied().unwrap_or_default();
+                Some((start, start.saturating_add(range.length()), first))
+            })
+            .collect();
+        owned.sort_unstable();
+        self.owned_ranges = owned;
+    }
+
+    /// The first byte of `[addr, addr + length)` that a device owns, with
+    /// the real address of the first word of the owner's register file, or
+    /// `None` when no device owns a byte of the range.
+    pub fn owned_in(&self, addr: u64, length: u64) -> Option<(u64, u64)> {
+        let end = addr.saturating_add(length);
+        // An empty range holds no byte, so no device owns a byte of it.
+        self.owned_ranges
+            .iter()
+            .filter(|&&(start, stop, _)| addr < end && start < end && addr < stop)
+            .map(|&(start, _, owner)| (start.max(addr), owner))
+            .min()
     }
 
     /// Declare the instruction at the effective address `reader` a reader
@@ -653,6 +783,8 @@ impl GuestMemory {
     /// - [`MemError::RegisterStoreRefused`] when the device refuses the
     ///   store to a register word;
     /// - each error of [`Self::validate_write`] for any other write;
+    /// - [`MemError::OwnedByDevice`] when a device owns a byte of the
+    ///   write ([`RegisterOwned`]);
     /// - [`MemError::RegisterChangeUnsettled`] when a register file cannot
     ///   settle the DMA windows that the write changes.
     pub(crate) fn settle_batch(
@@ -684,6 +816,9 @@ impl GuestMemory {
             }
             self.validate_write(w.range, w.bytes.len())?;
             let (start, length) = (addr, w.range.length());
+            if let Some((addr, real)) = self.owned_in(start, length) {
+                return Err(MemError::OwnedByDevice { addr, real });
+            }
             if !self
                 .dma_windows
                 .keys()
@@ -731,9 +866,11 @@ impl GuestMemory {
     /// that cannot settle it.
     ///
     /// The answer writes `writes` and makes the DMA window changes of
-    /// `changes`. The expiry of each file gets `writes`, each device that
-    /// a change names, and the committed generation of each window that a
-    /// write overlaps or that such a device holds.
+    /// `changes`. A file whose device owns a byte of `writes` cannot settle
+    /// the answer ([`RegisterOwned`]). The expiry of each file gets
+    /// `writes`, each device that a change names, and the committed
+    /// generation of each window that a write overlaps or that such a
+    /// device holds.
     pub(crate) fn settle_change(
         &self,
         writes: &[ByteRange],
@@ -742,6 +879,12 @@ impl GuestMemory {
         let mut settlement = RegisterSettlement {
             words: vec![None; self.register_files.len()],
         };
+        let owned = writes
+            .iter()
+            .find_map(|r| self.owned_in(r.start().raw(), r.length()));
+        if let Some((_, real)) = owned {
+            return ChangeSettlement::Unsettled { real };
+        }
         if self.register_files.iter().all(|f| f.expiry.is_none()) {
             return ChangeSettlement::Settled(settlement);
         }
@@ -831,11 +974,16 @@ impl GuestMemory {
     /// Install the words of `settlement` in the register files, and reset
     /// the cached hash when a word changed.
     pub(crate) fn install_settlement(&mut self, settlement: RegisterSettlement) {
+        let mut changed = false;
         for (file, words) in self.register_files.iter_mut().zip(settlement.words) {
             if let Some(words) = words.filter(|w| *w != file.words) {
                 file.set(words);
-                self.cached_hash.set(None);
+                changed = true;
             }
+        }
+        if changed {
+            self.cached_hash.set(None);
+            self.refresh_owned();
         }
     }
 
@@ -845,5 +993,6 @@ impl GuestMemory {
             let initial = file.initial.clone();
             file.set(initial);
         }
+        self.refresh_owned();
     }
 }

@@ -12,7 +12,7 @@ use cellgov_ps3_abi::hw::ohci::{
     HC_INTERRUPT_SO, HC_INTERRUPT_UE, HC_INTERRUPT_WDH, OHCI_CONTROLLERS,
 };
 
-use super::{ENABLE, RECORD, RECORD_SLOTS, SLOT_WORDS, STATUS, WORDS};
+use super::{ENABLE, OWNED, RECORD, RECORD_SLOTS, SLOT_WORDS, STATUS, WORDS};
 
 #[cfg(test)]
 #[path = "tests/ohci_record_tests.rs"]
@@ -21,7 +21,7 @@ mod tests;
 /// The HcInterruptStatus bits that are known 0 only while the walked
 /// schedule stays idle: SchedulingOverrun, WritebackDoneHead and
 /// UnrecoverableError.
-const WALKED_SOURCES: u32 = HC_INTERRUPT_SO | HC_INTERRUPT_WDH | HC_INTERRUPT_UE;
+pub(super) const WALKED_SOURCES: u32 = HC_INTERRUPT_SO | HC_INTERRUPT_WDH | HC_INTERRUPT_UE;
 
 /// The expiry of each controller of [`OHCI_CONTROLLERS`], in the order of
 /// the table. The array has the length of the table, so a new controller
@@ -46,7 +46,7 @@ pub(super) fn expiry_of(firmware: &str, bus: u64, device: u64) -> Option<Registe
 /// The ranges of real addresses that the walk record holds, in the order
 /// of their start.
 fn recorded(words: &[RegisterWord; WORDS]) -> impl Iterator<Item = ByteRange> + '_ {
-    words[RECORD..]
+    words[RECORD..OWNED]
         .chunks_exact(SLOT_WORDS)
         .map(|slot| {
             let start = (u64::from(slot[0].value) << 32) | u64::from(slot[1].value);
@@ -56,9 +56,15 @@ fn recorded(words: &[RegisterWord; WORDS]) -> impl Iterator<Item = ByteRange> + 
         .filter_map(|(start, length)| ByteRange::new(GuestAddr::new(start), length))
 }
 
+/// Whether the walk record holds a range. A walk always reads the
+/// interrupt table, so the record holds a range exactly while a walk holds.
+pub(super) fn holds_walk(words: &[RegisterWord; WORDS]) -> bool {
+    recorded(words).next().is_some()
+}
+
 /// Empties each slot of the walk record.
-fn clear_record(words: &mut [RegisterWord; WORDS]) {
-    words[RECORD..].fill(RegisterWord::known(0));
+pub(super) fn clear_record(words: &mut [RegisterWord; WORDS]) {
+    words[RECORD..OWNED].fill(RegisterWord::known(0));
 }
 
 /// Adds the 4 bytes at each real address of `read` to the walk record.
@@ -94,7 +100,7 @@ pub(super) fn record_walk(words: &mut [RegisterWord; WORDS], read: &BTreeSet<u64
         slots.push((start, length));
     }
     clear_record(words);
-    for (slot, (start, length)) in words[RECORD..].chunks_exact_mut(SLOT_WORDS).zip(slots) {
+    for (slot, (start, length)) in words[RECORD..OWNED].chunks_exact_mut(SLOT_WORDS).zip(slots) {
         // Each half of the start fills one word.
         slot[0] = RegisterWord::known((start >> 32) as u32);
         slot[1] = RegisterWord::known(start as u32);

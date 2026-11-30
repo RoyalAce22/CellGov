@@ -13,7 +13,7 @@ use std::borrow::Cow;
 use cellgov_dma::{DmaCompletion, MfcCommandError, TransferReach};
 use cellgov_exec::UnitStatus;
 use cellgov_lv2::thread_group::ThreadGroupTable;
-use cellgov_mem::{ByteRange, GuestMemory};
+use cellgov_mem::{ByteRange, GuestMemory, MemError};
 use cellgov_ps3_abi::hw::ppu::CELL_EA_LIMIT;
 use cellgov_time::GuestTicks;
 use cellgov_trace::HostWriter;
@@ -52,8 +52,35 @@ fn transfer_refusal(
     }
 }
 
+/// The stop that transfer `c` names when it reads a byte of main storage
+/// that a device owns, or `None`.
+///
+/// The device writes such a byte with no guest instruction behind the
+/// write, so the bytes that would land are not known. The stop names the
+/// first byte of the source and the owner's register file.
+fn owned_source(
+    memory: &GuestMemory,
+    groups: &ThreadGroupTable,
+    c: &DmaCompletion,
+    payloaded: bool,
+) -> Option<UnsettledHostWrite> {
+    if window_target(groups, c).is_some() {
+        return None;
+    }
+    let source = c.request().main_storage_read(payloaded)?;
+    let (_, register_file) = memory.owned_in(source.start().raw(), source.length())?;
+    Some(UnsettledHostWrite {
+        writer: HostWriter::DmaCompletion,
+        space: AddressSpaceId::BOOT,
+        addr: source.start().raw(),
+        register_file,
+    })
+}
+
 /// What a drain does with transfer `c`, which the queue reached.
 ///
+/// - A transfer that reads a byte a device owns is held, and `held`
+///   keeps the stop ([`owned_source`]).
 /// - A transfer whose address does not translate is refused.
 /// - A main-storage landing that a register file cannot settle is held,
 ///   and `held` keeps the stop.
@@ -69,6 +96,10 @@ fn reach_transfer(
     payloaded: bool,
     held: &mut Option<UnsettledHostWrite>,
 ) -> TransferReach {
+    if let Some(stop) = owned_source(memory, groups, c, payloaded) {
+        held.get_or_insert(stop);
+        return TransferReach::Hold;
+    }
     if let Some(error) = transfer_refusal(memory, groups, c, payloaded) {
         return TransferReach::Refuse(error);
     }
@@ -146,8 +177,15 @@ fn translation_fault(
         let ea = range.start().raw();
         // `ByteRange` holds only ranges that fit the 64-bit space.
         let last = ea + (range.length() - 1);
+        // A byte that a device owns is storage the machine has; the
+        // register files judge a transfer that reaches one.
         let backed = last <= CELL_EA_LIMIT
-            && memory.with_reads_unlogged(|mem: &GuestMemory| mem.read_checked(range).is_ok());
+            && memory.with_reads_unlogged(|mem: &GuestMemory| {
+                matches!(
+                    mem.read_checked(range),
+                    Ok(_) | Err(MemError::OwnedByDevice { .. })
+                )
+            });
         if !backed {
             return Some(MfcCommandError::DataSegment { ea });
         }
@@ -255,10 +293,10 @@ impl Runtime {
             return Some(Cow::Borrowed(data));
         }
         if !c.request().local_store_source() {
-            let bytes = self
-                .memory
-                .read(c.source())
-                .expect("the queue translated the DMA source when it reached the transfer");
+            let Some(bytes) = self.memory.read(c.source()) else {
+                self.stop_at_unread_source(c);
+                return None;
+            };
             return Some(Cow::Owned(bytes.to_vec()));
         }
         // The source is a local-store offset, below 2^32.
@@ -346,6 +384,36 @@ impl Runtime {
         }
     }
 
+    /// Stop the run at completed transfer `c`, whose main-storage source the
+    /// memory refuses to read. Nothing of `c` lands.
+    ///
+    /// The queue checked the source when it reached the transfer. A device
+    /// can own a byte of it since then, and the run then keeps the stop
+    /// ([`UnsettledHostWrite`]). Any other refusal is an invariant break,
+    /// which the runtime logs.
+    fn stop_at_unread_source(&mut self, c: &DmaCompletion) {
+        let source = c.source();
+        match self.memory.owned_in(source.start().raw(), source.length()) {
+            Some((_, register_file)) => {
+                self.unsettled_host_write.get_or_insert(UnsettledHostWrite {
+                    writer: HostWriter::DmaCompletion,
+                    space: AddressSpaceId::BOOT,
+                    addr: source.start().raw(),
+                    register_file,
+                });
+            }
+            None => self.lv2_host.log_invariant_break(
+                "runtime.dma_source_unread",
+                format_args!(
+                    "{:?}: the main-storage source at 0x{:x} of a completed MFC transfer that \
+                     the queue checked does not read; nothing lands",
+                    c.issuer(),
+                    source.start().raw(),
+                ),
+            ),
+        }
+    }
+
     /// Land a completed get: read its source now and write the bytes
     /// into the issuer's local store.
     ///
@@ -355,10 +423,11 @@ impl Runtime {
         let bytes = if c.length() == 0 {
             Vec::new()
         } else {
-            self.memory
-                .read(c.source())
-                .expect("the queue translated the get source when it reached the transfer")
-                .to_vec()
+            let Some(bytes) = self.memory.read(c.source()) else {
+                self.stop_at_unread_source(c);
+                return;
+            };
+            bytes.to_vec()
         };
         // The destination is a local-store offset, below 2^32.
         let lsa = c.destination().start().raw() as u32;
@@ -682,3 +751,7 @@ mod dma_get_unlanded_tests;
 #[cfg(test)]
 #[path = "tests/dma_probe_reach_tests.rs"]
 mod dma_probe_reach_tests;
+
+#[cfg(test)]
+#[path = "tests/dma_owned_reach_tests.rs"]
+mod dma_owned_reach_tests;

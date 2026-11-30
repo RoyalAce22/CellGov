@@ -8,10 +8,10 @@ use cellgov_ps3_abi::hw::ppu_interrupt as irq;
 
 use crate::fault_codes::{
     kind_index, PpuFaultClass, FAULT_ALIGNMENT, FAULT_CHECKSTOP, FAULT_DATA_SEGMENT,
-    FAULT_DATA_STORAGE, FAULT_DEBUG_BREAK, FAULT_FP_UNAVAILABLE, FAULT_INSTRUCTION_SEGMENT,
-    FAULT_INSTRUCTION_STORAGE, FAULT_INTERNAL, FAULT_MACHINE_CHECK, FAULT_PROGRAM,
-    FAULT_SYSTEM_CALL, FAULT_UNIMPLEMENTED_INSN, FAULT_UNMODELLED, FAULT_UNMODELLED_STORAGE,
-    FAULT_VXU_UNAVAILABLE,
+    FAULT_DATA_STORAGE, FAULT_DEBUG_BREAK, FAULT_DEVICE_OWNED_STORAGE, FAULT_FP_UNAVAILABLE,
+    FAULT_INSTRUCTION_SEGMENT, FAULT_INSTRUCTION_STORAGE, FAULT_INTERNAL, FAULT_MACHINE_CHECK,
+    FAULT_PROGRAM, FAULT_SYSTEM_CALL, FAULT_UNIMPLEMENTED_INSN, FAULT_UNMODELLED,
+    FAULT_UNMODELLED_STORAGE, FAULT_VXU_UNAVAILABLE,
 };
 use crate::instruction::PpuInstructionKind;
 
@@ -58,6 +58,17 @@ pub enum PpuFault {
     UnmodelledStorage {
         /// The effective address of the first byte that the access
         /// reaches in that storage.
+        ea: u64,
+        /// The real address of that byte.
+        ra: u64,
+    },
+    /// An access reaches a byte of guest memory that a device owns
+    /// ([`cellgov_mem::RegisterOwned`]). The device writes the byte with no
+    /// guest instruction behind the write, so CellGov does not know its
+    /// value. The PPE performs the access, so it takes no interrupt.
+    #[error("PPU access to a byte a device owns: EA 0x{ea:016x}, real 0x{ra:x}")]
+    DeviceOwnedStorage {
+        /// The effective address of the first owned byte of the access.
         ea: u64,
         /// The real address of that byte.
         ra: u64,
@@ -412,10 +423,11 @@ impl PpuFault {
     /// Fills the fault fields of `diag` for this fault at `pc`: the EA
     /// of the fault, the refused access and the interrupt registers.
     ///
-    /// An access to unmodelled storage fills only the EA and the real
-    /// address. Every other CellGov stop fills none.
+    /// An access to unmodelled storage or to a byte that a device owns
+    /// fills only the EA and the real address. Every other CellGov stop
+    /// fills none.
     pub fn annotate(&self, pc: u64, diag: &mut LocalDiagnostics) {
-        if let Self::UnmodelledStorage { ea, ra } = *self {
+        if let Self::UnmodelledStorage { ea, ra } | Self::DeviceOwnedStorage { ea, ra } = *self {
             diag.faulting_ea = Some(ea);
             diag.faulting_ra = Some(ra);
             return;
@@ -447,7 +459,9 @@ impl PpuFault {
             Self::DebugBreak => PpuFaultClass::DebugBreak,
             Self::Internal(_) => PpuFaultClass::Internal,
             Self::Checkstop => PpuFaultClass::Checkstop,
-            Self::Unmodelled(_) | Self::UnmodelledStorage { .. } => PpuFaultClass::Unmodelled,
+            Self::Unmodelled(_)
+            | Self::UnmodelledStorage { .. }
+            | Self::DeviceOwnedStorage { .. } => PpuFaultClass::Unmodelled,
         }
     }
 
@@ -463,6 +477,7 @@ impl PpuFault {
             Self::Checkstop => FAULT_CHECKSTOP,
             Self::Unmodelled(_) => FAULT_UNMODELLED,
             Self::UnmodelledStorage { .. } => FAULT_UNMODELLED_STORAGE,
+            Self::DeviceOwnedStorage { .. } => FAULT_DEVICE_OWNED_STORAGE,
         }
     }
 }

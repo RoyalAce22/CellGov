@@ -28,8 +28,9 @@ pub mod staging;
 pub use addr::GuestAddr;
 pub use guest::{
     DmaView, DmaWindow, DmaWindowChange, FaultContext, FetchCode, FetchRefusal, GuestMemory, Line,
-    MemError, PageSize, ProvisionalRead, Region, RegionAccess, RegionView, RegisterChange,
-    RegisterExpiry, RegisterLine, RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
+    MemError, OwnedBytes, PageSize, ProvisionalRead, Region, RegionAccess, RegionView,
+    RegisterChange, RegisterExpiry, RegisterLine, RegisterOwned, RegisterPassBack, RegisterRule,
+    RegisterStore, RegisterWord,
 };
 pub use hash::{fnv1a, indexed_key, Fnv1aHasher};
 pub use range::ByteRange;

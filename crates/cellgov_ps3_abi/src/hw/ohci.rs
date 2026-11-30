@@ -83,6 +83,18 @@ pub const HCCA_PAD1: u64 = 0x82;
 /// The offset of HccaDoneHead from the base of the HCCA.
 pub const HCCA_DONE_HEAD: u64 = 0x84;
 
+/// The bytes of HccaDoneHead, a Dword.
+pub const HCCA_DONE_HEAD_BYTES: u64 = 4;
+
+/// The offset of the HCCA area that the host controller keeps for itself,
+/// from the base of the HCCA. The controller reads and writes it.
+///
+/// [OHCI p:34 s:4.4.1] Figure 4-5 puts 116 bytes at 88h that the controller reads and writes and keeps for its own purposes.
+pub const HCCA_RESERVED: u64 = 0x88;
+
+/// The bytes of the HCCA area that the host controller keeps for itself.
+pub const HCCA_RESERVED_BYTES: u64 = 116;
+
 /// The number of entries of HccaInterruptTable. Each entry is a Dword that
 /// points to the first ED of one interrupt list.
 ///

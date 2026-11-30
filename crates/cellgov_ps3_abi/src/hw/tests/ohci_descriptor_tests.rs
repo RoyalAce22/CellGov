@@ -32,4 +32,7 @@ fn the_hcca_fields_follow_the_interrupt_table_without_a_gap() {
     assert_eq!(table_end, HCCA_FRAME_NUMBER);
     assert_eq!(HCCA_FRAME_NUMBER + 2, HCCA_PAD1);
     assert_eq!(HCCA_PAD1 + 2, HCCA_DONE_HEAD);
+    assert_eq!(HCCA_DONE_HEAD + HCCA_DONE_HEAD_BYTES, HCCA_RESERVED);
+    // [OHCI p:34 s:4.4.1] The 116 reserved bytes at 88h end at FCh.
+    assert_eq!(HCCA_RESERVED + HCCA_RESERVED_BYTES, 0xFC);
 }

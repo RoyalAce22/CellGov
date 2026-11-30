@@ -22,7 +22,8 @@
 //! No store or reset makes a reserved bit known. The rule accepts only
 //! these stores, and a refused store stops the run:
 //! - a store to HcInterruptStatus that the code sets itself. It makes each
-//!   status bit that it writes as 1 a known 0;
+//!   status bit that it writes as 1 a known 0, or unknown when the
+//!   controller can set the bit again;
 //! - a store to HcInterruptEnable that the code sets itself. It makes
 //!   each enable bit that it writes as 1 a known 1;
 //! - a store to HcInterruptDisable that the code sets itself. It makes
@@ -41,27 +42,34 @@
 //!
 //! After the registers, each file holds a walk record: the bytes that a
 //! walk of the periodic schedule read. A write that changes a recorded
-//! byte, or a change to the device's DMA windows, forgets the walk.
+//! byte, or a change to the device's DMA windows, forgets the walk. A
+//! software reset, or a store that sets USBRESET, empties the record.
+//!
+//! After the record, two words name the HCCA of a running controller. The
+//! controller owns the HCCA bytes that it writes as it runs, and the memory
+//! refuses each guest load or store and each host write that touches them
+//! ([`owned`]).
 //!
 //! [`OHCI_CONTROLLERS`]: cellgov_ps3_abi::hw::ohci::OHCI_CONTROLLERS
 //! [`OHCI_ROOT_HUB_PORTS`]: cellgov_ps3_abi::hw::ohci::OHCI_ROOT_HUB_PORTS
 
 use cellgov_mem::{
-    DmaView, GuestMemory, Line, MemError, RegisterExpiry, RegisterPassBack, RegisterStore,
-    RegisterWord,
+    ByteRange, DmaView, GuestAddr, GuestMemory, Line, MemError, OwnedBytes, RegisterExpiry,
+    RegisterPassBack, RegisterStore, RegisterWord,
 };
 use cellgov_ps3_abi::hw::ohci::{
-    FM_INTERVAL_FI, FM_INTERVAL_FI_NOMINAL, FM_INTERVAL_WRITABLE, HCFS_USB_RESET, HCFS_USB_SUSPEND,
-    HC_BULK_HEAD_ED, HC_COMMAND_STATUS, HC_COMMAND_STATUS_DEFINED, HC_COMMAND_STATUS_HCR,
-    HC_CONTROL, HC_CONTROL_BLE, HC_CONTROL_CBSR, HC_CONTROL_CLE, HC_CONTROL_DEFINED,
-    HC_CONTROL_HCFS, HC_CONTROL_HEAD_ED, HC_CONTROL_IE, HC_CONTROL_IR, HC_CONTROL_PLE,
-    HC_CONTROL_RWC, HC_CONTROL_RWE, HC_FM_INTERVAL, HC_HCCA, HC_HCCA_BASE, HC_HEAD_ED_POINTER,
-    HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_MIE, HC_INTERRUPT_OC,
-    HC_INTERRUPT_SOURCES, HC_INTERRUPT_STATUS, HC_INTERRUPT_STATUS_DEFINED, HC_INTERRUPT_UE,
-    HC_PERIODIC_START, HC_RH_DESCRIPTOR_A, HC_RH_DESCRIPTOR_B, OHCI_ENABLE_STORES,
-    OHCI_FRAME_STORES, OHCI_HALT_READERS, OHCI_HALT_STORES, OHCI_OPERATIONAL_READERS,
-    OHCI_POINTER_STORES, OHCI_ROOT_HUB_PORTS, OHCI_ROOT_HUB_READERS, OHCI_ROOT_HUB_STORES,
-    OHCI_STATUS_STORES, PERIODIC_START_WRITABLE, RH_A_DT, RH_A_NDP, RH_A_WRITABLE, RH_B_WRITABLE,
+    FM_INTERVAL_FI, FM_INTERVAL_FI_NOMINAL, FM_INTERVAL_WRITABLE, HCCA_FRAME_NUMBER, HCCA_RESERVED,
+    HCCA_RESERVED_BYTES, HCFS_USB_RESET, HCFS_USB_SUSPEND, HC_BULK_HEAD_ED, HC_COMMAND_STATUS,
+    HC_COMMAND_STATUS_DEFINED, HC_COMMAND_STATUS_HCR, HC_CONTROL, HC_CONTROL_BLE, HC_CONTROL_CBSR,
+    HC_CONTROL_CLE, HC_CONTROL_DEFINED, HC_CONTROL_HCFS, HC_CONTROL_HEAD_ED, HC_CONTROL_IE,
+    HC_CONTROL_IR, HC_CONTROL_PLE, HC_CONTROL_RWC, HC_CONTROL_RWE, HC_FM_INTERVAL, HC_HCCA,
+    HC_HCCA_BASE, HC_HEAD_ED_POINTER, HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_FNO,
+    HC_INTERRUPT_MIE, HC_INTERRUPT_OC, HC_INTERRUPT_SF, HC_INTERRUPT_SOURCES, HC_INTERRUPT_STATUS,
+    HC_INTERRUPT_STATUS_DEFINED, HC_INTERRUPT_UE, HC_PERIODIC_START, HC_RH_DESCRIPTOR_A,
+    HC_RH_DESCRIPTOR_B, OHCI_ENABLE_STORES, OHCI_FRAME_STORES, OHCI_HALT_READERS, OHCI_HALT_STORES,
+    OHCI_OPERATIONAL_READERS, OHCI_POINTER_STORES, OHCI_ROOT_HUB_PORTS, OHCI_ROOT_HUB_READERS,
+    OHCI_ROOT_HUB_STORES, OHCI_STATUS_STORES, PERIODIC_START_WRITABLE, RH_A_DT, RH_A_NDP,
+    RH_A_WRITABLE, RH_B_WRITABLE,
 };
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_PME;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, lookup, RepositoryKey, SecondValue};
@@ -93,6 +101,18 @@ mod status_rule_tests;
 #[cfg(test)]
 #[path = "tests/ohci_routing_line_tests.rs"]
 mod routing_line_tests;
+
+#[cfg(test)]
+#[path = "tests/ohci_owned_tests.rs"]
+mod owned_tests;
+
+#[cfg(test)]
+#[path = "tests/ohci_status_clear_tests.rs"]
+mod status_clear_tests;
+
+#[cfg(test)]
+#[path = "tests/ohci_reset_record_tests.rs"]
+mod reset_record_tests;
 
 /// The index of each register in a controller's register file.
 const CONTROL: usize = 0;
@@ -128,9 +148,18 @@ const SLOT_WORDS: usize = 3;
 /// overlap or touch.
 const RECORD: usize = REGISTER_COUNT;
 
+/// The index of the first owned-range word of a controller's register
+/// file, after the walk record.
+///
+/// The two words hold bits 63:32 and bits 31:0 of the real address of the
+/// controller's HCCA. While both are wholly known, the controller owns the
+/// HCCA bytes that it writes as it runs ([`owned`]). They start with no
+/// known bit, so the controller starts owning no byte.
+const OWNED: usize = RECORD + SLOT_WORDS * RECORD_SLOTS;
+
 /// The number of words in a controller's register file: the registers,
-/// then the record words.
-const WORDS: usize = REGISTER_COUNT + SLOT_WORDS * RECORD_SLOTS;
+/// the record words, then the two owned-range words.
+const WORDS: usize = OWNED + 2;
 
 /// The offset of each register of the file from the register base, in the
 /// order of the indexes.
@@ -327,9 +356,10 @@ fn device_interrupt(firmware: &str, bus: u64, device: u64) -> Option<u64> {
 }
 
 /// Declares the registers of each controller of `controllers` as a
-/// register file of `mem`, whose line is [`request`]. The file holds the
-/// walk record words after the registers, and the controller's expiry
-/// forgets the walk ([`Companion::expiry`]).
+/// register file of `mem`, whose line is [`request`] and whose owner is
+/// [`owned`]. The file holds the walk record words and the owned-range
+/// words after the registers, and the controller's expiry forgets the walk
+/// ([`Companion::expiry`]).
 ///
 /// The function also declares these at `firmware`:
 /// - the readers of [`OHCI_HALT_READERS`], [`OHCI_ROOT_HUB_READERS`] and
@@ -344,6 +374,7 @@ fn device_interrupt(firmware: &str, bus: u64, device: u64) -> Option<u64> {
 /// # Errors
 ///
 /// Returns the refusal of [`GuestMemory::declare_registers_with_line`],
+/// [`GuestMemory::declare_register_owner`],
 /// [`GuestMemory::declare_register_reader`],
 /// [`GuestMemory::declare_register_overwriter`] or
 /// [`GuestMemory::declare_register_writer`]. The memory refuses a
@@ -375,6 +406,7 @@ pub(super) fn declare_ohci(
             Some(expiry),
             request,
         )?;
+        mem.declare_register_owner(base + REGISTERS[0], owned)?;
         let reads = OHCI_HALT_READERS
             .iter()
             .chain(OHCI_ROOT_HUB_READERS)
@@ -410,6 +442,44 @@ pub(super) fn declare_ohci(
     Ok(())
 }
 
+/// The owner of a controller's register file: the bytes of its HCCA from
+/// HccaFrameNumber to the end of the area reserved for the controller,
+/// while the owned-range words name the HCCA ([`OWNED`]).
+///
+/// A running controller writes these bytes with no store by the code:
+/// - HccaFrameNumber and HccaPad1 each frame;
+/// - HccaDoneHead at the start of a frame after TDs retire;
+/// - the reserved area, for its own use, which no source describes.
+///
+/// The run has no frame clock, so no value of these bytes is known.
+///
+/// [OHCI p:35 s:4.4.2.2] At each frame the controller writes HccaFrameNumber before it reads an ED.
+/// [OHCI p:34 s:4.4.1] The controller sets HccaPad1 to 0 when it updates HccaFrameNumber, and writes its HcDoneHead to HccaDoneHead at the end of a frame.
+///
+/// The result is:
+/// - [`OwnedBytes::Nothing`] while neither owned-range word has a known
+///   bit, as the file declares them;
+/// - the range while both words are wholly known;
+/// - [`OwnedBytes::Unnamed`] otherwise, and for words of another length.
+///   The memory refuses each change to such words.
+fn owned(words: &[RegisterWord]) -> OwnedBytes {
+    let Ok(words) = <&[RegisterWord; WORDS]>::try_from(words) else {
+        return OwnedBytes::Unnamed;
+    };
+    let (high, low) = (words[OWNED], words[OWNED + 1]);
+    if high.known == 0 && low.known == 0 {
+        return OwnedBytes::Nothing;
+    }
+    if high.known != u32::MAX || low.known != u32::MAX {
+        return OwnedBytes::Unnamed;
+    }
+    let hcca = u64::from(high.value) << 32 | u64::from(low.value);
+    let length = HCCA_RESERVED + HCCA_RESERVED_BYTES - HCCA_FRAME_NUMBER;
+    hcca.checked_add(HCCA_FRAME_NUMBER)
+        .and_then(|start| ByteRange::new(GuestAddr::new(start), length))
+        .map_or(OwnedBytes::Unnamed, OwnedBytes::Range)
+}
+
 /// The rule of a controller's register file. The rule refuses every store
 /// to a file of another length. Before each store, the rule expires a walk
 /// record that no longer holds ([`record::expire_record`]).
@@ -439,8 +509,10 @@ fn store_register(
 /// A store to HcInterruptStatus that the code sets itself.
 ///
 /// Each defined status bit that the store writes as 1 becomes a known 0,
-/// and each other bit keeps its state. A reserved bit stays unknown. The
-/// store clears status bits only, so it raises no interrupt.
+/// unless the controller can set it again with no later store
+/// ([`settable_status`]). Such a bit becomes unknown. Each other bit keeps
+/// its state, and a reserved bit stays unknown. The store clears status
+/// bits only, so it raises no interrupt.
 ///
 /// [OHCI p:113 s:7.1.4] HCD clears a bit by a write of 1 to it, and HCD cannot set a bit.
 fn store_status(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
@@ -448,12 +520,53 @@ fn store_status(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool
         return false;
     }
     let cleared = store.value & HC_INTERRUPT_STATUS_DEFINED;
+    let settable = settable_status(words);
     let status = words[STATUS];
     words[STATUS] = RegisterWord {
         value: status.value & !cleared,
-        known: status.known | cleared,
+        known: (status.known | cleared) & !(cleared & settable),
     };
     true
+}
+
+/// The status bits that the frame counter sets as frames pass:
+/// StartofFrame and FrameNumberOverflow.
+///
+/// [OHCI p:114 s:7.1.4] SF is set at the start of each frame, and FNO when the MSb of HcFmNumber toggles.
+const FRAME_SOURCES: u32 = HC_INTERRUPT_SF | HC_INTERRUPT_FNO;
+
+/// The status bits that the controller can set with no store by the code.
+/// They are:
+/// - no bit, while the functional state is a known USBRESET or a known
+///   USBSUSPEND. The controller then processes no list and sends no SOF;
+/// - otherwise, [`FRAME_SOURCES`];
+/// - otherwise, while the walk record holds no range, also the walked
+///   sources ([`record::WALKED_SOURCES`]). A walk on record shows that
+///   the periodic schedule is idle and does not change.
+///
+/// The controller sets none of RD, RHSC and OC:
+/// - the run declares each Root Hub port of a companion controller with
+///   no device attached and no over-current, as it does for the EHCI
+///   ports. So no port signals resume and no Root Hub status changes;
+/// - OC follows only a store that sets OwnershipChangeRequest, and the
+///   HcCommandStatus rule accepts HostControllerReset alone.
+///
+/// [OHCI p:114 s:7.1.4] HC sets OC when HCD sets OwnershipChangeRequest in HcCommandStatus.
+/// [OHCI p:89 s:6.2.2] In USBRESET, HC processes no list and sends no SOF.
+/// [OHCI p:89 s:6.2.3] In USBSUSPEND, list processing is off.
+/// [OHCI p:113 s:7.1.4] HC sets a status bit when its event occurs.
+fn settable_status(words: &[RegisterWord; WORDS]) -> u32 {
+    let control = words[CONTROL];
+    let state = control.value & HC_CONTROL_HCFS;
+    let idle = control.known & HC_CONTROL_HCFS == HC_CONTROL_HCFS
+        && (state == HCFS_USB_RESET || state == HCFS_USB_SUSPEND);
+    if idle {
+        0
+    } else if record::holds_walk(words) {
+        FRAME_SOURCES
+    } else {
+        FRAME_SOURCES | record::WALKED_SOURCES
+    }
 }
 
 /// The interrupt sources that can raise the host bus interrupt: every
@@ -671,8 +784,12 @@ fn store_disable(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 ///   to an unknown value. The reset text names no other field of the word;
 /// - HcPeriodicStart: each bit to an unknown value. The PeriodicStart text
 ///   says that a hardware reset clears it, and no source says what a
-///   software reset does to it.
+///   software reset does to it;
+/// - the walk record: empty. In USBSUSPEND the controller processes no
+///   list, so it reads no recorded byte. The owned-range words keep their
+///   state.
 ///
+/// [OHCI p:89 s:6.2.3] In USBSUSPEND, list processing is off.
 /// [OHCI p:112 s:7.1.3] In any functional state, a software reset moves HC to USBSUSPEND and resets most operational registers. The bit clears when the reset completes, within 10 us.
 /// [OHCI p:112 s:7.1.3] A software reset should not reset the Root Hub or signal reset on its downstream ports.
 /// [OHCI p:114 s:7.1.4] Each status bit has the reset value 0b, and HCD clears UE after HC has been reset.
@@ -712,6 +829,7 @@ fn store_command(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
         words[pointer] = INITIAL[pointer];
     }
     reset_root_hub(words);
+    record::clear_record(words);
     words[FM_INTERVAL] = RegisterWord {
         value: FM_INTERVAL_FI_NOMINAL,
         known: FM_INTERVAL_FI,
@@ -782,9 +900,13 @@ fn store_pointer(words: &mut [RegisterWord; WORDS], index: usize, store: Registe
 /// that the store passes back keeps its state. A reserved bit stays
 /// unknown. With every source disabled, no change of the word raises an
 /// interrupt. In USBRESET the controller keeps the content of each
-/// register except the Root Hub registers. So a store that sets USBRESET
-/// itself makes each writable Root Hub descriptor field unknown
-/// ([`reset_root_hub`]), and changes no other modelled word.
+/// register except the Root Hub registers, and processes no list. So a
+/// store that sets USBRESET itself changes these words, and no other
+/// modelled word:
+/// - each writable Root Hub descriptor field becomes unknown
+///   ([`reset_root_hub`]);
+/// - the walk record becomes empty. The owned-range words keep their
+///   state.
 ///
 /// [OHCI p:110 s:7.1.2] When HCD clears a list enable, HC does not process that list after the next SOF.
 /// [OHCI p:111 s:7.1.2] HCD can read and write HCFS, and a write of it changes the functional state.
@@ -813,6 +935,7 @@ fn store_control(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
     };
     if state == HC_CONTROL_HCFS {
         reset_root_hub(words);
+        record::clear_record(words);
     }
     true
 }

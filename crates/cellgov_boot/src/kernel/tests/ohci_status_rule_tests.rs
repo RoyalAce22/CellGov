@@ -84,7 +84,12 @@ fn a_status_store_clears_each_defined_bit_it_writes_as_one_and_keeps_the_rest() 
 
 #[test]
 fn a_status_store_makes_no_reserved_bit_known() {
-    let after = apply(UNKNOWN, STATUS, own(u32::MAX)).unwrap();
+    let mut words = UNKNOWN;
+    words[CONTROL] = RegisterWord {
+        value: HCFS_USB_RESET,
+        known: HC_CONTROL_HCFS,
+    };
+    let after = apply(words, STATUS, own(u32::MAX)).unwrap();
     assert_eq!(
         after[STATUS],
         RegisterWord {

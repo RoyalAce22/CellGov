@@ -34,6 +34,10 @@ mod l1_effective_index_tests;
 mod unmodelled_storage_tests;
 
 #[cfg(test)]
+#[path = "tests/owned_storage_tests.rs"]
+mod owned_storage_tests;
+
+#[cfg(test)]
 #[path = "tests/sourced_word_tests.rs"]
 mod sourced_word_tests;
 
@@ -287,6 +291,9 @@ impl PpuExecutionUnit {
     ///   - the page-protection data storage interrupt;
     ///   - for an operand in caching-inhibited storage that runs into
     ///     the next page, the interrupt of that page's translation.
+    /// - An access whose real address is a byte that a device owns: the
+    ///   stop at that byte ([`PpuFault::DeviceOwnedStorage`]). The views
+    ///   leave owned bytes out ([`GuestMemory::region_views`]).
     /// - An access whose real address an unmodelled span of `mem` holds:
     ///   - a load of the instruction at `pc` that a sourced word of `mem`
     ///     answers: the view of that word ([`Self::sourced_view`]);
@@ -327,6 +334,11 @@ impl PpuExecutionUnit {
             }
         }
         let unmodelled = held.and_then(|t| Some((t, t.real(ea)?)));
+        if let Some((_, ra)) = unmodelled.filter(|&(_, ra)| mem.owned_in(ra, 1).is_some()) {
+            return Unbacked::Step(MissStep::Stop(FaultExit::Verdict(
+                PpuFault::DeviceOwnedStorage { ea, ra },
+            )));
+        }
         if let Some((t, ra)) = unmodelled.filter(|&(_, ra)| mem.is_unmodelled(ra)) {
             if let Some(view) = Self::sourced_view(insn, mem, &t, (ra, access), pc) {
                 return Unbacked::Answered(view);

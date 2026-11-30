@@ -205,6 +205,16 @@ impl PpuExecutionUnit {
         // interrupt first. The refusal then waits until the unit knows
         // whether the store reaches a caching-inhibited page that the
         // cache does not hold. A refused load waits in the same way.
+        // A thread that does not translate meets an owned byte as a byte
+        // that no view holds, at its own address.
+        if let (false, FaultExit::Mem(cellgov_mem::MemError::Unmapped(miss), _)) =
+            (translating, &exit)
+        {
+            if mem.owned_in(miss.addr, 1).is_some() {
+                let (ea, ra) = (miss.addr, miss.addr);
+                return MissStep::Stop(FaultExit::Verdict(PpuFault::DeviceOwnedStorage { ea, ra }));
+            }
+        }
         let (true, FaultExit::Mem(refused, store)) = (translating, &exit) else {
             return MissStep::Stop(exit);
         };

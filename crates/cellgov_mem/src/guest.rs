@@ -395,6 +395,48 @@ impl<'a> RegionView<'a> {
     }
 }
 
+/// The pieces of one view that hold no owned byte, in address order.
+///
+/// `owned` holds `(start, end, owner)` ranges sorted by start, as
+/// [`GuestMemory`] keeps them.
+struct OwnedHoles<'a, 'o> {
+    /// The part of the view that the iterator gives next.
+    rest: Option<RegionView<'a>>,
+    owned: &'o [(u64, u64, u64)],
+}
+
+impl<'a> Iterator for OwnedHoles<'a, '_> {
+    type Item = RegionView<'a>;
+
+    fn next(&mut self) -> Option<RegionView<'a>> {
+        // Each pass gives a piece or moves `rest` past an owned range, so
+        // the loop runs at most once for each owned range and once more.
+        loop {
+            let view = self.rest.take()?;
+            let (lo, hi) = (view.base, view.base + view.bytes.len() as u64);
+            let Some(&(start, end, _)) = self.owned.iter().find(|&&(s, e, _)| s < hi && lo < e)
+            else {
+                return Some(view);
+            };
+            self.rest = (end < hi).then(|| piece_of(&view, end, hi));
+            if lo < start {
+                return Some(piece_of(&view, lo, start));
+            }
+        }
+    }
+}
+
+/// The piece `[lo, hi)` of `view`, which holds it.
+fn piece_of<'a>(view: &RegionView<'a>, lo: u64, hi: u64) -> RegionView<'a> {
+    let (from, to) = ((lo - view.base) as usize, (hi - view.base) as usize);
+    RegionView {
+        base: lo,
+        real: view.real_of(lo),
+        bytes: &view.bytes[from..to],
+        ..*view
+    }
+}
+
 /// One distinct provisional read since the previous drain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ProvisionalRead {
@@ -458,6 +500,11 @@ pub struct GuestMemory {
     /// The writers of the register words, sorted by real address and then
     /// by store; see [`Self::declare_register_writer`].
     register_writers: Vec<RegisterWriter>,
+    /// The bytes that the devices own, as `(start, end, owner)` with the
+    /// real address of the first word of the owner's register file, sorted.
+    /// The words of the files give them, so the content hash leaves them
+    /// out; see [`Self::declare_register_owner`].
+    owned_ranges: Vec<(u64, u64, u64)>,
     /// The DMA windows of the devices, each with its generation; see
     /// [`Self::apply_dma_window_change`].
     dma_windows: BTreeMap<DmaWindow, u64>,
@@ -676,6 +723,30 @@ pub enum MemError {
         /// The real address of the write's first byte.
         addr: u64,
     },
+    /// An owner declaration whose declared words give owned bytes that the
+    /// owner cannot name ([`crate::OwnedBytes::Unnamed`]); see
+    /// [`GuestMemory::declare_register_owner`].
+    #[error(
+        "the owner of the register file at real 0x{real:016x} cannot name \
+         the bytes that its declared words give"
+    )]
+    RegisterOwnerUnnamed {
+        /// The real address of the first word of the file.
+        real: u64,
+    },
+    /// An access to a byte that a device owns ([`crate::RegisterOwned`]).
+    /// The device writes the byte with no guest instruction behind the
+    /// write, so its value is not known.
+    #[error(
+        "the byte at real 0x{addr:016x} is owned by the device of the register \
+         file at real 0x{real:016x}"
+    )]
+    OwnedByDevice {
+        /// The real address of the first owned byte of the access.
+        addr: u64,
+        /// The real address of the first word of the file.
+        real: u64,
+    },
     /// A change of the DMA windows of a device that a register file cannot
     /// settle ([`crate::RegisterExpiry`]).
     #[error(
@@ -749,6 +820,7 @@ impl GuestMemory {
             register_files: Vec::new(),
             register_readers: Vec::new(),
             register_writers: Vec::new(),
+            owned_ranges: Vec::new(),
             dma_windows: BTreeMap::new(),
             dma_clock: 0,
         })
@@ -866,12 +938,15 @@ impl GuestMemory {
 
     /// Every region as a [`RegionView`], in base-address order.
     ///
-    /// Each view leaves out the bytes below the floor that
-    /// [`Self::unmap_below`] sets. A region wholly below the floor has
-    /// no view.
+    /// The views leave out these bytes:
+    /// - the bytes below the floor that [`Self::unmap_below`] sets. A
+    ///   region wholly below the floor has no view;
+    /// - the bytes that a device owns ([`crate::RegisterOwned`]). A
+    ///   region with owned bytes inside it has a view on each side of them.
     pub fn region_views(&self) -> impl Iterator<Item = RegionView<'_>> {
         let floor = self.unmapped_below;
-        self.regions.iter().filter_map(move |r| {
+        let owned = self.owned_ranges.as_slice();
+        let views = self.regions.iter().filter_map(move |r| {
             let skip = usize::try_from(floor.saturating_sub(r.base())).ok()?;
             let bytes = r.bytes().get(skip..).filter(|b| !b.is_empty())?;
             let base = r.base().max(floor);
@@ -884,6 +959,10 @@ impl GuestMemory {
                 caching_inhibited: r.caching_inhibited,
                 store_alignment_first: false,
             })
+        });
+        views.flat_map(move |view| OwnedHoles {
+            rest: Some(view),
+            owned,
         })
     }
 
@@ -970,6 +1049,9 @@ impl GuestMemory {
                 region: region.label(),
             });
         }
+        if let Some((addr, real)) = self.owned_in(start, length) {
+            return Err(MemError::OwnedByDevice { addr, real });
+        }
         let end = start + length;
         let mut pieces = regions.iter().map(|r| {
             let (at, piece_end) = (start.max(r.base()), end.min(r.end()));
@@ -985,10 +1067,10 @@ impl GuestMemory {
         Ok(Cow::Owned(pieces.flatten().copied().collect()))
     }
 
-    /// Returns `None` if a byte of the range lies in no region, or a
-    /// region the range reaches is `ReservedStrict`. Outside
-    /// [`GuestMemory::with_reads_unlogged`], a read from a
-    /// `ReservedZeroReadable` region bumps
+    /// Returns `None` if a byte of the range lies in no region, a region
+    /// the range reaches is `ReservedStrict`, or a device owns a byte of
+    /// the range. Outside [`GuestMemory::with_reads_unlogged`], a read from
+    /// a `ReservedZeroReadable` region bumps
     /// [`GuestMemory::provisional_read_count`]. Use
     /// [`GuestMemory::read_checked`] for typed errors.
     pub fn read(&self, range: ByteRange) -> Option<Cow<'_, [u8]>> {
@@ -1005,6 +1087,8 @@ impl GuestMemory {
     /// - [`MemError::ReservedStrictRead`] when a region the range reaches
     ///   is `ReservedStrict`. The error's `addr` is the first byte of the
     ///   range in that region.
+    /// - [`MemError::OwnedByDevice`] when a device owns a byte of the
+    ///   range.
     pub fn read_checked(&self, range: ByteRange) -> Result<Cow<'_, [u8]>, MemError> {
         self.resolve_read(range)
     }
@@ -1020,11 +1104,16 @@ impl GuestMemory {
     /// # Errors
     ///
     /// - Each error of [`Self::validate_write`].
+    /// - [`MemError::OwnedByDevice`] when a device owns a byte of the
+    ///   write.
     /// - [`MemError::RegisterChangeUnsettled`] when a register file cannot
     ///   settle the DMA windows that the write changes
     ///   ([`Self::unsettled_by`]).
     pub fn apply_commit(&mut self, range: ByteRange, bytes: &[u8]) -> Result<(), MemError> {
         let span = self.write_span(range, bytes.len())?;
+        if let Some((addr, real)) = self.owned_in(range.start().raw(), range.length()) {
+            return Err(MemError::OwnedByDevice { addr, real });
+        }
         let settled = match self.settle_change(&[range], &[]) {
             ChangeSettlement::Settled(settled) => settled,
             ChangeSettlement::Unsettled { real } => {
@@ -1364,8 +1453,8 @@ mod register_written_settle_tests;
 mod register;
 pub(crate) use register::{ChangeSettlement, RegisterSettlement};
 pub use register::{
-    Line, RegisterChange, RegisterExpiry, RegisterLine, RegisterPassBack, RegisterRule,
-    RegisterStore, RegisterWord,
+    Line, OwnedBytes, RegisterChange, RegisterExpiry, RegisterLine, RegisterOwned,
+    RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
 };
 use register::{RegisterFile, RegisterReader, RegisterWriter};
 
@@ -1440,3 +1529,11 @@ mod register_line_tests;
 #[cfg(test)]
 #[path = "tests/register_line_refusal_tests.rs"]
 mod register_line_refusal_tests;
+
+#[cfg(test)]
+#[path = "tests/owned_bytes_tests.rs"]
+mod owned_bytes_tests;
+
+#[cfg(test)]
+#[path = "tests/owned_release_tests.rs"]
+mod owned_release_tests;

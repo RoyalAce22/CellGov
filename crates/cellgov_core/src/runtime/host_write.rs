@@ -61,10 +61,15 @@ pub struct HostWrite {
 /// A host write that a register file could not settle, which stops the
 /// run with [`crate::StepError::HostWriteUnsettled`].
 ///
-/// The write changes a DMA window whose generation the file's record
-/// names, and the file's expiry refuses the change. The writer models
-/// hardware or the kernel that finishes an action, so it cannot refuse
-/// the guest after the fact. The run stops, and the write lands nothing.
+/// The file refuses the write in one of these cases:
+/// - the write changes a DMA window whose generation the file's record
+///   names, and the file's expiry refuses the change;
+/// - the file's device owns a byte of the write, or of the main storage
+///   that a DMA transfer reads for it ([`cellgov_mem::RegisterOwned`]).
+///
+/// The writer models hardware or the kernel that finishes an action, so
+/// it cannot refuse the guest after the fact. The run stops, and the write
+/// lands nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UnsettledHostWrite {
     /// The mechanism that wrote the bytes.
@@ -81,8 +86,8 @@ impl std::fmt::Display for UnsettledHostWrite {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "a {:?} host write at 0x{:x} in space {} changes a DMA window that the \
-             register file at real 0x{:016x} cannot settle",
+            "a {:?} host write at 0x{:x} in space {} is one that the register file at \
+             real 0x{:016x} cannot settle",
             self.writer,
             self.addr,
             self.space.raw(),
@@ -185,7 +190,7 @@ impl Runtime {
     ) -> Option<usize> {
         match written {
             Ok(cleared) => Some(cleared),
-            Err(MemError::RegisterChangeUnsettled { .. }) => None,
+            Err(MemError::RegisterChangeUnsettled { .. } | MemError::OwnedByDevice { .. }) => None,
             Err(err) => {
                 debug_assert!(false, "{why}: {err}");
                 self.lv2_host.log_invariant_break(
@@ -226,10 +231,11 @@ impl Runtime {
     ///
     /// - The [`MemError`] that `GuestMemory::apply_commit` rejects the
     ///   write with.
-    /// - [`MemError::RegisterChangeUnsettled`] when a register file cannot
-    ///   settle the write. Unless `writer` is [`HostWriter::Placement`],
-    ///   the runtime then keeps an [`UnsettledHostWrite`], and the next
-    ///   step stops the run.
+    /// - [`MemError::OwnedByDevice`] when a device owns a byte of the
+    ///   write, or [`MemError::RegisterChangeUnsettled`] when a register
+    ///   file cannot settle it. Unless `writer` is
+    ///   [`HostWriter::Placement`], the runtime then keeps an
+    ///   [`UnsettledHostWrite`], and the next step stops the run.
     ///
     /// A refused write changes nothing else:
     ///
@@ -255,7 +261,11 @@ impl Runtime {
         // A write that the regions refuse ends no window, so the regions
         // judge it first.
         mem.validate_write(range, bytes.len())?;
-        if let Some(register_file) = mem.unsettled_by(&[range], &[]) {
+        let owned = mem.owned_in(addr, len);
+        let unsettled = owned
+            .map(|(_, real)| real)
+            .or_else(|| mem.unsettled_by(&[range], &[]));
+        if let Some(register_file) = unsettled {
             // The driver owns a placement and gets the refusal, so a
             // placement stops nothing.
             if writer != HostWriter::Placement {
@@ -266,9 +276,12 @@ impl Runtime {
                     register_file,
                 });
             }
-            return Err(MemError::RegisterChangeUnsettled {
-                real: register_file,
-                addr,
+            return Err(match owned {
+                Some((addr, real)) => MemError::OwnedByDevice { addr, real },
+                None => MemError::RegisterChangeUnsettled {
+                    real: register_file,
+                    addr,
+                },
             });
         }
         mem.apply_commit(range, bytes)?;
@@ -412,3 +425,7 @@ mod published_step_records_tests;
 #[cfg(test)]
 #[path = "tests/write_invalidation_tests.rs"]
 mod write_invalidation_tests;
+
+#[cfg(test)]
+#[path = "tests/owned_host_write_tests.rs"]
+mod owned_tests;
