@@ -1196,12 +1196,17 @@ pub(super) fn spr_move(decoded: &PpuInstruction) -> Option<SprMove> {
     })
 }
 
-/// How `decoded` moves a value between the GPRs and CR or an SPR that the
-/// CTR flow does not follow, or `None` for a word that moves no such value.
+/// How `decoded` moves a value between the GPRs and CR or an SPR for the
+/// CTR flow, or `None` for a word that moves no such value.
 ///
-/// The CTR flow follows CTR and LR on their own. It does not follow SRR0
-/// and SRR1, so their moves count here. Each other move is a move of
-/// [`spr_move`].
+/// The CTR flow follows these registers on their own:
+///
+/// - CTR and LR;
+/// - SRR0 and HSRR0, but only into an `rfid` or an `hrfid`.
+///
+/// The moves of SRR0, SRR1, HSRR0 and HSRR1 still count here. So the scan
+/// cannot prove a copy that an `mfspr` reads back from them. Each other
+/// move is a move of [`spr_move`].
 pub(super) fn ctr_flow_spr_move(decoded: &PpuInstruction) -> Option<SprMove> {
     match *decoded {
         PpuInstruction::Mtctr { .. } | PpuInstruction::Mfctr { .. } => None,
