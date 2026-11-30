@@ -4,6 +4,7 @@
 //! The run models these registers of each controller of
 //! [`OHCI_CONTROLLERS`] as register words:
 //! - HcControl and HcCommandStatus;
+//! - HcInterruptStatus;
 //! - HcInterruptEnable and HcInterruptDisable, which hold the same word;
 //! - HcHCCA, HcControlHeadED and HcBulkHeadED, the pointer registers;
 //! - HcRhDescriptorA and HcRhDescriptorB, the Root Hub descriptor;
@@ -14,10 +15,14 @@
 //! - the low bits of a pointer register, which always read as 0;
 //! - DeviceType of HcRhDescriptorA, which always reads as 0;
 //! - NumberDownstreamPorts of HcRhDescriptorA, when
-//!   [`OHCI_ROOT_HUB_PORTS`] gives the controller's count.
+//!   [`OHCI_ROOT_HUB_PORTS`] gives the controller's count;
+//! - UnrecoverableError of HcInterruptStatus, a known 0 by a declared
+//!   configuration of the machine ([`INITIAL`]).
 //!
 //! No store or reset makes a reserved bit known. The rule accepts only
 //! these stores, and a refused store stops the run:
+//! - a store to HcInterruptStatus that the code sets itself. It makes each
+//!   status bit that it writes as 1 a known 0;
 //! - a store to HcInterruptDisable that the code sets itself. It makes
 //!   each enable bit that it writes as 1 a known 0;
 //! - a store to HcCommandStatus of HostControllerReset alone. The software
@@ -28,6 +33,8 @@
 //! - a store to a pointer register, a Root Hub descriptor register or a
 //!   frame timing register that the code sets itself, while the functional
 //!   state is a known USBRESET.
+//!
+//! [`request`] gives whether a controller's words request an interrupt.
 //!
 //! [`OHCI_CONTROLLERS`]: cellgov_ps3_abi::hw::ohci::OHCI_CONTROLLERS
 //! [`OHCI_ROOT_HUB_PORTS`]: cellgov_ps3_abi::hw::ohci::OHCI_ROOT_HUB_PORTS
@@ -40,10 +47,10 @@ use cellgov_ps3_abi::hw::ohci::{
     HC_CONTROL_HCFS, HC_CONTROL_HEAD_ED, HC_CONTROL_IE, HC_CONTROL_IR, HC_CONTROL_PLE,
     HC_CONTROL_RWC, HC_CONTROL_RWE, HC_FM_INTERVAL, HC_HCCA, HC_HCCA_BASE, HC_HEAD_ED_POINTER,
     HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_MIE, HC_INTERRUPT_SOURCES,
-    HC_PERIODIC_START, HC_RH_DESCRIPTOR_A, HC_RH_DESCRIPTOR_B, OHCI_FRAME_STORES,
-    OHCI_HALT_READERS, OHCI_HALT_STORES, OHCI_POINTER_STORES, OHCI_ROOT_HUB_PORTS,
-    OHCI_ROOT_HUB_READERS, OHCI_ROOT_HUB_STORES, PERIODIC_START_WRITABLE, RH_A_DT, RH_A_NDP,
-    RH_A_WRITABLE, RH_B_WRITABLE,
+    HC_INTERRUPT_STATUS, HC_INTERRUPT_STATUS_DEFINED, HC_INTERRUPT_UE, HC_PERIODIC_START,
+    HC_RH_DESCRIPTOR_A, HC_RH_DESCRIPTOR_B, OHCI_FRAME_STORES, OHCI_HALT_READERS, OHCI_HALT_STORES,
+    OHCI_POINTER_STORES, OHCI_ROOT_HUB_PORTS, OHCI_ROOT_HUB_READERS, OHCI_ROOT_HUB_STORES,
+    OHCI_STATUS_STORES, PERIODIC_START_WRITABLE, RH_A_DT, RH_A_NDP, RH_A_WRITABLE, RH_B_WRITABLE,
 };
 
 use super::mmio_real::{DeviceMmioError, MmioTables};
@@ -55,6 +62,10 @@ mod rule_tests;
 #[cfg(test)]
 #[path = "tests/ohci_pointer_rule_tests.rs"]
 mod pointer_rule_tests;
+
+#[cfg(test)]
+#[path = "tests/ohci_status_rule_tests.rs"]
+mod status_rule_tests;
 
 /// The index of each register in a controller's register file.
 const CONTROL: usize = 0;
@@ -68,9 +79,10 @@ const RH_A: usize = 7;
 const RH_B: usize = 8;
 const FM_INTERVAL: usize = 9;
 const PERIODIC_START: usize = 10;
+const STATUS: usize = 11;
 
 /// The number of registers in a controller's register file.
-const REGISTER_COUNT: usize = 11;
+const REGISTER_COUNT: usize = 12;
 
 /// The offset of each register of the file from the register base, in the
 /// order of the indexes.
@@ -86,18 +98,28 @@ const REGISTERS: [u64; REGISTER_COUNT] = [
     HC_RH_DESCRIPTOR_B,
     HC_FM_INTERVAL,
     HC_PERIODIC_START,
+    HC_INTERRUPT_STATUS,
 ];
 
 /// The state of each word of the file when the run declares it, in the
 /// order of the indexes. These bits are a known 0, and every other bit is
 /// unknown:
 /// - the low bits of each pointer register;
-/// - DeviceType of HcRhDescriptorA.
+/// - DeviceType of HcRhDescriptorA;
+/// - UnrecoverableError of HcInterruptStatus.
 ///
 /// [`declare_ohci`] also makes NumberDownstreamPorts known when a source
 /// gives the controller's count.
 ///
+/// No source gives UnrecoverableError when the kernel starts, and the
+/// kernel's software reset does not clear it. So the run declares a
+/// configuration of the machine: no unrecoverable error is pending in a
+/// controller, or occurs in it, before the kernel's software reset. A
+/// controller that faulted in an earlier session is outside this
+/// configuration. The run touches no controller before the kernel does.
+///
 /// [OHCI p:124 s:7.4.1] DT has the reset value 0b and should always read 0.
+/// [OHCI p:114 s:7.1.4] HCD clears UE after HC has been reset.
 const INITIAL: [RegisterWord; REGISTER_COUNT] = [
     RegisterWord::UNKNOWN,
     RegisterWord::UNKNOWN,
@@ -122,6 +144,10 @@ const INITIAL: [RegisterWord; REGISTER_COUNT] = [
     RegisterWord::UNKNOWN,
     RegisterWord::UNKNOWN,
     RegisterWord::UNKNOWN,
+    RegisterWord {
+        value: 0,
+        known: HC_INTERRUPT_UE,
+    },
 ];
 
 /// The list bits of HcControl: ControlBulkServiceRatio and the four list
@@ -192,8 +218,8 @@ pub(super) fn controllers_of(
 /// - the store of each row of [`OHCI_HALT_STORES`], as a writer of its
 ///   register that overwrites [`CONTROL_OVERWRITES`] of HcControl;
 /// - the store of each row of [`OHCI_POINTER_STORES`],
-///   [`OHCI_ROOT_HUB_STORES`] and [`OHCI_FRAME_STORES`], as a writer of its
-///   register.
+///   [`OHCI_ROOT_HUB_STORES`], [`OHCI_FRAME_STORES`] and
+///   [`OHCI_STATUS_STORES`], as a writer of its register.
 ///
 /// # Errors
 ///
@@ -241,6 +267,7 @@ pub(super) fn declare_ohci(
             .iter()
             .chain(OHCI_ROOT_HUB_STORES)
             .chain(OHCI_FRAME_STORES)
+            .chain(OHCI_STATUS_STORES)
             .filter(|s| s.firmware == firmware);
         for store in writers {
             mem.declare_register_writer(base + store.register, store.store)?;
@@ -267,8 +294,78 @@ fn store_register(
         HCCA | CONTROL_HEAD | BULK_HEAD => store_pointer(words, index, store),
         RH_A | RH_B => store_root_hub(words, index, store),
         FM_INTERVAL | PERIODIC_START => store_frame(words, index, store),
+        STATUS => store_status(words, store),
         _ => false,
     }
+}
+
+/// A store to HcInterruptStatus that the code sets itself.
+///
+/// Each defined status bit that the store writes as 1 becomes a known 0,
+/// and each other bit keeps its state. A reserved bit stays unknown. The
+/// store clears status bits only, so it raises no interrupt.
+///
+/// No modelled controller event sets a status bit yet.
+///
+/// [OHCI p:113 s:7.1.4] HCD clears a bit by a write of 1 to it, and HCD cannot set a bit.
+fn store_status(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStore) -> bool {
+    if store.own != u32::MAX {
+        return false;
+    }
+    let cleared = store.value & HC_INTERRUPT_STATUS_DEFINED;
+    let status = words[STATUS];
+    words[STATUS] = RegisterWord {
+        value: status.value & !cleared,
+        known: status.known | cleared,
+    };
+    true
+}
+
+/// Whether a controller's words request an interrupt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Request {
+    /// The words request no interrupt.
+    Low,
+    /// The words request an interrupt.
+    High,
+    /// The known bits do not settle the request.
+    Unknown,
+}
+
+/// Whether the words of a controller's register file request an interrupt.
+///
+/// The result is:
+/// - [`Request::Low`] when MasterInterruptEnable is a known 0, or when each
+///   interrupt source has a known 0 in its status bit or its enable bit;
+/// - [`Request::High`] when MasterInterruptEnable and the status and enable
+///   bits of one source are each a known 1;
+/// - [`Request::Unknown`] otherwise, and for words of another length.
+///
+/// [OHCI p:113 s:7.1.4] A set status bit generates an interrupt when its enable bit and MIE are set.
+/// [OHCI p:115 s:7.1.5] HC requests an interrupt only when a status bit, its enable bit and MIE are all set.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "no run step reads a controller's line yet")
+)]
+pub(super) fn request(words: &[RegisterWord]) -> Request {
+    let Ok(words) = <&[RegisterWord; REGISTER_COUNT]>::try_from(words) else {
+        return Request::Unknown;
+    };
+    let (status, enable) = (words[STATUS], words[ENABLE]);
+    let zero = |word: RegisterWord, bits: u32| word.known & !word.value & bits;
+    let one = |word: RegisterWord, bits: u32| word.known & word.value & bits;
+    if zero(enable, HC_INTERRUPT_MIE) != 0 {
+        return Request::Low;
+    }
+    let quiet = zero(status, HC_INTERRUPT_SOURCES) | zero(enable, HC_INTERRUPT_SOURCES);
+    if quiet == HC_INTERRUPT_SOURCES {
+        return Request::Low;
+    }
+    let pending = one(status, HC_INTERRUPT_SOURCES) & one(enable, HC_INTERRUPT_SOURCES);
+    if one(enable, HC_INTERRUPT_MIE) != 0 && pending != 0 {
+        return Request::High;
+    }
+    Request::Unknown
 }
 
 /// The fields of the frame timing register at `index` that software can
@@ -407,6 +504,8 @@ fn store_disable(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStor
 ///   functional state to USBSUSPEND. InterruptRouting and
 ///   RemoteWakeupConnected keep their state;
 /// - HcCommandStatus: each defined bit to 0;
+/// - HcInterruptStatus: each defined bit except UnrecoverableError to 0.
+///   UnrecoverableError keeps its state;
 /// - HcInterruptEnable: each interrupt source enable to 0, and
 ///   MasterInterruptEnable to an unknown value;
 /// - each pointer register: back to its declared state. The reset value
@@ -427,6 +526,7 @@ fn store_disable(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStor
 ///
 /// [OHCI p:112 s:7.1.3] In any functional state, a software reset moves HC to USBSUSPEND and resets most operational registers. The bit clears when the reset completes, within 10 us.
 /// [OHCI p:112 s:7.1.3] A software reset should not reset the Root Hub or signal reset on its downstream ports.
+/// [OHCI p:114 s:7.1.4] Each status bit has the reset value 0b, and HCD clears UE after HC has been reset.
 /// [OHCI p:117 s:7.2.1] HCCA has the reset value 0h.
 /// [OHCI p:118 s:7.2.3] CHED has the reset value 0h.
 /// [OHCI p:119 s:7.2.5] BHED has the reset value 0h.
@@ -446,6 +546,12 @@ fn store_command(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStor
     words[COMMAND] = RegisterWord {
         value: 0,
         known: HC_COMMAND_STATUS_DEFINED,
+    };
+    let status = words[STATUS];
+    let reset = HC_INTERRUPT_STATUS_DEFINED & !HC_INTERRUPT_UE;
+    words[STATUS] = RegisterWord {
+        value: status.value & HC_INTERRUPT_UE,
+        known: (status.known & HC_INTERRUPT_UE) | reset,
     };
     let enables = RegisterWord {
         value: 0,

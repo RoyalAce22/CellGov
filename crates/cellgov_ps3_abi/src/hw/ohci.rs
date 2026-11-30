@@ -32,6 +32,11 @@ pub const HC_CONTROL: u64 = 0x4;
 /// The offset of HcCommandStatus from the register base.
 pub const HC_COMMAND_STATUS: u64 = 0x8;
 
+/// The offset of HcInterruptStatus from the register base.
+///
+/// [OHCI p:108 s:7] Table 7-1 puts HcInterruptStatus at 0Ch.
+pub const HC_INTERRUPT_STATUS: u64 = 0xC;
+
 /// The offset of HcInterruptEnable from the register base.
 pub const HC_INTERRUPT_ENABLE: u64 = 0x10;
 
@@ -223,6 +228,47 @@ pub const HC_INTERRUPT_SOURCES: u32 = 0x4000_007F;
 /// [OHCI p:115 s:7.1.5] HC requests an interrupt only when a status bit, its enable bit and MIE are all set.
 /// [OHCI p:116 s:7.1.6] MIE has the reset value 0, but the text also says that the field is set after a hardware or software reset.
 pub const HC_INTERRUPT_MIE: u32 = 1 << 31;
+
+/// The SchedulingOverrun bit of HcInterruptStatus and HcInterruptEnable.
+///
+/// [OHCI p:114 s:7.1.4] Figure 7-4 puts SO in bit 0, WDH in bit 1, SF in bit 2, RD in bit 3, UE in bit 4, FNO in bit 5, RHSC in bit 6 and OC in bit 30; bits 29:7 are reserved.
+pub const HC_INTERRUPT_SO: u32 = 1 << 0;
+
+/// The WritebackDoneHead bit of HcInterruptStatus and HcInterruptEnable.
+pub const HC_INTERRUPT_WDH: u32 = 1 << 1;
+
+/// The StartofFrame bit of HcInterruptStatus and HcInterruptEnable.
+pub const HC_INTERRUPT_SF: u32 = 1 << 2;
+
+/// The ResumeDetected bit of HcInterruptStatus and HcInterruptEnable.
+pub const HC_INTERRUPT_RD: u32 = 1 << 3;
+
+/// The UnrecoverableError bit of HcInterruptStatus and HcInterruptEnable.
+///
+/// [OHCI p:114 s:7.1.4] HCD clears UE after HC has been reset, so a software reset does not clear it.
+pub const HC_INTERRUPT_UE: u32 = 1 << 4;
+
+/// The FrameNumberOverflow bit of HcInterruptStatus and HcInterruptEnable.
+pub const HC_INTERRUPT_FNO: u32 = 1 << 5;
+
+/// The RootHubStatusChange bit of HcInterruptStatus and HcInterruptEnable.
+pub const HC_INTERRUPT_RHSC: u32 = 1 << 6;
+
+/// The OwnershipChange bit of HcInterruptStatus and HcInterruptEnable.
+pub const HC_INTERRUPT_OC: u32 = 1 << 30;
+
+/// The status bits of HcInterruptStatus that the specification defines.
+/// Each one is at the bit of its source enable in HcInterruptEnable.
+///
+/// [OHCI p:113 s:7.1.4] HC sets a status bit when its event occurs. HCD clears a bit by a write of 1 to it, and HCD cannot set a bit.
+pub const HC_INTERRUPT_STATUS_DEFINED: u32 = HC_INTERRUPT_SO
+    | HC_INTERRUPT_WDH
+    | HC_INTERRUPT_SF
+    | HC_INTERRUPT_RD
+    | HC_INTERRUPT_UE
+    | HC_INTERRUPT_FNO
+    | HC_INTERRUPT_RHSC
+    | HC_INTERRUPT_OC;
 
 /// An OpenHCI controller of the system bus in one firmware.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -433,6 +479,75 @@ pub const OHCI_FRAME_STORES: &[OhciRegisterStore] = &[
     },
 ];
 
+/// The stores of the kernel's interrupt handler of a controller that clear
+/// a bit of HcInterruptStatus, at each controller of [`OHCI_CONTROLLERS`].
+///
+/// The handler [OFW-4.93 lv2_kernel a:0x800000000024F62C] gets the
+/// controller's record in r3 and keeps it in r28
+/// [OFW-4.93 lv2_kernel a:0x800000000024F640]. Each store takes the register
+/// base from the doubleword at offset 136 of the record, and stores one
+/// status bit that an `li` or `lis` sets.
+pub const OHCI_STATUS_STORES: &[OhciRegisterStore] = &[
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_INTERRUPT_STATUS,
+        // [OFW-4.93 lv2_kernel a:0x800000000024F6DC] stw r0,12(r9), with
+        // r9 from the ld at +0x6C4 and r0 = 4 (SF) from the li at +0x6D0.
+        store: 0x8000_0000_0024_F6DC,
+    },
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_INTERRUPT_STATUS,
+        // [OFW-4.93 lv2_kernel a:0x800000000024F7E0] stw r0,12(r9), with
+        // r9 from the ld at +0x7D8 and r0 = 0x40000000 (OC) from the lis at
+        // +0x7DC.
+        store: 0x8000_0000_0024_F7E0,
+    },
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_INTERRUPT_STATUS,
+        // [OFW-4.93 lv2_kernel a:0x800000000024F7F8] stw r0,12(r9), with
+        // r9 from the ld at +0x7E8 and r0 = 0x20 (FNO) from the li at +0x7F0.
+        store: 0x8000_0000_0024_F7F8,
+    },
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_INTERRUPT_STATUS,
+        // [OFW-4.93 lv2_kernel a:0x800000000024F81C] stw r0,12(r9), with
+        // r9 from the ld at +0x80C and r0 = 8 (RD) from the li at +0x814.
+        store: 0x8000_0000_0024_F81C,
+    },
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_INTERRUPT_STATUS,
+        // [OFW-4.93 lv2_kernel a:0x800000000024F838] stw r0,12(r10), with
+        // r0 = 1 (SO) from the li at +0x830. The bne at +0x6A8 branches to
+        // +0x830 with r10 from the ld at +0x690.
+        store: 0x8000_0000_0024_F838,
+    },
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_INTERRUPT_STATUS,
+        // [OFW-4.93 lv2_kernel a:0x800000000024F864] stw r0,12(r9), with
+        // r9 from the ld at +0x858 and r0 = 0x40 (RHSC) from the li at +0x85C.
+        store: 0x8000_0000_0024_F864,
+    },
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_INTERRUPT_STATUS,
+        // [OFW-4.93 lv2_kernel a:0x800000000024F890] stw r0,12(r9), with
+        // r9 from the ld at +0x884 and r0 = 0x10 (UE) from the li at +0x888.
+        store: 0x8000_0000_0024_F890,
+    },
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_INTERRUPT_STATUS,
+        // [OFW-4.93 lv2_kernel a:0x800000000024F8D4] stw r0,12(r11), with
+        // r11 from the ld at +0x8C0 and r0 = 2 (WDH) from the li at +0x8C8.
+        store: 0x8000_0000_0024_F8D4,
+    },
+];
+
 /// The load of HcRhDescriptorA that follows the stores of
 /// [`OHCI_ROOT_HUB_STORES`], at each controller of [`OHCI_CONTROLLERS`].
 pub const OHCI_ROOT_HUB_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {
@@ -487,3 +602,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/ohci_root_hub_console_tests.rs"]
 mod root_hub_console_tests;
+
+#[cfg(test)]
+#[path = "tests/ohci_status_tests.rs"]
+mod status_tests;
