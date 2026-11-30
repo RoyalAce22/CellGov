@@ -77,8 +77,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///   [OFW-4.93 lv1 a:0x2FB7DC-0x2FB7E4] [OFW-4.93 lv1 a:0x31594C-0x315954]
 ///   [OFW-4.93 lv1 a:0x318774-0x31877C]. Before that, and after a
 ///   destructor resets +0 [OFW-4.93 lv1 a:0x318250-0x318254], slot +40
-///   of the table at +0 is the shared stub [OFW-4.93 lv1 a:0x2B9884]
-///   that the base table also holds [OFW-4.93 lv1 a:0x3627A8]. The
+///   of the table at +0 is the shared stub [OFW-4.93 lv1 a:0x2B9884].
+///   The base table also holds that stub [OFW-4.93 lv1 a:0x3627A8]. The
 ///   destroy method of this call is the SPE code that calls that slot
 ///   [OFW-4.93 lv1 a:0x2FB0A0-0x2FB0B0]. The destroy method then
 ///   releases the id
@@ -133,9 +133,10 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - The constructor that pushes the entry [OFW-4.93 lv1 a:0x393524] has
 ///   one caller [OFW-4.93 lv1 a:0x394B60]. That caller has two callers
 ///   [OFW-4.93 lv1 a:0x39023C] [OFW-4.93 lv1 a:0x3960A4]. Each chain up
-///   from them has one call site per function, and ends in the handler of
-///   hypercall 156 [OFW-4.93 lv1 a:0x391DE4] [OFW-4.93 lv1 a:0x39ADD0] or
-///   of hypercall 145 [OFW-4.93 lv1 a:0x396C5C] [OFW-4.93 lv1 a:0x39E630].
+///   from them has one call site per function. Each chain ends in the
+///   handler of hypercall 156 [OFW-4.93 lv1 a:0x391DE4]
+///   [OFW-4.93 lv1 a:0x39ADD0] or of hypercall 145
+///   [OFW-4.93 lv1 a:0x396C5C] [OFW-4.93 lv1 a:0x39E630].
 ///   No word in the image points to the descriptor of a function in these
 ///   chains, other than the TOC slots of the two handlers.
 /// - A static initializer stores the two handlers in the records for 145

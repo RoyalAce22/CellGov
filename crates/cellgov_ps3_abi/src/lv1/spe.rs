@@ -145,6 +145,43 @@ pub struct ConstructLogicalSpeWorker {
 ///   to 1 [OFW-4.93 lv1 a:0x2FB858-0x2FB860], and its loop over the three
 ///   120-byte objects sets +168 back to 0 only when it builds all three
 ///   [OFW-4.93 lv1 a:0x2FB934-0x2FB964].
+///
+/// The type 0 and type 2 workers build the SPE the same way:
+/// - The type 0 object is 432 bytes [OFW-4.93 lv1 a:0x2FB758]
+///   [OFW-4.93 lv1 a:0x2FB7A8] and the type 2 object is 488 bytes
+///   [OFW-4.93 lv1 a:0x3186F0] [OFW-4.93 lv1 a:0x318740]. The type 2
+///   worker takes its id from 0x2FB284 too [OFW-4.93 lv1 a:0x318770].
+/// - Each worker builds two areas. 0x2FECDC makes a 184-byte object
+///   [OFW-4.93 lv1 a:0x2FECF8] for a 512 KB area [OFW-4.93 lv1 a:0x2FED4C],
+///   and the worker keeps it at +416 [OFW-4.93 lv1 a:0x2FB86C-0x2FB874]
+///   [OFW-4.93 lv1 a:0x318804-0x31880C]. 0x2FF4EC makes a 192-byte object
+///   [OFW-4.93 lv1 a:0x2FF50C] for an area of `1 << r5` bytes, where r5 is
+///   the worker's r5 [OFW-4.93 lv1 a:0x2FB780] [OFW-4.93 lv1 a:0x2FB878]
+///   [OFW-4.93 lv1 a:0x318718] [OFW-4.93 lv1 a:0x318810]
+///   [OFW-4.93 lv1 a:0x2FF560]. The worker keeps it at +424
+///   [OFW-4.93 lv1 a:0x2FB888] [OFW-4.93 lv1 a:0x318820]. Each area object
+///   holds the value that 0x2CEC78 returns for the area at +80
+///   [OFW-4.93 lv1 a:0x2FED58-0x2FED80] [OFW-4.93 lv1 a:0x2FF580-0x2FF5B0]
+///   [OFW-4.93 lv1 a:0x2CF478] [OFW-4.93 lv1 a:0x2CF4C8]. This is the
+///   "area address" below.
+/// - A loop builds three 160-byte objects [OFW-4.93 lv1 a:0x2FB8E8]
+///   [OFW-4.93 lv1 a:0x31888C] and stores them at +120, +128 and +136
+///   [OFW-4.93 lv1 a:0x2FB94C-0x2FB968] [OFW-4.93 lv1 a:0x3188F0-0x31890C].
+///   Each holds a child object of 120 bytes for type 0
+///   [OFW-4.93 lv1 a:0x2FB8BC] or 152 bytes for type 2
+///   [OFW-4.93 lv1 a:0x318854].
+/// - On success, a worker writes five values through its pointer arguments
+///   [OFW-4.93 lv1 a:0x2FBA28-0x2FBA2C] [OFW-4.93 lv1 a:0x2FBAB0-0x2FBADC]
+///   [OFW-4.93 lv1 a:0x318A60-0x318A90]: r6 gets the id (+72), r7 gets the
+///   512 KB area's address, r9 gets that address + 0x40000, r8 gets that
+///   address + 0x60000, and r10 gets the second area's address. The
+///   failure paths of both workers return 0xFFFFFFFE
+///   [OFW-4.93 lv1 a:0x2FB97C-0x2FB984] [OFW-4.93 lv1 a:0x318920-0x318928].
+/// - The handler passes its caller's stack cells as these pointers
+///   [OFW-4.93 lv1 a:0x31AC1C-0x31AC64] [OFW-4.93 lv1 a:0x31A360-0x31A3AC]
+///   [OFW-4.93 lv1 a:0x31A794-0x31A7EC] [OFW-4.93 lv1 a:0x31A738-0x31A790],
+///   and the caller copies the cells to a block at r13 - 28544
+///   [OFW-4.93 lv1 a:0x31AC68-0x31ACA4].
 pub const CONSTRUCT_LOGICAL_SPE_WORKERS: &[ConstructLogicalSpeWorker] = &[
     ConstructLogicalSpeWorker {
         firmware: "4.93",
@@ -255,7 +292,7 @@ pub const WRITE_HTAB_SHADOW_WRITABLE_R3: u64 = zero_extended(LV1_ACCESS_VIOLATIO
 /// The handler gives this r3 for the code
 /// [OFW-4.93 lv1 a:0x2ED55C-0x2ED574] [OFW-4.93 lv1 a:0x2ED5FC-0x2ED604].
 /// The lookup runs before the translation checks the page's size and the
-/// read only flag, so this r3 holds for each flag and for each page size
+/// read only flag. So this r3 holds for each flag and for each page size
 /// that passes the writer's large page checks. Those checks run before
 /// the lookup [OFW-4.93 lv1 a:0x2D36EC] [OFW-4.93 lv1 a:0x2D38D8-0x2D3938].
 pub const WRITE_HTAB_DEAD_SPE_REGION_R3: u64 = zero_extended(LV1_ACCESS_VIOLATION);
