@@ -89,7 +89,7 @@ fn independent_reference_can_compare_represented_syscall_diagnostics() {
     let mut state = PpuState::new();
     state.set_lr(0xabcd);
     state.set_gpr(11, 0x77);
-    // `sc` with LEV = 0: LEV = 1 stops the thread and yields no syscall.
+    // `sc` with LEV = 0, because LEV = 1 yields a hypercall to the hypervisor.
     let runs = run_all_paths(&[0x4400_0002], &state, &[0; 64]).expect("syscall must be observable");
     reference.expected.stop.lr = ReferenceField::Value {
         value: Some(0xabcd),

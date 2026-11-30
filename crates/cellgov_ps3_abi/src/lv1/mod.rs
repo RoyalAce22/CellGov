@@ -23,7 +23,7 @@
 //! - network device: [`network`];
 //! - virtual UART: [`uart`].
 //!
-//! A hypercall is `sc` with LEV = 1 from supervisor state. r11 holds
+//! A hypercall is `sc` with LEV = 1, from any privilege state. r11 holds
 //! the number, and r3 onward hold the inputs. On return, r3 holds the
 //! status, and r4 onward hold the outputs.
 

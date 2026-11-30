@@ -352,7 +352,7 @@ impl Lv2Host {
     }
 
     /// Answers a hand-built request with nonzero LEV with CELL_EINVAL;
-    /// the PPU stops on `sc` with LEV = 1.
+    /// the runtime sends a guest `sc` with LEV = 1 to the hypervisor.
     pub(super) fn dispatch_hypercall_rejection(
         &mut self,
         lev: u8,

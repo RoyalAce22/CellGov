@@ -26,7 +26,8 @@ pub enum SyscallClassification {
         index: u32,
     },
     /// Routes to the hypercall fault path. Only a caller that passes LEV = 1
-    /// by hand reaches it: the PPU stops on `sc` with LEV = 1 and yields no syscall.
+    /// by hand reaches it: the PPU yields `sc` with LEV = 1 as a hypercall
+    /// on every thread, and the runtime sends that to the hypervisor.
     ///
     /// [PPC-Book3 p:12 s:2.3.1] sc with LEV=1 invokes the hypervisor, even
     /// from problem state, and the architecture calls that a programming
