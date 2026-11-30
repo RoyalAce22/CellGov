@@ -297,6 +297,55 @@ impl TableEntry {
     }
 }
 
+/// The CTR that lv1's vector gives hypercall `number` at the firmware
+/// version `firmware`: the code address of the number's table entry.
+///
+/// The vector clears the entry's low bit and moves the result into CTR
+/// [OFW-4.93 lv1 a:0x0F68-0x0F80]. It does this before it runs the handler
+/// or chooses the problem-state refusal. An entry that holds the Invalid
+/// HV Call function gives the function's address.
+///
+/// It is `None` where [`table_entry`] is `None`.
+pub fn entry_address(firmware: &str, number: u64) -> Option<u64> {
+    let address = match table_entry(firmware, number)? {
+        TableEntry::Handler(word) => word & !1,
+        TableEntry::Invalid => table_site(firmware)?.invalid_function,
+    };
+    Some(u64::from(address))
+}
+
+/// The thunk that the live 4.93 table holds for each number that lv1
+/// sends to a service, such as the memory calls; see
+/// [`LIVE_TABLE_HANDLERS`].
+const SERVICE_THUNK: u32 = 0x2C89CC;
+
+/// The CTR that lv1's return through `hrfid` leaves for hypercall
+/// `number` at the firmware version `firmware`, from a caller in problem
+/// state when `problem_state` is set.
+///
+/// It is [`entry_address`], except for a call that runs the service
+/// thunk. The thunk calls the number's service through CTR
+/// [OFW-4.93 lv1 a:0x2C8AA8-0x2C8AAC], then copies seven reply words in a
+/// loop that counts CTR down to 0 [OFW-4.93 lv1 a:0x2C8B14-0x2C8B34]. So
+/// that call leaves 0. The thunk skips the loop for a number with no
+/// service [OFW-4.93 lv1 a:0x2C89F4-0x2C8A04], and CellGov assumes that
+/// each number its handlers answer has a service.
+///
+/// A problem-state call to an entry that is not problem-state callable
+/// does not run the entry. The Invalid HV Call function writes no CTR.
+/// Other handlers can change CTR, and CellGov does not model those
+/// changes.
+///
+/// It is `None` where [`table_entry`] is `None`.
+pub fn return_ctr(firmware: &str, number: u64, problem_state: bool) -> Option<u64> {
+    let entry = table_entry(firmware, number)?;
+    let runs = !problem_state || entry.problem_state_callable();
+    if runs && matches!(entry, TableEntry::Handler(word) if word & !1 == SERVICE_THUNK) {
+        return Some(0);
+    }
+    entry_address(firmware, number)
+}
+
 /// lv1's table entry for hypercall `number` at the firmware version
 /// `firmware`.
 ///
@@ -321,3 +370,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/table_capture_tests.rs"]
 mod capture_tests;
+
+#[cfg(test)]
+#[path = "tests/table_entry_address_tests.rs"]
+mod entry_address_tests;

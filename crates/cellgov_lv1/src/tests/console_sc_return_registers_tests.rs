@@ -1,4 +1,4 @@
-//! The hypervisor's two returns leave r0, r11, r12 and CR as the
+//! The hypervisor's two returns leave r0, r11, r12, CR, LR and CTR as the
 //! reference console's lv1 does after the `lv1_sc_return_registers`
 //! probe's ten problem-state `sc 1` calls, read from its committed
 //! capture.
@@ -37,6 +37,14 @@ struct ConsoleCase {
     r11: u64,
     r12: u64,
     cr: u32,
+    lr: u64,
+    ctr: u64,
+}
+
+/// The mark that `ppu/main.c` puts in register `reg` before case `case`:
+/// LR is register 32 and CTR is register 33.
+fn mark(reg: u64, case: usize) -> u64 {
+    0xC0DE_0000_0000_0000 | reg << 8 | case as u64
 }
 
 /// The payload of the frame the reference console wrote for [`PROBE`]:
@@ -78,6 +86,8 @@ fn console_cases() -> Vec<ConsoleCase> {
                 r11: w(5),
                 r12: w(6),
                 cr: w(7) as u32,
+                lr: w(9),
+                ctr: w(10),
             }
         })
         .collect()
@@ -153,6 +163,14 @@ fn assert_cases_match(numbers: std::ops::Range<usize>) {
                 c.number,
                 c.xer
             );
+            assert_eq!(
+                (
+                    returned.lr.unwrap_or(mark(32, case)),
+                    returned.ctr.unwrap_or(mark(33, case))
+                ),
+                (c.lr, c.ctr),
+                "case {case}: LR and CTR"
+            );
             checked += 1;
         }
     }
@@ -160,11 +178,11 @@ fn assert_cases_match(numbers: std::ops::Range<usize>) {
 }
 
 #[test]
-fn the_past_the_table_return_leaves_r0_r11_r12_and_cr_as_the_console_does() {
+fn the_past_the_table_return_leaves_r0_r11_r12_cr_lr_and_ctr_as_the_console_does() {
     assert_cases_match(0..3);
 }
 
 #[test]
-fn the_return_through_hrfid_leaves_r0_r11_and_cr_as_the_console_does() {
+fn the_return_through_hrfid_leaves_r0_r11_cr_lr_and_ctr_as_the_console_does() {
     assert_cases_match(3..5);
 }

@@ -558,6 +558,10 @@ mod hypercall_yield_tests;
 mod hypercall_return_tests;
 
 #[cfg(test)]
+#[path = "tests/hypercall_sc_save_restore_tests.rs"]
+mod hypercall_sc_save_restore_tests;
+
+#[cfg(test)]
 #[path = "tests/boundary_registers_tests.rs"]
 mod boundary_registers_tests;
 

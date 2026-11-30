@@ -164,8 +164,11 @@ impl PpuExecutionUnit {
             self.timing.note_syscall_resumed(preempted);
         }
         for &(reg, val) in ctx.register_writes() {
-            if (reg as usize) < 32 {
-                self.state.set_gpr(reg as usize, val);
+            match reg {
+                0..=31 => self.state.set_gpr(usize::from(reg), val),
+                cellgov_exec::LR_WRITE => self.state.set_lr(val),
+                cellgov_exec::CTR_WRITE => self.state.set_ctr(val),
+                _ => {}
             }
         }
         if let Some(fields) = ctx.compare_fields() {

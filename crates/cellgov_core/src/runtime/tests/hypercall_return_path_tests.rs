@@ -8,10 +8,10 @@ use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
     CompareFields, CompareResult, ExecutionContext, ExecutionStepResult, ExecutionUnit,
-    LocalDiagnostics, SaveRestore, UnitStatus, YieldReason,
+    LocalDiagnostics, SaveRestore, UnitStatus, YieldReason, CTR_WRITE, LR_WRITE,
 };
 use cellgov_mem::GuestMemory;
-use cellgov_ps3_abi::lv1::dispatch::{CALLER_TSRL, UNKNOWN_HYPERCALL_R3};
+use cellgov_ps3_abi::lv1::dispatch::{CALLER_TSRL, HRFID_LR, UNKNOWN_HYPERCALL_R3};
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
 use cellgov_time::{Budget, InstructionCost};
 
@@ -26,6 +26,9 @@ const SAVE_RESTORE: SaveRestore = SaveRestore {
     srr0: PC + 4,
     srr1: 0x8000_0000_0000_C032,
 };
+
+/// The code address of hypercall 74's entry in the live 4.93 table.
+const HANDLER_74: u64 = 0x2E_BD38;
 
 /// What the caller's step after the hypercall received: r3, every
 /// register write, and the CR fields.
@@ -145,11 +148,13 @@ fn fields(set: &[(usize, CompareResult)]) -> CompareFields {
     CompareFields(cr)
 }
 
-/// The writes of the return through `hrfid`: r4 to r10, then r0, r11 and
-/// r12.
+/// The writes of the return through `hrfid` from hypercall 74: r4 to
+/// r10, LR, CTR, then r0, r11 and r12.
 fn hrfid_writes(outputs: [u64; 7]) -> Vec<(u8, u64)> {
     let mut writes: Vec<(u8, u64)> = (4u8..).zip(outputs).collect();
     writes.extend([
+        (LR_WRITE, HRFID_LR),
+        (CTR_WRITE, HANDLER_74),
         (0, CALLER_TSRL),
         (11, SAVE_RESTORE.srr0),
         (12, SAVE_RESTORE.srr1),
@@ -201,8 +206,8 @@ fn a_caller_with_no_save_restore_pair_panics_in_debug() {
 fn a_caller_with_no_save_restore_pair_keeps_r11_and_r12_and_logs_a_break_in_release() {
     let (rt, (_, writes, _)) = run_runtime(74, false, None);
     let mut expected = hrfid_writes([LPAR_ID_GAME_OS, 0, 0, 0, 0, 0, 0]);
-    expected.truncate(8);
-    assert_eq!(writes, expected, "r4 to r10 and r0 only");
+    expected.truncate(10);
+    assert_eq!(writes, expected, "r4 to r10, LR, CTR and r0 only");
     assert_eq!(
         rt.lv2_host()
             .invariant_break_site_count("dispatch.hypervisor_save_restore_missing"),

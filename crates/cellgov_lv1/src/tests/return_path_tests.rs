@@ -1,8 +1,10 @@
-//! What each of lv1's two returns leaves in r0, r11, r12 and CR.
+//! What each of lv1's two returns leaves in r0, r11, r12, CR, LR and CTR.
 
 use cellgov_event::UnitId;
-use cellgov_ps3_abi::lv1::dispatch::{CALLER_TSRL, HRFID_CR7_FIRMWARE, HRFID_KEEPS_CR7_FIRMWARE};
-use cellgov_ps3_abi::lv1::table::HYPERCALL_TABLE_SITES;
+use cellgov_ps3_abi::lv1::dispatch::{
+    CALLER_TSRL, HRFID_CR7_FIRMWARE, HRFID_KEEPS_CR7_FIRMWARE, HRFID_LR,
+};
+use cellgov_ps3_abi::lv1::table::{entry_address, HYPERCALL_TABLE_SITES};
 use cellgov_time::GuestTicks;
 
 use super::{past_the_table, table, Compare, ReturnPair, ReturnRegisters};
@@ -55,6 +57,8 @@ fn the_past_the_table_return_gives_tsrl_the_number_shifted_left_3_and_the_table_
                     r12: 0x37_2D08
                 },
                 cr: cr0_only(cr0),
+                lr: None,
+                ctr: None,
             },
             "number {number:#x}"
         );
@@ -95,49 +99,59 @@ fn the_table_return_gives_tsrl_the_save_restore_pair_and_the_vectors_compares() 
     privileged[1] = Some(Compare::Less);
     privileged[7] = Some(Compare::Greater);
     assert_eq!(
-        table(false, Some("4.93")),
+        table(false, Some("4.93"), None),
         ReturnRegisters {
             r0: CALLER_TSRL,
             r11_r12: ReturnPair::SaveRestore,
             cr: privileged,
+            lr: Some(HRFID_LR),
+            ctr: None,
         }
     );
     let mut problem_state = privileged;
     problem_state[1] = Some(Compare::Equal);
-    assert_eq!(table(true, Some("4.93")).cr, problem_state);
+    assert_eq!(table(true, Some("4.93"), None).cr, problem_state);
 }
 
 #[test]
 fn the_table_return_puts_gt_in_cr7_except_where_the_vector_makes_no_call_after_the_handler() {
     assert_eq!(HRFID_CR7_FIRMWARE.len(), 4);
     for fw in HRFID_CR7_FIRMWARE {
-        assert_eq!(table(false, Some(fw)).cr[7], Some(Compare::Greater), "{fw}");
+        assert_eq!(
+            table(false, Some(fw), None).cr[7],
+            Some(Compare::Greater),
+            "{fw}"
+        );
     }
     assert_eq!(HRFID_KEEPS_CR7_FIRMWARE.len(), 2);
     for fw in HRFID_KEEPS_CR7_FIRMWARE {
-        let cr = table(false, Some(fw)).cr;
+        let cr = table(false, Some(fw), None).cr;
         assert_eq!(cr[7], None, "{fw}");
         assert_eq!(cr[1], Some(Compare::Less), "{fw}");
     }
-    assert_eq!(table(false, None).cr[7], Some(Compare::Greater));
-    assert_eq!(table(false, Some("2.70")).cr[7], Some(Compare::Greater));
+    assert_eq!(table(false, None, None).cr[7], Some(Compare::Greater));
+    assert_eq!(
+        table(false, Some("2.70"), None).cr[7],
+        Some(Compare::Greater)
+    );
 }
 
 #[test]
 fn a_handler_answer_and_a_refusal_in_the_table_return_through_hrfid() {
     // Hypercall 74 answers a privileged caller and refuses a problem-state one.
+    let handler_74 = entry_address("4.93", 74);
     assert_eq!(
         returned_at("4.93", &request(74, false)),
-        table(false, Some("4.93"))
+        table(false, Some("4.93"), handler_74)
     );
     assert_eq!(
         returned_at("4.93", &request(74, true)),
-        table(true, Some("4.93"))
+        table(true, Some("4.93"), handler_74)
     );
     // An invalid entry of the live table: the Invalid HV Call function answers.
     assert_eq!(
         returned_at("4.93", &request(14, false)),
-        table(false, Some("4.93"))
+        table(false, Some("4.93"), entry_address("4.93", 14))
     );
 }
 

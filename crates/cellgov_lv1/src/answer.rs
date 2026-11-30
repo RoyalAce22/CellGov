@@ -7,6 +7,7 @@ use cellgov_mem::DmaWindowChange;
 use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_SEND_MAX, MAX_OUTPUTS};
 use cellgov_ps3_abi::lv1::repository::RepositoryKey;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
+use cellgov_ps3_abi::lv1::table;
 
 use crate::group::state::StateChange;
 use crate::request::HypercallRequest;
@@ -170,8 +171,8 @@ impl HypercallAnswer {
         }
     }
 
-    /// What lv1's return leaves in r0, r11, r12 and CR for `request`,
-    /// from a hypervisor for the firmware version `firmware`.
+    /// What lv1's return leaves in r0, r11, r12, CR, LR and CTR for
+    /// `request`, from a hypervisor for the firmware version `firmware`.
     ///
     /// A return that enters the vector leaves the vector in r11 and the new
     /// MSR in r12; see [`ExternalRaise::Deliver`]. A return that sets
@@ -182,10 +183,14 @@ impl HypercallAnswer {
         firmware: Option<&str>,
     ) -> ReturnRegisters {
         let delivery = self.external.and_then(ExternalRaise::delivery);
+        let ctr =
+            || firmware.and_then(|fw| table::return_ctr(fw, request.number, request.problem_state));
         match (self.path, delivery) {
-            (ReturnPath::Table(_), None) => return_path::table(request.problem_state, firmware),
+            (ReturnPath::Table(_), None) => {
+                return_path::table(request.problem_state, firmware, ctr())
+            }
             (ReturnPath::Table(_), Some(delivery)) => {
-                return_path::delivering_table(request.problem_state, firmware, delivery)
+                return_path::delivering_table(request.problem_state, firmware, ctr(), delivery)
             }
             (ReturnPath::PastTheTable(registers), _) => registers,
         }

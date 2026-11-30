@@ -1,6 +1,16 @@
 //! What a handler that runs outside a unit leaves in the unit's
-//! registers when it returns: the CR fields that its compares set, and
-//! the save/restore pair of the unit's system call.
+//! registers when it returns: the CR fields that its compares set, the
+//! register numbers of its LR and CTR writes, and the save/restore pair
+//! of the unit's system call.
+
+/// The register number of a register write that gives LR; see
+/// [`crate::ExecutionContext::register_writes`]. Numbers 0 to 31 give
+/// the GPRs.
+pub const LR_WRITE: u8 = 32;
+
+/// The register number of a register write that gives CTR; see
+/// [`crate::ExecutionContext::register_writes`].
+pub const CTR_WRITE: u8 = 33;
 
 /// The result that a compare instruction puts in a CR field.
 ///

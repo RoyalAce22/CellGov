@@ -8,6 +8,7 @@
 //! - r3
 //! - the outputs from r4
 //! - r0, r11 and r12
+//! - LR and CTR
 //! - the CR fields of the hypervisor's return
 //! - the step past `sc`
 //!
@@ -72,15 +73,26 @@ impl PpuExecutionUnit {
     /// Yields the hypercall of the `sc` at `pc`: its number from r11 and
     /// its inputs from r3 to r10.
     ///
+    /// The thread takes the SRR0 and SRR1 of [`Self::save_restore_at_sc`],
+    /// as the `sc` interrupt sets them. lv1's returns do not change them.
+    ///
     /// The `sc` stays the thread's pc until the runtime's answer moves it
     /// past. The issue model charges nothing past the `sc`, because no
     /// hypercall number has a measured cost.
+    ///
+    /// [PPC-Book3 p:12 s:2.3.1] `sc` sets SRR0 to the address of the next instruction and SRR1 from the MSR.
     fn hypercall_yield(
         &mut self,
         entry: &BatchEntry,
         effects: &mut Vec<Effect>,
         pc: u64,
     ) -> ExecutionStepResult {
+        if let Some(pair) = self.save_restore_at_sc() {
+            self.state.update_supervisor(|s| {
+                s.srr0 = pair.srr0;
+                s.srr1 = pair.srr1;
+            });
+        }
         self.timing.drop_pending_syscall();
         self.close_block(effects);
         ExecutionStepResult {
@@ -97,8 +109,7 @@ impl PpuExecutionUnit {
     /// registers.
     ///
     /// The hypervisor's return through `hrfid` puts these values in r11
-    /// and r12. CellGov does not write them to the thread's own SRR0 and
-    /// SRR1.
+    /// and r12.
     pub(super) fn save_restore_at_sc(&self) -> Option<SaveRestore> {
         let msr = self.state.supervisor()?.msr;
         let record = PpuInterrupt::SystemCall { lev: 1 }.record(self.state.pc);

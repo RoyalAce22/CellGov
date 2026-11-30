@@ -3,7 +3,7 @@
 //! that the commit writes falls before that step.
 
 use cellgov_event::UnitId;
-use cellgov_exec::{CompareFields, CompareResult};
+use cellgov_exec::{CompareFields, CompareResult, LR_WRITE};
 use cellgov_trace::{HashCheckpointKind, TraceReader, TraceRecord};
 
 use super::{runtime, step};
@@ -41,7 +41,7 @@ fn the_checkpoint_after_an_answered_hypercall_separates_its_pending_inputs() {
         .iter()
         .map(|&(reg, _)| reg)
         .collect();
-    assert_eq!(regs, [4, 5, 6, 7, 8, 9, 10, 0, 11, 12]);
+    assert_eq!(regs, [4, 5, 6, 7, 8, 9, 10, LR_WRITE, 0, 11, 12]);
     let mut cr = [None; 8];
     cr[0] = Some(CompareResult::Equal);
     cr[1] = Some(CompareResult::Less);

@@ -1,8 +1,7 @@
 //! A thread with supervisor registers in problem state makes the ten
 //! `sc 1` calls of the `lv1_sc_return_registers` console capture through
-//! the runtime's 4.93 hypervisor. Each call leaves r0, r3, r11, r12, CR
-//! and XER as the reference console's lv1 leaves them. Each call past
-//! the end of the table also leaves LR and CTR as the console does.
+//! the runtime's 4.93 hypervisor. Each call leaves r0, r3, r11, r12, CR,
+//! XER, LR and CTR as the reference console's lv1 leaves them.
 
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::supervisor::SupervisorState;
@@ -137,7 +136,7 @@ fn cellgov_after(number: u64, xer: u64, case: usize) -> (Registers, [u64; 2]) {
 }
 
 #[test]
-fn each_hypercall_return_leaves_r0_r3_r11_r12_cr_and_xer_as_the_console_does() {
+fn each_hypercall_return_leaves_r0_r3_r11_r12_cr_xer_lr_and_ctr_as_the_console_does() {
     let cases = console_cases();
     for (i, case) in cases.iter().enumerate() {
         let mut expected = case.after;
@@ -160,12 +159,6 @@ fn each_hypercall_return_leaves_r0_r3_r11_r12_cr_and_xer_as_the_console_does() {
             "case {i}: number {:#x}, XER {:#x}",
             case.number, case.xer
         );
-        // The return through hrfid also changes LR and CTR, and CellGov
-        // does not write those values. A call past the end of the table
-        // returns through rfid, which leaves LR and CTR as the caller had
-        // them.
-        if case.number >= HYPERCALL_TABLE_ENTRIES {
-            assert_eq!(lr_ctr, case.lr_ctr, "case {i}: LR and CTR");
-        }
+        assert_eq!(lr_ctr, case.lr_ctr, "case {i}: LR and CTR");
     }
 }

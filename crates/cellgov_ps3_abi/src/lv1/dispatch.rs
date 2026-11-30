@@ -3,7 +3,7 @@
 //! - the r3 for a problem-state call that the table entry does not
 //!   allow;
 //! - the r0 of every return;
-//! - the CR7 of the return through `hrfid`, by firmware.
+//! - the CR7 and the LR of the return through `hrfid`, by firmware.
 //!
 //! These values have no public source. They come from the firmware's
 //! own `lv1.self`, decrypted offline and disassembled with
@@ -105,6 +105,48 @@ pub const HRFID_CR7_FIRMWARE: &[&str] = &["3.15", "3.41", "3.70", "4.93"];
 /// [OFW-1.94 lv1 a:0x09b0-0x0ac4] returns hold the other compares of the
 /// 4.93 return, and no such call.
 pub const HRFID_KEEPS_CR7_FIRMWARE: &[&str] = &["1.50", "1.94"];
+
+/// The LR that the return through `hrfid` leaves at a firmware of
+/// [`HRFID_CR7_FIRMWARE`]: the address after the return's last `bnel`.
+///
+/// The `bnel` at [OFW-4.93 lv1 a:0x1050] writes LR, and no later
+/// instruction of the return writes it. The 3.15 [OFW-3.15 lv1 a:0x1050],
+/// 3.41 [OFW-3.41 lv1 a:0x1050] and 3.70 [OFW-3.70 lv1 a:0x1050] returns
+/// hold the same `bnel`. The `lv1_sc_return_registers` capture shows this
+/// LR after each call that returns through `hrfid`.
+///
+/// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
+pub const HRFID_LR: u64 = 0x1054;
+
+/// The LR that the return through `hrfid` leaves at a firmware of
+/// [`HRFID_EARLY_LR_FIRMWARE`]: the address after the return's last
+/// `bnel`, at [OFW-1.50 lv1 a:0x0A98] and [OFW-1.94 lv1 a:0x0A98].
+///
+/// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
+pub const HRFID_EARLY_LR: u64 = 0x0A9C;
+
+/// The firmware versions whose return through `hrfid` makes its last
+/// `bnel` at 0x0A98, and so leaves [`HRFID_EARLY_LR`] in LR.
+///
+/// Each of these images holds the `bnel` at 0x0A98 and the `hrfid` at
+/// 0x0AC4, and no instruction between them writes LR:
+/// [OFW-1.02 lv1 a:0x0A98-0x0AC4] [OFW-1.10 lv1 a:0x0A98-0x0AC4]
+/// [OFW-1.11 lv1 a:0x0A98-0x0AC4] [OFW-1.30 lv1 a:0x0A98-0x0AC4]
+/// [OFW-1.31 lv1 a:0x0A98-0x0AC4] [OFW-1.32 lv1 a:0x0A98-0x0AC4]
+/// [OFW-1.50 lv1 a:0x0A98-0x0AC4] [OFW-1.51 lv1 a:0x0A98-0x0AC4]
+/// [OFW-1.54 lv1 a:0x0A98-0x0AC4] [OFW-1.60 lv1 a:0x0A98-0x0AC4]
+/// [OFW-1.70 lv1 a:0x0A98-0x0AC4] [OFW-1.80 lv1 a:0x0A98-0x0AC4]
+/// [OFW-1.81 lv1 a:0x0A98-0x0AC4] [OFW-1.82 lv1 a:0x0A98-0x0AC4]
+/// [OFW-1.90 lv1 a:0x0A98-0x0AC4] [OFW-1.92 lv1 a:0x0A98-0x0AC4]
+/// [OFW-1.93 lv1 a:0x0A98-0x0AC4] [OFW-1.94 lv1 a:0x0A98-0x0AC4]
+/// [OFW-2.00 lv1 a:0x0A98-0x0AC4] [OFW-2.01 lv1 a:0x0A98-0x0AC4]
+/// [OFW-2.10 lv1 a:0x0A98-0x0AC4] [OFW-2.17 lv1 a:0x0A98-0x0AC4].
+/// From 2.20 on, the `bnel` of [`HRFID_LR`] sits at 0x1050 instead
+/// [OFW-2.20 lv1 a:0x1050].
+pub const HRFID_EARLY_LR_FIRMWARE: &[&str] = &[
+    "1.02", "1.10", "1.11", "1.30", "1.31", "1.32", "1.50", "1.51", "1.54", "1.60", "1.70", "1.80",
+    "1.81", "1.82", "1.90", "1.92", "1.93", "1.94", "2.00", "2.01", "2.10", "2.17",
+];
 
 #[cfg(test)]
 #[path = "tests/dispatch_tests.rs"]

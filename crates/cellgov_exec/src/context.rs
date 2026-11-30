@@ -514,9 +514,11 @@ impl<'a> ExecutionContext<'a> {
         self.syscall_return
     }
 
-    /// Extra `(gpr_index, value)` writes accompanying a syscall
-    /// return, for HLE stubs that touch registers beyond the return
-    /// register.
+    /// Extra `(register, value)` writes accompanying a syscall return,
+    /// for handlers that write registers beyond the return register.
+    ///
+    /// Register numbers 0 to 31 give the GPRs. [`crate::LR_WRITE`] gives
+    /// LR, and [`crate::CTR_WRITE`] gives CTR.
     #[inline]
     pub const fn register_writes(&self) -> &[(u8, u64)] {
         self.register_writes

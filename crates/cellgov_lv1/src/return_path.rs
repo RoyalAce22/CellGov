@@ -1,5 +1,5 @@
-//! What lv1's two returns from its `sc` vector leave in r0, r11, r12 and
-//! CR, beside r3 to r10.
+//! What lv1's two returns from its `sc` vector leave in r0, r11, r12,
+//! CR, LR and CTR, beside r3 to r10.
 //!
 //! The vector returns one of two ways:
 //! - A number past the end of the table returns through `rfid`
@@ -7,6 +7,12 @@
 //! - Every number in the table returns through `hrfid`
 //!   [OFW-4.93 lv1 a:0x1038-0x107C], after its handler or the vector's
 //!   problem-state refusal.
+//!
+//! The `hrfid` return writes HSRR0 and HSRR1 [OFW-4.93 lv1 a:0x1070-0x1074].
+//! Only a return that delivers an external interrupt writes SRR0 and
+//! SRR1: the raise writes the pc and MSR that the vector saved from them
+//! at entry [OFW-4.93 lv1 a:0x18F0-0x18F8]. So the caller keeps the SRR0
+//! and SRR1 that its `sc` set.
 //!
 //! The `lv1_sc_return_registers` capture shows both returns from a
 //! problem-state caller. CellGov's hypervisor gives no decrementer
@@ -23,7 +29,9 @@
 
 use cellgov_ps3_abi::hw::ppu_interrupt::SRR1_INTERRUPT_INFO;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_INTERRUPT_CLEARED};
-use cellgov_ps3_abi::lv1::dispatch::{CALLER_TSRL, HRFID_KEEPS_CR7_FIRMWARE};
+use cellgov_ps3_abi::lv1::dispatch::{
+    CALLER_TSRL, HRFID_EARLY_LR, HRFID_EARLY_LR_FIRMWARE, HRFID_KEEPS_CR7_FIRMWARE, HRFID_LR,
+};
 use cellgov_ps3_abi::lv1::interrupt::THREADS_PER_LOGICAL_PPE;
 use cellgov_ps3_abi::lv1::interrupt_mask::{
     external_interrupt_msr, EXTERNAL_INTERRUPT_MSR_CLEARED, EXTERNAL_INTERRUPT_VECTOR,
@@ -139,7 +147,7 @@ pub enum ReturnPair {
     SaveRestore,
 }
 
-/// What one of lv1's returns leaves in r0, r11, r12 and CR.
+/// What one of lv1's returns leaves in r0, r11, r12, CR, LR and CTR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReturnRegisters {
     /// The value for r0.
@@ -149,6 +157,11 @@ pub struct ReturnRegisters {
     /// The compare result in each CR field, CR0 first, or `None` for a
     /// field that keeps the caller's value.
     pub cr: [Option<Compare>; 8],
+    /// The value for LR, or `None` where the caller keeps its LR.
+    pub lr: Option<u64>,
+    /// The value for CTR, or `None` where CellGov gives no value. See
+    /// `table` and `past_the_table`.
+    pub ctr: Option<u64>,
 }
 
 /// The registers that the past-the-table return gives for hypercall
@@ -160,6 +173,9 @@ pub struct ReturnRegisters {
 /// - r12: the table base [OFW-4.93 lv1 a:0x0C30].
 /// - CR0: the unsigned compare of `number` with the entry count
 ///   [OFW-4.93 lv1 a:0x0C34]. Every other CR field keeps its value.
+///
+/// The return writes no LR or CTR [OFW-4.93 lv1 a:0x0C44-0x0C58], so the
+/// caller keeps both.
 pub(crate) fn past_the_table(number: u64, table_base: u32) -> ReturnRegisters {
     let mut cr = [None; 8];
     cr[0] = Some(unsigned_compare(number, HYPERCALL_TABLE_ENTRIES));
@@ -170,6 +186,8 @@ pub(crate) fn past_the_table(number: u64, table_base: u32) -> ReturnRegisters {
             r12: u64::from(table_base),
         },
         cr,
+        lr: None,
+        ctr: None,
     }
 }
 
@@ -184,11 +202,22 @@ pub(crate) fn past_the_table(number: u64, table_base: u32) -> ReturnRegisters {
 /// - CR1: the signed compare of `MSR[PR]` with 1, where `problem_state`
 ///   gives `MSR[PR]` [OFW-4.93 lv1 a:0x0F9C].
 /// - CR7: `GT`, except at a firmware of [`HRFID_KEEPS_CR7_FIRMWARE`].
+/// - LR: [`HRFID_EARLY_LR`] at a firmware of [`HRFID_EARLY_LR_FIRMWARE`],
+///   else [`HRFID_LR`].
+/// - CTR: `ctr`, from
+///   [`return_ctr`](cellgov_ps3_abi::lv1::table::return_ctr). It is
+///   `None` where no capture gives the firmware's table.
 ///
 /// A handler can also change CR1, CR5 and CR6, and CellGov does not
 /// model those changes. At a firmware whose vector no reading gives, the
 /// return is the 4.93 return.
-pub(crate) fn table(problem_state: bool, firmware: Option<&str>) -> ReturnRegisters {
+pub(crate) fn table(
+    problem_state: bool,
+    firmware: Option<&str>,
+    ctr: Option<u64>,
+) -> ReturnRegisters {
+    let keeps_cr7 = firmware.is_some_and(|fw| HRFID_KEEPS_CR7_FIRMWARE.contains(&fw));
+    let early_lr = firmware.is_some_and(|fw| HRFID_EARLY_LR_FIRMWARE.contains(&fw));
     let mut cr = [None; 8];
     cr[0] = Some(Compare::Equal);
     cr[1] = Some(if problem_state {
@@ -196,13 +225,15 @@ pub(crate) fn table(problem_state: bool, firmware: Option<&str>) -> ReturnRegist
     } else {
         Compare::Less
     });
-    if !firmware.is_some_and(|fw| HRFID_KEEPS_CR7_FIRMWARE.contains(&fw)) {
+    if !keeps_cr7 {
         cr[7] = Some(Compare::Greater);
     }
     ReturnRegisters {
         r0: CALLER_TSRL,
         r11_r12: ReturnPair::SaveRestore,
         cr,
+        lr: Some(if early_lr { HRFID_EARLY_LR } else { HRFID_LR }),
+        ctr,
     }
 }
 
@@ -216,6 +247,7 @@ pub(crate) fn table(problem_state: bool, firmware: Option<&str>) -> ReturnRegist
 pub(crate) fn delivering_table(
     problem_state: bool,
     firmware: Option<&str>,
+    ctr: Option<u64>,
     delivery: ExternalDelivery,
 ) -> ReturnRegisters {
     ReturnRegisters {
@@ -223,7 +255,7 @@ pub(crate) fn delivering_table(
             r11: delivery.vector,
             r12: delivery.msr,
         },
-        ..table(problem_state, firmware)
+        ..table(problem_state, firmware, ctr)
     }
 }
 
@@ -242,3 +274,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/console_sc_return_registers_tests.rs"]
 mod console_tests;
+
+#[cfg(test)]
+#[path = "tests/return_path_branch_registers_tests.rs"]
+mod branch_register_tests;

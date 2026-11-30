@@ -13,7 +13,7 @@
 //! - the caller's next step gets these committed inputs, as with an LV2
 //!   call's return, and then steps past `sc`:
 //!   - the status in r3 and the values for r4 to r10;
-//!   - the r0, r11, r12 and CR fields that lv1's return leaves.
+//!   - the r0, r11, r12, LR, CTR and CR fields that lv1's return leaves.
 //!
 //! An answer that pauses the caller also parks it. The caller takes its
 //! committed inputs at its first step after a wake makes it runnable. A
@@ -36,7 +36,9 @@
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{CompareFields, CompareResult, ExecutionStepResult, UnitStatus};
+use cellgov_exec::{
+    CompareFields, CompareResult, ExecutionStepResult, UnitStatus, CTR_WRITE, LR_WRITE,
+};
 use cellgov_lv1::{
     cost, CallerTranslation, Compare, ExternalRaise, HypercallAnswer, HypercallDisposition,
     HypercallRefusal, HypercallRequest, MediatedEntry, MediatedTake, PageTableLoad, ReturnPair,
@@ -403,8 +405,8 @@ impl Runtime {
         }
     }
 
-    /// Gives the caller of `request` the r0, r11, r12 and CR fields that
-    /// lv1's return for `answer` leaves.
+    /// Gives the caller of `request` the r0, r11, r12, LR, CTR and CR
+    /// fields that lv1's return for `answer` leaves.
     ///
     /// The return through `hrfid` gives r11 and r12 the SRR0 and SRR1 of
     /// the caller's `sc`. A unit with no supervisor registers gives none:
@@ -417,6 +419,12 @@ impl Runtime {
     fn apply_return_registers(&mut self, request: &HypercallRequest, answer: &HypercallAnswer) {
         let unit = request.unit;
         let returned = answer.return_registers(request, self.hypervisor.firmware());
+        if let Some(lr) = returned.lr {
+            self.registry.push_register_write(unit, LR_WRITE, lr);
+        }
+        if let Some(ctr) = returned.ctr {
+            self.registry.push_register_write(unit, CTR_WRITE, ctr);
+        }
         self.registry.push_register_write(unit, 0, returned.r0);
         let pair = match returned.r11_r12 {
             ReturnPair::Values { r11, r12 } => Some((r11, r12)),
