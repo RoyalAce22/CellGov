@@ -12,6 +12,8 @@
 //!   gets the word.
 //! - The run models some operational registers and the PS3 setup
 //!   registers of each EHCI controller as register words ([`ehci`]).
+//! - The run models some operational registers of each OpenHCI companion
+//!   controller as register words ([`ohci`]).
 //!
 //! [`DEVICE_REGISTER_READS`]: cellgov_ps3_abi::hw::device_register::DEVICE_REGISTER_READS
 
@@ -46,6 +48,13 @@ mod ehci;
 
 #[path = "mmio_real.rs"]
 mod mmio_real;
+
+#[path = "ohci.rs"]
+mod ohci;
+
+#[cfg(test)]
+#[path = "tests/ohci_declare_tests.rs"]
+mod ohci_declare_tests;
 
 #[cfg(test)]
 #[path = "tests/ehci_tests.rs"]
@@ -140,7 +149,9 @@ fn words_of<'a>(
 /// - each register word that a source gives at `firmware`, as a sourced
 ///   word;
 /// - some operational registers and the PS3 setup registers of each EHCI
-///   controller at `firmware`, as register words.
+///   controller at `firmware`, as register words;
+/// - some operational registers of each OpenHCI controller at `firmware`,
+///   as register words.
 ///
 /// # Errors
 ///
@@ -172,6 +183,7 @@ fn declare_from(
     let regions: Vec<_> = regions_of(tables, firmware).collect::<Result<_, _>>()?;
     let words = words_of(tables, firmware)?;
     let controllers = ehci::controllers_of(tables, firmware)?;
+    let companions = ohci::controllers_of(tables, firmware)?;
     for (real, region) in regions {
         mem.declare_unmodelled(real, region.size)?;
     }
@@ -179,6 +191,7 @@ fn declare_from(
         mem.declare_sourced_word(real, read.value, read.reader)?;
     }
     ehci::declare_ehci(mem, firmware, &controllers)?;
+    ohci::declare_ohci(mem, firmware, &companions)?;
     Ok(())
 }
 

@@ -85,6 +85,7 @@ fn a_controller_at_a_firmware_with_no_rule_gets_the_no_rule_refusal_and_declares
         indexes: &indexes,
         reads: &[],
         controllers: &controllers,
+        ohci: &[],
     };
     assert!(!regions.is_empty());
     assert!(regions_of(tables, OTHER).all(|r| r.is_ok()));

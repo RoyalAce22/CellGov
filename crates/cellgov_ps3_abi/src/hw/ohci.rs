@@ -1,0 +1,263 @@
+//! The registers of the OpenHCI companion controllers of the system bus,
+//! and the accesses to them that the 4.93 kernel makes when it halts a
+//! controller.
+//!
+//! The MMIO region at slot 1 of devices 1 and 2 of bus 1 is the register
+//! space of an OpenHCI host controller:
+//! - lv1's repository gives each such region the region type
+//!   [`OHCI_REGION_TYPE`] ([`crate::lv1::repository::BUS_CAPTURE`]).
+//!   Linux `arch/powerpc/platforms/ps3/platform.h` names that type
+//!   `PS3_REG_TYPE_SB_OHCI`.
+//! - The kernel stores to the offsets of HcInterruptDisable,
+//!   HcCommandStatus and HcControl from the region base in the order of a
+//!   controller halt ([`OHCI_HALT_READERS`]).
+//!
+//! The operational registers start at the region base. The kernel accesses
+//! each register as a big-endian word. Linux `drivers/usb/host/ohci-ps3.c`,
+//! `ps3_ohci_hc_reset`, also sets the big-endian MMIO quirk for these
+//! controllers. So the bit numbers of the specification are the bit
+//! numbers of the loaded word.
+//!
+//! [OHCI p:108 s:7] The registers are read and written as Dwords, and software does not assume that a reserved field holds 0.
+
+/// The repository region type of an OpenHCI register space. Linux names it
+/// `PS3_REG_TYPE_SB_OHCI`.
+pub const OHCI_REGION_TYPE: u64 = 3;
+
+/// The offset of HcControl from the register base.
+///
+/// [OHCI p:108 s:7] Table 7-1 puts HcControl at 4, HcCommandStatus at 8, HcInterruptEnable at 10h and HcInterruptDisable at 14h.
+pub const HC_CONTROL: u64 = 0x4;
+
+/// The offset of HcCommandStatus from the register base.
+pub const HC_COMMAND_STATUS: u64 = 0x8;
+
+/// The offset of HcInterruptEnable from the register base.
+pub const HC_INTERRUPT_ENABLE: u64 = 0x10;
+
+/// The offset of HcInterruptDisable from the register base.
+pub const HC_INTERRUPT_DISABLE: u64 = 0x14;
+
+/// The ControlBulkServiceRatio field of HcControl, bits 1 to 0.
+///
+/// [OHCI p:109 s:7.1.2] Figure 7-2 puts CBSR in bits 1:0.
+/// [OHCI p:110 s:7.1.2] CBSR has the reset value 00b.
+pub const HC_CONTROL_CBSR: u32 = 0x3;
+
+/// The PeriodicListEnable bit of HcControl.
+///
+/// [OHCI p:109 s:7.1.2] Figure 7-2 puts PLE in bit 2.
+/// [OHCI p:110 s:7.1.2] PLE has the reset value 0. If HCD clears it, processing of the periodic list does not occur after the next SOF.
+pub const HC_CONTROL_PLE: u32 = 1 << 2;
+
+/// The IsochronousEnable bit of HcControl.
+///
+/// [OHCI p:109 s:7.1.2] Figure 7-2 puts IE in bit 3.
+/// [OHCI p:110 s:7.1.2] IE has the reset value 0. If clear, HC halts processing of the isochronous EDs.
+pub const HC_CONTROL_IE: u32 = 1 << 3;
+
+/// The ControlListEnable bit of HcControl.
+///
+/// [OHCI p:109 s:7.1.2] Figure 7-2 puts CLE in bit 4.
+/// [OHCI p:110 s:7.1.2] CLE has the reset value 0. If HCD clears it, processing of the Control list does not occur after the next SOF.
+pub const HC_CONTROL_CLE: u32 = 1 << 4;
+
+/// The BulkListEnable bit of HcControl.
+///
+/// [OHCI p:109 s:7.1.2] Figure 7-2 puts BLE in bit 5.
+/// [OHCI p:110 s:7.1.2] BLE has the reset value 0. If HCD clears it, processing of the Bulk list does not occur after the next SOF.
+pub const HC_CONTROL_BLE: u32 = 1 << 5;
+
+/// The HostControllerFunctionalState field of HcControl, bits 7 to 6.
+///
+/// [OHCI p:109 s:7.1.2] Figure 7-2 puts HCFS in bits 7:6.
+/// [OHCI p:111 s:7.1.2] HCFS encodes 00b USBRESET, 01b USBRESUME, 10b USBOPERATIONAL, 11b USBSUSPEND.
+pub const HC_CONTROL_HCFS: u32 = 0xC0;
+
+/// The HCFS value of the USBRESET state.
+pub const HCFS_USB_RESET: u32 = 0x00;
+
+/// The HCFS value of the USBSUSPEND state.
+///
+/// [OHCI p:111 s:7.1.2] HC enters USBSUSPEND after a software reset.
+pub const HCFS_USB_SUSPEND: u32 = 0xC0;
+
+/// The InterruptRouting bit of HcControl.
+///
+/// [OHCI p:109 s:7.1.2] Figure 7-2 puts IR in bit 8.
+/// [OHCI p:111 s:7.1.2] If IR is set, interrupts are routed to the System Management Interrupt. A software reset does not alter it.
+pub const HC_CONTROL_IR: u32 = 1 << 8;
+
+/// The RemoteWakeupConnected bit of HcControl.
+///
+/// [OHCI p:109 s:7.1.2] Figure 7-2 puts RWC in bit 9.
+/// [OHCI p:111 s:7.1.2] HC does not alter RWC on a software reset.
+pub const HC_CONTROL_RWC: u32 = 1 << 9;
+
+/// The RemoteWakeupEnable bit of HcControl.
+///
+/// [OHCI p:109 s:7.1.2] Figure 7-2 puts RWE in bit 10.
+/// [OHCI p:111 s:7.1.2] RWE has the reset value 0. Setting it has no impact on the generation of a hardware interrupt.
+pub const HC_CONTROL_RWE: u32 = 1 << 10;
+
+/// The bits of HcControl that the specification defines, bits 10 to 0.
+/// Bits 31 to 11 are reserved.
+///
+/// [OHCI p:109 s:7.1.2] Figure 7-2 gives the fields of bits 10:0 and marks bits 31:11 reserved.
+pub const HC_CONTROL_DEFINED: u32 = 0x7FF;
+
+/// The HostControllerReset bit of HcCommandStatus.
+///
+/// [OHCI p:112 s:7.1.3] Bit 0 is HCR. HCD sets it to start a software reset. HC moves to USBSUSPEND in any state and resets most operational registers. HC clears the bit when the reset completes, within 10 us.
+pub const HC_COMMAND_STATUS_HCR: u32 = 1 << 0;
+
+/// The bits of HcCommandStatus that the specification defines: HCR, CLF,
+/// BLF and OCR in bits 3 to 0, and SchedulingOverrunCount in bits 17 to
+/// 16. Each has the reset value 0.
+///
+/// [OHCI p:112 s:7.1.3] Figure 7-3 gives HCR, CLF, BLF and OCR in bits 3:0 and SOC in bits 17:16; the other bits are reserved.
+/// [OHCI p:113 s:7.1.3] BLF, OCR and SOC have the reset value 0.
+pub const HC_COMMAND_STATUS_DEFINED: u32 = 0x0003_000F;
+
+/// The interrupt source enable bits of HcInterruptEnable: SO, WDH, SF, RD,
+/// UE, FNO and RHSC in bits 6 to 0, and OC in bit 30.
+///
+/// [OHCI p:115 s:7.1.5] Figure 7-5 gives SO to RHSC in bits 6:0, OC in bit 30 and MIE in bit 31; bits 29:7 are reserved. Each has the reset value 0.
+pub const HC_INTERRUPT_SOURCES: u32 = 0x4000_007F;
+
+/// The MasterInterruptEnable bit of HcInterruptEnable.
+///
+/// [OHCI p:115 s:7.1.5] HC requests an interrupt only when a status bit, its enable bit and MIE are all set.
+/// [OHCI p:116 s:7.1.6] MIE has the reset value 0, but the text also says that the field is set after a hardware or software reset.
+pub const HC_INTERRUPT_MIE: u32 = 1 << 31;
+
+/// An OpenHCI controller of the system bus in one firmware.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OhciController {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The bus id of the controller's device.
+    pub bus: u64,
+    /// The device id of the controller's device.
+    pub device: u64,
+    /// The bus address of the controller's MMIO region, as
+    /// [`crate::lv1::device_bus::MMIO_REGIONS`] gives it. The registers
+    /// start at the region base.
+    pub region: u64,
+}
+
+/// The OpenHCI controllers whose registers the kernel's halt accesses.
+pub const OHCI_CONTROLLERS: &[OhciController] = &[
+    OhciController {
+        firmware: "4.93",
+        bus: 1,
+        device: 1,
+        region: 0x301_0000,
+    },
+    OhciController {
+        firmware: "4.93",
+        bus: 1,
+        device: 2,
+        region: 0x302_0000,
+    },
+];
+
+/// A load of an OpenHCI register by one kernel instruction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OhciRegisterRead {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The offset of the register from the register base.
+    pub register: u64,
+    /// The effective address of the instruction that makes the load.
+    pub reader: u64,
+    /// The bits of the loaded word that the code uses for more than a
+    /// store back to the register.
+    pub kept: u32,
+    /// The bits of the loaded word that the code stores back to the
+    /// register unchanged.
+    pub passes: u32,
+    /// The effective address of the store that writes the loaded word
+    /// back, or `None` when the code stores no bit of it back.
+    pub writer: Option<u64>,
+}
+
+/// The loads of HcControl that the kernel's controller halt makes, at each
+/// controller of [`OHCI_CONTROLLERS`].
+///
+/// The function at [OFW-4.93 lv2_kernel a:0x800000000024A7F4] holds the
+/// register base in r11 [OFW-4.93 lv2_kernel a:0x800000000024A814]. It does
+/// these steps in this order:
+/// 1. It stores all ones to HcInterruptDisable
+///    [OFW-4.93 lv2_kernel a:0x800000000024A818-0x800000000024A820].
+/// 2. It clears the four list enables, bits 5 to 2, of HcControl and
+///    writes every other bit back
+///    [OFW-4.93 lv2_kernel a:0x800000000024A824-0x800000000024A830].
+/// 3. It stores HostControllerReset to HcCommandStatus
+///    [OFW-4.93 lv2_kernel a:0x800000000024A800]
+///    [OFW-4.93 lv2_kernel a:0x800000000024A838].
+/// 4. It stores 0 to HcControl
+///    [OFW-4.93 lv2_kernel a:0x800000000024A834]
+///    [OFW-4.93 lv2_kernel a:0x800000000024A83C].
+/// 5. It loads HcControl and keeps no bit of it
+///    [OFW-4.93 lv2_kernel a:0x800000000024A840-0x800000000024A844].
+///
+/// The function does not poll HostControllerReset between steps 3 and 4.
+pub const OHCI_HALT_READERS: &[OhciRegisterRead] = &[
+    OhciRegisterRead {
+        firmware: "4.93",
+        register: HC_CONTROL,
+        // [OFW-4.93 lv2_kernel a:0x800000000024A824] lwz r0,4(r11); the
+        // rlwinm r0,r0,26,4,31 at +0x828 and rlwinm r0,r0,6,0,31 at +0x82C
+        // clear bits 5:2 and keep bits 1:0, and the stw at +0x830 stores r0.
+        // [PPC-Book1 p:73 s:3.3.12] rlwinm rotates the low word left by SH and ANDs it with a mask of ones from bit MB+32 to bit ME+32.
+        reader: 0x8000_0000_0024_A824,
+        kept: 0,
+        passes: !(HC_CONTROL_PLE | HC_CONTROL_IE | HC_CONTROL_CLE | HC_CONTROL_BLE),
+        // [OFW-4.93 lv2_kernel a:0x800000000024A830] stw r0,4(r11).
+        writer: Some(0x8000_0000_0024_A830),
+    },
+    OhciRegisterRead {
+        firmware: "4.93",
+        register: HC_CONTROL,
+        // [OFW-4.93 lv2_kernel a:0x800000000024A840] lwz r9,4(r11); the ld
+        // at +0x844 overwrites r9.
+        reader: 0x8000_0000_0024_A840,
+        kept: 0,
+        passes: 0,
+        writer: None,
+    },
+];
+
+/// A store instruction of the kernel that writes a whole OpenHCI register.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OhciRegisterStore {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The offset of the register from the register base.
+    pub register: u64,
+    /// The effective address of the store instruction.
+    pub store: u64,
+}
+
+/// The stores to HcControl that the kernel's controller halt makes, at
+/// each controller of [`OHCI_CONTROLLERS`] ([`OHCI_HALT_READERS`]).
+pub const OHCI_HALT_STORES: &[OhciRegisterStore] = &[
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_CONTROL,
+        // [OFW-4.93 lv2_kernel a:0x800000000024A830] stw r0,4(r11).
+        store: 0x8000_0000_0024_A830,
+    },
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_CONTROL,
+        // [OFW-4.93 lv2_kernel a:0x800000000024A83C] stw r0,4(r11) with
+        // r0 = 0 from the li at +0x834.
+        store: 0x8000_0000_0024_A83C,
+    },
+];
+
+#[cfg(test)]
+#[path = "tests/ohci_tests.rs"]
+mod tests;

@@ -1,0 +1,181 @@
+//! The rule of an OpenHCI controller's register file, called directly.
+
+use cellgov_mem::{GuestMemory, RegisterStore, RegisterWord};
+
+use super::*;
+
+const UNKNOWN: [RegisterWord; REGISTER_COUNT] = [RegisterWord::UNKNOWN; REGISTER_COUNT];
+
+fn own(value: u32) -> RegisterStore {
+    RegisterStore {
+        value,
+        own: u32::MAX,
+    }
+}
+
+/// Applies `store` to the word at `index` of a copy of `words`, or returns
+/// `None` when the rule refuses it.
+fn apply(
+    words: [RegisterWord; REGISTER_COUNT],
+    index: usize,
+    store: RegisterStore,
+) -> Option<[RegisterWord; REGISTER_COUNT]> {
+    let mem = GuestMemory::new(0x1000);
+    let mut words = words;
+    store_register(&mut words, index, store, mem.dma_view()).then_some(words)
+}
+
+/// The words after the kernel's interrupt disable store.
+fn disabled() -> [RegisterWord; REGISTER_COUNT] {
+    apply(UNKNOWN, DISABLE, own(u32::MAX)).unwrap()
+}
+
+#[test]
+fn an_all_ones_disable_makes_each_enable_a_known_zero_and_no_reserved_bit_known() {
+    let words = disabled();
+    let enables = RegisterWord {
+        value: 0,
+        known: 0xC000_007F,
+    };
+    assert_eq!((words[ENABLE], words[DISABLE]), (enables, enables));
+}
+
+#[test]
+fn a_disable_store_keeps_each_enable_it_writes_as_zero() {
+    let mut words = UNKNOWN;
+    words[ENABLE] = RegisterWord::known(0x8000_0042);
+    let after = apply(words, DISABLE, own(0x2)).unwrap();
+    let expected = RegisterWord {
+        value: 0x8000_0040,
+        known: u32::MAX,
+    };
+    assert_eq!((after[ENABLE], after[DISABLE]), (expected, expected));
+}
+
+#[test]
+fn a_disable_store_with_a_passed_back_bit_is_refused() {
+    let store = RegisterStore {
+        value: 0,
+        own: !0x40,
+    };
+    assert_eq!(apply(UNKNOWN, DISABLE, store), None);
+}
+
+#[test]
+fn the_software_reset_sets_the_reset_words_and_keeps_routing_and_wakeup_connected() {
+    let mut words = UNKNOWN;
+    // IR known 1, RWC unknown, every list bit known 1.
+    words[CONTROL] = RegisterWord {
+        value: 0x13F,
+        known: 0x13F,
+    };
+    let after = apply(words, COMMAND, own(HC_COMMAND_STATUS_HCR)).unwrap();
+    assert_eq!(
+        after[CONTROL],
+        RegisterWord {
+            value: 0x1C0,
+            known: 0x5FF,
+        }
+    );
+    assert_eq!(
+        after[COMMAND],
+        RegisterWord {
+            value: 0,
+            known: 0x3_000F,
+        }
+    );
+    let enables = RegisterWord {
+        value: 0,
+        known: 0x4000_007F,
+    };
+    assert_eq!((after[ENABLE], after[DISABLE]), (enables, enables));
+}
+
+#[test]
+fn a_command_store_other_than_the_reset_alone_is_refused() {
+    // (stored word, own bits)
+    let cases: &[(u32, u32)] = &[(0, u32::MAX), (0x3, u32::MAX), (0x2, u32::MAX), (0x1, !0x2)];
+    assert_eq!(cases.len(), 4);
+    for &(value, own_bits) in cases {
+        let store = RegisterStore {
+            value,
+            own: own_bits,
+        };
+        assert_eq!(
+            apply(UNKNOWN, COMMAND, store),
+            None,
+            "{value:x} {own_bits:x}"
+        );
+    }
+}
+
+#[test]
+fn the_list_clear_keeps_each_passed_back_bit_once_every_source_is_disabled() {
+    // The kernel's list clear sets the list enables itself and passes
+    // ControlBulkServiceRatio back.
+    let store = RegisterStore {
+        value: 0,
+        own: 0x3C,
+    };
+    assert_eq!(apply(UNKNOWN, CONTROL, store), None);
+    let after = apply(disabled(), CONTROL, store).unwrap();
+    assert_eq!(
+        after[CONTROL],
+        RegisterWord {
+            value: 0,
+            known: 0x3C,
+        }
+    );
+}
+
+#[test]
+fn the_usbreset_store_after_the_reset_keeps_routing_and_wakeup_connected_unknown() {
+    let reset = apply(disabled(), COMMAND, own(HC_COMMAND_STATUS_HCR)).unwrap();
+    // The commit gives the rule IR, RWC and the reserved bits as passed back.
+    let store = RegisterStore {
+        value: 0,
+        own: 0x4FF,
+    };
+    let after = apply(reset, CONTROL, store).unwrap();
+    assert_eq!(
+        after[CONTROL],
+        RegisterWord {
+            value: 0,
+            known: 0x4FF,
+        }
+    );
+}
+
+#[test]
+fn a_control_store_that_starts_or_enables_anything_is_refused() {
+    let reset = apply(disabled(), COMMAND, own(HC_COMMAND_STATUS_HCR)).unwrap();
+    // (stored word, why the rule refuses it)
+    let cases: &[(u32, &str)] = &[
+        (0x80, "USBOPERATIONAL"),
+        (0x40, "USBRESUME"),
+        (0xC0, "USBSUSPEND"),
+        (0x04, "PeriodicListEnable"),
+        (0x01, "ControlBulkServiceRatio"),
+        (0x100, "InterruptRouting"),
+        (0x400, "RemoteWakeupEnable"),
+        (0x800, "a reserved bit"),
+    ];
+    assert_eq!(cases.len(), 8);
+    for &(value, why) in cases {
+        assert_eq!(apply(reset, CONTROL, own(value)), None, "{why}");
+    }
+    assert!(apply(reset, CONTROL, own(0)).is_some());
+}
+
+#[test]
+fn a_usbreset_store_while_the_reset_bit_is_unknown_or_set_is_refused() {
+    let mut words = disabled();
+    assert_eq!(apply(words, CONTROL, own(0)), None);
+    words[COMMAND] = RegisterWord::known(HC_COMMAND_STATUS_HCR);
+    assert_eq!(apply(words, CONTROL, own(0)), None);
+}
+
+#[test]
+fn a_store_to_hcinterruptenable_is_refused() {
+    assert_eq!(apply(disabled(), ENABLE, own(0)), None);
+}

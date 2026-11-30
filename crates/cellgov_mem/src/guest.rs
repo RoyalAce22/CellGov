@@ -1388,6 +1388,10 @@ mod register_tests;
 mod register_writer_tests;
 
 #[cfg(test)]
+#[path = "tests/register_overwriter_tests.rs"]
+mod register_overwriter_tests;
+
+#[cfg(test)]
 #[path = "tests/register_commit_path_tests.rs"]
 mod register_commit_path_tests;
 

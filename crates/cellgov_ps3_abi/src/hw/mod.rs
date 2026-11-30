@@ -6,6 +6,7 @@ pub mod address_space;
 pub mod device_register;
 pub mod ehci;
 pub mod mfc_timing;
+pub mod ohci;
 pub mod ppc_isa;
 pub mod ppc_mnemonics;
 pub mod ppu;

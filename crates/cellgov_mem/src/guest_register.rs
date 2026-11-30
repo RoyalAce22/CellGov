@@ -63,6 +63,10 @@ pub struct RegisterStore {
     /// - no declared reader of the word stores the bit back unchanged
     ///   without keeping it. A reader that keeps the bit reads the word
     ///   only while the bit is known.
+    ///
+    /// The store of an overwriter can set an unknown 0 bit itself that is
+    /// not in `own`, because a reader's store passes that bit back
+    /// ([`GuestMemory::declare_register_overwriter`]).
     pub own: u32,
 }
 
@@ -198,6 +202,9 @@ pub(crate) struct RegisterWriter {
     real: u64,
     /// The effective address of the store instruction.
     store: u64,
+    /// The bits that the store sets itself and that the commit gives the
+    /// rule as passed back ([`GuestMemory::declare_register_overwriter`]).
+    overwrites: u32,
 }
 
 impl GuestMemory {
@@ -348,25 +355,65 @@ impl GuestMemory {
     /// - [`MemError::RegisterWriterRepeated`] when `store` is a writer of
     ///   the word already.
     pub fn declare_register_writer(&mut self, real: u64, store: u64) -> Result<(), MemError> {
+        self.declare_register_overwriter(real, store, 0)
+    }
+
+    /// Declare the store instruction at `store` a writer of the register
+    /// word at `real`, as [`Self::declare_register_writer`] does. The store
+    /// sets the bits of `overwrites` itself.
+    ///
+    /// The commit does not know which instruction made a store. So it gives
+    /// the rule each unknown 0 bit that a reader's store passes back as
+    /// passed back, and the rule keeps the state of that bit. For a bit of
+    /// `overwrites`, [`Self::register_store_accepted`] accepts that form of
+    /// the store. The caller must make sure that the rule accepts the store
+    /// only when a change of such a bit has no effect that the run models.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::declare_register_writer`].
+    pub fn declare_register_overwriter(
+        &mut self,
+        real: u64,
+        store: u64,
+        overwrites: u32,
+    ) -> Result<(), MemError> {
         self.register_at(real)
             .ok_or(MemError::NoRegisterWord { real })?;
-        let writer = RegisterWriter { real, store };
-        match self.register_writers.binary_search(&writer) {
+        match self.writer_index(real, store) {
             Ok(_) => Err(MemError::RegisterWriterRepeated { real, store }),
             Err(at) => {
+                let writer = RegisterWriter {
+                    real,
+                    store,
+                    overwrites,
+                };
                 self.register_writers.insert(at, writer);
                 Ok(())
             }
         }
     }
 
+    /// The index of the writer `store` of the word at `real` in the sorted
+    /// writers, or the index where it goes.
+    fn writer_index(&self, real: u64, store: u64) -> Result<usize, usize> {
+        self.register_writers
+            .binary_search_by_key(&(real, store), |w| (w.real, w.store))
+    }
+
     /// Whether the register word at `real` takes a store from the
     /// instruction at `store`: the word has no declared writer, or
     /// `store` is one.
     fn writer_allowed(&self, real: u64, store: u64) -> bool {
-        let writer = RegisterWriter { real, store };
-        self.register_writers.binary_search(&writer).is_ok()
+        self.writer_index(real, store).is_ok()
             || !self.register_writers.iter().any(|w| w.real == real)
+    }
+
+    /// The overwrite bits of the writer `store` of the word at `real`, or 0
+    /// when `store` is no declared writer of the word.
+    fn overwritten_by(&self, real: u64, store: u64) -> u32 {
+        self.writer_index(real, store)
+            .map_or(0, |at| self.register_writers[at].overwrites)
     }
 
     /// The bits of the register word at `real` that the store at `store`
@@ -430,22 +477,23 @@ impl GuestMemory {
     /// at `real` by the instruction at the effective address `store`.
     ///
     /// The answer is `true` when all of these hold:
-    /// - `store` passes back each unknown bit that is 0 in `value` and that
-    ///   the store of any reader passes back;
+    /// - `store` passes back or overwrites each unknown bit that is 0 in
+    ///   `value` and that the store of any reader passes back;
     /// - the word has no declared writer, or `store` is one
     ///   ([`Self::declare_register_writer`]);
     /// - the rule accepts the store.
     ///
     /// The commit gives the rule each such bit as passed back, whichever
     /// instruction made the store. The first condition makes the rule judge
-    /// the bits that `store` itself owns.
+    /// the bits that `store` itself owns, except the bits that its
+    /// declaration overwrites ([`Self::declare_register_overwriter`]).
     pub fn register_store_accepted(&self, real: u64, value: u32, store: u64) -> bool {
         self.register_at(real).is_some_and(|(file, index)| {
             let file = &self.register_files[file];
             let unknown_zeros = !file.words[index].known & !value;
             let taken = unknown_zeros & file.passed[index];
-            let passed = unknown_zeros & self.passed_by(real, store);
-            taken == passed
+            let passed = self.passed_by(real, store) | self.overwritten_by(real, store);
+            taken & !passed == 0
                 && self.writer_allowed(real, store)
                 && file
                     .after_store(file.words.clone(), index, value, self.dma_view())

@@ -10,6 +10,7 @@
 use cellgov_mem::MemError;
 use cellgov_ps3_abi::hw::device_register::{DeviceRegisterRead, DEVICE_REGISTER_READS};
 use cellgov_ps3_abi::hw::ehci::{EhciController, EHCI_CONTROLLERS};
+use cellgov_ps3_abi::hw::ohci::{OhciController, OHCI_CONTROLLERS};
 use cellgov_ps3_abi::lv1::device_bus::{
     real_address_in, MmioDeviceIndex, MmioRealAddress, MmioRegion, MMIO_BUS_DOUBLEWORD_INDEX,
     MMIO_DEVICE_INDEXES, MMIO_REGIONS,
@@ -26,6 +27,8 @@ pub(super) struct MmioTables<'a> {
     pub(super) reads: &'a [DeviceRegisterRead],
     /// The EHCI controllers.
     pub(super) controllers: &'a [EhciController],
+    /// The OpenHCI controllers.
+    pub(super) ohci: &'a [OhciController],
 }
 
 /// The tables of the crate `cellgov_ps3_abi`, which a kernel run uses.
@@ -34,6 +37,7 @@ pub(super) const SHIPPED: MmioTables<'static> = MmioTables {
     indexes: MMIO_DEVICE_INDEXES,
     reads: DEVICE_REGISTER_READS,
     controllers: EHCI_CONTROLLERS,
+    ohci: OHCI_CONTROLLERS,
 };
 
 impl MmioTables<'_> {
@@ -95,7 +99,7 @@ pub enum MmioRealRefusal {
 /// Why a kernel run did not declare the MMIO of the devices.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum DeviceMmioError {
-    /// A region, a register word or an EHCI controller has no real
+    /// A region, a register word or a USB host controller has no real
     /// address. The run declares none of the device MMIO.
     #[error(
         "bus address 0x{bus_address:016x} of device {device} of bus {bus} at firmware \
