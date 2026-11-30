@@ -205,6 +205,7 @@ fn a_batch_whose_later_write_has_a_sibling_no_file_settles_lands_no_write() {
             space: S1,
             addr: inside,
             register_file: WORD,
+            owners: 1,
         })
     );
     assert_eq!(rt.step().err(), Some(StepError::HostWriteUnsettled));
@@ -237,6 +238,7 @@ fn a_same_space_sibling_that_no_file_settles_with_the_source_write_lands_no_writ
             space: AddressSpaceId::BOOT,
             addr: view_b,
             register_file: WORD,
+            owners: 1,
         })
     );
 }

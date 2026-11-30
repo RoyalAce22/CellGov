@@ -70,6 +70,7 @@ fn held_at(addr: u64) -> Option<UnsettledHostWrite> {
         space: AddressSpaceId::BOOT,
         addr,
         register_file: WORD,
+        owners: 1,
     })
 }
 

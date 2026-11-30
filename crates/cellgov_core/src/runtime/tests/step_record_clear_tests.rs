@@ -153,6 +153,7 @@ fn refusing(refusal: StepError) -> Runtime {
                 space: crate::runtime::AddressSpaceId::BOOT,
                 addr: 0,
                 register_file: 0,
+                owners: 1,
             });
             rt
         }

@@ -68,12 +68,13 @@ fn owned_source(
         return None;
     }
     let source = c.request().main_storage_read(payloaded)?;
-    let (_, register_file) = memory.owned_in(source.start().raw(), source.length())?;
+    let (byte, register_file) = memory.owned_in(source.start().raw(), source.length())?;
     Some(UnsettledHostWrite {
         writer: HostWriter::DmaCompletion,
         space: AddressSpaceId::BOOT,
         addr: source.start().raw(),
         register_file,
+        owners: memory.owner_count(byte),
     })
 }
 
@@ -394,12 +395,14 @@ impl Runtime {
     fn stop_at_unread_source(&mut self, c: &DmaCompletion) {
         let source = c.source();
         match self.memory.owned_in(source.start().raw(), source.length()) {
-            Some((_, register_file)) => {
+            Some((byte, register_file)) => {
+                let owners = self.memory.owner_count(byte);
                 self.unsettled_host_write.get_or_insert(UnsettledHostWrite {
                     writer: HostWriter::DmaCompletion,
                     space: AddressSpaceId::BOOT,
                     addr: source.start().raw(),
                     register_file,
+                    owners,
                 });
             }
             None => self.lv2_host.log_invariant_break(
@@ -755,3 +758,7 @@ mod dma_probe_reach_tests;
 #[cfg(test)]
 #[path = "tests/dma_owned_reach_tests.rs"]
 mod dma_owned_reach_tests;
+
+#[cfg(test)]
+#[path = "tests/dma_owned_count_tests.rs"]
+mod dma_owned_count_tests;

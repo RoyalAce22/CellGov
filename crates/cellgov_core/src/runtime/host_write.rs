@@ -78,8 +78,16 @@ pub struct UnsettledHostWrite {
     pub space: AddressSpaceId,
     /// The address of the write's first byte, in [`Self::space`].
     pub addr: u64,
-    /// The real address of the first word of the register file.
+    /// The real address of the first word of the register file. When
+    /// several files own the refused byte, this is the lowest of them.
     pub register_file: u64,
+    /// The number of register files that refuse the write at one point:
+    /// - for a byte that a device owns, the files whose owned ranges hold
+    ///   the first owned byte ([`GuestMemory::owner_count`]). A file that
+    ///   owns only a later byte of the write is not counted.
+    /// - for a window change that a file's expiry refuses, 1. Another file
+    ///   whose expiry also refuses the change is not counted.
+    pub owners: u32,
 }
 
 impl std::fmt::Display for UnsettledHostWrite {
@@ -87,13 +95,33 @@ impl std::fmt::Display for UnsettledHostWrite {
         write!(
             f,
             "a {:?} host write at 0x{:x} in space {} is one that the register file at \
-             real 0x{:016x} cannot settle",
+             real 0x{:016x} cannot settle (refusing files: {})",
             self.writer,
             self.addr,
             self.space.raw(),
             self.register_file,
+            self.owners,
         )
     }
+}
+
+/// The number of register files that refuse `ranges` when `register_file`
+/// is the file that [`GuestMemory::unsettled_by`] names.
+///
+/// - When a device owns a byte of `ranges`, the number is the count of
+///   files that own the first owned byte.
+/// - Otherwise the expiry of `register_file` refuses a window change, and
+///   the number is 1.
+pub(in crate::runtime) fn refusing_files(
+    mem: &GuestMemory,
+    ranges: &[ByteRange],
+    register_file: u64,
+) -> u32 {
+    ranges
+        .iter()
+        .find_map(|r| mem.owned_in(r.start().raw(), r.length()))
+        .filter(|&(_, owner)| owner == register_file)
+        .map_or(1, |(byte, _)| mem.owner_count(byte))
 }
 
 /// One host write that a caller is about to land, as a settlement check
@@ -138,16 +166,20 @@ pub(in crate::runtime) fn unsettled_target(
             .collect();
         let mem = super::spaces::resolve_space_memory(memory, spaces, first.space);
         if let Some(joint) = mem.unsettled_by(&ranges, &[]) {
-            let (named, register_file) = targets
+            let (named, register_file, named_ranges) = targets
                 .iter()
                 .filter(|t| t.space == first.space)
-                .find_map(|t| mem.unsettled_by(&[t.range], &[]).map(|file| (t, file)))
-                .unwrap_or((first, joint));
+                .find_map(|t| {
+                    mem.unsettled_by(&[t.range], &[])
+                        .map(|file| (t, file, std::slice::from_ref(&t.range)))
+                })
+                .unwrap_or((first, joint, &ranges[..]));
             return Some(UnsettledHostWrite {
                 writer: named.writer,
                 space: named.space,
                 addr: named.range.start().raw(),
                 register_file,
+                owners: refusing_files(mem, named_ranges, register_file),
             });
         }
     }
@@ -266,6 +298,7 @@ impl Runtime {
             .map(|(_, real)| real)
             .or_else(|| mem.unsettled_by(&[range], &[]));
         if let Some(register_file) = unsettled {
+            let owners = refusing_files(mem, &[range], register_file);
             // The driver owns a placement and gets the refusal, so a
             // placement stops nothing.
             if writer != HostWriter::Placement {
@@ -274,10 +307,11 @@ impl Runtime {
                     space,
                     addr,
                     register_file,
+                    owners,
                 });
             }
             return Err(match owned {
-                Some((addr, real)) => MemError::OwnedByDevice { addr, real },
+                Some((addr, real)) => MemError::OwnedByDevice { addr, real, owners },
                 None => MemError::RegisterChangeUnsettled {
                     real: register_file,
                     addr,
@@ -429,3 +463,7 @@ mod write_invalidation_tests;
 #[cfg(test)]
 #[path = "tests/owned_host_write_tests.rs"]
 mod owned_tests;
+
+#[cfg(test)]
+#[path = "tests/owned_host_write_count_tests.rs"]
+mod owned_count_tests;

@@ -267,7 +267,8 @@ pub enum HypercallRefusal {
     /// know the byte's value. The storage of the byte exists.
     #[error(
         "hypercall {number} from {unit:?} at pc 0x{pc:016x}: {what} reaches the byte at real \
-         0x{addr:016x}, which the device of the register file at real 0x{owner:016x} owns"
+         0x{addr:016x}, which the device of the register file at real 0x{owner:016x} owns \
+         (owners: {owners})"
     )]
     DeviceOwnedByte {
         /// The hypercall number.
@@ -280,8 +281,12 @@ pub enum HypercallRefusal {
         what: &'static str,
         /// The real address of the first owned byte of the access.
         addr: u64,
-        /// The real address of the first word of the owner's register file.
+        /// The real address of the first word of the lowest register file
+        /// that owns the byte.
         owner: u64,
+        /// The number of register files that own the byte. The number is
+        /// more than 1 when the owned ranges of two files overlap.
+        owners: u32,
     },
     /// A repository read named a node that no source gives values for.
     #[error(

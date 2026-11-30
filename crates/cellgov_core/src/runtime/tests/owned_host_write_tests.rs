@@ -68,6 +68,7 @@ fn stop(writer: HostWriter, addr: u64) -> Option<UnsettledHostWrite> {
         space: AddressSpaceId::BOOT,
         addr,
         register_file: WORD,
+        owners: 1,
     })
 }
 
@@ -147,7 +148,8 @@ fn a_host_write_of_an_owned_byte_lands_nothing_and_names_the_stop() {
         write(&mut rt, OWNED + 6),
         Err(MemError::OwnedByDevice {
             addr: OWNED + 6,
-            real: WORD
+            real: WORD,
+            owners: 1
         })
     );
     assert!(rt.observations().host_writes.is_empty());
@@ -169,7 +171,8 @@ fn a_host_write_that_starts_before_the_owned_bytes_names_the_first_owned_byte() 
         write(&mut rt, OWNED - 2),
         Err(MemError::OwnedByDevice {
             addr: OWNED,
-            real: WORD
+            real: WORD,
+            owners: 1
         })
     );
     assert_eq!(

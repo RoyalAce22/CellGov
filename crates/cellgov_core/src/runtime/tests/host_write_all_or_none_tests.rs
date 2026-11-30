@@ -236,6 +236,7 @@ fn an_lv2_effect_subset_that_no_file_settles_lands_no_write_and_stops_the_run() 
             space: AddressSpaceId::BOOT,
             addr: INSIDE,
             register_file: WORD,
+            owners: 1,
         })
     );
     assert_eq!(rt.step().err(), Some(StepError::HostWriteUnsettled));
@@ -273,6 +274,7 @@ fn a_dma_completion_that_no_file_settles_stays_queued_wakes_nobody_and_stops_the
             space: AddressSpaceId::BOOT,
             addr: INSIDE,
             register_file: WORD,
+            owners: 1,
         })
     );
 }
@@ -319,6 +321,7 @@ fn a_fanout_that_one_sibling_cannot_settle_lands_in_no_sibling_and_stops_the_run
             space: S1,
             addr: VIEW1,
             register_file: WORD,
+            owners: 1,
         })
     );
 }

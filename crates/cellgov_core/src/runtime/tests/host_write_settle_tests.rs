@@ -135,6 +135,7 @@ fn stop(writer: HostWriter, addr: u64) -> Option<UnsettledHostWrite> {
         space: AddressSpaceId::BOOT,
         addr,
         register_file: WORD,
+        owners: 1,
     })
 }
 

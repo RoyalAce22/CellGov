@@ -739,13 +739,17 @@ pub enum MemError {
     /// write, so its value is not known.
     #[error(
         "the byte at real 0x{addr:016x} is owned by the device of the register \
-         file at real 0x{real:016x}"
+         file at real 0x{real:016x} (owners: {owners})"
     )]
     OwnedByDevice {
         /// The real address of the first owned byte of the access.
         addr: u64,
-        /// The real address of the first word of the file.
+        /// The real address of the first word of the lowest file that owns
+        /// the byte.
         real: u64,
+        /// The number of register files that own the byte. The number is
+        /// more than 1 when the owned ranges of two files overlap.
+        owners: u32,
     },
     /// A change of the DMA windows of a device that a register file cannot
     /// settle ([`crate::RegisterExpiry`]).
@@ -1049,8 +1053,8 @@ impl GuestMemory {
                 region: region.label(),
             });
         }
-        if let Some((addr, real)) = self.owned_in(start, length) {
-            return Err(MemError::OwnedByDevice { addr, real });
+        if let Some(owned) = self.owned_error(start, length) {
+            return Err(owned);
         }
         let end = start + length;
         let mut pieces = regions.iter().map(|r| {
@@ -1111,8 +1115,8 @@ impl GuestMemory {
     ///   ([`Self::unsettled_by`]).
     pub fn apply_commit(&mut self, range: ByteRange, bytes: &[u8]) -> Result<(), MemError> {
         let span = self.write_span(range, bytes.len())?;
-        if let Some((addr, real)) = self.owned_in(range.start().raw(), range.length()) {
-            return Err(MemError::OwnedByDevice { addr, real });
+        if let Some(owned) = self.owned_error(range.start().raw(), range.length()) {
+            return Err(owned);
         }
         let settled = match self.settle_change(&[range], &[]) {
             ChangeSettlement::Settled(settled) => settled,
@@ -1541,3 +1545,7 @@ mod owned_release_tests;
 #[cfg(test)]
 #[path = "tests/owned_overlap_tests.rs"]
 mod owned_overlap_tests;
+
+#[cfg(test)]
+#[path = "tests/owned_overlap_count_tests.rs"]
+mod owned_overlap_count_tests;

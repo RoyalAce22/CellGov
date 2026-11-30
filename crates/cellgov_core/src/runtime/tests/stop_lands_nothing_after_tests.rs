@@ -230,6 +230,7 @@ fn a_commit_whose_due_event_latches_an_unsettled_write_dispatches_no_system_call
             space: AddressSpaceId::BOOT,
             addr: INSIDE,
             register_file: WORD,
+            owners: 1,
         })
     );
     assert_eq!(syscall_entries(&rt), 0);

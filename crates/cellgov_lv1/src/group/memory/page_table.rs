@@ -230,8 +230,9 @@ enum TableUnread {
     /// No storage holds a byte of the read.
     NoStorage,
     /// A device owns the byte at the real address `addr`. `owner` is the
-    /// real address of the first word of the device's register file.
-    Owned { addr: u64, owner: u64 },
+    /// real address of the first word of the lowest register file that owns
+    /// the byte, and `owners` is the number of files that own it.
+    Owned { addr: u64, owner: u64, owners: u32 },
 }
 
 impl TableUnread {
@@ -246,16 +247,19 @@ impl TableUnread {
     ) -> HypercallDisposition {
         match self {
             Self::NoStorage => refuse(request, no_storage),
-            Self::Owned { addr, owner } => {
-                HypercallDisposition::Refused(HypercallRefusal::DeviceOwnedByte {
-                    number: request.number,
-                    unit: request.unit,
-                    pc: request.pc,
-                    what,
-                    addr,
-                    owner,
-                })
-            }
+            Self::Owned {
+                addr,
+                owner,
+                owners,
+            } => HypercallDisposition::Refused(HypercallRefusal::DeviceOwnedByte {
+                number: request.number,
+                unit: request.unit,
+                pc: request.pc,
+                what,
+                addr,
+                owner,
+                owners,
+            }),
         }
     }
 }
@@ -274,7 +278,11 @@ fn read_table(
         .and_then(|table| ByteRange::new(GuestAddr::new(entry_address(table, first)), len))
         .ok_or(TableUnread::NoStorage)?;
     storage.read_checked(range).map_err(|error| match error {
-        MemError::OwnedByDevice { addr, real } => TableUnread::Owned { addr, owner: real },
+        MemError::OwnedByDevice { addr, real, owners } => TableUnread::Owned {
+            addr,
+            owner: real,
+            owners,
+        },
         _ => TableUnread::NoStorage,
     })
 }

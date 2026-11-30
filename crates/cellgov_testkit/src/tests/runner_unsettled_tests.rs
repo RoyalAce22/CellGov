@@ -92,6 +92,7 @@ fn a_dma_landing_that_no_register_file_settles_ends_the_run_as_host_write_unsett
             space: AddressSpaceId::BOOT,
             addr: INSIDE,
             register_file: WORD,
+            owners: 1,
         })
     );
     let inside = INSIDE as usize;

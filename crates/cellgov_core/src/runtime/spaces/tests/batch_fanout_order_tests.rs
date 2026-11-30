@@ -183,6 +183,7 @@ fn a_same_space_sibling_no_file_settles_with_a_conditional_store_lands_no_write(
             space: AddressSpaceId::BOOT,
             addr: sibling,
             register_file: WORD,
+            owners: 1,
         })
     );
 }

@@ -557,6 +557,29 @@ impl GuestMemory {
         owners
     }
 
+    /// The number of register files that own the byte at `byte`, which is
+    /// the length of [`Self::owners_of`] without the list.
+    pub fn owner_count(&self, byte: u64) -> u32 {
+        let count = self
+            .owned_ranges
+            .iter()
+            .filter(|&&(start, stop, _)| start <= byte && byte < stop)
+            .count();
+        u32::try_from(count).unwrap_or(u32::MAX)
+    }
+
+    /// [`MemError::OwnedByDevice`] for the first byte of
+    /// `[addr, addr + length)` that a device owns, or `None` when no
+    /// device owns a byte of the range.
+    pub(crate) fn owned_error(&self, addr: u64, length: u64) -> Option<MemError> {
+        let (addr, real) = self.owned_in(addr, length)?;
+        Some(MemError::OwnedByDevice {
+            addr,
+            real,
+            owners: self.owner_count(addr),
+        })
+    }
+
     /// Declare the instruction at the effective address `reader` a reader
     /// of the register word at `real`.
     ///
@@ -832,8 +855,8 @@ impl GuestMemory {
             }
             self.validate_write(w.range, w.bytes.len())?;
             let (start, length) = (addr, w.range.length());
-            if let Some((addr, real)) = self.owned_in(start, length) {
-                return Err(MemError::OwnedByDevice { addr, real });
+            if let Some(owned) = self.owned_error(start, length) {
+                return Err(owned);
             }
             if !self
                 .dma_windows

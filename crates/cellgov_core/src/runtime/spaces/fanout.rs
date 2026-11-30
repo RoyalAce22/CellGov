@@ -141,6 +141,7 @@ impl Runtime {
             space: named.space,
             addr: named.range.start().raw(),
             register_file,
+            owners: crate::runtime::host_write::refusing_files(mem, &joint, register_file),
         };
         self.unsettled_host_write.get_or_insert(stop);
         true

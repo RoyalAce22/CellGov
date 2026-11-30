@@ -121,6 +121,7 @@ fn owned(number: u64, what: &'static str, addr: u64) -> HypercallDisposition {
         what,
         addr,
         owner: FILE,
+        owners: 1,
     })
 }
 
@@ -229,6 +230,75 @@ fn a_write_whose_searched_groups_are_bordered_by_an_owned_byte_writes_the_entry(
     for border in borders {
         let addr = entry_address(PAGE_TABLE_STORAGE_BASE, border);
         assert_writes_the_entry(&write(D0, &storage(addr)));
+    }
+}
+
+/// Refusals at a byte that two register files own.
+mod two_owners {
+    use super::*;
+
+    /// The second device's register word, above [`FILE`] in the same span.
+    const SECOND_FILE: u64 = FILE + 0x100;
+
+    /// [`storage`] with a second device that owns the same 8 bytes.
+    fn shared_storage(owned: u64) -> GuestMemory {
+        let mut mem = storage(owned);
+        let word = RegisterWord::known(u32::try_from(owned).expect("owned fits a word"));
+        mem.declare_registers(&[(SECOND_FILE, word)], refuse_stores)
+            .expect("registers");
+        mem.declare_register_owner(SECOND_FILE, at_word)
+            .expect("owner");
+        mem
+    }
+
+    fn shared(number: u64, what: &'static str, addr: u64) -> HypercallDisposition {
+        HypercallDisposition::Refused(HypercallRefusal::DeviceOwnedByte {
+            number,
+            unit: UnitId::new(1),
+            pc: 0x8000_0000_0005_d2a0,
+            what,
+            addr,
+            owner: FILE,
+            owners: 2,
+        })
+    }
+
+    #[test]
+    fn a_read_at_a_byte_two_files_own_names_the_lower_file_and_counts_both() {
+        let addr = entry_address(PAGE_TABLE_STORAGE_BASE, 6) + 8;
+        assert_eq!(
+            read(4, &shared_storage(addr)),
+            shared(READ_HTAB_ENTRIES, "a page table read", addr)
+        );
+    }
+
+    #[test]
+    fn the_refusal_at_a_byte_two_files_own_prints_the_owner_count_after_the_lower_file() {
+        let addr = entry_address(PAGE_TABLE_STORAGE_BASE, 6) + 8;
+        let HypercallDisposition::Refused(refusal) = read(4, &shared_storage(addr)) else {
+            panic!("the read refuses");
+        };
+        assert_eq!(
+            refusal.to_string(),
+            format!(
+                "hypercall 95 from UnitId(1) at pc 0x800000000005d2a0: a page table read reaches \
+                 the byte at real 0x{addr:016x}, which the device of the register file at real \
+                 0x{FILE:016x} owns (owners: 2)"
+            )
+        );
+    }
+
+    #[test]
+    fn a_write_at_a_byte_two_files_own_names_the_lower_file_and_counts_both() {
+        let addr = entry_address(PAGE_TABLE_STORAGE_BASE, 12);
+        assert_eq!(
+            write(D0, &shared_storage(addr)),
+            shared(
+                WRITE_HTAB_ENTRY,
+                "a page table write's duplicate search",
+                addr
+            )
+        );
     }
 }
 

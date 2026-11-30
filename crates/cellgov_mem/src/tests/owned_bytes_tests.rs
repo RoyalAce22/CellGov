@@ -94,7 +94,8 @@ fn a_read_that_touches_an_owned_byte_is_refused_by_name() {
         mem.read_checked(range(OWNED_AT - 2, 4)).unwrap_err(),
         MemError::OwnedByDevice {
             addr: OWNED_AT,
-            real: FILE
+            real: FILE,
+            owners: 1
         }
     );
     assert!(mem.read(range(OWNED_AT + OWNED_LEN - 1, 2)).is_none());
@@ -110,7 +111,8 @@ fn a_direct_write_that_touches_an_owned_byte_lands_nothing() {
         mem.apply_commit(range(OWNED_AT + 6, 4), &[1; 4]),
         Err(MemError::OwnedByDevice {
             addr: OWNED_AT + 6,
-            real: FILE
+            real: FILE,
+            owners: 1
         })
     );
     assert_eq!(mem.content_hash(), before);
@@ -136,7 +138,8 @@ fn a_staged_write_that_touches_an_owned_byte_is_refused_by_name() {
         drain(&mut mem, write),
         Err(MemError::OwnedByDevice {
             addr: OWNED_AT + 2,
-            real: FILE
+            real: FILE,
+            owners: 1
         })
     );
 }

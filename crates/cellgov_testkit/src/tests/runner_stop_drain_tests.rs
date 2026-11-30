@@ -201,6 +201,7 @@ fn an_unsettled_host_write_stop_leaves_a_queued_put_unlanded_in_the_final_memory
             space: AddressSpaceId::BOOT,
             addr: INSIDE,
             register_file: WORD,
+            owners: 1,
         })
     );
     assert_eq!(
