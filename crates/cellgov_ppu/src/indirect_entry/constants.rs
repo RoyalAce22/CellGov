@@ -12,9 +12,11 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{
 use super::cells::{
     cell_writes, computed_cells, read_cells, vector_write, CellMarks, CellWrite, Cells,
 };
+use super::ctr_flow::{r1_move, Load, Part, StackAccess, SLOT_REACH};
 use super::lost::{join_origins, LostGprs, Origins};
 use super::msr_bits::{MsrBits, MsrValues};
 use super::real_mode::{fetch_address, MsrWord, Switch};
+use super::slot_set::Slot;
 use super::srr_restore::SrrRestore;
 use super::toc::{FunctionToc, WordToc};
 use crate::caller_census::{surely_written_gprs, written_gprs};
@@ -113,8 +115,9 @@ impl Value {
 /// point. An arithmetic, logical or rotate word, or the address update of
 /// a load or a store, can compute a GPR from such a copy. That GPR is
 /// lost, unless the word copies the value unchanged. A GPR that such a
-/// word computes from a lost GPR of this kind is also lost. The usual save
-/// and restore of LR stays a plain copy of the return point.
+/// word computes from a lost GPR of this kind is also lost. A copy keeps
+/// its mark through a stack slot at a constant offset from r1. The
+/// usual save and restore of LR stays a plain copy of the return point.
 #[derive(Debug, Default)]
 pub(super) struct Constants {
     pub(super) gprs: [Option<Value>; 32],
@@ -172,6 +175,13 @@ pub(super) struct Marks {
     /// - an `sc`;
     /// - a word that can write a GPR and that the scan does not follow.
     pub(super) unheld: u32,
+    /// The stack slots at a constant offset from r1 that can hold a byte of
+    /// an unstepped copy of an LR that the scan does not know.
+    ///
+    /// A store of a GPR of [`Self::lr_copies`] puts its slot here. A load
+    /// of a doubleword slot of this set gives a copy. A load of any other
+    /// byte of a slot of this set gives a stepped copy.
+    pub(super) lr_copy_slots: BTreeSet<Slot>,
     /// Whether LR can also hold, on a path, a value for which the scan
     /// keeps no constant and no lost mark.
     pub(super) lr_unheld: bool,
@@ -213,6 +223,7 @@ impl Marks {
             lr_copies,
             lr_stepped,
             unheld,
+            lr_copy_slots,
             lr_unheld,
             srr0_lost,
             srr1_lost,
@@ -230,6 +241,9 @@ impl Marks {
         );
         let mut changed = flags != (*lr_unknown, *lr_copies, *lr_stepped, *unheld, *lr_unheld);
         (*lr_unknown, *lr_copies, *lr_stepped, *unheld, *lr_unheld) = flags;
+        let slots = lr_copy_slots.len();
+        lr_copy_slots.extend(brought.lr_copy_slots.iter().copied());
+        changed |= lr_copy_slots.len() != slots;
         changed |= lost_gprs.join(&brought.lost_gprs);
         changed |= join_origins(lr_lost, brought.lr_lost.as_ref());
         let srrs = [srr0_lost, srr1_lost, hsrr0_lost, hsrr1_lost];
@@ -258,6 +272,7 @@ impl Constants {
             return None;
         };
         let lr_copy = self.lr_copy_write(&decoded);
+        self.step_lr_copy_slots(&decoded);
         let gprs = &self.gprs;
         let constant = |gpr: u8| match gprs.get(usize::from(gpr)) {
             Some(Some(Value::One(one))) => Some(*one),
@@ -895,52 +910,164 @@ impl Constants {
     /// - [`Self::lr`] holds no constant;
     /// - LR can also hold a value that the scan does not know.
     ///
+    /// A load at a constant offset from r1 also writes a GPR from the slots
+    /// of [`Marks::lr_copy_slots`], as [`Self::loaded_lr_copies`] gives.
+    ///
     /// [PPC-Book1 p:82 s:3.3.13] `mflr`, a form of `mfspr`, copies LR into RT.
-    fn lr_copy_write(&self, decoded: &PpuInstruction) -> Option<(u8, LrCopyWrite)> {
+    fn lr_copy_write(&self, decoded: &PpuInstruction) -> LrCopyWrites {
         if let PpuInstruction::Mflr { rt } = *decoded {
-            return (self.lr.is_empty() || self.marks.lr_unknown)
-                .then_some((rt, LrCopyWrite::Copy));
+            let copied = self.lr.is_empty() || self.marks.lr_unknown;
+            return LrCopyWrites {
+                copies: if copied { gpr_bit(rt) } else { 0 },
+                stepped: 0,
+            };
         }
+        let mut writes = self.loaded_lr_copies(decoded);
         let tracked = self.marks.lr_copies | self.marks.lr_stepped;
         if tracked == 0 {
-            return None;
+            return writes;
         }
-        let (rt, sources) = computed_from(decoded)?;
+        let Some((rt, sources)) = computed_from(decoded) else {
+            return writes;
+        };
         if sources & tracked == 0 {
-            return None;
+            return writes;
         }
         let unchanged = sources & self.marks.lr_stepped == 0
             && (matches!(decoded, PpuInstruction::Mr { .. })
                 || GprStep::of(*decoded).is_some_and(|step| step.step.keeps_value()));
-        Some((
-            rt,
-            if unchanged {
-                LrCopyWrite::Copy
-            } else {
-                LrCopyWrite::Stepped
-            },
-        ))
+        if unchanged {
+            writes.copies |= gpr_bit(rt);
+        } else {
+            writes.stepped |= gpr_bit(rt);
+        }
+        writes
+    }
+
+    /// The GPRs that the load `decoded` fills from the slots of
+    /// [`Marks::lr_copy_slots`].
+    ///
+    /// A GPR gets a copy when it loads all eight bytes of one such slot,
+    /// and no other slot of the set holds one of those bytes. A GPR that
+    /// loads any other byte of such a slot gets a stepped copy, because a
+    /// part of the return point is not the return point.
+    ///
+    /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
+    fn loaded_lr_copies(&self, decoded: &PpuInstruction) -> LrCopyWrites {
+        let mut writes = LrCopyWrites::default();
+        if self.marks.lr_copy_slots.is_empty() {
+            return writes;
+        }
+        let Some(access) = StackAccess::of(decoded).filter(|access| access.load != Load::None)
+        else {
+            return writes;
+        };
+        for part in &access.parts {
+            let Some(gpr) = part.gpr else {
+                continue;
+            };
+            let (offset, width) = part.slot;
+            let end = offset + i64::from(width);
+            let mut held = self
+                .marks
+                .lr_copy_slots
+                .iter()
+                .filter(|&&(held, held_width)| held < end && offset < held + i64::from(held_width));
+            match (held.next(), held.next()) {
+                (None, _) => {}
+                (Some(&slot), None) if slot == part.slot && width == 8 && part.shift == 0 => {
+                    writes.copies |= gpr_bit(gpr);
+                }
+                _ => writes.stepped |= gpr_bit(gpr),
+            }
+        }
+        writes
+    }
+
+    /// Updates [`Marks::lr_copy_slots`] for a store at a constant offset
+    /// from r1 or a write of r1 that `decoded` makes.
+    ///
+    /// The update reads the copies in the GPRs before the step. A write of
+    /// r1 by a constant moves each slot, and drops each slot that the move
+    /// takes out of [`SLOT_REACH`]. Each other write of r1 clears the set.
+    ///
+    /// [PPC-Book1 p:40 s:3.3.3] A store with update places EA into RA.
+    fn step_lr_copy_slots(&mut self, decoded: &PpuInstruction) {
+        if self.marks.lr_copy_slots.is_empty() && self.marks.lr_copies == 0 {
+            return;
+        }
+        let access = StackAccess::of(decoded);
+        if let Some(access) = &access {
+            if access.load == Load::None {
+                for part in &access.parts {
+                    self.store_lr_copy_slot(part);
+                }
+            }
+        }
+        if written_gprs(decoded) & gpr_bit(1) == 0 {
+            return;
+        }
+        let Some(by) = r1_move(decoded, access.as_ref()) else {
+            self.marks.lr_copy_slots.clear();
+            return;
+        };
+        self.marks.lr_copy_slots = self
+            .marks
+            .lr_copy_slots
+            .iter()
+            .filter_map(|&(offset, width)| {
+                let offset = offset.checked_sub(by)?;
+                SLOT_REACH.contains(&offset).then_some((offset, width))
+            })
+            .collect();
+    }
+
+    /// Updates [`Marks::lr_copy_slots`] for the store of one register into
+    /// the slot of `part`.
+    ///
+    /// The store removes each slot that it writes a byte of. A slot that it
+    /// writes in part leaves the bytes that it does not write as slots of
+    /// their own. A store of a GPR of [`Marks::lr_copies`] adds its own
+    /// slot.
+    ///
+    /// [PPC-Book1 p:42 s:3.3.3] `stw` stores RS 32:63 into the word at EA.
+    /// [PPC-Book1 p:43 s:3.3.3] `std` stores RS into the doubleword at EA.
+    fn store_lr_copy_slot(&mut self, part: &Part) {
+        let (offset, width) = part.slot;
+        let end = offset + i64::from(width);
+        let mut rest = Vec::new();
+        self.marks.lr_copy_slots.retain(|&(held, held_width)| {
+            let held_end = held + i64::from(held_width);
+            if held_end <= offset || end <= held {
+                return true;
+            }
+            rest.extend(byte_run(held, offset));
+            rest.extend(byte_run(end, held_end));
+            false
+        });
+        self.marks.lr_copy_slots.extend(rest);
+        let copies = self.marks.lr_copies;
+        if part.gpr.is_some_and(|gpr| copies & gpr_bit(gpr) != 0) {
+            self.marks.lr_copy_slots.insert(part.slot);
+        }
     }
 
     /// Updates the copies of an LR that the scan does not know after the
     /// step over `decoded`, and marks a stepped copy as lost.
     ///
-    /// `write` is what [`Self::lr_copy_write`] gave before the step. A GPR
+    /// `writes` is what [`Self::lr_copy_write`] gave before the step. A GPR
     /// that the word surely writes holds no copy and no stepped copy, unless
-    /// `write` puts one there.
-    fn after_lr_copy_write(&mut self, decoded: &PpuInstruction, write: Option<(u8, LrCopyWrite)>) {
+    /// `writes` puts one there.
+    fn after_lr_copy_write(&mut self, decoded: &PpuInstruction, writes: LrCopyWrites) {
         if self.marks.lr_copies | self.marks.lr_stepped != 0 {
             let written = surely_written_gprs(decoded);
             self.marks.lr_copies &= !written;
             self.marks.lr_stepped &= !written;
         }
-        match write {
-            Some((rt, LrCopyWrite::Copy)) => self.marks.lr_copies |= gpr_bit(rt),
-            Some((rt, LrCopyWrite::Stepped)) => {
-                self.marks.lr_stepped |= gpr_bit(rt);
-                self.marks.lost_gprs.join_gpr(rt, &Origins::unnamed());
-            }
-            None => {}
+        self.marks.lr_copies |= writes.copies;
+        self.marks.lr_stepped |= writes.stepped;
+        for rt in gprs_of(writes.stepped) {
+            self.marks.lost_gprs.join_gpr(rt, &Origins::unnamed());
         }
     }
 
@@ -1118,19 +1245,28 @@ impl Step {
     }
 }
 
-/// How a word writes a GPR from LR or from a copy of an LR that the scan
-/// does not know.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum LrCopyWrite {
-    /// The word copies the value unchanged.
-    Copy,
-    /// The word computes a different value from the copy.
-    Stepped,
+/// The GPRs that a word writes from LR, from a copy of an LR that the
+/// scan does not know, or from a stack slot that holds such a copy.
+///
+/// Each field is a mask with bit `n` set for GPR `n`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct LrCopyWrites {
+    /// The GPRs that get the value unchanged.
+    copies: u32,
+    /// The GPRs that get a different value computed from the copy.
+    stepped: u32,
 }
 
 /// The mask with bit `gpr` set.
 pub(super) fn gpr_bit(gpr: u8) -> u32 {
     1u32.checked_shl(u32::from(gpr)).unwrap_or(0)
+}
+
+/// The slot that covers the bytes from `offset` up to `end`, or `None`
+/// when the range is empty or wider than a slot can be.
+fn byte_run(offset: i64, end: i64) -> Option<Slot> {
+    let width = u8::try_from(end.checked_sub(offset)?).ok()?;
+    (width > 0).then_some((offset, width))
 }
 
 /// Each GPR whose bit is set in `mask`, in ascending order.

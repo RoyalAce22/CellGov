@@ -486,7 +486,7 @@ impl SlotCopies {
 /// loop that moves r1 keeps a finite set of slots.
 ///
 /// [PPC-Book1 p:37 s:3.3.2] `lwz` computes EA as (RA|0) + EXTS(D), with D a 16-bit field.
-const SLOT_REACH: std::ops::Range<i64> = -(1 << 15)..(1 << 15);
+pub(super) const SLOT_REACH: std::ops::Range<i64> = -(1 << 15)..(1 << 15);
 
 /// What the paths to one word bring in CTR and in the registers and stack
 /// slots that hold a copy of CTR.
@@ -846,7 +846,7 @@ impl Returned {
 ///
 /// [PPC-Book1 p:51 s:3.3.8] `addi` and `addis` add EXTS(SI) or EXTS(SI || 0x0000) to RA, or to 0 when RA is 0.
 /// [PPC-Book1 p:40 s:3.3.3] A store with update places EA into RA.
-fn r1_move(decoded: &PpuInstruction, access: Option<&StackAccess>) -> Option<i64> {
+pub(super) fn r1_move(decoded: &PpuInstruction, access: Option<&StackAccess>) -> Option<i64> {
     if let Some(by) = access.and_then(|access| access.moves_r1) {
         return Some(by);
     }
@@ -863,7 +863,7 @@ fn r1_move(decoded: &PpuInstruction, access: Option<&StackAccess>) -> Option<i64
 /// How a load fills the bytes of RT that it does not load, or
 /// [`Load::None`] for a store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Load {
+pub(super) enum Load {
     /// A store, which loads no GPR.
     None,
     /// A load that sets the other bytes to 0.
@@ -892,17 +892,17 @@ impl Load {
 /// The slot of one register that a word loads or stores at a constant
 /// offset from r1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Part {
-    slot: Slot,
+pub(super) struct Part {
+    pub(super) slot: Slot,
     /// The GPR, or `None` for the FPR of a floating-point load or store.
-    gpr: Option<u8>,
+    pub(super) gpr: Option<u8>,
     /// The number of low-order bits of the GPR below the bytes that the
     /// word moves.
     ///
     /// The value is 0 for each word other than a string word. A string
     /// word moves the high-order bytes of the low-order word of its last
     /// GPR.
-    shift: u32,
+    pub(super) shift: u32,
 }
 
 impl Part {
@@ -930,10 +930,10 @@ impl Part {
 
 /// A load or a store that a word makes at a constant offset from r1.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct StackAccess {
-    load: Load,
+pub(super) struct StackAccess {
+    pub(super) load: Load,
     /// The slot of each register that the word loads or stores.
-    parts: Vec<Part>,
+    pub(super) parts: Vec<Part>,
     /// The constant that the update form adds to r1.
     moves_r1: Option<i64>,
 }
@@ -962,7 +962,7 @@ impl StackAccess {
     /// [PPC-Book1 p:107 s:4.6.3] `stfsx` stores FRS in single format into the word at EA = (RA|0) + (RB).
     /// [PPC-Book1 p:108 s:4.6.3] `stfdx` stores FRS into the doubleword at EA = (RA|0) + (RB).
     /// [PPC-Book1 p:109 s:4.6.3] `stfiwx` stores FRS 32:63 into the word at EA = (RA|0) + (RB).
-    fn of(decoded: &PpuInstruction) -> Option<Self> {
+    pub(super) fn of(decoded: &PpuInstruction) -> Option<Self> {
         use PpuInstruction as I;
         let (load, ra, imm, width, gpr, update) = match *decoded {
             I::Lbz { rt, ra, imm } => (Load::Zero, ra, imm, 1, Some(rt), false),
