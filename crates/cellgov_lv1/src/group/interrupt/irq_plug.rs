@@ -62,7 +62,7 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }
 
-/// The state that the hypervisor holds for a connect step.
+/// The state that the hypervisor holds for a plug step or an outlet destruct.
 pub(crate) struct PlugState<'a> {
     /// The virtual address spaces, whose ids name objects of another
     /// class.
@@ -79,7 +79,7 @@ pub(crate) struct PlugState<'a> {
 
 impl<'a> PlugState<'a> {
     /// The state of a plug step from the handler input `input`.
-    fn of(input: &HandlerInput<'a>) -> Self {
+    pub(crate) fn of(input: &HandlerInput<'a>) -> Self {
         let interrupt = input.groups.interrupt();
         PlugState {
             spaces: input.groups.memory().spaces(),

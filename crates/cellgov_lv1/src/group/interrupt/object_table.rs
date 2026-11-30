@@ -39,6 +39,9 @@ pub(crate) enum CapturedIdRefusal {
     /// An id below the captured id is free, so lv1 would give the call
     /// that lower id.
     LowerFree,
+    /// A destruct call released the captured id or an id below it. lv1
+    /// frees a released id at a time that CellGov does not know.
+    Released,
 }
 
 impl ObjectTable<'_> {
@@ -63,7 +66,9 @@ impl ObjectTable<'_> {
     ///   does not construct.
     ///
     /// The ids below the first port call's id other than the boot vas id
-    /// are held by objects that CellGov does not construct.
+    /// are held by objects that CellGov does not construct. A released id
+    /// at or below `id` is neither held nor free, so it gives
+    /// [`CapturedIdRefusal::Released`].
     pub(crate) fn check_captured(&self, firmware: &str, id: u64) -> Result<(), CapturedIdRefusal> {
         let source = GAME_OS_IO_IRQ_OUTLETS
             .iter()
@@ -73,6 +78,9 @@ impl ObjectTable<'_> {
         };
         if self.holds(id) {
             return Err(CapturedIdRefusal::Held);
+        }
+        if self.ports.released().range(..=id).next().is_some() {
+            return Err(CapturedIdRefusal::Released);
         }
         let unnamed = |lower: u64| {
             (lower < source.first_object_id && lower != boot_vas_id)

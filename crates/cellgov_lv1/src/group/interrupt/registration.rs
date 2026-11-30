@@ -81,6 +81,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(IRQ_STATUS_SHADOW_SOURCE),
             stamp: Stamp::Version(29),
         },
+        HashedSurface {
+            name: "the released ids of destroyed irq outlets",
+            source: Some(RELEASED_ID_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -112,11 +117,16 @@ pub(crate) const IRQ_STATUS_SHADOW_SOURCE: u8 = 147;
 /// outlets, one object per binding in interrupt id order.
 pub(crate) const IO_IRQ_BINDING_SOURCE: u8 = 148;
 
+/// The lane source of the ids that a destruct call released, one object
+/// per id in id order.
+pub(crate) const RELEASED_ID_SOURCE: u8 = 149;
+
 /// The interrupt group's state.
 ///
 /// The state holds:
 /// - the interrupt state bitmaps and the status shadows;
-/// - the event receive ports, the irq outlets and the pending events;
+/// - the event receive ports, the irq outlets, the pending events and
+///   the released ids;
 /// - the irq outlet bound to each device interrupt id;
 /// - the paused threads.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -160,6 +170,8 @@ impl InterruptGroupState {
             InterruptChange::PlugDisconnect(port) => self.ports.connect(port),
             InterruptChange::OutletPlugDisconnect(outlet) => self.ports.connect_outlet(outlet),
             InterruptChange::OutletBound(binding) => self.bindings.bind(binding),
+            InterruptChange::OutletUnbound(binding) => self.bindings.unbind(binding),
+            InterruptChange::OutletDestructed(id) => self.ports.destruct_outlet(id),
             InterruptChange::ThreadPaused(paused) => self.paused.pause(paused),
             InterruptChange::EventPending(id) => self.ports.set_pending(id),
             InterruptChange::EventCleared(id) => self.ports.clear_pending(id),
@@ -216,6 +228,12 @@ pub enum InterruptChange {
     OutletPlugDisconnect(EventReceivePort),
     /// The call bound an irq outlet to a device interrupt id.
     OutletBound(IoIrqBinding),
+    /// The call removed this binding of an irq outlet to a device
+    /// interrupt id.
+    OutletUnbound(IoIrqBinding),
+    /// The call destroyed the irq outlet with this id, and released the
+    /// id.
+    OutletDestructed(u64),
     /// The call paused this thread.
     ThreadPaused(PausedThread),
     /// The call set the pending byte of the port or irq outlet with this

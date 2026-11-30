@@ -129,6 +129,7 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///   address space with that id;
 /// - an object id below that id is free, so lv1 would give the call that
 ///   lower id; see [`ObjectTable::check_captured`];
+/// - a destruct call released that id or a lower id;
 /// - no storage holds the bitmap.
 pub(crate) fn configure_irq(
     request: &HypercallRequest,
@@ -209,6 +210,12 @@ fn configure_irq_with(
             return refuse(
                 request,
                 "a virtual UART interrupt call while a lower object id is free, so lv1 would give it that id",
+            )
+        }
+        Err(CapturedIdRefusal::Released) => {
+            return refuse(
+                request,
+                "a virtual UART interrupt call at or above a released object id, which lv1 frees at an unknown time",
             )
         }
     }

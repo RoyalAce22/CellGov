@@ -149,7 +149,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// it, or `None` when they are.
 ///
 /// The spe id must be free, and each lower id must be held; see
-/// [`ObjectTable::check_captured`]. Each outlet id must be free.
+/// [`ObjectTable::check_captured`]. Each outlet id must be free, and not
+/// released.
 ///
 /// The outlet ids get no lower-id check. On the console, thread 1's record
 /// port took id 12 while thread 0 was in this hypercall. The SPE took id 11
@@ -173,9 +174,21 @@ fn object_id_refusal(
         Err(CapturedIdRefusal::LowerFree) => return Some(
             "a logical SPE construct while a lower object id is free, so lv1 would give it that id",
         ),
+        Err(CapturedIdRefusal::Released) => return Some(
+            "a logical SPE construct at or above a released object id, which lv1 frees at an unknown time",
+        ),
     }
     if call.outlets.iter().any(|&outlet| table.holds(outlet)) {
         return Some("a logical SPE construct whose outlet id the hypervisor already holds");
+    }
+    if call
+        .outlets
+        .iter()
+        .any(|&outlet| table.ports.is_released(outlet))
+    {
+        return Some(
+            "a logical SPE construct whose outlet id is released, which lv1 frees at an unknown time",
+        );
     }
     None
 }
@@ -218,6 +231,7 @@ fn kernel_inputs(request: &HypercallRequest, spe_type: u64) -> bool {
 ///   hypervisor holds the spe id or an outlet id;
 /// - an object id below the spe id is free, so lv1 would give the SPE
 ///   that lower id; see [`ObjectTable::check_captured`];
+/// - a destruct call released the spe id, a lower id or an outlet id;
 /// - the shadow page storage holds no page for one more SPE;
 /// - no source gives the region counter for `firmware`;
 /// - [`CounterDraw::place`] gives no address for the area or the shadow

@@ -36,7 +36,10 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::bitmap::IrqStateBitmapKey;
 use super::object_table::{CapturedIdRefusal, ObjectTable};
-use super::{InterruptChange, EVENT_RECEIVE_PORT_SOURCE, IRQ_OUTLET_SOURCE, PENDING_EVENT_SOURCE};
+use super::{
+    InterruptChange, EVENT_RECEIVE_PORT_SOURCE, IRQ_OUTLET_SOURCE, PENDING_EVENT_SOURCE,
+    RELEASED_ID_SOURCE,
+};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
@@ -105,17 +108,19 @@ impl LaneValue for EventReceivePort {
     }
 }
 
-/// A port or irq outlet with a pending event. Field 1 is its id.
-struct PendingPort(u64);
+/// A port or irq outlet with a pending event, or a released id. Field 1
+/// is the id.
+struct IdObject(u64);
 
-impl LaneValue for PendingPort {
+impl LaneValue for IdObject {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         lanes.lane(1, 0, self.0);
     }
 }
 
 /// The partition's event receive ports and its irq outlets, each by its
-/// id, and the ports and outlets that hold a pending event.
+/// id, the ports and outlets that hold a pending event, and the released
+/// ids.
 ///
 /// `set_spe_transition_notifier` takes a port and refuses an outlet, so
 /// the state keeps the two apart.
@@ -125,6 +130,13 @@ pub struct EventReceivePortState {
     outlets: BTreeMap<u64, EventReceivePort>,
     /// The id of each port or outlet whose pending byte at +149 is set.
     pending: BTreeSet<u64>,
+    /// The id of each irq outlet that a destruct call destroyed.
+    ///
+    /// lv1 clears the object table's slot of the id, but frees the id at
+    /// a later time that CellGov does not know; see
+    /// [`cellgov_ps3_abi::lv1::io_irq_outlet`]. So the id is neither held
+    /// nor free.
+    released: BTreeSet<u64>,
 }
 
 impl EventReceivePortState {
@@ -197,17 +209,38 @@ impl EventReceivePortState {
         self.pending.remove(&id);
     }
 
-    /// The sync-state terms of the ports, the irq outlets and the pending
-    /// events.
+    /// Whether a destruct call released the id `id`, so that the id is
+    /// neither held nor free.
+    pub fn is_released(&self, id: u64) -> bool {
+        self.released.contains(&id)
+    }
+
+    /// Each released id, ascending.
+    pub fn released(&self) -> &BTreeSet<u64> {
+        &self.released
+    }
+
+    /// Removes the irq outlet with the id `id` and its pending event, and
+    /// keeps `id` as released.
+    pub(crate) fn destruct_outlet(&mut self, id: u64) {
+        let outlet = self.outlets.remove(&id);
+        debug_assert!(outlet.is_some(), "a destruct of no outlet {id}");
+        self.pending.remove(&id);
+        self.released.insert(id);
+    }
+
+    /// The sync-state terms of the ports, the irq outlets, the pending
+    /// events and the released ids.
     ///
     /// The objects are of these lane sources:
     /// - each port is one object of `EVENT_RECEIVE_PORT_SOURCE`;
     /// - each outlet is one object of `IRQ_OUTLET_SOURCE`;
     /// - each port or outlet with a pending event is one object of
-    ///   `PENDING_EVENT_SOURCE`.
+    ///   `PENDING_EVENT_SOURCE`;
+    /// - each released id is one object of `RELEASED_ID_SOURCE`.
     ///
-    /// Each object's key is its index in id order. A state with no port,
-    /// no outlet and no pending event adds no term.
+    /// Each object's key is its index in id order. A state with none of
+    /// these objects adds no term.
     pub fn sync_term(&self) -> u128 {
         let term = |source: u8, objects: &BTreeMap<u64, EventReceivePort>| {
             (0u64..)
@@ -216,18 +249,15 @@ impl EventReceivePortState {
                     sum.wrapping_add(lanes::value_term(source, index, object))
                 })
         };
-        let pending = (0u64..)
-            .zip(&self.pending)
-            .fold(0u128, |sum, (index, &id)| {
-                sum.wrapping_add(lanes::value_term(
-                    PENDING_EVENT_SOURCE,
-                    index,
-                    &PendingPort(id),
-                ))
-            });
+        let ids = |source: u8, ids: &BTreeSet<u64>| {
+            (0u64..).zip(ids).fold(0u128, |sum, (index, &id)| {
+                sum.wrapping_add(lanes::value_term(source, index, &IdObject(id)))
+            })
+        };
         term(EVENT_RECEIVE_PORT_SOURCE, &self.ports)
             .wrapping_add(term(IRQ_OUTLET_SOURCE, &self.outlets))
-            .wrapping_add(pending)
+            .wrapping_add(ids(PENDING_EVENT_SOURCE, &self.pending))
+            .wrapping_add(ids(RELEASED_ID_SOURCE, &self.released))
     }
 }
 
@@ -259,7 +289,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - the hypervisor already holds a port, an irq outlet, a logical SPE or an
 ///   address space with each of those ids;
 /// - an object id below the answered id is free, so lv1 would give the
-///   call that lower id; see [`ObjectTable::check_captured`].
+///   call that lower id; see [`ObjectTable::check_captured`];
+/// - a destruct call released the answered id or a lower id.
 pub(crate) fn construct_port(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -299,6 +330,12 @@ pub(crate) fn construct_port(
             return refuse(
                 request,
                 "an event receive port call while a lower object id is free, so lv1 would give it that id",
+            )
+        }
+        Err(CapturedIdRefusal::Released) => {
+            return refuse(
+                request,
+                "an event receive port call at or above a released object id, which lv1 frees at an unknown time",
             )
         }
     }

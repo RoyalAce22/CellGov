@@ -86,3 +86,11 @@ pub const DID_UPDATE_INTERRUPT_MASK: u64 = 31;
 /// reads the input and writes the output in this form; see
 /// [`crate::lv1::io_irq_outlet`].
 pub const CONSTRUCT_IO_IRQ_OUTLET: u64 = 120;
+
+/// `destruct_io_irq_outlet`: one input and no output. r3 is the id of an
+/// irq outlet that `construct_io_irq_outlet` constructed.
+///
+/// The `LV1_CALL` row of Linux `lv1call.h` gives the one input. The lv1
+/// handler [OFW-4.93 lv1 a:0x2BFC70] reads it in this form; see
+/// [`crate::lv1::io_irq_outlet`].
+pub const DESTRUCT_IO_IRQ_OUTLET: u64 = 121;
