@@ -57,10 +57,14 @@ impl CapturedLv1Pages {
     /// - [`LedgerError::UndeclaredSpace`] for an lv1 capture TSV that
     ///   [`LV1_PEEK_SPACES`] gives no row, or whose path is not UTF-8.
     pub fn load(workspace_root: &Path) -> Result<Self, LedgerError> {
+        // The record lies under MICRO_DIR. List MICRO_DIR first: when it
+        // is a file, Linux refuses the record read with NotADirectory and
+        // Windows with NotFound, and only this order names MICRO_DIR on both.
+        let captures = entries(&workspace_root.join(MICRO_DIR))?;
         let spaces = load_spaces(workspace_root)?;
         let mut found = BTreeSet::new();
         let mut pages = BTreeSet::new();
-        for capture in entries(&workspace_root.join(MICRO_DIR))? {
+        for capture in captures {
             if !is_lv1_capture(&capture) {
                 continue;
             }
