@@ -268,3 +268,7 @@ mod lower_id_tests;
 #[cfg(test)]
 #[path = "tests/io_irq_outlet_bind_tests.rs"]
 mod bind_tests;
+
+#[cfg(test)]
+#[path = "tests/io_irq_outlet_dispatch_tests.rs"]
+mod dispatch_tests;

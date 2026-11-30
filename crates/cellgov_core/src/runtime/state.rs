@@ -66,6 +66,10 @@ pub struct Runtime {
     /// CellGov's hypervisor, which answers the hypercalls of threads with
     /// supervisor registers. Its first refusal stops the run.
     pub(super) hypervisor: cellgov_lv1::Hypervisor,
+    /// The device interrupt id of each routed register file line, by the
+    /// real address of the file's lowest word; see
+    /// [`Runtime::route_register_line`].
+    pub(super) line_interrupts: std::collections::BTreeMap<u64, u64>,
     /// The first host write that a register file could not settle. It
     /// stops the run; see [`Runtime::unsettled_host_write`].
     pub(super) unsettled_host_write: Option<crate::runtime::host_write::UnsettledHostWrite>,

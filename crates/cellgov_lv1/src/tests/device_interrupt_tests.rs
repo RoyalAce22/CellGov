@@ -4,6 +4,17 @@ use crate::group::interrupt::bitmap::StatusShadowWrite;
 use crate::group::interrupt::event_port::EventReceivePort;
 use crate::group::interrupt::InterruptChange;
 use crate::interprocessor::RunningThread;
+use cellgov_mem::{
+    DmaView, DmaWindow, DmaWindowChange, RegisterChange, RegisterStore, RegisterWord,
+};
+
+fn no_store(_: &mut [RegisterWord], _: usize, _: RegisterStore, _: DmaView<'_>) -> bool {
+    false
+}
+
+fn never_settles(_: &mut [RegisterWord], _: &RegisterChange<'_>) -> bool {
+    false
+}
 
 fn entry(
     device: &DeviceInterrupt,
@@ -180,6 +191,119 @@ fn a_raise_that_the_model_does_not_cover_is_a_device_interrupt_refusal() {
         Err(HypercallRefusal::DeviceInterrupt {
             interrupt: INTERRUPT,
             what: "an interprocessor interrupt to a thread whose unit gives no running registers",
+        })
+    );
+}
+
+#[test]
+fn a_refusal_of_the_event_is_a_device_interrupt_refusal_that_names_the_interrupt() {
+    let event = entry(
+        &device(Line::High),
+        &bound(&[connected(), paused()]),
+        &GuestMemory::new(0x100),
+        &SavedMsrs([None, Some(KERNEL_MSR)]),
+        &RunningThreads::default(),
+    );
+    assert_eq!(
+        event,
+        Err(HypercallRefusal::DeviceInterrupt {
+            interrupt: INTERRUPT,
+            what:
+                "an event on a plug whose status and mask doublewords CellGov holds no storage for",
+        })
+    );
+}
+
+#[test]
+fn a_signal_at_a_firmware_with_no_logical_ppe_id_is_a_refusal() {
+    let running = RunningThreads([
+        None,
+        Some(RunningThread {
+            pc: 0x8000_0000_0000_1000,
+            msr: KERNEL_MSR,
+            decrementer: 0x1000,
+        }),
+    ]);
+    let event = device_entry(
+        &device(Line::High),
+        None,
+        &bound(&[connected()]),
+        &storage(PLUG_BIT),
+        &SavedMsrs::default(),
+        &running,
+    );
+    assert_eq!(
+        event,
+        Err(HypercallRefusal::DeviceInterrupt {
+            interrupt: INTERRUPT,
+            what: "an interprocessor interrupt at a firmware whose logical PPE id no table gives",
+        })
+    );
+}
+
+#[test]
+fn a_wake_at_a_firmware_with_no_logical_ppe_id_resumes_the_thread_with_no_external_interrupt() {
+    let event = device_entry(
+        &device(Line::High),
+        None,
+        &bound(&[connected(), paused()]),
+        &storage(PLUG_BIT),
+        &SavedMsrs([None, Some(KERNEL_MSR)]),
+        &RunningThreads::default(),
+    );
+    let answer = DeviceInterruptAnswer {
+        effects: vec![status_write()],
+        resumed: vec![ThreadResume {
+            thread: 1,
+            external: None,
+            clears_decrementer: false,
+        }],
+        interrupted: vec![],
+    };
+    let changes = vec![
+        InterruptChange::EventPending(OUTLET).into(),
+        shadow_raised(),
+        InterruptChange::ThreadWoken(1).into(),
+    ];
+    assert_eq!(event, Ok(Some((answer, changes))));
+}
+
+#[test]
+fn a_status_write_that_a_device_register_file_cannot_settle_is_a_device_interrupt_refusal() {
+    const DEVICE_WORD: u64 = 0x0100_0000;
+    let mut storage = storage(PLUG_BIT);
+    storage
+        .apply_dma_window_change(DmaWindowChange::Map(DmaWindow {
+            bus: 1,
+            device: 1,
+            bus_address: 0xC000_0000,
+            real: THREAD_1_BITMAP,
+            length: 0x1000,
+        }))
+        .expect("the window over the bitmap");
+    storage
+        .declare_unmodelled(DEVICE_WORD, 0x1000)
+        .expect("the device page");
+    storage
+        .declare_registers_with_record(
+            &[(DEVICE_WORD, RegisterWord::UNKNOWN)],
+            0,
+            no_store,
+            Some(never_settles),
+        )
+        .expect("the register file");
+    let event = entry(
+        &device(Line::High),
+        &bound(&[connected(), paused()]),
+        &storage,
+        &SavedMsrs([None, Some(KERNEL_MSR)]),
+        &RunningThreads::default(),
+    );
+    assert_eq!(
+        event,
+        Err(HypercallRefusal::DeviceInterrupt {
+            interrupt: INTERRUPT,
+            what: "a memory write that a device register file cannot settle",
         })
     );
 }

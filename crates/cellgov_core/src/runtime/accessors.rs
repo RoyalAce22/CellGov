@@ -124,6 +124,17 @@ impl Runtime {
         self.hypervisor.set_firmware(version);
     }
 
+    /// Routes the line of the register file whose lowest word is at the
+    /// real address `base` to the device interrupt `interrupt`. Call it
+    /// before the first step.
+    ///
+    /// After each committed batch, the runtime gives the hypervisor the
+    /// state of each routed line. A line that is not routed reaches no
+    /// interrupt. A second route of `base` replaces the first.
+    pub fn route_register_line(&mut self, base: u64, interrupt: u64) {
+        self.line_interrupts.insert(base, interrupt);
+    }
+
     // -- LV2 --
 
     /// Immutable view of the LV2 host state.

@@ -34,12 +34,15 @@
 //!   frame timing register that the code sets itself, while the functional
 //!   state is a known USBRESET.
 //!
-//! [`request`] gives whether a controller's words request an interrupt.
+//! [`request`] is the line of each controller's register file, which the
+//! run routes to the controller's device interrupt.
 //!
 //! [`OHCI_CONTROLLERS`]: cellgov_ps3_abi::hw::ohci::OHCI_CONTROLLERS
 //! [`OHCI_ROOT_HUB_PORTS`]: cellgov_ps3_abi::hw::ohci::OHCI_ROOT_HUB_PORTS
 
-use cellgov_mem::{DmaView, GuestMemory, MemError, RegisterPassBack, RegisterStore, RegisterWord};
+use cellgov_mem::{
+    DmaView, GuestMemory, Line, MemError, RegisterPassBack, RegisterStore, RegisterWord,
+};
 use cellgov_ps3_abi::hw::ohci::{
     FM_INTERVAL_FI, FM_INTERVAL_FI_NOMINAL, FM_INTERVAL_WRITABLE, HCFS_USB_RESET, HCFS_USB_SUSPEND,
     HC_BULK_HEAD_ED, HC_COMMAND_STATUS, HC_COMMAND_STATUS_DEFINED, HC_COMMAND_STATUS_HCR,
@@ -52,6 +55,8 @@ use cellgov_ps3_abi::hw::ohci::{
     OHCI_POINTER_STORES, OHCI_ROOT_HUB_PORTS, OHCI_ROOT_HUB_READERS, OHCI_ROOT_HUB_STORES,
     OHCI_STATUS_STORES, PERIODIC_START_WRITABLE, RH_A_DT, RH_A_NDP, RH_A_WRITABLE, RH_B_WRITABLE,
 };
+use cellgov_ps3_abi::lv1::partition::LPAR_ID_PME;
+use cellgov_ps3_abi::lv1::repository::{field, first_field, lookup, RepositoryKey, SecondValue};
 
 use super::mmio_real::{DeviceMmioError, MmioTables};
 
@@ -182,15 +187,44 @@ pub(super) struct Companion {
     /// The NumberDownstreamPorts value of the Root Hub, or `None` when no
     /// source gives it.
     pub(super) ports: Option<u32>,
+    /// The device interrupt id of the controller.
+    pub(super) interrupt: u64,
 }
 
-/// Each OpenHCI controller of `tables` at `firmware`, with its port count
-/// from [`OHCI_ROOT_HUB_PORTS`].
+impl Companion {
+    /// The real address of the lowest word of the controller's register
+    /// file, which names the file's line.
+    pub(super) fn line_base(&self) -> u64 {
+        self.base + LOWEST_REGISTER
+    }
+}
+
+/// The lowest offset of [`REGISTERS`].
+const LOWEST_REGISTER: u64 = {
+    let mut lowest = REGISTERS[0];
+    let mut i = 1;
+    while i < REGISTER_COUNT {
+        if REGISTERS[i] < lowest {
+            lowest = REGISTERS[i];
+        }
+        i += 1;
+    }
+    lowest
+};
+
+/// Each OpenHCI controller of `tables` at `firmware`, with these values:
+/// - its port count from [`OHCI_ROOT_HUB_PORTS`];
+/// - its interrupt id, the value v2 of the repository node of interrupt
+///   0 of its device. The node of bus 1 device 1 holds type 3 and id 0x10
+///   in the console's repository.
 ///
 /// # Errors
 ///
-/// Returns [`DeviceMmioError::NoRealAddress`] for the first controller
-/// whose region has no real address.
+/// Returns one of these for the first controller that has no such value:
+/// - [`DeviceMmioError::NoRealAddress`] when its region has no real
+///   address;
+/// - [`DeviceMmioError::NoInterrupt`] when no repository node gives its
+///   interrupt id.
 pub(super) fn controllers_of(
     tables: MmioTables<'_>,
     firmware: &str,
@@ -205,13 +239,41 @@ pub(super) fn controllers_of(
                 .iter()
                 .find(|p| (p.firmware, p.bus, p.device) == (firmware, c.bus, c.device))
                 .map(|p| p.ports);
-            Ok(Companion { base, ports })
+            let interrupt = device_interrupt(firmware, c.bus, c.device).ok_or_else(|| {
+                DeviceMmioError::NoInterrupt {
+                    firmware: firmware.to_owned(),
+                    bus: c.bus,
+                    device: c.device,
+                }
+            })?;
+            Ok(Companion {
+                base,
+                ports,
+                interrupt,
+            })
         })
         .collect()
 }
 
+/// The interrupt id of interrupt 0 of device `device` of bus `bus` in the
+/// repository at `firmware`, or `None` when no node gives it. The bus nodes
+/// are nodes of the policy module's partition.
+fn device_interrupt(firmware: &str, bus: u64, device: u64) -> Option<u64> {
+    let key = RepositoryKey {
+        lpar: LPAR_ID_PME,
+        n1: first_field(b"bus", bus),
+        n2: field(b"dev", device),
+        n3: field(b"intr", 0),
+        n4: 0,
+    };
+    match lookup(&key, firmware)?.v2 {
+        SecondValue::Given(id) => Some(id),
+        SecondValue::Unobserved { .. } => None,
+    }
+}
+
 /// Declares the registers of each controller of `controllers` as a
-/// register file of `mem`.
+/// register file of `mem`, whose line is [`request`].
 ///
 /// The function also declares these at `firmware`:
 /// - the readers of [`OHCI_HALT_READERS`] and [`OHCI_ROOT_HUB_READERS`];
@@ -223,7 +285,7 @@ pub(super) fn controllers_of(
 ///
 /// # Errors
 ///
-/// Returns the refusal of [`GuestMemory::declare_registers`],
+/// Returns the refusal of [`GuestMemory::declare_registers_with_line`],
 /// [`GuestMemory::declare_register_reader`],
 /// [`GuestMemory::declare_register_overwriter`] or
 /// [`GuestMemory::declare_register_writer`]. The memory refuses a
@@ -233,7 +295,7 @@ pub(super) fn declare_ohci(
     firmware: &str,
     controllers: &[Companion],
 ) -> Result<(), MemError> {
-    for &Companion { base, ports } in controllers {
+    for &Companion { base, ports, .. } in controllers {
         let mut initial = INITIAL;
         if let Some(ports) = ports {
             let word = &mut initial[RH_A];
@@ -242,7 +304,7 @@ pub(super) fn declare_ohci(
         }
         let words: [(u64, RegisterWord); REGISTER_COUNT] =
             std::array::from_fn(|i| (base + REGISTERS[i], initial[i]));
-        mem.declare_registers(&words, store_register)?;
+        mem.declare_registers_with_line(&words, 0, store_register, None, request)?;
         let reads = OHCI_HALT_READERS
             .iter()
             .chain(OHCI_ROOT_HUB_READERS)
@@ -321,51 +383,37 @@ fn store_status(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStore
     true
 }
 
-/// Whether a controller's words request an interrupt.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Request {
-    /// The words request no interrupt.
-    Low,
-    /// The words request an interrupt.
-    High,
-    /// The known bits do not settle the request.
-    Unknown,
-}
-
-/// Whether the words of a controller's register file request an interrupt.
+/// The interrupt request line that the words of a controller's register
+/// file give. It is the line of the file.
 ///
 /// The result is:
-/// - [`Request::Low`] when MasterInterruptEnable is a known 0, or when each
+/// - [`Line::Low`] when MasterInterruptEnable is a known 0, or when each
 ///   interrupt source has a known 0 in its status bit or its enable bit;
-/// - [`Request::High`] when MasterInterruptEnable and the status and enable
+/// - [`Line::High`] when MasterInterruptEnable and the status and enable
 ///   bits of one source are each a known 1;
-/// - [`Request::Unknown`] otherwise, and for words of another length.
+/// - [`Line::Unknown`] otherwise, and for words of another length.
 ///
 /// [OHCI p:113 s:7.1.4] A set status bit generates an interrupt when its enable bit and MIE are set.
 /// [OHCI p:115 s:7.1.5] HC requests an interrupt only when a status bit, its enable bit and MIE are all set.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "no run step reads a controller's line yet")
-)]
-pub(super) fn request(words: &[RegisterWord]) -> Request {
+pub(super) fn request(words: &[RegisterWord]) -> Line {
     let Ok(words) = <&[RegisterWord; REGISTER_COUNT]>::try_from(words) else {
-        return Request::Unknown;
+        return Line::Unknown;
     };
     let (status, enable) = (words[STATUS], words[ENABLE]);
     let zero = |word: RegisterWord, bits: u32| word.known & !word.value & bits;
     let one = |word: RegisterWord, bits: u32| word.known & word.value & bits;
     if zero(enable, HC_INTERRUPT_MIE) != 0 {
-        return Request::Low;
+        return Line::Low;
     }
     let quiet = zero(status, HC_INTERRUPT_SOURCES) | zero(enable, HC_INTERRUPT_SOURCES);
     if quiet == HC_INTERRUPT_SOURCES {
-        return Request::Low;
+        return Line::Low;
     }
     let pending = one(status, HC_INTERRUPT_SOURCES) & one(enable, HC_INTERRUPT_SOURCES);
     if one(enable, HC_INTERRUPT_MIE) != 0 && pending != 0 {
-        return Request::High;
+        return Line::High;
     }
-    Request::Unknown
+    Line::Unknown
 }
 
 /// The fields of the frame timing register at `index` that software can

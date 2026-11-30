@@ -48,6 +48,9 @@ mod clock;
 #[path = "hypercall_external_resume_tests.rs"]
 mod resume;
 
+#[path = "device_interrupt_tests.rs"]
+mod device_interrupt;
+
 #[path = "hypercall_decrementer_wake_tests.rs"]
 mod decrementer_wake;
 

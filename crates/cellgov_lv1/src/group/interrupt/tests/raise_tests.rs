@@ -189,6 +189,61 @@ fn a_raise_on_a_running_thread_other_than_the_caller_writes_its_status_and_signa
     assert_eq!(answer, expected);
 }
 
+/// The origin of a request names its thread, its unit and its tick; a
+/// request that names no thread is an unnamed caller.
+#[test]
+fn the_origin_of_a_request_carries_its_thread_unit_and_tick() {
+    let mut r = request(1);
+    r.unit = UnitId::new(7);
+    r.tick = GuestTicks::new(9);
+    assert_eq!(
+        RaiseOrigin::from(&r),
+        RaiseOrigin {
+            caller: Caller::Thread(1),
+            unit: UnitId::new(7),
+            tick: GuestTicks::new(9),
+        }
+    );
+    r.thread = None;
+    assert_eq!(RaiseOrigin::from(&r).caller, Caller::Unnamed);
+}
+
+/// The memory write of a raise carries the unit and the tick of its
+/// origin.
+#[test]
+fn a_raise_writes_its_status_doubleword_with_the_origin_s_unit_and_tick() {
+    let bitmaps = registered(0);
+    let ports = EventReceivePortState::default();
+    let paused = PausedThreadState::default();
+    let storage = storage(0, PLUG_BIT);
+    let state = RaiseState {
+        bitmaps: &bitmaps,
+        ports: &ports,
+        paused: &paused,
+        storage: &storage,
+    };
+    let origin = RaiseOrigin {
+        caller: Caller::Thread(0),
+        unit: UnitId::new(7),
+        tick: GuestTicks::new(9),
+    };
+    let mut answer = empty();
+    assert_eq!(raise(origin, &state, key(0), PLUG, &mut answer), Ok(()));
+    let mut expected = empty();
+    expected.effects.push(Effect::SharedWriteIntent {
+        range: ByteRange::new(GuestAddr::new(BITMAP), 8).expect("the status doubleword"),
+        bytes: WritePayload::new(PLUG_BIT.to_be_bytes().to_vec()),
+        source: UnitId::new(7),
+        source_time: GuestTicks::new(9),
+    });
+    expected.push_change(InterruptChange::StatusShadow(StatusShadowWrite {
+        key: key(0),
+        index: 0,
+        value: PLUG_BIT,
+    }));
+    assert_eq!(answer, expected);
+}
+
 /// The event function returns while the pending byte is set
 /// [OFW-4.93 lv1 a:0x2DF864-0x2DF86C].
 #[test]

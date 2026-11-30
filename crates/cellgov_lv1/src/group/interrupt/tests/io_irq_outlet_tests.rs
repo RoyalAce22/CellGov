@@ -227,7 +227,8 @@ fn a_firmware_whose_handler_is_not_read_is_a_refusal_before_the_id_check() {
 }
 
 #[test]
-fn the_hypervisor_keeps_no_outlet_for_a_call_while_the_lower_ids_are_free() {
+fn a_dispatched_call_changes_no_state_for_an_id_above_63_and_keeps_no_outlet_while_the_lower_ids_are_free(
+) {
     assert!(answered_numbers().contains(&CONSTRUCT_IO_IRQ_OUTLET));
     let storage = GuestMemory::new(0x1000);
     let mut hv = Hypervisor::new();

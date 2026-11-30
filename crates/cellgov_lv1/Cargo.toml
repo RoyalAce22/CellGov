@@ -18,3 +18,9 @@ cellgov_mem = { path = "../cellgov_mem" }
 cellgov_ps3_abi = { path = "../cellgov_ps3_abi" }
 cellgov_time = { path = "../cellgov_time" }
 thiserror = "2"
+
+[features]
+# `Hypervisor::apply_change_unchecked`: a group-state change with no
+# hypercall, for tests that need a state a long call sequence gives. Test
+# crates enable it through their dev-dependencies; no shipped build does.
+test-support = []

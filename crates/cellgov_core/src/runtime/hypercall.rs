@@ -49,6 +49,7 @@ use cellgov_time::GuestTicks;
 use cellgov_trace::{HostWriter, TraceRecord, TracedHypercallDisposition, CONSOLE_RECORD_BYTES};
 
 use crate::registry::UnitRegistry;
+use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::types::RuntimeMode;
 use crate::runtime::Runtime;
 
@@ -193,7 +194,7 @@ impl Runtime {
     /// external exception. An external exception that an earlier interrupt
     /// raised stays until the thread takes it. lv1 entered the vector for
     /// it, and the LPCR reload does not change it.
-    fn interrupt_running_thread(&mut self, interrupt: &ThreadInterrupt) {
+    pub(in crate::runtime) fn interrupt_running_thread(&mut self, interrupt: &ThreadInterrupt) {
         let Some(unit) = self.unit_of_thread(interrupt.thread) else {
             self.lv2_host.log_invariant_break(
                 "dispatch.hypervisor_signalled_thread_missing",
@@ -519,10 +520,22 @@ impl Runtime {
     ///
     /// Panics in a debug build where it drops the writes.
     fn apply_hypervisor_writes(&mut self, unit: UnitId, effects: &[Effect]) {
+        let space = self.spaces.space_of(unit);
+        self.land_hypervisor_writes(space, unit, effects);
+    }
+
+    /// Lands the memory writes of a hypervisor answer that `unit` carries,
+    /// all or none, at their real addresses in `space`, as
+    /// [`Self::apply_hypervisor_writes`] does.
+    pub(in crate::runtime) fn land_hypervisor_writes(
+        &mut self,
+        space: AddressSpaceId,
+        unit: UnitId,
+        effects: &[Effect],
+    ) {
         if effects.is_empty() {
             return;
         }
-        let space = self.spaces.space_of(unit);
         let mem = crate::runtime::spaces::resolve_space_memory(&self.memory, &self.spaces, space);
         let refused = effects.iter().find(|e| match e {
             Effect::SharedWriteIntent { range, bytes, .. } => {
@@ -595,7 +608,11 @@ pub(in crate::runtime) fn saved_msrs(registry: &UnitRegistry) -> SavedMsrs {
 /// - its unit is not runnable;
 /// - its unit holds a syscall return, so its next step steps past `sc`;
 /// - its unit holds no supervisor registers.
-fn running_threads(registry: &UnitRegistry, tick: GuestTicks, time_base: u64) -> RunningThreads {
+pub(in crate::runtime) fn running_threads(
+    registry: &UnitRegistry,
+    tick: GuestTicks,
+    time_base: u64,
+) -> RunningThreads {
     let mut running = RunningThreads::default();
     for (id, unit) in registry.iter() {
         let runnable = registry.effective_status(id) == Some(UnitStatus::Runnable);

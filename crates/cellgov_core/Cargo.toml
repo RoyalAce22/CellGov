@@ -31,6 +31,7 @@ strum = { version = "0.26", default-features = false, features = ["derive"] }
 
 [dev-dependencies]
 criterion.workspace = true
+cellgov_lv1 = { path = "../cellgov_lv1", features = ["test-support"] }
 
 [features]
 # `Runtime::commit_unchecked`: a commit with no step token, for tests that

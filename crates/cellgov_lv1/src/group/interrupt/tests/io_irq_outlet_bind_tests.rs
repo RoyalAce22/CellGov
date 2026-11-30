@@ -96,7 +96,7 @@ fn a_call_that_constructs_no_outlet_binds_nothing() {
 }
 
 #[test]
-fn the_hypervisor_keeps_the_binding_of_a_dispatched_call() {
+fn applying_an_outlet_bound_change_keeps_the_outlet_under_its_interrupt_id() {
     let mut state = InterruptGroupState::default();
     state.apply(InterruptChange::OutletBound(IoIrqBinding {
         interrupt: INTERRUPT,
@@ -121,4 +121,32 @@ fn each_binding_field_moves_the_interrupt_group_hash() {
     assert_ne!(hash(&[binding(INTERRUPT + 1, OUTLET)]), base);
     assert_ne!(hash(&[binding(INTERRUPT, OUTLET + 1)]), base);
     assert_eq!(hash(&[binding(INTERRUPT, OUTLET)]), base);
+}
+
+#[test]
+fn a_state_with_no_binding_adds_no_term_to_the_hash() {
+    assert_eq!(IoIrqBindingState::default().sync_term(), 0);
+}
+
+#[test]
+fn the_binding_hash_counts_every_binding_and_ignores_the_order_of_the_calls() {
+    let hash = |bindings: &[IoIrqBinding]| {
+        let mut state = IoIrqBindingState::default();
+        for &binding in bindings {
+            state.bind(binding);
+        }
+        state.sync_term()
+    };
+    let first = IoIrqBinding {
+        interrupt: INTERRUPT,
+        outlet: OUTLET,
+    };
+    let second = IoIrqBinding {
+        interrupt: 47,
+        outlet: 31,
+    };
+    let both = hash(&[first, second]);
+    assert_ne!(both, hash(&[first]));
+    assert_ne!(both, hash(&[second]));
+    assert_eq!(both, hash(&[second, first]));
 }

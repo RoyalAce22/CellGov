@@ -131,6 +131,20 @@ pub enum DeviceMmioError {
         /// The device id of the controller's device.
         device: u64,
     },
+    /// No repository node gives the interrupt id of an OpenHCI
+    /// controller. The run declares none of the device MMIO.
+    #[error(
+        "no repository node gives the interrupt id of the OpenHCI controller of device \
+         {device} of bus {bus} at firmware {firmware}"
+    )]
+    NoInterrupt {
+        /// The firmware version.
+        firmware: String,
+        /// The bus id of the controller's device.
+        bus: u64,
+        /// The device id of the controller's device.
+        device: u64,
+    },
     /// The real-mode address space refused a declaration.
     #[error("real-mode kernel address space: {0}")]
     Memory(#[from] MemError),

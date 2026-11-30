@@ -53,6 +53,10 @@ mod mmio_real;
 mod ohci;
 
 #[cfg(test)]
+#[path = "tests/ohci_line_tests.rs"]
+mod ohci_line_tests;
+
+#[cfg(test)]
 #[path = "tests/ohci_declare_tests.rs"]
 mod ohci_declare_tests;
 
@@ -209,6 +213,22 @@ fn declare_from(
     ehci::declare_ehci(mem, firmware, &controllers)?;
     ohci::declare_ohci(mem, firmware, &companions)?;
     Ok(())
+}
+
+/// The device interrupt id of each register file line that
+/// [`declare_device_mmio`] declares at `firmware`, by the real address of
+/// the file's lowest word.
+///
+/// # Errors
+///
+/// Returns the refusal of [`declare_device_mmio`] for a controller with no
+/// real address or no interrupt id.
+pub(super) fn device_interrupt_routes(firmware: &str) -> Result<Vec<(u64, u64)>, DeviceMmioError> {
+    let companions = ohci::controllers_of(SHIPPED, firmware)?;
+    Ok(companions
+        .iter()
+        .map(|c| (c.line_base(), c.interrupt))
+        .collect())
 }
 
 /// The MMIO region of `tables` at `firmware` that holds the real address

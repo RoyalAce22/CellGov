@@ -211,6 +211,11 @@ impl Runtime {
                 self.dispatch_syscall(result, source);
             }
         }
+        // The drained batch and the call can each change a device's line,
+        // an outlet's binding or its pending byte.
+        if batch_applied && self.landed_refusal().is_none() {
+            self.sample_device_lines(source);
+        }
         // Park before firing completions: fire_dma_completions sets the
         // wake override (Runnable) for every issuer whose completion
         // just landed and that is neither Finished nor Faulted, which

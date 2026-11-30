@@ -4,6 +4,8 @@
 
 use super::tests::{boot_ports, boot_spes};
 use super::*;
+use crate::group::spe::SpeChange;
+use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::io_irq_outlet::{IO_IRQ_OUTLET_CAPTURE, PORT_SETUP_SC};
 use cellgov_time::GuestTicks;
@@ -97,4 +99,46 @@ fn the_kernels_calls_for_the_console_bound_interrupt_ids_get_the_console_outlet_
         );
         ports.construct_outlet(EventReceivePort::new(id));
     }
+}
+
+#[test]
+fn the_kernels_calls_sent_through_the_hypervisor_bind_each_console_interrupt_id_to_its_console_outlet(
+) {
+    let console = console_outlet_ids();
+    assert_eq!(console.len(), 4);
+    let mut hv = Hypervisor::new();
+    hv.set_firmware("4.93");
+    let boot = boot_ports();
+    for port in boot.ports().values() {
+        hv.apply_change_unchecked(InterruptChange::PortConstructed(*port).into());
+    }
+    for outlet in boot.outlets().values() {
+        hv.apply_change_unchecked(InterruptChange::OutletConstructed(*outlet).into());
+    }
+    for spe in boot_spes().spes().values() {
+        hv.apply_change_unchecked(SpeChange::Constructed(*spe).into());
+    }
+    for &(interrupt, id) in &console {
+        let HypercallDisposition::Answered(answer) = hv.dispatch(&kernel_call(interrupt)) else {
+            panic!("interrupt {interrupt}: refused: {:?}", hv.refusal());
+        };
+        assert_eq!(
+            answer.outputs(),
+            Some([id, 0, 0, 0, 0, 0, 0]),
+            "interrupt {interrupt}"
+        );
+        assert!(
+            hv.event_receive_ports().outlet(id).is_some(),
+            "interrupt {interrupt}: outlet {id} kept"
+        );
+    }
+    let bound: Vec<(u64, u64)> = hv
+        .groups()
+        .interrupt()
+        .bindings()
+        .outlets()
+        .iter()
+        .map(|(&interrupt, &outlet)| (interrupt, outlet))
+        .collect();
+    assert_eq!(bound, console);
 }

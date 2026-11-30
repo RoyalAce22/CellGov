@@ -109,7 +109,7 @@ fn a_known_zero_master_enable_requests_nothing_whatever_the_status() {
         RegisterWord::known(u32::MAX),
         RegisterWord::known(0x4000_007F),
     );
-    assert_eq!(request(&words), Request::Low);
+    assert_eq!(request(&words), Line::Low);
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn each_source_with_a_known_zero_status_or_enable_requests_nothing() {
         value: 0x8000_0000 | 0x4000_007C,
         known: u32::MAX,
     };
-    assert_eq!(request(&with(status, enable)), Request::Low);
+    assert_eq!(request(&with(status, enable)), Line::Low);
 }
 
 #[test]
@@ -137,7 +137,7 @@ fn a_set_status_bit_with_its_enable_and_the_master_enable_requests_an_interrupt(
             value: HC_INTERRUPT_MIE | bit,
             known: HC_INTERRUPT_MIE | bit,
         };
-        assert_eq!(request(&with(status, enable)), Request::High, "{bit:x}");
+        assert_eq!(request(&with(status, enable)), Line::High, "{bit:x}");
     }
 }
 
@@ -148,7 +148,7 @@ fn an_unknown_master_enable_over_a_pending_source_is_unknown() {
         value: HC_INTERRUPT_WDH,
         known: HC_INTERRUPT_WDH,
     };
-    assert_eq!(request(&with(status, enable)), Request::Unknown);
+    assert_eq!(request(&with(status, enable)), Line::Unknown);
 }
 
 #[test]
@@ -158,13 +158,13 @@ fn an_enabled_source_with_an_unknown_status_bit_is_unknown() {
         known: 0x4000_007F & !HC_INTERRUPT_RHSC,
     };
     let enable = RegisterWord::known(SETUP_ENABLE);
-    assert_eq!(request(&with(status, enable)), Request::Unknown);
+    assert_eq!(request(&with(status, enable)), Line::Unknown);
 }
 
 #[test]
 fn words_of_another_length_are_unknown() {
     let short = [RegisterWord::known(0); REGISTER_COUNT - 1];
-    assert_eq!(request(&short), Request::Unknown);
+    assert_eq!(request(&short), Line::Unknown);
 }
 
 #[test]
@@ -172,7 +172,7 @@ fn after_the_reset_the_setup_enable_word_would_request_nothing() {
     let reset = apply(INITIAL, COMMAND, own(HC_COMMAND_STATUS_HCR)).unwrap();
     let mut words = reset;
     words[ENABLE] = RegisterWord::known(SETUP_ENABLE);
-    assert_eq!(request(&words), Request::Low);
+    assert_eq!(request(&words), Line::Low);
 }
 
 #[test]

@@ -366,6 +366,17 @@ impl Hypervisor {
     }
 }
 
+#[cfg(feature = "test-support")]
+impl Hypervisor {
+    /// Applies `change` to the group states, with none of the checks of
+    /// the hypercall that gives it.
+    ///
+    /// A test uses it to build a state that a long call sequence gives.
+    pub fn apply_change_unchecked(&mut self, change: crate::group::state::StateChange) {
+        self.groups.apply(change);
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/state_tests.rs"]
 mod tests;

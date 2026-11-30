@@ -27,7 +27,9 @@ use cellgov_ps3_abi::hw::ppu_spr::{
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_SF;
 use cellgov_time::Budget;
 
-use super::device_mmio::{declare_device_mmio, device_access, DeviceMmioAccess, DeviceMmioError};
+use super::device_mmio::{
+    declare_device_mmio, device_access, device_interrupt_routes, DeviceMmioAccess, DeviceMmioError,
+};
 use super::map::{map_kernel, KernelMapError};
 use crate::diag::is_hypercall;
 
@@ -311,6 +313,8 @@ pub enum KernelRunError {
 /// Returns a [`KernelRunError`] in these cases:
 /// - the ELF does not map into the real-mode address space;
 /// - a device MMIO region of `firmware` has no real address;
+/// - no repository node gives the interrupt id of a companion controller
+///   at `firmware`;
 /// - the real-mode address space refuses a device MMIO span or word of
 ///   `firmware`;
 /// - no partition comes from the repository rows of `firmware`.
@@ -325,6 +329,7 @@ pub fn run_kernel_from_entry(
     let mut rt = Runtime::new(mem, Budget::new(STEP_BUDGET), step_cap);
     rt.set_mode(RuntimeMode::FaultDriven);
     rt.set_hypervisor_firmware(firmware);
+    route_device_lines(&mut rt, firmware)?;
     let threads = Threads([
         register_thread(&mut rt, 0, entry, partition),
         register_thread(&mut rt, 1, VECTOR_SYSTEM_RESET_THREAD1, partition),
@@ -344,6 +349,18 @@ pub fn run_kernel_from_entry(
         thread1: position(&rt, threads.0[1], trail1),
         hypercall_sites,
     })
+}
+
+/// Routes the request line of each companion controller's register file at
+/// `firmware` to its device interrupt id in `rt`; see
+/// [`device_interrupt_routes`].
+fn route_device_lines(rt: &mut Runtime, firmware: &str) -> Result<(), KernelRunError> {
+    let routes = device_interrupt_routes(firmware)
+        .map_err(|source| KernelRunError::DeviceMmio { source })?;
+    for (base, interrupt) in routes {
+        rt.route_register_line(base, interrupt);
+    }
+    Ok(())
 }
 
 /// The partition that the kernel's threads hold at entry at `firmware`.
