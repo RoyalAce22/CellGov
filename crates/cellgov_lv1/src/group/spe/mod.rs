@@ -1,6 +1,7 @@
 //! The logical SPE hypercalls, with the isolated SPE calls of the SELF
 //! decryption path.
 
+mod clear_status;
 pub(crate) mod construct;
 mod destruct;
 mod enable;

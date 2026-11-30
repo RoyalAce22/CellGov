@@ -37,6 +37,12 @@
 //! - `set_spe_interrupt_mask` (61): [`SPE_INTERRUPT_MASK_HANDLERS`],
 //!   [`SPE_INTERRUPT_CLASS_MASKS`] and
 //!   [`SET_SPE_INTERRUPT_MASK_CLASS_R3`].
+//! - `clear_spe_interrupt_status` (66):
+//!   [`CLEAR_SPE_INTERRUPT_STATUS_HANDLERS`],
+//!   [`CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3`],
+//!   [`CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3`],
+//!   [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`] and
+//!   [`LOGICAL_SPE_TYPE_1_FLAGS`].
 //! - The GameOS kernel's boot: the spe id and the outlet ids in
 //!   [`GAME_OS_SPE_CALLS`].
 //!
@@ -394,6 +400,84 @@ pub const SPE_INTERRUPT_CLASS_MASKS: [u64; SPE_IRQ_CLASSES] =
 /// [OFW-4.93 lv1 a:0x2FE500-0x2FE510].
 pub const SET_SPE_INTERRUPT_MASK_CLASS_R3: u64 = 0x0000_0002_FFFF_FFEF;
 
+/// The handler of hypercall 66 in one firmware's lv1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClearSpeInterruptStatusHandler {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The address of the `clear_spe_interrupt_status` handler.
+    pub handler: u32,
+}
+
+/// Each firmware whose lv1 image shows the handler, ascending.
+///
+/// The address is the entry of hypercall 66 in the live 4.93 hypercall
+/// table ([`super::table::LIVE_TABLE_HANDLERS`]). The handler
+/// [OFW-4.93 lv1 a:0x2FE208] gives r3 to r6 to the worker
+/// [OFW-4.93 lv1 a:0x2FE2A0-0x2FE2B0], which does these steps in this
+/// order:
+/// 1. It checks that the class in r4 is 2 or less, before it reads r3
+///    [OFW-4.93 lv1 a:0x2FDFC8] [OFW-4.93 lv1 a:0x2FDFFC]. A class above
+///    2 returns [`CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3`].
+/// 2. It looks up r3 in the partition's object table, and checks that the
+///    object's class doubleword at +48 is the SPE class in the TOC slot at
+///    r2 - 4704 [OFW-4.93 lv1 a:0x2FE000-0x2FE124], as hypercall 207
+///    does. A failed step returns
+///    [`CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3`].
+/// 3. It gives the clear method in the TOC slot at r2 - 4624 to the
+///    helper of hypercall 54 [OFW-4.93 lv1 a:0x2FE1C4-0x2FE204], which
+///    takes the SPE's lock and returns the method's r3.
+///
+/// The method [OFW-4.93 lv1 a:0x2FA2B0] returns 0 on each path
+/// [OFW-4.93 lv1 a:0x2FA314-0x2FA324]. It acts only when the doubleword
+/// at +184 of the SPE holds [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`]
+/// [OFW-4.93 lv1 a:0x2FA2C0-0x2FA2D8]. Then it gives r5, ANDed with the
+/// class's entry of [`SPE_INTERRUPT_CLASS_MASKS`], to the class's
+/// interrupt object [OFW-4.93 lv1 a:0x2FA2E4-0x2FA310]. Before that, for
+/// class 1 with bit 0x2 of r5 set, it stores r6 ANDed with 0x4E40_0000 at
+/// +1552 of the objects that the SPE's +112 leads to
+/// [OFW-4.93 lv1 a:0x2FA2DC-0x2FA2E0] [OFW-4.93 lv1 a:0x2FA328-0x2FA358].
+///
+/// The handler writes no return slot, and the vector's entry zeroes the
+/// slots [OFW-4.93 lv1 a:0x0C08]. So r4 to r10 return 0.
+pub const CLEAR_SPE_INTERRUPT_STATUS_HANDLERS: &[ClearSpeInterruptStatusHandler] =
+    &[ClearSpeInterruptStatusHandler {
+        firmware: "4.93",
+        handler: 0x2FE208,
+    }];
+
+/// The handler of the firmware version `firmware`, or `None` when no lv1
+/// image read shows it.
+pub fn clear_spe_interrupt_status_handler(
+    firmware: &str,
+) -> Option<&'static ClearSpeInterruptStatusHandler> {
+    CLEAR_SPE_INTERRUPT_STATUS_HANDLERS
+        .iter()
+        .find(|handler| handler.firmware == firmware)
+}
+
+/// The r3 of `clear_spe_interrupt_status` for a class above 2:
+/// `LV1_ILLEGAL_PARAMETER_VALUE` (-17), with r4 marked
+/// [OFW-4.93 lv1 a:0x2FE194-0x2FE1A4].
+pub const CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3: u64 = 0x0000_0002_FFFF_FFEF;
+
+/// The r3 of `clear_spe_interrupt_status` for an r3 that names no SPE:
+/// `LV1_NO_ENTRY` (-6), marked with bit 0 for r3
+/// [OFW-4.93 lv1 a:0x2FE128-0x2FE134].
+pub const CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
+
+/// The bit of the doubleword at +184 of an SPE without which the method
+/// of `clear_spe_interrupt_status` changes nothing
+/// [OFW-4.93 lv1 a:0x2FA2C0-0x2FA2D8].
+pub const CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT: u64 = 0x0000_0001_0000_0000;
+
+/// The doubleword at +184 of a type 1 SPE after `construct_logical_spe`.
+///
+/// The type 1 worker gives this value to the writer of +184
+/// [OFW-4.93 lv1 a:0x3157A4-0x3157B8], which stores it
+/// [OFW-4.93 lv1 a:0x2F9738-0x2F9740].
+pub const LOGICAL_SPE_TYPE_1_FLAGS: u64 = 0x0002_0002_0000_0000;
+
 /// One `construct_logical_spe` call of the GameOS kernel, with the spe id
 /// and the outlet ids that lv1 gave its SPE on the console.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -493,6 +577,10 @@ mod enable_tests;
 #[cfg(test)]
 #[path = "tests/spe_destruct_tests.rs"]
 mod destruct_tests;
+
+#[cfg(test)]
+#[path = "tests/spe_clear_status_tests.rs"]
+mod clear_status_tests;
 
 #[cfg(test)]
 #[path = "tests/spe_interrupt_mask_console_tests.rs"]

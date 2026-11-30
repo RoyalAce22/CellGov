@@ -3,6 +3,7 @@
 
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 
+use super::clear_status;
 use super::construct::{self, LogicalSpe, LogicalSpeState};
 use super::destruct;
 use super::enable;
@@ -24,6 +25,7 @@ pub(crate) const GROUP: Group = Group {
         interrupt_mask::HYPERCALLS,
         enable::HYPERCALLS,
         destruct::HYPERCALLS,
+        clear_status::HYPERCALLS,
     ],
     lanes: &[192..=207],
     hashed_surfaces: &[

@@ -86,3 +86,17 @@ pub const ENABLE_LOGICAL_SPE: u64 = 207;
 /// call in this form. The lv1 handler [OFW-4.93 lv1 a:0x2FE570] reads the
 /// inputs in this form; see [`crate::lv1::spe`].
 pub const SET_SPE_INTERRUPT_MASK: u64 = 61;
+
+/// `clear_spe_interrupt_status`: four inputs and no output.
+///
+/// The inputs:
+/// - r3 is the spe id.
+/// - r4 is the interrupt class.
+/// - r5 is the mask of the status bits to clear.
+/// - r6 is 0 in the kernel's call.
+///
+/// Linux `arch/powerpc/platforms/ps3/spu.c`, `int_stat_clear`, makes the
+/// call in this form. The lv1 handler [OFW-4.93 lv1 a:0x2FE208] gives the
+/// four inputs to its worker [OFW-4.93 lv1 a:0x2FE2B0] and writes no
+/// output; see [`crate::lv1::spe`].
+pub const CLEAR_SPE_INTERRUPT_STATUS: u64 = 66;
