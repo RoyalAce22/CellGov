@@ -57,9 +57,10 @@ pub const FAULT_DEVICE_OWNED_STORAGE: u32 = FAULT_UNMODELLED | 2;
 /// declares, and the word's model refuses the access. The step's
 /// diagnostics hold the access's effective and real addresses.
 pub const FAULT_REFUSED_REGISTER: u32 = FAULT_UNMODELLED | 3;
-/// CellGov stop: a table search reads a page table entry group that
-/// holds a byte a device owns, so CellGov does not know the group's
-/// value. The step's diagnostics hold the real address of that byte.
+/// CellGov stop: a table search reads half of a page table entry group,
+/// and a device owns a byte of that half, so CellGov does not know the
+/// half's value. The step's diagnostics hold the real address of that
+/// byte.
 pub const FAULT_DEVICE_OWNED_TABLE: u32 = FAULT_UNMODELLED | 4;
 
 /// The class half of a fault code.

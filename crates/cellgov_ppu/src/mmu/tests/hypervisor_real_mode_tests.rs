@@ -53,7 +53,7 @@ fn every_real_mode_access_with_hv_set_stops_unmodelled_for_either_ea_bit_0() {
     ];
     for (ea, access) in cases {
         assert_eq!(
-            translate_entry(ea, access, &s, pteg),
+            translate_entry(ea, access, &s, whole_groups(pteg)),
             (Err(PpuFault::Unmodelled(HYPERVISOR_REAL_MODE)), None),
             "{access:?} at 0x{ea:016x}"
         );
@@ -72,20 +72,20 @@ fn hv_set_refuses_only_the_side_with_relocation_off() {
     let s = thread(MSR_IR);
     let ea = 0x0000_0000_0000_1234;
     assert_eq!(
-        translate_entry(ea, Access::Fetch, &s, |_| None).0,
+        translate_entry(ea, Access::Fetch, &s, |_, _| None).0,
         Err(PpuInterrupt::InstructionSegment.into())
     );
     assert_eq!(
-        translate_entry(ea, Access::Load, &s, |_| None).0,
+        translate_entry(ea, Access::Load, &s, |_, _| None).0,
         Err(PpuFault::Unmodelled(HYPERVISOR_REAL_MODE))
     );
     let s = thread(MSR_DR);
     assert_eq!(
-        translate_entry(ea, Access::Load, &s, |_| None).0,
+        translate_entry(ea, Access::Load, &s, |_, _| None).0,
         Err(PpuInterrupt::DataSegment { ea, store: false }.into())
     );
     assert_eq!(
-        translate_entry(ea, Access::Fetch, &s, |_| None).0,
+        translate_entry(ea, Access::Fetch, &s, |_, _| None).0,
         Err(PpuFault::Unmodelled(HYPERVISOR_REAL_MODE))
     );
 }

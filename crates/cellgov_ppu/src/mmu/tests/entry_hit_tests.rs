@@ -1,6 +1,8 @@
 //! The page table entry a search matched, and the R and C writes an
 //! access makes to it.
 
+use std::cell::RefCell;
+
 use cellgov_ps3_abi::hw::ppu_mmu::{PTEG_BYTES, PTE_C, PTE_G, PTE_H, PTE_R, PTE_V};
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, MSR_IR, MSR_SF, SLB_VALID};
 
@@ -41,9 +43,12 @@ fn group(slot: usize, d1: u64) -> [u8; PTEG_BYTES] {
 
 fn search(access: Access, msr: u64, d1: u64) -> (Result<Translation, PpuFault>, Option<EntryHit>) {
     let g = group(3, d1);
-    translate_entry(EA, access, &thread(msr), |addr| {
-        (addr == PRIMARY).then_some(g)
-    })
+    translate_entry(
+        EA,
+        access,
+        &thread(msr),
+        whole_groups(|addr| (addr == PRIMARY).then_some(g)),
+    )
 }
 
 const RELOCATE: u64 = MSR_SF | MSR_IR | MSR_DR;
@@ -99,9 +104,12 @@ fn a_match_in_the_secondary_group_gives_an_address_in_that_group() {
     let mut g = group(6, d1);
     let d0 = (0x123u64 << 12) | PTE_H | PTE_V;
     g[6 * 16..6 * 16 + 8].copy_from_slice(&d0.to_be_bytes());
-    let (t, hit) = translate_entry(EA, Access::Load, &thread(RELOCATE), |addr| {
-        (addr == SECONDARY).then_some(g)
-    });
+    let (t, hit) = translate_entry(
+        EA,
+        Access::Load,
+        &thread(RELOCATE),
+        whole_groups(|addr| (addr == SECONDARY).then_some(g)),
+    );
     assert_eq!(t.map(|t| t.real(EA)), Ok(Some(0x0234_5678)));
     assert_eq!(
         hit,
@@ -110,6 +118,63 @@ fn a_match_in_the_secondary_group_gives_an_address_in_that_group() {
             d1
         })
     );
+}
+
+/// [CBE-Handbook p:87 s:4.2.6.4] The even half of a group holds PTEs 0, 2, 4 and 6, and the odd half PTEs 1, 3, 5 and 7.
+#[test]
+fn a_search_that_is_given_one_half_of_the_group_matches_only_the_entries_of_that_half() {
+    let d1 = 0x0234_5000 | 0b10;
+    let mut matched = 0;
+    for (half, slots) in [
+        (PtegHalf::Even, [0, 2, 4, 6]),
+        (PtegHalf::Odd, [1, 3, 5, 7]),
+    ] {
+        for slot in 0..8 {
+            let g = group(slot, d1);
+            let (_, hit) =
+                translate_entry(EA, Access::Load, &thread(RELOCATE), |addr, requested| {
+                    (addr == PRIMARY && requested == half).then(|| requested.of(&g))
+                });
+            let expected = slots.contains(&slot).then_some(PRIMARY + slot as u64 * 16);
+            assert_eq!(hit.map(|h| h.addr), expected, "{half:?} slot {slot}");
+            matched += usize::from(expected.is_some());
+        }
+    }
+    assert_eq!(matched, 8);
+}
+
+/// [CBE-Handbook p:87 s:4.2.6.4] The search reads the primary group before the secondary one, and the odd half of a group only when the even half holds no match.
+#[test]
+fn a_search_with_no_match_requests_the_even_then_the_odd_half_of_the_primary_then_the_secondary_group(
+) {
+    let requests = RefCell::new(Vec::new());
+    let (_, hit) = translate_entry(EA, Access::Load, &thread(RELOCATE), |addr, half| {
+        requests.borrow_mut().push((addr, half));
+        Some([0; PTEG_HALF_BYTES])
+    });
+    assert_eq!(hit, None);
+    assert_eq!(
+        requests.into_inner(),
+        [
+            (PRIMARY, PtegHalf::Even),
+            (PRIMARY, PtegHalf::Odd),
+            (SECONDARY, PtegHalf::Even),
+            (SECONDARY, PtegHalf::Odd),
+        ]
+    );
+}
+
+/// [CBE-Handbook p:87 s:4.2.6.4] The search requests the odd half of a group only when the even half holds no match.
+#[test]
+fn a_match_in_the_even_half_of_the_primary_group_requests_no_other_half() {
+    let g = group(2, 0x0234_5000 | 0b10);
+    let requests = RefCell::new(Vec::new());
+    let (_, hit) = translate_entry(EA, Access::Load, &thread(RELOCATE), |addr, half| {
+        requests.borrow_mut().push((addr, half));
+        (addr == PRIMARY).then(|| half.of(&g))
+    });
+    assert_eq!(hit.map(|h| h.addr), Some(PRIMARY + 2 * 16));
+    assert_eq!(requests.into_inner(), [(PRIMARY, PtegHalf::Even)]);
 }
 
 /// [CBE-Handbook p:90 s:4.2.6.8] The PPE sets R for any page with a load or store request, regardless of any storage interrupt.
@@ -148,7 +213,7 @@ fn real_mode_and_a_search_with_no_match_give_no_entry() {
     // [PPC-Book3 p:30 s:4.2.6.2] Below the limit, real mode ORs the EA with the offset, which is 0 here.
     assert_eq!(t.map(|t| t.real(EA)), Ok(Some(EA)));
     assert_eq!(hit, None);
-    let (t, hit) = translate_entry(EA, Access::Load, &thread(RELOCATE), |_| None);
+    let (t, hit) = translate_entry(EA, Access::Load, &thread(RELOCATE), |_, _| None);
     assert_eq!(
         t,
         Err(PpuInterrupt::DataStorage {

@@ -240,3 +240,6 @@ mod owned_table_tests;
 
 #[path = "owned_access_tests.rs"]
 mod owned_access_tests;
+
+#[path = "owned_table_half_tests.rs"]
+mod owned_table_half_tests;

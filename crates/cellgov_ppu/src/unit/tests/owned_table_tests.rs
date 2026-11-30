@@ -1,6 +1,6 @@
-//! A table search that reads a page table entry group holding a byte a
-//! device owns stops at that byte's real address. A group that no storage
-//! holds stays the checkstop.
+//! A table search that reads a group half holding a byte a device owns
+//! stops at that byte's real address. A group that no storage holds
+//! stays the checkstop.
 
 use super::*;
 use crate::exec::PpuFault;

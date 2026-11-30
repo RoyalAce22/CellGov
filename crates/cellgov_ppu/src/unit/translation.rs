@@ -11,14 +11,16 @@
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, RegionView};
-use cellgov_ps3_abi::hw::ppu_mmu::{PTEG_BYTES, SMALL_PAGE_LOG2};
+use cellgov_ps3_abi::hw::ppu_mmu::{PTEG_BYTES, PTE_BYTES, SMALL_PAGE_LOG2};
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_ME;
 
 use super::batch::{fetch_window, CodeBytes, FaultExit, MissStep};
 use super::ppu_unit::PpuExecutionUnit;
 use crate::exec::{ExecuteVerdict, PpuFault, PpuInterrupt};
 use crate::instruction::PpuInstruction;
-use crate::mmu::{no_access_page, translate_entry, Access, EntryHit, Translation};
+use crate::mmu::{
+    no_access_page, translate_entry, Access, EntryHit, PtegHalf, Translation, PTEG_HALF_BYTES,
+};
 use crate::timing::Tail;
 
 #[cfg(test)]
@@ -44,6 +46,10 @@ mod sourced_word_tests;
 #[cfg(test)]
 #[path = "tests/register_word_tests.rs"]
 mod register_word_tests;
+
+#[cfg(test)]
+#[path = "tests/pteg_half_pending_write_tests.rs"]
+mod pteg_half_pending_write_tests;
 
 /// The region label a view gives when it refuses a store to a read-only
 /// page.
@@ -159,39 +165,59 @@ const LAST_RUNNABLE_WORD: u64 = u64::MAX - 7;
 /// every byte of the operand inside one large page.
 static STAND_IN: [u8; 2 << SMALL_PAGE_LOG2] = [0; 2 << SMALL_PAGE_LOG2];
 
-/// The page table entry group at real address `addr` and its range, or
-/// `None` where no storage holds all of it.
+/// The entries of `half` of the page table entry group at real address
+/// `addr`, or `None` where no storage holds all of them.
 ///
-/// The group holds the bytes of `writes` that fall in it. A later byte
-/// of `writes` replaces an earlier byte at the same address.
-fn read_pteg(
+/// The entries hold the bytes of `writes` that fall in them. A later
+/// byte of `writes` replaces an earlier byte at the same address.
+fn read_pteg_half(
     mem: &GuestMemory,
     addr: u64,
+    half: PtegHalf,
     writes: &[(ByteRange, u8)],
-) -> Option<(ByteRange, [u8; PTEG_BYTES])> {
-    let range = ByteRange::new(GuestAddr::new(addr), PTEG_BYTES as u64)?;
-    let mut group: [u8; PTEG_BYTES] = mem.read(range)?.as_ref().try_into().ok()?;
-    for &(at, byte) in writes {
-        if let Some(slot) = at
-            .start()
-            .raw()
-            .checked_sub(addr)
-            .filter(|&off| off < PTEG_BYTES as u64)
-        {
-            group[slot as usize] = byte;
+) -> Option<[u8; PTEG_HALF_BYTES]> {
+    let mut entries = [0; PTEG_HALF_BYTES];
+    for (out, range) in entries
+        .chunks_exact_mut(PTE_BYTES)
+        .zip(half_entry_ranges(addr, half))
+    {
+        let range = range?;
+        let entry: [u8; PTE_BYTES] = mem.read(range)?.as_ref().try_into().ok()?;
+        out.copy_from_slice(&entry);
+        for &(at, byte) in writes {
+            if let Some(off) = at
+                .start()
+                .raw()
+                .checked_sub(range.start().raw())
+                .filter(|&off| off < PTE_BYTES as u64)
+            {
+                out[off as usize] = byte;
+            }
         }
     }
-    Some((range, group))
+    Some(entries)
 }
 
-/// The fault of a page table entry group at real address `addr` that
-/// [`read_pteg`] could not read: the device-owned byte it holds, or the
-/// checkstop when no storage holds it.
-fn unread_group_fault(mem: &GuestMemory, addr: u64) -> PpuFault {
-    match mem.owned_in(addr, PTEG_BYTES as u64) {
-        Some((ra, _)) => PpuFault::DeviceOwnedTable { ra },
-        None => PpuFault::Checkstop,
-    }
+/// The ranges of the entries of `half` of the group at real address
+/// `addr`, in slot order.
+fn half_entry_ranges(addr: u64, half: PtegHalf) -> [Option<ByteRange>; 4] {
+    half.slots().map(|slot| {
+        let start = addr.checked_add((slot * PTE_BYTES) as u64)?;
+        ByteRange::new(GuestAddr::new(start), PTE_BYTES as u64)
+    })
+}
+
+/// The fault of `half` of the group at real address `addr` that
+/// [`read_pteg_half`] could not read: the first device-owned byte of
+/// the half's entries, or the checkstop when no device owns one.
+fn unread_half_fault(mem: &GuestMemory, addr: u64, half: PtegHalf) -> PpuFault {
+    half_entry_ranges(addr, half)
+        .into_iter()
+        .flatten()
+        .find_map(|range| mem.owned_in(range.start().raw(), PTE_BYTES as u64))
+        .map_or(PpuFault::Checkstop, |(ra, _)| PpuFault::DeviceOwnedTable {
+            ra,
+        })
 }
 
 /// Whether a misaligned caching-inhibited store takes its alignment
@@ -861,10 +887,8 @@ impl PpuExecutionUnit {
             }) if *refused_store == store
         );
         let sup = self.state.supervisor().filter(|_| protection)?;
-        no_access_page(ea, sup, |addr| {
-            read_pteg(mem, addr, table).map(|(_, group)| group)
-        })
-        .filter(|t| !store || store_alignment_first(t))
+        no_access_page(ea, sup, |addr, half| read_pteg_half(mem, addr, half, table))
+            .filter(|t| !store || store_alignment_first(t))
     }
 
     /// What a load or a store at `ea` does after the table searches
@@ -970,15 +994,17 @@ impl PpuExecutionUnit {
     /// The table search of `ea` for `access`. The unit keeps nothing of
     /// it.
     ///
-    /// The search reads each group with the bytes of `writes` over it.
+    /// The search reads each half of a group with the bytes of `writes`
+    /// over it ([`PtegHalf`]). It records the whole group as read when it
+    /// reads either half.
     ///
     /// # Errors
     ///
-    /// Returns one of these for the first group that the search cannot
+    /// Returns one of these for the first half that the search cannot
     /// read:
     /// - [`PpuFault::DeviceOwnedTable`] when a device owns a byte of the
-    ///   group;
-    /// - the checkstop when no storage holds the group.
+    ///   half's entries;
+    /// - the checkstop when no storage holds the half's entries.
     fn search_table(
         &self,
         mem: &GuestMemory,
@@ -991,22 +1017,24 @@ impl PpuExecutionUnit {
                 "a translation refill on a thread that does not translate",
             ));
         };
-        // The table search reads its groups from storage. A group no
+        // The table search reads its group halves from storage. A half no
         // storage holds is an access to nonexistent storage. The PPE reads
-        // a group that holds a device-owned byte, but its value is unknown.
+        // a half that holds a device-owned byte, but its value is unknown.
         let unread = std::cell::Cell::new(None);
         let read = std::cell::RefCell::new(Vec::with_capacity(2));
-        let (result, entry) =
-            translate_entry(ea, access, sup, |addr| match read_pteg(mem, addr, writes) {
-                Some((range, group)) => {
-                    read.borrow_mut().push(range);
-                    Some(group)
-                }
-                None => {
-                    unread.set(unread.take().or(Some(unread_group_fault(mem, addr))));
-                    None
-                }
-            });
+        let (result, entry) = translate_entry(ea, access, sup, |addr, half| {
+            let Some(entries) = read_pteg_half(mem, addr, half, writes) else {
+                unread.set(unread.take().or(Some(unread_half_fault(mem, addr, half))));
+                return None;
+            };
+            let mut read = read.borrow_mut();
+            if let Some(group) = ByteRange::new(GuestAddr::new(addr), PTEG_BYTES as u64)
+                .filter(|group| !read.contains(group))
+            {
+                read.push(group);
+            }
+            Some(entries)
+        });
         if let Some(fault) = unread.take() {
             return Err(fault);
         }

@@ -24,7 +24,7 @@ fn translate(
     sup: &SupervisorState,
     pteg: impl Fn(u64) -> Option<[u8; PTEG_BYTES]>,
 ) -> Result<Translation, PpuInterrupt> {
-    translate_entry(ea, access, sup, pteg)
+    translate_entry(ea, access, sup, whole_groups(pteg))
         .0
         .map_err(|fault| match fault {
             PpuFault::Interrupt(interrupt) => interrupt,

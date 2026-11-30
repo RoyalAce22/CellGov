@@ -120,9 +120,10 @@ fn authority(key: bool, pp: u64) -> Authority {
 /// The translation of `ea` for `access` on a thread with supervisor
 /// registers `sup`, and the page table entry its search matched.
 ///
-/// `pteg` reads the 128-byte page table entry group at a real address,
-/// or gives `None` where no storage is. The search finds no matching
-/// entry in a group that `pteg` gives as `None`.
+/// `pteg` reads one half of the page table entry group at a real address
+/// ([`PtegHalf`]), or gives `None` where the half cannot be read. The
+/// search finds no matching entry in a half that `pteg` gives as `None`.
+/// It asks for a group's odd half only when the even half holds no match.
 ///
 /// The entry is `Some` when the search matches an entry, also for a
 /// refused access, and `None` otherwise. The function writes no entry:
@@ -143,7 +144,7 @@ pub fn translate_entry(
     ea: u64,
     access: Access,
     sup: &SupervisorState,
-    pteg: impl Fn(u64) -> Option<[u8; PTEG_BYTES]>,
+    pteg: impl Fn(u64, PtegHalf) -> Option<[u8; PTEG_HALF_BYTES]>,
 ) -> (Result<Translation, PpuFault>, Option<EntryHit>) {
     let relocate = match access {
         Access::Fetch => MSR_IR,
@@ -257,7 +258,7 @@ fn virtual_mode(
     ea: u64,
     access: Access,
     sup: &SupervisorState,
-    pteg: impl Fn(u64) -> Option<[u8; PTEG_BYTES]>,
+    pteg: impl Fn(u64, PtegHalf) -> Option<[u8; PTEG_HALF_BYTES]>,
 ) -> (Result<Translation, PpuInterrupt>, Option<EntryHit>) {
     let Some(slbe) = segment(sup, ea) else {
         return (Err(refusal(ea, access, Refusal::Segment)), None);
@@ -346,7 +347,7 @@ fn page_translation(ea: u64, p: u32, d1: u64, writable: bool) -> Translation {
 pub fn no_access_page(
     ea: u64,
     sup: &SupervisorState,
-    pteg: impl Fn(u64) -> Option<[u8; PTEG_BYTES]>,
+    pteg: impl Fn(u64, PtegHalf) -> Option<[u8; PTEG_HALF_BYTES]>,
 ) -> Option<Translation> {
     if sup.msr & MSR_DR == 0 {
         return None;
@@ -375,7 +376,7 @@ fn search(
     slbe: &SlbEntry,
     ea: u64,
     p: u32,
-    pteg: &impl Fn(u64) -> Option<[u8; PTEG_BYTES]>,
+    pteg: &impl Fn(u64, PtegHalf) -> Option<[u8; PTEG_HALF_BYTES]>,
 ) -> Option<EntryHit> {
     let vsid = slbe.vsid_flags >> 12;
     let offset = ea & ((1u64 << SEGMENT_LOG2) - 1);
@@ -397,25 +398,72 @@ fn search(
         let addr = (sdr1 & SDR1_HTABORG)
             | (((hash >> HASH_INDEX_MIN_BITS) & size_mask) << (HASH_INDEX_MIN_BITS + pteg_shift))
             | ((hash & index_low) << pteg_shift);
-        let Some(group) = pteg(addr) else {
-            continue;
-        };
-        let slots = group.chunks_exact(PTE_BYTES).enumerate();
-        let even = slots.clone().step_by(2);
-        let odd = slots.skip(1).step_by(2);
-        for (slot, pte) in even.chain(odd) {
-            let d0 = u64::from_be_bytes(pte[..8].try_into().unwrap_or_default());
-            let d1 = u64::from_be_bytes(pte[8..].try_into().unwrap_or_default());
-            let hit = d0 & PTE_V != 0
-                && (d0 & PTE_H != 0) == secondary
-                && (d0 & PTE_L != 0) == large
-                && (!large || (d1 & PPE_PTE_LP != 0) == lp)
-                && (d0 ^ want) & compare == 0;
-            if hit {
-                let addr = addr + (slot * PTE_BYTES) as u64;
-                return Some(EntryHit { addr, d1 });
+        for half in [PtegHalf::Even, PtegHalf::Odd] {
+            let Some(entries) = pteg(addr, half) else {
+                continue;
+            };
+            for (slot, pte) in half
+                .slots()
+                .into_iter()
+                .zip(entries.chunks_exact(PTE_BYTES))
+            {
+                let d0 = u64::from_be_bytes(pte[..8].try_into().unwrap_or_default());
+                let d1 = u64::from_be_bytes(pte[8..].try_into().unwrap_or_default());
+                let hit = d0 & PTE_V != 0
+                    && (d0 & PTE_H != 0) == secondary
+                    && (d0 & PTE_L != 0) == large
+                    && (!large || (d1 & PPE_PTE_LP != 0) == lp)
+                    && (d0 ^ want) & compare == 0;
+                if hit {
+                    let addr = addr + (slot * PTE_BYTES) as u64;
+                    return Some(EntryHit { addr, d1 });
+                }
             }
         }
     }
     None
+}
+
+/// The bytes of one half of a page table entry group: its four entries,
+/// in slot order.
+pub const PTEG_HALF_BYTES: usize = PTEG_BYTES / 2;
+
+/// One half of a page table entry group, as the table search requests it.
+///
+/// [CBE-Handbook p:87 s:4.2.6.4] The L2 gives the search a 64-byte half of a group: PTEs 0, 2, 4 and 6, or PTEs 1, 3, 5 and 7. The search requests the odd half only when the even half holds no match.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PtegHalf {
+    /// Entries 0, 2, 4 and 6.
+    Even,
+    /// Entries 1, 3, 5 and 7.
+    Odd,
+}
+
+impl PtegHalf {
+    /// The slots of the half's entries in the group, in order.
+    pub fn slots(self) -> [usize; 4] {
+        match self {
+            Self::Even => [0, 2, 4, 6],
+            Self::Odd => [1, 3, 5, 7],
+        }
+    }
+
+    /// The half's entries of `group`, in slot order.
+    #[cfg(test)]
+    pub(crate) fn of(self, group: &[u8; PTEG_BYTES]) -> [u8; PTEG_HALF_BYTES] {
+        let mut half = [0; PTEG_HALF_BYTES];
+        for (out, slot) in half.chunks_exact_mut(PTE_BYTES).zip(self.slots()) {
+            out.copy_from_slice(&group[slot * PTE_BYTES..(slot + 1) * PTE_BYTES]);
+        }
+        half
+    }
+}
+
+/// The half reader of [`translate_entry`] over `pteg`, which reads whole
+/// groups.
+#[cfg(test)]
+pub(crate) fn whole_groups(
+    pteg: impl Fn(u64) -> Option<[u8; PTEG_BYTES]>,
+) -> impl Fn(u64, PtegHalf) -> Option<[u8; PTEG_HALF_BYTES]> {
+    move |addr, half| pteg(addr).map(|group| half.of(&group))
 }

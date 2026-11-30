@@ -11,7 +11,11 @@ mod translate;
 
 pub(crate) use cache::TranslationCache;
 pub use partition::{Partition, PartitionRefusal};
-pub(crate) use translate::{no_access_page, translate_entry, Access, EntryHit, Translation};
+#[cfg(test)]
+pub(crate) use translate::whole_groups;
+pub(crate) use translate::{
+    no_access_page, translate_entry, Access, EntryHit, PtegHalf, Translation, PTEG_HALF_BYTES,
+};
 
 #[cfg(test)]
 #[path = "tests/translate_tests.rs"]

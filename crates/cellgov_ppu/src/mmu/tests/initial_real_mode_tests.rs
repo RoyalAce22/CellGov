@@ -20,7 +20,7 @@ const LIMIT: u64 = 0x0000_0040_0000_0000;
 fn translate(ea: u64, access: Access) -> Result<Translation, PpuInterrupt> {
     let table: BTreeMap<u64, [u8; PTEG_BYTES]> = BTreeMap::new();
     let sup = SupervisorState::new(MSR_SF);
-    translate_entry(ea, access, &sup, |a| table.get(&a).copied())
+    translate_entry(ea, access, &sup, whole_groups(|a| table.get(&a).copied()))
         .0
         .map_err(|fault| match fault {
             PpuFault::Interrupt(interrupt) => interrupt,

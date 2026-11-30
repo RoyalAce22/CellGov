@@ -73,13 +73,14 @@ pub enum PpuFault {
         /// The real address of that byte.
         ra: u64,
     },
-    /// A table search reads a page table entry group that holds a byte a
-    /// device owns ([`cellgov_mem::RegisterOwned`]). The PPE performs the
-    /// read, so it takes no checkstop. CellGov does not know the group's
-    /// value. The read has a real address and no effective address.
+    /// A table search reads half of a page table entry group, and a
+    /// device owns a byte of that half ([`cellgov_mem::RegisterOwned`]).
+    /// The PPE performs the read, so it takes no checkstop. CellGov does
+    /// not know the half's value. The read has a real address and no
+    /// effective address.
     #[error("PPU table search reads a byte a device owns: real 0x{ra:x}")]
     DeviceOwnedTable {
-        /// The real address of the first owned byte of the group.
+        /// The real address of the first owned byte of the half.
         ra: u64,
     },
     /// An access reaches a register word that the memory declares
