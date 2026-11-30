@@ -59,11 +59,6 @@ fn entered_site(words: &[u32]) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &segments)
 }
 
-/// The `bctr` runs after `mfmsr` gives r2 the MSR with MSR\[IR\] cleared,
-/// so r2 holds that MSR at the entered word, and its `mtmsrd` puts its
-/// successor in real mode. The TOC sets MSR\[IR\], and r2 does not hold
-/// it.
-///
 /// [PPC-Book3 p:23 s:3.4] `mfmsr` places the MSR into RT.
 /// [PPC-Book1 p:68 s:3.3.11] `andc` ANDs RS with the complement of RB and places the result into RA.
 /// [PPC-Book1 p:24 s:2.4] The registers that a branch can alter are CTR and LR.
@@ -75,9 +70,6 @@ fn an_mtmsrd_of_an_msr_cleared_in_r2_before_a_bctr_puts_the_entered_words_succes
     assert_eq!(entered_site(&built), [(SC, None)]);
 }
 
-/// No word before the `bctr` writes r2, so r2 holds the TOC at the
-/// entered word. The TOC sets MSR\[IR\], so the `mtmsrd` keeps the mode.
-///
 /// [OFW-4.93 lv2_kernel a:0x80000000002765e4-0x8000000000276600] A call through a descriptor loads LR from its first doubleword and r2 from its second.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]

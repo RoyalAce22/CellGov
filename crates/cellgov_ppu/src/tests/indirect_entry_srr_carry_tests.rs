@@ -6,7 +6,7 @@ use cellgov_ps3_abi::hw::ppu_supervisor::MSR_IR;
 /// `mtspr spr,rs`.
 ///
 /// [PPC-Book3 p:19 s:3.4] `mtspr` is primary opcode 31 with extended opcode 467, RS in bits 6:10 and the SPR number in bits 11:20 with its halves swapped.
-fn mtspr(spr: u16, rs: u8) -> u32 {
+pub(super) fn mtspr(spr: u16, rs: u8) -> u32 {
     let spr = u32::from(spr);
     (31 << 26) | (u32::from(rs) << 21) | ((spr & 0x1F) << 16) | ((spr >> 5) << 11) | (467 << 1)
 }
@@ -18,7 +18,7 @@ fn li(rt: u8, imm: i16) -> u32 {
     word(PpuInstruction::Addi { rt, ra: 0, imm })
 }
 
-fn bctr() -> u32 {
+pub(super) fn bctr() -> u32 {
     word(PpuInstruction::Bcctr {
         bo: 0b10100,
         bi: 0,
@@ -35,7 +35,7 @@ fn blr() -> u32 {
 }
 
 /// A `b` or a `bl` to the word `words` words after it.
-fn b(words: i32, link: bool) -> u32 {
+pub(super) fn b(words: i32, link: bool) -> u32 {
     word(PpuInstruction::B {
         offset: 4 * words,
         aa: false,
@@ -74,7 +74,7 @@ pub(super) fn lost_r3() -> [u32; 4] {
 
 /// The lost targets of an image whose only code segment is `words`, at
 /// the address of word 0, which a code pointer names.
-fn lost_targets(words: &[u32]) -> BTreeSet<u64> {
+pub(super) fn lost_targets(words: &[u32]) -> BTreeSet<u64> {
     let code = Code::new(vec![CodeSegment {
         vaddr: at(0),
         words: words.to_vec(),
@@ -116,7 +116,7 @@ fn an_rfid_that_a_bctr_reaches_after_a_lost_srr0_write_is_lost() {
 /// `mfspr rt,spr`.
 ///
 /// [PPC-Book3 p:21 s:3.4] `mfspr` is primary opcode 31 with extended opcode 339, and it places the SPR that its SPR field names into RT.
-fn mfspr(rt: u8, spr: u16) -> u32 {
+pub(super) fn mfspr(rt: u8, spr: u16) -> u32 {
     let spr = u32::from(spr);
     (31 << 26) | (u32::from(rt) << 21) | ((spr & 0x1F) << 16) | ((spr >> 5) << 11) | (339 << 1)
 }

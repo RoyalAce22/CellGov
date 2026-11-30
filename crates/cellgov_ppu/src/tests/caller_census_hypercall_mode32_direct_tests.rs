@@ -28,10 +28,6 @@ fn sites(segments: &[Segment]) -> Vec<(u64, Option<u16>)> {
     sites
 }
 
-/// The `ba` at `LOW + 4` reaches 0xFFFF_FFFF_FFFF_FF04 in 64-bit mode and
-/// 0xFFFF_FF04 in 32-bit mode. So the `sc` at 0xFFFF_FF04 can get
-/// r11 = 5 from the `ba`, and it is unresolved.
-///
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 #[test]
 fn a_ba_below_4_gib_with_a_negative_displacement_reaches_the_low_word_of_its_target() {
@@ -44,9 +40,6 @@ fn a_ba_below_4_gib_with_a_negative_displacement_reaches_the_low_word_of_its_tar
     );
 }
 
-/// In 32-bit mode the `nop` at 0xFFFF_FFFC falls through to the `sc` at
-/// 0, so that `sc` can get r11 = 5 as well as r11 = 7 from the `ba`.
-///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
 #[test]
 fn the_sc_at_0_takes_the_fall_through_of_the_word_at_0xffff_fffc() {

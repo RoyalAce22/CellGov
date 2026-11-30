@@ -70,7 +70,8 @@
 //!
 //! A function reaches each word that control can get to from its first
 //! word with r2 unchanged. After a word that writes r2, r2 holds the value
-//! that the word wrote, and no TOC. On each word that a function reaches, r2 can
+//! that the word wrote, and no TOC. On each word that a function reaches,
+//! r2 can
 //! hold the TOC that the function's descriptor gives. On a word that
 //! functions with two different TOCs reach, r2 can hold each TOC that a
 //! descriptor gives. The bound does not hold an address that the code
@@ -118,13 +119,14 @@
 //!   SPR, and with a word that computes a value from the register. It
 //!   also moves with a bit of XER or a CR field that a word sets from the
 //!   register, into a word that reads that bit or field. A
-//!   call keeps the marks of SRR0 and SRR1, and an `sc` clears them. So
-//!   the scan does not record a dropped constant that a store and a load
-//!   move, or a dropped GPR or LR constant that a call takes into its
-//!   routine;
-//! - it joins the marks of SRR0 and SRR1 at each call, `bcctr`, `bclr`,
-//!   `rfid` and `hrfid` into one carried mark. It joins that mark into
-//!   these words, and runs again until the mark stops growing:
+//!   call keeps the marks of SRR0, SRR1, HSRR0 and HSRR1, and an `sc`
+//!   clears those of SRR0 and SRR1. So the scan does not record a
+//!   dropped constant that a store and a load move, or a dropped GPR or
+//!   LR constant that a call takes into its routine;
+//! - it joins the marks of SRR0, SRR1, HSRR0 and HSRR1 at each call,
+//!   `bcctr`, `bclr`, `rfid` and `hrfid` into one carried mark. It joins
+//!   that mark into these words, and runs again until the mark stops
+//!   growing:
 //!   - each word that an indirect branch, an `rfid` or an interrupt can
 //!     enter;
 //!   - the word after each call;
@@ -304,3 +306,23 @@ mod real_rfid_lost_tests;
 #[cfg(test)]
 #[path = "../tests/indirect_entry_mode32_direct_tests.rs"]
 mod mode32_direct_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_hsrr_carry_tests.rs"]
+mod hsrr_carry_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_carry_order_tests.rs"]
+mod carry_order_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_ctr_flow_return_tests.rs"]
+mod ctr_flow_return_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_enter_toc_tests.rs"]
+mod enter_toc_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_mode32_alias_tests.rs"]
+mod mode32_alias_tests;

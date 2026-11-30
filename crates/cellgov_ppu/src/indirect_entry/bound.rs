@@ -240,7 +240,7 @@ pub(crate) struct IndirectBound {
     /// The set also holds each `rfid` that a path reaches with a lost
     /// SRR0, in either mode. A lost SRR0 can hold a constant
     /// that `JoinFlow` dropped. It also holds each `hrfid` that a path
-    /// reaches with a lost mark in the SPR cell, which holds HSRR0.
+    /// reaches with a lost mark in the SPR cell or in HSRR0.
     pub(crate) lost_targets: BTreeSet<u64>,
     /// The address of each `bcctr` and `bclr` that the paths reach only
     /// with constants in CTR or LR.
@@ -1078,7 +1078,7 @@ impl Bound<'_> {
     ///   hold a constant that [`JoinFlow`] dropped, with MSR\[IR\] at 1 or
     ///   at 0;
     /// - keeps each `hrfid` that a path reaches with a lost mark in the
-    ///   SPR cell, which holds HSRR0.
+    ///   SPR cell or in HSRR0.
     ///
     /// `index` is the index of `segment` in the code. `tocs` holds the
     /// TOC of each word of `segment`, as [`FunctionWords`] gives it.
@@ -1113,10 +1113,7 @@ impl Bound<'_> {
                 constants = entered;
             }
             if let Some(joins) = joins {
-                if joins.enters_unheld((index, word)) {
-                    constants.enter_unheld();
-                }
-                joins.enter_carried((index, word), &mut constants);
+                joins.enter((index, word), &mut constants);
             }
             constants.enter_toc(toc, every);
             let decoded = crate::decode::decode(raw);

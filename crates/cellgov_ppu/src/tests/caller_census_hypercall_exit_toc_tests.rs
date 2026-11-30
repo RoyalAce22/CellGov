@@ -95,9 +95,6 @@ fn an_mtmsrd_of_the_toc_after_a_call_to_a_routine_that_returns_to_its_caller_kee
     assert_eq!(call_site(&[li(4, 0), PPC_BLR]), [(SC, Some(75))]);
 }
 
-/// A descriptor also names the routine, which tail-branches out of the
-/// code. The walk can step the routine before it steps the call.
-///
 /// [PPC-Book1 p:24 s:2.4] The registers that a branch can alter are CTR and LR.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]
@@ -107,9 +104,6 @@ fn an_mtmsrd_of_r2_after_a_call_to_a_named_routine_that_tail_branches_out_of_the
     assert_eq!(call_site_with(&leaf, &[LEAF]), [(SC, None)]);
 }
 
-/// The routine ends in a `b` to an address that no segment holds. The
-/// routine there can write r2 and return through LR to the return point.
-///
 /// [PPC-Book1 p:24 s:2.4] The registers that a branch can alter are CTR and LR.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]
@@ -146,9 +140,6 @@ fn an_mtmsrd_of_r2_after_a_call_to_a_routine_that_blrs_out_of_the_code_can_enter
     assert_eq!(call_site(&leaf), [(SC, None)]);
 }
 
-/// The routine's `rfid` goes to an address that no segment holds, with
-/// MSR\[IR\] at 1.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]
@@ -164,9 +155,6 @@ fn an_mtmsrd_of_r2_after_a_call_to_a_routine_that_rfids_out_of_the_code_can_ente
     assert_eq!(call_site(&leaf), [(SC, None)]);
 }
 
-/// The routine's `rfid` puts control into real mode at a real address
-/// that no segment holds.
-///
 /// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]
@@ -177,9 +165,6 @@ fn an_mtmsrd_of_r2_after_a_call_to_a_routine_that_switches_to_real_mode_out_of_t
     assert_eq!(call_site(&leaf), [(SC, None)]);
 }
 
-/// The routine's segment ends after its last word, which is not a
-/// branch, so control runs on to an address that no segment holds.
-///
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]
 fn an_mtmsrd_of_r2_after_a_call_to_a_routine_that_runs_off_the_end_of_the_code_can_enter_real_mode()
@@ -187,9 +172,6 @@ fn an_mtmsrd_of_r2_after_a_call_to_a_routine_that_runs_off_the_end_of_the_code_c
     assert_eq!(call_site(&[li(4, 0)]), [(SC, None)]);
 }
 
-/// The interrupt handler of `sc` can write r2 before it returns to the
-/// word after the `sc`.
-///
 /// [PPC-Book3 p:12 s:2.3.1] `sc` places CIA + 4 into SRR0 and generates a System Call interrupt.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]
@@ -234,10 +216,6 @@ fn alias_site(words: &[u32]) -> Vec<(u64, Option<u16>)> {
     ordinals(0, &segments)
 }
 
-/// In real mode the `ba` reaches [`BRANCHED`] with the MSR that `mfmsr`
-/// gives r2, and the `mtmsrd` there can put its successor in real mode.
-/// The walk does not know the mode of a word of a function.
-///
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 /// [PPC-Book3 p:23 s:3.4] `mfmsr` places the MSR into RT.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
@@ -247,10 +225,6 @@ fn an_absolute_branch_to_the_real_address_of_a_word_brings_its_written_r2_to_tha
     assert_eq!(alias_site(&[mask(), mfmsr(2), andc(2, 2, 3)]), [(SC, None)]);
 }
 
-/// The routine's `mtmsrd` clears MSR\[SF\] and keeps MSR\[IR\] at 1, so
-/// the next fetch goes to the low 32 bits of the next address, which no
-/// segment holds.
-///
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\] and MSR\[SF\] to RS bit 0 | RS bit 1.
 /// [PPC-Book1 p:15 s:1.12] A change from 64-bit mode to 32-bit mode sets the high-order 32 bits of the next instruction address to 0.
 #[test]
@@ -261,4 +235,22 @@ fn an_mtmsrd_of_r2_after_a_call_to_a_routine_that_switches_to_32_bit_mode_out_of
         call_site(&[msr_ir, mtmsrd(4, false), PPC_BLR]),
         [(SC, None)]
     );
+}
+
+/// [PPC-Book3 p:13 s:2.3] `rfid` sets MSR\[IR\] to SRR1\[IR\] | SRR1\[PR\] and fetches the next instruction from SRR0.
+/// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
+#[test]
+fn an_mtmsrd_of_r2_after_a_call_to_a_routine_that_rfids_to_a_held_word_keeps_the_mode() {
+    let held = LEAF + 32;
+    let mut leaf = kernel_address(held & 0xFFFF).to_vec();
+    leaf.extend([
+        mtspr(SPR_SRR0, 5),
+        lis_sf(4),
+        ori(4, MSR_IR),
+        mtspr(SPR_SRR1, 4),
+        RFID,
+        PPC_BLR,
+    ]);
+    assert_eq!(leaf.len(), 9);
+    assert_eq!(call_site(&leaf), [(SC, Some(75))]);
 }

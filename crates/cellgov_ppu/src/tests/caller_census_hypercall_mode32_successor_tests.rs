@@ -26,12 +26,6 @@ fn spin() -> u32 {
     })
 }
 
-/// The `mtmsrd` at `STUB + 4` sets MSR\[SF\] to 0 and keeps MSR\[IR\]
-/// set. So the next word comes from the low-order 32 bits of `STUB + 8`:
-/// the second `nop` of the window. That word is an entry, so the
-/// window's `sc` is unresolved. The `sc` at
-/// [`QUIET`] keeps r11 = 77.
-///
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\] and MSR\[SF\] to RS bit 0 | RS bit 1.
 /// [PPC-Book1 p:15 s:1.12] A change from 64-bit mode to 32-bit mode sets the high-order 32 bits of the next instruction address to 0.
 #[test]

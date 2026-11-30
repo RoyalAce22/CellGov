@@ -182,6 +182,11 @@ pub const SPR_SPRG0: u16 = 272;
 /// [PPC-Book3 p:21 s:3.4] Figure 18 numbers HSRR0 314, a hypervisor-privileged SPR.
 pub const SPR_HSRR0: u16 = 314;
 
+/// SPR number of HSRR1, the register that `hrfid` takes the new MSR from.
+///
+/// [PPC-Book3 p:21 s:3.4] Figure 18 numbers HSRR1 315, a hypervisor-privileged SPR.
+pub const SPR_HSRR1: u16 = 315;
+
 /// SPR number of BP_VR, the CBEA-compliant processor version register.
 ///
 /// [CBEA p:281 s:23.1] BP_VR is PPE SPR x'3FE', a 32-bit read-only register; read access is privileged and write access is not provided.

@@ -5,7 +5,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_BIT1, MSR_IR, MSR_PR, MSR_SF, SPR_SRR0, SPR_SRR1};
+use cellgov_ps3_abi::hw::ppu_supervisor::{
+    MSR_BIT1, MSR_IR, MSR_PR, MSR_SF, SPR_HSRR0, SPR_HSRR1, SPR_SRR0, SPR_SRR1,
+};
 
 use super::cells::{cell_writes, computed_cells, read_cells, CellMarks, CellWrite, Cells};
 use super::lost::{join_origins, LostGprs, Origins};
@@ -155,6 +157,10 @@ pub(super) struct Constants {
     pub(super) srr0_lost: Option<Origins>,
     /// The origins of SRR1 when it is lost.
     pub(super) srr1_lost: Option<Origins>,
+    /// The origins of HSRR0 when an `mtspr` put a lost GPR into it.
+    hsrr0_lost: Option<Origins>,
+    /// The origins of HSRR1 when an `mtspr` put a lost GPR into it.
+    hsrr1_lost: Option<Origins>,
     /// The origins of a lost value that a word put into a cell of CR, XER
     /// or an SPR that [`spr_move`] names.
     ///
@@ -334,7 +340,7 @@ impl Constants {
         origins.map(|origins| (rt, origins.stepped()))
     }
 
-    /// Steps over the privileged word `raw`, and copies a lost mark into or out of SRR0 or SRR1.
+    /// Steps over the privileged word `raw`, and copies a lost mark into or out of SRR0, SRR1, HSRR0 or HSRR1.
     fn step_privileged(&mut self, raw: u32, decoded: &PpuInstruction) {
         match MsrWord::of(raw) {
             Some(MsrWord::MtSrr0 { rs }) => {
@@ -346,12 +352,57 @@ impl Constants {
                 self.srr1_lost = self.lost(rs).cloned();
             }
             _ => {
+                self.note_hsrr_write(raw);
                 let lost = self.lost_srr_copy(raw);
                 self.step_unfollowed(decoded);
                 if let Some((rt, origins)) = lost {
-                    self.lost_gprs.set(rt, Some(origins));
+                    let mut joined = self.lost(rt).cloned();
+                    join_origins(&mut joined, Some(&origins));
+                    self.lost_gprs.set(rt, joined);
                 }
             }
+        }
+    }
+
+    /// The lost marks of SRR0, SRR1, HSRR0 and HSRR1, in that order.
+    ///
+    /// A branch alters only CTR and LR, so `JoinFlow` carries these marks
+    /// across calls, indirect branches and returns.
+    ///
+    /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR.
+    pub(super) fn srr_marks(&self) -> [Option<&Origins>; 4] {
+        [
+            self.srr0_lost.as_ref(),
+            self.srr1_lost.as_ref(),
+            self.hsrr0_lost.as_ref(),
+            self.hsrr1_lost.as_ref(),
+        ]
+    }
+
+    /// The marks that [`Self::srr_marks`] gives, to write.
+    pub(super) fn srr_marks_mut(&mut self) -> [&mut Option<Origins>; 4] {
+        [
+            &mut self.srr0_lost,
+            &mut self.srr1_lost,
+            &mut self.hsrr0_lost,
+            &mut self.hsrr1_lost,
+        ]
+    }
+
+    /// Sets the lost mark of HSRR0 or HSRR1 from RS when the word `raw`
+    /// is an `mtspr` into that register.
+    ///
+    /// [PPC-Book3 p:19 s:3.4] `mtspr` is primary opcode 31 with extended opcode 467, and it copies RS into the SPR that its SPR field names.
+    fn note_hsrr_write(&mut self, raw: u32) {
+        if (raw >> 26, (raw >> 1) & 0x3FF) != (31, 467) {
+            return;
+        }
+        let rs = ((raw >> 21) & 0x1F) as u8;
+        let lost = self.lost(rs).cloned();
+        match spr_number(raw) {
+            SPR_HSRR0 => self.hsrr0_lost = lost,
+            SPR_HSRR1 => self.hsrr1_lost = lost,
+            _ => {}
         }
     }
 
@@ -386,8 +437,8 @@ impl Constants {
         self.srr1_lost = None;
     }
 
-    /// The GPR that the word `raw` copies SRR0 or SRR1 into and the
-    /// origins of that register, when that register is lost.
+    /// The GPR that the word `raw` copies SRR0, SRR1, HSRR0 or HSRR1 into
+    /// and the origins of that register, when that register is lost.
     ///
     /// [PPC-Book3 p:21 s:3.4] `mfspr` is primary opcode 31 with extended opcode 339, and it places the SPR that its SPR field names into RT.
     fn lost_srr_copy(&self, raw: u32) -> Option<(u8, Origins)> {
@@ -397,6 +448,8 @@ impl Constants {
         let lost = match spr_number(raw) {
             SPR_SRR0 => self.srr0_lost.as_ref(),
             SPR_SRR1 => self.srr1_lost.as_ref(),
+            SPR_HSRR0 => self.hsrr0_lost.as_ref(),
+            SPR_HSRR1 => self.hsrr1_lost.as_ref(),
             _ => None,
         };
         lost.map(|origins| (((raw >> 21) & 0x1F) as u8, origins.clone()))
@@ -545,21 +598,25 @@ impl Constants {
         self.srr0_lost.as_ref()
     }
 
-    /// The origins of the SPR cell when the word `raw` is an `hrfid` and
-    /// the cell holds a lost mark.
+    /// The origins of the lost marks of the SPR cell and of HSRR0 when
+    /// the word `raw` is an `hrfid` and one of them holds a mark.
     ///
-    /// A move into HSRR0 writes the SPR cell, and the scan does not
-    /// follow HSRR0 on its own. So HSRR0 can hold a constant that the
-    /// scan dropped, and the `hrfid` can enter a word that the bound does
-    /// not hold. The scan does not follow HSRR1 either, so the new MSR
-    /// can leave MSR\[IR\] at 1.
+    /// The scan does not follow the HSRR0 constants. So when a path put a
+    /// lost GPR into HSRR0, HSRR0 can hold a constant that the scan
+    /// dropped, and the `hrfid` can enter a word that the bound does not
+    /// hold. A move into HSRR0 also writes the SPR cell. The HSRR0 mark
+    /// passes calls and indirect branches, and the SPR cell does not. The
+    /// scan does not follow HSRR1 either, so the new MSR can leave
+    /// MSR\[IR\] at 1.
     ///
     /// [PPC-Book3 p:13 s:2.3] `hrfid` sets NIA to HSRR0 0:61 || 0b00 and takes the new MSR from HSRR1.
     pub(super) fn translated_hrfid_lost(&self, raw: u32) -> Option<Origins> {
         if MsrWord::of(raw) != Some(MsrWord::Hrfid) {
             return None;
         }
-        self.cells.read(Cells::SPR)
+        let mut origins = self.cells.read(Cells::SPR);
+        join_origins(&mut origins, self.hsrr0_lost.as_ref());
+        origins
     }
 
     /// The SRR1 constants, or `None` when SRR1 can also hold a constant
@@ -822,8 +879,8 @@ impl Constants {
     ///
     /// The routine that a branch with `link` calls can write SRR0 and
     /// SRR1, so the step forgets their constants. The routine can also
-    /// leave them unchanged, so SRR0, SRR1 and [`Self::cells`] keep their
-    /// lost marks.
+    /// leave these registers unchanged, so SRR0, SRR1, HSRR0, HSRR1 and
+    /// [`Self::cells`] keep their lost marks.
     ///
     /// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
     /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR.

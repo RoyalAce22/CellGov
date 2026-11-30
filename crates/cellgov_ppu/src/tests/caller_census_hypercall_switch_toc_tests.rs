@@ -1,12 +1,6 @@
 use super::hypercall_real_mode_switch_tests::{msr_stub, mtmsrd, ori, site, SC};
+use super::hypercall_unfollowed_write_tests::mfmsr;
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_FP;
-
-/// `mfmsr rt`.
-///
-/// [PPC-Book3 p:119 s:Appendix G] `mfmsr` is an X-form word with primary opcode 31 and extended opcode 83.
-fn mfmsr(rt: u8) -> u32 {
-    (31 << 26) | (u32::from(rt) << 21) | (83 << 1)
-}
 
 /// No descriptor names the stub, so no function reaches it and r2 keeps
 /// the value that the stub builds.

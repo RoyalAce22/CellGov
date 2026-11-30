@@ -146,7 +146,7 @@ fn vector_function_sites(words: &[u32]) -> Vec<(u64, Option<u16>)> {
 /// [PPC-Book1 p:67 s:3.3.11] `or` ORs RS with RB and places the result into RA.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
-fn a_real_mode_bctr_of_a_value_loaded_into_r2_in_a_function_can_enter_a_named_real_address() {
+fn a_real_mode_bctr_of_a_value_that_a_function_writes_into_r2_can_enter_a_named_real_address() {
     let load = word(PpuInstruction::Ld {
         rt: 2,
         ra: 3,

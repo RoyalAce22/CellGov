@@ -57,10 +57,11 @@ struct Brought {
     /// The GPRs that hold a stepped copy of an LR that the scan does not
     /// know on a path, as [`Constants::lr_stepped`] holds them.
     lr_stepped: u32,
-    /// The origins of SRR0 and of SRR1 when each can also hold a
-    /// constant that the flow dropped. The flow brings no SRR0 or SRR1
-    /// constant to a join word.
-    srrs_lost: [Option<Origins>; 2],
+    /// The origins of SRR0, SRR1, HSRR0 and HSRR1 when each can also hold
+    /// a constant that the flow dropped, as [`Constants::srr_marks`]
+    /// orders them. The flow brings no constant of these registers to a
+    /// join word.
+    srrs_lost: [Option<Origins>; 4],
     /// The origins of a lost value that a path put into a cell of CR,
     /// XER or an SPR that the scan does not follow, as
     /// [`Constants::cells`] holds them.
@@ -86,7 +87,9 @@ impl Brought {
         constants.lr_unknown = self.lr_unknown;
         constants.lr_copies = self.lr_copies;
         constants.lr_stepped = self.lr_stepped;
-        [constants.srr0_lost, constants.srr1_lost] = self.srrs_lost.clone();
+        for (mark, brought) in constants.srr_marks_mut().into_iter().zip(&self.srrs_lost) {
+            mark.clone_from(brought);
+        }
         constants.cells.clone_from(&self.cells);
         constants.unheld = self.unheld;
         constants.lr_unheld = self.lr_unheld;
@@ -172,8 +175,9 @@ impl Brought {
             let origins = drops.record(join.slot, JoinRegister::Lr, lr);
             changed |= join_origins(&mut self.lr_lost, Some(&origins));
         }
-        changed |= join_origins(&mut self.srrs_lost[0], path.srr0_lost.as_ref());
-        changed |= join_origins(&mut self.srrs_lost[1], path.srr1_lost.as_ref());
+        for (own, mark) in self.srrs_lost.iter_mut().zip(path.srr_marks()) {
+            changed |= join_origins(own, mark);
+        }
         changed |= self.cells.join(&path.cells);
         changed
     }
@@ -328,10 +332,11 @@ fn taken(address: u64, raw: u32) -> Option<u64> {
 /// word with what the paths to it bring, and each other word with no
 /// constant.
 ///
-/// A call or an indirect branch takes SRR0 and SRR1 to a word that no
-/// path of the flow goes to from it. So the flow joins their lost marks
-/// at each such word into one carried mark, as [`Self::enter_carried`]
-/// gives it back. The carried mark only grows, so the runs end.
+/// A call or an indirect branch takes SRR0, SRR1, HSRR0 and HSRR1 to a
+/// word that no path of the flow goes to from it. So the flow joins their
+/// lost marks at each such word into one carried mark, as
+/// [`Self::enter_carried`] gives it back. The carried mark only grows, so
+/// the runs end.
 ///
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 pub(super) struct JoinFlow<'a> {
@@ -347,9 +352,9 @@ pub(super) struct JoinFlow<'a> {
     /// What the paths to each join word bring, by the slot of the join
     /// word.
     at: Vec<Brought>,
-    /// The lost marks of SRR0 and of SRR1 that the flow carries, as
-    /// [`Self::carry`] joins them.
-    carried: [Option<Origins>; 2],
+    /// The lost marks of SRR0, SRR1, HSRR0 and HSRR1 that the flow
+    /// carries, as [`Self::carry`] joins them.
+    carried: [Option<Origins>; 4],
     /// Whether [`Self::carried`] grew since the flow last stepped from
     /// each start.
     carried_grew: bool,
@@ -437,7 +442,7 @@ impl<'a> JoinFlow<'a> {
             reach,
             entries,
             at: vec![Brought::default(); words.joins.len()],
-            carried: [None, None],
+            carried: Default::default(),
             carried_grew: false,
             drops: Drops {
                 counting,
@@ -481,37 +486,50 @@ impl<'a> JoinFlow<'a> {
         starts
     }
 
-    /// Joins the carried lost marks of SRR0 and SRR1 into `constants`,
-    /// when control can enter the word at `position` from a word that
-    /// [`Self::carry`] takes them from.
+    /// Gives `constants` what the paths that the flow does not follow
+    /// bring to the word at `position`.
+    ///
+    /// The word gets these before its TOC enters r2:
+    /// - the unheld registers of a word that [`Self::enters_unheld`] holds;
+    /// - the lost marks that [`Self::enter_carried`] joins.
+    pub(super) fn enter(&self, position: (usize, usize), constants: &mut Constants) {
+        if self.enters_unheld(position) {
+            constants.enter_unheld();
+        }
+        self.enter_carried(position, constants);
+    }
+
+    /// Joins the carried lost marks of SRR0, SRR1, HSRR0 and HSRR1 into
+    /// `constants`, when control can enter the word at `position` from a
+    /// word that [`Self::carry`] takes them from.
     ///
     /// These words take them:
     /// - each word that [`Self::enters_unheld`] holds;
     /// - the word after each call, where its routine returns, at each
     ///   real alias and also in the next segment;
     /// - the target of each direct call, at each real alias.
-    pub(super) fn enter_carried(&self, position: (usize, usize), constants: &mut Constants) {
+    fn enter_carried(&self, position: (usize, usize), constants: &mut Constants) {
         let (index, word) = position;
         if !self.enters_unheld(position) && !self.words.steps[index][word].carries_in {
             return;
         }
-        join_origins(&mut constants.srr0_lost, self.carried[0].as_ref());
-        join_origins(&mut constants.srr1_lost, self.carried[1].as_ref());
+        for (mark, carried) in constants.srr_marks_mut().into_iter().zip(&self.carried) {
+            join_origins(mark, carried.as_ref());
+        }
     }
 
-    /// Joins the lost marks of SRR0 and SRR1 in `constants` into
+    /// Joins the lost marks that [`Constants::srr_marks`] gives into
     /// [`Self::carried`], for a word that [`Step::leaves`] holds.
     fn carry(&mut self, constants: &Constants) {
-        let [srr0, srr1] = &mut self.carried;
-        let grew = join_origins(srr0, constants.srr0_lost.as_ref())
-            | join_origins(srr1, constants.srr1_lost.as_ref());
-        self.carried_grew |= grew;
+        for (carried, mark) in self.carried.iter_mut().zip(constants.srr_marks()) {
+            self.carried_grew |= join_origins(carried, mark);
+        }
     }
 
     /// Whether control can enter the word at `position` from a path that
     /// the flow does not follow, so that each GPR and LR there can hold a
     /// value for which the scan keeps no constant and no lost mark.
-    pub(super) fn enters_unheld(&self, position: (usize, usize)) -> bool {
+    fn enters_unheld(&self, position: (usize, usize)) -> bool {
         self.entries.contains(position.0, position.1)
     }
 
@@ -591,10 +609,7 @@ impl<'a> JoinFlow<'a> {
                 self.join_into(slot, &constants, work);
                 return;
             }
-            if self.entries.contains(index, word) {
-                constants.enter_unheld();
-            }
-            self.enter_carried((index, word), &mut constants);
+            self.enter((index, word), &mut constants);
             constants.enter_toc(toc, self.every);
             for &slot in &step.targets {
                 self.join_into(slot, &constants, work);
@@ -838,16 +853,16 @@ struct Step {
     /// The slot of each join word at a real alias of the target that
     /// [`taken`] gives for the word.
     targets: Box<[usize]>,
-    /// Whether the word passes SRR0 and SRR1 to a word that the flow
-    /// does not step to from it, as [`leaves`] gives it.
+    /// Whether the word passes SRR0, SRR1, HSRR0 and HSRR1 to a word that
+    /// the flow does not step to from it, as [`leaves`] gives it.
     leaves: bool,
     /// Whether the word is a return point or the target of a direct call,
     /// which [`JoinFlow::enter_carried`] gives the carried marks.
     carries_in: bool,
 }
 
-/// Whether the word `raw` at `address` passes SRR0 and SRR1 unchanged to
-/// a word that the flow does not step to from it.
+/// Whether the word `raw` at `address` passes SRR0, SRR1, HSRR0 and HSRR1
+/// unchanged to a word that the flow does not step to from it.
 ///
 /// These words do it:
 /// - a call, to its routine;

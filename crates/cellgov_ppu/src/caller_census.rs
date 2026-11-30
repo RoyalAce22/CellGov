@@ -1205,3 +1205,19 @@ mod hypercall_mode32_successor_tests;
 #[cfg(test)]
 #[path = "tests/caller_census_hypercall_mode32_direct_tests.rs"]
 mod hypercall_mode32_direct_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_mode32_wrap_tests.rs"]
+mod hypercall_mode32_wrap_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_target_low_alias_tests.rs"]
+mod hypercall_target_low_alias_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_loaded_ctr_call_toc_tests.rs"]
+mod hypercall_loaded_ctr_call_toc_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_direct_target_join_tests.rs"]
+mod hypercall_direct_target_join_tests;

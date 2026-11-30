@@ -38,11 +38,6 @@ fn site(before: &[u32]) -> Vec<(u64, Option<u16>)> {
     )
 }
 
-/// On the path from the high `mtmsrd`, r6 holds 0, so the low `mtmsrd`
-/// clears MSR\[IR\] and the next word runs in real mode. With SF = 1 in r5,
-/// the high `mtmsrd` fetches its own next word, and only the fall-through
-/// reaches the low `mtmsrd`.
-///
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\] and MSR\[SF\] to RS bit 0 | RS bit 1.
 /// [PPC-Book1 p:15 s:1.12] A change from 64-bit mode to 32-bit mode sets the high-order 32 bits of the next instruction address to 0.
 #[test]

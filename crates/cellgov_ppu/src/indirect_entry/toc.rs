@@ -191,28 +191,18 @@ impl WordTocs {
 /// its mark to each named word, because r2 at its target is r2 at the
 /// branch.
 ///
-/// The bound names the first word of each function that a descriptor
-/// names. So each word that the walk steps is a step from a named word.
-/// Each such word has the carried mark, and has the carried TOCs on a
-/// path from the named word with no word that writes r2. A return point
-/// has r2 of its call. When the walk steps the called routine, the
-/// return point also has the mark that each `blr` of the routine brings.
-///
-/// The return point of a call through LR or CTR, or to an address that
-/// the code does not hold, gets the mark. The walk need not step the
-/// routine there, and that routine can write r2.
-///
-/// Control can leave the held code at a word that the walk steps:
-/// - a step to an address that no segment holds;
-/// - an indirect branch or a switch to such an address, which the bound
-///   reports with [`Self::leave`].
-///
-/// The code there can write r2. It comes back to the held code in one of
-/// two ways:
-/// - through a named word, as an indirect branch does;
-/// - through LR, to the return point of a call that the walk stepped.
-///
-/// So each return point that the walk steps gets the mark.
+/// A return point has r2 of its call. It also has the mark in these
+/// cases:
+/// - the walk steps the called routine, and a `blr` of the routine brings
+///   the mark;
+/// - the call goes through LR or CTR, or to an address that the code does
+///   not hold, because the walk need not step that routine and it can
+///   write r2;
+/// - control can leave the held code at a word that the walk steps, by a
+///   step to an address that no segment holds or by an indirect branch or
+///   a switch that the bound reports with [`Self::leave`]. The code there
+///   can write r2, and it can return through LR to a return point that
+///   the walk stepped.
 ///
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
 pub(super) struct FunctionWords<'a> {
@@ -479,10 +469,8 @@ impl FunctionSteps {
     }
 }
 
-/// Whether `decoded` is `or r2,r2,r2`, which leaves r2 as it was.
-///
-/// The word is the hint for medium priority, so code that waits on a lock
-/// can run it with the TOC in r2.
+/// Whether `decoded` is `or r2,r2,r2`, the hint for medium priority, which
+/// leaves r2 as it was.
 ///
 /// [PPC-Book1 p:65 s:3.3.11] `or Rx,Rx,Rx` with Rx = 2 is the hint for medium priority.
 /// [PPC-Book1 p:67 s:3.3.11] `or` ORs RS with RB and places the result into RA.
