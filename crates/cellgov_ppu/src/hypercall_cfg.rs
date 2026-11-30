@@ -98,6 +98,23 @@ impl Code {
     pub(crate) fn real_aliases(&self, address: u64) -> impl Iterator<Item = u64> + '_ {
         real_forms(address).filter(|&alias| self.holds(alias))
     }
+
+    /// The address of each word that a `bcctr` or `bclr` in real mode can
+    /// enter with `target` in CTR or LR.
+    ///
+    /// With MSR\[SF\] and MSR bit 1 at 0, the branch takes only the
+    /// low-order 32 bits of the target. So the words are these:
+    /// - each word at the real address of the target word;
+    /// - each word at the real address of its low word.
+    ///
+    /// The list can hold a word more than once.
+    ///
+    /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
+    /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
+    pub(crate) fn real_branch_aliases(&self, target: u64) -> impl Iterator<Item = u64> + '_ {
+        self.real_aliases(target & !0b11)
+            .chain(self.real_aliases(low_word(target)))
+    }
 }
 
 /// The four addresses that have the real address of `address`: `address`
@@ -180,17 +197,18 @@ pub(crate) fn scan(
 /// fall-through:
 /// - the entries of `bound`;
 /// - each target of `bound` that a segment holds;
-/// - each word at the real address of a target of `bound` whose writer
-///   is in `real_mode`;
+/// - each word that [`Code::real_branch_aliases`] gives for a target of
+///   `bound` whose writer is in `real_mode`;
 /// - each word at the real address of a real-mode switch of `bound`;
 /// - when a `bcctr` or `bclr` may run in real mode, each word that
 ///   [`real_indirect_words`] gives;
 /// - each word that [`return_aliases`] gives for a branch in
 ///   `real_mode`, where a `bclr` in real mode returns from that call.
 ///
-/// An indirect branch in real mode and a real-mode switch reach the word
-/// at the real address of their target. The entries of `bound` miss that
-/// word when no segment holds the target address itself. They also miss
+/// A real-mode switch reaches the word at the real address of its
+/// target, and an indirect branch in real mode reaches the words that
+/// [`Code::real_branch_aliases`] gives. The entries of `bound` miss those
+/// words when no segment holds the target address itself. They also miss
 /// some targets, such as the word after a call, where a `bclr` returns.
 ///
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
@@ -209,7 +227,7 @@ fn entered(code: &Code, bound: &IndirectBound, real_mode: &RealMode) -> BTreeSet
                 entries.insert(target);
             }
             if real {
-                entries.extend(code.real_aliases(target));
+                entries.extend(code.real_branch_aliases(target));
             }
         }
     }
@@ -270,7 +288,8 @@ impl RealMode {
 
 /// The words that a `bcctr` or `bclr` may reach in real mode.
 ///
-/// The set holds the word at the real address of each of these:
+/// The set holds each word that [`Code::real_branch_aliases`] gives for
+/// each of these:
 /// - an entry of `bound` or a word of [`IndirectBound::real_named`], for
 ///   a branch that no CTR or LR write of `bound` reaches;
 /// - a target of `bound`, also one whose writer did not run in real
@@ -291,7 +310,7 @@ pub(crate) fn real_indirect_words<'a>(
         .chain(bound.targets.values().flatten())
         .copied()
         .chain(return_points(code))
-        .flat_map(|address| code.real_aliases(address))
+        .flat_map(|address| code.real_branch_aliases(address))
 }
 
 /// The words that a `bcctr` or `bclr` may reach in 32-bit mode with
@@ -488,8 +507,8 @@ fn direct_targets(code: &Code, address: u64, raw: u32, real_mode: bool) -> BTree
 /// A closed branch reaches only the targets of the words that wrote its
 /// CTR or LR constants, and the walk takes those from the writers.
 ///
-/// Real mode ignores EA bits 0 and 1, so an indirect branch reaches each
-/// word at the real address of its target. The set does not hold a word
+/// An indirect branch reaches each word that [`Code::real_branch_aliases`]
+/// gives for its target. The set does not hold a word
 /// that runs in real mode only after an unbounded switch, which [`scan`]
 /// handles. The scan does not follow HSRR0 and HSRR1, so each `hrfid` is
 /// such a switch.
@@ -509,8 +528,9 @@ fn direct_targets(code: &Code, address: u64, raw: u32, real_mode: bool) -> BTree
 /// - at a word of `starts`, which an interrupt or a switch enters;
 /// - after an `mtlr`, an `sc`, a word that does not decode or a word
 ///   that the PPE does not implement;
-/// - at a word at a real address of a target of `bound`, also when the
-///   walk does not reach the CTR or LR writer of that target;
+/// - at a word that [`Code::real_branch_aliases`] gives for a target of
+///   `bound`, also when the walk does not reach the CTR or LR writer of
+///   that target;
 /// - at a word that an open `bcctr` or `bclr` can reach.
 ///
 /// A routine that a real-mode call enters returns to the word after
@@ -531,7 +551,7 @@ fn real_mode_words(code: &Code, starts: &BTreeSet<u64>, bound: &IndirectBound) -
         .targets
         .values()
         .flatten()
-        .flat_map(|&target| code.real_aliases(target))
+        .flat_map(|&target| code.real_branch_aliases(target))
         .collect();
     let mut indirect = false;
     let mut pending: Vec<(u64, Lr)> = starts.iter().map(|&start| (start, Lr::Any)).collect();
@@ -575,7 +595,10 @@ fn real_mode_words(code: &Code, starts: &BTreeSet<u64>, bound: &IndirectBound) -
             }
         }
         for &target in bound.targets.get(&at).into_iter().flatten() {
-            pending.extend(code.real_aliases(target).map(|alias| (alias, Lr::Any)));
+            pending.extend(
+                code.real_branch_aliases(target)
+                    .map(|alias| (alias, Lr::Any)),
+            );
         }
     }
     RealMode::Words {

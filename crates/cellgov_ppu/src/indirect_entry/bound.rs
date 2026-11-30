@@ -196,8 +196,9 @@ pub(crate) struct IndirectBound {
     /// The words that control can enter other than by a direct branch or
     /// a fall-through, with the real-mode entries.
     pub(crate) entries: BTreeSet<u64>,
-    /// Each word at the real address of a doubleword or a 32-bit word of
-    /// the file bytes, or of a constant that the code builds.
+    /// Each word that [`Code::real_branch_aliases`] gives for a doubleword
+    /// or a 32-bit word of the file bytes, or for a constant that the code
+    /// builds.
     ///
     /// A `bcctr` or a `bclr` in real mode can reach these words with a
     /// CTR or LR that the scan does not record. A branch in virtual mode
@@ -319,8 +320,9 @@ const REFINEMENTS: usize = 16;
 /// The rounds start with no real-address word and no low-order word of a
 /// named address among the entry words. When the rounds end with a
 /// `bcctr` or `bclr` that can enter such words, the bound adds them and
-/// runs the rounds again. A word at a real address of a target that the
-/// bound holds is an entry word as soon as the bound finds the target.
+/// runs the rounds again. A word that [`Code::real_branch_aliases`] gives
+/// for a target that the bound holds is an entry word as soon as the
+/// bound finds the target.
 ///
 /// When the rounds end with a lost target, the bound tries these steps in
 /// order. The first step that changes something runs the rounds again,
@@ -577,8 +579,9 @@ pub(super) struct Bound<'a> {
     /// Each word where a real-mode switch or a 32-bit switch of a
     /// latest scan puts control.
     switched: BTreeSet<u64>,
-    /// Each word at a real address of a target of [`Self::targets`] of a
-    /// latest round, other than the target word itself.
+    /// Each word that [`Code::real_branch_aliases`] gives for a target of
+    /// [`Self::targets`] of a latest round, other than the target word
+    /// itself.
     ///
     /// A `bcctr` or `bclr` whose targets the bound holds can run in real
     /// mode, and then enters these words. So the entry words hold them
@@ -852,9 +855,10 @@ impl Bound<'_> {
         self.switched.len() != before
     }
 
-    /// Adds to [`Self::target_aliases`] each word at a real address of a
-    /// target of [`Self::targets`], other than the target word itself,
-    /// and returns whether the set grew.
+    /// Adds to [`Self::target_aliases`] each word that
+    /// [`Code::real_branch_aliases`] gives for a target of
+    /// [`Self::targets`], other than the target word itself, and returns
+    /// whether the set grew.
     ///
     /// The bound does not know which branch reaches a target, or whether
     /// that branch runs in real mode, so it takes each target. The set
@@ -866,8 +870,10 @@ impl Bound<'_> {
         let code = self.code;
         let before = self.target_aliases.len();
         for &target in self.targets.values().flatten() {
-            self.target_aliases
-                .extend(code.real_aliases(target).filter(|&alias| alias != target));
+            self.target_aliases.extend(
+                code.real_branch_aliases(target)
+                    .filter(|&alias| alias != target),
+            );
         }
         self.target_aliases.len() != before
     }
@@ -1025,8 +1031,9 @@ impl Bound<'_> {
     /// Records a named address: a doubleword or a 32-bit word of the file
     /// bytes, or a constant that the code builds. For this address:
     /// - an indirect branch can reach it;
-    /// - an indirect branch in real mode can reach each word at its real
-    ///   address, also when no segment holds the address itself;
+    /// - an indirect branch in real mode can reach each word that
+    ///   [`Code::real_branch_aliases`] gives, also when no segment holds
+    ///   the address itself;
     /// - an indirect branch in 32-bit mode can reach the word at its
     ///   low-order 32 bits;
     /// - when the address is 4-aligned, a relative jump table can start
@@ -1044,7 +1051,7 @@ impl Bound<'_> {
     fn name(&mut self, address: u64) {
         self.enter(address);
         let code = self.code;
-        self.real_named.extend(code.real_aliases(address & !0b11));
+        self.real_named.extend(code.real_branch_aliases(address));
         let low = low_word(address);
         if code.holds(low) {
             self.low_named.insert(low);

@@ -57,9 +57,10 @@
 //! the low-order 32 bits of named addresses wait in the same way for a
 //! branch in 32-bit mode. When the scan finds one, it runs again. A
 //! branch whose targets the scan holds can also run in real mode, and
-//! then enters the word at the real address of each target. So the flows
-//! take each word at a real address of a target that the scan holds as
-//! an entry, whatever the gate. A `bclr` in real mode that returns from
+//! then enters the word at the real address of each target, or of the
+//! low word of each target when MSR\[SF\] is 0. So the flows take each
+//! such word of a target that the scan holds as an entry, whatever the
+//! gate. A `bclr` in real mode that returns from
 //! a call enters the word at each real address of its return point, so
 //! the flows take each such word as an entry too.
 //!

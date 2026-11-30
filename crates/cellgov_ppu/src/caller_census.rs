@@ -1193,3 +1193,7 @@ mod hypercall_exit_toc_tests;
 #[cfg(test)]
 #[path = "tests/caller_census_hypercall_real_rfid_lost_srr0_tests.rs"]
 mod hypercall_real_rfid_lost_srr0_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_real_low_alias_tests.rs"]
+mod hypercall_real_low_alias_tests;

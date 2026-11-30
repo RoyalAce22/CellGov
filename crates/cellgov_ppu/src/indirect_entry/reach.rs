@@ -39,7 +39,7 @@
 //! [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 
 use super::ctr_flow::positions;
-use crate::hypercall_cfg::{branch_target, low_word, Code};
+use crate::hypercall_cfg::{branch_target, Code};
 use crate::instruction::PpuInstruction;
 use crate::local_cfg::falls_through;
 
@@ -217,6 +217,5 @@ fn steps(address: u64, raw: u32) -> [Option<u64>; 2] {
 ///
 /// The list can hold a word more than once.
 fn spread(code: &Code, address: u64) -> impl Iterator<Item = u64> + '_ {
-    code.real_aliases(address & !0b11)
-        .chain(code.real_aliases(low_word(address)))
+    code.real_branch_aliases(address)
 }
