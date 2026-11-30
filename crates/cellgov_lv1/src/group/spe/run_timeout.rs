@@ -129,9 +129,9 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// not keep. So the call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r3 names no object that CellGov holds;
-/// - r3 names an object of another class, and the hypervisor holds and
-///   destroyed no SPE: only a construct answer shows that the partition
-///   check and the flag check before the worker's lookup pass;
+/// - r3 names an object of another class, and the hypervisor never held an
+///   SPE: only a construct answer shows that the partition check and the
+///   flag check pass before the worker's lookup;
 /// - the SPE is not type 1, whose doubleword at +192 no read gives.
 pub(crate) fn set_run_timeout(
     request: &HypercallRequest,

@@ -53,14 +53,33 @@ fn status(r3: u64) -> HypercallDisposition {
 ///   changes.
 ///
 /// For the type 1 SPE, the answer takes two facts of the doubleword at
-/// +184 from construct [OFW-4.93 lv1 a:0x3157A4-0x3157B8]:
-/// - The bit that lv1's method needs before it acts is clear, so the
-///   method returns 0 and changes nothing.
-/// - The busy bits that make lv1's lock helper return no-entry are clear,
-///   as for hypercall 54.
+/// +184, and both hold by construction:
+/// - The bit that lv1's method needs before it acts,
+///   [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`], is clear, so the method
+///   returns 0 and changes nothing. The construct stores
+///   [`LOGICAL_SPE_TYPE_1_FLAGS`] at +184, a value without the bit.
+///   Of the type 1 writers of +184, only the SPE scheduler stores a value
+///   with the bit, [`LOGICAL_SPE_TYPE_1_RUNNING_FLAGS`]
+///   [OFW-4.93 lv1 a:0x3164CC-0x3164E0]. The scheduler stores it only on
+///   an SPE from one of its two run lists [OFW-4.93 lv1 a:0x317CC0-0x317CE4]
+///   [OFW-4.93 lv1 a:0x31808C-0x318098] [OFW-4.93 lv1 a:0x317FBC-0x317FC4].
+///   Only the start method adds to those lists
+///   [OFW-4.93 lv1 a:0x315794] [OFW-4.93 lv1 a:0x315854]
+///   [OFW-4.93 lv1 a:0x317B40]. Only the worker of hypercall 99 calls the
+///   start method [OFW-4.93 lv1 a:0x31C43C-0x31C460]. That worker has
+///   four callers: hypercall 99 [OFW-4.93 lv1 a:0x31C53C] and three
+///   functions [OFW-4.93 lv1 a:0x31CB60] [OFW-4.93 lv1 a:0x31CC50]
+///   [OFW-4.93 lv1 a:0x31CD28] that only handlers of lv1's service
+///   requests call [OFW-4.93 lv1 a:0x2B7F6C] [OFW-4.93 lv1 a:0x2B81D8]
+///   [OFW-4.93 lv1 a:0x2B8378]. The hypervisor does not answer hypercall
+///   99 and has no handler for those requests, so it holds no SPE that
+///   the scheduler runs.
+/// - The busy bit that makes lv1's lock helper return no-entry is clear,
+///   as for hypercall 54 (see the 54 handler's doc in `destruct.rs`).
 ///
-/// The other callers of the writer of +184 [OFW-4.93 lv1 a:0x2F9738] are
-/// not read. So the answer takes both facts as true for each held SPE.
+/// [`LOGICAL_SPE_TYPE_1_FLAGS`]: cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_TYPE_1_FLAGS
+/// [`LOGICAL_SPE_TYPE_1_RUNNING_FLAGS`]: cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_TYPE_1_RUNNING_FLAGS
+/// [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`]: cellgov_ps3_abi::lv1::spe::CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;

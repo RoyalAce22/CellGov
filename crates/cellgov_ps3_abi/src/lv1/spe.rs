@@ -47,8 +47,9 @@
 //!   [`CLEAR_SPE_INTERRUPT_STATUS_HANDLERS`],
 //!   [`CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3`],
 //!   [`CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3`],
-//!   [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`] and
-//!   [`LOGICAL_SPE_TYPE_1_FLAGS`].
+//!   [`CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT`],
+//!   [`LOGICAL_SPE_TYPE_1_FLAGS`], [`LOGICAL_SPE_TYPE_1_STARTED_FLAGS`]
+//!   and [`LOGICAL_SPE_TYPE_1_RUNNING_FLAGS`].
 //! - The GameOS kernel's boot: the spe id and the outlet ids in
 //!   [`GAME_OS_SPE_CALLS`].
 //!
@@ -601,10 +602,40 @@ pub const CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT: u64 = 0x0000_0001_0000_0000;
 
 /// The doubleword at +184 of a type 1 SPE after `construct_logical_spe`.
 ///
-/// The type 1 worker gives this value to the writer of +184
+/// The type 1 worker gives the SPE constructor this value in r8, as it
+/// gives [`LOGICAL_SPE_TYPE_1_STATE`] in r7
+/// [OFW-4.93 lv1 a:0x315928-0x315948]. The constructor stores r8 at +184
+/// [OFW-4.93 lv1 a:0x2FA64C] [OFW-4.93 lv1 a:0x2FA6AC].
+pub const LOGICAL_SPE_TYPE_1_FLAGS: u64 = 0x0002_0000_0000_0000;
+
+/// The doubleword at +184 of a type 1 SPE after its start method.
+///
+/// The worker of hypercall 99 calls the method
+/// [OFW-4.93 lv1 a:0x31C43C-0x31C460]. The method acts only on an SPE
+/// that holds [`LOGICAL_SPE_TYPE_1_FLAGS`]
+/// [OFW-4.93 lv1 a:0x3156CC-0x315710], and copies the 72-byte request to
+/// +424 [OFW-4.93 lv1 a:0x315760-0x315768]. Before it stores this value,
+/// it puts the SPE on a run list of the SPE scheduler
+/// [OFW-4.93 lv1 a:0x317B24-0x317B40]. The request kind picks the list:
+/// - kind 1 to 3: the first list [OFW-4.93 lv1 a:0x31576C-0x315794].
+/// - kind 0: the second list [OFW-4.93 lv1 a:0x31582C-0x315854].
+/// - another kind: no list [OFW-4.93 lv1 a:0x315778-0x315780].
+///
+/// Then the method gives this value to the writer of +184
 /// [OFW-4.93 lv1 a:0x3157A4-0x3157B8], which stores it
-/// [OFW-4.93 lv1 a:0x2F9738-0x2F9740].
-pub const LOGICAL_SPE_TYPE_1_FLAGS: u64 = 0x0002_0002_0000_0000;
+/// [OFW-4.93 lv1 a:0x2F9738-0x2F9740], and calls the scheduler
+/// [OFW-4.93 lv1 a:0x31580C].
+pub const LOGICAL_SPE_TYPE_1_STARTED_FLAGS: u64 = 0x0002_0002_0000_0000;
+
+/// The doubleword at +184 of a type 1 SPE that the SPE scheduler runs.
+///
+/// The scheduler takes the SPE from one of its two run lists
+/// [OFW-4.93 lv1 a:0x317CC0-0x317CE4] [OFW-4.93 lv1 a:0x31808C-0x318098]
+/// and calls the function that stores this value
+/// [OFW-4.93 lv1 a:0x317FBC-0x317FC4] [OFW-4.93 lv1 a:0x3164CC-0x3164E0].
+/// Only the start method adds to those lists [OFW-4.93 lv1 a:0x315794]
+/// [OFW-4.93 lv1 a:0x315854] [OFW-4.93 lv1 a:0x317A08-0x317B50].
+pub const LOGICAL_SPE_TYPE_1_RUNNING_FLAGS: u64 = 0x0002_0003_0000_0000;
 
 /// One `construct_logical_spe` call of the GameOS kernel, with the spe id
 /// and the outlet ids that lv1 gave its SPE on the console.

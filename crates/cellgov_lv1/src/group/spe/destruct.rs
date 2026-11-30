@@ -65,12 +65,31 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///
 /// lv1's helper returns [`DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3`] when the
 /// SPE's doubleword at +184 holds
-/// [`DESTRUCT_LOGICAL_SPE_BUSY_BIT`]. Of the writers of +184 that a read
-/// gives, only the type 1 teardown of this call sets that bit
-/// [OFW-4.93 lv1 a:0x315DE8-0x315DFC], and a second call on the same id
-/// finds the id released. The other callers of the writer
-/// [OFW-4.93 lv1 a:0x2F9738] are not read, so the answer takes the bit as
-/// clear.
+/// [`DESTRUCT_LOGICAL_SPE_BUSY_BIT`]. No SPE that the hypervisor holds has
+/// that bit, by construction:
+/// - Of the callers of the writer of +184 [OFW-4.93 lv1 a:0x2F9738], only
+///   the three teardowns store a value with the bit: type 0
+///   [OFW-4.93 lv1 a:0x2FB468], type 1 [OFW-4.93 lv1 a:0x315DE8-0x315DFC]
+///   and type 2 [OFW-4.93 lv1 a:0x318620]. A teardown is slot +40 of its
+///   type's method table, and the destroy method of this call is the SPE
+///   code that calls that slot [OFW-4.93 lv1 a:0x2FB0A0-0x2FB0B0]. The
+///   destroy method then releases the id
+///   [OFW-4.93 lv1 a:0x2FB168-0x2FB178], so a second call finds the id
+///   released.
+/// - The helper does not return a status for the other two busy bits. For
+///   bit 37 it waits until the bit clears [OFW-4.93 lv1 a:0x2F9B9C-0x2F9BC0],
+///   and for bit 38 it tests the bits again [OFW-4.93 lv1 a:0x2F9A98]. Bit
+///   37 is set by the function that drops the SPE's lock for a wait
+///   [OFW-4.93 lv1 a:0x2F9804-0x2F9830], and cleared by the function that
+///   takes the lock back [OFW-4.93 lv1 a:0x2F985C]
+///   [OFW-4.93 lv1 a:0x2F9920-0x2F992C]. The three teardowns and four
+///   other methods call that pair, as the type 1 teardown does
+///   [OFW-4.93 lv1 a:0x315E08] [OFW-4.93 lv1 a:0x315E68]. Type 1 code
+///   also sets bit 37 in five other places, such as
+///   [OFW-4.93 lv1 a:0x316344-0x316354], and clears it in one
+///   [OFW-4.93 lv1 a:0x3169C0-0x3169DC]. Bit 38 is set and cleared inside
+///   one call of the same function [OFW-4.93 lv1 a:0x2F96CC-0x2F96DC]
+///   [OFW-4.93 lv1 a:0x2F9634-0x2F9648].
 ///
 /// [`DESTRUCT_LOGICAL_SPE_BUSY_BIT`]: cellgov_ps3_abi::lv1::spe::DESTRUCT_LOGICAL_SPE_BUSY_BIT
 ///

@@ -66,3 +66,43 @@ fn a_type_1_spe_does_not_hold_the_active_bit() {
         0
     );
 }
+
+/// The type 1 worker copies r7 to r8 before it calls the SPE constructor
+/// [OFW-4.93 lv1 a:0x315928-0x315940].
+#[test]
+fn construct_gives_184_the_value_it_gives_192() {
+    assert_eq!(LOGICAL_SPE_TYPE_1_FLAGS, LOGICAL_SPE_TYPE_1_STATE);
+}
+
+/// Only the scheduler's value holds the bit that the clear method needs
+/// [OFW-4.93 lv1 a:0x2FA2C0-0x2FA2D8].
+#[test]
+fn only_a_running_type_1_spe_holds_the_active_bit() {
+    assert_eq!(
+        LOGICAL_SPE_TYPE_1_STARTED_FLAGS & CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT,
+        0
+    );
+    assert_eq!(
+        LOGICAL_SPE_TYPE_1_RUNNING_FLAGS & CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT,
+        CLEAR_SPE_INTERRUPT_STATUS_ACTIVE_BIT
+    );
+}
+
+/// The lock helper tests bits 36 to 38 [OFW-4.93 lv1 a:0x2F9A98-0x2F9AA8].
+/// No type 1 value that construct, start or the scheduler stores holds
+/// one of them.
+#[test]
+fn no_type_1_value_holds_a_busy_bit() {
+    const BUSY_BITS: u64 = 0x0000_0070_0000_0000;
+    assert_eq!(
+        BUSY_BITS & DESTRUCT_LOGICAL_SPE_BUSY_BIT,
+        DESTRUCT_LOGICAL_SPE_BUSY_BIT
+    );
+    for flags in [
+        LOGICAL_SPE_TYPE_1_FLAGS,
+        LOGICAL_SPE_TYPE_1_STARTED_FLAGS,
+        LOGICAL_SPE_TYPE_1_RUNNING_FLAGS,
+    ] {
+        assert_eq!(flags & BUSY_BITS, 0, "{flags:#x}");
+    }
+}

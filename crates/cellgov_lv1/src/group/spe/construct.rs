@@ -139,7 +139,6 @@ impl LogicalSpeState {
         &self.destroyed
     }
 
-    /// Whether the state holds no SPE and no destroyed SPE.
     pub(crate) fn none_constructed(&self) -> bool {
         self.spes.is_empty() && self.destroyed.is_empty()
     }

@@ -113,7 +113,6 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
     })
 }
 
-/// The lookup failure `r3`, with r4 to r10 cleared.
 fn no_entry(r3: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(r3, []))
 }

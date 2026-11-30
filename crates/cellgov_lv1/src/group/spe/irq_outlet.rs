@@ -36,8 +36,23 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// Hypercall 78: the outlet id of the class r4 of the SPE r3 in r4, with
 /// r5 to r10 cleared.
 ///
-/// lv1 leaves r4 as a stack value when the call fails, and no source
-/// gives that value. So the call is a refusal in these cases:
+/// lv1's worker calls the SPE's method through the lock helper of
+/// hypercall 54 [OFW-4.93 lv1 a:0x2FC928-0x2FC964], which calls it only
+/// when the busy bits of the doubleword at +184 are clear
+/// [OFW-4.93 lv1 a:0x2F9A98-0x2F9AA8]. Only bit 36 makes the helper
+/// return without the call [OFW-4.93 lv1 a:0x2F9B48-0x2F9B58], and no
+/// SPE that the hypervisor holds has it. For bits 37 and 38 the helper
+/// waits, then tests the bits again (see the 54 handler's doc in
+/// `destruct.rs`). So the answer does not test them.
+///
+/// When the call fails, lv1 returns a status in r3: 0x0000_0002_FFFF_FFEF
+/// for a class above 2 [OFW-4.93 lv1 a:0x2FC8F8-0x2FC908], and
+/// 0x0000_0001_FFFF_FFFA for an id that names no SPE
+/// [OFW-4.93 lv1 a:0x2FC880-0x2FC8A0]. But no failure path writes the
+/// outlet slot that the handler gives the worker
+/// [OFW-4.93 lv1 a:0x2FC968-0x2FCA94] [OFW-4.93 lv1 a:0x2FC738-0x2FC8BC].
+/// So r4 is a stack value, and no source gives that value. The call is a
+/// refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r4 is above 2, which lv1 refuses;
 /// - r3 names no SPE that the hypervisor holds;

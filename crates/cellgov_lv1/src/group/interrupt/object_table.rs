@@ -49,13 +49,9 @@ pub(crate) enum CapturedIdRefusal {
 /// objects that CellGov knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HeldObject<'a> {
-    /// An event receive port of the hypervisor.
     Port,
-    /// An irq outlet of the hypervisor.
     Outlet,
-    /// A logical SPE of the hypervisor.
     Spe(&'a LogicalSpe),
-    /// A virtual address space of the hypervisor.
     AddressSpace,
     /// The logical PPE of the partition, whose id the firmware's source
     /// gives.
