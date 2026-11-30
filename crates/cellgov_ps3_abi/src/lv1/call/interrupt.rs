@@ -51,6 +51,15 @@ pub const DISCONNECT_IRQ_PLUG_EXT: u64 = 17;
 /// writes the output in this form; see [`crate::lv1::event_port`].
 pub const CONSTRUCT_EVENT_RECEIVE_PORT: u64 = 18;
 
+/// `destruct_event_receive_port`: one input and no output. r3 is the id
+/// of an event receive port that `construct_event_receive_port`
+/// constructed.
+///
+/// The `LV1_CALL` row of Linux `lv1call.h` gives the one input. The lv1
+/// handler [OFW-4.93 lv1 a:0x2EF31C] reads it in this form; see
+/// [`crate::lv1::event_port`].
+pub const DESTRUCT_EVENT_RECEIVE_PORT: u64 = 19;
+
 /// `send_event_locally`: one input and no output. r3 is the id of an
 /// event receive port.
 ///

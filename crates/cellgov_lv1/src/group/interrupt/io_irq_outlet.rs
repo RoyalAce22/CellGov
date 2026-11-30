@@ -32,7 +32,6 @@ use cellgov_ps3_abi::lv1::io_irq_outlet::{
     game_os_io_irq_outlet_id, io_irq_outlet_handler, IO_IRQ_INTERRUPT_ID_MAX,
     IO_IRQ_OUTLET_DESTRUCT_NO_ENTRY_R3, IO_IRQ_OUTLET_ID_R3,
 };
-use cellgov_ps3_abi::lv1::spe::game_os_spe_by_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::event_port::EventReceivePort;
@@ -331,12 +330,7 @@ pub(crate) fn destruct_outlet(
     // [OFW-4.93 lv1 a:0x319310]. Neither is the word of slot r2 - 10536
     // [OFW-4.93 lv1 a:0x359E54] [OFW-4.93 lv1 a:0x357714], so each outlet of
     // a logical SPE fails the handler's check of +136.
-    let spe_outlet = state
-        .spes
-        .spes()
-        .values()
-        .filter_map(|spe| game_os_spe_by_id(firmware, spe.id))
-        .any(|call| call.outlets.contains(&id));
+    let spe_outlet = state.spes.owns_outlet(firmware, id);
     // [OFW-4.93 lv1 a:0x2F14AC] The virtual UART's configure step gives the
     // outlet constructor the word of TOC slot r2 - 6032, which the
     // constructor stores at +136 [OFW-4.93 lv1 a:0x2DF710]. That slot

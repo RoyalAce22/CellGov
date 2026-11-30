@@ -66,24 +66,112 @@
 //!   function [OFW-4.93 lv1 a:0x2C65B8] [OFW-4.93 lv1 a:0x2DF8BC-0x2DF8C8],
 //!   which sets the bit in the thread's interrupt status; see
 //!   [`super::interrupt`].
+//!
+//! # `destruct_event_receive_port`
+//!
+//! The handler of hypercall 19 [OFW-4.93 lv1 a:0x2EF31C] gives r3 to the
+//! function [OFW-4.93 lv1 a:0x2E214C] [OFW-4.93 lv1 a:0x2EF39C-0x2EF3A0]
+//! and returns the r3 of that function. It writes no return slot, and
+//! the vector's entry zeroes the slots [OFW-4.93 lv1 a:0x0C08]. So r4 to
+//! r10 return 0.
+//!
+//! The function looks up r3 in the partition's object table
+//! [OFW-4.93 lv1 a:0x2E2174-0x2E2274]. It returns
+//! [`EVENT_PORT_DESTRUCT_NO_ENTRY_R3`] when one of these checks fails
+//! [OFW-4.93 lv1 a:0x2E22A0-0x2E22AC]:
+//! - The table holds an object at r3. An id past the table's last id
+//!   [OFW-4.93 lv1 a:0x2E21AC-0x2E21BC], a free id
+//!   [OFW-4.93 lv1 a:0x2E21C0-0x2E21D4] and a cleared slot
+//!   [OFW-4.93 lv1 a:0x2E2274-0x2E227C] fail.
+//! - The object's class word at +48 is the class in the TOC slot at
+//!   r2 - 7888 [OFW-4.93 lv1 a:0x2E2280-0x2E228C], as for
+//!   `send_event_locally`; see [`super::send_event`].
+//! - The object's doubleword at +136 is the word in the TOC slot at
+//!   r2 - 7896 [OFW-4.93 lv1 a:0x2E2290-0x2E229C]. That slot holds
+//!   0x3298D2 [OFW-4.93 lv1 a:0x358164]. The irq outlets hold other words:
+//!   0x3298C4 for a device interrupt [OFW-4.93 lv1 a:0x357714], 0x329918
+//!   for the virtual UART [OFW-4.93 lv1 a:0x3588AC], and 0 or 0x351420
+//!   for a logical SPE [OFW-4.93 lv1 a:0x359E54]; see
+//!   [`super::io_irq_outlet`].
+//! - The port's byte at +148 is not 0. The function reads the byte under
+//!   the port's lock at +88 [OFW-4.93 lv1 a:0x2E2324-0x2E2388].
+//!
+//! The function then calls the destroy function [OFW-4.93 lv1 a:0x2DFECC]
+//! [OFW-4.93 lv1 a:0x2E2394-0x2E2398], which destroys an irq outlet of
+//! hypercall 120 too; see [`super::io_irq_outlet`] for its steps. For a
+//! port, these steps apply:
+//! 1. The destroy function calls a method of each entry of the list at
+//!    +112 [OFW-4.93 lv1 a:0x2DFF3C-0x2DFF90].
+//! 2. For a port with a connection at +128, it clears the plug's bit, as
+//!    `disconnect_irq_plug_ext` does, and stores 0 in the plug's slot and
+//!    at +128 [OFW-4.93 lv1 a:0x2DFF94-0x2E001C].
+//! 3. It clears +148 and the slot of the object table that the id names,
+//!    and it releases the table's reference to the port
+//!    [OFW-4.93 lv1 a:0x2E003C-0x2E00F0].
+//!
+//! A status other than 0 from the destroy function gives
+//! [`EVENT_PORT_DESTRUCT_NO_ENTRY_R3`] for 0x96095A03, and 0xFFFF8000
+//! otherwise [OFW-4.93 lv1 a:0x2E239C-0x2E23C0]. The destroy function
+//! returns 0x96095A03 only for a byte at +148 that is 0, which the lookup
+//! has already checked. The lookup releases the lock at +88 before the
+//! call [OFW-4.93 lv1 a:0x2E236C-0x2E2380], and the destroy function reads
+//! the byte again [OFW-4.93 lv1 a:0x2DFF28-0x2DFF38]. So a destruct of the
+//! same port on the other hardware thread in that window gets the no-entry
+//! status.
+//!
+//! After the destroy function, the function walks the list at +152
+//! [OFW-4.93 lv1 a:0x2E23E0-0x2E24E4]. It unlinks and releases each
+//! entry whose link at +48 has its low bit set, and calls no method of
+//! that entry
+//! [OFW-4.93 lv1 a:0x2E2404-0x2E2448] [OFW-4.93 lv1 a:0x2E249C-0x2E24D8].
+//! It calls a method of each other entry with the port
+//! [OFW-4.93 lv1 a:0x2E2454-0x2E2478].
+//! It then returns 0 [OFW-4.93 lv1 a:0x2E2440]. The function of
+//! `construct_event_receive_port` stores 0 at +152, so the list is empty
+//! at first [OFW-4.93 lv1 a:0x2E2508] [OFW-4.93 lv1 a:0x2E2548].
+//!
+//! No step walks the list at +104. `connect_interrupt_event_receive_port`
+//! puts its entry on that list [OFW-4.93 lv1 a:0x2462D0-0x2462E8], and
+//! its disconnect removes the entry [OFW-4.93 lv1 a:0x2457EC-0x245820];
+//! see [`super::network`]. So the destroy leaves that connection in
+//! place. The connection's link function keeps the port without a
+//! reference [OFW-4.93 lv1 a:0x2BED8C-0x2BEDF4]. Later connect and
+//! disconnect calls on that connection test bits 2 to 31 of the word at
+//! +8 of the port [OFW-4.93 lv1 a:0x245FA0-0x245FB0]
+//! [OFW-4.93 lv1 a:0x2457BC-0x2457C8], which count its references
+//! [OFW-4.93 lv1 a:0x2BED58-0x2BED6C]. So their answers depend on each
+//! reference that lv1 holds to the port.
 
-/// The handler of hypercall 18 in one firmware's lv1.
+use crate::lv1::status::{zero_extended, LV1_NO_ENTRY};
+
+/// The handlers of hypercalls 18 and 19 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EventReceivePortHandler {
     /// The firmware version, such as `"4.93"`.
     pub firmware: &'static str,
     /// The address of the `construct_event_receive_port` handler.
     pub handler: u32,
+    /// The address of the `destruct_event_receive_port` handler.
+    pub destruct: u32,
 }
 
-/// Each firmware whose lv1 image shows the handler, ascending.
+/// Each firmware whose lv1 image shows the handlers, ascending.
 ///
-/// The address is the entry of hypercall 18 in the live 4.93 hypercall
-/// table ([`super::table::LIVE_TABLE_HANDLERS`]).
+/// The addresses are the entries of hypercalls 18 and 19 in the live 4.93
+/// hypercall table ([`super::table::LIVE_TABLE_HANDLERS`]).
 pub const EVENT_RECEIVE_PORT_HANDLERS: &[EventReceivePortHandler] = &[EventReceivePortHandler {
     firmware: "4.93",
     handler: 0x2EF424,
+    destruct: 0x2EF31C,
 }];
+
+/// The r3 of `destruct_event_receive_port` when r3 names no event receive
+/// port: `LV1_NO_ENTRY` (-6), with r3 marked in bit 32
+/// [OFW-4.93 lv1 a:0x2E22A0-0x2E22AC].
+///
+/// The function returns it for each failed check of its lookup and
+/// changes no state.
+pub const EVENT_PORT_DESTRUCT_NO_ENTRY_R3: u64 = (1 << 32) | zero_extended(LV1_NO_ENTRY);
 
 /// The handler of the firmware version `firmware`, or `None` when no lv1
 /// image read shows it.
@@ -335,3 +423,7 @@ mod storage_console_tests;
 #[cfg(test)]
 #[path = "tests/event_port_storage_device_console_tests.rs"]
 mod storage_device_console_tests;
+
+#[cfg(test)]
+#[path = "tests/event_port_destruct_tests.rs"]
+mod destruct_tests;

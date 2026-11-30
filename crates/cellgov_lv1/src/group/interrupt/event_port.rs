@@ -1,5 +1,9 @@
-//! Hypercall 18, `construct_event_receive_port`, and the event receive
-//! ports that the hypervisor keeps for the partition.
+//! Hypercalls 18 and 19, `construct_event_receive_port` and
+//! `destruct_event_receive_port`, and the event receive ports that the
+//! hypervisor keeps for the partition.
+//!
+//! lv1 frees the id of a destroyed port at a time that CellGov does not
+//! know. So the hypervisor keeps that id as released, and hashes it.
 //!
 //! lv1 reads no input register, and keeps no thread in the port it
 //! constructs. So the hypervisor keys each port by its id alone.
@@ -30,34 +34,62 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
-use cellgov_ps3_abi::lv1::call::CONSTRUCT_EVENT_RECEIVE_PORT;
-use cellgov_ps3_abi::lv1::event_port::{event_receive_port_handler, game_os_port_ids};
+use cellgov_ps3_abi::lv1::call::{CONSTRUCT_EVENT_RECEIVE_PORT, DESTRUCT_EVENT_RECEIVE_PORT};
+use cellgov_ps3_abi::lv1::event_port::{
+    event_receive_port_handler, game_os_port_ids, EVENT_PORT_DESTRUCT_NO_ENTRY_R3,
+};
+use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
 use super::bitmap::IrqStateBitmapKey;
+use super::irq_plug::PlugState;
 use super::object_table::{CapturedIdRefusal, ObjectTable};
+use super::raise;
 use super::{
     InterruptChange, EVENT_RECEIVE_PORT_SOURCE, IRQ_OUTLET_SOURCE, PENDING_EVENT_SOURCE,
     RELEASED_ID_SOURCE,
 };
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::group::device_bus::DeviceBusState;
 use crate::group::hypercall::Hypercall;
+use crate::group::network::NetworkState;
+use crate::group::spe::TransitionNotifierState;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
-pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
-    number: CONSTRUCT_EVENT_RECEIVE_PORT,
-    name: "construct_event_receive_port",
-    cost: None,
-    handler: |request, input| {
-        let table = ObjectTable {
-            ports: input.groups.interrupt().ports(),
-            spes: input.groups.spe().spes(),
-            spaces: input.groups.memory().spaces(),
-        };
-        construct_port(request, input.firmware, table)
+pub(crate) const HYPERCALLS: &[Hypercall] = &[
+    Hypercall {
+        number: CONSTRUCT_EVENT_RECEIVE_PORT,
+        name: "construct_event_receive_port",
+        cost: None,
+        handler: |request, input| {
+            let table = ObjectTable {
+                ports: input.groups.interrupt().ports(),
+                spes: input.groups.spe().spes(),
+                spaces: input.groups.memory().spaces(),
+            };
+            construct_port(request, input.firmware, table)
+        },
     },
-}];
+    Hypercall {
+        number: DESTRUCT_EVENT_RECEIVE_PORT,
+        name: "destruct_event_receive_port",
+        cost: None,
+        handler: |request, input| {
+            destruct_port(
+                request,
+                input.firmware,
+                &DestructState {
+                    plug: PlugState::of(input),
+                    notifiers: input.groups.spe().notifiers(),
+                    network: input.groups.network(),
+                    devices: input.groups.device_bus(),
+                    uart_outlet: input.groups.uart().irq().map(|irq| irq.outlet),
+                },
+            )
+        },
+    },
+];
 
 /// One event receive port or irq outlet that the hypervisor constructed.
 ///
@@ -130,7 +162,7 @@ pub struct EventReceivePortState {
     outlets: BTreeMap<u64, EventReceivePort>,
     /// The id of each port or outlet whose pending byte at +149 is set.
     pending: BTreeSet<u64>,
-    /// The id of each irq outlet that a destruct call destroyed.
+    /// The id of each irq outlet or port that a destruct call destroyed.
     ///
     /// lv1 clears the object table's slot of the id, but frees the id at
     /// a later time that CellGov does not know; see
@@ -225,6 +257,15 @@ impl EventReceivePortState {
     pub(crate) fn destruct_outlet(&mut self, id: u64) {
         let outlet = self.outlets.remove(&id);
         debug_assert!(outlet.is_some(), "a destruct of no outlet {id}");
+        self.pending.remove(&id);
+        self.released.insert(id);
+    }
+
+    /// Removes the port with the id `id` and its pending event, and keeps
+    /// `id` as released.
+    pub(crate) fn destruct_port(&mut self, id: u64) {
+        let port = self.ports.remove(&id);
+        debug_assert!(port.is_some(), "a destruct of no port {id}");
         self.pending.remove(&id);
         self.released.insert(id);
     }
@@ -344,6 +385,120 @@ pub(crate) fn construct_port(
     HypercallDisposition::Answered(answer)
 }
 
+/// The state that the hypervisor holds for a port destruct.
+pub(crate) struct DestructState<'a> {
+    /// The ports, the other objects of the object table, the bitmaps and
+    /// the storage that holds them.
+    pub plug: PlugState<'a>,
+    /// The transition notifier of each logical SPE.
+    pub notifiers: &'a TransitionNotifierState,
+    /// The network device's connected port.
+    pub network: &'a NetworkState,
+    /// The connected port of the storage bus and of each storage device.
+    pub devices: &'a DeviceBusState,
+    /// The irq outlet of the virtual UART.
+    pub uart_outlet: Option<u64>,
+}
+
+/// Hypercall 19: destroys the event receive port r3.
+///
+/// The answer clears r4 to r10. It carries these changes, in lv1's order:
+/// - for a connected port, lv1's clear of the plug's bit; see
+///   [`raise::clear`];
+/// - the removal of the port, whose id the hypervisor keeps as released.
+///
+/// See [`cellgov_ps3_abi::lv1::event_port`] for lv1's steps. r3 gets
+/// [`EVENT_PORT_DESTRUCT_NO_ENTRY_R3`], with r4 to r10 cleared, when r3
+/// names one of these:
+/// - an irq outlet;
+/// - the logical PPE, a logical SPE or an address space;
+/// - a released id.
+///
+/// The model assumes that the lists at +112 and +152 of the port are
+/// empty. No call that CellGov answers puts an entry on them for a port.
+///
+/// The call is a refusal in these cases:
+/// - no lv1 image read shows the handler for `firmware`;
+/// - r3 names no object that CellGov holds;
+/// - the port is the port of a transition notifier, because no image read
+///   shows whether lv1 links the notifier to the port;
+/// - `connect_interrupt_event_receive_port` connected the port, because
+///   lv1 keeps that connection and its later answers depend on the port's
+///   reference count;
+/// - no storage holds the status doubleword of the plug.
+pub(crate) fn destruct_port(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+    state: &DestructState<'_>,
+) -> HypercallDisposition {
+    let Some(firmware) = firmware.filter(|fw| event_receive_port_handler(fw).is_some()) else {
+        return refuse(
+            request,
+            "an event receive port destruct at a firmware whose lv1 handler is not read",
+        );
+    };
+    let id = request.r(3);
+    let plug = &state.plug;
+    let Some(&port) = plug.ports.port(id) else {
+        let spe_outlet = plug.spes.owns_outlet(firmware, id);
+        let other_object = plug.ports.outlet(id).is_some()
+            || plug.ports.is_released(id)
+            || state.uart_outlet == Some(id)
+            || spe_outlet
+            || game_os_logical_ppe_id(firmware) == Some(id)
+            || plug.spaces.space(id).is_some()
+            || plug.spes.spe(id).is_some();
+        if other_object {
+            return HypercallDisposition::Answered(HypercallAnswer::lv1_status(
+                EVENT_PORT_DESTRUCT_NO_ENTRY_R3,
+                [],
+            ));
+        }
+        return refuse(
+            request,
+            "an event receive port destruct whose port id names no object CellGov holds",
+        );
+    };
+    if state
+        .notifiers
+        .notifiers()
+        .values()
+        .any(|notifier| notifier.port == id)
+    {
+        return refuse(
+            request,
+            "an event receive port destruct of a transition notifier's port, whose link to the port lv1's image read does not show",
+        );
+    }
+    let connected = state.network.interrupt_port() == Some(id)
+        || state.devices.storage_bus_port() == Some(id)
+        || state
+            .devices
+            .storage_device_ports()
+            .any(|slot| slot.port == id);
+    if connected {
+        return refuse(
+            request,
+            "an event receive port destruct of a port that connect_interrupt_event_receive_port connected, which lv1 leaves connected",
+        );
+    }
+    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
+    if let Some(key) = port.connection {
+        if let Err(error) = raise::clear(
+            request,
+            plug.bitmaps,
+            plug.storage,
+            key,
+            port.plug,
+            &mut answer,
+        ) {
+            return error.refusal(request);
+        }
+    }
+    answer.push_change(InterruptChange::PortDestructed(id));
+    HypercallDisposition::Answered(answer)
+}
+
 #[cfg(test)]
 #[path = "tests/event_port_tests.rs"]
 mod tests;
@@ -379,3 +534,7 @@ mod storage_device_tests;
 #[cfg(test)]
 #[path = "tests/event_port_lower_id_tests.rs"]
 mod lower_id_tests;
+
+#[cfg(test)]
+#[path = "tests/event_port_destruct_tests.rs"]
+mod destruct_tests;

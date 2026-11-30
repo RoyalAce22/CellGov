@@ -19,8 +19,8 @@ use std::collections::BTreeMap;
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::CONSTRUCT_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::spe::{
-    construct_logical_spe_handler, game_os_spe_call, GameOsSpeCall, LOGICAL_SPE_AREA_SIZE,
-    LOGICAL_SPE_PRIV2_OFFSET, LOGICAL_SPE_PROBLEM_OFFSET,
+    construct_logical_spe_handler, game_os_spe_by_id, game_os_spe_call, GameOsSpeCall,
+    LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_PRIV2_OFFSET, LOGICAL_SPE_PROBLEM_OFFSET,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
@@ -115,6 +115,15 @@ impl LogicalSpeState {
     /// construct it.
     pub fn spe(&self, id: u64) -> Option<&LogicalSpe> {
         self.spes.get(&id)
+    }
+
+    /// Whether `id` is one of the irq outlets that the console gives the
+    /// SPEs of the partition on the `firmware`'s boot path.
+    pub(crate) fn owns_outlet(&self, firmware: &str, id: u64) -> bool {
+        self.spes
+            .values()
+            .filter_map(|spe| game_os_spe_by_id(firmware, spe.id))
+            .any(|call| call.outlets.contains(&id))
     }
 
     /// Keeps `spe`.
