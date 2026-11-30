@@ -338,6 +338,28 @@ pub const USBSTS_USBERRINT: u32 = 1 << 1;
 /// [EHCI p:21 s:2.3.2] Bit 4 is Host System Error. The controller sets it when a serious error occurs during a host system access.
 pub const USBSTS_HSE: u32 = 1 << 4;
 
+/// The Port Change Detect bit of USBSTS. The USBINTR bit at the same
+/// position enables its interrupt.
+///
+/// [EHCI p:22 s:2.3.2] Bit 2 is Port Change Detect. The controller sets it when a port whose Port Owner bit is 0 has a change bit transition from 0 to 1.
+/// [EHCI p:23 s:2.3.3] Bit 2 of USBINTR is Port Change Interrupt Enable.
+pub const USBSTS_PCD: u32 = 1 << 2;
+
+/// The offset of CONFIGFLAG from the operational base.
+///
+/// [EHCI p:25 s:2.3.8] CONFIGFLAG is at operational base + 40h. Only the first power-up and a host controller reset reset it.
+pub const CONFIGFLAG: u64 = 0x40;
+
+/// The initial value of CONFIGFLAG.
+///
+/// [EHCI p:25 s:2.3.8] The default value is 00000000h.
+pub const CONFIGFLAG_RESET_VALUE: u32 = 0;
+
+/// The Configure Flag bit of CONFIGFLAG. The other bits are reserved.
+///
+/// [EHCI p:25 s:2.3.8] Bit 0 is the Configure Flag: at 1, the port routing logic routes each port to this controller. Bits 31:1 should be set to 0.
+pub const CONFIGFLAG_CF: u32 = 1;
+
 /// An EHCI host controller in the MMIO of a system bus device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EhciController {
@@ -409,6 +431,10 @@ pub struct EhciRegisterRead {
 /// The table also holds the load of USBCMD after the controller start,
 /// which writes the word back with Periodic Schedule Enable set
 /// [OFW-4.93 lv2_kernel a:0x8000000000245ECC-0x8000000000245ED4].
+///
+/// It also holds the load of CONFIGFLAG after the USBINTR store, which
+/// writes the word back with the Configure Flag set
+/// [OFW-4.93 lv2_kernel a:0x8000000000245EDC-0x8000000000245EE4].
 pub const EHCI_RESET_READERS: &[EhciRegisterRead] = &[
     EhciRegisterRead {
         firmware: "4.93",
@@ -465,6 +491,18 @@ pub const EHCI_RESET_READERS: &[EhciRegisterRead] = &[
         passes: !USBCMD_PSE,
         // [OFW-4.93 lv2_kernel a:0x8000000000245ED4] stw r9,0(r10).
         writer: Some(0x8000_0000_0024_5ED4),
+    },
+    EhciRegisterRead {
+        firmware: "4.93",
+        register: CONFIGFLAG,
+        // [OFW-4.93 lv2_kernel a:0x8000000000245EDC] lwz r0,64(r10) after
+        // the USBINTR store; the ori at +0xEE0 sets bit 0 and the stw at
+        // +0xEE4 stores r0.
+        reader: 0x8000_0000_0024_5EDC,
+        kept: 0,
+        passes: !CONFIGFLAG_CF,
+        // [OFW-4.93 lv2_kernel a:0x8000000000245EE4] stw r0,64(r10).
+        writer: Some(0x8000_0000_0024_5EE4),
     },
 ];
 

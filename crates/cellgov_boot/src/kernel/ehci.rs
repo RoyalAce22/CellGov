@@ -5,6 +5,7 @@
 //! [`EHCI_CONTROLLERS`] as register words:
 //! - USBCMD, USBSTS and USBINTR;
 //! - PERIODICLISTBASE and ASYNCLISTADDR;
+//! - CONFIGFLAG;
 //! - the PS3 setup registers `insnreg01`, `insnreg02` and `insnreg03`.
 //!
 //! No source gives their state when the kernel starts, so each word
@@ -24,9 +25,12 @@
 //!   List Size field selects reaches only idle queue heads and inactive
 //!   isochronous descriptors;
 //! - a store to USBCMD that sets HCRESET while HCHalted is 1: the reset
-//!   ends at the store. It sets USBCMD, USBSTS and USBINTR to their
-//!   initial values. It sets PERIODICLISTBASE, ASYNCLISTADDR and the
+//!   ends at the store. It sets USBCMD, USBSTS, USBINTR and CONFIGFLAG to
+//!   their initial values. It sets PERIODICLISTBASE, ASYNCLISTADDR and the
 //!   setup registers to unknown values;
+//! - a store to CONFIGFLAG of 0 or of the Configure Flag alone, while
+//!   USBINTR holds a known 0 Port Change Detect enable. Each such store,
+//!   except a store of 0 over a known 0, makes Port Change Detect unknown;
 //! - a store to PERIODICLISTBASE by the instruction of a row of
 //!   [`EHCI_ADDRESS_STORES`], while the periodic schedule is known to be
 //!   disabled. The register then holds bits 31:12 of the stored word;
@@ -59,18 +63,19 @@ use cellgov_mem::{
     RegisterWord,
 };
 use cellgov_ps3_abi::hw::ehci::{
-    EhciSetupBitSet, EhciSetupStore, ASYNCLISTADDR, ASYNCLISTADDR_ZERO_BITS, EHCI_ADDRESS_STORES,
-    EHCI_CONTROLLERS, EHCI_RESET_READERS, EHCI_SETUP_BIT_SETS, EHCI_SETUP_STORES,
-    FRAME_LIST_ENTRIES, FRAME_LIST_ENTRY_BYTES, FRAME_LIST_MAX_ENTRIES, INSNREG01, INSNREG02,
-    INSNREG03, ITD_ACTIVE, ITD_BYTES, ITD_TRANSACTIONS, LINK_ADDRESS_BITS, LINK_TERMINATE,
-    LINK_TYPE_BITS, LINK_TYPE_ITD, LINK_TYPE_QH, LINK_TYPE_SITD, PERIODICLISTBASE,
-    PERIODICLISTBASE_RESERVED_BITS, QH_BYTES, QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN,
-    SCHEDULE_PAGE_BYTES, SITD_ACTIVE, SITD_C_MASK_BITS, SITD_SCHEDULE_CONTROL, SITD_S_MASK_BITS,
-    SITD_TRANSFER_STATE, TOKEN_ACTIVE, TOKEN_HALTED, USBCMD, USBCMD_ASE, USBCMD_FLS_BITS,
-    USBCMD_HCRESET, USBCMD_ITC_BITS, USBCMD_ITC_VALUES, USBCMD_PARK_BITS, USBCMD_PARK_COUNT_BITS,
-    USBCMD_PARK_ENABLE, USBCMD_PSE, USBCMD_RESET_VALUE, USBCMD_RS, USBINTR, USBINTR_RESERVED_BITS,
-    USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS, USBSTS_FLR, USBSTS_HCHALTED, USBSTS_HSE, USBSTS_PSS,
-    USBSTS_RECLAMATION, USBSTS_RESET_VALUE, USBSTS_USBERRINT, USBSTS_USBINT,
+    EhciSetupBitSet, EhciSetupStore, ASYNCLISTADDR, ASYNCLISTADDR_ZERO_BITS, CONFIGFLAG,
+    CONFIGFLAG_CF, CONFIGFLAG_RESET_VALUE, EHCI_ADDRESS_STORES, EHCI_CONTROLLERS,
+    EHCI_RESET_READERS, EHCI_SETUP_BIT_SETS, EHCI_SETUP_STORES, FRAME_LIST_ENTRIES,
+    FRAME_LIST_ENTRY_BYTES, FRAME_LIST_MAX_ENTRIES, INSNREG01, INSNREG02, INSNREG03, ITD_ACTIVE,
+    ITD_BYTES, ITD_TRANSACTIONS, LINK_ADDRESS_BITS, LINK_TERMINATE, LINK_TYPE_BITS, LINK_TYPE_ITD,
+    LINK_TYPE_QH, LINK_TYPE_SITD, PERIODICLISTBASE, PERIODICLISTBASE_RESERVED_BITS, QH_BYTES,
+    QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN, SCHEDULE_PAGE_BYTES, SITD_ACTIVE, SITD_C_MASK_BITS,
+    SITD_SCHEDULE_CONTROL, SITD_S_MASK_BITS, SITD_TRANSFER_STATE, TOKEN_ACTIVE, TOKEN_HALTED,
+    USBCMD, USBCMD_ASE, USBCMD_FLS_BITS, USBCMD_HCRESET, USBCMD_ITC_BITS, USBCMD_ITC_VALUES,
+    USBCMD_PARK_BITS, USBCMD_PARK_COUNT_BITS, USBCMD_PARK_ENABLE, USBCMD_PSE, USBCMD_RESET_VALUE,
+    USBCMD_RS, USBINTR, USBINTR_RESERVED_BITS, USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS, USBSTS_FLR,
+    USBSTS_HCHALTED, USBSTS_HSE, USBSTS_PCD, USBSTS_PSS, USBSTS_RECLAMATION, USBSTS_RESET_VALUE,
+    USBSTS_USBERRINT, USBSTS_USBINT,
 };
 
 use super::mmio_real::{DeviceMmioError, MmioTables};
@@ -123,6 +128,10 @@ mod walk_record_tests;
 #[path = "tests/ehci_expiry_settle_tests.rs"]
 mod expiry_settle_tests;
 
+#[cfg(test)]
+#[path = "tests/ehci_configflag_rule_tests.rs"]
+mod configflag_rule_tests;
+
 /// The memory of the controller of bus 1 device 1, as `mem` holds it.
 /// Each call leaks one empty set of read windows.
 #[cfg(test)]
@@ -144,9 +153,10 @@ const INSN03: usize = 4;
 const INSN02: usize = 5;
 const ASYNC: usize = 6;
 const PERIODIC: usize = 7;
+const CFG: usize = 8;
 
 /// The number of registers in a controller's register file.
-const REGISTER_COUNT: usize = 8;
+const REGISTER_COUNT: usize = 9;
 
 /// The most DMA windows of the controller that the walk record holds.
 const RECORD_SLOTS: usize = 4;
@@ -177,6 +187,7 @@ const REGISTERS: [u64; REGISTER_COUNT] = [
     INSNREG02,
     ASYNCLISTADDR,
     PERIODICLISTBASE,
+    CONFIGFLAG,
 ];
 
 /// The rule of each controller of [`EHCI_CONTROLLERS`], in the order of
@@ -382,6 +393,7 @@ fn apply_store(
         INSN02 => store_setup_bits(firmware, bit_sets, words, index, store),
         ASYNC => store_async_list(words, store),
         PERIODIC => store_periodic_list(words, store),
+        CFG => store_configflag(words, store),
         _ => false,
     }
 }
@@ -650,6 +662,46 @@ fn store_usbintr(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
     true
 }
 
+/// A store to CONFIGFLAG that the code sets itself.
+///
+/// The rule accepts the store only when all of these hold:
+/// - bits 31:1 of the store are 0;
+/// - USBINTR holds a known 0 Port Change Detect enable.
+///
+/// CONFIGFLAG then holds the stored word. A store of 0 while CONFIGFLAG
+/// holds a known 0 changes no other word. Each other store makes Port
+/// Change Detect unknown in USBSTS:
+/// - a store of 1 can make the Configure Flag change from 0 to 1, which
+///   gives each port to this controller;
+/// - while the Configure Flag is 1, a change on a port of this controller
+///   sets Port Change Detect;
+/// - the model holds no port state, so it cannot show that no port
+///   changes.
+///
+/// So the store raises no interrupt at once, and the USBINTR rule then
+/// refuses an enable of Port Change Detect.
+///
+/// [EHCI p:27 s:2.3.9] Port Owner goes to 0 when the Configure Flag changes from 0 to 1, and to 1 whenever the Configure Flag is 0.
+/// [EHCI p:22 s:2.3.2] The controller sets Port Change Detect when a port whose Port Owner is 0 has a change bit transition from 0 to 1.
+fn store_configflag(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
+    if store.own != u32::MAX
+        || store.value & !CONFIGFLAG_CF != 0
+        || !known_clear(words[INTR], USBSTS_PCD)
+    {
+        return false;
+    }
+    let unchanged_clear = store.value == 0 && known_clear(words[CFG], CONFIGFLAG_CF);
+    if !unchanged_clear {
+        let status = words[STS];
+        words[STS] = RegisterWord {
+            value: status.value & !USBSTS_PCD,
+            known: status.known & !USBSTS_PCD,
+        };
+    }
+    words[CFG] = RegisterWord::known(store.value);
+    true
+}
+
 /// A store to USBCMD.
 ///
 /// A store may also hold bits that the code stores back unchanged. Those
@@ -699,6 +751,8 @@ fn store_usbcmd(
         };
         words[STS] = RegisterWord::known(USBSTS_RESET_VALUE);
         words[INTR] = RegisterWord::known(USBINTR_RESET_VALUE);
+        // [EHCI p:25 s:2.3.8] A host controller reset resets CONFIGFLAG to its default value of 0.
+        words[CFG] = RegisterWord::known(CONFIGFLAG_RESET_VALUE);
         // [EHCI p:71 s:4.8] The default value of ASYNCLISTADDR after reset is undefined.
         words[ASYNC] = RegisterWord::UNKNOWN;
         // [EHCI p:53 s:4.1] Table 4-1 gives PERIODICLISTBASE an undefined value after reset.
@@ -793,8 +847,9 @@ const WALK_LIMIT: usize = 64;
 /// - Port Change Detect needs a port with Port Owner 0, or a store that
 ///   sets the Port Owner bit of a connected port. The host controller
 ///   reset that makes the bit known gives each port to the companion
-///   controllers. CONFIGFLAG and PORTSC are not words of the file, so a
-///   store to either stops the run;
+///   controllers. The CONFIGFLAG rule makes the bit unknown when a store
+///   can give a port to this controller. PORTSC is not a word of the
+///   file, so a store to it stops the run;
 /// - Interrupt on Async Advance needs the doorbell, which the rules
 ///   refuse.
 ///

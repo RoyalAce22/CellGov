@@ -66,7 +66,7 @@ fn each_controller_operational_base_is_the_captured_capability_length() {
 
 #[test]
 fn a_reader_names_its_store_exactly_when_it_passes_bits_back() {
-    assert_eq!(EHCI_RESET_READERS.len(), 5);
+    assert_eq!(EHCI_RESET_READERS.len(), 6);
     for r in EHCI_RESET_READERS {
         assert_eq!(r.writer.is_some(), r.passes != 0, "{r:?}");
         if let Some(writer) = r.writer {
