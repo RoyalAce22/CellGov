@@ -53,7 +53,7 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the irq outlets of device interrupts and their plug connections",
             source: Some(IRQ_OUTLET_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(38),
         },
         HashedSurface {
             name: "the paused PPE hardware threads and their decrementer wake flags",

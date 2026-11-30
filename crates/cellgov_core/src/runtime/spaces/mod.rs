@@ -33,6 +33,7 @@ mod lifecycle;
 mod shared;
 mod table;
 
+pub(super) use fanout::fanout_targets;
 pub(super) use table::{
     resolve_commit_targets, resolve_space_memory, resolve_space_memory_for_write,
     resolve_unit_memory, resolve_unit_reservations, SpaceTable,

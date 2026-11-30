@@ -4,12 +4,15 @@
 //! [`StagingMemory::drain_into_observed`](crate::StagingMemory::drain_into_observed).
 //! The drain checks each write of a batch with `validate_commit`, then
 //! applies it with `apply_staged`. [`GuestMemory::apply_commit`] writes
-//! region bytes and refuses a register word. Execution units must not
-//! call either directly.
+//! region bytes. It refuses these writes:
+//! - a write to a register word;
+//! - a write that a register file cannot settle.
+//!
+//! Execution units must not call either directly.
 
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::range::ByteRange;
@@ -454,9 +457,12 @@ pub struct GuestMemory {
     /// The writers of the register words, sorted by real address and then
     /// by store; see [`Self::declare_register_writer`].
     register_writers: Vec<RegisterWriter>,
-    /// The DMA windows of the devices; see
+    /// The DMA windows of the devices, each with its generation; see
     /// [`Self::apply_dma_window_change`].
-    dma_windows: BTreeSet<DmaWindow>,
+    dma_windows: BTreeMap<DmaWindow, u64>,
+    /// The last generation that the memory gave a DMA window. Each new
+    /// generation is 1 more, so no two windows share one.
+    dma_clock: u64,
 }
 
 /// Diagnostic context for an out-of-region access.
@@ -653,6 +659,32 @@ pub enum MemError {
         /// The real address of the word that the second store reaches.
         real: u64,
     },
+    /// A write that ends the generation of a DMA window that a register
+    /// file cannot settle ([`crate::RegisterExpiry`]).
+    #[error(
+        "the write at real 0x{addr:016x} changes a DMA window that the register \
+         file at real 0x{real:016x} cannot settle"
+    )]
+    RegisterChangeUnsettled {
+        /// The real address of the first word of the file.
+        real: u64,
+        /// The real address of the write's first byte.
+        addr: u64,
+    },
+    /// A change of the DMA windows of a device that a register file cannot
+    /// settle ([`crate::RegisterExpiry`]).
+    #[error(
+        "the DMA window change of bus {bus} device {device} ends a generation that the \
+         register file at real 0x{real:016x} cannot settle"
+    )]
+    RegisterWindowChangeUnsettled {
+        /// The real address of the first word of the file.
+        real: u64,
+        /// The bus of the device that the change names.
+        bus: u64,
+        /// The device that the change names.
+        device: u64,
+    },
 }
 
 impl GuestMemory {
@@ -712,7 +744,8 @@ impl GuestMemory {
             register_files: Vec::new(),
             register_readers: Vec::new(),
             register_writers: Vec::new(),
-            dma_windows: BTreeSet::new(),
+            dma_windows: BTreeMap::new(),
+            dma_clock: 0,
         })
     }
 
@@ -981,9 +1014,46 @@ impl GuestMemory {
     ///
     /// # Errors
     ///
-    /// As [`Self::validate_write`].
+    /// - Each error of [`Self::validate_write`].
+    /// - [`MemError::RegisterChangeUnsettled`] when a register file cannot
+    ///   settle the DMA windows that the write changes
+    ///   ([`Self::unsettled_by`]).
     pub fn apply_commit(&mut self, range: ByteRange, bytes: &[u8]) -> Result<(), MemError> {
         let span = self.write_span(range, bytes.len())?;
+        if let Some(real) = self.unsettled_by(&[range], &[]) {
+            return Err(MemError::RegisterChangeUnsettled {
+                real,
+                addr: range.start().raw(),
+            });
+        }
+        self.write_regions(range, bytes, span);
+        Ok(())
+    }
+
+    /// Write `bytes` to the regions over `range` for a staged write that
+    /// [`Self::validate_commit`] accepted. An error leaves the memory and
+    /// the cached hash unchanged.
+    ///
+    /// The validation of the batch judged the register files, so this
+    /// function does not judge them again.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::validate_write`].
+    pub(crate) fn apply_validated(
+        &mut self,
+        range: ByteRange,
+        bytes: &[u8],
+    ) -> Result<(), MemError> {
+        let span = self.write_span(range, bytes.len())?;
+        self.write_regions(range, bytes, span);
+        Ok(())
+    }
+
+    /// Write `bytes` to the regions of `span`, which
+    /// [`Self::write_span`] found for `range`. Then renew the DMA windows
+    /// that the write overlaps.
+    fn write_regions(&mut self, range: ByteRange, bytes: &[u8], span: std::ops::Range<usize>) {
         let mut at = range.start().raw();
         let mut taken = 0usize;
         for idx in span {
@@ -1003,13 +1073,13 @@ impl GuestMemory {
             at += n as u64;
             taken += n;
         }
+        self.renew_written_windows(range);
         self.cached_hash.set(None);
-        Ok(())
     }
 
     /// Validate that the regions take a `byte_len`-byte write at `range`.
-    /// `apply_commit` runs the same check first, then writes the regions
-    /// the check found.
+    /// `apply_commit` runs the same check first, then judges the register
+    /// files, then writes the regions that the check found.
     ///
     /// The range may run across regions that sit end to end, as a store
     /// runs across adjacent pages.
@@ -1036,6 +1106,8 @@ impl GuestMemory {
     /// - [`MemError::RegisterStoreRefused`] when the device refuses the
     ///   store to a register word.
     /// - Each error of [`Self::validate_write`] for any other write.
+    /// - [`MemError::RegisterChangeUnsettled`] when a register file cannot
+    ///   settle the DMA windows that the write changes.
     pub(crate) fn validate_commit(
         &self,
         range: ByteRange,
@@ -1047,7 +1119,8 @@ impl GuestMemory {
                 return valid;
             }
         }
-        self.validate_write(range, bytes.len())
+        self.validate_write(range, bytes.len())?;
+        self.validate_settled_write(range, earlier)
     }
 
     /// The indices of the `ReadWrite` regions a write of `byte_len` bytes
@@ -1127,6 +1200,7 @@ impl GuestMemory {
         }
         self.reset_registers();
         self.dma_windows.clear();
+        self.dma_clock = 0;
         self.cached_hash.set(None);
         self.provisional_read_count.set(0);
         self.provisional_reads.borrow_mut().clear();
@@ -1150,8 +1224,9 @@ impl GuestMemory {
     ///
     /// Each region contributes its base, its size and the sum of its
     /// page terms; an all-zero page adds nothing. Each register word
-    /// contributes its address, value and known bits. Each DMA window
-    /// contributes its fields after the count of windows; a memory with
+    /// contributes its address, value and known bits, and each record word
+    /// of a file its value and known bits. Each DMA window contributes its
+    /// fields and its generation after the count of windows; a memory with
     /// no window adds nothing for them. The call brings up to
     /// date only the pages written since the previous call, so a commit
     /// pays for the pages it wrote, not for every page the run wrote.
@@ -1277,16 +1352,32 @@ mod sourced_word_tests;
 
 #[path = "guest_dma.rs"]
 mod dma;
-pub use dma::{DmaView, DmaWindow, DmaWindowChange};
+pub use dma::{DmaView, DmaWindow, DmaWindowChange, DMA_GENERATION_PENDING};
 
 #[cfg(test)]
 #[path = "tests/dma_window_tests.rs"]
 mod dma_window_tests;
 
+#[cfg(test)]
+#[path = "tests/dma_generation_tests.rs"]
+mod dma_generation_tests;
+
+#[cfg(test)]
+#[path = "tests/register_expiry_tests.rs"]
+mod register_expiry_tests;
+
+#[cfg(test)]
+#[path = "tests/register_settle_tests.rs"]
+mod register_settle_tests;
+
+#[cfg(test)]
+#[path = "tests/apply_commit_settle_tests.rs"]
+mod apply_commit_settle_tests;
+
 #[path = "guest_register.rs"]
 mod register;
+pub use register::{RegisterExpiry, RegisterPassBack, RegisterRule, RegisterStore, RegisterWord};
 use register::{RegisterFile, RegisterReader, RegisterWriter};
-pub use register::{RegisterPassBack, RegisterRule, RegisterStore, RegisterWord};
 
 #[cfg(test)]
 #[path = "tests/register_tests.rs"]

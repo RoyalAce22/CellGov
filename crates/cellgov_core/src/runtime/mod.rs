@@ -60,7 +60,7 @@ mod unit_stop;
 pub use code_coherence::UnsyncedCodeFetch;
 pub use code_writes::{CodeWrite, CodeWriteWitness};
 pub use construction::DEFAULT_DMA_LATENCY_TICKS;
-pub use host_write::HostWrite;
+pub use host_write::{HostWrite, UnsettledHostWrite};
 pub use mfc_exception::MfcException;
 pub use observations::{StepIndex, StepObservations, StepToken};
 pub use snapshot::RuntimeSnapshot;

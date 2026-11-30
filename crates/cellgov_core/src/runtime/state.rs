@@ -66,6 +66,9 @@ pub struct Runtime {
     /// CellGov's hypervisor, which answers the hypercalls of threads with
     /// supervisor registers. Its first refusal stops the run.
     pub(super) hypervisor: cellgov_lv1::Hypervisor,
+    /// The first host write that a register file could not settle. It
+    /// stops the run; see [`Runtime::unsettled_host_write`].
+    pub(super) unsettled_host_write: Option<crate::runtime::host_write::UnsettledHostWrite>,
     pub(super) syscall_responses: SyscallResponseTable,
     pub(super) spu_factory: Option<SpuFactory>,
     pub(super) ppu_factory: Option<PpuFactory>,

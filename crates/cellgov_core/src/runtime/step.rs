@@ -34,8 +34,9 @@ impl Runtime {
     /// the execution is maximal. True says a unit is there to run and
     /// no more than that. `step` keeps its own refusals --
     /// [`StepError::MaxStepsExceeded`],
-    /// [`StepError::SchedulerNotReinstalled`] and
-    /// [`StepError::HypercallRefused`] -- and a deadline that
+    /// [`StepError::SchedulerNotReinstalled`],
+    /// [`StepError::HypercallRefused`] and
+    /// [`StepError::HostWriteUnsettled`] -- and a deadline that
     /// fires without waking anyone still ends in `AllBlocked`.
     ///
     /// A caller bounding a run reads this before it reports its own
@@ -79,6 +80,8 @@ impl Runtime {
     ///   effects, and the unit keeps the state the run left.
     /// - [`StepError::HypercallRefused`] -- CellGov's hypervisor refused
     ///   a hypercall at an earlier commit.
+    /// - [`StepError::HostWriteUnsettled`] -- an earlier host write changed
+    ///   a DMA window that a register file cannot settle.
     ///
     /// Emitted effects are returned verbatim in [`RuntimeStep::result`];
     /// [`Runtime::commit_step`] drives the commit pipeline over them.
@@ -93,8 +96,8 @@ impl Runtime {
         if self.scheduler_dirty_after_restore {
             return Err(StepError::SchedulerNotReinstalled);
         }
-        if self.hypervisor.refusal().is_some() {
-            return Err(StepError::HypercallRefused);
+        if let Some(stop) = self.landed_refusal() {
+            return Err(stop);
         }
         if self.steps_taken >= self.max_steps {
             return Err(StepError::MaxStepsExceeded);
@@ -124,9 +127,10 @@ impl Runtime {
             }
         }
         // A decrementer wake that the step-entry fire asked of the
-        // hypervisor can end in a refusal, which stops the run here.
-        if self.hypervisor.refusal().is_some() {
-            return Err(StepError::HypercallRefused);
+        // hypervisor can end in a refusal, and a DMA landing in a host
+        // write that no register file settles. Each stops the run here.
+        if let Some(stop) = self.landed_refusal() {
+            return Err(stop);
         }
 
         let unit_id = self.select_or_warp()?;
@@ -329,7 +333,9 @@ impl Runtime {
     /// AllBlocked with live future deadlines still queued. Each pass
     /// pops at least the queue head it warped to, so the loop
     /// terminates. A pass whose decrementer wake the hypervisor refuses
-    /// stops the warp with [`StepError::HypercallRefused`].
+    /// stops the warp with [`StepError::HypercallRefused`]. A pass with a
+    /// host write that no register file settles stops it with
+    /// [`StepError::HostWriteUnsettled`].
     #[inline]
     fn select_or_warp(&mut self) -> Result<UnitId, StepError> {
         if let Some(id) = self.scheduler.select_next(&self.registry) {
@@ -351,13 +357,26 @@ impl Runtime {
             self.place_ppe_threads();
             self.registry.sync_clocks(self.time);
             self.emit_time_warp_trace(&due, &timer_due);
-            if self.hypervisor.refusal().is_some() {
-                return Err(StepError::HypercallRefused);
+            if let Some(stop) = self.landed_refusal() {
+                return Err(stop);
             }
             if let Some(id) = self.scheduler.select_next(&self.registry) {
                 return Ok(id);
             }
         }
+    }
+
+    /// The refusal that an earlier commit or event landed, which stops
+    /// every later step, or `None` when no such refusal is held.
+    ///
+    /// While the runtime holds the refusal, it starts no firing pass,
+    /// dispatches no system call, and does not advance the RSX.
+    pub fn landed_refusal(&self) -> Option<StepError> {
+        if self.hypervisor.refusal().is_some() {
+            return Some(StepError::HypercallRefused);
+        }
+        self.unsettled_host_write
+            .map(|_| StepError::HostWriteUnsettled)
     }
 
     /// Record the interrupt the step of `unit_id` delivered, if any.

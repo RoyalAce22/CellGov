@@ -27,8 +27,10 @@ const LAST_ITD: u32 = LAST_ENTRY - 7 * 4;
 const TO_LIST_END: u64 = LAST_ENTRY as u64 + 4 - 0xC000_0000;
 
 fn map_window(mem: &mut GuestMemory, length: u64) {
-    mem.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 });
-    mem.apply_dma_window_change(DmaWindowChange::Map(DmaWindow { length, ..WINDOW }));
+    mem.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 })
+        .unwrap();
+    mem.apply_dma_window_change(DmaWindowChange::Map(DmaWindow { length, ..WINDOW }))
+        .unwrap();
 }
 
 /// A frame list whose eight queue heads link to the shape of the kernel's

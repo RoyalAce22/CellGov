@@ -4,9 +4,10 @@ use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_trace::HostWriter;
 
+use crate::runtime::host_write::HostWriteTarget;
 use crate::runtime::state::Runtime;
 
-use super::table::AddressSpaceId;
+use super::table::{AddressSpaceId, SpaceTable};
 
 impl Runtime {
     /// Replicate the committed writes that landed in a shared view into
@@ -71,6 +72,72 @@ impl Runtime {
         cleared
     }
 
+    /// Checks the sibling writes of the whole batch `effects` before any
+    /// of the batch lands. Returns whether a register file cannot settle
+    /// them, in which case the caller lands none of the batch.
+    ///
+    /// The siblings of every `SharedWriteIntent` are judged together. A
+    /// sibling in `source_space` is also judged together with the
+    /// batch's own writes there. A refusal latches the stop
+    /// ([`crate::runtime::UnsettledHostWrite`]), which names a sibling
+    /// write.
+    ///
+    /// A batch whose own writes a file cannot settle passes this check.
+    /// The commit pipeline then refuses the batch with its own memory
+    /// error.
+    pub(in crate::runtime) fn latch_unsettled_batch_fanout(
+        &mut self,
+        source_space: AddressSpaceId,
+        effects: &[cellgov_effects::Effect],
+    ) -> bool {
+        if self.spaces.shared.is_empty() {
+            return false;
+        }
+        let sources: Vec<ByteRange> = effects
+            .iter()
+            .filter_map(|effect| match effect {
+                cellgov_effects::Effect::SharedWriteIntent { range, .. } => Some(*range),
+                _ => None,
+            })
+            .collect();
+        let targets: Vec<HostWriteTarget> = sources
+            .iter()
+            .flat_map(|&range| fanout_targets(&self.spaces, source_space, range))
+            .map(|(space, range)| HostWriteTarget {
+                writer: HostWriter::SharedViewFanout,
+                space,
+                range,
+            })
+            .collect();
+        if self.latch_unsettled(&targets).is_some() {
+            return true;
+        }
+        let Some(named) = targets.iter().find(|t| t.space == source_space) else {
+            return false;
+        };
+        let mem = super::resolve_space_memory(&self.memory, &self.spaces, source_space);
+        if mem.unsettled_by(&sources, &[]).is_some() {
+            return false;
+        }
+        let joint: Vec<ByteRange> = targets
+            .iter()
+            .filter(|t| t.space == source_space)
+            .map(|t| t.range)
+            .chain(sources.iter().copied())
+            .collect();
+        let Some(register_file) = mem.unsettled_by(&joint, &[]) else {
+            return false;
+        };
+        let stop = crate::runtime::UnsettledHostWrite {
+            writer: named.writer,
+            space: named.space,
+            addr: named.range.start().raw(),
+            register_file,
+        };
+        self.unsettled_host_write.get_or_insert(stop);
+        true
+    }
+
     /// Replicate one committed range from `source_space` into every
     /// sibling view of the shared segment it lands in, and return the
     /// reservations that cleared.
@@ -87,6 +154,11 @@ impl Runtime {
     ///
     /// The bytes are read back out of committed memory, so a
     /// partial-overlap write replicates what the pipeline applied.
+    ///
+    /// The siblings land all-or-none. When a register file cannot settle
+    /// one of them, no sibling lands, the run stops
+    /// ([`crate::runtime::UnsettledHostWrite`]), and the count is zero.
+    /// The caller settled the source write before it landed.
     pub(in crate::runtime) fn fanout_committed_range(
         &mut self,
         source_space: AddressSpaceId,
@@ -136,23 +208,67 @@ impl Runtime {
                 );
             }
         }
-        for (bytes, dst_space, dst_addr) in replications {
-            let len = bytes.len() as u64;
-            let dst_range = ByteRange::new(GuestAddr::new(dst_addr), len)
-                .expect("replication range mirrors a validated committed range");
-            cleared += self
-                .host_write(
-                    HostWriter::SharedViewFanout,
-                    dst_space,
-                    dst_range,
-                    &bytes,
-                    exempt,
-                )
-                .expect("sibling view region installed at registration");
+        let targets: Vec<HostWriteTarget> = replications
+            .iter()
+            .map(|(bytes, dst_space, dst_addr)| HostWriteTarget {
+                writer: HostWriter::SharedViewFanout,
+                space: *dst_space,
+                range: ByteRange::new(GuestAddr::new(*dst_addr), bytes.len() as u64)
+                    .expect("replication range mirrors a validated committed range"),
+            })
+            .collect();
+        // The views stay coherent at a stop only when no sibling lands, so
+        // every sibling is checked before the first one lands.
+        if self.latch_unsettled(&targets).is_some() {
+            return 0;
+        }
+        for ((bytes, _, _), target) in replications.iter().zip(targets) {
+            let written = self.host_write(
+                HostWriter::SharedViewFanout,
+                target.space,
+                target.range,
+                bytes,
+                exempt,
+            );
+            let why = "sibling view region installed at registration, and its register files \
+                       settled every sibling";
+            let site = "runtime.fanout_write_refused";
+            cleared += self.landed_or_stopped(written, site, why).unwrap_or(0);
         }
         cleared
     }
 }
+
+/// Each sibling-view range, with its space, that the fanout of a write
+/// over `range` in `source_space` lands in, in the order the fanout
+/// lands them.
+pub(in crate::runtime) fn fanout_targets(
+    spaces: &SpaceTable,
+    source_space: AddressSpaceId,
+    range: ByteRange,
+) -> Vec<(AddressSpaceId, ByteRange)> {
+    let mut out = Vec::new();
+    for mapping in spaces.shared.values() {
+        for (source_base, piece) in
+            super::shared::pieces_in_views(range, source_space, &mapping.views, mapping.size)
+        {
+            let offset = piece.start().raw() - source_base;
+            out.extend(
+                super::shared::sibling_views(&mapping.views, source_space, source_base).filter_map(
+                    |(dst_space, dst_base)| {
+                        ByteRange::new(GuestAddr::new(dst_base + offset), piece.length())
+                            .map(|dst| (dst_space, dst))
+                    },
+                ),
+            );
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+#[path = "tests/batch_fanout_settle_tests.rs"]
+mod batch_settle_tests;
 
 impl Runtime {
     /// Whether `range` lies inside any shared view of `space`.

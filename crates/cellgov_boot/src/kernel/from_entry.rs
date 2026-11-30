@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeSet, VecDeque};
 
-use cellgov_core::{Runtime, RuntimeMode, StepError};
+use cellgov_core::{Runtime, RuntimeMode, StepError, UnsettledHostWrite};
 use cellgov_effects::FaultKind;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionStepResult, UnitStatus};
@@ -65,6 +65,9 @@ fn ctrl_of(thread: u8) -> u32 {
 pub enum KernelRunStop {
     /// CellGov's hypervisor refused a hypercall.
     Refused(HypercallRefusal),
+    /// A host write changed a DMA window that a register file cannot
+    /// settle, so the write landed nothing.
+    HostWriteUnsettled(UnsettledHostWrite),
     /// A hardware thread faulted.
     Fault {
         /// The PPE hardware thread that faulted.
@@ -473,6 +476,10 @@ fn step_refusal(rt: &Runtime, error: StepError) -> KernelRunStop {
         StepError::HypercallRefused => match rt.hypervisor().refusal() {
             Some(refusal) => KernelRunStop::Refused(refusal),
             None => KernelRunStop::Step(StepError::HypercallRefused),
+        },
+        StepError::HostWriteUnsettled => match rt.unsettled_host_write() {
+            Some(stop) => KernelRunStop::HostWriteUnsettled(stop),
+            None => KernelRunStop::Step(StepError::HostWriteUnsettled),
         },
         StepError::MaxStepsExceeded => KernelRunStop::StepCap,
         StepError::AllBlocked => {

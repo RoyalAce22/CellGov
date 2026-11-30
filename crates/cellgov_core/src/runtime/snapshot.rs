@@ -69,6 +69,7 @@ pub struct RuntimeSnapshot {
     pub(super) timer_wakes: crate::timer_queue::TimerWakeQueue,
     pub(super) lv2_host: Lv2Host,
     pub(super) hypervisor: cellgov_lv1::Hypervisor,
+    pub(super) unsettled_host_write: Option<crate::runtime::host_write::UnsettledHostWrite>,
     pub(super) syscall_responses: SyscallResponseTable,
     pub(super) commit_pipeline: CommitPipeline,
     pub(super) memory: GuestMemory,
@@ -111,6 +112,7 @@ fn snapshot_field_categories(rt: &Runtime) {
         timer_wakes: _,
         lv2_host: _,
         hypervisor: _,
+        unsettled_host_write: _,
         syscall_responses: _,
         commit_pipeline: _,
         memory: _,
@@ -193,6 +195,7 @@ impl Runtime {
             timer_wakes: self.timer_wakes.clone(),
             lv2_host: self.lv2_host.clone(),
             hypervisor: self.hypervisor.clone(),
+            unsettled_host_write: self.unsettled_host_write,
             syscall_responses: self.syscall_responses.clone(),
             commit_pipeline: self.commit_pipeline.clone(),
             memory: self.memory.clone(),
@@ -251,6 +254,7 @@ impl Runtime {
         self.timer_wakes = snap.timer_wakes.clone();
         self.lv2_host = snap.lv2_host.clone();
         self.hypervisor = snap.hypervisor.clone();
+        self.unsettled_host_write = snap.unsettled_host_write;
         self.syscall_responses = snap.syscall_responses.clone();
         self.commit_pipeline = snap.commit_pipeline.clone();
         self.memory = snap.memory.clone();

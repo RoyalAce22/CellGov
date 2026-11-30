@@ -13,6 +13,10 @@ impl Runtime {
     /// the fired list for trace recording. A due entry whose unit is
     /// already `Finished` does not fire and stays out of the list, so
     /// no `UnitWoken` record names the unit.
+    ///
+    /// A wake runs only while the runtime holds no run-stopping refusal.
+    /// When a refusal latches, the wakes that did not run go back to the
+    /// queue under their own keys.
     pub(super) fn fire_timer_wakes(&mut self) -> Vec<TimerWake> {
         if self.timer_wakes.is_empty() {
             // Breaks buffered by earlier work in this commit still
@@ -20,9 +24,15 @@ impl Runtime {
             self.drain_invariant_breaks_to_trace();
             return Vec::new();
         }
-        let due = self.timer_wakes.pop_due(self.time);
+        let mut due = self.timer_wakes.pop_due_keyed(self.time).into_iter();
         let mut fired = Vec::with_capacity(due.len());
-        for wake in due {
+        while let Some(popped) = due.next() {
+            if self.landed_refusal().is_some() {
+                self.timer_wakes
+                    .restore(std::iter::once(popped).chain(due.by_ref()));
+                break;
+            }
+            let wake = popped.wake;
             // The exit sweep cancels the deadline of each unit it
             // finishes (see the `runtime` module docs). This skip is the
             // backstop for an entry that outlives the sweep.
@@ -115,3 +125,7 @@ impl Runtime {
         GuestTicks::new(self.time.raw().saturating_add(delta_ticks))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/timer_wake_refusal_tests.rs"]
+mod refusal_tests;

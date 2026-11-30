@@ -101,6 +101,13 @@ fn drive(rt: &mut Runtime, ctx: &mut StepLoopCtx<'_>) -> Result<(String, BootOut
                 );
                 Some(fault_exit(ctx, diag, BootOutcome::Fault))
             }
+            Err(StepError::HostWriteUnsettled) => {
+                let diag = rt.unsettled_host_write().map_or_else(
+                    || format!("HOST_WRITE_UNSETTLED after {} steps", ctx.steps),
+                    |stop| format!("HOST_WRITE_UNSETTLED after {} steps: {stop}", ctx.steps),
+                );
+                Some(fault_exit(ctx, diag, BootOutcome::Fault))
+            }
             Err(StepError::SchedulerNotReinstalled) => {
                 unreachable!(
                     "boot driver does not call Runtime::restore_into; \

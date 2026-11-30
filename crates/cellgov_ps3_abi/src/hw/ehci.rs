@@ -278,6 +278,21 @@ pub const QH_RL_BITS: u32 = 0xF000_0000;
 /// [EHCI p:46 s:3.6] Figure 3-7 puts the token of the transfer overlay at 1B-18H of a queue head.
 pub const QH_TOKEN: u64 = 0x18;
 
+/// The length of a queue head in the 32-bit layout.
+///
+/// [EHCI p:46 s:3.6] Figure 3-7 gives a queue head the words from 03-00H to 2F-2CH.
+pub const QH_BYTES: u64 = 0x30;
+
+/// The length of an iTD in the 32-bit layout.
+///
+/// [EHCI p:33 s:3.3] Figure 3-4 gives an iTD the words from 03-00H to 3F-3CH.
+pub const ITD_BYTES: u64 = 0x40;
+
+/// The page that no structure of a schedule may cross.
+///
+/// [EHCI p:31 s:3] Software must keep each data structure that the controller can reach inside one 4K page.
+pub const SCHEDULE_PAGE_BYTES: u64 = 0x1000;
+
 /// The Active bit of a token's status field.
 ///
 /// [EHCI p:43 s:3.5.3] Bit 7 of the token is Active; software sets it to enable the execution of transactions.
@@ -297,6 +312,31 @@ pub const USBSTS_RESET_VALUE: u32 = 0x0000_1000;
 ///
 /// [EHCI p:22 s:2.3.3] The default value is 00000000h.
 pub const USBINTR_RESET_VALUE: u32 = 0;
+
+/// The reserved bits of USBINTR, bits 31 to 6.
+///
+/// [EHCI p:22 s:2.3.3] Bits 31:6 are reserved and should be zero. Bits 5:0 enable the interrupt of the USBSTS bit at the same position.
+pub const USBINTR_RESERVED_BITS: u32 = 0xFFFF_FFC0;
+
+/// The Frame List Rollover bit of USBSTS.
+///
+/// [EHCI p:21 s:2.3.2] Bit 3 is Frame List Rollover. The controller sets it when the Frame List Index rolls over to zero.
+pub const USBSTS_FLR: u32 = 1 << 3;
+
+/// The USB Interrupt (USBINT) bit of USBSTS.
+///
+/// [EHCI p:22 s:2.3.2] Bit 0 is USBINT. The controller sets it when a transaction retires a transfer descriptor whose IOC bit is set, or when it detects a short packet.
+pub const USBSTS_USBINT: u32 = 1 << 0;
+
+/// The USB Error Interrupt (USBERRINT) bit of USBSTS.
+///
+/// [EHCI p:22 s:2.3.2] Bit 1 is USBERRINT. The controller sets it when the completion of a USB transaction results in an error condition.
+pub const USBSTS_USBERRINT: u32 = 1 << 1;
+
+/// The Host System Error bit of USBSTS.
+///
+/// [EHCI p:21 s:2.3.2] Bit 4 is Host System Error. The controller sets it when a serious error occurs during a host system access.
+pub const USBSTS_HSE: u32 = 1 << 4;
 
 /// An EHCI host controller in the MMIO of a system bus device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

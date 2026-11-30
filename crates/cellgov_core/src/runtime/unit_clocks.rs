@@ -50,7 +50,10 @@ impl Runtime {
     ///
     /// Each pass reads the lowest runnable clock again, because a woken
     /// unit can lower it. With no unit runnable, `cap` alone bounds the
-    /// firing. On return, the runtime's time is the same as on entry.
+    /// firing. No pass runs while the runtime holds a run-stopping
+    /// refusal, whether a pass or an earlier action latched it. Inside a
+    /// pass, no timer wake runs after a refusal that the pass latched. On
+    /// return, the runtime's time is the same as on entry.
     pub(super) fn fire_due_events(&mut self, cap: GuestTicks) -> FiredEvents {
         let now = self.time;
         let mut due = Vec::new();
@@ -58,6 +61,10 @@ impl Runtime {
         // The loop reads the next event first: most passes find none due,
         // and the lowest runnable clock costs more to read.
         while let Some(tick) = self.next_event_time().filter(|&tick| tick <= cap) {
+            // A held transfer stays due, so the loop ends at the stop.
+            if self.landed_refusal().is_some() {
+                break;
+            }
             let lowest = self.registry.lowest_runnable_clock();
             if lowest.is_some_and(|lowest| tick > lowest) {
                 break;

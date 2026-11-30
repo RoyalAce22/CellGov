@@ -10,7 +10,8 @@
 //! - `MaxStepsExceeded`;
 //! - `TimeOverflow`;
 //! - a refused commit;
-//! - a refused hypercall.
+//! - a refused hypercall;
+//! - a host write that a register file cannot settle.
 
 use std::collections::BTreeMap;
 
@@ -41,8 +42,12 @@ pub enum ScenarioOutcome {
     /// schedule did not produce, and the run stops here.
     CommitRefused(CommitError),
     /// CellGov's hypervisor refused a hypercall, and the caller saw no
-    /// answer. The run stops here.
+    /// answer. The run stops here, and no queued transfer lands.
     HypercallRefused(cellgov_lv1::HypercallRefusal),
+    /// A host write changed a DMA window that a register file cannot
+    /// settle, and the write landed nothing. The run stops here, and no
+    /// queued transfer lands.
+    HostWriteUnsettled(cellgov_core::UnsettledHostWrite),
 }
 
 /// Structured result of a scenario run; the assertion surface for tests.
@@ -195,6 +200,12 @@ fn run_internal(fixture: ScenarioFixture, memory: GuestMemory) -> (ScenarioResul
                     refusal.expect("a hypercall refusal stop has a latched refusal"),
                 );
             }
+            Err(StepError::HostWriteUnsettled) => {
+                let stop = rt.unsettled_host_write();
+                break ScenarioOutcome::HostWriteUnsettled(
+                    stop.expect("an unsettled host-write stop has a latched record"),
+                );
+            }
             Err(StepError::SchedulerNotReinstalled) => {
                 // The runner builds a fresh runtime and never calls
                 // restore_into, so this arm is unreachable.
@@ -203,9 +214,15 @@ fn run_internal(fixture: ScenarioFixture, memory: GuestMemory) -> (ScenarioResul
         }
     };
 
-    // DMA completions still in-flight at stall must land before the final
-    // memory snapshot is taken.
-    rt.drain_pending_dma();
+    // DMA completions still in flight at a stall land before the final
+    // memory snapshot. A run-stopping refusal is the run's last
+    // guest-visible event, so no transfer lands after one. The runtime's
+    // latched state decides. A commit that the pipeline refuses still
+    // dispatches its system call, and that dispatch can latch a refusal
+    // under a `CommitRefused` outcome.
+    if rt.landed_refusal().is_none() {
+        rt.drain_pending_dma();
+    }
 
     let result = ScenarioResult {
         outcome,
@@ -238,3 +255,11 @@ mod deep_copy_tests;
 #[cfg(test)]
 #[path = "tests/runner_commit_refusal_tests.rs"]
 mod commit_refusal_tests;
+
+#[cfg(test)]
+#[path = "tests/runner_unsettled_tests.rs"]
+mod unsettled_tests;
+
+#[cfg(test)]
+#[path = "tests/runner_stop_drain_tests.rs"]
+mod stop_drain_tests;

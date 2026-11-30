@@ -468,6 +468,14 @@ impl Runtime {
 
     /// Applies the DMA window changes of a hypercall answer for `unit` to
     /// the memory of `unit`'s space, in order.
+    ///
+    /// The hypervisor refuses an answer that a register file cannot
+    /// settle, so a refusal by the memory here is an invariant break. The
+    /// runtime logs it and applies none of the remaining changes.
+    ///
+    /// # Panics
+    ///
+    /// Panics in a debug build where the memory refuses a change.
     pub(in crate::runtime) fn apply_dma_windows(
         &mut self,
         unit: UnitId,
@@ -483,7 +491,20 @@ impl Runtime {
             space,
         );
         for &change in changes {
-            mem.apply_dma_window_change(change);
+            if let Err(err) = mem.apply_dma_window_change(change) {
+                debug_assert!(
+                    false,
+                    "a hypercall answer for {unit:?} carries {change:?}: {err}"
+                );
+                self.lv2_host.log_invariant_break(
+                    "dispatch.hypervisor_window_change_refused",
+                    format_args!(
+                        "a hypercall answer for {unit:?} carries {change:?}, which the memory \
+                         refuses: {err}; it and the later changes do not land"
+                    ),
+                );
+                return;
+            }
         }
     }
 

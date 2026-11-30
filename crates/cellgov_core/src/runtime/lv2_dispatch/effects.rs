@@ -4,6 +4,7 @@ use cellgov_effects::Effect;
 use cellgov_mem::MemError;
 use cellgov_trace::HostWriter;
 
+use crate::runtime::host_write::HostWriteTarget;
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::Runtime;
 
@@ -12,9 +13,14 @@ impl Runtime {
     /// [`Runtime::host_write`], which bypasses the commit pipeline's
     /// [`StagingMemory`].
     ///
-    /// The `SharedWriteIntent` subset commits all-or-none: a
-    /// validation failure logs `dispatch.lv2_effect_apply_failed` and
-    /// lands none of the writes, while non-memory effects still apply.
+    /// The `SharedWriteIntent` subset commits all-or-none. A
+    /// validation failure lands none of the writes, and non-memory
+    /// effects still apply:
+    ///
+    /// - A refusal by the regions logs `dispatch.lv2_effect_apply_failed`.
+    /// - A register file that cannot settle the subset stops the run
+    ///   ([`crate::runtime::UnsettledHostWrite`]).
+    ///
     /// A requested flip transitions on the next `commit_step`
     /// boundary. Variants with no LV2 producer are dropped with a
     /// named invariant break.
@@ -47,17 +53,25 @@ impl Runtime {
         space: AddressSpaceId,
     ) {
         let memory_failure = self.validate_lv2_memory_subset(effects, space);
+        // A register file that cannot settle the subset stops the run. That
+        // refusal is no handler defect, so it logs nothing and trips no
+        // assertion.
+        let unsettled = matches!(
+            memory_failure,
+            Some((_, MemError::RegisterChangeUnsettled { .. }))
+        );
         debug_assert!(
-            !(memory_failure.is_some()
-                && effects
-                    .iter()
-                    .any(|e| !matches!(e, Effect::SharedWriteIntent { .. }))),
+            unsettled
+                || !(memory_failure.is_some()
+                    && effects
+                        .iter()
+                        .any(|e| !matches!(e, Effect::SharedWriteIntent { .. }))),
             "LV2 handler co-emitted a SharedWriteIntent that failed validation alongside \
              a non-memory effect; non-memory effects land unconditionally, leaving the \
              batch in a forbidden partial state. failure={:?}",
             memory_failure,
         );
-        if let Some((range, err)) = memory_failure {
+        if let Some((range, err)) = memory_failure.filter(|_| !unsettled) {
             let addr = range.start().raw();
             let length = range.length();
             self.lv2_host.log_invariant_break(
@@ -127,18 +141,20 @@ impl Runtime {
                             space.raw(),
                         );
                     }
-                    self.host_write(
+                    let written = self.host_write(
                         HostWriter::Lv2Effect,
                         space,
                         *range,
                         bytes.bytes(),
                         Some(*source),
-                    )
-                    .expect(
-                        "validate_lv2_memory_subset called GuestMemory::validate_write -- \
-                         the same predicate apply_commit uses internally -- so this Err \
-                         path is structurally unreachable",
                     );
+                    let why = "validate_lv2_memory_subset ran GuestMemory::validate_write -- \
+                               the same predicate apply_commit uses internally -- and the \
+                               register files over the whole subset";
+                    let site = "dispatch.lv2_effect_write_refused";
+                    if self.landed_or_stopped(written, site, why).is_none() {
+                        continue;
+                    }
                     self.lv2_direct_committed_writes =
                         self.lv2_direct_committed_writes.wrapping_add(1);
                     self.observations.lv2_effects.push(effect.clone());
@@ -275,22 +291,49 @@ impl Runtime {
     }
 
     /// Pre-validate the `SharedWriteIntent` subset of `effects`
-    /// against `space`'s memory via `GuestMemory::validate_write`
-    /// (the predicate `apply_commit` itself calls). Returns the first
-    /// failing intent or `None`.
+    /// against `space`'s memory, and return the first failing intent
+    /// or `None`.
+    ///
+    /// The check runs in two passes:
+    ///
+    /// 1. `GuestMemory::validate_write`, the predicate `apply_commit`
+    ///    itself calls, judges each intent.
+    /// 2. The register files judge the whole subset. When one cannot
+    ///    settle it, the runtime keeps the stop
+    ///    ([`crate::runtime::UnsettledHostWrite`]), and the failure is
+    ///    [`MemError::RegisterChangeUnsettled`] at the intent that the
+    ///    stop names.
     fn validate_lv2_memory_subset(
-        &self,
+        &mut self,
         effects: &[Effect],
         space: AddressSpaceId,
     ) -> Option<(cellgov_mem::ByteRange, MemError)> {
         let mem = crate::runtime::spaces::resolve_space_memory(&self.memory, &self.spaces, space);
+        let mut targets = Vec::new();
         for effect in effects {
             if let Effect::SharedWriteIntent { range, bytes, .. } = effect {
                 if let Err(err) = mem.validate_write(*range, bytes.len()) {
                     return Some((*range, err));
                 }
+                targets.push(HostWriteTarget {
+                    writer: HostWriter::Lv2Effect,
+                    space,
+                    range: *range,
+                });
             }
         }
-        None
+        let stop = self.latch_unsettled(&targets)?;
+        let named = targets
+            .iter()
+            .find(|t| t.range.start().raw() == stop.addr)
+            .or(targets.first())?
+            .range;
+        Some((
+            named,
+            MemError::RegisterChangeUnsettled {
+                real: stop.register_file,
+                addr: stop.addr,
+            },
+        ))
     }
 }

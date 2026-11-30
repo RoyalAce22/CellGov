@@ -4,7 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use cellgov_mem::GuestMemory;
+use cellgov_effects::Effect;
+use cellgov_mem::{ByteRange, GuestMemory};
 use cellgov_ps3_abi::lv1::call::READ_REPOSITORY_NODE;
 use cellgov_time::GuestTicks;
 
@@ -24,6 +25,36 @@ use crate::group::memory::address_space::AddressSpaceState;
 use crate::group::memory::region::MemoryState;
 use crate::group::partition::repository::{read_record, RepositoryRead};
 use crate::group::state::GroupStates;
+
+/// `disposition`, or a refusal when a register file of `storage` cannot
+/// settle the memory writes and DMA window changes of its answer
+/// ([`GuestMemory::unsettled_by`]). The refused answer lands nothing.
+fn settled(
+    request: &HypercallRequest,
+    storage: &GuestMemory,
+    disposition: HypercallDisposition,
+) -> HypercallDisposition {
+    let HypercallDisposition::Answered(answer) = &disposition else {
+        return disposition;
+    };
+    let writes: Vec<ByteRange> = answer
+        .effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::SharedWriteIntent { range, .. } => Some(*range),
+            _ => None,
+        })
+        .collect();
+    if storage.unsettled_by(&writes, &answer.dma_windows).is_none() {
+        return disposition;
+    }
+    HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
+        number: request.number,
+        unit: request.unit,
+        pc: request.pc,
+        what: "a memory write or DMA window change that a device register file cannot settle",
+    })
+}
 
 /// How often the hypervisor saw one hypercall number that no handler
 /// answers.
@@ -158,6 +189,7 @@ impl Hypervisor {
             }
             refused => refused,
         };
+        let disposition = settled(request, storage, disposition);
         // A read that lv1's vector answers or refuses never reaches the
         // node table, so it is no repository read.
         if request.number == READ_REPOSITORY_NODE
@@ -302,6 +334,10 @@ impl Hypervisor {
 #[cfg(test)]
 #[path = "tests/state_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/state_settle_tests.rs"]
+mod settle_tests;
 
 #[cfg(test)]
 #[path = "tests/repository_log_tests.rs"]

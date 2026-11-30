@@ -14,21 +14,25 @@
 //! [`Runtime::host_write`] gives them the pipeline's four
 //! guest-visible steps:
 //!
-//! - the same write validation, with one difference: a host write to a
+//! - the same write validation, with two differences: a host write to a
 //!   register word gets `MemError::Unmapped`, and no device rule runs,
+//!   and a host write that a register file cannot settle lands nothing
+//!   and, except for a placement, stops the run ([`UnsettledHostWrite`]),
 //! - the same reservation clear sweep,
 //! - the same drop of predecoded code over the written bytes,
 //! - a trace record.
 //!
 //! It does not give them the pipeline's atomic-batch contract. Each
 //! host write lands on its own, so a caller with several writes to
-//! land all-or-none must validate the set first.
+//! land all-or-none must validate the set first. For the register
+//! files, [`Runtime::latch_unsettled`] checks the whole set and stops
+//! the run before any write lands.
 
 use cellgov_event::UnitId;
-use cellgov_mem::{ByteRange, MemError};
+use cellgov_mem::{ByteRange, GuestMemory, MemError};
 use cellgov_trace::{HostWriter, TraceRecord};
 
-use super::spaces::AddressSpaceId;
+use super::spaces::{AddressSpaceId, SpaceTable};
 use super::types::RuntimeMode;
 use super::Runtime;
 
@@ -54,7 +58,150 @@ pub struct HostWrite {
     pub range: ByteRange,
 }
 
+/// A host write that a register file could not settle, which stops the
+/// run with [`crate::StepError::HostWriteUnsettled`].
+///
+/// The write changes a DMA window whose generation the file's record
+/// names, and the file's expiry refuses the change. The writer models
+/// hardware or the kernel that finishes an action, so it cannot refuse
+/// the guest after the fact. The run stops, and the write lands nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnsettledHostWrite {
+    /// The mechanism that wrote the bytes.
+    pub writer: HostWriter,
+    /// The space the write was to land in.
+    pub space: AddressSpaceId,
+    /// The address of the write's first byte, in [`Self::space`].
+    pub addr: u64,
+    /// The real address of the first word of the register file.
+    pub register_file: u64,
+}
+
+impl std::fmt::Display for UnsettledHostWrite {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "a {:?} host write at 0x{:x} in space {} changes a DMA window that the \
+             register file at real 0x{:016x} cannot settle",
+            self.writer,
+            self.addr,
+            self.space.raw(),
+            self.register_file,
+        )
+    }
+}
+
+/// One host write that a caller is about to land, as a settlement check
+/// reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::runtime) struct HostWriteTarget {
+    /// The mechanism that writes the bytes.
+    pub(in crate::runtime) writer: HostWriter,
+    /// The space the write lands in.
+    pub(in crate::runtime) space: AddressSpaceId,
+    /// The bytes the write covers, in [`Self::space`].
+    pub(in crate::runtime) range: ByteRange,
+}
+
+/// The stop that the first space a register file cannot settle names, or
+/// `None` when the files of every space settle `targets`.
+///
+/// Each space's register files judge all of that space's targets
+/// together. The stop names the first target of that space that a file
+/// refuses on its own, because [`UnsettledHostWrite`] names a write that
+/// changes a recorded window. When the files refuse only the set, the
+/// stop names the first target of that space.
+///
+/// # Panics
+///
+/// Panics if a target names a space that does not exist.
+pub(in crate::runtime) fn unsettled_target(
+    memory: &GuestMemory,
+    spaces: &SpaceTable,
+    targets: &[HostWriteTarget],
+) -> Option<UnsettledHostWrite> {
+    let mut judged: Vec<AddressSpaceId> = Vec::new();
+    for first in targets {
+        if judged.contains(&first.space) {
+            continue;
+        }
+        judged.push(first.space);
+        let ranges: Vec<ByteRange> = targets
+            .iter()
+            .filter(|t| t.space == first.space)
+            .map(|t| t.range)
+            .collect();
+        let mem = super::spaces::resolve_space_memory(memory, spaces, first.space);
+        if let Some(joint) = mem.unsettled_by(&ranges, &[]) {
+            let (named, register_file) = targets
+                .iter()
+                .filter(|t| t.space == first.space)
+                .find_map(|t| mem.unsettled_by(&[t.range], &[]).map(|file| (t, file)))
+                .unwrap_or((first, joint));
+            return Some(UnsettledHostWrite {
+                writer: named.writer,
+                space: named.space,
+                addr: named.range.start().raw(),
+                register_file,
+            });
+        }
+    }
+    None
+}
+
 impl Runtime {
+    /// Checks `targets` against the register files before any of them
+    /// lands, and returns the stop when a file cannot settle them.
+    ///
+    /// On `Some`, the runtime keeps its first [`UnsettledHostWrite`], and
+    /// the caller must land none of `targets`. On `None`, every file
+    /// settles them.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a target names a space that does not exist.
+    pub(in crate::runtime) fn latch_unsettled(
+        &mut self,
+        targets: &[HostWriteTarget],
+    ) -> Option<UnsettledHostWrite> {
+        let stop = unsettled_target(&self.memory, &self.spaces, targets)?;
+        self.unsettled_host_write.get_or_insert(stop);
+        Some(stop)
+    }
+    /// The count of cleared reservations that a host write returned, or
+    /// `None` when the write landed nothing.
+    ///
+    /// A register file that could not settle the write has stopped the
+    /// run ([`UnsettledHostWrite`]). Any other refusal is one the caller
+    /// holds impossible, and `why` says why. A debug build panics on it.
+    /// A release build logs `site` as an invariant break, and the caller
+    /// goes on as for a write that landed nothing.
+    pub(super) fn landed_or_stopped(
+        &mut self,
+        written: Result<usize, MemError>,
+        site: &'static str,
+        why: &str,
+    ) -> Option<usize> {
+        match written {
+            Ok(cleared) => Some(cleared),
+            Err(MemError::RegisterChangeUnsettled { .. }) => None,
+            Err(err) => {
+                debug_assert!(false, "{why}: {err}");
+                self.lv2_host.log_invariant_break(
+                    site,
+                    format_args!("{why}: {err}; the host write landed nothing"),
+                );
+                None
+            }
+        }
+    }
+
+    /// The first host write that a register file could not settle, or
+    /// `None` when no host write was refused that way.
+    pub fn unsettled_host_write(&self) -> Option<UnsettledHostWrite> {
+        self.unsettled_host_write
+    }
+
     /// Writes `bytes` to `range` in `space` on behalf of `writer`, and
     /// returns the count of reservations the clear sweep dropped.
     ///
@@ -76,8 +223,14 @@ impl Runtime {
     ///
     /// # Errors
     ///
-    /// Returns the [`MemError`] that `GuestMemory::apply_commit`
-    /// rejects the write with. A refused write changes nothing:
+    /// - The [`MemError`] that `GuestMemory::apply_commit` rejects the
+    ///   write with.
+    /// - [`MemError::RegisterChangeUnsettled`] when a register file cannot
+    ///   settle the write. Unless `writer` is [`HostWriter::Placement`],
+    ///   the runtime then keeps an [`UnsettledHostWrite`], and the next
+    ///   step stops the run.
+    ///
+    /// A refused write changes nothing else:
     ///
     /// - it lands no bytes;
     /// - it sweeps no reservation;
@@ -97,8 +250,27 @@ impl Runtime {
             &mut self.spaces,
             space,
         );
-        mem.apply_commit(range, bytes)?;
         let (addr, len) = (range.start().raw(), range.length());
+        // A write that the regions refuse ends no window, so the regions
+        // judge it first.
+        mem.validate_write(range, bytes.len())?;
+        if let Some(register_file) = mem.unsettled_by(&[range], &[]) {
+            // The driver owns a placement and gets the refusal, so a
+            // placement stops nothing.
+            if writer != HostWriter::Placement {
+                self.unsettled_host_write.get_or_insert(UnsettledHostWrite {
+                    writer,
+                    space,
+                    addr,
+                    register_file,
+                });
+            }
+            return Err(MemError::RegisterChangeUnsettled {
+                real: register_file,
+                addr,
+            });
+        }
+        mem.apply_commit(range, bytes)?;
         let cleared = reservations.clear_covering(addr, len, exempt);
         // A write by another mechanism changes what the next fetch must
         // see once the modification sequence runs, as a store does.
@@ -162,8 +334,10 @@ impl Runtime {
     ///
     /// # Errors
     ///
-    /// Returns the [`MemError`] that `GuestMemory::apply_commit`
-    /// rejects the write with. A refused placement changes nothing.
+    /// Returns the [`MemError`] that guest memory refuses the write with.
+    /// A refused placement lands nothing and stops nothing.
+    /// [`MemError::RegisterChangeUnsettled`] names a register file that
+    /// cannot settle the placement, and a later step still runs.
     ///
     /// # Panics
     ///
@@ -217,6 +391,14 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/host_write_register_tests.rs"]
 mod register_tests;
+
+#[cfg(test)]
+#[path = "tests/host_write_settle_tests.rs"]
+mod settle_tests;
+
+#[cfg(test)]
+#[path = "tests/host_write_all_or_none_tests.rs"]
+mod all_or_none_tests;
 
 #[cfg(test)]
 #[path = "tests/place_bytes_tests.rs"]

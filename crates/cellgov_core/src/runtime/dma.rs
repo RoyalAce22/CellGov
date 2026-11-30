@@ -2,14 +2,15 @@
 //! commit, at step entry before the scheduler selects a unit, and in the
 //! all-blocked time warp. It wakes issuers whose modeled-latency window
 //! arrived.
-//! [`Runtime::drain_pending_dma`] runs at scenario termination and
-//! lands every outstanding transfer that no suspended queue holds.
+//! [`Runtime::drain_pending_dma`] runs at the end of a scenario that no
+//! run-stopping refusal stopped, and lands every outstanding transfer
+//! that no suspended queue holds.
 //! [`Runtime::land_issuer_dma`] runs at an SPU thread's exit and lands
 //! that thread's outstanding transfers.
 
 use std::borrow::Cow;
 
-use cellgov_dma::{DmaCompletion, MfcCommandError};
+use cellgov_dma::{DmaCompletion, MfcCommandError, TransferReach};
 use cellgov_exec::UnitStatus;
 use cellgov_lv2::thread_group::ThreadGroupTable;
 use cellgov_mem::{ByteRange, GuestMemory};
@@ -17,7 +18,8 @@ use cellgov_ps3_abi::hw::ppu::CELL_EA_LIMIT;
 use cellgov_time::GuestTicks;
 use cellgov_trace::HostWriter;
 
-use super::spaces::AddressSpaceId;
+use super::host_write::{unsettled_target, HostWriteTarget, UnsettledHostWrite};
+use super::spaces::{fanout_targets, AddressSpaceId, SpaceTable};
 use super::spu_window::{window_target, WindowTarget};
 use super::Runtime;
 
@@ -50,7 +52,89 @@ fn transfer_refusal(
     }
 }
 
-pub(super) fn translation_fault(
+/// What a drain does with transfer `c`, which the queue reached.
+///
+/// - A transfer whose address does not translate is refused.
+/// - A main-storage landing that a register file cannot settle is held,
+///   and `held` keeps the stop.
+/// - Any other transfer completes.
+///
+/// A held transfer stays queued: its tag group stays outstanding, and its
+/// completion wakes nobody.
+fn reach_transfer(
+    memory: &GuestMemory,
+    spaces: &SpaceTable,
+    groups: &ThreadGroupTable,
+    c: &DmaCompletion,
+    payloaded: bool,
+    held: &mut Option<UnsettledHostWrite>,
+) -> TransferReach {
+    if let Some(error) = transfer_refusal(memory, groups, c, payloaded) {
+        return TransferReach::Refuse(error);
+    }
+    match unsettled_landing(memory, spaces, groups, c) {
+        Some(stop) => {
+            held.get_or_insert(stop);
+            TransferReach::Hold
+        }
+        None => TransferReach::Complete,
+    }
+}
+
+/// What a drain probe that lands nothing does with transfer `c`: what
+/// [`reach_transfer`] does, with the held stop discarded.
+///
+/// The refusal reads the region layout and the thread-group table, and a
+/// completion changes neither. A transfer through the SPU thread window
+/// therefore reaches its target thread here as it does in a drain.
+pub(super) fn probe_reach(
+    memory: &GuestMemory,
+    spaces: &SpaceTable,
+    groups: &ThreadGroupTable,
+    c: &DmaCompletion,
+    payloaded: bool,
+) -> TransferReach {
+    reach_transfer(memory, spaces, groups, c, payloaded, &mut None)
+}
+
+/// The stop that the main-storage landing of `c` names when a register
+/// file cannot settle it, or `None`.
+///
+/// The landing is the put's destination in space 0 and each sibling view
+/// that the fanout replicates it into. A get and a transfer through the
+/// SPU thread window land in a local store, so no register file judges
+/// them.
+fn unsettled_landing(
+    memory: &GuestMemory,
+    spaces: &SpaceTable,
+    groups: &ThreadGroupTable,
+    c: &DmaCompletion,
+) -> Option<UnsettledHostWrite> {
+    if c.length() == 0
+        || c.direction() == cellgov_dma::DmaDirection::Get
+        || window_target(groups, c).is_some()
+    {
+        return None;
+    }
+    let destination = HostWriteTarget {
+        writer: HostWriter::DmaCompletion,
+        space: AddressSpaceId::BOOT,
+        range: c.destination(),
+    };
+    let mut targets = vec![destination];
+    targets.extend(
+        fanout_targets(spaces, AddressSpaceId::BOOT, c.destination())
+            .into_iter()
+            .map(|(space, range)| HostWriteTarget {
+                writer: HostWriter::SharedViewFanout,
+                space,
+                range,
+            }),
+    );
+    unsettled_target(memory, spaces, &targets)
+}
+
+fn translation_fault(
     memory: &GuestMemory,
     c: &DmaCompletion,
     payloaded: bool,
@@ -87,9 +171,10 @@ pub(super) fn translation_fault(
 impl Runtime {
     /// Commit one DMA completion's payload to its destination.
     ///
-    /// Infallible by construction: the queue hands over only a transfer
-    /// whose ranges [`translation_fault`] passed at this instant, and the
-    /// runtime applies it before anything else touches memory.
+    /// The regions and the register files always take the write. The
+    /// queue hands over only a transfer that [`reach_transfer`] completed
+    /// at this instant, and the runtime applies it before anything else
+    /// touches memory.
     ///
     /// The write sweeps overlapping reservations, the issuer's included.
     /// DMA commits independently of `SharedWriteIntent`. Without the
@@ -129,14 +214,19 @@ impl Runtime {
         // Both ends resolve in space 0 (see the `spaces` module docs);
         // the fanout below is the only part of a transfer that reaches
         // another space.
-        self.host_write(
+        let written = self.host_write(
             HostWriter::DmaCompletion,
             AddressSpaceId::BOOT,
             c.destination(),
             &bytes,
             None,
-        )
-        .expect("the queue translated the DMA destination when it reached the transfer");
+        );
+        let why = "the queue translated the DMA destination and the register files settled it \
+                   when it reached the transfer";
+        let site = "runtime.dma_destination_refused";
+        if self.landed_or_stopped(written, site, why).is_none() {
+            return;
+        }
         // A landing inside a shared view reaches the sibling views the
         // same way a committed store does. The bytes are the same bytes
         // whichever view names them, so a landing that replicated
@@ -292,13 +382,33 @@ impl Runtime {
     /// Apply the DMA completions due now and record each refused command
     /// the queue reaches; returns the fired completions for the trace.
     pub(super) fn fire_dma_completions(&mut self) -> Vec<(DmaCompletion, Option<Vec<u8>>)> {
-        let (memory, groups) = (&self.memory, self.lv2_host.thread_groups());
-        let processed = self
-            .dma_queue
-            .process_due_translating(self.time, |c, payloaded| {
-                transfer_refusal(memory, groups, c, payloaded)
-            });
+        let processed = self.drain_dma_queue(self.time, None);
         self.land_processed_dma(processed)
+    }
+
+    /// Drain the queue through [`reach_transfer`]: every command due by
+    /// `now`, or with `only`, every command of that issuer.
+    ///
+    /// A held transfer ends the drain, and the runtime keeps its stop
+    /// ([`UnsettledHostWrite`]).
+    fn drain_dma_queue(
+        &mut self,
+        now: GuestTicks,
+        only: Option<cellgov_event::UnitId>,
+    ) -> cellgov_dma::DueCommands {
+        let (memory, spaces, groups) = (&self.memory, &self.spaces, self.lv2_host.thread_groups());
+        let mut held = None;
+        let reach = |c: &DmaCompletion, payloaded: bool| {
+            reach_transfer(memory, spaces, groups, c, payloaded, &mut held)
+        };
+        let processed = match only {
+            None => self.dma_queue.process_due_reaching(now, reach),
+            Some(issuer) => self.dma_queue.process_issuer_reaching(issuer, reach),
+        };
+        if let Some(stop) = held {
+            self.unsettled_host_write.get_or_insert(stop);
+        }
+        processed
     }
 
     /// Land every transfer `unit` still has queued, whatever its modeled
@@ -321,12 +431,7 @@ impl Runtime {
         // a list queues finitely many.
         let mut landed = Vec::new();
         loop {
-            let (memory, groups) = (&self.memory, self.lv2_host.thread_groups());
-            let processed = self
-                .dma_queue
-                .process_issuer_translating(unit, |c, payloaded| {
-                    transfer_refusal(memory, groups, c, payloaded)
-                });
+            let processed = self.drain_dma_queue(GuestTicks::new(u64::MAX), Some(unit));
             let reached = processed.completions.len() + processed.raised.len();
             landed.extend(self.land_processed_dma(processed));
             if reached == 0 {
@@ -525,14 +630,13 @@ impl Runtime {
     ///
     /// A held list the drain releases queues more transfers, which the
     /// next pass lands.
+    ///
+    /// A landing that a register file cannot settle ends the drain. That
+    /// transfer and every later command stay queued, and the run stops
+    /// ([`UnsettledHostWrite`]).
     pub fn drain_pending_dma(&mut self) {
         loop {
-            let (memory, groups) = (&self.memory, self.lv2_host.thread_groups());
-            let processed = self
-                .dma_queue
-                .process_due_translating(GuestTicks::new(u64::MAX), |c, payloaded| {
-                    transfer_refusal(memory, groups, c, payloaded)
-                });
+            let processed = self.drain_dma_queue(GuestTicks::new(u64::MAX), None);
             for raised in processed.raised {
                 self.record_mfc_exception(raised);
             }
@@ -574,3 +678,7 @@ mod dma_held_list_tests;
 #[cfg(test)]
 #[path = "tests/dma_get_unlanded_tests.rs"]
 mod dma_get_unlanded_tests;
+
+#[cfg(test)]
+#[path = "tests/dma_probe_reach_tests.rs"]
+mod dma_probe_reach_tests;

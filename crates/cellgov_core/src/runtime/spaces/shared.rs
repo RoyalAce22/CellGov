@@ -271,8 +271,12 @@ impl Runtime {
         // nobody; see the doc on `Runtime::host_write`.
         // [PPC-Book2 p:10 s:1.7.3.1] a modification by some other
         // mechanism loses the reservation.
-        self.host_write(HostWriter::SharedViewSeed, dst.0, dst_range, &bytes, None)
-            .expect("validated backing region accepts the segment write");
+        let written = self.host_write(HostWriter::SharedViewSeed, dst.0, dst_range, &bytes, None);
+        let why = "validated backing region accepts the segment write";
+        // A seed that no register file settles stops the run; the seed
+        // lands nothing.
+        let site = "runtime.shared_seed_write_refused";
+        self.landed_or_stopped(written, site, why);
     }
 }
 
@@ -299,21 +303,10 @@ impl Runtime {
         space: AddressSpaceId,
         range: ByteRange,
     ) -> Vec<ByteRange> {
-        let mut out = Vec::new();
-        for mapping in self.spaces.shared.values() {
-            for (source_base, piece) in pieces_in_views(range, space, &mapping.views, mapping.size)
-            {
-                let offset = piece.start().raw() - source_base;
-                out.extend(
-                    sibling_views(&mapping.views, space, source_base).filter_map(
-                        |(_, other_base)| {
-                            ByteRange::new(GuestAddr::new(other_base + offset), piece.length())
-                        },
-                    ),
-                );
-            }
-        }
-        out
+        super::fanout::fanout_targets(&self.spaces, space, range)
+            .into_iter()
+            .map(|(_, alias)| alias)
+            .collect()
     }
 }
 

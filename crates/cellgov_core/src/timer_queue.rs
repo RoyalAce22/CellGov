@@ -41,6 +41,15 @@ pub struct TimerWake {
     pub kind: TimerWakeKind,
 }
 
+/// A wake that [`TimerWakeQueue::pop_due_keyed`] popped, with its queue
+/// key.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct DueWake {
+    key: (GuestTicks, u64),
+    /// The popped wake.
+    pub(crate) wake: TimerWake,
+}
+
 /// Debug-only runaway guard mirroring the syscall-response table's cap.
 const MAX_TIMER_WAKES: usize = 65_536;
 
@@ -213,26 +222,68 @@ impl TimerWakeQueue {
     /// Drain every wake with `deadline <= now`, in `(deadline,
     /// sequence)` order.
     pub fn pop_due(&mut self, now: GuestTicks) -> Vec<TimerWake> {
+        self.pop_due_keyed(now)
+            .into_iter()
+            .map(|due| due.wake)
+            .collect()
+    }
+
+    /// [`Self::pop_due`] with the queue key of each wake, so that
+    /// [`Self::restore`] can put an unrun wake back in its place.
+    pub(crate) fn pop_due_keyed(&mut self, now: GuestTicks) -> Vec<DueWake> {
         let mut due = Vec::new();
         while self
             .entries
             .first()
             .is_some_and(|((deadline, _), _)| deadline <= now)
         {
-            if let Some((_, queued)) = self.entries.pop_first() {
-                due.push(queued.wake);
+            if let Some((key, queued)) = self.entries.pop_first() {
+                due.push(DueWake {
+                    key,
+                    wake: queued.wake,
+                });
             }
         }
-        for wake in &due {
-            let removed = self.by_unit.remove(&wake.unit);
+        for popped in &due {
+            let removed = self.by_unit.remove(&popped.wake.unit);
             debug_assert!(
                 removed.is_some(),
                 "TimerWakeQueue::pop_due: no by_unit index for popped {:?}; \
                  the two maps diverged",
-                wake.unit
+                popped.wake.unit
             );
         }
         due
+    }
+
+    /// Put each wake of `unrun` back under the key it was popped with.
+    ///
+    /// Each restored wake takes back its place in the queue's order and
+    /// its term of the sync-state partial. A unit that holds a newer live
+    /// wake keeps that wake, and its popped wake is dropped.
+    ///
+    /// # Panics
+    ///
+    /// Debug builds panic when a unit of `unrun` holds a live wake.
+    pub(crate) fn restore(&mut self, unrun: impl IntoIterator<Item = DueWake>) {
+        for DueWake { key, wake } in unrun {
+            debug_assert!(
+                !self.by_unit.contains_key(&wake.unit),
+                "TimerWakeQueue::restore: unit {:?} holds a live wake beside its unrun one",
+                wake.unit
+            );
+            if self.by_unit.contains_key(&wake.unit) {
+                continue;
+            }
+            self.entries.insert(
+                key,
+                Queued {
+                    deadline: key.0,
+                    wake,
+                },
+            );
+            self.by_unit.insert(wake.unit, key);
+        }
     }
 
     /// The queue's partial of the sync-state sum, with the sequence

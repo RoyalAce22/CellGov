@@ -30,7 +30,7 @@ pub use runtime::{
     PendingChildInit, ProcessSpawnLoadError, ProcessSpawnLoader, Runtime, RuntimeMode,
     RuntimeSnapshot, RuntimeStep, RuntimeTap, SpaceError, SpawnedProcessImage, SpuFactory,
     SpuFactoryError, SpuThreadFailure, StepError, StepIndex, StepObservations, StepToken,
-    UnsyncedCodeFetch, DEFAULT_DMA_LATENCY_TICKS,
+    UnsettledHostWrite, UnsyncedCodeFetch, DEFAULT_DMA_LATENCY_TICKS,
 };
 pub use scheduler::{LowestClockScheduler, RoundRobinScheduler, Scheduler};
 pub use syscall_table::SyscallResponseTable;

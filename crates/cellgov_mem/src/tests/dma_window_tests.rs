@@ -33,7 +33,8 @@ fn memory() -> GuestMemory {
 fn a_word_reads_through_the_window_of_its_device_at_the_mapped_real_address() {
     let mut mem = memory();
     assert_eq!(mem.dma_view().read_be_u32(1, 1, DATA_BUS), None);
-    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
+        .unwrap();
     assert_eq!(mem.dma_view().read_be_u32(1, 1, DATA_BUS), Some(DATA));
     assert_eq!(mem.dma_view().read_be_u32(1, 2, DATA_BUS), None);
     assert_eq!(mem.dma_view().read_be_u32(2, 1, DATA_BUS), None);
@@ -43,7 +44,8 @@ fn a_word_reads_through_the_window_of_its_device_at_the_mapped_real_address() {
 #[test]
 fn a_word_that_no_window_holds_in_full_reads_nothing() {
     let mut mem = memory();
-    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
+        .unwrap();
     let end = WINDOW.bus_address + WINDOW.length;
     let view = mem.dma_view();
     assert_eq!(view.read_be_u32(1, 1, end - 4), Some(0));
@@ -58,7 +60,8 @@ fn a_window_whose_real_range_no_read_write_region_holds_reads_nothing() {
     mem.apply_dma_window_change(DmaWindowChange::Map(DmaWindow {
         real: 0x8000,
         ..WINDOW
-    }));
+    }))
+    .unwrap();
     assert_eq!(mem.dma_view().read_be_u32(1, 1, DATA_BUS), None);
 }
 
@@ -69,23 +72,29 @@ fn an_unmap_removes_the_window_at_its_bus_address_and_a_close_each_window_of_the
         ..WINDOW
     };
     let mut mem = memory();
-    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
-    mem.apply_dma_window_change(DmaWindowChange::Map(other));
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
+        .unwrap();
+    mem.apply_dma_window_change(DmaWindowChange::Map(other))
+        .unwrap();
     mem.apply_dma_window_change(DmaWindowChange::Unmap {
         bus: 1,
         device: 2,
         bus_address: WINDOW.bus_address,
-    });
+    })
+    .unwrap();
     assert_eq!(mem.dma_windows().count(), 2);
     mem.apply_dma_window_change(DmaWindowChange::Unmap {
         bus: 1,
         device: 1,
         bus_address: WINDOW.bus_address,
-    });
+    })
+    .unwrap();
     assert_eq!(mem.dma_windows().copied().collect::<Vec<_>>(), [other]);
     assert_eq!(mem.dma_view().read_be_u32(1, 1, DATA_BUS), None);
-    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
-    mem.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 });
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
+        .unwrap();
+    mem.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 })
+        .unwrap();
     assert_eq!(mem.dma_windows().count(), 0);
 }
 
@@ -93,7 +102,8 @@ fn an_unmap_removes_the_window_at_its_bus_address_and_a_close_each_window_of_the
 fn the_content_hash_covers_each_field_of_the_windows_and_no_window_adds_nothing() {
     let mut mem = memory();
     let none = mem.content_hash();
-    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
+        .unwrap();
     let mapped = mem.content_hash();
     assert_ne!(mapped, none);
     assert_eq!(mapped, mem.content_hash_from_scratch());
@@ -119,17 +129,21 @@ fn the_content_hash_covers_each_field_of_the_windows_and_no_window_adds_nothing(
     assert_eq!(fields.len(), 5);
     for window in fields {
         let mut changed = memory();
-        changed.apply_dma_window_change(DmaWindowChange::Map(window));
+        changed
+            .apply_dma_window_change(DmaWindowChange::Map(window))
+            .unwrap();
         assert_ne!(changed.content_hash(), mapped, "{window:?}");
     }
-    mem.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 });
+    mem.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 })
+        .unwrap();
     assert_eq!(mem.content_hash(), none);
 }
 
 #[test]
 fn a_reset_for_reuse_removes_every_window() {
     let mut mem = memory();
-    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
+        .unwrap();
     mem.reset_for_reuse();
     assert_eq!(mem.dma_windows().count(), 0);
 }
@@ -161,7 +175,8 @@ fn register_memory() -> GuestMemory {
 fn a_register_rule_reads_the_device_memory_through_the_windows() {
     let mut mem = register_memory();
     assert!(!mem.register_store_accepted(WORD, DATA, 0x100));
-    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
+        .unwrap();
     assert!(mem.register_store_accepted(WORD, DATA, 0x100));
     assert!(!mem.register_store_accepted(WORD, DATA + 1, 0x100));
     let mut staging = StagingMemory::new();
@@ -185,7 +200,8 @@ fn device_word_then_store(written: u32, stored: u32) -> StagingMemory {
 #[test]
 fn the_validation_of_a_register_store_reads_the_earlier_writes_of_its_batch() {
     let mut mem = register_memory();
-    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
+        .unwrap();
     let mut stale = device_word_then_store(DATA + 1, DATA);
     assert_eq!(
         stale.drain_into(&mut mem),

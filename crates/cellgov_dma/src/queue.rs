@@ -209,6 +209,18 @@ pub struct RaisedMfcCommand {
     pub command: InvalidMfcCommand,
 }
 
+/// What the queue does with a transfer that a drain reaches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransferReach {
+    /// The transfer completes and leaves the queue.
+    Complete,
+    /// An address of the transfer does not translate. The queue raises
+    /// the transfer as a refused command and moves none of its bytes.
+    Refuse(MfcCommandError),
+    /// The transfer stays queued as it is, and the drain ends before it.
+    Hold,
+}
+
 /// What one drain of the queue did.
 #[derive(Debug, Default)]
 pub struct DueCommands {
@@ -535,9 +547,11 @@ impl DmaQueue {
     pub fn process_due_translating(
         &mut self,
         now: GuestTicks,
-        translate: impl FnMut(&DmaCompletion, bool) -> Option<MfcCommandError>,
+        mut translate: impl FnMut(&DmaCompletion, bool) -> Option<MfcCommandError>,
     ) -> DueCommands {
-        self.process_translating(now, None, translate)
+        self.process_reaching(now, None, |c, payloaded| {
+            translate(c, payloaded).map_or(TransferReach::Complete, TransferReach::Refuse)
+        })
     }
 
     /// Process every command `issuer` has queued, whatever its time, as
@@ -546,16 +560,42 @@ impl DmaQueue {
     pub fn process_issuer_translating(
         &mut self,
         issuer: UnitId,
-        translate: impl FnMut(&DmaCompletion, bool) -> Option<MfcCommandError>,
+        mut translate: impl FnMut(&DmaCompletion, bool) -> Option<MfcCommandError>,
     ) -> DueCommands {
-        self.process_translating(GuestTicks::new(u64::MAX), Some(issuer), translate)
+        self.process_reaching(GuestTicks::new(u64::MAX), Some(issuer), |c, payloaded| {
+            translate(c, payloaded).map_or(TransferReach::Complete, TransferReach::Refuse)
+        })
     }
 
-    fn process_translating(
+    /// As [`Self::process_due_translating`], with `reach` deciding each
+    /// transfer the queue reaches.
+    ///
+    /// A [`TransferReach::Hold`] ends the drain: the held transfer and
+    /// every command after it stay queued as they are.
+    pub fn process_due_reaching(
+        &mut self,
+        now: GuestTicks,
+        reach: impl FnMut(&DmaCompletion, bool) -> TransferReach,
+    ) -> DueCommands {
+        self.process_reaching(now, None, reach)
+    }
+
+    /// As [`Self::process_issuer_translating`], with `reach` deciding
+    /// each transfer the queue reaches, as in
+    /// [`Self::process_due_reaching`].
+    pub fn process_issuer_reaching(
+        &mut self,
+        issuer: UnitId,
+        reach: impl FnMut(&DmaCompletion, bool) -> TransferReach,
+    ) -> DueCommands {
+        self.process_reaching(GuestTicks::new(u64::MAX), Some(issuer), reach)
+    }
+
+    fn process_reaching(
         &mut self,
         now: GuestTicks,
         only: Option<UnitId>,
-        mut translate: impl FnMut(&DmaCompletion, bool) -> Option<MfcCommandError>,
+        mut reach: impl FnMut(&DmaCompletion, bool) -> TransferReach,
     ) -> DueCommands {
         let mut due = DueCommands::default();
         let in_scope = |issuer: UnitId| only.is_none_or(|only| only == issuer);
@@ -575,27 +615,44 @@ impl DmaQueue {
                 .find(|(_, e)| in_scope(e.issuer) && !e.raised && !self.suspended(e.issuer))
                 .map(|(key, _)| key)
                 .filter(|(time, _)| *time <= now);
-            match (transfer, invalid) {
+            let reached = match (transfer, invalid) {
                 (None, None) => return due,
-                (Some(t), Some(i)) if t < i => self.complete(t, &mut translate, &mut due),
-                (Some(t), None) => self.complete(t, &mut translate, &mut due),
-                (_, Some(i)) => self.raise(i, &mut due),
+                (Some(t), Some(i)) if t < i => self.complete(t, &mut reach, &mut due),
+                (Some(t), None) => self.complete(t, &mut reach, &mut due),
+                (_, Some(i)) => {
+                    self.raise(i, &mut due);
+                    true
+                }
+            };
+            if !reached {
+                return due;
             }
         }
     }
 
+    /// Completes or raises the transfer at `key`, and returns `false`
+    /// when `reach` holds it.
     fn complete(
         &mut self,
         key: (GuestTicks, u64),
-        translate: &mut impl FnMut(&DmaCompletion, bool) -> Option<MfcCommandError>,
+        reach: &mut impl FnMut(&DmaCompletion, bool) -> TransferReach,
         due: &mut DueCommands,
-    ) {
-        let Some(e) = self.entries.remove(key) else {
-            return;
+    ) -> bool {
+        let reached = match self.entries.get(key) {
+            Some(e) => reach(&e.completion, e.payload.is_some()),
+            None => return true,
         };
-        let Some(error) = translate(&e.completion, e.payload.is_some()) else {
+        let error = match reached {
+            TransferReach::Hold => return false,
+            TransferReach::Complete => None,
+            TransferReach::Refuse(error) => Some(error),
+        };
+        let Some(e) = self.entries.remove(key) else {
+            return true;
+        };
+        let Some(error) = error else {
             due.completions.push((e.completion, e.payload));
-            return;
+            return true;
         };
         let command = refused_transfer(&e.completion, e.payload.is_some(), error);
         let issuer = e.completion.issuer();
@@ -612,6 +669,7 @@ impl DmaQueue {
             },
         );
         due.raised.push(RaisedMfcCommand { issuer, command });
+        true
     }
 
     fn raise(&mut self, key: (GuestTicks, u64), due: &mut DueCommands) {
@@ -657,6 +715,10 @@ mod list_tests;
 #[cfg(test)]
 #[path = "tests/queue_invalid_tests.rs"]
 mod invalid_tests;
+
+#[cfg(test)]
+#[path = "tests/queue_hold_tests.rs"]
+mod hold_tests;
 
 #[cfg(test)]
 #[path = "tests/queue_ordering_tests.rs"]

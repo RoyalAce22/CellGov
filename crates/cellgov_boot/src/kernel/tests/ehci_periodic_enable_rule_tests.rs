@@ -80,7 +80,8 @@ pub(super) fn queue_head(
 pub(super) fn frame_list(tail: u32) -> GuestMemory {
     let mut mem =
         GuestMemory::from_regions(vec![Region::new(0, 0x4000, "main", PageSize::Page4K)]).unwrap();
-    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
+        .unwrap();
     for i in 0..8 {
         queue_head(&mut mem, QHS + i * QH, LINK_TERMINATE, 0, HALTED_TOKEN);
     }
@@ -105,7 +106,7 @@ pub(super) fn running_words() -> [RegisterWord; WORDS] {
     };
     words[STS] = RegisterWord {
         value: 0,
-        known: !0x0000_A03F,
+        known: !0x0000_A008,
     };
     words[ASYNC] = RegisterWord {
         value: 0,
@@ -148,7 +149,7 @@ fn the_kernels_enable_over_a_frame_list_of_idle_queue_heads_lands() {
         words[STS],
         RegisterWord {
             value: 0,
-            known: !0x0000_E03F,
+            known: !0x0000_E008,
         }
     );
 }
@@ -171,11 +172,13 @@ fn an_entry_or_queue_head_the_controller_could_write_refuses_the_enable() {
             put(m, WINDOW, LAST_ENTRY, 0xD000_0000 | 2)
         }),
         ("entries outside the window", |m, _| {
-            m.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 });
+            m.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 })
+                .unwrap();
             m.apply_dma_window_change(DmaWindowChange::Map(DmaWindow {
                 length: 0x13FC,
                 ..WINDOW
-            }));
+            }))
+            .unwrap();
         }),
         ("base unknown", |_, w| {
             w[PERIODIC].known &= !0x1000;
@@ -248,14 +251,14 @@ fn a_periodic_queue_head_that_links_to_itself_ends_its_walk() {
     assert!(enable(running_words(), &mem, KERNEL_ENABLE).is_some());
 }
 
-/// The window of the walk limit test: a frame list at its start and 32-byte
-/// queue heads after it.
+/// The window of the walk limit test: a frame list at its start and
+/// 64-byte queue heads after it, so no queue head crosses a 4K page.
 const WIDE: DmaWindow = DmaWindow {
     bus: 1,
     device: 1,
     bus_address: 0xC000_0000,
     real: 0x1000,
-    length: 0x20000,
+    length: 0x22000,
 };
 
 /// A memory where entry `i` of the frame list reaches queue heads `2i`
@@ -263,8 +266,9 @@ const WIDE: DmaWindow = DmaWindow {
 fn wide_list(extra: bool) -> GuestMemory {
     let mut mem =
         GuestMemory::from_regions(vec![Region::new(0, 0x30000, "main", PageSize::Page4K)]).unwrap();
-    mem.apply_dma_window_change(DmaWindowChange::Map(WIDE));
-    let qh = |n: u32| 0xC000_1000 + n * 0x20;
+    mem.apply_dma_window_change(DmaWindowChange::Map(WIDE))
+        .unwrap();
+    let qh = |n: u32| 0xC000_1000 + n * 0x40;
     let head = |mem: &mut GuestMemory, n: u32, link: u32| {
         put(mem, WIDE, qh(n), link);
         put(mem, WIDE, qh(n) + 0x18, HALTED_TOKEN);

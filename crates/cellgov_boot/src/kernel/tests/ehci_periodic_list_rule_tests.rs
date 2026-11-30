@@ -4,7 +4,7 @@
 use cellgov_mem::{GuestMemory, RegisterStore, RegisterWord};
 use cellgov_ps3_abi::hw::ehci::{USBCMD_PSE, USBSTS_PSS};
 
-use super::{apply_store, test_memory, CMD, PERIODIC, STS, WORDS};
+use super::{apply_store, test_memory, CMD, PERIODIC, REGISTER_COUNT, STS, WORDS};
 
 /// Applies `store` to PERIODICLISTBASE of `words`, with no DMA window.
 fn store_periodic(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
@@ -47,10 +47,10 @@ fn a_store_while_the_periodic_schedule_is_known_disabled_holds_bits_31_to_12() {
 
 #[test]
 fn a_store_to_periodiclistbase_changes_no_other_word() {
-    // Each other word holds a distinct known value; USBCMD and USBSTS
+    // Each other register holds a distinct known value; USBCMD and USBSTS
     // hold 0 so that the rule takes the store.
     let mut words = [RegisterWord::UNKNOWN; WORDS];
-    for (index, word) in words.iter_mut().enumerate() {
+    for (index, word) in words.iter_mut().enumerate().take(REGISTER_COUNT) {
         if index != CMD && index != STS {
             *word = RegisterWord::known(0x100 + index as u32);
         }

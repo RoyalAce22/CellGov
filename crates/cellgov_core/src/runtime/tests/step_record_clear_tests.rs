@@ -146,6 +146,16 @@ fn refusing(refusal: StepError) -> Runtime {
             });
             rt
         }
+        StepError::HostWriteUnsettled => {
+            let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(4), 100);
+            rt.unsettled_host_write = Some(crate::runtime::UnsettledHostWrite {
+                writer: cellgov_trace::HostWriter::DmaCompletion,
+                space: crate::runtime::AddressSpaceId::BOOT,
+                addr: 0,
+                register_file: 0,
+            });
+            rt
+        }
     }
 }
 

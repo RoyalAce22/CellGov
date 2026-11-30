@@ -139,6 +139,7 @@ fn stop_text(stop: &KernelRunStop) -> String {
             format!("a refused repository read of {key} at pc 0x{pc:016x}")
         }
         KernelRunStop::Refused(refusal) => format!("a refused hypercall: {refusal}"),
+        KernelRunStop::HostWriteUnsettled(stop) => format!("a refused host write: {stop}"),
         KernelRunStop::Fault {
             thread,
             fault,

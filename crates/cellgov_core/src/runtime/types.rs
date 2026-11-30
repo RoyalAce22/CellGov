@@ -99,6 +99,14 @@ pub enum StepError {
     /// same way. `Runtime::hypervisor` names the refusal.
     #[error("CellGov's hypervisor refused a hypercall")]
     HypercallRefused,
+    /// A host write would change a DMA window that a register file cannot
+    /// settle, which stops the run.
+    ///
+    /// The write landed nothing, and every later step refuses the same
+    /// way. [`crate::Runtime::unsettled_host_write`] names the writer and
+    /// the file.
+    #[error("a host write changes a DMA window that a register file cannot settle")]
+    HostWriteUnsettled,
 }
 
 /// Failure surface of an [`SpuFactory`].

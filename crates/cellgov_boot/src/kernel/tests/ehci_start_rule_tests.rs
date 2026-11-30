@@ -53,7 +53,8 @@ fn queue_head(mem: &mut GuestMemory, at: u32, link: u32, characteristics: u32, t
 fn ring(count: u32) -> GuestMemory {
     let mut mem =
         GuestMemory::from_regions(vec![Region::new(0, 0x4000, "main", PageSize::Page4K)]).unwrap();
-    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
+        .unwrap();
     for i in 0..count {
         let next = LIST + ((i + 1) % count) * QH;
         let head = if i == 0 { 0x8000 } else { 0 };
@@ -108,7 +109,7 @@ fn the_kernels_start_over_a_ring_of_halted_queue_heads_runs_the_controller() {
         words[STS],
         RegisterWord {
             value: 0,
-            known: !0x0000_A03F,
+            known: !0x0000_A008,
         }
     );
     assert_eq!(
@@ -129,7 +130,7 @@ fn a_start_with_no_schedule_enabled_reads_no_memory() {
         words[STS],
         RegisterWord {
             value: 0,
-            known: !0x0000_003F,
+            known: !0x0000_0008,
         }
     );
 }
@@ -155,6 +156,7 @@ fn a_queue_head_the_controller_could_write_or_an_unreadable_one_refuses_the_star
         }),
         ("unmapped", |m, _| {
             m.apply_dma_window_change(DmaWindowChange::Close { bus: 1, device: 1 })
+                .unwrap()
         }),
         ("list address unknown", |_, w| {
             w[ASYNC] = RegisterWord {

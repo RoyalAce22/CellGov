@@ -70,17 +70,20 @@ impl Runtime {
     /// queued, and a refused one among them is still the run's
     /// exception. A caller that must not land the queued transfers --
     /// one comparing the run's state -- reads it here instead of
-    /// draining. Translation depends on the region layout alone, which a
-    /// completion never changes, so the answer is the drain's.
+    /// draining. A refusal depends on the region layout and the
+    /// thread-group table, which a completion never changes. The probe
+    /// also ends where a drain ends,
+    /// at a transfer whose landing a register file cannot settle. So the
+    /// answer is the drain's.
     pub fn mfc_exception_at_drain(&self) -> Option<MfcException> {
         if self.mfc_exception.is_some() {
             return self.mfc_exception;
         }
-        let memory = &self.memory;
+        let (memory, spaces, groups) = (&self.memory, &self.spaces, self.lv2_host.thread_groups());
         let mut queue = self.dma_queue.clone();
         let due = queue
-            .process_due_translating(cellgov_time::GuestTicks::new(u64::MAX), |c, payloaded| {
-                super::dma::translation_fault(memory, c, payloaded)
+            .process_due_reaching(cellgov_time::GuestTicks::new(u64::MAX), |c, payloaded| {
+                super::dma::probe_reach(memory, spaces, groups, c, payloaded)
             });
         due.raised.first().map(|raised| MfcException {
             unit: raised.issuer,
@@ -160,3 +163,7 @@ impl Runtime {
 #[cfg(test)]
 #[path = "tests/mfc_exception_at_drain_tests.rs"]
 mod mfc_exception_at_drain_tests;
+
+#[cfg(test)]
+#[path = "tests/mfc_exception_hold_tests.rs"]
+mod mfc_exception_hold_tests;

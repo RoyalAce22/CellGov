@@ -10,16 +10,16 @@ use super::ehci_setup_tests::store;
 
 /// [OFW-4.93 lv2_kernel a:0x8000000000245EC8] stw r0,0(r10): the start store of 0x00020B29.
 const START: u64 = 0x8000_0000_0024_5EC8;
-const KERNEL_START: u32 = 0x0002_0B29;
+pub(super) const KERNEL_START: u32 = 0x0002_0B29;
 
 /// [OFW-4.93 lv2_kernel a:0x8000000000245ECC] lwz r9,0(r10): the load of USBCMD after the start.
-const READ_BACK: u64 = 0x8000_0000_0024_5ECC;
+pub(super) const READ_BACK: u64 = 0x8000_0000_0024_5ECC;
 
 /// [OFW-4.93 lv2_kernel a:0x8000000000245ED4] stw r9,0(r10): the store of the loaded word with bit 4 set.
 const WRITE_BACK: u64 = 0x8000_0000_0024_5ED4;
 
 /// The window of the controller's schedule, over real address 0.
-const WINDOW: DmaWindow = DmaWindow {
+pub(super) const WINDOW: DmaWindow = DmaWindow {
     bus: 1,
     device: 1,
     bus_address: 0xC000_0000,
@@ -27,7 +27,7 @@ const WINDOW: DmaWindow = DmaWindow {
     length: 0x1000,
 };
 
-fn registers() -> [u64; 2] {
+pub(super) fn registers() -> [u64; 2] {
     let c = EHCI_CONTROLLERS
         .iter()
         .find(|c| c.firmware == "4.93")
@@ -44,7 +44,7 @@ fn put(mem: &mut GuestMemory, real: u64, value: u32) {
 /// A declared memory after the kernel's reset and ASYNCLISTADDR store,
 /// with a ring of 4 halted queue heads at real 0. `mapped` maps the
 /// controller's window over them.
-fn before_start(mapped: bool) -> GuestMemory {
+pub(super) fn before_start(mapped: bool) -> GuestMemory {
     let mut mem = GuestMemory::new(0x1000);
     declare_device_mmio(&mut mem, "4.93").unwrap();
     for i in 0..4u32 {
@@ -54,7 +54,8 @@ fn before_start(mapped: bool) -> GuestMemory {
         put(&mut mem, at + 0x18, 0x40);
     }
     if mapped {
-        mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW));
+        mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
+            .unwrap();
     }
     let [cmd, list] = registers();
     store(&mut mem, cmd, 0).unwrap();

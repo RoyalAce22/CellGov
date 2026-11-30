@@ -10,7 +10,9 @@
 //! No source gives their state when the kernel starts, so each word
 //! starts with no known bit. The rule accepts only these stores, and a
 //! refused store stops the run:
-//! - a store of 0 to USBINTR, which disables every interrupt;
+//! - a store of 0 to USBINTR, which disables every interrupt, and a store
+//!   to USBINTR of the running controller that enables only interrupts
+//!   whose USBSTS bit is a known 0;
 //! - a store to USBCMD that clears Run/Stop: the controller halts at the
 //!   store, so USBSTS gets HCHalted = 1;
 //! - a store to USBCMD that sets Run/Stop while the controller is halted,
@@ -42,24 +44,33 @@
 //! The run declares the load of each [`EHCI_SETUP_BIT_SETS`] row as a
 //! reader that keeps no bit. Each other load of a setup register stops
 //! the run.
+//!
+//! Each accepted walk of a schedule records the generation of each DMA
+//! window that it read through in record words of the file. When a recorded
+//! window gets a new generation or goes, the rule makes USB Interrupt,
+//! USB Error Interrupt, Host System Error and HCHalted unknown in USBSTS,
+//! and Run/Stop unknown in USBCMD.
 
-use std::collections::BTreeSet;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 
 use cellgov_mem::{
-    DmaView, GuestMemory, MemError, RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
+    DmaView, DmaWindow, GuestMemory, MemError, RegisterPassBack, RegisterRule, RegisterStore,
+    RegisterWord,
 };
 use cellgov_ps3_abi::hw::ehci::{
     EhciSetupBitSet, EhciSetupStore, ASYNCLISTADDR, ASYNCLISTADDR_ZERO_BITS, EHCI_ADDRESS_STORES,
     EHCI_CONTROLLERS, EHCI_RESET_READERS, EHCI_SETUP_BIT_SETS, EHCI_SETUP_STORES,
     FRAME_LIST_ENTRIES, FRAME_LIST_ENTRY_BYTES, FRAME_LIST_MAX_ENTRIES, INSNREG01, INSNREG02,
-    INSNREG03, ITD_ACTIVE, ITD_TRANSACTIONS, LINK_ADDRESS_BITS, LINK_TERMINATE, LINK_TYPE_BITS,
-    LINK_TYPE_ITD, LINK_TYPE_QH, LINK_TYPE_SITD, PERIODICLISTBASE, PERIODICLISTBASE_RESERVED_BITS,
-    QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN, SITD_ACTIVE, SITD_C_MASK_BITS, SITD_SCHEDULE_CONTROL,
-    SITD_S_MASK_BITS, SITD_TRANSFER_STATE, TOKEN_ACTIVE, TOKEN_HALTED, USBCMD, USBCMD_ASE,
-    USBCMD_FLS_BITS, USBCMD_HCRESET, USBCMD_ITC_BITS, USBCMD_ITC_VALUES, USBCMD_PARK_BITS,
-    USBCMD_PARK_COUNT_BITS, USBCMD_PARK_ENABLE, USBCMD_PSE, USBCMD_RESET_VALUE, USBCMD_RS, USBINTR,
-    USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS, USBSTS_HCHALTED, USBSTS_INTERRUPT_BITS, USBSTS_PSS,
-    USBSTS_RECLAMATION, USBSTS_RESET_VALUE,
+    INSNREG03, ITD_ACTIVE, ITD_BYTES, ITD_TRANSACTIONS, LINK_ADDRESS_BITS, LINK_TERMINATE,
+    LINK_TYPE_BITS, LINK_TYPE_ITD, LINK_TYPE_QH, LINK_TYPE_SITD, PERIODICLISTBASE,
+    PERIODICLISTBASE_RESERVED_BITS, QH_BYTES, QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN,
+    SCHEDULE_PAGE_BYTES, SITD_ACTIVE, SITD_C_MASK_BITS, SITD_SCHEDULE_CONTROL, SITD_S_MASK_BITS,
+    SITD_TRANSFER_STATE, TOKEN_ACTIVE, TOKEN_HALTED, USBCMD, USBCMD_ASE, USBCMD_FLS_BITS,
+    USBCMD_HCRESET, USBCMD_ITC_BITS, USBCMD_ITC_VALUES, USBCMD_PARK_BITS, USBCMD_PARK_COUNT_BITS,
+    USBCMD_PARK_ENABLE, USBCMD_PSE, USBCMD_RESET_VALUE, USBCMD_RS, USBINTR, USBINTR_RESERVED_BITS,
+    USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS, USBSTS_FLR, USBSTS_HCHALTED, USBSTS_HSE, USBSTS_PSS,
+    USBSTS_RECLAMATION, USBSTS_RESET_VALUE, USBSTS_USBERRINT, USBSTS_USBINT,
 };
 
 use super::mmio_real::{DeviceMmioError, MmioTables};
@@ -96,13 +107,31 @@ mod periodic_iso_rule_tests;
 #[path = "tests/ehci_frame_list_size_tests.rs"]
 mod frame_list_size_tests;
 
+#[cfg(test)]
+#[path = "tests/ehci_interrupt_enable_tests.rs"]
+mod interrupt_enable_tests;
+
+#[cfg(test)]
+#[path = "tests/ehci_page_span_tests.rs"]
+mod page_span_tests;
+
+#[cfg(test)]
+#[path = "tests/ehci_walk_record_tests.rs"]
+mod walk_record_tests;
+
+#[cfg(test)]
+#[path = "tests/ehci_expiry_settle_tests.rs"]
+mod expiry_settle_tests;
+
 /// The memory of the controller of bus 1 device 1, as `mem` holds it.
+/// Each call leaks one empty set of read windows.
 #[cfg(test)]
 fn test_memory(mem: &GuestMemory) -> ControllerMemory<'_> {
     ControllerMemory {
         dma: mem.dma_view(),
         bus: 1,
         device: 1,
+        read: Box::leak(Box::default()),
     }
 }
 
@@ -116,12 +145,30 @@ const INSN02: usize = 5;
 const ASYNC: usize = 6;
 const PERIODIC: usize = 7;
 
-/// The number of words in a controller's register file.
-const WORDS: usize = 8;
+/// The number of registers in a controller's register file.
+const REGISTER_COUNT: usize = 8;
+
+/// The most DMA windows of the controller that the walk record holds.
+const RECORD_SLOTS: usize = 4;
+
+/// The index of the first record word of a controller's register file.
+///
+/// Each slot of the record holds one generation of a DMA window in two
+/// words: bits 63:32, then bits 31:0. A slot that holds 0 is empty.
+const RECORD: usize = REGISTER_COUNT;
+
+/// The number of words in a controller's register file: the registers,
+/// then the record words.
+const WORDS: usize = REGISTER_COUNT + 2 * RECORD_SLOTS;
+
+/// The USBSTS interrupt bits that are known 0 only while the walked
+/// schedules stay idle: USB Interrupt, USB Error Interrupt and Host
+/// System Error.
+const WALKED_SOURCES: u32 = USBSTS_USBINT | USBSTS_USBERRINT | USBSTS_HSE;
 
 /// The offset of each register of the file from the operational base, in
 /// the order of the indexes.
-const REGISTERS: [u64; WORDS] = [
+const REGISTERS: [u64; REGISTER_COUNT] = [
     USBCMD,
     USBSTS,
     USBINTR,
@@ -200,7 +247,7 @@ fn rule_of(firmware: &str) -> Option<RegisterRule> {
 ///
 /// # Errors
 ///
-/// Returns the refusal of [`GuestMemory::declare_registers`],
+/// Returns the refusal of [`GuestMemory::declare_registers_with_record`],
 /// [`GuestMemory::declare_register_reader`] or
 /// [`GuestMemory::declare_register_writer`]. The memory refuses a
 /// register outside the controller's unmodelled span.
@@ -211,7 +258,7 @@ pub(super) fn declare_ehci(
 ) -> Result<(), MemError> {
     for &(base, rule) in controllers {
         let words = REGISTERS.map(|offset| (base + offset, RegisterWord::UNKNOWN));
-        mem.declare_registers(&words, rule)?;
+        mem.declare_registers_with_record(&words, WORDS - REGISTER_COUNT, rule, Some(expire_walk))?;
         let reads = EHCI_RESET_READERS.iter().filter(|r| r.firmware == firmware);
         for read in reads {
             let real = base + read.register;
@@ -258,10 +305,12 @@ fn store_operational<const C: usize>(
     dma: DmaView<'_>,
 ) -> bool {
     let controller = const { EHCI_CONTROLLERS[C] };
+    let read = RefCell::default();
     let memory = ControllerMemory {
         dma,
         bus: controller.bus,
         device: controller.device,
+        read: &read,
     };
     apply_store(
         controller.firmware,
@@ -281,18 +330,28 @@ struct ControllerMemory<'a> {
     dma: DmaView<'a>,
     bus: u64,
     device: u64,
+    /// Each DMA window that a word of one rule call was read through,
+    /// with its generation.
+    read: &'a RefCell<BTreeMap<DmaWindow, u64>>,
 }
 
 impl ControllerMemory<'_> {
     /// The big-endian word at `bus_address`, or `None` when no DMA window
-    /// of the controller holds it.
+    /// of the controller holds it. The window of a word that the call
+    /// reads goes into `read`.
     ///
     /// The kernel writes each word of its schedule with a big-endian
     /// `stw` [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8].
     /// So the rule assumes that the controller reads its descriptors
     /// big-endian.
     fn word(&self, bus_address: u64) -> Option<u32> {
-        self.dma.read_be_u32(self.bus, self.device, bus_address)
+        let dma = self.dma;
+        let word = dma.read_be_u32(self.bus, self.device, bus_address)?;
+        // A word whose window has no generation is unreadable, so no
+        // walk rests on a window that the record misses.
+        let (window, generation) = dma.window_generation(self.bus, self.device, bus_address)?;
+        self.read.borrow_mut().insert(window, generation);
+        Some(word)
     }
 }
 
@@ -301,7 +360,8 @@ impl ControllerMemory<'_> {
 /// `bit_sets` rows at `firmware`. The file holds the words of
 /// [`REGISTERS`]; the rule refuses every store to a file of another
 /// length. A store that starts the controller reads the schedule
-/// through `memory`.
+/// through `memory`. Before each store, the rule expires a walk record
+/// that no longer holds ([`expire_record`]).
 fn apply_store(
     firmware: &str,
     setup: &[EhciSetupStore],
@@ -314,6 +374,7 @@ fn apply_store(
     let Ok(words) = <&mut [RegisterWord; WORDS]>::try_from(words) else {
         return false;
     };
+    expire_record(words, memory);
     match index {
         CMD => store_usbcmd(words, store, memory),
         INTR => store_usbintr(words, store),
@@ -328,6 +389,117 @@ fn apply_store(
 /// Returns true when `bit` of `word` is known and 0.
 fn known_clear(word: RegisterWord, bit: u32) -> bool {
     word.known & bit != 0 && word.value & bit == 0
+}
+
+/// The generations of the DMA windows that the walk record holds.
+fn recorded(words: &[RegisterWord; WORDS]) -> impl Iterator<Item = u64> + '_ {
+    words[RECORD..]
+        .chunks_exact(2)
+        .map(|slot| (u64::from(slot[0].value) << 32) | u64::from(slot[1].value))
+        .filter(|&generation| generation != 0)
+}
+
+/// Empties each slot of the walk record.
+fn clear_record(words: &mut [RegisterWord; WORDS]) {
+    words[RECORD..].fill(RegisterWord::known(0));
+}
+
+/// Adds the generation of each DMA window that the walk of a schedule
+/// read through to the walk record. Returns `false` when the record would
+/// then hold more windows than [`RECORD_SLOTS`].
+///
+/// The record keeps the windows of earlier walks. A periodic enable
+/// leaves the asynchronous schedule of the start running, so the known 0s
+/// still rest on the windows of the start's walk. [`expire_record`] ran
+/// before the store, so each generation that the record still holds is
+/// current, and it equals the generation that a new read of its window
+/// gives.
+fn record_walk(words: &mut [RegisterWord; WORDS], memory: ControllerMemory<'_>) -> bool {
+    let read = memory.read.borrow();
+    let kept: Vec<u64> = recorded(words)
+        .filter(|&generation| !read.values().any(|&g| g == generation))
+        .collect();
+    if kept.len() + read.len() > RECORD_SLOTS {
+        return false;
+    }
+    let generations: Vec<u64> = kept.into_iter().chain(read.values().copied()).collect();
+    clear_record(words);
+    for (slot, generation) in words[RECORD..].chunks_exact_mut(2).zip(generations) {
+        // Each half of the generation fills one word.
+        slot[0] = RegisterWord::known((generation >> 32) as u32);
+        slot[1] = RegisterWord::known(generation as u32);
+    }
+    true
+}
+
+/// Runs [`forget_walk`] when a recorded DMA window has a new generation
+/// or is gone in the view of `memory`.
+///
+/// The commit runs [`expire_walk`] when it ends a recorded generation, so
+/// the record that a store's apply reads always holds. The validation of
+/// a store also sees the writes of the batch before the store, and this
+/// check covers those writes.
+fn expire_record(words: &mut [RegisterWord; WORDS], memory: ControllerMemory<'_>) {
+    let holds = recorded(words).all(|generation| {
+        memory
+            .dma
+            .generation_holds(memory.bus, memory.device, generation)
+    });
+    if !holds {
+        forget_walk(words);
+    }
+}
+
+/// The expiry of a controller's register file: runs [`forget_walk`] when
+/// the walk record holds a generation of `ended`. The memory runs it in
+/// the commit that ends the generation, so a load of USBCMD or USBSTS
+/// never gets a bit that the record no longer supports. The expiry
+/// changes no file of another length.
+///
+/// The expiry returns `false` when it forgets the walk while USBINTR
+/// enables, or may enable, a source of [`WALKED_SOURCES`]. That source
+/// can then interrupt with no later load or store, and the model does
+/// not deliver the interrupt. So the memory refuses the change.
+///
+/// [EHCI p:22 s:2.3.3] The host controller interrupts when a USBINTR enable bit and its USBSTS bit are both 1.
+fn expire_walk(words: &mut [RegisterWord], ended: &[u64]) -> bool {
+    let Ok(words) = <&mut [RegisterWord; WORDS]>::try_from(words) else {
+        return true;
+    };
+    if !recorded(words).any(|generation| ended.contains(&generation)) {
+        return true;
+    }
+    forget_walk(words);
+    let enables = words[INTR];
+    enables.known & WALKED_SOURCES == WALKED_SOURCES && enables.value & WALKED_SOURCES == 0
+}
+
+/// Makes the bits of [`WALKED_SOURCES`], HCHalted and Run/Stop unknown
+/// and empties the walk record.
+///
+/// The known 0s of those bits rest on walks that found each element of
+/// the schedules idle. A new generation means that a guest write or the
+/// hypervisor changed the memory that the walk read. The controller can
+/// then execute an element, complete it and write it back as inactive
+/// before the next store. So a new walk does not show that the bits
+/// stayed 0, and the rule does not walk again. A changed schedule can
+/// also make the controller fetch outside its windows, and the host
+/// system error then halts it.
+///
+/// [EHCI p:68 s:4.7.1] When a transaction of an iTD is complete, the host controller clears the Active bit and writes the status back.
+/// [EHCI p:21 s:2.3.2] On a host system error, the controller clears Run/Stop and then sets HCHalted when it stops.
+fn forget_walk(words: &mut [RegisterWord; WORDS]) {
+    let (cmd, status) = (words[CMD], words[STS]);
+    let stopped = WALKED_SOURCES | USBSTS_HCHALTED;
+    words[STS] = RegisterWord {
+        value: status.value & !stopped,
+        known: status.known & !stopped,
+    };
+    words[CMD] = RegisterWord {
+        value: cmd.value & !USBCMD_RS,
+        known: cmd.known & !USBCMD_RS,
+    };
+    clear_record(words);
 }
 
 /// A store to ASYNCLISTADDR: only while USBCMD holds a known 0
@@ -449,14 +621,32 @@ fn store_setup(
     true
 }
 
-/// A store to USBINTR: only a store of 0 that the code sets itself.
+/// A store to USBINTR that the code sets itself.
 ///
-/// [EHCI p:22 s:2.3.3] A 1 in an enable bit enables an interrupt; the default value is 0.
+/// The rule accepts a store of 0 in each state. It accepts a store that
+/// enables an interrupt only when all of these hold:
+/// - bits 31:6 of the store are 0;
+/// - USBCMD holds a known 1 Run/Stop bit;
+/// - the USBSTS bit of each enabled interrupt is a known 0.
+///
+/// So the enable raises no interrupt at the store. The start of the
+/// controller makes Frame List Rollover unknown, so the rule refuses its
+/// enable. USBINTR then holds the stored word.
+///
+/// [EHCI p:22 s:2.3.3] When an enable bit is 1 and the matching USBSTS interrupt is active, the controller generates an interrupt. The default value is 0.
 fn store_usbintr(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
-    if store.own != u32::MAX || store.value != USBINTR_RESET_VALUE {
+    let enables = store.value;
+    let status = words[STS];
+    let accepted = store.own == u32::MAX
+        && (enables == USBINTR_RESET_VALUE
+            || (enables & USBINTR_RESERVED_BITS == 0
+                && words[CMD].known & words[CMD].value & USBCMD_RS != 0
+                && status.known & enables == enables
+                && status.value & enables == 0));
+    if !accepted {
         return false;
     }
-    words[INTR] = RegisterWord::known(USBINTR_RESET_VALUE);
+    words[INTR] = RegisterWord::known(enables);
     true
 }
 
@@ -519,9 +709,13 @@ fn store_usbcmd(
         words[INSN01] = RegisterWord::UNKNOWN;
         words[INSN02] = RegisterWord::UNKNOWN;
         words[INSN03] = RegisterWord::UNKNOWN;
+        clear_record(words);
         return true;
     }
     if own(USBCMD_RS) {
+        // The halted controller reads no schedule, so later writes cannot
+        // set a bit of the walked sources.
+        clear_record(words);
         words[CMD] = RegisterWord {
             value: cmd.value & !USBCMD_RS,
             known: cmd.known | USBCMD_RS,
@@ -582,17 +776,38 @@ const WALK_LIMIT: usize = 64;
 /// - the Park Mode Count is not 0 while the store sets Park Mode Enable;
 /// - the store leaves Periodic Schedule Enable at 0;
 /// - when the store sets Asynchronous Schedule Enable, each queue head of
-///   the schedule is idle ([`async_schedule_idle`]).
+///   the schedule is idle ([`async_schedule_idle`]), and the walk record
+///   holds each DMA window that the walk read through ([`record_walk`]).
 ///
 /// USBCMD then holds the stored word, with the bits of [`START_UNKNOWN`]
-/// unknown. USBSTS gets HCHalted = 0. Its interrupt status bits become
-/// unknown, because the running controller sets them. With the
+/// unknown. USBSTS gets HCHalted = 0. Frame List Rollover becomes unknown,
+/// because the running controller sets it in each pass of the frame list.
+/// The other interrupt status bits keep their state:
+/// - USB Interrupt and USB Error Interrupt need a transaction, and each
+///   schedule that the rules accept holds only idle elements;
+/// - Host System Error needs a failed access, and the walks read each
+///   word that the controller fetches inside a DMA window;
+/// - these three bits stay known only while each window of the walk
+///   record keeps its generation ([`expire_record`]). So do the known 1
+///   Run/Stop and the known 0 HCHalted, which a host system error ends;
+/// - Port Change Detect needs a port with Port Owner 0, or a store that
+///   sets the Port Owner bit of a connected port. The host controller
+///   reset that makes the bit known gives each port to the companion
+///   controllers. CONFIGFLAG and PORTSC are not words of the file, so a
+///   store to either stops the run;
+/// - Interrupt on Async Advance needs the doorbell, which the rules
+///   refuse.
+///
+/// A rule that makes one of these sources possible must make its bit
+/// unknown. With the
 /// asynchronous schedule enabled, Asynchronous Schedule Status and
 /// Reclamation become unknown too, and ASYNCLISTADDR keeps only its bits
 /// 4:0 known, because the running controller moves it along the list. The
 /// rule refuses a start that enables the periodic schedule.
 ///
 /// [EHCI p:21 s:2.3.2] HCHalted is 0 whenever Run/Stop is 1.
+/// [EHCI p:22 s:2.3.2] Port Change Detect is set by a change on a port whose Port Owner is 0, or by a connect change after software writes 1 to a port's Port Owner bit.
+/// [EHCI p:20 s:2.3.1] A host controller reset returns the ownership of each port to the companion host controllers.
 /// [EHCI p:19 s:2.3.1] Frame List Size 11b is reserved.
 /// [EHCI p:71 s:4.8] When the controller completes the asynchronous schedule, ASYNCLISTADDR keeps the horizontal pointer of the last queue head that it read.
 /// [EHCI p:21 s:2.3.2] Asynchronous Schedule Status reports the real status of the schedule, which can lag the enable bit.
@@ -621,11 +836,16 @@ fn store_start(
     if !accepted {
         return false;
     }
+    if !enables_async {
+        clear_record(words);
+    } else if !record_walk(words, memory) {
+        return false;
+    }
     words[CMD] = RegisterWord {
         value: store.value & !START_UNKNOWN,
         known: !START_UNKNOWN,
     };
-    let mut running = USBSTS_INTERRUPT_BITS | USBSTS_HCHALTED;
+    let mut running = USBSTS_FLR | USBSTS_HCHALTED;
     if enables_async {
         running |= USBSTS_ASS | USBSTS_RECLAMATION;
         words[ASYNC] = RegisterWord {
@@ -692,7 +912,9 @@ const PERIODIC_WALK_LIMIT: usize = 2 * FRAME_LIST_MAX_ENTRIES as usize;
 /// - the store sets Periodic Schedule Enable as the code's own bit;
 /// - each other own bit of the store is known and keeps its value;
 /// - the frame list reaches only idle elements
-///   ([`periodic_schedule_idle`]).
+///   ([`periodic_schedule_idle`]);
+/// - the walk record holds each DMA window that the walk read through
+///   ([`record_walk`]).
 ///
 /// A bit that the store passes back keeps its state, so a bit of
 /// [`START_UNKNOWN`] stays unknown. USBCMD then holds a known 1 Periodic
@@ -716,7 +938,7 @@ fn store_periodic_enable(
         && others & !cmd.known == 0
         && (store.value ^ cmd.value) & others == 0
         && periodic_schedule_idle(cmd, words[PERIODIC], memory);
-    if !accepted {
+    if !accepted || !record_walk(words, memory) {
         return false;
     }
     words[CMD] = RegisterWord {
@@ -816,8 +1038,23 @@ fn periodic_links_idle(
     true
 }
 
-/// The next link of the iTD at `at`, or `None` when a transaction of the
-/// iTD is active or a word of it is unreadable.
+/// Whether the structure of `bytes` bytes at `at` is inside one 4K page.
+///
+/// The walk reads only some words of a structure, so a structure that
+/// crosses a page could hold a word that the walk does not read outside
+/// each DMA window. The check uses the length of the 32-bit layout. The
+/// 64-bit layout of each structure is longer, and no source gives which
+/// layout the controller uses.
+///
+/// [EHCI p:31 s:3] Software must keep each data structure that the controller can reach inside one 4K page.
+fn within_page(at: u32, bytes: u64) -> bool {
+    u64::from(at) % SCHEDULE_PAGE_BYTES + bytes <= SCHEDULE_PAGE_BYTES
+}
+
+/// The next link of the iTD at `at`, or `None` when one of these holds:
+/// - a transaction of the iTD is active;
+/// - a word of the iTD is unreadable;
+/// - the iTD crosses a 4K page ([`within_page`]).
 ///
 /// The walk reads each of the eight transaction words, because the
 /// controller indexes them by the micro-frame. An iTD with no Active bit
@@ -826,6 +1063,9 @@ fn periodic_links_idle(
 /// [EHCI p:67 s:4.7.1] When the Active bit of the indexed transaction description is 0, the host controller ignores the iTD and follows the Next pointer.
 /// [EHCI p:68 s:4.7.1] The host controller writes status back to a transaction description only when it completes a transaction there.
 fn inactive_itd(at: u32, memory: ControllerMemory<'_>) -> Option<u32> {
+    if !within_page(at, ITD_BYTES) {
+        return None;
+    }
     let base = u64::from(at);
     let link = memory.word(base)?;
     for offset in ITD_TRANSACTIONS {
@@ -861,8 +1101,11 @@ fn inactive_sitd(at: u32, memory: ControllerMemory<'_>) -> Option<u32> {
     inactive.then_some(link)
 }
 
-/// The horizontal link of the queue head at `at`, or `None` when the
-/// queue head is not idle or a word of it is unreadable.
+/// The horizontal link of the queue head at `at`, or `None` when one of
+/// these holds:
+/// - the queue head is not idle;
+/// - a word of the queue head is unreadable;
+/// - the queue head crosses a 4K page ([`within_page`]).
 ///
 /// A queue head is idle when all of these hold:
 /// - its overlay token has Halted = 1 and Active = 0, so the controller
@@ -873,6 +1116,9 @@ fn inactive_sitd(at: u32, memory: ControllerMemory<'_>) -> Option<u32> {
 /// [EHCI p:80 s:4.10.1] Figure 4-14: from Fetch QH, a queue head whose Halted bit is 1 goes to Follow QH Horizontal Pointer.
 /// [EHCI p:79 s:4.9] The controller reloads the Nak counter only of a queue head whose RL field is not zero.
 fn idle_queue_head(at: u32, memory: ControllerMemory<'_>) -> Option<u32> {
+    if !within_page(at, QH_BYTES) {
+        return None;
+    }
     let base = u64::from(at);
     let link = memory.word(base)?;
     let characteristics = memory.word(base + QH_CHARACTERISTICS)?;

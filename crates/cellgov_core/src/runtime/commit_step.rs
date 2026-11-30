@@ -115,6 +115,11 @@ impl Runtime {
         let (combined_storage, deferred_rsx_effect_count) =
             self.take_deferred_rsx_effects(source_space, result, effects);
         let effects: &[Effect] = combined_storage.as_deref().unwrap_or(effects);
+        // The views stay coherent at a stop only when no part of the batch
+        // lands, so the siblings of every write are checked first. A fault
+        // discards the batch, so its writes need no check.
+        let fanout_refused = result.yield_reason != YieldReason::Fault
+            && self.latch_unsettled_batch_fanout(source_space, effects);
 
         // Snapshot so the post-apply DONE transition fires only for flips
         // pending at entry; a flip queued in this batch must be observable
@@ -149,8 +154,12 @@ impl Runtime {
             rsx_label_writes_committed: &mut self.rsx_label_writes_committed,
             tap: self.tap.as_deref_mut(),
         };
-        let mut outcome = self.commit_pipeline.process(result, effects, &mut ctx);
-        if outcome.is_err() && deferred_rsx_effect_count != 0 {
+        let mut outcome = if fanout_refused {
+            Ok(CommitOutcome::default())
+        } else {
+            self.commit_pipeline.process(result, effects, &mut ctx)
+        };
+        if (fanout_refused || outcome.is_err()) && deferred_rsx_effect_count != 0 {
             self.pending_rsx_effects
                 .extend(effects[..deferred_rsx_effect_count].iter().cloned());
         }
@@ -161,7 +170,7 @@ impl Runtime {
         // the shm-write witness nor the shared-view fanout may treat
         // its effects as committed -- the fanout's sibling-view
         // reservation clears are guest-visible state.
-        let batch_applied = matches!(&outcome, Ok(o) if !o.fault_discarded);
+        let batch_applied = !fanout_refused && matches!(&outcome, Ok(o) if !o.fault_discarded);
         if batch_applied {
             let writer = self.lv2_host.process_of_unit(source);
             self.lv2_host.note_committed_effects(writer, effects);
@@ -195,7 +204,12 @@ impl Runtime {
         let mut fired = FiredEvents::default();
         if result.yield_reason == YieldReason::Syscall {
             fired = self.fire_events_before_dispatch();
-            self.dispatch_syscall(result, source);
+            // The batch or an event before the call can latch a
+            // run-stopping refusal. Nothing lands after it, so the
+            // commit does not dispatch the call.
+            if self.landed_refusal().is_none() {
+                self.dispatch_syscall(result, source);
+            }
         }
         // Park before firing completions: fire_dma_completions sets the
         // wake override (Runnable) for every issuer whose completion
@@ -274,10 +288,14 @@ impl Runtime {
             .extend(due.iter().map(|(c, payload)| (*c, payload.is_some())));
         self.project_raw_spu_windows(source, stopped.is_some(), !due.is_empty());
 
-        self.run_rsx_advance_pass();
-
-        if flip_pending_at_entry && self.rsx_flip.complete_pending_flip() {
-            self.publish_flip_done_to_driver_info();
+        // A refusal that this commit latched, at its dispatch for
+        // example, is the run's last guest-visible event. The RSX does
+        // not consume the FIFO or complete a flip after it.
+        if self.landed_refusal().is_none() {
+            self.run_rsx_advance_pass();
+            if flip_pending_at_entry && self.rsx_flip.complete_pending_flip() {
+                self.publish_flip_done_to_driver_info();
+            }
         }
         if self.rsx_mirror_writes {
             self.mirror_flip_status(flip_status_at_entry);
@@ -894,3 +912,7 @@ mod stale_step_tests;
 #[cfg(test)]
 #[path = "tests/trivial_commit_switch_tests.rs"]
 mod trivial_commit_switch_tests;
+
+#[cfg(test)]
+#[path = "tests/stop_lands_nothing_after_tests.rs"]
+mod stop_lands_nothing_after_tests;

@@ -122,11 +122,13 @@ impl StopReason {
                 StopClass::Blocked
             }
             // Guest time reaching u64::MAX is no cap anyone can raise. A
-            // refused hypercall is a call the model does not answer.
+            // refused hypercall is a call the model does not answer, and a
+            // refused host write a change the model cannot settle.
             Self::StepError(
                 StepError::TimeOverflow
                 | StepError::SchedulerNotReinstalled
-                | StepError::HypercallRefused,
+                | StepError::HypercallRefused
+                | StepError::HostWriteUnsettled,
             )
             | Self::CommitError(_)
             | Self::ReservedStore { .. } => StopClass::Refusal,
