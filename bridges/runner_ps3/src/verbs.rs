@@ -16,12 +16,13 @@ use cellgov_observation::manifest::{self, ConsoleManifest};
 use serde::{Deserialize, Serialize};
 
 use crate::capture::{self, CapturePlan};
+use crate::captured::CapturedLv1Pages;
 use crate::cli::{Command, Verb};
 use crate::console::{self, StatusReport};
 use crate::deploy::{self, Package};
 use crate::error::RunnerPs3Error;
 use crate::lease::{self, Lease, LeaseError};
-use crate::ledger::{self, Lv1RamBound, StopList};
+use crate::ledger::{self, LedgerError, Lv1RamBound, StopList};
 use crate::load::{self, Interlock};
 use crate::peek::{self, Space, PAGE};
 use crate::queue::{self, Queue, Turn};
@@ -310,9 +311,9 @@ fn unlock<C: ConsoleOps>(
     })
 }
 
-/// `peek`: refuse a page the stop list lists, or an lv1 page outside lv1
-/// RAM, take the queue, then read the plan's pages and write their words
-/// as TSV.
+/// `peek`: refuse a page the stop list lists, or an lv1 page that
+/// [`ledger::admit_lv1`] does not admit, take the queue, then read the
+/// plan's pages and write their words as TSV.
 fn peek<C: ConsoleOps>(
     command: &Command,
     context: &Context,
@@ -323,15 +324,15 @@ fn peek<C: ConsoleOps>(
     let plan = command.peek_plan()?;
     let stop_list = StopList::load(&context.workspace_root)?;
     // The bound applies only to lv1, so a malformed record refuses no lv2 peek.
-    let bound = match plan.space() {
-        Space::Lv1 => Some(Lv1RamBound::load(&context.workspace_root)?),
+    let lv1 = match plan.space() {
+        Space::Lv1 => Some(load_lv1_gate(&context.workspace_root)?),
         Space::Lv2 => None,
     };
     for page in plan.pages() {
         let last = page + (PAGE - 1);
         stop_list.admit(plan.space(), page, last)?;
-        if let Some(bound) = &bound {
-            ledger::admit_lv1(bound.as_ref(), page, last)?;
+        if let Some((bound, captured)) = &lv1 {
+            ledger::admit_lv1(bound.as_ref(), captured, page, last)?;
         }
     }
     let mut console = connect(&host);
@@ -348,6 +349,20 @@ fn peek<C: ConsoleOps>(
         tsv,
         out: command.out.clone(),
     })
+}
+
+/// The records that [`ledger::admit_lv1`] reads: the recorded end of lv1
+/// RAM, and the pages of the committed lv1 captures.
+fn load_lv1_gate(
+    workspace_root: &Path,
+) -> Result<(Option<Lv1RamBound>, CapturedLv1Pages), LedgerError> {
+    let bound = Lv1RamBound::load(workspace_root)?;
+    // The captured pages admit a page only while no bound exists.
+    let captured = match bound {
+        Some(_) => CapturedLv1Pages::default(),
+        None => CapturedLv1Pages::load(workspace_root)?,
+    };
+    Ok((bound, captured))
 }
 
 fn claimed_profile(command: &Command, context: &Context) -> Result<String, RunnerPs3Error> {

@@ -158,10 +158,14 @@ commit.
 `tests/micro/lv1_ram_bound.tsv` records the end of lv1 RAM and the
 committed capture directory that gives it. `peek --space lv1` refuses
 a page that is not wholly below that end (class 2, or 50). While the
-file does not exist, it refuses every lv1 peek the same way. The end
+file does not exist, it admits an lv1 peek only of a page that a
+committed lv1 capture names, and refuses every other lv1 peek the same
+way. A capture of lv1 is a directory `tests/micro/lv1_<name>/`; each
+TSV under its `peek/<profile>/` names the page of every `address` cell
+below 2^42 in a row whose `reads` cell is 1 or more. The end
 is a multiple of 0x200; a file that does not parse refuses every lv1
-peek (class 1) and no lv2 peek. No committed capture records the end
-yet.
+peek (class 1) and no lv2 peek. The capture `lv1_repository_mu`
+records the end: 0x10000000.
 
 ### Peek captures
 

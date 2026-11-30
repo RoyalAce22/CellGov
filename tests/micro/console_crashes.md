@@ -50,4 +50,6 @@ The runner enforces the RAM part of the first rule.
 `tests/micro/lv1_ram_bound.tsv` records the end of lv1 RAM and the
 committed capture that gives it. The runner refuses an lv1 peek whose
 page is not wholly below that end. While the file does not exist, it
-refuses every lv1 peek. No committed capture records the end yet.
+admits an lv1 peek only of a page that a committed lv1 capture
+(`tests/micro/lv1_<name>/peek/`) already read, and refuses every other.
+The capture `lv1_repository_mu` records the end: 0x10000000.

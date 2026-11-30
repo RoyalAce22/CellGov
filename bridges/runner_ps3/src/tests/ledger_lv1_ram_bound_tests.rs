@@ -28,9 +28,12 @@ fn an_lv1_page_is_admitted_only_when_it_lies_wholly_below_the_end_of_ram() {
         ("a page far above", 0x4_0000_0000, false),
     ];
     assert_eq!(bound.end(), end);
+    // A recorded bound outranks the captured pages: a capture names every
+    // case page, and the pages above the end are still refused.
+    let captured = CapturedLv1Pages::from_addresses(cases.iter().map(|(_, first, _)| *first));
     for (name, first, admitted) in cases {
         let last = first + (PAGE - 1);
-        match admit_lv1(Some(&bound), *first, last) {
+        match admit_lv1(Some(&bound), &captured, *first, last) {
             Ok(()) => assert!(admitted, "{name}: admitted"),
             Err(LedgerError::OutsideLv1Ram {
                 first: refused_first,
@@ -52,7 +55,7 @@ fn every_lv1_page_is_refused_while_no_bound_is_recorded() {
     let root = cellgov_testkit::scratch::scratch();
     let loaded = Lv1RamBound::load(&root).expect("an absent record loads");
     assert_eq!(loaded, None);
-    let refused = admit_lv1(loaded.as_ref(), 0, PAGE - 1);
+    let refused = admit_lv1(loaded.as_ref(), &CapturedLv1Pages::default(), 0, PAGE - 1);
     assert!(
         matches!(
             refused,
@@ -66,13 +69,38 @@ fn every_lv1_page_is_refused_while_no_bound_is_recorded() {
 }
 
 #[test]
-fn the_committed_tree_records_no_lv1_ram_bound_so_the_runner_refuses_every_lv1_peek() {
+fn the_committed_tree_records_the_mu_size_capture_as_the_end_of_lv1_ram() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let loaded = Lv1RamBound::load(&root).expect("the committed tree loads");
-    assert_eq!(loaded, None);
-    let refused = admit_lv1(loaded.as_ref(), 0, PAGE - 1);
+    // lv1_repository_mu read v1 of lpar 1's mu/1/size node.
+    let node = std::fs::read_to_string(
+        root.join("tests/micro/lv1_repository_mu/peek/cech20-cex-493/node.tsv"),
+    )
+    .expect("the committed capture reads");
+    let rows: Vec<Vec<&str>> = node.lines().map(|l| l.split('\t').collect()).collect();
+    assert_eq!(rows.len(), 2, "a header and the size row");
+    let v1 = rows[0]
+        .iter()
+        .position(|n| *n == "v1")
+        .expect("a v1 column");
+    let end = u64::from_str_radix(rows[1][v1].strip_prefix("0x").expect("0x hex"), 16)
+        .expect("hex digits");
+    assert_eq!(
+        loaded,
+        Some(Lv1RamBound {
+            end,
+            source_dir: "tests/micro/lv1_repository_mu".to_string(),
+        })
+    );
+    let none = CapturedLv1Pages::default();
+    let below = end - PAGE;
+    assert_eq!(
+        admit_lv1(loaded.as_ref(), &none, below, below + PAGE - 1).ok(),
+        Some(())
+    );
+    let refused = admit_lv1(loaded.as_ref(), &none, end, end + PAGE - 1);
     assert!(
-        matches!(refused, Err(LedgerError::NoLv1Bound { .. })),
+        matches!(refused, Err(LedgerError::OutsideLv1Ram { .. })),
         "{refused:?}"
     );
 }

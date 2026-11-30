@@ -9,7 +9,9 @@
 //!
 //! [`LV1_RAM_BOUND`] records the end of lv1 RAM and the committed capture
 //! that gives it. The runner refuses an lv1 peek whose page is not
-//! wholly below that end, and every lv1 peek while no record exists.
+//! wholly below that end. While no record exists, it admits an lv1 peek
+//! only of a page that a committed lv1 capture names
+//! ([`CapturedLv1Pages`]).
 //!
 //! A peek row of the ledger names its space as `` `peek.lv1` `` or
 //! `` `peek.lv2` ``, and its range as `of 0x<first> to 0x<last>`, both
@@ -18,6 +20,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use crate::captured::CapturedLv1Pages;
 use crate::peek::{Space, PAGE};
 
 /// The prose ledger, under the workspace root.
@@ -142,12 +145,12 @@ pub enum LedgerError {
         /// The listed range it overlaps.
         listed: StopRange,
     },
-    /// No committed capture records the end of lv1 RAM, so the runner
-    /// cannot show that an lv1 page is RAM.
+    /// No committed capture records the end of lv1 RAM, and no committed
+    /// lv1 capture names the page.
     #[error(
         "refused: the lv1 page 0x{first:016x} to 0x{last:016x} cannot be shown to lie inside \
-         lv1 RAM, because {LV1_RAM_BOUND} does not exist; record the end of lv1 RAM from a \
-         committed capture first"
+         lv1 RAM, because {LV1_RAM_BOUND} does not exist and no committed lv1 capture names \
+         the page; record the end of lv1 RAM from a committed capture first"
     )]
     NoLv1Bound {
         /// The page's first address.
@@ -273,15 +276,26 @@ impl Lv1RamBound {
     }
 }
 
-/// Admit an lv1 peek of the page from `first` to `last` only when
-/// `bound` shows that the whole page lies inside lv1 RAM.
+/// Admit an lv1 peek of the page from `first` to `last` in one of these
+/// cases:
+/// - `bound` shows that the whole page lies inside lv1 RAM;
+/// - `bound` is `None`, and `captured` names the page.
 ///
 /// # Errors
 ///
-/// - [`LedgerError::NoLv1Bound`] when `bound` is `None`;
+/// - [`LedgerError::NoLv1Bound`] when `bound` is `None` and `captured`
+///   does not name the page;
 /// - [`LedgerError::OutsideLv1Ram`] when `last` is at or above the end.
-pub fn admit_lv1(bound: Option<&Lv1RamBound>, first: u64, last: u64) -> Result<(), LedgerError> {
+pub fn admit_lv1(
+    bound: Option<&Lv1RamBound>,
+    captured: &CapturedLv1Pages,
+    first: u64,
+    last: u64,
+) -> Result<(), LedgerError> {
     let Some(bound) = bound else {
+        if captured.names_page(first, last) {
+            return Ok(());
+        }
         return Err(LedgerError::NoLv1Bound { first, last });
     };
     if last >= bound.end {

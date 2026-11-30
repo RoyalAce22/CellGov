@@ -44,10 +44,13 @@ fn a_bound_record_whose_end_is_one_peek_page_admits_only_the_first_page() {
     let (_root, parsed) = parse_end(PAGE);
     let bound = parsed.expect("an end of one page parses");
     assert_eq!(bound.end(), PAGE);
-    assert_eq!(admit_lv1(Some(&bound), 0, PAGE - 1).ok(), Some(()));
+    assert_eq!(
+        admit_lv1(Some(&bound), &CapturedLv1Pages::default(), 0, PAGE - 1).ok(),
+        Some(())
+    );
     assert!(
         matches!(
-            admit_lv1(Some(&bound), PAGE, 2 * PAGE - 1),
+            admit_lv1(Some(&bound), &CapturedLv1Pages::default(), PAGE, 2 * PAGE - 1),
             Err(LedgerError::OutsideLv1Ram { first, end, .. }) if first == PAGE && end == PAGE
         ),
         "the page at the end was admitted"

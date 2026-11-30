@@ -15,6 +15,7 @@
 //! verbs.
 
 pub mod capture;
+pub mod captured;
 pub mod cli;
 pub mod console;
 pub mod deploy;
