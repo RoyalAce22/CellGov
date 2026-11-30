@@ -228,7 +228,7 @@ fn the_kernels_calls_whose_spe_id_no_capture_gives_are_refused() {
         (
             0x8000_0000_0003_56dc,
             0,
-            "a type 0 logical SPE construct, whose spe id, outlet ids and outputs no lv1 read gives",
+            "a type 0 logical SPE construct, whose first free object id no source gives, and whose outlet ids and outputs no lv1 read gives",
         ),
         (
             0x8000_0000_0003_6358,

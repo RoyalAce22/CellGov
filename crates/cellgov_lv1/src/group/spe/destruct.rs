@@ -76,6 +76,19 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///   destroy method then releases the id
 ///   [OFW-4.93 lv1 a:0x2FB168-0x2FB178], so a second call finds the id
 ///   released.
+/// - lv1 also copies +192 into +184 with no mask
+///   [OFW-4.93 lv1 a:0x2FACBC] [OFW-4.93 lv1 a:0x2FACE0]. The SPE
+///   constructor stores its r7 at +192 [OFW-4.93 lv1 a:0x2FA638]
+///   [OFW-4.93 lv1 a:0x2FA6B4] and its r8 at +184
+///   [OFW-4.93 lv1 a:0x2FA64C] [OFW-4.93 lv1 a:0x2FA6AC]. Its two callers
+///   pass one value with no busy bit in r7 and r8: the type 1 worker
+///   passes 0x0002_0000_0000_0000 [OFW-4.93 lv1 a:0x315928-0x315948], and
+///   0x2FB284 passes its own r6 in r7 [OFW-4.93 lv1 a:0x2FB294]
+///   [OFW-4.93 lv1 a:0x2FB2B4-0x2FB2BC] and its own r7 in r8
+///   [OFW-4.93 lv1 a:0x2FB29C] [OFW-4.93 lv1 a:0x2FB2B8]. The two callers
+///   of 0x2FB284 give its r6 and r7 0x0001_0000_0000_0000 (type 0)
+///   [OFW-4.93 lv1 a:0x2FB7B8-0x2FB7D8] and 0x0003_0000_0000_0000 (type 2)
+///   [OFW-4.93 lv1 a:0x318750-0x318770].
 /// - The helper does not return a status for the other two busy bits. For
 ///   bit 37 it waits until the bit clears [OFW-4.93 lv1 a:0x2F9B9C-0x2F9BC0],
 ///   and for bit 38 it tests the bits again [OFW-4.93 lv1 a:0x2F9A98]. Bit

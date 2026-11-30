@@ -125,6 +125,25 @@ pub struct ConstructLogicalSpeWorker {
 ///
 /// For another type, the handler returns `LV1_ILLEGAL_PARAMETER_VALUE`
 /// with r9 marked [OFW-4.93 lv1 a:0x31A6A4-0x31A6B4].
+///
+/// Each worker gives the new SPE the first free id of the partition's
+/// object table, as lv1 gives a port its id (see [`super::event_port`]):
+/// - The type 0 and type 2 workers call 0x2FB284
+///   [OFW-4.93 lv1 a:0x2FB7D8] [OFW-4.93 lv1 a:0x318770], which calls the
+///   SPE constructor 0x2FA614 with the SPE [OFW-4.93 lv1 a:0x2FB2A4]
+///   [OFW-4.93 lv1 a:0x2FB2BC]. The type 1 worker calls 0x2FA614 itself
+///   [OFW-4.93 lv1 a:0x315948].
+/// - 0x2FA614 calls the object constructor
+///   [OFW-4.93 lv1 a:0x2FA63C-0x2FA650], which sets +72 to 0
+///   [OFW-4.93 lv1 a:0x2CC6D0] and gives the table's allocator the address
+///   of +72 [OFW-4.93 lv1 a:0x2CC6DC-0x2CC6EC]. The allocator writes the
+///   id there [OFW-4.93 lv1 a:0x2CA42C].
+/// - The type 0 worker stores the id at +72 through the pointer in its r6
+///   [OFW-4.93 lv1 a:0x2FB784] [OFW-4.93 lv1 a:0x2FBA28-0x2FBA2C], after it
+///   tests that +168 is 0 [OFW-4.93 lv1 a:0x2FBA1C-0x2FBA24]. It sets +168
+///   to 1 [OFW-4.93 lv1 a:0x2FB858-0x2FB860], and its loop over the three
+///   120-byte objects sets +168 back to 0 only when it builds all three
+///   [OFW-4.93 lv1 a:0x2FB934-0x2FB964].
 pub const CONSTRUCT_LOGICAL_SPE_WORKERS: &[ConstructLogicalSpeWorker] = &[
     ConstructLogicalSpeWorker {
         firmware: "4.93",

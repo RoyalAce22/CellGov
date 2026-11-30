@@ -239,14 +239,16 @@ fn object_id_refusal(
 /// type `spe_type` in r9.
 ///
 /// The text names what CellGov does not know:
-/// - type 0: the worker's spe id, outlet ids and output registers;
+/// - type 0: the ids that the object table holds at the call, which
+///   decide the spe id (the worker takes the first free id, as the type 1
+///   worker does), and the worker's outlet ids and output registers;
 /// - type 2: the whole worker;
 /// - a type with no worker: whether each check before the type test
 ///   passes, because only then does lv1 return its type error.
 fn uncaptured_call(firmware: &str, spe_type: u64) -> &'static str {
     match construct_logical_spe_worker(firmware, spe_type).map(|worker| worker.spe_type) {
         Some(LOGICAL_SPE_TYPE_0) => {
-            "a type 0 logical SPE construct, whose spe id, outlet ids and outputs no lv1 read gives"
+            "a type 0 logical SPE construct, whose first free object id no source gives, and whose outlet ids and outputs no lv1 read gives"
         }
         Some(LOGICAL_SPE_TYPE_2) => "a type 2 logical SPE construct, whose lv1 worker is not read",
         Some(_) => "a logical SPE construct whose spe id no source gives for its address",
