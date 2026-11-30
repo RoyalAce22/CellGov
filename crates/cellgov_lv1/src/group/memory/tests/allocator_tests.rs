@@ -11,7 +11,10 @@ const MB: u64 = 0x10_0000;
 const BOOT: u64 = 2;
 
 fn held(addresses: &[u64]) -> HeldRegions {
-    HeldRegions(addresses.iter().copied().collect())
+    HeldRegions {
+        held: addresses.iter().copied().collect(),
+        destroyed: BTreeSet::new(),
+    }
 }
 
 fn address(size: u64, counter: u64) -> u64 {
@@ -72,8 +75,9 @@ fn each_reason_for_no_address_names_itself_in_its_refusal_text() {
             "made before the kernel's first allocation",
         ),
         (NoPlacement::EveryAddressTaken, "every address"),
+        (NoPlacement::DestroyedSpeRegion, "destroyed logical SPE"),
     ];
-    assert_eq!(cases.len(), 3);
+    assert_eq!(cases.len(), 4);
     for (reason, words) in cases {
         assert!(
             reason.what().contains(words),

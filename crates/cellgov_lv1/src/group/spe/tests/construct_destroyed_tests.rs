@@ -1,6 +1,7 @@
+use super::tests::{after_boot_ports, memory, request};
 use super::*;
 use crate::group::spe::shadow::{region_page, SpeRegionPage, SHADOW_STORAGE_BASE};
-use crate::Hypervisor;
+use crate::{Hypervisor, StateChange};
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{contribution, LaneIndex};
 use cellgov_ps3_abi::hw::ppu_mmu::{PTE_N, PTE_PP};
@@ -52,6 +53,39 @@ fn a_destroyed_spe_keeps_its_page_so_the_next_page_does_not_reuse_a_live_one() {
     assert!(spes.spe(boot().id).is_none());
     assert_eq!(spes.destroyed().get(&boot().id), Some(&boot()));
     assert_eq!(spes.spe(second().id), Some(&second()));
+}
+
+/// The shadow page that the boot call's construct gives with the state
+/// `spes`.
+fn constructed_shadow_real(spes: &LogicalSpeState) -> Option<u64> {
+    let HypercallDisposition::Answered(answer) = construct(
+        &request(),
+        Some("4.93"),
+        &memory(Some(5)),
+        after_boot_ports(spes),
+        &HeldRegions::default(),
+    ) else {
+        return None;
+    };
+    answer.changes.iter().find_map(|change| match change {
+        StateChange::Spe(change) => match **change {
+            SpeChange::Constructed(spe) => Some(spe.shadow_real),
+            _ => None,
+        },
+        _ => None,
+    })
+}
+
+#[test]
+fn a_construct_after_a_destroy_gets_the_page_after_the_destroyed_spes_page() {
+    let mut spes = LogicalSpeState::default();
+    spes.construct(spe(100, AREA + 0x20_0000, SHADOW + 0x3000, 0));
+    spes.destruct(100);
+    assert!(spes.spes().is_empty());
+    assert_eq!(
+        constructed_shadow_real(&spes),
+        Some(SHADOW_STORAGE_BASE + (1 << SHADOW_PAGE_SHIFT))
+    );
 }
 
 #[test]

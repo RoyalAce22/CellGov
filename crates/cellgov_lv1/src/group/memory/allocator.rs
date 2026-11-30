@@ -20,6 +20,10 @@
 //!   sizes. So CellGov refuses a counter value whose address field holds
 //!   one of those values.
 //!
+//! No read shows whether lv1's teardown of a logical SPE takes its area
+//! and shadow address out of the set. So CellGov refuses a counter value
+//! whose address is one of them.
+//!
 //! Each call that creates a region draws from one [`CounterDraw`], so
 //! every such call shares the counter and its value at the partition's
 //! start.
@@ -36,30 +40,45 @@ use crate::group::state::GroupStates;
 /// The logical partition addresses of the counter regions that CellGov
 /// holds for the partition.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct HeldRegions(BTreeSet<u64>);
+pub(crate) struct HeldRegions {
+    /// The address of each region that lv1's set holds.
+    held: BTreeSet<u64>,
+    /// The area and shadow address of each destroyed logical SPE. No read
+    /// shows whether lv1's teardown takes them out of the set.
+    destroyed: BTreeSet<u64>,
+}
 
 impl HeldRegions {
-    /// The addresses of each region kind in `groups` that lv1's set holds.
+    /// The addresses of each region kind in `groups` that lv1's set holds,
+    /// and the addresses of the destroyed logical SPEs.
     pub(crate) fn of(groups: &GroupStates) -> Self {
         let memory = groups.memory();
         let allocated = memory.regions().regions().iter().map(|r| r.lpar_address);
         let tables = memory.spaces().spaces().iter().filter_map(|s| s.mapping);
-        let spes = groups
-            .spe()
-            .spes()
-            .spes()
-            .values()
-            .flat_map(|spe| [spe.area, spe.shadow]);
+        let spe = groups.spe().spes();
+        let spes = spe.spes().values().flat_map(|spe| [spe.area, spe.shadow]);
         let mmio = groups.device_bus().mmio_mappings().map(|m| m.lpar_address);
-        Self(allocated.chain(tables).chain(spes).chain(mmio).collect())
+        let destroyed = spe
+            .destroyed()
+            .values()
+            .flat_map(|spe| [spe.area, spe.shadow])
+            .collect();
+        Self {
+            held: allocated.chain(tables).chain(spes).chain(mmio).collect(),
+            destroyed,
+        }
     }
 
     fn holds(&self, address: u64) -> bool {
-        self.0.contains(&address)
+        self.held.contains(&address)
+    }
+
+    fn is_destroyed(&self, address: u64) -> bool {
+        self.destroyed.contains(&address)
     }
 
     fn len(&self) -> u64 {
-        self.0.len() as u64
+        self.held.len() as u64
     }
 }
 
@@ -86,6 +105,9 @@ pub(crate) enum NoPlacement {
     /// Each address of the size is taken. lv1 fails the call, and no
     /// image read gives the status of the hypercall.
     EveryAddressTaken,
+    /// An attempt's address is the area or shadow address of a destroyed
+    /// logical SPE, and no read shows whether lv1's set still holds it.
+    DestroyedSpeRegion,
 }
 
 impl NoPlacement {
@@ -102,6 +124,10 @@ impl NoPlacement {
             Self::EveryAddressTaken => {
                 "a region whose every address the partition's regions hold, for which no read \
                  gives lv1's hypercall status"
+            }
+            Self::DestroyedSpeRegion => {
+                "a region at the address of a destroyed logical SPE's region, which lv1 may still \
+                 hold"
             }
         }
     }
@@ -175,6 +201,9 @@ fn place(size: u64, first: u64, boot: u64, held: &HeldRegions) -> Result<Placeme
         let Some(address) = region_address(size, counter) else {
             return Err(NoPlacement::TooLarge);
         };
+        if held.is_destroyed(address) {
+            return Err(NoPlacement::DestroyedSpeRegion);
+        }
         if !held.holds(address) {
             return Ok(Placement { address, counter });
         }
@@ -185,6 +214,10 @@ fn place(size: u64, first: u64, boot: u64, held: &HeldRegions) -> Result<Placeme
 #[cfg(test)]
 #[path = "tests/allocator_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/allocator_destroyed_tests.rs"]
+mod destroyed_tests;
 
 #[cfg(test)]
 #[path = "tests/allocator_handler_tests.rs"]
