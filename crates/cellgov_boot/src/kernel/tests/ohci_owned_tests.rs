@@ -62,15 +62,26 @@ fn an_hcca_whose_owned_bytes_pass_the_top_of_the_address_space_gives_unnamed_byt
 }
 
 #[test]
+fn owned_bytes_that_end_at_the_top_of_the_address_space_are_named_and_one_more_byte_is_unnamed() {
+    let top = u64::MAX - 0xFC;
+    assert_eq!(owned(&naming(top)), at(top + 0x80));
+    assert_eq!(owned(&naming(top + 1)), OwnedBytes::Unnamed);
+}
+
+#[test]
 fn a_file_of_another_length_gives_unnamed_bytes() {
     let words = naming(HCCA);
     assert_eq!(owned(&words[..WORDS - 1]), OwnedBytes::Unnamed);
+    let mut long = words.to_vec();
+    long.push(RegisterWord::UNKNOWN);
+    assert_eq!(owned(&long), OwnedBytes::Unnamed);
 }
 
 #[test]
 fn recording_a_walk_keeps_the_owned_range_words() {
-    let mut words = naming(HCCA);
+    let hcca = 0x1_0000_0000 | HCCA;
+    let mut words = naming(hcca);
     let read = std::collections::BTreeSet::from([HCCA, HCCA + 0x200]);
     assert!(super::record::record_walk(&mut words, &read));
-    assert_eq!(owned(&words), at(HCCA + 0x80));
+    assert_eq!(owned(&words), at(hcca + 0x80));
 }

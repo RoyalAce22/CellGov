@@ -9,11 +9,6 @@ use super::*;
 
 const UNKNOWN: [RegisterWord; WORDS] = [RegisterWord::UNKNOWN; WORDS];
 
-/// The HCFS value of the USBOPERATIONAL state.
-///
-/// [OHCI p:111 s:7.1.2] HCFS encodes 10b USBOPERATIONAL.
-const USB_OPERATIONAL: u32 = 0x80;
-
 /// The HCFS value of the USBRESUME state.
 ///
 /// [OHCI p:111 s:7.1.2] HCFS encodes 01b USBRESUME.
@@ -55,7 +50,12 @@ fn cleared(mut words: [RegisterWord; WORDS], value: u32) -> RegisterWord {
         value,
         own: u32::MAX,
     };
-    assert!(store_register(&mut words, STATUS, store, mem.dma_view()));
+    assert!(store_register::<0>(
+        &mut words,
+        STATUS,
+        store,
+        mem.dma_view()
+    ));
     words[STATUS]
 }
 
@@ -69,7 +69,7 @@ fn in_usbreset_or_usbsuspend_each_cleared_bit_becomes_a_known_zero() {
 
 #[test]
 fn a_running_controller_with_no_walk_keeps_the_walked_and_frame_bits_unknown() {
-    for state in [USB_OPERATIONAL, USB_RESUME] {
+    for state in [HCFS_USB_OPERATIONAL, USB_RESUME] {
         let status = cleared(in_state(state), u32::MAX);
         assert_eq!(
             status,
@@ -84,7 +84,7 @@ fn a_running_controller_with_no_walk_keeps_the_walked_and_frame_bits_unknown() {
 
 #[test]
 fn a_running_controller_with_a_walk_keeps_only_the_frame_bits_unknown() {
-    let status = cleared(walked(in_state(USB_OPERATIONAL)), u32::MAX);
+    let status = cleared(walked(in_state(HCFS_USB_OPERATIONAL)), u32::MAX);
     assert_eq!(
         status,
         RegisterWord {
@@ -117,7 +117,7 @@ fn an_unknown_functional_state_counts_as_running() {
 #[test]
 fn a_running_controller_still_clears_rd_rhsc_and_oc_to_a_known_zero() {
     let rd_rhsc_oc = 0x4000_0048;
-    let status = cleared(in_state(USB_OPERATIONAL), rd_rhsc_oc);
+    let status = cleared(in_state(HCFS_USB_OPERATIONAL), rd_rhsc_oc);
     assert_eq!(
         status,
         RegisterWord {

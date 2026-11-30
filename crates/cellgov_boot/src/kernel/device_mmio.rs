@@ -65,6 +65,10 @@ mod ohci_enable_rule_tests;
 mod ohci_declare_tests;
 
 #[cfg(test)]
+#[path = "tests/ohci_start_memory_tests.rs"]
+mod ohci_start_memory_tests;
+
+#[cfg(test)]
 #[path = "tests/ohci_pointer_tests.rs"]
 mod ohci_pointer_tests;
 

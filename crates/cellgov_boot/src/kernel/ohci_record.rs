@@ -7,9 +7,11 @@
 
 use std::collections::BTreeSet;
 
-use cellgov_mem::{ByteRange, DmaView, GuestAddr, RegisterChange, RegisterExpiry, RegisterWord};
+use cellgov_mem::{
+    ByteRange, DmaView, GuestAddr, OwnedBytes, RegisterChange, RegisterExpiry, RegisterWord,
+};
 use cellgov_ps3_abi::hw::ohci::{
-    HC_INTERRUPT_SO, HC_INTERRUPT_UE, HC_INTERRUPT_WDH, OHCI_CONTROLLERS,
+    HC_INTERRUPT_MIE, HC_INTERRUPT_SO, HC_INTERRUPT_UE, HC_INTERRUPT_WDH, OHCI_CONTROLLERS,
 };
 
 use super::{ENABLE, OWNED, RECORD, RECORD_SLOTS, SLOT_WORDS, STATUS, WORDS};
@@ -18,14 +20,17 @@ use super::{ENABLE, OWNED, RECORD, RECORD_SLOTS, SLOT_WORDS, STATUS, WORDS};
 #[path = "tests/ohci_record_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "tests/ohci_record_master_enable_tests.rs"]
+mod master_enable_tests;
+
 /// The HcInterruptStatus bits that are known 0 only while the walked
 /// schedule stays idle: SchedulingOverrun, WritebackDoneHead and
 /// UnrecoverableError.
 pub(super) const WALKED_SOURCES: u32 = HC_INTERRUPT_SO | HC_INTERRUPT_WDH | HC_INTERRUPT_UE;
 
 /// The expiry of each controller of [`OHCI_CONTROLLERS`], in the order of
-/// the table. The array has the length of the table, so a new controller
-/// row does not compile without its own expiry.
+/// the table.
 const EXPIRIES: [RegisterExpiry; OHCI_CONTROLLERS.len()] = [expire_walk::<0>, expire_walk::<1>];
 
 /// The expiry of the companion controller of device `device` of bus `bus`
@@ -72,10 +77,6 @@ pub(super) fn clear_record(words: &mut [RegisterWord; WORDS]) {
 ///
 /// Returns `false` and leaves the words unchanged when the record would
 /// then hold more ranges than [`RECORD_SLOTS`].
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the HcControl start rule records its walk")
-)]
 pub(super) fn record_walk(words: &mut [RegisterWord; WORDS], read: &BTreeSet<u64>) -> bool {
     let mut ranges: Vec<(u64, u64)> = recorded(words)
         .map(|r| (r.start().raw(), r.end().raw()))
@@ -136,13 +137,28 @@ pub(super) fn expire_record(words: &mut [RegisterWord; WORDS], dma: DmaView<'_>)
 /// load of HcInterruptStatus never gets a bit that the record no longer
 /// supports. The expiry changes no file of another length.
 ///
-/// The expiry returns `false` when it forgets the walk while
-/// HcInterruptEnable enables, or may enable, a source of
-/// [`WALKED_SOURCES`]. That source can then interrupt with no later load
-/// or store, and the model does not deliver the interrupt. So the memory
-/// refuses the change.
+/// The expiry returns `false` when it forgets the walk while both of these
+/// hold:
+/// - MasterInterruptEnable is not a known 0;
+/// - the enable bit of one source of [`WALKED_SOURCES`] is not a known 0.
+///
+/// That source can then interrupt with no later load or store, and the
+/// model does not deliver the interrupt. So the memory refuses the change.
+/// With MasterInterruptEnable a known 0, a later store that sets it hides
+/// no interrupt: the line of the file ([`super::request`]) reads the
+/// unknown status bits.
+///
+/// The expiry also returns `false`, and changes no word, when the
+/// hypervisor changes the DMA windows of the controller's device while the
+/// owned-range words name an HCCA and the functional state is not a known
+/// USBRESET or USBSUSPEND ([`super::processes_no_list`]). The change can
+/// make HcHCCA map to other memory, which the running controller then
+/// writes each frame. The memory never moves the owned bytes, so the run
+/// cannot follow them.
 ///
 /// [OHCI p:113 s:7.1.4] A set status bit generates an interrupt when its enable bit and MIE are set.
+/// [OHCI p:115 s:7.1.5] MIE is the master enable of the interrupts that the other enable bits select.
+/// [OHCI p:35 s:4.4.2.2] At each frame the controller writes HccaFrameNumber before it reads an ED.
 fn expire_walk<const C: usize>(words: &mut [RegisterWord], change: &RegisterChange<'_>) -> bool {
     let Ok(words) = <&mut [RegisterWord; WORDS]>::try_from(words) else {
         return true;
@@ -151,6 +167,10 @@ fn expire_walk<const C: usize>(words: &mut [RegisterWord], change: &RegisterChan
     let remapped = change
         .remapped
         .contains(&(controller.bus, controller.device));
+    let owns_hcca = super::owned(&words[..]) != OwnedBytes::Nothing;
+    if remapped && owns_hcca && !super::processes_no_list(words) {
+        return false;
+    }
     let rests =
         recorded(words).any(|range| remapped || change.written.iter().any(|w| w.overlaps(range)));
     if !rests {
@@ -158,7 +178,8 @@ fn expire_walk<const C: usize>(words: &mut [RegisterWord], change: &RegisterChan
     }
     forget_walk(words);
     let enables = words[ENABLE];
-    enables.known & WALKED_SOURCES == WALKED_SOURCES && enables.value & WALKED_SOURCES == 0
+    let disabled = |bits: u32| enables.known & !enables.value & bits == bits;
+    disabled(HC_INTERRUPT_MIE) || disabled(WALKED_SOURCES)
 }
 
 /// Makes the bits of [`WALKED_SOURCES`] unknown and empties the walk

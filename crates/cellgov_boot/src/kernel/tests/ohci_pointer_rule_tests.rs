@@ -18,7 +18,7 @@ fn apply(
 ) -> Option<[RegisterWord; WORDS]> {
     let mem = GuestMemory::new(0x1000);
     let mut words = words;
-    store_register(&mut words, index, store, mem.dma_view()).then_some(words)
+    store_register::<0>(&mut words, index, store, mem.dma_view()).then_some(words)
 }
 
 /// The declared words with HcControl set to `control`.
@@ -44,6 +44,14 @@ fn an_hcca_store_reads_its_low_byte_as_zero() {
         known: !0xC001_B000,
     };
     assert_eq!(after[HCCA], expected);
+}
+
+#[test]
+fn an_hcca_store_with_its_low_byte_clear_makes_every_bit_known() {
+    for value in [0xC001_B000, 0xC001_B100, 0xFFFF_FF00, 0x0000_0100] {
+        let after = apply(in_reset(), HCCA, own(value)).unwrap();
+        assert_eq!(after[HCCA], RegisterWord::known(value), "{value:x}");
+    }
 }
 
 #[test]

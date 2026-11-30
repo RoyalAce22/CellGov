@@ -266,6 +266,11 @@ pub const HC_CONTROL_HCFS: u32 = 0xC0;
 /// The HCFS value of the USBRESET state.
 pub const HCFS_USB_RESET: u32 = 0x00;
 
+/// The HCFS value of the USBOPERATIONAL state.
+///
+/// [OHCI p:111 s:7.1.2] HCFS encodes 00b USBRESET, 01b USBRESUME, 10b USBOPERATIONAL, 11b USBSUSPEND.
+pub const HCFS_USB_OPERATIONAL: u32 = 0x80;
+
 /// The HCFS value of the USBSUSPEND state.
 ///
 /// [OHCI p:111 s:7.1.2] HC enters USBSUSPEND after a software reset.
@@ -299,6 +304,18 @@ pub const HC_CONTROL_DEFINED: u32 = 0x7FF;
 ///
 /// [OHCI p:112 s:7.1.3] Bit 0 is HCR. HCD sets it to start a software reset. HC moves to USBSUSPEND in any state and resets most operational registers. HC clears the bit when the reset completes, within 10 us.
 pub const HC_COMMAND_STATUS_HCR: u32 = 1 << 0;
+
+/// The ControlListFilled bit of HcCommandStatus.
+///
+/// [OHCI p:112 s:7.1.3] Figure 7-3 puts CLF in bit 1.
+/// [OHCI p:112 s:7.1.3] As long as ControlListFilled is 0, HC does not start to process the Control list.
+pub const HC_COMMAND_STATUS_CLF: u32 = 1 << 1;
+
+/// The BulkListFilled bit of HcCommandStatus.
+///
+/// [OHCI p:112 s:7.1.3] Figure 7-3 puts BLF in bit 2.
+/// [OHCI p:113 s:7.1.3] As long as BulkListFilled is 0, HC does not start to process the Bulk list.
+pub const HC_COMMAND_STATUS_BLF: u32 = 1 << 2;
 
 /// The bits of HcCommandStatus that the specification defines: HCR, CLF,
 /// BLF and OCR in bits 3 to 0, and SchedulingOverrunCount in bits 17 to
@@ -661,8 +678,7 @@ pub const OHCI_ENABLE_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
 /// The code sets ControlBulkServiceRatio, the four list enables and bit 7
 /// of HostControllerFunctionalState in the loaded word, and stores it back.
 /// It keeps no bit for anything else. The store enters USBOPERATIONAL with
-/// the lists enabled, and the run does not declare it a writer of
-/// HcControl.
+/// the lists enabled ([`OHCI_START_STORES`]).
 pub const OHCI_OPERATIONAL_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {
     firmware: "4.93",
     register: HC_CONTROL,
@@ -674,6 +690,17 @@ pub const OHCI_OPERATIONAL_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {
     passes: !0xBF,
     // [OFW-4.93 lv2_kernel a:0x800000000024ECD4] stw r0,4(r9).
     writer: Some(0x8000_0000_0024_ECD4),
+}];
+
+/// The store of the kernel's controller setup that starts the controller,
+/// at each controller of [`OHCI_CONTROLLERS`]: the store back of the word
+/// that [`OHCI_OPERATIONAL_READERS`] loads. The setup function branches
+/// to its shared exit after it [OFW-4.93 lv2_kernel a:0x800000000024ECD8].
+pub const OHCI_START_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
+    firmware: "4.93",
+    register: HC_CONTROL,
+    // [OFW-4.93 lv2_kernel a:0x800000000024ECD4] stw r0,4(r9).
+    store: 0x8000_0000_0024_ECD4,
 }];
 
 /// The load of HcRhDescriptorA that follows the stores of

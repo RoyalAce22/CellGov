@@ -6,11 +6,12 @@ use std::collections::BTreeSet;
 
 use cellgov_mem::{
     ByteRange, DmaView, DmaWindow, DmaWindowChange, GuestAddr, GuestMemory, MemError, PageSize,
-    Region, RegisterChange, RegisterStore, RegisterWord, StagedWrite, StagingMemory,
+    Region, RegisterChange, RegisterExpiry, RegisterRule, RegisterStore, RegisterWord, StagedWrite,
+    StagingMemory,
 };
 use cellgov_ps3_abi::hw::ohci::{
-    OhciController, HCFS_USB_RESET, HC_CONTROL_HCFS, HC_INTERRUPT_SO, HC_INTERRUPT_UE,
-    HC_INTERRUPT_WDH, OHCI_CONTROLLERS,
+    OhciController, HCFS_USB_OPERATIONAL, HCFS_USB_RESET, HCFS_USB_SUSPEND, HC_CONTROL_HCFS,
+    HC_INTERRUPT_MIE, HC_INTERRUPT_SO, HC_INTERRUPT_UE, HC_INTERRUPT_WDH, OHCI_CONTROLLERS,
 };
 
 use super::super::super::mmio_real::{DeviceMmioError, MmioTables, SHIPPED};
@@ -103,10 +104,25 @@ fn a_write_to_a_recorded_byte_forgets_the_walk_and_keeps_every_other_bit() {
         }
     );
     assert_eq!(recorded(&after).count(), 0);
-    assert_eq!(after[..REGISTER_COUNT].len(), REGISTER_COUNT);
-    for index in (0..REGISTER_COUNT).filter(|&i| i != STATUS) {
+    let kept = |i: &usize| *i != STATUS && !(RECORD..OWNED).contains(i);
+    assert_eq!(
+        (0..WORDS).filter(kept).count(),
+        WORDS - 1 - (OWNED - RECORD)
+    );
+    for index in (0..WORDS).filter(kept) {
         assert_eq!(after[index], before[index], "{index}");
     }
+}
+
+#[test]
+fn a_write_to_a_later_recorded_range_forgets_the_walk() {
+    let mut after = recorded_words(RegisterWord::known(0));
+    let later = TABLE + 0x400;
+    assert!(record_walk(&mut after, &BTreeSet::from([later])));
+    assert_eq!(ranges(&after), [(TABLE, TABLE_BYTES), (later, 4)]);
+    assert!(expire_write(&mut after, range(later, 4)));
+    assert_eq!(after[STATUS].known & WALKED, 0);
+    assert_eq!(recorded(&after).count(), 0);
 }
 
 #[test]
@@ -122,12 +138,12 @@ fn a_write_to_a_recorded_byte_is_refused_while_one_walked_enable_bit_is_not_a_kn
     assert_eq!(cases.len(), 3);
     for bit in cases {
         let unknown = RegisterWord {
-            value: 0,
+            value: HC_INTERRUPT_MIE,
             known: !bit,
         };
         let mut after = recorded_words(unknown);
         assert!(!expire_write(&mut after, range(TABLE + 8, 4)), "{bit:#x}");
-        let set = RegisterWord::known(bit);
+        let set = RegisterWord::known(HC_INTERRUPT_MIE | bit);
         let mut after = recorded_words(set);
         assert!(!expire_write(&mut after, range(TABLE + 8, 4)), "{bit:#x}");
     }
@@ -208,6 +224,41 @@ fn the_expiry_of_the_second_controller_reads_its_own_device() {
             settles,
             "{bus} {device}"
         );
+        assert_eq!(after == before, settles, "{bus} {device}");
+    }
+}
+
+#[test]
+fn a_remap_of_the_device_is_refused_only_for_a_running_controller_that_owns_its_hcca() {
+    let controller = OHCI_CONTROLLERS[0];
+    let device = [(controller.bus, controller.device)];
+    let cases = [
+        (HCFS_USB_OPERATIONAL, true, true, true),
+        (HCFS_USB_OPERATIONAL, true, false, false),
+        (HCFS_USB_SUSPEND, true, true, false),
+        (HCFS_USB_OPERATIONAL, false, true, false),
+    ];
+    assert_eq!(cases.len(), 4);
+    for (hcfs, owns, remap, refused) in cases {
+        let mut before = recorded_words(RegisterWord::known(0));
+        before[CONTROL] = RegisterWord {
+            value: hcfs,
+            known: HC_CONTROL_HCFS,
+        };
+        if owns {
+            before[OWNED] = RegisterWord::known((TABLE >> 32) as u32);
+            before[OWNED + 1] = RegisterWord::known(TABLE as u32);
+        }
+        let remapped: &[(u64, u64)] = if remap { &device } else { &[] };
+        let change = RegisterChange {
+            ended: &[1],
+            written: &[range(TABLE + TABLE_BYTES, 8)],
+            remapped,
+        };
+        let mut after = before;
+        let label = format!("{hcfs:#x} {owns} {remap}");
+        assert_eq!(!expire_walk::<0>(&mut after, &change), refused, "{label}");
+        assert_eq!(after == before, refused || !remap, "{label}");
     }
 }
 
@@ -229,11 +280,22 @@ fn the_expiry_keeps_words_of_another_length() {
 #[test]
 fn each_controller_row_gets_the_expiry_at_its_index_and_another_device_gets_none() {
     assert_eq!(OHCI_CONTROLLERS.len(), EXPIRIES.len());
-    for (c, expiry) in OHCI_CONTROLLERS.iter().zip(EXPIRIES) {
+    let before = recorded_words(RegisterWord::known(KERNEL_ENABLE));
+    for c in OHCI_CONTROLLERS {
         let found = expiry_of(c.firmware, c.bus, c.device).expect("a shipped row");
-        assert!(std::ptr::fn_addr_eq(found, expiry), "{c:?}");
+        for d in OHCI_CONTROLLERS {
+            let mut after = before;
+            let change = RegisterChange {
+                ended: &[1],
+                written: &[],
+                remapped: &[(d.bus, d.device)],
+            };
+            let own = (d.bus, d.device) == (c.bus, c.device);
+            assert_eq!(found(&mut after, &change), !own, "{c:?} {d:?}");
+        }
     }
     assert!(expiry_of("4.93", 1, 3).is_none());
+    assert!(expiry_of("4.93", 2, 1).is_none());
     assert!(expiry_of("another firmware", 1, 1).is_none());
 }
 
@@ -268,6 +330,28 @@ fn the_record_joins_the_words_that_touch_or_overlap() {
     assert_eq!(ranges(&words), [(0x100, 8), (0x10C, 6)]);
     assert!(record_walk(&mut words, &BTreeSet::from([0x108])));
     assert_eq!(ranges(&words), [(0x100, 0x12)]);
+}
+
+#[test]
+fn a_word_inside_a_recorded_range_leaves_the_range_whole() {
+    let mut words = INITIAL;
+    let read = BTreeSet::from([0x100, 0x104, 0x108, 0x10C]);
+    assert!(record_walk(&mut words, &read));
+    assert_eq!(ranges(&words), [(0x100, 0x10)]);
+    assert!(record_walk(&mut words, &BTreeSet::from([0x104])));
+    assert_eq!(ranges(&words), [(0x100, 0x10)]);
+}
+
+#[test]
+fn a_joined_range_of_4_gib_or_more_is_refused_and_keeps_the_record() {
+    let mut words = INITIAL;
+    words[RECORD] = RegisterWord::known(0);
+    words[RECORD + 1] = RegisterWord::known(0x100);
+    words[RECORD + 2] = RegisterWord::known(u32::MAX - 3);
+    assert_eq!(ranges(&words), [(0x100, 0xFFFF_FFFC)]);
+    let before = words;
+    assert!(!record_walk(&mut words, &BTreeSet::from([0x1_0000_00FC])));
+    assert_eq!(words, before);
 }
 
 #[test]
@@ -306,6 +390,29 @@ fn walk_on_store(
         return false;
     };
     expire_record(words, dma);
+    walk_after_expiry(words, index, store, dma)
+}
+
+/// A test rule as [`walk_on_store`], without the expiry of the record before
+/// the store.
+fn walk_on_store_unexpired(
+    words: &mut [RegisterWord],
+    index: usize,
+    store: RegisterStore,
+    dma: DmaView<'_>,
+) -> bool {
+    let Ok(words) = <&mut [RegisterWord; WORDS]>::try_from(words) else {
+        return false;
+    };
+    walk_after_expiry(words, index, store, dma)
+}
+
+fn walk_after_expiry(
+    words: &mut [RegisterWord; WORDS],
+    index: usize,
+    store: RegisterStore,
+    dma: DmaView<'_>,
+) -> bool {
     if index != HCCA {
         return false;
     }
@@ -322,6 +429,11 @@ fn walk_on_store(
 /// file with the test rule whose HcInterruptEnable holds `enable`, after a
 /// store to HcHCCA that recorded the table.
 fn walked(enable: u32) -> GuestMemory {
+    walked_with(enable, walk_on_store, Some(expire_walk::<0>))
+}
+
+/// As [`walked`], with the given rule and expiry of the file.
+fn walked_with(enable: u32, rule: RegisterRule, expiry: Option<RegisterExpiry>) -> GuestMemory {
     let mut mem =
         GuestMemory::from_regions(vec![Region::new(0, 0x4000, "main", PageSize::Page4K)]).unwrap();
     mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
@@ -332,14 +444,8 @@ fn walked(enable: u32) -> GuestMemory {
     declared[STATUS] = RegisterWord::known(0);
     let words: [(u64, RegisterWord); REGISTER_COUNT] =
         std::array::from_fn(|i| (BASE + REGISTERS[i], declared[i]));
-    mem.declare_registers_with_line(
-        &words,
-        WORDS - REGISTER_COUNT,
-        walk_on_store,
-        Some(expire_walk::<0>),
-        request,
-    )
-    .unwrap();
+    mem.declare_registers_with_line(&words, WORDS - REGISTER_COUNT, rule, expiry, request)
+        .unwrap();
     let mut staging = StagingMemory::new();
     let hcca = WINDOW.bus_address as u32;
     staging.stage(StagedWrite::new(
@@ -359,7 +465,7 @@ fn status(mem: &GuestMemory) -> RegisterWord {
 }
 
 /// A guest write of 4 bytes of `value` at `real`, as the commit of a store.
-/// A refused batch is discarded.
+/// The staging clears even when the drain refuses.
 fn guest_write(mem: &mut GuestMemory, real: u64, value: u32) -> Result<usize, MemError> {
     let mut staging = StagingMemory::new();
     staging.stage(StagedWrite::new(range(real, 4), &value.to_be_bytes()));
@@ -441,8 +547,17 @@ fn a_remap_of_the_controllers_window_is_refused_while_the_kernel_enables_the_wal
 }
 
 #[test]
-fn a_store_after_an_earlier_write_of_its_batch_to_a_recorded_byte_forgets_the_walk_first() {
+fn a_remap_of_the_controllers_window_forgets_the_walk_while_the_walked_sources_are_disabled() {
     let mut mem = walked(0);
+    mem.apply_dma_window_change(DmaWindowChange::Map(WINDOW))
+        .unwrap();
+    assert_eq!(status(&mem).known & WALKED, 0);
+    assert_eq!(status(&mem).known | WALKED, u32::MAX);
+}
+
+/// A batch that writes the first word of the recorded table, then stores
+/// HcHCCA over a walk of other memory.
+fn write_then_move_hcca(mem: &mut GuestMemory) -> Result<usize, MemError> {
     let mut staging = StagingMemory::new();
     staging.stage(StagedWrite::new(range(TABLE, 4), &1u32.to_be_bytes()));
     let elsewhere = WINDOW.bus_address as u32 + 0x100;
@@ -450,6 +565,19 @@ fn a_store_after_an_earlier_write_of_its_batch_to_a_recorded_byte_forgets_the_wa
         range(BASE + REGISTERS[HCCA], 4),
         &elsewhere.to_be_bytes(),
     ));
-    assert_eq!(staging.drain_into(&mut mem), Ok(2));
+    staging.drain_into(mem)
+}
+
+#[test]
+fn the_expiry_forgets_the_walk_before_the_store_of_a_batch_that_wrote_a_recorded_byte() {
+    let mut mem = walked_with(0, walk_on_store_unexpired, Some(expire_walk::<0>));
+    assert_eq!(write_then_move_hcca(&mut mem), Ok(2));
+    assert_eq!(status(&mem).known & WALKED, 0);
+}
+
+#[test]
+fn the_rule_forgets_the_walk_for_an_earlier_write_of_its_batch_that_no_expiry_ran_for() {
+    let mut mem = walked_with(0, walk_on_store, None);
+    assert_eq!(write_then_move_hcca(&mut mem), Ok(2));
     assert_eq!(status(&mem).known & WALKED, 0);
 }

@@ -1,10 +1,11 @@
 //! The kernel's store to HcInterruptEnable on a companion controller, and
 //! the line that the enables give after it.
 
-use cellgov_mem::{Line, RegisterWord};
+use cellgov_mem::{DmaWindow, DmaWindowChange, Line, RegisterWord};
 use cellgov_ps3_abi::hw::ohci::{
-    HC_COMMAND_STATUS, HC_COMMAND_STATUS_HCR, HC_CONTROL, HC_CONTROL_HCFS, HC_INTERRUPT_DISABLE,
-    HC_INTERRUPT_ENABLE, HC_INTERRUPT_MIE, HC_INTERRUPT_SOURCES, OHCI_ENABLE_STORES,
+    HCFS_USB_OPERATIONAL, HC_COMMAND_STATUS, HC_COMMAND_STATUS_HCR, HC_CONTROL, HC_CONTROL_HCFS,
+    HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_MIE, HC_INTERRUPT_SOURCES,
+    OHCI_ENABLE_STORES,
 };
 
 use super::ohci_declare_tests::{bases, declared, step, RESET_STORE, STATE_STORE};
@@ -137,11 +138,21 @@ fn an_hccontrol_store_is_refused_once_the_enable_store_has_set_its_bits() {
 /// The load at [OFW-4.93 lv2_kernel a:0x800000000024ECCC] keeps no bit,
 /// and its store back enters USBOPERATIONAL with the lists enabled
 /// [OFW-4.93 lv2_kernel a:0x800000000024ECD0-0x800000000024ECD4]. The run
-/// takes the load and refuses the store.
+/// takes the load. No HcHCCA store names a schedule to walk, so the run
+/// refuses the store.
 #[test]
-fn the_operational_load_is_taken_and_its_store_is_refused() {
+fn the_operational_load_is_taken_and_its_store_is_refused_with_no_hcca() {
     let base = bases()[0];
     let mut mem = declared();
+    let window = DmaWindow {
+        bus: 1,
+        device: 1,
+        bus_address: 0xC000_0000,
+        real: 0,
+        length: 0x1000,
+    };
+    mem.apply_dma_window_change(DmaWindowChange::Map(window))
+        .unwrap();
     let reset = HC_COMMAND_STATUS_HCR;
     assert!(step(&mut mem, base + HC_COMMAND_STATUS, reset, RESET_STORE));
     let control = base + HC_CONTROL;
@@ -154,7 +165,6 @@ fn the_operational_load_is_taken_and_its_store_is_refused() {
     );
     let word = mem.register_word(control).unwrap();
     let operational = word.value | 0xBF;
-    // [OHCI p:111 s:7.1.2] HCFS 10b is USBOPERATIONAL.
-    assert_eq!(operational & HC_CONTROL_HCFS, 0x80);
+    assert_eq!(operational & HC_CONTROL_HCFS, HCFS_USB_OPERATIONAL);
     assert!(!mem.register_store_accepted(control, operational, OPERATIONAL_STORE));
 }

@@ -33,7 +33,12 @@ fn apply(
     store: RegisterStore,
 ) -> [RegisterWord; WORDS] {
     let mem = GuestMemory::new(0x1000);
-    assert!(store_register(&mut words, index, store, mem.dma_view()));
+    assert!(store_register::<0>(
+        &mut words,
+        index,
+        store,
+        mem.dma_view()
+    ));
     words
 }
 

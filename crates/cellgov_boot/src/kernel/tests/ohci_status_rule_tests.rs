@@ -28,7 +28,7 @@ fn apply(
 ) -> Option<[RegisterWord; WORDS]> {
     let mem = GuestMemory::new(0x1000);
     let mut words = words;
-    store_register(&mut words, index, store, mem.dma_view()).then_some(words)
+    store_register::<0>(&mut words, index, store, mem.dma_view()).then_some(words)
 }
 
 /// `words` with HcInterruptStatus and HcInterruptEnable set.
@@ -82,6 +82,7 @@ fn a_status_store_clears_each_defined_bit_it_writes_as_one_and_keeps_the_rest() 
     assert_eq!(after[STATUS], RegisterWord::known(0x4000_003F));
 }
 
+/// [OHCI p:89 s:6.2.2] In USBRESET, HC processes no list and sends no SOF.
 #[test]
 fn a_status_store_makes_no_reserved_bit_known() {
     let mut words = UNKNOWN;
@@ -131,6 +132,7 @@ fn each_source_with_a_known_zero_status_or_enable_requests_nothing() {
     assert_eq!(request(&with(status, enable)), Line::Low);
 }
 
+/// [OHCI p:111 s:7.1.2] IR clear routes interrupts to the host bus interrupt, and IR set routes them to the System Management Interrupt.
 #[test]
 fn a_set_status_bit_with_its_enable_and_the_master_enable_requests_an_interrupt() {
     for bit in [HC_INTERRUPT_SO, HC_INTERRUPT_RHSC] {
@@ -151,6 +153,7 @@ fn a_set_status_bit_with_its_enable_and_the_master_enable_requests_an_interrupt(
     }
 }
 
+/// [OHCI p:111 s:7.1.2] IR clear routes interrupts to the host bus interrupt, and IR set routes them to the System Management Interrupt.
 #[test]
 fn an_unknown_master_enable_over_a_pending_source_is_unknown() {
     let status = RegisterWord::known(HC_INTERRUPT_WDH);
@@ -166,6 +169,7 @@ fn an_unknown_master_enable_over_a_pending_source_is_unknown() {
     assert_eq!(request(&words), Line::Unknown);
 }
 
+/// [OHCI p:111 s:7.1.2] IR clear routes interrupts to the host bus interrupt, and IR set routes them to the System Management Interrupt.
 #[test]
 fn an_enabled_source_with_an_unknown_status_bit_is_unknown() {
     let status = RegisterWord {
@@ -173,7 +177,12 @@ fn an_enabled_source_with_an_unknown_status_bit_is_unknown() {
         known: 0x4000_007F & !HC_INTERRUPT_RHSC,
     };
     let enable = RegisterWord::known(SETUP_ENABLE);
-    assert_eq!(request(&with(status, enable)), Line::Unknown);
+    let mut words = with(status, enable);
+    words[CONTROL] = RegisterWord {
+        value: 0,
+        known: HC_CONTROL_IR,
+    };
+    assert_eq!(request(&words), Line::Unknown);
 }
 
 #[test]

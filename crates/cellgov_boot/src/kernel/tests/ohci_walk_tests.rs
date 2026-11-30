@@ -265,6 +265,13 @@ fn a_schedule_of_more_than_the_limit_of_eds_is_refused() {
 }
 
 #[test]
+fn a_chain_of_twice_the_eds_of_the_kernel_tree_is_walked() {
+    let mem = chain(2 * TREE_EDS);
+    let read = walk_periodic(KNOWN_HCCA, memory_of(&mem)).unwrap();
+    assert_eq!(read.len(), 32 + 4 * 2 * TREE_EDS as usize);
+}
+
+#[test]
 fn a_chain_of_the_limit_of_eds_that_every_entry_reaches_counts_each_ed_once() {
     let mut mem = chain(ED_WALK_LIMIT as u32);
     for entry in 1..32 {
@@ -317,7 +324,7 @@ fn an_aligned_hcca_store_gives_a_walkable_word_and_a_store_with_a_low_bit_does_n
         value: HCFS_USB_RESET,
         known: HC_CONTROL_HCFS,
     };
-    assert!(store_register(
+    assert!(store_register::<0>(
         &mut words,
         HCCA,
         own(HCCA_BUS),
@@ -328,7 +335,7 @@ fn an_aligned_hcca_store_gives_a_walkable_word_and_a_store_with_a_low_bit_does_n
         walk_periodic(words[HCCA], memory_of(&mem)),
         Ok(tree_words())
     );
-    assert!(store_register(
+    assert!(store_register::<0>(
         &mut words,
         HCCA,
         own(HCCA_BUS | 0x80),

@@ -22,7 +22,7 @@ fn apply(
 ) -> Option<[RegisterWord; WORDS]> {
     let mem = GuestMemory::new(0x1000);
     let mut words = words;
-    store_register(&mut words, index, store, mem.dma_view()).then_some(words)
+    store_register::<0>(&mut words, index, store, mem.dma_view()).then_some(words)
 }
 
 /// The words after the kernel's interrupt disable store.
@@ -147,11 +147,10 @@ fn the_usbreset_store_after_the_reset_keeps_routing_and_wakeup_connected_unknown
 }
 
 #[test]
-fn a_control_store_that_starts_or_enables_anything_is_refused() {
+fn a_control_store_that_resumes_suspends_or_sets_any_other_bit_is_refused() {
     let reset = apply(disabled(), COMMAND, own(HC_COMMAND_STATUS_HCR)).unwrap();
     // (stored word, why the rule refuses it)
     let cases: &[(u32, &str)] = &[
-        (0x80, "USBOPERATIONAL"),
         (0x40, "USBRESUME"),
         (0xC0, "USBSUSPEND"),
         (0x04, "PeriodicListEnable"),
@@ -160,11 +159,31 @@ fn a_control_store_that_starts_or_enables_anything_is_refused() {
         (0x400, "RemoteWakeupEnable"),
         (0x800, "a reserved bit"),
     ];
-    assert_eq!(cases.len(), 8);
+    assert_eq!(cases.len(), 7);
     for &(value, why) in cases {
         assert_eq!(apply(reset, CONTROL, own(value)), None, "{why}");
     }
     assert!(apply(reset, CONTROL, own(0)).is_some());
+}
+
+#[test]
+fn a_control_store_that_passes_back_part_of_the_functional_state_is_refused() {
+    let reset = apply(disabled(), COMMAND, own(HC_COMMAND_STATUS_HCR)).unwrap();
+    // The bit of the functional state that the store passes back.
+    let passed: &[u32] = &[0x40, 0x80];
+    assert_eq!(passed.len(), 2);
+    for &bit in passed {
+        let store = RegisterStore {
+            value: 0,
+            own: !bit,
+        };
+        assert_eq!(apply(reset, CONTROL, store), None, "{bit:x}");
+    }
+    let both = RegisterStore {
+        value: 0,
+        own: !HC_CONTROL_HCFS,
+    };
+    assert!(apply(reset, CONTROL, both).is_some());
 }
 
 #[test]
@@ -257,9 +276,9 @@ fn a_second_root_hub_store_keeps_the_fields_that_the_first_made_known() {
 fn a_store_to_a_file_of_another_length_is_refused() {
     let mem = GuestMemory::new(0x1000);
     let mut short = [RegisterWord::UNKNOWN; WORDS - 1];
-    let accepted = store_register(&mut short, DISABLE, own(u32::MAX), mem.dma_view());
+    let accepted = store_register::<0>(&mut short, DISABLE, own(u32::MAX), mem.dma_view());
     assert!(!accepted);
     let mut long = [RegisterWord::UNKNOWN; WORDS + 1];
-    let accepted = store_register(&mut long, DISABLE, own(u32::MAX), mem.dma_view());
+    let accepted = store_register::<0>(&mut long, DISABLE, own(u32::MAX), mem.dma_view());
     assert!(!accepted);
 }
