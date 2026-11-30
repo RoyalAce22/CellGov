@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use super::entry::run_inner;
 use super::error::FuzzCliError;
-use super::ppu_reference::render_ppu_reference;
+use super::ppu_reference::{campaign_exit_code, render_ppu_reference};
 
 use crate::cli::exit::CommandExitCode;
 use crate::cli::exit_codes;
@@ -33,12 +33,9 @@ fn parse(dir: &Path) -> FuzzArgs {
 #[test]
 fn the_committed_directory_replays_clean() {
     let dir = fixtures();
-    assert_eq!(
-        run_inner(&parse(&dir)).expect("runs"),
-        CommandExitCode::SUCCESS
-    );
     let campaign =
         cellgov_fuzz::ppu_reference::run_reference_directory(&dir).expect("the directory reads");
+    assert_eq!(campaign_exit_code(&campaign), CommandExitCode::SUCCESS);
     let text = render_ppu_reference(&campaign);
     assert!(
         text.contains(
@@ -70,25 +67,25 @@ fn a_differing_file_or_a_gap_fails_and_is_named() {
     assert!(text.contains("fuzz ppu-reference: missing facility:time_base\n"));
 }
 
-/// Copies the committed reference files and the pending list into `dir`.
-fn copy_committed(dir: &Path) {
-    for entry in std::fs::read_dir(fixtures()).expect("the fixtures list") {
-        let path = entry.expect("an entry").path();
-        let name = path.file_name().expect("a name").to_owned();
-        let is_json = path.extension().is_some_and(|ext| ext == "json");
-        let is_pending = name == cellgov_fuzz::ppu_reference::PPU_REFERENCE_PENDING_FILE;
-        if is_json || is_pending {
-            std::fs::copy(&path, dir.join(&name)).expect("copies");
-        }
-    }
+/// Writes `addi.json` into `dir` and a pending list that holds every
+/// other unit except the `uncovered` ones, so a replay reads one file.
+fn addi_with_the_rest_pending(dir: &Path, uncovered: &[&str]) {
+    use cellgov_fuzz::ppu_reference::{all_units, unit_key, PPU_REFERENCE_PENDING_FILE};
+    std::fs::copy(fixtures().join("addi.json"), dir.join("addi.json")).expect("copies");
+    let pending: String = all_units()
+        .iter()
+        .map(unit_key)
+        .filter(|key| key != "instruction:addi" && !uncovered.contains(&key.as_str()))
+        .map(|key| key + "\n")
+        .collect();
+    std::fs::write(dir.join(PPU_REFERENCE_PENDING_FILE), pending).expect("writes");
 }
 
 #[test]
 fn every_vector_matching_still_fails_when_a_unit_has_no_file_or_pending_entry() {
     let scratch = cellgov_testkit::scratch::scratch_labeled("cli_ppu_reference_gap");
     let dir: &Path = &scratch;
-    copy_committed(dir);
-    std::fs::remove_file(dir.join("vrefp.json")).expect("removes");
+    addi_with_the_rest_pending(dir, &["instruction:vrefp"]);
     assert_eq!(
         run_inner(&parse(dir)).expect("runs"),
         CommandExitCode::new(exit_codes::FAILED)
@@ -108,7 +105,7 @@ fn every_vector_matching_still_fails_when_a_unit_has_no_file_or_pending_entry() 
 fn a_refused_file_fails_counts_as_failing_and_is_unowned() {
     let scratch = cellgov_testkit::scratch::scratch_labeled("cli_ppu_reference_refused");
     let dir: &Path = &scratch;
-    copy_committed(dir);
+    addi_with_the_rest_pending(dir, &[]);
     std::fs::write(dir.join("broken.json"), "{").expect("writes");
     assert_eq!(
         run_inner(&parse(dir)).expect("runs"),

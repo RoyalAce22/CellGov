@@ -21,11 +21,16 @@ pub(super) fn run_ppu_reference(
 ) -> Result<CommandExitCode, FuzzCliError> {
     let campaign = run_reference_directory(&args.dir)?;
     write_stdout(&render_ppu_reference(&campaign))?;
-    Ok(if campaign.is_clean() {
+    Ok(campaign_exit_code(&campaign))
+}
+
+/// Success for a clean campaign; failure for any mismatch or gap.
+pub(super) fn campaign_exit_code(campaign: &PpuReferenceCampaign) -> CommandExitCode {
+    if campaign.is_clean() {
         CommandExitCode::SUCCESS
     } else {
         CommandExitCode::new(exit_codes::FAILED)
-    })
+    }
 }
 
 /// The campaign's lines: one per vector or refused file, one summary,
