@@ -1,10 +1,10 @@
 //! The firmware of a setup register bit set: `insnreg02` takes the set
 //! of bit 0x800 only at the firmware of its row.
 
-use cellgov_mem::{RegisterStore, RegisterWord};
+use cellgov_mem::{GuestMemory, RegisterStore, RegisterWord};
 use cellgov_ps3_abi::hw::ehci::EHCI_SETUP_BIT_SETS;
 
-use super::{apply_store, INSN02, WORDS};
+use super::{apply_store, test_memory, INSN02, WORDS};
 
 /// [OFW-4.93 lv2_kernel a:0x8000000000245F18] ori r0,r0,0x800: the bit that the kernel sets.
 const BIT: u32 = 0x800;
@@ -24,6 +24,7 @@ fn takes(firmware: &str) -> bool {
         &mut words,
         INSN02,
         store,
+        test_memory(&GuestMemory::new(0)),
     )
 }
 
@@ -43,7 +44,16 @@ fn store_to_known_word(value: u32) -> (bool, RegisterWord) {
         value,
         own: u32::MAX,
     };
-    let taken = apply_store("4.93", &[], EHCI_SETUP_BIT_SETS, &mut words, INSN02, store);
+    let mem = GuestMemory::new(0);
+    let taken = apply_store(
+        "4.93",
+        &[],
+        EHCI_SETUP_BIT_SETS,
+        &mut words,
+        INSN02,
+        store,
+        test_memory(&mem),
+    );
     (taken, words[INSN02])
 }
 
@@ -63,7 +73,16 @@ fn a_store_that_sets_an_unknown_bit_of_its_own_is_refused() {
         value: BIT,
         own: u32::MAX,
     };
-    let taken = apply_store("4.93", &[], EHCI_SETUP_BIT_SETS, &mut words, INSN02, store);
+    let mem = GuestMemory::new(0);
+    let taken = apply_store(
+        "4.93",
+        &[],
+        EHCI_SETUP_BIT_SETS,
+        &mut words,
+        INSN02,
+        store,
+        test_memory(&mem),
+    );
     assert!(!taken);
     assert_eq!(words[INSN02], RegisterWord::UNKNOWN);
 }

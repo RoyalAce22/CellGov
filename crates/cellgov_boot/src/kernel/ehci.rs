@@ -13,6 +13,10 @@
 //! - a store of 0 to USBINTR, which disables every interrupt;
 //! - a store to USBCMD that clears Run/Stop: the controller halts at the
 //!   store, so USBSTS gets HCHalted = 1;
+//! - a store to USBCMD that sets Run/Stop while the controller is halted,
+//!   when the schedule that it enables holds no active descriptor. The
+//!   rule reads the schedule in guest memory through the controller's
+//!   DMA windows;
 //! - a store to USBCMD that sets HCRESET while HCHalted is 1: the reset
 //!   ends at the store. It sets USBCMD, USBSTS and USBINTR to their
 //!   initial values. It sets PERIODICLISTBASE, ASYNCLISTADDR and the
@@ -41,9 +45,12 @@ use cellgov_mem::{
 use cellgov_ps3_abi::hw::ehci::{
     EhciSetupBitSet, EhciSetupStore, ASYNCLISTADDR, ASYNCLISTADDR_ZERO_BITS, EHCI_ADDRESS_STORES,
     EHCI_CONTROLLERS, EHCI_RESET_READERS, EHCI_SETUP_BIT_SETS, EHCI_SETUP_STORES, INSNREG01,
-    INSNREG02, INSNREG03, PERIODICLISTBASE, PERIODICLISTBASE_RESERVED_BITS, USBCMD, USBCMD_ASE,
-    USBCMD_HCRESET, USBCMD_PARK_BITS, USBCMD_PSE, USBCMD_RESET_VALUE, USBCMD_RS, USBINTR,
-    USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS, USBSTS_HCHALTED, USBSTS_PSS, USBSTS_RESET_VALUE,
+    INSNREG02, INSNREG03, LINK_ADDRESS_BITS, LINK_TYPE_BITS, LINK_TYPE_QH, PERIODICLISTBASE,
+    PERIODICLISTBASE_RESERVED_BITS, QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN, TOKEN_ACTIVE,
+    TOKEN_HALTED, USBCMD, USBCMD_ASE, USBCMD_FLS_BITS, USBCMD_HCRESET, USBCMD_ITC_BITS,
+    USBCMD_ITC_VALUES, USBCMD_PARK_BITS, USBCMD_PARK_COUNT_BITS, USBCMD_PARK_ENABLE, USBCMD_PSE,
+    USBCMD_RESET_VALUE, USBCMD_RS, USBINTR, USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS,
+    USBSTS_HCHALTED, USBSTS_INTERRUPT_BITS, USBSTS_PSS, USBSTS_RECLAMATION, USBSTS_RESET_VALUE,
 };
 
 use super::mmio_real::{DeviceMmioError, MmioTables};
@@ -63,6 +70,20 @@ mod async_list_rule_tests;
 #[cfg(test)]
 #[path = "tests/ehci_periodic_list_rule_tests.rs"]
 mod periodic_list_rule_tests;
+
+#[cfg(test)]
+#[path = "tests/ehci_start_rule_tests.rs"]
+mod start_rule_tests;
+
+/// The memory of the controller of bus 1 device 1, as `mem` holds it.
+#[cfg(test)]
+fn test_memory(mem: &GuestMemory) -> ControllerMemory<'_> {
+    ControllerMemory {
+        dma: mem.dma_view(),
+        bus: 1,
+        device: 1,
+    }
+}
 
 /// The index of each register in a controller's register file.
 const CMD: usize = 0;
@@ -213,24 +234,53 @@ fn store_operational<const C: usize>(
     words: &mut [RegisterWord],
     index: usize,
     store: RegisterStore,
-    _dma: DmaView<'_>,
+    dma: DmaView<'_>,
 ) -> bool {
-    let firmware = const { EHCI_CONTROLLERS[C].firmware };
+    let controller = const { EHCI_CONTROLLERS[C] };
+    let memory = ControllerMemory {
+        dma,
+        bus: controller.bus,
+        device: controller.device,
+    };
     apply_store(
-        firmware,
+        controller.firmware,
         EHCI_SETUP_STORES,
         EHCI_SETUP_BIT_SETS,
         words,
         index,
         store,
+        memory,
     )
+}
+
+/// The guest memory that a controller reads by DMA: the view of the
+/// memory and the controller's bus id and device id.
+#[derive(Clone, Copy)]
+struct ControllerMemory<'a> {
+    dma: DmaView<'a>,
+    bus: u64,
+    device: u64,
+}
+
+impl ControllerMemory<'_> {
+    /// The big-endian word at `bus_address`, or `None` when no DMA window
+    /// of the controller holds it.
+    ///
+    /// The kernel writes each word of its schedule with a big-endian
+    /// `stw` [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8].
+    /// So the rule assumes that the controller reads its descriptors
+    /// big-endian.
+    fn word(&self, bus_address: u64) -> Option<u32> {
+        self.dma.read_be_u32(self.bus, self.device, bus_address)
+    }
 }
 
 /// Applies `store` to the word at `index` of a controller at `firmware`.
 /// Its setup registers take only the stores of the `setup` and
 /// `bit_sets` rows at `firmware`. The file holds the words of
 /// [`REGISTERS`]; the rule refuses every store to a file of another
-/// length.
+/// length. A store that starts the controller reads the schedule
+/// through `memory`.
 fn apply_store(
     firmware: &str,
     setup: &[EhciSetupStore],
@@ -238,12 +288,13 @@ fn apply_store(
     words: &mut [RegisterWord],
     index: usize,
     store: RegisterStore,
+    memory: ControllerMemory<'_>,
 ) -> bool {
     let Ok(words) = <&mut [RegisterWord; WORDS]>::try_from(words) else {
         return false;
     };
     match index {
-        CMD => store_usbcmd(words, store),
+        CMD => store_usbcmd(words, store, memory),
         INTR => store_usbintr(words, store),
         INSN01 | INSN03 => store_setup(firmware, setup, words, index, store),
         INSN02 => store_setup_bits(firmware, bit_sets, words, index, store),
@@ -393,27 +444,33 @@ fn store_usbintr(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 /// A store may also hold bits that the code stores back unchanged. Those
 /// bits keep their state. Only the store that a reader names as the store
 /// of its loaded word passes a bit back; each 0 of any other store is the
-/// code's own. The rule refuses a store when one of its own bits outside
-/// Run/Stop and HCRESET is one of these in USBCMD:
+/// code's own. A store whose own Run/Stop bit is 1 starts the controller
+/// ([`store_start`]). The rule refuses any other store when one of its
+/// own bits outside Run/Stop and HCRESET is one of these in USBCMD:
 /// - unknown;
 /// - of another value.
 ///
 /// [EHCI p:20 s:2.3.1] The controller halts within 16 micro-frames after Run/Stop clears.
-/// The model has no schedule, so no transaction is in flight, and it
-/// halts at once. The specification gives the reset no minimum time, so
+/// The model starts the controller only with a schedule that holds no
+/// active descriptor, so no transaction is in flight, and it halts at
+/// once. The specification gives the reset no minimum time, so
 /// HCRESET reads 0 at the first load after the store.
 /// [EHCI p:20 s:2.3.1] Software should not set HCRESET while HCHalted is 0, as the result is undefined, and a write of 0 to HCRESET does not end a reset early.
-fn store_usbcmd(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
+fn store_usbcmd(
+    words: &mut [RegisterWord; WORDS],
+    store: RegisterStore,
+    memory: ControllerMemory<'_>,
+) -> bool {
     let cmd = words[CMD];
+    if store.own & store.value & USBCMD_RS != 0 {
+        return store_start(words, store, memory);
+    }
     let unmodelled = store.own & !(USBCMD_RS | USBCMD_HCRESET);
     if unmodelled & !cmd.known != 0 || (store.value ^ cmd.value) & unmodelled != 0 {
         return false;
     }
     let own = |bit: u32| store.own & bit != 0;
     let set = |bit: u32| store.value & bit != 0;
-    if own(USBCMD_RS) && set(USBCMD_RS) {
-        return false;
-    }
     if own(USBCMD_HCRESET) && set(USBCMD_HCRESET) {
         let status = words[STS];
         if status.known & status.value & USBSTS_HCHALTED == 0 {
@@ -449,4 +506,150 @@ fn store_usbcmd(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool
         };
     }
     true
+}
+
+/// The bits of USBCMD that a store that starts the controller may change.
+const START_BITS: u32 = USBCMD_RS
+    | USBCMD_ASE
+    | USBCMD_PSE
+    | USBCMD_FLS_BITS
+    | USBCMD_PARK_ENABLE
+    | USBCMD_PARK_COUNT_BITS
+    | USBCMD_ITC_BITS;
+
+/// The bits of USBCMD that are unknown after a start. Each of them is R/W
+/// only when a capability bit of HCCPARAMS is 1, and no source gives
+/// HCCPARAMS.
+const START_UNKNOWN: u32 = USBCMD_FLS_BITS | USBCMD_PARK_ENABLE | USBCMD_PARK_COUNT_BITS;
+
+/// The most queue heads that the walk of the asynchronous schedule reads.
+/// The kernel's list holds 4
+/// [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8].
+const WALK_LIMIT: usize = 64;
+
+/// A store to USBCMD that sets Run/Stop, which starts the controller.
+///
+/// The rule accepts the store only when all of these hold:
+/// - each bit of the store is the code's own;
+/// - USBCMD holds a known 0 Run/Stop bit, and USBSTS a known 1 HCHalted
+///   bit;
+/// - each bit outside [`START_BITS`] is known and keeps its value;
+/// - the Interrupt Threshold Control field holds a valid value;
+/// - the Frame List Size field does not hold the reserved value 11b;
+/// - the Park Mode Count is not 0 while the store sets Park Mode Enable;
+/// - the store leaves Periodic Schedule Enable at 0;
+/// - when the store sets Asynchronous Schedule Enable, each queue head of
+///   the schedule is idle ([`async_schedule_idle`]).
+///
+/// USBCMD then holds the stored word, with the bits of [`START_UNKNOWN`]
+/// unknown. USBSTS gets HCHalted = 0. Its interrupt status bits become
+/// unknown, because the running controller sets them. With the
+/// asynchronous schedule enabled, Asynchronous Schedule Status and
+/// Reclamation become unknown too, and ASYNCLISTADDR keeps only its bits
+/// 4:0 known, because the running controller moves it along the list. The
+/// rule refuses a store that enables the periodic schedule, because the
+/// frame list size is unknown.
+///
+/// [EHCI p:21 s:2.3.2] HCHalted is 0 whenever Run/Stop is 1.
+/// [EHCI p:19 s:2.3.1] Frame List Size 11b is reserved.
+/// [EHCI p:71 s:4.8] When the controller completes the asynchronous schedule, ASYNCLISTADDR keeps the horizontal pointer of the last queue head that it read.
+/// [EHCI p:21 s:2.3.2] Asynchronous Schedule Status reports the real status of the schedule, which can lag the enable bit.
+/// [EHCI p:18 s:2.3.1] Software must not change the Interrupt Threshold Control while HCHalted is 0, and only its valid values have defined results.
+fn store_start(
+    words: &mut [RegisterWord; WORDS],
+    store: RegisterStore,
+    memory: ControllerMemory<'_>,
+) -> bool {
+    let (cmd, status) = (words[CMD], words[STS]);
+    let others = !START_BITS;
+    let itc = (store.value & USBCMD_ITC_BITS) >> USBCMD_ITC_BITS.trailing_zeros();
+    let parks = store.value & USBCMD_PARK_ENABLE != 0;
+    let park_count = store.value & USBCMD_PARK_COUNT_BITS;
+    let enables_async = store.value & USBCMD_ASE != 0;
+    let accepted = store.own == u32::MAX
+        && known_clear(cmd, USBCMD_RS)
+        && status.known & status.value & USBSTS_HCHALTED != 0
+        && others & !cmd.known == 0
+        && (store.value ^ cmd.value) & others == 0
+        && USBCMD_ITC_VALUES.contains(&itc)
+        && store.value & USBCMD_FLS_BITS != USBCMD_FLS_BITS
+        && !(parks && park_count == 0)
+        && store.value & USBCMD_PSE == 0
+        && (!enables_async || async_schedule_idle(words[ASYNC], memory));
+    if !accepted {
+        return false;
+    }
+    words[CMD] = RegisterWord {
+        value: store.value & !START_UNKNOWN,
+        known: !START_UNKNOWN,
+    };
+    let mut running = USBSTS_INTERRUPT_BITS | USBSTS_HCHALTED;
+    if enables_async {
+        running |= USBSTS_ASS | USBSTS_RECLAMATION;
+        words[ASYNC] = RegisterWord {
+            value: 0,
+            known: ASYNCLISTADDR_ZERO_BITS,
+        };
+    }
+    words[STS] = RegisterWord {
+        value: status.value & !running,
+        known: (status.known & !running) | USBSTS_HCHALTED,
+    };
+    true
+}
+
+/// Whether the asynchronous schedule at ASYNCLISTADDR holds only idle
+/// queue heads, so the running controller writes nothing to guest memory.
+///
+/// The walk starts at the known value of `list` and follows each
+/// horizontal link until it meets an address that it read before. It
+/// gives `false` when one of these holds:
+/// - `list` has a bit that is not known;
+/// - a word of a queue head is outside the controller's DMA windows;
+/// - a queue head is not idle ([`idle_queue_head`]);
+/// - a link does not reference a queue head;
+/// - the list holds more than [`WALK_LIMIT`] queue heads.
+///
+/// [EHCI p:47 s:3.6.1] The controller ignores the Terminate bit of a queue head in the asynchronous schedule, so the walk follows each link.
+fn async_schedule_idle(list: RegisterWord, memory: ControllerMemory<'_>) -> bool {
+    if list.known != u32::MAX {
+        return false;
+    }
+    let mut seen: Vec<u32> = Vec::new();
+    let mut at = list.value & LINK_ADDRESS_BITS;
+    while !seen.contains(&at) {
+        if seen.len() == WALK_LIMIT {
+            return false;
+        }
+        seen.push(at);
+        let Some(link) = idle_queue_head(at, memory) else {
+            return false;
+        };
+        if link & LINK_TYPE_BITS != LINK_TYPE_QH {
+            return false;
+        }
+        at = link & LINK_ADDRESS_BITS;
+    }
+    true
+}
+
+/// The horizontal link of the queue head at `at`, or `None` when the
+/// queue head is not idle or a word of it is unreadable.
+///
+/// A queue head is idle when all of these hold:
+/// - its overlay token has Halted = 1 and Active = 0, so the controller
+///   goes from the fetch to the horizontal link at once;
+/// - its Nak Count Reload is 0, so the controller writes no Nak counter
+///   to it.
+///
+/// [EHCI p:80 s:4.10.1] Figure 4-14: from Fetch QH, a queue head whose Halted bit is 1 goes to Follow QH Horizontal Pointer.
+/// [EHCI p:79 s:4.9] The controller reloads the Nak counter only of a queue head whose RL field is not zero.
+fn idle_queue_head(at: u32, memory: ControllerMemory<'_>) -> Option<u32> {
+    let base = u64::from(at);
+    let link = memory.word(base)?;
+    let characteristics = memory.word(base + QH_CHARACTERISTICS)?;
+    let token = memory.word(base + QH_TOKEN)?;
+    let idle =
+        characteristics & QH_RL_BITS == 0 && token & TOKEN_ACTIVE == 0 && token & TOKEN_HALTED != 0;
+    idle.then_some(link)
 }

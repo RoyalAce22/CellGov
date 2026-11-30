@@ -140,6 +140,90 @@ pub const USBCMD_RESET_VALUE: u32 = 0x0008_0000;
 /// [EHCI p:18 s:2.3.1] Bit 11 is Park Mode Enable and bits 9:8 Park Mode Count; they default to 1 and 3 with the park capability, else to 0.
 pub const USBCMD_PARK_BITS: u32 = 0x0000_0B00;
 
+/// The Frame List Size field of USBCMD, bits 3 to 2.
+///
+/// [EHCI p:19 s:2.3.1] Bits 3:2 are Frame List Size. The field is R/W only when the Programmable Frame List Flag of HCCPARAMS is 1.
+pub const USBCMD_FLS_BITS: u32 = 0x0000_000C;
+
+/// The Asynchronous Schedule Park Mode Enable bit of USBCMD.
+///
+/// [EHCI p:18 s:2.3.1] Bit 11 is Park Mode Enable, R/W only with the park capability of HCCPARAMS.
+pub const USBCMD_PARK_ENABLE: u32 = 1 << 11;
+
+/// The Asynchronous Schedule Park Mode Count field of USBCMD, bits 9
+/// to 8.
+///
+/// [EHCI p:18 s:2.3.1] Bits 9:8 are Park Mode Count. Software must not write 0 to it while Park Mode Enable is 1.
+pub const USBCMD_PARK_COUNT_BITS: u32 = 0x0000_0300;
+
+/// The Interrupt Threshold Control field of USBCMD, bits 23 to 16.
+///
+/// [EHCI p:18 s:2.3.1] Bits 23:16 are Interrupt Threshold Control, R/W.
+pub const USBCMD_ITC_BITS: u32 = 0x00FF_0000;
+
+/// The valid values of the Interrupt Threshold Control field.
+///
+/// [EHCI p:18 s:2.3.1] The only valid values are 01h, 02h, 04h, 08h, 10h, 20h and 40h; any other value yields undefined results.
+pub const USBCMD_ITC_VALUES: [u32; 7] = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40];
+
+/// The interrupt status bits of USBSTS, bits 5 to 0.
+///
+/// [EHCI p:21 s:2.3.2] Bits 5:3 are Interrupt on Async Advance, Host System Error and Frame List Rollover, status bits that the controller sets.
+/// [EHCI p:22 s:2.3.2] Bits 2:0 are Port Change Detect, USBERRINT and USBINT, status bits that the controller sets.
+pub const USBSTS_INTERRUPT_BITS: u32 = 0x0000_003F;
+
+/// The Reclamation bit of USBSTS.
+///
+/// [EHCI p:21 s:2.3.2] Bit 13 is Reclamation, a read-only status bit that the controller uses for empty asynchronous schedule detection.
+pub const USBSTS_RECLAMATION: u32 = 1 << 13;
+
+/// The Terminate bit of a horizontal link pointer.
+///
+/// [EHCI p:47 s:3.6.1] Bit 0 is Terminate. The controller ignores it for a queue head in the asynchronous schedule.
+pub const LINK_TERMINATE: u32 = 1;
+
+/// The Typ field of a horizontal link pointer, bits 2 to 1.
+///
+/// [EHCI p:47 s:3.6.1] Bits 2:1 select the type of the item: 00b iTD, 01b QH, 10b siTD, 11b FSTN.
+pub const LINK_TYPE_BITS: u32 = 0x6;
+
+/// The Typ value of a queue head.
+///
+/// [EHCI p:47 s:3.6.1] Typ 01b references a queue head.
+pub const LINK_TYPE_QH: u32 = 0x2;
+
+/// The bits of a horizontal link pointer that hold the address, bits 31
+/// to 5.
+///
+/// [EHCI p:47 s:3.6.1] Bits 31:5 hold the address of the next data object; the object is 32-byte aligned.
+pub const LINK_ADDRESS_BITS: u32 = !0x1F;
+
+/// The offset of the endpoint characteristics word in a queue head.
+///
+/// [EHCI p:46 s:3.6] Figure 3-7 puts the endpoint characteristics at 07-04H of a queue head.
+pub const QH_CHARACTERISTICS: u64 = 0x4;
+
+/// The Nak Count Reload field of the endpoint characteristics, bits 31
+/// to 28.
+///
+/// [EHCI p:47 s:3.6.2] Bits 31:28 are the Nak Count Reload (RL) value.
+pub const QH_RL_BITS: u32 = 0xF000_0000;
+
+/// The offset of the overlay token word in a queue head.
+///
+/// [EHCI p:46 s:3.6] Figure 3-7 puts the token of the transfer overlay at 1B-18H of a queue head.
+pub const QH_TOKEN: u64 = 0x18;
+
+/// The Active bit of a token's status field.
+///
+/// [EHCI p:43 s:3.5.3] Bit 7 of the token is Active; software sets it to enable the execution of transactions.
+pub const TOKEN_ACTIVE: u32 = 1 << 7;
+
+/// The Halted bit of a token's status field.
+///
+/// [EHCI p:44 s:3.5.3] Bit 6 of the token is Halted; the controller sets it when a serious error occurs.
+pub const TOKEN_HALTED: u32 = 1 << 6;
+
 /// The initial value of USBSTS.
 ///
 /// [EHCI p:21 s:2.3.2] The default value is 00001000h.
@@ -217,6 +301,10 @@ pub struct EhciRegisterRead {
 /// The table holds the first load of each poll only. The load of USBCMD
 /// before the HCRESET store keeps Run/Stop, so that load gets its word
 /// only while Run/Stop is known.
+///
+/// The table also holds the load of USBCMD after the controller start,
+/// which writes the word back with Periodic Schedule Enable set
+/// [OFW-4.93 lv2_kernel a:0x8000000000245ECC-0x8000000000245ED4].
 pub const EHCI_RESET_READERS: &[EhciRegisterRead] = &[
     EhciRegisterRead {
         firmware: "4.93",
@@ -259,6 +347,20 @@ pub const EHCI_RESET_READERS: &[EhciRegisterRead] = &[
         kept: USBCMD_HCRESET,
         passes: 0,
         writer: None,
+    },
+    EhciRegisterRead {
+        firmware: "4.93",
+        register: USBCMD,
+        // [OFW-4.93 lv2_kernel a:0x8000000000245ECC] lwz r9,0(r10) after
+        // the start store; the ori at +0xED0 sets bit 4 and the stw at
+        // +0xED4 stores r9. The row keeps Run/Stop, as the load before
+        // the HCRESET store does, so the load gets its word only while
+        // Run/Stop is known and no store passes Run/Stop back.
+        reader: 0x8000_0000_0024_5ECC,
+        kept: USBCMD_RS,
+        passes: !USBCMD_PSE,
+        // [OFW-4.93 lv2_kernel a:0x8000000000245ED4] stw r9,0(r10).
+        writer: Some(0x8000_0000_0024_5ED4),
     },
 ];
 

@@ -1,10 +1,10 @@
 //! The rule of ASYNCLISTADDR: a store lands only while both asynchronous
 //! schedule bits are known to be 0.
 
-use cellgov_mem::{RegisterStore, RegisterWord};
+use cellgov_mem::{GuestMemory, RegisterStore, RegisterWord};
 use cellgov_ps3_abi::hw::ehci::{USBCMD_ASE, USBSTS_ASS};
 
-use super::{apply_store, ASYNC, CMD, STS, WORDS};
+use super::{apply_store, test_memory, ASYNC, CMD, STS, WORDS};
 
 /// A word with bits 4:0 set, which the register reads as 0.
 const STORED: u32 = 0x1234_567F;
@@ -22,7 +22,17 @@ fn after(cmd: RegisterWord, sts: RegisterWord) -> Option<[RegisterWord; WORDS]> 
         value: STORED,
         own: u32::MAX,
     };
-    apply_store("4.93", &[], &[], &mut words, ASYNC, store).then_some(words)
+    let mem = GuestMemory::new(0);
+    apply_store(
+        "4.93",
+        &[],
+        &[],
+        &mut words,
+        ASYNC,
+        store,
+        test_memory(&mem),
+    )
+    .then_some(words)
 }
 
 #[test]
@@ -75,6 +85,15 @@ fn a_store_with_a_bit_that_is_not_the_code_s_own_is_refused() {
         value: STORED,
         own: !1,
     };
-    assert!(!apply_store("4.93", &[], &[], &mut words, ASYNC, store));
+    let mem = GuestMemory::new(0);
+    assert!(!apply_store(
+        "4.93",
+        &[],
+        &[],
+        &mut words,
+        ASYNC,
+        store,
+        test_memory(&mem)
+    ));
     assert_eq!(words[ASYNC], RegisterWord::known(0));
 }

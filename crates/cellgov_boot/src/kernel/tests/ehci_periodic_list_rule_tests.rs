@@ -1,10 +1,16 @@
 //! The rule of PERIODICLISTBASE: a store lands only while both periodic
 //! schedule bits are known to be 0.
 
-use cellgov_mem::{RegisterStore, RegisterWord};
+use cellgov_mem::{GuestMemory, RegisterStore, RegisterWord};
 use cellgov_ps3_abi::hw::ehci::{USBCMD_PSE, USBSTS_PSS};
 
-use super::{apply_store, CMD, PERIODIC, STS, WORDS};
+use super::{apply_store, test_memory, CMD, PERIODIC, STS, WORDS};
+
+/// Applies `store` to PERIODICLISTBASE of `words`, with no DMA window.
+fn store_periodic(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
+    let mem = GuestMemory::new(0);
+    apply_store("4.93", &[], &[], words, PERIODIC, store, test_memory(&mem))
+}
 
 /// A 4-Kbyte aligned frame list address.
 const STORED: u32 = 0x1234_5000;
@@ -22,7 +28,7 @@ fn after(cmd: RegisterWord, sts: RegisterWord, value: u32) -> Option<[RegisterWo
         value,
         own: u32::MAX,
     };
-    apply_store("4.93", &[], &[], &mut words, PERIODIC, store).then_some(words)
+    store_periodic(&mut words, store).then_some(words)
 }
 
 #[test]
@@ -60,7 +66,7 @@ fn a_store_to_periodiclistbase_changes_no_other_word() {
         value: STORED,
         own: u32::MAX,
     };
-    assert!(apply_store("4.93", &[], &[], &mut words, PERIODIC, store));
+    assert!(store_periodic(&mut words, store));
     assert_eq!(words, expected);
 }
 
@@ -117,6 +123,6 @@ fn a_periodic_store_with_a_bit_that_is_not_the_code_s_own_is_refused() {
         value: STORED,
         own: !(1 << 12),
     };
-    assert!(!apply_store("4.93", &[], &[], &mut words, PERIODIC, store));
+    assert!(!store_periodic(&mut words, store));
     assert_eq!(words[PERIODIC], RegisterWord::known(0));
 }

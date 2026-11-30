@@ -6,7 +6,7 @@ use cellgov_ps3_abi::hw::ehci::{
     EhciSetupStore, EHCI_CONTROLLERS, EHCI_SETUP_STORES, INSNREG01, INSNREG03,
 };
 
-use super::{apply_store, INSN01, INSN03, REGISTERS, RULES, WORDS};
+use super::{apply_store, test_memory, INSN01, INSN03, REGISTERS, RULES, WORDS};
 
 /// [OFW-4.93 lv2_kernel a:0x800000000023F964] stwx r6,r5,r9: the store of the register write helper.
 const HELPER_STORE: u64 = 0x8000_0000_0023_F964;
@@ -54,7 +54,16 @@ fn takes(firmware: &str, setup: &[EhciSetupStore], index: usize, value: u32) -> 
         value,
         own: u32::MAX,
     };
-    apply_store(firmware, setup, &[], &mut words, index, store)
+    let mem = GuestMemory::new(0);
+    apply_store(
+        firmware,
+        setup,
+        &[],
+        &mut words,
+        index,
+        store,
+        test_memory(&mem),
+    )
 }
 
 #[test]
