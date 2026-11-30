@@ -22,7 +22,7 @@ const BULK_HEAD_STORE: u64 = 0x8000_0000_0024_EBD8;
 const HCCA_BUS: u32 = 0xC001_B000;
 
 /// The memory after the kernel's halt of the controller at `base`.
-fn halted(base: u64) -> GuestMemory {
+pub(super) fn halted(base: u64) -> GuestMemory {
     let mut mem = declared();
     assert!(step(
         &mut mem,

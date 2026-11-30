@@ -1,6 +1,6 @@
 //! The registers of the OpenHCI companion controllers of the system bus,
-//! and the accesses to them that the 4.93 kernel makes when it halts a
-//! controller.
+//! and the accesses to them that the 4.93 kernel makes when it halts and
+//! sets up a controller.
 //!
 //! The MMIO region at slot 1 of devices 1 and 2 of bus 1 is the register
 //! space of an OpenHCI host controller:
@@ -62,6 +62,42 @@ pub const HC_HCCA_BASE: u32 = 0xFFFF_FF00;
 /// [OHCI p:118 s:7.2.3] Figure 7-9 puts CHED in bits 31:4 and shows bits 3:0 as 0.
 /// [OHCI p:119 s:7.2.5] Figure 7-11 puts BHED in bits 31:4 and shows bits 3:0 as 0.
 pub const HC_HEAD_ED_POINTER: u32 = 0xFFFF_FFF0;
+
+/// The offset of HcRhDescriptorA from the register base.
+///
+/// [OHCI p:108 s:7] Table 7-1 puts HcRhDescriptorA at 48h and HcRhDescriptorB at 4Ch.
+pub const HC_RH_DESCRIPTOR_A: u64 = 0x48;
+
+/// The offset of HcRhDescriptorB from the register base.
+pub const HC_RH_DESCRIPTOR_B: u64 = 0x4C;
+
+/// The NumberDownstreamPorts field of HcRhDescriptorA, bits 7 to 0. Software
+/// can only read it, and its value is specific to the implementation.
+///
+/// [OHCI p:124 s:7.4.1] Figure 7-19 puts NDP in bits 7:0. HCD reads it and cannot write it.
+pub const RH_A_NDP: u32 = 0xFF;
+
+/// The DeviceType bit of HcRhDescriptorA, bit 10. It always reads as 0.
+///
+/// [OHCI p:124 s:7.4.1] DT has the reset value 0b, HCD can only read it, and it should always read and write 0.
+pub const RH_A_DT: u32 = 1 << 10;
+
+/// The fields of HcRhDescriptorA that software can write: PowerSwitchingMode
+/// (bit 8), NoPowerSwitching (bit 9), OverCurrentProtectionMode (bit 11),
+/// NoOverCurrentProtection (bit 12) and PowerOnToPowerGoodTime (bits 31 to
+/// 24). Bits 23 to 13 are reserved.
+///
+/// [OHCI p:124 s:7.4.1] Figure 7-19 puts PSM in bit 8, NPS in bit 9, OCPM in bit 11, NOCP in bit 12 and POTPGT in bits 31:24; bits 23:13 are reserved. HCD can write NPS and PSM.
+/// [OHCI p:125 s:7.4.1] HCD can write OCPM, NOCP and POTPGT.
+pub const RH_A_WRITABLE: u32 = 0xFF00_1B00;
+
+/// The fields of HcRhDescriptorB that software can write: DeviceRemovable
+/// (bits 15 to 1) and PortPowerControlMask (bits 31 to 17). Bits 0 and 16
+/// are reserved.
+///
+/// [OHCI p:125 s:7.4.2] Figure 7-20 puts DR in bits 15:0 and PPCM in bits 31:16.
+/// [OHCI p:126 s:7.4.2] HCD can write DR and PPCM. Bit 0 of each field is reserved.
+pub const RH_B_WRITABLE: u32 = 0xFFFE_FFFE;
 
 /// The ControlBulkServiceRatio field of HcControl, bits 1 to 0.
 ///
@@ -318,6 +354,81 @@ pub const OHCI_POINTER_STORES: &[OhciRegisterStore] = &[
     },
 ];
 
+/// The stores of the kernel's controller setup that describe the Root Hub,
+/// at each controller of [`OHCI_CONTROLLERS`].
+///
+/// They follow the stores of [`OHCI_POINTER_STORES`] in the same function.
+/// Each store takes the register base from the doubleword at offset 136 of
+/// the controller's record [OFW-4.93 lv2_kernel a:0x800000000024EC48].
+/// The read of [`OHCI_ROOT_HUB_READERS`] follows them.
+pub const OHCI_ROOT_HUB_STORES: &[OhciRegisterStore] = &[
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_RH_DESCRIPTOR_A,
+        // [OFW-4.93 lv2_kernel a:0x800000000024EC58] stw r0,72(r11), with
+        // r0 = 0x900 from the li at +0xC50.
+        store: 0x8000_0000_0024_EC58,
+    },
+    OhciRegisterStore {
+        firmware: "4.93",
+        register: HC_RH_DESCRIPTOR_B,
+        // [OFW-4.93 lv2_kernel a:0x800000000024EC5C] stw r9,76(r11), with
+        // r9 = 0x60000 from the lis at +0xC54.
+        store: 0x8000_0000_0024_EC5C,
+    },
+];
+
+/// The load of HcRhDescriptorA that follows the stores of
+/// [`OHCI_ROOT_HUB_STORES`], at each controller of [`OHCI_CONTROLLERS`].
+pub const OHCI_ROOT_HUB_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {
+    firmware: "4.93",
+    register: HC_RH_DESCRIPTOR_A,
+    // [OFW-4.93 lv2_kernel a:0x800000000024EC60] lwz r0,72(r11); the stb
+    // r0,48(r31) at +0xC6C stores the low byte, and the li r0,15 at +0xC78
+    // overwrites r0.
+    reader: 0x8000_0000_0024_EC60,
+    kept: RH_A_NDP,
+    passes: 0,
+    writer: None,
+}];
+
+/// The console capture of the kernel's copies of NumberDownstreamPorts, as a
+/// path from the workspace root.
+///
+/// The capture reads the object of the controller of device 1 in the
+/// kernel's memory. It reads no controller register.
+pub const OHCI_ROOT_HUB_CAPTURE: &str = "tests/micro/lv2_ohci_root_hub_ports";
+
+/// The NumberDownstreamPorts value of one OpenHCI controller in one
+/// firmware.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OhciRootHubPorts {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The bus id of the controller's device.
+    pub bus: u64,
+    /// The device id of the controller's device.
+    pub device: u64,
+    /// The number of downstream ports of the controller's Root Hub.
+    pub ports: u32,
+}
+
+/// The controllers of [`OHCI_CONTROLLERS`] whose NumberDownstreamPorts a
+/// source gives, from the capture [`OHCI_ROOT_HUB_CAPTURE`].
+///
+/// No source gives the count of the controller of device 2, so it has no
+/// row here.
+pub const OHCI_ROOT_HUB_PORTS: &[OhciRootHubPorts] = &[OhciRootHubPorts {
+    firmware: "4.93",
+    bus: 1,
+    device: 1,
+    ports: 2,
+}];
+
 #[cfg(test)]
 #[path = "tests/ohci_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/ohci_root_hub_console_tests.rs"]
+mod root_hub_console_tests;
