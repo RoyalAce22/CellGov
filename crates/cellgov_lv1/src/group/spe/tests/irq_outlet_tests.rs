@@ -3,6 +3,7 @@ use crate::group::spe::LogicalSpe;
 use crate::{answered_numbers, Hypervisor};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{CONSTRUCT_LOGICAL_SPE, CONSTRUCT_VIRTUAL_ADDRESS_SPACE};
+use cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS;
 use cellgov_time::GuestTicks;
 
 /// The spe id of the 4.93 kernel's boot SPE in the capture
@@ -154,6 +155,7 @@ fn the_hypervisor_answers_78_after_the_boot_construct_and_keeps_its_state() {
     assert!(answered_numbers().contains(&GET_SPE_IRQ_OUTLET));
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
     let mut vas = request(0, 0);
     vas.number = CONSTRUCT_VIRTUAL_ADDRESS_SPACE;
     vas.inputs = [0, 2, 0x1014_0000_0000_0000, 0, 0, 0, 0, 0];

@@ -6,6 +6,7 @@ use cellgov_ps3_abi::lv1::call::{
     CONSTRUCT_VIRTUAL_ADDRESS_SPACE,
 };
 use cellgov_ps3_abi::lv1::spe::game_os_spe_call;
+use cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS;
 use cellgov_time::GuestTicks;
 
 /// The bitmap of the 4.93 kernel's thread 0: +0x1C0 of its record, which
@@ -40,6 +41,7 @@ fn call(number: u64, pc: u64, args: &[u64]) -> HypercallRequest {
 fn with_boot_spe() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
     for setup in [
         call(
             CONSTRUCT_VIRTUAL_ADDRESS_SPACE,

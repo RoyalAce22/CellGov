@@ -1,4 +1,4 @@
-use super::tests::{memory, request};
+use super::tests::{after_boot_ports, memory, request};
 use super::*;
 use crate::group::memory::allocator::NoPlacement;
 use crate::group::state::{GroupStates, StateChange};
@@ -57,7 +57,7 @@ fn a_shadow_page_whose_wrapped_address_a_held_region_takes_takes_the_next_value(
         &request(),
         Some("4.93"),
         &memory(Some(next)),
-        &LogicalSpeState::default(),
+        after_boot_ports(&LogicalSpeState::default()),
         &held_mapping(taken, 0x1000),
     );
     let HypercallDisposition::Answered(answer) = d else {
@@ -89,7 +89,7 @@ fn a_held_area_address_moves_the_area_and_the_shadow_page_to_later_values() {
         &request(),
         Some("4.93"),
         &memory(Some(next)),
-        &LogicalSpeState::default(),
+        after_boot_ports(&LogicalSpeState::default()),
         &held_mapping(taken, 0x8_0000),
     );
     let HypercallDisposition::Answered(answer) = d else {
@@ -121,7 +121,7 @@ fn a_shadow_page_whose_counter_wraps_below_the_boot_value_is_refused() {
             &r,
             Some("4.93"),
             &memory(Some(next)),
-            &LogicalSpeState::default(),
+            after_boot_ports(&LogicalSpeState::default()),
             &HeldRegions::default(),
         )
     };
@@ -159,6 +159,13 @@ fn the_dispatched_call_skips_a_shadow_page_address_that_a_mapping_in_the_group_s
         .into(),
     );
     groups.apply(MemoryChange::CounterTaken(4).into());
+    for port in after_boot_ports(&LogicalSpeState::default())
+        .ports
+        .ports()
+        .values()
+    {
+        groups.apply(InterruptChange::PortConstructed(*port).into());
+    }
     let d = crate::answer(
         &request(),
         crate::CallerTranslation::Loads,

@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::CONSTRUCT_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::spe::{
-    construct_logical_spe_handler, game_os_spe_call, LOGICAL_SPE_AREA_SIZE,
+    construct_logical_spe_handler, game_os_spe_call, GameOsSpeCall, LOGICAL_SPE_AREA_SIZE,
     LOGICAL_SPE_PRIV2_OFFSET, LOGICAL_SPE_PROBLEM_OFFSET,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
@@ -29,6 +29,7 @@ use super::{SpeChange, LOGICAL_SPE_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::event_port::EventReceivePort;
+use crate::group::interrupt::object_table::{CapturedIdRefusal, ObjectTable};
 use crate::group::interrupt::InterruptChange;
 use crate::group::memory::allocator::{CounterDraw, HeldRegions};
 use crate::group::memory::{MemoryChange, MemoryGroupState};
@@ -40,11 +41,15 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     name: "construct_logical_spe",
     cost: None,
     handler: |request, input| {
+        let table = ObjectTable {
+            ports: input.groups.interrupt().ports(),
+            spes: input.groups.spe().spes(),
+        };
         construct(
             request,
             input.firmware,
             input.groups.memory(),
-            input.groups.spe().spes(),
+            table,
             &HeldRegions::of(input.groups),
         )
     },
@@ -139,6 +144,41 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
     })
 }
 
+/// The refusal text when the object ids of `call` are not lv1's answer to
+/// it, or `None` when they are.
+///
+/// The spe id must be free, and each lower id must be held; see
+/// [`ObjectTable::check_captured`]. Each outlet id must be free.
+///
+/// The outlet ids get no lower-id check. On the console, thread 1's record
+/// port took id 12 while thread 0 was in this hypercall. The SPE took id 11
+/// before that port, and the outlets took ids 13 to 15 after it (capture
+/// `lv2_record_port_ids`). CellGov answers the call whole, before that port
+/// call, so id 12 is free at the answer.
+fn object_id_refusal(
+    table: ObjectTable<'_>,
+    firmware: &str,
+    call: &GameOsSpeCall,
+) -> Option<&'static str> {
+    let held = "a logical SPE construct whose spe id the hypervisor already holds";
+    match table.check_captured(firmware, call.id) {
+        Ok(()) => {}
+        Err(CapturedIdRefusal::NoHeldIdSource) => {
+            return Some(
+                "a logical SPE construct at a firmware whose held object ids no source gives",
+            )
+        }
+        Err(CapturedIdRefusal::Held) => return Some(held),
+        Err(CapturedIdRefusal::LowerFree) => return Some(
+            "a logical SPE construct while a lower object id is free, so lv1 would give it that id",
+        ),
+    }
+    if call.outlets.iter().any(|&outlet| table.holds(outlet)) {
+        return Some("a logical SPE construct whose outlet id the hypervisor already holds");
+    }
+    None
+}
+
 /// Whether the call passes the inputs of the kernel's call: the kernel's
 /// page shift in r3 to r7, and the SPE type `spe_type` in r9.
 fn kernel_inputs(request: &HypercallRequest, spe_type: u64) -> bool {
@@ -171,7 +211,12 @@ fn kernel_inputs(request: &HypercallRequest, spe_type: u64) -> bool {
 /// - no source gives the spe id for the call's address at `firmware`;
 /// - the call passes other inputs than the kernel's call at that address;
 /// - r8 names no address space that the hypervisor constructed;
-/// - the hypervisor already holds an SPE with that id;
+/// - no source gives the object ids held before the kernel's first port
+///   call at `firmware`;
+/// - a port, an irq outlet or a logical SPE of the hypervisor holds the
+///   spe id or an outlet id;
+/// - an object id below the spe id is free, so lv1 would give the SPE
+///   that lower id; see [`ObjectTable::check_captured`];
 /// - the shadow page storage holds no page for one more SPE;
 /// - no source gives the region counter for `firmware`;
 /// - [`CounterDraw::place`] gives no address for the area or the shadow
@@ -180,9 +225,10 @@ pub(crate) fn construct(
     request: &HypercallRequest,
     firmware: Option<&str>,
     memory: &MemoryGroupState,
-    spes: &LogicalSpeState,
+    table: ObjectTable<'_>,
     held: &HeldRegions,
 ) -> HypercallDisposition {
+    let spes = table.spes;
     let Some(firmware) = firmware.filter(|fw| construct_logical_spe_handler(fw).is_some()) else {
         return refuse(
             request,
@@ -208,11 +254,8 @@ pub(crate) fn construct(
             "a logical SPE construct on a vas id that the hypervisor did not construct",
         );
     }
-    if spes.spe(call.id).is_some() {
-        return refuse(
-            request,
-            "a logical SPE construct whose spe id the hypervisor already holds",
-        );
+    if let Some(refusal) = object_id_refusal(table, firmware, call) {
+        return refuse(request, refusal);
     }
     let Some(shadow_real) = shadow_page_real(spes.spes().len() as u64) else {
         return refuse(
@@ -283,3 +326,7 @@ mod outlet_tests;
 #[cfg(test)]
 #[path = "tests/construct_wrap_tests.rs"]
 mod wrap_tests;
+
+#[cfg(test)]
+#[path = "tests/construct_lower_id_tests.rs"]
+mod lower_id_tests;

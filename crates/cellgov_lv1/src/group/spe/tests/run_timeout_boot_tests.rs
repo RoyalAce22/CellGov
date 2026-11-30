@@ -8,6 +8,7 @@ use cellgov_event::UnitId;
 use cellgov_ps3_abi::hw::ppu::CELL_PPU_TIMEBASE_HZ;
 use cellgov_ps3_abi::lv1::call::{CONSTRUCT_LOGICAL_SPE, CONSTRUCT_VIRTUAL_ADDRESS_SPACE};
 use cellgov_ps3_abi::lv1::spe::game_os_spe_call;
+use cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS;
 use cellgov_time::GuestTicks;
 
 /// A thread 0 call of hypercall `number` at the `sc` address `pc`.
@@ -69,6 +70,7 @@ fn the_hypervisor_answers_the_boot_call_and_keeps_the_limit() {
     let limit = 120 * CELL_PPU_TIMEBASE_HZ;
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
     for setup in boot_setup() {
         assert!(
             matches!(hv.dispatch(&setup), HypercallDisposition::Answered(_)),
@@ -110,6 +112,7 @@ fn the_hypervisor_answers_the_boot_call_and_keeps_the_limit() {
 fn the_limit_0_answers_success_and_leaves_the_state_of_the_construct() {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
     for setup in boot_setup() {
         assert!(matches!(
             hv.dispatch(&setup),

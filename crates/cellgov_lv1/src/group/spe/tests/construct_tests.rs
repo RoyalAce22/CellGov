@@ -1,14 +1,27 @@
+use std::sync::OnceLock;
+
 use super::*;
+use crate::group::interrupt::event_port::EventReceivePortState;
+use crate::group::interrupt::object_table::support::boot_objects_below;
 use crate::group::memory::allocator::NoPlacement;
 use crate::{AddressSpace, AddressSpaceChange, Hypervisor, SHADOW_STORAGE_BASE};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::CONSTRUCT_VIRTUAL_ADDRESS_SPACE;
 use cellgov_ps3_abi::lv1::memory::{game_os_region_counter_at_boot, region_address};
+use cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS;
 use cellgov_time::GuestTicks;
 
 /// The vas id of the 4.93 kernel's boot address space, which the console
 /// capture `lv2_vas_boot_record` reads.
 const VAS_ID: u64 = 2;
+
+/// The object table of `spes` and the 4.93 kernel's boot ports below the
+/// boot SPE's captured id, which the boot holds before its SPE call.
+pub(super) fn after_boot_ports(spes: &LogicalSpeState) -> ObjectTable<'_> {
+    static PORTS: OnceLock<EventReceivePortState> = OnceLock::new();
+    let ports = PORTS.get_or_init(|| boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id).ports);
+    ObjectTable { ports, spes }
+}
 
 /// The `sc` of the 4.93 kernel's boot call
 /// [OFW-4.93 lv2_kernel a:0x800000000004f188].
@@ -110,7 +123,7 @@ fn the_kernels_boot_call_gets_the_area_the_shadow_page_and_the_captured_id() {
             &request(),
             Some("4.93"),
             &memory(Some(5)),
-            &LogicalSpeState::default(),
+            after_boot_ports(&LogicalSpeState::default()),
             &HeldRegions::default()
         ),
         expected
@@ -147,7 +160,7 @@ fn with_no_region_yet_the_area_and_the_shadow_page_take_the_boot_counter_values(
             &request(),
             Some("4.93"),
             &memory(None),
-            &LogicalSpeState::default(),
+            after_boot_ports(&LogicalSpeState::default()),
             &HeldRegions::default()
         ),
         expected
@@ -163,7 +176,7 @@ fn the_answer_does_not_read_r10() {
         &request(),
         Some("4.93"),
         &memory(Some(5)),
-        &spes,
+        after_boot_ports(&spes),
         &HeldRegions::default(),
     );
     assert!(
@@ -175,7 +188,7 @@ fn the_answer_does_not_read_r10() {
             &r,
             Some("4.93"),
             &memory(Some(5)),
-            &spes,
+            after_boot_ports(&spes),
             &HeldRegions::default()
         ),
         base
@@ -191,7 +204,7 @@ fn a_call_at_a_firmware_whose_handler_is_not_read_is_refused() {
                 &r,
                 firmware,
                 &memory(Some(5)),
-                &LogicalSpeState::default(),
+                after_boot_ports(&LogicalSpeState::default()),
                 &HeldRegions::default()
             ),
             refused(
@@ -216,7 +229,7 @@ fn the_kernels_calls_whose_spe_id_no_capture_gives_are_refused() {
                 &r,
                 Some("4.93"),
                 &memory(Some(5)),
-                &LogicalSpeState::default(),
+                after_boot_ports(&LogicalSpeState::default()),
                 &HeldRegions::default()
             ),
             refused(
@@ -248,7 +261,7 @@ fn a_page_shift_or_a_type_that_the_kernels_call_does_not_pass_is_refused() {
                 &r,
                 Some("4.93"),
                 &memory(Some(5)),
-                &LogicalSpeState::default(),
+                after_boot_ports(&LogicalSpeState::default()),
                 &HeldRegions::default()
             ),
             refused(
@@ -272,7 +285,7 @@ fn a_vas_id_that_the_hypervisor_did_not_construct_is_refused() {
             &other,
             Some("4.93"),
             &memory(Some(5)),
-            &spes,
+            after_boot_ports(&spes),
             &HeldRegions::default()
         ),
         refused(&other, what)
@@ -283,7 +296,7 @@ fn a_vas_id_that_the_hypervisor_did_not_construct_is_refused() {
             &r,
             Some("4.93"),
             &MemoryGroupState::default(),
-            &spes,
+            after_boot_ports(&spes),
             &HeldRegions::default()
         ),
         refused(&r, what)
@@ -307,7 +320,7 @@ fn a_second_boot_call_is_refused() {
             &r,
             Some("4.93"),
             &memory(Some(5)),
-            &spes,
+            after_boot_ports(&spes),
             &HeldRegions::default()
         ),
         refused(
@@ -327,7 +340,7 @@ fn an_area_counter_value_that_wraps_below_the_boot_value_is_refused() {
             &r,
             Some("4.93"),
             &memory(Some(1 << 23)),
-            &LogicalSpeState::default(),
+            after_boot_ports(&LogicalSpeState::default()),
             &HeldRegions::default()
         ),
         refused(&r, NoPlacement::BootRegion.what())
@@ -338,6 +351,7 @@ fn an_area_counter_value_that_wraps_below_the_boot_value_is_refused() {
 fn the_hypervisor_keeps_the_spe_and_moves_the_counter_past_the_shadow_page() {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
     let mut vas = request();
     vas.number = CONSTRUCT_VIRTUAL_ADDRESS_SPACE;
     vas.inputs = [0, 2, 0x1014_0000_0000_0000, 0, 0, 0, 0, 0];
@@ -363,8 +377,11 @@ fn the_hypervisor_keeps_the_spe_and_moves_the_counter_past_the_shadow_page() {
     );
     assert_eq!(hv.memory().next_counter(), Some(boot + 2));
     assert_ne!(hv.sync_term(), before);
-    assert!(matches!(
+    assert_eq!(
         hv.dispatch(&request()),
-        HypercallDisposition::Refused(_)
-    ));
+        refused(
+            &request(),
+            "a logical SPE construct whose spe id the hypervisor already holds"
+        )
+    );
 }

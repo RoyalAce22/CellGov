@@ -2,6 +2,7 @@
 //! the shadow page that the reference console's kernel holds, read from
 //! the committed capture `tests/micro/lv2_logical_spe_object`.
 
+use super::tests::after_boot_ports;
 use super::*;
 use crate::{AddressSpace, AddressSpaceChange, MemoryRegion};
 use cellgov_event::UnitId;
@@ -93,7 +94,7 @@ fn the_kernels_boot_call_gets_the_captured_spe_id_and_shadow_page() {
         &boot_call(),
         Some("4.93"),
         &boot_memory(),
-        &LogicalSpeState::default(),
+        after_boot_ports(&LogicalSpeState::default()),
         &HeldRegions::default(),
     );
     let HypercallDisposition::Answered(answer) = d else {

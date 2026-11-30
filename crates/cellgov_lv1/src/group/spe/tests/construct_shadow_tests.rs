@@ -1,6 +1,7 @@
 //! The page of CellGov's shadow page storage that a construct gives the
 //! new SPE.
 
+use super::tests::after_boot_ports;
 use super::*;
 use crate::{
     AddressSpace, AddressSpaceChange, StateChange, SHADOW_STORAGE_BASE, SHADOW_STORAGE_PAGES,
@@ -64,7 +65,7 @@ fn constructed_shadow_real(spes: &LogicalSpeState) -> Option<u64> {
         &boot_call(),
         Some("4.93"),
         &memory(),
-        spes,
+        after_boot_ports(spes),
         &HeldRegions::default(),
     ) else {
         return None;
@@ -99,7 +100,7 @@ fn a_construct_past_the_shadow_page_storage_is_refused() {
             &r,
             Some("4.93"),
             &memory(),
-            &held(SHADOW_STORAGE_PAGES),
+            after_boot_ports(&held(SHADOW_STORAGE_PAGES)),
             &HeldRegions::default()
         ),
         HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {

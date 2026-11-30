@@ -20,6 +20,7 @@ use crate::{answered_numbers, Hypervisor};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{CONSTRUCT_LOGICAL_SPE, CONSTRUCT_VIRTUAL_ADDRESS_SPACE};
 use cellgov_ps3_abi::lv1::spe::game_os_spe_call;
+use cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS;
 use cellgov_time::GuestTicks;
 
 /// A thread 0 call of hypercall `number` at the `sc` address `pc`.
@@ -84,6 +85,7 @@ fn boot_call(class: u64, mask: u64) -> HypercallRequest {
 fn booted() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
     for setup in boot_setup() {
         assert!(
             matches!(hv.dispatch(&setup), HypercallDisposition::Answered(_)),

@@ -6,6 +6,7 @@ use super::*;
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{CONSTRUCT_VIRTUAL_ADDRESS_SPACE, SET_SPE_TRANSITION_NOTIFIER};
+use cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS;
 use cellgov_time::GuestTicks;
 
 /// A thread 0 call of hypercall `number` at the `sc` address `pc`.
@@ -27,6 +28,7 @@ fn call(number: u64, pc: u64, inputs: [u64; 8]) -> HypercallRequest {
 fn constructed() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
     for setup in [
         call(
             CONSTRUCT_VIRTUAL_ADDRESS_SPACE,
@@ -54,7 +56,7 @@ fn captured_outlets() -> [u64; 3] {
 }
 
 #[test]
-fn the_hypervisor_keeps_the_boot_spe_s_three_outlets_unconnected_and_no_port() {
+fn the_hypervisor_keeps_the_boot_spe_s_three_outlets_unconnected_and_adds_no_port() {
     let hv = constructed();
     let held: Vec<EventReceivePort> = hv
         .event_receive_ports()
@@ -63,7 +65,13 @@ fn the_hypervisor_keeps_the_boot_spe_s_three_outlets_unconnected_and_no_port() {
         .copied()
         .collect();
     assert_eq!(held, captured_outlets().map(EventReceivePort::new));
-    assert!(hv.event_receive_ports().ports().is_empty());
+    let mut boot = Hypervisor::new();
+    boot.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
+    assert!(!boot.event_receive_ports().ports().is_empty());
+    assert_eq!(
+        hv.event_receive_ports().ports(),
+        boot.event_receive_ports().ports()
+    );
 }
 
 #[test]

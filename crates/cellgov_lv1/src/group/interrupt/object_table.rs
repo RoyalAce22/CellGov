@@ -1,11 +1,12 @@
 //! The partition's object table, from which lv1 gives each new event
-//! receive port and irq outlet its id.
+//! receive port, irq outlet and logical SPE its id.
 //!
 //! lv1 gives a new object the lowest free id of the table
 //! [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C]. Console captures give the id of
-//! each port and outlet call of the GameOS kernel's boot. A captured id is
-//! lv1's answer only while each lower id is held. So hypercalls 18 and 120
-//! and the virtual UART irq configure check the captured id here.
+//! each port, outlet and SPE call of the GameOS kernel's boot. A captured
+//! id is lv1's answer only while each lower id is held. So hypercalls 18,
+//! 57 and 120 and the virtual UART irq configure check the captured id
+//! here.
 
 use cellgov_ps3_abi::lv1::io_irq_outlet::GAME_OS_IO_IRQ_OUTLETS;
 
