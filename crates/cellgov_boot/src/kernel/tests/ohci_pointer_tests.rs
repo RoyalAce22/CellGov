@@ -76,12 +76,8 @@ fn the_kernel_pointer_stores_after_the_halt_land_on_each_companion_controller() 
             "{base:x}"
         );
         let hcca = mem.register_word(base + HC_HCCA).unwrap();
-        // A bit written as 1 stays unknown; each 0 above bit 7 is known.
-        let expected = RegisterWord {
-            value: 0,
-            known: !HCCA_BUS,
-        };
-        assert_eq!(hcca, expected, "{base:x}");
+        // The kernel's address has bits 7:0 clear, so each bit is known.
+        assert_eq!(hcca, RegisterWord::known(HCCA_BUS), "{base:x}");
         let control_head = HCCA_BUS + 0x400;
         assert!(step(
             &mut mem,

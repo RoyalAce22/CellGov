@@ -63,6 +63,13 @@ use cellgov_ps3_abi::lv1::repository::{field, first_field, lookup, RepositoryKey
 
 use super::mmio_real::{DeviceMmioError, MmioTables};
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the HcControl start rule reads the walk")
+)]
+#[path = "ohci_walk.rs"]
+mod walk;
+
 #[cfg(test)]
 #[path = "tests/ohci_rule_tests.rs"]
 mod rule_tests;
@@ -679,10 +686,18 @@ fn store_command(words: &mut [RegisterWord; REGISTER_COUNT], store: RegisterStor
 /// The store sets the word as follows:
 /// - HcControlHeadED or HcBulkHeadED: bits 31 to 4 to the stored bits, and
 ///   bits 3 to 0 to 0;
-/// - HcHCCA: bits 7 to 0 to 0, and each bit above that the store writes as
-///   0 to a known 0. Each bit above that the store writes as 1 becomes
-///   unknown, because the controller can need an alignment above 256
-///   bytes, and no source gives the alignment of this controller.
+/// - HcHCCA with bits 7 to 0 written as 0: each bit to the stored bit;
+/// - HcHCCA with a bit of 7 to 0 written as 1: bits 7 to 0 to 0, and each
+///   bit above that the store writes as 0 to a known 0. Each bit above
+///   that the store writes as 1 becomes unknown.
+///
+/// No source gives the alignment of this controller's HCCA, and the
+/// controller can need more than 256 bytes. But the kernel stores the
+/// address of its own table and never probes the alignment. Its USB stack
+/// works only if the controller keeps the bits that the kernel writes. So
+/// the rule assumes the minimum alignment for a stored value whose low 8
+/// bits are 0. A store with a low bit set is a probe of the alignment,
+/// and the rule assumes nothing about its result.
 ///
 /// [OHCI p:89 s:6.2.2] In USBRESET, HC processes no list and sends no SOF.
 /// [OHCI p:89 s:6.2.3] In USBSUSPEND, which a software reset enters, list processing is off.
@@ -697,7 +712,9 @@ fn store_pointer(
     if store.own != u32::MAX || !in_usb_reset(words) {
         return false;
     }
-    words[index] = if index == HCCA {
+    words[index] = if index == HCCA && store.value & !HC_HCCA_BASE == 0 {
+        RegisterWord::known(store.value)
+    } else if index == HCCA {
         RegisterWord {
             value: 0,
             known: !HC_HCCA_BASE | (!store.value & HC_HCCA_BASE),

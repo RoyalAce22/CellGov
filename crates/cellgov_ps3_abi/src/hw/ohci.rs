@@ -68,6 +68,85 @@ pub const HC_HCCA_BASE: u32 = 0xFFFF_FF00;
 /// [OHCI p:119 s:7.2.5] Figure 7-11 puts BHED in bits 31:4 and shows bits 3:0 as 0.
 pub const HC_HEAD_ED_POINTER: u32 = 0xFFFF_FFF0;
 
+/// The offset of HccaInterruptTable from the base of the Host Controller
+/// Communications Area (HCCA).
+///
+/// [OHCI p:34 s:4.4.1] Figure 4-5 puts the 128-byte HccaInterruptTable at 0, the 2-byte HccaFrameNumber at 80h, the 2-byte HccaPad1 at 82h and the 4-byte HccaDoneHead at 84h.
+pub const HCCA_INTERRUPT_TABLE: u64 = 0x00;
+
+/// The offset of HccaFrameNumber from the base of the HCCA.
+pub const HCCA_FRAME_NUMBER: u64 = 0x80;
+
+/// The offset of HccaPad1 from the base of the HCCA.
+pub const HCCA_PAD1: u64 = 0x82;
+
+/// The offset of HccaDoneHead from the base of the HCCA.
+pub const HCCA_DONE_HEAD: u64 = 0x84;
+
+/// The number of entries of HccaInterruptTable. Each entry is a Dword that
+/// points to the first ED of one interrupt list.
+///
+/// [OHCI p:34 s:4.4.2.1] The table has 32 Dword entries, and the low 5 bits of the frame number select one entry.
+pub const HCCA_INTERRUPT_LISTS: u64 = 32;
+
+/// The bytes of one entry of HccaInterruptTable.
+pub const HCCA_INTERRUPT_ENTRY_BYTES: u64 = 4;
+
+/// The bytes of an Endpoint Descriptor (ED).
+///
+/// [OHCI p:16 s:4.2] An ED is a 16-byte structure that is aligned to a 16-byte boundary.
+pub const ED_BYTES: u64 = 16;
+
+/// The offset of Dword 0 of an ED, which holds MPS, F, K, S, D, EN and FA.
+///
+/// [OHCI p:16 s:4.2.1] Figure 4-1: Dword 0 holds MPS in 26:16, F in 15, K in 14, S in 13, D in 12:11, EN in 10:7 and FA in 6:0. Dword 1 holds TailP, Dword 2 holds HeadP with C in bit 1 and H in bit 0, and Dword 3 holds NextED, each pointer in 31:4.
+pub const ED_CONTROL: u64 = 0x0;
+
+/// The offset of TailP, Dword 1 of an ED.
+pub const ED_TAIL_P: u64 = 0x4;
+
+/// The offset of HeadP, Dword 2 of an ED.
+pub const ED_HEAD_P: u64 = 0x8;
+
+/// The offset of NextED, Dword 3 of an ED.
+pub const ED_NEXT_ED: u64 = 0xC;
+
+/// FunctionAddress, bits 6 to 0 of Dword 0 of an ED.
+pub const ED_FA: u32 = 0x7F;
+
+/// EndpointNumber, bits 10 to 7 of Dword 0 of an ED.
+pub const ED_EN: u32 = 0xF << 7;
+
+/// Direction, bits 12 and 11 of Dword 0 of an ED.
+pub const ED_D: u32 = 0x3 << 11;
+
+/// Speed, bit 13 of Dword 0 of an ED.
+pub const ED_S: u32 = 1 << 13;
+
+/// sKip, bit 14 of Dword 0 of an ED. While it is set, the controller goes
+/// to the next ED and does not access the TD queue.
+///
+/// [OHCI p:17 s:4.2.2] When sKip is set, HC continues to the next ED without access to the TD queue or a USB token for the endpoint.
+pub const ED_K: u32 = 1 << 14;
+
+/// Format, bit 15 of Dword 0 of an ED: 1 for an isochronous endpoint.
+pub const ED_F: u32 = 1 << 15;
+
+/// MaximumPacketSize, bits 26 to 16 of Dword 0 of an ED.
+pub const ED_MPS: u32 = 0x7FF << 16;
+
+/// The bits of TailP, HeadP and NextED that hold a pointer, bits 31 to 4.
+pub const ED_POINTER: u32 = 0xFFFF_FFF0;
+
+/// Halted, bit 0 of HeadP. While it is set, the controller goes to the
+/// next ED.
+///
+/// [OHCI p:18 s:4.2.3] When sKip or Halted is set, HC advances to the next ED. Otherwise it compares HeadP to TailP, and a difference names a TD to process.
+pub const ED_HEAD_P_H: u32 = 1 << 0;
+
+/// toggleCarry, bit 1 of HeadP.
+pub const ED_HEAD_P_C: u32 = 1 << 1;
+
 /// The offset of HcFmInterval from the register base.
 ///
 /// [OHCI p:108 s:7] Table 7-1 puts HcFmInterval at 34h and HcPeriodicStart at 40h.
@@ -643,3 +722,7 @@ mod root_hub_console_tests;
 #[cfg(test)]
 #[path = "tests/ohci_status_tests.rs"]
 mod status_tests;
+
+#[cfg(test)]
+#[path = "tests/ohci_descriptor_tests.rs"]
+mod descriptor_tests;
