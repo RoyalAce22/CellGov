@@ -90,4 +90,11 @@ pub enum SpuFault {
     /// The byte is the I8 field.
     #[error("SPU conversion I8 {0} puts a slot 256 or more past the saturation point")]
     UndefinedConversionScale(u8),
+    /// A getllar, putllc or putlluc whose line holds a byte that a device
+    /// owns. The device writes the byte with no guest instruction behind
+    /// the write, so its value is not known.
+    ///
+    /// The address is the first owned byte of the line.
+    #[error("SPU atomic command line holds the device-owned byte 0x{0:x}")]
+    DeviceOwnedLine(u64),
 }

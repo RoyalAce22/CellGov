@@ -229,7 +229,12 @@ impl ExecutionUnit for SpuExecutionUnit {
             // The instruction runs at the cycle it issues in.
             let slot = self.pipeline.plan(&self.state, raw, &insn);
             self.state.set_clock(tick_at(start, base, slot.cycle));
-            let outcome = step::execute_instruction(&insn, &mut self.state, self.id);
+            // An atomic command on a line with a device-owned byte stops
+            // before it changes the reservation or the atomic status.
+            let outcome = match exec::owned_atomic_byte(&insn, &self.state, ctx.memory()) {
+                Some(addr) => SpuStepOutcome::Fault(SpuFault::DeviceOwnedLine(addr)),
+                None => step::execute_instruction(&insn, &mut self.state, self.id),
+            };
             match outcome {
                 SpuStepOutcome::Continue => {
                     if ctx.trace_per_step() {
@@ -293,6 +298,10 @@ impl ExecutionUnit for SpuExecutionUnit {
                         SpuFault::LsOutOfRange(addr) => {
                             LocalDiagnostics::with_pc_ea(step_pc, u64::from(addr))
                         }
+                        SpuFault::DeviceOwnedLine(addr) => LocalDiagnostics {
+                            faulting_ra: Some(addr),
+                            ..LocalDiagnostics::with_pc_ea(step_pc, addr)
+                        },
                         _ => LocalDiagnostics::with_pc(step_pc),
                     };
                     let fault = guest_fault_for(f);

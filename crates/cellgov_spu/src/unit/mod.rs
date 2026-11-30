@@ -75,3 +75,7 @@ mod clock_read_tests;
 #[cfg(test)]
 #[path = "tests/restored_unit_tests.rs"]
 mod restored_unit_tests;
+
+#[cfg(test)]
+#[path = "tests/owned_line_tests.rs"]
+mod owned_line_tests;

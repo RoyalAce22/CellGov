@@ -99,6 +99,58 @@ pub(crate) fn mfc_barrier_kind(cmd: u32) -> Option<BarrierKind> {
     })
 }
 
+/// The first device-owned byte of the main-storage line that `insn` moves
+/// as an immediate atomic command, or `None`.
+///
+/// The device writes an owned byte with no guest instruction behind the
+/// write. A getllar would load an unknown value, and a putllc or putlluc
+/// would store over a byte whose settlement the device decides. So the
+/// unit stops ahead of `insn` ([`SpuFault::DeviceOwnedLine`]).
+pub(crate) fn owned_atomic_byte(
+    insn: &crate::instruction::SpuInstruction,
+    state: &SpuState,
+    memory: &cellgov_mem::GuestMemory,
+) -> Option<u64> {
+    let crate::instruction::SpuInstruction::Wrch {
+        channel: spu::MFC_CMD,
+        rt,
+    } = *insn
+    else {
+        return None;
+    };
+    let line = atomic_line(state.reg_word(rt), state)?;
+    memory
+        .owned_in(line, RESERVATION_LINE_BYTES)
+        .map(|(addr, _)| addr)
+}
+
+/// The main-storage line that the immediate atomic command `cmd` moves
+/// when the unit runs it from `state` now, or `None` when it moves none.
+///
+/// It follows [`execute_mfc_cmd`]. These writes move no line:
+/// - a write that stalls on a full queue;
+/// - a command the MFC refuses;
+/// - a putllc whose reservation does not hold the line.
+fn atomic_line(cmd: u32, state: &SpuState) -> Option<u64> {
+    let word = MfcCmd::new(cmd);
+    if state.channels.cmd_queue_free == 0 || opcode_error(word).is_some() {
+        return None;
+    }
+    let ea = ((state.channels.mfc_eah as u64) << 32) | state.channels.mfc_eal as u64;
+    if atomic_segment_fault(ea).is_some() {
+        return None;
+    }
+    let line = cellgov_sync::ReservedLine::containing(ea).addr();
+    match word.opcode() {
+        spu::MFC_GETLLAR | spu::MFC_PUTLLUC => Some(line),
+        spu::MFC_PUTLLC => state
+            .reservation()
+            .is_some_and(|held| held.addr() == line)
+            .then_some(line),
+        _ => None,
+    }
+}
+
 pub(in crate::exec) fn execute_mfc_cmd(
     cmd: u32,
     state: &mut SpuState,
