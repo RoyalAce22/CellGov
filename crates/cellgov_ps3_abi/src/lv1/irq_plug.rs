@@ -134,7 +134,7 @@
 //!    [OFW-4.93 lv1 a:0x2DFB78-0x2DFB84]. See [`plug_status_bit`].
 //! 3. It stores 0 in the plug's slot and at +2064 + 8 * plug, and releases
 //!    the object that +2064 held [OFW-4.93 lv1 a:0x2E02DC-0x2E02F8]. A
-//!    connect step stores 0 there, so no object is released.
+//!    connect step stores 0 there, so the step releases no object.
 //! 4. It stores 0 at +128 of the port, the connection
 //!    [OFW-4.93 lv1 a:0x2E0300]. The plug at +144 keeps its value.
 //! 5. It returns 0 while the table's byte at +4112 is set

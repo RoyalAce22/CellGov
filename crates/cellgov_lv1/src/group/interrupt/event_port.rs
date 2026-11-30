@@ -420,11 +420,10 @@ pub(crate) struct DestructState<'a> {
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r3 names no object that CellGov holds;
-/// - the port is the port of a transition notifier, because no image read
-///   shows whether lv1 links the notifier to the port;
-/// - `connect_interrupt_event_receive_port` connected the port, because
-///   lv1 keeps that connection and its later answers depend on the port's
-///   reference count;
+/// - the port is the port of a transition notifier; no image read shows
+///   whether lv1 links the notifier to the port;
+/// - `connect_interrupt_event_receive_port` connected the port; lv1 keeps
+///   that connection, and its later answers depend on the reference count;
 /// - no storage holds the status doubleword of the plug.
 pub(crate) fn destruct_port(
     request: &HypercallRequest,

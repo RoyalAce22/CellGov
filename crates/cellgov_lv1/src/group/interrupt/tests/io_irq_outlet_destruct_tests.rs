@@ -66,8 +66,8 @@ fn no_entry() -> HypercallDisposition {
 }
 
 /// The 4.93 hypervisor that holds the kernel's boot address space, ports,
-/// outlets and SPE, and the outlets 28 and 29, after the kernel's call
-/// for the interrupt id 16 bound the outlet 30.
+/// outlets and SPE, and the outlets 28 and 29. The kernel's call for the
+/// interrupt id 16 bound the outlet 30 in it.
 fn bound() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.hold_boot_address_space();
@@ -165,8 +165,8 @@ fn a_port_a_logical_spe_and_an_address_space_get_no_entry_and_change_nothing() {
     assert_eq!(hv.refusal(), None);
 }
 
-/// Each irq outlet of a logical SPE holds the word 0 or the word of another
-/// TOC slot at +136, so it fails the handler's check of +136; see
+/// Each irq outlet of a logical SPE holds 0 or the word of another TOC
+/// slot at +136. It fails the handler's check of +136; see
 /// [`destruct_outlet`].
 #[test]
 fn each_irq_outlet_of_a_logical_spe_gets_no_entry_and_changes_nothing() {

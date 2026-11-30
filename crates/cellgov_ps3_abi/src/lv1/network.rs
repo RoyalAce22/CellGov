@@ -411,12 +411,12 @@
 //! failure is the answer:
 //! 1. An r6 other than 0 gets [`DISCONNECT_PORT_INTERRUPT_R3`]
 //!    [OFW-4.93 lv1 a:0x236750-0x236754] [OFW-4.93 lv1 a:0x236854-0x236884].
-//! 2. The network device's state word, under the lock at +40 of the
-//!    global object [OFW-4.93 lv1 a:0x236758-0x23679C]. A word other than
-//!    2 gives -6, zero-extended [OFW-4.93 lv1 a:0x2367A0-0x2367AC].
+//! 2. It reads the network device's state word under the lock at +40 of
+//!    the global object [OFW-4.93 lv1 a:0x236758-0x23679C]. A word other
+//!    than 2 gives -6, zero-extended [OFW-4.93 lv1 a:0x2367A0-0x2367AC].
 //!    `open_device` sets the word to 2.
-//! 3. The port disconnect function [OFW-4.93 lv1 a:0x245BD8], with the
-//!    connection object of the connect function and r5
+//! 3. It calls the port disconnect function [OFW-4.93 lv1 a:0x245BD8],
+//!    with the connection object of the connect function and r5
 //!    [OFW-4.93 lv1 a:0x2368D8-0x2368E4]. Its -6 gives
 //!    [`DISCONNECT_PORT_NO_PORT_R3`] [OFW-4.93 lv1 a:0x2368E8-0x236900].
 //!    Its 0 gives 0 [OFW-4.93 lv1 a:0x2368EC].
@@ -443,8 +443,8 @@
 //!    or the object at +3816 + 8 x id of the storage bus object for a
 //!    device id up to 6 [OFW-4.93 lv1 a:0x2366E0-0x2366F8]
 //!    [OFW-4.93 lv1 a:0x236734-0x236744].
-//! 3. The storage disconnect [OFW-4.93 lv1 a:0x2556E0], with D and r5
-//!    [OFW-4.93 lv1 a:0x2366FC-0x236700]. Its -6 gives
+//! 3. It calls the storage disconnect [OFW-4.93 lv1 a:0x2556E0], with D
+//!    and r5 [OFW-4.93 lv1 a:0x2366FC-0x236700]. Its -6 gives
 //!    [`DISCONNECT_PORT_NO_PORT_R3`] [OFW-4.93 lv1 a:0x236704-0x23670C]
 //!    [OFW-4.93 lv1 a:0x236820-0x236850]. Any other status returns
 //!    zero-extended [OFW-4.93 lv1 a:0x236708].

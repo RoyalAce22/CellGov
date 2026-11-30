@@ -1,7 +1,3 @@
-//! A page table read, or a write's duplicate search, that reaches a byte a
-//! device owns refuses at that byte's real address. A table byte that no
-//! storage holds stays the no-storage refusal.
-
 use super::*;
 use crate::AddressSpaceChange;
 use cellgov_event::UnitId;
@@ -236,7 +232,6 @@ fn a_write_whose_searched_groups_are_bordered_by_an_owned_byte_writes_the_entry(
     }
 }
 
-/// Checks that `d` writes `D0` and `D1` with M to the entry at `INDEX`.
 fn assert_writes_the_entry(d: &HypercallDisposition) {
     let HypercallDisposition::Answered(answer) = d else {
         panic!("the write refuses: {d:?}");

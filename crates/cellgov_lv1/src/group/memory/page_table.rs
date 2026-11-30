@@ -237,8 +237,7 @@ enum TableUnread {
 impl TableUnread {
     /// The refusal of `request`, whose access `what` reads the table.
     ///
-    /// `no_storage` is the case that the refusal names when no storage
-    /// holds the read.
+    /// `no_storage` names the refusal for a read that no storage holds.
     fn refusal(
         self,
         request: &HypercallRequest,
@@ -428,8 +427,8 @@ fn doubleword0_at(
 ///
 /// # Errors
 ///
-/// Returns why the search reads no bytes of the first entry that it
-/// cannot read.
+/// Returns the [`TableUnread`] of the first entry that the search cannot
+/// read.
 fn duplicate(
     storage: &GuestMemory,
     space: &AddressSpace,

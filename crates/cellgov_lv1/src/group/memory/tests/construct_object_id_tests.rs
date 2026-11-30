@@ -63,8 +63,6 @@ fn holding_spe(id: u64) -> Hypervisor {
     }))
 }
 
-/// Checks that the kernel's construction at `hv` refuses because an object
-/// holds the boot vas id, and that the hypervisor keeps no address space.
 fn assert_refused_as_held(mut hv: Hypervisor) {
     let r = kernel_call();
     assert_eq!(

@@ -301,7 +301,8 @@ impl Runtime {
         self.observations
             .dma_completions
             .extend(due.iter().map(|(c, payload)| (*c, payload.is_some())));
-        self.project_raw_spu_windows(source, stopped.is_some(), !due.is_empty());
+        let stop_latched = refused || self.landed_refusal().is_some();
+        self.project_raw_spu_windows(source, stopped.is_some(), !due.is_empty(), stop_latched);
 
         // A batch that the pipeline refused, or a refusal that this commit
         // latched, is the run's last guest-visible event. The RSX does not

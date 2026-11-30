@@ -71,7 +71,6 @@ fn destroyed(id: u64) -> HypercallDisposition {
     HypercallDisposition::Answered(answer)
 }
 
-/// The boot SPE of the 4.93 kernel.
 fn boot_spe() -> LogicalSpe {
     LogicalSpe {
         id: GAME_OS_SPE_CALLS[0].calls[0].id,
@@ -112,7 +111,7 @@ fn first_port(hv: &Hypervisor) -> u64 {
 }
 
 /// lv1 clears the object table's slot of the port
-/// [OFW-4.93 lv1 a:0x2E003C-0x2E00F0], and frees the id at a time that
+/// [OFW-4.93 lv1 a:0x2E003C-0x2E00F0]. lv1 frees the id at a time that
 /// CellGov does not know, so the hypervisor keeps the id as released.
 #[test]
 fn the_hypervisor_destroys_the_port_and_keeps_its_id_released() {
@@ -126,9 +125,8 @@ fn the_hypervisor_destroys_the_port_and_keeps_its_id_released() {
     assert_ne!(hv.sync_term(), before);
 }
 
-/// The pending byte is a field of the port, which the destroy releases
-/// [OFW-4.93 lv1 a:0x2E003C-0x2E00F0]; the refusals leave no other
-/// reference to a destroyed port.
+/// The pending byte is a field of the port, and the destroy releases the
+/// port [OFW-4.93 lv1 a:0x2E003C-0x2E00F0].
 #[test]
 fn a_destroyed_port_loses_its_pending_event() {
     let mut hv = booted();
@@ -140,8 +138,8 @@ fn a_destroyed_port_loses_its_pending_event() {
 }
 
 /// The destroy cleared the id's slot, so the lookup of the next call finds
-/// a cleared slot [OFW-4.93 lv1 a:0x2E2274-0x2E227C] and answers with the
-/// no-entry status [OFW-4.93 lv1 a:0x2E22A0-0x2E22AC].
+/// a cleared slot [OFW-4.93 lv1 a:0x2E2274-0x2E227C]. lv1 then answers
+/// with the no-entry status [OFW-4.93 lv1 a:0x2E22A0-0x2E22AC].
 #[test]
 fn a_released_id_gets_no_entry_with_r3_marked_and_changes_nothing() {
     let mut hv = booted();
@@ -398,9 +396,9 @@ fn a_released_port_id_leaves_a_hash_term_that_an_empty_state_lacks() {
     );
 }
 
-/// The list holds every nonzero lane of a state whose ports 9 and 7 a
-/// destruct released, in that order: id 7 is object 0 and id 9 is object
-/// 1 of lane source 149. Each object has its presence lane and its id in
+/// The list holds every nonzero lane of a state after a destruct of
+/// ports 9 and 7, in that order. In lane source 149, id 7 is object 0
+/// and id 9 is object 1. Each object has its presence lane and its id in
 /// field 1.
 #[test]
 fn released_ids_sync_term_lane_vector_golden() {
@@ -419,9 +417,9 @@ fn released_ids_sync_term_lane_vector_golden() {
     assert_eq!(state.sync_term(), sum);
 }
 
-/// The kernel's call that the capture gives the id of a port that a
-/// destruct released: lv1 frees that id at a time that CellGov does not
-/// know, so the call is refused, and no port takes the id.
+/// The capture gives the kernel's call the id of a port that a destruct
+/// released. lv1 frees that id at a time that CellGov does not know, so
+/// CellGov refuses the call and no port takes the id.
 #[test]
 fn a_port_call_whose_captured_id_a_destruct_released_is_refused() {
     let mut hv = booted();

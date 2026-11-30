@@ -340,19 +340,23 @@ impl Runtime {
     ///
     /// `stepped` names the unit whose step this commit closes, and
     /// `stopped` says that step ended at a stop. A Raw SPU that stepped
-    /// latches the interrupts its step raised, and the runtime rewrites
-    /// its local-store pages that changed. When `dma_landed` says a
-    /// transfer completed in this commit, the runtime rewrites the
-    /// changed local-store pages of every window.
+    /// latches the interrupts its step raised, unless `refused` says that
+    /// this commit refused the batch or latched a refusal. The runtime
+    /// rewrites the changed local-store pages of the stepped unit. When
+    /// `dma_landed` says a transfer completed in this commit, the runtime
+    /// rewrites the changed local-store pages of every window.
     pub(super) fn project_raw_spu_windows(
         &mut self,
         stepped: UnitId,
         stopped: bool,
         dma_landed: bool,
+        refused: bool,
     ) {
         for window in self.raw_spu_windows() {
             let own_step = stepped == window.unit;
-            if own_step {
+            // A refusal is the run's last guest-visible event, so the
+            // interrupt that the step raised stays pending in the unit.
+            if own_step && !refused {
                 self.latch_raw_spu_interrupts(&window, stopped);
             }
             if own_step || dma_landed {
@@ -477,3 +481,7 @@ impl Runtime {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/refused_batch_raw_spu_tests.rs"]
+mod refused_batch_raw_spu_tests;

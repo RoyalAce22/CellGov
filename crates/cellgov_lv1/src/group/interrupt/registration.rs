@@ -144,7 +144,8 @@ impl InterruptGroupState {
         &self.bitmaps
     }
 
-    /// The partition's event receive ports and its irq outlets.
+    /// The partition's event receive ports, irq outlets, pending events
+    /// and released ids.
     pub fn ports(&self) -> &EventReceivePortState {
         &self.ports
     }
@@ -194,8 +195,9 @@ impl InterruptGroupState {
         after
     }
 
-    /// The sync-state terms of the bitmaps, the ports, the irq outlets,
-    /// the bindings and the paused threads.
+    /// The sync-state terms of the bitmaps, the ports, the irq outlets, the
+    /// pending events, the released ids, the bindings and the paused
+    /// threads.
     pub fn sync_term(&self) -> u128 {
         self.bitmaps
             .sync_term()

@@ -119,9 +119,9 @@ fn boot_loop_ids() -> [u64; 4] {
 
 /// A 4.93 hypervisor after the kernel's calls that the boot loop needs:
 /// the address space, the bitmap of thread 0, the boot SPE and its port.
-/// The function holds the boot's objects below the SPE's id first, with
-/// the address space, and it constructs thread 1's record port before the
-/// SPE's port.
+/// The function first holds the boot's objects below the SPE's id, the
+/// address space among them. It constructs thread 1's record port before
+/// the SPE's port.
 fn booted() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");

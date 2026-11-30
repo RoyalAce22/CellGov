@@ -138,8 +138,8 @@
 //! The handler then calls the destroy function [OFW-4.93 lv1 a:0x2DFECC]
 //! [OFW-4.93 lv1 a:0x2BFF64] and returns 0 [OFW-4.93 lv1 a:0x2BFF68-0x2BFF70].
 //! The handler gives r3 0xFFFF8000 for a status other than 0 and
-//! 0x96095A03 [OFW-4.93 lv1 a:0x2BFF84-0x2BFF8C], but the destroy function returns
-//! only 0 or 0x96095A03 [OFW-4.93 lv1 a:0x2DFF2C-0x2DFF34]
+//! 0x96095A03 [OFW-4.93 lv1 a:0x2BFF84-0x2BFF8C]. The destroy function
+//! returns only 0 or 0x96095A03 [OFW-4.93 lv1 a:0x2DFF2C-0x2DFF34]
 //! [OFW-4.93 lv1 a:0x2E00E8] [OFW-4.93 lv1 a:0x2E00F4] [OFW-4.93 lv1 a:0x2E0120].
 //! The destroy function takes the outlet's lock and does these steps:
 //! 1. It returns the status 0x96095A03 for an outlet whose byte at +148

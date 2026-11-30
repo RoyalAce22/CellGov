@@ -250,9 +250,9 @@ fn plug_args(
     })
 }
 
-/// Hypercall 17: disconnects the port or irq outlet on plug r5 of thread r4 of the logical PPE r3.
+/// Hypercall 17: disconnects the port or irq outlet on plug r5.
 ///
-/// The answer clears r4 to r10. It carries lv1's clear of the plug's bit,
+/// Thread r4 of the logical PPE r3 holds the plug. The answer clears r4 to r10. It carries lv1's clear of the plug's bit,
 /// and the port or the outlet with no connection; see [`raise::clear`].
 /// The port keeps its plug, as lv1 keeps +144 of the port.
 ///
