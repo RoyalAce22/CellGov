@@ -55,6 +55,14 @@ impl Status {
             _ => None,
         }
     }
+
+    /// What the ledger says of a range with this status, in a refusal.
+    fn refusal(self) -> &'static str {
+        match self {
+            Self::Suspected | Self::Confirmed => "lists as a range that took the console down",
+            Self::Banned => "bans by an operator ruling, with no crash that names it",
+        }
+    }
 }
 
 impl fmt::Display for Status {
@@ -121,7 +129,8 @@ pub enum LedgerError {
     /// The peek's page overlaps a listed range.
     #[error(
         "refused: the {space} page 0x{first:016x} to 0x{last:016x} overlaps {listed}, which \
-         {LEDGER} lists as a range that took the console down; peek outside it"
+         {LEDGER} {}; peek outside it",
+        .listed.status.refusal()
     )]
     Listed {
         /// The memory.
@@ -351,13 +360,17 @@ impl StopList {
     ///
     /// # Errors
     ///
-    /// [`LedgerError::Listed`] naming the first listed range the page
-    /// overlaps.
+    /// [`LedgerError::Listed`] naming the narrowest listed range the page
+    /// overlaps. Of two ranges with the same width, it names the first in
+    /// the ledger's order.
     pub fn admit(&self, space: Space, first: u64, last: u64) -> Result<(), LedgerError> {
+        // The narrowest range describes the page best: a wide range such
+        // as all lv1 above RAM holds narrower banned and confirmed rows.
         match self
             .ranges
             .iter()
-            .find(|r| r.space == space && first <= r.last && r.first <= last)
+            .filter(|r| r.space == space && first <= r.last && r.first <= last)
+            .min_by_key(|r| r.last - r.first)
         {
             Some(&listed) => Err(LedgerError::Listed {
                 space,
@@ -502,3 +515,7 @@ mod banned_page_tests;
 #[cfg(test)]
 #[path = "tests/ledger_lv1_ram_bound_alignment_tests.rs"]
 mod lv1_ram_bound_alignment_tests;
+
+#[cfg(test)]
+#[path = "tests/ledger_banned_refusal_tests.rs"]
+mod banned_refusal_tests;
