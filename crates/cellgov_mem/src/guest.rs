@@ -2,8 +2,9 @@
 //!
 //! The commit pipeline in `cellgov_core` changes this memory through
 //! [`StagingMemory::drain_into_observed`](crate::StagingMemory::drain_into_observed).
-//! The drain checks each write of a batch with `validate_commit`, then
-//! applies it with `apply_staged`. [`GuestMemory::apply_commit`] writes
+//! The drain checks the batch with `settle_batch`, applies each write with
+//! `apply_settled`, then installs the register words that the check
+//! computed. [`GuestMemory::apply_commit`] writes
 //! region bytes. It refuses these writes:
 //! - a write to a register word;
 //! - a write that a register file cannot settle.
@@ -1020,22 +1021,26 @@ impl GuestMemory {
     ///   ([`Self::unsettled_by`]).
     pub fn apply_commit(&mut self, range: ByteRange, bytes: &[u8]) -> Result<(), MemError> {
         let span = self.write_span(range, bytes.len())?;
-        if let Some(real) = self.unsettled_by(&[range], &[]) {
-            return Err(MemError::RegisterChangeUnsettled {
-                real,
-                addr: range.start().raw(),
-            });
-        }
+        let settled = match self.settle_change(&[range], &[]) {
+            ChangeSettlement::Settled(settled) => settled,
+            ChangeSettlement::Unsettled { real } => {
+                return Err(MemError::RegisterChangeUnsettled {
+                    real,
+                    addr: range.start().raw(),
+                });
+            }
+        };
         self.write_regions(range, bytes, span);
+        self.install_settlement(settled);
         Ok(())
     }
 
     /// Write `bytes` to the regions over `range` for a staged write that
-    /// [`Self::validate_commit`] accepted. An error leaves the memory and
-    /// the cached hash unchanged.
+    /// [`Self::settle_batch`] accepted. An error leaves the memory and the
+    /// cached hash unchanged.
     ///
-    /// The validation of the batch judged the register files, so this
-    /// function does not judge them again.
+    /// The check of the batch computed the register words, and the drain
+    /// installs them. So this function changes no register word.
     ///
     /// # Errors
     ///
@@ -1093,34 +1098,6 @@ impl GuestMemory {
     ///   that region.
     pub fn validate_write(&self, range: ByteRange, byte_len: usize) -> Result<(), MemError> {
         self.write_span(range, byte_len).map(|_| ())
-    }
-
-    /// Validate that [`Self::apply_staged`] accepts a write of `bytes` at
-    /// `range` after the writes of `earlier` land in order.
-    ///
-    /// `earlier` holds the writes of the batch before this one. The
-    /// validation of each of them must pass first.
-    ///
-    /// # Errors
-    ///
-    /// - [`MemError::RegisterStoreRefused`] when the device refuses the
-    ///   store to a register word.
-    /// - Each error of [`Self::validate_write`] for any other write.
-    /// - [`MemError::RegisterChangeUnsettled`] when a register file cannot
-    ///   settle the DMA windows that the write changes.
-    pub(crate) fn validate_commit(
-        &self,
-        range: ByteRange,
-        bytes: &[u8],
-        earlier: &[crate::StagedWrite],
-    ) -> Result<(), MemError> {
-        if range.length() == 4 && !self.register_files.is_empty() {
-            if let Some(valid) = self.validate_register_store(range.start().raw(), bytes, earlier) {
-                return valid;
-            }
-        }
-        self.validate_write(range, bytes.len())?;
-        self.validate_settled_write(range, earlier)
     }
 
     /// The indices of the `ReadWrite` regions a write of `byte_len` bytes
@@ -1353,7 +1330,7 @@ mod sourced_word_tests;
 
 #[path = "guest_dma.rs"]
 mod dma;
-pub use dma::{DmaView, DmaWindow, DmaWindowChange, DMA_GENERATION_PENDING};
+pub use dma::{DmaView, DmaWindow, DmaWindowChange};
 
 #[cfg(test)]
 #[path = "tests/dma_window_tests.rs"]
@@ -1381,6 +1358,7 @@ mod register_written_settle_tests;
 
 #[path = "guest_register.rs"]
 mod register;
+pub(crate) use register::{ChangeSettlement, RegisterSettlement};
 pub use register::{
     RegisterChange, RegisterExpiry, RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
 };

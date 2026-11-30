@@ -133,12 +133,14 @@ fn a_change_to_a_window_of_a_device_renews_each_window_of_that_device_only() {
 }
 
 #[test]
-fn a_view_after_an_earlier_write_reads_the_windows_that_it_overlaps_as_pending() {
+fn a_view_after_an_earlier_write_reads_the_generations_that_the_write_gives() {
     let mem = memory();
     let committed = generations(&mem, 1)[0];
-    assert_ne!(committed, DMA_GENERATION_PENDING);
     let beside = [StagedWrite::new(range(BESIDE, 4), &[0; 4])];
-    let view = mem.dma_view_after(&beside);
+    let mut kept = mem.dma_windows.clone();
+    let mut clock = mem.dma_clock;
+    assert!(GuestMemory::renew_generations(&mut kept, &mut clock, beside[0].range).is_empty());
+    let view = mem.dma_view_after(&beside, &kept);
     assert_eq!(
         view.window_generation(1, 1, WINDOW.bus_address)
             .map(|(_, g)| g),
@@ -148,13 +150,18 @@ fn a_view_after_an_earlier_write_reads_the_windows_that_it_overlaps_as_pending()
     assert!(view.written_earlier(range(BESIDE + 3, 4)));
     assert!(!view.written_earlier(range(BESIDE + 4, 4)));
     let inside = [StagedWrite::new(range(INSIDE, 4), &[0; 4])];
-    let view = mem.dma_view_after(&inside);
+    let mut renewed = mem.dma_windows.clone();
+    let ended = GuestMemory::renew_generations(&mut renewed, &mut clock, inside[0].range);
+    assert_eq!(ended, [committed]);
+    let view = mem.dma_view_after(&inside, &renewed);
     assert_eq!(
         view.window_generation(1, 1, WINDOW.bus_address)
             .map(|(_, g)| g),
-        Some(DMA_GENERATION_PENDING)
+        Some(clock)
     );
+    assert_ne!(clock, committed);
     assert!(!view.generation_holds(1, 1, committed));
+    assert!(view.generation_holds(1, 1, clock));
     assert!(view.written_earlier(range(INSIDE + 3, 4)));
     assert!(!view.written_earlier(range(INSIDE + 4, 4)));
 }

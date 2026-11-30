@@ -22,7 +22,9 @@
 //! A register rule gets a [`DmaView`]. The view reads committed memory
 //! through the windows, as the device reads it. It changes nothing.
 
-use super::{GuestMemory, MemError, RegionAccess, RegisterChange};
+use std::collections::BTreeMap;
+
+use super::{ChangeSettlement, GuestMemory, MemError, RegionAccess};
 use crate::range::ByteRange;
 use crate::staging::StagedWrite;
 
@@ -79,20 +81,18 @@ pub enum DmaWindowChange {
     },
 }
 
-/// The generation that [`DmaView::window_generation`] gives a window that
-/// an earlier write of the batch overlaps. No window holds it.
-pub const DMA_GENERATION_PENDING: u64 = 0;
-
 /// A read-only view of committed memory through the DMA windows.
 ///
 /// The view of a store that the commit validates also holds the earlier
-/// writes of the store's batch. The apply lands those writes before the
-/// store, so the validation and the apply read the same bytes.
+/// writes of the store's batch, and the generation that each of them gives
+/// a window. So the view reads the memory that the store lands on.
 #[derive(Debug, Clone, Copy)]
 pub struct DmaView<'a> {
     mem: &'a GuestMemory,
     /// The writes of the batch before the store, in stage order.
     earlier: &'a [StagedWrite],
+    /// The generation of each window after the writes of `earlier`.
+    generations: &'a BTreeMap<DmaWindow, u64>,
 }
 
 impl DmaView<'_> {
@@ -132,11 +132,6 @@ impl DmaView<'_> {
     /// The window that [`Self::read_be_u32`] reads the word at
     /// `bus_address` of the device through, with its generation. Returns
     /// `None` when no window of the device holds all 4 bytes of the word.
-    ///
-    /// The generation of a window that an earlier write of the batch
-    /// overlaps is [`DMA_GENERATION_PENDING`]. The apply gives that window
-    /// a new generation before the store, which the validation cannot
-    /// know.
     pub fn window_generation(
         &self,
         bus: u64,
@@ -144,20 +139,14 @@ impl DmaView<'_> {
         bus_address: u64,
     ) -> Option<(DmaWindow, u64)> {
         let (window, _) = self.window_of(bus, device, bus_address)?;
-        let generation = self.mem.dma_windows.get(window)?;
-        let generation = if self.overlapped_earlier(window) {
-            DMA_GENERATION_PENDING
-        } else {
-            *generation
-        };
-        Some((*window, generation))
+        let generation = self.generations.get(window)?;
+        Some((*window, *generation))
     }
 
-    /// Whether a window of the device holds `generation`, and no earlier
-    /// write of the batch overlaps that window.
+    /// Whether a window of the device holds `generation`.
     pub fn generation_holds(&self, bus: u64, device: u64, generation: u64) -> bool {
         self.device_windows(bus, device)
-            .any(|(w, &g)| g == generation && !self.overlapped_earlier(w))
+            .any(|(_, &g)| g == generation)
     }
 
     /// The real address of the word at `bus_address` of the device, or
@@ -177,17 +166,9 @@ impl DmaView<'_> {
         bus: u64,
         device: u64,
     ) -> impl Iterator<Item = (&DmaWindow, &u64)> + '_ {
-        self.mem
-            .dma_windows
+        self.generations
             .iter()
             .filter(move |(w, _)| w.bus == bus && w.device == device)
-    }
-
-    /// Whether an earlier write of the batch writes a byte of `window`.
-    fn overlapped_earlier(&self, window: &DmaWindow) -> bool {
-        self.earlier
-            .iter()
-            .any(|w| window.written_by(w.range.start().raw(), w.range.length()))
     }
 
     /// As [`Self::real_address`].
@@ -199,7 +180,7 @@ impl DmaView<'_> {
     /// The first window of the device that holds all 4 bytes of the word
     /// at `bus_address`, and the real address of the word.
     fn window_of(&self, bus: u64, device: u64, bus_address: u64) -> Option<(&DmaWindow, u64)> {
-        self.mem.dma_windows.keys().find_map(|w| {
+        self.generations.keys().find_map(|w| {
             let offset = bus_address.checked_sub(w.bus_address)?;
             let held = w.bus == bus
                 && w.device == device
@@ -213,13 +194,43 @@ impl DmaView<'_> {
 impl GuestMemory {
     /// The view of this memory through its DMA windows.
     pub fn dma_view(&self) -> DmaView<'_> {
-        self.dma_view_after(&[])
+        self.dma_view_after(&[], &self.dma_windows)
     }
 
     /// The view of this memory through its DMA windows, after the writes
-    /// of `earlier` in order.
-    pub(crate) fn dma_view_after<'a>(&'a self, earlier: &'a [StagedWrite]) -> DmaView<'a> {
-        DmaView { mem: self, earlier }
+    /// of `earlier` in order. `generations` holds the generation of each
+    /// window after those writes.
+    pub(crate) fn dma_view_after<'a>(
+        &'a self,
+        earlier: &'a [StagedWrite],
+        generations: &'a BTreeMap<DmaWindow, u64>,
+    ) -> DmaView<'a> {
+        DmaView {
+            mem: self,
+            earlier,
+            generations,
+        }
+    }
+
+    /// Give each window of `generations` that a write over `range`
+    /// overlaps the next generation of `clock`. Returns the generations
+    /// that the write ended, in the order of the windows.
+    pub(crate) fn renew_generations(
+        generations: &mut BTreeMap<DmaWindow, u64>,
+        clock: &mut u64,
+        range: ByteRange,
+    ) -> Vec<u64> {
+        let (start, length) = (range.start().raw(), range.length());
+        let mut ended = Vec::new();
+        for (_, generation) in generations
+            .iter_mut()
+            .filter(|(w, _)| w.written_by(start, length))
+        {
+            ended.push(*generation);
+            *clock += 1;
+            *generation = *clock;
+        }
+        ended
     }
 
     /// The DMA windows, in the order of bus, device and bus address.
@@ -249,15 +260,12 @@ impl GuestMemory {
                 (bus, device)
             }
         };
-        if let Some(real) = self.unsettled_by(&[], &[change]) {
-            return Err(MemError::RegisterWindowChangeUnsettled { real, bus, device });
-        }
-        let ended: Vec<u64> = self
-            .dma_windows
-            .iter()
-            .filter(|(w, _)| same_device(w, bus, device))
-            .map(|(_, &generation)| generation)
-            .collect();
+        let settled = match self.settle_change(&[], &[change]) {
+            ChangeSettlement::Settled(settled) => settled,
+            ChangeSettlement::Unsettled { real } => {
+                return Err(MemError::RegisterWindowChangeUnsettled { real, bus, device });
+            }
+        };
         match change {
             DmaWindowChange::Map(window) => {
                 self.dma_windows.retain(|w, _| {
@@ -287,36 +295,16 @@ impl GuestMemory {
             *clock += 1;
             *generation = *clock;
         }
-        self.expire_registers(&RegisterChange {
-            ended: &ended,
-            written: &[],
-            remapped: &[(bus, device)],
-        });
+        self.install_settlement(settled);
         self.cached_hash.set(None);
         Ok(())
     }
 
     /// Give each DMA window that a committed write over `range` overlaps
-    /// a new generation, then run the expiry of each register file with
-    /// the generations that the write ended.
+    /// a new generation. The caller installs the register words that
+    /// settle the write.
     pub(crate) fn renew_written_windows(&mut self, range: ByteRange) {
-        let (start, length) = (range.start().raw(), range.length());
-        let clock = &mut self.dma_clock;
-        let mut ended = Vec::new();
-        for (_, generation) in self
-            .dma_windows
-            .iter_mut()
-            .filter(|(w, _)| w.written_by(start, length))
-        {
-            ended.push(*generation);
-            *clock += 1;
-            *generation = *clock;
-        }
-        self.expire_registers(&RegisterChange {
-            ended: &ended,
-            written: &[range],
-            remapped: &[],
-        });
+        Self::renew_generations(&mut self.dma_windows, &mut self.dma_clock, range);
     }
 
     /// Feed the count of DMA windows, then each window's fields and its

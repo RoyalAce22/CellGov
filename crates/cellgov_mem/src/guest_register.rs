@@ -17,16 +17,11 @@
 //! [`GuestMemory::register_store_accepted`] first, and stops at the span
 //! when the answer is `false`.
 
+use std::collections::BTreeMap;
+
 use super::{DmaView, DmaWindow, DmaWindowChange, GuestMemory, MemError};
 use crate::range::ByteRange;
 use crate::staging::StagedWrite;
-
-/// Whether a write of `writes` writes a byte of `window`.
-fn overlapped_by(window: &DmaWindow, writes: &[StagedWrite]) -> bool {
-    writes
-        .iter()
-        .any(|w| window.written_by(w.range.start().raw(), w.range.length()))
-}
 
 /// The state of one register word.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,10 +85,10 @@ pub struct RegisterPassBack {
 /// The rule can read the memory that a device reads by DMA through `dma`,
 /// which views committed memory.
 ///
-/// The commit pipeline calls the rule once to validate a store and again
-/// to apply it, so the result must depend only on the arguments. The
-/// `dma` of the validation also holds the writes of the batch that land
-/// before the store, so the validation and the apply read the same bytes.
+/// The check of a staged batch calls the rule once for a store, and the
+/// drain installs the words that the call leaves. The `dma` of the call
+/// holds the writes of the batch before the store and the generations that
+/// they give the windows. The result must depend only on the arguments.
 pub type RegisterRule =
     fn(words: &mut [RegisterWord], index: usize, store: RegisterStore, dma: DmaView<'_>) -> bool;
 
@@ -124,17 +119,14 @@ pub struct RegisterChange<'a> {
 /// - its record holds a byte of `written`;
 /// - its record rests on a window of a device of `remapped`.
 ///
-/// A staged write also ends the generation that an earlier write of its
-/// batch gave a window. The validation of the batch cannot know that
-/// generation. For a write whose windows each have an earlier write in the
-/// batch, it calls the expiry with an empty `ended` and the full `written`.
-///
-/// The memory calls the expiry in the commit that changed the windows,
-/// after the change and before the next content hash. So the stored words
-/// hold what a load returns, and a load stays a plain read. The memory
-/// also calls it on a copy of the words before the change, to refuse a
-/// change that the file cannot settle:
-/// - the validation of a staged batch refuses such a write;
+/// The memory calls the expiry once for each change, on a copy of the
+/// words, before it changes anything. A staged write after an earlier
+/// write of its batch gets the generation that the earlier write gave the
+/// window. When the file settles the change, the apply installs the copy
+/// in the same commit, before the next content hash. So the stored words
+/// hold what a load returns, and a load stays a plain read. These callers
+/// refuse a change that the file cannot settle:
+/// - the check of a staged batch refuses such a write;
 /// - [`GuestMemory::apply_commit`] and
 ///   [`GuestMemory::apply_dma_window_change`] refuse such a change;
 /// - [`GuestMemory::unsettled_by`] names such a hypervisor change.
@@ -142,34 +134,28 @@ pub struct RegisterChange<'a> {
 /// The result must depend only on the arguments.
 pub type RegisterExpiry = fn(words: &mut [RegisterWord], change: &RegisterChange<'_>) -> bool;
 
-/// The generations that a run of staged writes ends, and the ranges of
-/// the writes.
-struct WriteChange {
-    ended: Vec<u64>,
-    written: Vec<ByteRange>,
+/// The words of each register file after a change, as the check of the
+/// change computes them. The apply of the change installs them, so the
+/// check and the apply cannot disagree.
+#[derive(Debug)]
+#[must_use = "the apply installs the settled words"]
+pub(crate) struct RegisterSettlement {
+    /// For each register file, its words after the change, or `None` when
+    /// the change keeps them.
+    words: Vec<Option<Vec<RegisterWord>>>,
 }
 
-/// The register store among the staged writes of a batch.
-#[derive(Clone, Copy)]
-struct BatchStore {
-    /// The index of the store in the batch.
-    at: usize,
-    /// The index of the register file that the store reaches.
-    file: usize,
-    /// The index of the word in that file.
-    index: usize,
-    /// The value that the store writes.
-    value: u32,
-}
-
-impl WriteChange {
-    fn as_change(&self) -> RegisterChange<'_> {
-        RegisterChange {
-            ended: &self.ended,
-            written: &self.written,
-            remapped: &[],
-        }
-    }
+/// Whether each register file settles a direct change of the memory.
+#[derive(Debug)]
+#[must_use = "the apply installs the settled words or refuses the change"]
+pub(crate) enum ChangeSettlement {
+    /// Each file settles the change, and these are its words after it.
+    Settled(RegisterSettlement),
+    /// The file whose first word is at `real` cannot settle the change.
+    Unsettled {
+        /// The real address of the first word of the file.
+        real: u64,
+    },
 }
 
 /// The words of one device that one rule changes.
@@ -562,173 +548,124 @@ impl GuestMemory {
         length == 4 && self.register_at(addr).is_some()
     }
 
-    /// Validate a store of `bytes` to the register word at `addr`, after
-    /// the writes of `earlier`. Returns `None` when the range is not one
-    /// register word.
+    /// Check a staged batch against the register files, and compute the
+    /// words that each file holds after the batch.
     ///
-    /// The rule gets the words after the expiry that the writes of
-    /// `earlier` run at the apply.
-    pub(crate) fn validate_register_store(
-        &self,
-        addr: u64,
-        bytes: &[u8],
-        earlier: &[StagedWrite],
-    ) -> Option<Result<(), MemError>> {
-        let (file, index) = self.register_at(addr).filter(|_| bytes.len() == 4)?;
-        let value = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
-        let refused = MemError::RegisterStoreRefused { real: addr };
-        let file = &self.register_files[file];
-        let change = self.write_change(earlier, &[]);
-        let (words, _) = file.expired(file.words.clone(), &change.as_change());
-        Some(
-            file.after_store(words, index, value, self.dma_view_after(earlier))
-                .map(|_| ())
-                .ok_or(refused),
-        )
-    }
-
-    /// The change that the staged writes of `writes` make after the
-    /// writes of `before`. It ends the committed generation of each DMA
-    /// window that a write of `writes` overlaps and no write of `before`
-    /// overlaps.
-    fn write_change(&self, writes: &[StagedWrite], before: &[StagedWrite]) -> WriteChange {
-        WriteChange {
-            ended: self
-                .dma_windows
-                .iter()
-                .filter(|(w, _)| overlapped_by(w, writes) && !overlapped_by(w, before))
-                .map(|(_, &generation)| generation)
-                .collect(),
-            written: writes.iter().map(|w| w.range).collect(),
-        }
-    }
-
-    /// Validate that each register file settles the DMA windows that a
-    /// write over `range` changes, after the writes of `earlier`.
+    /// The check takes the writes of `pending` in stage order, as the drain
+    /// applies them. It keeps the words of each file and the generation of
+    /// each DMA window as the drain will leave them:
+    /// - a store to a register word goes through the device's rule. The
+    ///   rule gets a view that holds the earlier writes and the
+    ///   generations that they give the windows;
+    /// - each other write must land in `ReadWrite` regions. It gives each
+    ///   window that it overlaps a new generation. Then the expiry of each
+    ///   file gets the generations that the write ended and the range of
+    ///   the write.
     ///
-    /// The check runs the expiry of each file on a copy of its words. The
-    /// copy holds the words after the writes of `earlier`, and after the
-    /// register store of `earlier` when that store reaches the file. The
-    /// expiry gets `range` and the committed generation of each window
-    /// that the write overlaps and no write of `earlier` overlaps. It runs
-    /// when the write overlaps a window, even when no generation ends,
-    /// because the apply runs it for each such write.
-    ///
-    /// The check refuses a write after that register store when the write
-    /// overlaps a window that a write before the store overlaps. The
-    /// validation of the store reads that window's generation as pending,
-    /// so it cannot know what the store records.
+    /// The drain installs the words that this check computes
+    /// ([`Self::install_settlement`]). It does not run a rule or an expiry
+    /// again.
     ///
     /// # Errors
     ///
-    /// Returns [`MemError::RegisterChangeUnsettled`] for the first file
-    /// that does not settle the write.
-    pub(crate) fn validate_settled_write(
+    /// Returns the first of these, for the first write that the check
+    /// refuses:
+    /// - [`MemError::SecondRegisterStore`] for a second store to a
+    ///   register word;
+    /// - [`MemError::RegisterStoreRefused`] when the device refuses the
+    ///   store to a register word;
+    /// - each error of [`Self::validate_write`] for any other write;
+    /// - [`MemError::RegisterChangeUnsettled`] when a register file cannot
+    ///   settle the DMA windows that the write changes.
+    pub(crate) fn settle_batch(
         &self,
-        range: ByteRange,
-        earlier: &[StagedWrite],
-    ) -> Result<(), MemError> {
-        let (start, length) = (range.start().raw(), range.length());
-        let windows: Vec<(&DmaWindow, u64)> = self
-            .dma_windows
-            .iter()
-            .filter(|(w, _)| w.written_by(start, length))
-            .map(|(w, &generation)| (w, generation))
-            .collect();
-        if windows.is_empty() || self.register_files.iter().all(|f| f.expiry.is_none()) {
-            return Ok(());
-        }
-        let ended: Vec<u64> = windows
-            .iter()
-            .filter(|(w, _)| !overlapped_by(w, earlier))
-            .map(|&(_, generation)| generation)
-            .collect();
-        let change = RegisterChange {
-            ended: &ended,
-            written: &[range],
-            remapped: &[],
-        };
-        let store = self.batch_register_store(earlier);
-        for (f, file) in self.register_files.iter().enumerate() {
-            let Some(expiry) = file.expiry else {
+        pending: &[StagedWrite],
+    ) -> Result<RegisterSettlement, MemError> {
+        let mut words: Vec<Option<Vec<RegisterWord>>> = vec![None; self.register_files.len()];
+        // The window generations after the earlier writes, copied at the
+        // first write that renews a window.
+        let mut generations: Option<BTreeMap<DmaWindow, u64>> = None;
+        let mut clock = self.dma_clock;
+        let mut stored = false;
+        for (at, w) in pending.iter().enumerate() {
+            let addr = w.range.start().raw();
+            if let Some((f, index, value)) = self.register_store_of(w) {
+                if stored {
+                    return Err(MemError::SecondRegisterStore { real: addr });
+                }
+                stored = true;
+                let file = &self.register_files[f];
+                let current = words[f].take().unwrap_or_else(|| file.words.clone());
+                let current_generations = generations.as_ref().unwrap_or(&self.dma_windows);
+                let view = self.dma_view_after(&pending[..at], current_generations);
+                let after = file
+                    .after_store(current, index, value, view)
+                    .ok_or(MemError::RegisterStoreRefused { real: addr })?;
+                words[f] = Some(after);
                 continue;
+            }
+            self.validate_write(w.range, w.bytes.len())?;
+            let (start, length) = (addr, w.range.length());
+            if !self
+                .dma_windows
+                .keys()
+                .any(|win| win.written_by(start, length))
+            {
+                continue;
+            }
+            let shadow = generations.get_or_insert_with(|| self.dma_windows.clone());
+            let ended = Self::renew_generations(shadow, &mut clock, w.range);
+            let change = RegisterChange {
+                ended: &ended,
+                written: &[w.range],
+                remapped: &[],
             };
-            let unsettled = || MemError::RegisterChangeUnsettled {
-                real: file.reals.first().copied().unwrap_or_default(),
-                addr: start,
-            };
-            let store = store.filter(|s| s.file == f);
-            let mut words = self
-                .words_before_write(file, store, &windows, earlier)
-                .ok_or_else(unsettled)?;
-            if !expiry(&mut words, &change) {
-                return Err(unsettled());
+            for (f, file) in self.register_files.iter().enumerate() {
+                if file.expiry.is_none() {
+                    continue;
+                }
+                let current = words[f].take().unwrap_or_else(|| file.words.clone());
+                let (after, settled) = file.expired(current, &change);
+                if !settled {
+                    return Err(MemError::RegisterChangeUnsettled {
+                        real: file.reals.first().copied().unwrap_or_default(),
+                        addr,
+                    });
+                }
+                words[f] = Some(after);
             }
         }
-        Ok(())
+        Ok(RegisterSettlement { words })
     }
 
-    /// The register store among the writes of `earlier`, or `None` when
-    /// none of them is one. A batch holds at most one register store.
-    fn batch_register_store(&self, earlier: &[StagedWrite]) -> Option<BatchStore> {
-        earlier.iter().enumerate().find_map(|(at, e)| {
-            let (file, index) = self
-                .register_at(e.range.start().raw())
-                .filter(|_| e.range.length() == 4)?;
-            let value = u32::from_be_bytes(e.bytes.as_slice().try_into().ok()?);
-            Some(BatchStore {
-                at,
-                file,
-                index,
-                value,
-            })
-        })
+    /// The register file, the word index and the stored value of `write`,
+    /// or `None` when it is not a store of 4 bytes to one register word.
+    fn register_store_of(&self, write: &StagedWrite) -> Option<(usize, usize, u32)> {
+        let bytes: [u8; 4] = write.bytes.as_slice().try_into().ok()?;
+        let (file, index) = self
+            .register_at(write.range.start().raw())
+            .filter(|_| write.range.length() == 4)?;
+        Some((file, index, u32::from_be_bytes(bytes)))
     }
 
-    /// The words of `file` as the expiry of a write gets them: after the
-    /// writes of `earlier`, and after `store` when it reaches `file`.
-    /// Returns `None` when a write after the store overlaps a window that
-    /// a write before the store overlaps, which `windows` lists.
-    fn words_before_write(
-        &self,
-        file: &RegisterFile,
-        store: Option<BatchStore>,
-        windows: &[(&DmaWindow, u64)],
-        earlier: &[StagedWrite],
-    ) -> Option<Vec<RegisterWord>> {
-        let Some(store) = store else {
-            let prior = self.write_change(earlier, &[]);
-            return Some(file.expired(file.words.clone(), &prior.as_change()).0);
-        };
-        let (before, after) = (&earlier[..store.at], &earlier[store.at + 1..]);
-        if windows.iter().any(|(w, _)| overlapped_by(w, before)) {
-            return None;
-        }
-        let prior = self.write_change(before, &[]);
-        let (base, _) = file.expired(file.words.clone(), &prior.as_change());
-        let stored = file
-            .after_store(
-                base.clone(),
-                store.index,
-                store.value,
-                self.dma_view_after(before),
-            )
-            .unwrap_or(base);
-        let prior = self.write_change(after, before);
-        Some(file.expired(stored, &prior.as_change()).0)
-    }
-
-    /// The real address of the first word of the first register file that
-    /// cannot settle a hypervisor answer, or `None` when each file settles
-    /// it.
+    /// Compute the words that each register file holds after a hypervisor
+    /// answer, or the real address of the first word of the first file
+    /// that cannot settle it.
     ///
     /// The answer writes `writes` and makes the DMA window changes of
     /// `changes`. The expiry of each file gets `writes`, each device that
     /// a change names, and the committed generation of each window that a
     /// write overlaps or that such a device holds.
-    pub fn unsettled_by(&self, writes: &[ByteRange], changes: &[DmaWindowChange]) -> Option<u64> {
+    pub(crate) fn settle_change(
+        &self,
+        writes: &[ByteRange],
+        changes: &[DmaWindowChange],
+    ) -> ChangeSettlement {
+        let mut settlement = RegisterSettlement {
+            words: vec![None; self.register_files.len()],
+        };
         if self.register_files.iter().all(|f| f.expiry.is_none()) {
-            return None;
+            return ChangeSettlement::Settled(settlement);
         }
         let devices: Vec<(u64, u64)> = changes
             .iter()
@@ -754,48 +691,46 @@ impl GuestMemory {
             written: writes,
             remapped: &devices,
         };
-        self.register_files
-            .iter()
-            .find(|f| !f.expired(f.words.clone(), &change).1)
-            .map(|f| f.reals.first().copied().unwrap_or_default())
+        for (slot, file) in settlement.words.iter_mut().zip(&self.register_files) {
+            if file.expiry.is_none() || ended.is_empty() {
+                continue;
+            }
+            let (after, settled) = file.expired(file.words.clone(), &change);
+            if !settled {
+                let real = file.reals.first().copied().unwrap_or_default();
+                return ChangeSettlement::Unsettled { real };
+            }
+            *slot = Some(after);
+        }
+        ChangeSettlement::Settled(settlement)
     }
 
-    /// Apply one write of a staging batch that [`Self::validate_commit`]
-    /// accepted. A store to a register word goes through the device's
-    /// rule, and any other write goes to [`Self::apply_validated`].
+    /// The real address of the first word of the first register file that
+    /// cannot settle a hypervisor answer, or `None` when each file settles
+    /// it.
+    ///
+    /// The answer writes `writes` and makes the DMA window changes of
+    /// `changes`, as [`Self::settle_change`] states.
+    pub fn unsettled_by(&self, writes: &[ByteRange], changes: &[DmaWindowChange]) -> Option<u64> {
+        match self.settle_change(writes, changes) {
+            ChangeSettlement::Settled(_) => None,
+            ChangeSettlement::Unsettled { real } => Some(real),
+        }
+    }
+
+    /// Apply one write of a staging batch that [`Self::settle_batch`]
+    /// accepted. A store to a register word changes no word here, because
+    /// the drain installs the words that the check computed. Any other
+    /// write goes to [`Self::apply_validated`].
     ///
     /// # Errors
     ///
-    /// As [`Self::validate_commit`].
-    ///
-    /// # Panics
-    ///
-    /// Panics when a register file does not settle the write, as
-    /// [`Self::expire_registers`] states.
-    pub(crate) fn apply_staged(&mut self, range: ByteRange, bytes: &[u8]) -> Result<(), MemError> {
-        if range.length() == 4 && !self.register_files.is_empty() {
-            if let Some(applied) = self.apply_register_store(range.start().raw(), bytes) {
-                return applied;
-            }
+    /// As [`Self::validate_write`].
+    pub(crate) fn apply_settled(&mut self, write: &StagedWrite) -> Result<(), MemError> {
+        if !self.register_files.is_empty() && self.register_store_of(write).is_some() {
+            return Ok(());
         }
-        self.apply_validated(range, bytes)
-    }
-
-    /// Apply a store of `bytes` to the register word at `addr`. Returns
-    /// `None`, and changes nothing, when the range is not one register
-    /// word.
-    fn apply_register_store(&mut self, addr: u64, bytes: &[u8]) -> Option<Result<(), MemError>> {
-        let (file, index) = self.register_at(addr).filter(|_| bytes.len() == 4)?;
-        let value = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
-        let current = self.register_files[file].words.clone();
-        let Some(words) =
-            self.register_files[file].after_store(current, index, value, self.dma_view())
-        else {
-            return Some(Err(MemError::RegisterStoreRefused { real: addr }));
-        };
-        self.register_files[file].set(words);
-        self.cached_hash.set(None);
-        Some(Ok(()))
+        self.apply_validated(write.range, write.bytes.as_slice())
     }
 
     /// Feed each register word's address, value and known bits, then the
@@ -815,35 +750,13 @@ impl GuestMemory {
         }
     }
 
-    /// Run the expiry of each register file over its words for `change`.
-    /// The caller resets the cached hash.
-    ///
-    /// Each caller ends only generations that each file settles:
-    /// - [`Self::apply_commit`] and [`Self::apply_dma_window_change`]
-    ///   refuse a change that a file cannot settle, before they change
-    ///   the memory;
-    /// - [`Self::validate_commit`] refuses such a write of a staged batch
-    ///   before the drain applies the batch.
-    ///
-    /// # Panics
-    ///
-    /// Panics when a file does not settle `change`. This means that the
-    /// validation of a staged batch and the expiry disagree: the expiry
-    /// refuses a change that its record does not rest on
-    /// ([`RegisterExpiry`]).
-    pub(crate) fn expire_registers(&mut self, change: &RegisterChange<'_>) {
-        if change.ended.is_empty() {
-            return;
-        }
-        for file in &mut self.register_files {
-            let (words, settled) = file.expired(file.words.clone(), change);
-            assert!(
-                settled,
-                "a register file does not settle {:?} after its validation accepted the change",
-                change.ended
-            );
-            if words != file.words {
+    /// Install the words of `settlement` in the register files, and reset
+    /// the cached hash when a word changed.
+    pub(crate) fn install_settlement(&mut self, settlement: RegisterSettlement) {
+        for (file, words) in self.register_files.iter_mut().zip(settlement.words) {
+            if let Some(words) = words.filter(|w| *w != file.words) {
                 file.set(words);
+                self.cached_hash.set(None);
             }
         }
     }

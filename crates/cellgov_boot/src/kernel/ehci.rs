@@ -486,10 +486,9 @@ fn record_walk(words: &mut [RegisterWord; WORDS], memory: ControllerMemory<'_>) 
 /// Runs [`forget_walk`] when an earlier write of the batch in the view of
 /// `memory` writes a recorded byte.
 ///
-/// The commit runs [`expire_walk`] for each write, so the record that a
-/// store's apply reads always holds. The validation of a store also sees
-/// the writes of the batch before the store, and this check covers those
-/// writes.
+/// The check of a batch runs [`expire_walk`] for each write before the
+/// store, so the record that the rule reads already holds. This check
+/// covers the writes of the batch before the store again, in the view.
 fn expire_record(words: &mut [RegisterWord; WORDS], memory: ControllerMemory<'_>) {
     if recorded(words).any(|range| memory.dma.written_earlier(range)) {
         forget_walk(words);

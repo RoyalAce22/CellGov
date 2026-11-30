@@ -30,7 +30,6 @@ pub use guest::{
     DmaView, DmaWindow, DmaWindowChange, FaultContext, FetchCode, FetchRefusal, GuestMemory,
     MemError, PageSize, ProvisionalRead, Region, RegionAccess, RegionView, RegisterChange,
     RegisterExpiry, RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
-    DMA_GENERATION_PENDING,
 };
 pub use hash::{fnv1a, indexed_key, Fnv1aHasher};
 pub use range::ByteRange;

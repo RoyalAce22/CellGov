@@ -172,11 +172,11 @@ fn a_refused_store_fails_validation_and_changes_no_word() {
     assert!(!mem.register_store_accepted(WORD, 1, STORE));
     assert!(mem.register_store_accepted(WORD, 2, STORE));
     assert_eq!(
-        mem.validate_commit(range(WORD), &[0, 0, 0, 1], &[]),
+        mem.settle_batch(&[StagedWrite::new(range(WORD), &[0, 0, 0, 1])])
+            .map(|_| ()),
         refused
     );
     assert_eq!(commit(&mut mem, WORD, &[0, 0, 0, 1]), refused);
-    assert_eq!(mem.apply_staged(range(WORD), &[0, 0, 0, 1]), refused);
     assert_eq!(mem.register_word(WORD), Some(RegisterWord::UNKNOWN));
     assert_eq!(mem.content_hash(), hash);
 }
@@ -273,7 +273,8 @@ fn a_write_that_is_not_one_whole_register_word_fails_alike_at_validation_and_com
         let write = ByteRange::new(GuestAddr::new(start), length).unwrap();
         let bytes = vec![0xFF; length as usize];
         assert!(!mem.is_register(start, length), "{start:x}+{length}");
-        let validated = mem.validate_commit(write, &bytes, &[]);
+        let staged = StagedWrite::new(write, &bytes);
+        let validated = mem.settle_batch(std::slice::from_ref(&staged)).map(|_| ());
         assert!(
             matches!(
                 validated,
@@ -281,11 +282,7 @@ fn a_write_that_is_not_one_whole_register_word_fails_alike_at_validation_and_com
             ),
             "{start:x}+{length}: {validated:?}"
         );
-        assert_eq!(
-            mem.apply_staged(write, &bytes),
-            validated,
-            "{start:x}+{length}"
-        );
+        assert_eq!(mem.apply_settled(&staged), validated, "{start:x}+{length}");
         assert_eq!(
             mem.apply_commit(write, &bytes),
             validated,

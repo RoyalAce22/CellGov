@@ -174,16 +174,24 @@ fn the_register_store_is_no_write_that_the_expiry_of_a_later_write_sees_as_earli
 }
 
 #[test]
-fn a_write_after_the_register_store_into_a_window_written_before_it_is_refused() {
-    let mut mem = memory(settle);
+fn a_store_after_an_earlier_write_records_the_generation_that_the_drain_gives_the_window() {
+    let mut settling = memory(settle);
+    let stored = batch(&[(INSIDE, 7), (WORD, 1), (INSIDE + 4, 7)]).drain_into(&mut settling);
+    assert_eq!(stored, Ok(3));
+    assert_eq!(settling.register_word(WORD), Some(RegisterWord::UNKNOWN));
+    let mut refusing = memory(refuse);
     let mut staging = batch(&[(INSIDE, 7), (WORD, 1), (INSIDE + 4, 7)]);
-    assert_eq!(staging.drain_into(&mut mem), unsettled(INSIDE + 4));
+    assert_eq!(staging.drain_into(&mut refusing), unsettled(INSIDE + 4));
     staging.clear();
-    let mut beside = batch(&[(INSIDE, 7), (WORD, 1), (BESIDE, 7)]);
-    assert_eq!(beside.drain_into(&mut mem), Ok(3));
-    let mut fresh = memory(settle);
-    let mut other_window = batch(&[(BESIDE, 7), (WORD, 1), (INSIDE, 7)]);
-    assert_eq!(other_window.drain_into(&mut fresh), Ok(3));
+    assert_eq!(refusing.register_word(WORD), Some(RegisterWord::UNKNOWN));
+    assert_eq!(
+        batch(&[(INSIDE, 7), (WORD, 1)]).drain_into(&mut refusing),
+        Ok(2)
+    );
+    assert_eq!(refusing.register_word(WORD), Some(RegisterWord::known(1)));
+    let mut later = batch(&[(INSIDE, 7)]);
+    assert_eq!(later.drain_into(&mut refusing), unsettled(INSIDE));
+    later.clear();
 }
 
 #[test]

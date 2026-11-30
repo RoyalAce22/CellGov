@@ -180,13 +180,19 @@ fn the_staging_drain_lands_a_settled_write_into_a_recorded_window() {
 }
 
 #[test]
-#[should_panic(
-    expected = "a register file does not settle [2] after its validation accepted the change"
-)]
-fn the_drain_panics_in_every_build_when_the_expiry_refuses_what_its_validation_accepted() {
+fn the_check_refuses_a_write_whose_renewed_generation_the_expiry_does_not_settle() {
     let mut mem = recorded(first_generation_only);
+    let before = snapshot(&mem);
     let mut staging = StagingMemory::new();
     staging.stage(StagedWrite::new(range(INSIDE, 4), &[7; 4]));
     staging.stage(StagedWrite::new(range(INSIDE + 4, 4), &[7; 4]));
-    let _ = staging.drain_into(&mut mem);
+    assert_eq!(
+        staging.drain_into(&mut mem),
+        Err(MemError::RegisterChangeUnsettled {
+            real: WORD,
+            addr: INSIDE + 4,
+        })
+    );
+    staging.clear();
+    assert_eq!(snapshot(&mem), before);
 }

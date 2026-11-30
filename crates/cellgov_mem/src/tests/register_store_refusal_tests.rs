@@ -59,12 +59,9 @@ fn refusals() -> Vec<(&'static str, MemError)> {
     let refused = [0, 0, 0, 1];
     vec![
         (
-            "validate_commit",
-            mem.validate_commit(range(WORD), &refused, &[]).unwrap_err(),
-        ),
-        (
-            "apply_staged",
-            mem.apply_staged(range(WORD), &refused).unwrap_err(),
+            "settle_batch",
+            mem.settle_batch(&[StagedWrite::new(range(WORD), &refused)])
+                .unwrap_err(),
         ),
         (
             "one refused store",
@@ -81,8 +78,7 @@ fn refusals() -> Vec<(&'static str, MemError)> {
 fn the_device_refusal_and_the_second_store_of_a_batch_give_their_own_variants() {
     let device = MemError::RegisterStoreRefused { real: WORD };
     let expected = [
-        ("validate_commit", device),
-        ("apply_staged", device),
+        ("settle_batch", device),
         ("one refused store", device),
         (
             "two accepted stores",
@@ -98,8 +94,7 @@ fn each_register_store_refusal_names_its_failure_and_the_padded_real_address() {
     let second = "the store to the register word at real 0x0000000000008014 is the second \
                   register store of its batch";
     let expected = [
-        ("validate_commit", device),
-        ("apply_staged", device),
+        ("settle_batch", device),
         ("one refused store", device),
         ("two accepted stores", second),
     ]

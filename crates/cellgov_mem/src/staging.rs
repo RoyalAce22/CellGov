@@ -17,6 +17,7 @@
 //! A faulting step commits nothing: the runtime calls [`StagingMemory::clear`]
 //! before draining when the originating step yielded a fault.
 
+use crate::guest::RegisterSettlement;
 use crate::guest::{GuestMemory, MemError};
 use crate::range::ByteRange;
 
@@ -134,26 +135,15 @@ impl StagingMemory {
         self.pending.clear();
     }
 
-    /// Validate every pending write against `target` via
-    /// [`GuestMemory::validate_commit`] -- the predicate of the apply that
-    /// the drain runs -- and return on the first failure. Mutates neither
-    /// the staging buffer nor `target`.
+    /// Check every pending write against `target` via
+    /// [`GuestMemory::settle_batch`], and return the register words that
+    /// the drain installs, or the first refusal. Mutates neither the
+    /// staging buffer nor `target`.
     ///
     /// The check refuses the batch at its second register store with
     /// [`MemError::SecondRegisterStore`].
-    fn validate_pending(&self, target: &GuestMemory) -> Result<(), MemError> {
-        let mut register_store = false;
-        for (i, w) in self.pending.iter().enumerate() {
-            let (addr, len) = (w.range.start().raw(), w.range.length());
-            if target.is_register(addr, len) {
-                if register_store {
-                    return Err(MemError::SecondRegisterStore { real: addr });
-                }
-                register_store = true;
-            }
-            target.validate_commit(w.range, w.bytes.as_slice(), &self.pending[..i])?;
-        }
-        Ok(())
+    fn validate_pending(&self, target: &GuestMemory) -> Result<RegisterSettlement, MemError> {
+        target.settle_batch(&self.pending)
     }
 
     /// Apply every staged write to `target` in stage order, draining the buffer.
@@ -192,15 +182,16 @@ impl StagingMemory {
         target: &mut GuestMemory,
         mut observe: impl FnMut(ByteRange, &[u8]),
     ) -> Result<usize, MemError> {
-        self.validate_pending(target)?;
+        let settled = self.validate_pending(target)?;
         let count = self.pending.len();
         for w in self.pending.drain(..) {
-            target.apply_staged(w.range, w.bytes.as_slice()).expect(
-                "validate_pending called validate_commit; apply_staged calls the same predicate, \
+            target.apply_settled(&w).expect(
+                "settle_batch ran validate_write on each write that apply_settled writes, \
                  so this Err path is structurally unreachable",
             );
             observe(w.range, w.bytes.as_slice());
         }
+        target.install_settlement(settled);
         Ok(count)
     }
 }
