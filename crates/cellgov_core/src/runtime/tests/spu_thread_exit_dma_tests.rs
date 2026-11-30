@@ -62,7 +62,7 @@ impl ExecutionUnit for ExitingUnit {
 
 /// A put of four 0xAB bytes from `issuer` to `at` that completes at
 /// `LATE`.
-fn queue_put(rt: &mut Runtime, issuer: UnitId, at: u64) {
+pub(super) fn queue_put(rt: &mut Runtime, issuer: UnitId, at: u64) {
     let request = DmaRequest::new(
         DmaDirection::Put,
         ByteRange::new(GuestAddr::new(0), 4).expect("source"),
@@ -83,8 +83,13 @@ fn byte_at(rt: &Runtime, at: u64) -> u8 {
 /// One group of one exiting thread, a bystander unit with a put of its
 /// own queued, and a PPU parked on the join; the exiting thread has a
 /// put to 0x200 queued, the bystander one to 0x300.
-fn exiting_group(code: u32) -> (Runtime, UnitId, UnitId) {
-    let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(1), 10);
+pub(super) fn exiting_group(code: u32) -> (Runtime, UnitId, UnitId) {
+    exiting_group_in(GuestMemory::new(0x1000), code)
+}
+
+/// [`exiting_group`] over `mem`.
+pub(super) fn exiting_group_in(mem: GuestMemory, code: u32) -> (Runtime, UnitId, UnitId) {
+    let mut rt = Runtime::new(mem, Budget::new(1), 10);
     let spu = rt.register_unit_with(|id| ExitingUnit {
         inner: FakeIsaUnit::new(id, vec![]),
         code,

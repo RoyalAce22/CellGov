@@ -17,11 +17,12 @@ impl Runtime {
     /// 3. A send's answer goes to the thread's inbound mailbox.
     ///
     /// A word LV2 refuses stops the thread and records a
-    /// [`super::SpuThreadFailure`].
+    /// [`super::SpuThreadFailure`]. While the runtime holds a run-stopping
+    /// refusal, the interrupt stays pending and nothing is served.
     ///
     /// [CBEA p:134 s:9.5.2] a wrch to SPU_WrOutIntrMbox also sends an interrupt to a processor or other device.
     pub(super) fn serve_spu_thread_interrupt_mailbox(&mut self, unit: UnitId) {
-        if self.lv2_host.live_spu_group(unit).is_none() {
+        if self.landed_refusal().is_some() || self.lv2_host.live_spu_group(unit).is_none() {
             return;
         }
         let Some(spu) = self.registry.get_mut(unit) else {
@@ -85,3 +86,7 @@ impl Runtime {
 #[cfg(test)]
 #[path = "tests/spu_user_event_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/spu_user_event_refusal_tests.rs"]
+mod refusal_tests;

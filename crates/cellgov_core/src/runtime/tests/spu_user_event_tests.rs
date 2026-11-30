@@ -112,7 +112,7 @@ fn word_at(rt: &Runtime, addr: u32) -> u32 {
 /// A started one-thread group whose thread connects port [`PORT`] to a
 /// one-entry queue and whose SPU wrote [`DATA3`], then `word`.
 /// Returns the runtime, the SPU, the PPU caller and the queue id.
-fn started(word: u32) -> (Runtime, UnitId, UnitId, u32) {
+pub(super) fn started(word: u32) -> (Runtime, UnitId, UnitId, u32) {
     started_with(word, true)
 }
 

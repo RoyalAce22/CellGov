@@ -48,6 +48,12 @@ impl Runtime {
     /// - anything else leaves the thread unfinished, marks it
     ///   `Faulted`, and records a [`SpuThreadFailure`].
     ///
+    /// While the runtime holds a run-stopping refusal, the call does
+    /// nothing: each of these actions is guest-visible, and the refusal is
+    /// the run's last guest-visible event. An exit whose own landing
+    /// reaches a held transfer lands the transfers ahead of it, and LV2
+    /// does not settle the exit.
+    ///
     /// Returns the transfers an exit landed, for the commit's DMA
     /// completions.
     pub(super) fn settle_finished_unit(
@@ -55,6 +61,9 @@ impl Runtime {
         unit: UnitId,
         stopped: Option<StopRegisters>,
     ) -> Vec<(DmaCompletion, Option<Vec<u8>>)> {
+        if self.landed_refusal().is_some() {
+            return Vec::new();
+        }
         let (Some(stop), Some(_)) = (stopped, self.lv2_host.live_spu_group(unit)) else {
             self.resolve_join_wakes(unit);
             return Vec::new();
@@ -77,6 +86,9 @@ impl Runtime {
                     return Vec::new();
                 };
                 let landed = self.land_issuer_dma(unit);
+                if self.landed_refusal().is_some() {
+                    return landed;
+                }
                 match self.lv2_host.spu_thread_exit(unit, status) {
                     Ok(Some(group)) => self.wake_group_joiners(group),
                     Ok(None) => {}
@@ -93,6 +105,9 @@ impl Runtime {
                     return Vec::new();
                 };
                 let landed = self.land_issuer_dma(unit);
+                if self.landed_refusal().is_some() {
+                    return landed;
+                }
                 match self.lv2_host.spu_group_exit(unit, status) {
                     Ok((group, others)) => {
                         for other in others {
@@ -148,3 +163,7 @@ mod join_null_console_tests;
 #[cfg(test)]
 #[path = "tests/spu_thread_exit_dma_tests.rs"]
 mod exit_dma_tests;
+
+#[cfg(test)]
+#[path = "tests/spu_thread_stop_refusal_tests.rs"]
+mod refusal_tests;
