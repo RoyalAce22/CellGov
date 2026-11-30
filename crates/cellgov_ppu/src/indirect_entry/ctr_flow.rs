@@ -1079,8 +1079,9 @@ impl StackAccess {
 /// writes, which the bound takes to hold a named address. So each such
 /// word, and each word that [`Reach::started`] gives, starts a path with
 /// that CTR. The word after a call gets a CTR that the scan cannot
-/// prove. The word after an `sc` gets the CTR before the `sc`, so the
-/// flow takes the handler to return with CTR unchanged.
+/// prove. The word after an `sc` with LEV = 1 gets the CTR before the
+/// `sc` and also a CTR that the scan cannot prove, because lv1 can write
+/// CTR. The word after each other `sc` gets the CTR before the `sc`.
 ///
 /// A `b` or a `bc` that links to the next word calls no routine, so the
 /// next word gets the CTR before the branch. A return can reach that
@@ -1453,6 +1454,7 @@ impl<'a> CtrFlow<'a> {
             PpuInstruction::Bclr { bo, link, .. } | PpuInstruction::Bcctr { bo, link, .. } => {
                 (branched(address, raw, bo, link, ctr), None)
             }
+            PpuInstruction::Sc { lev: 1 } => (Some(after_hypercall(ctr)), None),
             _ if never_falls_through(&decoded) => (None, None),
             _ => (Some(ctr.clone()), None),
         }
@@ -1582,6 +1584,22 @@ impl<'a> CtrFlow<'a> {
         }
         lost
     }
+}
+
+/// The CTR that an `sc` with LEV = 1 passes to the next word, when `ctr`
+/// is what the paths to the `sc` bring.
+///
+/// lv1 runs before control returns to the next word. Its return from a
+/// hypercall in its table puts the handler in CTR, and its return past
+/// the table keeps CTR. So the next word gets `ctr` and also a value
+/// that the scan cannot prove.
+///
+/// [PPC-Book1 p:26 s:2.4.2] The special registers that `sc` alters depend on the system service.
+/// [OFW-4.93 lv1 a:0x0F80] `mtctr r1` puts the table entry in CTR before the handler runs.
+fn after_hypercall(ctr: &Ctr) -> Ctr {
+    let mut after = ctr.clone();
+    after.join(&Ctr::lost());
+    after
 }
 
 /// The CTR that a direct branch at `address` passes to its target. The
@@ -1731,3 +1749,7 @@ mod widen_tests;
 #[cfg(test)]
 #[path = "../tests/indirect_entry_ctr_flow_unwritten_tests.rs"]
 mod unwritten_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_ctr_flow_hypercall_console_tests.rs"]
+mod hypercall_console_tests;

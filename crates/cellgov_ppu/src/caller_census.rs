@@ -11,13 +11,13 @@
 //! - the scan reads the effect of each word as the executor does,
 //!   invalid forms included;
 //! - an `sc` service can change any GPR and returns to the next word.
-//!   The scan also keeps CTR across an `sc`, and lv1 breaks this
-//!   assumption. Its return from each hypercall in its table puts the
-//!   handler in CTR [OFW-4.93 lv1 a:0x0F80]. So a path through an
-//!   earlier `sc` can bring a CTR that the scan does not hold. The same
-//!   return puts an address in lv1's own code in LR
+//!   lv1's return from each hypercall in its table puts the handler in
+//!   CTR [OFW-4.93 lv1 a:0x0F80] and an address in its own code in LR
 //!   [OFW-4.93 lv1 a:0x1050]. After an `sc` with LEV = 1, the scan keeps
-//!   the LR of the caller and adds each such address of lv1;
+//!   the CTR and the LR of the caller. It adds a CTR that it cannot prove
+//!   and each such address of lv1. The scan keeps CTR across each other
+//!   `sc`, so a path through an `sc` with LEV = 0 can bring a CTR that the
+//!   service changed;
 //! - an interrupt enters only at its vector, and its handler returns
 //!   with the CTR, LR and GPRs that the interrupt found.
 //!
@@ -1286,3 +1286,7 @@ mod hypercall_seam_tests;
 #[cfg(test)]
 #[path = "tests/caller_census_hypercall_sc_lr_tests.rs"]
 mod hypercall_sc_lr_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_sc_ctr_tests.rs"]
+mod hypercall_sc_ctr_tests;
