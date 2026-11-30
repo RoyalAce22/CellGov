@@ -150,6 +150,12 @@ pub const USBCMD_FLS_BITS: u32 = 0x0000_000C;
 /// [EHCI p:32 s:3.1] A frame list whose length is not programmable has 1024 entries; a programmable one has 256, 512 or 1024.
 pub const FRAME_LIST_MAX_ENTRIES: u64 = 1024;
 
+/// The entries of a periodic frame list for each Frame List Size value
+/// from 00b to 10b. The value 11b is reserved.
+///
+/// [EHCI p:19 s:2.3.1] Frame List Size 00b selects 1024 elements, 01b 512 elements and 10b 256 elements; 11b is reserved.
+pub const FRAME_LIST_ENTRIES: [u64; 3] = [1024, 512, 256];
+
 /// The size of a periodic frame list entry in bytes.
 ///
 /// [EHCI p:32 s:3.1] The frame list is an array of Frame List Link pointers on DWORD boundaries.
@@ -202,6 +208,53 @@ pub const LINK_TYPE_BITS: u32 = 0x6;
 ///
 /// [EHCI p:47 s:3.6.1] Typ 01b references a queue head.
 pub const LINK_TYPE_QH: u32 = 0x2;
+
+/// The Typ value of an isochronous transfer descriptor (iTD).
+///
+/// [EHCI p:34 s:3.3.1] Typ 00b references an iTD.
+pub const LINK_TYPE_ITD: u32 = 0x0;
+
+/// The Typ value of a split transaction isochronous transfer descriptor
+/// (siTD).
+///
+/// [EHCI p:34 s:3.3.1] Typ 10b references an siTD.
+pub const LINK_TYPE_SITD: u32 = 0x4;
+
+/// The offsets of the eight transaction status and control words in an
+/// iTD.
+///
+/// [EHCI p:33 s:3.3] Figure 3-4 puts the words of transactions 0 to 7 at 07-04H to 23-20H of an iTD.
+pub const ITD_TRANSACTIONS: [u64; 8] = [0x04, 0x08, 0x0C, 0x10, 0x14, 0x18, 0x1C, 0x20];
+
+/// The Active bit of an iTD transaction status and control word.
+///
+/// [EHCI p:34 s:3.3.2] Bit 31 is Active. Software sets it to enable the execution of an isochronous transaction.
+pub const ITD_ACTIVE: u32 = 1 << 31;
+
+/// The offset of the micro-frame schedule control word in an siTD.
+///
+/// [EHCI p:37 s:3.4] Figure 3-5 puts the C-mask and S-mask at 0B-08H of an siTD.
+pub const SITD_SCHEDULE_CONTROL: u64 = 0x8;
+
+/// The Split Start Mask (S-mask) of the siTD schedule control word, bits
+/// 7 to 0.
+///
+/// [EHCI p:38 s:3.4.2] Bits 7:0 are the S-mask and bits 15:8 the C-mask.
+pub const SITD_S_MASK_BITS: u32 = 0x0000_00FF;
+
+/// The Split Completion Mask (C-mask) of the siTD schedule control word,
+/// bits 15 to 8.
+pub const SITD_C_MASK_BITS: u32 = 0x0000_FF00;
+
+/// The offset of the transfer status and control word in an siTD.
+///
+/// [EHCI p:37 s:3.4] Figure 3-5 puts the transfer status and control at 0F-0CH of an siTD.
+pub const SITD_TRANSFER_STATE: u64 = 0xC;
+
+/// The Active bit of the siTD transfer status and control word.
+///
+/// [EHCI p:39 s:3.4.3] Bit 7 of the Status field is Active. Software sets it to enable the execution of an isochronous split transaction.
+pub const SITD_ACTIVE: u32 = 1 << 7;
 
 /// The bits of a horizontal link pointer that hold the address, bits 31
 /// to 5.

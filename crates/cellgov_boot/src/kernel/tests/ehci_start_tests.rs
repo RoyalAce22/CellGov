@@ -70,8 +70,8 @@ fn the_kernels_start_lands_and_its_read_back_gets_the_running_word() {
     assert!(mem.register_store_accepted(cmd, KERNEL_START, START));
     store(&mut mem, cmd, KERNEL_START).unwrap();
     let (_, bytes) = mem.register_read(cmd, READ_BACK).expect("the read back");
-    assert_eq!(bytes, 0x0002_0021u32.to_be_bytes());
-    assert!(!mem.register_store_accepted(cmd, 0x0002_0031, WRITE_BACK));
+    assert_eq!(bytes, 0x0002_0029u32.to_be_bytes());
+    assert!(!mem.register_store_accepted(cmd, 0x0002_0039, WRITE_BACK));
 }
 
 #[test]

@@ -18,8 +18,9 @@
 //!   rule reads the schedule in guest memory through the controller's
 //!   DMA windows;
 //! - a store to USBCMD that sets Periodic Schedule Enable while the
-//!   controller runs, when each entry of the largest frame list reaches
-//!   only idle queue heads;
+//!   controller runs, when each entry of the frame list that the Frame
+//!   List Size field selects reaches only idle queue heads and inactive
+//!   isochronous descriptors;
 //! - a store to USBCMD that sets HCRESET while HCHalted is 1: the reset
 //!   ends at the store. It sets USBCMD, USBSTS and USBINTR to their
 //!   initial values. It sets PERIODICLISTBASE, ASYNCLISTADDR and the
@@ -50,13 +51,15 @@ use cellgov_mem::{
 use cellgov_ps3_abi::hw::ehci::{
     EhciSetupBitSet, EhciSetupStore, ASYNCLISTADDR, ASYNCLISTADDR_ZERO_BITS, EHCI_ADDRESS_STORES,
     EHCI_CONTROLLERS, EHCI_RESET_READERS, EHCI_SETUP_BIT_SETS, EHCI_SETUP_STORES,
-    FRAME_LIST_ENTRY_BYTES, FRAME_LIST_MAX_ENTRIES, INSNREG01, INSNREG02, INSNREG03,
-    LINK_ADDRESS_BITS, LINK_TERMINATE, LINK_TYPE_BITS, LINK_TYPE_QH, PERIODICLISTBASE,
-    PERIODICLISTBASE_RESERVED_BITS, QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN, TOKEN_ACTIVE,
-    TOKEN_HALTED, USBCMD, USBCMD_ASE, USBCMD_FLS_BITS, USBCMD_HCRESET, USBCMD_ITC_BITS,
-    USBCMD_ITC_VALUES, USBCMD_PARK_BITS, USBCMD_PARK_COUNT_BITS, USBCMD_PARK_ENABLE, USBCMD_PSE,
-    USBCMD_RESET_VALUE, USBCMD_RS, USBINTR, USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS,
-    USBSTS_HCHALTED, USBSTS_INTERRUPT_BITS, USBSTS_PSS, USBSTS_RECLAMATION, USBSTS_RESET_VALUE,
+    FRAME_LIST_ENTRIES, FRAME_LIST_ENTRY_BYTES, FRAME_LIST_MAX_ENTRIES, INSNREG01, INSNREG02,
+    INSNREG03, ITD_ACTIVE, ITD_TRANSACTIONS, LINK_ADDRESS_BITS, LINK_TERMINATE, LINK_TYPE_BITS,
+    LINK_TYPE_ITD, LINK_TYPE_QH, LINK_TYPE_SITD, PERIODICLISTBASE, PERIODICLISTBASE_RESERVED_BITS,
+    QH_CHARACTERISTICS, QH_RL_BITS, QH_TOKEN, SITD_ACTIVE, SITD_C_MASK_BITS, SITD_SCHEDULE_CONTROL,
+    SITD_S_MASK_BITS, SITD_TRANSFER_STATE, TOKEN_ACTIVE, TOKEN_HALTED, USBCMD, USBCMD_ASE,
+    USBCMD_FLS_BITS, USBCMD_HCRESET, USBCMD_ITC_BITS, USBCMD_ITC_VALUES, USBCMD_PARK_BITS,
+    USBCMD_PARK_COUNT_BITS, USBCMD_PARK_ENABLE, USBCMD_PSE, USBCMD_RESET_VALUE, USBCMD_RS, USBINTR,
+    USBINTR_RESET_VALUE, USBSTS, USBSTS_ASS, USBSTS_HCHALTED, USBSTS_INTERRUPT_BITS, USBSTS_PSS,
+    USBSTS_RECLAMATION, USBSTS_RESET_VALUE,
 };
 
 use super::mmio_real::{DeviceMmioError, MmioTables};
@@ -84,6 +87,14 @@ mod start_rule_tests;
 #[cfg(test)]
 #[path = "tests/ehci_periodic_enable_rule_tests.rs"]
 mod periodic_enable_rule_tests;
+
+#[cfg(test)]
+#[path = "tests/ehci_periodic_iso_rule_tests.rs"]
+mod periodic_iso_rule_tests;
+
+#[cfg(test)]
+#[path = "tests/ehci_frame_list_size_tests.rs"]
+mod frame_list_size_tests;
 
 /// The memory of the controller of bus 1 device 1, as `mem` holds it.
 #[cfg(test)]
@@ -536,7 +547,23 @@ const START_BITS: u32 = USBCMD_RS
 /// The bits of USBCMD that are unknown after a start. Each of them is R/W
 /// only when a capability bit of HCCPARAMS is 1, and no source gives
 /// HCCPARAMS.
-const START_UNKNOWN: u32 = USBCMD_FLS_BITS | USBCMD_PARK_ENABLE | USBCMD_PARK_COUNT_BITS;
+///
+/// The Frame List Size field keeps the value that the start stores. This
+/// is an assumption: the controller uses the size that the kernel
+/// programs, so the Programmable Frame List Flag of HCCPARAMS is 1. These
+/// facts support it:
+/// - the kernel programs a 256-entry list and does not read HCCPARAMS
+///   [OFW-4.93 lv2_kernel a:0x8000000000245818-0x8000000000245F40];
+/// - in a boot of that kernel, entry 256 of the frame list links to an
+///   address outside each DMA window of the controller;
+/// - a controller that reads entry 256 gets a host system error, which
+///   stops it;
+/// - the reference console runs that kernel with working USB.
+///
+/// The rule assumes no other field of HCCPARAMS.
+///
+/// [EHCI p:21 s:2.3.2] On a host system error, the controller sets Host System Error and clears Run/Stop.
+const START_UNKNOWN: u32 = USBCMD_PARK_ENABLE | USBCMD_PARK_COUNT_BITS;
 
 /// The most queue heads that the walk of the asynchronous schedule reads.
 /// The kernel's list holds 4
@@ -648,7 +675,7 @@ fn async_schedule_idle(list: RegisterWord, memory: ControllerMemory<'_>) -> bool
     true
 }
 
-/// The most distinct queue heads that the walk of the periodic schedule
+/// The most distinct elements that the walk of the periodic schedule
 /// reads: two for each entry of the largest frame list. The kernel's frame
 /// list holds 256 entries, which reach a tree of 511 queue heads
 /// [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8].
@@ -664,7 +691,7 @@ const PERIODIC_WALK_LIMIT: usize = 2 * FRAME_LIST_MAX_ENTRIES as usize;
 ///   Status bit;
 /// - the store sets Periodic Schedule Enable as the code's own bit;
 /// - each other own bit of the store is known and keeps its value;
-/// - the frame list reaches only idle queue heads
+/// - the frame list reaches only idle elements
 ///   ([`periodic_schedule_idle`]).
 ///
 /// A bit that the store passes back keeps its state, so a bit of
@@ -688,7 +715,7 @@ fn store_periodic_enable(
         && store.own & store.value & USBCMD_PSE != 0
         && others & !cmd.known == 0
         && (store.value ^ cmd.value) & others == 0
-        && periodic_schedule_idle(words[PERIODIC], memory);
+        && periodic_schedule_idle(cmd, words[PERIODIC], memory);
     if !accepted {
         return false;
     }
@@ -703,60 +730,135 @@ fn store_periodic_enable(
     true
 }
 
-/// Whether the periodic frame list at `base` reaches only idle queue
-/// heads, so the running controller writes nothing to guest memory.
+/// Whether the periodic frame list at `base` reaches only idle elements,
+/// so the running controller writes nothing to guest memory.
 ///
-/// The walk reads [`FRAME_LIST_MAX_ENTRIES`] entries. Each smaller frame
-/// list is a prefix of them, so the walk holds for every Frame List Size.
-/// It gives `false` when one of these holds:
+/// The walk reads the entries that the Frame List Size field of `cmd`
+/// selects ([`frame_list_entries`]). It gives `false` when one of these
+/// holds:
+/// - the Frame List Size field holds the reserved value 11b;
 /// - a bit of 31:12 of `base` is not known;
 /// - an entry is outside the controller's DMA windows;
-/// - an entry does not keep only idle queue heads ([`periodic_links_idle`]);
-/// - the entries reach more than [`PERIODIC_WALK_LIMIT`] queue heads.
-fn periodic_schedule_idle(base: RegisterWord, memory: ControllerMemory<'_>) -> bool {
+/// - an entry reaches an element that is not idle ([`periodic_links_idle`]);
+/// - the entries reach more than [`PERIODIC_WALK_LIMIT`] elements.
+fn periodic_schedule_idle(
+    cmd: RegisterWord,
+    base: RegisterWord,
+    memory: ControllerMemory<'_>,
+) -> bool {
+    let Some(entries) = frame_list_entries(cmd) else {
+        return false;
+    };
     if !base.known & !PERIODICLISTBASE_RESERVED_BITS != 0 {
         return false;
     }
     let base = u64::from(base.value & !PERIODICLISTBASE_RESERVED_BITS);
     let mut seen = BTreeSet::new();
-    (0..FRAME_LIST_MAX_ENTRIES).all(|entry| {
+    (0..entries).all(|entry| {
         memory
             .word(base + entry * FRAME_LIST_ENTRY_BYTES)
             .is_some_and(|link| periodic_links_idle(link, &mut seen, memory))
     })
 }
 
-/// Whether the periodic link `link` reaches only idle queue heads.
+/// The number of frame list entries that the controller reads, from the
+/// Frame List Size field of `cmd`. It is `None` for the reserved value 11b.
 ///
-/// The walk follows each horizontal link until it meets a Terminate bit or
-/// an address in `seen`. It adds each queue head that it reads to `seen`.
-/// It gives `false` when one of these holds:
-/// - a link references an iTD, an siTD or an FSTN;
-/// - a queue head is not idle, or a word of it is unreadable
-///   ([`idle_queue_head`]);
-/// - `seen` grows past [`PERIODIC_WALK_LIMIT`] queue heads.
+/// When a bit of the field is unknown, the walk reads the largest list.
+/// Each smaller list is a prefix of that list, so the walk holds for each
+/// size.
+fn frame_list_entries(cmd: RegisterWord) -> Option<u64> {
+    if cmd.known & USBCMD_FLS_BITS != USBCMD_FLS_BITS {
+        return Some(FRAME_LIST_MAX_ENTRIES);
+    }
+    let size = (cmd.value & USBCMD_FLS_BITS) >> USBCMD_FLS_BITS.trailing_zeros();
+    usize::try_from(size)
+        .ok()
+        .and_then(|size| FRAME_LIST_ENTRIES.get(size).copied())
+}
+
+/// Whether the periodic link `link` reaches only idle elements.
+///
+/// The walk follows each next link until it meets a Terminate bit or a
+/// link in `seen`. It adds the address and Typ of each element that it
+/// reads to `seen`, so an address that a link references with a new Typ
+/// is read again. It gives `false` when one of these holds:
+/// - a link references an FSTN;
+/// - a queue head is not idle ([`idle_queue_head`]);
+/// - an iTD is not inactive ([`inactive_itd`]);
+/// - an siTD is not inactive ([`inactive_sitd`]);
+/// - a word of an element is unreadable;
+/// - `seen` grows past [`PERIODIC_WALK_LIMIT`] elements.
 fn periodic_links_idle(
     mut link: u32,
     seen: &mut BTreeSet<u32>,
     memory: ControllerMemory<'_>,
 ) -> bool {
     while link & LINK_TERMINATE == 0 {
-        if link & LINK_TYPE_BITS != LINK_TYPE_QH {
-            return false;
-        }
-        let at = link & LINK_ADDRESS_BITS;
-        if !seen.insert(at) {
+        if !seen.insert(link & (LINK_ADDRESS_BITS | LINK_TYPE_BITS)) {
             return true;
         }
         if seen.len() > PERIODIC_WALK_LIMIT {
             return false;
         }
-        let Some(next) = idle_queue_head(at, memory) else {
+        let at = link & LINK_ADDRESS_BITS;
+        let next = match link & LINK_TYPE_BITS {
+            LINK_TYPE_QH => idle_queue_head(at, memory),
+            LINK_TYPE_ITD => inactive_itd(at, memory),
+            LINK_TYPE_SITD => inactive_sitd(at, memory),
+            _ => None,
+        };
+        let Some(next) = next else {
             return false;
         };
         link = next;
     }
     true
+}
+
+/// The next link of the iTD at `at`, or `None` when a transaction of the
+/// iTD is active or a word of it is unreadable.
+///
+/// The walk reads each of the eight transaction words, because the
+/// controller indexes them by the micro-frame. An iTD with no Active bit
+/// then makes the controller go to the next link in each micro-frame.
+///
+/// [EHCI p:67 s:4.7.1] When the Active bit of the indexed transaction description is 0, the host controller ignores the iTD and follows the Next pointer.
+/// [EHCI p:68 s:4.7.1] The host controller writes status back to a transaction description only when it completes a transaction there.
+fn inactive_itd(at: u32, memory: ControllerMemory<'_>) -> Option<u32> {
+    let base = u64::from(at);
+    let link = memory.word(base)?;
+    for offset in ITD_TRANSACTIONS {
+        if memory.word(base + offset)? & ITD_ACTIVE != 0 {
+            return None;
+        }
+    }
+    Some(link)
+}
+
+/// The next link of the siTD at `at`, or `None` when the siTD is not
+/// inactive or a word of it is unreadable.
+///
+/// An siTD is inactive when all of these hold:
+/// - its Status has Active = 0;
+/// - its S-mask and its C-mask are 0.
+///
+/// The walk does not read the Back Pointer. The controller fetches its
+/// target only for an siTD with Active = 1 in the Do Complete Split state.
+/// The specification gives a zero S-mask undefined results. The rule
+/// assumes that the controller tests the Active bit first, as the state
+/// machine of the specification does.
+///
+/// [EHCI p:107 s:4.12.3.3] If the Active bit in the Status byte is 0, the host controller ignores the siTD and continues to traverse the periodic schedule.
+/// [EHCI p:111 s:4.12.3.3.2.1] The rules for the use of the siTD Back Pointer apply only when the Active bit of the siTD is 1 and its SplitXState is Do Complete Split.
+/// [EHCI p:38 s:3.4.2] The controller uses the S-mask and the C-mask together with the Active bit. A zero S-mask in an siTD of the periodic frame list has undefined results.
+fn inactive_sitd(at: u32, memory: ControllerMemory<'_>) -> Option<u32> {
+    let base = u64::from(at);
+    let link = memory.word(base)?;
+    let masks = memory.word(base + SITD_SCHEDULE_CONTROL)?;
+    let state = memory.word(base + SITD_TRANSFER_STATE)?;
+    let inactive = state & SITD_ACTIVE == 0 && masks & (SITD_S_MASK_BITS | SITD_C_MASK_BITS) == 0;
+    inactive.then_some(link)
 }
 
 /// The horizontal link of the queue head at `at`, or `None` when the

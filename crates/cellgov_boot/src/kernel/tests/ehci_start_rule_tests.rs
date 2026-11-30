@@ -100,8 +100,8 @@ fn the_kernels_start_over_a_ring_of_halted_queue_heads_runs_the_controller() {
     assert_eq!(
         words[CMD],
         RegisterWord {
-            value: 0x0002_0021,
-            known: !0x0000_0B0C,
+            value: 0x0002_0029,
+            known: !0x0000_0B00,
         }
     );
     assert_eq!(
