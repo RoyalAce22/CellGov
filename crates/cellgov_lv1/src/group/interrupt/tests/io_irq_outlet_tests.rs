@@ -1,5 +1,11 @@
+use std::sync::OnceLock;
+
 use super::*;
-use crate::group::spe::LogicalSpe;
+use crate::group::interrupt::event_port::EventReceivePortState;
+use crate::group::memory::address_space::{
+    kernel_boot_space, AddressSpaceChange, AddressSpaceState,
+};
+use crate::group::spe::{LogicalSpe, LogicalSpeState};
 use crate::{answered_numbers, Hypervisor};
 use cellgov_event::UnitId;
 use cellgov_mem::GuestMemory;
@@ -86,6 +92,25 @@ pub(super) fn boot_spes() -> LogicalSpeState {
     spes
 }
 
+/// The object table of `ports`, `spes` and the 4.93 kernel's boot address
+/// space.
+pub(super) fn table<'a>(
+    ports: &'a EventReceivePortState,
+    spes: &'a LogicalSpeState,
+) -> ObjectTable<'a> {
+    static SPACES: OnceLock<AddressSpaceState> = OnceLock::new();
+    let spaces = SPACES.get_or_init(|| {
+        let mut spaces = AddressSpaceState::default();
+        spaces.apply(AddressSpaceChange::Constructed(kernel_boot_space(2)));
+        spaces
+    });
+    ObjectTable {
+        ports,
+        spes,
+        spaces,
+    }
+}
+
 pub(super) fn constructed(id: u64) -> HypercallDisposition {
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), [id]);
     answer.push_change(InterruptChange::OutletConstructed(EventReceivePort::new(
@@ -101,7 +126,7 @@ fn an_interrupt_id_above_63_gets_lv1s_no_entry_with_r3_marked_and_r4_to_r10_clea
     for interrupt in [64, 0xFF, 0x1_0000_0000, u64::MAX] {
         let r = request(interrupt);
         assert_eq!(
-            construct_outlet(&r, Some("4.93"), &ports, &spes),
+            construct_outlet(&r, Some("4.93"), table(&ports, &spes)),
             HypercallDisposition::Answered(HypercallAnswer::lv1_status(
                 IO_IRQ_OUTLET_ID_R3,
                 [0; 7]
@@ -119,7 +144,7 @@ fn each_captured_interrupt_id_gets_r3_0_its_outlet_id_in_r4_and_carries_the_new_
     assert_eq!(rows.len(), 4);
     for (interrupt, id) in rows {
         let r = request(interrupt);
-        let answer = construct_outlet(&r, Some("4.93"), &ports, &spes);
+        let answer = construct_outlet(&r, Some("4.93"), table(&ports, &spes));
         assert_eq!(answer, constructed(id), "{interrupt}");
         let HypercallDisposition::Answered(answer) = answer else {
             unreachable!()
@@ -141,14 +166,14 @@ fn an_uncaptured_interrupt_id_up_to_63_or_another_sc_is_a_refusal_that_names_the
     for interrupt in [0, 5, 12, 17, 46, 63] {
         let r = request(interrupt);
         assert_eq!(
-            construct_outlet(&r, Some("4.93"), &ports, &spes),
+            construct_outlet(&r, Some("4.93"), table(&ports, &spes)),
             refused(&r, NO_ID),
             "{interrupt:#x}"
         );
     }
     let r = request_at(PORT_SETUP_SC + 4, 10);
     assert_eq!(
-        construct_outlet(&r, Some("4.93"), &ports, &spes),
+        construct_outlet(&r, Some("4.93"), table(&ports, &spes)),
         refused(&r, NO_ID)
     );
 }
@@ -163,14 +188,14 @@ fn a_captured_id_that_the_hypervisor_holds_as_a_port_or_an_outlet_is_a_refusal()
     let r = request(10);
     for ports in [as_port, as_outlet] {
         assert_eq!(
-            construct_outlet(&r, Some("4.93"), &ports, &spes),
+            construct_outlet(&r, Some("4.93"), table(&ports, &spes)),
             refused(&r, HELD)
         );
     }
     let mut other = boot_ports();
     other.construct_outlet(EventReceivePort::new(29));
     assert_eq!(
-        construct_outlet(&r, Some("4.93"), &other, &spes),
+        construct_outlet(&r, Some("4.93"), table(&other, &spes)),
         constructed(28)
     );
 }
@@ -190,7 +215,7 @@ fn a_captured_call_while_a_lower_captured_id_is_free_is_a_refusal() {
         }
         let r = request(last_interrupt);
         assert_eq!(
-            construct_outlet(&r, Some("4.93"), &ports, &spes),
+            construct_outlet(&r, Some("4.93"), table(&ports, &spes)),
             refused(&r, LOWER_FREE),
             "row {free} free"
         );
@@ -202,7 +227,7 @@ fn a_captured_call_while_a_lower_captured_id_is_free_is_a_refusal() {
     }
     let r = request(last_interrupt);
     assert_eq!(
-        construct_outlet(&r, Some("4.93"), &ports, &spes),
+        construct_outlet(&r, Some("4.93"), table(&ports, &spes)),
         constructed(last_id)
     );
 }
@@ -215,7 +240,7 @@ fn a_firmware_whose_handler_is_not_read_is_a_refusal_before_the_id_check() {
         let r = request(interrupt);
         for firmware in [None, Some("4.92")] {
             assert_eq!(
-                construct_outlet(&r, firmware, &ports, &spes),
+                construct_outlet(&r, firmware, table(&ports, &spes)),
                 refused(
                     &r,
                     "an io irq outlet call at a firmware whose lv1 handler is not read"

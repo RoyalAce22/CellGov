@@ -9,6 +9,7 @@ use crate::runtime::state::Runtime;
 fn fresh(firmware: &str) -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(16), Budget::new(4), 100);
     rt.set_hypervisor_firmware(firmware);
+    rt.hypervisor.hold_boot_address_space();
     rt
 }
 

@@ -72,6 +72,7 @@ fn construct(thread: u8, pc: u64) -> HypercallRequest {
 /// object below the boot SPE's port id held.
 fn after_per_thread_calls() -> Hypervisor {
     let mut hv = Hypervisor::new();
+    hv.hold_boot_address_space();
     hv.set_firmware("4.93");
     for (thread, pc) in PER_THREAD {
         assert!(

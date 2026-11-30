@@ -16,6 +16,7 @@ const OUTLET: u64 = 30;
 /// and no logical SPE.
 fn holding_ports() -> Hypervisor {
     let mut hv = Hypervisor::new();
+    hv.hold_boot_address_space();
     hv.set_firmware("4.93");
     let ports = boot_ports();
     for port in ports.ports().values() {

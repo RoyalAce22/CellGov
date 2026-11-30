@@ -1,6 +1,8 @@
 use super::*;
 use crate::group::interrupt::event_port::EventReceivePortState;
-use crate::group::interrupt::object_table::support::{boot_objects_below, ports_only, BootObjects};
+use crate::group::interrupt::object_table::support::{
+    boot_objects_below, boot_space_and_ports, BootObjects,
+};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::uart::GAME_OS_VIRTUAL_UART_IRQ_CALLS;
 use cellgov_time::GuestTicks;
@@ -53,7 +55,7 @@ fn refused(r: &HypercallRequest) -> HypercallDisposition {
 fn the_kernels_call_on_a_fresh_hypervisor_is_a_lower_free_refusal() {
     let r = request();
     assert_eq!(
-        configure(&r, ports_only(&EventReceivePortState::default())),
+        configure(&r, boot_space_and_ports(&EventReceivePortState::default())),
         refused(&r)
     );
 }
@@ -79,7 +81,10 @@ fn the_kernels_call_while_one_boot_id_below_its_outlet_is_free_is_a_lower_free_r
     held.sort_unstable();
     assert_eq!(held, ids, "each id below the outlet has one holder");
     for free in ids {
-        let mut objects = BootObjects::default();
+        let mut objects = BootObjects {
+            spaces: boot.spaces.clone(),
+            ..BootObjects::default()
+        };
         for (&id, port) in boot.ports.ports() {
             if id != free {
                 objects.ports.construct(*port);

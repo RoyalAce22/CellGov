@@ -24,8 +24,8 @@
 //! boot, by the call's hardware thread, its `sc` address and its place
 //! among the calls there. So the handler reads
 //! [`HypercallRequest::thread`], [`HypercallRequest::pc`] and the ports,
-//! irq outlets and logical SPEs that the hypervisor holds, although lv1
-//! reads neither the thread nor the address.
+//! irq outlets, logical SPEs and address spaces that the hypervisor holds,
+//! although lv1 reads neither the thread nor the address.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -50,6 +50,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
         let table = ObjectTable {
             ports: input.groups.interrupt().ports(),
             spes: input.groups.spe().spes(),
+            spaces: input.groups.memory().spaces(),
         };
         construct_port(request, input.firmware, table)
     },
@@ -255,8 +256,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///   `firmware`;
 /// - no source gives the object ids held before the kernel's first port
 ///   call at `firmware`;
-/// - the hypervisor already holds a port, an irq outlet or a logical SPE
-///   with each of those ids;
+/// - the hypervisor already holds a port, an irq outlet, a logical SPE or an
+///   address space with each of those ids;
 /// - an object id below the answered id is free, so lv1 would give the
 ///   call that lower id; see [`ObjectTable::check_captured`].
 pub(crate) fn construct_port(

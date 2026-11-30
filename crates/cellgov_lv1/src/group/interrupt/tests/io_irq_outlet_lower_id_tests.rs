@@ -1,5 +1,7 @@
-use super::tests::{boot_ports, boot_spes, constructed, refused, request, LOWER_FREE};
+use super::tests::{boot_ports, boot_spes, constructed, refused, request, table, LOWER_FREE};
 use super::*;
+use crate::group::interrupt::event_port::EventReceivePortState;
+use crate::group::spe::LogicalSpeState;
 use cellgov_ps3_abi::lv1::io_irq_outlet::GAME_OS_IO_IRQ_OUTLETS;
 
 /// Each id from the first object id to 27 that the 4.93 boot state holds.
@@ -20,7 +22,7 @@ fn the_boot_state_holds_every_id_from_3_to_25_and_the_call_for_interrupt_10_gets
     assert_eq!(held, (3..26).collect::<Vec<u64>>());
     let r = request(10);
     assert_eq!(
-        construct_outlet(&r, Some("4.93"), &boot_ports(), &boot_spes()),
+        construct_outlet(&r, Some("4.93"), table(&boot_ports(), &boot_spes())),
         constructed(28)
     );
 }
@@ -49,7 +51,7 @@ fn a_free_port_spe_or_outlet_id_below_the_captured_id_is_a_refusal() {
             boot_spes()
         };
         assert_eq!(
-            construct_outlet(&r, Some("4.93"), &ports, &spes),
+            construct_outlet(&r, Some("4.93"), table(&ports, &spes)),
             refused(&r, LOWER_FREE),
             "id {free} free"
         );
@@ -71,7 +73,7 @@ fn ids_below_3_and_the_unnamed_ids_26_and_27_are_taken_as_held() {
     assert_eq!(calls.unnamed_held_ids, &[26, 27]);
     let r = request(10);
     assert_eq!(
-        construct_outlet(&r, Some("4.93"), &ports, &spes),
+        construct_outlet(&r, Some("4.93"), table(&ports, &spes)),
         constructed(28)
     );
 }

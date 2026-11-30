@@ -1,8 +1,7 @@
 use std::sync::OnceLock;
 
 use super::*;
-use crate::group::interrupt::event_port::EventReceivePortState;
-use crate::group::interrupt::object_table::support::boot_objects_below;
+use crate::group::interrupt::object_table::support::{boot_objects_below, BootObjects};
 use crate::group::memory::allocator::NoPlacement;
 use crate::{AddressSpace, AddressSpaceChange, Hypervisor, SHADOW_STORAGE_BASE};
 use cellgov_event::UnitId;
@@ -15,12 +14,17 @@ use cellgov_time::GuestTicks;
 /// capture `lv2_vas_boot_record` reads.
 const VAS_ID: u64 = 2;
 
-/// The object table of `spes` and the 4.93 kernel's boot ports below the
-/// boot SPE's captured id, which the boot holds before its SPE call.
+/// The object table of `spes` and the 4.93 kernel's boot address space and
+/// ports below the boot SPE's captured id, which the boot holds before its
+/// SPE call.
 pub(super) fn after_boot_ports(spes: &LogicalSpeState) -> ObjectTable<'_> {
-    static PORTS: OnceLock<EventReceivePortState> = OnceLock::new();
-    let ports = PORTS.get_or_init(|| boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id).ports);
-    ObjectTable { ports, spes }
+    static BOOT: OnceLock<BootObjects> = OnceLock::new();
+    let boot = BOOT.get_or_init(|| boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id));
+    ObjectTable {
+        ports: &boot.ports,
+        spes,
+        spaces: &boot.spaces,
+    }
 }
 
 /// The `sc` of the 4.93 kernel's boot call
@@ -351,7 +355,6 @@ fn an_area_counter_value_that_wraps_below_the_boot_value_is_refused() {
 fn the_hypervisor_keeps_the_spe_and_moves_the_counter_past_the_shadow_page() {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
-    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
     let mut vas = request();
     vas.number = CONSTRUCT_VIRTUAL_ADDRESS_SPACE;
     vas.inputs = [0, 2, 0x1014_0000_0000_0000, 0, 0, 0, 0, 0];
@@ -359,6 +362,7 @@ fn the_hypervisor_keeps_the_spe_and_moves_the_counter_past_the_shadow_page() {
         hv.dispatch(&vas),
         HypercallDisposition::Answered(_)
     ));
+    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
     let before = hv.sync_term();
     let HypercallDisposition::Answered(answer) = hv.dispatch(&request()) else {
         panic!("{:?}", hv.refusal());

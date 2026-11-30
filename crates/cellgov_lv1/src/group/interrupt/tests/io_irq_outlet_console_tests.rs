@@ -2,7 +2,7 @@
 //! calls, held to the `lv1_io_irq_outlet_ids` capture of the outlets that
 //! lv1 bound to device interrupts on the reference console.
 
-use super::tests::{boot_ports, boot_spes};
+use super::tests::{boot_ports, boot_spes, table};
 use super::*;
 use crate::group::spe::SpeChange;
 use crate::Hypervisor;
@@ -87,7 +87,8 @@ fn the_kernels_calls_for_the_console_bound_interrupt_ids_get_the_console_outlet_
     let mut ports = boot_ports();
     let spes = boot_spes();
     for &(interrupt, id) in &console {
-        let disposition = construct_outlet(&kernel_call(interrupt), Some("4.93"), &ports, &spes);
+        let disposition =
+            construct_outlet(&kernel_call(interrupt), Some("4.93"), table(&ports, &spes));
         let HypercallDisposition::Answered(answer) = disposition else {
             panic!("interrupt {interrupt}: refused");
         };
@@ -107,6 +108,7 @@ fn the_kernels_calls_sent_through_the_hypervisor_bind_each_console_interrupt_id_
     let console = console_outlet_ids();
     assert_eq!(console.len(), 4);
     let mut hv = Hypervisor::new();
+    hv.hold_boot_address_space();
     hv.set_firmware("4.93");
     let boot = boot_ports();
     for port in boot.ports().values() {

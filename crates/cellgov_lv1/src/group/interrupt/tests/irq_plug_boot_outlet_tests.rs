@@ -12,7 +12,7 @@ use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{
     CONFIGURE_IRQ_STATE_BITMAP, CONNECT_IRQ_PLUG_EXT, CONSTRUCT_EVENT_RECEIVE_PORT,
-    CONSTRUCT_LOGICAL_SPE, CONSTRUCT_VIRTUAL_ADDRESS_SPACE,
+    CONSTRUCT_LOGICAL_SPE,
 };
 use cellgov_ps3_abi::lv1::event_port::game_os_port_id;
 use cellgov_ps3_abi::lv1::spe::{game_os_spe_call, GAME_OS_SPE_CALLS};
@@ -119,18 +119,14 @@ fn boot_loop_ids() -> [u64; 4] {
 
 /// A 4.93 hypervisor after the kernel's calls that the boot loop needs:
 /// the address space, the bitmap of thread 0, the boot SPE and its port.
-/// The function holds the boot's objects below the SPE's id first, and it
-/// constructs thread 1's record port before the SPE's port.
+/// The function holds the boot's objects below the SPE's id first, with
+/// the address space, and it constructs thread 1's record port before the
+/// SPE's port.
 fn booted() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
     for setup in [
-        call(
-            CONSTRUCT_VIRTUAL_ADDRESS_SPACE,
-            0,
-            &[0, 2, 0x1014_0000_0000_0000],
-        ),
         call(CONFIGURE_IRQ_STATE_BITMAP, 0, &[1, 0, THREAD_0_BITMAP]),
         call(
             CONSTRUCT_LOGICAL_SPE,

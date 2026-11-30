@@ -1,7 +1,9 @@
 use super::*;
 use crate::group::interrupt::bitmap::IrqStateBitmapKey;
 use crate::group::interrupt::event_port::EventReceivePortState;
-use crate::group::interrupt::object_table::support::{boot_table_before_uart, ports_only};
+use crate::group::interrupt::object_table::support::{
+    boot_space_and_ports, boot_table_before_uart,
+};
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{CONFIGURE_IRQ_STATE_BITMAP, CONNECT_IRQ_PLUG_EXT};
@@ -183,7 +185,7 @@ fn a_second_call_gets_lv1_s_wrong_state_r3() {
         configure_in(
             &request(KERNEL_BITMAP),
             &uart,
-            ports_only(&EventReceivePortState::default())
+            boot_space_and_ports(&EventReceivePortState::default())
         ),
         lv1_r3(CONFIGURE_VIRTUAL_UART_IRQ_CONFIGURED_R3)
     );
@@ -208,7 +210,7 @@ fn a_second_call_that_fails_a_region_check_gets_that_check_s_r3() {
         (rm_size() - 1, CONFIGURE_VIRTUAL_UART_IRQ_REGION_R3),
     ] {
         assert_eq!(
-            configure_in(&request(address), &uart, ports_only(&ports)),
+            configure_in(&request(address), &uart, boot_space_and_ports(&ports)),
             lv1_r3(r3),
             "{address:#x}"
         );
@@ -292,7 +294,7 @@ fn an_outlet_id_that_a_port_or_an_outlet_holds_is_a_refusal() {
     with_outlet.construct_outlet(EventReceivePort::new(kernel_outlet()));
     for ports in [with_port, with_outlet] {
         assert_eq!(
-            configure_in(&r, &UartState::default(), ports_only(&ports)),
+            configure_in(&r, &UartState::default(), boot_space_and_ports(&ports)),
             refused(&r, what)
         );
     }

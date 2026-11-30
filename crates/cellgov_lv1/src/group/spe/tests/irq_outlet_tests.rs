@@ -155,21 +155,24 @@ fn the_hypervisor_answers_78_after_the_boot_construct_and_keeps_its_state() {
     assert!(answered_numbers().contains(&GET_SPE_IRQ_OUTLET));
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
-    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
     let mut vas = request(0, 0);
     vas.number = CONSTRUCT_VIRTUAL_ADDRESS_SPACE;
     vas.inputs = [0, 2, 0x1014_0000_0000_0000, 0, 0, 0, 0, 0];
+    assert!(
+        matches!(hv.dispatch(&vas), HypercallDisposition::Answered(_)),
+        "{:?}",
+        hv.refusal()
+    );
+    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
     let mut spe = request(0, 0);
     spe.number = CONSTRUCT_LOGICAL_SPE;
     spe.inputs = [12, 12, 12, 12, 12, 2, 1, 0];
     spe.pc = 0x8000_0000_0004_f188;
-    for setup in [vas, spe] {
-        assert!(
-            matches!(hv.dispatch(&setup), HypercallDisposition::Answered(_)),
-            "{:?}",
-            hv.refusal()
-        );
-    }
+    assert!(
+        matches!(hv.dispatch(&spe), HypercallDisposition::Answered(_)),
+        "{:?}",
+        hv.refusal()
+    );
     let before = hv.sync_term();
     let HypercallDisposition::Answered(answer) = hv.dispatch(&request(BOOT_SPE_ID, 2)) else {
         panic!("{:?}", hv.refusal());

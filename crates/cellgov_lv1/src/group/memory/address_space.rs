@@ -22,6 +22,7 @@ use super::{
 };
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
+use crate::group::interrupt::object_table::ObjectTable;
 use crate::request::{CallerTranslation, HypercallRequest};
 
 /// The hypercalls this module answers.
@@ -31,7 +32,12 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[
         name: "construct_virtual_address_space",
         cost: None,
         handler: |request, input| {
-            construct(request, input.firmware, input.groups.memory().spaces())
+            let table = ObjectTable {
+                ports: input.groups.interrupt().ports(),
+                spes: input.groups.spe().spes(),
+                spaces: input.groups.memory().spaces(),
+            };
+            construct(request, input.firmware, table)
         },
     },
     Hypercall {
@@ -57,6 +63,20 @@ const KERNEL_PAGE_SIZE_COUNT: u64 = 2;
 /// The page shifts that the 4.93 kernel's `sc`
 /// [OFW-4.93 lv2_kernel a:0x800000000005dcf4] passes in r5: 16 and 20.
 const KERNEL_PAGE_SHIFTS: u64 = 0x1014_0000_0000_0000;
+
+/// The address space that the 4.93 kernel's `sc`
+/// [OFW-4.93 lv2_kernel a:0x800000000005dcf4] constructs, with the vas id
+/// `vas_id` and an unmapped page table.
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) fn kernel_boot_space(vas_id: u64) -> AddressSpace {
+    AddressSpace {
+        vas_id,
+        htab_size_exp: HTAB_SIZE_EXP_MIN,
+        page_size_count: KERNEL_PAGE_SIZE_COUNT,
+        page_shifts: KERNEL_PAGE_SHIFTS,
+        mapping: None,
+    }
+}
 
 /// One virtual address space that the hypervisor constructed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -263,12 +283,15 @@ fn lv1_argument_check(exp: u64, count: u64, shifts: u64) -> Option<u64> {
 /// - the page table storage has no room for the page table;
 /// - the hypervisor already constructed an address space, so no source
 ///   gives the vas id;
-/// - no source gives the boot vas id for `firmware`.
+/// - no source gives the boot vas id for `firmware`;
+/// - a port, an irq outlet or a logical SPE holds the boot vas id, so
+///   lv1 would give the address space another id.
 pub(crate) fn construct(
     request: &HypercallRequest,
     firmware: Option<&str>,
-    spaces: &AddressSpaceState,
+    table: ObjectTable<'_>,
 ) -> HypercallDisposition {
+    let spaces = table.spaces;
     let (exp, count, shifts) = (request.r(3), request.r(4), request.r(5));
     let Some(firmware) = firmware.filter(|fw| address_space_handlers(fw).is_some()) else {
         return refuse(
@@ -309,6 +332,12 @@ pub(crate) fn construct(
             "an address space construction at a firmware whose boot vas id no source gives",
         );
     };
+    if table.holds(vas_id) {
+        return refuse(
+            request,
+            "an address space construction whose boot vas id an object already holds, so lv1 would give it another id",
+        );
+    }
     let outputs = [vas_id, htab_size(htab_size_exp)];
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), outputs);
     answer.push_change(AddressSpaceChange::Constructed(AddressSpace {
@@ -406,3 +435,7 @@ mod construct_room_tests;
 #[cfg(test)]
 #[path = "tests/duplicate_vas_id_tests.rs"]
 mod duplicate_vas_id_tests;
+
+#[cfg(test)]
+#[path = "tests/construct_object_id_tests.rs"]
+mod construct_object_id_tests;

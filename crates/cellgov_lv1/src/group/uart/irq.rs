@@ -49,6 +49,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
                 objects: ObjectTable {
                     ports: input.groups.interrupt().ports(),
                     spes: input.groups.spe().spes(),
+                    spaces: input.groups.memory().spaces(),
                 },
                 storage: input.storage,
             },
@@ -124,8 +125,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - no source gives the outlet id for the call's address at `firmware`;
 /// - no source gives the object ids that are held before the kernel's
 ///   first port call at `firmware`;
-/// - the hypervisor already holds a port, an irq outlet or a logical SPE
-///   with that id;
+/// - the hypervisor already holds a port, an irq outlet, a logical SPE or an
+///   address space with that id;
 /// - an object id below that id is free, so lv1 would give the call that
 ///   lower id; see [`ObjectTable::check_captured`];
 /// - no storage holds the bitmap.
@@ -188,7 +189,8 @@ fn configure_irq_with(
         );
     };
     // The outlet takes its id from the object table of the ports, the
-    // other outlets and the logical SPEs; see [`cellgov_ps3_abi::lv1::uart`].
+    // other outlets, the logical SPEs and the address spaces; see
+    // [`cellgov_ps3_abi::lv1::uart`].
     match state.objects.check_captured(firmware, outlet) {
         Ok(()) => {}
         Err(CapturedIdRefusal::NoHeldIdSource) => {

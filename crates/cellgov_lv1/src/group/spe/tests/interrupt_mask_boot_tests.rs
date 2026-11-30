@@ -85,15 +85,18 @@ fn boot_call(class: u64, mask: u64) -> HypercallRequest {
 fn booted() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    let [space, construct] = boot_setup();
+    assert!(
+        matches!(hv.dispatch(&space), HypercallDisposition::Answered(_)),
+        "address space: {:?}",
+        hv.refusal()
+    );
     hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
-    for setup in boot_setup() {
-        assert!(
-            matches!(hv.dispatch(&setup), HypercallDisposition::Answered(_)),
-            "hypercall {}: {:?}",
-            setup.number,
-            hv.refusal()
-        );
-    }
+    assert!(
+        matches!(hv.dispatch(&construct), HypercallDisposition::Answered(_)),
+        "construct: {:?}",
+        hv.refusal()
+    );
     hv
 }
 

@@ -1,5 +1,5 @@
 use super::*;
-use crate::group::interrupt::object_table::support::ports_only;
+use crate::group::interrupt::object_table::support::boot_space_and_ports;
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::CONSTRUCT_EVENT_RECEIVE_PORT;
@@ -58,7 +58,7 @@ fn the_kernels_first_call_gets_the_first_port_id_in_r4_and_r5_to_r10_cleared() {
         construct_port(
             &request(),
             Some("4.93"),
-            ports_only(&EventReceivePortState::default())
+            boot_space_and_ports(&EventReceivePortState::default())
         ),
         constructed(first_port_id())
     );
@@ -72,7 +72,7 @@ fn the_answer_reads_no_input_register() {
         construct_port(
             &r,
             Some("4.93"),
-            ports_only(&EventReceivePortState::default())
+            boot_space_and_ports(&EventReceivePortState::default())
         ),
         constructed(first_port_id())
     );
@@ -82,7 +82,11 @@ fn the_answer_reads_no_input_register() {
 fn a_second_record_call_on_one_thread_is_refused() {
     let r = request();
     assert_eq!(
-        construct_port(&r, Some("4.93"), ports_only(&holding(first_port_id()))),
+        construct_port(
+            &r,
+            Some("4.93"),
+            boot_space_and_ports(&holding(first_port_id()))
+        ),
         refused(
             &r,
             "an event receive port call whose port id the hypervisor already holds"
@@ -95,7 +99,11 @@ fn a_call_at_a_firmware_whose_handler_is_not_read_is_refused() {
     let r = request();
     for firmware in [None, Some("3.70"), Some("4.92")] {
         assert_eq!(
-            construct_port(&r, firmware, ports_only(&EventReceivePortState::default())),
+            construct_port(
+                &r,
+                firmware,
+                boot_space_and_ports(&EventReceivePortState::default())
+            ),
             refused(
                 &r,
                 "an event receive port call at a firmware whose lv1 handler is not read"
@@ -108,6 +116,7 @@ fn a_call_at_a_firmware_whose_handler_is_not_read_is_refused() {
 #[test]
 fn the_hypervisor_keeps_the_port_and_hashes_it() {
     let mut hv = Hypervisor::new();
+    hv.hold_boot_address_space();
     hv.set_firmware("4.93");
     let empty = hv.sync_term();
     assert_eq!(hv.dispatch(&request()), constructed(first_port_id()));
@@ -140,6 +149,7 @@ fn a_refused_call_keeps_no_port() {
 #[test]
 fn a_refused_second_call_leaves_the_first_port() {
     let mut hv = Hypervisor::new();
+    hv.hold_boot_address_space();
     hv.set_firmware("4.93");
     let r = request();
     assert_eq!(hv.dispatch(&r), constructed(first_port_id()));

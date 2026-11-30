@@ -1,7 +1,8 @@
 use cellgov_mem::GuestMemory;
 
-use super::tests::{boot_ports, boot_spes, constructed, refused, request};
+use super::tests::{boot_ports, boot_spes, constructed, refused, request, table};
 use super::*;
+use crate::group::interrupt::event_port::EventReceivePortState;
 use crate::group::interrupt::InterruptGroupState;
 use crate::group::state::GroupStates;
 use crate::request::CallerTranslation;
@@ -28,9 +29,8 @@ fn a_constructed_outlet_is_bound_to_the_interrupt_id_of_the_call() {
     let disposition = construct_and_bind(
         &r,
         Some("4.93"),
-        &ports_below_30(),
+        table(&ports_below_30(), &boot_spes()),
         &IoIrqBindingState::default(),
-        &boot_spes(),
     );
     let HypercallDisposition::Answered(mut expected) = constructed(OUTLET) else {
         unreachable!()
@@ -51,7 +51,12 @@ fn a_call_for_an_interrupt_id_that_an_outlet_is_bound_to_is_a_refusal() {
     });
     let r = request(INTERRUPT);
     assert_eq!(
-        construct_and_bind(&r, Some("4.93"), &ports_below_30(), &bindings, &boot_spes()),
+        construct_and_bind(
+            &r,
+            Some("4.93"),
+            table(&ports_below_30(), &boot_spes()),
+            &bindings
+        ),
         refused(&r, BOUND)
     );
 }
@@ -85,9 +90,8 @@ fn a_call_that_constructs_no_outlet_binds_nothing() {
     let disposition = construct_and_bind(
         &r,
         Some("4.93"),
-        &ports_below_30(),
+        table(&ports_below_30(), &boot_spes()),
         &IoIrqBindingState::default(),
-        &boot_spes(),
     );
     let HypercallDisposition::Answered(answer) = disposition else {
         panic!("{disposition:?}")

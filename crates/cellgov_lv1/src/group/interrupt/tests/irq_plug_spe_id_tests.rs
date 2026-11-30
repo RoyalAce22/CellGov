@@ -41,13 +41,21 @@ fn call(number: u64, pc: u64, args: &[u64]) -> HypercallRequest {
 fn with_boot_spe() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    let space = call(
+        CONSTRUCT_VIRTUAL_ADDRESS_SPACE,
+        0,
+        &[0, 2, 0x1014_0000_0000_0000],
+    );
+    assert!(
+        matches!(
+            hv.dispatch_with(&space, &storage()),
+            HypercallDisposition::Answered(_)
+        ),
+        "address space: {:?}",
+        hv.refusal()
+    );
     hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
     for setup in [
-        call(
-            CONSTRUCT_VIRTUAL_ADDRESS_SPACE,
-            0,
-            &[0, 2, 0x1014_0000_0000_0000],
-        ),
         call(CONFIGURE_IRQ_STATE_BITMAP, 0, &[1, 0, THREAD_0_BITMAP]),
         call(
             CONSTRUCT_LOGICAL_SPE,

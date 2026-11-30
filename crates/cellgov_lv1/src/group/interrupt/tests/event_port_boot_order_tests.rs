@@ -2,7 +2,7 @@
 //! `lv2_event_port_ids` reads, and the connections of those ports.
 
 use super::*;
-use crate::group::interrupt::object_table::support::ports_only;
+use crate::group::interrupt::object_table::support::boot_space_and_ports;
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{CONNECT_IRQ_PLUG_EXT, CONSTRUCT_EVENT_RECEIVE_PORT};
@@ -87,6 +87,7 @@ fn refused(request: &HypercallRequest, what: &'static str) -> HypercallDispositi
 /// A 4.93 hypervisor after thread 0's record call.
 fn after_thread_0_record() -> Hypervisor {
     let mut hv = Hypervisor::new();
+    hv.hold_boot_address_space();
     hv.set_firmware("4.93");
     assert_eq!(
         hv.dispatch(&construct(Some(0), RECORD)),
@@ -194,7 +195,7 @@ fn a_call_from_a_unit_that_names_no_hardware_thread_is_refused() {
         construct_port(
             &r,
             Some("4.93"),
-            ports_only(&EventReceivePortState::default())
+            boot_space_and_ports(&EventReceivePortState::default())
         ),
         refused(
             &r,

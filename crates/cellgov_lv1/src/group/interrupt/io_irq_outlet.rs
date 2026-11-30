@@ -26,12 +26,11 @@ use cellgov_ps3_abi::lv1::io_irq_outlet::{
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::event_port::{EventReceivePort, EventReceivePortState};
+use super::event_port::EventReceivePort;
 use super::object_table::{CapturedIdRefusal, ObjectTable};
 use super::{InterruptChange, IO_IRQ_BINDING_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
-use crate::group::spe::LogicalSpeState;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -41,13 +40,12 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     cost: None,
     handler: |request, input| {
         let interrupt = input.groups.interrupt();
-        construct_and_bind(
-            request,
-            input.firmware,
-            interrupt.ports(),
-            interrupt.bindings(),
-            input.groups.spe().spes(),
-        )
+        let table = ObjectTable {
+            ports: interrupt.ports(),
+            spes: input.groups.spe().spes(),
+            spaces: input.groups.memory().spaces(),
+        };
+        construct_and_bind(request, input.firmware, table, interrupt.bindings())
     },
 }];
 
@@ -139,9 +137,8 @@ impl IoIrqBindingState {
 pub(crate) fn construct_and_bind(
     request: &HypercallRequest,
     firmware: Option<&str>,
-    ports: &EventReceivePortState,
+    table: ObjectTable<'_>,
     bindings: &IoIrqBindingState,
-    spes: &LogicalSpeState,
 ) -> HypercallDisposition {
     let interrupt = request.r(3);
     if bindings.outlet(interrupt).is_some() {
@@ -150,7 +147,7 @@ pub(crate) fn construct_and_bind(
             "an io irq outlet call for an interrupt id that an outlet is already bound to",
         );
     }
-    let mut disposition = construct_outlet(request, firmware, ports, spes);
+    let mut disposition = construct_outlet(request, firmware, table);
     if let HypercallDisposition::Answered(answer) = &mut disposition {
         let constructed = answer.changes.iter().find_map(|change| match change {
             crate::group::state::StateChange::Interrupt(change) => match **change {
@@ -189,15 +186,14 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// - no lv1 image read shows the handler for `firmware`;
 /// - no source gives the outlet id for the call's address and interrupt
 ///   id at `firmware`;
-/// - the hypervisor already holds a port, an irq outlet or a logical SPE
-///   with that id;
+/// - the hypervisor already holds a port, an irq outlet, a logical SPE or an
+///   address space with that id;
 /// - an object id below that id is free, so lv1 would give the call that
 ///   lower id; see [`ObjectTable::check_captured`].
 pub(crate) fn construct_outlet(
     request: &HypercallRequest,
     firmware: Option<&str>,
-    ports: &EventReceivePortState,
-    spes: &LogicalSpeState,
+    table: ObjectTable<'_>,
 ) -> HypercallDisposition {
     let Some(firmware) = firmware.filter(|fw| io_irq_outlet_handler(fw).is_some()) else {
         return refuse(
@@ -217,7 +213,6 @@ pub(crate) fn construct_outlet(
     let Some(id) = game_os_io_irq_outlet_id(firmware, request.pc, interrupt) else {
         return refuse(request, no_source);
     };
-    let table = ObjectTable { ports, spes };
     match table.check_captured(firmware, id) {
         Ok(()) => {}
         Err(CapturedIdRefusal::NoHeldIdSource) => return refuse(request, no_source),

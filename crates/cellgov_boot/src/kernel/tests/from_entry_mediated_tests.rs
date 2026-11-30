@@ -7,6 +7,7 @@ use cellgov_ps3_abi::lv1::interrupt::IRQ_MASK_OFFSET;
 use cellgov_ps3_abi::lv1::interrupt_mask::{EXTERNAL_INTERRUPT_VECTOR, MEDIATED_UNDELIVERED_PC};
 
 use super::super::KernelRun;
+use super::external::construct_boot_space;
 use super::page_table::{li, lis, ori, oris};
 use super::*;
 
@@ -116,11 +117,12 @@ enum After {
 
 /// A kernel whose thread 0 raises its own external interrupt through lv1
 /// with MSR\[EE\] = 0:
-/// 1. it stores plug 0's bit in mask doubleword 0, and registers the
+/// 1. it constructs the boot address space ([`construct_boot_space`]);
+/// 2. it stores plug 0's bit in mask doubleword 0, and registers the
 ///    bitmap;
-/// 2. it constructs port 3 from the `sc` at [`port_sc`];
-/// 3. it connects the port to plug 0 of thread 0;
-/// 4. it sends an event to the port, then does `after`.
+/// 3. it constructs port 3 from the `sc` at [`port_sc`];
+/// 4. it connects the port to plug 0 of thread 0;
+/// 5. it sends an event to the port, then does `after`.
 ///
 /// The word after the move that sets EE faults. Returns the image and
 /// the address of that word.
@@ -133,7 +135,8 @@ fn requesting_kernel(after: After) -> (Vec<u8>, u64) {
     let construct_sc = index(port_sc() - BASE);
     let mut words = vec![B_SELF; construct_sc + 32];
 
-    let setup = [
+    let mut setup = construct_boot_space().to_vec();
+    setup.extend([
         lis(5, 0x8000),
         SLDI_R5_32,
         lis(4, BITMAP_HIGH),
@@ -148,7 +151,7 @@ fn requesting_kernel(after: After) -> (Vec<u8>, u64) {
         lis(3, 0x7FFF),
         ori(3, 3, 0xFFFF),
         MTDEC_R3,
-    ];
+    ]);
     words[1..=setup.len()].copy_from_slice(&setup);
     let branch = setup.len() + 1;
     words[branch] = b_to(branch, construct_sc - 1);

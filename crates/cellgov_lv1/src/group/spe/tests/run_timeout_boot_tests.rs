@@ -51,6 +51,27 @@ fn boot_setup() -> [HypercallRequest; 2] {
     ]
 }
 
+/// A 4.93 hypervisor after the kernel's boot calls that make the SPE, with
+/// the boot's other objects below the SPE's id held after the address
+/// space call.
+fn booted() -> Hypervisor {
+    let mut hv = Hypervisor::new();
+    hv.set_firmware("4.93");
+    let [space, construct] = boot_setup();
+    assert!(
+        matches!(hv.dispatch(&space), HypercallDisposition::Answered(_)),
+        "address space: {:?}",
+        hv.refusal()
+    );
+    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
+    assert!(
+        matches!(hv.dispatch(&construct), HypercallDisposition::Answered(_)),
+        "construct: {:?}",
+        hv.refusal()
+    );
+    hv
+}
+
 /// The kernel's call with the spe id in r3 and 120 times the time base
 /// frequency in r4
 /// [OFW-4.93 lv2_kernel a:0x800000000004f260-0x800000000004f278]. The
@@ -68,17 +89,7 @@ fn boot_call(limit: u64) -> HypercallRequest {
 fn the_hypervisor_answers_the_boot_call_and_keeps_the_limit() {
     assert!(answered_numbers().contains(&LOGICAL_SPU_SET_RUN_TIMEOUT));
     let limit = 120 * CELL_PPU_TIMEBASE_HZ;
-    let mut hv = Hypervisor::new();
-    hv.set_firmware("4.93");
-    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
-    for setup in boot_setup() {
-        assert!(
-            matches!(hv.dispatch(&setup), HypercallDisposition::Answered(_)),
-            "hypercall {}: {:?}",
-            setup.number,
-            hv.refusal()
-        );
-    }
+    let mut hv = booted();
     let before = hv.sync_term();
     let HypercallDisposition::Answered(answer) = hv.dispatch(&boot_call(limit)) else {
         panic!("{:?}", hv.refusal());
@@ -110,15 +121,7 @@ fn the_hypervisor_answers_the_boot_call_and_keeps_the_limit() {
 /// the state as the construct left it.
 #[test]
 fn the_limit_0_answers_success_and_leaves_the_state_of_the_construct() {
-    let mut hv = Hypervisor::new();
-    hv.set_firmware("4.93");
-    hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
-    for setup in boot_setup() {
-        assert!(matches!(
-            hv.dispatch(&setup),
-            HypercallDisposition::Answered(_)
-        ));
-    }
+    let mut hv = booted();
     let before = hv.sync_term();
     let HypercallDisposition::Answered(answer) = hv.dispatch(&boot_call(0)) else {
         panic!("{:?}", hv.refusal());

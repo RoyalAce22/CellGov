@@ -1,5 +1,5 @@
 //! The partition's object table, from which lv1 gives each new event
-//! receive port, irq outlet and logical SPE its id.
+//! receive port, irq outlet, logical SPE and virtual address space its id.
 //!
 //! lv1 gives a new object the lowest free id of the table
 //! [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C]. Console captures give the id of
@@ -8,9 +8,11 @@
 //! 57 and 120 and the virtual UART irq configure check the captured id
 //! here.
 
+use cellgov_ps3_abi::lv1::address_space::game_os_boot_vas_id;
 use cellgov_ps3_abi::lv1::io_irq_outlet::GAME_OS_IO_IRQ_OUTLETS;
 
 use super::event_port::EventReceivePortState;
+use crate::group::memory::address_space::AddressSpaceState;
 use crate::group::spe::LogicalSpeState;
 
 /// The objects of the partition's object table that the hypervisor holds.
@@ -20,16 +22,19 @@ pub(crate) struct ObjectTable<'a> {
     pub ports: &'a EventReceivePortState,
     /// The logical SPEs.
     pub spes: &'a LogicalSpeState,
+    /// The virtual address spaces. lv1 takes each vas id from the same
+    /// table [OFW-4.93 lv1 a:0x2CC6EC].
+    pub spaces: &'a AddressSpaceState,
 }
 
 /// Why a captured object id is not lv1's answer to a call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CapturedIdRefusal {
     /// No source gives the ids that are held before the kernel's first
-    /// port call at the firmware.
+    /// port call at the firmware, or the boot vas id among them.
     NoHeldIdSource,
-    /// A port, an irq outlet or a logical SPE of the hypervisor holds the
-    /// id.
+    /// A port, an irq outlet, a logical SPE or an address space of the
+    /// hypervisor holds the id.
     Held,
     /// An id below the captured id is free, so lv1 would give the call
     /// that lower id.
@@ -37,34 +42,43 @@ pub(crate) enum CapturedIdRefusal {
 }
 
 impl ObjectTable<'_> {
-    /// Whether a port, an irq outlet or a logical SPE of the hypervisor
-    /// holds the id `id`.
+    /// Whether a port, an irq outlet, a logical SPE or an address space of
+    /// the hypervisor holds the id `id`.
     pub(crate) fn holds(&self, id: u64) -> bool {
         self.ports.port(id).is_some()
             || self.ports.outlet(id).is_some()
             || self.spes.spe(id).is_some()
+            || self.spaces.space(id).is_some()
     }
 
     /// `Ok` when lv1 gives a new object the captured id `id` at the
     /// firmware version `firmware`.
     ///
-    /// An id is free when all of these are true:
-    /// - it is at or above the id of the kernel's first port call;
-    /// - no port, irq outlet or logical SPE of the hypervisor holds it;
+    /// A lower id is free when all of these are true:
+    /// - no port, irq outlet, logical SPE or address space of the
+    ///   hypervisor holds it;
+    /// - it is the boot vas id, or it is at or above the id of the
+    ///   kernel's first port call;
     /// - the source does not name it as held by an object that CellGov
     ///   does not construct.
+    ///
+    /// The ids below the first port call's id other than the boot vas id
+    /// are held by objects that CellGov does not construct.
     pub(crate) fn check_captured(&self, firmware: &str, id: u64) -> Result<(), CapturedIdRefusal> {
-        let Some(source) = GAME_OS_IO_IRQ_OUTLETS
+        let source = GAME_OS_IO_IRQ_OUTLETS
             .iter()
-            .find(|source| source.firmware == firmware)
-        else {
+            .find(|source| source.firmware == firmware);
+        let (Some(source), Some(boot_vas_id)) = (source, game_os_boot_vas_id(firmware)) else {
             return Err(CapturedIdRefusal::NoHeldIdSource);
         };
         if self.holds(id) {
             return Err(CapturedIdRefusal::Held);
         }
-        let free = |lower: u64| !self.holds(lower) && !source.unnamed_held_ids.contains(&lower);
-        if (source.first_object_id..id).any(free) {
+        let unnamed = |lower: u64| {
+            (lower < source.first_object_id && lower != boot_vas_id)
+                || source.unnamed_held_ids.contains(&lower)
+        };
+        if (0..id).any(|lower| !self.holds(lower) && !unnamed(lower)) {
             return Err(CapturedIdRefusal::LowerFree);
         }
         Ok(())
@@ -73,14 +87,14 @@ impl ObjectTable<'_> {
 
 #[cfg(any(test, feature = "test-support"))]
 impl crate::Hypervisor {
-    /// Holds each object below `id` that the 4.93 kernel's boot port
-    /// calls, logical SPE call and virtual UART call construct, with none
-    /// of the checks of those calls.
+    /// Holds each object below `id` that the 4.93 kernel's boot address
+    /// space call, port calls, logical SPE call and virtual UART call
+    /// construct, with none of the checks of those calls.
     ///
     /// A test uses it to make a call out of the boot's order take its
     /// captured id. It holds no outlet of hypercall 120. The region
-    /// counter keeps its value and the virtual UART gets no interrupt
-    /// configuration.
+    /// counter keeps its value, the address space is not selected, and
+    /// the virtual UART gets no interrupt configuration.
     pub fn hold_boot_objects_below(&mut self, id: u64) {
         use cellgov_ps3_abi::lv1::event_port::game_os_port_calls;
         use cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS;
@@ -90,6 +104,9 @@ impl crate::Hypervisor {
         use super::InterruptChange;
         use crate::group::spe::{LogicalSpe, SpeChange};
 
+        if game_os_boot_vas_id("4.93").is_some_and(|vas_id| vas_id < id) {
+            self.hold_boot_address_space();
+        }
         let ports = game_os_port_calls("4.93").expect("the 4.93 port calls");
         for port in ports.iter().filter(|port| port.id < id) {
             let change = InterruptChange::PortConstructed(EventReceivePort::new(port.id));
@@ -113,6 +130,23 @@ impl crate::Hypervisor {
             self.apply_change_unchecked(change.into());
         }
     }
+
+    /// Holds the 4.93 kernel's boot address space with its captured vas
+    /// id, with none of the checks of its call, unless the hypervisor
+    /// already holds it.
+    ///
+    /// The kernel's boot constructs it before its first port call. A test
+    /// that sends the boot's port calls holds it first. The address space
+    /// is not selected.
+    pub fn hold_boot_address_space(&mut self) {
+        use crate::group::memory::address_space::{kernel_boot_space, AddressSpaceChange};
+
+        let vas_id = game_os_boot_vas_id("4.93").expect("the 4.93 boot vas id");
+        if self.groups().memory().spaces().space(vas_id).is_none() {
+            let change = AddressSpaceChange::Constructed(kernel_boot_space(vas_id));
+            self.apply_change_unchecked(change.into());
+        }
+    }
 }
 
 #[cfg(test)]
@@ -122,3 +156,7 @@ pub(crate) mod support;
 #[cfg(test)]
 #[path = "tests/object_table_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/object_table_boot_vas_tests.rs"]
+mod boot_vas_tests;

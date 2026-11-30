@@ -40,6 +40,7 @@ fn call(number: u64, args: &[u64]) -> HypercallRequest {
 /// A 4.93 hypervisor after the kernel's thread 0 calls 11 and 18.
 fn booted() -> Hypervisor {
     let mut hv = Hypervisor::new();
+    hv.hold_boot_address_space();
     hv.set_firmware("4.93");
     let bitmap = call(CONFIGURE_IRQ_STATE_BITMAP, &[1, 0, THREAD_0_BITMAP]);
     assert!(matches!(

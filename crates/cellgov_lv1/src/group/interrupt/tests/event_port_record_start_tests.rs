@@ -101,6 +101,7 @@ fn port_id(thread: u8, pc: u64) -> u64 {
 /// object below `id` held.
 fn after_per_thread_calls_holding_below(id: u64) -> Hypervisor {
     let mut hv = Hypervisor::new();
+    hv.hold_boot_address_space();
     hv.set_firmware("4.93");
     for (thread, pc) in PER_THREAD {
         assert!(

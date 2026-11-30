@@ -17,10 +17,12 @@ fn first_port_id() -> u64 {
     game_os_port_id("4.93", 0, RECORD_SC).expect("the 4.93 id of the first port call")
 }
 
-/// A 4.93 runtime whose hypervisor holds the kernel's first port.
+/// A 4.93 runtime whose hypervisor holds the kernel's boot address space
+/// and its first port.
 fn with_port() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(16), Budget::new(4), 100);
     rt.set_hypervisor_firmware("4.93");
+    rt.hypervisor.hold_boot_address_space();
     let port = HypercallRequest {
         pc: RECORD_SC,
         thread: Some(0),

@@ -9,6 +9,7 @@ use cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS;
 use super::tests::{after_boot_ports, memory, request};
 use super::*;
 use crate::group::interrupt::event_port::EventReceivePortState;
+use crate::group::interrupt::object_table::support::boot_space_and_ports;
 
 const LOWER_FREE: &str =
     "a logical SPE construct while a lower object id is free, so lv1 would give it that id";
@@ -31,15 +32,14 @@ fn refused(what: &'static str) -> HypercallDisposition {
     })
 }
 
-/// The answer to the boot call with the ports `ports` and no logical SPE.
+/// The answer to the boot call with the ports `ports`, the boot address
+/// space and no logical SPE.
 fn answer(ports: &EventReceivePortState) -> HypercallDisposition {
-    let spes = LogicalSpeState::default();
-    let table = ObjectTable { ports, spes: &spes };
     construct(
         &request(),
         Some("4.93"),
         &memory(Some(5)),
-        table,
+        boot_space_and_ports(ports),
         &HeldRegions::default(),
     )
 }

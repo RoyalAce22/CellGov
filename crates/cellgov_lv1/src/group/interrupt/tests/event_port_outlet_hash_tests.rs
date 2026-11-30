@@ -3,7 +3,7 @@
 //! an outlet.
 
 use super::*;
-use crate::group::interrupt::object_table::support::ports_only;
+use crate::group::interrupt::object_table::support::boot_space_and_ports;
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{contribution, LaneIndex};
 use cellgov_ps3_abi::lv1::event_port::game_os_port_id;
@@ -118,7 +118,7 @@ fn a_port_call_whose_id_an_outlet_holds_is_refused() {
         construct_port(
             &r,
             Some("4.93"),
-            ports_only(&outlets(&[EventReceivePort::new(id)]))
+            boot_space_and_ports(&outlets(&[EventReceivePort::new(id)]))
         ),
         HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
             number: CONSTRUCT_EVENT_RECEIVE_PORT,

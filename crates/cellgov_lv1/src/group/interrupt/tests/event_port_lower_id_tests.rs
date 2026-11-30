@@ -1,5 +1,5 @@
 use super::*;
-use crate::group::interrupt::object_table::support::{boot_objects_below, ports_only};
+use crate::group::interrupt::object_table::support::{boot_objects_below, boot_space_and_ports};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::event_port::game_os_port_id;
 use cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS;
@@ -52,7 +52,7 @@ fn thread_1s_record_call_before_thread_0s_is_a_lower_free_refusal() {
         construct_port(
             &r,
             Some("4.93"),
-            ports_only(&EventReceivePortState::default())
+            boot_space_and_ports(&EventReceivePortState::default())
         ),
         refused(&r, LOWER_FREE)
     );
@@ -71,13 +71,13 @@ fn a_port_call_whose_lower_id_a_port_or_an_outlet_holds_gets_its_captured_id() {
     let mut held = EventReceivePortState::default();
     held.construct(EventReceivePort::new(first));
     assert_eq!(
-        construct_port(&r, Some("4.93"), ports_only(&held)),
+        construct_port(&r, Some("4.93"), boot_space_and_ports(&held)),
         constructed(id)
     );
     let mut outlet = EventReceivePortState::default();
     outlet.construct_outlet(EventReceivePort::new(first));
     assert_eq!(
-        construct_port(&r, Some("4.93"), ports_only(&outlet)),
+        construct_port(&r, Some("4.93"), boot_space_and_ports(&outlet)),
         constructed(id)
     );
 }
@@ -96,7 +96,7 @@ fn a_port_call_while_the_logical_spes_lower_id_is_free_is_a_lower_free_refusal()
         constructed(id)
     );
     assert_eq!(
-        construct_port(&r, Some("4.93"), ports_only(&boot.ports)),
+        construct_port(&r, Some("4.93"), boot_space_and_ports(&boot.ports)),
         refused(&r, LOWER_FREE)
     );
 }

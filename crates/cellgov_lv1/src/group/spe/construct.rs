@@ -44,6 +44,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
         let table = ObjectTable {
             ports: input.groups.interrupt().ports(),
             spes: input.groups.spe().spes(),
+            spaces: input.groups.memory().spaces(),
         };
         construct(
             request,
@@ -213,8 +214,8 @@ fn kernel_inputs(request: &HypercallRequest, spe_type: u64) -> bool {
 /// - r8 names no address space that the hypervisor constructed;
 /// - no source gives the object ids held before the kernel's first port
 ///   call at `firmware`;
-/// - a port, an irq outlet or a logical SPE of the hypervisor holds the
-///   spe id or an outlet id;
+/// - a port, an irq outlet, a logical SPE or an address space of the
+///   hypervisor holds the spe id or an outlet id;
 /// - an object id below the spe id is free, so lv1 would give the SPE
 ///   that lower id; see [`ObjectTable::check_captured`];
 /// - the shadow page storage holds no page for one more SPE;

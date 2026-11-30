@@ -6,9 +6,7 @@
 use super::*;
 use crate::{answered_numbers, Hypervisor};
 use cellgov_event::UnitId;
-use cellgov_ps3_abi::lv1::call::{
-    CONSTRUCT_EVENT_RECEIVE_PORT, CONSTRUCT_LOGICAL_SPE, CONSTRUCT_VIRTUAL_ADDRESS_SPACE,
-};
+use cellgov_ps3_abi::lv1::call::{CONSTRUCT_EVENT_RECEIVE_PORT, CONSTRUCT_LOGICAL_SPE};
 use cellgov_ps3_abi::lv1::spe::{GAME_OS_SPE_CALLS, LOGICAL_SPE_OBJECT_CAPTURE};
 use cellgov_time::GuestTicks;
 
@@ -51,18 +49,13 @@ fn call(number: u64, pc: u64, inputs: [u64; 8]) -> HypercallRequest {
 }
 
 /// The kernel's boot calls before hypercall 64 that make the SPE and the
-/// port: the address space, then the construct
-/// [OFW-4.93 lv2_kernel a:0x800000000004f188] and the port
-/// [OFW-4.93 lv2_kernel a:0x800000000004f218]. Thread 1's record port
+/// port: the construct [OFW-4.93 lv2_kernel a:0x800000000004f188] and the
+/// port [OFW-4.93 lv2_kernel a:0x800000000004f218]. Thread 1's record port
 /// call [OFW-4.93 lv2_kernel a:0x8000000000027d20] comes between the
-/// construct and the port, as in the boot.
-fn boot_setup() -> [HypercallRequest; 4] {
+/// construct and the port, as in the boot. The address space comes from
+/// [`Hypervisor::hold_boot_objects_below`].
+fn boot_setup() -> [HypercallRequest; 3] {
     [
-        call(
-            CONSTRUCT_VIRTUAL_ADDRESS_SPACE,
-            0,
-            [0, 2, 0x1014_0000_0000_0000, 0, 0, 0, 0, 0],
-        ),
         call(
             CONSTRUCT_LOGICAL_SPE,
             0x8000_0000_0004_f188,

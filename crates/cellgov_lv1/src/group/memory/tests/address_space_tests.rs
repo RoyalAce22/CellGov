@@ -1,4 +1,8 @@
+use std::sync::OnceLock;
+
 use super::*;
+use crate::group::interrupt::event_port::EventReceivePortState;
+use crate::group::spe::LogicalSpeState;
 use crate::state::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{CONSTRUCT_VIRTUAL_ADDRESS_SPACE, SELECT_VIRTUAL_ADDRESS_SPACE};
@@ -26,6 +30,17 @@ fn request(number: u64, inputs: [u64; 3]) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(9),
+    }
+}
+
+/// The object table of `spaces` with no port, irq outlet or logical SPE.
+pub(super) fn no_objects(spaces: &AddressSpaceState) -> ObjectTable<'_> {
+    static NO_PORTS: OnceLock<EventReceivePortState> = OnceLock::new();
+    static NO_SPES: OnceLock<LogicalSpeState> = OnceLock::new();
+    ObjectTable {
+        ports: NO_PORTS.get_or_init(EventReceivePortState::default),
+        spes: NO_SPES.get_or_init(LogicalSpeState::default),
+        spaces,
     }
 }
 
@@ -91,7 +106,11 @@ fn refused_for(disposition: &HypercallDisposition, expected: &str) -> bool {
 
 #[test]
 fn the_kernel_call_answers_the_captured_vas_id_and_page_table_size() {
-    let d = construct(&kernel_call(), Some("4.93"), &AddressSpaceState::default());
+    let d = construct(
+        &kernel_call(),
+        Some("4.93"),
+        no_objects(&AddressSpaceState::default()),
+    );
     let mut expected =
         HypercallAnswer::lv1_status(0, [CAPTURED_VAS_ID, CAPTURED_HTAB_SIZE, 0, 0, 0, 0, 0]);
     expected.push_change(AddressSpaceChange::Constructed(boot_space()));
@@ -100,7 +119,11 @@ fn the_kernel_call_answers_the_captured_vas_id_and_page_table_size() {
 
 #[test]
 fn an_exponent_of_eighteen_or_below_answers_as_the_kernel_call_does() {
-    let kernel = construct(&kernel_call(), Some("4.93"), &AddressSpaceState::default());
+    let kernel = construct(
+        &kernel_call(),
+        Some("4.93"),
+        no_objects(&AddressSpaceState::default()),
+    );
     assert!(
         matches!(kernel, HypercallDisposition::Answered(_)),
         "{kernel:?}"
@@ -109,7 +132,7 @@ fn an_exponent_of_eighteen_or_below_answers_as_the_kernel_call_does() {
         let d = construct(
             &construct_request(r3, KERNEL_PAGE_SIZE_COUNT, KERNEL_PAGE_SHIFTS),
             Some("4.93"),
-            &AddressSpaceState::default(),
+            no_objects(&AddressSpaceState::default()),
         );
         assert_eq!(d, kernel, "r3 {r3}");
     }
@@ -128,7 +151,11 @@ fn each_failed_lv1_check_answers_its_marked_r3_in_lv1_order() {
     ];
     assert_eq!(cases.len(), 6);
     for (r3, r4, r5, status) in cases {
-        let d = construct(&construct_request(r3, r4, r5), Some("4.93"), &none);
+        let d = construct(
+            &construct_request(r3, r4, r5),
+            Some("4.93"),
+            no_objects(&none),
+        );
         assert_eq!(d, lv1_answer(status), "r3 {r3} r4 {r4} r5 {r5:#x}");
     }
 }
@@ -146,14 +173,18 @@ fn inputs_that_pass_lv1_checks_outside_the_kernel_call_refuse() {
     ];
     assert_eq!(cases.len(), 6);
     for (r3, r4, r5, what) in cases {
-        let d = construct(&construct_request(r3, r4, r5), Some("4.93"), &none);
+        let d = construct(
+            &construct_request(r3, r4, r5),
+            Some("4.93"),
+            no_objects(&none),
+        );
         assert!(refused_for(&d, what), "r3 {r3} r4 {r4} r5 {r5:#x}: {d:?}");
     }
 }
 
 #[test]
 fn a_second_construction_refuses() {
-    let d = construct(&kernel_call(), Some("4.93"), &constructed());
+    let d = construct(&kernel_call(), Some("4.93"), no_objects(&constructed()));
     assert!(refused_for(&d, SECOND_CONSTRUCTION_REFUSAL), "{d:?}");
 }
 
@@ -162,7 +193,7 @@ fn a_construction_refuses_where_no_lv1_read_gives_the_handler() {
     let failing_check = construct_request(21, KERNEL_PAGE_SIZE_COUNT, KERNEL_PAGE_SHIFTS);
     for firmware in [None, Some("4.92"), Some("3.41")] {
         for r in [kernel_call(), failing_check] {
-            let d = construct(&r, firmware, &AddressSpaceState::default());
+            let d = construct(&r, firmware, no_objects(&AddressSpaceState::default()));
             assert!(
                 refused_for(&d, CONSTRUCT_FIRMWARE_REFUSAL),
                 "{firmware:?} r3 {}: {d:?}",

@@ -28,26 +28,27 @@ fn call(number: u64, pc: u64, inputs: [u64; 8]) -> HypercallRequest {
 fn constructed() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
+    let space = call(
+        CONSTRUCT_VIRTUAL_ADDRESS_SPACE,
+        0,
+        [0, 2, 0x1014_0000_0000_0000, 0, 0, 0, 0, 0],
+    );
+    assert!(
+        matches!(hv.dispatch(&space), HypercallDisposition::Answered(_)),
+        "address space: {:?}",
+        hv.refusal()
+    );
     hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
-    for setup in [
-        call(
-            CONSTRUCT_VIRTUAL_ADDRESS_SPACE,
-            0,
-            [0, 2, 0x1014_0000_0000_0000, 0, 0, 0, 0, 0],
-        ),
-        call(
-            CONSTRUCT_LOGICAL_SPE,
-            0x8000_0000_0004_f188,
-            [12, 12, 12, 12, 12, 2, 1, 0],
-        ),
-    ] {
-        assert!(
-            matches!(hv.dispatch(&setup), HypercallDisposition::Answered(_)),
-            "hypercall {}: {:?}",
-            setup.number,
-            hv.refusal()
-        );
-    }
+    let construct = call(
+        CONSTRUCT_LOGICAL_SPE,
+        0x8000_0000_0004_f188,
+        [12, 12, 12, 12, 12, 2, 1, 0],
+    );
+    assert!(
+        matches!(hv.dispatch(&construct), HypercallDisposition::Answered(_)),
+        "construct: {:?}",
+        hv.refusal()
+    );
     hv
 }
 

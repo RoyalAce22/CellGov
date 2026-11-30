@@ -1,3 +1,4 @@
+use super::tests::no_objects;
 use super::*;
 use cellgov_event::UnitId;
 use cellgov_time::GuestTicks;
@@ -69,12 +70,20 @@ fn the_next_table_follows_the_tables_with_storage_until_the_storage_is_full() {
 
 #[test]
 fn a_construction_whose_page_table_has_no_room_refuses() {
-    let d = construct(&kernel_call(), Some("4.93"), &spaces(TABLES_IN_STORAGE));
+    let d = construct(
+        &kernel_call(),
+        Some("4.93"),
+        no_objects(&spaces(TABLES_IN_STORAGE)),
+    );
     assert_eq!(refusal_what(&d), Some(NO_ROOM_REFUSAL));
 }
 
 #[test]
 fn a_construction_whose_page_table_has_room_passes_the_room_check() {
-    let d = construct(&kernel_call(), Some("4.93"), &spaces(TABLES_IN_STORAGE - 1));
+    let d = construct(
+        &kernel_call(),
+        Some("4.93"),
+        no_objects(&spaces(TABLES_IN_STORAGE - 1)),
+    );
     assert_eq!(refusal_what(&d), Some(SECOND_CONSTRUCTION_REFUSAL));
 }

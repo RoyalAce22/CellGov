@@ -1,6 +1,6 @@
 use cellgov_ps3_abi::lv1::call::{
     CONFIGURE_IRQ_STATE_BITMAP, CONNECT_IRQ_PLUG_EXT, CONSTRUCT_EVENT_RECEIVE_PORT,
-    SEND_EVENT_LOCALLY,
+    CONSTRUCT_VIRTUAL_ADDRESS_SPACE, SEND_EVENT_LOCALLY,
 };
 use cellgov_ps3_abi::lv1::event_port::game_os_port_calls;
 use cellgov_ps3_abi::lv1::interrupt::IRQ_MASK_OFFSET;
@@ -25,6 +25,24 @@ fn port_sc() -> u64 {
 
 /// A port id that lv1 gives a call of thread 0.
 const PORT: u32 = 3;
+
+/// The address space call that the 4.93 kernel's boot makes before its
+/// first port call [OFW-4.93 lv2_kernel a:0x800000000005dcf4]. It passes
+/// the kernel's 2 page sizes, the shifts 16 and 20, and an r3 that gives
+/// the smallest page table.
+///
+/// The address space takes an object id that is lower than the id of the
+/// kernel's first port.
+pub(super) fn construct_boot_space() -> [u32; 6] {
+    [
+        li(3, 0),
+        li(4, 2),
+        lis(5, 0x1014),
+        SLDI_R5_32,
+        li(11, CONSTRUCT_VIRTUAL_ADDRESS_SPACE as u32),
+        SC_1,
+    ]
+}
 
 /// Thread 0's interrupt state bitmap, in the real mode region and past
 /// the kernel's segment.
@@ -57,11 +75,12 @@ fn set_ee() -> [u32; 3] {
 }
 
 /// A kernel whose thread 0 raises its own external interrupt through lv1:
-/// 1. it stores plug 0's bit in mask doubleword 0, and registers the
+/// 1. it constructs the boot address space ([`construct_boot_space`]);
+/// 2. it stores plug 0's bit in mask doubleword 0, and registers the
 ///    bitmap;
-/// 2. it constructs port 3 from the `sc` at [`port_sc`];
-/// 3. it connects the port to plug 0 of thread 0, and sets MSR\[EE\];
-/// 4. it sends an event to the port.
+/// 3. it constructs port 3 from the `sc` at [`port_sc`];
+/// 4. it connects the port to plug 0 of thread 0, and sets MSR\[EE\];
+/// 5. it sends an event to the port.
 ///
 /// The word after the send faults. The handler at the vector sets EE
 /// again and then faults; with the exception still raised, the thread
@@ -71,7 +90,8 @@ fn raising_kernel() -> Vec<u8> {
     let construct_sc = index(port_sc() - BASE);
     let mut words = vec![B_SELF; construct_sc + 16];
 
-    let setup = [
+    let mut setup = construct_boot_space().to_vec();
+    setup.extend([
         lis(5, 0x8000),
         SLDI_R5_32,
         lis(4, BITMAP_HIGH),
@@ -86,7 +106,7 @@ fn raising_kernel() -> Vec<u8> {
         lis(3, 0x7FFF),
         ori(3, 3, 0xFFFF),
         MTDEC_R3,
-    ];
+    ]);
     words[1..=setup.len()].copy_from_slice(&setup);
     let branch = setup.len() + 1;
     words[branch] = b_to(branch, construct_sc - 1);
