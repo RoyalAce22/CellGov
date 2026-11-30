@@ -29,6 +29,27 @@ pub fn execute(
     if let Some(interrupt) = crate::supervisor::unavailable(insn, state) {
         return ExecuteVerdict::Fault(super::PpuFault::Interrupt(interrupt));
     }
+    let verdict = execute_typed(insn, state, unit_id, region_views, effects, store_buf);
+    // A faulting instruction changes no state, and a full store buffer
+    // runs the instruction again.
+    if matches!(
+        verdict,
+        ExecuteVerdict::Continue | ExecuteVerdict::Branch | ExecuteVerdict::Syscall { .. }
+    ) {
+        note_unit_use(insn, state);
+    }
+    verdict
+}
+
+/// Execute `insn` by its typed variant, after the unavailable check.
+fn execute_typed(
+    insn: &PpuInstruction,
+    state: &mut PpuState,
+    unit_id: UnitId,
+    region_views: &[cellgov_mem::RegionView<'_>],
+    effects: &mut Vec<Effect>,
+    store_buf: &mut StoreBuffer,
+) -> ExecuteVerdict {
     match *insn {
         PpuInstruction::Lwz { .. }
         | PpuInstruction::Lbz { .. }
@@ -334,3 +355,28 @@ pub fn execute(
         | PpuInstruction::Dss { .. } => ExecuteVerdict::Continue,
     }
 }
+
+/// Turn on the unit-use bit of the facility that `insn` needs, for a
+/// thread with no supervisor registers.
+///
+/// Such a thread takes no unavailable interrupt: the kernel turns the
+/// unit on at the thread's first use of it.
+#[inline]
+fn note_unit_use(insn: &PpuInstruction, state: &mut PpuState) {
+    use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_FP, MSR_VXU};
+    if state.units_used() == MSR_FP | MSR_VXU || state.supervisor().is_some() {
+        return;
+    }
+    let bit = match insn.facility() {
+        Some(crate::instruction::Facility::FloatingPoint) => MSR_FP,
+        Some(crate::instruction::Facility::Vector) => MSR_VXU,
+        None => return,
+    };
+    if state.units_used() & bit == 0 {
+        state.set_units_used(state.units_used() | bit);
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/unit_use_tests.rs"]
+mod unit_use_tests;

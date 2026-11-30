@@ -5,7 +5,7 @@ use cellgov_ps3_abi::hw::ppu::{
     VSCR_DEFINED_BITS, VSCR_SAT,
 };
 use cellgov_ps3_abi::hw::ppu_spr::PS3_PROCESS_CTRL;
-use cellgov_ps3_abi::hw::ppu_supervisor::PPE_MSR_IGNORED;
+use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_FP, MSR_VXU, PPE_MSR_IGNORED};
 use cellgov_sync::ReservedLine;
 
 use crate::multilinear::{
@@ -208,6 +208,14 @@ pub struct PpuState {
     /// The supervisor registers of a thread that runs the kernel; `None`
     /// for a title process.
     supervisor: Option<Box<SupervisorState>>,
+    /// The MSR bits FP and VXU that a thread with no supervisor
+    /// registers turned on by use of the unit.
+    ///
+    /// In the `lv1_sc_unit_use` capture (CECH-2001A, 4.93 CEX), the SRR1
+    /// that lv1 returns in r12 for an `sc` with LEV = 1 holds each unit
+    /// bit after the thread's first instruction on that unit, until the
+    /// thread wakes from a blocking LV2 call.
+    units_used: u64,
     /// The Multilinear-128 accumulator of the hashed lanes outside the
     /// register banks, which keep their own. Each setter of a hashed lane adds
     /// that lane's change, so [`Self::state_hash`] reads the bank sums
@@ -230,6 +238,7 @@ pub(crate) struct PpuObservationFields {
     pub tb: u64,
     pub reservation: Option<ReservedLine>,
     pub supervisor: Option<SupervisorState>,
+    pub units_used: u64,
 }
 
 impl PpuState {
@@ -269,6 +278,7 @@ impl PpuState {
             tb,
             reservation,
             supervisor,
+            units_used,
             // Derived from the fields above.
             acc: _,
         } = self;
@@ -287,6 +297,7 @@ impl PpuState {
             tb: *tb,
             reservation: *reservation,
             supervisor: supervisor.as_deref().cloned(),
+            units_used: *units_used,
         }
     }
 
@@ -324,6 +335,7 @@ impl PpuState {
             tb: 0,
             reservation: None,
             supervisor: None,
+            units_used: 0,
             acc: crate::multilinear::KEYS[0].wrapping_add(lane_delta(
                 LANE_VSCR,
                 0,
@@ -557,12 +569,33 @@ impl PpuState {
         Some(out)
     }
 
-    /// The supervisor registers' state-hash lane: their digest, or 0 for
-    /// a title process.
+    /// The MSR bits FP and VXU that a thread with no supervisor registers
+    /// turned on by use. The state hash and the `sc` SRR1 ignore them while
+    /// the thread has supervisor registers.
+    #[inline]
+    pub fn units_used(&self) -> u64 {
+        self.units_used
+    }
+
+    /// Set the unit-use bits to `bits` and keep the hash current.
+    ///
+    /// The function keeps only [`MSR_FP`] and [`MSR_VXU`].
+    pub fn set_units_used(&mut self, bits: u64) {
+        let old = self.supervisor_lane();
+        self.units_used = bits & (MSR_FP | MSR_VXU);
+        self.acc = self
+            .acc
+            .wrapping_add(lane_delta(LANE_SUPERVISOR, old, self.supervisor_lane()));
+    }
+
+    /// The supervisor lane of the state hash.
+    ///
+    /// It is the digest of the supervisor registers, or the unit-use bits
+    /// for a thread with no supervisor registers.
     fn supervisor_lane(&self) -> u64 {
         self.supervisor
             .as_deref()
-            .map_or(0, SupervisorState::digest)
+            .map_or(self.units_used, SupervisorState::digest)
     }
 
     /// Read CR field `field` (0..=7) as a 4-bit LT/GT/EQ/SO nibble.
@@ -785,6 +818,7 @@ impl Clone for PpuState {
             tb: self.tb,
             reservation: self.reservation,
             supervisor: self.supervisor.clone(),
+            units_used: self.units_used,
             acc: self.acc,
         }
     }

@@ -9,9 +9,9 @@ use crate::state::PpuState;
 
 /// Architectural register snapshot used by [`InstructionCase`].
 ///
-/// The [`PpuArchitecturalState`] without the PC, the time base and the
-/// supervisor registers: the harness runs one instruction in problem
-/// state. Reservation state is
+/// The [`PpuArchitecturalState`] without the PC, the time base, the
+/// supervisor registers and the unit-use bits: the harness runs one
+/// instruction in problem state. Reservation state is
 /// included so `lwarx` / `ldarx` / `stwcx` / `stdcx` replay
 /// faithfully.
 /// [Armstrong2019 p:71:24 s:7] A trace comparison between two
@@ -68,8 +68,8 @@ impl PpuStateSnapshot {
         Self::from(&PpuArchitecturalState::capture(state))
     }
 
-    /// Copy this snapshot into `state`, leaving the PC, the TB and the
-    /// supervisor registers untouched.
+    /// Copy this snapshot into `state`, leaving the PC, the TB, the
+    /// supervisor registers and the unit-use bits untouched.
     ///
     /// The copy writes the FPSCR as every FPSCR write does, which is how
     /// the `mtfsf 0xFF` seed of a console probe writes it:
@@ -92,8 +92,8 @@ impl PpuStateSnapshot {
 }
 
 impl From<&PpuArchitecturalState> for PpuStateSnapshot {
-    /// Every field but the PC, the time base and the supervisor
-    /// registers.
+    /// Every field but the PC, the time base, the supervisor registers
+    /// and the unit-use bits.
     fn from(state: &PpuArchitecturalState) -> Self {
         let PpuArchitecturalState {
             gpr,
@@ -110,6 +110,7 @@ impl From<&PpuArchitecturalState> for PpuStateSnapshot {
             tb: _,
             reservation,
             supervisor: _,
+            units_used: _,
         } = *state;
         Self {
             gpr,

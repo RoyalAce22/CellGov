@@ -43,6 +43,9 @@ pub struct PpuArchitecturalState {
     pub reservation: Option<ReservedLine>,
     /// The supervisor registers; `None` for a title process.
     pub supervisor: Option<SupervisorState>,
+    /// The MSR bits FP and VXU that a thread with no supervisor registers
+    /// turned on by use.
+    pub units_used: u64,
 }
 
 impl PpuArchitecturalState {
@@ -64,6 +67,7 @@ impl PpuArchitecturalState {
             tb: fields.tb,
             reservation: fields.reservation,
             supervisor: fields.supervisor,
+            units_used: fields.units_used,
         }
     }
 
@@ -87,6 +91,7 @@ impl PpuArchitecturalState {
             tb,
             reservation,
             supervisor,
+            units_used,
         } = self;
         state.set_gpr_all(*gpr);
         state.set_fpr_all(*fpr);
@@ -102,6 +107,7 @@ impl PpuArchitecturalState {
         state.tb = *tb;
         state.set_reservation(*reservation);
         state.set_supervisor(supervisor.clone());
+        state.set_units_used(*units_used);
     }
 
     /// The fields the state hash covers.
@@ -118,7 +124,10 @@ impl PpuArchitecturalState {
             fpr: self.fpr,
             vr: self.vr,
             vscr: self.vscr,
-            supervisor: self.supervisor.as_ref().map_or(0, SupervisorState::digest),
+            supervisor: self
+                .supervisor
+                .as_ref()
+                .map_or(self.units_used, SupervisorState::digest),
         }
     }
 }
@@ -360,6 +369,7 @@ fn state_differs_outside(
         || first.tb != second.tb
         || first.reservation != second.reservation
         || first.supervisor != second.supervisor
+        || first.units_used != second.units_used
 }
 
 fn masked_state_fields(
@@ -618,3 +628,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/metamorphic_observation_tests.rs"]
 mod metamorphic_tests;
+
+#[cfg(test)]
+#[path = "tests/unit_use_observation_tests.rs"]
+mod unit_use_tests;

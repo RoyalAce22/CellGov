@@ -16,7 +16,7 @@
 //! | 40..=71   | `fpr[0..32]`, raw bit patterns                                                   |
 //! | 72..=135  | `vr[k]`: lane `72 + 2k` is bits 0:63 (the high half), lane `73 + 2k` bits 64:127 |
 //! | 136       | `vscr`, zero-extended                                                            |
-//! | 137       | the supervisor registers' digest ([`supervisor_lane`]), 0 for a title process    |
+//! | 137       | the supervisor registers' digest ([`supervisor_lane`]), else the unit-use bits   |
 //!
 //! It then computes
 //!
@@ -99,7 +99,8 @@ pub const LANE_FPR0: usize = GPR_COUNT + 8;
 pub const LANE_VR0: usize = LANE_FPR0 + FPR_COUNT;
 /// Lane of the vector status and control register, zero-extended.
 pub const LANE_VSCR: usize = LANE_VR0 + 2 * VR_COUNT;
-/// Lane of the supervisor registers' digest, 0 for a title process.
+/// Lane of the supervisor registers' digest, or of the unit-use MSR bits
+/// for a thread with no supervisor registers.
 pub const LANE_SUPERVISOR: usize = LANE_VSCR + 1;
 
 /// Number of keys: one additive key and one multiplier per lane.
@@ -266,7 +267,7 @@ pub const KEYS: [u128; KEY_COUNT] = [
 /// - [`lanes`], [`accumulate_with`] or [`finish`]
 /// - [`SUPERVISOR_KEYS`] or [`supervisor_lane`]
 /// - the word order of [`crate::supervisor::SupervisorState::words`]
-pub const SCHEME_TAG: &[u8] = b"cellgov-ppu-multilinear/v4";
+pub const SCHEME_TAG: &[u8] = b"cellgov-ppu-multilinear/v5";
 
 /// The id of the multilinear hash scheme.
 pub const SCHEME_ID: u64 = scheme_id(SCHEME_TAG, &KEYS);
@@ -428,3 +429,7 @@ mod indexed_key_tests;
 #[cfg(test)]
 #[path = "tests/supervisor_lane_tests.rs"]
 mod supervisor_lane_tests;
+
+#[cfg(test)]
+#[path = "tests/unit_use_lane_tests.rs"]
+mod unit_use_lane_tests;

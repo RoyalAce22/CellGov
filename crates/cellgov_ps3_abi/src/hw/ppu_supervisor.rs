@@ -125,6 +125,10 @@ pub const MSR_INTERRUPT_CLEARED: u64 = MSR_BE
 /// this SRR1 in r12. That holds for each number in the hypercall table.
 /// A number past the table returns through `rfid` with the table base in
 /// r12.
+///
+/// In the `lv1_sc_unit_use` capture (CECH-2001A, 4.93 CEX), r12 also
+/// holds [`MSR_FP`] and [`MSR_VXU`] after the thread uses each unit, and
+/// holds neither after the thread wakes from `sys_timer_usleep`.
 pub const GAME_THREAD_MSR: u64 = MSR_SF | MSR_EE | MSR_PR | MSR_IR | MSR_DR | MSR_RI;
 
 /// Entries in each PPE hardware thread's SLB.

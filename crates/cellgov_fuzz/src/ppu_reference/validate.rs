@@ -178,6 +178,7 @@ impl PpuReferenceInputState {
             tb: self.tb,
             reservation: self.reservation.map(cellgov_sync::ReservedLine::containing),
             supervisor: None,
+            units_used: 0,
         };
         let mut state = PpuState::new();
         input.apply(&mut state);

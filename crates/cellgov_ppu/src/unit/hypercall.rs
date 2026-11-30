@@ -89,12 +89,16 @@ impl PpuExecutionUnit {
     /// the thread's pc sets.
     ///
     /// SRR1 comes from the thread's MSR. A thread with no supervisor
-    /// registers runs with [`GAME_THREAD_MSR`].
+    /// registers runs with [`GAME_THREAD_MSR`] and the unit-use bits
+    /// ([`crate::state::PpuState::units_used`]).
     ///
     /// The hypervisor's return through `hrfid` puts these values in r11
     /// and r12.
     pub(super) fn save_restore_at_sc(&self) -> SaveRestore {
-        let msr = self.state.supervisor().map_or(GAME_THREAD_MSR, |s| s.msr);
+        let msr = self
+            .state
+            .supervisor()
+            .map_or(GAME_THREAD_MSR | self.state.units_used(), |s| s.msr);
         let record = PpuInterrupt::SystemCall { lev: 1 }.record(self.state.pc);
         SaveRestore {
             srr0: record.srr0,

@@ -182,6 +182,9 @@ fn randomized_state(seed: u64) -> PpuArchitecturalState {
             s.slb[7].esid_v = w.next();
             s
         }),
+        // The state stores only FP and VXU.
+        units_used: cellgov_ps3_abi::hw::ppu_supervisor::MSR_FP
+            | cellgov_ps3_abi::hw::ppu_supervisor::MSR_VXU,
     }
 }
 
@@ -231,6 +234,7 @@ fn assert_differs_in_every_field(a: &PpuSnapshot, b: &PpuSnapshot) {
     assert_ne!(s.tb, t.tb, "tb");
     assert_ne!(s.reservation, t.reservation, "reservation");
     assert_ne!(s.supervisor, t.supervisor, "supervisor");
+    assert_ne!(s.units_used, t.units_used, "units_used");
     assert_ne!(a.status, b.status, "status");
     assert_ne!(a.break_pc, b.break_pc, "break_pc");
     assert_ne!(a.break_skip, b.break_skip, "break_skip");
@@ -276,6 +280,8 @@ fn every_projection_agrees_with_the_snapshot_on_the_fields_it_carries() {
     );
     assert_eq!(
         fingerprint.supervisor,
-        s.supervisor.as_ref().map_or(0, |block| block.digest())
+        s.supervisor
+            .as_ref()
+            .map_or(s.units_used, |block| block.digest())
     );
 }

@@ -289,6 +289,8 @@ pub(super) fn random_state(rng: &mut Rng) -> Result<PpuState, GeneratorError> {
         // A generated case runs as a title process, with no supervisor
         // registers.
         supervisor: None,
+        // The thread has used no unit before the case.
+        units_used: 0,
     };
     let mut state = PpuState::new();
     drawn.apply(&mut state);

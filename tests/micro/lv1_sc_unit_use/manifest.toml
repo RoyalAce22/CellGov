@@ -1,0 +1,16 @@
+[test]
+name = "lv1_sc_unit_use"
+
+# A hardware probe: seven `sc 1` calls with number 74 (get_logical_partition_id, which lv1 refuses from problem state through the hrfid return) from a game's PPU thread in problem state.
+# Before the calls, in order: nothing, one fadd, nothing, one fadd and one vaddubm, nothing, sys_timer_usleep for 1000 us, and one fadd.
+# r12 holds the SRR1 of each call, so it shows MSR[FP] and MSR[VXU] at the sc.
+# The console capture is the answer; no emulator runs it.
+
+[observe]
+# Big-endian u64 words: 0 the case count (7), then from 8 per case 32 bytes: the case kind (0 nothing, 1 fadd, 2 fadd and vaddubm, 3 sleep), then r3, r11 and r12 as the call returned them. 232 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 232 },
+]
+
+[expect]
+outcome = "completed"
