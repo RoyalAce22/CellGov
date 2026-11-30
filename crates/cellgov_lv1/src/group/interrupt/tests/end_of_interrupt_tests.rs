@@ -178,6 +178,7 @@ fn end_at(
             interrupt,
             uart,
             storage: &storage,
+            lines: &DeviceLines::default(),
         },
     )
 }
@@ -438,6 +439,7 @@ fn the_return_after_a_uart_raise_again_raises_the_external_interrupt() {
             interrupt: groups.interrupt(),
             uart: groups.uart(),
             storage: &storage,
+            lines: &DeviceLines::default(),
         },
     ));
     assert!(matches!(answer.path, ReturnPath::Table(_)));
@@ -532,3 +534,6 @@ fn an_ended_interrupt_leaves_the_hash_of_the_state_before_the_event() {
     dispatch(&mut hv, &eoi(PPE, 1, 9), &storage);
     assert_eq!(hv.sync_term(), before);
 }
+
+#[path = "end_of_interrupt_io_irq_tests.rs"]
+mod io_irq;

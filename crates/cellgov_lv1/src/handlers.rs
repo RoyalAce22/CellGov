@@ -4,6 +4,7 @@
 use cellgov_mem::GuestMemory;
 
 use super::answer::HypercallDisposition;
+use super::device_line::DeviceLines;
 use super::group::hypercall::HandlerInput;
 use super::group::state::GroupStates;
 use super::group::table;
@@ -35,12 +36,28 @@ pub fn answers(number: u64) -> bool {
 /// 1. lv1's vector, for a number past the table or a problem-state call;
 /// 2. the handler that a group registers for the number;
 /// 3. the null backend.
+///
+/// No device register file line is routed to an interrupt id.
 pub fn answer(
     request: &HypercallRequest,
     caller: CallerTranslation,
     firmware: Option<&str>,
     groups: &GroupStates,
     storage: &GuestMemory,
+) -> HypercallDisposition {
+    let lines = DeviceLines::default();
+    dispatch(request, caller, firmware, groups, storage, &lines)
+}
+
+/// The disposition of `request`, as [`answer`] gives it, with the device
+/// interrupt id of each register file line in `lines`.
+pub(crate) fn dispatch(
+    request: &HypercallRequest,
+    caller: CallerTranslation,
+    firmware: Option<&str>,
+    groups: &GroupStates,
+    storage: &GuestMemory,
+    lines: &DeviceLines,
 ) -> HypercallDisposition {
     if let Some(disposition) = vector::vector_disposition(request, firmware) {
         return disposition;
@@ -53,6 +70,7 @@ pub fn answer(
                 groups,
                 storage,
                 caller,
+                lines,
             },
         ),
         None => vector::null_backend(request, firmware),

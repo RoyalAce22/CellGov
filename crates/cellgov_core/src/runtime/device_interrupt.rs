@@ -35,16 +35,12 @@ impl Runtime {
     /// boot address space. The event's writes carry `source`, the unit
     /// whose commit sampled the line.
     pub(in crate::runtime) fn sample_device_lines(&mut self, source: UnitId) {
-        if self.line_interrupts.is_empty() {
+        let lines = self.hypervisor.device_lines();
+        if lines.is_empty() {
             return;
         }
         let storage = resolve_space_memory(&self.memory, &self.spaces, AddressSpaceId::BOOT);
-        let routed: Vec<(u64, Line)> = storage
-            .register_lines()
-            .into_iter()
-            .filter_map(|(base, line)| Some((*self.line_interrupts.get(&base)?, line)))
-            .collect();
-        for (interrupt, line) in routed {
+        for (interrupt, line) in lines.sample(storage) {
             if !self.raise_device_line(source, interrupt, line) {
                 return;
             }

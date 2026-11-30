@@ -2,15 +2,18 @@
 //! the port or irq outlet on a plug of a logical PPE thread.
 //!
 //! lv1 clears the object's pending byte and the plug's bit in the
-//! thread's status shadow. It then runs the object's node list. The node
-//! of the virtual UART's outlet gives the outlet another event while the
-//! UART's shadow holds a bit; see
-//! [`cellgov_ps3_abi::lv1::end_of_interrupt`].
+//! thread's status shadow. It then runs the object's node list; see
+//! [`cellgov_ps3_abi::lv1::end_of_interrupt`]. These nodes give the
+//! outlet another event:
+//! - the node of the virtual UART's outlet, while the UART's shadow holds
+//!   a bit;
+//! - the node of a device interrupt's outlet, while the device's request
+//!   line is high.
 //!
 //! The handler reads [`HypercallRequest::thread`] for that event, as
 //! lv1's raise does before its interprocessor interrupt.
 
-use cellgov_mem::GuestMemory;
+use cellgov_mem::{GuestMemory, Line};
 use cellgov_ps3_abi::lv1::call::END_OF_INTERRUPT_EXT;
 use cellgov_ps3_abi::lv1::end_of_interrupt::{
     end_of_interrupt_handler, END_OF_INTERRUPT_NOT_PENDING_R3, END_OF_INTERRUPT_PLUG_R3,
@@ -24,6 +27,7 @@ use super::bitmap::IrqStateBitmapKey;
 use super::raise::{self, RaiseState};
 use super::{InterruptChange, InterruptGroupState};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
+use crate::device_line::DeviceLines;
 use crate::group::hypercall::Hypercall;
 use crate::group::uart::{UartState, UART_SHADOW_DOUBLEWORDS};
 use crate::request::HypercallRequest;
@@ -41,6 +45,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
                 interrupt: input.groups.interrupt(),
                 uart: input.groups.uart(),
                 storage: input.storage,
+                lines: input.lines,
             },
         )
     },
@@ -53,8 +58,11 @@ pub(crate) struct EndState<'a> {
     pub interrupt: &'a InterruptGroupState,
     /// The virtual UART's outlet and its shadow.
     pub uart: &'a UartState,
-    /// The caller's real address space, which holds the bitmaps.
+    /// The caller's real address space, which holds the bitmaps and the
+    /// device register files.
     pub storage: &'a GuestMemory,
+    /// The device interrupt id of each routed register file line.
+    pub lines: &'a DeviceLines,
 }
 
 fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
@@ -86,13 +94,14 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// these changes in lv1's order:
 /// - the cleared pending event;
 /// - lv1's clear of the plug's bit; see [`raise::clear`];
-/// - for the virtual UART's outlet while the UART's shadow holds a bit,
-///   the outlet's event; see [`raise::event`]. The event reads the state
-///   after the clear.
+/// - the outlet's event, when its node list gives one; see
+///   [`raise::event`]. The event reads the state after the clear.
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
 /// - no source gives the logical PPE id for `firmware`;
+/// - the plug holds a device interrupt's outlet, and the request line of
+///   the device is unknown, or the run routes no line to the interrupt;
 /// - the plug holds an irq outlet of a logical SPE, whose node list lv1
 ///   runs and CellGov does not model;
 /// - the clear or the event is a refusal.
@@ -136,11 +145,9 @@ pub(crate) fn end_of_interrupt(
     if !ports.is_pending(id) {
         return lv1_answer(END_OF_INTERRUPT_NOT_PENDING_R3);
     }
-    let Some(raises_again) = node_list_raise(state, id) else {
-        return refuse(
-            request,
-            "an end of interrupt on an irq outlet of a logical SPE, whose node list lv1 runs",
-        );
+    let raises_again = match node_list_raise(state, id) {
+        Ok(raises_again) => raises_again,
+        Err(what) => return refuse(request, what),
     };
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
     answer.push_change(InterruptChange::EventCleared(id));
@@ -164,21 +171,54 @@ pub(crate) fn end_of_interrupt(
 }
 
 /// Whether the node list of the port or irq outlet `id` gives the object
-/// another event, or `None` when CellGov does not model the list.
+/// another event, or the refusal text when CellGov cannot settle it.
 ///
 /// The lists are these; see [`cellgov_ps3_abi::lv1::end_of_interrupt`]:
 /// - a port of `construct_event_receive_port` has an empty list;
 /// - the virtual UART's outlet has one node, which gives the outlet an
 ///   event while the UART's shadow holds a bit
 ///   [OFW-4.93 lv1 a:0x2F11D0-0x2F11E0];
+/// - an outlet that `construct_io_irq_outlet` bound to a device
+///   interrupt has one node, which gives the outlet an event while the
+///   device's request line is high; see [`io_irq_node_raise`];
 /// - an irq outlet of a logical SPE has a node that CellGov does not
 ///   model.
-fn node_list_raise(state: &EndState<'_>, id: u64) -> Option<bool> {
+fn node_list_raise(state: &EndState<'_>, id: u64) -> Result<bool, &'static str> {
     if state.interrupt.ports().port(id).is_some() {
-        return Some(false);
+        return Ok(false);
     }
     let uart_outlet = state.uart.irq().map(|irq| irq.outlet);
-    (uart_outlet == Some(id)).then(|| state.uart.shadow() != [0; UART_SHADOW_DOUBLEWORDS])
+    if uart_outlet == Some(id) {
+        return Ok(state.uart.shadow() != [0; UART_SHADOW_DOUBLEWORDS]);
+    }
+    let mut bound = state.interrupt.bindings().outlets().iter();
+    if let Some((&interrupt, _)) = bound.find(|&(_, &outlet)| outlet == id) {
+        return io_irq_node_raise(state, interrupt);
+    }
+    Err("an end of interrupt on an irq outlet of a logical SPE, whose node list lv1 runs")
+}
+
+/// Whether the node of an outlet bound to the device interrupt
+/// `interrupt` gives the outlet another event.
+///
+/// lv1 polls the device interrupt controller after the end of interrupt,
+/// and raises the outlet again while the device requests; see
+/// [`cellgov_ps3_abi::lv1::end_of_interrupt`]. The node reads the request
+/// line of the register file that the run routes to `interrupt`:
+/// - a high line gives the event;
+/// - a low line gives none;
+/// - an unknown line, or no routed line, is the refusal text.
+fn io_irq_node_raise(state: &EndState<'_>, interrupt: u64) -> Result<bool, &'static str> {
+    match state.lines.line_of(interrupt, state.storage) {
+        Some(Line::High) => Ok(true),
+        Some(Line::Low) => Ok(false),
+        Some(Line::Unknown) => {
+            Err("an end of interrupt on an irq outlet whose device's request line is unknown")
+        }
+        None => {
+            Err("an end of interrupt on an irq outlet whose device line the run does not route")
+        }
+    }
 }
 
 #[cfg(test)]

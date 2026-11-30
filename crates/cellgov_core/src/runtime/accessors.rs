@@ -130,9 +130,11 @@ impl Runtime {
     ///
     /// After each committed batch, the runtime gives the hypervisor the
     /// state of each routed line. A line that is not routed reaches no
-    /// interrupt. A second route of `base` replaces the first.
+    /// interrupt. A second route of `base` replaces the first. The
+    /// hypervisor keeps the route, and its end of interrupt on the
+    /// interrupt's outlet reads the line too.
     pub fn route_register_line(&mut self, base: u64, interrupt: u64) {
-        self.line_interrupts.insert(base, interrupt);
+        self.hypervisor.route_device_line(base, interrupt);
     }
 
     // -- LV2 --

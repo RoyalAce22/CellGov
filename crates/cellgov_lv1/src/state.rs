@@ -12,8 +12,9 @@ use cellgov_time::GuestTicks;
 use super::answer::{HypercallDisposition, HypercallRefusal, ThreadResume};
 use super::decrementer_wake::{wake_entry, DecrementerWake};
 use super::device_interrupt::{device_entry, DeviceInterrupt, DeviceInterruptAnswer};
+use super::device_line::DeviceLines;
 use super::external::returns;
-use super::handlers::{answer, answers};
+use super::handlers::{answers, dispatch};
 use super::interprocessor::RunningThreads;
 use super::mediated::{take_entry, MediatedEntry, MediatedTake};
 use super::request::{CallerTranslation, HypercallRequest};
@@ -74,9 +75,11 @@ pub struct HypercallWitness {
 /// the allocations and the address space calls answer. The answers
 /// depend on the group states, so the group states are guest state, and
 /// [`Self::sync_term`] hashes them. No answer depends on the records.
+/// The device lines are configuration, as the firmware version is.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Hypervisor {
     firmware: Option<String>,
+    lines: DeviceLines,
     groups: GroupStates,
     witnesses: BTreeMap<u64, HypercallWitness>,
     console: Vec<u8>,
@@ -95,6 +98,18 @@ impl Hypervisor {
     /// such as `"4.93"`.
     pub fn set_firmware(&mut self, version: &str) {
         self.firmware = Some(version.to_string());
+    }
+
+    /// Routes the line of the register file whose lowest word is at the
+    /// real address `base` to the device interrupt `interrupt`. Call it
+    /// before the first step; see [`DeviceLines::route`].
+    pub fn route_device_line(&mut self, base: u64, interrupt: u64) {
+        self.lines.route(base, interrupt);
+    }
+
+    /// The device interrupt id of each routed register file line.
+    pub fn device_lines(&self) -> &DeviceLines {
+        &self.lines
     }
 
     /// The firmware version the hypervisor answers for.
@@ -168,12 +183,13 @@ impl Hypervisor {
         msrs: &SavedMsrs,
         running: &RunningThreads,
     ) -> HypercallDisposition {
-        let disposition = answer(
+        let disposition = dispatch(
             request,
             caller,
             self.firmware.as_deref(),
             &self.groups,
             storage,
+            &self.lines,
         );
         let disposition = match disposition {
             HypercallDisposition::Answered(answer) => {
@@ -366,7 +382,7 @@ impl Hypervisor {
     }
 }
 
-#[cfg(feature = "test-support")]
+#[cfg(any(test, feature = "test-support"))]
 impl Hypervisor {
     /// Applies `change` to the group states, with none of the checks of
     /// the hypercall that gives it.

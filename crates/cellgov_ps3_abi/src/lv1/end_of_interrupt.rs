@@ -3,7 +3,8 @@
 //! - its argument checks and the r3 of each;
 //! - the port's end of interrupt, which clears the pending byte and the
 //!   plug's status bit;
-//! - the node list of the port, and the virtual UART's node.
+//! - the node list of the port, the virtual UART's node and a device
+//!   interrupt's node.
 //!
 //! The facts come from the 4.93 `lv1.self`, decrypted offline and read
 //! with `cellgov dev disasm`. The repository holds no byte of lv1, only
@@ -93,6 +94,10 @@
 //! - The irq outlet of the virtual UART: the configure step of
 //!   `configure_virtual_uart_irq` links one 88-byte node to +104 of the
 //!   outlet [OFW-4.93 lv1 a:0x2F14C0-0x2F151C]; see [`super::uart`].
+//! - The irq outlet of a device interrupt: the bind step of
+//!   `construct_io_irq_outlet` links one 96-byte node to +104 of the
+//!   outlet [OFW-4.93 lv1 a:0x2C04C4-0x2C0528]; see
+//!   [`super::io_irq_outlet`].
 //!
 //! # The virtual UART's node
 //!
@@ -115,6 +120,53 @@
 //! [OFW-4.93 lv1 a:0x2F11D0-0x2F11E0]. So while a port's bit is set in
 //! the virtual UART's shadow, the call sets the pending byte again and
 //! raises the plug's bit again.
+//!
+//! # A device interrupt's node
+//!
+//! The bind function [OFW-4.93 lv1 a:0x2C0394] takes the system's device
+//! interrupt table in r3, the interrupt id in r4 and the outlet in r5
+//! [OFW-4.93 lv1 a:0x2C03BC-0x2C03C8]. It stores these values in the
+//! node's object at +56 [OFW-4.93 lv1 a:0x2C04F4-0x2C050C]:
+//! - +0 holds the vtable in the TOC slot at r2 - 10520
+//!   [OFW-4.93 lv1 a:0x357720]. The vtable's slot at +16
+//!   [OFW-4.93 lv1 a:0x361A38] holds the function descriptor
+//!   [OFW-4.93 lv1 a:0x343FF8] of the method [OFW-4.93 lv1 a:0x2BF4D8].
+//! - +8 holds the table.
+//! - +16 holds the function descriptor in the TOC slot at r2 - 10504
+//!   [OFW-4.93 lv1 a:0x357730]. That descriptor [OFW-4.93 lv1 a:0x344328]
+//!   names the function [OFW-4.93 lv1 a:0x2C0D44].
+//! - +24 holds 0.
+//! - +32 holds the interrupt id.
+//!
+//! The method calls the function at +16 with the table, the port and the
+//! interrupt id [OFW-4.93 lv1 a:0x2BF53C-0x2BF55C]. That function does
+//! these steps under the table's lock:
+//! 1. It clears the interrupt's bit in the table's pending mask at +16
+//!    [OFW-4.93 lv1 a:0x2C0D88-0x2C0D98].
+//! 2. When the bit was set, it clears the field 0x0007_0000 of the
+//!    interrupt's word at +2072 + 4 * id, ORs in the byte at +2328 + id
+//!    shifted left by 16, and stores the word to the register at
+//!    +0x8200 + 8 * id of the interrupt controller that +8 of the table
+//!    points to [OFW-4.93 lv1 a:0x2C0DA0-0x2C0DE4].
+//!
+//! It then releases the lock and polls the controller
+//! [OFW-4.93 lv1 a:0x2C0E0C-0x2C0E18]. The poll reads the controller's
+//! pending doubleword at +0x8100, takes each bit that the mask does not
+//! hold, and sets those bits in the mask
+//! [OFW-4.93 lv1 a:0x2C09C8-0x2C09EC]. For such a bit, when the table's
+//! doubleword at +1560 + 8 * id is 0 [OFW-4.93 lv1 a:0x2C0AB4-0x2C0AC0],
+//! as the bind requires, it gives the event function the object that the
+//! table's doubleword at +40 + 24 * id points to, if the object's word at
+//! +8 shifted right by 2 is not 0 [OFW-4.93 lv1 a:0x2C0CBC-0x2C0CF4].
+//! The bind stores the outlet in that doubleword
+//! [OFW-4.93 lv1 a:0x2C0538-0x2C057C]
+//! [OFW-4.93 lv1 a:0x2BEDD4]. So while the device still requests, the call
+//! sets the pending byte again and raises the plug's bit again.
+//!
+//! lv1's setup gives +8 of the table the address that it looks up by the
+//! name of the Cell's I/O interface 1 [OFW-4.93 lv1 a:0x3155A0-0x3155C8]
+//! [OFW-4.93 lv1 a:0x2BF87C]. So the register store goes to that
+//! interface's space and reaches no guest memory.
 //!
 //! # The kernel's calls
 //!

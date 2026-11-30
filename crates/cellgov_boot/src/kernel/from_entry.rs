@@ -594,3 +594,7 @@ fn commit(mem: &mut GuestMemory, at: u64, bytes: &[u8]) -> Result<(), KernelRunE
     mem.apply_commit(range, bytes)
         .map_err(|source| KernelRunError::RealMode { source })
 }
+
+#[cfg(test)]
+#[path = "tests/from_entry_route_tests.rs"]
+mod route_tests;

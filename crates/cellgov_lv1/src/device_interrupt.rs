@@ -9,9 +9,16 @@
 //! [CBEA p:260 s:21.3]. It then calls the function that a table of the
 //! IIC object gives for that source [OFW-4.93 lv1 a:0x2C2F24-0x2C2F50].
 //!
+//! lv1's poll of the device interrupt controller gives a bound outlet
+//! its event [OFW-4.93 lv1 a:0x2C0CBC-0x2C0CF4]; see
+//! [`cellgov_ps3_abi::lv1::end_of_interrupt`]. lv1's setup registers the
+//! poll, with the system's device interrupt table, as the function for
+//! source 11 in an interrupt object of each of the two hardware threads
+//! [OFW-4.93 lv1 a:0x3155AC-0x315620]. The registration writes the entry
+//! layout that the call above reads [OFW-4.93 lv1 a:0x3AE968-0x3AE98C].
 //! No image read gives these facts:
-//! - which function the table gives for a device interrupt;
-//! - the path from that function to the outlet's event;
+//! - the source that a device interrupt has at the IIC, and so which
+//!   function the table gives for it;
 //! - which hardware thread the IIC sends a device interrupt to.
 //!
 //! So CellGov runs lv1's event on the bound outlet, as a hypercall's

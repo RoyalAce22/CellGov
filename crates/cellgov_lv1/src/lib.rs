@@ -47,6 +47,7 @@ mod answer;
 mod cost;
 mod decrementer_wake;
 mod device_interrupt;
+mod device_line;
 mod external;
 mod group;
 mod handlers;
@@ -65,6 +66,7 @@ pub use answer::{
 pub use cost::cost;
 pub use decrementer_wake::DecrementerWake;
 pub use device_interrupt::{DeviceInterrupt, DeviceInterruptAnswer};
+pub use device_line::DeviceLines;
 pub use group::device_bus::{
     DeviceBusChange, DeviceBusState, DmaMapping, DmaRegion, MmioMapping, OpenDevice,
     StorageBusOpen, StorageDeviceOpen, StorageDevicePort,
