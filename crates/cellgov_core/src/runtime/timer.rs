@@ -129,3 +129,7 @@ impl Runtime {
 #[cfg(test)]
 #[path = "tests/timer_wake_refusal_tests.rs"]
 mod refusal_tests;
+
+#[cfg(test)]
+#[path = "tests/timer_wake_mid_pass_refusal_tests.rs"]
+mod mid_pass_refusal_tests;

@@ -450,16 +450,16 @@ pub(crate) fn real_mode32_step(address: u64, step: u64, to: u64) -> bool {
 /// Whether a word above 4 GiB that can run in 32-bit real mode has a step
 /// in that mode to a real address that no segment holds.
 ///
-/// The words that can run in 32-bit mode are the words that control can
-/// reach from a word of `mode32` by fall-throughs and direct branches,
-/// as [`branches_in_mode32`] walks them. When `unbounded` is set, or the
+/// A word can run in 32-bit mode if control can reach it from a word of
+/// `mode32` by fall-throughs and direct branches, as
+/// [`branches_in_mode32`] walks them. When `unbounded` is set, or the
 /// walk reaches a `bcctr` or `bclr`, control can run any word in 32-bit
 /// mode.
 ///
 /// The walk also goes to each word at the real address of each step. An
-/// `mtmsr` can clear MSR\[IR\] and keep 32-bit mode, and in real mode a
-/// step goes to its real address, also when no segment holds the step
-/// address itself.
+/// `mtmsr` can clear MSR\[IR\] and keep 32-bit mode. In real mode a step
+/// goes to its real address, also when no segment holds the step address
+/// itself.
 ///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.

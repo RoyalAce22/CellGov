@@ -189,10 +189,10 @@ fn the_32_bit_walk_goes_on_at_the_real_address_of_an_unheld_branch_target() {
     assert!(!leaves_in_real_mode32(&stays, &from, false));
 }
 
-/// The window's site, with a function at [`OUTSIDE`] that runs
-/// `li r3,MSR_IR|MSR_DR; bl` to a routine, then `mtmsrd r2`, and then
-/// branches to the path past the window's `blr`. A descriptor gives the
-/// function a TOC with MSR\[SF\] and MSR\[IR\] at 1.
+/// The window's site, with a function at [`OUTSIDE`]. The function runs
+/// `li r3,MSR_IR|MSR_DR; bl` to a routine, then `mtmsrd r2`, then branches
+/// to the path past the window's `blr`. A descriptor gives the function a
+/// TOC with MSR\[SF\] and MSR\[IR\] at 1.
 ///
 /// The routine runs `rfid` with SRR0 = 0xFFFF_FFF8 and SRR1 = 0. That
 /// enters, in 32-bit real mode, the word above 4 GiB at the real address
@@ -250,9 +250,9 @@ fn a_32_bit_real_mode_wrap_out_of_the_held_code_marks_the_return_point() {
 
 /// The word at 0xFFFF_FFFC is at or below 4 GiB. Its wrap to the word at
 /// 0 and the target of its `ba` are plain 32-bit steps. Neither is a step
-/// of 32-bit real mode, so the word at the kernel address of the real
-/// address 0 is no successor of it, and the word at the kernel address of
-/// the real address 0xFFFF_FFF0 is no target of its `ba`.
+/// of 32-bit real mode. So the word at the kernel address of the real
+/// address 0 is no successor of it. The word at the kernel address of the
+/// real address 0xFFFF_FFF0 is no target of its `ba`.
 ///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode the effective address arithmetic wraps from 2^32 - 1 to 0.
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
