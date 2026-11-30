@@ -119,7 +119,15 @@
 //!   register, into a word that reads that bit or field. A
 //!   call keeps the marks of SRR0 and SRR1, and an `sc` clears them. So
 //!   the scan does not record a dropped constant that a store and a load
-//!   move, or that a call takes into its routine;
+//!   move, or a dropped GPR or LR constant that a call takes into its
+//!   routine;
+//! - it joins the marks of SRR0 and SRR1 at each call, `bcctr`, `bclr`,
+//!   `rfid` and `hrfid` into one carried mark. It joins that mark into
+//!   these words, and runs again until the mark stops growing:
+//!   - each word that an indirect branch, an `rfid` or an interrupt can
+//!     enter;
+//!   - the word after each call;
+//!   - the target of each direct call;
 //! - the mark records its origins: the branch target, the register and
 //!   the number of constants that the paths brought there. When a
 //!   `bcctr`, `bclr` or `rfid` can reach a dropped constant, the scan
@@ -283,3 +291,7 @@ mod cells_console_tests;
 #[cfg(test)]
 #[path = "../tests/indirect_entry_fp_vector_console_tests.rs"]
 mod fp_vector_console_tests;
+
+#[cfg(test)]
+#[path = "../tests/indirect_entry_srr_carry_tests.rs"]
+mod srr_carry_tests;

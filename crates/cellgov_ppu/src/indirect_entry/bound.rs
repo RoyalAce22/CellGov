@@ -1103,8 +1103,11 @@ impl Bound<'_> {
             if let Some(entered) = joins.and_then(|joins| joins.entered((index, word))) {
                 constants = entered;
             }
-            if joins.is_some_and(|joins| joins.enters_unheld((index, word))) {
-                constants.enter_unheld();
+            if let Some(joins) = joins {
+                if joins.enters_unheld((index, word)) {
+                    constants.enter_unheld();
+                }
+                joins.enter_carried((index, word), &mut constants);
             }
             constants.enter_toc(toc, every);
             let decoded = crate::decode::decode(raw);

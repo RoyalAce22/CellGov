@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::cells::CellMarks;
-use super::constants::{ends_path, Constants, Value};
+use super::constants::{ends_path, sets_srr_target, Constants, Value};
 use super::ctr_flow::{calls, links_to_next_word, positions};
 use super::lost::{join_origins, LostGprs, Origins, Steps};
 use super::progression::{Congruence, Residue};
@@ -328,6 +328,11 @@ fn taken(address: u64, raw: u32) -> Option<u64> {
 /// word with what the paths to it bring, and each other word with no
 /// constant.
 ///
+/// A call or an indirect branch takes SRR0 and SRR1 to a word that no
+/// path of the flow goes to from it. So the flow joins their lost marks
+/// at each such word into one carried mark, as [`Self::enter_carried`]
+/// gives it back. The carried mark only grows, so the runs end.
+///
 /// [PPC-Book3 p:29 s:4.2.6] Real addressing mode ignores EA bit 1, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls the access.
 pub(super) struct JoinFlow<'a> {
     words: &'a JoinWords<'a>,
@@ -342,6 +347,12 @@ pub(super) struct JoinFlow<'a> {
     /// What the paths to each join word bring, by the slot of the join
     /// word.
     at: Vec<Brought>,
+    /// The lost marks of SRR0 and of SRR1 that the flow carries, as
+    /// [`Self::carry`] joins them.
+    carried: [Option<Origins>; 2],
+    /// Whether [`Self::carried`] grew since the flow last stepped from
+    /// each start.
+    carried_grew: bool,
     drops: Drops,
 }
 
@@ -426,13 +437,34 @@ impl<'a> JoinFlow<'a> {
             reach,
             entries,
             at: vec![Brought::default(); words.joins.len()],
+            carried: [None, None],
+            carried_grew: false,
             drops: Drops {
                 counting,
                 ..Drops::default()
             },
         };
         let mut work = Worklist::new(&words.steps);
-        for (index, steps) in words.steps.iter().enumerate().rev() {
+        loop {
+            for position in flow.starts() {
+                work.push(position);
+            }
+            while let Some(position) = work.pop() {
+                flow.walk(position, &mut work);
+            }
+            // A word that takes the carried marks can be on a path that
+            // the flow stepped before they grew, so each path runs again.
+            if !std::mem::take(&mut flow.carried_grew) {
+                return flow;
+            }
+        }
+    }
+
+    /// Each word that starts a path, last word first.
+    fn starts(&self) -> Vec<(usize, usize)> {
+        let reach = self.reach;
+        let mut starts = Vec::new();
+        for (index, steps) in self.words.steps.iter().enumerate().rev() {
             for word in (0..steps.len()).rev() {
                 if !reach.contains(index, word) {
                     continue;
@@ -442,14 +474,38 @@ impl<'a> JoinFlow<'a> {
                     || steps[word - 1].ends
                     || !reach.contains(index, word - 1)
                 {
-                    work.push((index, word));
+                    starts.push((index, word));
                 }
             }
         }
-        while let Some(position) = work.pop() {
-            flow.walk(position, &mut work);
+        starts
+    }
+
+    /// Joins the carried lost marks of SRR0 and SRR1 into `constants`,
+    /// when control can enter the word at `position` from a word that
+    /// [`Self::carry`] takes them from.
+    ///
+    /// These words take them:
+    /// - each word that [`Self::enters_unheld`] holds;
+    /// - the word after each call, where its routine returns, at each
+    ///   real alias and also in the next segment;
+    /// - the target of each direct call, at each real alias.
+    pub(super) fn enter_carried(&self, position: (usize, usize), constants: &mut Constants) {
+        let (index, word) = position;
+        if !self.enters_unheld(position) && !self.words.steps[index][word].carries_in {
+            return;
         }
-        flow
+        join_origins(&mut constants.srr0_lost, self.carried[0].as_ref());
+        join_origins(&mut constants.srr1_lost, self.carried[1].as_ref());
+    }
+
+    /// Joins the lost marks of SRR0 and SRR1 in `constants` into
+    /// [`Self::carried`], for a word that [`Step::leaves`] holds.
+    fn carry(&mut self, constants: &Constants) {
+        let [srr0, srr1] = &mut self.carried;
+        let grew = join_origins(srr0, constants.srr0_lost.as_ref())
+            | join_origins(srr1, constants.srr1_lost.as_ref());
+        self.carried_grew |= grew;
     }
 
     /// Whether control can enter the word at `position` from a path that
@@ -538,9 +594,13 @@ impl<'a> JoinFlow<'a> {
             if self.entries.contains(index, word) {
                 constants.enter_unheld();
             }
+            self.enter_carried((index, word), &mut constants);
             constants.enter_toc(toc, self.every);
             for &slot in &step.targets {
                 self.join_into(slot, &constants, work);
+            }
+            if step.leaves {
+                self.carry(&constants);
             }
             if step.ends {
                 return;
@@ -778,6 +838,49 @@ struct Step {
     /// The slot of each join word at a real alias of the target that
     /// [`taken`] gives for the word.
     targets: Box<[usize]>,
+    /// Whether the word passes SRR0 and SRR1 to a word that the flow
+    /// does not step to from it, as [`leaves`] gives it.
+    leaves: bool,
+    /// Whether the word is a return point or the target of a direct call,
+    /// which [`JoinFlow::enter_carried`] gives the carried marks.
+    carries_in: bool,
+}
+
+/// Whether the word `raw` at `address` passes SRR0 and SRR1 unchanged to
+/// a word that the flow does not step to from it.
+///
+/// These words do it:
+/// - a call, to its routine;
+/// - a `bcctr` or a `bclr`, to its target;
+/// - an `rfid` or an `hrfid`, to the word that it fetches next.
+///
+/// The routine of a call, or a `bclr`, can then return to the word after
+/// a call.
+///
+/// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR.
+/// [PPC-Book3 p:13 s:2.3] `rfid` and `hrfid` take the new MSR and the next fetch address from SRR1 and SRR0, or from HSRR1 and HSRR0.
+fn leaves(address: u64, raw: u32) -> bool {
+    calls(address, raw)
+        || sets_srr_target(raw)
+        || matches!(
+            crate::decode::decode(raw),
+            Ok(PpuInstruction::Bclr { .. } | PpuInstruction::Bcctr { .. })
+        )
+}
+
+/// The target of the word `raw` at `address` when it is a direct call.
+///
+/// [PPC-Book1 p:24 s:2.4] `b` and `bc` reach CIA + EXTS(displacement), or EXTS(displacement) when AA = 1.
+fn call_target(address: u64, raw: u32) -> Option<u64> {
+    if !calls(address, raw) {
+        return None;
+    }
+    let (displacement, absolute) = match crate::decode::decode(raw) {
+        Ok(PpuInstruction::B { offset, aa, .. }) => (i64::from(offset), aa),
+        Ok(PpuInstruction::Bc { offset, aa, .. }) => (i64::from(offset), aa),
+        _ => return None,
+    };
+    Some(branch_target(address, displacement, absolute))
 }
 
 /// A direct branch that [`taken`] gives, and the join words at the real
@@ -820,16 +923,37 @@ impl<'a> JoinWords<'a> {
             .iter()
             .map(|segment| {
                 segment
-                    .words
-                    .iter()
-                    .map(|&raw| Step {
+                    .addressed()
+                    .map(|(address, raw)| Step {
                         join: None,
                         ends: ends_path(raw),
                         targets: Box::default(),
+                        leaves: leaves(address, raw),
+                        carries_in: false,
                     })
                     .collect()
             })
             .collect();
+        for segment in code.segments() {
+            for (address, raw) in segment.addressed() {
+                if !calls(address, raw) {
+                    continue;
+                }
+                // The return point is CIA + 4 by address, so a call at the
+                // last word of a segment returns into the segment that
+                // starts there.
+                // [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
+                let entered = address
+                    .checked_add(4)
+                    .into_iter()
+                    .chain(call_target(address, raw))
+                    .flat_map(|to| code.real_aliases(to))
+                    .flat_map(|alias| positions(code, alias));
+                for (into, at) in entered {
+                    steps[into][at].carries_in = true;
+                }
+            }
+        }
         // Marks each join word. The loop after this one gives each its slot.
         for &(index, word) in branches.iter().flat_map(|branch| &branch.to) {
             steps[index][word].join = Some(0);
