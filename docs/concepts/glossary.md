@@ -295,6 +295,13 @@ syscall arm reproduces, tagged per arm in
 the null backend makes.
 [README.md](README.md#the-null-backend-honest-vs-contaminating-divergence)
 
+**Plug** (irq plug). One of the interrupt inputs that lv1 keeps for
+each hardware thread of a logical PPE. `connect_irq_plug_ext`
+(hypercall 12) connects an event port or an irq outlet to a plug.
+When lv1 raises that port or outlet, it sets the plug's bit in the
+thread's interrupt state bitmap and interrupts the thread, or wakes
+it from `pause`. [hypervisor.md](../architecture/hypervisor.md)
+
 **Predecoded shadow.** The PPU's per-instruction decode cache over
 the main text region, with quickening (idiom rewrites) and
 super-pairing (fused two-instruction dispatches).
