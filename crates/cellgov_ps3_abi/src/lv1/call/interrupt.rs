@@ -34,6 +34,16 @@ pub const CONFIGURE_IRQ_STATE_BITMAP: u64 = 11;
 /// reads the inputs in this form; see [`crate::lv1::irq_plug`].
 pub const CONNECT_IRQ_PLUG_EXT: u64 = 12;
 
+/// `disconnect_irq_plug_ext`: no output, and these inputs:
+/// - r3 is the logical PPE id.
+/// - r4 is the hardware thread.
+/// - r5 is the plug.
+///
+/// The `LV1_CALL` row of Linux `lv1call.h` gives the three inputs. The
+/// lv1 handler [OFW-4.93 lv1 a:0x2E9A74] reads them in this form; see
+/// [`crate::lv1::irq_plug`].
+pub const DISCONNECT_IRQ_PLUG_EXT: u64 = 17;
+
 /// `construct_event_receive_port`: no input, and the new port's id in
 /// r4. Linux `arch/powerpc/platforms/ps3/interrupt.c`,
 /// `ps3_event_receive_port_setup`, makes the call in this form and names

@@ -2,7 +2,9 @@
 //! - the handler of `connect_irq_plug_ext` (hypercall 12);
 //! - its argument checks and the r3 of each;
 //! - the plug table that lv1 keeps for each thread;
-//! - what lv1 writes when it connects a port to a plug.
+//! - what lv1 writes when it connects a port to a plug;
+//! - the handler of `disconnect_irq_plug_ext` (hypercall 17), its checks
+//!   and what it writes.
 //!
 //! The facts come from the 4.93 `lv1.self`, decrypted offline and read
 //! with `cellgov dev disasm`. The repository holds no byte of lv1, only
@@ -100,23 +102,94 @@
 //!   [OFW-4.93 lv2_kernel a:0x800000000004f6f0-0x800000000004f704]
 //!   [OFW-4.93 lv2_kernel a:0x800000000004ee14-0x800000000004ee38].
 //! - r7 is 0 [OFW-4.93 lv2_kernel a:0x800000000000879c].
+//!
+//! # The disconnect handler
+//!
+//! The handler of hypercall 17 [OFW-4.93 lv1 a:0x2E9A74] reads r3, r4
+//! and r5 as hypercall 12 does, and no other register. It does not read
+//! a port id. It checks the arguments in this order, and the first
+//! failure is the answer:
+//! 1. the logical PPE id in r3, with the r3 of [`IRQ_PLUG_PPE_ID_R3`]
+//!    [OFW-4.93 lv1 a:0x2E9D0C-0x2E9D14] [OFW-4.93 lv1 a:0x2E9C30-0x2E9C3C];
+//! 2. the thread in r4, with the r3 of [`IRQ_PLUG_THREAD_R3`]
+//!    [OFW-4.93 lv1 a:0x2E9D18-0x2E9D24] [OFW-4.93 lv1 a:0x2E9D6C-0x2E9D78];
+//! 3. the plug in r5, with the r3 of [`IRQ_PLUG_PLUG_R3`]
+//!    [OFW-4.93 lv1 a:0x2E9D28-0x2E9D2C] [OFW-4.93 lv1 a:0x2E9D94-0x2E9DA0];
+//! 4. the plug's slot, [`IRQ_PLUG_FREE_R3`].
+//!
+//! The handler returns the r3 that it builds in r31
+//! [OFW-4.93 lv1 a:0x2E9CA4], and writes no return slot. So r4 to r10
+//! return 0.
+//!
+//! The disconnect step takes the thread's plug table, and the port in the
+//! plug's slot [OFW-4.93 lv1 a:0x2E0B78-0x2E0B88]
+//! [OFW-4.93 lv1 a:0x2E07C0-0x2E07E0]. It then does these steps:
+//! 1. It reads the plug table at +128 of the port and the plug at +144
+//!    [OFW-4.93 lv1 a:0x2E0268] [OFW-4.93 lv1 a:0x2E028C]. A connect step
+//!    stores the port in the slot of that plug of that table, so they are
+//!    the table of r4 and the plug of r5.
+//! 2. It clears the plug's bit through the function
+//!    [OFW-4.93 lv1 a:0x2C3794] [OFW-4.93 lv1 a:0x2E02C4-0x2E02D4], as
+//!    the connect step's clear path does
+//!    [OFW-4.93 lv1 a:0x2DFB78-0x2DFB84]. See [`plug_status_bit`].
+//! 3. It stores 0 in the plug's slot and at +2064 + 8 * plug, and releases
+//!    the object that +2064 held [OFW-4.93 lv1 a:0x2E02DC-0x2E02F8]. A
+//!    connect step stores 0 there, so no object is released.
+//! 4. It stores 0 at +128 of the port, the connection
+//!    [OFW-4.93 lv1 a:0x2E0300]. The plug at +144 keeps its value.
+//! 5. It returns 0 while the table's byte at +4112 is set
+//!    [OFW-4.93 lv1 a:0x2E035C-0x2E0378], which the handler returns as
+//!    `LV1_SUCCESS` [OFW-4.93 lv1 a:0x2E9D44-0x2E9D48].
+//!
+//! The step checks the port's byte at +148 and its connection
+//! [OFW-4.93 lv1 a:0x2E0254-0x2E0264] [OFW-4.93 lv1 a:0x2E0268-0x2E0280],
+//! and the table's byte at +4112 [OFW-4.93 lv1 a:0x2E035C-0x2E037C].
+//! Each check passes for each port in a slot:
+//! - Only a successful connect step stores a port in a slot. That step
+//!   requires +148 and +4112 set, and stores the connection at +128.
+//! - The two port constructors clear +148 with +128
+//!   [OFW-4.93 lv1 a:0x2DF680-0x2DF684] [OFW-4.93 lv1 a:0x2DF72C-0x2DF734].
+//!   The destroy function of hypercalls 19, 54 and 121 clears +148
+//!   only after it empties the port's slot and clears +128
+//!   [OFW-4.93 lv1 a:0x2DFF94-0x2E004C].
+//! - The only store of 0 at +4112 runs when a scan finds each of the
+//!   table's slots empty [OFW-4.93 lv1 a:0x2E0878-0x2E08A0]. Plug table
+//!   init stores 1 [OFW-4.93 lv1 a:0x2DF7E8].
+//!
+//! # The kernel's disconnect call
+//!
+//! The kernel makes the call [OFW-4.93 lv2_kernel a:0x800000000000915C]
+//! with these inputs:
+//! - r3 and r4 are +0x08 and +0x10 of the thread's record at +0x38 of the
+//!   kernel's object, as for the connect call
+//!   [OFW-4.93 lv2_kernel a:0x8000000000009148]
+//!   [OFW-4.93 lv2_kernel a:0x8000000000009154-0x8000000000009158].
+//! - r5 is the plug at +0x30 of the object
+//!   [OFW-4.93 lv2_kernel a:0x800000000000914C].
+//!
+//! After `LV1_SUCCESS`, the kernel clears the plug's bit in the 256-bit
+//! plug map at +224 of the thread's record
+//! [OFW-4.93 lv2_kernel a:0x8000000000009168-0x80000000000091AC].
 
-/// The handler of hypercall 12 in one firmware's lv1.
+/// The handlers of hypercalls 12 and 17 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IrqPlugHandler {
     /// The firmware version, such as `"4.93"`.
     pub firmware: &'static str,
     /// The address of the `connect_irq_plug_ext` handler.
     pub handler: u32,
+    /// The address of the `disconnect_irq_plug_ext` handler.
+    pub disconnect: u32,
 }
 
-/// Each firmware whose lv1 image shows the handler, ascending.
+/// Each firmware whose lv1 image shows the handlers, ascending.
 ///
-/// The address is the entry of hypercall 12 in the live 4.93 hypercall
-/// table ([`super::table::LIVE_TABLE_HANDLERS`]).
+/// The addresses are the entries of hypercalls 12 and 17 in the live 4.93
+/// hypercall table ([`super::table::LIVE_TABLE_HANDLERS`]).
 pub const IRQ_PLUG_HANDLERS: &[IrqPlugHandler] = &[IrqPlugHandler {
     firmware: "4.93",
     handler: 0x2E9DA8,
+    disconnect: 0x2E9A74,
 }];
 
 /// The handler of the firmware version `firmware`, or `None` when no lv1
@@ -207,6 +280,17 @@ pub const IRQ_PLUG_PORT_CONNECTED_R3: u64 = 0x0000_0008_FFFF_FFF5;
 /// [OFW-4.93 lv1 a:0x2EA2D4-0x2EA2E0].
 pub const IRQ_PLUG_IN_USE_R3: u64 = 0x0000_0004_FFFF_FFF5;
 
+/// The r3 of `disconnect_irq_plug_ext` for a plug whose slot holds no
+/// port: -11, with r5 marked. The disconnect step returns lv1's status
+/// 0x96095A04 for the empty slot [OFW-4.93 lv1 a:0x2E07C8-0x2E07D8], and
+/// the handler maps it [OFW-4.93 lv1 a:0x2E9D4C-0x2E9D58]
+/// [OFW-4.93 lv1 a:0x2E9D80-0x2E9D8C].
+pub const IRQ_PLUG_FREE_R3: u64 = 0x0000_0004_FFFF_FFF5;
+
 #[cfg(test)]
 #[path = "tests/irq_plug_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/irq_plug_disconnect_tests.rs"]
+mod disconnect_tests;

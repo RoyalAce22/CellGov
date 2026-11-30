@@ -1,5 +1,7 @@
-//! Hypercall 12, `connect_irq_plug_ext`: the call connects an event
-//! receive port or an irq outlet to a plug of a logical PPE thread.
+//! Hypercalls 12 and 17 connect an event receive port or an irq outlet to
+//! a plug of a logical PPE thread, and disconnect it:
+//! - `connect_irq_plug_ext` (12) connects the port that r6 names;
+//! - `disconnect_irq_plug_ext` (17) disconnects the port on the plug.
 //!
 //! r3 and r4 name the thread. lv1 does not compare r4 with the calling
 //! thread, so the handler does not read [`HypercallRequest::thread`].
@@ -10,10 +12,10 @@
 //! passes each check that a port passes; see [`cellgov_ps3_abi::lv1::spe`].
 
 use cellgov_mem::GuestMemory;
-use cellgov_ps3_abi::lv1::call::CONNECT_IRQ_PLUG_EXT;
+use cellgov_ps3_abi::lv1::call::{CONNECT_IRQ_PLUG_EXT, DISCONNECT_IRQ_PLUG_EXT};
 use cellgov_ps3_abi::lv1::interrupt::THREADS_PER_LOGICAL_PPE;
 use cellgov_ps3_abi::lv1::irq_plug::{
-    irq_plug_handler, IRQ_PLUGS_PER_THREAD, IRQ_PLUG_IN_USE_R3, IRQ_PLUG_PLUG_R3,
+    irq_plug_handler, IRQ_PLUGS_PER_THREAD, IRQ_PLUG_FREE_R3, IRQ_PLUG_IN_USE_R3, IRQ_PLUG_PLUG_R3,
     IRQ_PLUG_PORT_CONNECTED_R3, IRQ_PLUG_PORT_R3, IRQ_PLUG_PPE_ID_R3, IRQ_PLUG_R7_R3,
     IRQ_PLUG_THREAD_R3,
 };
@@ -25,31 +27,26 @@ use super::event_port::{EventReceivePort, EventReceivePortState};
 use super::raise;
 use super::InterruptChange;
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
-use crate::group::hypercall::Hypercall;
+use crate::group::hypercall::{HandlerInput, Hypercall};
 use crate::group::memory::address_space::AddressSpaceState;
 use crate::group::spe::LogicalSpeState;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
-pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
-    number: CONNECT_IRQ_PLUG_EXT,
-    name: "connect_irq_plug_ext",
-    cost: None,
-    handler: |request, input| {
-        let interrupt = input.groups.interrupt();
-        connect_plug(
-            request,
-            input.firmware,
-            &PlugState {
-                spaces: input.groups.memory().spaces(),
-                spes: input.groups.spe().spes(),
-                bitmaps: interrupt.bitmaps(),
-                ports: interrupt.ports(),
-                storage: input.storage,
-            },
-        )
+pub(crate) const HYPERCALLS: &[Hypercall] = &[
+    Hypercall {
+        number: CONNECT_IRQ_PLUG_EXT,
+        name: "connect_irq_plug_ext",
+        cost: None,
+        handler: |request, input| connect_plug(request, input.firmware, &PlugState::of(input)),
     },
-}];
+    Hypercall {
+        number: DISCONNECT_IRQ_PLUG_EXT,
+        name: "disconnect_irq_plug_ext",
+        cost: None,
+        handler: |request, input| disconnect_plug(request, input.firmware, &PlugState::of(input)),
+    },
+];
 
 fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
@@ -80,6 +77,20 @@ pub(crate) struct PlugState<'a> {
     pub storage: &'a GuestMemory,
 }
 
+impl<'a> PlugState<'a> {
+    /// The state of a plug step from the handler input `input`.
+    fn of(input: &HandlerInput<'a>) -> Self {
+        let interrupt = input.groups.interrupt();
+        PlugState {
+            spaces: input.groups.memory().spaces(),
+            spes: input.groups.spe().spes(),
+            bitmaps: interrupt.bitmaps(),
+            ports: interrupt.ports(),
+            storage: input.storage,
+        }
+    }
+}
+
 /// Hypercall 12: connects the port or irq outlet r6 to plug r5 of thread r4 of the logical PPE r3.
 ///
 /// The answer clears r4 to r10. It carries the port or the outlet with
@@ -104,34 +115,15 @@ pub(crate) fn connect_plug(
     firmware: Option<&str>,
     state: &PlugState<'_>,
 ) -> HypercallDisposition {
-    let Some(firmware) = firmware.filter(|fw| irq_plug_handler(fw).is_some()) else {
-        return refuse(
-            request,
-            "an IRQ plug call at a firmware whose lv1 handler is not read",
-        );
+    let PlugArgs {
+        logical_ppe_id,
+        key,
+        plug,
+    } = match plug_args(request, firmware) {
+        Ok(args) => args,
+        Err(failure) => return failure.answer(request),
     };
-    let Some(logical_ppe_id) = game_os_logical_ppe_id(firmware) else {
-        return refuse(
-            request,
-            "an IRQ plug call at a firmware whose logical PPE id no source gives",
-        );
-    };
-    let (ppe_id, thread, plug, port_id) = (request.r(3), request.r(4), request.r(5), request.r(6));
-    if ppe_id != logical_ppe_id {
-        return lv1_answer(IRQ_PLUG_PPE_ID_R3);
-    }
-    let Some(thread) = u8::try_from(thread)
-        .ok()
-        .filter(|&t| u64::from(t) < THREADS_PER_LOGICAL_PPE)
-    else {
-        return lv1_answer(IRQ_PLUG_THREAD_R3);
-    };
-    let Some(plug) = u8::try_from(plug)
-        .ok()
-        .filter(|&p| u64::from(p) < IRQ_PLUGS_PER_THREAD)
-    else {
-        return lv1_answer(IRQ_PLUG_PLUG_R3);
-    };
+    let port_id = request.r(6);
     if request.r(7) != 0 {
         return lv1_answer(IRQ_PLUG_R7_R3);
     }
@@ -154,7 +146,6 @@ pub(crate) fn connect_plug(
     if port.connection.is_some() {
         return lv1_answer(IRQ_PLUG_PORT_CONNECTED_R3);
     }
-    let key = IrqStateBitmapKey { ppe_id, thread };
     if state.ports.port_on_plug(key, plug).is_some() {
         let mut answer = HypercallAnswer::lv1_status(IRQ_PLUG_IN_USE_R3, []);
         answer.push_change(change(EventReceivePort { plug, ..port }));
@@ -185,9 +176,137 @@ pub(crate) fn connect_plug(
     HypercallDisposition::Answered(answer)
 }
 
+/// The arguments of a plug call that pass lv1's checks of r3, r4 and r5.
+struct PlugArgs {
+    /// The logical PPE id of the firmware.
+    logical_ppe_id: u64,
+    /// The thread that r3 and r4 name.
+    key: IrqStateBitmapKey,
+    /// The plug in r5.
+    plug: u8,
+}
+
+/// A plug call that fails the checks of [`plug_args`].
+enum PlugArgsFailure {
+    /// CellGov refuses the call with this text.
+    Refused(&'static str),
+    /// lv1 answers with this r3, and r4 to r10 cleared.
+    Lv1(u64),
+}
+
+impl PlugArgsFailure {
+    /// The answer to `request`.
+    fn answer(self, request: &HypercallRequest) -> HypercallDisposition {
+        match self {
+            Self::Refused(what) => refuse(request, what),
+            Self::Lv1(r3) => lv1_answer(r3),
+        }
+    }
+}
+
+/// The checks of r3, r4 and r5 that hypercalls 12 and 17 make first, in
+/// this order.
+///
+/// # Errors
+///
+/// Returns the failure that gives the answer to the call in these cases:
+/// - a refusal when no lv1 image read shows the handlers for `firmware`,
+///   or no source gives its logical PPE id;
+/// - lv1's own r3 for the first argument that fails its check.
+fn plug_args(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+) -> Result<PlugArgs, PlugArgsFailure> {
+    let Some(firmware) = firmware.filter(|fw| irq_plug_handler(fw).is_some()) else {
+        return Err(PlugArgsFailure::Refused(
+            "an IRQ plug call at a firmware whose lv1 handler is not read",
+        ));
+    };
+    let Some(logical_ppe_id) = game_os_logical_ppe_id(firmware) else {
+        return Err(PlugArgsFailure::Refused(
+            "an IRQ plug call at a firmware whose logical PPE id no source gives",
+        ));
+    };
+    let (ppe_id, thread, plug) = (request.r(3), request.r(4), request.r(5));
+    if ppe_id != logical_ppe_id {
+        return Err(PlugArgsFailure::Lv1(IRQ_PLUG_PPE_ID_R3));
+    }
+    let Some(thread) = u8::try_from(thread)
+        .ok()
+        .filter(|&t| u64::from(t) < THREADS_PER_LOGICAL_PPE)
+    else {
+        return Err(PlugArgsFailure::Lv1(IRQ_PLUG_THREAD_R3));
+    };
+    let Some(plug) = u8::try_from(plug)
+        .ok()
+        .filter(|&p| u64::from(p) < IRQ_PLUGS_PER_THREAD)
+    else {
+        return Err(PlugArgsFailure::Lv1(IRQ_PLUG_PLUG_R3));
+    };
+    Ok(PlugArgs {
+        logical_ppe_id,
+        key: IrqStateBitmapKey { ppe_id, thread },
+        plug,
+    })
+}
+
+/// Hypercall 17: disconnects the port or irq outlet on plug r5 of thread r4 of the logical PPE r3.
+///
+/// The answer clears r4 to r10. It carries lv1's clear of the plug's bit,
+/// and the port or the outlet with no connection; see [`raise::clear`].
+/// The port keeps its plug, as lv1 keeps +144 of the port.
+///
+/// A call that fails one of lv1's checks gets lv1's own r3, with r4 to
+/// r10 cleared. A plug that holds no port or outlet gets
+/// [`IRQ_PLUG_FREE_R3`]. See [`cellgov_ps3_abi::lv1::irq_plug`] for the
+/// checks and their order.
+///
+/// The call is a refusal in these cases:
+/// - no lv1 image read shows the handler for `firmware`;
+/// - no source gives the logical PPE id for `firmware`;
+/// - no storage holds the status doubleword of the plug.
+pub(crate) fn disconnect_plug(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+    state: &PlugState<'_>,
+) -> HypercallDisposition {
+    let PlugArgs { key, plug, .. } = match plug_args(request, firmware) {
+        Ok(args) => args,
+        Err(failure) => return failure.answer(request),
+    };
+    let Some(&port) = state.ports.port_on_plug(key, plug) else {
+        return lv1_answer(IRQ_PLUG_FREE_R3);
+    };
+    let change = if state.ports.port(port.id).is_some() {
+        InterruptChange::PlugDisconnect
+    } else {
+        InterruptChange::OutletPlugDisconnect
+    };
+    let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
+    if let Err(error) = raise::clear(
+        request,
+        state.bitmaps,
+        state.storage,
+        key,
+        plug,
+        &mut answer,
+    ) {
+        return error.refusal(request);
+    }
+    answer.push_change(change(EventReceivePort {
+        connection: None,
+        ..port
+    }));
+    HypercallDisposition::Answered(answer)
+}
+
 #[cfg(test)]
 #[path = "tests/irq_plug_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/irq_plug_disconnect_tests.rs"]
+mod disconnect_tests;
 
 #[cfg(test)]
 #[path = "tests/irq_plug_state_tests.rs"]

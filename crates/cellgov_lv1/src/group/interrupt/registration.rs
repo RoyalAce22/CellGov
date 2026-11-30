@@ -157,6 +157,8 @@ impl InterruptGroupState {
             InterruptChange::PlugConnect(port) => self.ports.connect(port),
             InterruptChange::OutletConstructed(outlet) => self.ports.construct_outlet(outlet),
             InterruptChange::OutletPlugConnect(outlet) => self.ports.connect_outlet(outlet),
+            InterruptChange::PlugDisconnect(port) => self.ports.connect(port),
+            InterruptChange::OutletPlugDisconnect(outlet) => self.ports.connect_outlet(outlet),
             InterruptChange::OutletBound(binding) => self.bindings.bind(binding),
             InterruptChange::ThreadPaused(paused) => self.paused.pause(paused),
             InterruptChange::EventPending(id) => self.ports.set_pending(id),
@@ -206,6 +208,12 @@ pub enum InterruptChange {
     /// The call's connect step left the irq outlet with this id in this
     /// state, as [`Self::PlugConnect`] leaves a port.
     OutletPlugConnect(EventReceivePort),
+    /// The call's disconnect step left the port with this id in this state:
+    /// no connection, and its plug.
+    PlugDisconnect(EventReceivePort),
+    /// The call's disconnect step left the irq outlet with this id in this
+    /// state, as [`Self::PlugDisconnect`] leaves a port.
+    OutletPlugDisconnect(EventReceivePort),
     /// The call bound an irq outlet to a device interrupt id.
     OutletBound(IoIrqBinding),
     /// The call paused this thread.

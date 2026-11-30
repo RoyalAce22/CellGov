@@ -164,8 +164,8 @@ impl EventReceivePortState {
         self.ports.insert(port.id, port);
     }
 
-    /// Keeps `port` in place of the port with its id, which a connect
-    /// step changed.
+    /// Keeps `port` in place of the port with its id, which a connect or
+    /// disconnect step changed.
     pub(crate) fn connect(&mut self, port: EventReceivePort) {
         self.ports.insert(port.id, port);
     }
@@ -176,7 +176,7 @@ impl EventReceivePortState {
     }
 
     /// Keeps `outlet` in place of the irq outlet with its id, which a
-    /// connect step changed.
+    /// connect or disconnect step changed.
     pub(crate) fn connect_outlet(&mut self, outlet: EventReceivePort) {
         self.outlets.insert(outlet.id, outlet);
     }
