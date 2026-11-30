@@ -10,10 +10,11 @@
 
 use cellgov_ps3_abi::lv1::address_space::game_os_boot_vas_id;
 use cellgov_ps3_abi::lv1::io_irq_outlet::GAME_OS_IO_IRQ_OUTLETS;
+use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 
 use super::event_port::EventReceivePortState;
 use crate::group::memory::address_space::AddressSpaceState;
-use crate::group::spe::LogicalSpeState;
+use crate::group::spe::{LogicalSpe, LogicalSpeState};
 
 /// The objects of the partition's object table that the hypervisor holds.
 #[derive(Debug, Clone, Copy)]
@@ -42,6 +43,51 @@ pub(crate) enum CapturedIdRefusal {
     /// A destruct call released the captured id or an id below it. lv1
     /// frees a released id at a time that CellGov does not know.
     Released,
+}
+
+/// The object that the partition's object table holds at an id, of the
+/// objects that CellGov knows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HeldObject<'a> {
+    /// An event receive port of the hypervisor.
+    Port,
+    /// An irq outlet of the hypervisor.
+    Outlet,
+    /// A logical SPE of the hypervisor.
+    Spe(&'a LogicalSpe),
+    /// A virtual address space of the hypervisor.
+    AddressSpace,
+    /// The logical PPE of the partition, whose id the firmware's source
+    /// gives.
+    LogicalPpe,
+    /// A destruct call released the id. lv1 frees a released id at a time
+    /// that CellGov does not know.
+    Released,
+}
+
+impl<'a> ObjectTable<'a> {
+    /// The object that the table holds at the id `id` at the firmware
+    /// version `firmware`, or `None` when CellGov knows no object there.
+    ///
+    /// `None` does not mean that the id is free: the table also holds
+    /// objects that the hypervisor does not keep.
+    pub(crate) fn held(&self, firmware: &str, id: u64) -> Option<HeldObject<'a>> {
+        if let Some(spe) = self.spes.spe(id) {
+            Some(HeldObject::Spe(spe))
+        } else if self.ports.port(id).is_some() {
+            Some(HeldObject::Port)
+        } else if self.ports.outlet(id).is_some() {
+            Some(HeldObject::Outlet)
+        } else if self.spaces.space(id).is_some() {
+            Some(HeldObject::AddressSpace)
+        } else if game_os_logical_ppe_id(firmware) == Some(id) {
+            Some(HeldObject::LogicalPpe)
+        } else if self.ports.is_released(id) {
+            Some(HeldObject::Released)
+        } else {
+            None
+        }
+    }
 }
 
 impl ObjectTable<'_> {
@@ -168,3 +214,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/object_table_boot_vas_tests.rs"]
 mod boot_vas_tests;
+
+#[cfg(test)]
+#[path = "tests/object_table_held_tests.rs"]
+mod held_tests;

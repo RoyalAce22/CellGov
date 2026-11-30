@@ -18,6 +18,7 @@ use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::irq_plug::PlugState;
+use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -46,8 +47,8 @@ fn status(r3: u64) -> HypercallDisposition {
 /// The answers, in lv1's order:
 /// - r4 is above 2: [`CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3`]. lv1 does not
 ///   read r3 on this path.
-/// - r3 names an event receive port, an irq outlet, an address space or a
-///   released id: [`CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3`].
+/// - r3 names an event receive port, an irq outlet, an address space, the
+///   logical PPE or a released id: [`CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3`].
 /// - r3 names a type 1 SPE that the hypervisor holds: 0, and no state
 ///   changes.
 ///
@@ -70,28 +71,30 @@ pub(crate) fn clear_status(
     firmware: Option<&str>,
     state: &PlugState<'_>,
 ) -> HypercallDisposition {
-    if firmware.is_none_or(|fw| clear_spe_interrupt_status_handler(fw).is_none()) {
+    let Some(firmware) = firmware.filter(|fw| clear_spe_interrupt_status_handler(fw).is_some())
+    else {
         return refuse(
             request,
             "an SPE interrupt status clear at a firmware whose lv1 handler is not read",
         );
-    }
+    };
     if !usize::try_from(request.r(4)).is_ok_and(|class| class < SPE_IRQ_CLASSES) {
         return status(CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3);
     }
-    let id = request.r(3);
-    let Some(spe) = state.spes.spe(id) else {
-        if state.ports.port(id).is_some()
-            || state.ports.outlet(id).is_some()
-            || state.spaces.space(id).is_some()
-            || state.ports.is_released(id)
-        {
-            return status(CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3);
+    let table = ObjectTable {
+        ports: state.ports,
+        spes: state.spes,
+        spaces: state.spaces,
+    };
+    let spe = match table.held(firmware, request.r(3)) {
+        Some(HeldObject::Spe(spe)) => spe,
+        Some(_) => return status(CLEAR_SPE_INTERRUPT_STATUS_NO_ENTRY_R3),
+        None => {
+            return refuse(
+                request,
+                "an SPE interrupt status clear whose spe id names no object CellGov holds",
+            )
         }
-        return refuse(
-            request,
-            "an SPE interrupt status clear whose spe id names no object CellGov holds",
-        );
     };
     if spe.spe_type != LOGICAL_SPE_TYPE_1 {
         return refuse(
@@ -105,3 +108,7 @@ pub(crate) fn clear_status(
 #[cfg(test)]
 #[path = "tests/clear_status_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/clear_status_class_tests.rs"]
+mod class_tests;

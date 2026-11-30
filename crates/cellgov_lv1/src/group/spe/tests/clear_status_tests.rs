@@ -18,7 +18,7 @@ fn boot_spe() -> &'static GameOsSpeCall {
 /// The kernel's call for the class `class` of `spe_id` with the mask
 /// `mask`, at the 4.93 kernel's `sc` of hypercall 66, whose stub sets r6
 /// to 0 [OFW-4.93 lv2_kernel a:0x8000000000034C80-0x8000000000034C94].
-fn request(spe_id: u64, class: u64, mask: u64) -> HypercallRequest {
+pub(super) fn request(spe_id: u64, class: u64, mask: u64) -> HypercallRequest {
     HypercallRequest {
         unit: UnitId::new(1),
         number: CLEAR_SPE_INTERRUPT_STATUS,
@@ -33,7 +33,7 @@ fn request(spe_id: u64, class: u64, mask: u64) -> HypercallRequest {
 
 /// A hypervisor at 4.93 that holds the boot SPE, its outlets, and each
 /// boot object below them.
-fn held() -> Hypervisor {
+pub(super) fn held() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let top = boot_spe().outlets.into_iter().max().expect("an outlet");

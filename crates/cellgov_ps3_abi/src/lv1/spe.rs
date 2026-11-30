@@ -30,7 +30,8 @@
 //!   [`SPE_TRANSITION_NOTIFIER_HANDLERS`],
 //!   [`LOGICAL_SPE_TYPE_1_TRANSITION_MASK`] and
 //!   [`SET_SPE_TRANSITION_NOTIFIER_MASK_R3`].
-//! - `logical_spu_set_run_timeout` (138): [`SPE_RUN_TIMEOUT_HANDLERS`].
+//! - `logical_spu_set_run_timeout` (138): [`SPE_RUN_TIMEOUT_HANDLERS`] and
+//!   [`SPE_RUN_TIMEOUT_NO_ENTRY_R3`].
 //! - `enable_logical_spe` (207): [`ENABLE_LOGICAL_SPE_HANDLERS`],
 //!   [`LOGICAL_SPE_TYPE_1_STATE`], [`ENABLE_LOGICAL_SPE_STATE`] and
 //!   [`ENABLE_LOGICAL_SPE_NO_ENTRY_R3`].
@@ -38,8 +39,8 @@
 //!   [`DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3`] and
 //!   [`DESTRUCT_LOGICAL_SPE_BUSY_BIT`].
 //! - `set_spe_interrupt_mask` (61): [`SPE_INTERRUPT_MASK_HANDLERS`],
-//!   [`SPE_INTERRUPT_CLASS_MASKS`] and
-//!   [`SET_SPE_INTERRUPT_MASK_CLASS_R3`].
+//!   [`SPE_INTERRUPT_CLASS_MASKS`], [`SET_SPE_INTERRUPT_MASK_CLASS_R3`]
+//!   and [`SET_SPE_INTERRUPT_MASK_NO_ENTRY_R3`].
 //! - `clear_spe_interrupt_status` (66):
 //!   [`CLEAR_SPE_INTERRUPT_STATUS_HANDLERS`],
 //!   [`CLEAR_SPE_INTERRUPT_STATUS_CLASS_R3`],
@@ -282,6 +283,16 @@ pub fn spe_run_timeout_handler(firmware: &str) -> Option<&'static SpeRunTimeoutH
         .find(|handler| handler.firmware == firmware)
 }
 
+/// The r3 of `logical_spu_set_run_timeout` for an r3 that names an object
+/// of another class: `LV1_NO_ENTRY` (-6), marked with bit 0 for r3.
+///
+/// The worker checks that the object's class doubleword at +48 is the
+/// class in its TOC slot [OFW-4.93 lv1 a:0x31BC50-0x31BC5C]. A failed
+/// check returns this value [OFW-4.93 lv1 a:0x31BC60-0x31BC6C]. The
+/// handler returns the worker's r3 and writes no return slot
+/// [OFW-4.93 lv1 a:0x31BD54-0x31BE50].
+pub const SPE_RUN_TIMEOUT_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
+
 /// The handler of hypercall 207 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EnableLogicalSpeHandler {
@@ -475,6 +486,18 @@ pub const SPE_INTERRUPT_CLASS_MASKS: [u64; SPE_IRQ_CLASSES] =
 /// [OFW-4.93 lv1 a:0x2FE340] [OFW-4.93 lv1 a:0x2FE36C]
 /// [OFW-4.93 lv1 a:0x2FE500-0x2FE510].
 pub const SET_SPE_INTERRUPT_MASK_CLASS_R3: u64 = 0x0000_0002_FFFF_FFEF;
+
+/// The r3 of `set_spe_interrupt_mask` for an r3 that names an object of
+/// another class: `LV1_NO_ENTRY` (-6), marked with bit 0 for r3.
+///
+/// The worker looks up r3 in the partition's object table and checks
+/// that the object's class doubleword at +48 is the SPE class, as
+/// hypercall 207 does [OFW-4.93 lv1 a:0x2FE370-0x2FE494]. A failed check
+/// returns this value [OFW-4.93 lv1 a:0x2FE498-0x2FE4A4]. The handler
+/// keeps the worker's r3 [OFW-4.93 lv1 a:0x2FE614] and writes no return
+/// slot [OFW-4.93 lv1 a:0x2FE570-0x2FE694], and the vector's entry zeroes
+/// the slots [OFW-4.93 lv1 a:0x0C08].
+pub const SET_SPE_INTERRUPT_MASK_NO_ENTRY_R3: u64 = 0x0000_0001_FFFF_FFFA;
 
 /// The handler of hypercall 66 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

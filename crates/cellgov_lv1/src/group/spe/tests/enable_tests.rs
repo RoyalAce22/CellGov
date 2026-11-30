@@ -19,7 +19,7 @@ fn boot_spe() -> &'static GameOsSpeCall {
 /// The kernel's call with `spe_id` in r3 and the resource id `resource`
 /// in r4, at the 4.93 kernel's `sc` of hypercall 207
 /// [OFW-4.93 lv2_kernel a:0x8000000000035700-0x8000000000035710].
-fn request(spe_id: u64, resource: u64) -> HypercallRequest {
+pub(super) fn request(spe_id: u64, resource: u64) -> HypercallRequest {
     HypercallRequest {
         unit: UnitId::new(1),
         number: ENABLE_LOGICAL_SPE,
@@ -34,7 +34,7 @@ fn request(spe_id: u64, resource: u64) -> HypercallRequest {
 
 /// A hypervisor at 4.93 that holds the boot SPE, its outlets, and each
 /// boot object below them.
-fn held() -> Hypervisor {
+pub(super) fn held() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let top = boot_spe().outlets.into_iter().max().expect("an outlet");

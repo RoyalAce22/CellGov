@@ -20,6 +20,7 @@ use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal, Unm
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::bitmap::IrqStateBitmapState;
 use crate::group::interrupt::irq_plug::PlugState;
+use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
 use crate::group::interrupt::raise;
 use crate::group::interrupt::InterruptChange;
 use crate::group::state::StateChange;
@@ -74,8 +75,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// [`DESTRUCT_LOGICAL_SPE_BUSY_BIT`]: cellgov_ps3_abi::lv1::spe::DESTRUCT_LOGICAL_SPE_BUSY_BIT
 ///
 /// r3 gets [`DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3`], with r4 to r10 cleared,
-/// when r3 names an event receive port, an irq outlet, an address space
-/// or a released id: each fails the handler's class step.
+/// when r3 names an event receive port, an irq outlet, an address space,
+/// the logical PPE or a released id. Each fails the handler's class step.
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
@@ -97,21 +98,25 @@ pub(crate) fn destruct(
         );
     };
     let id = request.r(3);
-    let Some(spe) = state.spes.spe(id) else {
-        if state.ports.port(id).is_some()
-            || state.ports.outlet(id).is_some()
-            || state.spaces.space(id).is_some()
-            || state.ports.is_released(id)
-        {
+    let table = ObjectTable {
+        ports: state.ports,
+        spes: state.spes,
+        spaces: state.spaces,
+    };
+    let spe = match table.held(firmware, id) {
+        Some(HeldObject::Spe(spe)) => spe,
+        Some(_) => {
             return HypercallDisposition::Answered(HypercallAnswer::lv1_status(
                 DESTRUCT_LOGICAL_SPE_NO_ENTRY_R3,
                 [],
-            ));
+            ))
         }
-        return refuse(
-            request,
-            "an SPE destruct call whose spe id names no object CellGov holds",
-        );
+        None => {
+            return refuse(
+                request,
+                "an SPE destruct call whose spe id names no object CellGov holds",
+            )
+        }
     };
     if spe.spe_type != LOGICAL_SPE_TYPE_1 {
         return refuse(
@@ -187,3 +192,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/destruct_notifier_tests.rs"]
 mod notifier_tests;
+
+#[cfg(test)]
+#[path = "tests/destruct_class_tests.rs"]
+mod class_tests;

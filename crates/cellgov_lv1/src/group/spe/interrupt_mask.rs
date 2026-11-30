@@ -11,14 +11,14 @@ use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::SET_SPE_INTERRUPT_MASK;
 use cellgov_ps3_abi::lv1::spe::{
     spe_interrupt_mask_handler, LOGICAL_SPE_TYPE_1, SET_SPE_INTERRUPT_MASK_CLASS_R3,
-    SPE_INTERRUPT_CLASS_MASKS,
+    SET_SPE_INTERRUPT_MASK_NO_ENTRY_R3, SPE_INTERRUPT_CLASS_MASKS,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::construct::LogicalSpeState;
 use super::{SpeChange, LOGICAL_SPE_INTERRUPT_MASK_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
+use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -27,7 +27,12 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     name: "set_spe_interrupt_mask",
     cost: None,
     handler: |request, input| {
-        set_interrupt_mask(request, input.firmware, input.groups.spe().spes())
+        let table = ObjectTable {
+            ports: input.groups.interrupt().ports(),
+            spes: input.groups.spe().spes(),
+            spaces: input.groups.memory().spaces(),
+        };
+        set_interrupt_mask(request, input.firmware, &table)
     },
 }];
 
@@ -116,6 +121,9 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// The answers:
 /// - r4 is above 2: [`SET_SPE_INTERRUPT_MASK_CLASS_R3`], and no mask
 ///   changes. lv1 does not read r3 or r5 on this path.
+/// - r3 names a port, an irq outlet, an address space, the logical PPE or
+///   a released id: [`SET_SPE_INTERRUPT_MASK_NO_ENTRY_R3`], and no mask
+///   changes. Each fails the worker's class step.
 /// - otherwise: success, and the class keeps r5 AND the class's entry of
 ///   [`SPE_INTERRUPT_CLASS_MASKS`].
 ///
@@ -126,19 +134,19 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// The partition's object table holds objects that the hypervisor does
 /// not keep. So the call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
-/// - r3 names no SPE that the hypervisor holds;
+/// - r3 names no object that CellGov holds;
 /// - the SPE is not type 1, whose interrupt objects no read gives.
 pub(crate) fn set_interrupt_mask(
     request: &HypercallRequest,
     firmware: Option<&str>,
-    spes: &LogicalSpeState,
+    table: &ObjectTable<'_>,
 ) -> HypercallDisposition {
-    if firmware.is_none_or(|fw| spe_interrupt_mask_handler(fw).is_none()) {
+    let Some(firmware) = firmware.filter(|fw| spe_interrupt_mask_handler(fw).is_some()) else {
         return refuse(
             request,
             "an SPE interrupt mask call at a firmware whose lv1 handler is not read",
         );
-    }
+    };
     let class = request.r(4);
     let Some(&class_mask) = usize::try_from(class)
         .ok()
@@ -149,11 +157,20 @@ pub(crate) fn set_interrupt_mask(
             [],
         ));
     };
-    let Some(spe) = spes.spe(request.r(3)) else {
-        return refuse(
-            request,
-            "an SPE interrupt mask call on an spe id that the hypervisor did not construct",
-        );
+    let spe = match table.held(firmware, request.r(3)) {
+        Some(HeldObject::Spe(spe)) => spe,
+        Some(_) => {
+            return HypercallDisposition::Answered(HypercallAnswer::lv1_status(
+                SET_SPE_INTERRUPT_MASK_NO_ENTRY_R3,
+                [],
+            ))
+        }
+        None => {
+            return refuse(
+                request,
+                "an SPE interrupt mask call whose spe id names no object CellGov holds",
+            )
+        }
     };
     if spe.spe_type != LOGICAL_SPE_TYPE_1 {
         return refuse(
@@ -181,3 +198,7 @@ mod hash_tests;
 #[cfg(test)]
 #[path = "tests/interrupt_mask_boot_tests.rs"]
 mod boot_tests;
+
+#[cfg(test)]
+#[path = "tests/interrupt_mask_class_tests.rs"]
+mod class_tests;

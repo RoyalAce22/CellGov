@@ -59,6 +59,17 @@ pub(crate) fn boot_space_and_ports(ports: &EventReceivePortState) -> ObjectTable
     }
 }
 
+/// The object table of `spes`, with no port, irq outlet or address space.
+pub(crate) fn only_spes(spes: &LogicalSpeState) -> ObjectTable<'_> {
+    static NO_PORTS: OnceLock<EventReceivePortState> = OnceLock::new();
+    static NO_SPACES: OnceLock<AddressSpaceState> = OnceLock::new();
+    ObjectTable {
+        ports: NO_PORTS.get_or_init(EventReceivePortState::default),
+        spes,
+        spaces: NO_SPACES.get_or_init(AddressSpaceState::default),
+    }
+}
+
 /// The id that lv1 gave the 4.93 kernel's first port call. The boot
 /// address space is the only object of the boot below it.
 pub(crate) fn first_port_id() -> u64 {

@@ -9,13 +9,15 @@ use std::collections::BTreeMap;
 
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::LOGICAL_SPU_SET_RUN_TIMEOUT;
-use cellgov_ps3_abi::lv1::spe::{spe_run_timeout_handler, LOGICAL_SPE_TYPE_1};
+use cellgov_ps3_abi::lv1::spe::{
+    spe_run_timeout_handler, LOGICAL_SPE_TYPE_1, SPE_RUN_TIMEOUT_NO_ENTRY_R3,
+};
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::construct::LogicalSpeState;
 use super::{SpeChange, LOGICAL_SPE_RUN_TIMEOUT_SOURCE};
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
+use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -23,7 +25,14 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     number: LOGICAL_SPU_SET_RUN_TIMEOUT,
     name: "logical_spu_set_run_timeout",
     cost: None,
-    handler: |request, input| set_run_timeout(request, input.firmware, input.groups.spe().spes()),
+    handler: |request, input| {
+        let table = ObjectTable {
+            ports: input.groups.interrupt().ports(),
+            spes: input.groups.spe().spes(),
+            spaces: input.groups.memory().spaces(),
+        };
+        set_run_timeout(request, input.firmware, &table)
+    },
 }];
 
 /// The run time limit of one logical SPE.
@@ -112,27 +121,52 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 /// check of lv1's worker, call function and method, and the call
 /// succeeds.
 ///
+/// r3 gets [`SPE_RUN_TIMEOUT_NO_ENTRY_R3`], with r4 to r10 cleared, when
+/// r3 names a port, an irq outlet, an address space, the logical PPE or a
+/// released id: each fails the worker's class step.
+///
 /// The partition's object table holds objects that the hypervisor does
 /// not keep. So the call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
-/// - r3 names no SPE that the hypervisor holds;
+/// - r3 names no object that CellGov holds;
+/// - r3 names an object of another class, and the hypervisor holds and
+///   destroyed no SPE: only a construct answer shows that the partition
+///   check and the flag check before the worker's lookup pass;
 /// - the SPE is not type 1, whose doubleword at +192 no read gives.
 pub(crate) fn set_run_timeout(
     request: &HypercallRequest,
     firmware: Option<&str>,
-    spes: &LogicalSpeState,
+    table: &ObjectTable<'_>,
 ) -> HypercallDisposition {
-    if firmware.is_none_or(|fw| spe_run_timeout_handler(fw).is_none()) {
+    let Some(firmware) = firmware.filter(|fw| spe_run_timeout_handler(fw).is_some()) else {
         return refuse(
             request,
             "an SPE run timeout call at a firmware whose lv1 handler is not read",
         );
-    }
-    let Some(spe) = spes.spe(request.r(3)) else {
-        return refuse(
-            request,
-            "an SPE run timeout call on an spe id that the hypervisor did not construct",
-        );
+    };
+    let spe = match table.held(firmware, request.r(3)) {
+        Some(HeldObject::Spe(spe)) => spe,
+        // [OFW-4.93 lv1 a:0x31BB10-0x31BB40] Before its lookup, the worker
+        // runs the caller's partition check and tests a flag of a global
+        // object; a clear flag returns -16 [OFW-4.93 lv1 a:0x31BCC4-0x31BCD0].
+        Some(_) if table.spes.none_constructed() => {
+            return refuse(
+                request,
+                "an SPE run timeout call on an object of another class before any SPE construct answer, so the worker's flag check is not known to pass",
+            )
+        }
+        Some(_) => {
+            return HypercallDisposition::Answered(HypercallAnswer::lv1_status(
+                SPE_RUN_TIMEOUT_NO_ENTRY_R3,
+                [],
+            ))
+        }
+        None => {
+            return refuse(
+                request,
+                "an SPE run timeout call whose spe id names no object CellGov holds",
+            )
+        }
     };
     if spe.spe_type != LOGICAL_SPE_TYPE_1 {
         return refuse(
@@ -159,3 +193,7 @@ mod hash_tests;
 #[cfg(test)]
 #[path = "tests/run_timeout_boot_tests.rs"]
 mod boot_tests;
+
+#[cfg(test)]
+#[path = "tests/run_timeout_class_tests.rs"]
+mod class_tests;

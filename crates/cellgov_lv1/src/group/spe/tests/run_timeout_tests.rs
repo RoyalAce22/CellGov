@@ -1,5 +1,6 @@
 use super::*;
-use crate::group::spe::LogicalSpe;
+use crate::group::interrupt::object_table::support::only_spes as table;
+use crate::group::spe::{LogicalSpe, LogicalSpeState};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::hw::ppu::CELL_PPU_TIMEBASE_HZ;
 use cellgov_ps3_abi::lv1::event_port::game_os_port_id;
@@ -76,7 +77,7 @@ fn the_boot_call_keeps_the_limit_with_r3_to_r10_cleared() {
     let d = set_run_timeout(
         &request(boot_spe_id(), BOOT_LIMIT),
         Some("4.93"),
-        &spes(boot_spe_id()),
+        &table(&spes(boot_spe_id())),
     );
     let HypercallDisposition::Answered(answer) = &d else {
         panic!("{d:?}");
@@ -96,7 +97,7 @@ fn each_limit_is_kept_as_r4_gives_it() {
             set_run_timeout(
                 &request(boot_spe_id(), limit),
                 Some("4.93"),
-                &spes(boot_spe_id())
+                &table(&spes(boot_spe_id()))
             ),
             kept(boot_spe_id(), limit),
             "limit {limit:#x}"
@@ -111,22 +112,22 @@ fn r5_to_r10_do_not_change_the_answer() {
     let mut r = request(boot_spe_id(), BOOT_LIMIT);
     r.inputs[2..].copy_from_slice(&[u64::MAX, 1, 2, 3, 4, 0x8000_0000_0000_0000]);
     assert_eq!(
-        set_run_timeout(&r, Some("4.93"), &spes(boot_spe_id())),
+        set_run_timeout(&r, Some("4.93"), &table(&spes(boot_spe_id()))),
         kept(boot_spe_id(), BOOT_LIMIT)
     );
 }
 
-/// The boot SPE's outlet and port ids and the id 2 name objects of other
-/// kinds, and 12 names an object that no read gives.
+/// The state holds only the boot SPE, so CellGov knows no object at
+/// these ids.
 #[test]
-fn an_spe_id_that_names_no_constructed_spe_is_refused() {
-    let what = "an SPE run timeout call on an spe id that the hypervisor did not construct";
+fn an_spe_id_that_names_no_held_object_is_refused() {
+    let what = "an SPE run timeout call whose spe id names no object CellGov holds";
     let port = game_os_port_id("4.93", 0, 0x8000_0000_0004_f218).expect("the boot SPE's port id");
     let outlet_0 = boot_spe().outlets[0];
     for id in [boot_spe_id() + 1, outlet_0, port, 2, 0, u64::MAX] {
         let r = request(id, BOOT_LIMIT);
         assert_eq!(
-            set_run_timeout(&r, Some("4.93"), &spes(boot_spe_id())),
+            set_run_timeout(&r, Some("4.93"), &table(&spes(boot_spe_id()))),
             refused(&r, what),
             "spe id {id}"
         );
@@ -141,7 +142,7 @@ fn an_spe_that_is_not_type_1_is_refused() {
         held.construct(spe(boot_spe_id(), spe_type));
         let r = request(boot_spe_id(), BOOT_LIMIT);
         assert_eq!(
-            set_run_timeout(&r, Some("4.93"), &held),
+            set_run_timeout(&r, Some("4.93"), &table(&held)),
             refused(&r, what),
             "type {spe_type}"
         );
@@ -154,7 +155,7 @@ fn a_firmware_whose_handler_is_not_read_is_refused() {
     let r = request(boot_spe_id(), BOOT_LIMIT);
     for firmware in [None, Some("4.92"), Some("3.55")] {
         assert_eq!(
-            set_run_timeout(&r, firmware, &spes(boot_spe_id())),
+            set_run_timeout(&r, firmware, &table(&spes(boot_spe_id()))),
             refused(&r, what),
             "{firmware:?}"
         );

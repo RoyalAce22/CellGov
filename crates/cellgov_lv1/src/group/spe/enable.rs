@@ -16,6 +16,7 @@ use cellgov_ps3_abi::lv1::spe::{
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::irq_plug::PlugState;
+use crate::group::interrupt::object_table::{HeldObject, ObjectTable};
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -54,7 +55,8 @@ fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDispositio
 ///
 /// r3 also gets [`ENABLE_LOGICAL_SPE_NO_ENTRY_R3`], with r4 to r10
 /// cleared, when r3 names an event receive port, an irq outlet, an
-/// address space or a released id: each fails the handler's class step.
+/// address space, the logical PPE or a released id. Each fails the
+/// handler's class step.
 ///
 /// The partition's object table holds objects that the hypervisor does
 /// not keep. So the call is a refusal in these cases:
@@ -66,25 +68,26 @@ pub(crate) fn enable(
     firmware: Option<&str>,
     state: &PlugState<'_>,
 ) -> HypercallDisposition {
-    if firmware.is_none_or(|fw| enable_logical_spe_handler(fw).is_none()) {
+    let Some(firmware) = firmware.filter(|fw| enable_logical_spe_handler(fw).is_some()) else {
         return refuse(
             request,
             "an SPE enable call at a firmware whose lv1 handler is not read",
         );
-    }
-    let id = request.r(3);
-    let Some(spe) = state.spes.spe(id) else {
-        if state.ports.port(id).is_some()
-            || state.ports.outlet(id).is_some()
-            || state.spaces.space(id).is_some()
-            || state.ports.is_released(id)
-        {
-            return no_entry();
+    };
+    let table = ObjectTable {
+        ports: state.ports,
+        spes: state.spes,
+        spaces: state.spaces,
+    };
+    let spe = match table.held(firmware, request.r(3)) {
+        Some(HeldObject::Spe(spe)) => spe,
+        Some(_) => return no_entry(),
+        None => {
+            return refuse(
+                request,
+                "an SPE enable call whose spe id names no object CellGov holds",
+            )
         }
-        return refuse(
-            request,
-            "an SPE enable call whose spe id names no object CellGov holds",
-        );
     };
     if spe.spe_type != LOGICAL_SPE_TYPE_1 {
         return refuse(
@@ -98,3 +101,7 @@ pub(crate) fn enable(
 #[cfg(test)]
 #[path = "tests/enable_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/enable_class_tests.rs"]
+mod class_tests;

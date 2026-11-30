@@ -139,6 +139,11 @@ impl LogicalSpeState {
         &self.destroyed
     }
 
+    /// Whether the state holds no SPE and no destroyed SPE.
+    pub(crate) fn none_constructed(&self) -> bool {
+        self.spes.is_empty() && self.destroyed.is_empty()
+    }
+
     /// The number of shadow pages of CellGov's storage that constructs
     /// gave: one per SPE, held or destroyed. It only goes up, so no two
     /// SPEs get the same page.
