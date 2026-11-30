@@ -135,6 +135,18 @@ fn no_entry(r3: u64) -> HypercallDisposition {
 /// the doubleword at +184 of an SPE. So each SPE passes the check of
 /// lv1's call function.
 ///
+/// Each event receive port that the hypervisor holds passes lv1's two
+/// state checks on r5 [OFW-4.93 lv1 a:0x2FCDE4-0x2FCE34]:
+/// - The construct stores the port's word at +136
+///   [OFW-4.93 lv1 a:0x2E2538-0x2E2540] [OFW-4.93 lv1 a:0x2DF664]. The
+///   word is 0x3298D2 [OFW-4.93 lv1 a:0x358164], which is also the word
+///   that the check compares [OFW-4.93 lv1 a:0x358DF4]. No other port
+///   path stores +136.
+/// - The construct sets the byte at +148 to 1 when the object constructor
+///   gives the port its id [OFW-4.93 lv1 a:0x2DF680-0x2DF694]. Only the
+///   destroy clears +148, and the destroy also frees the id
+///   [OFW-4.93 lv1 a:0x2E003C-0x2E00F0].
+///
 /// The partition's object table holds objects that the hypervisor does
 /// not keep. So the call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
