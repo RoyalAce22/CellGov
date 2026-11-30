@@ -31,6 +31,19 @@ pub(super) fn window(tail: &[u32]) -> Segment {
     code(WINDOW, &words)
 }
 
+/// The window with `b .` in place of its `blr`.
+///
+/// The census takes `sc` to write each GPR. So no indirect branch after
+/// the `sc` brings that write of r2 to the words that the data names.
+pub(super) fn looping_window() -> Segment {
+    let to_itself = word(PpuInstruction::B {
+        offset: 0,
+        aa: false,
+        link: false,
+    });
+    code(WINDOW, &[li(11, 75), NOP, PPC_SC_1, to_itself])
+}
+
 pub(super) fn quiet() -> Segment {
     code(QUIET, &[li(11, 77), PPC_SC_1])
 }

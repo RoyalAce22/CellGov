@@ -68,7 +68,8 @@
 //! that only looks like the real address of a word of the code.
 //!
 //! A function reaches each word that control can get to from its first
-//! word with r2 unchanged. On each word that a function reaches, r2 can
+//! word with r2 unchanged. After a word that writes r2, r2 holds the value
+//! that the word wrote, and no TOC. On each word that a function reaches, r2 can
 //! hold the TOC that the function's descriptor gives. On a word that
 //! functions with two different TOCs reach, r2 can hold each TOC that a
 //! descriptor gives. The bound does not hold an address that the code

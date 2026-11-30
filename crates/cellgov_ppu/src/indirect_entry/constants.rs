@@ -12,7 +12,7 @@ use super::lost::{join_origins, LostGprs, Origins};
 use super::msr_bits::{MsrBits, MsrValues};
 use super::real_mode::{fetch_address, MsrWord, Switch};
 use super::srr_restore::SrrRestore;
-use super::toc::FunctionToc;
+use super::toc::{FunctionToc, WordToc};
 use crate::caller_census::{surely_written_gprs, written_gprs};
 use crate::instruction::{spr_number, PpuInstruction};
 use crate::local_cfg::falls_through;
@@ -359,16 +359,19 @@ impl Constants {
     ///
     /// `every` holds each TOC that a descriptor gives.
     ///
-    /// On a word that a function reaches, r2 holds a TOC or a constant of
-    /// the paths. So r2 then holds no value for which the scan keeps no
-    /// constant and no lost mark. The lost mark of each register
+    /// A TOC can enter r2, so r2 keeps no known MSR bit there. When no
+    /// path brings a value that a word wrote into r2, r2 holds a TOC or a
+    /// constant of the paths. So r2 then holds no value for which the scan
+    /// keeps no constant and no lost mark. The lost mark of each register
     /// that can hold such a value then keeps no single step, as
     /// [`Self::forget_unheld_steps`] gives it.
-    pub(super) fn enter_toc(&mut self, toc: FunctionToc, every: &Value) {
+    pub(super) fn enter_toc(&mut self, toc: WordToc, every: &Value) {
         self.gprs[2] = toc.in_r2(self.gprs[2].take(), every);
-        if toc != FunctionToc::Outside {
-            self.unheld &= !gpr_bit(2);
+        if toc.toc != FunctionToc::Outside {
             self.msr.forget_gpr(2);
+            if !toc.written {
+                self.unheld &= !gpr_bit(2);
+            }
         }
         self.forget_unheld_steps();
     }
@@ -836,7 +839,7 @@ type MsrWrite<'c> = (Option<&'c Value>, Option<Value>, bool, MsrBits);
 /// An `rfid` with an SRR1 that holds the MSR of the word keeps the mode,
 /// but puts control at SRR0. So the scan takes it to switch as for an
 /// SRR1 that it does not know.
-fn sets_srr_target(raw: u32) -> bool {
+pub(super) fn sets_srr_target(raw: u32) -> bool {
     matches!(MsrWord::of(raw), Some(MsrWord::Rfid | MsrWord::Hrfid))
 }
 

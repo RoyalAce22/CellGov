@@ -1173,3 +1173,19 @@ mod hypercall_mode32_join_tests;
 #[cfg(test)]
 #[path = "tests/caller_census_hypercall_switch_toc_tests.rs"]
 mod hypercall_switch_toc_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_written_r2_tests.rs"]
+mod hypercall_written_r2_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_indirect_written_r2_tests.rs"]
+mod hypercall_indirect_written_r2_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_return_point_toc_tests.rs"]
+mod hypercall_return_point_toc_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_exit_toc_tests.rs"]
+mod hypercall_exit_toc_tests;

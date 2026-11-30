@@ -2,7 +2,9 @@ use super::hypercall_constant_join_tests::{
     addi, bctr, build, descriptor, mflr, mtctr, skip, writers, DESCRIPTORS, EVERY_UNRESOLVED,
     NOWHERE, WINDOW_RESOLVED,
 };
-use super::hypercall_ctr_decrement_tests::{bc, quiet, window, QUIET_SC, SC, VECTOR};
+use super::hypercall_ctr_decrement_tests::{
+    bc, looping_window, quiet, window, QUIET_SC, SC, VECTOR,
+};
 use super::hypercall_entry_tests::{code, data_bytes, ordinals, word};
 use super::hypercall_join_drop_tests::RAISED_LIMIT;
 use super::hypercall_tests::NOP;
@@ -234,8 +236,8 @@ fn a_bctr_of_a_join_of_two_loops_with_different_steps_leaves_every_site_unresolv
     assert_eq!(away_sites(&words), EVERY_UNRESOLVED);
 }
 
-/// The ordinals with `tail` after `mtctr r5`, the window, the second
-/// window and 65 descriptors for the word at [`AWAY`]. Before the
+/// The ordinals with `tail` after `mtctr r5`, the looping window, the
+/// second window and 65 descriptors for the word at [`AWAY`]. Before the
 /// `mtctr`, an `or` copies r2 into r5, a loop adds 0x20 to r5 on each
 /// pass, and a `b` over a `nop` goes to the `mtctr`. No word from the `addi`
 /// to the `mtctr` is a word of the class, a multiple of 0x20.
@@ -271,7 +273,7 @@ fn toc_loop_sites(tail: &[u32]) -> Vec<(u64, Option<u16>)> {
         .collect();
     let segments = [
         code(AWAY, &words),
-        window(&[]),
+        looping_window(),
         quiet(),
         data_bytes(DESCRIPTORS, tocs),
     ];

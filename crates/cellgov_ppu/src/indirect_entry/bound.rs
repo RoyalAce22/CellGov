@@ -13,7 +13,7 @@ use super::lost::Origins;
 use super::progression::Residue;
 use super::reach::Reach;
 use super::real_mode::{real_mode_entries, Switches};
-use super::toc::{function_tocs, FunctionToc, FunctionWords};
+use super::toc::{function_tocs, FunctionWords, WordToc};
 use crate::caller_census::{CallerScanError, JoinDrop};
 use crate::hypercall_cfg::{
     branches_in_mode32, branches_in_real_mode, low_word, real_forms, return_aliases, Code,
@@ -363,6 +363,7 @@ pub(crate) fn indirect_entries(
         ranged_ctr_writes: BTreeSet::new(),
         lost_returns: BTreeMap::new(),
         lost_rfids: BTreeMap::new(),
+        unheld_rfid_target: false,
         closed_bclrs: BTreeSet::new(),
         open_ctr_writes: BTreeSet::new(),
         progressions: false,
@@ -525,6 +526,9 @@ pub(super) struct Bound<'a> {
     /// [`Constants::translated_hrfid_lost`] gives, with the origins of the
     /// SPR cell, from the TOCs of the latest round.
     lost_rfids: BTreeMap<u64, Origins>,
+    /// Whether an `rfid` of the latest round can enter, with MSR\[IR\] at
+    /// 1, an address that no segment holds.
+    unheld_rfid_target: bool,
     /// The address of each `bclr` that the paths reach only with LR
     /// constants, from the [`JoinFlow`] run of the latest round.
     closed_bclrs: BTreeSet<u64>,
@@ -672,7 +676,8 @@ impl Bound<'_> {
             let grew = reach.grow(starts);
             let switched = self.switch(&switches);
             let aliased = self.alias_targets();
-            if grew || switched || aliased {
+            let left = self.leaves_code(&switches) && words.leave();
+            if grew || switched || aliased || left {
                 continue;
             }
             indirect.real_mode_switches = switches.targets;
@@ -731,6 +736,7 @@ impl Bound<'_> {
             self.ranged_ctr_writes.clear();
             self.lost_returns.clear();
             self.lost_rfids.clear();
+            self.unheld_rfid_target = false;
             self.closed_bclrs.clear();
             self.open_ctr_writes.clear();
             self.deferred = false;
@@ -863,6 +869,39 @@ impl Bound<'_> {
                 .extend(code.real_aliases(target).filter(|&alias| alias != target));
         }
         self.target_aliases.len() != before
+    }
+
+    /// Whether an indirect branch or a switch of the latest round can put
+    /// control at an address that the code does not hold.
+    ///
+    /// These branches and switches can do it:
+    /// - a `bcctr` or `bclr` with a target of [`Self::targets`] that no
+    ///   segment holds, because the branch can run with MSR\[IR\] at 1;
+    /// - an `rfid` that enters such an address with MSR\[IR\] at 1;
+    /// - a real-mode switch with a target that no segment holds at its
+    ///   real address;
+    /// - a 32-bit switch with MSR\[IR\] at 1 to such an address.
+    ///
+    /// The routine at that address can write r2 and then return through
+    /// LR to the return point of an earlier call.
+    ///
+    /// A branch or a switch to a value that the scan does not know enters
+    /// a word that the bound names, as the entry words take it.
+    ///
+    /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR, so r2 at the target of a branch is r2 at the branch.
+    fn leaves_code(&self, switches: &Switches) -> bool {
+        let code = self.code;
+        self.unheld_rfid_target
+            || switches.unheld_mode32
+            || self
+                .targets
+                .values()
+                .flatten()
+                .any(|&target| !code.holds(target))
+            || switches
+                .targets
+                .iter()
+                .any(|&target| code.real_aliases(target).next().is_none())
     }
 
     /// Sets each of [`Self::real_branches`] and [`Self::low_branches`] that
@@ -1050,7 +1089,7 @@ impl Bound<'_> {
         &mut self,
         index: usize,
         segment: &CodeSegment,
-        tocs: &[FunctionToc],
+        tocs: &[WordToc],
         every: &Value,
         joins: Option<&JoinFlow<'_>>,
         reach: &Reach<'_>,
@@ -1103,6 +1142,7 @@ impl Bound<'_> {
                 }
             }
             for target in constants.translated_rfid_targets(raw) {
+                self.unheld_rfid_target |= !self.code.holds(target & !0b11);
                 self.enter(target);
             }
             if let Some(origins) = constants.translated_rfid_lost(raw) {

@@ -34,6 +34,9 @@ pub(super) struct Switches {
     ///
     /// [`IndirectBound::unbounded_mode32_switches`]: super::IndirectBound::unbounded_mode32_switches
     pub(super) unbounded_mode32: BTreeSet<u64>,
+    /// Whether a 32-bit switch with MSR\[IR\] at 1 can put control at an
+    /// address that no segment holds.
+    pub(super) unheld_mode32: bool,
     /// The [`IndirectBound::translation_on`].
     ///
     /// [`IndirectBound::translation_on`]: super::IndirectBound::translation_on
@@ -145,9 +148,15 @@ impl Switches {
         for ir in [true, false] {
             match constants.mode32_switch(address, raw, ir) {
                 Switch::None => {}
-                Switch::To(addresses) if ir => self
-                    .mode32
-                    .extend(addresses.into_iter().filter(|&next| code.holds(next))),
+                Switch::To(addresses) if ir => {
+                    for next in addresses {
+                        if code.holds(next) {
+                            self.mode32.insert(next);
+                        } else {
+                            self.unheld_mode32 = true;
+                        }
+                    }
+                }
                 Switch::To(addresses) => self.mode32.extend(
                     addresses
                         .into_iter()

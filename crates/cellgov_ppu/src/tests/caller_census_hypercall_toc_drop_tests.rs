@@ -2,7 +2,7 @@ use super::hypercall_constant_join_tests::{
     addi, bctr, build, descriptor, mtctr, skip, DESCRIPTORS, EVERY_UNRESOLVED, NOWHERE,
     WINDOW_RESOLVED,
 };
-use super::hypercall_ctr_decrement_tests::{bc, quiet, window, QUIET_SC, VECTOR};
+use super::hypercall_ctr_decrement_tests::{bc, looping_window, quiet, window, QUIET_SC, VECTOR};
 use super::hypercall_entry_tests::{code, data_bytes, ordinals, word, Segment};
 use super::hypercall_join_drop_tests::RAISED_LIMIT;
 use super::hypercall_tests::NOP;
@@ -18,10 +18,15 @@ fn descriptors() -> Segment {
     data_bytes(DESCRIPTORS, bytes)
 }
 
-/// The ordinals with `words` at [`VECTOR`], the window, the second
-/// window and the [`descriptors`].
+/// The ordinals with `words` at [`VECTOR`], the looping window, the
+/// second window and the [`descriptors`].
 fn sites(words: &[u32]) -> Vec<(u64, Option<u16>)> {
-    let segments = [code(VECTOR, words), window(&[]), quiet(), descriptors()];
+    let segments = [
+        code(VECTOR, words),
+        looping_window(),
+        quiet(),
+        descriptors(),
+    ];
     ordinals(0, &segments)
 }
 

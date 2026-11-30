@@ -96,8 +96,12 @@ fn an_address_built_from_the_toc_in_a_case_that_only_a_jump_table_reaches_is_nam
     );
 }
 
+/// The `ld` writes r2 with a value from storage, so the address that the
+/// function builds from r2 after it is not built from the TOC.
+///
+/// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
 #[test]
-fn an_address_built_from_the_toc_after_a_word_that_writes_r2_is_named() {
+fn an_address_built_from_r2_after_a_word_that_loads_r2_is_not_named_from_the_toc() {
     let mut words = vec![
         word(PpuInstruction::B {
             offset: 36,
@@ -117,10 +121,7 @@ fn an_address_built_from_the_toc_after_a_word_that_writes_r2_is_named() {
         bi: 0,
         link: false,
     }));
-    assert_eq!(
-        bound_of(&words, &[(0, TOC)]),
-        BTreeSet::from([at(0), at(8)])
-    );
+    assert_eq!(bound_of(&words, &[(0, TOC)]), BTreeSet::from([at(0)]));
 }
 
 #[test]
