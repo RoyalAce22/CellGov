@@ -224,7 +224,19 @@ fn a_call_at_a_firmware_whose_handler_is_not_read_is_refused() {
 /// and type 2 call [OFW-4.93 lv2_kernel a:0x8000000000036358].
 #[test]
 fn the_kernels_calls_whose_spe_id_no_capture_gives_are_refused() {
-    for (pc, spe_type) in [(0x8000_0000_0003_56dc, 0), (0x8000_0000_0003_6358, 2)] {
+    let cases = [
+        (
+            0x8000_0000_0003_56dc,
+            0,
+            "a type 0 logical SPE construct, whose spe id, outlet ids and outputs no lv1 read gives",
+        ),
+        (
+            0x8000_0000_0003_6358,
+            2,
+            "a type 2 logical SPE construct, whose lv1 worker is not read",
+        ),
+    ];
+    for (pc, spe_type, what) in cases {
         let mut r = request();
         r.pc = pc;
         r.inputs[6] = spe_type;
@@ -236,10 +248,7 @@ fn the_kernels_calls_whose_spe_id_no_capture_gives_are_refused() {
                 after_boot_ports(&LogicalSpeState::default()),
                 &HeldRegions::default()
             ),
-            refused(
-                &r,
-                "a logical SPE construct whose spe id no source gives for its address"
-            ),
+            refused(&r, what),
             "0x{pc:016x}"
         );
     }

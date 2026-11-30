@@ -19,8 +19,9 @@ use std::collections::BTreeMap;
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::CONSTRUCT_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::spe::{
-    construct_logical_spe_handler, game_os_spe_by_id, game_os_spe_call, GameOsSpeCall,
-    LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_PRIV2_OFFSET, LOGICAL_SPE_PROBLEM_OFFSET,
+    construct_logical_spe_handler, construct_logical_spe_worker, game_os_spe_by_id,
+    game_os_spe_call, GameOsSpeCall, LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_PRIV2_OFFSET,
+    LOGICAL_SPE_PROBLEM_OFFSET, LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_2,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
@@ -230,6 +231,27 @@ fn object_id_refusal(
     None
 }
 
+/// The refusal text for a call whose spe id no source gives, by the SPE
+/// type `spe_type` in r9.
+///
+/// The text names what CellGov does not know:
+/// - type 0: the worker's spe id, outlet ids and output registers;
+/// - type 2: the whole worker;
+/// - a type with no worker: whether each check before the type test
+///   passes, because only then does lv1 return its type error.
+fn uncaptured_call(firmware: &str, spe_type: u64) -> &'static str {
+    match construct_logical_spe_worker(firmware, spe_type).map(|worker| worker.spe_type) {
+        Some(LOGICAL_SPE_TYPE_0) => {
+            "a type 0 logical SPE construct, whose spe id, outlet ids and outputs no lv1 read gives"
+        }
+        Some(LOGICAL_SPE_TYPE_2) => "a type 2 logical SPE construct, whose lv1 worker is not read",
+        Some(_) => "a logical SPE construct whose spe id no source gives for its address",
+        None => {
+            "a logical SPE construct of a type with no lv1 worker, after checks that are not read"
+        }
+    }
+}
+
 /// Whether the call passes the inputs of the kernel's call: the kernel's
 /// page shift in r3 to r7, and the SPE type `spe_type` in r9.
 fn kernel_inputs(request: &HypercallRequest, spe_type: u64) -> bool {
@@ -288,10 +310,7 @@ pub(crate) fn construct(
         );
     };
     let Some(call) = game_os_spe_call(firmware, request.pc) else {
-        return refuse(
-            request,
-            "a logical SPE construct whose spe id no source gives for its address",
-        );
+        return refuse(request, uncaptured_call(firmware, request.r(9)));
     };
     if !kernel_inputs(request, call.spe_type) {
         return refuse(
@@ -386,3 +405,7 @@ mod lower_id_tests;
 #[cfg(test)]
 #[path = "tests/construct_destroyed_tests.rs"]
 mod destroyed_tests;
+
+#[cfg(test)]
+#[path = "tests/construct_type_tests.rs"]
+mod type_tests;

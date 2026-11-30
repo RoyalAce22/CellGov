@@ -17,7 +17,10 @@
 //!
 //! The items, by group:
 //! - `construct_logical_spe` (57): [`CONSTRUCT_LOGICAL_SPE_HANDLERS`],
-//!   [`LOGICAL_SPE_TYPE_1`], and the area from [`LOGICAL_SPE_AREA_SIZE`].
+//!   [`CONSTRUCT_LOGICAL_SPE_WORKERS`], [`LOGICAL_SPE_TYPE_0`],
+//!   [`LOGICAL_SPE_TYPE_1`], [`LOGICAL_SPE_TYPE_2`],
+//!   [`LOGICAL_SPE_TYPE_0_STATE`], and the area from
+//!   [`LOGICAL_SPE_AREA_SIZE`].
 //! - The shadow page in `write_htab_entry` (1):
 //!   [`WRITE_HTAB_SHADOW_PAGE_SIZE_R3`] and
 //!   [`WRITE_HTAB_SHADOW_WRITABLE_R3`].
@@ -84,6 +87,79 @@ pub fn construct_logical_spe_handler(
 /// The SPE type whose worker CellGov read: the type 1 worker
 /// [OFW-4.93 lv1 a:0x31588C].
 pub const LOGICAL_SPE_TYPE_1: u64 = 1;
+
+/// The SPE type that the 4.93 kernel passes in r9 of its construct before
+/// its `enable_logical_spe` call
+/// [OFW-4.93 lv2_kernel a:0x80000000000356A8-0x80000000000356DC]
+/// [OFW-4.93 lv2_kernel a:0x8000000000035704-0x8000000000035710].
+pub const LOGICAL_SPE_TYPE_0: u64 = 0;
+
+/// The SPE type that the 4.93 kernel passes in r9 of its construct after a
+/// `destruct_logical_spe` call
+/// [OFW-4.93 lv2_kernel a:0x8000000000036320-0x8000000000036358].
+pub const LOGICAL_SPE_TYPE_2: u64 = 2;
+
+/// The worker of one SPE type in one firmware's handler of hypercall 57.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConstructLogicalSpeWorker {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The SPE type in r9 of the call.
+    pub spe_type: u64,
+    /// The address of the worker.
+    pub worker: u32,
+}
+
+/// Each worker of the handler, by firmware and SPE type.
+///
+/// The 4.93 handler keeps r9 in r28 [OFW-4.93 lv1 a:0x31ABA0]
+/// [OFW-4.93 lv1 a:0x31AC30] [OFW-4.93 lv1 a:0x31A3A4], tests the type in
+/// r28 [OFW-4.93 lv1 a:0x31A684-0x31A6A0], and branches to these workers:
+/// - type 0: 0x2FB734 [OFW-4.93 lv1 a:0x31A7EC];
+/// - type 1: 0x31588C [OFW-4.93 lv1 a:0x31A72C];
+/// - type 2: 0x3186CC [OFW-4.93 lv1 a:0x31A790].
+///
+/// For another type, the handler returns `LV1_ILLEGAL_PARAMETER_VALUE`
+/// with r9 marked [OFW-4.93 lv1 a:0x31A6A4-0x31A6B4].
+pub const CONSTRUCT_LOGICAL_SPE_WORKERS: &[ConstructLogicalSpeWorker] = &[
+    ConstructLogicalSpeWorker {
+        firmware: "4.93",
+        spe_type: LOGICAL_SPE_TYPE_0,
+        worker: 0x2FB734,
+    },
+    ConstructLogicalSpeWorker {
+        firmware: "4.93",
+        spe_type: LOGICAL_SPE_TYPE_1,
+        worker: 0x31588C,
+    },
+    ConstructLogicalSpeWorker {
+        firmware: "4.93",
+        spe_type: LOGICAL_SPE_TYPE_2,
+        worker: 0x3186CC,
+    },
+];
+
+/// The worker for the SPE type `spe_type` at the firmware version
+/// `firmware`, or `None` when the handler has no worker for that type or
+/// no lv1 image read shows the handler.
+pub fn construct_logical_spe_worker(
+    firmware: &str,
+    spe_type: u64,
+) -> Option<&'static ConstructLogicalSpeWorker> {
+    CONSTRUCT_LOGICAL_SPE_WORKERS
+        .iter()
+        .find(|worker| worker.firmware == firmware && worker.spe_type == spe_type)
+}
+
+/// The doubleword at +192 and at +184 of a type 0 SPE after
+/// `construct_logical_spe`. It is [`ENABLE_LOGICAL_SPE_STATE`], so the
+/// handler of `enable_logical_spe` accepts a type 0 SPE.
+///
+/// The type 0 worker gives this value twice to 0x2FB284
+/// [OFW-4.93 lv1 a:0x2FB7B8-0x2FB7D8]. 0x2FB284 gives both values to
+/// 0x2FA614 [OFW-4.93 lv1 a:0x2FB294-0x2FB2BC], which stores them at +192
+/// and +184 [OFW-4.93 lv1 a:0x2FA638-0x2FA6B4].
+pub const LOGICAL_SPE_TYPE_0_STATE: u64 = 0x0001_0000_0000_0000;
 
 /// The size in bytes of the area that lv1 creates for a type 1 SPE
 /// [OFW-4.93 lv1 a:0x2FED4C]: 512 KB.
@@ -585,3 +661,7 @@ mod clear_status_tests;
 #[cfg(test)]
 #[path = "tests/spe_interrupt_mask_console_tests.rs"]
 mod interrupt_mask_console_tests;
+
+#[cfg(test)]
+#[path = "tests/spe_construct_worker_tests.rs"]
+mod construct_worker_tests;
