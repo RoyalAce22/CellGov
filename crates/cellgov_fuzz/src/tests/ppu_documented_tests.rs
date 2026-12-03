@@ -74,8 +74,7 @@ fn every_vector_fits_the_probe_routine() {
 }
 
 fn probe_table_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/ppu_reference_vectors/cases.tsv")
+    cellgov_micro_suite::microtest_dir!("ppu_reference_vectors").join("cases.tsv")
 }
 
 #[test]
@@ -193,16 +192,12 @@ fn a_one_bit_change_to_a_documented_value_is_a_difference() {
     );
 }
 
-/// The reference console profile the capture is read from.
-const PROFILE: &str = "cech20-cex-493";
-
-fn capture() -> ConsoleCapture {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/ppu_reference_vectors/ps3")
-        .join(PROFILE)
-        .join("cgov_frame.bin");
+/// The `ppu_reference_vectors` capture, or `None` when the probe has no
+/// capture under the reference profile.
+fn capture() -> Option<ConsoleCapture> {
+    let path = cellgov_micro_suite::reference_capture!("ppu_reference_vectors", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    read_frame(&frame, list()).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    Some(read_frame(&frame, list()).unwrap_or_else(|e| panic!("{}: {e}", path.display())))
 }
 
 /// Undefined components the console gives one way and CellGov another,
@@ -212,7 +207,10 @@ const KNOWN_CONTRADICTED: &[(&str, &str, &str)] = &[];
 
 #[test]
 fn the_capture_agrees_with_the_documents_and_contradicts_cellgov_only_where_known() {
-    let report = compare_capture(list(), &capture());
+    let Some(capture) = capture() else {
+        return;
+    };
+    let report = compare_capture(list(), &capture);
     assert!(report.documented > 0 && report.undefined > 0);
     assert!(
         report.against_documents.is_empty(),

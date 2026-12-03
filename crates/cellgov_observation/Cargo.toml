@@ -14,6 +14,8 @@ workspace = true
 [dependencies]
 # Run identities fingerprint with the runtime's FNV-1a hasher.
 cellgov_mem = { path = "../cellgov_mem" }
+# The microtest layout: where each microtest and capture lives.
+cellgov_micro_suite = { path = "../cellgov_micro_suite" }
 # State hashes and the run-identity trace header.
 cellgov_trace = { path = "../cellgov_trace" }
 serde = { version = "1", features = ["derive"] }

@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/cellgov_ps3_abi",
+    "crates/cellgov_micro_suite",
     "crates/cellgov_time",
     "crates/cellgov_float",
     "crates/cellgov_event",
@@ -40,6 +41,7 @@ exclude = ["fuzz"]
 # cross-runner comparison pipeline.
 default-members = [
     "crates/cellgov_ps3_abi",
+    "crates/cellgov_micro_suite",
     "crates/cellgov_time",
     "crates/cellgov_float",
     "crates/cellgov_event",

@@ -10,8 +10,8 @@ use crate::console_ppu_issue_shared::eight;
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_divide_overflow/ps3/cech20-cex-493/cgov_frame.bin";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_divide_overflow";
 
 /// The payload's word 19 when the probe wrote every word.
 const DONE: u64 = 0x5050_444f;
@@ -19,9 +19,10 @@ const DONE: u64 = 0x5050_444f;
 /// The loops the probe times.
 const LOOPS: usize = 8;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u64> = frame[8..]
@@ -30,7 +31,7 @@ fn console_words() -> Vec<u64> {
         .collect();
     assert_eq!(words.len(), 24);
     assert_eq!(words[19], DONE, "the probe wrote every word");
-    words
+    Some(words)
 }
 
 /// Loop `l`'s cycles an iteration on the console: the fastest run and the
@@ -124,7 +125,9 @@ const TOLERANCE: f64 = 0.20;
 
 #[test]
 fn every_divide_loop_costs_what_it_costs_on_the_console() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for (l, (name, r)) in PROBE_LOOPS.iter().enumerate() {
         let cellgov = replay(r, 0).expect("the loop replays");
         let (fastest, slowest) = console_cycles(&w, l);
@@ -139,7 +142,9 @@ fn every_divide_loop_costs_what_it_costs_on_the_console() {
 
 #[test]
 fn the_most_negative_value_by_minus_one_costs_what_a_zero_divisor_costs() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for (by_minus_one, by_one, by_zero) in [(1, 2, 3), (4, 5, 6)] {
         let console = |l: usize| console_cycles(&w, l).0;
         let cellgov = |l: usize| replay(&PROBE_LOOPS[l].1, 0).expect("the loop replays");

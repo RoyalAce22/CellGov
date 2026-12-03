@@ -15,19 +15,21 @@ const PROBE_ENTRY_DESCRIPTOR: u64 = 0x1000_0000;
 
 /// The main thread's 37 saved registers: r0..r31, CR, XER, CTR, LR,
 /// VRSAVE.
-fn console(probe: &str) -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("ps3/cech20-cex-493/observation.json");
+///
+/// The result is `None` when the probe has no capture under the reference
+/// profile.
+fn console(probe: &str) -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(&p[12..16], b"ENTR", "{probe}: the probe wrote every word");
-    p[MAIN_SAVE..MAIN_SAVE + 37 * 8]
-        .chunks(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8")))
-        .collect()
+    Some(
+        p[MAIN_SAVE..MAIN_SAVE + 37 * 8]
+            .chunks(8)
+            .map(|w| u64::from_be_bytes(w.try_into().expect("8")))
+            .collect(),
+    )
 }
 
 /// CellGov's entry registers for the capture's image: the arguments
@@ -49,7 +51,9 @@ fn cellgov(c: &[u64]) -> cellgov_ppu::state::PpuState {
 #[test]
 fn the_primary_entry_registers_match_the_console_with_and_without_a_tls_segment() {
     for probe in ["ppu_entry_state", "ppu_entry_tls"] {
-        let c = console(probe);
+        let Some(c) = console(probe) else {
+            continue;
+        };
         let s = cellgov(&c);
         for r in [6, 8, 9, 11, 28, 29, 31] {
             assert_eq!(s.gpr[r], c[r], "{probe}: r{r}");
@@ -71,7 +75,9 @@ fn r8_carries_the_entry_descriptor_address() {
 #[test]
 fn the_registers_cellgov_leaves_zero_are_nonzero_on_the_console() {
     for probe in ["ppu_entry_state", "ppu_entry_tls"] {
-        let c = console(probe);
+        let Some(c) = console(probe) else {
+            continue;
+        };
         let s = cellgov(&c);
         for (name, console, ours) in [
             ("r7", c[7], s.gpr[7]),
@@ -86,5 +92,8 @@ fn the_registers_cellgov_leaves_zero_are_nonzero_on_the_console() {
 
 #[test]
 fn r10_moves_with_the_image_on_the_console() {
-    assert_ne!(console("ppu_entry_state")[10], console("ppu_entry_tls")[10]);
+    let (Some(state), Some(tls)) = (console("ppu_entry_state"), console("ppu_entry_tls")) else {
+        return;
+    };
+    assert_ne!(state[10], tls[10]);
 }

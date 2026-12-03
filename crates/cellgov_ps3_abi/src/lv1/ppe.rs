@@ -81,12 +81,11 @@ pub const GAME_OS_PU_ID_NODE: RepositoryKey = RepositoryKey {
 
 /// The console capture of the 4.93 kernel's two per-thread records.
 ///
-/// The path is relative to the workspace root, and the capture is of the
-/// reference console. Each record holds the r4 of the kernel's boot
+/// The value is the capture's ID in the microtest suite. The capture is
+/// of the reference console. Each record holds the r4 of the kernel's boot
 /// `get_logical_ppe_id` call at +0x08. Its README gives the method and
 /// the analysis.
-pub const LOGICAL_PPE_RECORD_CAPTURE: &str =
-    "tests/micro/lv2_logical_ppe_record/ps3/cech20-cex-493";
+pub const LOGICAL_PPE_RECORD_CAPTURE: &str = "lv2_logical_ppe_record";
 
 /// The logical PPE id that lv1 gives the GameOS partition at the
 /// firmware version `firmware`, or `None` when no source gives it.

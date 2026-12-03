@@ -60,21 +60,17 @@ const KERNEL_PORT_SC: u64 = 0x8000_0000_0009_6494;
 /// [OFW-4.93 lv2_kernel a:0x80000000000964CC].
 const KERNEL_SC: u64 = 0x8000_0000_0009_64CC;
 
-/// The value of the doubleword at `address` in the capture's file
-/// `name`. Panics unless the file holds a row for it.
-fn captured(name: &str, address: u64) -> u64 {
-    captured_row(name, address).unwrap_or_else(|| panic!("{name}: no row for {address:#x}"))
+/// The value of the doubleword at `address` in the file of the capture
+/// directory `dir` named `name`. Panics unless the file holds a row for it.
+fn captured(dir: &std::path::Path, name: &str, address: u64) -> u64 {
+    captured_row(dir, name, address).unwrap_or_else(|| panic!("{name}: no row for {address:#x}"))
 }
 
-/// The value of the doubleword at `address` in the capture's file
-/// `name`, or `None` when the file holds no row for it. Panics unless
-/// both reads of a doubleword agree.
-fn captured_row(name: &str, address: u64) -> Option<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(STORAGE_DEVICE_PORT_CAPTURE)
-        .join("peek/cech20-cex-493")
-        .join(name);
+/// The value of the doubleword at `address` in the file of the capture
+/// directory `dir` named `name`, or `None` when the file holds no row
+/// for it. Panics unless both reads of a doubleword agree.
+fn captured_row(dir: &std::path::Path, name: &str, address: u64) -> Option<u64> {
+    let path = dir.join(name);
     let file = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
     let mut lines = text.lines();
@@ -103,21 +99,29 @@ fn captured_row(name: &str, address: u64) -> Option<u64> {
 /// The game OS slot holds a port of the game OS partition, and its
 /// partition word is the word at +80 of that partition, as the storage
 /// connect compares them. The capture reads only the game OS ports.
-fn console_device_port_id(device: u64) -> u64 {
-    let bus = captured("bus.tsv", STORAGE_BUS_GLOBAL);
-    let object = captured("devices.tsv", bus + DEVICES_OFFSET + 8 * device);
+fn console_device_port_id(dir: &std::path::Path, device: u64) -> u64 {
+    let bus = captured(dir, "bus.tsv", STORAGE_BUS_GLOBAL);
+    let object = captured(dir, "devices.tsv", bus + DEVICES_OFFSET + 8 * device);
     let slots: Vec<u64> = (0..2)
         .filter(|slot| {
-            let port = captured("device_port.tsv", object + SLOT_PORT_OFFSET + 64 * slot);
-            captured_row("port.tsv", port + PORT_PARTITION_OFFSET).is_some_and(|partition| {
-                captured("slots.tsv", object + SLOT_PARTITION_OFFSET + 64 * slot)
-                    == captured("partition.tsv", partition + PARTITION_ID_OFFSET)
+            let port = captured(
+                dir,
+                "device_port.tsv",
+                object + SLOT_PORT_OFFSET + 64 * slot,
+            );
+            captured_row(dir, "port.tsv", port + PORT_PARTITION_OFFSET).is_some_and(|partition| {
+                captured(dir, "slots.tsv", object + SLOT_PARTITION_OFFSET + 64 * slot)
+                    == captured(dir, "partition.tsv", partition + PARTITION_ID_OFFSET)
             })
         })
         .collect();
     assert_eq!(slots.len(), 1, "device {device}: game OS slots {slots:?}");
-    let port = captured("device_port.tsv", object + SLOT_PORT_OFFSET + 64 * slots[0]);
-    captured("port.tsv", port + ID_OFFSET)
+    let port = captured(
+        dir,
+        "device_port.tsv",
+        object + SLOT_PORT_OFFSET + 64 * slots[0],
+    );
+    captured(dir, "port.tsv", port + ID_OFFSET)
 }
 
 /// The kernel's call `number` from the `sc` at `pc` with r3 to r6.
@@ -166,6 +170,9 @@ fn connect_new_port(hv: &mut Hypervisor, device: u64) -> HypercallAnswer {
 
 #[test]
 fn each_storage_device_call_connects_the_port_that_the_console_game_os_slot_holds() {
+    let Some(dir) = cellgov_micro_suite::reference_peek_dir!(STORAGE_DEVICE_PORT_CAPTURE) else {
+        return;
+    };
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     hv.hold_boot_objects_below(
@@ -203,7 +210,7 @@ fn each_storage_device_call_connects_the_port_that_the_console_game_os_slot_hold
         .collect();
     let console: Vec<(u64, u64)> = devices
         .iter()
-        .map(|&device| (device, console_device_port_id(device)))
+        .map(|&device| (device, console_device_port_id(&dir, device)))
         .collect();
     assert_eq!(held.len(), 5);
     assert_eq!(held, console);

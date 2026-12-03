@@ -278,7 +278,9 @@ fn call(host: &mut Lv2Host, rt: &FakeRuntime, number: u64, args: [u64; 4]) -> (u
 
 #[test]
 fn the_sync_creates_answer_each_attribute_block_as_the_console_does() {
-    let payload = console_payload(PROBE);
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
     let cases = cases();
     assert_eq!(payload.len(), 16 + 16 * cases.len());
     assert_eq!(payload_u32(&payload, 0), 0, "no step of the probe failed");

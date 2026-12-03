@@ -32,10 +32,8 @@ const TABLE_OFFSET: u64 = 88;
 /// The address and the value of the field `field` in the capture. Both
 /// reads of the doubleword must agree.
 fn captured(field: &str) -> (u64, u64) {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(NETWORK_PORT_CAPTURE)
-        .join("peek/cech20-cex-493/network_port.tsv");
+    let path = cellgov_micro_suite::reference_peek!(NETWORK_PORT_CAPTURE, "network_port.tsv")
+        .expect("the probe has a capture");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -61,8 +59,16 @@ fn captured(field: &str) -> (u64, u64) {
     (hex(row[0]), hex(row[5]))
 }
 
+/// Whether the probe has a capture under the reference profile.
+fn has_capture() -> bool {
+    cellgov_micro_suite::reference_peek_dir!(NETWORK_PORT_CAPTURE).is_some()
+}
+
 #[test]
 fn the_network_call_gets_the_id_of_the_port_lv1_connects_to_the_network_device() {
+    if !has_capture() {
+        return;
+    }
     let (address, connection) = captured("connection");
     assert_eq!(address, CONNECTION_GLOBAL, "the connection global");
     let (address, port) = captured("port");
@@ -76,6 +82,9 @@ fn the_network_call_gets_the_id_of_the_port_lv1_connects_to_the_network_device()
 
 #[test]
 fn the_partition_table_slot_of_the_network_call_id_holds_the_connected_port() {
+    if !has_capture() {
+        return;
+    }
     let (_, port) = captured("port");
     let id = game_os_port_id("4.93", 0, NETWORK_SC).expect("the network call's port id");
     let (address, partition) = captured("port_partition_56");

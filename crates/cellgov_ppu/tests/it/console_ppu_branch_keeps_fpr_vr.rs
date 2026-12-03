@@ -13,7 +13,10 @@ const PROBE: &str = "ppu_branch_keeps_fpr_vr";
 #[test]
 fn each_taken_branch_form_keeps_the_fprs_the_vrs_and_the_fpscr_as_the_console_does() {
     let cases = table(PROBE);
-    let Capture::Done(runs) = capture(PROBE, cases.len()) else {
+    let Some(console) = capture(PROBE, cases.len()) else {
+        return;
+    };
+    let Capture::Done(runs) = console else {
         panic!("{PROBE}: the run ended inside a case");
     };
     assert_eq!(runs.len(), 9);

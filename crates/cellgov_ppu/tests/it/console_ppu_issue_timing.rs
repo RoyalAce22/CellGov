@@ -24,7 +24,8 @@ use cellgov_ppu::PpuExecutionUnit;
 use cellgov_ps3_abi::hw::ppu_issue::*;
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_timing/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_timing";
 
 /// log2 of each loop's iterations on the console, from the probe's
 /// header.
@@ -35,10 +36,12 @@ const ITERATIONS_LOG2: [u32; 23] = [
 /// The payload's word 55 when the probe wrote every word.
 const DONE: u64 = 0x5050_4954;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 448);
     let words: Vec<u64> = p
@@ -54,7 +57,7 @@ fn console_words() -> Vec<u64> {
         words[51], 0x5157,
         "the sibling thread exited through its own path"
     );
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration, unrounded.
@@ -78,7 +81,9 @@ fn round(v: f64) -> u64 {
 
 #[test]
 fn the_recorded_constants_are_the_captures() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     assert_eq!(w[46], cellgov_ps3_abi::hw::ppu::CELL_PPU_TIMEBASE_HZ);
 
     // At 40 cycles a tick the three steadiest loops read whole cycles to
@@ -388,7 +393,8 @@ const REPLAYS: [Replay; 20] = [
     },
 ];
 
-const TABLE: &str = "../../tests/micro/ppu_issue_table/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture times the table loops.
+const TABLE: &str = "ppu_issue_table";
 
 /// log2 of each `ppu_issue_table` loop's iterations on the console, from
 /// the probe's header.
@@ -400,10 +406,12 @@ const TABLE_ITERATIONS_LOG2: [u32; 21] = [
 /// word.
 const TABLE_DONE: u64 = 0x5050_5442;
 
-/// The `ppu_issue_table` capture's payload as big-endian words.
-fn table_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(TABLE))
-        .unwrap_or_else(|e| panic!("{TABLE}: {e}"));
+/// The `ppu_issue_table` capture's payload as big-endian words, or `None`
+/// when the probe has no capture under the reference profile.
+fn table_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(TABLE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 360);
     let words: Vec<u64> = p
@@ -412,7 +420,7 @@ fn table_words() -> Vec<u64> {
         .collect();
     assert_eq!(words[44], TABLE_DONE, "the probe wrote every word");
     assert_eq!(words[43], 5, "five runs a loop");
-    words
+    Some(words)
 }
 
 const BDNZ_4: u32 = 0x4200_fff0;
@@ -912,7 +920,9 @@ fn replay_window(
 
 #[test]
 fn the_issue_model_times_each_table_loop_within_the_console_s_spread() {
-    let w = table_words();
+    let Some(w) = table_words() else {
+        return;
+    };
     let cycles = |k: usize, word: usize| {
         (w[word] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << TABLE_ITERATIONS_LOG2[k]) as f64
     };
@@ -976,7 +986,9 @@ const RESIDUAL_LOOP: usize = 2;
 
 #[test]
 fn the_issue_model_times_each_loop_within_the_console_s_spread() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let mut rows = Vec::new();
     for r in &REPLAYS {
         let Some(cellgov) = replay(r, 0) else {
@@ -1026,7 +1038,9 @@ pub(crate) fn replay_of(k: usize) -> &'static Replay {
 
 #[test]
 fn the_issue_model_times_each_loop_beside_a_busy_sibling_within_the_console_s_spread() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let mut rows = Vec::new();
     for (k, body) in SIBLING_LOOPS {
         let base = replay_of(body);

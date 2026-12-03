@@ -48,13 +48,11 @@ fn capture_provenances(dir: &Path) -> Vec<(String, String, String)> {
 }
 
 /// `frame.sha256` of the committed capture `capture_id` names.
-fn committed_frame_digest(repo: &Path, capture_id: &str) -> String {
+fn committed_frame_digest(capture_id: &str) -> String {
     let (probe, profile) = capture_id
         .split_once('/')
         .unwrap_or_else(|| panic!("{capture_id}: not <probe>/<profile>"));
-    let path = repo
-        .join("tests/micro")
-        .join(probe)
+    let path = cellgov_micro_suite::microtest_dir!(probe)
         .join("ps3")
         .join(profile)
         .join("provenance.json");
@@ -71,13 +69,12 @@ fn committed_frame_digest(repo: &Path, capture_id: &str) -> String {
 #[test]
 fn every_capture_vector_carries_its_committed_frame_digest() {
     let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let repo = crate_dir.join("../..");
     let found = capture_provenances(&crate_dir.join("tests/fixtures/spu_reference"));
     let mut frames = BTreeMap::new();
     for (file, capture_id, digest) in &found {
         let frame = frames
             .entry(capture_id.clone())
-            .or_insert_with(|| committed_frame_digest(&repo, capture_id));
+            .or_insert_with(|| committed_frame_digest(capture_id));
         assert_eq!(
             digest, frame,
             "{file}: {capture_id}: the vector's source_sha256 is not the committed frame's"

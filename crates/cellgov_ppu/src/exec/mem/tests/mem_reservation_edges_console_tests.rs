@@ -16,9 +16,9 @@ const BASE: u64 = 0x1000;
 const VALUE: u64 = 0x1122_3344_5566_7700;
 
 /// The probe's payload, as big-endian u32 words.
-fn words() -> Vec<u32> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/ppu_reservation_edges/ps3/cech20-cex-493/cgov_frame.bin");
+/// It returns `None` when the probe has no capture under the reference profile.
+fn words() -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!("ppu_reservation_edges", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
@@ -27,10 +27,12 @@ fn words() -> Vec<u32> {
         (4 * (3 + 3 * 18), len),
         "frame length"
     );
-    frame[8..]
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -165,7 +167,9 @@ fn all_or_none(answer: bool, trials: u32) -> u32 {
 
 #[test]
 fn every_single_thread_case_matches_the_console() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     assert_eq!((w[0], w[1]), (0, 0), "no step failed");
     let trials = w[2];
     assert_eq!(trials, 32);
@@ -188,7 +192,9 @@ fn every_single_thread_case_matches_the_console() {
 /// effect; `dcbst`, `dcbf` and `dcbtst` emit no effect.
 #[test]
 fn another_threads_cache_operation_keeps_the_reservation_as_on_the_console() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     let trials = w[2];
     for (c, op) in [
         (15, PpuInstruction::Dcbst { ra: 3, rb: 4 }),

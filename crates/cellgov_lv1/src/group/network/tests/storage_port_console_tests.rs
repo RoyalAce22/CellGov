@@ -46,14 +46,10 @@ const KERNEL_PORT_SC: u64 = 0x8000_0000_0009_6494;
 /// [OFW-4.93 lv2_kernel a:0x80000000000964CC].
 const KERNEL_SC: u64 = 0x8000_0000_0009_64CC;
 
-/// The value of the doubleword at `address` in the capture's file
-/// `name`. Panics unless both reads of the doubleword agree.
-fn captured(name: &str, address: u64) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(STORAGE_PORT_CAPTURE)
-        .join("peek/cech20-cex-493")
-        .join(name);
+/// The value of the doubleword at `address` in the file of the capture
+/// directory `dir` named `name`. Panics unless both reads agree.
+fn captured(dir: &std::path::Path, name: &str, address: u64) -> u64 {
+    let path = dir.join(name);
     let file = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
     let mut lines = text.lines();
@@ -79,9 +75,9 @@ fn captured(name: &str, address: u64) -> u64 {
 
 /// The port that slot 1's handle of the console's storage bus object
 /// holds.
-fn console_slot_1_port() -> u64 {
-    let bus = captured("bus.tsv", STORAGE_BUS_GLOBAL);
-    captured("bus_port.tsv", bus + SLOT_1_PORT_OFFSET)
+fn console_slot_1_port(dir: &std::path::Path) -> u64 {
+    let bus = captured(dir, "bus.tsv", STORAGE_BUS_GLOBAL);
+    captured(dir, "bus_port.tsv", bus + SLOT_1_PORT_OFFSET)
 }
 
 /// The kernel's call `number` from the `sc` at `pc` with r3 to r6.
@@ -114,6 +110,9 @@ fn answer(hv: &mut Hypervisor, request: &HypercallRequest) -> HypercallAnswer {
 /// [OFW-4.93 lv2_kernel a:0x8000000000096490-0x80000000000964CC].
 #[test]
 fn the_kernel_call_connects_the_port_that_the_console_storage_bus_slot_holds() {
+    let Some(dir) = cellgov_micro_suite::reference_peek_dir!(STORAGE_PORT_CAPTURE) else {
+        return;
+    };
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     hv.hold_boot_objects_below(
@@ -136,10 +135,10 @@ fn the_kernel_call_connects_the_port_that_the_console_storage_bus_slot_holds() {
     let connected = answer(&mut hv, &connect);
     assert_eq!(connected.r3, 0, "connect_interrupt_event_receive_port");
     assert_eq!(connected.outputs(), Some([0; 7]), "r4 to r10");
-    let console_port = console_slot_1_port();
+    let console_port = console_slot_1_port(&dir);
     assert_eq!(
         hv.groups().device_bus().storage_bus_port(),
-        Some(captured("port.tsv", console_port + ID_OFFSET))
+        Some(captured(&dir, "port.tsv", console_port + ID_OFFSET))
     );
 }
 
@@ -147,10 +146,13 @@ fn the_kernel_call_connects_the_port_that_the_console_storage_bus_slot_holds() {
 /// [OFW-4.93 lv1 a:0x255348-0x255370].
 #[test]
 fn the_segment_0_limit_is_the_captured_shape_of_the_partition_table() {
-    let port = console_slot_1_port();
-    let table = captured("port.tsv", port + PARTITION_OFFSET) + TABLE_OFFSET;
-    let shape = captured("table.tsv", table + 32);
+    let Some(dir) = cellgov_micro_suite::reference_peek_dir!(STORAGE_PORT_CAPTURE) else {
+        return;
+    };
+    let port = console_slot_1_port(&dir);
+    let table = captured(&dir, "port.tsv", port + PARTITION_OFFSET) + TABLE_OFFSET;
+    let shape = captured(&dir, "table.tsv", table + 32);
     assert_eq!(1 << (shape >> 32), STORAGE_PORT_ID_LIMIT);
-    let id = captured("port.tsv", port + ID_OFFSET);
+    let id = captured(&dir, "port.tsv", port + ID_OFFSET);
     assert!(id < STORAGE_PORT_ID_LIMIT, "id {id} is in segment 0");
 }

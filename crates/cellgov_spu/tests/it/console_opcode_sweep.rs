@@ -17,7 +17,8 @@ use cellgov_ps3_abi::lv2::spu::raw_spu::INT_STAT_SPU_ERROR;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/spu_opcode_sweep/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_opcode_sweep";
 
 const PREFIXES: usize = 2048;
 const BLOCKS_AT: u32 = 0x1000;
@@ -79,19 +80,23 @@ fn halts(p: u32) -> bool {
         })
 }
 
-/// (SPU_Status, SPU_NPC, class 0 status low word) per prefix.
-fn console() -> Vec<[u32; 3]> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// (SPU_Status, SPU_NPC, class 0 status low word) per prefix, or `None` when
+/// the probe has no capture under the reference profile.
+fn console() -> Option<Vec<[u32; 3]>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let w: Vec<u32> = p
         .chunks_exact(4)
         .map(|b| u32::from_be_bytes(b.try_into().expect("4 bytes")))
         .collect();
     assert_eq!((w[0], w[1]), (0, 0), "the probe ran every step");
-    (0..PREFIXES)
-        .map(|p| [w[4 + 3 * p], w[5 + 3 * p], w[6 + 3 * p]])
-        .collect()
+    Some(
+        (0..PREFIXES)
+            .map(|p| [w[4 + 3 * p], w[5 + 3 * p], w[6 + 3 * p]])
+            .collect(),
+    )
 }
 
 fn block_at(p: u32) -> u32 {
@@ -159,7 +164,9 @@ fn cellgov() -> Vec<(u32, u32)> {
 
 #[test]
 fn every_opcode_map_row_decodes_on_the_console_exactly_when_it_is_on_the_cbe() {
-    let console = console();
+    let Some(console) = console() else {
+        return;
+    };
     let mut rows_seen = 0;
     for row in SPU_OPCODE_MAP {
         let prefixes: Vec<u32> = (0..PREFIXES as u32)
@@ -181,7 +188,9 @@ fn every_opcode_map_row_decodes_on_the_console_exactly_when_it_is_on_the_cbe() {
 
 #[test]
 fn an_unassigned_prefix_stops_as_invalid_unless_the_console_runs_it() {
-    let console = console();
+    let Some(console) = console() else {
+        return;
+    };
     let unassigned: Vec<u32> = (0..PREFIXES as u32)
         .filter(|&p| !SPU_OPCODE_MAP.iter().any(|row| row.matches(p << 21)))
         .collect();
@@ -209,7 +218,9 @@ fn an_unassigned_prefix_stops_as_invalid_unless_the_console_runs_it() {
 /// odd word slot, so it cannot issue as the first of a pair.
 #[test]
 fn every_block_ends_as_on_the_console_apart_from_four_named_differences() {
-    let console = console();
+    let Some(console) = console() else {
+        return;
+    };
     let runs = cellgov();
     assert_eq!((0..PREFIXES as u32).filter(|&p| halts(p)).count(), 6);
     for p in 0..PREFIXES as u32 {

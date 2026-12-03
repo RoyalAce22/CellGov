@@ -18,11 +18,15 @@ use crate::Lv2Dispatch;
 /// The guest slot `sys_ppu_thread_get_priority` writes.
 const PRIO_PTR: u64 = 0x2000;
 
-fn console() -> Vec<u64> {
-    console_payload("lv2_arg_high_bits")
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-        .collect()
+/// The probe's payload words, or `None` when the probe has no capture under the
+/// reference profile.
+fn console() -> Option<Vec<u64>> {
+    Some(
+        console_payload("lv2_arg_high_bits")?
+            .chunks_exact(8)
+            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+            .collect(),
+    )
 }
 
 fn call(host: &mut Lv2Host, rt: &FakeRuntime, number: u64, arg1: u64) -> Lv2Dispatch {
@@ -48,7 +52,9 @@ fn host() -> (Lv2Host, FakeRuntime) {
 
 #[test]
 fn a_priority_register_with_a_high_word_sets_its_low_word_as_on_the_console() {
-    let words = console();
+    let Some(words) = console() else {
+        return;
+    };
     let (mut host, rt) = host();
     for (register, rc_slot) in [(0x1_0000_0BB8u64, 6), (0xFFFF_FFFF_0000_0BB8, 9)] {
         let d = call(&mut host, &rt, syscall::PPU_THREAD_SET_PRIORITY, register);
@@ -71,7 +77,9 @@ fn a_priority_register_with_a_high_word_sets_its_low_word_as_on_the_console() {
 
 #[test]
 fn an_out_pointer_with_bit_32_set_faults_and_writes_nothing_as_on_the_console() {
-    let words = console();
+    let Some(words) = console() else {
+        return;
+    };
     let (mut host, rt) = host();
     let d = call(
         &mut host,

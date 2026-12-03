@@ -19,15 +19,13 @@ const MANAGER_SLOT: u64 = 2944;
 /// slot r2 + 2664 [OFW-4.93 lv2_kernel a:0x8000000000243D54].
 const CONTROLLER_CLASS: u64 = 0x8000_0000_0036_3760;
 
-/// The doublewords of every file of the capture, by address.
+/// The doublewords of every file of the capture, by address, or `None`
+/// when the capture has no directory under the reference profile.
 ///
 /// The column `address` holds each address, and the last column holds
 /// the doubleword. Both reads of each doubleword must agree.
-fn words() -> BTreeMap<u64, u64> {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(DEVICE_REGISTER_CAPTURE)
-        .join("peek/cech20-cex-493");
+fn words() -> Option<BTreeMap<u64, u64>> {
+    let dir = cellgov_micro_suite::reference_peek_dir!(DEVICE_REGISTER_CAPTURE)?;
     let files = [
         ("globals.tsv", 3),
         ("manager.tsv", 6),
@@ -68,7 +66,7 @@ fn words() -> BTreeMap<u64, u64> {
         }
         assert_eq!(count, rows, "{name}");
     }
-    words
+    Some(words)
 }
 
 /// What the capture gives for one controller: the bus address of its
@@ -102,7 +100,9 @@ fn copies(words: &BTreeMap<u64, u64>, controller: u64) -> Copies {
 
 #[test]
 fn both_controllers_hold_the_offset_0x10_and_the_count_2() {
-    let words = words();
+    let Some(words) = words() else {
+        return;
+    };
     let toc = words[&TOC_WORD];
     let manager = words[&words[&(toc + MANAGER_SLOT)]];
     let first = copies(&words, words[&(manager + 8)]);
@@ -118,7 +118,9 @@ fn both_controllers_hold_the_offset_0x10_and_the_count_2() {
 
 #[test]
 fn each_register_read_is_the_captured_bits_of_its_device() {
-    let words = words();
+    let Some(words) = words() else {
+        return;
+    };
     let toc = words[&TOC_WORD];
     let manager = words[&words[&(toc + MANAGER_SLOT)]];
     let captured = [

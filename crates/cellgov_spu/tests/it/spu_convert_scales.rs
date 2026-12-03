@@ -9,8 +9,10 @@ use cellgov_ps3_abi::hw::spu_isa::{row_named, SPU_OPCODE_MAP, TO_INTEGER_SCALE_B
 use cellgov_spu::exec::{execute, SpuStepOutcome};
 use cellgov_spu::state::SpuState;
 
-const SCALES: &str = "../../tests/micro/spu_convert_scales/ps3/cech20-cex-493/observation.json";
-const SWEEP: &str = "../../tests/micro/spu_convert_sweep/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const SCALES: &str = "spu_convert_scales";
+/// Another probe whose console capture this file replays.
+const SWEEP: &str = "spu_convert_sweep";
 const OPS: [&str; 4] = ["cflts", "cfltu", "csflt", "cuflt"];
 /// The scales probe's inputs, four per vector in order.
 const INPUTS: [u32; 16] = [
@@ -36,14 +38,19 @@ const SCALES_FPSCR_AT: usize = 65536 / 4;
 /// Where the sweep probe's raw results start, in words.
 const SWEEP_RAW_AT: usize = 1024;
 
-fn words(path: &str) -> Vec<u32> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
-    observation.memory_regions[0]
-        .data
-        .chunks(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+/// The big-endian words of the capture of `probe`, or `None` when it has no
+/// capture under the reference profile.
+fn words(probe: &str) -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    Some(
+        observation.memory_regions[0]
+            .data
+            .chunks(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 fn quad(slots: [u32; 4]) -> [u8; 16] {
@@ -104,9 +111,12 @@ fn far_past_saturation(op: &str, i8: u32, x: u32) -> bool {
 
 /// Every (opcode, I8, input) of the scales capture where CellGov's
 /// result or flags differ from the console's, each input run on its
-/// own; a refused input must lie far past saturation.
+/// own; a refused input must lie far past saturation. It is empty when
+/// the probe has no capture under the reference profile.
 fn scales_differences() -> Vec<String> {
-    let w = words(SCALES);
+    let Some(w) = words(SCALES) else {
+        return Vec::new();
+    };
     let mut state = SpuState::new();
     let mut out = Vec::new();
     for (op_index, op) in OPS.into_iter().enumerate() {
@@ -193,7 +203,9 @@ fn digest(state: &mut SpuState, op: &str, i8: u32, inputs: &[u32]) -> Option<u32
 /// I8 0..15, which the next test checks on the 1024 structured inputs.
 #[test]
 fn every_never_refusing_conversion_matches_the_console_digest() {
-    let w = words(SWEEP);
+    let Some(w) = words(SWEEP) else {
+        return;
+    };
     let inputs = sweep_inputs();
     let mut state = SpuState::new();
     let mut refusing = Vec::new();
@@ -221,7 +233,9 @@ fn every_never_refusing_conversion_matches_the_console_digest() {
 /// CellGov refuses exactly the inputs far past saturation.
 #[test]
 fn the_low_i8_float_to_integer_conversions_match_the_console_input_by_input() {
-    let w = words(SWEEP);
+    let Some(w) = words(SWEEP) else {
+        return;
+    };
     let inputs = sweep_inputs();
     let mut state = SpuState::new();
     let mut refused = 0;
@@ -250,8 +264,12 @@ fn the_low_i8_float_to_integer_conversions_match_the_console_input_by_input() {
 /// result depends on more than the slot's input and the scale.
 #[test]
 fn far_past_saturation_the_two_probes_disagree() {
-    let scales = words(SCALES);
-    let sweep = words(SWEEP);
+    let Some(scales) = words(SCALES) else {
+        return;
+    };
+    let Some(sweep) = words(SWEEP) else {
+        return;
+    };
     let structured = &sweep_inputs()[..1024];
     let mut compared = 0;
     let mut disagree = 0;

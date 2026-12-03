@@ -231,30 +231,30 @@ const STORAGE_SC: u64 = 0x8000_0000_0009_6494;
 /// The console capture of the port id that the kernel keeps at +0x38 of
 /// each thread's record.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const RECORD_PORT_CAPTURE: &str = "tests/micro/lv2_record_port_ids";
+pub const RECORD_PORT_CAPTURE: &str = "lv2_record_port_ids";
 
 /// The console capture of the port that lv1 connects to the network
 /// device's interrupt, and of the port's id.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const NETWORK_PORT_CAPTURE: &str = "tests/micro/lv1_network_port_id";
+pub const NETWORK_PORT_CAPTURE: &str = "lv1_network_port_id";
 
 /// The console capture of the port that lv1 connects to the storage
 /// bus's interrupt for the game OS partition, and of the port's id.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const STORAGE_PORT_CAPTURE: &str = "tests/micro/lv1_storage_port_id";
+pub const STORAGE_PORT_CAPTURE: &str = "lv1_storage_port_id";
 
 /// The console capture of the port that lv1 connects to each storage
 /// device for the game OS partition, and of each port's id.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const STORAGE_DEVICE_PORT_CAPTURE: &str = "tests/micro/lv1_storage_device_port_ids";
+pub const STORAGE_DEVICE_PORT_CAPTURE: &str = "lv1_storage_device_port_ids";
 
 const fn call(thread: u8, sc: u64, id: u64) -> GameOsPortCall {
     GameOsPortCall { thread, sc, id }

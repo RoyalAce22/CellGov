@@ -76,9 +76,9 @@ pub const CONSOLE_GATE_OFF: u8 = 2;
 
 /// The console capture of the gate byte on the reference console.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method.
-pub const CONSOLE_GATE_CAPTURE: &str = "tests/micro/lv1_console_gate";
+pub const CONSOLE_GATE_CAPTURE: &str = "lv1_console_gate";
 
 /// Each firmware at which the capture [`CONSOLE_GATE_CAPTURE`] reads the
 /// gate as [`CONSOLE_GATE_OFF`], ascending.

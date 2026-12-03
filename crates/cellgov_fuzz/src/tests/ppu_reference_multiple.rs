@@ -19,7 +19,7 @@ use crate::ppu_reference::{
     PpuReferenceState, PpuReferenceStateBase, PpuReferenceUnit, PpuReferenceVector,
     PpuReferenceYieldReason, ReferenceField, PPU_REFERENCE_SET_SCHEMA_VERSION,
 };
-use cellgov_testkit::console_cases::{table, PROFILE};
+use cellgov_testkit::console_cases::{reference_profile, table};
 
 /// [PPC-Book1 p:46 s:3.3.5] `lmw` loads the words from `(RA|0) + D` into
 /// the low halves of RT through r31 and clears their high halves; `stmw`
@@ -283,7 +283,7 @@ pub(super) fn ended_vector(
 ) -> PpuReferenceVector {
     let source = capture_source(probe);
     let provenance = PpuReferenceProvenance::HardwareCapture {
-        capture_id: format!("{probe}/{PROFILE}"),
+        capture_id: format!("{probe}/{}", reference_profile()),
         device: source.device,
         environment: source.environment,
         source_sha256: source.frame_sha256,

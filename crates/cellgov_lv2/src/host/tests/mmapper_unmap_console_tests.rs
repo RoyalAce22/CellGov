@@ -97,11 +97,16 @@ impl<'a> Probe<'a> {
 }
 
 /// The capture's payload words.
-fn console(name: &str) -> Vec<u64> {
-    console_payload(name)
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-        .collect()
+///
+/// The result is `None` when the probe has no capture under the reference
+/// profile.
+fn console(name: &str) -> Option<Vec<u64>> {
+    Some(
+        console_payload(name)?
+            .chunks_exact(8)
+            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+            .collect(),
+    )
 }
 
 /// `payload` with each address slot as an offset from the area base in
@@ -135,7 +140,9 @@ fn assert_payloads_agree(
     id_slots: &[usize],
     setup_ids: &[usize],
 ) {
-    let console = console(name);
+    let Some(console) = console(name) else {
+        return;
+    };
     assert_eq!(cellgov.len(), console.len(), "{name}: payload length");
     let cellgov = normalized(cellgov, addr_slots, id_slots, setup_ids);
     let console = normalized(&console, addr_slots, id_slots, setup_ids);

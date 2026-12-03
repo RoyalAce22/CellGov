@@ -74,7 +74,7 @@ const LINES: &[&[&str]] = &[
         "--host",
         "192.0.2.2",
         "--profile",
-        "cech20-cex-493",
+        "fixture-cex",
         "--profiles",
         "profiles.toml",
         "--model",
@@ -134,7 +134,7 @@ const LINES: &[&[&str]] = &[
         "--manifest",
         "m.toml",
         "--profile",
-        "cech20-cex-493",
+        "fixture-cex",
         "--profiles",
         "profiles.toml",
         "--out",
@@ -343,7 +343,7 @@ fn each_runner_failure_maps_to_its_status() {
         ),
         (
             RunnerPs3Error::from(ConsoleProfileError::Mismatch {
-                profile: "cech20-cex-493".to_string(),
+                profile: "fixture-cex".to_string(),
                 mismatches: Vec::new(),
                 satisfied: Vec::new(),
             }),
@@ -352,7 +352,7 @@ fn each_runner_failure_maps_to_its_status() {
         (
             RunnerPs3Error::from(ConsoleProfileError::UnknownProfile {
                 claimed: "cech25".to_string(),
-                known: "cech20-cex-493".to_string(),
+                known: "fixture-cex".to_string(),
             }),
             50,
         ),

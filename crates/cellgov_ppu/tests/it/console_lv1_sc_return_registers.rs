@@ -49,11 +49,10 @@ fn mark(reg: u64, case: usize) -> u64 {
     0xC0DE_0000_0000_0000 | reg << 8 | case as u64
 }
 
-fn console_cases() -> Vec<ConsoleCase> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(PROBE)
-        .join("ps3/cech20-cex-493/cgov_frame.bin");
+/// The console's cases, or `None` when the probe has no capture under the
+/// reference profile.
+fn console_cases() -> Option<Vec<ConsoleCase>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let payload = &frame[8..];
@@ -61,18 +60,20 @@ fn console_cases() -> Vec<ConsoleCase> {
     let count = word(0) as usize;
     assert_eq!(count, 10, "case count");
     assert_eq!(payload.len(), 8 + count * CASE_BYTES);
-    (0..count)
-        .map(|case| {
-            let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
-            ConsoleCase {
-                number: w(0),
-                xer: w(1),
-                sc: w(2) + 20,
-                after: [w(3), w(4), w(5), w(6), w(7), w(8)],
-                lr_ctr: [w(9), w(10)],
-            }
-        })
-        .collect()
+    Some(
+        (0..count)
+            .map(|case| {
+                let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
+                ConsoleCase {
+                    number: w(0),
+                    xer: w(1),
+                    sc: w(2) + 20,
+                    after: [w(3), w(4), w(5), w(6), w(7), w(8)],
+                    lr_ctr: [w(9), w(10)],
+                }
+            })
+            .collect(),
+    )
 }
 
 /// The registers, then LR and CTR, after the thread makes hypercall
@@ -137,7 +138,9 @@ fn cellgov_after(number: u64, xer: u64, case: usize) -> (Registers, [u64; 2]) {
 
 #[test]
 fn each_hypercall_return_leaves_r0_r3_r11_r12_cr_xer_lr_and_ctr_as_the_console_does() {
-    let cases = console_cases();
+    let Some(cases) = console_cases() else {
+        return;
+    };
     for (i, case) in cases.iter().enumerate() {
         let mut expected = case.after;
         if case.number < HYPERCALL_TABLE_ENTRIES {

@@ -14,13 +14,11 @@ use cellgov_time::GuestTicks;
 /// capture `lv2_vas_boot_record` reads.
 const VAS_ID: u64 = 2;
 
-/// The value of the field `field` in the capture. Both reads of the word
+/// The value of the field `field` in the capture, or `None` when the probe
+/// has no capture under the reference profile. Both reads of the word
 /// must agree.
-pub(super) fn captured(field: &str) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(LOGICAL_SPE_OBJECT_CAPTURE)
-        .join("peek/cech20-cex-493/spe_object.tsv");
+pub(super) fn captured(field: &str) -> Option<u64> {
+    let path = cellgov_micro_suite::reference_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv")?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -34,8 +32,10 @@ pub(super) fn captured(field: &str) -> u64 {
         .find(|row| row.get(1) == Some(&field))
         .unwrap_or_else(|| panic!("{name}: no row for {field}"));
     assert_eq!((row[3], row[4]), ("2", "yes"), "{name}: {field} reads");
-    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-        .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
+    Some(
+        u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+            .unwrap_or_else(|e| panic!("{name}: {field}: {e}")),
+    )
 }
 
 /// The memory state that the 4.93 kernel's boot leaves before the call:
@@ -90,6 +90,9 @@ fn boot_call() -> HypercallRequest {
 
 #[test]
 fn the_kernels_boot_call_gets_the_captured_spe_id_and_shadow_page() {
+    let (Some(shadow), Some(spe_id)) = (captured("shadow"), captured("spe_id")) else {
+        return;
+    };
     let d = construct(
         &boot_call(),
         Some("4.93"),
@@ -102,6 +105,6 @@ fn the_kernels_boot_call_gets_the_captured_spe_id_and_shadow_page() {
     };
     assert_eq!(answer.r3, 0);
     let outputs = answer.outputs().expect("r4 to r10");
-    assert_eq!(outputs[4], captured("shadow"), "r8");
-    assert_eq!(outputs[5], captured("spe_id"), "r9");
+    assert_eq!(outputs[4], shadow, "r8");
+    assert_eq!(outputs[5], spe_id, "r9");
 }

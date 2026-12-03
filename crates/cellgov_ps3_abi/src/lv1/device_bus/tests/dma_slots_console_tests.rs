@@ -20,16 +20,22 @@ const SLOTS: u64 = 6;
 /// The most regions that the walk of the device's list follows.
 const MAX_REGIONS: usize = 8;
 
+/// Whether every capture that this file reads exists under the reference
+/// profile. A test returns early when it does not.
+pub(super) fn captured() -> bool {
+    [DMA_SLOTS_CAPTURE, DMA_REGION_CAPTURE]
+        .into_iter()
+        .all(|id| cellgov_micro_suite::reference_peek_dir!(id).is_some())
+}
+
 /// The words of the capture file `file` under `capture`, by address.
 ///
 /// The column `address` holds each address and the last column the
-/// word. Both reads of each word must agree.
+/// word. Both reads of each word must agree. A test calls it only when
+/// [`captured`] holds.
 fn words(capture: &str, file: &str) -> BTreeMap<u64, u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(capture)
-        .join("peek/cech20-cex-493")
-        .join(file);
+    let path = cellgov_micro_suite::reference_peek!(capture, file)
+        .unwrap_or_else(|| panic!("{capture}: no capture under the reference profile"));
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -105,6 +111,9 @@ fn device_1_row() -> GameOsDmaRegion {
 /// [OFW-4.93 lv1 a:0x22B838-0x22B844].
 #[test]
 fn the_slot_objects_device_is_the_open_device_that_the_access_check_finds() {
+    if !captured() {
+        return;
+    }
     let system_bus = slots("system_bus.tsv");
     let bus_object = system_bus[&SYSTEM_BUS_GLOBAL];
     assert_eq!(system_bus[&(bus_object + 56)], device());
@@ -126,6 +135,9 @@ fn the_slot_objects_device_is_the_open_device_that_the_access_check_finds() {
 
 #[test]
 fn the_device_1_row_heads_the_devices_list_and_holds_its_first_slot() {
+    if !captured() {
+        return;
+    }
     let row = device_1_row();
     let listed = listed_regions();
     assert_eq!(listed.len(), 5);
@@ -152,6 +164,9 @@ fn the_device_1_row_heads_the_devices_list_and_holds_its_first_slot() {
 /// low word of the address [OFW-4.93 lv1 a:0x23D5D0-0x23D5FC].
 #[test]
 fn each_taken_slot_holds_the_region_of_its_place_in_the_list() {
+    if !captured() {
+        return;
+    }
     let listed = listed_regions();
     let object = slot_object();
     let (valid, low, partitions) = (

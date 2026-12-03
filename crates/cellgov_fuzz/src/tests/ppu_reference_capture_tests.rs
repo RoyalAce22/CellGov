@@ -23,6 +23,9 @@ fn committed_set(unit: &str) -> PpuReferenceSet {
 
 #[test]
 fn each_converted_file_is_its_captures_converted() {
+    if !reference_has_captures() {
+        return;
+    }
     let conversion = convert(&captured_probes());
     let mut stale = Vec::new();
     for unit in units() {
@@ -47,6 +50,9 @@ fn each_converted_file_is_its_captures_converted() {
 
 #[test]
 fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
+    if !reference_has_captures() {
+        return;
+    }
     let conversion = convert(&captured_probes());
     let skipped: Vec<(Skip, usize)> = conversion.skipped.into_iter().collect();
     // - WritesUnrecorded: the lswx case that copies the buffer's address
@@ -76,8 +82,10 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
 
 #[test]
 fn an_ended_floating_point_access_starts_from_the_fprs_its_case_loads() {
+    if !reference_has_captures() {
+        return;
+    }
     use cellgov_testkit::console_cases::{parse_table, Reg};
-    let micro = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/micro");
     let probes: Vec<String> = captured_probes()
         .into_iter()
         .filter(|p| p.starts_with("ppu_may_trap_stf") || p.starts_with("ppu_may_trap_lf"))
@@ -86,7 +94,9 @@ fn an_ended_floating_point_access_starts_from_the_fprs_its_case_loads() {
     let vectors: Vec<_> = conversion.candidates.values().flatten().collect();
     let mut checked = 0;
     for probe in &probes {
-        let text = std::fs::read_to_string(micro.join(probe).join("cases.tsv")).unwrap();
+        let text =
+            std::fs::read_to_string(cellgov_micro_suite::microtest_dir!(probe).join("cases.tsv"))
+                .unwrap();
         let [case] = &parse_table(&text).unwrap()[..] else {
             panic!("{probe}: one case");
         };

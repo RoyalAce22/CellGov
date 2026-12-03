@@ -203,43 +203,43 @@ pub(crate) const EXAMPLES: &[Examples] = &[
     Examples {
         path: "ps3 status",
         lines: &[
-            "cellgov ps3 status --host 192.0.2.2 --profile cech20-cex-493 --model CECH-2001A --cfw EvilNAT --debugger none",
+            "cellgov ps3 status --host 192.0.2.2 --profile my-console --model CECH-2001A --cfw EvilNAT --debugger none",
         ],
     },
     Examples {
         path: "ps3 deploy",
         lines: &[
-            "cellgov ps3 deploy --model CECH-2001A --cfw EvilNAT --debugger none --manifest tests/micro/spu_fixed_value/manifest.toml",
+            "cellgov ps3 deploy --model CECH-2001A --cfw EvilNAT --debugger none --manifest my_probe/manifest.toml",
         ],
     },
     Examples {
         path: "ps3 run",
         lines: &[
-            "cellgov ps3 run --model CECH-2001A --cfw EvilNAT --debugger none --manifest tests/micro/spu_fixed_value/manifest.toml",
+            "cellgov ps3 run --model CECH-2001A --cfw EvilNAT --debugger none --manifest my_probe/manifest.toml",
         ],
     },
     Examples {
         path: "ps3 fetch",
         lines: &[
-            "cellgov ps3 fetch --model CECH-2001A --cfw EvilNAT --debugger none --manifest tests/micro/spu_fixed_value/manifest.toml --out frame.bin",
+            "cellgov ps3 fetch --model CECH-2001A --cfw EvilNAT --debugger none --manifest my_probe/manifest.toml --out frame.bin",
         ],
     },
     Examples {
         path: "ps3 cleanup",
         lines: &[
-            "cellgov ps3 cleanup --model CECH-2001A --cfw EvilNAT --debugger none --manifest tests/micro/spu_fixed_value/manifest.toml",
+            "cellgov ps3 cleanup --model CECH-2001A --cfw EvilNAT --debugger none --manifest my_probe/manifest.toml",
         ],
     },
     Examples {
         path: "ps3 capture",
         lines: &[
-            "cellgov ps3 capture --model CECH-2001A --cfw EvilNAT --debugger none --manifest tests/micro/spu_fixed_value/manifest.toml --harness-revision 0123abcd",
+            "cellgov ps3 capture --model CECH-2001A --cfw EvilNAT --debugger none --manifest my_probe/manifest.toml --harness-revision 0123abcd",
         ],
     },
     Examples {
         path: "ps3 convert",
         lines: &[
-            "cellgov ps3 convert --frame frame.bin --manifest tests/micro/spu_fixed_value/manifest.toml --profile cech20-cex-493",
+            "cellgov ps3 convert --frame frame.bin --manifest my_probe/manifest.toml --profile my-console",
         ],
     },
     Examples {

@@ -10,8 +10,8 @@
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_fp_store_barrier/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_fp_store_barrier";
 
 /// The loops the probe times.
 const LOOPS: usize = 14;
@@ -25,10 +25,13 @@ const REPS: u64 = 11;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The payload of the capture at `path` as big-endian words.
-fn words_at(path: &str) -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
+/// The payload of the capture of `probe` as big-endian words.
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn words_at(probe: &str) -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 8 * (2 * LOOPS + 3));
     let words: Vec<u64> = p
@@ -40,7 +43,7 @@ fn words_at(path: &str) -> Vec<u64> {
         (words[2 * LOOPS], words[2 * LOOPS + 1]),
         (REPS, u64::from(ITERATIONS_LOG2))
     );
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -141,7 +144,9 @@ const RESIDUALS: [(usize, f64); 2] = [(6, 0.09), (7, 0.09)];
 
 #[test]
 fn each_fp_store_barrier_loop_lies_within_the_band_or_its_named_residual() {
-    let w = words_at(CONSOLE);
+    let Some(w) = words_at(PROBE) else {
+        return;
+    };
     let rows: Vec<(usize, f64, f64)> = (0..LOOPS)
         .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k).0))
         .collect();
@@ -174,7 +179,9 @@ const FP_STORE_SYNC: [usize; 4] = [1, 2, 3, 5];
 
 #[test]
 fn every_fp_store_form_costs_a_sync_the_same() {
-    let w = words_at(CONSOLE);
+    let Some(w) = words_at(PROBE) else {
+        return;
+    };
     let stfd = console_cycles(&w, FP_STORE_SYNC[0]).0;
     for k in FP_STORE_SYNC {
         let console = console_cycles(&w, k).0;
@@ -190,26 +197,31 @@ fn every_fp_store_form_costs_a_sync_the_same() {
     }
 }
 
-/// The `ppu_issue_fp_store_drain` capture, whose loop 3 is this probe's
-/// loop 2.
-const FP_STORE_DRAIN: &str =
-    "../../tests/micro/ppu_issue_fp_store_drain/ps3/cech20-cex-493/observation.json";
+/// The probe whose capture has a loop 3 that is this probe's loop 2.
+const FP_STORE_DRAIN: &str = "ppu_issue_fp_store_drain";
 
 /// The `stfs; sync` loop's fastest run in the `ppu_issue_fp_store_drain`
-/// capture, in core cycles an iteration.
-fn fp_store_drain_stfs_sync() -> f64 {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(FP_STORE_DRAIN))
-        .unwrap_or_else(|e| panic!("{FP_STORE_DRAIN}: {e}"));
+/// capture, in core cycles an iteration, or `None` when that probe has no
+/// capture under the reference profile.
+fn fp_store_drain_stfs_sync() -> Option<f64> {
+    let path = cellgov_micro_suite::reference_capture!(FP_STORE_DRAIN, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let at = 8 * 2 * 3;
     let ticks = u64::from_be_bytes(p[at..at + 8].try_into().expect("8 bytes"));
-    (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
+    Some((ticks * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64)
 }
 
 #[test]
 fn the_fp_store_drain_capture_timed_the_stfs_sync_loop_slower_than_this_one() {
-    let here = console_cycles(&words_at(CONSOLE), 2).0;
-    let there = fp_store_drain_stfs_sync();
+    let Some(words) = words_at(PROBE) else {
+        return;
+    };
+    let Some(there) = fp_store_drain_stfs_sync() else {
+        return;
+    };
+    let here = console_cycles(&words, 2).0;
     let cellgov = cellgov_cycles(2);
     assert!(
         there > here * (1.0 + BAND),

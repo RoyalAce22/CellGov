@@ -9,7 +9,10 @@ const PROBE: &str = "ppu_vsplat_vsrab";
 #[test]
 fn the_open_splat_and_shift_results_match_the_console() {
     let cases = table(PROBE);
-    let Capture::Done(runs) = capture(PROBE, cases.len()) else {
+    let Some(console) = capture(PROBE, cases.len()) else {
+        return;
+    };
+    let Capture::Done(runs) = console else {
         panic!("{PROBE}: the run ended inside a case");
     };
     assert_eq!(runs.len(), 9);

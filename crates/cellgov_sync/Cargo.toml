@@ -17,3 +17,7 @@ cellgov_event = { path = "../cellgov_event" }
 cellgov_mem = { path = "../cellgov_mem" }
 cellgov_ps3_abi = { path = "../cellgov_ps3_abi" }
 derive_more = { version = "2", default-features = false, features = ["display"] }
+
+[dev-dependencies]
+# Finds each microtest and its reference capture by ID.
+cellgov_micro_suite = { path = "../cellgov_micro_suite" }

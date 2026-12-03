@@ -13,11 +13,21 @@ use crate::load::parse_load;
 /// identifier replaced by a synthetic value of the same shape.
 const PAGE: &str = include_str!("fixtures/cpursx.html");
 
-const PROFILE: &str = "cech20-cex-493";
+/// The name the tests give the tracked reference profile.
+const PROFILE: &str = "fixture-cex";
 
+/// The tracked profiles, with the reference profile's hard fields under
+/// [`PROFILE`].
 fn tracked() -> ConsoleProfiles {
     let path = console_profiles_path(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
-    ConsoleProfiles::load(&path).expect("the tracked profiles load")
+    let mut profiles = ConsoleProfiles::load(&path).expect("the tracked profiles load");
+    let reference = profiles
+        .profile
+        .remove(&profiles.reference)
+        .expect("the reference names a profile");
+    profiles.profile.insert(PROFILE.to_string(), reference);
+    profiles.reference = PROFILE.to_string();
+    profiles
 }
 
 fn operator() -> OperatorFacts {
@@ -89,7 +99,7 @@ fn the_real_page_and_the_operator_facts_satisfy_the_tracked_reference() {
         [
             "#0001 = console: model CECH-2001A, kernel cex, firmware 4.93, cfw EvilNAT 4.93 PEX, \
              cobra 8.5, webman 1.47.48t, debugger not attached",
-            "#0002 = console satisfies profile cech20-cex-493",
+            "#0002 = console satisfies profile fixture-cex",
         ]
     );
 }
@@ -242,7 +252,7 @@ fn the_status_report_gives_each_hard_field_a_verdict_and_the_soft_fields() {
     assert_eq!(
         report.lines(),
         [
-            "profile cech20-cex-493",
+            "profile fixture-cex",
             "  models: CECH-2001A ok",
             "  kernel: cex ok",
             "  firmware: 4.93 ok",
@@ -260,21 +270,21 @@ fn the_status_report_gives_each_hard_field_a_verdict_and_the_soft_fields() {
 #[test]
 fn the_status_report_marks_a_failing_field_and_names_a_profile_the_console_satisfies() {
     let two = ConsoleProfiles::parse(concat!(
-        "reference = \"cech20-cex-493\"\n",
+        "reference = \"fixture-cex\"\n",
         "[load]\nhot_c = 80\ncool_c = 72\nhdd_floor_mib = 1024\nwait_poll_s = 15\nwait_limit_s = 1800\n",
-        "[profile.cech20-cex-493]\nmodels = [\"CECH-20\"]\nkernel = \"cex\"\n",
+        "[profile.fixture-cex]\nmodels = [\"CECH-20\"]\nkernel = \"cex\"\n",
         "firmware = \"4.93\"\ncfw = \"EvilNAT\"\ncobra = \"8.5\"\ndebugger_attached = false\n",
-        "[profile.cech20-cex-493-cobra84]\nmodels = [\"CECH-20\"]\nkernel = \"cex\"\n",
+        "[profile.fixture-cex-cobra84]\nmodels = [\"CECH-20\"]\nkernel = \"cex\"\n",
         "firmware = \"4.93\"\ncfw = \"EvilNAT\"\ncobra = \"8.4\"\ndebugger_attached = false\n",
     ))
     .expect("profiles");
     let page = PAGE.replace("Cobra 8.5", "Cobra 8.4");
     let (report, verdict) = report_of(&page, &two, PROFILE).expect("tracked claim");
     assert!(matches!(verdict, Err(ConsoleProfileError::Mismatch { .. })));
-    assert_eq!(report.also_satisfies, ["cech20-cex-493-cobra84"]);
+    assert_eq!(report.also_satisfies, ["fixture-cex-cobra84"]);
     let lines = report.lines();
     assert_eq!(lines[5], "  cobra: 8.4 FAILS, the profile requires \"8.5\"");
-    assert_eq!(lines[8], "also satisfies: cech20-cex-493-cobra84");
+    assert_eq!(lines[8], "also satisfies: fixture-cex-cobra84");
 }
 
 #[test]

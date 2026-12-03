@@ -136,19 +136,22 @@ const ITERATIONS: u64 = 65536;
 /// slot of the quadword at `SLOTS_LS + 16 k`.
 const SLOTS_LS: usize = 0x8000;
 
-const CONSOLE: &str = "../../tests/micro/spu_issue_retire/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_issue_retire";
 
 /// The console's decrementer delta for each loop: the payload's slots
-/// from offset 32.
-fn console_deltas() -> Vec<u32> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// from offset 32, or `None` when the probe has no capture under the
+/// reference profile.
+fn console_deltas() -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 64);
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
     assert_eq!(word(16), 0x2000_0002, "the SPU stopped with 0x2000");
-    (0..CASES).map(|k| word(32 + 4 * k)).collect()
+    Some((0..CASES).map(|k| word(32 + 4 * k)).collect())
 }
 
 /// Converts a decrementer delta over a loop to cycles an iteration,
@@ -198,9 +201,9 @@ fn an_instruction_that_completes_with_an_earlier_one_on_its_pipeline_takes_the_c
             ))
         })
         .collect();
-    let console: Vec<u64> = console_deltas()
-        .into_iter()
-        .map(cycles_per_iteration)
-        .collect();
+    let Some(deltas) = console_deltas() else {
+        return;
+    };
+    let console: Vec<u64> = deltas.into_iter().map(cycles_per_iteration).collect();
     assert_eq!(cellgov, console, "cycles an iteration, loop by loop");
 }

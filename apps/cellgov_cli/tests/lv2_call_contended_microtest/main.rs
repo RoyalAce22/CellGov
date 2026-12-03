@@ -91,6 +91,16 @@ fn cellgov_words(probe: &str) -> Vec<u64> {
         .join("lv2_call_contended_microtest")
         .join(format!("{probe}-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).unwrap();
+    // A manifest-relative source path must be relative: the manifest
+    // loader refuses one that is rooted or carries a drive prefix. The
+    // manifest lies three levels under the workspace root.
+    let suite = cellgov_micro_suite::micro_suite!();
+    let build = suite.build_dir(probe).unwrap_or_else(|e| panic!("{e}"));
+    let build = Path::new("../../..")
+        .join(cellgov_micro_suite::MICRO_DIR)
+        .join(build.strip_prefix(suite.dir()).unwrap())
+        .to_string_lossy()
+        .replace('\\', "/");
     let manifest = scratch.join("title.toml");
     std::fs::write(
         &manifest,
@@ -98,7 +108,7 @@ fn cellgov_words(probe: &str) -> Vec<u64> {
             "[cellgov.title]\nshort_name = \"contended\"\ndisplay_name = \"{probe} probe\"\n\
              eboot_candidates = [\"{probe}.elf\"]\nyear = 2026\ndeveloper = \"CellGov\"\n\
              engine = \"microtest\"\ndistribution = \"microtest\"\n\n\
-             [cellgov.source]\nkind = \"manifest-relative\"\npath = \"../../../tests/micro/{probe}/build\"\n\n\
+             [cellgov.source]\nkind = \"manifest-relative\"\npath = \"{build}\"\n\n\
              [cellgov.checkpoint]\nkind = \"process-exit\"\n"
         ),
     )
@@ -124,7 +134,7 @@ fn cellgov_words(probe: &str) -> Vec<u64> {
     let json = std::fs::read_to_string(&observation).unwrap_or_else(|e| {
         panic!(
             "{}: {e}\nthe microtests feature declares the microtest tree built; \
-             build it with tests/micro/{probe}/build.sh",
+             build it with its build.sh",
             observation.display()
         )
     });
@@ -132,19 +142,38 @@ fn cellgov_words(probe: &str) -> Vec<u64> {
     cgov_words(&observation.tty_log)
 }
 
-/// `probe`'s console capture's payload as big-endian `u64` words.
-fn console_words(probe: &str) -> Vec<u64> {
-    let path = workspace_root()
-        .join("tests/micro")
-        .join(probe)
-        .join("ps3/cech20-cex-493/observation.json");
+/// Whether the suite's `ps3_gaps.tsv` names `probe` as a probe the console
+/// has not captured.
+fn named_gap(probe: &str) -> bool {
+    let path = cellgov_micro_suite::micro_suite!()
+        .dir()
+        .join("ps3_gaps.tsv");
+    std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+        .lines()
+        .skip(1)
+        .any(|line| line.split('\t').next() == Some(probe))
+}
+
+/// `probe`'s console capture's payload as big-endian `u64` words, or
+/// `None` when the probe has no capture under the reference profile and
+/// `ps3_gaps.tsv` names it. A probe with neither is a failure.
+fn console_words(probe: &str) -> Option<Vec<u64>> {
+    let Some(path) = cellgov_micro_suite::reference_capture!(probe, "observation.json") else {
+        assert!(
+            named_gap(probe),
+            "{probe}: no capture under the reference profile and no row in ps3_gaps.tsv"
+        );
+        return None;
+    };
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    observation.memory_regions[0]
+    let words = observation.memory_regions[0]
         .data
         .chunks_exact(8)
         .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
-        .collect()
+        .collect();
+    Some(words)
 }
 
 /// Loop `l`'s fastest and slowest runs, in core cycles a call.
@@ -159,17 +188,46 @@ fn rest(w: &[u64]) -> f64 {
     cycles(w, FREQUENCY_LOOP).0.round() - PPU_SYSCALL_ROUND_TRIP_CYCLES as f64
 }
 
+/// The contended probe's payload `w` from `side` ran every step and
+/// wrote every word.
+fn check_contended(side: &str, w: &[u64]) {
+    assert_eq!(w[60], DONE, "{side}: the probe wrote every word");
+    assert_eq!(w[57], 0, "{side}: every setup and teardown step returned 0");
+    for (word, &rc) in (32..).zip(&w[32..44]) {
+        assert_eq!(rc, 0, "{side}: step word {word}");
+    }
+}
+
+/// The woken-forms probe's payload `w` from `side` ran every step,
+/// made every handoff and wrote every word.
+fn check_woken(side: &str, w: &[u64]) {
+    assert_eq!(w[90], WOKEN_DONE, "{side}: the probe wrote every word");
+    assert_eq!(w[88], 0, "{side}: every setup and teardown step returned 0");
+    // Word 16 holds the cheapest call's return, the time-base
+    // frequency. Words 17 to 20 hold the handoff loops' return codes.
+    for (word, &rc) in (17..21).chain(32..68).chain(72..80).chain(84..86).zip(
+        w[17..21]
+            .iter()
+            .chain(&w[32..68])
+            .chain(&w[72..80])
+            .chain(&w[84..86]),
+    ) {
+        assert_eq!(rc, 0, "{side}: word {word}");
+    }
+    for (form, &n) in w[80..84].iter().enumerate() {
+        assert_eq!(n, 5 * CALLS, "{side}: helper {form}'s handoffs");
+    }
+}
+
 #[test]
 fn each_contended_loop_lies_within_the_console_s_spread() {
-    let console = console_words(PROBE);
+    // The CellGov half needs no capture, so it runs first.
     let cellgov = cellgov_words(PROBE);
-    for (side, w) in [("console", &console), ("cellgov", &cellgov)] {
-        assert_eq!(w[60], DONE, "{side}: the probe wrote every word");
-        assert_eq!(w[57], 0, "{side}: every setup and teardown step returned 0");
-        for (word, &rc) in (32..).zip(&w[32..44]) {
-            assert_eq!(rc, 0, "{side}: step word {word}");
-        }
-    }
+    check_contended("cellgov", &cellgov);
+    let Some(console) = console_words(PROBE) else {
+        return;
+    };
+    check_contended("console", &console);
     // The cheapest call's loop sets `rest`, so it matches by construction.
     for l in FREQUENCY_LOOP + 1..LOOPS {
         let (fastest, slowest) = cycles(&console, l);
@@ -188,26 +246,13 @@ fn each_contended_loop_lies_within_the_console_s_spread() {
 fn each_woken_handoff_lies_within_the_console_s_spread() {
     // In loops 1 to 4, every wait of the main thread blocks until the
     // helper wakes it.
-    let console = console_words(WOKEN_PROBE);
+    // The CellGov half needs no capture, so it runs first.
     let cellgov = cellgov_words(WOKEN_PROBE);
-    for (side, w) in [("console", &console), ("cellgov", &cellgov)] {
-        assert_eq!(w[90], WOKEN_DONE, "{side}: the probe wrote every word");
-        assert_eq!(w[88], 0, "{side}: every setup and teardown step returned 0");
-        // Word 16 holds the cheapest call's return, the time-base
-        // frequency. Words 17 to 20 hold the handoff loops' return codes.
-        for (word, &rc) in (17..21).chain(32..68).chain(72..80).chain(84..86).zip(
-            w[17..21]
-                .iter()
-                .chain(&w[32..68])
-                .chain(&w[72..80])
-                .chain(&w[84..86]),
-        ) {
-            assert_eq!(rc, 0, "{side}: word {word}");
-        }
-        for (form, &n) in w[80..84].iter().enumerate() {
-            assert_eq!(n, 5 * CALLS, "{side}: helper {form}'s handoffs");
-        }
-    }
+    check_woken("cellgov", &cellgov);
+    let Some(console) = console_words(WOKEN_PROBE) else {
+        return;
+    };
+    check_woken("console", &console);
     // The test checks every loop before it fails, so one run names each
     // form whose round trip misses the spread.
     let misses: Vec<String> = (FREQUENCY_LOOP + 1..LOOPS)

@@ -35,13 +35,10 @@ const REGION_SLOTS: u64 = 8;
 /// The words of the capture file `file`, by address.
 ///
 /// The column `address` holds each address and the last column the
-/// word. Both reads of each word must agree.
-fn words(file: &str) -> BTreeMap<u64, u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(MMIO_DEVICE_2_CAPTURE)
-        .join("peek/cech20-cex-493")
-        .join(file);
+/// word. Both reads of each word must agree. The result is `None` when the
+/// probe has no capture under the reference profile.
+fn words(file: &str) -> Option<BTreeMap<u64, u64>> {
+    let path = cellgov_micro_suite::reference_peek!(MMIO_DEVICE_2_CAPTURE, file)?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -65,12 +62,13 @@ fn words(file: &str) -> BTreeMap<u64, u64> {
         let value = hex(row[row.len() - 1]);
         assert_eq!(words.insert(hex(row[0]), value), None, "{name}: {line}");
     }
-    words
+    Some(words)
 }
 
 /// The words of the MMIO files of the capture: the device, its regions
-/// and the mappings of their lists.
-pub(super) fn mmio_words() -> BTreeMap<u64, u64> {
+/// and the mappings of their lists, or `None` when the probe has no
+/// capture under the reference profile.
+pub(super) fn mmio_words() -> Option<BTreeMap<u64, u64>> {
     let files = [
         ("globals.tsv", 3),
         ("device_pointers.tsv", 2),
@@ -81,12 +79,12 @@ pub(super) fn mmio_words() -> BTreeMap<u64, u64> {
     ];
     let mut all = BTreeMap::new();
     for (file, rows) in files {
-        let words = words(file);
+        let words = words(file)?;
         assert_eq!(words.len(), rows, "{file}");
         all.extend(words);
     }
     assert_eq!(all.len(), 109);
-    all
+    Some(all)
 }
 
 /// The address of device 2, from +64 of the system bus object, after the
@@ -130,7 +128,9 @@ fn device_2_mappings() -> Vec<GameOsMmioMapping> {
 
 #[test]
 fn device_2_has_index_4_and_each_regions_real_address_is_that_of_lv1s_own_mapping() {
-    let words = mmio_words();
+    let Some(words) = mmio_words() else {
+        return;
+    };
     let device = device_2(&words);
     // The constructor stores the index as a word at +128
     // [OFW-4.93 lv1 a:0x22DDD8] `stw r26, 128(r31)`.
@@ -153,7 +153,9 @@ fn device_2_has_index_4_and_each_regions_real_address_is_that_of_lv1s_own_mappin
 /// `lis r5, 0x382; lis r6, 1`.
 #[test]
 fn device_2s_slots_hold_the_three_regions_of_lv1s_init_and_no_other() {
-    let words = mmio_words();
+    let Some(words) = mmio_words() else {
+        return;
+    };
     let device = device_2(&words);
     let regions: Vec<_> = MMIO_REGIONS
         .iter()
@@ -184,7 +186,9 @@ fn device_2s_slots_hold_the_three_regions_of_lv1s_init_and_no_other() {
 
 #[test]
 fn each_device_2_row_is_the_game_os_mapping_at_the_head_of_its_regions_list() {
-    let words = mmio_words();
+    let Some(words) = mmio_words() else {
+        return;
+    };
     let device = device_2(&words);
     for row in device_2_mappings() {
         let region = mmio_region(row.firmware, row.bus, row.device, row.bus_address)

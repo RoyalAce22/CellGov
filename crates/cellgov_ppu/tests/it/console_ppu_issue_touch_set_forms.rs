@@ -26,8 +26,8 @@ use crate::console_ppu_issue_touch_set_pressure::{
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_touch_set_forms/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_touch_set_forms";
 
 /// The loops the capture times.
 const LOOPS: usize = 10;
@@ -52,14 +52,16 @@ const SEEDS: &[Seed] = &[
     Seed::Gpr(20, CONFLICT),
 ];
 
-/// The payload of the capture at `path`, as big-endian words, after a
-/// check of its done word and its REPS and ITER words. A probe of `loops`
+/// The payload of the capture of `probe`, as big-endian words, after a
+/// check of its done word and its REPS and ITER words, or `None` when the
+/// probe has no capture under the reference profile. A probe of `loops`
 /// loops writes those three as its last words.
-pub(crate) fn console_words(path: &str, loops: usize, done: u64) -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
+pub(crate) fn console_words(probe: &str, loops: usize, done: u64) -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
-    assert_eq!(p.len(), 8 * (2 * loops + 4), "{path}");
+    assert_eq!(p.len(), 8 * (2 * loops + 4), "{}", path.display());
     let words: Vec<u64> = p
         .chunks_exact(8)
         .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
@@ -67,14 +69,16 @@ pub(crate) fn console_words(path: &str, loops: usize, done: u64) -> Vec<u64> {
     assert_eq!(
         words[2 * loops + 3],
         done,
-        "{path}: the probe wrote every word"
+        "{}: the probe wrote every word",
+        path.display()
     );
     assert_eq!(
         (words[2 * loops + 1], words[2 * loops + 2]),
         (REPS, u64::from(ITERATIONS_LOG2)),
-        "{path}"
+        "{}",
+        path.display()
     );
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -132,7 +136,9 @@ fn assert_within<const N: usize>(words: &[u64], loops: [usize; N]) -> [[f64; N];
 
 #[test]
 fn a_load_that_misses_the_l1_holds_its_set_as_a_touch_does() {
-    let w = console_words(CONSOLE, LOOPS, DONE);
+    let Some(w) = console_words(PROBE, LOOPS, DONE) else {
+        return;
+    };
     let sides = assert_within(&w, [0, 1, 2, 3, 4]);
     for (who, [none, one, two, load, load_touch]) in ["CellGov", "console"].into_iter().zip(sides) {
         let (one, two) = (one - none, two - none);
@@ -151,7 +157,9 @@ fn a_load_that_misses_the_l1_holds_its_set_as_a_touch_does() {
 
 #[test]
 fn an_ldarx_waits_for_the_touch_reloads_its_set_holds() {
-    let w = console_words(CONSOLE, LOOPS, DONE);
+    let Some(w) = console_words(PROBE, LOOPS, DONE) else {
+        return;
+    };
     let sides = assert_within(&w, [0, 1, 5, 6]);
     for (who, [none, one, four, ldarx]) in ["CellGov", "console"].into_iter().zip(sides) {
         let (one, four) = (one - none, four - ldarx);

@@ -10,7 +10,10 @@ use cellgov_ppu::exec::{ExecuteVerdict, PpuFault};
 fn a_trap_immediate_whose_conditions_do_not_hold_runs_on_on_the_console_and_in_cellgov() {
     let probe = "ppu_trap_immediate";
     let cases = table(probe);
-    let Capture::Done(runs) = capture(probe, cases.len()) else {
+    let Some(console) = capture(probe, cases.len()) else {
+        return;
+    };
+    let Capture::Done(runs) = console else {
         panic!("{probe}: the run ended inside a case");
     };
     assert_eq!(runs.len(), 5);
@@ -37,11 +40,6 @@ fn a_trap_immediate_whose_condition_holds_ends_the_process_on_the_console_and_tr
         let cases = table(probe);
         assert_eq!(cases.len(), 1, "{probe}: one case");
         assert!(cases[0].may_end_process, "{probe}: a may-trap case");
-        let console = capture(probe, 1);
-        assert!(
-            matches!(console, Capture::Ended { case: 0 }),
-            "{probe}: the console ran it: {console:?}"
-        );
         let cellgov = cellgov_after(&cases[0], 0).map(|_| ()).map_err(|e| *e);
         assert_eq!(
             cellgov,
@@ -49,6 +47,13 @@ fn a_trap_immediate_whose_condition_holds_ends_the_process_on_the_console_and_tr
                 PpuFault::trap(to)
             ))),
             "{probe}"
+        );
+        let Some(console) = capture(probe, 1) else {
+            continue;
+        };
+        assert!(
+            matches!(console, Capture::Ended { case: 0 }),
+            "{probe}: the console ran it: {console:?}"
         );
     }
 }

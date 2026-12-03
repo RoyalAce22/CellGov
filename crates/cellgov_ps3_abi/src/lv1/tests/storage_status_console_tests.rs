@@ -2,7 +2,9 @@
 //! console capture of the requests after boot.
 
 use super::*;
-use crate::lv1::storage::notify_console_tests::{bus, captured, ENTRY_BYTES, ENTRY_OFFSET};
+use crate::lv1::storage::notify_console_tests::{
+    bus, captured, has_capture, ENTRY_BYTES, ENTRY_OFFSET,
+};
 
 /// The offset in a request entry of the doubleword whose first byte is
 /// the completed byte and whose second byte is the kind byte
@@ -23,6 +25,9 @@ const GAME_OS_TAG: u64 = 1;
 
 #[test]
 fn the_captured_game_os_request_waits_with_the_kind_that_the_status_core_asks_for() {
+    if !has_capture() {
+        return;
+    }
     let entry = bus() + ENTRY_OFFSET + GAME_OS_TAG * ENTRY_BYTES;
     assert_eq!(captured("entries.tsv", entry), GAME_OS_PARTITION);
     let flags = captured("entries.tsv", entry + COMPLETED_OFFSET).to_be_bytes();
@@ -34,6 +39,9 @@ fn the_captured_game_os_request_waits_with_the_kind_that_the_status_core_asks_fo
 /// and the completion function does not write it.
 #[test]
 fn the_captured_game_os_request_holds_the_0_at_32_with_which_the_status_method_returns_0() {
+    if !has_capture() {
+        return;
+    }
     let entry = bus() + ENTRY_OFFSET + GAME_OS_TAG * ENTRY_BYTES;
     assert_eq!(captured("entries.tsv", entry), GAME_OS_PARTITION);
     assert_eq!(captured("entries.tsv", entry + RETURN_WORD_OFFSET), 0);

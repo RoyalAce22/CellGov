@@ -11,8 +11,8 @@ use cellgov_ps3_abi::hw::spu::SPU_STATUS_P;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-const CONSOLE: &str =
-    "../../tests/micro/spu_carry_reserved_bits/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_carry_reserved_bits";
 
 /// `tests/micro/spu_carry_reserved_bits/spu/main.S` as the SPU assembler
 /// encodes it (`spu-objdump` of the built image), from address 0: case
@@ -131,20 +131,22 @@ const OUT_AT: usize = 0x1400;
 const CASES: usize = 16;
 const UNSTORED: u32 = 0xEEEE_EEEE;
 
-/// (SPU_Status, SPU_NPC, class 0 status, result words) from the capture.
-fn console() -> (u32, u32, u64, Vec<u32>) {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// (SPU_Status, SPU_NPC, class 0 status, result words) from the capture, or
+/// `None` when the probe has no capture under the reference profile.
+fn console() -> Option<(u32, u32, u64, Vec<u32>)> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 288);
     let word = |at: usize| u32::from_be_bytes(p[4 * at..4 * at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
-    (
+    Some((
         word(4),
         word(5),
         u64::from(word(6)) << 32 | u64::from(word(7)),
         (0..CASES * 4).map(|k| word(8 + k)).collect(),
-    )
+    ))
 }
 
 fn put(ls: &mut [u8], at: usize, words: &[u32]) {
@@ -155,7 +157,9 @@ fn put(ls: &mut [u8], at: usize, words: &[u32]) {
 
 #[test]
 fn the_carry_instructions_end_each_reserved_bit_case_as_on_the_console() {
-    let (status, npc, class0, console_words) = console();
+    let Some((status, npc, class0, console_words)) = console() else {
+        return;
+    };
     assert_eq!(
         status,
         0x2000 << 16 | SPU_STATUS_P,

@@ -212,20 +212,23 @@ const LQA_ALONE: usize = 9;
 /// wait.
 const WAIT_SLOTS: [(usize, usize); 2] = [(6, 10), (8, 11)];
 
-const CONSOLE: &str = "../../tests/micro/spu_issue_runout/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_issue_runout";
 
 /// The console's decrementer count in each of `slots` slots, from a
-/// capture whose payload is `len` bytes: the payload's words from offset
-/// 32.
-pub(crate) fn console_slots(path: &str, len: usize, slots: usize) -> Vec<u32> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
+/// capture of `probe` whose payload is `len` bytes: the payload's words from
+/// offset 32. It is `None` when the probe has no capture under the reference
+/// profile.
+pub(crate) fn console_slots(probe: &str, len: usize, slots: usize) -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), len);
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
     assert_eq!(word(16), 0x2000_0002, "the SPU stopped with 0x2000");
-    (0..slots).map(|k| word(32 + 4 * k)).collect()
+    Some((0..slots).map(|k| word(32 + 4 * k)).collect())
 }
 
 /// Converts a decrementer delta over a loop of `iterations` to cycles an
@@ -341,19 +344,22 @@ fn cellgov_cycles(short: u16) -> Vec<u64> {
 }
 
 /// CellGov's cycles an iteration of each case in the CI run, and the
-/// console's.
-fn cycles() -> (Vec<u64>, Vec<u64>) {
-    let console = console_slots(CONSOLE, 80, CASES)
+/// console's, or `None` when the probe has no capture under the reference
+/// profile.
+fn cycles() -> Option<(Vec<u64>, Vec<u64>)> {
+    let console = console_slots(PROBE, 80, CASES)?
         .into_iter()
         .zip(ITERATIONS)
         .map(|(delta, iterations)| cycles_per_iteration(delta, iterations))
         .collect();
-    (cellgov_cycles(SHORT_ITERATIONS), console)
+    Some((cellgov_cycles(SHORT_ITERATIONS), console))
 }
 
 #[test]
 fn the_gets_outlast_the_loops_they_run_beside_on_the_console() {
-    let console = console_slots(CONSOLE, 80, 12);
+    let Some(console) = console_slots(PROBE, 80, 12) else {
+        return;
+    };
     for (case, slot) in WAIT_SLOTS {
         assert!(
             console[slot] > console[case],
@@ -364,7 +370,9 @@ fn the_gets_outlast_the_loops_they_run_beside_on_the_console() {
 
 #[test]
 fn every_runout_loop_takes_the_consoles_cycles_an_iteration() {
-    let (cellgov, console) = cycles();
+    let Some((cellgov, console)) = cycles() else {
+        return;
+    };
     let without = |v: &[u64]| -> Vec<u64> {
         v.iter()
             .enumerate()
@@ -383,7 +391,9 @@ fn every_runout_loop_takes_the_consoles_cycles_an_iteration() {
 /// the gets slow a loop of loads, and in CellGov they do not.
 #[test]
 fn the_model_times_loads_beside_gets_as_loads_alone() {
-    let (cellgov, console) = cycles();
+    let Some((cellgov, console)) = cycles() else {
+        return;
+    };
     assert!(
         console[LQA_BESIDE_GETS] > console[LQA_ALONE],
         "the console's gets slow the loads"

@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::path::Path;
 
 use super::placeholder_console_tests::{hex, nodes as capture_nodes, PLACEHOLDER_CAPTURE};
 use super::*;
@@ -31,13 +30,19 @@ fn captured(key: &RepositoryKey) -> (u64, u64) {
     found[0]
 }
 
+/// Whether the probes that this file reads have captures under the reference
+/// profile. A test that reads them returns early when they have none.
+fn has_capture() -> bool {
+    [REGISTRATION_CAPTURE, PLACEHOLDER_CAPTURE]
+        .into_iter()
+        .all(|id| cellgov_micro_suite::reference_peek_dir!(id).is_some())
+}
+
 /// The doublewords of the captured bus table, four for each device, after
 /// a check that both reads of each word agree.
 fn captured_table() -> Vec<u64> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(REGISTRATION_CAPTURE)
-        .join("table.tsv");
+    let path = cellgov_micro_suite::reference_peek!(REGISTRATION_CAPTURE, "table.tsv")
+        .expect("the probe has a capture");
     let shown = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{shown}: {e}"));
     let mut lines = text.lines();
@@ -62,6 +67,9 @@ fn only_4_93_has_a_registration() {
 
 #[test]
 fn the_4_93_table_holds_devices_0_to_4_and_no_other_id() {
+    if !has_capture() {
+        return;
+    }
     let table = captured_table();
     assert_eq!(table.len(), 20);
     // The device id is +8 of each 32-byte entry [OFW-4.93 lv1 a:0x259540-0x25955C].
@@ -112,6 +120,9 @@ fn the_registration_of_device_3_writes_lv1s_nodes_in_lv1s_order() {
 
 #[test]
 fn the_registration_of_device_3_writes_each_of_its_nodes_once_with_the_captured_value() {
+    if !has_capture() {
+        return;
+    }
     let nodes = registration_nodes(registration_4_93(), device_4_93(3));
     let keys: BTreeSet<RepositoryKey> = nodes.iter().map(|node| node.key).collect();
     assert_eq!(nodes.len(), 24);
@@ -182,6 +193,9 @@ fn no_node_answers_before_a_table_device_is_registered() {
 
 #[test]
 fn a_registration_overwrites_only_its_own_device_and_the_bus_nodes() {
+    if !has_capture() {
+        return;
+    }
     let reg = registration_4_93();
     let at = |key: RepositoryKey| reg.node([3], &key);
     let port_3 = device_key(3, b"port", 0, None);
@@ -209,6 +223,9 @@ fn a_registration_overwrites_only_its_own_device_and_the_bus_nodes() {
 
 #[test]
 fn the_order_of_two_registrations_does_not_change_a_node() {
+    if !has_capture() {
+        return;
+    }
     let reg = registration_4_93();
     for key in [
         bus_key(b"num_dev"),
@@ -223,6 +240,9 @@ fn the_order_of_two_registrations_does_not_change_a_node() {
 
 #[test]
 fn each_notify_entry_is_its_captured_bus_table_entry() {
+    if !has_capture() {
+        return;
+    }
     let table = captured_table();
     let devices = registration_4_93().devices;
     assert_eq!(table.len(), 4 * devices.len());

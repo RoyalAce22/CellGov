@@ -22,7 +22,8 @@ use crate::raw_spu_window::{
     create_ops, poll_stopped, read, register, run_ops, runtime, Op, OUT_PTR, WINDOW,
 };
 
-const CONSOLE: &str = "../../tests/micro/spu_invalid_npc/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_invalid_npc";
 
 /// The probe's fifteen words, in case order.
 const WORDS: [u32; 15] = [
@@ -65,32 +66,37 @@ struct Record {
     npc2: u32,
 }
 
-fn console() -> Vec<Record> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The capture, or `None` when the probe has no capture under the reference
+/// profile.
+fn console() -> Option<Vec<Record>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
-    (0..WORDS.len() * ARRANGEMENTS)
-        .map(|k| {
-            let at = 16 + k * 32;
-            let record = Record {
-                status: word(at),
-                npc: word(at + 4),
-                class0: u64::from(word(at + 8)) << 32 | u64::from(word(at + 12)),
-                mark: word(at + 16),
-                r6: word(at + 20),
-                status2: word(at + 24),
-                npc2: word(at + 28),
-            };
-            assert_eq!(
-                (record.status2, record.npc2),
-                (record.status, record.npc),
-                "case {k}: the second run agrees"
-            );
-            record
-        })
-        .collect()
+    Some(
+        (0..WORDS.len() * ARRANGEMENTS)
+            .map(|k| {
+                let at = 16 + k * 32;
+                let record = Record {
+                    status: word(at),
+                    npc: word(at + 4),
+                    class0: u64::from(word(at + 8)) << 32 | u64::from(word(at + 12)),
+                    mark: word(at + 16),
+                    r6: word(at + 20),
+                    status2: word(at + 24),
+                    npc2: word(at + 28),
+                };
+                assert_eq!(
+                    (record.status2, record.npc2),
+                    (record.status, record.npc),
+                    "case {k}: the second run agrees"
+                );
+                record
+            })
+            .collect(),
+    )
 }
 
 /// An RI16 instruction word: opcode, 16-bit immediate, RT.
@@ -173,7 +179,9 @@ fn invalid_cases() -> impl Iterator<Item = usize> {
 
 #[test]
 fn a_word_that_issues_alone_resumes_past_it_with_the_consoles_neighbours() {
-    let console = console();
+    let Some(console) = console() else {
+        return;
+    };
     let mut held = 0;
     for k in invalid_cases() {
         let record = console[k];
@@ -206,7 +214,9 @@ fn a_word_that_issues_alone_resumes_past_it_with_the_consoles_neighbours() {
 /// CellGov models no issue pairs: it resumes past the invalid word alone.
 #[test]
 fn a_word_issued_with_the_next_one_resumes_past_both_on_the_console_only() {
-    let console = console();
+    let Some(console) = console() else {
+        return;
+    };
     let paired: Vec<usize> = invalid_cases()
         .filter(|&k| console[k].npc == word_at(k) + 8)
         .collect();
@@ -229,7 +239,9 @@ fn a_word_issued_with_the_next_one_resumes_past_both_on_the_console_only() {
 /// CellGov stops on it.
 #[test]
 fn the_console_runs_one_unassigned_word_that_cellgov_stops_on() {
-    let console = console();
+    let Some(console) = console() else {
+        return;
+    };
     let w = WORDS
         .iter()
         .position(|&w| w == RUNS_ON_THE_CONSOLE)
@@ -254,7 +266,10 @@ fn the_console_runs_one_unassigned_word_that_cellgov_stops_on() {
 #[test]
 fn a_raw_spu_stopped_on_an_invalid_word_latches_class_0_se() {
     let k = 5 * ARRANGEMENTS;
-    let record = console()[k];
+    let Some(console) = console() else {
+        return;
+    };
+    let record = console[k];
     let base = k as u32 * CASE_STRIDE;
     let mut ops = create_ops();
     ops.extend(

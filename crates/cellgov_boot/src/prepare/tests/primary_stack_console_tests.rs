@@ -30,16 +30,15 @@ const OFF_STACK_RC: usize = 48;
 const OFF_STACK_INFO: usize = 56;
 const OFF_DECLARED: usize = 72;
 
-fn payload(probe: &str) -> Vec<u8> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("ps3/cech20-cex-493/cgov_frame.bin");
+/// The probe's payload, or `None` when the probe has no capture under the
+/// reference profile.
+fn payload(probe: &str) -> Option<Vec<u8>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "{probe}: frame magic");
     let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
     assert_eq!(frame.len(), 8 + len, "{probe}: one whole frame");
-    frame[8..].to_vec()
+    Some(frame[8..].to_vec())
 }
 
 fn word(payload: &[u8], at: usize) -> u64 {
@@ -50,7 +49,9 @@ fn word(payload: &[u8], at: usize) -> u64 {
 fn the_primary_stack_size_matches_the_console_for_every_declaration() {
     let mut wrong = Vec::new();
     for (probe, declares) in PROBES {
-        let p = payload(probe);
+        let Some(p) = payload(probe) else {
+            continue;
+        };
         assert_eq!(word(&p, OFF_STACK_RC), 0, "{probe}: stack information rc");
         let console = word(&p, OFF_STACK_INFO) as u32;
         let declared = word(&p, OFF_DECLARED) as u32;

@@ -8,7 +8,6 @@ use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::CONSTRUCT_EVENT_RECEIVE_PORT;
 use cellgov_ps3_abi::lv1::event_port::{NETWORK_PORT_CAPTURE, STORAGE_PORT_CAPTURE};
 use cellgov_time::GuestTicks;
-use std::path::Path;
 
 /// The `sc` of the kernel's call that makes the network device's
 /// interrupt port [OFW-4.93 lv2_kernel a:0x80000000000a28e0].
@@ -32,14 +31,10 @@ const SLOT_1_PORT_OFFSET: u64 = 2568 + 64 + 16;
 /// [OFW-4.93 lv1 a:0x2CC6DC-0x2CC6EC].
 const ID_OFFSET: u64 = 72;
 
-/// The path and the text of the file `name` of the console capture
-/// `capture`. Panics unless the first line is `header`.
-fn capture_file(capture: &str, name: &str, header: &str) -> (String, String) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(capture)
-        .join("peek/cech20-cex-493")
-        .join(name);
+/// The path and the text of the file `name` of the peek capture directory
+/// `dir`. Panics unless the first line is `header`.
+fn capture_file(dir: &std::path::Path, name: &str, header: &str) -> (String, String) {
+    let path = dir.join(name);
     let file = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
     assert_eq!(text.lines().next(), Some(header), "{file}: header");
@@ -54,11 +49,11 @@ fn hex(file: &str, cell: &str) -> u64 {
     u64::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{file}: {cell}: {e}"))
 }
 
-/// The address and the value of the row `field` of the network capture.
-/// Panics unless both reads of the doubleword agree.
-fn network_captured(field: &str) -> (u64, u64) {
+/// The address and the value of the row `field` of the network capture
+/// directory `dir`. Panics unless both reads of the doubleword agree.
+fn network_captured(dir: &std::path::Path, field: &str) -> (u64, u64) {
     let (file, text) = capture_file(
-        NETWORK_PORT_CAPTURE,
+        dir,
         "network_port.tsv",
         "address\tfield\twidth\treads\tagree\tvalue",
     );
@@ -73,14 +68,11 @@ fn network_captured(field: &str) -> (u64, u64) {
     (hex(&file, row[0]), hex(&file, row[5]))
 }
 
-/// The value of the doubleword at `address` in the storage capture's file
-/// `name`. Panics unless both reads of the doubleword agree.
-fn storage_captured(name: &str, address: u64) -> u64 {
-    let (file, text) = capture_file(
-        STORAGE_PORT_CAPTURE,
-        name,
-        "address\treads\tagree\tdoubleword",
-    );
+/// The value of the doubleword at `address` in the file `name` of the
+/// storage capture directory `dir`. Panics unless both reads of the
+/// doubleword agree.
+fn storage_captured(dir: &std::path::Path, name: &str, address: u64) -> u64 {
+    let (file, text) = capture_file(dir, name, "address\treads\tagree\tdoubleword");
     let row: Vec<&str> = text
         .lines()
         .skip(1)
@@ -93,20 +85,24 @@ fn storage_captured(name: &str, address: u64) -> u64 {
 }
 
 /// The id of the port that lv1 connected to the network device's
-/// interrupt on the reference console.
-fn network_port() -> u64 {
-    let (_, port) = network_captured("port");
-    let (address, id) = network_captured("port_id");
+/// interrupt on the reference console, or `None` when the capture is absent
+/// under the reference profile.
+fn network_port() -> Option<u64> {
+    let dir = cellgov_micro_suite::reference_peek_dir!(NETWORK_PORT_CAPTURE)?;
+    let (_, port) = network_captured(&dir, "port");
+    let (address, id) = network_captured(&dir, "port_id");
     assert_eq!(address, port + ID_OFFSET, "the network port's id field");
-    id
+    Some(id)
 }
 
 /// The id of the port that slot 1's handle of the storage bus object
-/// holds on the reference console.
-fn storage_port() -> u64 {
-    let bus = storage_captured("bus.tsv", STORAGE_BUS_GLOBAL);
-    let port = storage_captured("bus_port.tsv", bus + SLOT_1_PORT_OFFSET);
-    storage_captured("port.tsv", port + ID_OFFSET)
+/// holds on the reference console, or `None` when the capture is absent
+/// under the reference profile.
+fn storage_port() -> Option<u64> {
+    let dir = cellgov_micro_suite::reference_peek_dir!(STORAGE_PORT_CAPTURE)?;
+    let bus = storage_captured(&dir, "bus.tsv", STORAGE_BUS_GLOBAL);
+    let port = storage_captured(&dir, "bus_port.tsv", bus + SLOT_1_PORT_OFFSET);
+    Some(storage_captured(&dir, "port.tsv", port + ID_OFFSET))
 }
 
 fn construct(thread: u8, pc: u64) -> HypercallRequest {
@@ -138,15 +134,12 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
 }
 
 /// A 4.93 hypervisor after the network device's call, with each boot
-/// object below its port id held.
-fn after_network_call() -> Hypervisor {
+/// object below its port id `network` held.
+fn after_network_call(network: u64) -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
-    hv.hold_boot_objects_below(network_port());
-    assert_eq!(
-        hv.dispatch(&construct(0, NETWORK_SC)),
-        constructed(network_port())
-    );
+    hv.hold_boot_objects_below(network);
+    assert_eq!(hv.dispatch(&construct(0, NETWORK_SC)), constructed(network));
     hv
 }
 
@@ -158,12 +151,17 @@ fn ports_from(hv: &Hypervisor, lowest: u64) -> Vec<u64> {
 
 #[test]
 fn the_storage_call_gets_the_captured_id_with_r5_to_r10_cleared_and_is_kept() {
-    let mut hv = after_network_call();
+    let Some(network) = network_port() else {
+        return;
+    };
+    let mut hv = after_network_call(network);
     let before = hv.sync_term();
-    let storage = storage_port();
+    let Some(storage) = storage_port() else {
+        return;
+    };
     assert_eq!(hv.dispatch(&construct(0, STORAGE_SC)), constructed(storage));
-    let ids: Vec<u64> = ports_from(&hv, network_port());
-    assert_eq!(ids, [network_port(), storage]);
+    let ids: Vec<u64> = ports_from(&hv, network);
+    assert_eq!(ids, [network, storage]);
     assert_eq!(
         hv.event_receive_ports().port(storage),
         Some(&EventReceivePort::new(storage))
@@ -174,7 +172,10 @@ fn the_storage_call_gets_the_captured_id_with_r5_to_r10_cleared_and_is_kept() {
 
 #[test]
 fn the_storage_sc_on_thread_1_is_refused() {
-    let mut hv = after_network_call();
+    let Some(network) = network_port() else {
+        return;
+    };
+    let mut hv = after_network_call(network);
     let r = construct(1, STORAGE_SC);
     assert_eq!(
         hv.dispatch(&r),
@@ -183,6 +184,6 @@ fn the_storage_sc_on_thread_1_is_refused() {
             "an event receive port call whose port id no source gives for its thread and address"
         )
     );
-    let ids: Vec<u64> = ports_from(&hv, network_port());
-    assert_eq!(ids, [network_port()]);
+    let ids: Vec<u64> = ports_from(&hv, network);
+    assert_eq!(ids, [network]);
 }

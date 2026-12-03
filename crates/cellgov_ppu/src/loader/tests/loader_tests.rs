@@ -264,11 +264,16 @@ fn skips_empty_segment() {
     assert_eq!(result.min_memory_size, 0);
 }
 
-fn microtest_bytes(path: &str) -> Vec<u8> {
-    std::fs::read(path).unwrap_or_else(|e| {
+/// The built ELF of microtest `id`.
+fn microtest_bytes(id: &str) -> Vec<u8> {
+    let dir = cellgov_micro_suite::microtest_dir!(id);
+    let path = dir.join("build").join(format!("{id}.elf"));
+    std::fs::read(&path).unwrap_or_else(|e| {
         panic!(
-            "{path}: {e}\nthe ppu-microtests feature declares the microtest artifact \
-             present; build it with tests/micro/spu_fixed_value/build.sh"
+            "{}: {e}\nthe ppu-microtests feature declares the microtest artifact \
+             present; build it with {}/build.sh",
+            path.display(),
+            dir.display()
         )
     })
 }
@@ -279,7 +284,7 @@ fn microtest_bytes(path: &str) -> Vec<u8> {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features ppu-microtests"
 )]
 fn loads_real_ppu_elf() {
-    let data = microtest_bytes("../../tests/micro/spu_fixed_value/build/spu_fixed_value.elf");
+    let data = microtest_bytes("spu_fixed_value");
     let mut s = PpuState::new();
     let mut mem = GuestMemory::new(0x10020000);
     let result = load_ppu_elf(&data, &mut mem, &mut s).unwrap();
@@ -301,7 +306,7 @@ fn loads_real_ppu_elf() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features ppu-microtests"
 )]
 fn find_symbol_locates_result_in_ppu_elf() {
-    let data = microtest_bytes("../../tests/micro/spu_fixed_value/build/spu_fixed_value.elf");
+    let data = microtest_bytes("spu_fixed_value");
     let addr = find_symbol(&data, "result");
     assert!(addr.is_some(), "symbol 'result' not found in ELF");
     // `result` is declared with __attribute__((aligned(128))).
@@ -314,7 +319,7 @@ fn find_symbol_locates_result_in_ppu_elf() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features ppu-microtests"
 )]
 fn find_symbol_returns_none_for_missing() {
-    let data = microtest_bytes("../../tests/micro/spu_fixed_value/build/spu_fixed_value.elf");
+    let data = microtest_bytes("spu_fixed_value");
     assert!(find_symbol(&data, "nonexistent_symbol_xyz").is_none());
 }
 

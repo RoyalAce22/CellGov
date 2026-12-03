@@ -123,11 +123,10 @@ const DEVICES: [Device; 3] = [
 /// The words of every file of the capture, by address.
 ///
 /// Both reads of each word must agree, and no address is in two files.
-fn words() -> BTreeMap<u64, u64> {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(DMA_SEGMENTS_CAPTURE)
-        .join("peek/cech20-cex-493");
+/// The result is `None` when the probe has no capture under the reference
+/// profile.
+fn words() -> Option<BTreeMap<u64, u64>> {
+    let dir = cellgov_micro_suite::reference_peek_dir!(DMA_SEGMENTS_CAPTURE)?;
     let mut words = BTreeMap::new();
     let entries = std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
     let mut files = 0;
@@ -161,7 +160,7 @@ fn words() -> BTreeMap<u64, u64> {
         files += 1;
     }
     assert_eq!(files, 13, "{}", dir.display());
-    words
+    Some(words)
 }
 
 /// The captured word at `address`.
@@ -242,13 +241,17 @@ fn block_segments((start, length): (u64, u64)) -> std::ops::RangeInclusive<u64> 
 
 #[test]
 fn the_captured_segment_table_has_one_entry() {
-    let words = words();
+    let Some(words) = words() else {
+        return;
+    };
     assert_eq!(word(&words, word(&words, COUNT_TOC_SLOT)), 1);
 }
 
 #[test]
 fn each_device_has_a_captured_partition_allocator_with_the_ranges_of_its_k() {
-    let words = words();
+    let Some(words) = words() else {
+        return;
+    };
     for device in &DEVICES {
         let pool = pool(&words, device);
         assert_eq!(
@@ -276,7 +279,9 @@ fn each_device_has_a_captured_partition_allocator_with_the_ranges_of_its_k() {
 
 #[test]
 fn the_captured_segments_of_devices_0_1_and_2_do_not_overlap_and_stay_below_the_cap() {
-    let words = words();
+    let Some(words) = words() else {
+        return;
+    };
     let spans: Vec<std::ops::Range<u64>> = DEVICES
         .iter()
         .map(|device| {
@@ -307,7 +312,9 @@ fn the_captured_segments_of_devices_0_1_and_2_do_not_overlap_and_stay_below_the_
 
 #[test]
 fn each_captured_block_lies_in_its_devices_first_range_and_holds_its_segments() {
-    let words = words();
+    let Some(words) = words() else {
+        return;
+    };
     let counts: Vec<usize> = DEVICES
         .iter()
         .map(|device| blocks(&words, device).len())
@@ -338,7 +345,9 @@ fn each_captured_block_lies_in_its_devices_first_range_and_holds_its_segments() 
 
 #[test]
 fn devices_1_and_2_have_no_captured_allocator_in_lv1s_own_table() {
-    let words = words();
+    let Some(words) = words() else {
+        return;
+    };
     let bus = word(&words, SYSTEM_BUS_GLOBAL);
     for device in &DEVICES[1..] {
         assert_eq!(
@@ -352,7 +361,9 @@ fn devices_1_and_2_have_no_captured_allocator_in_lv1s_own_table() {
 
 #[test]
 fn each_captured_region_address_maps_into_a_block_of_its_own_device() {
-    let words = words();
+    let Some(words) = words() else {
+        return;
+    };
     for device in &DEVICES {
         let pool = pool(&words, device);
         let base = POOL_BASE_WORDS

@@ -13,15 +13,18 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::PpuExecutionUnit;
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/ppu_user_msr/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_user_msr";
 
 /// The payload's word 23 when the probe wrote every word.
 const DONE: u64 = 0x5050_4D53;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 192);
     let words: Vec<u64> = p
@@ -40,7 +43,7 @@ fn console_words() -> Vec<u64> {
         (0x5555, 0x5556),
         "both blocks written"
     );
-    words
+    Some(words)
 }
 
 const CODE: u64 = 0x1000;
@@ -133,7 +136,9 @@ fn cellgov_block() -> [u64; 9] {
 
 #[test]
 fn each_thread_sees_the_declared_user_msr_as_the_console_s_do() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let c = cellgov_block();
     for (thread, base) in [("main", 0), ("created", 10)] {
         let at = |k: usize| w[base + k];

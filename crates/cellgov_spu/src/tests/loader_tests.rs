@@ -220,7 +220,7 @@ fn the_elf_entry_parameter_becomes_the_initial_pc() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn loads_real_spu_elf() {
-    let data = crate::tests::microtest_elf("../../tests/micro/spu_fixed_value/build/spu_main.elf");
+    let data = crate::tests::microtest_elf("spu_fixed_value");
     let mut s = SpuState::new();
     load_spu_elf(&data, &mut s).unwrap();
     assert_eq!(s.pc, 0x160);

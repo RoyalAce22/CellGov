@@ -54,11 +54,10 @@ fn mark(reg: u64, case: usize) -> u64 {
     0xC0DE_0000_0000_0000 | reg << 8 | case as u64
 }
 
-fn console_cases() -> Vec<ConsoleCase> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(PROBE)
-        .join("ps3/cech20-cex-493/cgov_frame.bin");
+/// The console's cases, or `None` when the probe has no capture under the
+/// reference profile.
+fn console_cases() -> Option<Vec<ConsoleCase>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let payload = &frame[8..];
@@ -66,17 +65,19 @@ fn console_cases() -> Vec<ConsoleCase> {
     let count = word(0) as usize;
     assert_eq!(count, 10, "case count");
     assert_eq!(payload.len(), 8 + count * CASE_BYTES);
-    (0..count)
-        .map(|case| {
-            let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
-            ConsoleCase {
-                number: w(0),
-                xer: w(1),
-                sc: w(2) + 20,
-                after: [w(3), w(4), w(5), w(6), w(7), w(8), w(9), w(10)],
-            }
-        })
-        .collect()
+    Some(
+        (0..count)
+            .map(|case| {
+                let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
+                ConsoleCase {
+                    number: w(0),
+                    xer: w(1),
+                    sc: w(2) + 20,
+                    after: [w(3), w(4), w(5), w(6), w(7), w(8), w(9), w(10)],
+                }
+            })
+            .collect(),
+    )
 }
 
 /// A runtime whose hypervisor answers for `firmware`, with one thread
@@ -165,7 +166,9 @@ fn refusal(rt: &mut cellgov_core::Runtime, id: cellgov_event::UnitId) -> Hyperca
 
 #[test]
 fn each_4_93_hypercall_from_a_title_thread_leaves_its_registers_as_the_console_does() {
-    let cases = console_cases();
+    let Some(cases) = console_cases() else {
+        return;
+    };
     for (i, case) in cases.iter().enumerate() {
         // The console's sc is at a different address. r11 of the return
         // through hrfid is the address after the sc.

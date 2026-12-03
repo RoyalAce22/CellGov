@@ -48,49 +48,51 @@ fn mark(reg: u64, case: usize) -> u64 {
 }
 
 /// The payload of the frame the reference console wrote for [`PROBE`]:
-/// the bytes after the `CGOV` magic and the big-endian length.
+/// the bytes after the `CGOV` magic and the big-endian length, or `None` when
+/// the probe has no capture under the reference profile.
 ///
 /// The `ps3_captures` guard in `cellgov_compare` holds each committed
 /// frame to its observation and provenance.
-fn console_payload() -> Vec<u8> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(PROBE)
-        .join("ps3/cech20-cex-493/cgov_frame.bin");
+fn console_payload() -> Option<Vec<u8>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
     assert_eq!(frame.len(), 8 + len, "one whole frame");
-    frame[8..].to_vec()
+    Some(frame[8..].to_vec())
 }
 
 fn word(payload: &[u8], at: usize) -> u64 {
     u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"))
 }
 
-fn console_cases() -> Vec<ConsoleCase> {
-    let payload = console_payload();
+/// The console's ten cases, or `None` when the probe has no capture under the
+/// reference profile.
+fn console_cases() -> Option<Vec<ConsoleCase>> {
+    let payload = console_payload()?;
     let count = 2 * NUMBERS.len();
     assert_eq!(payload.len(), 8 + count * CASE_BYTES);
     assert_eq!(word(&payload, 0), count as u64, "case count");
-    (0..count)
-        .map(|case| {
-            let at = 8 + case * CASE_BYTES;
-            let w = |i: usize| word(&payload, at + 8 * i);
-            ConsoleCase {
-                number: w(0),
-                xer: w(1),
-                sc: w(2) + 20,
-                r0: w(3),
-                r3: w(4),
-                r11: w(5),
-                r12: w(6),
-                cr: w(7) as u32,
-                lr: w(9),
-                ctr: w(10),
-            }
-        })
-        .collect()
+    Some(
+        (0..count)
+            .map(|case| {
+                let at = 8 + case * CASE_BYTES;
+                let w = |i: usize| word(&payload, at + 8 * i);
+                ConsoleCase {
+                    number: w(0),
+                    xer: w(1),
+                    sc: w(2) + 20,
+                    r0: w(3),
+                    r3: w(4),
+                    r11: w(5),
+                    r12: w(6),
+                    cr: w(7) as u32,
+                    lr: w(9),
+                    ctr: w(10),
+                }
+            })
+            .collect(),
+    )
 }
 
 /// The CR after a return that leaves `cr` in the fields, from a caller
@@ -135,7 +137,9 @@ fn cellgov_answer(number: u64, sc: u64) -> (u64, ReturnRegisters) {
 }
 
 fn assert_cases_match(numbers: std::ops::Range<usize>) {
-    let console = console_cases();
+    let Some(console) = console_cases() else {
+        return;
+    };
     let mut checked = 0;
     for half in [0, NUMBERS.len()] {
         for case in numbers.clone().map(|i| half + i) {

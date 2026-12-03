@@ -9,7 +9,8 @@ use crate::console_ppu_issue_shared::{eight, SIBLINGS};
 use crate::console_ppu_issue_timing::{replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_multiply/ps3/cech20-cex-493/cgov_frame.bin";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_multiply";
 
 /// Each timed loop's iterations on the console, from the probe's header.
 const ITERATIONS: u64 = 1 << 16;
@@ -26,9 +27,10 @@ const SIBLING_EXIT: u64 = 0x5157;
 /// The chains a phase times.
 const CHAINS: usize = 7;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u64> = frame[8..]
@@ -44,7 +46,7 @@ fn console_words() -> Vec<u64> {
         assert_eq!(words[128 + p], SIBLING_EXIT, "phase {p}'s sibling exited");
         assert_eq!(words[132 + p], 1, "phase {p}'s sibling ran");
     }
-    words
+    Some(words)
 }
 
 /// Loop `CHAINS * phase + chain`'s cycles an iteration on the console:
@@ -168,10 +170,16 @@ const RESIDUAL_LIMIT: f64 = 1.0;
 /// zero cycles sits 1.0 from the mean and passes it.
 const FDIV_MULTIPLY_LIMIT: f64 = 0.35;
 
+/// One chain beside one sibling: the sibling, the chain, CellGov's cycles
+/// an iteration, and the console's fastest, slowest and mean.
+type Row = (&'static str, &'static str, f64, f64, f64, f64);
+
 /// Each chain's CellGov cycles an iteration beside each sibling, with
 /// the console's fastest, slowest and mean.
-fn rows() -> Vec<(&'static str, &'static str, f64, f64, f64, f64)> {
-    let w = console_words();
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn rows() -> Option<Vec<Row>> {
+    let w = console_words()?;
     let mut rows = Vec::new();
     for (p, (sibling, s)) in siblings().into_iter().enumerate() {
         for (c, (chain, r)) in CHAINS_TIMED.iter().enumerate() {
@@ -180,12 +188,14 @@ fn rows() -> Vec<(&'static str, &'static str, f64, f64, f64, f64)> {
             rows.push((sibling, *chain, cellgov, fastest, slowest, mean));
         }
     }
-    rows
+    Some(rows)
 }
 
 #[test]
 fn the_issue_model_times_each_multiply_chain_beside_each_sibling_near_the_console() {
-    let rows = rows();
+    let Some(rows) = rows() else {
+        return;
+    };
     assert_eq!(rows.len(), 3 * CHAINS);
     let mut residuals = 0;
     for &(sibling, chain, cellgov, fastest, slowest, mean) in &rows {
@@ -218,7 +228,9 @@ fn the_issue_model_times_each_multiply_chain_beside_each_sibling_near_the_consol
 fn beside_a_divide_sibling_a_longer_multiply_loses_more() {
     // The console's order beside divd and fdiv: mulli, then mullw, then
     // mulld, each chain's mean above the one before.
-    let rows = rows();
+    let Some(rows) = rows() else {
+        return;
+    };
     for sibling in ["divd", "fdiv"] {
         let cell = |chain: &str| {
             *rows

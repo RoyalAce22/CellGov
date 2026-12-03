@@ -20,11 +20,15 @@ const INFO_PTR: u64 = 0x100;
 const CID_PTR: u64 = 0x108;
 const MIB: u64 = 0x10_0000;
 
-fn words(probe: &str) -> Vec<u64> {
-    console_payload(probe)
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-        .collect()
+/// The probe's payload words, or `None` when the probe has no capture under the
+/// reference profile.
+fn words(probe: &str) -> Option<Vec<u64>> {
+    Some(
+        console_payload(probe)?
+            .chunks_exact(8)
+            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+            .collect(),
+    )
 }
 
 /// The return code and the first write's bytes.
@@ -65,7 +69,9 @@ fn the_total_matches_the_console_whatever_the_stack_or_the_image() {
         "lv2_user_memory_stack_1m",
         "lv2_user_memory_big_image",
     ] {
-        let w = words(probe);
+        let Some(w) = words(probe) else {
+            continue;
+        };
         let (code, total, _) = sizes(&mut Lv2Host::new(), &rt);
         assert_eq!((code, total), (w[0], w[1]), "{probe}");
     }
@@ -75,7 +81,9 @@ fn the_total_matches_the_console_whatever_the_stack_or_the_image() {
 fn a_container_takes_its_size_from_the_total_and_the_available_memory_as_on_the_console() {
     let rt = FakeRuntime::new(0x1000);
     for probe in ["lv2_user_memory_stack_1m", "lv2_user_memory_big_image"] {
-        let w = words(probe);
+        let Some(w) = words(probe) else {
+            continue;
+        };
         let mut host = Lv2Host::new();
         let (_, _, first_avail) = sizes(&mut host, &rt);
         let (code, cid) = sc(

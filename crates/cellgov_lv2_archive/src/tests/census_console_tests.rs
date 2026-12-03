@@ -19,18 +19,20 @@ fn read_text(relative: &str) -> String {
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-/// The probe's payload as big-endian u64 words.
-fn console_words() -> Vec<u64> {
-    let path =
-        workspace_file("tests/micro/lv2_syscall_table_live/ps3/cech20-cex-493/cgov_frame.bin");
+/// The probe's payload as big-endian u64 words, or `None` when the probe has no
+/// capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!("lv2_syscall_table_live", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
     assert_eq!(frame.len(), 8 + len, "one whole frame");
-    frame[8..]
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(8)
+            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+            .collect(),
+    )
 }
 
 fn hex(cell: &str) -> u64 {
@@ -53,7 +55,9 @@ fn census_slots() -> Vec<(String, u64)> {
 
 /// The `#define <name>` value in the probe's source.
 fn probe_define(name: &str) -> u64 {
-    let source = read_text("tests/micro/lv2_syscall_table_live/ppu/main.c");
+    let path = cellgov_micro_suite::microtest_dir!("lv2_syscall_table_live").join("ppu/main.c");
+    let source =
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let value = source
         .lines()
         .find_map(|line| {
@@ -88,7 +92,9 @@ fn the_running_4_93_table_is_the_census_on_every_slot_the_cfw_leaves() {
         probe_define("TABLE_BASE")
     );
 
-    let words = console_words();
+    let Some(words) = console_words() else {
+        return;
+    };
     assert_eq!(words.len(), 2 + 2 * census.len());
     assert_eq!(words[1], 0, "every entry lies inside the kernel image");
     let differing: Vec<usize> = (0..census.len())

@@ -35,7 +35,9 @@ pub mod witnesses;
 // The observation schema and its records live in `cellgov_observation`,
 // which the PS3 runner depends on without the runtime; every module is
 // re-exported here under its old path.
-pub use cellgov_observation::{console_profile, hardware_capture, identity, manifest, observation};
+pub use cellgov_observation::{
+    console_profile, hardware_capture, identity, manifest, micro_suite, observation,
+};
 
 #[cfg(test)]
 #[path = "tests/test_support.rs"]

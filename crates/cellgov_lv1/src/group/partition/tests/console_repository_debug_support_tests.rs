@@ -8,14 +8,13 @@ use cellgov_time::GuestTicks;
 
 use crate::{HypercallAnswer, HypercallDisposition, HypercallRequest, Hypervisor};
 
-const CAPTURE: &str = "tests/micro/lv1_repository_debug_support/peek/cech20-cex-493";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "lv1_repository_debug_support";
 
-/// The one data row of the capture's `node.tsv`, split into its cells.
-fn captured_node() -> Vec<String> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(CAPTURE)
-        .join("node.tsv");
+/// The one data row of the capture's `node.tsv`, split into its cells,
+/// or `None` when the probe has no capture under the reference profile.
+fn captured_node() -> Option<Vec<String>> {
+    let path = cellgov_micro_suite::reference_peek!(PROBE, "node.tsv")?;
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut lines = text.lines();
     assert_eq!(
@@ -33,7 +32,7 @@ fn captured_node() -> Vec<String> {
     assert_eq!(lines.next(), None, "{}: one data row", path.display());
     assert_eq!(row.len(), 11, "{}: {row:?}", path.display());
     assert_eq!((row[7].as_str(), row[8].as_str()), ("2", "yes"));
-    row
+    Some(row)
 }
 
 fn hex(cell: &str) -> u64 {
@@ -49,7 +48,9 @@ fn hex(cell: &str) -> u64 {
 /// [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
 #[test]
 fn the_debug_support_read_answers_status_0_and_the_captured_node_values() {
-    let row = captured_node();
+    let Some(row) = captured_node() else {
+        return;
+    };
     let inputs = [
         1,
         first_field(b"ss", 0),

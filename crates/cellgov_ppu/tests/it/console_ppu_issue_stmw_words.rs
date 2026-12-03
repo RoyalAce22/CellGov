@@ -8,7 +8,8 @@
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_stmw_words/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_stmw_words";
 
 /// The payload's word 26 when the probe wrote every word.
 const DONE: u64 = 0x5050_5357;
@@ -16,9 +17,10 @@ const DONE: u64 = 0x5050_5357;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u64 = 18;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -29,7 +31,7 @@ fn console_words() -> Vec<u64> {
         .collect();
     assert_eq!(w[26], DONE, "the probe wrote every word");
     assert_eq!((w[24], w[25]), (5, ITERATIONS_LOG2));
-    w
+    Some(w)
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -108,7 +110,9 @@ const WIDE_SPREAD: [(usize, f64); 1] = [(8, 17.0)];
 
 #[test]
 fn each_store_multiple_loop_lies_within_the_console_s_spread_or_its_named_residual() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let rows: Vec<(usize, f64, f64, f64)> = (0..bodies().len())
         .map(|k| {
             let (fastest, slowest) = console_cycles(&w, k);
@@ -159,7 +163,9 @@ const SHORT: [usize; 4] = [0, 1, 2, 3];
 
 #[test]
 fn a_short_store_multiple_costs_about_a_cycle_a_word_over_its_fixed_cost() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for (who, cycles) in [
         ("CellGov", SHORT.map(cellgov_cycles)),
         ("console", SHORT.map(|k| console_cycles(&w, k).0)),

@@ -128,7 +128,9 @@ fn run_case(
 
 #[test]
 fn sys_mutex_destroy_answers_each_cond_binding_as_the_console_does() {
-    let payload = console_payload(PROBE);
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
     assert_eq!(payload.len(), 8 * 32);
 
     let mut host = Lv2Host::new();

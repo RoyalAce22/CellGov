@@ -8,7 +8,8 @@ use cellgov_time::GuestTicks;
 
 use crate::{HypercallDisposition, HypercallRequest, Hypervisor};
 
-const CAPTURE: &str = "lv2_console_object/peek/cech20-cex-493/console_object.tsv";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "lv2_console_object";
 
 /// The kernel's `sc` for hypercall 105 [OFW-4.93 lv2_kernel a:0x800000000000fc54].
 const CONSTRUCT_PC: u64 = 0x8000_0000_0000_fc54;
@@ -16,12 +17,11 @@ const CONSTRUCT_PC: u64 = 0x8000_0000_0000_fc54;
 /// The kernel's `sc` for hypercall 106 [OFW-4.93 lv2_kernel a:0x80000000000104e8].
 const DESTRUCT_PC: u64 = 0x8000_0000_0001_04e8;
 
-/// The value of the field `field` in the capture. Both reads of the
+/// The value of the field `field` in the capture, or `None` when the
+/// probe has no capture under the reference profile. Both reads of the
 /// field must agree.
-fn captured(field: &str) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(CAPTURE);
+fn captured(field: &str) -> Option<u64> {
+    let path = cellgov_micro_suite::reference_peek!(PROBE, "console_object.tsv")?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -35,8 +35,10 @@ fn captured(field: &str) -> u64 {
         .find(|row| row.get(1) == Some(&field))
         .unwrap_or_else(|| panic!("{name}: no row for {field}"));
     assert_eq!((row[3], row[4]), ("2", "yes"), "{name}: {field} reads");
-    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-        .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
+    Some(
+        u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+            .unwrap_or_else(|e| panic!("{name}: {field}: {e}")),
+    )
 }
 
 /// The kernel's call of hypercall `number` on console `console`. The
@@ -62,17 +64,16 @@ fn kernel_call(number: u64, console: u64) -> HypercallRequest {
 
 #[test]
 fn the_kernels_construct_destruct_construct_on_the_captured_id_answers_0_at_each_call() {
-    let console = captured("id");
-    assert_eq!(
-        console,
-        captured("id_base") + 1,
-        "the id the kernel derives"
-    );
-    assert_eq!(
-        (captured("state"), captured("flag")),
-        (1, 0),
-        "the console finished the sequence"
-    );
+    let (Some(console), Some(id_base), Some(state), Some(flag)) = (
+        captured("id"),
+        captured("id_base"),
+        captured("state"),
+        captured("flag"),
+    ) else {
+        return;
+    };
+    assert_eq!(console, id_base + 1, "the id the kernel derives");
+    assert_eq!((state, flag), (1, 0), "the console finished the sequence");
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let sequence = [

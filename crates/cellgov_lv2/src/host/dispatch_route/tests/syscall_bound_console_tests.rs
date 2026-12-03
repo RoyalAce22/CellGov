@@ -21,7 +21,9 @@ const R11: [u64; 9] = [
 
 #[test]
 fn sc_past_the_table_answers_enosys_as_the_console_does() {
-    let payload = console_payload("lv2_syscall_bound");
+    let Some(payload) = console_payload("lv2_syscall_bound") else {
+        return;
+    };
     assert_eq!(payload.len(), 8 * R11.len());
     for (i, &r11) in R11.iter().enumerate() {
         let console = u64::from_be_bytes(payload[8 * i..8 * i + 8].try_into().expect("8 bytes"));

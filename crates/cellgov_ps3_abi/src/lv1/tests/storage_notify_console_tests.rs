@@ -32,11 +32,8 @@ const PARTITION_1: u64 = 1;
 /// The value of the doubleword at `address` in the capture's file
 /// `name`. Panics when the two reads of the doubleword disagree.
 pub(crate) fn captured(name: &str, address: u64) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(NOTIFY_REQUEST_CAPTURE)
-        .join("peek/cech20-cex-493")
-        .join(name);
+    let path = cellgov_micro_suite::reference_peek!(NOTIFY_REQUEST_CAPTURE, name)
+        .expect("the probe has a capture");
     let file = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
     let mut lines = text.lines();
@@ -70,13 +67,24 @@ fn bus_word(offset: u64) -> u32 {
     (captured("request.tsv", bus() + offset) >> 32) as u32
 }
 
+/// Whether the probe has a capture under the reference profile.
+pub(crate) fn has_capture() -> bool {
+    cellgov_micro_suite::reference_peek_dir!(NOTIFY_REQUEST_CAPTURE).is_some()
+}
+
 #[test]
 fn the_completing_state_is_the_captured_state_of_the_storage_bus() {
+    if !has_capture() {
+        return;
+    }
     assert_eq!(bus_word(STATE_OFFSET), STORAGE_BUS_COMPLETING_STATE);
 }
 
 #[test]
 fn the_request_word_is_the_captured_word_at_3464() {
+    if !has_capture() {
+        return;
+    }
     assert_eq!(
         captured("request.tsv", bus() + REQUEST_WORD_OFFSET),
         NOTIFY_REQUEST_WORD
@@ -85,6 +93,9 @@ fn the_request_word_is_the_captured_word_at_3464() {
 
 #[test]
 fn the_other_partition_tags_are_the_captured_tags_of_partition_1() {
+    if !has_capture() {
+        return;
+    }
     let bitmap = captured("request.tsv", bus() + BITMAP_OFFSET);
     assert_ne!(bitmap & u64::from(OTHER_PARTITION_NOTIFY_TAGS), 0);
     let mut partition_1 = 0u16;

@@ -8,8 +8,8 @@
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_store_drain_distance/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_store_drain_distance";
 
 /// The loops the probe times.
 const LOOPS: usize = 26;
@@ -20,10 +20,12 @@ const DONE: u64 = 0x5050_5344;
 /// log2 of each loop's iterations on the console: the probe's `ITER`.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let words: Vec<u64> = observation.memory_regions[0]
         .data
         .chunks_exact(8)
@@ -35,7 +37,7 @@ fn console_words() -> Vec<u64> {
         (words[2 * LOOPS], words[2 * LOOPS + 1]),
         (5, u64::from(ITERATIONS_LOG2))
     );
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -164,7 +166,9 @@ const OVER: [usize; 2] = [19, 22];
 
 #[test]
 fn each_loop_lies_within_the_band() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let misses: Vec<String> = (0..LOOPS)
         .filter(|k| !OVER.contains(k))
         .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k)))
@@ -183,7 +187,9 @@ fn each_loop_lies_within_the_band() {
 /// loop from `OVER`.
 #[test]
 fn each_far_stfd_before_an_mffs_is_a_known_difference() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for k in OVER {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k));
         assert!(
@@ -199,7 +205,9 @@ fn an_mfvscr_waits_for_an_older_store_by_its_register_file() {
     // The fixed-point, vector and floating-point stores at the end of the
     // held work each cost the next `mfvscr` more, in that order, on the
     // console and in the model.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let order = |cycles: &dyn Fn(usize) -> f64| {
         let (fixed, vector, float) = (cycles(0), cycles(6), cycles(3));
         let none = cycles(24);
@@ -214,7 +222,9 @@ fn an_mffs_does_not_wait_for_older_fixed_point_results() {
     // [CBE-Handbook p:722 s:A.1.2] an `mffs` stalls at VQ8 until older
     // vector-scalar instructions complete. Loop 20 issues 32 `li`, an
     // `mffs` and a `bdnz`, one a cycle, with no wait for the last `li`.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let issued = 34.0;
     for (who, cycles) in [
         ("the console", console_cycles(&w, 20)),

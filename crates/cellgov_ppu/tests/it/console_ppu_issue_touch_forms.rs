@@ -13,7 +13,8 @@
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_touch_forms/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_touch_forms";
 
 /// The payload's word 25 when the probe wrote every word.
 const DONE: u64 = 0x5050_544f;
@@ -24,10 +25,12 @@ const ITERATIONS_LOG2: u32 = 12;
 /// The loads in each loop's body.
 const LOADS: f64 = 4.0;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 208);
     let words: Vec<u64> = p
@@ -36,7 +39,7 @@ fn console_words() -> Vec<u64> {
         .collect();
     assert_eq!(words[25], DONE, "the probe wrote every word");
     assert_eq!((words[23], words[24]), (5, u64::from(ITERATIONS_LOG2)));
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest run, in core cycles a load.
@@ -114,13 +117,17 @@ fn cellgov_cycles(k: usize, body: Vec<u32>, seeds: &'static [Seed]) -> f64 {
 }
 
 /// Each loop's cycles a load: (CellGov, the console's fastest run).
-fn rows() -> Vec<(f64, f64)> {
-    let w = console_words();
-    loops()
-        .into_iter()
-        .enumerate()
-        .map(|(k, (body, seeds))| (cellgov_cycles(k, body, seeds), console_cycles(&w, k)))
-        .collect()
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn rows() -> Option<Vec<(f64, f64)>> {
+    let w = console_words()?;
+    Some(
+        loops()
+            .into_iter()
+            .enumerate()
+            .map(|(k, (body, seeds))| (cellgov_cycles(k, body, seeds), console_cycles(&w, k)))
+            .collect(),
+    )
 }
 
 /// The largest share of a loop's fastest console run the model may differ
@@ -150,7 +157,9 @@ fn assert_within(rows: &[(f64, f64)], k: usize, gap: f64) {
 
 #[test]
 fn each_touch_form_and_modified_line_flush_times_within_two_percent_of_the_console() {
-    let rows = rows();
+    let Some(rows) = rows() else {
+        return;
+    };
     for k in TOUCHED {
         assert_within(&rows, k, GAP);
     }
@@ -158,7 +167,9 @@ fn each_touch_form_and_modified_line_flush_times_within_two_percent_of_the_conso
 
 #[test]
 fn a_dcbt_stream_form_touches_no_line_and_times_as_the_chase_alone() {
-    let rows = rows();
+    let Some(rows) = rows() else {
+        return;
+    };
     for k in UNTOUCHED {
         assert_within(&rows, k, IN_ORDER_CHASE_GAP);
     }

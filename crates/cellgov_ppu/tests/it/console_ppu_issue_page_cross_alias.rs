@@ -108,6 +108,7 @@ const OTHER: u64 = X + 0x100;
 
 /// One probe's capture and the shape of its payload.
 struct Probe {
+    /// The probe whose console capture this is.
     capture: &'static str,
     /// The payload's words.
     words: usize,
@@ -123,7 +124,7 @@ struct Probe {
 }
 
 const ALIAS: Probe = Probe {
-    capture: "../../tests/micro/ppu_issue_page_cross_alias/ps3/cech20-cex-493/observation.json",
+    capture: "ppu_issue_page_cross_alias",
     words: 26,
     cases: &[
         (FLUSH_LOAD, X),
@@ -140,7 +141,7 @@ const ALIAS: Probe = Probe {
 };
 
 const STORE: Probe = Probe {
-    capture: "../../tests/micro/ppu_issue_page_cross_store/ps3/cech20-cex-493/observation.json",
+    capture: "ppu_issue_page_cross_store",
     words: 24,
     cases: &[
         (FLUSH_CROSS, X),
@@ -156,7 +157,7 @@ const STORE: Probe = Probe {
 };
 
 const WAITS: Probe = Probe {
-    capture: "../../tests/micro/ppu_issue_page_cross_waits/ps3/cech20-cex-493/observation.json",
+    capture: "ppu_issue_page_cross_waits",
     words: 20,
     cases: &[
         (FLUSH_THEN_LOAD, X),
@@ -172,9 +173,10 @@ const WAITS: Probe = Probe {
 /// The iterations of a case's replay in each half.
 const ITERATIONS: u64 = 64;
 
-/// Each case's smallest cycles an iteration on the console.
-fn console(probe: &Probe) -> Vec<f64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(probe.capture);
+/// Each case's smallest cycles an iteration on the console, or `None` when
+/// the probe has no capture under the reference profile.
+fn console(probe: &Probe) -> Option<Vec<f64>> {
+    let path = cellgov_micro_suite::reference_capture!(probe.capture, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -196,9 +198,11 @@ fn console(probe: &Probe) -> Vec<f64> {
         "the probe reached its teardown"
     );
     let iterations = word(3);
-    (0..probe.cases.len())
-        .map(|c| (word(6 + 2 * c) * PPU_CYCLES_PER_TB_TICK) as f64 / iterations as f64)
-        .collect()
+    Some(
+        (0..probe.cases.len())
+            .map(|c| (word(6 + 2 * c) * PPU_CYCLES_PER_TB_TICK) as f64 / iterations as f64)
+            .collect(),
+    )
 }
 
 fn put(mem: &mut GuestMemory, at: u64, bytes: &[u8]) {
@@ -323,7 +327,10 @@ const DIFFERENT: [(&Probe, &[usize]); 2] = [(&ALIAS, &[2]), (&STORE, &[1])];
 #[test]
 fn each_held_case_comes_within_the_band_of_the_console() {
     for (probe, cases) in HELD {
-        let (console, cellgov) = (console(probe), cellgov(probe));
+        let Some(console) = console(probe) else {
+            continue;
+        };
+        let cellgov = cellgov(probe);
         for &c in cases {
             assert!(
                 (cellgov[c] - console[c]).abs() <= BAND * console[c],
@@ -341,7 +348,10 @@ fn each_held_case_comes_within_the_band_of_the_console() {
 #[test]
 fn each_other_case_is_a_known_difference_under_the_console() {
     for (probe, cases) in DIFFERENT {
-        let (console, cellgov) = (console(probe), cellgov(probe));
+        let Some(console) = console(probe) else {
+            continue;
+        };
+        let cellgov = cellgov(probe);
         for &c in cases {
             assert!(
                 cellgov[c] < (1.0 - BAND) * console[c],
@@ -356,7 +366,10 @@ fn each_other_case_is_a_known_difference_under_the_console() {
 
 #[test]
 fn a_crossing_load_waits_for_its_next_pages_real_line_flushed_through_either_address() {
-    for (who, c) in [("console", console(&ALIAS)), ("CellGov", cellgov(&ALIAS))] {
+    let Some(console) = console(&ALIAS) else {
+        return;
+    };
+    for (who, c) in [("console", console), ("CellGov", cellgov(&ALIAS))] {
         assert!(
             (c[0] - c[1]).abs() < c[0] / 20.0,
             "{who}: a flush through X ({:.2} cycles) and through Y ({:.2}) cost the load alike",
@@ -384,8 +397,11 @@ fn a_crossing_load_waits_for_its_next_pages_real_line_flushed_through_either_add
 /// `ppu_issue_page_cross_store`, which run the same loop without it.
 #[test]
 fn a_load_after_a_crossing_store_finds_the_stores_second_line_near() {
+    let (Some(alias), Some(store)) = (console(&ALIAS), console(&STORE)) else {
+        return;
+    };
     for (who, alias, store) in [
-        ("console", console(&ALIAS), console(&STORE)),
+        ("console", alias, store),
         ("CellGov", cellgov(&ALIAS), cellgov(&STORE)),
     ] {
         let second_line = alias[5] - store[0];

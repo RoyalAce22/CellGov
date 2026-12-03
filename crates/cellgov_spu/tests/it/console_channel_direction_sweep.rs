@@ -11,8 +11,8 @@ use cellgov_ps3_abi::hw::spu::SPU_STATUS_P;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-const CONSOLE: &str =
-    "../../tests/micro/spu_channel_direction_sweep/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_channel_direction_sweep";
 
 /// The write channels the program reads, in slot order.
 const WRITE_CHANNELS: [u32; 16] = [
@@ -33,19 +33,22 @@ const STOP_CODE: u32 = 0x2222;
 /// (SPU_Status, SPU_NPC, slot words).
 type Run = (u32, u32, [u32; SLOTS]);
 
-fn console() -> Run {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The probe's answers, or `None` when it has no capture under the reference
+/// profile.
+fn console() -> Option<Run> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
     let dword = |at: usize| u64::from(word(at)) << 32 | u64::from(word(at + 4));
     assert_eq!(dword(24), 0, "no class 0 status");
-    (
+    Some((
         word(16),
         word(20),
         std::array::from_fn(|i| word(40 + i * 4)),
-    )
+    ))
 }
 
 fn rdch(rt: u32, channel: u32) -> u32 {
@@ -118,7 +121,9 @@ fn run() -> Run {
 
 #[test]
 fn every_wrong_direction_channel_instruction_runs_on_as_on_the_console() {
-    let (status, npc, slots) = console();
+    let Some((status, npc, slots)) = console() else {
+        return;
+    };
     assert_eq!(status, STOP_CODE << 16 | SPU_STATUS_P, "the closing stop");
     assert_eq!(npc, program().len() as u32 * 4, "past the closing stop");
     assert_eq!(slots[..16], [0; 16], "each write channel reads zero");

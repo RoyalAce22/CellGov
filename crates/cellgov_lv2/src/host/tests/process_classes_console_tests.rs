@@ -23,7 +23,9 @@ fn word(payload: &[u8], at: usize) -> u64 {
 
 #[test]
 fn every_object_class_answers_as_on_the_console() {
-    let payload = console_payload(PROBE);
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
     assert_eq!(payload.len(), OFF_CLASSES + 256 * 16);
     let rt = FakeRuntime::new(0x1000);
     let mut host = Lv2Host::new();

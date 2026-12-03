@@ -16,7 +16,8 @@ use cellgov_ps3_abi::lv2::spu::{event, group_join_cause};
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/spu_ea_bound/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_ea_bound";
 
 /// The probe's access per case: 0 a get, 1 a getllar.
 const ACCESS: [u32; 10] = [0, 0, 0, 0, 1, 1, 1, 1, 0, 0];
@@ -28,31 +29,36 @@ struct Case {
     join_cause: u32,
 }
 
-fn console() -> Vec<Case> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The capture, or `None` when the probe has no capture under the reference
+/// profile.
+fn console() -> Option<Vec<Case>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!(word(0), 0, "no step of the probe failed");
     let count = word(8) as usize;
     assert_eq!(count, ACCESS.len());
     assert_eq!(p.len(), 16 + 48 * count);
-    (0..count)
-        .map(|k| {
-            let at = 16 + 48 * k;
-            assert_eq!(word(at), 0, "case {k}: the event came");
-            assert_eq!(
-                0xFFFF_FFFF_0000_0000 | u64::from(word(at + 4)),
-                event::GROUP_EXCEPTION_KEY,
-                "case {k}"
-            );
-            Case {
-                cause: word(at + 12),
-                dar: u64::from(word(at + 16)) << 32 | u64::from(word(at + 20)),
-                join_cause: word(at + 32),
-            }
-        })
-        .collect()
+    Some(
+        (0..count)
+            .map(|k| {
+                let at = 16 + 48 * k;
+                assert_eq!(word(at), 0, "case {k}: the event came");
+                assert_eq!(
+                    0xFFFF_FFFF_0000_0000 | u64::from(word(at + 4)),
+                    event::GROUP_EXCEPTION_KEY,
+                    "case {k}"
+                );
+                Case {
+                    cause: word(at + 12),
+                    dar: u64::from(word(at + 16)) << 32 | u64::from(word(at + 20)),
+                    join_cause: word(at + 32),
+                }
+            })
+            .collect(),
+    )
 }
 
 /// Runs one access at `ea` on one SPU: a get waits for its tag, a
@@ -99,7 +105,9 @@ fn run(access: u32, ea: u64) -> Option<MfcCommandError> {
 /// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
 #[test]
 fn an_access_to_an_unmapped_address_is_a_data_segment_fault_as_on_the_console() {
-    let cases = console();
+    let Some(cases) = console() else {
+        return;
+    };
     for (k, (case, &access)) in cases.iter().zip(&ACCESS).enumerate() {
         assert_eq!(case.cause, event::EXCEPTION_MFC_SEGMENT, "case {k}");
         assert_eq!(case.join_cause, group_join_cause::TERMINATED, "case {k}");

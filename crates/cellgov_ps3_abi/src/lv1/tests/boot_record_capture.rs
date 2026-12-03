@@ -14,6 +14,38 @@ const HEADER: usize = 8;
 /// One read: the big-endian address and the big-endian doubleword.
 const PAIR: usize = 16;
 
+/// Whether the probe `capture` has a capture under the reference profile.
+/// A test returns early when it has none.
+///
+/// # Panics
+///
+/// Panics when the probe has no capture and the suite's `ps3_gaps.tsv`
+/// does not name it, since a missing capture with no named gap is a
+/// failure and never a skip.
+pub(crate) fn has_capture(capture: &str) -> bool {
+    if cellgov_micro_suite::reference_capture_dir!(capture).is_some() {
+        return true;
+    }
+    let gaps = cellgov_micro_suite::micro_suite!()
+        .dir()
+        .join("ps3_gaps.tsv");
+    let text = std::fs::read_to_string(&gaps).unwrap_or_else(|e| panic!("{}: {e}", gaps.display()));
+    assert!(
+        text.lines()
+            .skip(1)
+            .any(|row| row.split('\t').next() == Some(capture)),
+        "{capture}: no capture under the reference profile and no row in ps3_gaps.tsv"
+    );
+    false
+}
+
+/// Whether the boot repository record probe has a capture under the
+/// reference profile. A test of [`captured_doubleword`] returns early
+/// when it has none.
+pub(crate) fn has_boot_record() -> bool {
+    has_capture(BOOT_RECORD_CAPTURE)
+}
+
 /// The doubleword that the boot repository record capture read at
 /// `address`.
 ///
@@ -24,20 +56,20 @@ pub(crate) fn captured_doubleword(address: u64) -> u64 {
     captured_doubleword_in(BOOT_RECORD_CAPTURE, READS, address)
 }
 
-/// The doubleword that the capture in the directory `capture`, of `reads`
-/// reads, read at `address`.
+/// The doubleword that the capture of the probe `capture`, of `reads`
+/// reads, read at `address`. A test calls it only when [`has_capture`]
+/// holds.
 ///
 /// # Panics
 ///
 /// Panics, with the path of the frame, in these cases:
+/// - the probe has no capture under the reference profile;
 /// - the frame is missing or malformed;
 /// - the frame does not hold `reads` reads;
 /// - the capture does not read `address` exactly once.
 pub(crate) fn captured_doubleword_in(capture: &str, reads: usize, address: u64) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(capture)
-        .join("cgov_frame.bin");
+    let path = cellgov_micro_suite::reference_capture!(capture, "cgov_frame.bin")
+        .expect("the probe has a capture");
     let name = path.display().to_string();
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let hits: Vec<u64> = frame_pairs(&name, &frame, reads)

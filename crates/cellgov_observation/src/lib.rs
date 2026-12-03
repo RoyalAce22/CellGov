@@ -16,6 +16,7 @@ pub mod frame;
 pub mod hardware_capture;
 pub mod identity;
 pub mod manifest;
+pub use cellgov_micro_suite as micro_suite;
 pub mod observation;
 
 #[cfg(test)]

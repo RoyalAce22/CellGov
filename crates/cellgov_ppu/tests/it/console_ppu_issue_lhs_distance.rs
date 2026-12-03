@@ -8,8 +8,8 @@
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_lhs_distance/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_lhs_distance";
 
 /// The loops the probe times.
 const LOOPS: usize = 18;
@@ -23,10 +23,13 @@ const REPS: u64 = 11;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The payload of the capture at `path` as big-endian words.
-fn words_at(path: &str) -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
+/// The payload of the capture of `probe` as big-endian words.
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn words_at(probe: &str) -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 8 * (2 * LOOPS + 3));
     let words: Vec<u64> = p
@@ -38,7 +41,7 @@ fn words_at(path: &str) -> Vec<u64> {
         (words[2 * LOOPS], words[2 * LOOPS + 1]),
         (REPS, u64::from(ITERATIONS_LOG2))
     );
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -103,7 +106,9 @@ const LMW_DOES_NOT_WAIT: std::ops::Range<usize> = 12..16;
 
 #[test]
 fn a_store_and_its_li_with_no_load_lie_within_the_band() {
-    let w = words_at(CONSOLE);
+    let Some(w) = words_at(PROBE) else {
+        return;
+    };
     for k in STORE_ONLY {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k).0);
         assert!(
@@ -119,7 +124,9 @@ fn an_lmw_six_li_or_more_after_an_stmw_does_not_wait_for_it_on_the_console() {
     // With 0 to 4 `li` between, the `lmw` waits for the `stmw`'s entries
     // and each loop takes over 95 cycles an iteration. With 6 to 16 it
     // costs about what an `lmw` alone does, and no loop takes 70.
-    let w = words_at(CONSOLE);
+    let Some(w) = words_at(PROBE) else {
+        return;
+    };
     for k in LMW_WAITS {
         let console = console_cycles(&w, k).0;
         assert!(
@@ -144,7 +151,9 @@ fn an_lmw_six_li_or_more_after_an_stmw_does_not_wait_for_it_on_the_console() {
 /// - the `lmw` loops with 6 or more `li` lie about twice over it.
 #[test]
 fn every_load_after_a_store_of_its_bytes_is_a_known_difference() {
-    let w = words_at(CONSOLE);
+    let Some(w) = words_at(PROBE) else {
+        return;
+    };
     for k in 0..LOOPS - STORE_ONLY.len() {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k).0);
         assert!(

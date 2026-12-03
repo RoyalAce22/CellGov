@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::dma_slots_console_tests::{slot_object, slots};
+use super::dma_slots_console_tests::{captured as slots_captured, slot_object, slots};
 use super::mmio_device_2_console_tests::{device_2, mmio_words};
 use super::mmio_region::real_address_in;
 use super::*;
@@ -64,9 +64,14 @@ fn each_device_index_is_the_r4_of_its_constructor_call_in_lv1s_init() {
 /// [OFW-4.93 lv1 a:0x22DDD8] `stw r26, 128(r31)`.
 #[test]
 fn each_device_index_is_the_word_at_128_of_its_device_in_the_console_capture() {
+    let Some(words) = mmio_words() else {
+        return;
+    };
+    if !slots_captured() {
+        return;
+    }
     let device_1 = slots("wrapper.tsv")[&(slot_object() + 24)];
     let device_1_word = slots("device.tsv")[&(device_1 + 128)];
-    let words = mmio_words();
     let device_2_word = words[&(device_2(&words) + 128)];
     let captured = [(1, device_1_word >> 32), (2, device_2_word >> 32)];
     assert_eq!(MMIO_DEVICE_INDEXES.len(), captured.len());

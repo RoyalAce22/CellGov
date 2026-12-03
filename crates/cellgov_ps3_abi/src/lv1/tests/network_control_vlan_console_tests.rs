@@ -4,18 +4,17 @@
 
 use super::*;
 
-const CAPTURE: &str = "tests/micro/lv1_network_vlan_id/peek/cech20-cex-493";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "lv1_network_vlan_id";
 
 /// The r2 that the 4.93 lv1 runs with; see `crate::lv1::dispatch`.
 const LV1_TOC: u64 = 0x35_A038;
 
-/// The rows of the capture file `file` under `dir`, after its header
-/// `header`, split at tabs.
-fn rows_in(dir: &str, file: &str, header: &str) -> Vec<Vec<String>> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(dir)
-        .join(file);
+/// The rows of the peek capture file `file` of the probe `capture`, after
+/// its header `header`, split at tabs.
+fn rows_in(capture: &str, file: &str, header: &str) -> Vec<Vec<String>> {
+    let path =
+        cellgov_micro_suite::reference_peek!(capture, file).expect("the probe has a capture");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -26,7 +25,7 @@ fn rows_in(dir: &str, file: &str, header: &str) -> Vec<Vec<String>> {
 }
 
 fn rows(file: &str, header: &str) -> Vec<Vec<String>> {
-    rows_in(CAPTURE, file, header)
+    rows_in(PROBE, file, header)
 }
 
 fn hex(cell: &str) -> u64 {
@@ -61,16 +60,25 @@ fn immediate(field: &str) -> (u64, i64) {
     (hex(&row[0]), value)
 }
 
+/// Whether the probe has a capture under the reference profile.
+fn has_capture() -> bool {
+    cellgov_micro_suite::reference_peek_dir!(PROBE).is_some()
+        && cellgov_micro_suite::reference_peek_dir!(NET_CONTROL_CAPTURE).is_some()
+}
+
 /// The slot at r2 - 24896 [OFW-4.93 lv1 a:0x244DD8] holds the address of
 /// the global object. The capture `lv1_network_control` reads the same
 /// address through the slot at r2 - 1848. The slot at r2 - 24768
 /// [OFW-4.93 lv1 a:0x244DF8] holds the table's address.
 #[test]
 fn the_console_lv1_reaches_the_global_object_and_the_table_from_request_4() {
+    if !has_capture() {
+        return;
+    }
     let (global_slot, global) = word("toc_slot_network_global");
     assert_eq!(global_slot, LV1_TOC - 24896, "the TOC slot of the global");
     let control = rows_in(
-        &format!("{NET_CONTROL_CAPTURE}/peek/cech20-cex-493"),
+        NET_CONTROL_CAPTURE,
         "net_control.tsv",
         "address\tfield\twidth\treads\tagree\tvalue",
     );
@@ -89,6 +97,9 @@ fn the_console_lv1_reaches_the_global_object_and_the_table_from_request_4() {
 /// failures load -17 and -6, which the handler zero-extends.
 #[test]
 fn the_console_lv1_checks_the_selector_and_fails_with_the_modelled_statuses() {
+    if !has_capture() {
+        return;
+    }
     let (_, max) = immediate("selector_max");
     assert_eq!(u64::try_from(max).ok(), Some(NET_CONTROL_VLAN_SELECTOR_MAX));
     let (_, illegal) = immediate("illegal_status");
@@ -100,6 +111,9 @@ fn the_console_lv1_checks_the_selector_and_fails_with_the_modelled_statuses() {
 
 #[test]
 fn each_selector_of_the_console_table_gives_the_modelled_case() {
+    if !has_capture() {
+        return;
+    }
     let rows = rows("table.tsv", "selector\taddress\tentry\tcase\tkind\tid");
     let (illegal_case, _) = immediate("illegal_status");
     assert_eq!(rows.len() as u64, NET_CONTROL_VLAN_SELECTOR_MAX + 1);
@@ -134,6 +148,9 @@ fn each_selector_of_the_console_table_gives_the_modelled_case() {
 
 #[test]
 fn the_console_lv1_runs_the_shipped_code_of_request_4() {
+    if !has_capture() {
+        return;
+    }
     let rows = rows("code.tsv", "first\tlast\tholds\tdoublewords\tagree\tstock");
     assert_eq!(rows.len(), 7);
     for row in &rows {
@@ -158,7 +175,7 @@ fn the_console_lv1_runs_the_shipped_code_of_request_4() {
         hex(&row[0])..=hex(&row[1])
     };
     let table = rows_in(
-        CAPTURE,
+        PROBE,
         "table.tsv",
         "selector\taddress\tentry\tcase\tkind\tid",
     );

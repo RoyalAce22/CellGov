@@ -19,8 +19,8 @@
 use crate::console_ppu_issue_timing::{replay, replay_beside_for, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_reload_return/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_reload_return";
 
 /// The payload's word 23 when the probe wrote every word.
 const DONE: u64 = 0x5050_5252;
@@ -73,10 +73,12 @@ const SEEDS: &[Seed] = &[
 /// The other touches of loops 0 to 6.
 pub(crate) const OTHER_TOUCHES: [u64; 7] = [0, 6, 7, 8, 12, 16, 32];
 
-/// The console's payload as big-endian words.
-pub(crate) fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+pub(crate) fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 192);
     let words: Vec<u64> = p
@@ -86,7 +88,7 @@ pub(crate) fn console_words() -> Vec<u64> {
     assert_eq!(words[23], DONE, "the probe wrote every word");
     assert_eq!((words[21], words[22]), (5, u64::from(ITERATIONS_LOG2)));
     assert_eq!(words[20], 0, "every buffer is 64 KB aligned");
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -162,7 +164,9 @@ const HIT_BEFORE_RETURN: usize = 8;
 
 #[test]
 fn a_hit_on_the_victim_before_the_touch_reload_returns_makes_no_later_load_faster() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let (after, hit) = (
         cellgov_cycles(AFTER_RETURN),
         cellgov_cycles(HIT_BEFORE_RETURN),

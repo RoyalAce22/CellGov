@@ -25,12 +25,10 @@ const MAPPING_CLASS: u64 = 0x35_C538;
 const REGION_PAGE_SHIFT: u64 = 20;
 
 /// The rows of `mmio_map.tsv`, as (field, address, value). Both reads of
-/// each doubleword must agree.
-fn rows() -> Vec<(String, u64, u64)> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(MMIO_MAP_CAPTURE)
-        .join("peek/cech20-cex-493/mmio_map.tsv");
+/// each doubleword must agree. The result is `None` when the probe has no
+/// capture under the reference profile.
+fn rows() -> Option<Vec<(String, u64, u64)>> {
+    let path = cellgov_micro_suite::reference_peek!(MMIO_MAP_CAPTURE, "mmio_map.tsv")?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -43,7 +41,7 @@ fn rows() -> Vec<(String, u64, u64)> {
         u64::from_str_radix(text.trim_start_matches("0x"), 16)
             .unwrap_or_else(|e| panic!("{name}: {text}: {e}"))
     };
-    lines
+    let rows = lines
         .map(|line| {
             let row: Vec<&str> = line.split('\t').collect();
             assert_eq!(row.len(), 6, "{name}: {line}");
@@ -54,7 +52,8 @@ fn rows() -> Vec<(String, u64, u64)> {
             );
             (row[1].to_string(), hex(row[0]), hex(row[5]))
         })
-        .collect()
+        .collect();
+    Some(rows)
 }
 
 /// The value of the field `field`, after the check that it is at
@@ -71,7 +70,9 @@ fn at(rows: &[(String, u64, u64)], field: &str, address: u64) -> u64 {
 
 #[test]
 fn the_device_slots_hold_the_regions_of_lv1s_init_and_no_other() {
-    let rows = rows();
+    let Some(rows) = rows() else {
+        return;
+    };
     assert_eq!(rows.len(), 63);
     assert_eq!(at(&rows, "device_table", DEVICE_1), DEVICE_TABLE);
     let slots: Vec<u64> = (0..8u64)
@@ -107,7 +108,9 @@ fn the_device_slots_hold_the_regions_of_lv1s_init_and_no_other() {
 
 #[test]
 fn the_kernel_call_mapping_is_the_one_game_os_mapping_of_its_region() {
-    let rows = rows();
+    let Some(rows) = rows() else {
+        return;
+    };
     let row = GAME_OS_MMIO_MAPPINGS[0];
     assert_eq!(
         GAME_OS_MMIO_MAPPINGS

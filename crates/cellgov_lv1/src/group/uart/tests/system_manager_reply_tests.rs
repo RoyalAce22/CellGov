@@ -41,13 +41,11 @@ pub(super) fn kernel_request(selector: u8, tag: u32) -> Vec<u8> {
 }
 
 /// The doublewords of the committed file `reply.tsv` of the console
-/// capture `lv2_system_manager_reply`, as (field, value). Both reads of
+/// capture `lv2_system_manager_reply`, as (field, value), or `None` when the
+/// probe has no capture under the reference profile. Both reads of
 /// each doubleword must agree.
-fn captured_words() -> Vec<(String, u64)> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(SYSTEM_MANAGER_REPLY_CAPTURE)
-        .join("peek/cech20-cex-493/reply.tsv");
+fn captured_words() -> Option<Vec<(String, u64)>> {
+    let path = cellgov_micro_suite::reference_peek!(SYSTEM_MANAGER_REPLY_CAPTURE, "reply.tsv")?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -56,20 +54,23 @@ fn captured_words() -> Vec<(String, u64)> {
         Some("address\tfield\twidth\treads\tagree\tvalue"),
         "{name}: header"
     );
-    lines
-        .map(|line| {
-            let row: Vec<&str> = line.split('\t').collect();
-            assert_eq!(row.len(), 6, "{name}: {line}");
-            assert_eq!(row[4], "yes", "{name}: {line}");
-            let value = u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-                .unwrap_or_else(|e| panic!("{name}: {line}: {e}"));
-            (row[1].to_string(), value)
-        })
-        .collect()
+    Some(
+        lines
+            .map(|line| {
+                let row: Vec<&str> = line.split('\t').collect();
+                assert_eq!(row.len(), 6, "{name}: {line}");
+                assert_eq!(row[4], "yes", "{name}: {line}");
+                let value = u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+                    .unwrap_or_else(|e| panic!("{name}: {line}: {e}"));
+                (row[1].to_string(), value)
+            })
+            .collect(),
+    )
 }
 
 /// The 32 bytes that the system manager writes for the kernel's request
-/// with tag 0.
+/// with tag 0, or `None` when the probe has no capture under the reference
+/// profile.
 ///
 /// The header is the header of service id 0x0B with 16 payload bytes
 /// [OFW-4.93 lv1 a:0x44BA78-0x44BAA8] [OFW-4.93 lv1 a:0x44DF18-0x44DF24].
@@ -78,8 +79,8 @@ fn captured_words() -> Vec<(String, u64)> {
 /// at +2040, and the word at payload byte 4 at +2048
 /// [OFW-4.93 lv2_kernel a:0x8000000000261a94-0x8000000000261ab8]. lv1
 /// sets payload byte 0 to 2 and byte 3 to 0 [OFW-4.93 lv1 a:0x44BAF4-0x44BB14].
-pub(super) fn kernel_reply() -> [u8; 32] {
-    let words = captured_words();
+pub(super) fn kernel_reply() -> Option<[u8; 32]> {
+    let words = captured_words()?;
     let word = |field: &str| {
         words
             .iter()
@@ -93,7 +94,7 @@ pub(super) fn kernel_reply() -> [u8; 32] {
     reply[17..19].copy_from_slice(&word("reply2032")[..2]);
     reply[20..24].copy_from_slice(&word("reply2048")[..4]);
     reply[24..].copy_from_slice(&word("reply2040"));
-    reply
+    Some(reply)
 }
 
 pub(super) fn request(number: u64, pc: u64, size: u64) -> HypercallRequest {
@@ -171,15 +172,20 @@ pub(super) fn rx_buffer_size() -> usize {
 
 #[test]
 fn the_kernel_s_request_with_payload_byte_1_2_writes_24_bytes_and_queues_the_32_byte_reply() {
+    let Some(reply) = kernel_reply() else {
+        return;
+    };
     assert_eq!(
         write_with(&[], &kernel_request(2, 0)),
-        queued(24, kernel_reply().to_vec())
+        queued(24, reply.to_vec())
     );
 }
 
 #[test]
 fn the_reply_header_carries_the_request_s_tag() {
-    let mut reply = kernel_reply();
+    let Some(mut reply) = kernel_reply() else {
+        return;
+    };
     reply[12..16].copy_from_slice(&[0x0A, 0x0B, 0x0C, 0x0D]);
     assert_eq!(
         write_with(&[], &kernel_request(2, 0x0A0B_0C0D)),
@@ -189,7 +195,10 @@ fn the_reply_header_carries_the_request_s_tag() {
 
 #[test]
 fn the_reply_follows_the_bytes_that_the_receive_buffer_holds() {
-    let expected = [&[0xEE; 3][..], &kernel_reply()].concat();
+    let Some(reply) = kernel_reply() else {
+        return;
+    };
+    let expected = [&[0xEE; 3][..], &reply].concat();
     assert_eq!(
         write_with(&[0xEE; 3], &kernel_request(2, 0)),
         queued(24, expected)
@@ -198,10 +207,13 @@ fn the_reply_follows_the_bytes_that_the_receive_buffer_holds() {
 
 #[test]
 fn a_reply_past_the_free_bytes_of_the_receive_buffer_is_a_refusal() {
-    let room = rx_buffer_size() - kernel_reply().len();
+    let Some(reply) = kernel_reply() else {
+        return;
+    };
+    let room = rx_buffer_size() - reply.len();
     assert_eq!(
         write_with(&vec![0; room], &kernel_request(2, 0)),
-        queued(24, [vec![0; room], kernel_reply().to_vec()].concat())
+        queued(24, [vec![0; room], reply.to_vec()].concat())
     );
     assert_eq!(
         write_with(&vec![0; room + 1], &kernel_request(2, 0)),
@@ -216,15 +228,15 @@ fn a_reply_past_the_free_bytes_of_the_receive_buffer_is_a_refusal() {
 
 #[test]
 fn a_request_that_a_second_write_completes_writes_that_write_s_bytes_and_queues_the_reply() {
+    let Some(reply) = kernel_reply() else {
+        return;
+    };
     let bytes = kernel_request(2, 0);
     let mut uart = UartState::default();
     uart.apply(UartChange::RequestBytesSent(
         PendingRequest::empty(PORT).with(&bytes[..17]),
     ));
-    assert_eq!(
-        write_from(&uart, &bytes[17..]),
-        queued(7, kernel_reply().to_vec())
-    );
+    assert_eq!(write_from(&uart, &bytes[17..]), queued(7, reply.to_vec()));
 }
 
 /// The port's values with the receive trigger `rx_trigger`, the receive
@@ -244,14 +256,17 @@ fn rx_params(rx_trigger: u64) -> VirtualUartPortParams {
 /// is bit 63 - 2 of shadow doubleword 0 [OFW-4.93 lv1 a:0x2F2214-0x2F2248].
 #[test]
 fn the_reply_raises_the_port_s_shadow_bit_only_once_the_free_bytes_reach_the_receive_trigger() {
-    let free = (rx_buffer_size() - kernel_reply().len()) as u64;
+    let Some(reply) = kernel_reply() else {
+        return;
+    };
+    let free = (rx_buffer_size() - reply.len()) as u64;
     let write_under = |rx_trigger: u64| {
         let mut uart = UartState::default();
         uart.apply(UartChange::PortParamsSet(rx_params(rx_trigger)));
         write_from(&uart, &kernel_request(2, 0))
     };
-    assert_eq!(write_under(free - 1), queued(24, kernel_reply().to_vec()));
-    let HypercallDisposition::Answered(mut raised) = queued(24, kernel_reply().to_vec()) else {
+    assert_eq!(write_under(free - 1), queued(24, reply.to_vec()));
+    let HypercallDisposition::Answered(mut raised) = queued(24, reply.to_vec()) else {
         panic!("an answer");
     };
     raised.push_change(UartChange::ShadowSet(VirtualUartShadowWrite {
@@ -275,6 +290,9 @@ fn a_request_with_payload_byte_1_3_is_the_refusal_that_names_service_9() {
 
 #[test]
 fn the_hypervisor_queues_the_reply_and_the_kernel_s_reads_take_it_in_order() {
+    let Some(reply) = kernel_reply() else {
+        return;
+    };
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let read_at = 0x0010_0000;
@@ -291,7 +309,7 @@ fn the_hypervisor_queues_the_reply_and_the_kernel_s_reads_take_it_in_order() {
         hv.groups().uart().pending_request(PORT),
         PendingRequest::empty(PORT)
     );
-    assert_eq!(hv.groups().uart().received(PORT), kernel_reply());
+    assert_eq!(hv.groups().uart().received(PORT), reply);
     let mut taken = Vec::new();
     for size in [16, 16] {
         let mut read = request(READ_VIRTUAL_UART, KERNEL_READ_SC, size);
@@ -304,6 +322,6 @@ fn the_hypervisor_queues_the_reply_and_the_kernel_s_reads_take_it_in_order() {
         assert_eq!((range.start().raw(), range.length()), (read_at, size));
         taken.extend_from_slice(bytes.bytes());
     }
-    assert_eq!(taken, kernel_reply());
+    assert_eq!(taken, reply);
     assert!(hv.groups().uart().received(PORT).is_empty());
 }

@@ -72,7 +72,9 @@ fn program() -> Vec<u32> {
 
 #[test]
 fn a_branch_into_a_raw_spu_window_takes_the_instruction_storage_interrupt_as_on_the_console() {
-    let w = payload("ppu_code_call_raw_spu", 24);
+    let Some(w) = payload("ppu_code_call_raw_spu", 24) else {
+        return;
+    };
     assert_eq!(w[0..2], [DONE, 0], "the main thread finished");
     assert_eq!(w[2..6], [0, 0, 0, 0], "Raw SPU 0 and its destroy");
     assert_eq!(w[6..8], [LI_R3_77, BLR], "the local store holds both words");

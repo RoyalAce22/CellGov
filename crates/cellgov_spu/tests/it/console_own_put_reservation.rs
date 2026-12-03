@@ -17,9 +17,10 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-const RESERVATION: &str =
-    "../../tests/micro/spu_own_put_reservation/ps3/cech20-cex-493/observation.json";
-const TIMING: &str = "../../tests/micro/spu_own_put_timing/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture holds the reservation cases.
+const RESERVATION: &str = "spu_own_put_reservation";
+/// The probe whose console capture holds the timing cases.
+const TIMING: &str = "spu_own_put_timing";
 
 /// The reservation probe's cases, eight slots each.
 const CASES: usize = 9;
@@ -31,16 +32,18 @@ const BLOCKS_EA_AT: usize = 0x1F00;
 /// Where the blocks sit in CellGov's guest memory.
 const BLOCKS_EA: u32 = 0x1000;
 
-/// (SPU_Status, SPU_NPC, the first `slots` slots) from a capture.
-fn console(path: &str, slots: usize) -> (u32, u32, Vec<u32>) {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
+/// (SPU_Status, SPU_NPC, the first `slots` slots) from the capture of `probe`,
+/// or `None` when it has no capture under the reference profile.
+fn console(probe: &str, slots: usize) -> Option<(u32, u32, Vec<u32>)> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
     assert_eq!((word(24), word(28)), (0, 0), "no class 0 status");
     let slots = (0..slots).map(|i| word(32 + i * 4)).collect();
-    (word(16), word(20), slots)
+    Some((word(16), word(20), slots))
 }
 
 /// A probe's SPU program, word by word from address 0.
@@ -318,7 +321,9 @@ fn run(program: Vec<u32>, blocks: usize, slots: usize) -> (u32, u32, Vec<u32>) {
 /// sdcrst and a get keep it.
 #[test]
 fn an_spu_own_store_over_its_reservation_line_loses_it_as_on_the_console() {
-    let (status, npc, slots) = console(RESERVATION, CASES * 8);
+    let Some((status, npc, slots)) = console(RESERVATION, CASES * 8) else {
+        return;
+    };
     let lost = [1, 3, 6];
     for k in 0..CASES {
         let case = &slots[k * 8..k * 8 + 8];
@@ -353,7 +358,9 @@ fn an_spu_own_store_over_its_reservation_line_loses_it_as_on_the_console() {
 /// before the put lands is lost too.
 #[test]
 fn an_spu_own_put_takes_its_reservation_when_it_lands_as_on_the_console() {
-    let (status, npc, slots) = console(TIMING, TIMING_SLOTS);
+    let Some((status, npc, slots)) = console(TIMING, TIMING_SLOTS) else {
+        return;
+    };
     let (g, s) = (MFC_ATOMIC_STAT_G, MFC_ATOMIC_STAT_S);
     let lost = [g, 0, 0, 0, 0, UNSTORED, 1, event::LR, s, 0, 0];
     let mut regot = lost;

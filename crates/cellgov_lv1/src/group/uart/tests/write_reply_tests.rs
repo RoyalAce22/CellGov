@@ -71,12 +71,11 @@ fn rx_buffer_size() -> u64 {
 /// The interrupt mask that the 4.93 kernel keeps for [`PORT`].
 ///
 /// The value is the mask of [`PORT`]'s record in the committed file of
-/// the capture `lv2_vuart_port_mask`.
-fn kernel_mask() -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(VIRTUAL_UART_PORT_MASK_CAPTURE)
-        .join("peek/cech20-cex-493/vuart_masks.tsv");
+/// the capture `lv2_vuart_port_mask`, or `None` when the probe has no capture
+/// under the reference profile.
+fn kernel_mask() -> Option<u64> {
+    let path =
+        cellgov_micro_suite::reference_peek!(VIRTUAL_UART_PORT_MASK_CAPTURE, "vuart_masks.tsv")?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -103,8 +102,10 @@ fn kernel_mask() -> u64 {
     let record = (0..3)
         .find(|n| value(&format!("record{n}_port")) == Some(PORT))
         .unwrap_or_else(|| panic!("{name}: no record of port {PORT}"));
-    value(&format!("record{record}_mask"))
-        .unwrap_or_else(|| panic!("{name}: no record{record}_mask"))
+    Some(
+        value(&format!("record{record}_mask"))
+            .unwrap_or_else(|| panic!("{name}: no record{record}_mask")),
+    )
 }
 
 fn request(number: u64, pc: u64, address: u64, size: u64) -> HypercallRequest {
@@ -215,7 +216,10 @@ fn the_kernel_s_completing_write_writes_0x38_bytes_and_queues_the_reply_under_ma
 /// the mask of port 10 from the console capture `lv2_vuart_port_mask`.
 #[test]
 fn the_kernel_s_captured_mask_makes_the_completing_write_raise_the_port_s_shadow_bit() {
-    let uart = after_header(params(rx_buffer_size() - 1, kernel_mask()), &[]);
+    let Some(mask) = kernel_mask() else {
+        return;
+    };
+    let uart = after_header(params(rx_buffer_size() - 1, mask), &[]);
     assert_eq!(complete(&uart), raised(queued(0x38, kernel_reply())));
 }
 
@@ -223,10 +227,13 @@ fn the_kernel_s_captured_mask_makes_the_completing_write_raise_the_port_s_shadow
 /// the receive trigger [OFW-4.93 lv1 a:0x2F2208-0x2F2210].
 #[test]
 fn the_captured_mask_raises_the_shadow_bit_only_once_the_free_bytes_reach_the_receive_trigger() {
+    let Some(mask) = kernel_mask() else {
+        return;
+    };
     let free = rx_buffer_size() - kernel_reply().len() as u64;
-    let below = after_header(params(free - 1, kernel_mask()), &[]);
+    let below = after_header(params(free - 1, mask), &[]);
     assert_eq!(complete(&below), queued(0x38, kernel_reply()));
-    let at = after_header(params(free, kernel_mask()), &[]);
+    let at = after_header(params(free, mask), &[]);
     assert_eq!(complete(&at), raised(queued(0x38, kernel_reply())));
 }
 

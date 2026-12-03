@@ -8,10 +8,10 @@ use cellgov_exec::{ExecutionContext, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::GuestMemory;
 use cellgov_time::{Budget, InstructionCost};
 
-/// Read a micro-test build artifact.
-pub(crate) fn microtest_elf<P: AsRef<std::path::Path>>(path: P) -> Vec<u8> {
-    let path = path.as_ref();
-    std::fs::read(path).unwrap_or_else(|e| {
+/// Read the built SPU ELF of microtest `id`.
+pub(crate) fn microtest_elf(id: &str) -> Vec<u8> {
+    let path = cellgov_micro_suite::microtest_dir!(id).join("build/spu_main.elf");
+    std::fs::read(&path).unwrap_or_else(|e| {
         panic!(
             "{}: {e}\nthe spu-microtests feature declares the microtest artifacts \
              present; build them with the corresponding tests/micro/*/build.sh",
@@ -362,7 +362,7 @@ fn wrch_mfc_cmd_yields_dma_submitted() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn run_spu_fixed_value_binary() {
-    let elf_data = microtest_elf("../../tests/micro/spu_fixed_value/build/spu_main.elf");
+    let elf_data = microtest_elf("spu_fixed_value");
 
     let mut unit = SpuExecutionUnit::new(UnitId::new(10));
     loader::load_spu_elf(&elf_data, unit.state_mut()).unwrap();
@@ -448,9 +448,9 @@ fn run_spu_fixed_value_binary() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn mailbox_roundtrip_matches_its_reference() {
-    let elf_path = std::path::Path::new("../../tests/micro/mailbox_roundtrip/build/spu_main.elf");
+    let probe = "mailbox_roundtrip";
 
-    let elf_data = microtest_elf(elf_path);
+    let elf_data = microtest_elf(probe);
     let result_ea: u64 = 0x1_0000;
     // SPU XORs inbound 0x42 with 0xFFFFFFFF -> 0xFFFFFFBD.
     let mailbox_value: u32 = 0x42;
@@ -510,9 +510,8 @@ fn mailbox_roundtrip_matches_its_reference() {
 )]
 fn spu_atomic_cross_spu_counter_is_exactly_2n() {
     const INCREMENTS_PER_THREAD: u32 = 32;
-    let elf_path =
-        std::path::Path::new("../../tests/micro/spu_atomic_cross_spu/build/spu_main.elf");
-    let elf_data = microtest_elf(elf_path);
+    let probe = "spu_atomic_cross_spu";
+    let elf_data = microtest_elf(probe);
 
     // Atomic line at 0x10000 (128-byte aligned); per-SPU 16-byte
     // result slots at 0x11000 and 0x11010.
@@ -595,9 +594,9 @@ fn spu_atomic_cross_spu_counter_is_exactly_2n() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn atomic_reservation_matches_its_reference() {
-    let elf_path = std::path::Path::new("../../tests/micro/atomic_reservation/build/spu_main.elf");
+    let probe = "atomic_reservation";
 
-    let elf_data = microtest_elf(elf_path);
+    let elf_data = microtest_elf(probe);
     let result_ea: u64 = 0x1_0000;
 
     let factory = || {
@@ -650,9 +649,9 @@ fn atomic_reservation_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn barrier_wakeup_matches_its_reference() {
-    let elf_path = std::path::Path::new("../../tests/micro/barrier_wakeup/build/spu_main.elf");
+    let probe = "barrier_wakeup";
 
-    let elf_data = microtest_elf(elf_path);
+    let elf_data = microtest_elf(probe);
     // 256-byte aligned; low byte of argp encodes thread index.
     let base_ea: u64 = 0x1_0000;
 
@@ -716,9 +715,9 @@ fn barrier_wakeup_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn ls_to_shared_matches_its_reference() {
-    let elf_path = std::path::Path::new("../../tests/micro/ls_to_shared/build/spu_main.elf");
+    let probe = "ls_to_shared";
 
-    let elf_data = microtest_elf(elf_path);
+    let elf_data = microtest_elf(probe);
     let result_ea: u64 = 0x1_0000;
 
     let factory = || {
@@ -786,7 +785,7 @@ fn completed_put(unit: &SpuExecutionUnit, effect: &cellgov_effects::Effect) -> O
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn dma_completion_payloads_are_correct() {
-    let elf_data = microtest_elf("../../tests/micro/dma_completion/build/spu_main.elf");
+    let elf_data = microtest_elf("dma_completion");
 
     let mut unit = SpuExecutionUnit::new(UnitId::new(20));
     loader::load_spu_elf(&elf_data, unit.state_mut()).unwrap();
@@ -851,9 +850,9 @@ fn dma_completion_payloads_are_correct() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn dma_completion_matches_its_reference() {
-    let elf_path = std::path::Path::new("../../tests/micro/dma_completion/build/spu_main.elf");
+    let probe = "dma_completion";
 
-    let elf_data = microtest_elf(elf_path);
+    let elf_data = microtest_elf(probe);
     let result_ea: u64 = 0x1_0000;
 
     let factory = || {
@@ -907,8 +906,8 @@ fn dma_completion_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_dma_list_matches_its_reference() {
-    let elf_path = std::path::Path::new("../../tests/micro/spu_dma_list/build/spu_main.elf");
-    let elf_data = microtest_elf(elf_path);
+    let probe = "spu_dma_list";
+    let elf_data = microtest_elf(probe);
     let result_ea: u64 = 0x1_0000;
 
     let factory = || {
@@ -955,8 +954,8 @@ fn spu_dma_list_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_ls_alias_matches_its_reference() {
-    let elf_path = std::path::Path::new("../../tests/micro/spu_ls_alias/build/spu_main.elf");
-    let elf_data = microtest_elf(elf_path);
+    let probe = "spu_ls_alias";
+    let elf_data = microtest_elf(probe);
     let result_ea: u64 = 0x1_0000;
 
     let factory = || {
@@ -1014,8 +1013,8 @@ fn spu_ls_alias_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_lluc_publish_matches_its_reference() {
-    let elf_path = std::path::Path::new("../../tests/micro/spu_lluc_publish/build/spu_main.elf");
-    let elf_data = microtest_elf(elf_path);
+    let probe = "spu_lluc_publish";
+    let elf_data = microtest_elf(probe);
     let result_ea: u64 = 0x1_0000;
     let line_ea: u32 = 0x1_8000;
 
@@ -1076,8 +1075,8 @@ fn spu_lluc_publish_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_in_mbox_overrun_matches_its_reference() {
-    let elf_path = std::path::Path::new("../../tests/micro/spu_in_mbox_overrun/build/spu_main.elf");
-    let elf_data = microtest_elf(elf_path);
+    let probe = "spu_in_mbox_overrun";
+    let elf_data = microtest_elf(probe);
     let result_ea: u64 = 0x1_0000;
     let flag_ea: u32 = 0x1_8000;
 
@@ -1143,9 +1142,8 @@ fn spu_in_mbox_overrun_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_atomic_misaligned_lsa_matches_its_reference() {
-    let elf_path =
-        std::path::Path::new("../../tests/micro/spu_atomic_misaligned_lsa/build/spu_main.elf");
-    let elf_data = microtest_elf(elf_path);
+    let probe = "spu_atomic_misaligned_lsa";
+    let elf_data = microtest_elf(probe);
     let result_ea: u64 = 0x1_0000;
     let lines_ea: u32 = 0x1_8000;
 
@@ -1206,9 +1204,9 @@ fn spu_atomic_misaligned_lsa_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_fixed_value_matches_its_reference() {
-    let elf_path = std::path::Path::new("../../tests/micro/spu_fixed_value/build/spu_main.elf");
+    let probe = "spu_fixed_value";
 
-    let elf_data = microtest_elf(elf_path);
+    let elf_data = microtest_elf(probe);
     let result_ea: u64 = 0x1_0000;
 
     let factory = || {
@@ -1314,8 +1312,8 @@ impl ExecutionUnit for LineStorer {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_lr_event_matches_its_reference() {
-    let elf_path = std::path::Path::new("../../tests/micro/spu_lr_event/build/spu_main.elf");
-    let elf_data = microtest_elf(elf_path);
+    let probe = "spu_lr_event";
+    let elf_data = microtest_elf(probe);
     // The PPU's block: result, lock line A, lock line B, ready flag.
     let block: u64 = 0x1_0000;
     let range = move |offset: u64| {

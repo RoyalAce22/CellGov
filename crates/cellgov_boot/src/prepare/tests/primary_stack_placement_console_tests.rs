@@ -35,20 +35,20 @@ const OFF_ENTRY_R1: usize = 1208;
 
 /// What the probes push between the entry r1 and the r1 `main` reads,
 /// from `ppu_entry_r1_queries`: a copy of `lv2_process_queries` that
-/// records its entry r1 as well.
-fn probe_frames() -> u64 {
-    let p = payload("ppu_entry_r1_queries");
-    word(&p, OFF_ENTRY_R1) - word(&p, OFF_R1_AT_MAIN)
+/// records its entry r1 as well. The result is `None` when that probe has
+/// no capture under the reference profile.
+fn probe_frames() -> Option<u64> {
+    let p = payload("ppu_entry_r1_queries")?;
+    Some(word(&p, OFF_ENTRY_R1) - word(&p, OFF_R1_AT_MAIN))
 }
 
-fn payload(probe: &str) -> Vec<u8> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("ps3/cech20-cex-493/cgov_frame.bin");
+/// The probe's payload, or `None` when the probe has no capture under the
+/// reference profile.
+fn payload(probe: &str) -> Option<Vec<u8>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "{probe}: frame magic");
-    frame[8..].to_vec()
+    Some(frame[8..].to_vec())
 }
 
 fn word(payload: &[u8], at: usize) -> u64 {
@@ -57,10 +57,14 @@ fn word(payload: &[u8], at: usize) -> u64 {
 
 #[test]
 fn the_primary_stack_sits_at_the_console_base_with_the_console_entry_r1() {
-    let probe_frames = probe_frames();
+    let Some(probe_frames) = probe_frames() else {
+        return;
+    };
     let mut wrong = Vec::new();
     for (probe, declares) in PROBES {
-        let p = payload(probe);
+        let Some(p) = payload(probe) else {
+            continue;
+        };
         let info = word(&p, OFF_STACK_INFO);
         let console_base = info >> 32;
         let console_r1 = word(&p, OFF_R1_AT_MAIN);

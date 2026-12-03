@@ -160,11 +160,11 @@ fn the_check_attr_reader_pairs_each_path_with_its_value() {
 #[test]
 fn the_capture_matcher_takes_the_recorded_runs_and_nothing_beside_them() {
     assert!(is_capture(
-        "tests/micro/spu_events/ps3/cech20-cex-493/observation.json"
+        "tests/micro/fixture_probe/ps3/fixture-ref/observation.json"
     ));
-    assert!(!is_capture("tests/micro/spu_events/ppu/main.c"));
+    assert!(!is_capture("tests/micro/fixture_probe/ppu/main.c"));
     assert!(!is_capture("tests/micro/ps3_gaps.tsv"));
-    assert!(!is_capture("tests/micro/spu_events/ps3"));
+    assert!(!is_capture("tests/micro/fixture_probe/ps3"));
     assert!(is_capture(
         "tests/scenario_observations/spu_events/rpcs3_llvm.json"
     ));

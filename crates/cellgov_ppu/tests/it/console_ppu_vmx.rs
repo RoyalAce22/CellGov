@@ -33,7 +33,10 @@ fn every_vector_memory_permute_pack_stream_and_vscr_case_matches_the_console_on_
 /// runs agree, and that CellGov gives each case's console values.
 pub(crate) fn assert_probe_matches(probe: &str, count: usize) {
     let cases = table(probe);
-    let Capture::Done(runs) = capture(probe, cases.len()) else {
+    let Some(console) = capture(probe, cases.len()) else {
+        return;
+    };
+    let Capture::Done(runs) = console else {
         panic!("{probe}: the run ended inside a case");
     };
     assert_eq!(runs.len(), count, "{probe}");
@@ -79,14 +82,17 @@ fn each_left_and_right_vector_opcode_decodes_and_runs_as_on_the_console() {
     for xo in [519, 551, 647, 679, 775, 807, 903, 935] {
         let probe = format!("ppu_may_trap_vxo{xo}");
         let cases = table(&probe);
-        let Capture::Done(runs) = capture(&probe, 1) else {
-            panic!("{probe}: the console ended the run");
-        };
         assert_eq!(primary_and_xo(cases[0].words[0]), (31, xo), "{probe}");
-        let v = varies(&cases[0], &runs[0]);
-        assert!(v.is_empty(), "{probe}: the runs differ in {v:?}");
         let insn = decode(cases[0].words[0]).unwrap_or_else(|e| panic!("{probe}: {e}"));
         assert!(is_console_form(xo, &insn), "{probe}: {insn:?}");
+        let Some(console) = capture(&probe, 1) else {
+            continue;
+        };
+        let Capture::Done(runs) = console else {
+            panic!("{probe}: the console ended the run");
+        };
+        let v = varies(&cases[0], &runs[0]);
+        assert!(v.is_empty(), "{probe}: the runs differ in {v:?}");
         assert_eq!(
             replay(&probe, &cases[0], 0, &runs[0][0]),
             CaseOutcome::Pass,
@@ -101,15 +107,18 @@ fn the_four_other_left_and_right_opcodes_end_the_process_and_do_not_decode() {
         let probe = format!("ppu_may_trap_vxo{xo}");
         let word = table(&probe)[0].words[0];
         assert_eq!(primary_and_xo(word), (31, xo), "{probe}");
-        assert!(
-            matches!(capture(&probe, 1), Capture::Ended { case: 0 }),
-            "{probe}: the console ran it"
-        );
         let decoded = decode(word);
         assert_eq!(
             decoded,
             Err(PpuDecodeError::EncodingNotRecognized { raw: word }),
             "{probe}"
+        );
+        let Some(console) = capture(&probe, 1) else {
+            continue;
+        };
+        assert!(
+            matches!(console, Capture::Ended { case: 0 }),
+            "{probe}: the console ran it"
         );
     }
 }

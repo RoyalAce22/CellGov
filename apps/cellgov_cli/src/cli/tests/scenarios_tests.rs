@@ -131,7 +131,8 @@ fn explore_micro_runs_for_elf_microtests() {
             MICROTESTS.contains(name),
             "{name} is not an explore micro target"
         );
-        let base = repo_root.join(format!("tests/micro/{name}/build"));
+        let base = crate::cli::scenarios::microtest_build_dir(repo_root, name)
+            .unwrap_or_else(|e| panic!("{e}"));
         let ppu_path = base.join(format!("{name}.elf"));
         let spu_path = base.join("spu_main.elf");
         // The feature declares the microtests built, so a missing
@@ -139,7 +140,7 @@ fn explore_micro_runs_for_elf_microtests() {
         assert!(
             ppu_path.is_file() && spu_path.is_file(),
             "microtest {name} not built: expected {} and {}. Build it \
-             with tests/micro/{name}/build.sh.",
+             with its build.sh.",
             ppu_path.display(),
             spu_path.display(),
         );

@@ -38,7 +38,7 @@ const PAGE: &str = include_str!("fixtures/cpursx.html");
 
 const HOST: &str = "192.0.2.2";
 
-const PROFILE: &str = "cech20-cex-493";
+const PROFILE: &str = "fixture-cex";
 
 /// A front end other than the standalone binary.
 const INVOCATION: &str = "cellgov ps3";
@@ -47,7 +47,7 @@ const INVOCATION: &str = "cellgov ps3";
 const WHO: &str = "ana@bench-a";
 
 const PROFILES: &str = r#"
-reference = "cech20-cex-493"
+reference = "fixture-cex"
 
 [load]
 hot_c = 80
@@ -56,7 +56,7 @@ hdd_floor_mib = 1024
 wait_poll_s = 15
 wait_limit_s = 1800
 
-[profile.cech20-cex-493]
+[profile.fixture-cex]
 models = ["CECH-20"]
 kernel = "cex"
 firmware = "4.93"
@@ -218,7 +218,7 @@ fn every_verb_runs_through_the_library() {
     match bench.execute(&status).expect("status") {
         Report::Status(status) => {
             let lines = status.lines();
-            assert_eq!(lines[0], "profile cech20-cex-493");
+            assert_eq!(lines[0], "profile fixture-cex");
             assert!(
                 lines.contains(&"  firmware: 4.93 ok".to_string()),
                 "{lines:?}"
@@ -234,7 +234,7 @@ fn every_verb_runs_through_the_library() {
     assert!(
         deployed
             .iter()
-            .any(|line| line.ends_with("console satisfies profile cech20-cex-493")),
+            .any(|line| line.ends_with("console satisfies profile fixture-cex")),
         "{deployed:?}"
     );
     assert!(bench
@@ -361,7 +361,7 @@ fn every_remedy_names_the_front_end_that_ran_the_verb() {
         RunnerPs3Error::Refused { clear_with, .. } => assert_eq!(
             clear_with,
             &format!(
-                "cellgov ps3 cleanup --host 192.0.2.2 --profile cech20-cex-493 --model CECH-2001A \
+                "cellgov ps3 cleanup --host 192.0.2.2 --profile fixture-cex --model CECH-2001A \
                  --cfw \"EvilNAT 4.93 PEX\" --debugger none --manifest {}, or rerun with --reclaim",
                 shell_word(&bench.manifest_arg())
             )
@@ -413,7 +413,7 @@ fn a_hot_console_refuses_every_verb_that_loads_it_and_leaves_status_unlock_and_c
         assert_eq!(
             failure.error.to_string(),
             "load: the console is hot: Cell 85 C, RSX 64 C; it is hot at 80 C and cool again \
-             only below 72 C. Poll `cellgov ps3 status --host 192.0.2.2 --profile cech20-cex-493 \
+             only below 72 C. Poll `cellgov ps3 status --host 192.0.2.2 --profile fixture-cex \
              --model CECH-2001A --cfw \"EvilNAT 4.93 PEX\" --debugger none` until it reads cool, \
              or rerun with --wait-cool",
             "{verb}"

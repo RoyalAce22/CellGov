@@ -14,11 +14,11 @@ use crate::test_support::sample_observation;
 const FRAME: &[u8] = b"CGOV\x00\x00\x00\x08\x00\x00\x00\x00\x00\x00\x00\x01";
 /// SHA-256 of `FRAME`, computed outside the crate.
 const FRAME_SHA256: &str = "a6a02b1911a2fd8c0fa63ac7afff4213a9c76e97501775919ae9a777cf917894";
-pub(super) const PROFILE: &str = "cech20-cex-493";
+pub(super) const PROFILE: &str = "fixture-cex";
 pub(super) const TEST: &str = "spu_fixed_value";
 
 const PROFILES: &str = r#"
-reference = "cech20-cex-493"
+reference = "fixture-cex"
 
 [load]
 hot_c = 80
@@ -27,7 +27,7 @@ hdd_floor_mib = 1024
 wait_poll_s = 15
 wait_limit_s = 1800
 
-[profile.cech20-cex-493]
+[profile.fixture-cex]
 models = ["CECH-20"]
 kernel = "cex"
 firmware = "4.93"

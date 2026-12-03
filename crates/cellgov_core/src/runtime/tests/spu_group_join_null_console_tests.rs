@@ -27,25 +27,24 @@ const CASES: [(u32, u32); 4] = [(CAUSE, STATUS), (0, STATUS), (CAUSE, 0), (0, 0)
 const CASE_WORDS: usize = 8;
 
 /// The captured payload as big-endian words.
-fn console_words() -> Vec<u32> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(PROBE)
-        .join("ps3/cech20-cex-493/cgov_frame.bin");
+///
+/// The result is `None` when the probe has no capture under the reference
+/// profile.
+fn console_words() -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    frame[8..]
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 /// The `#define <name>` value in the probe's SPU source.
 fn spu_define(name: &str) -> u32 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(PROBE)
-        .join("spu/main.c");
+    let path = cellgov_micro_suite::microtest_dir!(PROBE).join("spu/main.c");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     text.lines()
         .find_map(|line| {
@@ -163,7 +162,9 @@ fn join_case(cause_ptr: u32, status_ptr: u32, exit_status: u32) -> [u32; 3] {
 
 #[test]
 fn a_join_with_a_null_cause_or_status_answers_as_on_the_console() {
-    let console = console_words();
+    let Some(console) = console_words() else {
+        return;
+    };
     assert_eq!((console[0], console[1]), (0, 0), "the probe ran every step");
     let exit_status = spu_define("EXIT_STATUS");
 

@@ -25,7 +25,8 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 use cellgov_ps3_abi::lv2::errno::{CELL_ENOSYS, CELL_ESRCH};
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-const CONSOLE: &str = "../../tests/micro/ppu_lv2_call_paths/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_lv2_call_paths";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C50;
@@ -65,9 +66,10 @@ const PAGE_ATTRIBUTE_LOOP: usize = 2;
 /// The first loop of [`LOOPS`] whose call names the bad ID.
 const ERROR_LOOPS: usize = 3;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -91,7 +93,7 @@ fn console_words() -> Vec<u64> {
             "loop {l} returns ESRCH",
         );
     }
-    w
+    Some(w)
 }
 
 /// Loop `l`'s fastest and slowest runs, in core cycles a call.
@@ -147,7 +149,9 @@ fn call_replay(l: usize) -> Replay {
 
 #[test]
 fn each_error_round_trip_is_its_fastest_run_less_the_loop_s_other_cycles() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let rest = console_cycles(&w, FREQUENCY_LOOP).0.round() as u64 - PPU_SYSCALL_ROUND_TRIP_CYCLES;
     assert_eq!(rest, 15, "the loop's own cycles");
     let esrch = u64::from(CELL_ESRCH.code);
@@ -205,7 +209,9 @@ fn an_error_return_takes_the_error_trip_and_a_success_the_success_trip() {
 
 #[test]
 fn the_issue_model_times_each_paths_loop_within_the_console_s_spread() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     // The model's cycles beside the call are the same in every loop, so
     // each loop lands as far from its fastest run as the cheapest call's
     // loop does. The spread alone does not tell `sys_event_flag_get`'s
@@ -231,7 +237,9 @@ fn the_issue_model_times_each_paths_loop_within_the_console_s_spread() {
 
 #[test]
 fn cellgov_answers_each_error_loop_s_call_with_the_console_s_return_code() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for (l, &number) in LOOPS.iter().enumerate().skip(ERROR_LOOPS) {
         let r3 = replay_r3(&call_replay(l)).expect("the loop replays");
         assert_eq!(
@@ -247,7 +255,9 @@ fn cellgov_refuses_the_page_attribute_call_the_console_serves() {
     // The console answers 0. CellGov does not serve the call and answers
     // ENOSYS, so its replay skips the return-code check's two
     // instructions that the console runs on every call.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     assert_eq!(w[32 + PAGE_ATTRIBUTE_LOOP], 0, "the console serves it");
     let r3 = replay_r3(&call_replay(PAGE_ATTRIBUTE_LOOP)).expect("the loop replays");
     assert_eq!(

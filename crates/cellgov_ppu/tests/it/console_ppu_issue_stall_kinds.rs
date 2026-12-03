@@ -16,10 +16,14 @@ use crate::console_ppu_issue_timing::{
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const KINDS: &str = "../../tests/micro/ppu_issue_stall_kinds/ps3/cech20-cex-493/observation.json";
-const RUNLEN: &str = "../../tests/micro/ppu_issue_stall_runlen/ps3/cech20-cex-493/observation.json";
-const PENDING: &str =
-    "../../tests/micro/ppu_issue_stall_pending/ps3/cech20-cex-493/observation.json";
+/// The probe whose capture times five families of stall loops.
+const KINDS: &str = "ppu_issue_stall_kinds";
+
+/// The probe whose capture times the stall loops at several run lengths.
+const RUNLEN: &str = "ppu_issue_stall_runlen";
+
+/// The probe whose capture times the stall loops with a pending operation.
+const PENDING: &str = "ppu_issue_stall_pending";
 
 /// The thread exit value each probe's sibling passes.
 const SIBLING_EXIT: u64 = 0x5157;
@@ -64,21 +68,26 @@ const K: [usize; 4] = [0, 2, 4, 8];
 
 const SEEDS: &[Seed] = &[Seed::Gpr(8, LINE), Seed::Gpr(9, 5)];
 
-/// The console's payload at `path` as big-endian words, `len` bytes.
-fn words(path: &str, len: usize) -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+/// The console's payload of `probe` as big-endian words, `len` bytes, or
+/// `None` when the probe has no capture under the reference profile.
+fn words(probe: &str, len: usize) -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), len);
-    p.chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-        .collect()
+    Some(
+        p.chunks_exact(8)
+            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+            .collect(),
+    )
 }
 
 /// The `ppu_issue_stall_kinds` payload, checked whole.
-fn kinds_words() -> Vec<u64> {
-    let w = words(KINDS, 2008);
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn kinds_words() -> Option<Vec<u64>> {
+    let w = words(KINDS, 2008)?;
     assert_eq!(w[250], 0x5050_534b, "the probe wrote every word");
     assert_eq!((w[248], w[249]), (REPS, ITERATIONS));
     assert_eq!(
@@ -89,12 +98,14 @@ fn kinds_words() -> Vec<u64> {
     for l in 0..2 * CHAINS {
         assert_eq!(w[160 + l], REPS, "loop {l} timed fifteen runs that count");
     }
-    w
+    Some(w)
 }
 
 /// The `ppu_issue_stall_runlen` payload, checked whole.
-fn runlen_words() -> Vec<u64> {
-    let w = words(RUNLEN, 1232);
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn runlen_words() -> Option<Vec<u64>> {
+    let w = words(RUNLEN, 1232)?;
     assert_eq!(w[153], 0x5050_524c, "the probe wrote every word");
     assert_eq!(w[152], REPS);
     assert_eq!(
@@ -105,7 +116,7 @@ fn runlen_words() -> Vec<u64> {
     for l in 0..24 {
         assert_eq!(w[96 + l], REPS, "loop {l} timed fifteen runs that count");
     }
-    w
+    Some(w)
 }
 
 /// Cycles an iteration of `ticks` over `iterations`.
@@ -179,7 +190,9 @@ const ALONE_BAND: f64 = 0.10;
 
 #[test]
 fn alone_the_model_times_each_loop_near_the_console() {
-    let w = kinds_words();
+    let Some(w) = kinds_words() else {
+        return;
+    };
     for c in 0..CHAINS {
         let (console, _) = kinds_runs(&w, 0, c);
         let cellgov = cellgov(0, c);
@@ -197,7 +210,9 @@ const KIND_SPREAD: f64 = 0.15;
 #[test]
 fn on_the_console_a_hit_or_a_store_beside_the_sibling_costs_what_an_addi_costs() {
     // The sibling's stall is not a stall per instruction kind.
-    let w = kinds_words();
+    let Some(w) = kinds_words() else {
+        return;
+    };
     for (k, &addi) in K.iter().enumerate() {
         let alone = kinds_mean_beside(&w, k);
         for (family, name) in [(1, "hit"), (2, "store")] {
@@ -215,9 +230,15 @@ fn on_the_console_a_hit_or_a_store_beside_the_sibling_costs_what_an_addi_costs()
 fn on_the_console_the_same_loop_s_fastest_run_beside_the_sibling_moves_between_captures() {
     // Each index names the loop of an `ld` and 8 `addi` beside the sibling,
     // in three captures and at three run lengths.
-    let pending = words(PENDING, 856);
-    let kinds = kinds_words();
-    let runlen = runlen_words();
+    let Some(pending) = words(PENDING, 856) else {
+        return;
+    };
+    let Some(kinds) = kinds_words() else {
+        return;
+    };
+    let Some(runlen) = runlen_words() else {
+        return;
+    };
     let mut fastest = vec![
         cycles(pending[2 * 10], ITERATIONS),
         kinds_runs(&kinds, 1, 7).0,
@@ -244,8 +265,12 @@ pub(crate) const REPEATED: [(usize, usize); 4] = [(2, 7), (5, 15), (6, 16), (7, 
 
 #[test]
 fn beside_the_sibling_each_repeated_loop_lies_within_the_runs_both_captures_span() {
-    let pending = words(PENDING, 856);
-    let kinds = kinds_words();
+    let Some(pending) = words(PENDING, 856) else {
+        return;
+    };
+    let Some(kinds) = kinds_words() else {
+        return;
+    };
     for (p, k) in REPEATED {
         let l = 8 + p;
         let (klo, khi) = kinds_runs(&kinds, 1, k);
@@ -270,7 +295,9 @@ fn beside_the_sibling_a_short_loop_lies_within_its_runs() {
     // one `bdnz`, or of an `ld` and a `bdnz`, takes about 1.4 divide
     // periods an iteration. The model holds each dispatch group the divide
     // window past the one before.
-    let w = kinds_words();
+    let Some(w) = kinds_words() else {
+        return;
+    };
     for c in [0, 4] {
         let (lo, hi) = kinds_runs(&w, 1, c);
         let r = Replay {

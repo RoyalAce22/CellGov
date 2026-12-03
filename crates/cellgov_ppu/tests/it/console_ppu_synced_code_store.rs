@@ -21,7 +21,8 @@ use cellgov_testkit::fixtures::ScenarioFixture;
 use cellgov_testkit::runner::{self, ScenarioOutcome};
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/ppu_synced_code_store/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_synced_code_store";
 
 /// The probe's progress marker, "PROG".
 const PROGRESS: u32 = 0x5052_4F47;
@@ -35,13 +36,17 @@ const LI_R3_0: u32 = 0x3860_0000;
 const BLR: u32 = 0x4E80_0020;
 
 /// Returns the capture's eight payload words.
-fn console() -> [u32; 8] {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn console() -> Option<[u32; 8]> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 32);
-    std::array::from_fn(|i| u32::from_be_bytes(p[4 * i..4 * i + 4].try_into().expect("4")))
+    Some(std::array::from_fn(|i| {
+        u32::from_be_bytes(p[4 * i..4 * i + 4].try_into().expect("4"))
+    }))
 }
 
 fn addi(rt: u32, ra: u32, si: i16) -> u32 {
@@ -117,8 +122,11 @@ fn run(budget: u64) -> [u32; 2] {
 
 #[test]
 fn the_console_ends_the_process_at_a_call_into_writable_data_and_cellgov_refuses_it() {
+    let Some(console) = console() else {
+        return;
+    };
     assert_eq!(
-        console(),
+        console,
         [PROGRESS, 1, 0, 0, 0, 0, 0, 0],
         "the console run ends inside step 1, at the first call into the data line"
     );

@@ -26,8 +26,8 @@
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_touch_reload/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_touch_reload";
 
 /// The payload's word 11 when the probe wrote every word.
 const DONE: u64 = 0x5050_5452;
@@ -59,10 +59,12 @@ const SEEDS: &[Seed] = &[
     Seed::Gpr(20, CONFLICT),
 ];
 
-/// The console's payload as big-endian words.
-pub(crate) fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+pub(crate) fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 96);
     let words: Vec<u64> = p
@@ -71,7 +73,7 @@ pub(crate) fn console_words() -> Vec<u64> {
         .collect();
     assert_eq!(words[11], DONE, "the probe wrote every word");
     assert_eq!((words[9], words[10]), (5, u64::from(ITERATIONS_LOG2)));
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest run, in core cycles a load.
@@ -135,7 +137,9 @@ pub(crate) fn assert_within(k: usize, cellgov: f64, console: f64, gap: f64) {
 
 #[test]
 fn a_second_touch_after_eight_touches_in_its_l1_set_brings_the_line_no_earlier_than_the_first() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let (touch, retouch) = (cellgov_cycles(0), cellgov_cycles(2));
     let (console_touch, console_retouch) = (console_cycles(&w, 0), console_cycles(&w, 2));
     assert_within(0, touch, console_touch, IN_ORDER_CHASE_GAP);

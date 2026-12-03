@@ -24,3 +24,7 @@ thiserror = "2"
 # hypercall, for tests that need a state a long call sequence gives. Test
 # crates enable it through their dev-dependencies; no shipped build does.
 test-support = []
+
+[dev-dependencies]
+# Finds each microtest and its reference capture by ID.
+cellgov_micro_suite = { path = "../cellgov_micro_suite" }

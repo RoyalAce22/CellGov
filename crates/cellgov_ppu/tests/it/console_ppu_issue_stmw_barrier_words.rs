@@ -8,8 +8,8 @@
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_stmw_barrier_words/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_stmw_barrier_words";
 
 /// The loops the probe times.
 const LOOPS: usize = 14;
@@ -23,10 +23,13 @@ const REPS: u64 = 11;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The payload of the capture at `path` as big-endian words.
-fn words_at(path: &str) -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
+/// The payload of the capture of `probe` as big-endian words.
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn words_at(probe: &str) -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 8 * (2 * LOOPS + 3));
     let words: Vec<u64> = p
@@ -38,7 +41,7 @@ fn words_at(path: &str) -> Vec<u64> {
         (words[2 * LOOPS], words[2 * LOOPS + 1]),
         (REPS, u64::from(ITERATIONS_LOG2))
     );
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -96,7 +99,9 @@ const LWSYNC_WORDS: std::ops::RangeInclusive<usize> = 1..=8;
 
 #[test]
 fn every_store_multiple_barrier_loop_lies_within_the_band() {
-    let w = words_at(CONSOLE);
+    let Some(w) = words_at(PROBE) else {
+        return;
+    };
     let rows: Vec<(usize, f64, f64)> = (0..LOOPS)
         .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k).0))
         .collect();
@@ -111,7 +116,9 @@ fn every_store_multiple_barrier_loop_lies_within_the_band() {
 
 #[test]
 fn each_word_of_a_store_multiple_adds_one_cycle_to_an_lwsync_loop() {
-    let w = words_at(CONSOLE);
+    let Some(w) = words_at(PROBE) else {
+        return;
+    };
     let apart: Vec<f64> = LWSYNC_WORDS
         .map(|k| cellgov_cycles(k) - console_cycles(&w, k).0)
         .collect();

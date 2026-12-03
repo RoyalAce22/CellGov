@@ -11,5 +11,6 @@ mod table;
 
 pub use frame::{capture, Capture, Run, RUN_BYTES};
 pub use table::{
-    parse_table, probe_dir, table, Case, CaseTableError, Reg, MEM_BASE_GPR, MEM_BYTES, PROFILE,
+    parse_table, probe_dir, reference_profile, table, Case, CaseTableError, Reg, MEM_BASE_GPR,
+    MEM_BYTES,
 };

@@ -27,8 +27,8 @@ use crate::console_ppu_issue_touch_set_pressure::{
     looped, CONFLICT, IN_ORDER_CHASE_GAP, LD, MEM_RING,
 };
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_touch_set_holds/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_touch_set_holds";
 
 /// The loops the capture times.
 const LOOPS: usize = 8;
@@ -86,7 +86,9 @@ fn cellgov_cycles(k: usize) -> f64 {
 
 #[test]
 fn a_load_or_an_ldarx_in_the_chases_set_delays_the_chase_by_its_own_trip() {
-    let w = console_words(CONSOLE, LOOPS, DONE);
+    let Some(w) = console_words(PROBE, LOOPS, DONE) else {
+        return;
+    };
     let loops = [0, 1, 4, 6, 7];
     let cellgov = loops.map(cellgov_cycles);
     let console = loops.map(|k| console_cycles(&w, k));
@@ -114,7 +116,9 @@ fn a_load_or_an_ldarx_in_the_chases_set_delays_the_chase_by_its_own_trip() {
 
 #[test]
 fn a_load_from_memory_in_a_free_set_delays_the_chase_on_the_console_and_not_in_cellgov() {
-    let w = console_words(CONSOLE, LOOPS, DONE);
+    let Some(w) = console_words(PROBE, LOOPS, DONE) else {
+        return;
+    };
     let [none, same, other] = [0, 4, 5].map(|k| console_cycles(&w, k));
     assert!(
         other - none > 0.75 * (same - none),

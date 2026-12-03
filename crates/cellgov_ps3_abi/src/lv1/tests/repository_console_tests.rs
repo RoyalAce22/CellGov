@@ -1,6 +1,6 @@
 use super::*;
 use crate::hw::ppu::CELL_PPU_TIMEBASE_HZ;
-use crate::lv1::boot_record_capture::captured_doubleword;
+use crate::lv1::boot_record_capture::{captured_doubleword, has_boot_record};
 use crate::lv1::partition::{LPAR_ID_GAME_OS, LPAR_ID_PME};
 
 const FLOORS: [&str; 3] = ["1.50", "1.94", "3.70"];
@@ -69,11 +69,6 @@ fn the_4_93_boot_nodes_answer_the_captured_values_cited_to_the_capture() {
     for (key, offset) in expected {
         let node = lookup(&key, "4.93").unwrap_or_else(|| panic!("no 4.93 row for {key}"));
         assert_eq!(
-            node.v1,
-            captured_doubleword(BOOT_RECORD_4_93 + offset),
-            "{key}"
-        );
-        assert_eq!(
             node.source,
             NodeSource::ConsoleCapture {
                 capture: BOOT_RECORD_CAPTURE,
@@ -83,6 +78,17 @@ fn the_4_93_boot_nodes_answer_the_captured_values_cited_to_the_capture() {
         );
         assert_eq!(node.source.class(), "console");
         assert_eq!(node.source.citation(), BOOT_RECORD_CAPTURE);
+    }
+    if !has_boot_record() {
+        return;
+    }
+    for (key, offset) in expected {
+        let node = lookup(&key, "4.93").unwrap_or_else(|| panic!("no 4.93 row for {key}"));
+        assert_eq!(
+            node.v1,
+            captured_doubleword(BOOT_RECORD_4_93 + offset),
+            "{key}"
+        );
     }
 }
 
@@ -102,6 +108,9 @@ fn the_floors_keep_the_dump_real_mode_size_and_4_93_takes_the_captured_one() {
     for fw in FLOORS {
         let node = lookup(&rm_size(), fw).unwrap_or_else(|| panic!("no rm_size at {fw}"));
         assert_eq!((node.v1, node.source.class()), (0x0100_0000, "psdevwiki"));
+    }
+    if !has_boot_record() {
+        return;
     }
     let node = lookup(&rm_size(), "4.93").expect("rm_size at 4.93");
     let captured = captured_doubleword(BOOT_RECORD_4_93 + 0x38);

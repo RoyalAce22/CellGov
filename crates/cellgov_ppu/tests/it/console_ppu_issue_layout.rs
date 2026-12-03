@@ -21,7 +21,8 @@ use crate::console_ppu_issue_shared::{c_round, eight, round_seeds};
 use crate::console_ppu_issue_timing::{replay, replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_layout/ps3/cech20-cex-493/cgov_frame.bin";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_layout";
 
 /// Each timed loop's iterations on the console, from the probe's header.
 const ITERATIONS: u64 = 1 << 16;
@@ -41,9 +42,10 @@ const OFFSETS: usize = 8;
 /// The siblings, phases 1 to 6.
 const PHASES: usize = 6;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u64> = frame[8..]
@@ -59,7 +61,7 @@ fn console_words() -> Vec<u64> {
         assert_eq!(words[252 + p], SIBLING_EXIT, "phase {p}'s sibling exited");
         assert_eq!(words[259 + p], 1, "phase {p}'s sibling ran");
     }
-    words
+    Some(words)
 }
 
 /// One cell of the capture.
@@ -194,7 +196,9 @@ const SIBLINGS: [(&str, Sibling); PHASES] = [
 
 #[test]
 fn beside_a_sibling_that_holds_its_thread_the_issue_model_times_every_offset_near_the_console() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let (mut checked, mut residuals) = (0, 0);
     for (p, (name, sibling)) in SIBLINGS.iter().enumerate() {
         let cellgov = replay_beside(&CHAIN, 1, sibling).expect("the chain replays");
@@ -233,7 +237,9 @@ fn a_sibling_off_its_thread_costs_the_chain_less_than_one_that_holds_it() {
     // than every cell it held its thread through, and the model, whose
     // sibling holds its thread, times each such cell slower than the
     // console.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let alone: Vec<f64> = (0..OFFSETS).map(|o| cell(&w, 0, o).mean).collect();
     let mut off_cells = 0;
     for (p, (name, sibling)) in SIBLINGS.iter().enumerate() {
@@ -272,7 +278,9 @@ fn a_sibling_off_its_thread_costs_the_chain_less_than_one_that_holds_it() {
 
 #[test]
 fn the_chain_alone_times_as_the_model_at_every_offset() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let cellgov = replay(&CHAIN, 0).expect("the chain replays");
     for offset in 0..OFFSETS {
         let c = cell(&w, 0, offset);

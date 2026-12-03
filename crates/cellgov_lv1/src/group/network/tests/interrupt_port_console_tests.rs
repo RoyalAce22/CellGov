@@ -31,13 +31,11 @@ const KERNEL_PORT_SC: u64 = 0x8000_0000_000A_28E0;
 /// [OFW-4.93 lv2_kernel a:0x80000000000A2930].
 const KERNEL_SC: u64 = 0x8000_0000_000A_2930;
 
-/// The address and the value of the field `field` in the capture. Panics
-/// unless the capture's two reads of the doubleword agree.
-fn captured(field: &str) -> (u64, u64) {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(NETWORK_PORT_CAPTURE)
-        .join("peek/cech20-cex-493/network_port.tsv");
+/// The address and the value of the field `field` in the capture, or
+/// `None` when the probe has no capture under the reference profile.
+/// Panics unless the capture's two reads of the doubleword agree.
+fn captured(field: &str) -> Option<(u64, u64)> {
+    let path = cellgov_micro_suite::reference_peek!(NETWORK_PORT_CAPTURE, "network_port.tsv")?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -60,18 +58,19 @@ fn captured(field: &str) -> (u64, u64) {
         u64::from_str_radix(text.trim_start_matches("0x"), 16)
             .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
     };
-    (hex(row[0]), hex(row[5]))
+    Some((hex(row[0]), hex(row[5])))
 }
 
-/// The id of the port that the console's connection object holds.
-fn console_connected_port_id() -> u64 {
-    let (address, connection) = captured("connection");
+/// The id of the port that the console's connection object holds, or
+/// `None` when the probe has no capture under the reference profile.
+fn console_connected_port_id() -> Option<u64> {
+    let (address, connection) = captured("connection")?;
     assert_eq!(address, CONNECTION_GLOBAL, "the connection global");
-    let (address, port) = captured("port");
+    let (address, port) = captured("port")?;
     assert_eq!(address, connection + CONNECTION_PORT_OFFSET, "the port row");
-    let (address, id) = captured("port_id");
+    let (address, id) = captured("port_id")?;
     assert_eq!(address, port + ID_OFFSET, "the id row");
-    id
+    Some(id)
 }
 
 /// The kernel's call `number` from the `sc` at `pc` with r3 to r6.
@@ -103,6 +102,9 @@ fn answer(hv: &mut Hypervisor, request: &HypercallRequest) -> HypercallAnswer {
 /// [OFW-4.93 lv2_kernel a:0x80000000000A291C-0x80000000000A292C].
 #[test]
 fn the_kernel_call_connects_the_port_that_the_console_connection_holds() {
+    let Some(console_port) = console_connected_port_id() else {
+        return;
+    };
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     hv.hold_boot_objects_below(
@@ -125,8 +127,5 @@ fn the_kernel_call_connects_the_port_that_the_console_connection_holds() {
     let connected = answer(&mut hv, &connect);
     assert_eq!(connected.r3, 0, "connect_interrupt_event_receive_port");
     assert_eq!(connected.outputs(), Some([0; 7]), "r4 to r10");
-    assert_eq!(
-        hv.groups().network().interrupt_port(),
-        Some(console_connected_port_id())
-    );
+    assert_eq!(hv.groups().network().interrupt_port(), Some(console_port));
 }

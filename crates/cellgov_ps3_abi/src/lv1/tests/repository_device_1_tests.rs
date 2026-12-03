@@ -27,12 +27,16 @@ fn bus_capture(address: u64) -> NodeSource {
     }
 }
 
+/// Whether the bus probe has a capture under the reference profile. A test
+/// that reads it returns early when it has none.
+pub(super) fn has_capture() -> bool {
+    cellgov_micro_suite::reference_peek_dir!(BUS_CAPTURE).is_some()
+}
+
 /// The keys of every row of the bus capture's file `name`.
 pub(super) fn capture_keys(name: &str) -> Vec<RepositoryKey> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(BUS_CAPTURE)
-        .join(name);
+    let path =
+        cellgov_micro_suite::reference_peek!(BUS_CAPTURE, name).expect("the probe has a capture");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let word = |cell: &str| {
         u64::from_str_radix(cell.trim_start_matches("0x"), 16)
@@ -182,6 +186,9 @@ fn the_absent_keys_are_the_loop_ends_of_devices_1_and_2_and_region_0_of_device_3
 /// `unread_node.tsv`, so an absent key of those buses is in neither file.
 #[test]
 fn each_absent_key_is_in_its_walks_scope_and_no_captured_served_or_registered_node() {
+    if !has_capture() {
+        return;
+    }
     let mut walked = capture_keys("node.tsv");
     walked.extend(capture_keys("unread_node.tsv"));
     assert!(walked.len() > 30, "{} walked rows", walked.len());

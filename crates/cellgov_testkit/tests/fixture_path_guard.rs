@@ -19,16 +19,15 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use cellgov_micro_suite::MICRO_DIR;
+
 /// Path prefixes whose contents are gitignored and feature-gated.
 ///
-/// Under [`MICRO_PREFIX`] only the build output is external: see
+/// Under the microtest tree ([`MICRO_DIR`]), whose sources, manifests
+/// and committed console captures are committed fixtures, only the build
+/// output is external: see
 /// [`MICRO_BUILD_DIR`].
 const EXTERNAL_DATA_PREFIXES: &[&str] = &["tests/ps3autotests/"];
-
-/// The microtest tree. Its sources, manifests and committed console
-/// captures are ordinary committed fixtures; only a `build/` directory
-/// in it is external data.
-const MICRO_PREFIX: &str = "tests/micro/";
 
 /// `tests/micro/<name>/build/` holds ELFs produced by that test's
 /// `build.sh` in a ps3dev toolchain container. The suites reading them
@@ -173,7 +172,8 @@ fn guard_source_path(root: &Path) -> PathBuf {
 
 fn is_external_data(repo_path: &str) -> bool {
     let micro_build = repo_path
-        .strip_prefix(MICRO_PREFIX)
+        .strip_prefix(MICRO_DIR)
+        .and_then(|rest| rest.strip_prefix('/'))
         .is_some_and(|rest| rest.split('/').any(|segment| segment == MICRO_BUILD_DIR));
     micro_build
         || EXTERNAL_DATA_PREFIXES
@@ -204,7 +204,7 @@ fn the_intermediate_extension_matcher_flags_a_capture_and_spares_committed_data(
     }
     for path in [
         "tests/fixtures/NPUA80145/cellgov/anchors/fw-4.93/base/boot_summary.json",
-        "tests/micro/process_spawn_wait/build/parent.elf",
+        "tests/micro/fixture_probe/build/parent.elf",
         "tests/title_manifests/flow.toml",
         "tests/fixtures/NPUA80145",
     ] {
@@ -221,7 +221,7 @@ fn the_intermediate_extension_matcher_flags_a_capture_and_spares_committed_data(
 #[test]
 fn the_data_allowlist_exempts_built_output_and_nothing_else() {
     assert!(is_external_data(
-        "tests/micro/process_spawn_wait/build/parent.elf"
+        "tests/micro/fixture_probe/build/parent.elf"
     ));
     assert!(is_external_data(
         "tests/ps3autotests/tests/cpu/basic/basic.ppu.elf"
@@ -242,21 +242,24 @@ fn only_the_build_output_of_a_microtest_is_exempt() {
     assert!(is_external_data("tests/micro/x/build"));
     for committed in [
         "tests/micro/x/ps3/observation.json",
-        "tests/micro/x/ps3/cech20-cex-493/cgov_frame.bin",
+        "tests/micro/x/ps3/fixture-ref/cgov_frame.bin",
         "tests/micro/x/manifest.toml",
         "tests/micro/x/ppu/main.c",
         "tests/micro/x/builder/notes.txt",
-        "tests/micro/",
     ] {
         assert!(!is_external_data(committed), "{committed} was exempted");
     }
+    let suite = format!("{MICRO_DIR}/");
+    assert!(!is_external_data(&suite), "{suite} was exempted");
 }
 
 /// Floors on the population each gate polices. The workspace has
 /// carried well past these counts for several phases, so a collapse
 /// below one of them is a broken matcher, not a tidied workspace.
+/// Microtest and capture paths come from `cellgov_micro_suite`, so few
+/// anchored literals remain.
 const MIN_FIXTURE_LITERALS: usize = 40;
-const MIN_ANCHORED_LITERALS: usize = 25;
+const MIN_ANCHORED_LITERALS: usize = 10;
 const MIN_CHECKED_FIXTURES: usize = 6;
 
 /// The one file the literal scan skips must still be reached by the

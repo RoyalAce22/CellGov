@@ -50,11 +50,10 @@ fn priority_form(form: u64) -> u32 {
     0x7C00_0378 | r << 21 | r << 16 | r << 11
 }
 
-fn console_cases() -> Vec<ConsoleCase> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(PROBE)
-        .join("ps3/cech20-cex-493/cgov_frame.bin");
+/// The console's cases, or `None` when the probe has no capture under the
+/// reference profile.
+fn console_cases() -> Option<Vec<ConsoleCase>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let payload = &frame[8..];
@@ -62,17 +61,19 @@ fn console_cases() -> Vec<ConsoleCase> {
     let count = word(0) as usize;
     assert_eq!(count, 8, "case count");
     assert_eq!(payload.len(), 8 + count * CASE_BYTES);
-    (0..count)
-        .map(|case| {
-            let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
-            ConsoleCase {
-                number: w(0),
-                form: w(1),
-                r0: w(2),
-                r3: w(3),
-            }
-        })
-        .collect()
+    Some(
+        (0..count)
+            .map(|case| {
+                let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
+                ConsoleCase {
+                    number: w(0),
+                    form: w(1),
+                    r0: w(2),
+                    r3: w(3),
+                }
+            })
+            .collect(),
+    )
 }
 
 /// r0 and r3 after the thread runs priority form `form`, hypercall
@@ -124,7 +125,9 @@ fn cellgov_after(number: u64, form: u64) -> [u64; 2] {
 
 #[test]
 fn each_hypercall_leaves_r0_and_r3_as_the_console_does_after_each_priority_form() {
-    let cases = console_cases();
+    let Some(cases) = console_cases() else {
+        return;
+    };
     for (i, case) in cases.iter().enumerate() {
         assert_eq!(
             cellgov_after(case.number, case.form),

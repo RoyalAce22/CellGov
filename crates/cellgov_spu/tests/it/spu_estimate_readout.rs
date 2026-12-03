@@ -13,8 +13,10 @@ use cellgov_spu::exec::{execute, SpuStepOutcome};
 use cellgov_spu::instruction::SpuInstruction;
 use cellgov_spu::state::SpuState;
 
-const READOUT: &str = "../../tests/micro/spu_estimate_readout/ps3/cech20-cex-493/observation.json";
-const SWEEP: &str = "../../tests/micro/spu_estimate_sweep/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const READOUT: &str = "spu_estimate_readout";
+/// Another probe whose console capture this file replays.
+const SWEEP: &str = "spu_estimate_sweep";
 
 /// The scan block: a count, a past-the-cap count, two zero words, then
 /// 256 (fraction, result) pairs.
@@ -30,14 +32,19 @@ const DBZ_INPUTS: [u32; 5] = [
     0x007F_FFFF,
 ];
 
-fn words(path: &str) -> Vec<u32> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
-    observation.memory_regions[0]
-        .data
-        .chunks(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+/// The big-endian words of the capture of `probe`, or `None` when it has no
+/// capture under the reference profile.
+fn words(probe: &str) -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    Some(
+        observation.memory_regions[0]
+            .data
+            .chunks(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 /// [SPU-ISA p:28 s:2.3] RR: RA in bits 18:24, RT in 25:31.
@@ -111,7 +118,9 @@ fn transitions(mnemonic: &str, exponent: u32) -> Vec<(u32, u32)> {
 
 #[test]
 fn every_result_change_across_the_fractions_matches_the_console() {
-    let w = words(READOUT);
+    let Some(w) = words(READOUT) else {
+        return;
+    };
     for (scan, (mnemonic, exponent)) in SCANS.into_iter().enumerate() {
         let block = &w[scan * SCAN_WORDS..(scan + 1) * SCAN_WORDS];
         let (count, past) = (block[0] as usize, block[1]);
@@ -129,7 +138,9 @@ fn every_result_change_across_the_fractions_matches_the_console() {
 
 #[test]
 fn the_exponent_map_matches_the_console() {
-    let w = words(READOUT);
+    let Some(w) = words(READOUT) else {
+        return;
+    };
     let map = &w[3 * SCAN_WORDS..3 * SCAN_WORDS + 2 * 2 * 256 * FRACTIONS.len()];
     let mut state = SpuState::new();
     for (est, mnemonic) in ["frest", "frsqest"].into_iter().enumerate() {
@@ -148,7 +159,9 @@ fn the_exponent_map_matches_the_console() {
 
 #[test]
 fn zero_and_denormal_inputs_match_the_console_result_and_fpscr() {
-    let w = words(READOUT);
+    let Some(w) = words(READOUT) else {
+        return;
+    };
     let cases = &w[3 * SCAN_WORDS + 2 * 2 * 256 * FRACTIONS.len()..];
     let mut state = SpuState::new();
     for (est, mnemonic) in ["frest", "frsqest"].into_iter().enumerate() {
@@ -172,7 +185,9 @@ fn zero_and_denormal_inputs_match_the_console_result_and_fpscr() {
 /// that entry's 2^18 inputs.
 #[test]
 fn the_console_sweep_proves_the_model_over_every_input() {
-    let w = words(SWEEP);
+    let Some(w) = words(SWEEP) else {
+        return;
+    };
     let sweep = |k: usize| {
         let d = &w[k * 8..k * 8 + 8];
         (

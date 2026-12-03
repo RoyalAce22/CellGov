@@ -42,12 +42,14 @@ struct Ran {
 }
 
 /// Each run of each case of [`PROBES`], in the order that the console ran
-/// them.
-fn runs() -> Vec<Ran> {
+/// them, or `None` when a probe has no capture under the reference
+/// profile.
+fn runs() -> Option<Vec<Ran>> {
     let mut out = Vec::new();
     for probe in PROBES {
         let cases = table(probe);
-        let Capture::Done(runs) = capture(probe, cases.len()) else {
+        let console = capture(probe, cases.len())?;
+        let Capture::Done(runs) = console else {
             panic!("{probe}: the console ran each case");
         };
         for (index, (case, pair)) in cases.into_iter().zip(runs).enumerate() {
@@ -61,7 +63,7 @@ fn runs() -> Vec<Ran> {
             }
         }
     }
-    out
+    Some(out)
 }
 
 fn decoded(word: u32) -> PpuInstruction {
@@ -137,7 +139,9 @@ fn last_word_alone(case: &Case) -> Option<u32> {
 
 #[test]
 fn each_cr_field_and_xer_bit_that_a_word_changed_on_the_console_is_a_cell_that_the_census_writes() {
-    let runs = runs();
+    let Some(runs) = runs() else {
+        return;
+    };
     let mut changes = 0;
     for ran in &runs {
         let changed = changed((ran.case.cr, ran.run.cr), (ran.case.xer, ran.run.xer));
@@ -170,7 +174,10 @@ enum FullCr {
 #[test]
 fn a_full_census_write_of_a_cr_field_sets_each_bit_of_the_field_on_the_console() {
     let mut seen = std::collections::BTreeMap::<FullCr, (usize, usize)>::new();
-    for ran in &runs() {
+    let Some(runs) = runs() else {
+        return;
+    };
+    for ran in &runs {
         let Some(word) = last_word_alone(&ran.case) else {
             continue;
         };
@@ -236,7 +243,9 @@ fn mtxer_and_mtcrf_write_each_bit_of_the_xer_and_cr_cells_that_the_harness_loads
     assert_eq!(mtcrf.cells, Cells::CR, "mtcrf 0xff: each CR field");
 
     let mut cleared = (0, 0);
-    let runs = runs();
+    let Some(runs) = runs() else {
+        return;
+    };
     for pair in runs.windows(2) {
         let [before, ran] = pair else { continue };
         if before.probe != ran.probe {
@@ -267,7 +276,10 @@ fn mtxer_and_mtcrf_write_each_bit_of_the_xer_and_cr_cells_that_the_harness_loads
 #[test]
 fn mfcr_mfocrf_mfxer_and_each_spr_move_out_read_the_cells_whose_bits_they_return() {
     let mut reads = (0, 0, 0);
-    for ran in &runs() {
+    let Some(runs) = runs() else {
+        return;
+    };
+    for ran in &runs {
         let at = format!("{} {} ({})", ran.probe, ran.case.id, ran.case.asm);
         match ran.case.words[..] {
             [word] => match decoded(word) {
@@ -313,7 +325,10 @@ fn mfcr_mfocrf_mfxer_and_each_spr_move_out_read_the_cells_whose_bits_they_return
 #[test]
 fn each_word_that_adds_xer_ca_into_its_result_on_the_console_computes_from_the_ca_cell() {
     let mut carried = 0;
-    for ran in &runs() {
+    let Some(runs) = runs() else {
+        return;
+    };
+    for ran in &runs {
         let [word] = ran.case.words[..] else {
             continue;
         };

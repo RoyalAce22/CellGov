@@ -9,7 +9,10 @@ const PROBE: &str = "ppu_mcrfs_ox";
 #[test]
 fn mcrfs_of_field_0_matches_the_console() {
     let cases = table(PROBE);
-    let Capture::Done(runs) = capture(PROBE, cases.len()) else {
+    let Some(console) = capture(PROBE, cases.len()) else {
+        return;
+    };
+    let Capture::Done(runs) = console else {
         panic!("{PROBE}: the run ended inside a case");
     };
     assert_eq!(runs.len(), 18);

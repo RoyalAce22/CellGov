@@ -11,7 +11,8 @@ use crate::console_ppu_issue_sibling_rate::SIBLINGS;
 use crate::console_ppu_issue_timing::{replay, replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_miss/ps3/cech20-cex-493/cgov_frame.bin";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_miss";
 
 /// The payload's word 72 when the probe wrote every word.
 const DONE: u64 = 0x5050_534D;
@@ -48,9 +49,10 @@ fn chase(k: usize) -> Replay {
     }
 }
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u64> = frame[8..]
@@ -67,7 +69,7 @@ fn console_words() -> Vec<u64> {
         assert_eq!(words[63 + p], 1, "phase {p}'s sibling ran");
         assert_eq!(words[66 + p], 0, "phase {p}'s sleep returned");
     }
-    words
+    Some(words)
 }
 
 /// Chain `chain`'s mean cycles an iteration in phase `phase` on the
@@ -96,7 +98,9 @@ const FDIV: usize = 1;
 fn alone_the_instructions_after_a_miss_hide_under_it() {
     // Alone each load takes 432 to 457 cycles whatever k: the `addi` issue
     // while the miss is outstanding.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for (c, &k) in KS.iter().enumerate() {
         let console = console_mean(&w, 0, c);
         assert!(
@@ -117,7 +121,9 @@ fn beside_a_stalling_sibling_a_miss_no_longer_hides_the_instructions_after_it() 
     // load adds about 40 cycles: 819 cycles a load at k = 0, 2131 at
     // k = 32. The miss's result waits out every stall the instructions
     // after it take, as the model delays a pending result by each stall.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let fdiv = sibling("fdiv");
     let slope = |t: &dyn Fn(usize) -> f64| (t(3) - t(0)) / KS[3] as f64;
     let console = slope(&|c| console_mean(&w, FDIV, c));
@@ -132,7 +138,9 @@ fn beside_a_stalling_sibling_the_model_times_a_miss_short_of_the_console() {
     // assembly loop with no time-base read, is about 40 cycles an
     // instruction, and the miss itself takes about 300 more than alone.
     // The model's stall is the 13 the probes with a C-loop sibling hold.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let fdiv = sibling("fdiv");
     for (c, &k) in KS.iter().enumerate() {
         let at = 4 * FDIV + c;

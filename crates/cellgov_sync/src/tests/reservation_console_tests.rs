@@ -10,20 +10,26 @@ const LINE: u64 = 0x1_0000;
 const OFFSETS: [u64; 3] = [64, 128, 0x1000];
 
 /// The probe's payload, as big-endian u32 words.
-fn words() -> Vec<u32> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/ppu_granule_nan/ps3/cech20-cex-493/cgov_frame.bin");
+///
+/// The result is `None` when the probe has no capture under the reference
+/// profile.
+fn words() -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!("ppu_granule_nan", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    frame[8..]
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 #[test]
 fn another_units_store_breaks_the_reservation_exactly_where_it_did_on_the_console() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     let trials = w[44];
     assert_eq!(trials, 32, "trials per offset");
     let holder = UnitId::new(1);

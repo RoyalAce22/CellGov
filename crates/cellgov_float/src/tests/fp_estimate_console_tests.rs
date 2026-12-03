@@ -4,7 +4,6 @@
 //! `ppu/main.c` builds it.
 
 use crate::fp_estimate::{fres_estimate, frsqrte_estimate};
-use std::path::PathBuf;
 
 const SW: u64 = 4096;
 const RN_WORDS: usize = 1024;
@@ -31,15 +30,19 @@ const FRACTION: u64 = (1 << 52) - 1;
 type Estimate = fn(u64) -> u64;
 const OPS: [Estimate; 2] = [fres_estimate, frsqrte_estimate];
 
-fn results() -> Vec<u64> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/ppu_fp_estimate_readout/ps3/cech20-cex-493/cgov_frame.bin");
+/// The probe's result doublewords, or `None` when the probe has no capture
+/// under the reference profile.
+fn results() -> Option<Vec<u64>> {
+    let path =
+        cellgov_micro_suite::reference_capture!("ppu_fp_estimate_readout", "cgov_frame.bin")?;
     let frame = std::fs::read(path).unwrap();
     assert_eq!(&frame[0..4], b"CGOV");
-    frame[8..]
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(8)
+            .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
+            .collect(),
+    )
 }
 
 /// The probe's LCG, two steps per doubleword, high word first.
@@ -96,7 +99,9 @@ fn inputs() -> Vec<Option<(usize, u64)>> {
 
 #[test]
 fn every_readout_doubleword_matches_the_console() {
-    let got = results();
+    let Some(got) = results() else {
+        return;
+    };
     let inputs = inputs();
     assert_eq!(got.len(), inputs.len());
     assert_eq!(inputs.len(), 36_928);

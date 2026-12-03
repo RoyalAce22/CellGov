@@ -150,10 +150,11 @@ pub(super) fn run_explore_micro_oracle(
 /// at the address of its ELF's region symbol.
 fn oracle_region_specs(name: &str) -> Result<Vec<MemoryRegionSpec>, CommandError> {
     let (symbol, region_defs) = microtest_region_defs(name)?;
-    let base = format!("tests/micro/{name}/build");
-    let ppu_elf = load_file(&format!("{base}/{name}.elf"))?;
+    let elf = crate::cli::scenarios::microtest_build_dir(std::path::Path::new("."), name)?
+        .join(format!("{name}.elf"));
+    let ppu_elf = load_file(&elf.to_string_lossy())?;
     let base_addr = cellgov_ppu::loader::find_symbol(&ppu_elf, symbol).ok_or_else(|| {
-        CommandError::failed(format!("symbol '{symbol}' not found in {base}/{name}.elf"))
+        CommandError::failed(format!("symbol '{symbol}' not found in {}", elf.display()))
     })?;
 
     Ok(region_defs

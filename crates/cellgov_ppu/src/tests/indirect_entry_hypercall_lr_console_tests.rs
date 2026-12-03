@@ -15,9 +15,10 @@ fn sent_lr(case: usize) -> u64 {
 }
 
 /// Each call's number and the LR it returned, in payload order.
-fn console_lr_by_number() -> Vec<(u64, u64)> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/lv1_sc_return_registers/ps3/cech20-cex-493/cgov_frame.bin");
+/// It returns `None` when the probe has no capture under the reference profile.
+fn console_lr_by_number() -> Option<Vec<(u64, u64)>> {
+    let path =
+        cellgov_micro_suite::reference_capture!("lv1_sc_return_registers", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let payload = &frame[8..];
@@ -25,12 +26,14 @@ fn console_lr_by_number() -> Vec<(u64, u64)> {
     let count = word(0) as usize;
     assert_eq!(count, 10, "case count");
     assert_eq!(payload.len(), 8 + count * CASE_BYTES);
-    (0..count)
-        .map(|case| {
-            let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
-            (w(0), w(9))
-        })
-        .collect()
+    Some(
+        (0..count)
+            .map(|case| {
+                let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
+                (w(0), w(9))
+            })
+            .collect(),
+    )
 }
 
 /// Every LR that the console's lv1 left after a user-mode `sc 1` is a
@@ -47,7 +50,10 @@ fn the_census_lr_after_a_hypercall_holds_each_lr_the_console_left() {
     let held = lr_constants(&path);
     let mut kept = 0;
     let mut written = 0;
-    for (case, (number, lr)) in console_lr_by_number().into_iter().enumerate() {
+    let Some(console) = console_lr_by_number() else {
+        return;
+    };
+    for (case, (number, lr)) in console.into_iter().enumerate() {
         if number >= HYPERCALL_TABLE_ENTRIES {
             assert_eq!(lr, sent_lr(case), "case {case}: past the table");
             assert!(

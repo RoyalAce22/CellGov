@@ -133,7 +133,9 @@ fn cellgov(w: &[u32], access: &[u32]) -> (Option<PpuFaultClass>, [u32; 4]) {
 #[test]
 fn stores_into_and_across_raw_spu_windows_complete_or_take_the_alignment_interrupt_as_on_the_console(
 ) {
-    let w = payload("spu_raw_window_span", 48);
+    let Some(w) = payload("spu_raw_window_span", 48) else {
+        return;
+    };
     assert_eq!(w[0..2], [DONE, 0], "the main thread finished");
     assert_eq!(
         w[2..9],

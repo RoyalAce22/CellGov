@@ -34,7 +34,8 @@ use crate::raw_spu_window::{
     create_ops, poll_stopped, read, register, run_ops, runtime, Op, WINDOW,
 };
 
-const CONSOLE: &str = "../../tests/micro/spu_tables/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_tables";
 
 /// Where each part of `spu/main.S` starts.
 const MBOX_IN_AT: u32 = 0x800;
@@ -57,17 +58,19 @@ const OUT_MESSAGE: u32 = 0x0BB0_1571;
 /// Where the buffer sits in CellGov's guest memory.
 const BUFFER_EA: u32 = 0x1000;
 
-/// The probe's payload, as big-endian words.
-fn words() -> Vec<u32> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The probe's payload as big-endian words, or `None` when the probe has no
+/// capture under the reference profile.
+fn words() -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let w: Vec<u32> = p
         .chunks_exact(4)
         .map(|b| u32::from_be_bytes(b.try_into().expect("4 bytes")))
         .collect();
     assert_eq!((w[0], w[1]), (0, 0), "the probe ran every step");
-    w
+    Some(w)
 }
 
 /// `stop` with signal `code`, as SPU_Status reports it.
@@ -233,7 +236,9 @@ fn cellgov_count(channel: u8) -> Result<u32, SpuFault> {
 /// Every channel counts what it counted on the console.
 #[test]
 fn every_channel_count_at_idle_is_the_console_s() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     assert_eq!(w[4], stopped(0x2001), "the sweep ran to its stop");
     assert_eq!(w[5], 0, "no channel stopped the SPU");
     let console = &w[38..166];
@@ -273,7 +278,9 @@ fn local(rt: &Runtime, at: u32) -> u32 {
 /// counts follow each step as they did on the console.
 #[test]
 fn the_mailboxes_fill_and_drain_as_on_the_console() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     assert_eq!(w[171], stopped(0x2002));
     assert_eq!(w[180], stopped(0x2003));
     assert_eq!(w[184], OUT_MESSAGE);
@@ -413,7 +420,9 @@ fn run_mfc() -> MfcRun {
 /// console left.
 #[test]
 fn the_mfc_commands_move_and_report_as_on_the_console() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     let console = console_mfc(&w);
     let (status, npc, [_, atomic, _, buffer]) = console;
     assert_eq!(status, stopped(0x2004));

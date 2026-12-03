@@ -29,11 +29,8 @@ const ACCESS_TABLES: [u64; 5] = [
 /// The value of the doubleword at `address` in the file `name` of the
 /// peek capture `capture`. Both reads of the doubleword must agree.
 fn captured(capture: &str, name: &str, address: u64) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(capture)
-        .join("peek/cech20-cex-493")
-        .join(name);
+    let path =
+        cellgov_micro_suite::reference_peek!(capture, name).expect("the probe has a capture");
     let file = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
     let mut lines = text.lines();
@@ -74,6 +71,11 @@ fn the_read_storage_device_ports_are_the_devices_of_the_4_93_bus_table() {
 
 #[test]
 fn each_read_4_93_storage_device_has_a_method_table_with_the_storage_bus_access_method() {
+    if cellgov_micro_suite::reference_peek_dir!(STORAGE_DEVICE_PORT_CAPTURE).is_none()
+        || cellgov_micro_suite::reference_peek_dir!(STORAGE_DEVICE_OPEN_CAPTURE).is_none()
+    {
+        return;
+    }
     let bus = captured(STORAGE_DEVICE_PORT_CAPTURE, "bus.tsv", STORAGE_BUS_GLOBAL);
     let devices: Vec<u64> = (0..=STORAGE_DEVICE_ID_MAX)
         .filter(|&device| storage_device_port_read("4.93", device))

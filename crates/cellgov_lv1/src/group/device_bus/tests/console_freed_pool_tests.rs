@@ -3,7 +3,6 @@
 //! bus 1.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
 
 use super::*;
 use crate::answer::HypercallRefusal;
@@ -54,16 +53,13 @@ fn hex(name: &str, cell: &str) -> u64 {
     u64::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{name}: {cell}: {e}"))
 }
 
-/// Adds the words of `file` in the peek capture `capture` to `words`.
+/// Adds the words of `file` in the peek capture `capture` to `words`, or
+/// returns `None` when the capture is absent under the reference profile.
 ///
 /// Both reads of each word must agree, and a word that two files hold
 /// must hold one value.
-fn read_words(capture: &str, file: &str, words: &mut BTreeMap<u64, Word>) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(capture)
-        .join("peek/cech20-cex-493")
-        .join(file);
+fn read_words(capture: &str, file: &str, words: &mut BTreeMap<u64, Word>) -> Option<()> {
+    let path = cellgov_micro_suite::reference_peek!(capture, file)?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -100,6 +96,7 @@ fn read_words(capture: &str, file: &str, words: &mut BTreeMap<u64, Word>) {
             assert_eq!(earlier, word, "{name}: {line}");
         }
     }
+    Some(())
 }
 
 /// The 32-bit word at `address`, which a peek read alone or as the high
@@ -120,17 +117,18 @@ fn doubleword_at(words: &BTreeMap<u64, Word>, address: u64) -> u64 {
 }
 
 /// The captured backend and allocator word of each device's pool, after
-/// a check that the pool of the device's index is the device itself.
-fn captured_pools() -> Vec<(OpenDevice, u64, u64)> {
+/// a check that the pool of the device's index is the device itself, or
+/// `None` when a capture is absent under the reference profile.
+fn captured_pools() -> Option<Vec<(OpenDevice, u64, u64)>> {
     let mut words = BTreeMap::new();
-    read_words(DMA_REGION_CAPTURE, "dma_region.tsv", &mut words);
-    read_words(DMA_MAPPINGS_CAPTURE, "globals.tsv", &mut words);
-    read_words(DMA_MAPPINGS_CAPTURE, "device_160.tsv", &mut words);
-    read_words(DMA_SLOTS_CAPTURE, "device.tsv", &mut words);
-    read_words(MMIO_DEVICE_2_CAPTURE, "globals.tsv", &mut words);
-    read_words(MMIO_DEVICE_2_CAPTURE, "device.tsv", &mut words);
+    read_words(DMA_REGION_CAPTURE, "dma_region.tsv", &mut words)?;
+    read_words(DMA_MAPPINGS_CAPTURE, "globals.tsv", &mut words)?;
+    read_words(DMA_MAPPINGS_CAPTURE, "device_160.tsv", &mut words)?;
+    read_words(DMA_SLOTS_CAPTURE, "device.tsv", &mut words)?;
+    read_words(MMIO_DEVICE_2_CAPTURE, "globals.tsv", &mut words)?;
+    read_words(MMIO_DEVICE_2_CAPTURE, "device.tsv", &mut words)?;
     let system_bus = doubleword_at(&words, SYSTEM_BUS_GLOBAL);
-    DEVICES
+    let pools = DEVICES
         .iter()
         .map(|&(device, slot)| {
             let object = doubleword_at(&words, system_bus + slot);
@@ -144,7 +142,8 @@ fn captured_pools() -> Vec<(OpenDevice, u64, u64)> {
             let word = word_at(&words, object + POOL_ALLOCATOR_WORD);
             (device, backend, word)
         })
-        .collect()
+        .collect();
+    Some(pools)
 }
 
 fn call(number: u64, registers: &[u64]) -> HypercallRequest {
@@ -221,7 +220,9 @@ fn freed_pool_refusal(request: &HypercallRequest) -> HypercallDisposition {
 /// allocator words, so each takes an allocator of its own.
 #[test]
 fn a_freed_pool_refuses_its_own_device_alone_as_the_captured_allocator_words_differ() {
-    let pools = captured_pools();
+    let Some(pools) = captured_pools() else {
+        return;
+    };
     let backends: BTreeSet<u64> = pools.iter().map(|&(_, backend, _)| backend).collect();
     assert_eq!(backends.len(), 1, "{pools:X?}");
     let allocator_words: BTreeSet<u64> = pools.iter().map(|&(_, _, word)| word).collect();

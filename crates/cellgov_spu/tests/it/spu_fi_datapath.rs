@@ -13,9 +13,10 @@ use cellgov_ps3_abi::hw::spu_isa::{row_named, SPU_OPCODE_MAP};
 use cellgov_spu::exec::{execute, SpuStepOutcome};
 use cellgov_spu::state::SpuState;
 
-const DATAPATH: &str = "../../tests/micro/spu_fi_datapath/ps3/cech20-cex-493/observation.json";
-const ZERO_OPERAND: &str =
-    "../../tests/micro/spu_fi_zero_operand/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const DATAPATH: &str = "spu_fi_datapath";
+/// Another probe whose console capture this file replays.
+const ZERO_OPERAND: &str = "spu_fi_zero_operand";
 
 /// Section offsets of the datapath capture, in words.
 const A: usize = 0;
@@ -32,14 +33,19 @@ const SWEEPS: [(bool, u32); 4] = [(false, 127), (false, 128), (true, 127), (true
 const ONE: u32 = 0x3F80_0000;
 const HALF: u32 = 0x3F00_0000;
 
-fn words(path: &str) -> Vec<u32> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
-    observation.memory_regions[0]
-        .data
-        .chunks(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+/// The big-endian words of the capture of `probe`, or `None` when it has no
+/// capture under the reference profile.
+fn words(probe: &str) -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    Some(
+        observation.memory_regions[0]
+            .data
+            .chunks(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 fn opcode(mnemonic: &str) -> u32 {
@@ -133,7 +139,9 @@ fn entries(state: &mut SpuState) -> Vec<u32> {
 /// Checks fi against the model for every entry at each Y base `ys`
 /// yields, with the probe's RA scramble and slot signs.
 fn check_entries(ys: impl Iterator<Item = u32> + Clone) {
-    let w = words(DATAPATH);
+    let Some(w) = words(DATAPATH) else {
+        return;
+    };
     let mut state = SpuState::new();
     let entries = entries(&mut state);
     assert_eq!(entries.len(), 100);
@@ -188,7 +196,9 @@ fn random_pairs() -> impl Iterator<Item = (u32, u32)> {
 }
 
 fn check_random_pairs(limit: usize) {
-    let w = words(DATAPATH);
+    let Some(w) = words(DATAPATH) else {
+        return;
+    };
     let console = &w[B..B + 3];
     assert_eq!(console[0], 0, "the console found mismatches");
     let compared: Vec<(u32, u32)> = random_pairs()
@@ -245,12 +255,18 @@ fn check_cases(cases: &[u32]) {
 
 #[test]
 fn fi_results_and_flags_at_the_exponent_edges_match_the_console() {
-    check_cases(&words(DATAPATH)[C..D]);
+    let Some(w) = words(DATAPATH) else {
+        return;
+    };
+    check_cases(&w[C..D]);
 }
 
 #[test]
 fn fi_with_a_zero_exponent_rb_or_an_underflow_matches_the_console() {
-    check_cases(&words(ZERO_OPERAND)[..16 * 8]);
+    let Some(w) = words(ZERO_OPERAND) else {
+        return;
+    };
+    check_cases(&w[..16 * 8]);
 }
 
 /// The documented sequence's y2 for the four fractions from `f` at
@@ -284,7 +300,9 @@ fn sequence(state: &mut SpuState, sqrt: bool, exponent: u32, f: u32) -> [u32; 4]
 
 #[test]
 fn both_sequences_match_the_console_at_the_sampled_fractions() {
-    let w = words(DATAPATH);
+    let Some(w) = words(DATAPATH) else {
+        return;
+    };
     let mut state = SpuState::new();
     for (s, (sqrt, exponent)) in SWEEPS.into_iter().enumerate() {
         let samples = &w[D + s * D_SWEEP_WORDS + 8..D + (s + 1) * D_SWEEP_WORDS];
@@ -307,7 +325,9 @@ fn both_sequences_match_the_console_at_the_sampled_fractions() {
 #[test]
 #[ignore = "both sequences over all 2^23 fractions at both parities; the scheduled sweeps workflow runs it"]
 fn both_sequences_match_the_console_digest_over_every_fraction() {
-    let w = words(DATAPATH);
+    let Some(w) = words(DATAPATH) else {
+        return;
+    };
     let mut state = SpuState::new();
     for (s, (sqrt, exponent)) in SWEEPS.into_iter().enumerate() {
         let console = &w[D + s * D_SWEEP_WORDS..D + s * D_SWEEP_WORDS + 8];

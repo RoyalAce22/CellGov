@@ -4,8 +4,8 @@
 //! declares them volatile. A microtest with a known CellGov defect must
 //! still differ.
 
-use cellgov_compare::console_profile::{ConsoleProfiles, CONSOLE_PROFILES_FILE};
-use cellgov_compare::hardware_capture::{self, CAPTURE_DIR};
+use cellgov_compare::console_profile::ConsoleProfiles;
+use cellgov_compare::hardware_capture;
 use cellgov_compare::manifest;
 use cellgov_compare::observation::blank_volatile;
 use cellgov_compare::runner_rpcs3::{parse_tty_frame, TtyRegion};
@@ -15,20 +15,18 @@ use super::*;
 
 #[test]
 fn every_microtest_matches_its_hardware_capture() {
-    let micro = workspace_root().join("tests").join("micro");
-    let profiles = ConsoleProfiles::load(&micro.join(CONSOLE_PROFILES_FILE))
-        .expect("the tracked profiles load");
+    let suite = cellgov_micro_suite::micro_suite!();
+    let profiles =
+        ConsoleProfiles::load(&suite.profiles_path()).expect("the tracked profiles load");
     let mut problems = Vec::new();
     let mut compared = Vec::new();
     let captured: Vec<(&Case, PathBuf)> = booted_cases()
-        .map(|case| {
-            let capture = micro
-                .join(case.name)
-                .join(CAPTURE_DIR)
-                .join(&profiles.reference);
-            (case, capture)
+        .filter_map(|case| {
+            let capture = suite
+                .reference_capture_dir(case.name)
+                .unwrap_or_else(|e| panic!("{e}"))?;
+            Some((case, capture))
         })
-        .filter(|(_, capture)| capture.is_dir())
         .collect();
     let cases: Vec<&Case> = captured.iter().map(|(case, _)| *case).collect();
     let boots = boot_each(&cases, &["hardware"]);
@@ -77,7 +75,7 @@ fn every_microtest_matches_its_hardware_capture() {
         }
         compared.push(case.name);
     }
-    let mut expected = capture_gaps::expected_captures(&micro, CASES);
+    let mut expected = capture_gaps::expected_captures(suite.dir(), CASES);
     expected.retain(|name| boots_here(name));
     assert_eq!(
         compared, expected,

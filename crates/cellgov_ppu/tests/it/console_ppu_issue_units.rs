@@ -10,7 +10,8 @@ use crate::console_ppu_issue_shared::{c_round, eight, round_seeds};
 use crate::console_ppu_issue_timing::{replay_beside, Replay, Seed, Sibling, BDNZ_8};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_units/ps3/cech20-cex-493/cgov_frame.bin";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_units";
 
 /// Each timed loop's iterations on the console, from the probe's header.
 const ITERATIONS: u64 = 1 << 16;
@@ -30,9 +31,10 @@ const CHAINS: usize = 7;
 /// The siblings, phases 1 to 6.
 const PHASES: usize = 6;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u64> = frame[8..]
@@ -48,7 +50,7 @@ fn console_words() -> Vec<u64> {
         assert_eq!(words[228 + p], SIBLING_EXIT, "phase {p}'s sibling exited");
         assert_eq!(words[235 + p], 1, "phase {p}'s sibling ran");
     }
-    words
+    Some(words)
 }
 
 /// Loop `CHAINS * phase + chain`'s cycles an iteration on the console:
@@ -225,10 +227,16 @@ const SIBLINGS: [(&str, Sibling); PHASES] = [
     ),
 ];
 
+/// One chain beside one sibling: the sibling, the chain, CellGov's cycles
+/// an iteration, and the console's fastest, slowest and mean.
+type Row = (&'static str, &'static str, f64, f64, f64, f64);
+
 /// Each chain's CellGov cycles an iteration beside each sibling, with
 /// the console's fastest, slowest and mean.
-fn rows() -> Vec<(&'static str, &'static str, f64, f64, f64, f64)> {
-    let w = console_words();
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn rows() -> Option<Vec<Row>> {
+    let w = console_words()?;
     let mut rows = Vec::new();
     for (p, (sibling, s)) in SIBLINGS.iter().enumerate() {
         for (c, (chain, r)) in CHAINS_TIMED.iter().enumerate() {
@@ -237,7 +245,7 @@ fn rows() -> Vec<(&'static str, &'static str, f64, f64, f64, f64)> {
             rows.push((*sibling, *chain, cellgov, fastest, slowest, mean));
         }
     }
-    rows
+    Some(rows)
 }
 
 /// The largest share of a cell's mean console time the model may sit
@@ -282,7 +290,9 @@ const RESIDUAL_LIMIT: f64 = 0.40;
 
 #[test]
 fn the_issue_model_times_each_chain_beside_each_sibling_near_the_console() {
-    let rows = rows();
+    let Some(rows) = rows() else {
+        return;
+    };
     assert_eq!(rows.len(), PHASES * CHAINS);
     let mut residuals = 0;
     for &(sibling, chain, cellgov, fastest, slowest, mean) in &rows {
@@ -316,7 +326,9 @@ fn beside_microcode_or_multiplies_an_fp_chain_loses_less_than_an_fxu_chain() {
     // Cycles each instruction of the dependent add and fadd chains loses
     // beside the sibling, on the console and in the model. Beside lha and
     // mulld the fadd loses less; beside divd and fdiv about as much.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let per = |p: usize, c: usize, n: f64| {
         let console = (console_cycles(&w, p + 1, c).2 - console_cycles(&w, 0, c).2) / n;
         let alone = crate::console_ppu_issue_timing::replay(&CHAINS_TIMED[c].1, 0)
@@ -353,7 +365,9 @@ fn a_dependent_fadd_with_an_addi_after_each_waits_both_stalls_beside_a_divide() 
     // The fadd chain alone takes its latencies with each addi hidden
     // between. Beside fdiv the console gives every instruction the
     // stall, the addi's included, on top of the fadd's latency.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let fdiv = 1;
     let (fastest, slowest, mean) = console_cycles(&w, fdiv + 1, 6);
     let alone = console_cycles(&w, 0, 6).2;

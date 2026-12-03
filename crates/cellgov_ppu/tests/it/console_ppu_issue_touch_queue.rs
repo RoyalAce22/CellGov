@@ -19,7 +19,8 @@ use crate::console_ppu_issue_touch_set_pressure::{
 };
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_L1_SET_TOUCH_LIMIT};
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_touch_queue/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_touch_queue";
 
 /// The loops the capture times.
 const LOOPS: usize = 23;
@@ -46,10 +47,12 @@ const SEEDS: &[Seed] = &[
     Seed::Gpr(15, 1),
 ];
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 8 * (2 * LOOPS + 4));
     let words: Vec<u64> = p
@@ -61,7 +64,7 @@ fn console_words() -> Vec<u64> {
         (words[2 * LOOPS + 1], words[2 * LOOPS + 2]),
         (5, u64::from(ITERATIONS_LOG2))
     );
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest run, in core cycles a load.
@@ -143,7 +146,9 @@ const ALONE_MARGIN: f64 = 24.0;
 
 #[test]
 fn the_recorded_touch_limit_is_the_capture() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let alone = console_cycles(&w, touch_then(0)) + ALONE_MARGIN;
     let first_alone = (1..=8)
         .find(|&n| console_cycles(&w, touch_then(n)) <= alone)
@@ -154,7 +159,9 @@ fn the_recorded_touch_limit_is_the_capture() {
 #[test]
 fn a_load_of_a_touched_line_waits_behind_up_to_six_later_touches_in_its_set_within_the_chase_spread(
 ) {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let (cellgov_alone, console_alone) = assert_within(&w, touch_then(0));
     for n in 1..PPU_L1_SET_TOUCH_LIMIT - 1 {
         let (cellgov, console) = assert_within(&w, touch_then(n));
@@ -173,7 +180,9 @@ fn a_load_of_a_touched_line_waits_behind_up_to_six_later_touches_in_its_set_with
 
 #[test]
 fn a_load_of_a_touched_line_waits_for_its_touch_alone_once_its_set_holds_eight_touches() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let (cellgov_alone, console_alone) = assert_within(&w, touch_then(0));
     let freed = [
         touch_then(PPU_L1_SET_TOUCH_LIMIT - 1),
@@ -199,7 +208,9 @@ fn a_load_of_a_touched_line_waits_for_its_touch_alone_once_its_set_holds_eight_t
 #[test]
 fn a_load_after_a_second_touch_of_its_line_waits_behind_three_to_five_later_touches_within_the_chase_spread(
 ) {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for n in 3..=5 {
         assert_within(&w, touch_then_retouch(n));
     }
@@ -219,7 +230,9 @@ const NO_HELP_SHARE: f64 = 0.10;
 
 #[test]
 fn a_touch_of_the_loads_line_saves_it_almost_nothing_below_the_touch_limit_and_much_at_it() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for n in [3, 5, 6] {
         let (cellgov_with, console_with) = assert_within(&w, touch_then(n));
         let (cellgov_without, console_without) = assert_within(&w, untouched_then(n));
@@ -266,7 +279,9 @@ const RETURNED_GAP: f64 = 0.25;
 
 #[test]
 fn after_the_touch_of_the_loads_line_returns_each_later_touch_adds_its_turn_to_the_load() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let (cellgov_none, console_none) = assert_within(&w, returned_then(0));
     assert_within(&w, returned_then(3));
     let (cellgov_seven, console_seven) = assert_within(&w, returned_then(7));
@@ -281,7 +296,9 @@ fn after_the_touch_of_the_loads_line_returns_each_later_touch_adds_its_turn_to_t
 #[test]
 fn a_load_after_a_touch_of_its_line_and_three_or_four_later_touches_waits_for_them_in_the_set_pressure_capture(
 ) {
-    let w = set_pressure::console_words();
+    let Some(w) = set_pressure::console_words() else {
+        return;
+    };
     for k in 7..=8 {
         set_pressure::assert_within(&w, k);
     }
@@ -289,7 +306,9 @@ fn a_load_after_a_touch_of_its_line_and_three_or_four_later_touches_waits_for_th
 
 #[test]
 fn touches_in_other_sets_and_spaced_touches_change_no_count_within_the_chase_spread() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for k in 20..=22 {
         assert_within(&w, k);
     }

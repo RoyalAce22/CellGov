@@ -14,6 +14,7 @@ use cellgov_ps3_abi::lv1::call::{
 use cellgov_ps3_abi::lv1::ppe::game_os_logical_ppe_id;
 use cellgov_ps3_abi::lv1::storage::NOTIFY_REQUEST_CAPTURE;
 use cellgov_time::GuestTicks;
+use std::path::Path;
 
 /// The global that holds the storage bus object, from the TOC slot at
 /// r2 - 23408 [OFW-4.93 lv1 a:0x251340-0x251360]
@@ -85,14 +86,11 @@ const PLUG: u64 = 9;
 /// [OFW-4.93 lv2_kernel a:0x80000000000AE1F4-0x80000000000AE200].
 const KERNEL_MASK: u64 = 2;
 
-/// The value of the doubleword at `address` in the capture's file
-/// `name`. Panics unless both reads of the doubleword agree.
-fn captured(name: &str, address: u64) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(NOTIFY_REQUEST_CAPTURE)
-        .join("peek/cech20-cex-493")
-        .join(name);
+/// The value of the doubleword at `address` in the file `name` of the
+/// capture directory `dir`. Panics unless both reads of the doubleword
+/// agree.
+fn captured(dir: &Path, name: &str, address: u64) -> u64 {
+    let path = dir.join(name);
     let file = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
     let mut lines = text.lines();
@@ -118,13 +116,15 @@ fn captured(name: &str, address: u64) -> u64 {
 
 /// The tag of the request that the console's lv1 holds for the game OS
 /// partition, the partition of slot 1.
-fn console_game_os_tag() -> u64 {
-    let bus = captured("bus.tsv", STORAGE_BUS_GLOBAL);
-    let game_os = captured("slots.tsv", bus + SLOT_1_OFFSET);
-    let bitmap = captured("request.tsv", bus + BITMAP_OFFSET);
+fn console_game_os_tag(dir: &Path) -> u64 {
+    let bus = captured(dir, "bus.tsv", STORAGE_BUS_GLOBAL);
+    let game_os = captured(dir, "slots.tsv", bus + SLOT_1_OFFSET);
+    let bitmap = captured(dir, "request.tsv", bus + BITMAP_OFFSET);
     let tags: Vec<u64> = (0..u64::from(NOTIFY_REQUEST_TAGS))
         .filter(|&tag| bitmap & (1 << tag) != 0)
-        .filter(|&tag| captured("entries.tsv", bus + ENTRY_OFFSET + tag * ENTRY_BYTES) == game_os)
+        .filter(|&tag| {
+            captured(dir, "entries.tsv", bus + ENTRY_OFFSET + tag * ENTRY_BYTES) == game_os
+        })
         .collect();
     assert_eq!(tags.len(), 1, "the game OS partition's tags {tags:?}");
     tags[0]
@@ -134,25 +134,25 @@ fn console_game_os_tag() -> u64 {
 /// partition, the last record of the list. The write method walks the
 /// list from +3552 [OFW-4.93 lv1 a:0x25A780] and matches the partition
 /// at +40 of each record [OFW-4.93 lv1 a:0x25A798].
-fn console_game_os_mask() -> u64 {
-    let bus = captured("bus.tsv", STORAGE_BUS_GLOBAL);
-    let game_os = captured("slots.tsv", bus + SLOT_1_OFFSET);
-    let last = captured("list.tsv", bus + LAST_RECORD_OFFSET);
+fn console_game_os_mask(dir: &Path) -> u64 {
+    let bus = captured(dir, "bus.tsv", STORAGE_BUS_GLOBAL);
+    let game_os = captured(dir, "slots.tsv", bus + SLOT_1_OFFSET);
+    let last = captured(dir, "list.tsv", bus + LAST_RECORD_OFFSET);
     assert_eq!(
-        captured("records.tsv", last + RECORD_PARTITION_OFFSET),
+        captured(dir, "records.tsv", last + RECORD_PARTITION_OFFSET),
         game_os
     );
-    captured("records.tsv", last + RECORD_MASK_OFFSET)
+    captured(dir, "records.tsv", last + RECORD_MASK_OFFSET)
 }
 
 /// The references of the port in the console's slot 1. Bits 2 to 31 of
 /// the word at +8 of an object count its references
 /// [OFW-4.93 lv1 a:0x2BED58-0x2BED6C], and the completion function tests
 /// them before it sends the event [OFW-4.93 lv1 a:0x256518-0x256524].
-fn console_slot_1_port_references() -> u64 {
-    let bus = captured("bus.tsv", STORAGE_BUS_GLOBAL);
-    let port = captured("slots.tsv", bus + SLOT_1_PORT_OFFSET);
-    (captured("port_ref.tsv", port + 8) >> 32) >> 2
+fn console_slot_1_port_references(dir: &Path) -> u64 {
+    let bus = captured(dir, "bus.tsv", STORAGE_BUS_GLOBAL);
+    let port = captured(dir, "slots.tsv", bus + SLOT_1_PORT_OFFSET);
+    (captured(dir, "port_ref.tsv", port + 8) >> 32) >> 2
 }
 
 fn kernel_call(number: u64, pc: u64, args: &[u64]) -> HypercallRequest {
@@ -198,7 +198,14 @@ fn kernel_memory() -> GuestMemory {
 /// [OFW-4.93 lv2_kernel a:0x80000000000AE100-0x80000000000AE250].
 #[test]
 fn the_kernel_notify_write_gets_the_console_tag_and_sends_an_event_on_the_storage_port() {
-    assert_ne!(console_slot_1_port_references(), 0, "the port's references");
+    let Some(dir) = cellgov_micro_suite::reference_peek_dir!(NOTIFY_REQUEST_CAPTURE) else {
+        return;
+    };
+    assert_ne!(
+        console_slot_1_port_references(&dir),
+        0,
+        "the port's references"
+    );
     let memory = kernel_memory();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
@@ -242,7 +249,7 @@ fn the_kernel_notify_write_gets_the_console_tag_and_sends_an_event_on_the_storag
     assert_eq!(answer.r3, 0);
     assert_eq!(
         answer.outputs(),
-        Some([console_game_os_tag(), 0, 0, 0, 0, 0, 0])
+        Some([console_game_os_tag(&dir), 0, 0, 0, 0, 0, 0])
     );
     assert!(
         answer
@@ -254,6 +261,6 @@ fn the_kernel_notify_write_gets_the_console_tag_and_sends_an_event_on_the_storag
     assert!(hv.groups().interrupt().ports().is_pending(port));
     assert_eq!(
         hv.groups().storage().notify_event_mask(),
-        Some(console_game_os_mask())
+        Some(console_game_os_mask(&dir))
     );
 }

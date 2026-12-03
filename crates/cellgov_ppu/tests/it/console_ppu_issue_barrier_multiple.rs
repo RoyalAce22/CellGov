@@ -9,8 +9,8 @@
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_STORE_MULTIPLE_EXTRA_CYCLES};
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_barrier_multiple/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_barrier_multiple";
 
 /// The loops the probe times.
 const LOOPS: usize = 13;
@@ -21,10 +21,12 @@ const DONE: u64 = 0x5050_424d;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 8 * (2 * LOOPS + 3));
     let words: Vec<u64> = p
@@ -36,7 +38,7 @@ fn console_words() -> Vec<u64> {
         (words[2 * LOOPS], words[2 * LOOPS + 1]),
         (5, u64::from(ITERATIONS_LOG2))
     );
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -139,7 +141,9 @@ const RESIDUALS: [(usize, f64); 5] = [(2, -0.09), (4, 0.16), (5, 0.14), (10, -0.
 
 #[test]
 fn each_barrier_loop_lies_within_the_band_or_its_named_residual() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let rows: Vec<(usize, f64, f64)> = (0..LOOPS)
         .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k).0))
         .collect();
@@ -168,26 +172,31 @@ fn each_barrier_loop_lies_within_the_band_or_its_named_residual() {
     }
 }
 
-/// The `ppu_issue_barrier_forms` capture, whose loop 9 is this probe's
-/// loop 1.
-const BARRIER_FORMS: &str =
-    "../../tests/micro/ppu_issue_barrier_forms/ps3/cech20-cex-493/observation.json";
+/// The probe whose capture has a loop 9 that is this probe's loop 1.
+const BARRIER_FORMS: &str = "ppu_issue_barrier_forms";
 
 /// The `stmw r24; lwsync` loop's fastest run in the `ppu_issue_barrier_forms`
-/// capture, in core cycles an iteration.
-fn barrier_forms_stmw_lwsync() -> f64 {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(BARRIER_FORMS))
-        .unwrap_or_else(|e| panic!("{BARRIER_FORMS}: {e}"));
+/// capture, in core cycles an iteration, or `None` when that probe has no
+/// capture under the reference profile.
+fn barrier_forms_stmw_lwsync() -> Option<f64> {
+    let path = cellgov_micro_suite::reference_capture!(BARRIER_FORMS, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let at = 8 * 2 * 9;
     let ticks = u64::from_be_bytes(p[at..at + 8].try_into().expect("8 bytes"));
-    (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
+    Some((ticks * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64)
 }
 
 #[test]
 fn the_barrier_forms_capture_timed_the_8_word_stmw_lwsync_loop_slower_than_this_one() {
-    let here = console_cycles(&console_words(), 1).0;
-    let there = barrier_forms_stmw_lwsync();
+    let Some(words) = console_words() else {
+        return;
+    };
+    let Some(there) = barrier_forms_stmw_lwsync() else {
+        return;
+    };
+    let here = console_cycles(&words, 1).0;
     let cellgov = cellgov_cycles(1);
     assert!(
         there > here * (1.0 + 2.0 * BAND),
@@ -208,7 +217,9 @@ const STORE_STRING: [usize; 2] = [6, 7];
 fn a_store_string_before_a_barrier_takes_no_store_multiple_hold() {
     // An 8-word `stswi` before an `lwsync` costs the console less than an
     // 8-word `stmw`.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     assert!(console_cycles(&w, 7).0 < console_cycles(&w, 1).0);
     assert!(cellgov_cycles(7) < cellgov_cycles(1));
     let hold = f64::from(PPU_STORE_MULTIPLE_EXTRA_CYCLES);

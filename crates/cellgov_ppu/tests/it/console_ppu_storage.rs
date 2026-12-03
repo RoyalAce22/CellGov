@@ -37,16 +37,17 @@ const LI_R3_1: u32 = 0x3860_0001;
 const BLR: u32 = 0x4E80_0020;
 
 /// Returns a hand-written probe's eight payload words.
-fn payload(probe: &str) -> [u32; 8] {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("ps3/cech20-cex-493/observation.json");
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn payload(probe: &str) -> Option<[u32; 8]> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 32, "{probe}");
-    std::array::from_fn(|i| u32::from_be_bytes(p[4 * i..4 * i + 4].try_into().expect("4")))
+    Some(std::array::from_fn(|i| {
+        u32::from_be_bytes(p[4 * i..4 * i + 4].try_into().expect("4"))
+    }))
 }
 
 /// `lis r,v@h; ori r,r,v@l; clrldi r,r,32`: `v` zero-extended, as a
@@ -134,10 +135,6 @@ fn call(target: u32, buffer: bool) -> ScenarioResult {
 #[test]
 fn loads_from_0_and_0x8000_end_the_process_on_the_console_and_refuse_in_cellgov() {
     for name in ["ppu_may_trap_lwz_null", "ppu_may_trap_lwz_low"] {
-        assert!(
-            matches!(capture(name, 1), Capture::Ended { case: 0 }),
-            "{name}: the console ran it"
-        );
         let cases = table(name);
         assert_eq!(cases.len(), 1, "{name}: one case");
         let case = &cases[0];
@@ -151,14 +148,24 @@ fn loads_from_0_and_0x8000_end_the_process_on_the_console_and_refuse_in_cellgov(
             Some(FAULT_DATA_STORAGE | irq::DSISR_NOT_FOUND >> 16),
             "{name}: a load at 0x{ea:x}"
         );
+        let Some(console) = capture(name, 1) else {
+            continue;
+        };
+        assert!(
+            matches!(console, Capture::Ended { case: 0 }),
+            "{name}: the console ran it"
+        );
     }
 }
 
 #[test]
 fn a_store_to_0_ends_the_process_on_the_console_and_refuses_in_cellgov() {
     let name = "ppu_may_trap_stw_null";
+    let Some(console) = capture(name, 1) else {
+        return;
+    };
     assert!(
-        matches!(capture(name, 1), Capture::Ended { case: 0 }),
+        matches!(console, Capture::Ended { case: 0 }),
         "the console ran it"
     );
     let cases = table(name);
@@ -178,11 +185,14 @@ fn a_store_to_0_ends_the_process_on_the_console_and_refuses_in_cellgov() {
 
 #[test]
 fn a_call_to_0_ends_the_process_on_the_console_and_finds_no_translation_in_cellgov() {
-    assert_eq!(payload("ppu_code_call_null")[..2], [PROGRESS, 1]);
     assert_eq!(
         fault(&call(0, false)),
         Some(FAULT_INSTRUCTION_STORAGE | (irq::SRR1_FETCH_NOT_FOUND >> 16) as u32)
     );
+    let Some(null) = payload("ppu_code_call_null") else {
+        return;
+    };
+    assert_eq!(null[..2], [PROGRESS, 1]);
 }
 
 #[test]
@@ -190,15 +200,18 @@ fn calls_into_a_stack_buffer_and_an_allocated_page_end_the_process_on_the_consol
 ) {
     let no_execute = FAULT_INSTRUCTION_STORAGE | (irq::SRR1_FETCH_NO_EXECUTE >> 16) as u32;
     // Word 3 of each capture is the buffer address the console called.
-    let stack = payload("ppu_code_call_stack");
-    assert_eq!(stack[..2], [PROGRESS, 1], "the run ends at the call");
-    assert_eq!(
-        fault(&call(stack[3], true)),
-        Some(no_execute),
-        "a call to 0x{:x}",
-        stack[3]
-    );
-    let heap = payload("ppu_code_call_heap");
+    if let Some(stack) = payload("ppu_code_call_stack") {
+        assert_eq!(stack[..2], [PROGRESS, 1], "the run ends at the call");
+        assert_eq!(
+            fault(&call(stack[3], true)),
+            Some(no_execute),
+            "a call to 0x{:x}",
+            stack[3]
+        );
+    }
+    let Some(heap) = payload("ppu_code_call_heap") else {
+        return;
+    };
     assert_eq!(heap[..2], [PROGRESS, 2], "the run ends at the call");
     assert_eq!(heap[4], 0, "the allocate succeeded");
     assert_eq!(
@@ -213,7 +226,9 @@ fn calls_into_a_stack_buffer_and_an_allocated_page_end_the_process_on_the_consol
 fn a_call_into_the_data_segment_ends_the_process_on_the_console_and_refuses_as_no_execute_in_cellgov(
 ) {
     // Word 3 is the address of the probe's initialized static buffer.
-    let data = payload("ppu_code_call_data");
+    let Some(data) = payload("ppu_code_call_data") else {
+        return;
+    };
     assert_eq!(data[..2], [PROGRESS, 1], "the run ends at the call");
     assert_eq!(data[3], 0x1001_0000, "the buffer is in the data segment");
     assert_eq!(
@@ -226,7 +241,9 @@ fn a_call_into_the_data_segment_ends_the_process_on_the_console_and_refuses_as_n
 
 #[test]
 fn a_store_into_the_text_completes_on_the_console_and_in_cellgov() {
-    let console = payload("ppu_code_store_text");
+    let Some(console) = payload("ppu_code_store_text") else {
+        return;
+    };
     assert_eq!(console[0], STORED, "the console stored into its text");
     // bl 1f; 1: mflr r6; lwz r5,0(r6); stw r5,0(r6); then an exit.
     let mut words = vec![

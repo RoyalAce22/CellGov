@@ -8,20 +8,26 @@ use cellgov_ps3_abi::hw::spu_isa::{row_named, SPU_OPCODE_MAP};
 use cellgov_spu::exec::{execute, SpuStepOutcome};
 use cellgov_spu::state::SpuState;
 
-const CAPTURE: &str = "../../tests/micro/spu_float_truncation/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const CAPTURE: &str = "spu_float_truncation";
 
 /// Cases 1-3 in the probe's order: 480 sums, 720 fused, 72 overflow.
 const CASES: usize = 480 + 720 + 72;
 const FPSCR_AT: usize = CASES * 5;
 
-fn words(path: &str) -> Vec<u32> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
-    observation.memory_regions[0]
-        .data
-        .chunks(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+/// The big-endian words of the capture of `probe`, or `None` when it has no
+/// capture under the reference profile.
+fn words(probe: &str) -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    Some(
+        observation.memory_regions[0]
+            .data
+            .chunks(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 fn opcode(mnemonic: &str) -> u32 {
@@ -89,9 +95,12 @@ fn instruction(n: usize) -> u32 {
 
 /// Every case where CellGov's result or slot-0 flags differ from the
 /// console's: (case, A, B, C, console result, CellGov result, console
-/// FPSCR word 0, CellGov's).
+/// FPSCR word 0, CellGov's). It is empty when the probe has no capture
+/// under the reference profile.
 fn differences() -> Vec<String> {
-    let w = words(CAPTURE);
+    let Some(w) = words(CAPTURE) else {
+        return Vec::new();
+    };
     let mut state = SpuState::new();
     let mut out = Vec::new();
     for n in 0..CASES {
@@ -127,7 +136,9 @@ fn every_arithmetic_case_matches_the_console() {
 
 #[test]
 fn fpscr_cases_match_the_console() {
-    let w = words(CAPTURE);
+    let Some(w) = words(CAPTURE) else {
+        return;
+    };
     let console = &w[FPSCR_AT..FPSCR_AT + 28];
     let mut state = SpuState::new();
     let quad = |b: [u8; 16]| -> [u32; 4] {

@@ -5,8 +5,8 @@
 
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_fdiv_sibling_forms/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_fdiv_sibling_forms";
 
 /// The phases the probe times.
 const PHASES: usize = 5;
@@ -20,10 +20,13 @@ const HALF: u64 = 2048;
 /// The payload's word 363 when the probe wrote every word.
 const DONE: u64 = 0x5050_4654;
 
-/// The payload of the capture at `path` as big-endian words.
-fn words_at(path: &str) -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
+/// The payload of the capture of `probe` as big-endian words.
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn words_at(probe: &str) -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let words: Vec<u64> = observation.memory_regions[0]
         .data
         .chunks_exact(8)
@@ -32,7 +35,7 @@ fn words_at(path: &str) -> Vec<u64> {
     assert_eq!(words.len(), 364);
     assert_eq!(words[363], DONE, "the probe wrote every word");
     assert_eq!((words[361], words[362]), (REPS as u64, HALF));
-    words
+    Some(words)
 }
 
 /// Phase `p`'s counted runs, in core cycles an iteration of the timed
@@ -80,7 +83,9 @@ fn range(xs: &[f64]) -> (f64, f64) {
 
 #[test]
 fn every_sibling_ran_and_every_phase_kept_its_runs() {
-    let w = words_at(CONSOLE);
+    let Some(w) = words_at(PROBE) else {
+        return;
+    };
     assert_eq!(runs(&w, 0).len(), REPS);
     for p in SIBLING_PHASES {
         let b = 310 + 10 * p;
@@ -100,7 +105,9 @@ fn beside_a_steady_fdiv_sibling_every_form_times_the_loop_from_under_250_to_over
     // The `ppu_issue_shared` capture times this loop at about 195 and
     // the `ppu_issue_mix_switch` capture at about 720: each probe caught
     // parts of one end of the spread more often.
-    let w = words_at(CONSOLE);
+    let Some(w) = words_at(PROBE) else {
+        return;
+    };
     for p in SIBLING_PHASES {
         let (lo, hi) = range(&parts(&w, p));
         assert!(
@@ -119,7 +126,9 @@ fn the_model_times_each_half_beside_a_steady_fdiv_sibling_within_that_form_s_con
     // halves.
     use crate::console_ppu_issue_mix_switch::{replay, STEADY_FDIV};
     use crate::console_ppu_issue_stall_kinds::SPAN_BAND;
-    let w = words_at(CONSOLE);
+    let Some(w) = words_at(PROBE) else {
+        return;
+    };
     let (lo, hi) = range(&parts(&w, STEADY_FDIV));
     let cellgov = replay(STEADY_FDIV, HALF, cellgov_time::Budget::new(1));
     for (h, cellgov) in cellgov.iter().enumerate() {

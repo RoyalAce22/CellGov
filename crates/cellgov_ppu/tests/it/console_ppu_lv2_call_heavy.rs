@@ -12,7 +12,8 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 };
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-const CONSOLE: &str = "../../tests/micro/ppu_lv2_call_heavy/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_lv2_call_heavy";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C48;
@@ -59,8 +60,10 @@ const EXIT_VALUE: u64 = 0x5157;
 
 /// The console's payload: its 64 big-endian words, then each call's
 /// samples in time-base ticks.
-fn console_payload() -> (Vec<u64>, Vec<Vec<u64>>) {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn console_payload() -> Option<(Vec<u64>, Vec<Vec<u64>>)> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -87,7 +90,7 @@ fn console_payload() -> (Vec<u64>, Vec<Vec<u64>>) {
                 .collect()
         })
         .collect();
-    (w, samples)
+    Some((w, samples))
 }
 
 /// Each call's lower median sample, in core cycles.
@@ -104,7 +107,9 @@ fn medians(samples: &[Vec<u64>]) -> Vec<u64> {
 
 #[test]
 fn each_call_s_round_trip_is_its_median_sample_less_the_bracket_s_other_cycles() {
-    let (_, samples) = console_payload();
+    let Some((_, samples)) = console_payload() else {
+        return;
+    };
     let median = medians(&samples);
     let rest = median[0] - PPU_SYSCALL_ROUND_TRIP_CYCLES;
     assert_eq!(rest, 2511, "the bracket's own cycles");

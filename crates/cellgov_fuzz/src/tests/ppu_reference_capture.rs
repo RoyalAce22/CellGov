@@ -42,11 +42,12 @@
 #![deny(clippy::float_arithmetic)]
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
 
 use cellgov_ppu::differential::{execute_state_in, PpuStateSnapshot};
 use cellgov_ppu::instruction::PpuInstruction as I;
-use cellgov_testkit::console_cases::{capture, parse_table, Capture, Case, Reg, Run, PROFILE};
+use cellgov_testkit::console_cases::{
+    capture, parse_table, reference_profile, Capture, Case, Reg, Run,
+};
 
 use super::floor::{features, floor};
 use super::fp::FP_UNITS;
@@ -160,37 +161,37 @@ pub(super) struct Conversion {
     pub(super) skipped: BTreeMap<Skip, usize>,
 }
 
-/// `tests/micro/` of the repository.
-fn micro_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/micro")
+/// The directory of the microtest `probe`.
+fn probe_dir(probe: &str) -> std::path::PathBuf {
+    cellgov_micro_suite::microtest_dir!(probe)
 }
 
 /// Every PPU probe with a case table and a committed capture under the
 /// reference profile, in name order, except the [`FACILITY_PROBES`].
 pub(super) fn captured_probes() -> Vec<String> {
-    let mut probes: Vec<String> = std::fs::read_dir(micro_dir())
-        .expect("tests/micro reads")
-        .map(|entry| entry.expect("a directory entry").path())
-        .filter(|dir| {
-            dir.file_name().is_some_and(|name| {
-                let name = name.to_string_lossy();
-                name.starts_with("ppu_") && !FACILITY_PROBES.contains(&name.as_ref())
-            }) && dir.join("cases.tsv").is_file()
-                && dir
-                    .join("ps3")
-                    .join(PROFILE)
-                    .join("cgov_frame.bin")
-                    .is_file()
+    let suite = cellgov_micro_suite::micro_suite!();
+    suite
+        .microtests()
+        .expect("the microtest suite lists")
+        .into_iter()
+        .filter(|entry| {
+            entry.id.starts_with("ppu_")
+                && !FACILITY_PROBES.contains(&entry.id.as_str())
+                && entry.dir.join("cases.tsv").is_file()
+                && suite
+                    .reference_capture(&entry.id, "cgov_frame.bin")
+                    .expect("the microtest is in the suite")
+                    .is_some_and(|frame| frame.is_file())
         })
-        .map(|dir| {
-            dir.file_name()
-                .expect("a directory name")
-                .to_string_lossy()
-                .into_owned()
-        })
-        .collect();
-    probes.sort();
-    probes
+        .map(|entry| entry.id)
+        .collect()
+}
+
+/// Whether any probe has a capture under the reference profile. The
+/// committed reference files are converted from the captures, so a test
+/// that rebuilds them has nothing to rebuild them from when none does.
+pub(super) fn reference_has_captures() -> bool {
+    !captured_probes().is_empty()
 }
 
 /// The console fields of a capture's `provenance.json`.
@@ -201,11 +202,8 @@ pub(super) struct CaptureSource {
 }
 
 pub(super) fn capture_source(probe: &str) -> CaptureSource {
-    let path = micro_dir()
-        .join(probe)
-        .join("ps3")
-        .join(PROFILE)
-        .join("provenance.json");
+    let path = cellgov_micro_suite::reference_capture!(probe, "provenance.json")
+        .unwrap_or_else(|| panic!("{probe}: no capture under the reference profile"));
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p: serde_json::Value =
         serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -760,7 +758,7 @@ fn vector(
     PpuReferenceVector {
         name: format!("{probe}-{}", case.id),
         provenance: PpuReferenceProvenance::HardwareCapture {
-            capture_id: format!("{probe}/{PROFILE}"),
+            capture_id: format!("{probe}/{}", reference_profile()),
             device: source.device.clone(),
             environment: source.environment.clone(),
             source_sha256: source.frame_sha256.clone(),
@@ -783,10 +781,13 @@ pub(super) fn convert(probes: &[String]) -> Conversion {
 }
 
 fn convert_probe(probe: &str, out: &mut Conversion) {
-    let path = micro_dir().join(probe).join("cases.tsv");
+    let path = probe_dir(probe).join("cases.tsv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let cases = parse_table(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let runs = match capture(probe, cases.len()) {
+    let Some(console) = capture(probe, cases.len()) else {
+        return;
+    };
+    let runs = match console {
         Capture::Done(runs) => runs,
         Capture::Ended { .. } => {
             ended_probe(probe, &cases, out);
@@ -869,11 +870,17 @@ fn loaded_fpscr(raw: u32) -> u32 {
 ///
 /// - the console run ended;
 /// - a vector cannot represent a case.
+///
+/// The list is empty when the probe has no capture under the reference
+/// profile.
 pub(super) fn facility_vectors(probe: &str) -> Vec<PpuReferenceVector> {
-    let path = micro_dir().join(probe).join("cases.tsv");
+    let path = probe_dir(probe).join("cases.tsv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let cases = parse_table(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let Capture::Done(runs) = capture(probe, cases.len()) else {
+    let Some(console) = capture(probe, cases.len()) else {
+        return Vec::new();
+    };
+    let Capture::Done(runs) = console else {
         panic!("{probe}: the console run ended inside a case");
     };
     let source = capture_source(probe);

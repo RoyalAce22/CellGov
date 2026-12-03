@@ -1,5 +1,6 @@
 //! The generator: a probe's `ppu/cases.h` from its case table.
 
+use cellgov_micro_suite::MICRO_DIR;
 use cellgov_testkit::console_cases::{Case, Reg, MEM_BASE_GPR, MEM_BYTES, RUN_BYTES};
 
 /// One line of the routine's assembly string.
@@ -118,7 +119,7 @@ pub fn render(probe: &str, cases: &[Case]) -> String {
     let fatal = cases.iter().any(|c| c.may_end_process);
     let mut out = String::new();
     out.push_str(&format!(
-        "/* Generated from tests/micro/{probe}/cases.tsv by the cellgov_ppu test\n \
+        "/* Generated from {MICRO_DIR}/{probe}/cases.tsv by the cellgov_ppu test\n \
          * console_cases (CELLGOV_REGENERATE=1); do not edit.\n \
          *\n \
          * cgov_case_data: an FPSCR save slot, then per case CR, XER, FPSCR and\n \

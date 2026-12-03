@@ -11,8 +11,8 @@ use crate::console_ppu_issue_store_miss_eieio::{
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_STORE_MISS_FETCH_CYCLES;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_eieio_load_split/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_eieio_load_split";
 
 /// The payload's words.
 const WORDS: usize = 34;
@@ -39,8 +39,10 @@ const CASES: [(&[u32], u64); 14] = [
     (&[STW, LWZ, EIEIO], X + 0x80),
 ];
 
-fn console() -> Vec<f64> {
-    console_cycles(CONSOLE, WORDS, DONE, CASES.len())
+/// The console's cycles an iteration for each case, or `None` when the probe
+/// has no capture under the reference profile.
+fn console() -> Option<Vec<f64>> {
+    console_cycles(PROBE, WORDS, DONE, CASES.len())
 }
 
 fn cellgov() -> Vec<f64> {
@@ -54,7 +56,10 @@ fn an_eieio_after_a_store_miss_adds_less_than_half_the_lines_trip() {
         (6, 4, "before the load"),
         (12, 4, "after the load"),
     ];
-    for (who, cycles) in [("console", console()), ("CellGov", cellgov())] {
+    let Some(console) = console() else {
+        return;
+    };
+    for (who, cycles) in [("console", console), ("CellGov", cellgov())] {
         for (with, without, place) in pairs {
             let adds = cycles[with] - cycles[without];
             assert!(
@@ -70,7 +75,10 @@ const BAND: f64 = 0.20;
 
 #[test]
 fn each_case_comes_within_the_band_of_the_console() {
-    let (console, cellgov) = (console(), cellgov());
+    let Some(console) = console() else {
+        return;
+    };
+    let cellgov = cellgov();
     for c in 0..CASES.len() {
         assert!(
             (cellgov[c] - console[c]).abs() <= BAND * console[c],

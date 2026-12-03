@@ -12,8 +12,8 @@ use crate::console_ppu_issue_sibling_rate::SIBLINGS;
 use crate::console_ppu_issue_timing::{replay, replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_stall_release/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_stall_release";
 
 /// The payload's word 65 when the probe wrote every word.
 const DONE: u64 = 0x5050_5352;
@@ -137,10 +137,12 @@ const LOOPS: [Replay; CHAINS] = [
     },
 ];
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 752);
     let words: Vec<u64> = p
@@ -161,7 +163,7 @@ fn console_words() -> Vec<u64> {
             "loop {l} timed fifteen runs that count"
         );
     }
-    words
+    Some(words)
 }
 
 /// Loop `chain`'s mean cycles an iteration in phase `phase` on the
@@ -205,7 +207,9 @@ fn excess(w: &[u64], phase: usize, a: usize, b: usize) -> (f64, f64) {
 
 #[test]
 fn the_sibling_kept_its_rate_through_each_counted_run() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let alone_rate = w[84] as f64 / w[85] as f64;
     for c in 0..CHAINS {
         let at = CHAINS * FDIV + c;
@@ -221,7 +225,9 @@ fn the_sibling_kept_its_rate_through_each_counted_run() {
 fn alone_a_reload_of_queued_bytes_waits_for_the_store_s_write() {
     // A reload of the bytes a store just queued takes 196.5 and 207.7
     // cycles an iteration; the model's store queue gives 196 to each.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for chain in [0, 2] {
         let console = console_mean(&w, 0, chain);
         let cellgov = cellgov(0, chain);
@@ -241,7 +247,9 @@ fn beside_back_to_back_divides_the_model_times_a_reload_s_cost_short_of_the_cons
     // divide window past the one before. The queued store's write lands
     // within that window, so the model's reload costs 118 beside the
     // sibling with no `addi`, and nothing with four.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for (reload, other) in [(0, 1), (2, 3)] {
         let console_alone = excess(&w, 0, reload, other).0;
         let (console_beside, cellgov_beside) = excess(&w, FDIV, reload, other);
@@ -267,7 +275,9 @@ fn beside_a_stalling_sibling_a_divide_still_holds_its_unit() {
     // nothing there. Each sibling stall pushes back the unit's release.
     // The runs beside the sibling spread wide (the `addi` loop's from 106
     // to 1096 cycles an iteration), so the bound is half the cost alone.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let (console_alone, cellgov_alone) = excess(&w, 0, 5, 6);
     let (console_beside, cellgov_beside) = excess(&w, FDIV, 5, 6);
     assert!(
@@ -289,7 +299,9 @@ fn beside_a_stalling_sibling_the_model_times_back_to_back_divides_short_of_the_c
     // model's stall beside this sibling is shorter, as it is in
     // `console_ppu_issue_miss.rs`. The sibling kept its rate through
     // 15 of the 62 runs this loop made, the fewest of any loop.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let added = |alone: f64, beside: f64| (beside - alone) / 4.0;
     let console = added(console_mean(&w, 0, 4), console_mean(&w, FDIV, 4));
     let cellgov = added(cellgov(0, 4), cellgov(FDIV, 4));

@@ -33,7 +33,7 @@ const USRDIR_RESULT_SETTING: &str = "CGOV_PS3_RESULT_IN_USRDIR=1";
 const MIN_PACKAGED_TESTS: usize = 20;
 
 fn micro_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/micro")
+    cellgov_micro_suite::micro_suite!().dir().to_path_buf()
 }
 
 /// The packaging call of one build script.
@@ -62,14 +62,12 @@ fn package_call(script: &str) -> Option<PackageCall> {
 
 /// Every microtest directory, in name order.
 fn microtest_dirs() -> Vec<PathBuf> {
-    let root = micro_root();
-    let mut dirs: Vec<PathBuf> = fs::read_dir(&root)
-        .unwrap_or_else(|e| panic!("cannot read {}: {e}", root.display()))
-        .map(|entry| entry.expect("directory entry").path())
-        .filter(|path| path.is_dir() && path.join("manifest.toml").is_file())
-        .collect();
-    dirs.sort();
-    dirs
+    cellgov_micro_suite::micro_suite!()
+        .microtests()
+        .unwrap_or_else(|e| panic!("{e}"))
+        .into_iter()
+        .map(|entry| entry.dir)
+        .collect()
 }
 
 fn dir_name(dir: &Path) -> String {

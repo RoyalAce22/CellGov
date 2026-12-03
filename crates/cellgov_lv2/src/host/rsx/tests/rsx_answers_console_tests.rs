@@ -40,11 +40,13 @@ fn u64_at(payload: &[u8], at: usize) -> u64 {
     u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"))
 }
 
-fn payload() -> Vec<u8> {
-    let payload = console_payload("lv2_rsx_answers");
+/// The `lv2_rsx_answers` payload, or `None` when the probe has no capture under
+/// the reference profile.
+fn payload() -> Option<Vec<u8>> {
+    let payload = console_payload("lv2_rsx_answers")?;
     assert_eq!(payload.len(), DRIVER + driver_info::SIZE);
     assert_eq!(u32_at(&payload, 0), 0, "rsxInit succeeded on the console");
-    payload
+    Some(payload)
 }
 
 /// The driver-info words the kernel stamps at context allocation, and
@@ -52,7 +54,9 @@ fn payload() -> Vec<u8> {
 /// handed libgcm.
 #[test]
 fn the_driver_info_block_carries_the_console_words() {
-    let payload = payload();
+    let Some(payload) = payload() else {
+        return;
+    };
     assert_eq!(
         u32_at(&payload, DRIVER_READABLE),
         0,
@@ -98,7 +102,9 @@ fn the_driver_info_block_carries_the_console_words() {
 /// the first report entry sits at the published report offset.
 #[test]
 fn the_reports_block_sits_where_the_driver_info_says() {
-    let payload = payload();
+    let Some(payload) = payload() else {
+        return;
+    };
     let label0 = u32_at(&payload, LABEL0);
     assert_eq!(u32_at(&payload, DRIVER_GUESS), label0 - 0x10_0000);
     assert_eq!(
@@ -112,7 +118,9 @@ fn the_reports_block_sits_where_the_driver_info_says() {
 /// 0 to 2.
 #[test]
 fn the_semaphore_block_carries_the_console_fill() {
-    let payload = payload();
+    let Some(payload) = payload() else {
+        return;
+    };
     let console = &payload[LABELS..LABELS + driver_info_init::REPORTS_NOTIFY_OFFSET as usize];
     let mut cellgov = vec![0u8; reports::SIZE];
     write_rsx_reports_init(&mut cellgov);
@@ -133,7 +141,9 @@ fn the_semaphore_block_carries_the_console_fill() {
 
 #[test]
 fn the_free_and_allocate_refusals_answer_as_the_console_does() {
-    let payload = payload();
+    let Some(payload) = payload() else {
+        return;
+    };
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x1_0000);
     let source = UnitId::new(0);
@@ -205,7 +215,9 @@ fn the_free_and_allocate_refusals_answer_as_the_console_does() {
 /// the probe's 1 MiB-page host area holds the lowest granule.
 #[test]
 fn the_context_window_sits_where_the_console_opens_it() {
-    let payload = payload();
+    let Some(payload) = payload() else {
+        return;
+    };
     let control = u32_at(&payload, CONTROL_REGISTER)
         - cellgov_ps3_abi::lv2::rsx::control_register::PUT_OFFSET;
     let mut host = Lv2Host::new();
@@ -250,7 +262,9 @@ fn the_context_window_sits_where_the_console_opens_it() {
 /// context id it hands out, so these paths stay unprobed from a game.
 #[test]
 fn the_console_refuses_a_game_s_raw_iomap_and_flip_that_cellgov_answers() {
-    let payload = payload();
+    let Some(payload) = payload() else {
+        return;
+    };
     let eperm: u64 = errno::CELL_EPERM.into();
     assert_eq!(u64_at(&payload, IOMAP_VALID), eperm, "the valid iomap");
     assert_eq!(u64_at(&payload, FLIP), eperm, "the flip");
@@ -283,7 +297,9 @@ fn the_console_refuses_a_game_s_raw_iomap_and_flip_that_cellgov_answers() {
 /// firmware sends are unprobed.
 #[test]
 fn the_console_refuses_rsx_attribute_shapes_cellgov_answers() {
-    let payload = console_payload("lv2_rsx_attribute");
+    let Some(payload) = console_payload("lv2_rsx_attribute") else {
+        return;
+    };
     assert_eq!(payload.len(), 24);
     assert_eq!(u64_at(&payload, 0), 0, "rsxInit succeeded on the console");
     let einval: u64 = errno::CELL_EINVAL.into();

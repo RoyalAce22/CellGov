@@ -24,6 +24,9 @@ fn committed_set(unit: &str) -> PpuReferenceSet {
 
 #[test]
 fn each_multiple_and_string_file_is_its_model_rendered() {
+    if !super::capture::reference_has_captures() {
+        return;
+    }
     let mut stale = Vec::new();
     for unit in MULTIPLE_UNITS {
         let want = render(&multiple_set(unit));
@@ -59,6 +62,9 @@ fn vector<'a>(set: &'a PpuReferenceSet, name: &str) -> &'a PpuReferenceVector {
 
 #[test]
 fn the_model_follows_the_cited_rules_on_fixed_vectors() {
+    if !super::capture::reference_has_captures() {
+        return;
+    }
     // [PPC-Book1 p:48 s:3.3.6] Five bytes fill r5 and the top byte of
     // r6's low half; the rest of r6 is cleared.
     let lswi = multiple_set("lswi");

@@ -40,21 +40,20 @@ struct Capture {
     saved: u64,
 }
 
-fn capture() -> Capture {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(PROBE)
-        .join("ps3/cech20-cex-493/cgov_frame.bin");
+/// The console's capture, or `None` when the probe has no capture under the
+/// reference profile.
+fn capture() -> Option<Capture> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let payload = &frame[8..];
     assert_eq!(payload.len(), 192, "payload size");
     let word = |at: usize| u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"));
-    Capture {
+    Some(Capture {
         step: word(0x00),
         written: word(0x50),
         saved: word(0x60),
-    }
+    })
 }
 
 /// The SRR1 that the thread's `sc` saves after an `rfid` with SRR1
@@ -108,7 +107,9 @@ fn cellgov_saved_srr1(srr1: u64) -> u64 {
 
 #[test]
 fn an_rfid_that_restores_le_and_pmm_leaves_the_next_sc_saving_pmm_and_le_0_as_the_console_does() {
-    let console = capture();
+    let Some(console) = capture() else {
+        return;
+    };
     assert_eq!(console.step, 0, "the probe ran every step");
     assert_ne!(console.written & MSR_LE, 0, "the console wrote LE");
     // PMM in the saved SRR1 shows that the written SRR1 reached the MSR.

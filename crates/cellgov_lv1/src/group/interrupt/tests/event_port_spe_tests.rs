@@ -13,13 +13,11 @@ use cellgov_time::GuestTicks;
 const SPE: u64 = 0x8000_0000_0004_f218;
 
 /// The port id at +88 of the boot SPE object in the committed capture
-/// `tests/micro/lv2_logical_spe_object`. Both reads of the doubleword
+/// `tests/micro/lv2_logical_spe_object`, or `None` when the capture is
+/// absent under the reference profile. Both reads of the doubleword
 /// must agree.
-fn spe_port_id() -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(LOGICAL_SPE_OBJECT_CAPTURE)
-        .join("peek/cech20-cex-493/spe_object.tsv");
+fn spe_port_id() -> Option<u64> {
+    let path = cellgov_micro_suite::reference_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv")?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -34,8 +32,10 @@ fn spe_port_id() -> u64 {
         .unwrap_or_else(|| panic!("{name}: no row for port"));
     assert_eq!(row.len(), 6, "{name}: port columns");
     assert_eq!((row[3], row[4]), ("2", "yes"), "{name}: port reads");
-    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-        .unwrap_or_else(|e| panic!("{name}: port: {e}"))
+    Some(
+        u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+            .unwrap_or_else(|e| panic!("{name}: port: {e}")),
+    )
 }
 
 /// The eight per-thread calls in the order of their port ids, which the
@@ -69,8 +69,8 @@ fn construct(thread: u8, pc: u64) -> HypercallRequest {
 }
 
 /// A 4.93 hypervisor after the eight per-thread calls, with each boot
-/// object below the boot SPE's port id held.
-fn after_per_thread_calls() -> Hypervisor {
+/// object below the boot SPE's port id `spe_port` held.
+fn after_per_thread_calls(spe_port: u64) -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.hold_boot_address_space();
     hv.set_firmware("4.93");
@@ -83,14 +83,16 @@ fn after_per_thread_calls() -> Hypervisor {
             "thread {thread} at {pc:#018x}"
         );
     }
-    hv.hold_boot_objects_below(spe_port_id());
+    hv.hold_boot_objects_below(spe_port);
     hv
 }
 
 #[test]
 fn thread_0_s_boot_spe_call_gets_the_captured_id_and_the_hypervisor_keeps_it() {
-    let mut hv = after_per_thread_calls();
-    let id = spe_port_id();
+    let Some(id) = spe_port_id() else {
+        return;
+    };
+    let mut hv = after_per_thread_calls(id);
     let mut expected = HypercallAnswer::lv1_status(0, [id, 0, 0, 0, 0, 0, 0]);
     expected.push_change(InterruptChange::PortConstructed(EventReceivePort::new(id)));
     assert_eq!(

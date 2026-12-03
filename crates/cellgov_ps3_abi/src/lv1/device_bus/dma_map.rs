@@ -561,13 +561,13 @@ pub fn is_game_os_dma_mapping(
 /// The console capture of the mapping that lv1 holds in the network
 /// device's game OS region.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const DMA_MAP_CAPTURE: &str = "tests/micro/lv1_device_dma_map";
+pub const DMA_MAP_CAPTURE: &str = "lv1_device_dma_map";
 
 /// The console capture of the mappings that lv1 holds in the DMA regions
 /// of devices 1 and 2 of bus 1.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const DMA_MAPPINGS_CAPTURE: &str = "tests/micro/lv1_device_dma_mappings";
+pub const DMA_MAPPINGS_CAPTURE: &str = "lv1_device_dma_mappings";

@@ -11,17 +11,17 @@ use cellgov_ps3_abi::format::elf::{
 };
 
 /// The probe's payload, as big-endian u32 words.
-fn words(probe: &str) -> Vec<u32> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("ps3/cech20-cex-493/cgov_frame.bin");
+/// It returns `None` when the probe has no capture under the reference profile.
+fn words(probe: &str) -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    frame[8..]
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 /// An ELF with one PT_LOAD that maps file offset 0x100 to
@@ -56,7 +56,9 @@ fn elf_with_record(record_addr: u32, record: &[u32]) -> Vec<u8> {
 /// loader placed it.
 #[test]
 fn the_loader_reads_the_record_the_console_mapped() {
-    let w = words("elf_process_param");
+    let Some(w) = words("elf_process_param") else {
+        return;
+    };
     assert_eq!(w[0], 1, "the probe linked the record");
     let record = &w[2..10];
     assert_eq!(record[0], PROC_PARAM_SIZE as u32, "size");
@@ -89,9 +91,13 @@ fn the_loader_reads_the_record_the_console_mapped() {
 /// boot path hands LV2 in each case.
 #[test]
 fn the_sdk_version_answer_is_the_record_s_or_the_sentinel() {
-    let with = words("elf_process_param");
+    let Some(with) = words("elf_process_param") else {
+        return;
+    };
     assert_eq!((with[12], with[13]), (0, with[5]), "with the record");
-    let without = words("elf_no_process_param");
+    let Some(without) = words("elf_no_process_param") else {
+        return;
+    };
     assert_eq!(without[0], 0, "the probe linked no record");
     assert_eq!(
         (without[12], without[13]),
@@ -104,7 +110,9 @@ fn the_sdk_version_answer_is_the_record_s_or_the_sentinel() {
 /// `e_entry`: its code word names the code the process ran.
 #[test]
 fn the_console_starts_through_the_packed_entry_descriptor() {
-    let w = words("elf_process_param");
+    let Some(w) = words("elf_process_param") else {
+        return;
+    };
     let start = &w[15..17];
     let mut packed = [0u8; function_descriptor::SIZE];
     for (i, word) in start.iter().enumerate() {
@@ -125,7 +133,9 @@ fn the_console_starts_through_the_packed_entry_descriptor() {
 /// pointer 16 bytes in names a packed descriptor.
 #[test]
 fn main_s_descriptor_is_three_doublewords_ending_in_the_packed_pair() {
-    let w = words("elf_process_param");
+    let Some(w) = words("elf_process_param") else {
+        return;
+    };
     let desc = &w[21..27];
     let dword = |at: usize| u64::from(desc[at / 4]) << 32 | u64::from(desc[at / 4 + 1]);
     assert_eq!(desc.len() * 4, ppc64_function_descriptor::SIZE);

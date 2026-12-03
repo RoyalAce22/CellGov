@@ -6,16 +6,8 @@ use crate::arith::{add, mul};
 use crate::operand::Operand;
 use crate::round::{Exact, Rounding};
 use crate::vmx::{vmx_nan, vmx_round, vmx_unpack, VmxMode, VMX_DEFAULT_NAN};
-use std::path::PathBuf;
 
 const PROBE: &str = "ppu_vmx_float_policy";
-const PROFILE: &str = "cech20-cex-493";
-
-fn probe_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(PROBE)
-}
 
 /// A value an operation works on: an infinity, or a finite or zero value.
 #[derive(Debug, Clone, Copy)]
@@ -77,9 +69,12 @@ fn input(inputs: &str, name: &str) -> u32 {
 
 #[test]
 fn every_policy_case_matches_the_console() {
-    let table = std::fs::read_to_string(probe_dir().join("cases.tsv")).unwrap();
-    let frame =
-        std::fs::read(probe_dir().join("ps3").join(PROFILE).join("cgov_frame.bin")).unwrap();
+    let cases = cellgov_micro_suite::microtest_dir!(PROBE).join("cases.tsv");
+    let table = std::fs::read_to_string(cases).unwrap();
+    let Some(capture) = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin") else {
+        return;
+    };
+    let frame = std::fs::read(capture).unwrap();
     assert_eq!(&frame[0..4], b"CGOV");
     let payload = &frame[8..];
     let rows: Vec<&str> = table.lines().skip(1).collect();

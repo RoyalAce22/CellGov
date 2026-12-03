@@ -10,3 +10,7 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# Finds each microtest and its reference capture by ID.
+cellgov_micro_suite = { path = "../cellgov_micro_suite" }

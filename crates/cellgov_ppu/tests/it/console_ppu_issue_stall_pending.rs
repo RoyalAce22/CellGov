@@ -18,8 +18,8 @@ use crate::console_ppu_issue_stall_kinds::SPAN_BAND;
 use crate::console_ppu_issue_timing::{replay, replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_stall_pending/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_stall_pending";
 
 /// The payload's word 106 when the probe wrote every word.
 const DONE: u64 = 0x5050_5350;
@@ -106,10 +106,12 @@ fn bodies() -> [Vec<u32>; CHAINS] {
     ]
 }
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 856);
     let words: Vec<u64> = p
@@ -130,7 +132,7 @@ fn console_words() -> Vec<u64> {
             "loop {l} timed fifteen runs that count"
         );
     }
-    words
+    Some(words)
 }
 
 /// Loop `chain`'s fastest counted run in phase `phase` on the console, in
@@ -178,7 +180,9 @@ const UNDER: [usize; 1] = [4];
 
 #[test]
 fn alone_each_held_loop_lies_within_the_band() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let held: Vec<usize> = (0..CHAINS).filter(|c| !UNDER.contains(c)).collect();
     assert_eq!(held.len(), CHAINS - UNDER.len());
     for c in held {
@@ -195,7 +199,9 @@ fn alone_each_held_loop_lies_within_the_band() {
 fn beside_the_sibling_each_loop_lies_within_its_runs() {
     // Beside the sibling a loop's runs spread up to 7.7 times, so the test
     // holds the model to the span of each loop's runs.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for c in 0..CHAINS {
         let at = CHAINS * FDIV + c;
         let run = |k: usize| (w[k] * PPU_CYCLES_PER_TB_TICK) as f64 / ITERATIONS as f64;
@@ -213,7 +219,9 @@ fn beside_the_sibling_each_loop_lies_within_its_runs() {
 /// Then move the loop into the held set.
 #[test]
 fn alone_each_other_loop_is_a_known_difference() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for c in UNDER {
         let (cellgov, console) = (cellgov(0, c), console_fastest(&w, 0, c));
         assert!(

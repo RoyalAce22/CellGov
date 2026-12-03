@@ -2,19 +2,26 @@
 //! the working directory: `runner_ps3 convert` without `--profiles`
 //! loads the tracked file when it runs from an empty scratch directory.
 
-use std::path::Path;
 use std::process::Command;
+
+/// The microtest whose capture the run converts.
+const TEST: &str = "spu_fixed_value";
 
 #[test]
 fn the_default_profiles_file_is_found_from_any_working_directory() {
-    let test = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/micro/spu_fixed_value");
+    let Some(frame) = cellgov_micro_suite::reference_capture!(TEST, "cgov_frame.bin") else {
+        return;
+    };
+    let profile = cellgov_micro_suite::micro_suite!()
+        .reference_profile()
+        .expect("the tracked profiles load");
     let scratch = cellgov_testkit::scratch::scratch();
     let output = Command::new(env!("CARGO_BIN_EXE_runner_ps3"))
         .current_dir(&scratch)
-        .args(["convert", "--profile", "cech20-cex-493", "--frame"])
-        .arg(test.join("ps3/cech20-cex-493/cgov_frame.bin"))
+        .args(["convert", "--profile", &profile, "--frame"])
+        .arg(frame)
         .arg("--manifest")
-        .arg(test.join("manifest.toml"))
+        .arg(cellgov_micro_suite::microtest_dir!(TEST).join("manifest.toml"))
         .output()
         .expect("runner_ps3 runs");
     assert!(

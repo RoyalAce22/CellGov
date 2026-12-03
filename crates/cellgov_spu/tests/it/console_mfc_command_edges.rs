@@ -14,7 +14,8 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/spu_mfc_command_edges/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_mfc_command_edges";
 
 const SLOTS: usize = 8;
 const SLOTS_AT: u32 = 0x2000;
@@ -27,19 +28,22 @@ const BUFFER_EA: u32 = 0x1000;
 /// and +0x10).
 type Answers = (u32, u32, Vec<u32>, [u32; 2]);
 
-fn console() -> Answers {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The probe's answers, or `None` when it has no capture under the reference
+/// profile.
+fn console() -> Option<Answers> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
     assert_eq!((word(24), word(28)), (0, 0), "no class 0 status");
-    (
+    Some((
         word(16),
         word(20),
         (0..SLOTS).map(|i| word(40 + i * 4)).collect(),
         [word(72), word(76)],
-    )
+    ))
 }
 
 #[derive(Default)]
@@ -189,7 +193,9 @@ fn run() -> Answers {
 /// MFC_RdTagStat count stays 0 and a later wait still completes.
 #[test]
 fn mfc_command_edges_answer_as_on_the_console() {
-    let console = console();
+    let Some(console) = console() else {
+        return;
+    };
     let (_, _, slots, buffer) = &console;
     assert_eq!(buffer[0], 0x2222, "the second put reused the parameters");
     assert_eq!(slots[2], 0, "no stalled list after the ack");

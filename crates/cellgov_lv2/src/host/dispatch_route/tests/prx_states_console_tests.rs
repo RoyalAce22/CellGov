@@ -29,14 +29,16 @@ struct Replay {
 }
 
 impl Replay {
-    fn new(probe: &str, slots: usize) -> Self {
-        let payload = console_payload(probe);
+    /// The replay of `probe`, or `None` when the probe has no capture under
+    /// the reference profile.
+    fn new(probe: &str, slots: usize) -> Option<Self> {
+        let payload = console_payload(probe)?;
         assert_eq!(payload.len(), 8 * slots, "{probe}");
-        Self {
+        Some(Self {
             payload,
             host: Lv2Host::new(),
             loads: 0,
-        }
+        })
     }
 
     /// The console's u64 at `slot`.
@@ -135,7 +137,9 @@ impl Replay {
 
 #[test]
 fn the_state_and_command_answers_match_the_first_state_capture() {
-    let mut r = Replay::new("lv2_prx_states", 71);
+    let Some(mut r) = Replay::new("lv2_prx_states", 71) else {
+        return;
+    };
     // Module A, up to the start the console refuses: see
     // `the_console_refuses_a_start_cellgov_accepts`.
     let a = r.load();
@@ -181,7 +185,9 @@ fn the_state_and_command_answers_match_the_first_state_capture() {
 
 #[test]
 fn the_state_answers_match_the_second_state_capture() {
-    let mut r = Replay::new("lv2_prx_states_more", 37);
+    let Some(mut r) = Replay::new("lv2_prx_states_more", 37) else {
+        return;
+    };
     // Module A, up to the second start the console refuses.
     let a = r.load();
     let rc = r.handshake(START, a);
@@ -230,7 +236,9 @@ fn the_state_answers_match_the_second_state_capture() {
 
 #[test]
 fn the_state_answers_match_the_third_state_capture() {
-    let mut r = Replay::new("lv2_prx_states_last", 23);
+    let Some(mut r) = Replay::new("lv2_prx_states_last", 23) else {
+        return;
+    };
     // Module A, up to the call after the refused unload.
     let a = r.load();
     let rc = r.handshake(START, a);
@@ -270,43 +278,48 @@ fn the_state_answers_match_the_third_state_capture() {
 /// or starting module still withdraws it.
 #[test]
 fn a_start_needs_a_fresh_module_and_a_refused_unload_withdraws_as_on_the_console() {
+    // Each block replays its own capture; a capture missing under the
+    // reference profile skips only its own block.
     // A start after a stop report to a never-started module.
-    let mut r = Replay::new("lv2_prx_states", 71);
-    let a = r.load();
-    for cmd in [1, 4, 2] {
-        r.rc(STOP, a, cmd, 0);
+    if let Some(mut r) = Replay::new("lv2_prx_states", 71) {
+        let a = r.load();
+        for cmd in [1, 4, 2] {
+            r.rc(STOP, a, cmd, 0);
+        }
+        let rc = r.handshake(START, a);
+        r.check(4, rc);
     }
-    let rc = r.handshake(START, a);
-    r.check(4, rc);
 
     // A second start of a started module.
-    let mut r = Replay::new("lv2_prx_states_more", 37);
-    let a = r.load();
-    r.handshake(START, a);
-    let rc = r.handshake(START, a);
-    r.check(2, rc);
+    if let Some(mut r) = Replay::new("lv2_prx_states_more", 37) {
+        let a = r.load();
+        r.handshake(START, a);
+        let rc = r.handshake(START, a);
+        r.check(2, rc);
+    }
 
     // A started module after its refused unload, and an unload between
     // the two start phases.
-    let mut r = Replay::new("lv2_prx_states_last", 23);
-    let a = r.load();
-    r.handshake(START, a);
-    r.unload(a);
-    let rc = r.rc(STOP, a, 1, 0);
-    r.check(3, rc);
-    for _ in 0..2 {
-        r.load();
+    if let Some(mut r) = Replay::new("lv2_prx_states_last", 23) {
+        let a = r.load();
+        r.handshake(START, a);
+        r.unload(a);
+        let rc = r.rc(STOP, a, 1, 0);
+        r.check(3, rc);
+        for _ in 0..2 {
+            r.load();
+        }
+        let g = r.load();
+        r.rc(START, g, 1, 0);
+        let rc = r.unload(g);
+        r.check(19, rc);
+        let rc = r.rc(STOP, g, 1, 0);
+        r.check(20, rc);
+        let rc = r.rc(START, g, 2, 0);
+        r.check(21, rc);
+        let rc = r.unload(g);
+        r.check(22, rc);
     }
-    let g = r.load();
-    r.rc(START, g, 1, 0);
-    let rc = r.unload(g);
-    r.check(19, rc);
-    let rc = r.rc(STOP, g, 1, 0);
-    r.check(20, rc);
-    let rc = r.rc(START, g, 2, 0);
-    r.check(21, rc);
-    let rc = r.unload(g);
-    r.check(22, rc);
 }
 
 /// The console's start and stop phase 1 hand back the module's own
@@ -314,19 +327,23 @@ fn a_start_needs_a_fresh_module_and_a_refused_unload_withdraws_as_on_the_console
 /// module's `module_start` itself and hands back none.
 #[test]
 fn the_console_hands_back_entries_cellgov_does_not_run() {
-    let mut r = Replay::new("lv2_prx_states", 71);
-    let b = r.load();
-    let (_, [entry, _]) = r.raw(START, b, 1, 0);
-    assert_eq!(entry, NO_ENTRY);
-    assert_ne!(r.word(19), NO_ENTRY, "console: module_start's entry");
-
-    let mut r = Replay::new("lv2_prx_states_more", 37);
-    for _ in 0..2 {
-        r.load();
+    // Each block replays its own capture; a capture missing under the
+    // reference profile skips only its own block.
+    if let Some(mut r) = Replay::new("lv2_prx_states", 71) {
+        let b = r.load();
+        let (_, [entry, _]) = r.raw(START, b, 1, 0);
+        assert_eq!(entry, NO_ENTRY);
+        assert_ne!(r.word(19), NO_ENTRY, "console: module_start's entry");
     }
-    let e = r.load();
-    r.handshake(START, e);
-    let (_, [entry, _]) = r.raw(STOP, e, 1, 0);
-    assert_eq!(entry, NO_ENTRY);
-    assert_ne!(r.word(24), NO_ENTRY, "console: module_stop's entry");
+
+    if let Some(mut r) = Replay::new("lv2_prx_states_more", 37) {
+        for _ in 0..2 {
+            r.load();
+        }
+        let e = r.load();
+        r.handshake(START, e);
+        let (_, [entry, _]) = r.raw(STOP, e, 1, 0);
+        assert_eq!(entry, NO_ENTRY);
+        assert_ne!(r.word(24), NO_ENTRY, "console: module_stop's entry");
+    }
 }

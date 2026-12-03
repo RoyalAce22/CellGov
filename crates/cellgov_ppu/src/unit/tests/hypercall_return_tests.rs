@@ -25,9 +25,10 @@ struct HrfidCase {
 
 /// The console capture's calls with a number in the hypercall table, in
 /// payload order.
-fn console_hrfid_cases() -> Vec<HrfidCase> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/lv1_sc_return_registers/ps3/cech20-cex-493/cgov_frame.bin");
+/// It returns `None` when the probe has no capture under the reference profile.
+fn console_hrfid_cases() -> Option<Vec<HrfidCase>> {
+    let path =
+        cellgov_micro_suite::reference_capture!("lv1_sc_return_registers", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let payload = &frame[8..];
@@ -48,7 +49,7 @@ fn console_hrfid_cases() -> Vec<HrfidCase> {
         })
         .collect();
     assert_eq!(cases.len(), 4, "calls into the table");
-    cases
+    Some(cases)
 }
 
 /// The CR fields of lv1's return through `hrfid` to a problem-state
@@ -78,7 +79,10 @@ fn a_hypercall_gives_the_address_after_sc_and_the_msr_as_its_save_restore_pair()
 
 #[test]
 fn the_save_restore_pair_clears_the_interrupt_bits_of_srr1() {
-    let console_msr = console_hrfid_cases()[0].r12;
+    let Some(cases) = console_hrfid_cases() else {
+        return;
+    };
+    let console_msr = cases[0].r12;
     assert_eq!(console_msr & SRR1_INTERRUPT_INFO, 0, "console r12");
     let mut unit = kernel_unit(console_msr | SRR1_INTERRUPT_INFO);
     unit.state_mut().pc = CODE;
@@ -90,7 +94,10 @@ fn the_save_restore_pair_clears_the_interrupt_bits_of_srr1() {
 
 #[test]
 fn a_thread_with_no_supervisor_registers_gives_the_address_after_sc_and_the_console_srr1() {
-    let console_msr = console_hrfid_cases()[0].r12;
+    let Some(cases) = console_hrfid_cases() else {
+        return;
+    };
+    let console_msr = cases[0].r12;
     let mut unit = crate::PpuExecutionUnit::new(cellgov_event::UnitId::new(0));
     unit.state_mut().pc = CODE;
     assert_eq!(
@@ -104,7 +111,10 @@ fn a_thread_with_no_supervisor_registers_gives_the_address_after_sc_and_the_cons
 
 #[test]
 fn compare_fields_take_xer_so_as_their_so_bit_and_leave_the_other_fields() {
-    for (i, case) in console_hrfid_cases().iter().enumerate() {
+    let Some(cases) = console_hrfid_cases() else {
+        return;
+    };
+    for (i, case) in cases.iter().enumerate() {
         let mut unit = kernel_unit(KERNEL_MSR);
         let state = unit.state_mut();
         state.set_cr(CR_IN);

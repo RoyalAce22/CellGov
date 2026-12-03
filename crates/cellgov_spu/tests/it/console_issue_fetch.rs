@@ -157,7 +157,8 @@ const BLOCKS: [Block; 34] = [
 const CASES: usize = 16;
 const ITERATIONS: u64 = 65536;
 
-const CONSOLE: &str = "../../tests/micro/spu_issue_fetch/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_issue_fetch";
 
 /// The loop whose target lies 64 bytes into its fetch line.
 const MID_LINE: usize = 15;
@@ -172,18 +173,21 @@ fn cellgov_cycles(short: u16) -> Vec<u64> {
 }
 
 /// CellGov's cycles an iteration of each case in the CI run, and the
-/// console's.
-fn cycles() -> (Vec<u64>, Vec<u64>) {
-    let console = console_slots(CONSOLE, 96, CASES)
+/// console's, or `None` when the probe has no capture under the reference
+/// profile.
+fn cycles() -> Option<(Vec<u64>, Vec<u64>)> {
+    let console = console_slots(PROBE, 96, CASES)?
         .into_iter()
         .map(|delta| cycles_per_iteration(delta, ITERATIONS))
         .collect();
-    (cellgov_cycles(SHORT_ITERATIONS), console)
+    Some((cellgov_cycles(SHORT_ITERATIONS), console))
 }
 
 #[test]
 fn every_aligned_fetch_loop_takes_the_consoles_cycles_an_iteration() {
-    let (mut cellgov, mut console) = cycles();
+    let Some((mut cellgov, mut console)) = cycles() else {
+        return;
+    };
     cellgov.remove(MID_LINE);
     console.remove(MID_LINE);
     assert_eq!(cellgov, console, "cycles an iteration, loop by loop");
@@ -195,7 +199,9 @@ fn every_aligned_fetch_loop_takes_the_consoles_cycles_an_iteration() {
 /// to tell by, so the model keeps whole lines.
 #[test]
 fn a_runout_after_a_mid_line_target_takes_one_cycle_more_on_the_console() {
-    let (cellgov, console) = cycles();
+    let Some((cellgov, console)) = cycles() else {
+        return;
+    };
     assert_eq!(console[MID_LINE], cellgov[MID_LINE] + 1);
 }
 

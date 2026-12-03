@@ -15,7 +15,8 @@ use cellgov_testkit::fixtures::ScenarioFixture;
 use cellgov_testkit::runner::{self, ScenarioOutcome};
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/ppu_sc_reserved_bits/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_sc_reserved_bits";
 
 /// The number of `sc` words the probe runs.
 pub(crate) const WORDS: usize = 5;
@@ -32,22 +33,24 @@ pub(crate) struct Answer {
 }
 
 /// Returns each word's answers from the capture.
-pub(crate) fn console() -> [Answer; WORDS] {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+///
+/// It is `None` when the probe has no capture under the reference profile.
+pub(crate) fn console() -> Option<[Answer; WORDS]> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 16 + 24 * WORDS);
     let u64_at = |at: usize| u64::from_be_bytes(p[at..at + 8].try_into().expect("8"));
     assert_eq!(u64_at(8), WORDS as u64, "the probe's word count");
-    std::array::from_fn(|i| {
+    Some(std::array::from_fn(|i| {
         let at = 16 + 24 * i;
         Answer {
             word: u32::try_from(u64_at(at)).expect("an sc word"),
             pid: u64_at(at + 8),
             ppid: u64_at(at + 16),
         }
-    })
+    }))
 }
 
 fn addi(rt: u32, ra: u32, si: i16) -> u32 {
@@ -116,7 +119,9 @@ pub(crate) fn same_as_plain(answers: &[Answer; WORDS]) -> [bool; WORDS] {
 
 #[test]
 fn an_sc_with_reserved_bits_set_runs_the_call_r11_names_as_on_the_console() {
-    let console = console();
+    let Some(console) = console() else {
+        return;
+    };
     assert_eq!(console[0].word, 0x4400_0002, "the first word is a plain sc");
     assert_ne!(console[0].pid, console[0].ppid, "getpid and getppid differ");
     let cellgov = run(console.map(|a| a.word));

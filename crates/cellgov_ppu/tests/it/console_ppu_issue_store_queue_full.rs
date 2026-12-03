@@ -16,8 +16,8 @@
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_store_queue_full/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_store_queue_full";
 
 /// The loops the probe times.
 const LOOP_COUNT: usize = 21;
@@ -32,10 +32,12 @@ const DONE: u64 = 0x5053_5146;
 /// The runs the probe takes of each loop.
 const REPS: u64 = 11;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 8 * (2 * LOOP_COUNT + 3));
     let words: Vec<u64> = p
@@ -48,7 +50,7 @@ fn console_words() -> Vec<u64> {
         "the probe wrote every word"
     );
     assert_eq!(words[2 * LOOP_COUNT + 1], REPS, "the runs a loop");
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -173,7 +175,9 @@ const RESIDUALS: [(usize, f64); 4] = [(9, 18.0), (13, 76.0), (14, 160.0), (16, 1
 
 #[test]
 fn the_issue_model_times_each_store_queue_full_loop_within_the_console_s_spread() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let cycles = cellgov_cycles();
     assert_eq!(cycles.len(), LOOPS.len());
     let rows: Vec<_> = cycles
@@ -210,7 +214,9 @@ fn the_issue_model_times_each_store_queue_full_loop_within_the_console_s_spread(
 
 #[test]
 fn a_load_of_the_first_store_s_bytes_after_a_full_queue_still_waits_for_it() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     // Loop 11 runs 16 stores before the load of line A, loop 12 runs 17.
     let (fastest_16, _) = console_cycles(&w, 11);
     let (fastest_17, _) = console_cycles(&w, 12);

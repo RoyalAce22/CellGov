@@ -32,11 +32,11 @@ fn record_id_address(thread: u64) -> u64 {
 
 /// The logical PPE id that the capture [`LOGICAL_PPE_RECORD_CAPTURE`]
 /// reads in the record of each hardware thread. Both reads must agree.
-fn captured_id() -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(LOGICAL_PPE_RECORD_CAPTURE)
-        .join("cgov_frame.bin");
+/// The value is `None` when the probe has no capture under the reference
+/// profile.
+fn captured_id() -> Option<u64> {
+    let path =
+        cellgov_micro_suite::reference_capture!(LOGICAL_PPE_RECORD_CAPTURE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
@@ -59,32 +59,36 @@ fn captured_id() -> u64 {
     };
     let id = read_at(record_id_address(0));
     assert_eq!(read_at(record_id_address(1)), id, "the record of thread 1");
-    id
+    Some(id)
 }
 
 /// lv1 returns r3 = 0 [OFW-4.93 lv1 a:0x2E9024] and the id in r4
-/// [OFW-4.93 lv1 a:0x2E8FC4], and writes no other slot.
-fn answered_captured_id() -> HypercallDisposition {
-    HypercallDisposition::Answered(HypercallAnswer::lv1_status(
+/// [OFW-4.93 lv1 a:0x2E8FC4], and writes no other slot. The value is
+/// `None` when the probe has no capture under the reference profile.
+fn answered_captured_id() -> Option<HypercallDisposition> {
+    Some(HypercallDisposition::Answered(HypercallAnswer::lv1_status(
         0,
-        [captured_id(), 0, 0, 0, 0, 0, 0],
-    ))
+        [captured_id()?, 0, 0, 0, 0, 0, 0],
+    )))
 }
 
 #[test]
 fn the_4_93_call_gets_r3_0_and_the_captured_logical_ppe_id_with_r5_to_r10_cleared() {
-    assert_eq!(
-        logical_ppe_id(&request(Some(0)), Some("4.93")),
-        answered_captured_id()
-    );
+    let Some(answer) = answered_captured_id() else {
+        return;
+    };
+    assert_eq!(logical_ppe_id(&request(Some(0)), Some("4.93")), answer);
 }
 
 #[test]
 fn each_hardware_thread_gets_the_one_logical_ppe_id() {
+    let Some(answer) = answered_captured_id() else {
+        return;
+    };
     for thread in [Some(0), Some(1), None] {
         assert_eq!(
             logical_ppe_id(&request(thread), Some("4.93")),
-            answered_captured_id(),
+            answer,
             "{thread:?}"
         );
     }
@@ -92,9 +96,12 @@ fn each_hardware_thread_gets_the_one_logical_ppe_id() {
 
 #[test]
 fn values_in_r3_to_r10_do_not_change_the_answer() {
+    let Some(answer) = answered_captured_id() else {
+        return;
+    };
     let mut r = request(Some(0));
     r.inputs = [u64::MAX; 8];
-    assert_eq!(logical_ppe_id(&r, Some("4.93")), answered_captured_id());
+    assert_eq!(logical_ppe_id(&r, Some("4.93")), answer);
 }
 
 #[test]
@@ -116,10 +123,13 @@ fn a_call_at_a_firmware_whose_lv1_handler_is_not_read_is_refused() {
 
 #[test]
 fn the_hypervisor_answers_69_and_keeps_no_witness_or_state_for_it() {
+    let Some(answer) = answered_captured_id() else {
+        return;
+    };
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let before = hv.clone();
-    assert_eq!(hv.dispatch(&request(Some(0))), answered_captured_id());
+    assert_eq!(hv.dispatch(&request(Some(0))), answer);
     assert!(hv.witnesses().is_empty());
     assert_eq!(hv.refusal(), None);
     assert_eq!(hv.sync_term(), before.sync_term());

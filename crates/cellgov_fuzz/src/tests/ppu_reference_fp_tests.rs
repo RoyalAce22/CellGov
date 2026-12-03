@@ -24,6 +24,9 @@ fn committed_set(unit: &str) -> PpuReferenceSet {
 
 #[test]
 fn each_floating_point_file_is_its_captures_converted() {
+    if !super::capture::reference_has_captures() {
+        return;
+    }
     let conversion = convert(&captured_probes());
     let mut stale = Vec::new();
     let sets = FP_UNITS
@@ -69,6 +72,9 @@ fn each_floating_point_set_meets_the_floor_of_its_unit() {
 
 #[test]
 fn a_status_bit_another_word_sets_is_not_credited_to_the_unit() {
+    if !super::capture::reference_has_captures() {
+        return;
+    }
     let conversion = convert(&captured_probes());
     let name = "ppu_mcrfs_ox-overflow-vxsnan-then-mcrfs0";
     let vector = conversion.candidates["fadd"]

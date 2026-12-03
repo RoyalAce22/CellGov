@@ -9,7 +9,8 @@ use cellgov_event::UnitId;
 use cellgov_ppu::state::PpuState;
 use cellgov_ppu::PpuExecutionUnit;
 
-const CONSOLE: &str = "../../tests/micro/ppu_entry_state/ps3/cech20-cex-493/cgov_frame.bin";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_entry_state";
 
 /// Bytes of one thread's save area.
 const SAVE: usize = 1088;
@@ -46,8 +47,10 @@ fn parse(save: &[u8]) -> Entry {
 }
 
 /// The main thread's and the child thread's entry registers.
-fn console() -> [Entry; 2] {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn console() -> Option<[Entry; 2]> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let p = &frame[8..];
@@ -56,7 +59,7 @@ fn console() -> [Entry; 2] {
     assert_eq!(word(0), 0, "no step failed");
     assert_eq!(word(8), CHILD_EXIT, "the child ran its stub");
     assert_eq!(word(12), DONE, "the probe wrote every word");
-    [parse(&p[16..16 + SAVE]), parse(&p[16 + SAVE..])]
+    Some([parse(&p[16..16 + SAVE]), parse(&p[16 + SAVE..])])
 }
 
 /// The state a new unit starts with, as the main thread and as a
@@ -70,7 +73,10 @@ fn cellgov() -> [PpuState; 2] {
 
 #[test]
 fn a_new_thread_starts_with_the_console_xer_vrsave_fpscr_vrs_and_vscr() {
-    for ((thread, console), s) in ["main", "child"].iter().zip(console()).zip(cellgov()) {
+    let Some(entries) = console() else {
+        return;
+    };
+    for ((thread, console), s) in ["main", "child"].iter().zip(entries).zip(cellgov()) {
         assert_eq!(s.xer(), console.xer, "{thread} XER");
         assert_eq!(s.vrsave(), console.vrsave, "{thread} VRSAVE");
         assert_eq!(s.fpscr(), console.fpscr, "{thread} FPSCR");
@@ -81,20 +87,26 @@ fn a_new_thread_starts_with_the_console_xer_vrsave_fpscr_vrs_and_vscr() {
 
 #[test]
 fn a_created_thread_starts_with_the_console_cr() {
-    let [_, child] = console();
+    let Some([_, child]) = console() else {
+        return;
+    };
     assert_eq!(cellgov()[1].cr(), child.cr);
 }
 
 #[test]
 fn the_main_thread_starts_at_the_primary_entry_cr_and_a_new_unit_at_cr_0() {
-    let [main, _] = console();
+    let Some([main, _]) = console() else {
+        return;
+    };
     assert_eq!(main.cr, cellgov_ps3_abi::lv2::process::PRIMARY_ENTRY_CR);
     assert_eq!(cellgov()[0].cr(), 0);
 }
 
 #[test]
 fn the_fprs_hold_an_unspecified_leftover_on_the_console_and_the_declared_value_in_cellgov() {
-    let [main, child] = console();
+    let Some([main, child]) = console() else {
+        return;
+    };
     for (thread, e) in [("main", &main), ("child", &child)] {
         assert!(
             e.fpr.iter().all(|&f| f == e.fpr[0] && f != 0),

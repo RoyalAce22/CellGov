@@ -290,9 +290,14 @@ fn the_committed_record_declares_only_the_debug_support_kernel_copy_lv2() {
         .collect();
     // The debug-support capture's README says its kernel copy was read
     // through peek.lv2.
+    let reference = cellgov_micro_suite::micro_suite!()
+        .reference_profile()
+        .expect("the tracked profiles load");
     assert_eq!(
         lv2,
-        ["lv1_repository_debug_support/peek/cech20-cex-493/kernel.tsv"]
+        [format!(
+            "lv1_repository_debug_support/peek/{reference}/kernel.tsv"
+        )]
     );
     CapturedLv1Pages::load(&root).expect("every committed lv1 capture file has a row");
 }

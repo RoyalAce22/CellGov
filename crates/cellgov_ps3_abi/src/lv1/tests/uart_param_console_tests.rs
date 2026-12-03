@@ -41,10 +41,8 @@ const NO_PORT: u64 = 256;
 /// The capture's rows as (field, address, value). Both reads of each
 /// doubleword must agree.
 fn capture() -> Vec<(String, u64, u64)> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(VIRTUAL_UART_PORT_CAPTURE)
-        .join("peek/cech20-cex-493/vuart_ports.tsv");
+    let path = cellgov_micro_suite::reference_peek!(VIRTUAL_UART_PORT_CAPTURE, "vuart_ports.tsv")
+        .expect("the probe has a capture");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -81,8 +79,16 @@ fn word(rows: &[(String, u64, u64)], field: &str, address: u64) -> u64 {
     *value
 }
 
+/// Whether the probe has a capture under the reference profile.
+fn has_capture() -> bool {
+    cellgov_micro_suite::reference_peek_dir!(VIRTUAL_UART_PORT_CAPTURE).is_some()
+}
+
 #[test]
 fn the_capture_reads_the_stock_toc_slot_and_three_registered_ports() {
+    if !has_capture() {
+        return;
+    }
     let rows = capture();
     assert_eq!(rows.len(), 20);
     assert_eq!(word(&rows, "toc", 0x8000_0000_0000_3000), KERNEL_TOC);
@@ -94,6 +100,9 @@ fn the_capture_reads_the_stock_toc_slot_and_three_registered_ports() {
 
 #[test]
 fn each_registered_port_answers_the_sizes_in_its_captured_record() {
+    if !has_capture() {
+        return;
+    }
     let rows = capture();
     let count = word(&rows, "count", RECORD + COUNT) >> 32;
     let mut ports = Vec::new();

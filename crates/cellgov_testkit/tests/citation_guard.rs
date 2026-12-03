@@ -611,7 +611,7 @@ fn defines_a_rule(path: &Path) -> bool {
 /// Shipped Rust plus the public documents:
 /// - `README.md`;
 /// - `docs/`, without its `dev/` subtree, which git does not track;
-/// - each microtest's `README.md`.
+/// - each `README.md` at any depth in the microtest directory.
 fn scanned_files(root: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let rust = |p: &Path| p.extension().is_some_and(|e| e == "rs") && !defines_a_rule(p);
@@ -635,20 +635,49 @@ fn scanned_files(root: &Path) -> Vec<PathBuf> {
             found.push(path);
         }
     }
-    let micro = root.join("tests").join("micro");
-    let entries =
-        fs::read_dir(&micro).unwrap_or_else(|e| panic!("cannot read {}: {e}", micro.display()));
-    for entry in entries {
-        let readme = entry
-            .unwrap_or_else(|e| panic!("cannot read entry under {}: {e}", micro.display()))
-            .path()
-            .join("README.md");
-        if readme.is_file() {
-            found.push(readme);
-        }
-    }
+    found.extend(micro_readmes(&root.join(cellgov_micro_suite::MICRO_DIR)));
     found.push(root.join("README.md"));
     found
+}
+
+/// Every `README.md` under `micro`: the suite's own, each subsystem
+/// directory's, each support directory's and each entry's.
+fn micro_readmes(micro: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let readme = |p: &Path| p.file_name().is_some_and(|n| n == "README.md");
+    files_under(micro, &readme, &mut found);
+    found.sort();
+    found
+}
+
+#[test]
+fn the_microtest_readmes_are_read_at_every_depth() {
+    let micro = cellgov_testkit::scratch::scratch_labeled("micro_readmes");
+    let wanted = [
+        "README.md",
+        "lv1/README.md",
+        "lv1/lv1_reads/README.md",
+        "support/README.md",
+        "support/common/README.md",
+    ];
+    for file in wanted
+        .iter()
+        .chain(&["lv1/lv1_reads/notes.md", "lv1/README.txt"])
+    {
+        let path = micro.join(file);
+        fs::create_dir_all(path.parent().expect("a file has a parent")).expect("mkdir");
+        fs::write(&path, "text").expect("write");
+    }
+    let found: Vec<String> = micro_readmes(&micro)
+        .iter()
+        .map(|p| {
+            p.strip_prefix(&*micro)
+                .expect("under the scratch dir")
+                .to_string_lossy()
+                .replace('\\', "/")
+        })
+        .collect();
+    assert_eq!(found, wanted);
 }
 
 /// Whether `line` opens an item a doc comment documents: a function,

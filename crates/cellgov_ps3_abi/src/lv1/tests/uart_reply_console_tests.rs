@@ -16,10 +16,8 @@ const CACHE: u64 = 0x8000_0000_0047_4ae0;
 /// The capture's rows as (field, address, value). Both reads of each
 /// doubleword must agree.
 fn capture() -> Vec<(String, u64, u64)> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(DISPATCHER_REPLY_CAPTURE)
-        .join("peek/cech20-cex-493/aim_cache.tsv");
+    let path = cellgov_micro_suite::reference_peek!(DISPATCHER_REPLY_CAPTURE, "aim_cache.tsv")
+        .expect("the probe has a capture");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -80,10 +78,18 @@ fn first_reply() -> &'static GameOsDispatcherReply {
     .expect("a source gives the reply")
 }
 
+/// Whether the probe has a capture under the reference profile.
+fn has_capture() -> bool {
+    cellgov_micro_suite::reference_peek_dir!(DISPATCHER_REPLY_CAPTURE).is_some()
+}
+
 /// The getter copies the 16 data bytes to +4 of the cache
 /// [OFW-4.93 lv2_kernel a:0x800000000022aaf0-0x800000000022ab0c].
 #[test]
 fn the_reply_s_data_bytes_are_the_bytes_the_kernel_keeps_at_4_of_its_cache() {
+    if !has_capture() {
+        return;
+    }
     let cache = cache_bytes();
     assert_eq!(cache[4..20], first_reply().data);
 }
@@ -93,6 +99,9 @@ fn the_reply_s_data_bytes_are_the_bytes_the_kernel_keeps_at_4_of_its_cache() {
 /// [OFW-4.93 lv2_kernel a:0x800000000022ab10-0x800000000022ab14].
 #[test]
 fn the_kernel_s_kept_flag_shows_status_0_which_the_reply_gives() {
+    if !has_capture() {
+        return;
+    }
     let cache = cache_bytes();
     assert_eq!(cache[0], 1);
     assert_eq!(first_reply().status, 0);

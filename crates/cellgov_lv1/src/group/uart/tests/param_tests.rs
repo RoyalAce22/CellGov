@@ -13,12 +13,13 @@ const KERNEL_RX_SC: u64 = 0x8000_0000_0001_7730;
 const KERNEL_TX_SC: u64 = 0x8000_0000_0001_7750;
 
 /// The doubleword `field` in the committed capture of the 4.93 kernel's
-/// port records. Both reads of the doubleword must agree.
-fn captured(field: &str) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(cellgov_ps3_abi::lv1::uart::VIRTUAL_UART_PORT_CAPTURE)
-        .join("peek/cech20-cex-493/vuart_ports.tsv");
+/// port records, or `None` when the probe has no capture under the
+/// reference profile. Both reads of the doubleword must agree.
+fn captured(field: &str) -> Option<u64> {
+    let path = cellgov_micro_suite::reference_peek!(
+        cellgov_ps3_abi::lv1::uart::VIRTUAL_UART_PORT_CAPTURE,
+        "vuart_ports.tsv"
+    )?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -37,30 +38,36 @@ fn captured(field: &str) -> u64 {
         ("8", "2", "yes"),
         "{name}: {field}"
     );
-    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-        .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
+    Some(
+        u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+            .unwrap_or_else(|e| panic!("{name}: {field}: {e}")),
+    )
 }
 
 /// The three ports that the 4.93 kernel opened on the console, as
 /// (port, receive buffer size, transmit buffer size), read from the
-/// capture's port records.
-fn kernel_ports() -> [(u64, u64, u64); 3] {
-    [0, 1, 2].map(|slot| {
-        (
-            captured(&format!("record{slot}_port")),
-            captured(&format!("record{slot}_rx")),
-            captured(&format!("record{slot}_tx")),
-        )
-    })
+/// capture's port records, or `None` when the probe has no capture under
+/// the reference profile.
+fn kernel_ports() -> Option<[(u64, u64, u64); 3]> {
+    let mut ports = [(0, 0, 0); 3];
+    for (slot, port) in ports.iter_mut().enumerate() {
+        *port = (
+            captured(&format!("record{slot}_port"))?,
+            captured(&format!("record{slot}_rx"))?,
+            captured(&format!("record{slot}_tx"))?,
+        );
+    }
+    Some(ports)
 }
 
-/// The captured (receive, transmit) buffer sizes of port `port`.
-fn kernel_port_sizes(port: u64) -> (u64, u64) {
-    let (_, rx, tx) = kernel_ports()
+/// The captured (receive, transmit) buffer sizes of port `port`, or `None`
+/// when the probe has no capture under the reference profile.
+fn kernel_port_sizes(port: u64) -> Option<(u64, u64)> {
+    let (_, rx, tx) = kernel_ports()?
         .into_iter()
         .find(|(p, ..)| *p == port)
         .unwrap_or_else(|| panic!("the capture holds no record of port {port}"));
-    (rx, tx)
+    Some((rx, tx))
 }
 
 /// A thread 0 call of hypercall 165 for parameter `param` of port `port`.
@@ -118,7 +125,10 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
 
 #[test]
 fn each_kernel_port_gets_its_captured_receive_and_transmit_buffer_sizes() {
-    for (port, rx, tx) in kernel_ports() {
+    let Some(ports) = kernel_ports() else {
+        return;
+    };
+    for (port, rx, tx) in ports {
         assert_eq!(at_4_93(&request(port, 3)), value(rx), "port {port} rx");
         assert_eq!(at_4_93(&request(port, 5)), value(tx), "port {port} tx");
     }
@@ -141,7 +151,10 @@ fn a_port_above_255_gets_lv1_s_no_port_r3_whatever_the_parameter() {
 
 #[test]
 fn a_parameter_above_7_of_a_kernel_port_gets_lv1_s_no_param_r3() {
-    for (port, ..) in kernel_ports() {
+    let Some(ports) = kernel_ports() else {
+        return;
+    };
+    for (port, ..) in ports {
         for param in [8, 0x1_0000_0003, u64::MAX] {
             assert_eq!(
                 at_4_93(&request(port, param)),
@@ -189,7 +202,10 @@ fn a_buffer_size_call_at_a_pc_other_than_the_kernel_s_is_a_refusal() {
         (5, KERNEL_TX_SC + 4),
         (3, KERNEL_RX_SC - 4),
     ];
-    for (port, ..) in kernel_ports() {
+    let Some(ports) = kernel_ports() else {
+        return;
+    };
+    for (port, ..) in ports {
         for (param, pc) in calls {
             let r = request_at(port, param, pc);
             assert_eq!(
@@ -240,7 +256,9 @@ fn the_hypervisor_answers_the_kernel_s_two_calls_through_the_group_and_keeps_its
     hv.set_firmware("4.93");
     let storage = GuestMemory::new(0x1000);
     let before = hv.groups().uart().clone();
-    let (rx, tx) = kernel_port_sizes(0);
+    let Some((rx, tx)) = kernel_port_sizes(0) else {
+        return;
+    };
     let answers = [3, 5].map(|param| hv.dispatch_with(&request(0, param), &storage));
     assert_eq!(answers, [value(rx), value(tx)]);
     assert_eq!(hv.groups().uart(), &before);

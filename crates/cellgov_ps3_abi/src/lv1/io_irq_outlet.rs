@@ -265,9 +265,9 @@ pub const PORT_SETUP_SC: u64 = 0x8000_0000_0009_6438;
 /// The console capture of the irq outlet that lv1 binds to each device
 /// interrupt, and of each outlet's id.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const IO_IRQ_OUTLET_CAPTURE: &str = "tests/micro/lv1_io_irq_outlet_ids";
+pub const IO_IRQ_OUTLET_CAPTURE: &str = "lv1_io_irq_outlet_ids";
 
 /// One `construct_io_irq_outlet` call of the GameOS kernel's boot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

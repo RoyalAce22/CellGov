@@ -26,10 +26,8 @@ const OPEN_STATE: u64 = 2;
 /// The rows of the capture, as (field, address, width, value). Both
 /// reads of each word must agree.
 fn rows() -> Vec<(String, u64, u32, u64)> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(NET_CONTROL_CAPTURE)
-        .join("peek/cech20-cex-493/net_control.tsv");
+    let path = cellgov_micro_suite::reference_peek!(NET_CONTROL_CAPTURE, "net_control.tsv")
+        .expect("the probe has a capture");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -63,8 +61,16 @@ fn captured(rows: &[(String, u64, u32, u64)], field: &str) -> (u64, u32, u64) {
         .unwrap_or_else(|| panic!("no row for {field}"))
 }
 
+/// Whether the probe has a capture under the reference profile.
+fn has_capture() -> bool {
+    cellgov_micro_suite::reference_peek_dir!(NET_CONTROL_CAPTURE).is_some()
+}
+
 #[test]
 fn the_capture_reads_each_word_where_the_word_before_it_points() {
+    if !has_capture() {
+        return;
+    }
     let rows = rows();
     assert_eq!(rows.len(), 4);
     let (global_at, global_width, global) = captured(&rows, "global");
@@ -79,6 +85,9 @@ fn the_capture_reads_each_word_where_the_word_before_it_points() {
 
 #[test]
 fn the_capture_reads_no_word_of_the_mac_address() {
+    if !has_capture() {
+        return;
+    }
     let rows = rows();
     let (_, _, device) = captured(&rows, "device");
     let mac = device + 16..device + 24;
@@ -94,6 +103,9 @@ fn the_capture_reads_no_word_of_the_mac_address() {
 
 #[test]
 fn the_open_network_device_has_state_word_2_and_a_flag_byte_other_than_0() {
+    if !has_capture() {
+        return;
+    }
     let rows = rows();
     let (_, _, state) = captured(&rows, "device_state");
     assert_eq!(state, OPEN_STATE);

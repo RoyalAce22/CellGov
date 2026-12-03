@@ -56,24 +56,23 @@ struct ConsoleRecord {
 }
 
 /// The (address, doubleword) pairs of the frame the reference console
-/// wrote for [`PROBE`].
-fn console_reads() -> Vec<(u64, u64)> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(PROBE)
-        .join("ps3/cech20-cex-493/cgov_frame.bin");
+/// wrote for [`PROBE`], or `None` when the probe has no capture under the
+/// reference profile.
+fn console_reads() -> Option<Vec<(u64, u64)>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
     assert_eq!(frame.len(), 8 + len, "one whole frame");
     assert_eq!(len, READS * 16, "{READS} reads");
-    frame[8..]
+    let reads = frame[8..]
         .chunks_exact(16)
         .map(|pair| {
             let word = |b: &[u8]| u64::from_be_bytes(b.try_into().expect("8 bytes"));
             (word(&pair[..8]), word(&pair[8..]))
         })
-        .collect()
+        .collect();
+    Some(reads)
 }
 
 /// The doublewords `words`, after a check that their addresses follow
@@ -142,7 +141,9 @@ const FIRST_PORT_ID: u64 = 3;
 
 #[test]
 fn the_kernels_connections_leave_the_maps_and_bitmaps_the_console_holds_after_boot() {
-    let reads = console_reads();
+    let Some(reads) = console_reads() else {
+        return;
+    };
     let records: Vec<ConsoleRecord> = (0..THREADS_PER_LOGICAL_PPE as usize)
         .map(|record| console_record(&reads, record))
         .collect();

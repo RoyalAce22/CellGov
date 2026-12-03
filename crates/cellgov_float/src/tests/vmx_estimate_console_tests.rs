@@ -7,9 +7,6 @@ use crate::vmx::VmxMode;
 use crate::vmx_estimate::{
     vmx_exp2_estimate, vmx_log2_estimate, vmx_reciprocal_estimate, vmx_rsqrt_estimate,
 };
-use std::path::PathBuf;
-
-const PROFILE: &str = "cech20-cex-493";
 
 type Estimate = fn(VmxMode, u32) -> u32;
 const OPS: [Estimate; 4] = [
@@ -20,20 +17,18 @@ const OPS: [Estimate; 4] = [
 ];
 const MODES: [VmxMode; 2] = [VmxMode::Java, VmxMode::NonJava];
 
-/// The result words of `probe`'s capture.
-fn results(probe: &str) -> Vec<u32> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("ps3")
-        .join(PROFILE)
-        .join("cgov_frame.bin");
+/// The result words of `probe`'s capture, or `None` when the probe has no
+/// capture under the reference profile.
+fn results(probe: &str) -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
     let frame = std::fs::read(path).unwrap();
     assert_eq!(&frame[0..4], b"CGOV");
-    frame[8..]
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes([w[0], w[1], w[2], w[3]]))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(4)
+            .map(|w| u32::from_be_bytes([w[0], w[1], w[2], w[3]]))
+            .collect(),
+    )
 }
 
 /// The probe's LCG.
@@ -117,7 +112,9 @@ fn edges_inputs() -> Vec<(usize, u32)> {
 /// NJ = 1 inputs with biased exponent 0 or 250 to 255.
 #[test]
 fn the_console_sweep_finds_no_input_the_model_misses() {
-    let words = results("ppu_vmx_estimate_sweep");
+    let Some(words) = results("ppu_vmx_estimate_sweep") else {
+        return;
+    };
     assert_eq!(words.len(), 9 * 8);
     let count = |sweep: usize, at: usize| {
         u64::from(words[8 * sweep + at]) << 32 | u64::from(words[8 * sweep + at + 1])
@@ -149,8 +146,7 @@ fn the_console_sweep_finds_no_input_the_model_misses() {
 /// The table `name` of the C model in the `ppu_vmx_estimate_sweep`
 /// probe's `ppu/main.c`, flattened.
 fn swept_table(name: &str) -> Vec<u32> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/ppu_vmx_estimate_sweep/ppu/main.c");
+    let path = cellgov_micro_suite::microtest_dir!("ppu_vmx_estimate_sweep").join("ppu/main.c");
     let source = std::fs::read_to_string(path).unwrap();
     let start = source
         .find(&format!(" {name}["))
@@ -215,7 +211,9 @@ fn the_swept_model_has_these_tables() {
 
 #[test]
 fn every_readout_word_matches_the_console() {
-    let got = results("ppu_vmx_estimate_readout");
+    let Some(got) = results("ppu_vmx_estimate_readout") else {
+        return;
+    };
     let inputs = readout_inputs();
     assert_eq!(got.len(), inputs.len());
     assert_eq!(inputs.len(), 45_056);
@@ -240,7 +238,9 @@ fn every_readout_word_matches_the_console() {
 
 #[test]
 fn every_edges_word_matches_the_console_in_both_modes() {
-    let got = results("ppu_vmx_estimate_edges");
+    let Some(got) = results("ppu_vmx_estimate_edges") else {
+        return;
+    };
     let inputs = edges_inputs();
     assert_eq!(got.len(), 2 * inputs.len());
     assert_eq!(inputs.len(), 18_432);

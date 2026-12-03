@@ -43,7 +43,7 @@ fn each_error_maps_to_the_class_its_message_names() {
         ),
         (
             RunnerPs3Error::LocalWrite {
-                path: PathBuf::from("tests/micro/x/ps3/cech20-cex-493"),
+                path: PathBuf::from("tests/micro/x/ps3/fixture-cex"),
                 source: std::io::Error::from(std::io::ErrorKind::PermissionDenied),
             },
             ExitCode::Local,
@@ -97,7 +97,7 @@ fn each_error_maps_to_the_class_its_message_names() {
         ),
         (
             RunnerPs3Error::from(ConsoleProfileError::Mismatch {
-                profile: "cech20-cex-493".to_string(),
+                profile: "fixture-cex".to_string(),
                 mismatches: Vec::new(),
                 satisfied: Vec::new(),
             }),
@@ -106,7 +106,7 @@ fn each_error_maps_to_the_class_its_message_names() {
         (
             RunnerPs3Error::from(ConsoleProfileError::UnknownProfile {
                 claimed: "cech25".to_string(),
-                known: "cech20-cex-493".to_string(),
+                known: "fixture-cex".to_string(),
             }),
             ExitCode::Refused,
         ),

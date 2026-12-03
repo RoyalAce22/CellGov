@@ -413,8 +413,12 @@ fn plant_exit_stub(mem: &mut GuestMemory) {
 
 /// Run a microtest PPU ELF to halt, returning (yield_reason, r11,
 /// consumed_cost, pc).
-fn run_microtest_ppu(rel_path: &str) -> (YieldReason, u64, u64, u64) {
-    let data = microtest_bytes(rel_path);
+fn run_microtest_ppu(id: &str) -> (YieldReason, u64, u64, u64) {
+    let data = microtest_bytes(
+        cellgov_micro_suite::microtest_dir!(id)
+            .join("build")
+            .join(format!("{id}.elf")),
+    );
     let mem_size = 0x1002_0000usize;
     let mut mem = GuestMemory::new(mem_size);
     plant_exit_stub(&mut mem);
@@ -436,7 +440,7 @@ fn run_microtest_ppu(rel_path: &str) -> (YieldReason, u64, u64, u64) {
         assert_eq!(
             unit.state().gpr[3],
             0,
-            "{rel_path} exited with sys_process_exit status {} -- main took a fail() path",
+            "{id} exited with sys_process_exit status {} -- main took a fail() path",
             unit.state().gpr[3],
         );
     }
@@ -454,8 +458,7 @@ fn run_microtest_ppu(rel_path: &str) -> (YieldReason, u64, u64, u64) {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features ppu-microtests"
 )]
 fn dma_completion_runs_to_process_exit() {
-    let (reason, r11, consumed, _pc) =
-        run_microtest_ppu("../../tests/micro/dma_completion/build/dma_completion.elf");
+    let (reason, r11, consumed, _pc) = run_microtest_ppu("dma_completion");
     assert_eq!(
         reason,
         YieldReason::Finished,
@@ -472,8 +475,7 @@ fn dma_completion_runs_to_process_exit() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features ppu-microtests"
 )]
 fn spu_fixed_value_runs_to_process_exit() {
-    let (reason, r11, consumed, _pc) =
-        run_microtest_ppu("../../tests/micro/spu_fixed_value/build/spu_fixed_value.elf");
+    let (reason, r11, consumed, _pc) = run_microtest_ppu("spu_fixed_value");
     assert_eq!(
         reason,
         YieldReason::Finished,
@@ -490,8 +492,7 @@ fn spu_fixed_value_runs_to_process_exit() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features ppu-microtests"
 )]
 fn mailbox_roundtrip_runs_to_process_exit() {
-    let (reason, r11, consumed, _pc) =
-        run_microtest_ppu("../../tests/micro/mailbox_roundtrip/build/mailbox_roundtrip.elf");
+    let (reason, r11, consumed, _pc) = run_microtest_ppu("mailbox_roundtrip");
     assert_eq!(
         reason,
         YieldReason::Finished,
@@ -507,8 +508,7 @@ fn mailbox_roundtrip_runs_to_process_exit() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features ppu-microtests"
 )]
 fn atomic_reservation_runs_to_process_exit() {
-    let (reason, r11, consumed, _pc) =
-        run_microtest_ppu("../../tests/micro/atomic_reservation/build/atomic_reservation.elf");
+    let (reason, r11, consumed, _pc) = run_microtest_ppu("atomic_reservation");
     assert_eq!(
         reason,
         YieldReason::Finished,
@@ -524,8 +524,7 @@ fn atomic_reservation_runs_to_process_exit() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features ppu-microtests"
 )]
 fn barrier_wakeup_runs_to_process_exit() {
-    let (reason, r11, consumed, _pc) =
-        run_microtest_ppu("../../tests/micro/barrier_wakeup/build/barrier_wakeup.elf");
+    let (reason, r11, consumed, _pc) = run_microtest_ppu("barrier_wakeup");
     assert_eq!(
         reason,
         YieldReason::Finished,
@@ -579,7 +578,7 @@ fn spu_fixed_value_runs_through_scenario_runner() {
     use std::rc::Rc;
 
     let elf_path =
-        std::path::Path::new("../../tests/micro/spu_fixed_value/build/spu_fixed_value.elf");
+        cellgov_micro_suite::microtest_dir!("spu_fixed_value").join("build/spu_fixed_value.elf");
     let elf_data = microtest_bytes(elf_path);
     let mem_size = 0x1002_0000usize;
     let stack_top = (mem_size as u64) - 0x1000;
@@ -635,8 +634,7 @@ fn spu_fixed_value_runs_through_scenario_runner() {
     ignore = "needs the built microtests (tests/micro/*/build.sh); CI's microtests job runs it with --features ppu-microtests"
 )]
 fn ls_to_shared_runs_to_process_exit() {
-    let (reason, r11, consumed, _pc) =
-        run_microtest_ppu("../../tests/micro/ls_to_shared/build/ls_to_shared.elf");
+    let (reason, r11, consumed, _pc) = run_microtest_ppu("ls_to_shared");
     assert_eq!(
         reason,
         YieldReason::Finished,
@@ -756,8 +754,9 @@ fn drain_profile_insns_actually_drains() {
 )]
 fn spu_fixed_value_image_open_writes_handle_to_guest_memory() {
     let ppu_path =
-        std::path::Path::new("../../tests/micro/spu_fixed_value/build/spu_fixed_value.elf");
-    let spu_path = std::path::Path::new("../../tests/micro/spu_fixed_value/build/spu_main.elf");
+        cellgov_micro_suite::microtest_dir!("spu_fixed_value").join("build/spu_fixed_value.elf");
+    let spu_path =
+        cellgov_micro_suite::microtest_dir!("spu_fixed_value").join("build/spu_main.elf");
     let ppu_elf = microtest_bytes(ppu_path);
     let spu_elf = microtest_bytes(spu_path);
 
@@ -799,14 +798,9 @@ fn run_lv2_driven_baseline_check(
     region_defs: &[(&str, u64, u64)],
     markers: &[(&str, &[u8])],
 ) {
-    let ppu_path = std::path::PathBuf::from(format!(
-        "../../tests/micro/{}/build/{}.elf",
-        microtest, microtest
-    ));
-    let spu_path = std::path::PathBuf::from(format!(
-        "../../tests/micro/{}/build/spu_main.elf",
-        microtest
-    ));
+    let build = cellgov_micro_suite::microtest_dir!(microtest).join("build");
+    let ppu_path = build.join(format!("{microtest}.elf"));
+    let spu_path = build.join("spu_main.elf");
     let ppu_elf = microtest_bytes(&ppu_path);
     let spu_elf = microtest_bytes(&spu_path);
 
@@ -952,8 +946,8 @@ fn barrier_wakeup_lv2_matches_its_reference() {
 )]
 fn lv2_driven_dma_completion_is_deterministic() {
     let ppu_path =
-        std::path::Path::new("../../tests/micro/dma_completion/build/dma_completion.elf");
-    let spu_path = std::path::Path::new("../../tests/micro/dma_completion/build/spu_main.elf");
+        cellgov_micro_suite::microtest_dir!("dma_completion").join("build/dma_completion.elf");
+    let spu_path = cellgov_micro_suite::microtest_dir!("dma_completion").join("build/spu_main.elf");
     let ppu_elf = microtest_bytes(ppu_path);
     let spu_elf = microtest_bytes(spu_path);
 
@@ -1536,7 +1530,7 @@ fn cross_unit_atomic_conflict_ppu_vs_spu_counter_sums_cleanly() {
     const SPU_N: u32 = 32;
 
     let spu_elf_path =
-        std::path::Path::new("../../tests/micro/spu_atomic_cross_spu/build/spu_main.elf");
+        cellgov_micro_suite::microtest_dir!("spu_atomic_cross_spu").join("build/spu_main.elf");
     let spu_elf = std::sync::Arc::new(microtest_bytes(spu_elf_path));
 
     // Layout: 0x0100 PPU program, 0x1000 SPU result, 0x10000 atomic line.

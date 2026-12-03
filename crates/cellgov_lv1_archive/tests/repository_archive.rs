@@ -123,22 +123,16 @@ fn repository_rows_are_well_formed() {
             }
             NodeSource::ConsoleCapture { capture, .. } => {
                 assert!(
-                    archive_dir()
-                        .join("../..")
-                        .join(capture)
-                        .join("cgov_frame.bin")
-                        .is_file(),
+                    cellgov_micro_suite::reference_capture!(capture, "cgov_frame.bin")
+                        .is_some_and(|frame| frame.is_file()),
                     "{} cites {capture}, which holds no committed frame",
                     node.key
                 );
             }
             NodeSource::Lv1NodeCapture { capture, .. } => {
                 assert!(
-                    archive_dir()
-                        .join("../..")
-                        .join(capture)
-                        .join("node.tsv")
-                        .is_file(),
+                    cellgov_micro_suite::reference_peek!(capture, "node.tsv")
+                        .is_some_and(|nodes| nodes.is_file()),
                     "{} cites {capture}, which holds no committed node.tsv",
                     node.key
                 );

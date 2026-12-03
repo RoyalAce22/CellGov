@@ -110,9 +110,9 @@ pub const LIVE_TABLE_FIRMWARE: &str = "4.93";
 
 /// The console capture of the live 4.93 table.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method.
-pub const LIVE_TABLE_CAPTURE: &str = "tests/micro/lv1_hypercall_table";
+pub const LIVE_TABLE_CAPTURE: &str = "lv1_hypercall_table";
 
 /// Each number that has a handler in lv1's live 4.93 table, ascending,
 /// with the table's doubleword for it.

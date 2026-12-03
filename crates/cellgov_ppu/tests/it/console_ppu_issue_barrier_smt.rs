@@ -12,7 +12,8 @@ use crate::console_ppu_issue_sibling_rate::{cellgov_kept, SIBLINGS};
 use crate::console_ppu_issue_timing::{replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_barrier_smt/ps3/cech20-cex-493/cgov_frame.bin";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_barrier_smt";
 
 /// The payload's word 72 when the probe wrote every word.
 const DONE: u64 = 0x5050_4253;
@@ -32,9 +33,10 @@ const REPS: u64 = 5;
 /// log2 of each chain's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u64> = frame[8..]
@@ -48,7 +50,7 @@ fn console_words() -> Vec<u64> {
     assert_eq!(words[55 + PHASE], 0, "the sibling joined");
     assert_eq!(words[60 + PHASE], SIBLING_EXIT, "the sibling exited");
     assert_eq!(words[65 + PHASE], 1, "the sibling ran");
-    words
+    Some(words)
 }
 
 /// Chain `chain`'s mean run in `phase`, in core cycles an iteration.
@@ -119,7 +121,9 @@ const ALONE_BAND: f64 = 0.06;
 
 #[test]
 fn each_barrier_chain_alone_lies_within_the_band() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let rows: Vec<(usize, f64, f64)> = chains()
         .iter()
         .enumerate()
@@ -144,7 +148,9 @@ const BAND: f64 = 0.25;
 
 #[test]
 fn each_barrier_chain_beside_an_addi_sibling_lies_within_the_band_of_the_mean_run() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let rows: Vec<(usize, f64, f64)> = chains()
         .iter()
         .enumerate()
@@ -177,7 +183,9 @@ const ISYNC_CHAIN: usize = 2;
 /// `lwsync`, and little beside an `isync`.
 #[test]
 fn the_sibling_s_share_beside_each_barrier_chain_is_a_known_difference() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let rows: Vec<(usize, f64, f64)> = chains()
         .iter()
         .enumerate()

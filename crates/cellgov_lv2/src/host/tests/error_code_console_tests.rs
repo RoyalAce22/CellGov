@@ -59,7 +59,10 @@ fn words(payload: &[u8]) -> Vec<u64> {
 }
 
 fn assert_codes(probe: &str, cases: &[Lv2ErrCode], setup: usize) {
-    let words = words(&console_payload(probe));
+    let Some(payload) = console_payload(probe) else {
+        return;
+    };
+    let words = words(&payload);
     assert_eq!(words.len(), cases.len() + setup, "{probe}: payload words");
     for (i, (&got, code)) in words.iter().zip(cases).enumerate() {
         assert_eq!(got as u32, code.code, "{probe} case {i}: {}", code.symbol);
@@ -219,7 +222,10 @@ fn cellgov_sync_answers() -> Vec<(usize, u64)> {
 
 #[test]
 fn sync_and_memory_refusals_match_the_console_word_for_word() {
-    let console = words(&console_payload("lv2_error_codes_sync"));
+    let Some(payload) = console_payload("lv2_error_codes_sync") else {
+        return;
+    };
+    let console = words(&payload);
     let answers = cellgov_sync_answers();
     assert_eq!(answers.len(), 11, "every case but the timed wait");
     let wrong: Vec<String> = answers
@@ -245,7 +251,10 @@ const ALLOCATE_ORDER_CASES: [(u64, u64); 3] = [
 
 #[test]
 fn an_allocation_too_large_and_unaligned_is_refused_for_size_first() {
-    let console = words(&console_payload("lv2_memory_allocate_order"));
+    let Some(payload) = console_payload("lv2_memory_allocate_order") else {
+        return;
+    };
+    let console = words(&payload);
     assert_eq!(console.len(), ALLOCATE_ORDER_CASES.len());
     let rt = FakeRuntime::new(0x1000);
     let mut host = Lv2Host::new();

@@ -86,17 +86,23 @@ const BLOCKS: [(usize, &[u32]); 3] = [
 const WORDS_LS: usize = 0x2000;
 const SPU_WORDS: usize = 11;
 
-const CONSOLE: &str =
-    "../../tests/micro/spu_raw_mailbox_events/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_raw_mailbox_events";
 
-fn console_word(at: usize) -> u32 {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The capture as big-endian words, or `None` when the probe has no capture
+/// under the reference profile.
+fn console_words() -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 96);
-    let word = |at: usize| u32::from_be_bytes(p[4 * at..4 * at + 4].try_into().expect("4 bytes"));
-    assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
-    word(at)
+    let words: Vec<u32> = p
+        .chunks_exact(4)
+        .map(|b| u32::from_be_bytes(b.try_into().expect("4 bytes")))
+        .collect();
+    assert_eq!((words[0], words[1]), (0, 0), "the probe ran every step");
+    Some(words)
 }
 
 fn run_to_stop(rt: &mut Runtime, unit: UnitId) {
@@ -119,6 +125,9 @@ fn spu(rt: &Runtime, unit: UnitId) -> &SpuExecutionUnit {
 
 #[test]
 fn the_probe_raises_the_consoles_mailbox_events() {
+    let Some(console_words) = console_words() else {
+        return;
+    };
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(100), 100);
     let unit = rt.register_unit_with(|id| {
         let mut spu = SpuExecutionUnit::new(id);
@@ -135,11 +144,11 @@ fn the_probe_raises_the_consoles_mailbox_events() {
     });
 
     run_to_stop(&mut rt, unit);
-    assert_eq!(rt.read_unit_out_mbox(unit), Ok(Some(console_word(7))));
+    assert_eq!(rt.read_unit_out_mbox(unit), Ok(Some(console_words[7])));
     rt.write_unit_npc(unit, 0x100).expect("the SPU is stopped");
     rt.restart_unit(unit).expect("the SPU restarts");
     run_to_stop(&mut rt, unit);
-    assert_eq!(rt.read_unit_out_intr_mbox(unit), Ok(Some(console_word(9))));
+    assert_eq!(rt.read_unit_out_intr_mbox(unit), Ok(Some(console_words[9])));
     rt.write_unit_npc(unit, 0x200).expect("the SPU is stopped");
     rt.restart_unit(unit).expect("the SPU restarts");
     run_to_stop(&mut rt, unit);
@@ -151,7 +160,7 @@ fn the_probe_raises_the_consoles_mailbox_events() {
             u32::from_be_bytes(ls[at..at + 4].try_into().expect("4 bytes"))
         })
         .collect();
-    let console: Vec<u32> = (0..SPU_WORDS).map(|k| console_word(11 + k)).collect();
+    let console: Vec<u32> = console_words[11..11 + SPU_WORDS].to_vec();
     assert_eq!(
         cellgov, console,
         "(mask, A count, Le|Me count, status, count full, count after the read, \

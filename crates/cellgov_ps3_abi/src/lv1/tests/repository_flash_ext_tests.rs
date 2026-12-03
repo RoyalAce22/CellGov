@@ -34,12 +34,10 @@ fn the_served_flash_ext_key_is_the_words_the_4_93_kernel_builds() {
     );
 }
 
-/// The one data row of the capture's `node.tsv`, split into its cells.
-fn captured_node() -> Vec<String> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(FLASH_EXT_CAPTURE)
-        .join("node.tsv");
+/// The one data row of the capture's `node.tsv`, split into its cells, or
+/// `None` when the probe has no capture under the reference profile.
+fn captured_node() -> Option<Vec<String>> {
+    let path = cellgov_micro_suite::reference_peek!(FLASH_EXT_CAPTURE, "node.tsv")?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -61,7 +59,7 @@ fn captured_node() -> Vec<String> {
         ("2", "yes"),
         "{name}: two reads that agree"
     );
-    row
+    Some(row)
 }
 
 fn hex(cell: &str) -> u64 {
@@ -73,7 +71,9 @@ fn hex(cell: &str) -> u64 {
 
 #[test]
 fn the_4_93_flash_ext_node_answers_the_values_of_the_lv1_capture_and_cites_it() {
-    let row = captured_node();
+    let Some(row) = captured_node() else {
+        return;
+    };
     let key = flash(b"ext");
     assert_eq!(row[0], "4.93", "the captured firmware");
     assert_eq!(row[1].parse::<u64>().expect("a decimal lpar"), key.lpar);

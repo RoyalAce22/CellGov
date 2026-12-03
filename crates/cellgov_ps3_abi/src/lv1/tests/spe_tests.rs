@@ -10,10 +10,8 @@ const KERNEL_SHADOW_BYTES: u64 = 0x1000;
 /// The value of the field `field` in the capture file. Both reads of the
 /// word must agree.
 pub(super) fn captured(field: &str) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(LOGICAL_SPE_OBJECT_CAPTURE)
-        .join("peek/cech20-cex-493/spe_object.tsv");
+    let path = cellgov_micro_suite::reference_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv")
+        .expect("the probe has a capture");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -33,6 +31,11 @@ pub(super) fn captured(field: &str) -> u64 {
     );
     u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
         .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
+}
+
+/// Whether the probe has a capture under the reference profile.
+pub(super) fn has_capture() -> bool {
+    cellgov_micro_suite::reference_peek_dir!(LOGICAL_SPE_OBJECT_CAPTURE).is_some()
 }
 
 /// The row is the `LV1_CALL` row of Linux `lv1call.h` for 57.
@@ -60,6 +63,9 @@ fn the_4_93_handler_is_the_live_table_entry_of_57() {
 /// [OFW-4.93 lv2_kernel a:0x8000000000348ae8].
 #[test]
 fn the_kernels_boot_call_has_the_captured_spe_id() {
+    if !has_capture() {
+        return;
+    }
     assert_eq!(
         captured("object"),
         0x8000_0000_003d_df48,
@@ -72,6 +78,9 @@ fn the_kernels_boot_call_has_the_captured_spe_id() {
 
 #[test]
 fn the_captured_shadow_is_the_4_kb_region_of_the_value_after_the_areas() {
+    if !has_capture() {
+        return;
+    }
     let shadow = captured("shadow");
     assert_eq!(shadow >> REGION_SIZE_EXP_SHIFT, 12, "the size exponent");
     let counter = (shadow & ((1 << REGION_SIZE_EXP_SHIFT) - 1)) >> 12;

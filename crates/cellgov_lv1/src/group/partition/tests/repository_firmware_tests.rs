@@ -9,12 +9,10 @@ const BOOT_RECORD_READS: usize = 27;
 
 /// The `bi.rgntotal` value that the capture [`BOOT_RECORD_CAPTURE`] read
 /// at +0x68 of the 4.93 kernel's boot repository record. The README of
-/// the capture gives the offset.
-fn captured_rgntotal() -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(BOOT_RECORD_CAPTURE)
-        .join("cgov_frame.bin");
+/// the capture gives the offset. The value is `None` when the probe has no
+/// capture under the reference profile.
+fn captured_rgntotal() -> Option<u64> {
+    let path = cellgov_micro_suite::reference_capture!(BOOT_RECORD_CAPTURE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
@@ -27,7 +25,7 @@ fn captured_rgntotal() -> u64 {
         .map(|pair| word(&pair[8..]))
         .collect();
     assert_eq!(hits.len(), 1, "{}: one read of bi.rgntotal", path.display());
-    hits[0]
+    Some(hits[0])
 }
 
 /// The 4.93 kernel's `bi.rgntotal` read: the wrapper's `sc`
@@ -57,10 +55,13 @@ fn rgntotal_read() -> HypercallRequest {
 
 #[test]
 fn a_bi_rgntotal_read_answers_at_4_93_and_is_a_refusal_naming_the_key_at_every_floor() {
+    let Some(rgntotal) = captured_rgntotal() else {
+        return;
+    };
     let r = rgntotal_read();
     assert_eq!(
         read_node(&r, Some("4.93")),
-        HypercallDisposition::Answered(HypercallAnswer::success([captured_rgntotal(), 0]))
+        HypercallDisposition::Answered(HypercallAnswer::success([rgntotal, 0]))
     );
     for fw in ["1.50", "1.94", "3.70"] {
         assert_eq!(
@@ -77,12 +78,15 @@ fn a_bi_rgntotal_read_answers_at_4_93_and_is_a_refusal_naming_the_key_at_every_f
 
 #[test]
 fn the_hypervisor_answers_a_read_at_the_firmware_it_was_set_to() {
+    let Some(rgntotal) = captured_rgntotal() else {
+        return;
+    };
     let r = rgntotal_read();
     let mut at_4_93 = crate::Hypervisor::new();
     at_4_93.set_firmware("4.93");
     assert_eq!(
         at_4_93.dispatch(&r),
-        HypercallDisposition::Answered(HypercallAnswer::success([captured_rgntotal(), 0]))
+        HypercallDisposition::Answered(HypercallAnswer::success([rgntotal, 0]))
     );
     let mut at_1_50 = crate::Hypervisor::new();
     at_1_50.set_firmware("1.50");

@@ -98,15 +98,13 @@ fn parses_process_exit_manifest() {
 /// shape and are out of scope.
 #[test]
 fn every_microtest_cellgov_manifest_parses_under_the_current_schema() {
-    let micro_root = Path::new("../../tests/micro");
-    assert!(
-        micro_root.is_dir(),
-        "tests/micro not found relative to the crate root"
-    );
     let mut checked = 0usize;
     let mut failures = Vec::new();
-    for entry in std::fs::read_dir(micro_root).expect("read tests/micro") {
-        let manifest = entry.expect("dir entry").path().join("manifest.toml");
+    for entry in cellgov_micro_suite::micro_suite!()
+        .microtests()
+        .expect("list the microtests")
+    {
+        let manifest = entry.dir.join("manifest.toml");
         if !manifest.is_file() {
             continue;
         }
@@ -126,7 +124,7 @@ fn every_microtest_cellgov_manifest_parses_under_the_current_schema() {
     }
     assert!(
         checked >= 12,
-        "gate went vacuous: only {checked} CellGov-title manifests found under tests/micro"
+        "gate went vacuous: only {checked} CellGov-title manifests found in the microtest suite"
     );
     assert!(
         failures.is_empty(),
@@ -1197,14 +1195,14 @@ kind = "process-exit"
 
 #[test]
 fn manifest_relative_source_resolves_against_the_manifests_own_directory() {
-    let origin = Path::new("tests/micro/ppu_atomic_spinlock/manifest.toml");
+    let origin = Path::new("suite/fixture_probe/manifest.toml");
     let m = TitleManifest::load_from_text(MANIFEST_RELATIVE_TOML, origin)
         .expect("manifest-relative manifest loads");
     assert_eq!(m.distribution, Distribution::Microtest);
     assert_eq!(
         m.source,
         GameSource::ManifestRelative {
-            dir: PathBuf::from("tests/micro/ppu_atomic_spinlock").join("build")
+            dir: PathBuf::from("suite/fixture_probe").join("build")
         }
     );
 }
@@ -1329,15 +1327,15 @@ fn a_rooted_firmware_exec_path_is_accepted() {
 
 #[test]
 fn manifest_relative_title_takes_its_content_id_from_its_directory() {
-    let origin = Path::new("tests/micro/ppu_atomic_spinlock/manifest.toml");
+    let origin = Path::new("suite/fixture_probe/manifest.toml");
     let m = TitleManifest::load_from_text(MANIFEST_RELATIVE_TOML, origin).expect("loads");
-    assert_eq!(m.content_id, "ppu_atomic_spinlock");
+    assert_eq!(m.content_id, "fixture_probe");
 }
 
 #[test]
 fn a_stated_content_id_still_wins_for_a_manifest_relative_title() {
     let text = MANIFEST_RELATIVE_TOML.replace("[title]\n", "[title]\ncontent_id = \"STATED\"\n");
-    let origin = Path::new("tests/micro/ppu_atomic_spinlock/manifest.toml");
+    let origin = Path::new("suite/fixture_probe/manifest.toml");
     let m = TitleManifest::load_from_text(&text, origin).expect("loads");
     assert_eq!(m.content_id, "STATED");
 }
@@ -1372,14 +1370,16 @@ fn an_hdd_title_without_content_id_is_rejected() {
 /// VFS, no fabricated retail identity.
 #[test]
 fn every_microtest_manifest_boots_from_its_own_build_dir() {
-    let micro_root = Path::new("../../tests/micro");
     // This test assembles the path. `external_data_path_guard` flags a
     // literal path into the VFS as a dependency on an untracked tree.
     let staging_copy = ["vfs", "dev_hdd0"].join("/");
     let mut checked = 0usize;
     let mut problems = Vec::new();
-    for entry in std::fs::read_dir(micro_root).expect("read tests/micro") {
-        let dir = entry.expect("dir entry").path();
+    for entry in cellgov_micro_suite::micro_suite!()
+        .microtests()
+        .expect("list the microtests")
+    {
+        let dir = entry.dir;
         let manifest = dir.join("manifest.toml");
         if !manifest.is_file() {
             continue;
@@ -1434,7 +1434,7 @@ fn every_microtest_manifest_boots_from_its_own_build_dir() {
     }
     assert!(
         checked >= 12,
-        "gate went vacuous: only {checked} CellGov-title manifests found under tests/micro"
+        "gate went vacuous: only {checked} CellGov-title manifests found in the microtest suite"
     );
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }

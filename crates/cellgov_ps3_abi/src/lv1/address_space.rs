@@ -138,9 +138,9 @@ pub const CONSTRUCT_VAS_PAGE_SIZE_COUNT_R3: u64 = 0x0000_0002_FFFF_FFEF;
 pub const CONSTRUCT_VAS_PAGE_SHIFT_R3: u64 = 0x0000_0004_FFFF_FFEF;
 
 /// The console capture of the 4.93 kernel's record of its virtual
-/// address space, relative to the workspace root.
+/// address space, as its ID in the microtest suite.
 /// Its README gives the method and the analysis.
-pub const VAS_BOOT_RECORD_CAPTURE: &str = "tests/micro/lv2_vas_boot_record/ps3/cech20-cex-493";
+pub const VAS_BOOT_RECORD_CAPTURE: &str = "lv2_vas_boot_record";
 
 /// The vas id that lv1 gives the GameOS kernel's boot address space, for
 /// each firmware a source gives it for.

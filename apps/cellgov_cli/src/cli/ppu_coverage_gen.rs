@@ -7,6 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use cellgov_compare::hardware_capture::{profile_directories, OBSERVATION_FILE};
+use cellgov_compare::micro_suite::{MicroSuite, SuiteError};
 use cellgov_fuzz::ppu_census::{parse_census_record, PpuCensusRecordError};
 use cellgov_fuzz::ppu_coverage::{
     console_case_units, coverage_rows, reference_files, render_coverage, PpuCoverageEvidence,
@@ -19,9 +20,6 @@ use super::parse::PpuCoverageGenArgs;
 
 /// The PPU reference files, from the repository root.
 const REFERENCE_DIR: &str = "crates/cellgov_fuzz/tests/fixtures/ppu_reference";
-
-/// The microtest probes, from the repository root.
-const PROBE_DIR: &str = "tests/micro";
 
 /// The prefix of a PPU probe's directory name.
 const PPU_PROBE_PREFIX: &str = "ppu_";
@@ -56,6 +54,9 @@ pub(crate) enum PpuCoverageGenError {
         #[source]
         source: PpuCensusRecordError,
     },
+    /// The microtest suite could not be read.
+    #[error(transparent)]
+    Suite(#[from] SuiteError),
     /// The reference directory could not be read.
     #[error(transparent)]
     Reference(#[from] PpuReferenceCampaignError),
@@ -89,7 +90,7 @@ pub(crate) fn render(root: &Path, census: &Path) -> Result<String, PpuCoverageGe
             source,
         })?;
     let reference_files = reference_files(&root.join(REFERENCE_DIR))?;
-    let cases = captured_case_words(&root.join(PROBE_DIR))?;
+    let cases = captured_case_words(&MicroSuite::at(root))?;
     let evidence = PpuCoverageEvidence {
         reference_files,
         console_cases: console_case_units(cases.iter().map(Vec::as_slice)),
@@ -99,21 +100,15 @@ pub(crate) fn render(root: &Path, census: &Path) -> Result<String, PpuCoverageGe
     Ok(render_coverage(&rows, evidence.census.as_ref()))
 }
 
-/// The words of every case of every PPU probe under `probes` that holds
-/// a case table and a console capture.
-fn captured_case_words(probes: &Path) -> Result<Vec<Vec<u32>>, PpuCoverageGenError> {
-    let mut dirs: Vec<PathBuf> = std::fs::read_dir(probes)
-        .map_err(read_error(probes))?
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.file_name()
-                .is_some_and(|name| name.to_string_lossy().starts_with(PPU_PROBE_PREFIX))
-        })
-        .collect();
-    dirs.sort();
+/// The words of every case of every PPU probe in `suite` that holds a
+/// case table and a console capture.
+fn captured_case_words(suite: &MicroSuite) -> Result<Vec<Vec<u32>>, PpuCoverageGenError> {
     let mut words = Vec::new();
-    for dir in dirs {
+    for entry in suite.microtests()? {
+        if !entry.id.starts_with(PPU_PROBE_PREFIX) {
+            continue;
+        }
+        let dir = entry.dir;
         let table = dir.join("cases.tsv");
         if !table.is_file() || !has_capture(&dir) {
             continue;

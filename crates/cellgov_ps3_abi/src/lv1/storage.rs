@@ -121,9 +121,9 @@ pub fn storage_write_handler(firmware: &str) -> Option<&'static StorageWriteHand
 /// The console capture of the notification requests that lv1 holds on
 /// the storage bus, and of the bus's state.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const NOTIFY_REQUEST_CAPTURE: &str = "tests/micro/lv1_storage_notify_request";
+pub const NOTIFY_REQUEST_CAPTURE: &str = "lv1_storage_notify_request";
 
 /// The largest storage device id: lv1 keeps one object pointer for each
 /// device from 0 to 6.

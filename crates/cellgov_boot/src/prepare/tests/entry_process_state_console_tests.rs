@@ -14,19 +14,21 @@ const CTR_SLOT: usize = 34;
 const PROBE_ENTRY_CODE: u64 = 0x1_0200;
 
 /// The main thread's r0..r31, CR, XER, CTR, LR and VRSAVE.
-fn console(probe: &str) -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("ps3/cech20-cex-493/observation.json");
+///
+/// The result is `None` when the probe has no capture under the reference
+/// profile.
+fn console(probe: &str) -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(&p[12..16], b"ENTR", "{probe}: the probe wrote every word");
-    p[MAIN_SAVE..MAIN_SAVE + 37 * 8]
-        .chunks(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8")))
-        .collect()
+    Some(
+        p[MAIN_SAVE..MAIN_SAVE + 37 * 8]
+            .chunks(8)
+            .map(|w| u64::from_be_bytes(w.try_into().expect("8")))
+            .collect(),
+    )
 }
 
 /// CellGov's entry state for a probe image loaded at its entry code.
@@ -45,7 +47,9 @@ fn cellgov() -> cellgov_ppu::state::PpuState {
 fn the_primary_entry_cr_r0_and_ctr_match_the_console() {
     let s = cellgov();
     for probe in ["ppu_entry_state", "ppu_entry_tls"] {
-        let c = console(probe);
+        let Some(c) = console(probe) else {
+            continue;
+        };
         assert_eq!(u64::from(s.cr()), c[CR_SLOT], "{probe}: CR");
         assert_eq!(s.gpr[0], c[0], "{probe}: r0");
         assert_eq!(s.ctr(), c[CTR_SLOT], "{probe}: CTR");

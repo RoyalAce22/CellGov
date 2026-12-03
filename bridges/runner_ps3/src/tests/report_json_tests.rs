@@ -12,7 +12,7 @@ use crate::transcript::{MASKED_ID, MASKED_MAC};
 
 fn facts() -> ConsoleFacts {
     ConsoleFacts {
-        profile: "cech20-cex-493".to_string(),
+        profile: "fixture-cex".to_string(),
         model: "CECH-2001A".to_string(),
         kernel: "cex".to_string(),
         firmware: "4.93".to_string(),
@@ -26,10 +26,10 @@ fn facts() -> ConsoleFacts {
 
 fn status(verdict: StatusVerdict) -> Report {
     Report::Status(Box::new(StatusReport {
-        claimed: "cech20-cex-493".to_string(),
+        claimed: "fixture-cex".to_string(),
         facts: facts(),
         verdict,
-        also_satisfies: vec!["cech20-cex-493-cobra84".to_string()],
+        also_satisfies: vec!["fixture-cex-cobra84".to_string()],
         load: ConsoleLoad {
             cpu_c: Some(67),
             rsx_c: Some(64),
@@ -43,7 +43,7 @@ fn status(verdict: StatusVerdict) -> Report {
 fn transcript() -> Vec<String> {
     vec![
         "#0001 > GET /cpursx.ps3".to_string(),
-        "#0002 = console satisfies profile cech20-cex-493".to_string(),
+        "#0002 = console satisfies profile fixture-cex".to_string(),
     ]
 }
 
@@ -69,7 +69,7 @@ fn every_report_round_trips_through_its_json() {
         Report::Console {
             capture: Some(CaptureReport {
                 capture_id: "spu_fixed_value-0123456789ab".to_string(),
-                out: PathBuf::from("tests/micro/spu_fixed_value/ps3/cech20-cex-493"),
+                out: PathBuf::from("tests/micro/x/ps3/fixture-cex"),
                 replaced: Some("the SPU image changed".to_string()),
             }),
             transcript: transcript(),
@@ -98,10 +98,10 @@ fn the_status_json_names_the_claim_the_verdict_the_facts_and_the_load() {
     let value: serde_json::Value =
         serde_json::from_str(&status(StatusVerdict::Pass).json().expect("serializes"))
             .expect("json");
-    assert_eq!(value["claimed"], "cech20-cex-493");
+    assert_eq!(value["claimed"], "fixture-cex");
     assert_eq!(value["verdict"], serde_json::json!({ "result": "pass" }));
     assert_eq!(value["facts"]["firmware"], "4.93");
-    assert_eq!(value["also_satisfies"][0], "cech20-cex-493-cobra84");
+    assert_eq!(value["also_satisfies"][0], "fixture-cex-cobra84");
     assert_eq!(
         value["load"],
         serde_json::json!({

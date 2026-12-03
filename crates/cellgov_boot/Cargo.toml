@@ -34,6 +34,8 @@ thiserror = "2"
 toml = "1"
 
 [dev-dependencies]
+# Finds each microtest and its reference capture by ID.
+cellgov_micro_suite = { path = "../cellgov_micro_suite" }
 cellgov_core = { path = "../cellgov_core", features = ["test-support"] }
 cellgov_lv2_archive = { path = "../cellgov_lv2_archive" }
 cellgov_testkit = { path = "../cellgov_testkit", features = ["scratch"] }

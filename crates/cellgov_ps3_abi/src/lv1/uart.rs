@@ -141,9 +141,9 @@ pub const CONFIGURE_VIRTUAL_UART_IRQ_CONFIGURED_R3: u64 = 0x0000_0000_FFFF_FFF5;
 
 /// The console capture of the outlet id of the 4.93 kernel's call.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the kernel addresses.
-pub const VIRTUAL_UART_IRQ_OUTLET_CAPTURE: &str = "tests/micro/lv2_vuart_irq_outlet";
+pub const VIRTUAL_UART_IRQ_OUTLET_CAPTURE: &str = "lv2_vuart_irq_outlet";
 
 /// The `configure_virtual_uart_irq` call of the GameOS kernel's boot at
 /// one firmware, and the outlet id that lv1 gave it on the console.
@@ -264,9 +264,9 @@ pub const GET_VIRTUAL_UART_PARAM_NO_PARAM_R3: u64 = 0x0000_0002_FFFF_FFFA;
 
 /// The console capture of the buffer sizes of the 4.93 kernel's ports.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the kernel addresses.
-pub const VIRTUAL_UART_PORT_CAPTURE: &str = "tests/micro/lv2_vuart_port_params";
+pub const VIRTUAL_UART_PORT_CAPTURE: &str = "lv2_vuart_port_params";
 
 /// A port of the GameOS partition's virtual UART at one firmware, and
 /// the buffer sizes that lv1 gave the kernel's calls on the console.
@@ -508,9 +508,9 @@ pub const SET_VIRTUAL_UART_PARAM_MASK_R3: u64 = 0x0000_0004_FFFF_FFEF;
 /// The console capture of the interrupt mask that the 4.93 kernel keeps
 /// for each of its ports.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the kernel addresses.
-pub const VIRTUAL_UART_PORT_MASK_CAPTURE: &str = "tests/micro/lv2_vuart_port_mask";
+pub const VIRTUAL_UART_PORT_MASK_CAPTURE: &str = "lv2_vuart_port_mask";
 
 /// The handler of hypercall 162 in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -789,9 +789,9 @@ pub const DISPATCHER_REPLY_DATA_BYTES: usize = 16;
 /// The console capture of the reply that the 4.93 kernel kept from its
 /// first dispatcher manager request.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the kernel addresses.
-pub const DISPATCHER_REPLY_CAPTURE: &str = "tests/micro/lv2_aim_device_type";
+pub const DISPATCHER_REPLY_CAPTURE: &str = "lv2_aim_device_type";
 
 /// The reply of a service of lv1 to one request of the GameOS kernel, at
 /// one firmware.
@@ -1133,9 +1133,9 @@ pub const SYSTEM_MANAGER_SELECTOR_OFFSET: usize = 1;
 /// The console capture of the reply fields that the 4.93 kernel kept from
 /// the system manager's replies of service ids 0x0B and 0x0A.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the kernel addresses.
-pub const SYSTEM_MANAGER_REPLY_CAPTURE: &str = "tests/micro/lv2_system_manager_reply";
+pub const SYSTEM_MANAGER_REPLY_CAPTURE: &str = "lv2_system_manager_reply";
 
 /// The most bytes that the system manager's init keeps for the reply of
 /// service id 0x0A.

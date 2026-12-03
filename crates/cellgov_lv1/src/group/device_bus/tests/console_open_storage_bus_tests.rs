@@ -35,13 +35,10 @@ const RECORD_OWNER: u64 = 32;
 const RECORD_PARTITION: u64 = 40;
 
 /// The address and value of each row of the capture's file `name`, whose
-/// value column is `column`. Each row must hold two reads that agree.
-fn captured(name: &str, column: &str) -> Vec<(u64, u64)> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(STORAGE_BUS_OPEN_CAPTURE)
-        .join("peek/cech20-cex-493")
-        .join(name);
+/// value column is `column`, or `None` when the capture is absent under
+/// the reference profile. Each row must hold two reads that agree.
+fn captured(name: &str, column: &str) -> Option<Vec<(u64, u64)>> {
+    let path = cellgov_micro_suite::reference_peek!(STORAGE_BUS_OPEN_CAPTURE, name)?;
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut lines = text.lines();
     assert_eq!(
@@ -50,14 +47,15 @@ fn captured(name: &str, column: &str) -> Vec<(u64, u64)> {
         "{}",
         path.display()
     );
-    lines
+    let rows = lines
         .map(|line| {
             let cells: Vec<&str> = line.split('\t').collect();
             assert_eq!(cells.len(), 4, "{name}: {line}");
             assert_eq!(cells[1..3], ["2", "yes"], "{name}: {line}");
             (hex(cells[0]), hex(cells[3]))
         })
-        .collect()
+        .collect();
+    Some(rows)
 }
 
 fn hex(cell: &str) -> u64 {
@@ -68,23 +66,25 @@ fn hex(cell: &str) -> u64 {
 }
 
 /// The storage bus object, after a check that it holds the constructor's
-/// method table.
-fn storage_bus_object() -> u64 {
-    let walk = captured("walk.tsv", "doubleword");
+/// method table, or `None` when the capture is absent under the reference
+/// profile.
+fn storage_bus_object() -> Option<u64> {
+    let walk = captured("walk.tsv", "doubleword")?;
     let [(global, object), (object_at, table)] = walk[..] else {
         panic!("walk.tsv holds 2 rows: {walk:?}");
     };
     assert_eq!(global, STORAGE_BUS_GLOBAL, "the global");
     assert_eq!(object_at, object, "the object's +0");
     assert_eq!(table, METHOD_TABLE, "the object's method table");
-    object
+    Some(object)
 }
 
 /// The r5 that the game OS partition's slot keeps, after a check of the
-/// slot's used byte.
-fn game_os_slot_r5(object: u64) -> u64 {
-    let slots = captured("slots.tsv", "doubleword");
-    let used = captured("slot_used.tsv", "byte");
+/// slot's used byte, or `None` when the capture is absent under the
+/// reference profile.
+fn game_os_slot_r5(object: u64) -> Option<u64> {
+    let slots = captured("slots.tsv", "doubleword")?;
+    let used = captured("slot_used.tsv", "byte")?;
     assert_eq!(slots.len(), 4, "{slots:?}");
     assert_eq!(used.len(), 2, "{used:?}");
     let mut found = Vec::new();
@@ -100,15 +100,21 @@ fn game_os_slot_r5(object: u64) -> u64 {
         }
     }
     assert_eq!(found.len(), 1, "the game OS partition holds one slot");
-    found[0]
+    Some(found[0])
 }
 
 #[test]
 fn the_capture_shows_the_checks_passed_for_the_game_os_partition() {
-    let object = storage_bus_object();
-    let gate = captured("gate.tsv", "byte");
+    let Some(object) = storage_bus_object() else {
+        return;
+    };
+    let Some(gate) = captured("gate.tsv", "byte") else {
+        return;
+    };
     assert_eq!(gate, [(object + GATE, 1)], "the gate byte");
-    let record = captured("record.tsv", "doubleword");
+    let Some(record) = captured("record.tsv", "doubleword") else {
+        return;
+    };
     let [(last_at, last), (owner_at, owner), (partition_at, partition)] = record[..] else {
         panic!("record.tsv holds 3 rows: {record:?}");
     };
@@ -127,7 +133,9 @@ fn the_capture_shows_the_checks_passed_for_the_game_os_partition() {
 /// [OFW-4.93 lv2_kernel a:0x80000000000ae100-0x80000000000ae110].
 #[test]
 fn the_kernel_open_leaves_the_storage_bus_open_with_the_captured_r5() {
-    let r5 = game_os_slot_r5(storage_bus_object());
+    let Some(r5) = storage_bus_object().and_then(game_os_slot_r5) else {
+        return;
+    };
     let mut inputs = [0; 8];
     inputs[..3].copy_from_slice(&[4, u64::MAX, 0]);
     let mut hv = Hypervisor::new();

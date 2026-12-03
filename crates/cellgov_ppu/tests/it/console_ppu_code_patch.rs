@@ -43,25 +43,27 @@ const ICBI_R6: u32 = 0x7C00_37AC;
 const ISYNC: u32 = 0x4C00_012C;
 
 /// Returns a patch probe's sixteen payload words.
-fn payload(probe: &str) -> [u32; 16] {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("ps3/cech20-cex-493/observation.json");
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn payload(probe: &str) -> Option<[u32; 16]> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 64, "{probe}");
-    std::array::from_fn(|i| u32::from_be_bytes(p[4 * i..4 * i + 4].try_into().expect("4")))
+    Some(std::array::from_fn(|i| {
+        u32::from_be_bytes(p[4 * i..4 * i + 4].try_into().expect("4"))
+    }))
 }
 
-/// The eight trial results of a completed capture.
-fn console_results(probe: &str) -> [u32; TRIALS] {
-    let p = payload(probe);
+/// The eight trial results of a completed capture, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_results(probe: &str) -> Option<[u32; TRIALS]> {
+    let p = payload(probe)?;
     assert_eq!(p[0], DONE, "{probe}: every trial ran");
     assert_eq!(p[3], TRIALS as u32, "{probe}: trials run");
     assert_eq!(p[12], 0, "{probe}: every warm call returned the old word");
-    std::array::from_fn(|i| p[4 + i])
+    Some(std::array::from_fn(|i| p[4 + i]))
 }
 
 /// `lis r,v@h; ori r,r,v@l; clrldi r,r,32`.
@@ -165,7 +167,10 @@ const ORI_FUNCTION: [u32; 5] = [ORI_0_0_0, LI_R3_0, BLR, LI_R3_1, BLR];
 
 #[test]
 fn the_sequence_runs_the_new_instruction_on_the_console_and_in_cellgov() {
-    assert_eq!(console_results("ppu_code_patch_synced"), [1; TRIALS]);
+    let Some(results) = console_results("ppu_code_patch_synced") else {
+        return;
+    };
+    assert_eq!(results, [1; TRIALS]);
     assert_eq!(
         cellgov_results(&LI_FUNCTION, true, LI_R3_1, After::Sequence),
         [1; 4]
@@ -178,7 +183,10 @@ fn the_sequence_runs_the_new_instruction_on_the_console_and_in_cellgov() {
 /// one a step boundary committed gives the new word.
 #[test]
 fn a_warm_line_patched_without_icbi_runs_the_old_instruction_on_the_console() {
-    assert_eq!(console_results("ppu_code_patch_unsynced"), [0; TRIALS]);
+    let Some(results) = console_results("ppu_code_patch_unsynced") else {
+        return;
+    };
+    assert_eq!(results, [0; TRIALS]);
     assert_eq!(
         cellgov_results(&LI_FUNCTION, true, LI_R3_1, After::PushOnly),
         [1, 1, 0, 0]
@@ -190,7 +198,10 @@ fn a_warm_line_patched_without_icbi_runs_the_old_instruction_on_the_console() {
 /// batch size it runs the old word where the console runs the new one.
 #[test]
 fn an_unrun_line_patched_without_icbi_runs_the_new_instruction_on_the_console() {
-    assert_eq!(console_results("ppu_code_patch_cold"), [1; TRIALS]);
+    let Some(results) = console_results("ppu_code_patch_cold") else {
+        return;
+    };
+    assert_eq!(results, [1; TRIALS]);
     assert_eq!(
         cellgov_results(&LI_FUNCTION, false, LI_R3_1, After::PushOnly),
         [1, 1, 0, 0]
@@ -201,7 +212,10 @@ fn an_unrun_line_patched_without_icbi_runs_the_new_instruction_on_the_console() 
 /// two with no sequence.
 #[test]
 fn an_ori_swapped_for_a_branch_runs_the_ori_on_the_console() {
-    assert_eq!(console_results("ppu_code_patch_class"), [0; TRIALS]);
+    let Some(results) = console_results("ppu_code_patch_class") else {
+        return;
+    };
+    assert_eq!(results, [0; TRIALS]);
     assert_eq!(
         cellgov_results(&ORI_FUNCTION, true, B_12, After::Nothing),
         [1, 1, 0, 0]

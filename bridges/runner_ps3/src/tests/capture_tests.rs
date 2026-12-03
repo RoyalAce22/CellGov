@@ -11,10 +11,10 @@ use super::*;
 use crate::console::STATUS_PATH;
 use crate::memory_console::{package_on_disk, MemoryConsole, PACKAGED_FRAME};
 
-const PROFILE: &str = "cech20-cex-493";
+const PROFILE: &str = "fixture-cex";
 
 const PROFILES: &str = r#"
-reference = "cech20-cex-493"
+reference = "fixture-cex"
 
 [load]
 hot_c = 80
@@ -23,7 +23,7 @@ hdd_floor_mib = 1024
 wait_poll_s = 15
 wait_limit_s = 1800
 
-[profile.cech20-cex-493]
+[profile.fixture-cex]
 models = ["CECH-20"]
 kernel = "cex"
 firmware = "4.93"

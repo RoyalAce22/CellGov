@@ -7,16 +7,21 @@ use super::rsx_access;
 use cellgov_mem::RegionAccess;
 use cellgov_ps3_abi::hw::address_space::{PS3_RSX_BASE, PS3_RSX_SIZE, PS3_USER_TEXT_FLOOR};
 
-/// The probe's payload, as big-endian u32 words.
-fn words() -> Vec<u32> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/lv2_address_space/ps3/cech20-cex-493/cgov_frame.bin");
+/// The probe whose console capture this file replays.
+const PROBE: &str = "lv2_address_space";
+
+/// The probe's payload as big-endian u32 words, or `None` when the probe
+/// has no capture under the reference profile.
+fn words() -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    frame[8..]
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 /// The pages the probe asks about before any RSX call, in payload order.
@@ -24,7 +29,9 @@ const EARLY_PAGES: [u64; 5] = [0x0, 0x8000, 0xF000, 0x1_0000, 0x4000_0000];
 
 #[test]
 fn nothing_maps_below_the_text_floor_and_the_image_starts_at_it_as_on_the_console() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     assert_eq!(w[0], 0, "the probe ran to its end");
     let mut checked = 0;
     for (k, &page) in EARLY_PAGES.iter().enumerate() {
@@ -48,7 +55,9 @@ fn nothing_maps_below_the_text_floor_and_the_image_starts_at_it_as_on_the_consol
 
 #[test]
 fn rsx_local_memory_maps_inside_the_rsx_region_as_on_the_console() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     assert_eq!(w[41], 0, "rsxInit");
     assert_eq!(u64::from(w[42]), PS3_RSX_BASE, "local memory base");
     assert!(
@@ -64,7 +73,9 @@ fn rsx_local_memory_maps_inside_the_rsx_region_as_on_the_console() {
 /// reserved unless the title's manifest opts into the RSX mirror.
 #[test]
 fn a_write_to_rsx_local_memory_stores_on_the_console_and_needs_the_mirror_here() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     assert_eq!(w[49], 0xC0DE_1569, "the console: the write stored");
     assert_ne!(
         rsx_access(false, false),

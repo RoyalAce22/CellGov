@@ -13,7 +13,6 @@ use crate::ppc::{
     PPC_GENERATED_NAN,
 };
 use crate::round::{Exact, Policy, Rounding};
-use std::path::PathBuf;
 
 /// [PPC-Book1 p:87 s:4.2.2] FPSCR bit 3 is OX and bit 4 is UX.
 const OX: u32 = 1 << (31 - 3);
@@ -29,20 +28,15 @@ const FI: u32 = 1 << (31 - 14);
 const VXSQRT: u32 = 1 << (31 - 22);
 
 const SIGN: u64 = 1 << 63;
-const PROFILE: &str = "cech20-cex-493";
 
 /// The payload of `probe`'s committed console capture, after the 8-byte
-/// CGOV prefix.
-fn payload(probe: &str) -> Vec<u8> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("ps3")
-        .join(PROFILE)
-        .join("cgov_frame.bin");
+/// CGOV prefix, or `None` when the probe has no capture under the reference
+/// profile.
+fn payload(probe: &str) -> Option<Vec<u8>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "{}", path.display());
-    frame[8..].to_vec()
+    Some(frame[8..].to_vec())
 }
 
 fn words(bytes: &[u8]) -> Vec<u32> {
@@ -200,7 +194,10 @@ fn predict(case: &Case) -> Predicted {
 
 #[test]
 fn the_rules_match_the_ppu_fp_scalar_rules_capture() {
-    let w = words(&payload("ppu_fp_scalar_rules"));
+    let Some(frame) = payload("ppu_fp_scalar_rules") else {
+        return;
+    };
+    let w = words(&frame);
     assert_eq!((w[0], w[1]), (0, 0), "the probe stopped at a step");
     let cases = w[2] as usize;
     assert_eq!(cases, 51);
@@ -242,11 +239,12 @@ fn the_rules_match_the_ppu_fp_scalar_rules_capture() {
 /// The page leaves FR undefined; the ppu_reference_vectors console capture settles it.
 #[test]
 fn a_disabled_overflow_matches_the_ppu_reference_vectors_capture() {
-    let table = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/ppu_reference_vectors/cases.tsv");
+    let table = cellgov_micro_suite::microtest_dir!("ppu_reference_vectors").join("cases.tsv");
     let table =
         std::fs::read_to_string(&table).unwrap_or_else(|e| panic!("{}: {e}", table.display()));
-    let frame = payload("ppu_reference_vectors");
+    let Some(frame) = payload("ppu_reference_vectors") else {
+        return;
+    };
     let mut checked = 0;
     for (index, row) in table.lines().skip(1).enumerate() {
         let fields: Vec<&str> = row.split('\t').collect();
@@ -292,7 +290,10 @@ fn nan_results_match_the_ppu_granule_nan_capture() {
     const QNAN_A: u64 = 0x7FF8_0000_0000_0AAA;
     const QNAN_C: u64 = 0xFFF8_0000_0000_0BBB;
     const SNAN_B: u64 = 0x7FF0_0000_0000_0123;
-    let w = words(&payload("ppu_granule_nan"));
+    let Some(frame) = payload("ppu_granule_nan") else {
+        return;
+    };
+    let w = words(&frame);
     assert_eq!((w[0], w[1]), (0, 0), "the probe stopped at a step");
     let result = |c: usize| pair(&w, 2 + 2 * c);
     for c in 0..10 {

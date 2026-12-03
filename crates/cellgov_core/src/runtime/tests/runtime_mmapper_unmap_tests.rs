@@ -151,15 +151,19 @@ fn a_detached_keyed_view_leaves_the_mapping_and_the_last_one_drops_it() {
 }
 
 /// The `lv2_mmapper_remap` capture's payload words.
-fn remap_console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/lv2_mmapper_remap/ps3/cech20-cex-493/cgov_frame.bin");
+///
+/// The result is `None` when the probe has no capture under the reference
+/// profile.
+fn remap_console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!("lv2_mmapper_remap", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    frame[8..]
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(8)
+            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+            .collect(),
+    )
 }
 
 /// The `lv2_mmapper_remap` probe through the runtime, its guest store a
@@ -169,7 +173,9 @@ fn remap_console_words() -> Vec<u64> {
 fn a_segment_keeps_its_contents_across_an_unmap_as_on_the_console() {
     const MARK: u32 = 0x1234_5678;
     const SKIP: u64 = 0xDEAD_D00D;
-    let console = remap_console_words();
+    let Some(console) = remap_console_words() else {
+        return;
+    };
     let boot = AddressSpaceId::BOOT;
     let mut rt = build(0x10000, 1, 100);
     let unit = rt

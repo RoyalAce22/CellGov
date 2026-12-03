@@ -1,4 +1,4 @@
-use super::tests::captured;
+use super::tests::{captured, has_capture};
 use super::*;
 use crate::lv1::call::{self, CallSource, GET_SPE_IRQ_OUTLET};
 use crate::lv1::table::{table_entry, TableEntry};
@@ -23,6 +23,9 @@ fn the_4_93_handler_is_the_live_table_entry_of_78() {
 
 #[test]
 fn the_kernels_boot_spe_has_the_captured_outlet_ids() {
+    if !has_capture() {
+        return;
+    }
     let call = game_os_spe_call("4.93", 0x8000_0000_0004_f188).expect("the boot call");
     assert_eq!(
         call.outlets,

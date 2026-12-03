@@ -124,22 +124,17 @@ fn only_the_listed_cases_depend_on_the_operators_vfs() {
 /// is watched by nothing -- the state that let four of them sit broken.
 #[test]
 fn every_bootable_microtest_is_covered_by_the_table() {
-    let micro = workspace_root().join("tests").join("micro");
+    let suite = cellgov_micro_suite::micro_suite!();
+    let micro = suite.dir();
     let mut bootable: Vec<String> = Vec::new();
     let mut scenario_only: Vec<String> = Vec::new();
-    for entry in std::fs::read_dir(&micro).expect("read tests/micro") {
-        // An unreadable entry is a hard error: dropping it would take a
-        // microtest out of the coverage set this gate is here to keep
-        // whole.
-        let entry =
-            entry.unwrap_or_else(|e| panic!("read_dir entry under {}: {e}", micro.display()));
-        let manifest = entry.path().join("manifest.toml");
-        if !manifest.is_file() {
-            continue;
-        }
+    // An unreadable directory is a hard error: dropping it would take a
+    // microtest out of the coverage set this gate is here to keep whole.
+    for entry in suite.microtests().unwrap_or_else(|e| panic!("{e}")) {
+        let manifest = entry.dir.join("manifest.toml");
         let text = std::fs::read_to_string(&manifest)
             .unwrap_or_else(|e| panic!("read {}: {e}", manifest.display()));
-        let name = entry.file_name().to_string_lossy().into_owned();
+        let name = entry.id;
         // The SPU scenario manifests carry `[cellgov] scenario = ...`
         // and no title table; they are driven by the compare harness.
         if declares_a_cellgov_title(&manifest, &text) {
@@ -219,11 +214,7 @@ fn a_scenario_manifest_does_not_declare_a_bootable_microtest() {
 /// under it would read as a title.
 #[test]
 fn the_data_scenario_manifest_is_not_classified_bootable() {
-    let manifest = workspace_root()
-        .join("tests")
-        .join("micro")
-        .join("spu_mailbox_write")
-        .join("manifest.toml");
+    let manifest = cellgov_micro_suite::microtest_dir!("spu_mailbox_write").join("manifest.toml");
     let text = std::fs::read_to_string(&manifest)
         .unwrap_or_else(|e| panic!("read {}: {e}", manifest.display()));
     assert!(!declares_a_cellgov_title(&manifest, &text));
@@ -265,11 +256,7 @@ fn the_expectation_table_pins_real_values() {
 #[test]
 fn every_case_has_a_built_elf() {
     for case in CASES {
-        let build = workspace_root()
-            .join("tests")
-            .join("micro")
-            .join(case.name)
-            .join("build");
+        let build = cellgov_micro_suite::microtest_dir!(case.name).join("build");
         let has_elf = std::fs::read_dir(&build)
             .map(|d| {
                 d.flatten()
@@ -279,7 +266,7 @@ fn every_case_has_a_built_elf() {
         assert!(
             has_elf,
             "{}: no .elf under {}\nthe microtests feature declares the microtest tree built; \
-             build it with tests/micro/{}/build.sh",
+             build it with the build.sh of {}",
             case.name,
             build.display(),
             case.name,

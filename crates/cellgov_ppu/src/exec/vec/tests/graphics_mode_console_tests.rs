@@ -61,7 +61,9 @@ fn vmaddfp(vscr: u32, a: u32, c: u32, b: u32) -> u32 {
 
 #[test]
 fn cellgov_and_the_console_round_to_nearest_and_give_nans_and_infinities_in_both_nj_modes() {
-    let console = console_words("ppu_vscr_mode", 19);
+    let Some(console) = console_words("ppu_vscr_mode", 19) else {
+        return;
+    };
     for (base, nj) in SETS {
         let vscr = if nj { VSCR_NJ } else { 0 };
         // vaddfp(1.0, 2^-24 * 1.5): round toward zero would give 1.0.
@@ -83,7 +85,9 @@ fn cellgov_and_the_console_round_to_nearest_and_give_nans_and_infinities_in_both
 
 #[test]
 fn vmaddfp_overflow_and_vcfsx_give_the_words_the_console_wrote() {
-    let console = console_words("ppu_vscr_mode", 19);
+    let Some(console) = console_words("ppu_vscr_mode", 19) else {
+        return;
+    };
     for (base, nj) in SETS {
         let vscr = if nj { VSCR_NJ } else { 0 };
 

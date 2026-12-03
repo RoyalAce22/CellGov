@@ -38,6 +38,9 @@ const OUT2: u32 = 0x2100;
 /// The first register a command's five channel operands occupy.
 const FIRST_REG: u32 = 20;
 
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_list_ordering_forms";
+
 /// The capture's result words, in this order:
 ///
 /// 1. the getlf;
@@ -46,16 +49,18 @@ const FIRST_REG: u32 = 20;
 /// 4. the getl after it;
 /// 5. the putb;
 /// 6. the plain put.
-fn console() -> [u32; 6] {
-    let path = "../../tests/micro/spu_list_ordering_forms/ps3/cech20-cex-493/observation.json";
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn console() -> Option<[u32; 6]> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 64);
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!(word(0), 0, "no step of the probe failed");
     assert_eq!(word(20), 0, "the SPU exited cleanly");
-    std::array::from_fn(|i| word(32 + 4 * i))
+    Some(std::array::from_fn(|i| word(32 + 4 * i)))
 }
 
 /// `wrch channel, rt`.
@@ -218,7 +223,9 @@ fn run(commands: &[Command], elements: &[(u32, u8)], stale: [u8; 2]) -> Outcome 
 /// [CBEA p:69 s:7.9] a fence orders the command after the preceding commands of its tag group.
 #[test]
 fn a_fence_list_reads_the_list_its_tag_group_brought_in_as_on_the_console() {
-    let [fence, ..] = console();
+    let Some([fence, ..]) = console() else {
+        return;
+    };
     let got = run(
         &[get_lists(0x00, 3), list(MFC_GETLF, DST, LIST, 3)],
         &[(0x00, 0xA1)],
@@ -230,7 +237,9 @@ fn a_fence_list_reads_the_list_its_tag_group_brought_in_as_on_the_console() {
 /// [CBEA p:72 s:7.9.3] a barrier command orders every later command after every earlier one, whatever their tag groups.
 #[test]
 fn a_list_behind_a_barrier_command_reads_the_list_another_tag_brought_in_as_on_the_console() {
-    let [_, behind_barrier, ..] = console();
+    let Some([_, behind_barrier, ..]) = console() else {
+        return;
+    };
     let barrier = Command {
         lsa: 0,
         ea: 0,
@@ -249,7 +258,9 @@ fn a_list_behind_a_barrier_command_reads_the_list_another_tag_brought_in_as_on_t
 /// [CBEA p:69 s:7.9] a barrier orders the command and every later command of its tag group after the preceding commands of the group.
 #[test]
 fn a_plain_list_behind_a_barrier_list_of_its_group_reads_the_new_list_as_on_the_console() {
-    let [_, _, first, second, ..] = console();
+    let Some([_, _, first, second, ..]) = console() else {
+        return;
+    };
     let got = run(
         &[
             get_lists(0x20, 7),
@@ -269,7 +280,9 @@ fn a_plain_list_behind_a_barrier_list_of_its_group_reads_the_new_list_as_on_the_
 /// gather is a legal answer for it.
 #[test]
 fn a_putb_behind_a_barrier_list_writes_what_the_list_brought_in_as_on_the_console() {
-    let [.., putb, plain] = console();
+    let Some([.., putb, plain]) = console() else {
+        return;
+    };
     let got = run(
         &[
             get_lists(0x30, 6),

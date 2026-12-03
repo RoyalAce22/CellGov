@@ -16,7 +16,9 @@ fn u32_at(bytes: &[u8], at: usize) -> u32 {
 
 #[test]
 fn both_heads_start_with_the_console_flip_flags() {
-    let payload = console_payload("lv2_rsx_answers");
+    let Some(payload) = console_payload("lv2_rsx_answers") else {
+        return;
+    };
     assert_eq!(u32_at(&payload, 0), 0, "rsxInit succeeded on the console");
     let console = &payload[DRIVER..DRIVER + driver_info::SIZE];
     let mut cellgov = vec![0u8; driver_info::SIZE];

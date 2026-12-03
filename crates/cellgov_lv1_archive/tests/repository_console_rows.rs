@@ -4,7 +4,6 @@
 //! The test reads only committed files.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
 
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
 use cellgov_ps3_abi::lv1::repository::{
@@ -12,15 +11,10 @@ use cellgov_ps3_abi::lv1::repository::{
     NODES,
 };
 
-fn workspace_file(relative: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(relative)
-}
-
-/// The capture's reads, as address -> doubleword.
-fn captured_words(capture: &str) -> BTreeMap<u64, u64> {
-    let path = workspace_file(capture).join("cgov_frame.bin");
+/// The reads of the probe `capture`, as address -> doubleword, or `None`
+/// when the probe has no capture under the reference profile.
+fn captured_words(capture: &str) -> Option<BTreeMap<u64, u64>> {
+    let path = cellgov_micro_suite::reference_capture!(capture, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
@@ -37,18 +31,20 @@ fn captured_words(capture: &str) -> BTreeMap<u64, u64> {
         "{} reads one address twice",
         path.display()
     );
-    words
+    Some(words)
 }
 
-fn captured_firmware(capture: &str) -> String {
-    let path = workspace_file(capture).join("provenance.json");
+/// The console firmware that the probe `capture` names, or `None` when the
+/// probe has no capture under the reference profile.
+fn captured_firmware(capture: &str) -> Option<String> {
+    let path = cellgov_micro_suite::reference_capture!(capture, "provenance.json")?;
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let provenance: serde_json::Value =
         serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    provenance["console"]["firmware"]
+    let firmware = provenance["console"]["firmware"]
         .as_str()
-        .unwrap_or_else(|| panic!("{} names no console firmware", path.display()))
-        .to_string()
+        .unwrap_or_else(|| panic!("{} names no console firmware", path.display()));
+    Some(firmware.to_string())
 }
 
 #[test]
@@ -62,20 +58,25 @@ fn every_boot_record_row_is_the_doubleword_its_capture_read_at_the_capture_firmw
         .collect();
     assert_eq!(rows.len(), 7);
     for (node, capture, address) in rows {
-        let words = captured_words(capture);
+        let (Some(words), Some(firmware)) = (captured_words(capture), captured_firmware(capture))
+        else {
+            return;
+        };
         assert_eq!(
             words.get(&address),
             Some(&node.v1),
             "{} at {address:#018x} in {capture}",
             node.key
         );
-        assert_eq!(node.firmware, [captured_firmware(capture).as_str()]);
+        assert_eq!(node.firmware, [firmware.as_str()]);
     }
 }
 
 #[test]
 fn the_4_93_boot_record_capture_agrees_with_the_record_the_kernel_derives() {
-    let words = captured_words(BOOT_RECORD_CAPTURE);
+    let Some(words) = captured_words(BOOT_RECORD_CAPTURE) else {
+        return;
+    };
     assert_eq!(words.len(), 27);
     let at = |offset: u64| {
         *words

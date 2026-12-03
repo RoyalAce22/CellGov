@@ -39,12 +39,10 @@ fn read_row(n: u8, key: RepositoryKey, answered: bool) -> RepositoryReadRow {
 }
 
 /// v1 and v2 of the 4.93 row of `key` in `node.tsv` of the registration
-/// capture.
-fn captured(key: RepositoryKey) -> (u64, u64) {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(REGISTRATION_CAPTURE)
-        .join("node.tsv");
+/// capture, or `None` when the probe has no capture under the reference
+/// profile.
+fn captured(key: RepositoryKey) -> Option<(u64, u64)> {
+    let path = cellgov_micro_suite::reference_peek!(REGISTRATION_CAPTURE, "node.tsv")?;
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut lines = text.lines();
     assert_eq!(
@@ -68,13 +66,15 @@ fn captured(key: RepositoryKey) -> (u64, u64) {
         .map(|cells| (hex(cells[9]), hex(cells[10])))
         .collect();
     assert_eq!(found.len(), 1, "{key} in {}", path.display());
-    found[0]
+    Some(found[0])
 }
 
 #[test]
 fn an_answered_read_of_a_registration_node_gets_a_row_with_the_registration_values() {
     let key = device_key(0, b"blk_size");
-    let (v1, v2) = captured(key);
+    let Some((v1, v2)) = captured(key) else {
+        return;
+    };
     let rows = repository_rows(&[], &[], &[read_row(1, key, true)], &[pup_row(1, "4.93")]);
     assert_eq!(
         rows,
@@ -96,7 +96,9 @@ fn an_answered_read_of_a_registration_node_gets_a_row_with_the_registration_valu
 #[test]
 fn an_answered_read_of_a_placeholder_node_gets_the_placeholder_values() {
     let key = device_key(5, b"type");
-    let (v1, v2) = captured(key);
+    let Some((v1, v2)) = captured(key) else {
+        return;
+    };
     let rows = repository_rows(&[], &[], &[read_row(1, key, true)], &[pup_row(1, "4.93")])
         .expect("the placeholder is a registration node");
     assert_eq!(rows.len(), 1);

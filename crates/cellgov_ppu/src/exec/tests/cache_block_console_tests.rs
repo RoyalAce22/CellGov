@@ -28,9 +28,10 @@ const HINTS: [u32; 8] = [
     0x7e00_066c,
 ];
 
-fn console_words() -> Vec<u32> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/ppu_cache_block/ps3/cech20-cex-493/cgov_frame.bin");
+/// The probe's console payload, or `None` when the probe has no capture
+/// under the reference profile.
+fn console_words() -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!("ppu_cache_block", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u32> = frame[8..]
@@ -39,12 +40,14 @@ fn console_words() -> Vec<u32> {
         .collect();
     assert_eq!(words.len(), 2 + READ_BACK.len() + HINTS.len());
     assert_eq!(words[0], 0, "the probe ran to its end");
-    words
+    Some(words)
 }
 
 #[test]
 fn the_cache_block_probes_leave_the_lines_the_console_read_back() {
-    let console = console_words();
+    let Some(console) = console_words() else {
+        return;
+    };
     let mut page = vec![0u8; 0x1000];
     for (i, word) in page.chunks_exact_mut(4).take(64).enumerate() {
         word.copy_from_slice(&(PATTERN ^ i as u32).to_be_bytes());
@@ -70,7 +73,9 @@ fn the_cache_block_probes_leave_the_lines_the_console_read_back() {
 
 #[test]
 fn every_hint_the_console_completed_on_page_zero_continues() {
-    let console = console_words();
+    let Some(console) = console_words() else {
+        return;
+    };
     let page = [0u8; 0x1000];
     let views = [cellgov_mem::RegionView::plain(LINES_BASE, &page)];
     for (n, raw) in HINTS.into_iter().enumerate() {

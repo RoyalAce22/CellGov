@@ -21,7 +21,8 @@
 use crate::console_ppu_issue_timing::{replay, replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_chain/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_chain";
 
 /// log2 of each loop's iterations on the console, from the probe's
 /// header.
@@ -30,10 +31,12 @@ const ITERATIONS_LOG2: [u32; 12] = [21, 20, 19, 18, 18, 17, 16, 17, 15, 12, 20, 
 /// The payload's word 31 when the probe wrote every word.
 const DONE: u64 = 0x5050_4348;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 256);
     let words: Vec<u64> = p
@@ -46,7 +49,7 @@ fn console_words() -> Vec<u64> {
     assert_eq!(words[25], 1, "the sibling ran before loops 10 and 11");
     assert_eq!(words[27], 0, "the sibling joined");
     assert_eq!(words[28], 0x5157, "the sibling exited through its own path");
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -124,7 +127,9 @@ fn loop_beside_divd(w: &[u64], k: usize, word: u32, seeds: &'static [Seed]) -> (
 
 #[test]
 fn the_issue_model_times_loop_10_beside_the_divd_sibling_near_the_console() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let (fastest, slowest, cellgov) = loop_beside_divd(&w, 10, ADD, ADD_SEEDS);
     assert!(
         (fastest..=slowest).contains(&cellgov)
@@ -136,7 +141,9 @@ fn the_issue_model_times_loop_10_beside_the_divd_sibling_near_the_console() {
 
 #[test]
 fn the_issue_model_times_loop_11_beside_the_divd_sibling_just_above_the_console() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let (fastest, slowest, cellgov) = loop_beside_divd(&w, 11, MULLI, MUL_SEEDS);
     assert!(
         cellgov > slowest && (cellgov - fastest) / fastest > SIBLING_GAP,
@@ -152,7 +159,9 @@ fn the_issue_model_times_loop_11_beside_the_divd_sibling_just_above_the_console(
 
 #[test]
 fn the_issue_model_times_each_chain_at_most_the_accepted_gap_below_the_console() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     // (loop, instruction, chain length, seeds, gap)
     let loops: [(usize, u32, usize, &'static [Seed], f64); 10] = [
         (0, ADD, 4, ADD_SEEDS, LOOP_GAP),

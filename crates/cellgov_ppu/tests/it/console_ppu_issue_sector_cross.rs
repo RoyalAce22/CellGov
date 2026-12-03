@@ -9,8 +9,8 @@ use cellgov_ppu::PpuExecutionUnit;
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CACHE_LINE_BYTES, PPU_CYCLES_PER_TB_TICK};
 use cellgov_time::Budget;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_sector_cross/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE_NAME: &str = "ppu_issue_sector_cross";
 
 /// The payload's word 66 when the probe wrote every word.
 const DONE: u64 = 0x5050_5358;
@@ -77,9 +77,12 @@ struct Console {
     slot: u64,
 }
 
-fn console() -> Vec<Console> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's loops, or `None` when the probe has no capture under the
+/// reference profile.
+fn console() -> Option<Vec<Console>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE_NAME, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 536);
     let w: Vec<u64> = p
@@ -87,17 +90,19 @@ fn console() -> Vec<Console> {
         .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
         .collect();
     assert_eq!(w[66], DONE, "the probe wrote every word");
-    (0..LOOPS)
-        .map(|l| {
-            let n = w[48 + l] as f64;
-            let per = |ticks: u64| (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / n;
-            Console {
-                fastest: per(w[2 * l]),
-                slowest: per(w[2 * l + 1]),
-                slot: w[32 + l],
-            }
-        })
-        .collect()
+    Some(
+        (0..LOOPS)
+            .map(|l| {
+                let n = w[48 + l] as f64;
+                let per = |ticks: u64| (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / n;
+                Console {
+                    fastest: per(w[2 * l]),
+                    slowest: per(w[2 * l + 1]),
+                    slot: w[32 + l],
+                }
+            })
+            .collect(),
+    )
 }
 
 /// Where the replay places its code.
@@ -198,13 +203,16 @@ fn cellgov(l: usize, slot: u64) -> f64 {
     (rt.registry().clock(unit).raw() - start) as f64 / ITERATIONS as f64
 }
 
-/// Each loop's (CellGov, console) cycles an iteration.
-fn rows() -> Vec<(f64, Console)> {
-    console()
-        .into_iter()
-        .enumerate()
-        .map(|(l, c)| (cellgov(l, slot_at(c.slot)), c))
-        .collect()
+/// Each loop's (CellGov, console) cycles an iteration, or `None` when the probe
+/// has no capture under the reference profile.
+fn rows() -> Option<Vec<(f64, Console)>> {
+    Some(
+        console()?
+            .into_iter()
+            .enumerate()
+            .map(|(l, c)| (cellgov(l, slot_at(c.slot)), c))
+            .collect(),
+    )
 }
 
 /// The loops the model times outside the console's spread, each with the
@@ -219,7 +227,9 @@ const RESIDUALS: [(usize, f64); 3] = [(12, 2.5), (13, 2.5), (15, 2.5)];
 
 #[test]
 fn the_issue_model_times_each_sector_cross_loop_within_the_console_s_spread() {
-    let rows = rows();
+    let Some(rows) = rows() else {
+        return;
+    };
     for (l, (cellgov, c)) in rows.iter().enumerate() {
         let apart = (cellgov - c.fastest).abs();
         let within = apart <= c.slowest - c.fastest;
@@ -267,7 +277,9 @@ const IN_SECTOR_PAIRS: [(usize, usize); 4] = [(1, 0), (8, 7), (13, 12), (15, 12)
 
 #[test]
 fn a_load_pays_the_split_only_when_its_bytes_cross_a_sector() {
-    let rows = rows();
+    let Some(rows) = rows() else {
+        return;
+    };
     for (who, cycles) in [
         ("CellGov", rows.iter().map(|r| r.0).collect::<Vec<_>>()),
         ("console", rows.iter().map(|r| r.1.fastest).collect()),
@@ -301,7 +313,9 @@ const BYTE_RETRY: [usize; 4] = [3, 4, 5, 6];
 
 #[test]
 fn a_doubleword_whose_word_half_still_crosses_pays_the_byte_retry() {
-    let rows = rows();
+    let Some(rows) = rows() else {
+        return;
+    };
     for (who, cycles) in [
         ("CellGov", rows.iter().map(|r| r.0).collect::<Vec<_>>()),
         ("console", rows.iter().map(|r| r.1.fastest).collect()),

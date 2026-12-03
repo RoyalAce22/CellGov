@@ -22,8 +22,8 @@ use crate::console_ppu_issue_shared::{eight, SIBLINGS};
 use crate::console_ppu_issue_timing::{replay_measured, Replay, Seed, Sibling, BDNZ_8, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_load_hit_store_sibling/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_load_hit_store_sibling";
 
 /// Each timed loop's iterations on the console, from the probe's header.
 const ITERATIONS: u64 = 1 << 16;
@@ -37,10 +37,12 @@ const DONE: u64 = 0x504c_5353;
 /// The thread exit value each sibling passes.
 const SIBLING_EXIT: u64 = 0x5157;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 552);
     let words: Vec<u64> = p
@@ -61,7 +63,7 @@ fn console_words() -> Vec<u64> {
             );
         }
     }
-    words
+    Some(words)
 }
 
 /// Loop `4 * phase + chain`'s cycles an iteration on the console: the
@@ -160,7 +162,9 @@ const TOLERANCE: f64 = 0.20;
 
 #[test]
 fn each_chain_alone_runs_near_the_console() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let mut rows = Vec::new();
     for (c, chain) in CHAINS.iter().enumerate() {
         let cellgov = replay_measured(chain, 0, sib_addi())
@@ -188,7 +192,9 @@ const CHEAPER_BESIDE_LHS: [usize; 3] = [0, 1, 3];
 
 #[test]
 fn a_store_queue_sibling_costs_less_than_an_addi_sibling_on_the_console_and_more_in_the_model() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let mut rows = Vec::new();
     for &c in &CHEAPER_BESIDE_LHS {
         let chain = &CHAINS[c];

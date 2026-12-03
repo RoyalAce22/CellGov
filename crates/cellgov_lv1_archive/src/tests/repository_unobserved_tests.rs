@@ -25,7 +25,7 @@ fn captured_node() -> RepositoryNode {
         },
         firmware: &["4.93"],
         source: NodeSource::ConsoleCapture {
-            capture: "tests/micro/x",
+            capture: "x",
             address: 0x80,
         },
     }

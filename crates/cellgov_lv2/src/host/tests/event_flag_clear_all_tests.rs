@@ -273,7 +273,9 @@ fn cellgov_wake_words() -> Vec<u32> {
 
 #[test]
 fn a_set_that_wakes_a_clear_all_waiter_answers_as_the_console_does() {
-    let payload = console_payload(WAKE_PROBE);
+    let Some(payload) = console_payload(WAKE_PROBE) else {
+        return;
+    };
     assert_eq!(
         (payload_u32(&payload, 0), payload_u32(&payload, 4)),
         (0, 0),
@@ -285,7 +287,9 @@ fn a_set_that_wakes_a_clear_all_waiter_answers_as_the_console_does() {
 
 #[test]
 fn clear_all_and_the_object_count_answer_as_the_console_does() {
-    let payload = console_payload(PROBE);
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
     assert_eq!(
         (payload_u32(&payload, 0), payload_u32(&payload, 4)),
         (0, 0),

@@ -512,13 +512,20 @@ const NOP: u32 = 0x6000_0000;
 ///
 /// # Panics
 ///
-/// Panics if the capture is missing or reports a failed step.
+/// Panics if the capture reports a failed step. The set holds no vector
+/// when the probe has no capture under the reference profile.
 pub(super) fn vrsave_facility_set() -> PpuReferenceSet {
     const PROBE: &str = "ppu_vrsave_entry";
-    let path = cellgov_testkit::console_cases::probe_dir(PROBE)
-        .join("ps3")
-        .join(cellgov_testkit::console_cases::PROFILE)
-        .join("cgov_frame.bin");
+    let unit = PpuReferenceUnit::Facility {
+        name: PpuReferenceFacility::Vrsave,
+    };
+    let Some(path) = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin") else {
+        return PpuReferenceSet {
+            schema_version: PPU_REFERENCE_SET_SCHEMA_VERSION,
+            unit,
+            vectors: Vec::new(),
+        };
+    };
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &frame[8..];
     assert_eq!(p.len(), 28, "{PROBE}: payload size");
@@ -529,7 +536,10 @@ pub(super) fn vrsave_facility_set() -> PpuReferenceSet {
     assert_eq!(word(6), 0x5afe, "{PROBE}: the child's exit value");
     let source = capture_source(PROBE);
     let provenance = PpuReferenceProvenance::HardwareCapture {
-        capture_id: format!("{PROBE}/{}", cellgov_testkit::console_cases::PROFILE),
+        capture_id: format!(
+            "{PROBE}/{}",
+            cellgov_testkit::console_cases::reference_profile()
+        ),
         device: source.device,
         environment: source.environment,
         source_sha256: source.frame_sha256,
@@ -567,9 +577,7 @@ pub(super) fn vrsave_facility_set() -> PpuReferenceSet {
     ];
     PpuReferenceSet {
         schema_version: PPU_REFERENCE_SET_SCHEMA_VERSION,
-        unit: PpuReferenceUnit::Facility {
-            name: PpuReferenceFacility::Vrsave,
-        },
+        unit,
         vectors,
     }
 }

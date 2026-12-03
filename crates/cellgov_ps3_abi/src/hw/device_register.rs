@@ -95,9 +95,9 @@ pub const DEVICE_REGISTER_READS: &[DeviceRegisterRead] = &[
 /// The console capture of the kernel's copies of the register words of
 /// devices 1 and 2 of bus 1.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const DEVICE_REGISTER_CAPTURE: &str = "tests/micro/lv2_device_register_copies";
+pub const DEVICE_REGISTER_CAPTURE: &str = "lv2_device_register_copies";
 
 #[cfg(test)]
 #[path = "tests/device_register_console_tests.rs"]

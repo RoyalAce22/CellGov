@@ -9,7 +9,10 @@ const PROBE: &str = "ppu_vmx_float_policy";
 #[test]
 fn vaddfp_and_vmaddfp_match_the_console_in_both_nj_modes() {
     let cases = table(PROBE);
-    let Capture::Done(runs) = capture(PROBE, cases.len()) else {
+    let Some(console) = capture(PROBE, cases.len()) else {
+        return;
+    };
+    let Capture::Done(runs) = console else {
         panic!("{PROBE}: the run ended inside a case");
     };
     assert_eq!(runs.len(), 36);

@@ -14,9 +14,12 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize};
 use cellgov_ppu::PpuExecutionUnit;
 use cellgov_time::Budget;
 
-const PARENT_ELF: &str = "../../tests/micro/process_spawn_wait/build/parent.elf";
-const CHILD_ELF: &str = "../../tests/micro/process_spawn_wait/build/child.elf";
-const CHILD_SELF: &str = "../../tests/micro/process_spawn_wait/build/child.self";
+/// The microtest whose built images this file runs.
+const PROBE: &str = "process_spawn_wait";
+/// The images under the probe's build directory.
+const PARENT_ELF: &str = "parent.elf";
+const CHILD_ELF: &str = "child.elf";
+const CHILD_SELF: &str = "child.self";
 
 // Covers the ELF's user region plus the SYS_PROCESS_PARAM segment
 // at 0x1000_0000 (same sizing as cellgov_ppu's microtest harness).
@@ -52,11 +55,17 @@ fn key_vault() -> &'static cellgov_install::keys::KeyVault {
     })
 }
 
-fn microtest_bytes(path: &str) -> Vec<u8> {
-    std::fs::read(path).unwrap_or_else(|e| {
+/// The bytes of `file` under the build directory of [`PROBE`].
+fn microtest_bytes(file: &str) -> Vec<u8> {
+    let path = cellgov_micro_suite::micro_suite!()
+        .build_dir(PROBE)
+        .unwrap_or_else(|e| panic!("{e}"))
+        .join(file);
+    std::fs::read(&path).unwrap_or_else(|e| {
         panic!(
-            "{path}: {e}\nthe microtests feature declares the microtest tree built; \
-             build it with tests/micro/process_spawn_wait/build.sh"
+            "{}: {e}\nthe microtests feature declares the microtest tree built; \
+             build it with the build.sh of {PROBE}",
+            path.display()
         )
     })
 }

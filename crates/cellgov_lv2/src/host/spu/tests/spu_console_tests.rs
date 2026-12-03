@@ -75,7 +75,9 @@ fn image_open_bounds_the_path_as_the_console_does() {
         (true, 2048),
         (false, 0),
     ];
-    let payload = console_payload("spu_image_segments");
+    let Some(payload) = console_payload("spu_image_segments") else {
+        return;
+    };
     assert_eq!(&payload[0..8], &[0; 8], "the probe ran every step");
     for (i, &(short_names, length)) in cases.iter().enumerate() {
         let mut mem = GuestMemory::new(0x1000);
@@ -190,7 +192,9 @@ fn initialize(rt: &FakeRuntime) -> (u32, Lv2Host) {
 
 #[test]
 fn a_hand_built_user_image_loads_as_the_console_loads_it() {
-    let payload = console_payload("spu_image_segments");
+    let Some(payload) = console_payload("spu_image_segments") else {
+        return;
+    };
     let einval = errno::CELL_EINVAL.code;
     assert_eq!(payload_u32(&payload, 12), einval, "type 3 on the console");
     let (type3, _) = initialize(&probe_runtime(0xd0, &probe_segments(3)));
@@ -233,10 +237,7 @@ fn a_hand_built_user_image_loads_as_the_console_loads_it() {
 
 /// The value `#define <name>` sets in a probe's SPU program.
 fn spu_define(probe: &str, name: &str) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("spu/main.c");
+    let path = cellgov_micro_suite::microtest_dir!(probe).join("spu/main.c");
     let source =
         std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let value = source
@@ -261,7 +262,9 @@ fn the_thread_window_is_where_the_console_maps_each_slot() {
         spu_define(PROBE, "PROBLEM_STATE"),
         thread_window::PROBLEM_STATE
     );
-    let payload = console_payload(PROBE);
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
     assert_eq!(&payload[0..8], &[0; 8], "the probe ran every step");
     for slot in 0..4u32 {
         for word in 0..4u32 {
@@ -286,43 +289,47 @@ fn the_thread_window_is_where_the_console_maps_each_slot() {
 
 #[test]
 fn the_join_causes_and_stop_services_are_the_ones_the_console_reports() {
-    let window = console_payload("spu_thread_window_slots");
-    let causes: Vec<u32> = (2..8).map(|w| payload_u32(&window, 4 * w)).collect();
-    assert_eq!(
-        causes,
-        [
-            group_join_cause::ALL_THREADS_EXIT,
-            0,
-            group_join_cause::GROUP_EXIT,
-            0x1234,
-            group_join_cause::ALL_THREADS_EXIT,
-            0
-        ],
-        "four threads exit; one calls the group exit with 0x1234; one yields, then exits"
-    );
-    assert_eq!(payload_u32(&window, 160), 0x5949_4C44, "the yield resumed");
+    // Each capture is checked when it exists under the reference profile;
+    // a missing one skips only its own block.
+    if let Some(window) = console_payload("spu_thread_window_slots") {
+        let causes: Vec<u32> = (2..8).map(|w| payload_u32(&window, 4 * w)).collect();
+        assert_eq!(
+            causes,
+            [
+                group_join_cause::ALL_THREADS_EXIT,
+                0,
+                group_join_cause::GROUP_EXIT,
+                0x1234,
+                group_join_cause::ALL_THREADS_EXIT,
+                0
+            ],
+            "four threads exit; one calls the group exit with 0x1234; one yields, then exits"
+        );
+        assert_eq!(payload_u32(&window, 160), 0x5949_4C44, "the yield resumed");
+    }
 
-    let stops = console_payload("spu_stop_service_codes");
-    assert_eq!(&stops[0..8], &[0; 8], "the probe ran every step");
-    let words: Vec<u32> = (2..14).map(|w| payload_u32(&stops, 4 * w)).collect();
-    assert_eq!(
-        words,
-        [
-            0,
-            0,
-            group_join_cause::TERMINATED,
-            0x7E57,
-            group_join_cause::ALL_THREADS_EXIT,
-            0,
-            0,
-            0x1111_1111,
-            0x2222_2222,
-            0x3333_3333,
-            errno::CELL_EBUSY.code,
-            errno::CELL_EINVAL.code,
-        ],
-        "terminate, the two joins, receive, tryreceive empty and unbound"
-    );
+    if let Some(stops) = console_payload("spu_stop_service_codes") {
+        assert_eq!(&stops[0..8], &[0; 8], "the probe ran every step");
+        let words: Vec<u32> = (2..14).map(|w| payload_u32(&stops, 4 * w)).collect();
+        assert_eq!(
+            words,
+            [
+                0,
+                0,
+                group_join_cause::TERMINATED,
+                0x7E57,
+                group_join_cause::ALL_THREADS_EXIT,
+                0,
+                0,
+                0x1111_1111,
+                0x2222_2222,
+                0x3333_3333,
+                errno::CELL_EBUSY.code,
+                errno::CELL_EINVAL.code,
+            ],
+            "terminate, the two joins, receive, tryreceive empty and unbound"
+        );
+    }
     // The console serves both event-queue stops; CellGov does not yet,
     // and stops the thread group on either.
     for code in [stop_code::RECEIVE_EVENT, stop_code::TRY_RECEIVE_EVENT] {

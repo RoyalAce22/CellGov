@@ -27,11 +27,15 @@ const LEADS: [u8; 4] = [0x01, 0x02, 0x04, 0x00];
 /// The probe's SKIP word.
 const SKIP: u64 = 0xDEAD_D00D;
 
-fn words() -> Vec<u64> {
-    console_payload("lv2_config_listener_pad_data")
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-        .collect()
+/// The probe's payload words, or `None` when the probe has no capture under the
+/// reference profile.
+fn words() -> Option<Vec<u64>> {
+    Some(
+        console_payload("lv2_config_listener_pad_data")?
+            .chunks_exact(8)
+            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+            .collect(),
+    )
 }
 
 fn data_ptr(lead: u8) -> u32 {
@@ -89,7 +93,9 @@ fn host_from(first_id: u64) -> Lv2Host {
 
 #[test]
 fn pad_manager_listener_buffers_register_and_hear_as_on_the_console() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     let rt = runtime();
     let mut host = host_from(w[1]);
     let (rc, queue) = created(

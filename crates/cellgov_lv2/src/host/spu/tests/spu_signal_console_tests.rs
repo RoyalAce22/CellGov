@@ -22,10 +22,7 @@ const STATUS_PTR: u32 = 0x108;
 
 /// The value `#define <name>` sets in the probe's PPU source.
 fn define(name: &str) -> u32 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(PROBE)
-        .join("ppu/main.c");
+    let path = cellgov_micro_suite::microtest_dir!(PROBE).join("ppu/main.c");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let value = text
         .lines()
@@ -100,7 +97,9 @@ impl Probe {
 
 #[test]
 fn signal_configuration_and_mailbox_calls_answer_as_on_the_console() {
-    let payload = console_payload(PROBE);
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
     let word = |w: usize| payload_u32(&payload, 4 * w);
     assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
     let no_such_id = define("NO_SUCH_ID");

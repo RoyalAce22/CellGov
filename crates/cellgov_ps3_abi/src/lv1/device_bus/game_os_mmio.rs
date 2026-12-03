@@ -95,20 +95,20 @@ pub const GAME_OS_MMIO_MAPPINGS: &[GameOsMmioMapping] = &[
 /// The console capture of the MMIO regions of device 1 of bus 1 and the
 /// mappings that lv1 holds in its second region.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const MMIO_MAP_CAPTURE: &str = "tests/micro/lv1_device_mmio_map";
+pub const MMIO_MAP_CAPTURE: &str = "lv1_device_mmio_map";
 
 /// The console capture of the mappings that lv1 holds in the first and
 /// third MMIO regions of device 1 of bus 1.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const MMIO_LISTS_CAPTURE: &str = "tests/micro/lv1_device_mmio_lists";
+pub const MMIO_LISTS_CAPTURE: &str = "lv1_device_mmio_lists";
 
 /// The console capture of the MMIO and DMA regions of device 2 of bus 1
 /// and the mappings that lv1 holds in its MMIO regions.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const MMIO_DEVICE_2_CAPTURE: &str = "tests/micro/lv1_device_2_regions";
+pub const MMIO_DEVICE_2_CAPTURE: &str = "lv1_device_2_regions";

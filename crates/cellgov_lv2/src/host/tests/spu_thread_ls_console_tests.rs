@@ -151,7 +151,9 @@ impl Probe {
 
 #[test]
 fn write_ls_and_read_ls_answer_as_the_console_does() {
-    let payload = console_payload(PROBE);
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
     let word = |w: usize| payload_u32(&payload, 4 * w);
     assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
 

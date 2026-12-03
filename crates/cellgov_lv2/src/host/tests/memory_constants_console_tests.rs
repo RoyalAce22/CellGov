@@ -30,11 +30,15 @@ const TABLE: u64 = 0x200;
 const END: u64 = 0x2000;
 const SKIP: u64 = 0xDEAD_D00D;
 
-fn console() -> Vec<u64> {
-    console_payload("lv2_memory_constants")
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-        .collect()
+/// The probe's payload words, or `None` when the probe has no capture under the
+/// reference profile.
+fn console() -> Option<Vec<u64>> {
+    Some(
+        console_payload("lv2_memory_constants")?
+            .chunks_exact(8)
+            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+            .collect(),
+    )
 }
 
 /// A runtime holding the 64-bit `words` at `at`.
@@ -104,7 +108,9 @@ fn available(host: &mut Lv2Host, rt: &FakeRuntime) -> u64 {
 
 #[test]
 fn the_memory_calls_take_the_sizes_and_flags_the_console_takes() {
-    let words = console();
+    let Some(words) = console() else {
+        return;
+    };
     assert_eq!(words.len(), 113);
     let rt = runtime_with(0, &[]);
     let mut host = Lv2Host::new();

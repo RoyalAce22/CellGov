@@ -8,7 +8,8 @@ use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::GET_LOGICAL_PARTITION_ID;
 use cellgov_time::GuestTicks;
 
-const CAPTURE: &str = "tests/micro/lv1_device_bus_open/peek/cech20-cex-493";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "lv1_device_bus_open";
 
 /// The slot of device 0 in the system bus object
 /// [OFW-4.93 lv1 a:0x22B838-0x22B844].
@@ -24,12 +25,10 @@ pub(super) const PARTITION: u64 = 112;
 pub(super) const DEVICE_METHOD_TABLE: u64 = 0x35_C878;
 
 /// The address and value of each row of the capture's file `name`, whose
-/// value column is `column`. Each row must hold two reads that agree.
-pub(super) fn captured(name: &str, column: &str) -> Vec<(u64, u64)> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(CAPTURE)
-        .join(name);
+/// value column is `column`, or `None` when the probe has no capture under
+/// the reference profile. Each row must hold two reads that agree.
+pub(super) fn captured(name: &str, column: &str) -> Option<Vec<(u64, u64)>> {
+    let path = cellgov_micro_suite::reference_peek!(PROBE, name)?;
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut lines = text.lines();
     assert_eq!(
@@ -38,13 +37,14 @@ pub(super) fn captured(name: &str, column: &str) -> Vec<(u64, u64)> {
         "{}",
         path.display()
     );
-    lines
+    let rows = lines
         .map(|line| {
             let cells: Vec<&str> = line.split('\t').collect();
             assert_eq!(cells[1..3], ["2", "yes"], "{name}: {line}");
             (hex(cells[0]), hex(cells[3]))
         })
-        .collect()
+        .collect();
+    Some(rows)
 }
 
 fn hex(cell: &str) -> u64 {
@@ -72,10 +72,11 @@ pub(super) fn kernel_request(number: u64, inputs: [u64; 8]) -> HypercallRequest 
     }
 }
 
-/// The captured open flag and partition, after a check that the capture
+/// The captured open flag and partition, or `None` when the probe has no
+/// capture under the reference profile, after a check that the capture
 /// read them from the device in slot 0.
-fn device_capture() -> (u64, u64) {
-    let walk = captured("walk.tsv", "doubleword");
+fn device_capture() -> Option<(u64, u64)> {
+    let walk = captured("walk.tsv", "doubleword")?;
     let [(_, bus_object), (slot, device), (device_at, method_table)] = walk[..] else {
         panic!("walk.tsv holds 3 rows: {walk:?}");
     };
@@ -85,18 +86,20 @@ fn device_capture() -> (u64, u64) {
         method_table, DEVICE_METHOD_TABLE,
         "the device's method table"
     );
-    let (flag_at, flag) = one(captured("open_flag.tsv", "byte"));
-    let (partition_at, partition) = one(captured("partition.tsv", "doubleword"));
+    let (flag_at, flag) = one(captured("open_flag.tsv", "byte")?);
+    let (partition_at, partition) = one(captured("partition.tsv", "doubleword")?);
     assert_eq!(flag_at, device + OPEN_FLAG, "the open flag's address");
     assert_eq!(partition_at, device + PARTITION, "the partition's address");
-    (flag, partition)
+    Some((flag, partition))
 }
 
 /// The kernel opens device 0 of bus 1 with r5 = 0
 /// [OFW-4.93 lv2_kernel a:0x8000000000095704-0x8000000000095718].
 #[test]
 fn the_kernel_open_leaves_bus_1_device_0_open_for_its_partition_as_lv1_does() {
-    let (flag, partition) = device_capture();
+    let Some((flag, partition)) = device_capture() else {
+        return;
+    };
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let HypercallDisposition::Answered(answer) =

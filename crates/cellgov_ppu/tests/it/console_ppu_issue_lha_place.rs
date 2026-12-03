@@ -11,7 +11,8 @@ use crate::console_ppu_issue_sibling_rate::{CHAINS_TIMED, SIBLINGS};
 use crate::console_ppu_issue_timing::replay_beside;
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_lha_place/ps3/cech20-cex-493/cgov_frame.bin";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_lha_place";
 
 /// The payload's word 152 when the probe wrote every word.
 const DONE: u64 = 0x5050_534F;
@@ -40,9 +41,10 @@ const CHAINS: [usize; 2] = [0, 4];
 const HELD: f64 = 0.8;
 const NARROW: f64 = 0.7;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u64> = frame[8..]
@@ -59,7 +61,7 @@ fn console_words() -> Vec<u64> {
         assert_eq!(words[130 + p], 1, "phase {p}'s sibling ran");
         assert_eq!(words[140 + p], 0, "phase {p}'s sleep returned");
     }
-    words
+    Some(words)
 }
 
 /// One cell of the capture.
@@ -102,7 +104,9 @@ fn where_the_sibling_holds_its_thread_its_loop_offset_and_load_line_set_no_level
     // chain at +0x40 to +0x60, and both with the loads on the main
     // thread's line. The other `add` cells ran partly with the sibling off
     // its thread.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let cells = held_cells(&w);
     let held: Vec<(usize, usize)> = cells.iter().map(|c| (c.phase, c.chain)).collect();
     let mut named: Vec<(usize, usize)> = [1, 2, 3, 5, 6, 7, 8, 9].map(|p| (p, 1)).to_vec();
@@ -122,7 +126,9 @@ fn beside_a_held_microcoded_sibling_the_model_waits_short_of_this_capture() {
     // `ppu_issue_units` and `ppu_issue_layout`, 12.5 to 14.4 in
     // `ppu_issue_shared`, 13 to 15 here. The model's microcode stall of
     // 10 sits at the top of the lower range.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let (_, lha) = &SIBLINGS[5];
     for cell in held_cells(&w) {
         let (name, replay) = &CHAINS_TIMED[CHAINS[cell.chain]];

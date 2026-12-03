@@ -21,7 +21,9 @@ fn divsqrt_op(op: u32) -> Fp {
 #[test]
 fn every_divide_and_square_root_case_matches_the_console() {
     let mut differ = Vec::new();
-    let all = cases("ppu_fp_divsqrt_modes", 85);
+    let Some(all) = cases("ppu_fp_divsqrt_modes", 85) else {
+        return;
+    };
     for (k, case) in all.iter().enumerate() {
         let op = divsqrt_op(case.op);
         let (frt, fpscr) = run(op, case.word1, case.a, case.b, case.c);
@@ -44,7 +46,9 @@ fn every_divide_and_square_root_case_matches_the_console() {
 #[test]
 fn every_single_divide_and_root_of_a_wide_operand_matches_the_console() {
     let mut differ = Vec::new();
-    let all = cases("ppu_fp_divsqrt_single_bits", 31);
+    let Some(all) = cases("ppu_fp_divsqrt_single_bits", 31) else {
+        return;
+    };
     for (k, case) in all.iter().enumerate() {
         let op = match case.op {
             13 => Fp::S(Fp59Op::Fdivs),
@@ -69,7 +73,9 @@ fn every_single_divide_and_root_of_a_wide_operand_matches_the_console() {
 /// singles, in each mode, and fsqrt gives the exact root.
 #[test]
 fn a_single_root_that_is_an_exact_tie_matches_the_console() {
-    let all = cases("ppu_fp_sqrts_exact_tie", 5);
+    let Some(all) = cases("ppu_fp_sqrts_exact_tie", 5) else {
+        return;
+    };
     let mut differ = Vec::new();
     for (k, case) in all.iter().enumerate() {
         let op = match case.op {

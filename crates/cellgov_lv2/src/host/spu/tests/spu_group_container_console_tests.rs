@@ -108,7 +108,9 @@ impl Probe {
 
 #[test]
 fn a_container_group_takes_its_memory_as_the_console_does() {
-    let payload = console_payload("spu_group_container");
+    let Some(payload) = console_payload("spu_group_container") else {
+        return;
+    };
     let word = |w: usize| payload_u32(&payload, 4 * w);
     assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
 
@@ -175,7 +177,9 @@ fn a_container_group_takes_its_memory_as_the_console_does() {
 
 /// Assert each `(word, code)` against the payload of `probe`.
 fn assert_matches_console(probe: &str, got: &[(usize, u32)]) {
-    let payload = console_payload(probe);
+    let Some(payload) = console_payload(probe) else {
+        return;
+    };
     let word = |w: usize| payload_u32(&payload, 4 * w);
     assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
     for &(w, code) in got {

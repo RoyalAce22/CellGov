@@ -8,7 +8,8 @@ use cellgov_mem::GuestMemory;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/spu_ie_branch_forms/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_ie_branch_forms";
 
 const SLOTS_AT: u32 = 0x1000;
 const UNSTORED: u32 = 0xEEEE_EEEE;
@@ -27,19 +28,21 @@ const FORMS: [(u32, u32); 7] = [
 ];
 const IRET: u32 = 0x3540_0000;
 
-/// (SPU_Status, SPU_NPC, class 0 status, slots) from the capture.
-fn console() -> (u32, u32, u64, [u32; 16]) {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// (SPU_Status, SPU_NPC, class 0 status, slots) from the capture, or `None`
+/// when the probe has no capture under the reference profile.
+fn console() -> Option<(u32, u32, u64, [u32; 16])> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
-    (
+    Some((
         word(16),
         word(20),
         u64::from(word(24)) << 32 | u64::from(word(28)),
         std::array::from_fn(|i| word(32 + i * 4)),
-    )
+    ))
 }
 
 /// The probe's SPU program, word by word from address 0.
@@ -69,7 +72,9 @@ fn program() -> Vec<u32> {
 
 #[test]
 fn every_taken_branch_form_with_d_and_e_disables_interrupts_as_on_the_console() {
-    let (status, npc, class0, slot) = console();
+    let Some((status, npc, class0, slot)) = console() else {
+        return;
+    };
     assert_eq!(slot[..14], [0; 14], "the console's IE reads");
     assert_eq!(class0, 0);
 

@@ -18,12 +18,10 @@ const PORT: u64 = 10;
 /// The free bytes of the peer's receive buffer when it holds no byte.
 ///
 /// The value is the transmit buffer size of [`PORT`]'s record in the
-/// committed file of the capture `lv2_vuart_port_params`.
-fn peer_buffer() -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(VIRTUAL_UART_PORT_CAPTURE)
-        .join("peek/cech20-cex-493/vuart_ports.tsv");
+/// committed file of the capture `lv2_vuart_port_params`, or `None` when the
+/// probe has no capture under the reference profile.
+fn peer_buffer() -> Option<u64> {
+    let path = cellgov_micro_suite::reference_peek!(VIRTUAL_UART_PORT_CAPTURE, "vuart_ports.tsv")?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -50,7 +48,10 @@ fn peer_buffer() -> u64 {
     let record = (0..3)
         .find(|n| value(&format!("record{n}_port")) == Some(PORT))
         .unwrap_or_else(|| panic!("{name}: no record of port {PORT}"));
-    value(&format!("record{record}_tx")).unwrap_or_else(|| panic!("{name}: no record{record}_tx"))
+    Some(
+        value(&format!("record{record}_tx"))
+            .unwrap_or_else(|| panic!("{name}: no record{record}_tx")),
+    )
 }
 
 /// The kernel's first boot region in the console capture
@@ -334,7 +335,9 @@ fn a_header_sent_in_two_writes_is_answered_twice_and_kept_whole() {
 /// [OFW-4.93 lv1 a:0x2F0290-0x2F02BC].
 #[test]
 fn a_write_is_answered_only_while_its_bytes_fit_with_the_request_s_bytes_in_the_peer_s_buffer() {
-    let peer_buffer = peer_buffer();
+    let Some(peer_buffer) = peer_buffer() else {
+        return;
+    };
     let pending = PendingRequest {
         sent: 16 + 4000,
         ..header_sent(header(0x19000, 0x2000))

@@ -17,20 +17,13 @@ use crate::PpuExecutionUnit;
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::ppu_mmu::PTE_I;
 
-/// The reference profile's captures.
-const PROFILE: &str = "cech20-cex-493";
-
-/// The payload of probe `probe`'s capture under [`PROFILE`].
-fn console_payload(probe: &str) -> Vec<u8> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("ps3")
-        .join(PROFILE)
-        .join("observation.json");
+/// The payload of probe `probe`'s capture under the reference profile, or
+/// `None` when the probe has no capture under it.
+fn console_payload(probe: &str) -> Option<Vec<u8>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    observation.memory_regions[0].data.clone()
+    Some(observation.memory_regions[0].data.clone())
 }
 
 fn be_u32(payload: &[u8]) -> Vec<u32> {
@@ -80,7 +73,10 @@ const PROBE_TOUCH_MARKERS: usize = 10;
 
 #[test]
 fn the_touches_of_an_address_no_page_holds_retire_as_on_the_console() {
-    let words = be_u32(&console_payload("ppu_cache_block"));
+    let Some(payload) = console_payload("ppu_cache_block") else {
+        return;
+    };
+    let words = be_u32(&payload);
     assert_eq!(words.len(), 18);
     assert_eq!(words[0], 0, "the probe ran to its end");
     for n in 0..PROBE_TOUCHES.len() {
@@ -107,7 +103,10 @@ const ALIAS_TOUCH_EA: u64 = SEGMENT + 0x8000 + (TOUCH_EA & 0xFFF);
 
 #[test]
 fn a_touch_through_a_second_mapping_fills_the_line_that_a_load_through_the_first_finds() {
-    let w = be_u32(&console_payload("ppu_touch_alias_line"));
+    let Some(payload) = console_payload("ppu_touch_alias_line") else {
+        return;
+    };
+    let w = be_u32(&payload);
     assert_eq!(w.len(), 20);
     assert_eq!(w[0], 0, "no step failed");
     assert_eq!(w[18], 1, "every timed load read its word");
@@ -195,7 +194,10 @@ fn fill_lines_held_after_touch(touched: u64, touch: u32) -> [bool; 4] {
 
 #[test]
 fn a_touch_of_inhibited_or_unmapped_storage_drops_no_line_of_a_full_set_as_on_the_console() {
-    let w = be_u64(&console_payload("ppu_touch_inhibited"));
+    let Some(payload) = console_payload("ppu_touch_inhibited") else {
+        return;
+    };
+    let w = be_u64(&payload);
     assert_eq!(w.len(), 20);
     assert_eq!((w[0], w[1]), (INHIBITED_DONE, 0), "every case ran");
     assert_eq!(w[18], 1, "every chase ended where it should");

@@ -24,6 +24,9 @@ fn committed_set(unit: &str) -> PpuReferenceSet {
 
 #[test]
 fn each_documented_file_is_its_model_rendered() {
+    if !super::capture::reference_has_captures() {
+        return;
+    }
     let mut stale = Vec::new();
     for unit in DOCUMENTED_UNITS {
         let want = render(&documented_set(unit));

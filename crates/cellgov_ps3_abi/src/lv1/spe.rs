@@ -761,9 +761,9 @@ pub struct GameOsSpeCalls {
 
 /// The console capture of the 4.93 kernel's boot logical SPE object.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the kernel addresses.
-pub const LOGICAL_SPE_OBJECT_CAPTURE: &str = "tests/micro/lv2_logical_spe_object";
+pub const LOGICAL_SPE_OBJECT_CAPTURE: &str = "lv2_logical_spe_object";
 
 /// The spe id and the outlet ids of each `construct_logical_spe` call of
 /// the GameOS kernel's boot, for each firmware that a source gives the

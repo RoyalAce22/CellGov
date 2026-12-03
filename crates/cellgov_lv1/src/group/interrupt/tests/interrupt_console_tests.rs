@@ -32,24 +32,23 @@ const KERNEL_LINEAR_BASE: u64 = 0x8000_0000_0000_0000;
 const POISON: u8 = 0xA5;
 
 /// The (address, doubleword) pairs of the frame the reference console
-/// wrote for [`PROBE`].
-fn console_reads() -> Vec<(u64, u64)> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(PROBE)
-        .join("ps3/cech20-cex-493/cgov_frame.bin");
+/// wrote for [`PROBE`], or `None` when the probe has no capture under the
+/// reference profile.
+fn console_reads() -> Option<Vec<(u64, u64)>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
     assert_eq!(frame.len(), 8 + len, "one whole frame");
     assert_eq!(len, READS * 16, "{READS} reads");
-    frame[8..]
+    let reads = frame[8..]
         .chunks_exact(16)
         .map(|pair| {
             let word = |b: &[u8]| u64::from_be_bytes(b.try_into().expect("8 bytes"));
             (word(&pair[..8]), word(&pair[8..]))
         })
-        .collect()
+        .collect();
+    Some(reads)
 }
 
 /// The console's record `record`: the thread word, the bitmap's kernel
@@ -88,7 +87,9 @@ fn kernel_call(ppe_id: u64, thread: u64, lpar: u64) -> HypercallRequest {
 
 #[test]
 fn registering_each_kernel_bitmap_leaves_the_bytes_the_console_holds_after_boot() {
-    let reads = console_reads();
+    let Some(reads) = console_reads() else {
+        return;
+    };
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let storage = GuestMemory::new(0x0037_0000);

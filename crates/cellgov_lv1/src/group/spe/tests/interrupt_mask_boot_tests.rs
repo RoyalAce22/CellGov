@@ -110,12 +110,14 @@ fn held(hv: &Hypervisor) -> Vec<InterruptMask> {
         .collect()
 }
 
+/// The probe whose console capture this file replays.
+const PROBE: &str = "lv2_boot_spe_interrupt_masks";
+
 /// The value of the field `field` in the capture
-/// `lv2_boot_spe_interrupt_masks`. Both reads of the word must agree.
-fn captured(field: &str) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/lv2_boot_spe_interrupt_masks")
-        .join("peek/cech20-cex-493/interrupt_masks.tsv");
+/// `lv2_boot_spe_interrupt_masks`, or `None` when the probe has no capture
+/// under the reference profile. Both reads of the word must agree.
+fn captured(field: &str) -> Option<u64> {
+    let path = cellgov_micro_suite::reference_peek!(PROBE, "interrupt_masks.tsv")?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -134,8 +136,10 @@ fn captured(field: &str) -> u64 {
         ("8", "2", "yes"),
         "{name}: {field}"
     );
-    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-        .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
+    Some(
+        u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+            .unwrap_or_else(|e| panic!("{name}: {field}: {e}")),
+    )
 }
 
 /// The console's kernel stores the mask of each call at +56 + 8 * class
@@ -144,7 +148,12 @@ fn captured(field: &str) -> u64 {
 /// words hold the last mask of each class.
 #[test]
 fn the_kept_masks_are_the_last_masks_that_the_console_kernel_holds() {
-    assert_eq!(captured("spe_id"), boot_spe_id());
+    let [Some(spe_id), Some(mask_0), Some(mask_1), Some(mask_2)] =
+        ["spe_id", "mask_0", "mask_1", "mask_2"].map(captured)
+    else {
+        return;
+    };
+    assert_eq!(spe_id, boot_spe_id());
     let mut hv = booted();
     for (class, mask) in BOOT_LOOP_CALLS {
         assert!(
@@ -156,13 +165,14 @@ fn the_kept_masks_are_the_last_masks_that_the_console_kernel_holds() {
             hv.refusal()
         );
     }
-    let console: Vec<InterruptMask> = [0u64, 1, 2]
-        .map(|class| InterruptMask {
+    let console: Vec<InterruptMask> = (0u64..)
+        .zip([mask_0, mask_1, mask_2])
+        .map(|(class, mask)| InterruptMask {
             spe: boot_spe_id(),
             class,
-            mask: captured(&format!("mask_{class}")),
+            mask,
         })
-        .into();
+        .collect();
     assert_eq!(held(&hv), console);
 }
 

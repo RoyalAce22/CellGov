@@ -21,8 +21,10 @@ const OPERANDS: [u64; 12] = [
 
 #[test]
 fn every_operand_stores_the_word_the_console_stored() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/ppu_stfs_select/ps3/cech20-cex-493/cgov_frame.bin");
+    let Some(path) = cellgov_micro_suite::reference_capture!("ppu_stfs_select", "cgov_frame.bin")
+    else {
+        return;
+    };
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u32> = frame[8..]

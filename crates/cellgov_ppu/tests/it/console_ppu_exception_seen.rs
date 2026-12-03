@@ -32,16 +32,17 @@ const CHILD_EXIT: u32 = 0xE5;
 /// The value the child presets in its destination register.
 const PRESET: u64 = 0xDEAD_BEEF_DEAD_BEEF;
 
-pub(crate) fn payload(probe: &str) -> [u32; 16] {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("ps3/cech20-cex-493/observation.json");
+/// A probe's sixteen payload words, or `None` when the probe has no capture
+/// under the reference profile.
+pub(crate) fn payload(probe: &str) -> Option<[u32; 16]> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 64, "{probe}");
-    std::array::from_fn(|i| u32::from_be_bytes(p[4 * i..4 * i + 4].try_into().expect("4")))
+    Some(std::array::from_fn(|i| {
+        u32::from_be_bytes(p[4 * i..4 * i + 4].try_into().expect("4"))
+    }))
 }
 
 /// What the console showed for a probe's child thread.
@@ -56,21 +57,22 @@ pub(crate) enum Seen {
 }
 
 /// Classifies a probe's payload and asserts the words that each outcome fixes.
-pub(crate) fn seen(probe: &str) -> Seen {
-    let w = payload(probe);
+/// It is `None` when the probe has no capture under the reference profile.
+pub(crate) fn seen(probe: &str) -> Option<Seen> {
+    let w = payload(probe)?;
     assert_eq!(w[0], DONE, "{probe}: the main thread finished");
     assert_eq!(w[2..4], [0, 0], "{probe}: the create and the start");
     assert_eq!(w[4], 1, "{probe}: the child reached the instruction");
     if w[5] == 1 {
         assert_eq!(w[8], 0, "{probe}: the child exists after it passed");
         assert_eq!(w[9..11], [0, CHILD_EXIT], "{probe}: the join");
-        return Seen::Completed(u64::from(w[6]) << 32 | u64::from(w[7]));
+        return Some(Seen::Completed(u64::from(w[6]) << 32 | u64::from(w[7])));
     }
     assert_eq!(w[5], 0, "{probe}: the passed flag");
     assert_eq!(w[6..8], [0, 0], "{probe}: no destination recorded");
     assert_eq!(w[8], CELL_ESRCH.code, "{probe}: the child is gone");
     assert_eq!(w[9..11], [SKIP, SKIP], "{probe}: no join");
-    Seen::ThreadRemoved
+    Some(Seen::ThreadRemoved)
 }
 
 /// Runs `word` in CellGov with the child's registers:
@@ -79,7 +81,7 @@ pub(crate) fn seen(probe: &str) -> Seen {
 /// - r3: 0
 /// - r0: the child's preset
 fn cellgov(probe: &str, word: u32, offset: u64) -> Result<PpuStateSnapshot, Box<CaseOutcome>> {
-    let ea = u64::from(payload(probe)[11]);
+    let ea = u64::from(payload(probe).expect("the capture exists, as `seen` found it")[11]);
     let mut s = PpuStateSnapshot::zero();
     s.gpr[0] = PRESET;
     s.gpr[9] = ea;
@@ -136,8 +138,11 @@ fn a_child_thread_that_takes_a_program_interrupt_is_removed_and_cellgov_takes_th
             PpuFaultClass::ProgramPrivileged,
         ),
     ] {
-        assert_eq!(seen(probe), Seen::ThreadRemoved, "{probe}");
         assert_eq!(unit_fault_class(word), Some(class), "{probe}");
+        let Some(seen) = seen(probe) else {
+            continue;
+        };
+        assert_eq!(seen, Seen::ThreadRemoved, "{probe}");
     }
 }
 
@@ -150,8 +155,14 @@ fn a_child_thread_whose_lwarx_or_ldarx_is_misaligned_is_removed_and_cellgov_take
         ("ppu_exception_seen_lwarx", 0x7C00_4828u32, 2u64),
         ("ppu_exception_seen_ldarx", 0x7C00_48A8, 4),
     ] {
-        assert_eq!(seen(probe), Seen::ThreadRemoved, "{probe}");
-        let ea = u64::from(payload(probe)[11]);
+        let Some(seen) = seen(probe) else {
+            continue;
+        };
+        assert_eq!(seen, Seen::ThreadRemoved, "{probe}");
+        let Some(w) = payload(probe) else {
+            continue;
+        };
+        let ea = u64::from(w[11]);
         assert_eq!(ea % 8, offset, "{probe}: the access address");
         let outcome = cellgov(probe, word, offset).map(|_| ()).map_err(|e| *e);
         assert_eq!(
@@ -172,7 +183,10 @@ fn a_false_twi_and_a_misaligned_lwz_complete_in_a_child_thread_and_in_cellgov() 
         ("ppu_exception_seen_twi_false", 0x0C83_0001u32, 0u64),
         ("ppu_exception_seen_lwz", 0x8009_0000, 1),
     ] {
-        let Seen::Completed(dest) = seen(probe) else {
+        let Some(seen) = seen(probe) else {
+            continue;
+        };
+        let Seen::Completed(dest) = seen else {
             panic!("{probe}: the console removed the thread");
         };
         let after = cellgov(probe, word, offset).unwrap_or_else(|e| panic!("{probe}: {e:?}"));

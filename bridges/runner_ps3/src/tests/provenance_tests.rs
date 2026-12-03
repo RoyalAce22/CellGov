@@ -8,7 +8,7 @@ const ABC_SHA256: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff
 
 fn console() -> ConsoleFacts {
     ConsoleFacts {
-        profile: "cech20-cex-493".to_string(),
+        profile: "fixture-cex".to_string(),
         model: "CECH-2001A".to_string(),
         kernel: "cex".to_string(),
         firmware: "4.93".to_string(),

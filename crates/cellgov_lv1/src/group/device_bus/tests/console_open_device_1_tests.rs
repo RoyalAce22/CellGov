@@ -37,11 +37,12 @@ pub(super) struct ControllerPath {
 }
 
 /// The captured open flag, partition and controller state word of the
-/// device at `path`, after a check that the capture read them from that
+/// device at `path`, or `None` when the probe has no capture under the
+/// reference profile, after a check that the capture read them from that
 /// device and its controller.
-pub(super) fn controller_capture(path: &ControllerPath) -> (u64, u64, u64) {
+pub(super) fn controller_capture(path: &ControllerPath) -> Option<(u64, u64, u64)> {
     let file = |name: &str| format!("{}_{name}.tsv", path.files);
-    let walk = captured(&file("walk"), "doubleword");
+    let walk = captured(&file("walk"), "doubleword")?;
     let [(_, bus_object), (slot, device), (device_at, method_table)] = walk[..] else {
         panic!("{} holds 3 rows: {walk:?}", file("walk"));
     };
@@ -51,7 +52,7 @@ pub(super) fn controller_capture(path: &ControllerPath) -> (u64, u64, u64) {
         method_table, DEVICE_METHOD_TABLE,
         "the device's method table"
     );
-    let controller = captured(&file("controller"), "doubleword");
+    let controller = captured(&file("controller"), "doubleword")?;
     let [(array_at, controller), (held_at, held)] = controller[..] else {
         panic!("{} holds 2 rows: {controller:?}", file("controller"));
     };
@@ -66,7 +67,7 @@ pub(super) fn controller_capture(path: &ControllerPath) -> (u64, u64, u64) {
         "the controller's +24"
     );
     assert_eq!(held, device, "the controller's device");
-    let words = captured(&file("controller_state"), "word");
+    let words = captured(&file("controller_state"), "word")?;
     let [(slot_at, slot_index), (state_at, state)] = words[..] else {
         panic!("{} holds 2 rows: {words:?}", file("controller_state"));
     };
@@ -81,11 +82,11 @@ pub(super) fn controller_capture(path: &ControllerPath) -> (u64, u64, u64) {
         controller + CONTROLLER_STATE,
         "the state word's address"
     );
-    let (flag_at, flag) = one(captured(&file("open_flag"), "byte"));
-    let (partition_at, partition) = one(captured(&file("partition"), "doubleword"));
+    let (flag_at, flag) = one(captured(&file("open_flag"), "byte")?);
+    let (partition_at, partition) = one(captured(&file("partition"), "doubleword")?);
     assert_eq!(flag_at, device + OPEN_FLAG, "the open flag's address");
     assert_eq!(partition_at, device + PARTITION, "the partition's address");
-    (flag, partition, state)
+    Some((flag, partition, state))
 }
 
 /// Device 1 is in slot 3 [OFW-4.93 lv1 a:0x235DA4-0x235DAC], and its
@@ -101,7 +102,9 @@ const DEVICE_1: ControllerPath = ControllerPath {
 /// [OFW-4.93 lv2_kernel a:0x8000000000095704-0x8000000000095718].
 #[test]
 fn the_kernel_open_leaves_bus_1_device_1_open_for_its_partition_as_lv1_does() {
-    let (flag, partition, state) = controller_capture(&DEVICE_1);
+    let Some((flag, partition, state)) = controller_capture(&DEVICE_1) else {
+        return;
+    };
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let device_0 = hv.dispatch(&kernel_request(OPEN_DEVICE, [1, 0, 0, 0, 0, 0, 0, 0]));

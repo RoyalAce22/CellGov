@@ -87,7 +87,9 @@ fn program() -> Vec<u32> {
 
 #[test]
 fn a_load_and_a_store_across_two_maps_end_to_end_complete_as_on_the_console() {
-    let w = payload("ppu_span_shm_maps", 32);
+    let Some(w) = payload("ppu_span_shm_maps", 32) else {
+        return;
+    };
     assert_eq!(w[0..2], [DONE, 0], "the main thread finished");
     assert_eq!(
         w[2..8],

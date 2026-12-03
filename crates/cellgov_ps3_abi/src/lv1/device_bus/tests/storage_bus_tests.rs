@@ -41,9 +41,6 @@ fn an_open_of_the_held_storage_bus_returns_busy_zero_extended() {
 
 #[test]
 fn the_storage_bus_open_capture_has_its_readme() {
-    let readme = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(STORAGE_BUS_OPEN_CAPTURE)
-        .join("README.md");
+    let readme = cellgov_micro_suite::microtest_dir!(STORAGE_BUS_OPEN_CAPTURE).join("README.md");
     assert!(readme.is_file(), "{}", readme.display());
 }

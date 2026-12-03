@@ -34,10 +34,7 @@ const W_GROUP_ID: usize = 8;
 const KNOWN_DIVERGENT: [usize; 2] = [3, 18];
 
 fn probe_dir() -> PathBuf {
-    installed_firmware::workspace_root()
-        .join("tests")
-        .join("micro")
-        .join(NAME)
+    cellgov_micro_suite::microtest_dir!(NAME)
 }
 
 /// The payload after the first `CGOV` magic and its big-endian length.
@@ -116,27 +113,22 @@ kind = "process-exit"
 
 #[test]
 fn spurs_initialize_starts_both_handler_threads_as_on_the_console() {
-    let console = frame(
-        &std::fs::read(
-            probe_dir()
-                .join("ps3")
-                .join("cech20-cex-493")
-                .join("cgov_frame.bin"),
-        )
-        .unwrap(),
-    );
+    // The CellGov half needs no capture, so it runs first.
     let cellgov = cellgov_frame();
     assert_eq!(
         cellgov[0], 0,
         "failed step {} code {:#010x}",
         cellgov[0], cellgov[1]
     );
+    assert_eq!([cellgov[14], cellgov[15]], [1, 1], "both handler threads");
+    assert_ne!(cellgov[W_GROUP_ID], 0, "CellGov names an SPU thread group");
+    let Some(capture) = cellgov_micro_suite::reference_capture!(NAME, "cgov_frame.bin") else {
+        return;
+    };
+    let console = frame(&std::fs::read(capture).unwrap());
     for (w, (&cg, &ps3)) in cellgov.iter().zip(&console).enumerate() {
-        if w == W_GROUP_ID {
-            assert_ne!(cg, 0, "CellGov names an SPU thread group");
-        } else if !KNOWN_DIVERGENT.contains(&w) {
+        if w != W_GROUP_ID && !KNOWN_DIVERGENT.contains(&w) {
             assert_eq!(cg, ps3, "w{w}: CellGov {cg:#010x}, console {ps3:#010x}");
         }
     }
-    assert_eq!([cellgov[14], cellgov[15]], [1, 1], "both handler threads");
 }

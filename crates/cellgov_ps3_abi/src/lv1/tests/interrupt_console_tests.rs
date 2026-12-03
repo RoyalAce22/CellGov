@@ -3,7 +3,7 @@
 //! hypercall 11 [OFW-4.93 lv2_kernel a:0x8000000000007d70].
 
 use super::*;
-use crate::lv1::boot_record_capture::captured_doubleword_in;
+use crate::lv1::boot_record_capture::{captured_doubleword_in, has_capture};
 use crate::lv1::ppe::LOGICAL_PPE_RECORD_CAPTURE;
 
 /// The reads of the capture's frame: three locator words, the record
@@ -35,6 +35,9 @@ fn record(index: u64, offset: u64) -> u64 {
 
 #[test]
 fn each_hardware_thread_registers_its_own_thread_below_the_thread_count() {
+    if !has_capture(LOGICAL_PPE_RECORD_CAPTURE) {
+        return;
+    }
     let records = captured(COUNT);
     assert_eq!(records, THREADS_PER_LOGICAL_PPE, "one record per thread");
     for index in 0..records {

@@ -7,7 +7,7 @@ use std::path::Path;
 use super::*;
 
 const PROFILES: &str = r#"
-reference = "cech20-cex-493"
+reference = "fixture-cex"
 
 [load]
 hot_c = 80
@@ -16,7 +16,7 @@ hdd_floor_mib = 1024
 wait_poll_s = 15
 wait_limit_s = 1800
 
-[profile.cech20-cex-493]
+[profile.fixture-cex]
 models = ["CECH-20"]
 kernel = "cex"
 firmware = "4.93"
@@ -27,7 +27,7 @@ debugger_attached = false
 
 fn console() -> ConsoleFacts {
     ConsoleFacts {
-        profile: "cech20-cex-493".to_string(),
+        profile: "fixture-cex".to_string(),
         model: "CECH-2001A".to_string(),
         kernel: "cex".to_string(),
         firmware: "4.93".to_string(),
@@ -47,11 +47,8 @@ fn profiles(text: &str) -> ConsoleProfiles {
 fn the_tracked_file_loads_and_the_reference_console_satisfies_it() {
     let path = console_profiles_path(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
     let tracked = ConsoleProfiles::load(&path).expect("the tracked profiles load");
-    assert_eq!(
-        tracked,
-        profiles(PROFILES),
-        "the test copy matches the file"
-    );
+    let copy = PROFILES.replace("fixture-cex", &tracked.reference);
+    assert_eq!(tracked, profiles(&copy), "the test copy matches the file");
     tracked
         .check(&tracked.reference, &console())
         .expect("the reference console satisfies the reference profile");
@@ -60,14 +57,14 @@ fn the_tracked_file_loads_and_the_reference_console_satisfies_it() {
 #[test]
 fn a_wrong_hard_field_refuses_naming_the_profile_the_field_and_both_values() {
     let wrong = profiles(&PROFILES.replace("firmware = \"4.93\"", "firmware = \"4.92\""));
-    let err = wrong.check("cech20-cex-493", &console()).expect_err("4.92");
+    let err = wrong.check("fixture-cex", &console()).expect_err("4.92");
     match &err {
         ConsoleProfileError::Mismatch {
             profile,
             mismatches,
             satisfied,
         } => {
-            assert_eq!(profile, "cech20-cex-493");
+            assert_eq!(profile, "fixture-cex");
             assert_eq!(
                 mismatches,
                 &[FieldMismatch {
@@ -82,7 +79,7 @@ fn a_wrong_hard_field_refuses_naming_the_profile_the_field_and_both_values() {
     }
     assert_eq!(
         err.to_string(),
-        "the console does not satisfy profile \"cech20-cex-493\": firmware is \"4.93\", \
+        "the console does not satisfy profile \"fixture-cex\": firmware is \"4.93\", \
          the profile requires \"4.92\"; no tracked profile matches it; add one to \
          tests/micro/console_profiles.toml"
     );
@@ -95,23 +92,21 @@ fn soft_fields_never_refuse() {
     other.model = "CECH-2004B".to_string();
     other.cfw = "EvilNAT 4.93.2 PEX".to_string();
     profiles(PROFILES)
-        .check("cech20-cex-493", &other)
+        .check("fixture-cex", &other)
         .expect("only soft fields differ");
 }
 
 #[test]
 fn a_refusal_names_every_other_profile_the_console_satisfies() {
     let text = format!(
-        "{}\n[profile.cech20-cex-493-cobra84]\nmodels = [\"CECH-20\"]\nkernel = \"cex\"\n\
+        "{}\n[profile.fixture-cex-cobra84]\nmodels = [\"CECH-20\"]\nkernel = \"cex\"\n\
          firmware = \"4.93\"\ncfw = \"EvilNAT\"\ncobra = \"8.4\"\ndebugger_attached = false\n",
         PROFILES
     );
     let two = profiles(&text);
     let mut console = console();
     console.cobra = "8.4".to_string();
-    let err = two
-        .check("cech20-cex-493", &console)
-        .expect_err("cobra 8.4");
+    let err = two.check("fixture-cex", &console).expect_err("cobra 8.4");
     match &err {
         ConsoleProfileError::Mismatch {
             mismatches,
@@ -120,13 +115,13 @@ fn a_refusal_names_every_other_profile_the_console_satisfies() {
         } => {
             assert_eq!(mismatches.len(), 1);
             assert_eq!(mismatches[0].field, "cobra");
-            assert_eq!(satisfied, &["cech20-cex-493-cobra84"]);
+            assert_eq!(satisfied, &["fixture-cex-cobra84"]);
         }
         other => panic!("{other:?}"),
     }
     assert!(
         err.to_string()
-            .ends_with("; it satisfies --profile cech20-cex-493-cobra84"),
+            .ends_with("; it satisfies --profile fixture-cex-cobra84"),
         "{err}"
     );
 }
@@ -134,7 +129,7 @@ fn a_refusal_names_every_other_profile_the_console_satisfies() {
 #[test]
 fn every_hard_field_is_checked_in_file_order() {
     let foreign = ConsoleFacts {
-        profile: "cech20-cex-493".to_string(),
+        profile: "fixture-cex".to_string(),
         model: "CECH-2501A".to_string(),
         kernel: "dex".to_string(),
         firmware: "4.92".to_string(),
@@ -144,7 +139,7 @@ fn every_hard_field_is_checked_in_file_order() {
         debugger_attached: true,
         load_at_start: None,
     };
-    let fields: Vec<&str> = profiles(PROFILES).profile["cech20-cex-493"]
+    let fields: Vec<&str> = profiles(PROFILES).profile["fixture-cex"]
         .mismatches(&foreign)
         .iter()
         .map(|m| m.field)
@@ -205,18 +200,18 @@ fn an_unknown_field_is_refused_at_load() {
 fn a_missing_reference_and_an_empty_or_blank_model_list_are_refused_at_load() {
     assert!(matches!(
         ConsoleProfiles::parse(&PROFILES.replace(
-            "reference = \"cech20-cex-493\"",
+            "reference = \"fixture-cex\"",
             "reference = \"cech25\""
         )),
         Err(ConsoleProfileError::UnknownReference(name)) if name == "cech25"
     ));
     assert!(matches!(
         ConsoleProfiles::parse(&PROFILES.replace("[\"CECH-20\"]", "[]")),
-        Err(ConsoleProfileError::NoModels(name)) if name == "cech20-cex-493"
+        Err(ConsoleProfileError::NoModels(name)) if name == "fixture-cex"
     ));
     assert!(matches!(
         ConsoleProfiles::parse(&PROFILES.replace("[\"CECH-20\"]", "[\"CECH-20\", \"\"]")),
-        Err(ConsoleProfileError::NoModels(name)) if name == "cech20-cex-493"
+        Err(ConsoleProfileError::NoModels(name)) if name == "fixture-cex"
     ));
 }
 
@@ -258,8 +253,21 @@ fn an_untracked_claim_names_the_tracked_profiles() {
     match profiles(PROFILES).check("cech25-dex-493", &console()) {
         Err(ConsoleProfileError::UnknownProfile { claimed, known }) => {
             assert_eq!(claimed, "cech25-dex-493");
-            assert_eq!(known, "cech20-cex-493");
+            assert_eq!(known, "fixture-cex");
         }
         other => panic!("{other:?}"),
     }
+}
+
+#[test]
+fn the_suite_reads_the_reference_and_the_profile_names_the_parser_reads() {
+    let suite = cellgov_micro_suite::micro_suite!();
+    let tracked = ConsoleProfiles::load(&suite.profiles_path()).expect("the tracked profiles load");
+    assert_eq!(
+        suite.reference_profile().expect("a reference"),
+        tracked.reference
+    );
+    let mut names = suite.profile_names().expect("the file reads");
+    names.sort();
+    assert_eq!(names, tracked.profile.keys().cloned().collect::<Vec<_>>());
 }

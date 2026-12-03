@@ -68,7 +68,8 @@ pub(crate) const MICROTESTS: &[&str] =
 
 /// Builds an LV2-driven ELF microtest fixture.
 ///
-/// Reads PPU and SPU ELF binaries from `tests/micro/<name>/build/`.
+/// Reads PPU and SPU ELF binaries from the build directory of microtest
+/// `name`.
 ///
 /// # Errors
 ///
@@ -104,7 +105,7 @@ pub(crate) fn build_lv2_fixture_under(
     root: &std::path::Path,
     name: &str,
 ) -> Result<ScenarioFixture, CommandError> {
-    let base = root.join(format!("tests/micro/{name}/build"));
+    let base = microtest_build_dir(root, name)?;
     let ppu_elf = load_file(&base.join(format!("{name}.elf")).to_string_lossy())?;
     let spu_elf = load_file(&base.join("spu_main.elf").to_string_lossy())?;
     Ok(fixtures::lv2_driven_scenario(
@@ -114,6 +115,21 @@ pub(crate) fn build_lv2_fixture_under(
         10_000,
         Box::new(cellgov_boot::prepare::spu_unit),
     ))
+}
+
+/// The build output directory of microtest `name` in the suite under
+/// `root`.
+///
+/// # Errors
+///
+/// Returns an error when the suite does not read or holds no such test.
+pub(crate) fn microtest_build_dir(
+    root: &std::path::Path,
+    name: &str,
+) -> Result<std::path::PathBuf, CommandError> {
+    cellgov_compare::micro_suite::MicroSuite::at(root)
+        .build_dir(name)
+        .map_err(|error| CommandError::failed(format!("microtest {name}: {error}")))
 }
 
 type MicrotestRegion = (&'static str, u64, u64);

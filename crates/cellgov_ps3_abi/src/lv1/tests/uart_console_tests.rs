@@ -24,10 +24,9 @@ const CALL_SC: u64 = 0x8000_0000_0001_7b0c;
 /// The address and the value of the field `field` in the capture. Both
 /// reads of the doubleword must agree.
 fn captured(field: &str) -> (u64, u64) {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(VIRTUAL_UART_IRQ_OUTLET_CAPTURE)
-        .join("peek/cech20-cex-493/vuart_outlet.tsv");
+    let path =
+        cellgov_micro_suite::reference_peek!(VIRTUAL_UART_IRQ_OUTLET_CAPTURE, "vuart_outlet.tsv")
+            .expect("the probe has a capture");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -53,8 +52,16 @@ fn captured(field: &str) -> (u64, u64) {
     (hex(row[0]), hex(row[5]))
 }
 
+/// Whether the probe has a capture under the reference profile.
+fn has_capture() -> bool {
+    cellgov_micro_suite::reference_peek_dir!(VIRTUAL_UART_IRQ_OUTLET_CAPTURE).is_some()
+}
+
 #[test]
 fn the_kernel_s_call_gets_the_outlet_id_at_8_of_its_captured_record() {
+    if !has_capture() {
+        return;
+    }
     assert_eq!(captured("toc"), (0x8000_0000_0000_3000, KERNEL_TOC));
     assert_eq!(captured("vuart"), (RECORD_SLOT, RECORD));
     let (address, outlet) = captured("outlet");

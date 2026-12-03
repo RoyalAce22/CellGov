@@ -19,7 +19,7 @@ use crate::ppu_reference::{
     PpuReferenceSet, PpuReferenceState, PpuReferenceStateBase, PpuReferenceUnit,
     PpuReferenceVector, ReferenceField, PPU_REFERENCE_SET_SCHEMA_VERSION,
 };
-use cellgov_testkit::console_cases::PROFILE;
+use cellgov_testkit::console_cases::reference_profile;
 
 /// [PPC-Book2 p:18 s:3.2.1] `icbi` invalidates the instruction cache
 /// block; it changes no register and no storage byte.
@@ -308,7 +308,7 @@ fn documented(citation: &str, name: &str) -> PpuReferenceProvenance {
 fn captured(probe: &str) -> PpuReferenceProvenance {
     let source = capture_source(probe);
     PpuReferenceProvenance::HardwareCapture {
-        capture_id: format!("{probe}/{PROFILE}"),
+        capture_id: format!("{probe}/{}", reference_profile()),
         device: source.device,
         environment: source.environment,
         source_sha256: source.frame_sha256,
@@ -735,13 +735,18 @@ fn unassigned_vectors() -> Vec<PpuReferenceVector> {
 /// The `ppu_entry_state` capture's two save areas: each thread's
 /// registers at its first instruction, run through one no-op. Each
 /// vector holds what a new thread starts with on the console.
+///
+/// # Panics
+///
+/// Panics when the probe has no capture under the reference profile, as
+/// [`captured`] does: an empty list would render, and under
+/// `CELLGOV_REGENERATE=1` write, a facility set with no vector. Every
+/// caller first checks that the reference profile holds captures.
 fn thread_entry_vectors() -> Vec<PpuReferenceVector> {
     const SAVE: usize = 1088;
     let probe = "ppu_entry_state";
-    let path = cellgov_testkit::console_cases::probe_dir(probe)
-        .join("ps3")
-        .join(PROFILE)
-        .join("cgov_frame.bin");
+    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")
+        .unwrap_or_else(|| panic!("{probe}: no capture under the reference profile"));
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &frame[8..];
     assert_eq!(p.len(), 16 + 2 * SAVE, "{probe}: payload size");

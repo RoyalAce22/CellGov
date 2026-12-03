@@ -1,6 +1,27 @@
 use super::*;
 use crate::peek::PAGE;
 
+/// The capture that read the size of lv1's RAM.
+const MU_CAPTURE: &str = "lv1_repository_mu";
+
+/// The directory of the capture `id`, relative to the workspace root
+/// with `/` separators, as the bound file records it.
+fn source_dir(id: &str) -> String {
+    let suite = cellgov_micro_suite::micro_suite!();
+    let root = suite
+        .dir()
+        .ancestors()
+        .nth(2)
+        .expect("the suite lies two levels under the workspace root");
+    suite
+        .test_dir(id)
+        .unwrap_or_else(|e| panic!("{e}"))
+        .strip_prefix(root)
+        .expect("the capture lies under the workspace root")
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
 /// A workspace root that holds the directory `capture`.
 fn root_with(capture: &str) -> cellgov_testkit::scratch::ScratchDir {
     let root = cellgov_testkit::scratch::scratch();
@@ -72,11 +93,41 @@ fn every_lv1_page_is_refused_while_no_bound_is_recorded() {
 fn the_committed_tree_records_the_mu_size_capture_as_the_end_of_lv1_ram() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let loaded = Lv1RamBound::load(&root).expect("the committed tree loads");
+    // The bound file's half needs no capture, so it runs first.
+    let bound = loaded.as_ref().expect("the committed tree records a bound");
+    assert_eq!(bound.source_dir, source_dir(MU_CAPTURE));
+    let none = CapturedLv1Pages::default();
+    let below = bound.end - PAGE;
+    assert_eq!(
+        admit_lv1(loaded.as_ref(), &none, below, below + PAGE - 1).ok(),
+        Some(())
+    );
+    let refused = admit_lv1(loaded.as_ref(), &none, bound.end, bound.end + PAGE - 1);
+    assert!(
+        matches!(refused, Err(LedgerError::OutsideLv1Ram { .. })),
+        "{refused:?}"
+    );
     // lv1_repository_mu read v1 of lpar 1's mu/1/size node.
-    let node = std::fs::read_to_string(
-        root.join("tests/micro/lv1_repository_mu/peek/cech20-cex-493/node.tsv"),
-    )
-    .expect("the committed capture reads");
+    let suite = cellgov_micro_suite::micro_suite!();
+    let Some(path) = suite
+        .reference_peek(MU_CAPTURE, "node.tsv")
+        .unwrap_or_else(|e| panic!("{e}"))
+    else {
+        // The no-capture return holds only while the reference profile has
+        // no peek directory under the capture the record names.
+        let reference = suite.reference_profile().expect("a reference profile");
+        let peek = root
+            .join(&bound.source_dir)
+            .join(cellgov_micro_suite::PEEK_DIR)
+            .join(&reference);
+        assert!(
+            !peek.exists(),
+            "{} exists but did not resolve",
+            peek.display()
+        );
+        return;
+    };
+    let node = std::fs::read_to_string(path).expect("the committed capture reads");
     let rows: Vec<Vec<&str>> = node.lines().map(|l| l.split('\t').collect()).collect();
     assert_eq!(rows.len(), 2, "a header and the size row");
     let v1 = rows[0]
@@ -89,19 +140,8 @@ fn the_committed_tree_records_the_mu_size_capture_as_the_end_of_lv1_ram() {
         loaded,
         Some(Lv1RamBound {
             end,
-            source_dir: "tests/micro/lv1_repository_mu".to_string(),
+            source_dir: source_dir(MU_CAPTURE),
         })
-    );
-    let none = CapturedLv1Pages::default();
-    let below = end - PAGE;
-    assert_eq!(
-        admit_lv1(loaded.as_ref(), &none, below, below + PAGE - 1).ok(),
-        Some(())
-    );
-    let refused = admit_lv1(loaded.as_ref(), &none, end, end + PAGE - 1);
-    assert!(
-        matches!(refused, Err(LedgerError::OutsideLv1Ram { .. })),
-        "{refused:?}"
     );
 }
 

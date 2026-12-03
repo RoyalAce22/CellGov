@@ -13,7 +13,8 @@
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_vscr_miss/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_vscr_miss";
 
 /// The payload's word 23 when the probe wrote every word.
 const DONE: u64 = 0x5050_5658;
@@ -47,10 +48,12 @@ const FP_CHASE: [u32; 3] = [0xc829_0000, 0xd828_0000, 0xe928_0000];
 /// `lvx v1,0,r9`, `stvx v1,0,r8`, `ld r9,0(r8)`.
 const VMX_CHASE: [u32; 3] = [0x7c20_48ce, 0x7c20_41ce, 0xe928_0000];
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 192);
     let words: Vec<u64> = p
@@ -64,7 +67,7 @@ fn console_words() -> Vec<u64> {
     );
     assert_eq!(words[18], 1, "every ring run ended on a ring line");
     assert_eq!(words[19], 1, "every node run ended on the node");
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest run on the console, in core cycles an iteration.
@@ -104,7 +107,9 @@ const TOLERANCE: f64 = 0.05;
 /// after it adds the `mtvscr`. `loop0 + 4` and `loop0 + 5` are the same
 /// pair over the node.
 fn check_miss_hold(chase: &[u32], loop0: usize) {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let hit = console_cycles(&w, loop0 + 5) - console_cycles(&w, loop0 + 4);
     let miss = console_cycles(&w, loop0 + 1) - console_cycles(&w, loop0);
     assert!(

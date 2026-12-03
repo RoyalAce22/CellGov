@@ -51,8 +51,7 @@ fn a_region_is_read_at_its_payload_offset_and_reported_at_its_guest_address() {
 
 #[test]
 fn the_spawn_microtest_converts_from_a_frame_of_its_sixteen_byte_result() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/process_spawn_wait/manifest.toml");
+    let path = cellgov_micro_suite::microtest_dir!("process_spawn_wait").join("manifest.toml");
     let manifest = manifest::load_console(&path).expect("manifest");
     let dir = cellgov_testkit::scratch::scratch();
     let frame = dir.join(FRAME_FILE);
@@ -70,8 +69,8 @@ fn the_spawn_microtest_converts_from_a_frame_of_its_sixteen_byte_result() {
 #[test]
 fn the_shared_build_inputs_are_named_relative_to_the_test() {
     let scratch = cellgov_testkit::scratch::scratch();
-    let test_dir = scratch.join("micro").join("probe");
-    let common = scratch.join("micro").join("common");
+    let test_dir = scratch.join("suite").join("probe");
+    let common = scratch.join("suite").join("common");
     std::fs::create_dir_all(&test_dir).expect("test dir");
     std::fs::create_dir_all(common.join("sub")).expect("common dir");
     std::fs::write(common.join("cgov_out.h"), "h").expect("header");

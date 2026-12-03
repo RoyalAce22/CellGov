@@ -152,6 +152,7 @@ dependencies = [
  "cellgov_lv2",
  "cellgov_lv2_archive",
  "cellgov_mem",
+ "cellgov_micro_suite",
  "cellgov_ppu",
  "cellgov_ps3_abi",
  "cellgov_spu",
@@ -184,6 +185,7 @@ dependencies = [
  "cellgov_lv1_archive",
  "cellgov_lv2_archive",
  "cellgov_mem",
+ "cellgov_micro_suite",
  "cellgov_ppu",
  "cellgov_ps3_abi",
  "cellgov_spu",
@@ -211,6 +213,7 @@ dependencies = [
  "cellgov_event",
  "cellgov_lv2",
  "cellgov_mem",
+ "cellgov_micro_suite",
  "cellgov_observation",
  "cellgov_ppu",
  "cellgov_ps3_abi",
@@ -236,6 +239,7 @@ dependencies = [
  "cellgov_lv1",
  "cellgov_lv2",
  "cellgov_mem",
+ "cellgov_micro_suite",
  "cellgov_ps3_abi",
  "cellgov_sync",
  "cellgov_time",
@@ -316,6 +320,7 @@ dependencies = [
 name = "cellgov_float"
 version = "0.0.0"
 dependencies = [
+ "cellgov_micro_suite",
  "thiserror",
 ]
 
@@ -328,6 +333,7 @@ dependencies = [
  "cellgov_event",
  "cellgov_exec",
  "cellgov_mem",
+ "cellgov_micro_suite",
  "cellgov_ppu",
  "cellgov_ps3_abi",
  "cellgov_spu",
@@ -365,6 +371,7 @@ dependencies = [
  "cellgov_effects",
  "cellgov_event",
  "cellgov_mem",
+ "cellgov_micro_suite",
  "cellgov_ps3_abi",
  "cellgov_time",
  "thiserror",
@@ -377,6 +384,7 @@ dependencies = [
  "cellgov_event",
  "cellgov_lv1",
  "cellgov_lv2_archive",
+ "cellgov_micro_suite",
  "cellgov_ps3_abi",
  "serde_json",
  "thiserror",
@@ -389,6 +397,7 @@ dependencies = [
  "cellgov_effects",
  "cellgov_event",
  "cellgov_mem",
+ "cellgov_micro_suite",
  "cellgov_ps3_abi",
  "cellgov_sync",
  "cellgov_testkit",
@@ -405,6 +414,7 @@ dependencies = [
  "cellgov_event",
  "cellgov_lv2",
  "cellgov_mem",
+ "cellgov_micro_suite",
  "cellgov_ps3_abi",
  "cellgov_time",
  "sha2",
@@ -425,10 +435,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cellgov_micro_suite"
+version = "0.0.0"
+dependencies = [
+ "cellgov_testkit",
+ "thiserror",
+]
+
+[[package]]
 name = "cellgov_observation"
 version = "0.0.0"
 dependencies = [
  "cellgov_mem",
+ "cellgov_micro_suite",
  "cellgov_testkit",
  "cellgov_trace",
  "serde",
@@ -452,6 +471,7 @@ dependencies = [
  "cellgov_lv1",
  "cellgov_lv2",
  "cellgov_mem",
+ "cellgov_micro_suite",
  "cellgov_ps3_abi",
  "cellgov_spu",
  "cellgov_sync",
@@ -469,6 +489,9 @@ dependencies = [
 [[package]]
 name = "cellgov_ps3_abi"
 version = "0.0.0"
+dependencies = [
+ "cellgov_micro_suite",
+]
 
 [[package]]
 name = "cellgov_spu"
@@ -484,6 +507,7 @@ dependencies = [
  "cellgov_float",
  "cellgov_lv2",
  "cellgov_mem",
+ "cellgov_micro_suite",
  "cellgov_ps3_abi",
  "cellgov_sync",
  "cellgov_testkit",
@@ -499,6 +523,7 @@ version = "0.0.0"
 dependencies = [
  "cellgov_event",
  "cellgov_mem",
+ "cellgov_micro_suite",
  "cellgov_ps3_abi",
  "cellgov_time",
  "derive_more",
@@ -525,6 +550,7 @@ dependencies = [
  "cellgov_exec",
  "cellgov_lv1",
  "cellgov_mem",
+ "cellgov_micro_suite",
  "cellgov_ppu",
  "cellgov_ps3_abi",
  "cellgov_sync",
@@ -1289,6 +1315,7 @@ name = "runner_ps3"
 version = "0.0.0"
 dependencies = [
  "cellgov_compare",
+ "cellgov_micro_suite",
  "cellgov_observation",
  "cellgov_ps3_abi",
  "cellgov_testkit",

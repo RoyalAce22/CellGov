@@ -601,20 +601,20 @@ pub fn game_os_dma_regions(
 /// The console capture of the DMA regions that lv1 holds for the network
 /// device.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const DMA_REGION_CAPTURE: &str = "tests/micro/lv1_device_dma_region";
+pub const DMA_REGION_CAPTURE: &str = "lv1_device_dma_region";
 
 /// The console capture of device 1's slot object, the device and its DMA
 /// regions.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const DMA_SLOTS_CAPTURE: &str = "tests/micro/lv1_device_dma_slots";
+pub const DMA_SLOTS_CAPTURE: &str = "lv1_device_dma_slots";
 
 /// The console capture of the address allocators of devices 0, 1 and 2
 /// of bus 1, their blocks, and lv1's global I/O segment table.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const DMA_SEGMENTS_CAPTURE: &str = "tests/micro/lv1_device_dma_segments";
+pub const DMA_SEGMENTS_CAPTURE: &str = "lv1_device_dma_segments";

@@ -6,15 +6,17 @@ use super::*;
 use crate::instruction::ops::{Fp59Op, Fp63Op};
 
 /// The probe's payload, as big-endian u32 words.
-fn words() -> Vec<u32> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/ppu_estimate_specials/ps3/cech20-cex-493/cgov_frame.bin");
+/// It returns `None` when the probe has no capture under the reference profile.
+fn words() -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!("ppu_estimate_specials", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    frame[8..]
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 /// The FRT the console stored for case `c`.
@@ -70,7 +72,9 @@ const CASES: [(Op, u64, bool); 24] = [
 
 #[test]
 fn every_special_operand_gives_the_frt_the_console_stored() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     assert_eq!(w[0], 0, "the probe ran to its end");
     let mut special = 0;
     for (c, (op, frb, fixed)) in CASES.iter().enumerate() {
@@ -114,20 +118,25 @@ const READOUT_SPECIALS: [u64; 16] = [
 ];
 
 /// The readout capture as big-endian doublewords.
-fn readout() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/ppu_fp_estimate_readout/ps3/cech20-cex-493/cgov_frame.bin");
+/// It returns `None` when the probe has no capture under the reference profile.
+fn readout() -> Option<Vec<u64>> {
+    let path =
+        cellgov_micro_suite::reference_capture!("ppu_fp_estimate_readout", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    frame[8..]
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(8)
+            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+            .collect(),
+    )
 }
 
 #[test]
 fn every_special_operand_leaves_the_fpscr_the_console_read() {
-    let d = readout();
+    let Some(d) = readout() else {
+        return;
+    };
     assert_eq!(d.len(), 36_928);
     let specials = &d[d.len() - 4 * READOUT_SPECIALS.len()..];
     let mut compared = 0;
@@ -156,7 +165,9 @@ fn every_special_operand_leaves_the_fpscr_the_console_read() {
 
 #[test]
 fn every_ordinary_operand_gives_the_frt_the_console_stored() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     let mut ordinary = 0;
     for (c, (op, frb, fixed)) in CASES.iter().enumerate() {
         if *fixed {

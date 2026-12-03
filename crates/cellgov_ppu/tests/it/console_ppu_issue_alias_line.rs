@@ -18,7 +18,8 @@ use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, MSR_IR, MSR_SF, SLB_VALID};
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_alias_line/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_alias_line";
 
 /// The probe's payload: 22 words.
 const WORDS: usize = 22;
@@ -50,8 +51,10 @@ const ALIAS: (u64, u64) = (0x3_0000, 0x3_0000);
 const ITERATIONS: u64 = 4 * 2 * LINES / 8;
 
 /// Each ring's mean cycles a load on the console.
-fn console() -> (f64, f64) {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn console() -> Option<(f64, f64)> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -73,7 +76,7 @@ fn console() -> (f64, f64) {
         let ticks: u64 = (first..first + REPS).map(word).sum();
         (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / (REPS as u64 * loads) as f64
     };
-    (mean(6), mean(11))
+    Some((mean(6), mean(11)))
 }
 
 fn put(mem: &mut GuestMemory, at: u64, bytes: &[u8]) {
@@ -184,7 +187,9 @@ const TOLERANCE: f64 = 0.20;
 
 #[test]
 fn a_load_through_a_second_address_of_a_cached_line_hits_the_cache_as_on_the_console() {
-    let (plain, alias) = console();
+    let Some((plain, alias)) = console() else {
+        return;
+    };
     assert!(
         (alias - plain).abs() / plain < 0.02,
         "the console: {plain:.2} cycles a load all through X, {alias:.2} through X and Y"

@@ -14,7 +14,7 @@ scenario_args = { command = 66 }
 max_steps = 10000
 
 [rpcs3]
-binary = "tests/micro/mailbox_roundtrip/spu.elf"
+binary = "tests/micro/x/spu.elf"
 decoder = "interpreter"
 timeout_ms = 5000
 
@@ -44,7 +44,7 @@ fn parse_full_manifest() {
     );
 
     let rpcs3 = m.rpcs3.unwrap();
-    assert_eq!(rpcs3.binary, "tests/micro/mailbox_roundtrip/spu.elf");
+    assert_eq!(rpcs3.binary, "tests/micro/x/spu.elf");
     assert!(matches!(rpcs3.decoder, DecoderField::Interpreter));
     assert_eq!(rpcs3.timeout_ms, 5000);
 
@@ -206,8 +206,8 @@ fn process_exit_accepts_all_three_spellings() {
 
 #[test]
 fn load_spu_mailbox_write_manifest() {
-    let path = std::path::Path::new("../../tests/micro/spu_mailbox_write/manifest.toml");
-    let m = load(path).expect("load manifest");
+    let path = cellgov_micro_suite::microtest_dir!("spu_mailbox_write").join("manifest.toml");
+    let m = load(&path).expect("load manifest");
     assert_eq!(m.test.name, "spu_mailbox_write");
     assert!(m.cellgov.is_some());
     assert!(m.rpcs3.is_none());
@@ -215,8 +215,8 @@ fn load_spu_mailbox_write_manifest() {
 
 #[test]
 fn load_spu_fixed_value_manifest() {
-    let path = std::path::Path::new("../../tests/micro/spu_fixed_value/manifest.toml");
-    let m = load(path).expect("load manifest");
+    let path = cellgov_micro_suite::microtest_dir!("spu_fixed_value").join("manifest.toml");
+    let m = load(&path).expect("load manifest");
     assert_eq!(m.test.name, "spu_fixed_value");
     assert!(m.cellgov.is_none());
     assert!(m.rpcs3.is_some());
@@ -229,8 +229,8 @@ fn load_spu_fixed_value_manifest() {
 
 #[test]
 fn load_atomic_reservation_manifest() {
-    let path = std::path::Path::new("../../tests/micro/atomic_reservation/manifest.toml");
-    let m = load(path).expect("load manifest");
+    let path = cellgov_micro_suite::microtest_dir!("atomic_reservation").join("manifest.toml");
+    let m = load(&path).expect("load manifest");
     assert_eq!(m.test.name, "atomic_reservation");
     assert!(m.cellgov.is_none());
     assert!(m.rpcs3.is_some());
@@ -245,8 +245,8 @@ fn load_atomic_reservation_manifest() {
 
 #[test]
 fn load_ls_to_shared_manifest() {
-    let path = std::path::Path::new("../../tests/micro/ls_to_shared/manifest.toml");
-    let m = load(path).expect("load manifest");
+    let path = cellgov_micro_suite::microtest_dir!("ls_to_shared").join("manifest.toml");
+    let m = load(&path).expect("load manifest");
     assert_eq!(m.test.name, "ls_to_shared");
     assert!(m.cellgov.is_none());
     assert!(m.rpcs3.is_some());
@@ -261,8 +261,8 @@ fn load_ls_to_shared_manifest() {
 
 #[test]
 fn load_barrier_wakeup_manifest() {
-    let path = std::path::Path::new("../../tests/micro/barrier_wakeup/manifest.toml");
-    let m = load(path).expect("load manifest");
+    let path = cellgov_micro_suite::microtest_dir!("barrier_wakeup").join("manifest.toml");
+    let m = load(&path).expect("load manifest");
     assert_eq!(m.test.name, "barrier_wakeup");
     assert!(m.cellgov.is_none());
     assert!(m.rpcs3.is_some());

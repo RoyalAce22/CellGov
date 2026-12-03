@@ -31,8 +31,8 @@ use super::partition::LPAR_ID_PME;
 use super::repository::{field, first_field, RepositoryKey};
 
 /// The console capture of the registration's nodes, its device table
-/// and the device objects, relative to the workspace root.
-pub const REGISTRATION_CAPTURE: &str = "tests/micro/lv1_storage_registration/peek/cech20-cex-493";
+/// and the device objects, as its ID in the microtest suite.
+pub const REGISTRATION_CAPTURE: &str = "lv1_storage_registration";
 
 /// The bus index of the storage bus in lpar 1's repository keys.
 ///

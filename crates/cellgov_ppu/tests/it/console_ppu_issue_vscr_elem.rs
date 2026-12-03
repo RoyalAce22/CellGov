@@ -8,7 +8,8 @@
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_vscr_elem/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_vscr_elem";
 
 /// The payload's word 26 when the probe wrote every word.
 const DONE: u64 = 0x5050_5645;
@@ -16,10 +17,12 @@ const DONE: u64 = 0x5050_5645;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 18;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 216);
     let words: Vec<u64> = p
@@ -28,7 +31,7 @@ fn console_words() -> Vec<u64> {
         .collect();
     assert_eq!(words[26], DONE, "the probe wrote every word");
     assert_eq!((words[24], words[25]), (5, u64::from(ITERATIONS_LOG2)));
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -106,7 +109,9 @@ pub(crate) const SPREAD: f64 = 0.09;
 
 #[test]
 fn an_mtvscr_holds_each_element_store_and_single_precision_load_at_the_fence_within_the_spread() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let rows: Vec<(usize, f64, f64)> = (0..BODIES.len())
         .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k)))
         .collect();

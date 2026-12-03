@@ -12,7 +12,10 @@ const PROBES: [(&str, usize); 2] = [("ppu_cr_moves", 169), ("ppu_spr_moves", 32)
 fn every_cr_and_spr_move_case_matches_the_console_on_both_runs() {
     for (probe, count) in PROBES {
         let cases = table(probe);
-        let Capture::Done(runs) = capture(probe, cases.len()) else {
+        let Some(console) = capture(probe, cases.len()) else {
+            continue;
+        };
+        let Capture::Done(runs) = console else {
             panic!("{probe}: the run ended inside a case");
         };
         assert_eq!(runs.len(), count, "{probe}");

@@ -23,11 +23,9 @@ pub(super) struct Case {
 }
 
 /// The cases of `probe`'s capture: 3 header words, then 11 words for each case.
-pub(super) fn cases(probe: &str, count: usize) -> Vec<Case> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("ps3/cech20-cex-493/cgov_frame.bin");
+/// It returns `None` when the probe has no capture under the reference profile.
+pub(super) fn cases(probe: &str, count: usize) -> Option<Vec<Case>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let w: Vec<u32> = frame[8..]
@@ -38,20 +36,22 @@ pub(super) fn cases(probe: &str, count: usize) -> Vec<Case> {
     assert_eq!(w[2] as usize, count, "{probe} case count");
     assert_eq!(w.len(), 3 + 11 * count, "{probe} payload length");
     let pair = |at: usize| u64::from(w[at]) << 32 | u64::from(w[at + 1]);
-    (0..count)
-        .map(|k| {
-            let at = 3 + 11 * k;
-            Case {
-                op: w[at],
-                word1: w[at + 1],
-                a: pair(at + 2),
-                b: pair(at + 4),
-                c: pair(at + 6),
-                frt: pair(at + 8),
-                fpscr: w[at + 10],
-            }
-        })
-        .collect()
+    Some(
+        (0..count)
+            .map(|k| {
+                let at = 3 + 11 * k;
+                Case {
+                    op: w[at],
+                    word1: w[at + 1],
+                    a: pair(at + 2),
+                    b: pair(at + 4),
+                    c: pair(at + 6),
+                    frt: pair(at + 8),
+                    fpscr: w[at + 10],
+                }
+            })
+            .collect(),
+    )
 }
 
 /// FRT and the FPSCR after `op` on FRA = f1, FRB = f2, FRC = f3 from
@@ -119,7 +119,10 @@ fn status_writeback_op(op: u32) -> Fp {
 #[test]
 fn every_status_writeback_case_matches_the_console() {
     let mut compared = 0;
-    for (k, case) in cases("ppu_fp_status_writeback", 57).iter().enumerate() {
+    let Some(cases) = cases("ppu_fp_status_writeback", 57) else {
+        return;
+    };
+    for (k, case) in cases.iter().enumerate() {
         let op = status_writeback_op(case.op);
         let (frt, fpscr) = run(op, case.word1, case.a, case.b, case.c);
         let tag = format!(
@@ -140,7 +143,10 @@ fn every_status_writeback_case_matches_the_console() {
 #[test]
 fn every_scalar_rules_case_matches_the_console() {
     let mut compared = 0;
-    for (k, case) in cases("ppu_fp_scalar_rules", 51).iter().enumerate() {
+    let Some(cases) = cases("ppu_fp_scalar_rules", 51) else {
+        return;
+    };
+    for (k, case) in cases.iter().enumerate() {
         let op = scalar_rules_op(case.op);
         let (frt, fpscr) = run(op, case.word1, case.a, case.b, case.c);
         let tag = format!(

@@ -10,13 +10,11 @@ use cellgov_ps3_abi::lv1::call::{CONSTRUCT_EVENT_RECEIVE_PORT, CONSTRUCT_LOGICAL
 use cellgov_ps3_abi::lv1::spe::{GAME_OS_SPE_CALLS, LOGICAL_SPE_OBJECT_CAPTURE};
 use cellgov_time::GuestTicks;
 
-/// The value of the field `field` in the capture. Both reads of the word
+/// The value of the field `field` in the capture, or `None` when the probe
+/// has no capture under the reference profile. Both reads of the word
 /// must agree.
-fn captured(field: &str) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(LOGICAL_SPE_OBJECT_CAPTURE)
-        .join("peek/cech20-cex-493/spe_object.tsv");
+fn captured(field: &str) -> Option<u64> {
+    let path = cellgov_micro_suite::reference_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv")?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -30,8 +28,10 @@ fn captured(field: &str) -> u64 {
         .find(|row| row.get(1) == Some(&field))
         .unwrap_or_else(|| panic!("{name}: no row for {field}"));
     assert_eq!((row[3], row[4]), ("2", "yes"), "{name}: {field} reads");
-    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-        .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
+    Some(
+        u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+            .unwrap_or_else(|e| panic!("{name}: {field}: {e}")),
+    )
 }
 
 /// A thread 0 call of hypercall `number` at the `sc` address `pc`.
@@ -69,20 +69,23 @@ fn boot_setup() -> [HypercallRequest; 3] {
     ]
 }
 
-/// The kernel's call with the captured spe id in r3, the mask 1 in r4 and
-/// the captured port id in r5
+/// The kernel's call with the spe id `spe_id` in r3, the mask 1 in r4 and
+/// the port id `port` in r5
 /// [OFW-4.93 lv2_kernel a:0x800000000004f228-0x800000000004f238].
-fn boot_call() -> HypercallRequest {
+fn boot_call(spe_id: u64, port: u64) -> HypercallRequest {
     call(
         SET_SPE_TRANSITION_NOTIFIER,
         0x8000_0000_0004_f238,
-        [captured("spe_id"), 1, captured("port"), 0, 0, 0, 0, 0],
+        [spe_id, 1, port, 0, 0, 0, 0, 0],
     )
 }
 
 #[test]
 fn the_hypervisor_answers_the_boot_call_and_keeps_the_captured_notifier() {
     assert!(answered_numbers().contains(&SET_SPE_TRANSITION_NOTIFIER));
+    let (Some(spe), Some(port)) = (captured("spe_id"), captured("port")) else {
+        return;
+    };
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);
@@ -95,16 +98,12 @@ fn the_hypervisor_answers_the_boot_call_and_keeps_the_captured_notifier() {
         );
     }
     let before = hv.sync_term();
-    let HypercallDisposition::Answered(answer) = hv.dispatch(&boot_call()) else {
+    let HypercallDisposition::Answered(answer) = hv.dispatch(&boot_call(spe, port)) else {
         panic!("{:?}", hv.refusal());
     };
     assert_eq!(answer.r3, 0);
     assert_eq!(answer.outputs(), Some([0; 7]));
-    let expected = TransitionNotifier {
-        spe: captured("spe_id"),
-        port: captured("port"),
-        mask: 1,
-    };
+    let expected = TransitionNotifier { spe, port, mask: 1 };
     let held: Vec<TransitionNotifier> = hv
         .groups()
         .spe()

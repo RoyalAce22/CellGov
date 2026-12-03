@@ -16,7 +16,8 @@ use cellgov_ps3_abi::lv2::spu::group_join_cause;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/spu_get_shm_seam/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_get_shm_seam";
 
 /// The get's start below the edge per case: inside the low segment, then
 /// across the edge.
@@ -30,15 +31,19 @@ const LSA: usize = 0x400;
 /// A bound on the run's steps: the get, the tag wait and the stop.
 const STEPS: usize = 64;
 
-/// The capture as big-endian u32 words.
-fn console() -> Vec<u32> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The capture as big-endian u32 words, or `None` when the probe has no
+/// capture under the reference profile.
+fn console() -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 192);
-    p.chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4")))
-        .collect()
+    Some(
+        p.chunks_exact(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4")))
+            .collect(),
+    )
 }
 
 /// The probe's fill of the 64 bytes from the edge - 48: 0x10, 0x11, ...
@@ -99,7 +104,9 @@ fn run(area: u64, ea: u64) -> Vec<u8> {
 
 #[test]
 fn a_get_across_two_segments_end_to_end_lands_both_segments_bytes_as_on_the_console() {
-    let w = console();
+    let Some(w) = console() else {
+        return;
+    };
     assert_eq!(w[0..3], [0, 0, OFFSET.len() as u32], "no step failed");
     let area = u64::from(w[5]);
     for (k, &offset) in OFFSET.iter().enumerate() {

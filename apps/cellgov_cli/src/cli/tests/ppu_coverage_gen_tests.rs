@@ -28,7 +28,19 @@ fn committed_ppu_coverage_doc_matches_generator() {
 }
 
 #[test]
+fn a_root_with_no_microtest_suite_is_a_read_error_not_an_empty_table() {
+    let root = repo_root().join("apps/cellgov_cli/src/cli/tests/no_such_root");
+    let suite = MicroSuite::at(&root);
+    match captured_case_words(&suite) {
+        Err(PpuCoverageGenError::Suite(SuiteError::Io { path, .. })) => {
+            assert_eq!(path, suite.dir());
+        }
+        other => panic!("expected a read error naming the suite, got {other:?}"),
+    }
+}
+
+#[test]
 fn the_captured_probe_tables_are_read() {
-    let words = captured_case_words(&repo_root().join(PROBE_DIR)).expect("read the probes");
+    let words = captured_case_words(&MicroSuite::at(repo_root())).expect("read the probes");
     assert!(words.len() > 1000, "{} captured cases", words.len());
 }

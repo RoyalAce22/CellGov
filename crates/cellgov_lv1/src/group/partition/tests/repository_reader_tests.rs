@@ -11,12 +11,10 @@ const BOOT_RECORD_READS: usize = 27;
 
 /// The `bi.rgntotal` value that the capture [`BOOT_RECORD_CAPTURE`] read
 /// at +0x68 of the 4.93 kernel's boot repository record. The README of
-/// the capture gives the offset.
-fn captured_rgntotal() -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(BOOT_RECORD_CAPTURE)
-        .join("cgov_frame.bin");
+/// the capture gives the offset. The value is `None` when the probe has no
+/// capture under the reference profile.
+fn captured_rgntotal() -> Option<u64> {
+    let path = cellgov_micro_suite::reference_capture!(BOOT_RECORD_CAPTURE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
@@ -29,7 +27,7 @@ fn captured_rgntotal() -> u64 {
         .map(|pair| word(&pair[8..]))
         .collect();
     assert_eq!(hits.len(), 1, "{}: one read of bi.rgntotal", path.display());
-    hits[0]
+    Some(hits[0])
 }
 
 /// The return address of the 4.93 kernel's `bi.rgntotal` accessor
@@ -73,10 +71,13 @@ fn unobserved_refusal(r: &HypercallRequest) -> HypercallDisposition {
 
 #[test]
 fn a_read_from_the_site_that_discards_the_unobserved_second_value_answers_the_first() {
+    let Some(rgntotal) = captured_rgntotal() else {
+        return;
+    };
     let r = rgntotal_read_from(READ_WRAPPER_SC_4_93, RGNTOTAL_READER);
     assert_eq!(
         read_node(&r, Some("4.93")),
-        HypercallDisposition::Answered(HypercallAnswer::success([captured_rgntotal(), 0]))
+        HypercallDisposition::Answered(HypercallAnswer::success([rgntotal, 0]))
     );
 }
 

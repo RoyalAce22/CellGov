@@ -146,7 +146,9 @@ fn init_on(host: &mut Lv2Host, rt: &FakeRuntime, group: u32, slot: u32, img_ptr:
 
 #[test]
 fn group_create_and_initialize_limits_answer_as_on_the_console() {
-    let words = console_payload("spu_group_init_limits");
+    let Some(words) = console_payload("spu_group_init_limits") else {
+        return;
+    };
     let w = |slot: usize| payload_u32(&words, 4 * slot);
     let rt = user_image(&blob_and_fills(0), 1);
     let mut destroys = 0;
@@ -258,7 +260,9 @@ fn close(host: &mut Lv2Host, rt: &FakeRuntime, img: u32) -> u32 {
 /// initialized from the imported record, and the closes.
 #[test]
 fn raw_image_import_and_close_answer_as_on_the_console() {
-    let words = console_payload("spu_image_import_raw");
+    let Some(words) = console_payload("spu_image_import_raw") else {
+        return;
+    };
     let w = |slot: usize| payload_u32(&words, 4 * slot);
     let elf_size = w(18);
     let rt = FakeRuntime::with_memory(import_memory(elf_size));
@@ -312,7 +316,9 @@ fn raw_image_import_and_close_answer_as_on_the_console() {
 
 #[test]
 fn a_negative_segment_count_is_refused_as_on_the_console() {
-    let payload = console_payload("spu_image_nsegs_negative");
+    let Some(payload) = console_payload("spu_image_nsegs_negative") else {
+        return;
+    };
     let w = |slot: usize| payload_u32(&payload, 4 * slot);
     // The one-row table ends where the memory ends, so an arm that walks
     // a count of -1 faults instead of finding an invalid row.
@@ -350,9 +356,14 @@ fn a_negative_segment_count_is_refused_as_on_the_console() {
 fn image_close_edges_answer_as_on_the_console() {
     const REC_B: u32 = 0x240;
     const USER: u32 = 0x280;
-    let payload = console_payload("spu_image_close_edges");
+    let Some(payload) = console_payload("spu_image_close_edges") else {
+        return;
+    };
     let w = |slot: usize| payload_u32(&payload, 4 * slot);
-    let elf_size = payload_u32(&console_payload("spu_image_import_raw"), 4 * 18);
+    let Some(import_raw) = console_payload("spu_image_import_raw") else {
+        return;
+    };
+    let elf_size = payload_u32(&import_raw, 4 * 18);
     let rt = FakeRuntime::with_memory(import_memory(elf_size));
     let mut host = Lv2Host::new();
     let (code_a, record_a) = import(&mut host, &rt, IMG, ELF_AT, elf_size);

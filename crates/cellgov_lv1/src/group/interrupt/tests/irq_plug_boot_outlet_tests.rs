@@ -56,19 +56,19 @@ fn call(number: u64, pc: u64, args: &[u64]) -> HypercallRequest {
     }
 }
 
+/// The probe whose console capture this file replays.
+const PROBE: &str = "lv2_boot_spe_plug_connects";
+
 /// The bytes of one plug entry in the record of a thread: the kernel's
 /// connect step takes the entry at +48 of the record plus 88 * plug
 /// [OFW-4.93 lv2_kernel a:0x800000000000880c-0x8000000000008814].
 const PLUG_ENTRY_BYTES: u64 = 88;
 
-/// The value of the field `field` in the capture. Both reads of the word
-/// must agree.
-fn captured(field: &str) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/lv2_boot_spe_plug_connects")
-        .join("peek/cech20-cex-493/plug_connects.tsv");
+/// The value of the field `field` in the capture file `path`. Both reads
+/// of the word must agree.
+fn captured(path: &std::path::Path, field: &str) -> u64 {
     let name = path.display().to_string();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
     assert_eq!(
         lines.next(),
@@ -90,17 +90,17 @@ fn captured(field: &str) -> u64 {
 }
 
 /// The plug of each step on the console: its entry's offset from the
-/// plug entries of thread 0, in entries. The index word of each step's
-/// object must name the step.
-fn captured_plugs() -> [u8; 4] {
-    let entries = captured("plug_entries");
+/// plug entries of thread 0, in entries, read from the capture file `path`.
+/// The index word of each step's object must name the step.
+fn captured_plugs(path: &std::path::Path) -> [u8; 4] {
+    let entries = captured(path, "plug_entries");
     [0u64, 1, 2, 3].map(|step| {
         assert_eq!(
-            captured(&format!("index_{step}")) >> 32,
+            captured(path, &format!("index_{step}")) >> 32,
             step,
             "step {step}"
         );
-        let offset = captured(&format!("entry_{step}")) - entries;
+        let offset = captured(path, &format!("entry_{step}")) - entries;
         assert_eq!(offset % PLUG_ENTRY_BYTES, 0, "step {step}: entry offset");
         u8::try_from(offset / PLUG_ENTRY_BYTES).expect("a plug below 256")
     })
@@ -109,9 +109,9 @@ fn captured_plugs() -> [u8; 4] {
 /// The ids that the four steps pass in r6: the boot SPE's outlets of
 /// classes 0 to 2, then its port. The capture's SPE object must hold the
 /// spe id of that SPE.
-fn boot_loop_ids() -> [u64; 4] {
+fn boot_loop_ids(path: &std::path::Path) -> [u64; 4] {
     let spe = game_os_spe_call("4.93", SPE_CONSTRUCT_SC).expect("the boot SPE's ids");
-    assert_eq!(captured("spe_id"), spe.id, "the capture's SPE object");
+    assert_eq!(captured(path, "spe_id"), spe.id, "the capture's SPE object");
     let [outlet_0, outlet_1, outlet_2] = spe.outlets;
     let port = game_os_port_id("4.93", 0, SPE_PORT_SC).expect("the boot SPE's port id");
     [outlet_0, outlet_1, outlet_2, port]
@@ -161,9 +161,12 @@ fn thread_0() -> IrqStateBitmapKey {
 
 #[test]
 fn the_hypervisor_answers_the_four_steps_on_the_captured_plugs_and_keeps_and_hashes_each() {
+    let Some(path) = cellgov_micro_suite::reference_peek!(PROBE, "plug_connects.tsv") else {
+        return;
+    };
     let mut hv = booted();
-    let ids = boot_loop_ids();
-    let plugs = captured_plugs();
+    let ids = boot_loop_ids(&path);
+    let plugs = captured_plugs(&path);
     for (plug, id) in plugs.into_iter().zip(ids) {
         let before = hv.sync_term();
         let r = call(
@@ -206,8 +209,11 @@ fn the_hypervisor_answers_the_four_steps_on_the_captured_plugs_and_keeps_and_has
 
 #[test]
 fn a_second_connect_of_an_outlet_gets_wrong_state_and_changes_nothing() {
+    let Some(path) = cellgov_micro_suite::reference_peek!(PROBE, "plug_connects.tsv") else {
+        return;
+    };
     let mut hv = booted();
-    let outlet = boot_loop_ids()[0];
+    let outlet = boot_loop_ids(&path)[0];
     let first = call(CONNECT_IRQ_PLUG_EXT, 0, &[1, 0, 0, outlet, 0]);
     assert!(matches!(
         hv.dispatch_with(&first, &storage()),

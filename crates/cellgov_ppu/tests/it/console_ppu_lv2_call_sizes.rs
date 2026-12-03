@@ -14,7 +14,8 @@ use cellgov_ps3_abi::hw::ppu_issue::{
 use cellgov_ps3_abi::lv2::memory::page_size;
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-const CONSOLE: &str = "../../tests/micro/ppu_lv2_call_sizes/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_lv2_call_sizes";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x5050_4C5A;
@@ -43,8 +44,10 @@ const ALLOCATIONS: [(u64, u64); 6] = [
 
 /// Each call's lower median sample, in core cycles, less the cycles the
 /// bracket adds beside the cheapest call's round trip.
-fn console_trips() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn console_trips() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -79,12 +82,14 @@ fn console_trips() -> Vec<u64> {
         .collect();
     let rest = medians[0] - PPU_SYSCALL_ROUND_TRIP_CYCLES;
     assert_eq!(rest, 2431, "the bracket's own cycles");
-    medians.iter().map(|m| m - rest).collect()
+    Some(medians.iter().map(|m| m - rest).collect())
 }
 
 #[test]
 fn each_allocation_takes_within_four_percent_of_its_size_s_round_trip() {
-    let trips = console_trips();
+    let Some(trips) = console_trips() else {
+        return;
+    };
     for (a, &(size, flags)) in ALLOCATIONS.iter().enumerate() {
         let console = trips[ALLOCATION_CALL + 2 * a] as f64;
         let model = ppu_syscall_success_round_trip_cycles(sc::MEMORY_ALLOCATE, size, flags) as f64;
@@ -97,7 +102,9 @@ fn each_allocation_takes_within_four_percent_of_its_size_s_round_trip() {
 
 #[test]
 fn a_module_call_does_not_follow_the_module_s_size() {
-    let trips = console_trips();
+    let Some(trips) = console_trips() else {
+        return;
+    };
     let phase = |p: usize| -> Vec<u64> { (0..MODULES).map(|m| trips[1 + 6 * m + p]).collect() };
     let span = |v: &[u64]| {
         (
@@ -124,7 +131,9 @@ fn a_module_call_does_not_follow_the_module_s_size() {
 
 #[test]
 fn a_free_grows_with_its_pages_and_the_table_keeps_the_1_mib_block_s_trip() {
-    let trips = console_trips();
+    let Some(trips) = console_trips() else {
+        return;
+    };
     let frees: Vec<u64> = (0..ALLOCATIONS.len())
         .map(|a| trips[ALLOCATION_CALL + 2 * a + 1])
         .collect();

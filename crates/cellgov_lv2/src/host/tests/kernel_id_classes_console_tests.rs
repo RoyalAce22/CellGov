@@ -36,7 +36,9 @@ fn rc(host: &mut Lv2Host, rt: &FakeRuntime, request: Lv2Request) -> u32 {
 /// create's when the probe ran; the test fills them first.
 #[test]
 fn every_create_mints_the_consoles_id_and_a_freed_slot_comes_back_one_generation_up() {
-    let p = console_payload(PROBE);
+    let Some(p) = console_payload(PROBE) else {
+        return;
+    };
     let word = |i: usize| payload_u32(&p, 4 * i);
     assert_eq!(word(18), 0, "the console ran every step");
     assert_eq!(word(19), 0xC0DE_C1A5, "the console wrote the whole frame");

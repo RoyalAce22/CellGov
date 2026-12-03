@@ -4,13 +4,12 @@
 
 use std::path::Path;
 
-use cellgov_compare::console_profile::{ConsoleProfiles, CONSOLE_PROFILES_FILE};
+use cellgov_compare::console_profile::ConsoleProfiles;
 use cellgov_compare::hardware_capture::{microtest_reference, MicrotestReference};
 use cellgov_compare::observation::blank_volatile;
 use cellgov_compare::{baseline, compare, compare_multi, manifest, Classification, CompareMode};
 use cellgov_compare::{CompareResult, Observation};
 
-const MICRO: &str = "../../tests/micro";
 const SCENARIOS: &str = "../../tests/scenario_observations";
 
 /// Assert `cellgov` matches microtest `name`'s reference in memory. A
@@ -18,10 +17,12 @@ const SCENARIOS: &str = "../../tests/scenario_observations";
 /// without one, the run must match both emulator baselines. The failure
 /// names the reference it was held to.
 pub(crate) fn assert_matches_reference(name: &str, cellgov: &Observation) {
-    let micro = Path::new(MICRO);
-    let profiles = ConsoleProfiles::load(&micro.join(CONSOLE_PROFILES_FILE))
-        .expect("the tracked profiles load");
-    let dir = micro.join(name);
+    let suite = cellgov_micro_suite::micro_suite!();
+    let profiles =
+        ConsoleProfiles::load(&suite.profiles_path()).expect("the tracked profiles load");
+    let dir = suite
+        .test_dir(name)
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
     let reference = microtest_reference(&dir, &profiles)
         .unwrap_or_else(|e| panic!("{name}: the console capture does not load: {e}"));
     match reference {

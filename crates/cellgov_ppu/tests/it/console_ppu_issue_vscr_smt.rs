@@ -11,7 +11,8 @@ use crate::console_ppu_issue_sibling_rate::{
 use crate::console_ppu_issue_timing::{replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_vscr_smt/ps3/cech20-cex-493/cgov_frame.bin";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_vscr_smt";
 
 /// The payload's word 132 when the probe wrote every word.
 const DONE: u64 = 0x5050_5753;
@@ -26,9 +27,10 @@ const PHASES: usize = 4;
 /// log2 of each chain's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u64> = frame[8..]
@@ -44,7 +46,7 @@ fn console_words() -> Vec<u64> {
         assert_eq!(words[120 + p], SIBLING_EXIT, "phase {p}'s sibling exited");
         assert_eq!(words[125 + p], 1, "phase {p}'s sibling ran");
     }
-    words
+    Some(words)
 }
 
 /// Chain `chain`'s mean run in `phase`, in core cycles an iteration.
@@ -162,7 +164,9 @@ const BAND: f64 = 0.25;
 
 #[test]
 fn a_sibling_of_mtvscr_stalls_each_chain_beside_it_within_the_band_of_the_mean_run() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let rows: Vec<(usize, f64, f64)> = (0..CHAINS)
         .map(|c| (c, cellgov_beside(2, c), console_mean(&w, 2, c)))
         .collect();
@@ -177,7 +181,9 @@ fn a_sibling_of_mtvscr_stalls_each_chain_beside_it_within_the_band_of_the_mean_r
 
 #[test]
 fn a_sibling_with_no_mtvscr_adds_no_mtvscr_stall_to_any_chain_within_the_band_of_the_mean_run() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     // Phase 1's sibling is independent `vaddubm`, phase 4's independent
     // `addi`.
     let rows: Vec<(usize, usize, f64, f64)> = [1, 4]
@@ -197,7 +203,9 @@ fn a_sibling_with_no_mtvscr_adds_no_mtvscr_stall_to_any_chain_within_the_band_of
 
 #[test]
 fn each_chain_beside_fenced_vector_work_lies_within_the_band_of_the_mean_run() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let rows: Vec<(usize, f64, f64)> = (0..CHAINS)
         .map(|c| (c, cellgov_beside(3, c), console_mean(&w, 3, c)))
         .collect();
@@ -242,7 +250,9 @@ const KEPT_ITERATIONS: u64 = 128;
 
 #[test]
 fn each_sibling_keeps_its_console_share_of_its_rate_beside_each_chain() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let chains = chains();
     let siblings = siblings();
     let rows: Vec<(usize, usize, f64, f64)> = (1..=PHASES)

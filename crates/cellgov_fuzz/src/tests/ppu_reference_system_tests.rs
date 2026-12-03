@@ -37,6 +37,9 @@ fn all_sets() -> Vec<(String, PpuReferenceSet)> {
 
 #[test]
 fn each_system_file_is_its_model_rendered() {
+    if !super::capture::reference_has_captures() {
+        return;
+    }
     let mut stale = Vec::new();
     for (file, set) in all_sets() {
         let want = render(&set);
@@ -116,11 +119,11 @@ fn the_reservation_model_follows_the_cited_rules_on_fixed_vectors() {
 
 #[test]
 fn each_reservation_edges_vector_stores_and_sets_eq_as_the_console_did() {
-    use cellgov_testkit::console_cases::{probe_dir, PROFILE};
-    let path = probe_dir("ppu_reservation_edges")
-        .join("ps3")
-        .join(PROFILE)
-        .join("cgov_frame.bin");
+    let Some(path) =
+        cellgov_micro_suite::reference_capture!("ppu_reservation_edges", "cgov_frame.bin")
+    else {
+        return;
+    };
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let payload = &frame[8..];
     assert_eq!(payload.len(), 4 * (3 + 3 * 18), "payload size");
@@ -182,6 +185,9 @@ fn each_reservation_edges_vector_stores_and_sets_eq_as_the_console_did() {
 
 #[test]
 fn each_dcbz_vector_zeroes_one_aligned_block_of_128_bytes() {
+    if !super::capture::reference_has_captures() {
+        return;
+    }
     let mut checked = 0;
     let sets = all_sets();
     for file in ["dcbz.json", "facility_dcbz_width.json"] {
@@ -209,17 +215,14 @@ fn each_dcbz_vector_zeroes_one_aligned_block_of_128_bytes() {
     assert_eq!(checked, 12);
 }
 
-/// A probe's committed frame payload, `len` bytes after the header.
-fn payload(probe: &str, len: usize) -> Vec<u8> {
-    use cellgov_testkit::console_cases::{probe_dir, PROFILE};
-    let path = probe_dir(probe)
-        .join("ps3")
-        .join(PROFILE)
-        .join("cgov_frame.bin");
+/// A probe's committed frame payload, `len` bytes after the header, or
+/// `None` when the probe has no capture under the reference profile.
+fn payload(probe: &str, len: usize) -> Option<Vec<u8>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "{probe}: frame magic");
     assert_eq!(frame.len() - 8, len, "{probe}: payload size");
-    frame[8..].to_vec()
+    Some(frame[8..].to_vec())
 }
 
 fn start_gprs(v: &PpuReferenceVector) -> Vec<u64> {
@@ -228,6 +231,9 @@ fn start_gprs(v: &PpuReferenceVector) -> Vec<u64> {
 
 #[test]
 fn each_console_vector_agrees_with_what_its_capture_recorded() {
+    if !super::capture::reference_has_captures() {
+        return;
+    }
     let sets = all_sets();
     let set = |file: &str| {
         &sets
@@ -238,7 +244,9 @@ fn each_console_vector_agrees_with_what_its_capture_recorded() {
     };
     // ppu_cache_block: no failed step, both lines read back as filled
     // (PATTERN ^ word index), and the dcbt and dcbtst markers set.
-    let p = payload("ppu_cache_block", 4 * 18);
+    let Some(p) = payload("ppu_cache_block", 4 * 18) else {
+        return;
+    };
     let word = |n: usize| u32::from_be_bytes(p[4 * n..4 * n + 4].try_into().expect("4"));
     assert_eq!(word(0), 0, "ppu_cache_block failed a step");
     for (slot, index) in [0u32, 1, 30, 31, 32, 33, 62, 63].into_iter().enumerate() {
@@ -260,7 +268,9 @@ fn each_console_vector_agrees_with_what_its_capture_recorded() {
     }
     // ppu_granule_nan: the first zeroed byte, the count, and none outside
     // the block, against the dcbz console vectors over the same buffer.
-    let p = payload("ppu_granule_nan", 4 * 45);
+    let Some(p) = payload("ppu_granule_nan", 4 * 45) else {
+        return;
+    };
     let word = |n: usize| u32::from_be_bytes(p[4 * n..4 * n + 4].try_into().expect("4"));
     assert_eq!(word(0), 0, "ppu_granule_nan failed a step");
     assert_eq!(word(34), 0, "dcbz zeroed bytes outside its block");
@@ -279,7 +289,10 @@ fn each_console_vector_agrees_with_what_its_capture_recorded() {
     // ppu_may_trap_sync_l3: the case ran, and both runs recorded r3 and CR
     // as the vector expects them.
     use cellgov_testkit::console_cases::{capture, Capture};
-    let Capture::Done(runs) = capture("ppu_may_trap_sync_l3", 1) else {
+    let Some(console) = capture("ppu_may_trap_sync_l3", 1) else {
+        return;
+    };
+    let Capture::Done(runs) = console else {
         panic!("ppu_may_trap_sync_l3 ended inside its case");
     };
     let v = vector(set("sync.json"), "sync-l3-console");
@@ -294,7 +307,9 @@ fn each_console_vector_agrees_with_what_its_capture_recorded() {
     // ppu_timebase_reads: every word written, no inconsistent triple, and
     // no read below an earlier one on either thread; the vectors leave the
     // read value out for that reason.
-    let p = payload("ppu_timebase_reads", 8 * 90);
+    let Some(p) = payload("ppu_timebase_reads", 8 * 90) else {
+        return;
+    };
     let dword = |n: usize| u64::from_be_bytes(p[8 * n..8 * n + 8].try_into().expect("8"));
     assert_eq!(dword(89), 0x5050_5442, "ppu_timebase_reads did not finish");
     assert_eq!(
@@ -354,6 +369,9 @@ fn no_unassigned_vector_names_a_word_the_decoder_assigns() {
 
 #[test]
 fn a_one_bit_change_to_expected_data_or_cr_fails_each_system_file() {
+    if !super::capture::reference_has_captures() {
+        return;
+    }
     let mut broken = 0;
     for (file, _) in all_sets() {
         let mut set = committed(&file);

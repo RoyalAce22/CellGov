@@ -1,6 +1,6 @@
 //! The capture reader: a probe's committed frame as runs of record slots.
 
-use super::table::{probe_dir, PROFILE, SLOTS};
+use super::table::SLOTS;
 
 /// Bytes one run of one case takes in the frame.
 pub const RUN_BYTES: usize = 64;
@@ -40,14 +40,13 @@ pub enum Capture {
     },
 }
 
-fn payload(probe: &str) -> Vec<u8> {
-    let path = probe_dir(probe)
-        .join("ps3")
-        .join(PROFILE)
-        .join("cgov_frame.bin");
+/// The payload of the probe's frame, or `None` when the probe has no
+/// capture under the reference profile.
+fn payload(probe: &str) -> Option<Vec<u8>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "{probe}: frame magic");
-    frame[8..].to_vec()
+    Some(frame[8..].to_vec())
 }
 
 fn word(p: &[u8], at: usize) -> u32 {
@@ -58,14 +57,15 @@ fn dword(p: &[u8], at: usize) -> u64 {
     u64::from_be_bytes(p[at..at + 8].try_into().expect("8 bytes"))
 }
 
-/// Reads the probe's committed capture.
+/// Reads the probe's committed capture, or `None` when the probe has no
+/// capture under the reference profile.
 ///
 /// # Panics
 ///
 /// Panics if the frame cannot be read, or if its magic, size, case count
 /// or status disagrees with a capture of `cases` cases.
-pub fn capture(probe: &str, cases: usize) -> Capture {
-    let p = payload(probe);
+pub fn capture(probe: &str, cases: usize) -> Option<Capture> {
+    let p = payload(probe)?;
     assert_eq!(
         p.len(),
         HEADER_BYTES + 2 * RUN_BYTES * cases,
@@ -75,9 +75,9 @@ pub fn capture(probe: &str, cases: usize) -> Capture {
     match word(&p, 0) {
         DONE => {}
         PROGRESS => {
-            return Capture::Ended {
+            return Some(Capture::Ended {
                 case: word(&p, 8) as usize,
-            }
+            })
         }
         other => panic!("{probe}: frame status {other:#010x}"),
     }
@@ -94,5 +94,5 @@ pub fn capture(probe: &str, cases: usize) -> Capture {
             })
         })
         .collect();
-    Capture::Done(runs)
+    Some(Capture::Done(runs))
 }

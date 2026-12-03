@@ -4,12 +4,16 @@ use crate::lv1::partition::LPAR_ID_PME;
 /// The header of the capture's `node.tsv` and `unread_node.tsv`.
 const HEADER: &str = "fw\tlpar\tn1\tn2\tn3\tn4\taddress\treads\tagree\tv1\tv2";
 
+/// Whether the bus probe has a capture under the reference profile. A test
+/// that reads it returns early when it has none.
+fn has_capture() -> bool {
+    cellgov_micro_suite::reference_peek_dir!(BUS_CAPTURE).is_some()
+}
+
 /// The data rows of the capture file `name`, each split into its cells.
 fn captured_nodes(name: &str) -> Vec<Vec<String>> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(BUS_CAPTURE)
-        .join(name);
+    let path =
+        cellgov_micro_suite::reference_peek!(BUS_CAPTURE, name).expect("the probe has a capture");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -65,6 +69,9 @@ fn the_served_bus_0_type_key_is_the_words_the_4_93_kernel_builds() {
 
 #[test]
 fn every_4_93_bus_node_answers_the_values_of_the_lv1_capture_and_cites_it() {
+    if !has_capture() {
+        return;
+    }
     let rows = captured_nodes("node.tsv");
     let unread = captured_nodes("unread_node.tsv");
     let served: Vec<&RepositoryNode> = NODES

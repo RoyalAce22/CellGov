@@ -15,8 +15,8 @@ use cellgov_ps3_abi::lv2::errno::CELL_ENOMEM;
 use cellgov_ps3_abi::lv2::memory::page_size;
 use cellgov_ps3_abi::lv2::syscall as sc;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_lv2_allocate_flags/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_lv2_allocate_flags";
 
 /// The payload's word 60 when the probe wrote every word.
 const DONE: u64 = 0x414C_4C46;
@@ -46,8 +46,10 @@ const WIDE: usize = 4;
 /// The console refuses the wide allocation in every round, and its first
 /// refusal is `CELL_ENOMEM`. Every other allocation and every free
 /// returns 0 in every round.
-fn console_allocation_trips() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn console_allocation_trips() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -83,14 +85,18 @@ fn console_allocation_trips() -> Vec<u64> {
         })
         .collect();
     let rest = medians[0] - PPU_SYSCALL_ROUND_TRIP_CYCLES;
-    (0..ALLOCATIONS.len())
-        .map(|a| medians[1 + 2 * a] - rest)
-        .collect()
+    Some(
+        (0..ALLOCATIONS.len())
+            .map(|a| medians[1 + 2 * a] - rest)
+            .collect(),
+    )
 }
 
 #[test]
 fn an_allocation_whose_flags_name_no_page_size_takes_the_1m_page_round_trip() {
-    let trips = console_allocation_trips();
+    let Some(trips) = console_allocation_trips() else {
+        return;
+    };
     for (default, flagged) in [(2, 0), (3, 1)] {
         let (size, flags) = ALLOCATIONS[default];
         assert_eq!(flags, 0);

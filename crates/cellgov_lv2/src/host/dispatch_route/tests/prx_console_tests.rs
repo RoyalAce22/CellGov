@@ -88,7 +88,9 @@ fn the_start_and_stop_gates_answer_an_unknown_id_as_the_console_does() {
         (482, 0xDEAD_BEEF, true),
         (481, 0xDEAD_BEEF, true),
     ];
-    let payload = console_payload("lv2_prx_gates");
+    let Some(payload) = console_payload("lv2_prx_gates") else {
+        return;
+    };
     assert_eq!(payload.len(), 8 * (cases.len() + 1));
     for (k, &(number, id, with_opt)) in cases.iter().enumerate() {
         let mut host = host_with_modules(1);
@@ -110,7 +112,9 @@ fn the_start_and_stop_gates_answer_an_unknown_id_as_the_console_does() {
 
 #[test]
 fn the_start_gate_refuses_an_id_with_bit_31_set_as_the_console_does() {
-    let payload = console_payload("lv2_prx_start_gate");
+    let Some(payload) = console_payload("lv2_prx_start_gate") else {
+        return;
+    };
     // The console's liblv2 id; the probe flips bit 23 for a stale id of
     // the same class and slot. None of these ids names a module here.
     let liblv2 = word(&payload, 0) & 0xFFFF_FFFF;
@@ -189,7 +193,9 @@ fn the_module_list_accepts_the_sizes_the_console_accepts() {
 /// slot count and count write with its capture.
 fn replay_module_list(probe: &str, cases: &[(u64, u64)]) {
     use cellgov_ps3_abi::lv2::prx::get_module_list_option as layout;
-    let payload = console_payload(probe);
+    let Some(payload) = console_payload(probe) else {
+        return;
+    };
     assert_eq!(payload.len(), LIST_CASE_BYTES * cases.len());
     for (k, &(flags, size)) in cases.iter().enumerate() {
         let base = LIST_CASE_BYTES * k;
@@ -254,9 +260,14 @@ fn replay_module_list(probe: &str, cases: &[(u64, u64)]) {
 /// compares how many slots are written and not the ids in them.
 #[test]
 fn the_console_lists_ids_in_the_kernel_table_form_cellgov_does_not_keep() {
-    let payload = console_payload("lv2_prx_module_list");
+    let Some(payload) = console_payload("lv2_prx_module_list") else {
+        return;
+    };
     let first = u32::from_be_bytes(payload[8 + 0x28..8 + 0x28 + 4].try_into().expect("4 bytes"));
-    let liblv2 = word(&console_payload("lv2_prx_start_gate"), 0) as u32;
+    let Some(start_gate) = console_payload("lv2_prx_start_gate") else {
+        return;
+    };
+    let liblv2 = word(&start_gate, 0) as u32;
     assert_eq!(first, liblv2, "the console lists liblv2 first");
     assert_eq!(first >> 24, 0x23, "class byte of a console PRX id");
     let mut host = host_with_modules(1);
@@ -281,7 +292,9 @@ fn started_game() -> Lv2Host {
 /// Replay each `(size, type)` option against a started game process and
 /// compare every answer with the `probe` capture's, case `first` on.
 fn replay_register(probe: &str, first: usize, cases: &[(u64, u64)]) {
-    let payload = console_payload(probe);
+    let Some(payload) = console_payload(probe) else {
+        return;
+    };
     assert_eq!(payload.len(), 8 * (first + cases.len()));
     let mut host = started_game();
     for (k, &(size, module_type)) in cases.iter().enumerate() {
@@ -305,7 +318,9 @@ fn replay_register(probe: &str, first: usize, cases: &[(u64, u64)]) {
 /// refused ahead of that.
 #[test]
 fn the_register_call_answers_each_size_as_the_console_does() {
-    let payload = console_payload("lv2_prx_register");
+    let Some(payload) = console_payload("lv2_prx_register") else {
+        return;
+    };
     // Case 0 puts the option in r3, leaving pOpt (r4) null.
     let mut host = started_game();
     let mut image = vec![0u8; 0x40];

@@ -8,18 +8,17 @@ use cellgov_time::GuestTicks;
 
 use crate::{HypercallDisposition, HypercallRequest, Hypervisor};
 
-const CAPTURE: &str = "tests/micro/lv1_repository_bus/peek/cech20-cex-493";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "lv1_repository_bus";
 
 /// The `sc` of the 4.93 kernel's repository read wrapper
 /// [OFW-4.93 lv2_kernel a:0x80000000000922fc].
 const WRAPPER_SC: u64 = 0x8000_0000_0009_22fc;
 
-/// The data rows of the capture's `unread_node.tsv`.
-fn unread_rows() -> Vec<Vec<String>> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(CAPTURE)
-        .join("unread_node.tsv");
+/// The data rows of the capture's `unread_node.tsv`, or `None` when the
+/// probe has no capture under the reference profile.
+fn unread_rows() -> Option<Vec<Vec<String>>> {
+    let path = cellgov_micro_suite::reference_peek!(PROBE, "unread_node.tsv")?;
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut lines = text.lines();
     assert_eq!(
@@ -28,9 +27,11 @@ fn unread_rows() -> Vec<Vec<String>> {
         "{}",
         path.display()
     );
-    lines
-        .map(|line| line.split('\t').map(str::to_string).collect())
-        .collect()
+    Some(
+        lines
+            .map(|line| line.split('\t').map(str::to_string).collect())
+            .collect(),
+    )
 }
 
 fn hex(cell: &str) -> u64 {
@@ -80,7 +81,9 @@ fn the_storage_search_reads_answer_status_0_and_the_unread_node_values() {
         (bus_field(3, b"type"), 0x8000_0000_0009_61e4),
     ];
     assert_eq!(reads.len(), 5);
-    let rows = unread_rows();
+    let Some(rows) = unread_rows() else {
+        return;
+    };
     for (n, lr) in reads {
         let matching: Vec<&Vec<String>> = rows
             .iter()

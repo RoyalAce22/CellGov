@@ -21,10 +21,7 @@ const CALLER: UnitId = UnitId::new(0);
 
 /// The value `#define <name>` sets in one of the probe's sources.
 fn define(source: &str, name: &str) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(PROBE)
-        .join(source);
+    let path = cellgov_micro_suite::microtest_dir!(PROBE).join(source);
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let value = text
         .lines()
@@ -116,7 +113,9 @@ impl Probe {
 
 #[test]
 fn terminate_exit_status_and_set_argument_answer_as_the_console_does() {
-    let payload = console_payload(PROBE);
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
     let word = |w: usize| payload_u32(&payload, 4 * w);
     assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
 

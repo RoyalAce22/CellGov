@@ -11,13 +11,17 @@ fn update_status() -> RepositoryKey {
     }
 }
 
+/// Whether the list probe has a capture under the reference profile. A test
+/// that reads it returns early when it has none.
+fn has_capture() -> bool {
+    cellgov_micro_suite::reference_peek_dir!(LIST_CAPTURE).is_some()
+}
+
 /// The data rows of the capture file `name`, after a header equal to
 /// `header`. Each row has one cell for each header column.
 fn capture_rows(name: &str, header: &str) -> Vec<Vec<String>> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(LIST_CAPTURE)
-        .join(name);
+    let path =
+        cellgov_micro_suite::reference_peek!(LIST_CAPTURE, name).expect("the probe has a capture");
     let shown = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{shown}: {e}"));
     let mut lines = text.lines();
@@ -84,6 +88,9 @@ fn the_served_update_status_key_is_the_words_the_4_93_kernel_reads() {
 
 #[test]
 fn the_4_93_update_status_node_answers_the_values_of_the_lv1_capture_and_cites_it() {
+    if !has_capture() {
+        return;
+    }
     let row = update_status_row("node.tsv", NODE_HEADER);
     let key = update_status();
     assert_eq!(row[0], "4.93", "the captured firmware");
@@ -114,6 +121,9 @@ fn the_4_93_update_status_node_answers_the_values_of_the_lv1_capture_and_cites_i
 /// [OFW-4.93 lv1 a:0x2E3E2C-0x2E3E40].
 #[test]
 fn the_update_status_values_are_at_offset_104_of_the_node_that_the_list_walk_found() {
+    if !has_capture() {
+        return;
+    }
     let rows = capture_rows("list.tsv", LIST_HEADER);
     assert_eq!(rows.len(), 384, "the nodes of the whole list");
     for row in &rows {

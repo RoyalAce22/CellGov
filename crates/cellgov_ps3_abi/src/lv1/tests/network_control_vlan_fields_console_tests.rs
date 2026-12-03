@@ -4,8 +4,6 @@
 
 use super::*;
 
-const PROFILE: &str = "peek/cech20-cex-493";
-
 /// The lv1 global that holds the network device's global object, from
 /// the TOC slot r2 - 24896 [OFW-4.93 lv1 a:0x353EF8-0x353EFC].
 const NETWORK_GLOBAL: u64 = 0x3682b0;
@@ -17,11 +15,8 @@ fn hex(cell: &str) -> u64 {
 /// The rows of the capture file `file` of the capture `capture`, after
 /// its header `header`, split at tabs.
 fn rows_in(capture: &str, file: &str, header: &str) -> Vec<Vec<String>> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(capture)
-        .join(PROFILE)
-        .join(file);
+    let path =
+        cellgov_micro_suite::reference_peek!(capture, file).expect("the probe has a capture");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -61,7 +56,7 @@ fn captured(rows: &[(String, u64, u32, u64)], field: &str) -> (u64, u32, u64) {
 /// `field` in the capture `lv1_network_vlan_id` reads.
 fn code_offset(field: &str) -> u64 {
     let rows = rows_in(
-        "tests/micro/lv1_network_vlan_id",
+        "lv1_network_vlan_id",
         "immediates.tsv",
         "address\tfield\tvalue",
     );
@@ -72,8 +67,19 @@ fn code_offset(field: &str) -> u64 {
     row[2].parse().unwrap_or_else(|e| panic!("{row:?}: {e}"))
 }
 
+/// Whether the probes this file reads have captures under the reference
+/// profile.
+fn has_capture() -> bool {
+    cellgov_micro_suite::reference_peek_dir!(NET_CONTROL_VLAN_FIELDS_CAPTURE).is_some()
+        && cellgov_micro_suite::reference_peek_dir!("lv1_network_vlan_id").is_some()
+        && cellgov_micro_suite::reference_peek_dir!(NET_CONTROL_CAPTURE).is_some()
+}
+
 #[test]
 fn the_capture_reads_each_field_at_its_offset_in_the_global_object() {
+    if !has_capture() {
+        return;
+    }
     assert_eq!(
         NET_CONTROL_VLAN_FLAG_OFFSET,
         code_offset("flag_offset"),
@@ -112,6 +118,9 @@ fn the_capture_reads_each_field_at_its_offset_in_the_global_object() {
 
 #[test]
 fn the_console_vlan_fields_are_the_captured_values() {
+    if !has_capture() {
+        return;
+    }
     let rows = fields();
     let (_, _, capability) = captured(&rows, "vlan_capability");
     let (_, _, flag) = captured(&rows, "vlan_flag");
@@ -128,6 +137,9 @@ fn the_console_vlan_fields_are_the_captured_values() {
 /// each selector of the table and each selector above it with -6.
 #[test]
 fn the_console_lv1_fails_every_vlan_selector_with_minus_6() {
+    if !has_capture() {
+        return;
+    }
     let rows = fields();
     let (_, _, capability) = captured(&rows, "vlan_capability");
     let (_, _, flag) = captured(&rows, "vlan_flag");

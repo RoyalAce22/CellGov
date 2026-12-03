@@ -17,20 +17,25 @@ const SLEEPS: [(u64, u64, u64, usize); 4] = [
     (TIMER_SLEEP, 0, 0, 6),
 ];
 
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/lv2_timer_time_tty/ps3/cech20-cex-493/cgov_frame.bin");
+/// The probe's payload as big-endian u64 words, or `None` when the probe has
+/// no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!("lv2_timer_time_tty", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    frame[8..]
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(8)
+            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+            .collect(),
+    )
 }
 
 #[test]
 fn each_sleep_returns_and_parks_as_on_the_console() {
-    let console = console_words();
+    let Some(console) = console_words() else {
+        return;
+    };
     let tb_hz = cellgov_ps3_abi::hw::ppu::CELL_PPU_TIMEBASE_HZ;
     for (num, arg, usec, slot) in SLEEPS {
         let console_rc = console[slot];

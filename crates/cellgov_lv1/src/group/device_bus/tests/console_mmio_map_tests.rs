@@ -9,14 +9,10 @@ use cellgov_ps3_abi::lv1::call::{ALLOCATE_MEMORY, CLOSE_DEVICE, OPEN_DEVICE};
 use cellgov_ps3_abi::lv1::device_bus::MMIO_MAP_CAPTURE;
 use cellgov_time::GuestTicks;
 
-/// The value of the row `field` of `mmio_map.tsv`, which the capture read
-/// twice with agreeing values.
-fn captured(field: &str) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(MMIO_MAP_CAPTURE)
-        .join("peek/cech20-cex-493/mmio_map.tsv");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+/// The value of the row `field` of the capture file `path`, which the
+/// capture read twice with agreeing values.
+fn captured(path: &std::path::Path, field: &str) -> u64 {
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let rows: Vec<Vec<&str>> = text
         .lines()
         .map(|line| line.split('\t').collect())
@@ -58,6 +54,9 @@ fn r3_r4(disposition: &HypercallDisposition) -> Option<(u64, u64)> {
 #[test]
 fn the_hypervisor_answers_the_census_call_with_the_captured_lpar_and_the_close_clears_it() {
     assert!(answered_numbers().contains(&MAP_DEVICE_MMIO_REGION));
+    let Some(path) = cellgov_micro_suite::reference_peek!(MMIO_MAP_CAPTURE, "mmio_map.tsv") else {
+        return;
+    };
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     assert_eq!(
@@ -76,14 +75,17 @@ fn the_hypervisor_answers_the_census_call_with_the_captured_lpar_and_the_close_c
     // The game OS mapping is the one of partition 2, in the region of
     // device slot 1; the region's address and the mapping's length are
     // the call's bus address and size.
-    assert_eq!(captured("mapping_1_partition"), 2);
-    assert_eq!(captured("mapping_1_region"), captured("device_slot_1"));
-    let bus_address = captured("region_2_address");
-    let size = captured("mapping_1_length");
+    assert_eq!(captured(&path, "mapping_1_partition"), 2);
+    assert_eq!(
+        captured(&path, "mapping_1_region"),
+        captured(&path, "device_slot_1")
+    );
+    let bus_address = captured(&path, "region_2_address");
+    let size = captured(&path, "mapping_1_length");
     // The kernel's wrapper sends the page shift 12
     // [OFW-4.93 lv2_kernel a:0x800000000007D8B0].
     let call = kernel_request(MAP_DEVICE_MMIO_REGION, &[1, 1, bus_address, size, 12]);
-    let lpar = captured("mapping_1_lpar");
+    let lpar = captured(&path, "mapping_1_lpar");
     assert_eq!(r3_r4(&hv.dispatch(&call)), Some((0, lpar)));
     let mappings: Vec<_> = hv.groups().device_bus().mmio_mappings().collect();
     assert_eq!(

@@ -26,17 +26,21 @@ const DST: u32 = 0x3900;
 /// The tag group of both commands.
 const TAG: u32 = 1;
 
-/// The capture's first words of the getlb and the getl.
-fn console() -> (u32, u32) {
-    let path = "../../tests/micro/spu_list_ordered_read/ps3/cech20-cex-493/observation.json";
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_list_ordered_read";
+
+/// The capture's first words of the getlb and the getl, or `None` when the
+/// probe has no capture under the reference profile.
+fn console() -> Option<(u32, u32)> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 48);
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!(word(0), 0, "no step of the probe failed");
     assert_eq!(word(20), 0, "the SPU exited cleanly");
-    (word(32), word(36))
+    Some((word(32), word(36)))
 }
 
 /// `wrch channel, rt`.
@@ -166,7 +170,9 @@ fn run_with_put(
 /// [CBEA p:69 s:7.9] a barrier orders the command and every later command of its tag group after the preceding commands of the group.
 #[test]
 fn a_barrier_list_reads_the_list_its_tag_group_brought_in_as_on_the_console() {
-    let (barrier, _) = console();
+    let Some((barrier, _)) = console() else {
+        return;
+    };
     assert_eq!(barrier, 0xF1F1_F1F1, "the console read the new list");
     assert_eq!(run(MFC_GETLB, 0x00, 0x80, 0xC0), (barrier, true));
 }
@@ -174,7 +180,9 @@ fn a_barrier_list_reads_the_list_its_tag_group_brought_in_as_on_the_console() {
 /// [CBEA p:53 s:7.1.1] unless a form says otherwise, data-transfer commands execute in any order.
 #[test]
 fn a_plain_list_reads_the_list_local_store_held_at_issue_as_on_the_console() {
-    let (_, plain) = console();
+    let Some((_, plain)) = console() else {
+        return;
+    };
     // The capture leaves this word volatile: the old list (0x4B) and the
     // new one (0xE2) are both legal reads.
     assert!(

@@ -15,7 +15,16 @@ use cellgov_ps3_abi::hw::spu_isa::{
 use cellgov_spu::exec::{execute, SpuStepOutcome};
 use cellgov_spu::state::SpuState;
 
-const CASES: &str = "../../tests/micro/spu_float_edges/cases.tsv";
+/// The microtest whose cases this file runs.
+const PROBE: &str = "spu_float_edges";
+
+/// The case table's file name under the microtest's directory.
+const CASES: &str = "cases.tsv";
+
+/// The path of `file` under the microtest's directory.
+fn microtest_file(file: &str) -> std::path::PathBuf {
+    cellgov_micro_suite::microtest_dir!(PROBE).join(file)
+}
 
 /// The register the harness writes the FPSCR from and reads it into.
 const FPSCR_IN: u32 = 20;
@@ -148,11 +157,11 @@ fn run(case: &Case) -> (u128, u128) {
 
 /// CellGov's differences from the measured results, each a CellGov
 /// defect with the issue that owns it.
-const DEFECTS: &str = "../../tests/micro/spu_float_edges/defects.tsv";
+const DEFECTS: &str = "defects.tsv";
 
 /// `defects.tsv`'s rows: CellGov's own value, keyed by case and field.
 fn read_defects() -> std::collections::BTreeMap<(String, String), String> {
-    let text = std::fs::read_to_string(DEFECTS).expect("defects.tsv");
+    let text = std::fs::read_to_string(microtest_file(DEFECTS)).expect("defects.tsv");
     let mut rows = std::collections::BTreeMap::new();
     for line in text
         .lines()
@@ -175,7 +184,7 @@ fn read_defects() -> std::collections::BTreeMap<(String, String), String> {
 /// still differs with the value the row records.
 #[test]
 fn every_case_matches_its_expected_result_or_names_its_defect() {
-    let cases = read_cases(&std::fs::read_to_string(CASES).expect("cases.tsv"));
+    let cases = read_cases(&std::fs::read_to_string(microtest_file(CASES)).expect("cases.tsv"));
     assert!(cases.len() >= 20, "{} cases", cases.len());
     let mut found = std::collections::BTreeSet::new();
     for case in &cases {
@@ -258,14 +267,11 @@ fn program(cases: &[Case]) -> String {
 }
 
 /// The generated program and header the microtest builds from, by path.
-fn generated(cases: &[Case]) -> [(&'static str, String); 2] {
+fn generated(cases: &[Case]) -> [(std::path::PathBuf, String); 2] {
     [
+        (microtest_file("spu/cases.S"), program(cases)),
         (
-            "../../tests/micro/spu_float_edges/spu/cases.S",
-            program(cases),
-        ),
-        (
-            "../../tests/micro/spu_float_edges/cases.h",
+            microtest_file("cases.h"),
             format!(
                 "/* Generated from cases.tsv. Do not edit. */\n#define CASE_COUNT {}\n#define RESULT_BYTES {}\n",
                 cases.len(),
@@ -279,18 +285,19 @@ fn generated(cases: &[Case]) -> [(&'static str, String); 2] {
 /// `CELLGOV_REGENERATE=1` writes them instead.
 #[test]
 fn the_generated_program_matches_cases_tsv() {
-    let cases = read_cases(&std::fs::read_to_string(CASES).expect("cases.tsv"));
+    let cases = read_cases(&std::fs::read_to_string(microtest_file(CASES)).expect("cases.tsv"));
     for (path, text) in generated(&cases) {
-        if crate::regenerate::write_if_asked(std::path::Path::new(path), &text) {
+        if crate::regenerate::write_if_asked(&path, &text) {
             continue;
         }
-        let committed = std::fs::read_to_string(path)
-            .unwrap_or_else(|e| panic!("{path}: {e}"))
+        let committed = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
             .replace("\r\n", "\n");
         assert!(
             committed == text,
-            "{path} is stale; run `CELLGOV_REGENERATE=1 cargo test -p cellgov_spu --test it \
-             the_generated_program_matches_cases_tsv`"
+            "{} is stale; run `CELLGOV_REGENERATE=1 cargo test -p cellgov_spu --test it \
+             the_generated_program_matches_cases_tsv`",
+            path.display()
         );
     }
 }
@@ -300,16 +307,19 @@ fn the_generated_program_matches_cases_tsv() {
 #[test]
 #[cfg_attr(
     not(feature = "spu-microtests"),
-    ignore = "needs the built microtest (tests/micro/spu_float_edges/build.sh); CI's microtests job runs it with --features spu-microtests"
+    ignore = "needs the built microtest (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn the_built_program_stores_every_expected_result() {
     use cellgov_exec::{ExecutionContext, ExecutionUnit, YieldReason};
     use cellgov_time::Budget;
 
-    let cases = read_cases(&std::fs::read_to_string(CASES).expect("cases.tsv"));
-    let path = "../../tests/micro/spu_float_edges/build/spu_main.elf";
-    let elf = std::fs::read(path).unwrap_or_else(|e| {
-        panic!("{path}: {e}; build it with tests/micro/spu_float_edges/build.sh")
+    let cases = read_cases(&std::fs::read_to_string(microtest_file(CASES)).expect("cases.tsv"));
+    let path = microtest_file("build/spu_main.elf");
+    let elf = std::fs::read(&path).unwrap_or_else(|e| {
+        panic!(
+            "{}: {e}; build it with the microtest's build.sh",
+            path.display()
+        )
     });
     let mut unit = cellgov_spu::SpuExecutionUnit::new(UnitId::new(1));
     cellgov_spu::loader::load_spu_elf(&elf, unit.state_mut()).expect("loads");
@@ -369,13 +379,15 @@ fn the_built_program_stores_every_expected_result() {
     }
 }
 
-/// The console capture of the built program: a retail PS3's own answer
-/// for every case.
-const CONSOLE: &str = "../../tests/micro/spu_float_edges/ps3/cech20-cex-493/observation.json";
-
-/// The `source` prefix of a row whose expected columns came from
-/// [`CONSOLE`], naming the capture directory under the microtest.
-const MEASURED: &str = "measured ps3/cech20-cex-493";
+/// The `source` prefix of a row whose expected columns came from the
+/// console capture of the built program, naming the capture directory under
+/// the microtest: the reference profile's.
+fn measured() -> String {
+    let reference = cellgov_micro_suite::micro_suite!()
+        .reference_profile()
+        .expect("the tracked profiles load");
+    format!("measured {}/{reference}", cellgov_micro_suite::CAPTURE_DIR)
+}
 
 /// Per case, `$3` and the FPSCR, from a 32-bytes-per-case payload.
 fn case_results(payload: &[u8]) -> Vec<(u128, u128)> {
@@ -389,13 +401,17 @@ fn case_results(payload: &[u8]) -> Vec<(u128, u128)> {
         .collect()
 }
 
-/// Per case, the console's `$3` and FPSCR, one entry per row of `cases`.
-fn console_results(cases: &[Case]) -> Vec<(u128, u128)> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// Per case, the console's `$3` and FPSCR from the capture of the built
+/// program, a retail PS3's own answer for every case: one entry per row of
+/// `cases`. It is `None` when the probe has no capture under the reference
+/// profile.
+fn console_results(cases: &[Case]) -> Option<Vec<(u128, u128)>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let console = case_results(&observation.memory_regions[0].data);
     assert_eq!(console.len(), cases.len(), "the capture holds every case");
-    console
+    Some(console)
 }
 
 /// Every row is `measured`, now that a capture exists: it holds the
@@ -404,15 +420,19 @@ fn console_results(cases: &[Case]) -> Vec<(u128, u128)> {
 /// capture instead.
 #[test]
 fn hardware_capture_agrees_with_every_measured_row() {
-    let text = std::fs::read_to_string(CASES).expect("cases.tsv");
-    if crate::regenerate::write_if_asked(std::path::Path::new(CASES), adopted(&text)) {
+    let text = std::fs::read_to_string(microtest_file(CASES)).expect("cases.tsv");
+    let cases = read_cases(&text);
+    let Some(console) = console_results(&cases) else {
+        return;
+    };
+    if crate::regenerate::write_if_asked(&microtest_file(CASES), adopted(&text, &console)) {
         return;
     }
-    let cases = read_cases(&text);
-    for (case, (r3, fpscr)) in cases.iter().zip(console_results(&cases)) {
+    let measured = measured();
+    for (case, &(r3, fpscr)) in cases.iter().zip(&console) {
         assert!(
-            case.source.starts_with(MEASURED),
-            "{}: every row is measured on the capture ({MEASURED}): {}",
+            case.source.starts_with(&measured),
+            "{}: every row is measured on the capture ({measured}): {}",
             case.name,
             case.source
         );
@@ -427,28 +447,28 @@ fn hardware_capture_agrees_with_every_measured_row() {
 }
 
 /// `cases.tsv` with every row's expected columns from the console
-/// capture and its source from `documented` to [`MEASURED`], keeping the
-/// citation after it. Copying the console's answer is the measurement,
+/// capture `console` and its source from `documented` to [`measured`], keeping
+/// the citation after it. Copying the console's answer is the measurement,
 /// so this is how a row leaves `documented`. A row whose value changes
 /// is then either a CellGov defect or an implementation-defined choice
 /// the console made.
-fn adopted(text: &str) -> String {
-    let cases = read_cases(text);
-    let mut console = console_results(&cases).into_iter();
+fn adopted(text: &str, console: &[(u128, u128)]) -> String {
+    let measured = measured();
+    let mut console = console.iter();
     let mut out = String::new();
     for line in text.lines() {
         if line.starts_with('#') || line.starts_with("case\t") || line.is_empty() {
             out.push_str(line);
         } else {
-            let (r3, fpscr) = console.next().expect("a console result per row");
+            let &(r3, fpscr) = console.next().expect("a console result per row");
             let mut fields: Vec<String> = line.split('\t').map(str::to_string).collect();
             fields[7] = format_value(r3);
             fields[8] = format_value(fpscr);
             let cited = fields[9]
                 .strip_prefix("documented")
-                .or_else(|| fields[9].strip_prefix(MEASURED))
+                .or_else(|| fields[9].strip_prefix(measured.as_str()))
                 .unwrap_or_else(|| panic!("{}: unknown source {}", fields[0], fields[9]));
-            fields[9] = format!("{MEASURED}{cited}");
+            fields[9] = format!("{measured}{cited}");
             out.push_str(&fields.join("\t"));
         }
         out.push('\n');
@@ -456,7 +476,7 @@ fn adopted(text: &str) -> String {
     out
 }
 
-const PEER: &str = "../../tests/micro/spu_float_edges/peer.tsv";
+const PEER: &str = "peer.tsv";
 
 /// RPCS3's results for one decoder: per case, `$3` and the FPSCR.
 fn rpcs3_results(decoder: &str) -> Vec<(u128, u128)> {
@@ -481,7 +501,7 @@ fn rpcs3_results(decoder: &str) -> Vec<(u128, u128)> {
 /// [McKeeman1998 p:101 s:Differential Testing] two implementations can differ and both stay within the documents, so a disagreement is classified, not failed on.
 #[test]
 fn every_rpcs3_disagreement_is_classified() {
-    let cases = read_cases(&std::fs::read_to_string(CASES).expect("cases.tsv"));
+    let cases = read_cases(&std::fs::read_to_string(microtest_file(CASES)).expect("cases.tsv"));
     let mut found = std::collections::BTreeSet::new();
     for decoder in ["interpreter", "llvm"] {
         let peer = rpcs3_results(decoder);
@@ -499,7 +519,7 @@ fn every_rpcs3_disagreement_is_classified() {
             }
         }
     }
-    let text = std::fs::read_to_string(PEER).expect("peer.tsv");
+    let text = std::fs::read_to_string(microtest_file(PEER)).expect("peer.tsv");
     let mut listed = std::collections::BTreeSet::new();
     for line in text
         .lines()

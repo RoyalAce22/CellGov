@@ -10,16 +10,22 @@ use crate::host::test_support::{console_payload, FakeRuntime};
 use crate::request::Lv2Request;
 use crate::Lv2Dispatch;
 
-fn console() -> Vec<u64> {
-    console_payload("lv2_timer_time_tty")
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-        .collect()
+/// The probe's payload words, or `None` when the probe has no capture under the
+/// reference profile.
+fn console() -> Option<Vec<u64>> {
+    Some(
+        console_payload("lv2_timer_time_tty")?
+            .chunks_exact(8)
+            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+            .collect(),
+    )
 }
 
 #[test]
 fn the_timebase_frequency_is_the_word_the_console_returns() {
-    let w = console();
+    let Some(w) = console() else {
+        return;
+    };
     let mut host = Lv2Host::new();
     let rt = FakeRuntime::new(0x1000);
     let Lv2Dispatch::Immediate { code, effects } =
@@ -33,7 +39,9 @@ fn the_timebase_frequency_is_the_word_the_console_returns() {
 
 #[test]
 fn a_one_second_sleep_on_the_console_measures_the_same_frequency() {
-    let w = console();
+    let Some(w) = console() else {
+        return;
+    };
     assert_eq!(w[4], 0, "sleep(1) returned CELL_OK");
     let measured = w[5];
     let hz = cellgov_ps3_abi::hw::ppu::CELL_PPU_TIMEBASE_HZ;

@@ -16,7 +16,7 @@ use crate::ppu_reference::{
     PpuReferenceState, PpuReferenceStateBase, PpuReferenceUnit, PpuReferenceVector,
     PpuReferenceYieldReason, ReferenceField, PPU_REFERENCE_SET_SCHEMA_VERSION,
 };
-use cellgov_testkit::console_cases::PROFILE;
+use cellgov_testkit::console_cases::reference_profile;
 
 /// [PPC-Book1 p:24 s:2.4.1] `b`: the target is `EXTS(LI || 0b00)`, plus
 /// the instruction's address when AA=0, and LK=1 puts the address of the
@@ -225,7 +225,7 @@ fn documented(citation: &str, name: &str) -> PpuReferenceProvenance {
 fn captured(probe: &str) -> PpuReferenceProvenance {
     let source = capture_source(probe);
     PpuReferenceProvenance::HardwareCapture {
-        capture_id: format!("{probe}/{PROFILE}"),
+        capture_id: format!("{probe}/{}", reference_profile()),
         device: source.device,
         environment: source.environment,
         source_sha256: source.frame_sha256,

@@ -16,12 +16,10 @@ fn hex(cell: &str) -> u64 {
 }
 
 /// The row of the capture's `node.tsv` whose key words are `key`, split
-/// into its cells.
-fn captured_node(key: [u64; 4]) -> Vec<String> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(LIST_CAPTURE)
-        .join("node.tsv");
+/// into its cells, or `None` when the probe has no capture under the
+/// reference profile.
+fn captured_node(key: [u64; 4]) -> Option<Vec<String>> {
+    let path = cellgov_micro_suite::reference_peek!(LIST_CAPTURE, "node.tsv")?;
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut lines = text.lines();
     assert_eq!(
@@ -39,7 +37,7 @@ fn captured_node(key: [u64; 4]) -> Vec<String> {
     assert_eq!(rows.len(), 1, "{}: one row of the key", path.display());
     let row = rows.into_iter().next().expect("one row");
     assert_eq!((row[7].as_str(), row[8].as_str()), ("2", "yes"));
-    row
+    Some(row)
 }
 
 /// The kernel's reader puts lpar 1 in r3 and the four key words in r4 to
@@ -56,7 +54,9 @@ fn the_update_status_read_answers_status_0_and_the_captured_node_values() {
         field(b"update", 0),
         field(b"status", 0),
     ];
-    let row = captured_node(key);
+    let Some(row) = captured_node(key) else {
+        return;
+    };
     let inputs = [1, key[0], key[1], key[2], key[3], 0, 0, 0];
     assert_eq!(row[1].parse::<u64>().expect("a decimal lpar"), inputs[0]);
     let request = HypercallRequest {

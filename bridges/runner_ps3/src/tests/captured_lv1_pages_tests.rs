@@ -61,7 +61,7 @@ fn only_address_cells_of_read_rows_in_lv1_capture_tsvs_name_pages() {
 #[test]
 fn a_micro_path_that_is_not_a_directory_is_an_io_error_naming_it() {
     let root = cellgov_testkit::scratch::scratch();
-    put(&root, "tests/micro", "not a directory");
+    put(&root, MICRO_DIR, "not a directory");
     let failure = CapturedLv1Pages::load(&root);
     assert!(
         matches!(&failure, Err(LedgerError::Io { path, .. }) if *path == root.join(MICRO_DIR)),

@@ -35,12 +35,10 @@ const FADD: u32 = 0xFC00_002A;
 /// `vaddubm v1,v2,v3`, which the probe times.
 const VADDUBM: u32 = 0x1022_1800;
 
-/// The payload words of the capture of `probe`, after its frame header.
-fn payload(probe: &str, bytes: usize) -> Vec<u32> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
-        .join("ps3/cech20-cex-493/cgov_frame.bin");
+/// The payload words of the capture of `probe`, after its frame header, or
+/// `None` when the probe has no capture under the reference profile.
+fn payload(probe: &str, bytes: usize) -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "{probe}: frame magic");
     let p = &frame[8..];
@@ -50,25 +48,26 @@ fn payload(probe: &str, bytes: usize) -> Vec<u32> {
         .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
         .collect();
     assert_eq!(words[0], 0, "{probe}: no step failed");
-    words
+    Some(words)
 }
 
 /// The six deltas of each `ppu_lazy_unit_switch` round: integer,
-/// floating-point and vector, each first and then warm.
-fn lazy_rounds() -> Vec<[u32; 6]> {
+/// floating-point and vector, each first and then warm. It is `None` when the
+/// probe has no capture under the reference profile.
+fn lazy_rounds() -> Option<Vec<[u32; 6]>> {
     /// The value of word 2 after every helper thread ran.
     const HELPER_DONE: u32 = 0x600D;
     /// The first word of the rounds of each section, and the word that
     /// holds its round count.
     const SECTIONS: [(usize, usize); 2] = [(8, 3), (200, 4)];
-    let w = payload("ppu_lazy_unit_switch", 1184);
+    let w = payload("ppu_lazy_unit_switch", 1184)?;
     assert_eq!(w[2], HELPER_DONE, "every helper ran");
     let mut rounds = Vec::new();
     for (base, count_at) in SECTIONS {
         let count = w[count_at] as usize;
         rounds.extend((0..count).map(|r| std::array::from_fn(|k| w[base + 6 * r + k])));
     }
-    rounds
+    Some(rounds)
 }
 
 /// Runs `words` one instruction per batch on a thread with `units` set in its MSR.
@@ -104,7 +103,9 @@ fn run(words: &[u32], units: u64) -> (u64, Option<(u64, u64)>) {
 
 #[test]
 fn a_first_fp_or_vector_add_after_a_switch_costs_an_interrupt_and_cellgov_takes_it() {
-    let rounds = lazy_rounds();
+    let Some(rounds) = lazy_rounds() else {
+        return;
+    };
     assert_eq!(rounds.len(), 48);
     for (r, d) in rounds.iter().enumerate() {
         let quiet = d[0].max(d[1]).max(d[3]).max(d[5]);
@@ -146,7 +147,9 @@ fn dst_dss_and_the_vrsave_moves_run_with_the_vector_unit_off_as_on_the_console()
         0x7C00_066C,
         0x7C09_52AC,
     ];
-    let w = payload("ppu_lazy_unit_switch_vrsave", 672);
+    let Some(w) = payload("ppu_lazy_unit_switch_vrsave", 672) else {
+        return;
+    };
     assert_eq!(w[2] as usize, CANDIDATES.len());
     let rounds = w[3] as usize;
     assert!(rounds > 0);

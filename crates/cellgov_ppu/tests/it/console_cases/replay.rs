@@ -11,11 +11,11 @@ use cellgov_ppu::decode::decode;
 use cellgov_ppu::exec::{execute, ExecuteVerdict};
 use cellgov_ppu::state::PpuState;
 use cellgov_ppu::store_buffer::StoreBuffer;
-use cellgov_testkit::console_cases::{Case, Reg, Run, PROFILE};
+use cellgov_testkit::console_cases::{reference_profile, Case, Reg, Run};
 
 /// `<probe>/<profile>`, the capture id the differential report prints.
 fn capture_id(probe: &str) -> &'static str {
-    Box::leak(format!("{probe}/{PROFILE}").into_boxed_str())
+    Box::leak(format!("{probe}/{}", reference_profile()).into_boxed_str())
 }
 
 /// The case's memory image at `mem_base`, or an empty snapshot.

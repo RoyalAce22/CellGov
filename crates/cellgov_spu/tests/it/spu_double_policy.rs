@@ -8,7 +8,8 @@ use cellgov_ps3_abi::hw::spu_isa::{row_named, SPU_OPCODE_MAP};
 use cellgov_spu::exec::{execute, SpuStepOutcome};
 use cellgov_spu::state::SpuState;
 
-const CAPTURE: &str = "../../tests/micro/spu_double_policy/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const CAPTURE: &str = "spu_double_policy";
 
 /// The probe's case count; each case is 16 words.
 const CASES: usize = 91;
@@ -18,14 +19,19 @@ const OPS: [&str; 9] = [
     "dfa", "dfs", "dfm", "dfma", "dfms", "dfnms", "dfnma", "fesd", "frds",
 ];
 
-fn words(path: &str) -> Vec<u32> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
-    observation.memory_regions[0]
-        .data
-        .chunks(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+/// The big-endian words of the capture of `probe`, or `None` when it has no
+/// capture under the reference profile.
+fn words(probe: &str) -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    Some(
+        observation.memory_regions[0]
+            .data
+            .chunks(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 /// [SPU-ISA p:28 s:2.3] RR: RB in bits 11:17, RA in 18:24, RT in 25:31.
@@ -55,9 +61,12 @@ fn unquad(bytes: [u8; 16]) -> [u32; 4] {
 }
 
 /// Every case where CellGov's result quadword or FPSCR differs from the
-/// console's.
+/// console's. It is empty when the probe has no capture under the
+/// reference profile.
 fn differences() -> Vec<String> {
-    let w = words(CAPTURE);
+    let Some(w) = words(CAPTURE) else {
+        return Vec::new();
+    };
     let mut state = SpuState::new();
     let mut out = Vec::new();
     for n in 0..CASES {

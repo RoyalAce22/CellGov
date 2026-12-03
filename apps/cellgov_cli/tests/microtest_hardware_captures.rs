@@ -9,10 +9,10 @@
 //!   comparison on a value the design leaves free, and a range over a
 //!   fixed word would hide a real difference.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use cellgov_compare::console_profile::{ConsoleProfiles, CONSOLE_PROFILES_FILE};
-use cellgov_compare::hardware_capture::{self, CAPTURE_DIR};
+use cellgov_compare::console_profile::ConsoleProfiles;
+use cellgov_compare::hardware_capture;
 use cellgov_compare::manifest::{self, ConsoleManifest};
 
 #[path = "microtests/cases.rs"]
@@ -27,11 +27,11 @@ use cases::{Any, Case, Exact, Expect, NonZero, CASES};
 mod capture_gaps;
 
 fn micro_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/micro")
+    cellgov_micro_suite::micro_suite!().dir().to_path_buf()
 }
 
 fn manifest_of(case: &Case) -> ConsoleManifest {
-    let path = micro_root().join(case.name).join("manifest.toml");
+    let path = cellgov_micro_suite::microtest_dir!(case.name).join("manifest.toml");
     manifest::load_console(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
@@ -143,18 +143,14 @@ fn volatile_bytes_must_cover_every_any_word_and_nothing_else() {
 
 #[test]
 fn every_hardware_capture_satisfies_the_design_table() {
-    let profiles = ConsoleProfiles::load(&micro_root().join(CONSOLE_PROFILES_FILE))
+    let profiles = ConsoleProfiles::load(&cellgov_micro_suite::micro_suite!().profiles_path())
         .expect("the tracked profiles load");
     let mut problems = Vec::new();
     let mut compared = Vec::new();
     for case in CASES {
-        let capture = micro_root()
-            .join(case.name)
-            .join(CAPTURE_DIR)
-            .join(&profiles.reference);
-        if !capture.is_dir() {
+        let Some(capture) = cellgov_micro_suite::reference_capture_dir!(case.name) else {
             continue;
-        }
+        };
         let loaded = hardware_capture::load(&capture, &profiles)
             .unwrap_or_else(|e| panic!("{}: {e}", capture.display()));
         // The frame is the 8-byte CGOV header, then the payload.

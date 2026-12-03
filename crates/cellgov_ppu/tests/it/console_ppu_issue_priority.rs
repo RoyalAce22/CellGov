@@ -10,7 +10,8 @@
 
 use crate::console_ppu_issue_sibling_rate::{cellgov_kept, CHAINS_TIMED, SIBLINGS, TOLERANCE};
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_priority/ps3/cech20-cex-493/cgov_frame.bin";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_priority";
 
 /// The payload's word 184 when the probe wrote every word.
 const DONE: u64 = 0x5050_5052;
@@ -29,9 +30,10 @@ const PRIORITIES: [u32; 3] = [2000, 1001, 500];
 /// `fadd` and `ld`.
 const CHAINS: [usize; 3] = [0, 3, 4];
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u64> = frame[8..]
@@ -47,7 +49,7 @@ fn console_words() -> Vec<u64> {
         assert_eq!(words[168 + p], SIBLING_EXIT, "phase {p}'s sibling exited");
         assert_eq!(words[175 + p], 1, "phase {p}'s sibling ran");
     }
-    words
+    Some(words)
 }
 
 /// The share of its alone rate the sibling of `phase` keeps beside chain
@@ -60,7 +62,9 @@ fn console_kept(w: &[u64], phase: usize, chain: usize) -> f64 {
 
 #[test]
 fn the_later_thread_keeps_the_model_s_share_of_its_rate_at_every_priority() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let (_, addi) = &SIBLINGS[0];
     let mut rows = Vec::new();
     for (c, &chain) in CHAINS.iter().enumerate() {
@@ -86,7 +90,9 @@ fn a_higher_priority_later_thread_still_keeps_little_beside_a_dependent_chain() 
     // Were LV2 priority the order, the sibling at 500 would take the
     // dispatch slots the `fadd` chain cannot use and keep most of its
     // rate; on the console it keeps under a fifth.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let fadd = 1;
     assert!(console_kept(&w, 3, fadd) < 0.2);
     let (_, addi) = &SIBLINGS[0];

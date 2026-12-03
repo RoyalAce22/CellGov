@@ -10,8 +10,8 @@ use crate::console_ppu_issue_sibling_rate::{COUNT, STOP};
 use crate::console_ppu_issue_timing::{replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_vscr_smt_depth/ps3/cech20-cex-493/cgov_frame.bin";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_vscr_smt_depth";
 
 /// The payload's word 132 when the probe wrote every word.
 const DONE: u64 = 0x5050_5744;
@@ -28,9 +28,10 @@ const PHASES: usize = 4;
 /// log2 of each chain's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u64> = frame[8..]
@@ -46,7 +47,7 @@ fn console_words() -> Vec<u64> {
         assert_eq!(words[120 + p], SIBLING_EXIT, "phase {p}'s sibling exited");
         assert_eq!(words[125 + p], 1, "phase {p}'s sibling ran");
     }
-    words
+    Some(words)
 }
 
 /// Chain `chain`'s mean run in `phase`, in core cycles an iteration.
@@ -178,18 +179,24 @@ const UNTIMED: (usize, usize) = (3, 2);
 
 /// Each cell beside a sibling but [`UNTIMED`], with CellGov's cycles and
 /// the console's.
-fn cells() -> Vec<(usize, usize, f64, f64)> {
-    let w = console_words();
-    (1..=PHASES)
-        .flat_map(|p| (0..CHAINS).map(move |c| (p, c)))
-        .filter(|&cell| cell != UNTIMED)
-        .map(|(p, c)| (p, c, cellgov_beside(p, c), console_mean(&w, p, c)))
-        .collect()
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn cells() -> Option<Vec<(usize, usize, f64, f64)>> {
+    let w = console_words()?;
+    Some(
+        (1..=PHASES)
+            .flat_map(|p| (0..CHAINS).map(move |c| (p, c)))
+            .filter(|&cell| cell != UNTIMED)
+            .map(|(p, c)| (p, c, cellgov_beside(p, c), console_mean(&w, p, c)))
+            .collect(),
+    )
 }
 
 #[test]
 fn each_held_chain_beside_a_sibling_held_at_its_fence_lies_within_the_band_of_the_mean_run() {
-    let rows = cells();
+    let Some(rows) = cells() else {
+        return;
+    };
     let held: Vec<_> = rows
         .iter()
         .filter(|(p, c, ..)| !DIFFERENCES.contains(&(*p, *c)))
@@ -206,7 +213,9 @@ fn each_held_chain_beside_a_sibling_held_at_its_fence_lies_within_the_band_of_th
 
 #[test]
 fn each_other_chain_beside_a_sibling_held_at_its_fence_is_a_known_difference() {
-    let rows = cells();
+    let Some(rows) = cells() else {
+        return;
+    };
     let differences: Vec<_> = rows
         .iter()
         .filter(|(p, c, ..)| DIFFERENCES.contains(&(*p, *c)))

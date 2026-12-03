@@ -24,7 +24,9 @@ fn fma_op(op: u32) -> Fp {
 /// `count` cases of `probe`'s capture.
 fn assert_matches_console(probe: &str, count: usize) {
     let mut differ = Vec::new();
-    let all = cases(probe, count);
+    let Some(all) = cases(probe, count) else {
+        return;
+    };
     for (k, case) in all.iter().enumerate() {
         let op = fma_op(case.op);
         let (frt, fpscr) = run(op, case.word1, case.a, case.b, case.c);

@@ -9,7 +9,10 @@ const PROBE: &str = "ppu_vsub_carry";
 #[test]
 fn the_carry_and_modulo_subtract_ops_match_the_console() {
     let cases = table(PROBE);
-    let Capture::Done(runs) = capture(PROBE, cases.len()) else {
+    let Some(console) = capture(PROBE, cases.len()) else {
+        return;
+    };
+    let Capture::Done(runs) = console else {
         panic!("{PROBE}: the run ended inside a case");
     };
     assert_eq!(runs.len(), 6);

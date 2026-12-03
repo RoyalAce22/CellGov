@@ -37,6 +37,8 @@ toml = "1"
 [dev-dependencies]
 # The probe pins read a committed observation through its baseline loader.
 cellgov_compare = { path = "../../crates/cellgov_compare" }
+# Finds each microtest and its reference capture by ID.
+cellgov_micro_suite = { path = "../../crates/cellgov_micro_suite" }
 cellgov_testkit = { path = "../../crates/cellgov_testkit", features = ["scratch"] }
 
 [[test]]

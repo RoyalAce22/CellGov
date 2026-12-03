@@ -23,7 +23,9 @@ const PER_TOUCH_GAP: f64 = 0.10;
 
 #[test]
 fn each_touch_of_a_memory_line_adds_its_turn_to_the_pass_within_ten_percent_of_the_console() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     assert_eq!(OTHER_TOUCHES[0], 0, "loop 0 has no other touch");
     let (cellgov_none, console_none) = (cellgov_cycles_for(0, ITERATIONS), console_cycles(&w, 0));
     for (k, &n) in OTHER_TOUCHES.iter().enumerate().skip(1) {

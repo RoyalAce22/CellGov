@@ -9,7 +9,8 @@
 use crate::console_ppu_issue_viq_depth::replay;
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_viq_spaced/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_viq_spaced";
 
 /// The payload's word 822 when the probe wrote every word.
 const DONE: u64 = 0x5050_5653;
@@ -29,9 +30,10 @@ const NS: [usize; 5] = [5, 6, 7, 8, 10];
 /// The thread exit value each sibling passes.
 const SIBLING_EXIT: u64 = 0x5157;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -53,7 +55,7 @@ fn console_words() -> Vec<u64> {
             assert_eq!(w[base + 8], 0, "phase {p}'s sleep returned");
         }
     }
-    w
+    Some(w)
 }
 
 /// The timed loop's iterations a run.
@@ -76,7 +78,9 @@ fn console_median(w: &[u64], n: usize, k: usize) -> f64 {
 
 #[test]
 fn on_the_console_an_addi_after_each_divide_leaves_room_for_fewer_divides() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let flat = console_median(&w, 5, 0);
     assert!(
         (console_median(&w, 7, 0) - flat).abs() / flat < 0.02,
@@ -113,7 +117,9 @@ fn stalls_a_divide_early(n: usize, k: usize) -> bool {
 
 #[test]
 fn beside_a_sibling_of_spaced_divides_the_model_times_the_loop_near_the_console() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let iterations = iterations(&w);
     let cells: Vec<(usize, usize)> = KS
         .iter()
@@ -148,7 +154,9 @@ fn with_two_addi_after_each_divide_the_model_stalls_one_divide_early_where_the_c
     // CellGov differs here: one stage for each `addi` fills the model's
     // queue at 6 divides, and the console's at 7. The console's own step
     // for one divide more, with an `addi` after each, is a divide's stall.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let iterations = iterations(&w);
     let (five, six) = (console_median(&w, 5, 2), console_median(&w, 6, 2));
     assert!(

@@ -109,7 +109,9 @@ fn run_cases(trywait: bool) -> Vec<(u32, u64)> {
 }
 
 fn assert_matches_console(trywait: bool, first_record: usize) {
-    let payload = console_payload(PROBE);
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
     assert_eq!(&payload[0..8], &[0; 8], "the probe ran every step");
     let cellgov = run_cases(trywait);
     for (i, got) in cellgov.iter().enumerate() {

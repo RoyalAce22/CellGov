@@ -1,12 +1,26 @@
 //! The case table: one row per case. The parser checks each row against
 //! the registers and memory the probe routine leaves free for a case.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use cellgov_ppu::differential::PpuStateSnapshot;
 
-/// The reference console profile every capture here is read from.
-pub const PROFILE: &str = "cech20-cex-493";
+/// The name of the reference console profile, which every capture here
+/// is read from. The profiles file is read once per process.
+///
+/// # Panics
+///
+/// Panics if the tracked profiles file does not load.
+pub fn reference_profile() -> String {
+    static REFERENCE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    REFERENCE
+        .get_or_init(|| {
+            cellgov_micro_suite::micro_suite!()
+                .reference_profile()
+                .unwrap_or_else(|e| panic!("{e}"))
+        })
+        .clone()
+}
 
 /// The GPRs a case may load or record; r0, r11 and r12 are the
 /// routine's own, and r10 holds the memory buffer's address in a case
@@ -346,11 +360,13 @@ fn check_layout(case: &Case) -> Result<(), String> {
     Ok(())
 }
 
-/// `tests/micro/<probe>/`.
+/// The directory of the microtest `probe`.
+///
+/// # Panics
+///
+/// Panics if the suite holds no such microtest.
 pub fn probe_dir(probe: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro")
-        .join(probe)
+    cellgov_micro_suite::microtest_dir!(probe)
 }
 
 /// The probe's parsed case table.

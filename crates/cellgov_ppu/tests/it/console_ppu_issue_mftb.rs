@@ -17,7 +17,8 @@ use crate::console_ppu_issue_shared::eight;
 use crate::console_ppu_issue_timing::{replay, replay_beside, Replay, Seed, Sibling, BDNZ_8};
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_SMT_SHARED_STALL_CYCLES};
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_mftb/ps3/cech20-cex-493/cgov_frame.bin";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_mftb";
 
 /// The payload's word 79 when the probe wrote every word.
 const DONE: u64 = 0x5050_4d42;
@@ -28,9 +29,10 @@ const SIBLING_EXIT: u64 = 0x4d42;
 /// The loops a phase times.
 const CHAINS: usize = 7;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u64> = frame[8..]
@@ -43,7 +45,7 @@ fn console_words() -> Vec<u64> {
     assert_eq!(words[73], 0, "the sibling joined");
     assert_eq!(words[74], SIBLING_EXIT, "the sibling exited");
     assert_eq!(words[75], 1, "the sibling ran");
-    words
+    Some(words)
 }
 
 /// Loop `CHAINS * phase + chain`'s cycles an iteration on the console:
@@ -177,7 +179,9 @@ fn alone_the_instructions_after_an_mftb_wait_for_it_as_on_the_console() {
     // On the console, one mftb and seven addi, add or fadd take about
     // 50 to 58 cycles. The seven alone take about 8 to 14. What follows
     // an mftb waits for it, whichever unit it issues to.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for (c, (name, r)) in LOOPS.iter().enumerate() {
         let cellgov = replay(r, 0).expect("the loop replays");
         let (fastest, slowest, mean) = console_cycles(&w, 0, c);
@@ -197,7 +201,9 @@ fn beside_an_mftb_sibling_every_loop_runs_slower_than_alone_as_on_the_console() 
     // probe put the wait between 1.5 and 32 cycles an instruction, and put
     // one loop's mean 4.7 times apart. The model gives the mftb a held
     // divide's stall, `PPU_SMT_SHARED_STALL_CYCLES`.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let mut console_longest = 0.0_f64;
     let mut cellgov_waits = Vec::new();
     for (c, (name, r)) in LOOPS.iter().enumerate() {

@@ -25,7 +25,7 @@ fn a_capture_line_parses_into_every_flag() {
         "--host",
         "192.0.2.2",
         "--profile",
-        "cech20-cex-493",
+        "fixture-cex",
         "--model",
         "CECH-2001A",
         "--cfw",
@@ -33,7 +33,7 @@ fn a_capture_line_parses_into_every_flag() {
         "--debugger",
         "none",
         "--manifest",
-        "tests/micro/spu_fixed_value/manifest.toml",
+        "tests/micro/x/manifest.toml",
         "--harness-revision",
         "0123abcd",
         "--poll-ms",
@@ -48,11 +48,11 @@ fn a_capture_line_parses_into_every_flag() {
         Command {
             verb: Some(Verb::Capture),
             host: Some("192.0.2.2".to_string()),
-            profile: Some("cech20-cex-493".to_string()),
+            profile: Some("fixture-cex".to_string()),
             model: Some("CECH-2001A".to_string()),
             cfw: Some("EvilNAT 4.93 PEX".to_string()),
             debugger: Some(false),
-            manifest: Some(PathBuf::from("tests/micro/spu_fixed_value/manifest.toml")),
+            manifest: Some(PathBuf::from("tests/micro/x/manifest.toml")),
             harness_revision: Some("0123abcd".to_string()),
             poll_ms: Some(250),
             reclaim: true,
@@ -89,9 +89,7 @@ fn the_defaults_fill_what_the_line_leaves_out() {
     let command = parsed(&["status"]);
     assert_eq!(
         command.profiles_path(Path::new("root")),
-        Path::new("root")
-            .join("tests/micro")
-            .join("console_profiles.toml")
+        cellgov_micro_suite::MicroSuite::at(Path::new("root")).profiles_path()
     );
     assert_eq!(
         parsed(&["status", "--profiles", "mine.toml"]).profiles_path(Path::new("root")),

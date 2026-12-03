@@ -9,15 +9,19 @@ use super::*;
 const SIZES: [u64; 4] = [0x4000, 0x8000, 0x1_0000, 0x4_0000];
 
 /// The probe's payload, as big-endian u32 words.
-fn words() -> Vec<u32> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/lv2_address_space/ps3/cech20-cex-493/cgov_frame.bin");
+///
+/// The result is `None` when the probe has no capture under the reference
+/// profile.
+fn words() -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!("lv2_address_space", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    frame[8..]
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 /// Child n's (r1, stack address, stack size) on the console.
@@ -34,7 +38,9 @@ fn console_child(w: &[u32], n: usize) -> (u64, u64, u64) {
 
 #[test]
 fn a_child_stack_is_the_size_asked_for_and_starts_r1_one_minimum_frame_below_its_top() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     for (n, &size) in SIZES.iter().enumerate() {
         let (r1, base, console_size) = console_child(&w, n);
         let stack = place_child_stack([], size, 0x10).expect("a stack");
@@ -53,7 +59,9 @@ fn a_child_stack_is_the_size_asked_for_and_starts_r1_one_minimum_frame_below_its
 /// the base of its own child region.
 #[test]
 fn the_console_and_cellgov_each_reuse_one_child_stack_slot_at_different_addresses() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     let console: Vec<u64> = (0..SIZES.len()).map(|n| console_child(&w, n).1).collect();
     assert!(
         console.iter().all(|&base| base == console[0]),

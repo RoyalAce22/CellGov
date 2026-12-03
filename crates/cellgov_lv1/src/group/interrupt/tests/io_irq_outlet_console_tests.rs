@@ -23,14 +23,11 @@ const ENTRY_OFFSET: u64 = 40;
 /// [OFW-4.93 lv1 a:0x2CC6DC-0x2CC6EC].
 const ID_OFFSET: u64 = 72;
 
-/// The doubleword at `address` in the capture's file `name`. Panics
+/// The doubleword at `address` in the file `name` of the peek capture
+/// directory `dir`. Panics
 /// unless the file holds a row for it and both reads of it agree.
-fn captured(name: &str, address: u64) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(IO_IRQ_OUTLET_CAPTURE)
-        .join("peek/cech20-cex-493")
-        .join(name);
+fn captured(dir: &std::path::Path, name: &str, address: u64) -> u64 {
+    let path = dir.join(name);
     let file = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
     let mut lines = text.lines();
@@ -55,14 +52,22 @@ fn captured(name: &str, address: u64) -> u64 {
 }
 
 /// Each interrupt id whose console table entry holds an outlet, with that
-/// outlet's id, in interrupt id order.
-fn console_outlet_ids() -> Vec<(u64, u64)> {
-    let table = captured("table.tsv", TABLE_GLOBAL);
-    (0..=IO_IRQ_INTERRUPT_ID_MAX)
-        .map(|id| (id, captured("entries.tsv", table + ENTRY_OFFSET + 24 * id)))
+/// outlet's id, in interrupt id order, or `None` when the capture is absent
+/// under the reference profile.
+fn console_outlet_ids() -> Option<Vec<(u64, u64)>> {
+    let dir = cellgov_micro_suite::reference_peek_dir!(IO_IRQ_OUTLET_CAPTURE)?;
+    let table = captured(&dir, "table.tsv", TABLE_GLOBAL);
+    let outlets = (0..=IO_IRQ_INTERRUPT_ID_MAX)
+        .map(|id| {
+            (
+                id,
+                captured(&dir, "entries.tsv", table + ENTRY_OFFSET + 24 * id),
+            )
+        })
         .filter(|&(_, outlet)| outlet != 0)
-        .map(|(id, outlet)| (id, captured("outlets.tsv", outlet + ID_OFFSET)))
-        .collect()
+        .map(|(id, outlet)| (id, captured(&dir, "outlets.tsv", outlet + ID_OFFSET)))
+        .collect();
+    Some(outlets)
 }
 
 fn kernel_call(interrupt: u64) -> HypercallRequest {
@@ -82,7 +87,9 @@ fn kernel_call(interrupt: u64) -> HypercallRequest {
 
 #[test]
 fn the_kernels_calls_for_the_console_bound_interrupt_ids_get_the_console_outlet_ids() {
-    let console = console_outlet_ids();
+    let Some(console) = console_outlet_ids() else {
+        return;
+    };
     assert_eq!(console.len(), 4);
     let mut ports = boot_ports();
     let spes = boot_spes();
@@ -105,7 +112,9 @@ fn the_kernels_calls_for_the_console_bound_interrupt_ids_get_the_console_outlet_
 #[test]
 fn the_kernels_calls_sent_through_the_hypervisor_bind_each_console_interrupt_id_to_its_console_outlet(
 ) {
-    let console = console_outlet_ids();
+    let Some(console) = console_outlet_ids() else {
+        return;
+    };
     assert_eq!(console.len(), 4);
     let mut hv = Hypervisor::new();
     hv.hold_boot_address_space();

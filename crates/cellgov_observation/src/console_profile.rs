@@ -26,11 +26,7 @@ use serde::Deserialize;
 
 use crate::hardware_capture::ConsoleFacts;
 
-/// The microtest directory, relative to the workspace root.
-pub const MICRO_DIR: &str = "tests/micro";
-
-/// The profiles file's name, under [`MICRO_DIR`].
-pub const CONSOLE_PROFILES_FILE: &str = "console_profiles.toml";
+pub use cellgov_micro_suite::{CONSOLE_PROFILES_FILE, MICRO_DIR};
 
 /// The profiles file under the workspace `root`: the one default every
 /// front end resolves, whatever its working directory.

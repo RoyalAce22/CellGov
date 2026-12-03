@@ -41,6 +41,8 @@ thiserror = "2"
 strum = { version = "0.26", default-features = false, features = ["derive"] }
 
 [dev-dependencies]
+# Finds each microtest and its reference capture by ID.
+cellgov_micro_suite = { path = "../cellgov_micro_suite" }
 cellgov_testkit = { path = "../cellgov_testkit", features = ["scratch"] }
 criterion.workspace = true
 

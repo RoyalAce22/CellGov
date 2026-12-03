@@ -83,10 +83,12 @@ fn handoff(w: &[u64], h: usize) -> (f64, f64) {
 
 #[test]
 fn each_preempting_wake_and_cancelled_handoff_lies_within_the_console_s_spread() {
-    let console = console_words(PROBE);
     let cellgov = cellgov_words(PROBE);
-    check("console", &console);
     check("cellgov", &cellgov);
+    let Some(console) = console_words(PROBE) else {
+        return;
+    };
+    check("console", &console);
     let spread = lost_per_wake(&console);
     let low = spread.iter().copied().fold(f64::MAX, f64::min);
     let high = spread.iter().copied().fold(0.0, f64::max);

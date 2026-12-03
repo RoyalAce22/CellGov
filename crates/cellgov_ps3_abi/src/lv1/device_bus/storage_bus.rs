@@ -188,11 +188,13 @@ pub const OPEN_STORAGE_BUS_BUSY_R3: u64 = zero_extended(LV1_BUSY);
 
 /// The read-only lv1 capture of the storage bus object after the 4.93
 /// boot, which shows the game OS partition's open of the storage bus.
-pub const STORAGE_BUS_OPEN_CAPTURE: &str = "tests/micro/lv1_storage_bus_open";
+/// The value is the capture's ID in the microtest suite.
+pub const STORAGE_BUS_OPEN_CAPTURE: &str = "lv1_storage_bus_open";
 
 /// The read-only lv1 capture of the storage device objects after the 4.93
 /// boot, which shows the game OS partition's open of each device.
-pub const STORAGE_DEVICE_OPEN_CAPTURE: &str = "tests/micro/lv1_storage_device_open";
+/// The value is the capture's ID in the microtest suite.
+pub const STORAGE_DEVICE_OPEN_CAPTURE: &str = "lv1_storage_device_open";
 
 /// Whether `open_device` of device `device` on bus `bus` at the firmware
 /// version `firmware` opens a storage device whose open path CellGov read.

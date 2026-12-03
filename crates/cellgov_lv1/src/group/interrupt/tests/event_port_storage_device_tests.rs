@@ -50,13 +50,9 @@ const ID_OFFSET: u64 = 72;
 const GAME_OS_PARTITION: u64 = 2;
 
 /// The value of the doubleword at `address` in the file `name` of the
-/// peek capture `capture`. Panics unless both reads of it agree.
-fn captured(capture: &str, name: &str, address: u64) -> u64 {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(capture)
-        .join("peek/cech20-cex-493")
-        .join(name);
+/// peek capture directory `dir`. Panics unless both reads of it agree.
+fn captured(dir: &Path, name: &str, address: u64) -> u64 {
+    let path = dir.join(name);
     let file = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
     assert_eq!(
@@ -82,18 +78,22 @@ fn captured(capture: &str, name: &str, address: u64) -> u64 {
 }
 
 /// The id of the port that slot 1's handle of the storage bus object
-/// holds on the reference console.
-fn bus_port_id() -> u64 {
-    let bus = captured(STORAGE_PORT_CAPTURE, "bus.tsv", STORAGE_BUS_GLOBAL);
-    let port = captured(STORAGE_PORT_CAPTURE, "bus_port.tsv", bus + BUS_PORT_OFFSET);
-    captured(STORAGE_PORT_CAPTURE, "port.tsv", port + ID_OFFSET)
+/// holds on the reference console, or `None` when the capture is absent
+/// under the reference profile.
+fn bus_port_id() -> Option<u64> {
+    let dir = cellgov_micro_suite::reference_peek_dir!(STORAGE_PORT_CAPTURE)?;
+    let bus = captured(&dir, "bus.tsv", STORAGE_BUS_GLOBAL);
+    let port = captured(&dir, "bus_port.tsv", bus + BUS_PORT_OFFSET);
+    Some(captured(&dir, "port.tsv", port + ID_OFFSET))
 }
 
 /// The ids of the ports that lv1 connects to the storage devices for the
 /// game OS partition on the reference console, in ascending order: the
-/// order in which lv1 gives the ids.
-fn device_port_ids() -> Vec<u64> {
-    let read = |name: &str, address: u64| captured(STORAGE_DEVICE_PORT_CAPTURE, name, address);
+/// order in which lv1 gives the ids, or `None` when the capture is absent
+/// under the reference profile.
+fn device_port_ids() -> Option<Vec<u64>> {
+    let dir = cellgov_micro_suite::reference_peek_dir!(STORAGE_DEVICE_PORT_CAPTURE)?;
+    let read = |name: &str, address: u64| captured(&dir, name, address);
     let bus = read("bus.tsv", STORAGE_BUS_GLOBAL);
     let mut ids: Vec<u64> = (0..5)
         .map(|device| {
@@ -109,7 +109,7 @@ fn device_port_ids() -> Vec<u64> {
         })
         .collect();
     ids.sort_unstable();
-    ids
+    Some(ids)
 }
 
 fn construct(thread: u8, pc: u64) -> HypercallRequest {
@@ -132,8 +132,9 @@ fn constructed(id: u64) -> HypercallDisposition {
 }
 
 /// A 4.93 hypervisor after the network device's call and the storage
-/// bus's call.
-fn after_storage_bus_call() -> Hypervisor {
+/// bus's call, or `None` when the capture is absent under the reference
+/// profile.
+fn after_storage_bus_call() -> Option<Hypervisor> {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let network = game_os_port_id("4.93", 0, NETWORK_SC).expect("the network call's port id");
@@ -141,15 +142,19 @@ fn after_storage_bus_call() -> Hypervisor {
     assert_eq!(hv.dispatch(&construct(0, NETWORK_SC)), constructed(network));
     assert_eq!(
         hv.dispatch(&construct(0, STORAGE_SC)),
-        constructed(bus_port_id())
+        constructed(bus_port_id()?)
     );
-    hv
+    Some(hv)
 }
 
 #[test]
 fn the_five_storage_device_calls_get_the_captured_ids_in_ascending_order_and_are_kept() {
-    let mut hv = after_storage_bus_call();
-    let ids = device_port_ids();
+    let Some(mut hv) = after_storage_bus_call() else {
+        return;
+    };
+    let Some(ids) = device_port_ids() else {
+        return;
+    };
     assert_eq!(ids.len(), 5);
     for &id in &ids {
         let before = hv.sync_term();
@@ -170,8 +175,12 @@ fn the_five_storage_device_calls_get_the_captured_ids_in_ascending_order_and_are
 
 #[test]
 fn a_call_at_the_storage_sc_after_the_six_storage_ports_is_refused_and_keeps_them() {
-    let mut hv = after_storage_bus_call();
-    let ids = device_port_ids();
+    let Some(mut hv) = after_storage_bus_call() else {
+        return;
+    };
+    let Some(ids) = device_port_ids() else {
+        return;
+    };
     assert_eq!(ids.len(), 5);
     for &id in &ids {
         assert_eq!(hv.dispatch(&construct(0, STORAGE_SC)), constructed(id));

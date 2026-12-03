@@ -128,7 +128,7 @@ pub enum NodeSource {
     /// The kernel keeps only the first value of the read, so the capture
     /// does not observe the second: see [`SecondValue::Unobserved`].
     ConsoleCapture {
-        /// The capture directory, relative to the workspace root.
+        /// The capture's ID in the microtest suite.
         capture: &'static str,
         /// The kernel address whose doubleword the capture read.
         address: u64,
@@ -136,7 +136,7 @@ pub enum NodeSource {
     /// A console capture that read both values from the node in lv1's
     /// repository, through a read-only peek of lv1 memory.
     Lv1NodeCapture {
-        /// The capture directory, relative to the workspace root.
+        /// The capture's ID in the microtest suite.
         capture: &'static str,
         /// The lv1 address of the node's first value on the captured
         /// console.
@@ -154,7 +154,7 @@ impl NodeSource {
     }
 
     /// The locator of the source: the citation alias of a psdevwiki page,
-    /// or the directory of a console capture.
+    /// or the ID of a console capture.
     pub fn citation(&self) -> &'static str {
         match self {
             Self::PsdevwikiDump { alias, .. } => alias,
@@ -244,7 +244,7 @@ const DUMP_FIRMWARE_BEFORE_4_93: &[&str] = &["1.50", "1.94", "3.70"];
 /// record at [`BOOT_RECORD_4_93`]
 /// [OFW-4.93 lv2_kernel a:0x800000000000CBD4-0x800000000000CD4C]. The
 /// capture read each doubleword back through the CFW's lv2 peek.
-pub const BOOT_RECORD_CAPTURE: &str = "tests/micro/lv2_repository_boot_nodes/ps3/cech20-cex-493";
+pub const BOOT_RECORD_CAPTURE: &str = "lv2_repository_boot_nodes";
 
 /// The address of the 4.93 kernel's boot repository record.
 pub const BOOT_RECORD_4_93: u64 = 0x8000_0000_0037_a5a0;
@@ -287,8 +287,7 @@ const fn boot_read_4_93(lr: u64) -> ReadSite {
 ///
 /// The capture reads the node in lv1's repository, on the reference
 /// console at firmware 4.93. Its README gives the method.
-pub const DEBUG_SUPPORT_CAPTURE: &str =
-    "tests/micro/lv1_repository_debug_support/peek/cech20-cex-493";
+pub const DEBUG_SUPPORT_CAPTURE: &str = "lv1_repository_debug_support";
 
 /// The lv1 address of the first value of the node that
 /// [`DEBUG_SUPPORT_CAPTURE`] read.
@@ -297,7 +296,7 @@ const DEBUG_SUPPORT_V1_ADDRESS: u64 = 0x0076_3d58;
 /// The console capture of lpar 1's `sys.flash.ext` node in lv1's
 /// repository, on the reference console at firmware 4.93. Its README
 /// gives the method.
-pub const FLASH_EXT_CAPTURE: &str = "tests/micro/lv1_repository_flash/peek/cech20-cex-493";
+pub const FLASH_EXT_CAPTURE: &str = "lv1_repository_flash";
 
 /// The lv1 address of the first value of the node that
 /// [`FLASH_EXT_CAPTURE`] read.
@@ -306,7 +305,7 @@ const FLASH_EXT_V1_ADDRESS: u64 = 0x0068_8d78;
 /// The console capture of lpar 1's `sys.hw.config` node in lv1's
 /// repository, on the reference console at firmware 4.93. Its README
 /// gives the method.
-pub const HW_CONFIG_CAPTURE: &str = "tests/micro/lv1_repository_hw_config/peek/cech20-cex-493";
+pub const HW_CONFIG_CAPTURE: &str = "lv1_repository_hw_config";
 
 /// The lv1 address of the first value of the node that
 /// [`HW_CONFIG_CAPTURE`] read.
@@ -315,7 +314,7 @@ const HW_CONFIG_V1_ADDRESS: u64 = 0x0068_9678;
 /// The console capture of the whole list of lpar 1's repository in lv1,
 /// on the reference console at firmware 4.93. Its README gives the
 /// method.
-pub const LIST_CAPTURE: &str = "tests/micro/lv1_repository_list/peek/cech20-cex-493";
+pub const LIST_CAPTURE: &str = "lv1_repository_list";
 
 /// The lv1 address of the first value of `ss.param.update.status`, as
 /// [`LIST_CAPTURE`] read it.
@@ -323,12 +322,12 @@ const UPDATE_STATUS_V1_ADDRESS: u64 = 0x0076_3e58;
 
 /// The console capture of lpar 1's bus nodes in lv1's repository, on the
 /// reference console at firmware 4.93. Its README gives the method.
-pub const BUS_CAPTURE: &str = "tests/micro/lv1_repository_bus/peek/cech20-cex-493";
+pub const BUS_CAPTURE: &str = "lv1_repository_bus";
 
 /// The console capture of lpar 1's bus 4 `id` and `type` nodes in lv1's
 /// repository, on the reference console at firmware 4.93. Its README
 /// gives the method.
-pub const STORAGE_BUS_CAPTURE: &str = "tests/micro/lv1_repository_storage_bus/peek/cech20-cex-493";
+pub const STORAGE_BUS_CAPTURE: &str = "lv1_repository_storage_bus";
 
 /// A node of lpar 1's bus `bus` whose last three key words are `n`.
 ///
@@ -878,7 +877,7 @@ pub const NO_NODE_R3: u64 = 0x0000_001E_FFFF_FFFA;
 /// not hold names no node. The capture shows nothing about any other key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RepositoryWalk {
-    /// The capture directory of the walk, relative to the workspace root.
+    /// The capture's ID in the microtest suite.
     pub capture: &'static str,
     /// The partition whose repository the walk read.
     pub lpar: u64,

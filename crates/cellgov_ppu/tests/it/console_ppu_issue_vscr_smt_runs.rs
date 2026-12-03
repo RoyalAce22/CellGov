@@ -10,8 +10,8 @@ use crate::console_ppu_issue_sibling_rate::{COUNT, STOP};
 use crate::console_ppu_issue_timing::{replay_beside, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_vscr_smt_runs/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_vscr_smt_runs";
 
 /// The payload's word 566 when the probe wrote every word.
 const DONE: u64 = 0x5050_5652;
@@ -37,12 +37,14 @@ pub(crate) const META: usize = 540;
 /// log2 of each chain's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The payload of the capture at `path` as big-endian words.
+/// The payload of the capture of `probe` as big-endian words, or `None`
+/// when the probe has no capture under the reference profile.
 ///
 /// Word 566 holds `done` when the probe wrote every word.
-pub(crate) fn words_at(path: &str, done: u64) -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(path))
-        .unwrap_or_else(|e| panic!("{path}: {e}"));
+pub(crate) fn words_at(probe: &str, done: u64) -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let words: Vec<u64> = observation.memory_regions[0]
         .data
         .chunks_exact(8)
@@ -54,12 +56,13 @@ pub(crate) fn words_at(path: &str, done: u64) -> Vec<u64> {
         (words[564], words[565]),
         (REPS as u64, u64::from(ITERATIONS_LOG2))
     );
-    words
+    Some(words)
 }
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    words_at(CONSOLE, DONE)
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    words_at(PROBE, DONE)
 }
 
 /// One run: its cycles an iteration, and the sibling's rounds a time-base
@@ -194,7 +197,9 @@ const SHARED_FLOOR: usize = 5;
 
 #[test]
 fn every_sibling_ran_and_shared_enough_runs_of_each_chain() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for p in 1..PHASES {
         let m = META + 8 * p;
         assert_eq!(
@@ -216,7 +221,9 @@ fn every_sibling_ran_and_shared_enough_runs_of_each_chain() {
 fn beside_a_fenced_sibling_eight_li_cost_the_console_about_what_eight_vaddubm_do() {
     // Alone, the 8 `li` loop and the 8 `vaddubm` loop each take 12.0
     // cycles an iteration.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for p in 1..PHASES {
         let (li, vadd) = (
             median(&shared_runs(&w, p, 9)),
@@ -249,17 +256,22 @@ const DIFFERENCES: [(usize, usize); 3] = [(1, 3), (1, 8), (1, 9)];
 
 /// Each cell beside a sibling, with CellGov's cycles and the console's
 /// median shared run.
-fn cells() -> Vec<(usize, usize, f64, f64)> {
-    let w = console_words();
-    (1..PHASES)
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn cells() -> Option<Vec<(usize, usize, f64, f64)>> {
+    let w = console_words()?;
+    let cells = (1..PHASES)
         .flat_map(|p| (0..CHAINS).map(move |c| (p, c)))
         .map(|(p, c)| (p, c, cellgov_beside(p, c), median(&shared_runs(&w, p, c))))
-        .collect()
+        .collect();
+    Some(cells)
 }
 
 #[test]
 fn each_held_chain_beside_a_fenced_sibling_lies_within_the_band_of_the_median_shared_run() {
-    let rows = cells();
+    let Some(rows) = cells() else {
+        return;
+    };
     let held: Vec<_> = rows
         .iter()
         .filter(|(p, c, ..)| !DIFFERENCES.contains(&(*p, *c)))
@@ -276,7 +288,9 @@ fn each_held_chain_beside_a_fenced_sibling_lies_within_the_band_of_the_median_sh
 
 #[test]
 fn each_other_chain_beside_a_fenced_sibling_is_a_known_difference() {
-    let rows = cells();
+    let Some(rows) = cells() else {
+        return;
+    };
     for (p, c) in DIFFERENCES {
         let &(_, _, cellgov, console) = rows
             .iter()

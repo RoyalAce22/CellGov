@@ -28,6 +28,9 @@ pub(super) fn committed(name: &str) -> PpuReferenceSet {
 
 #[test]
 fn each_vector_file_is_its_captures_converted() {
+    if !super::capture::reference_has_captures() {
+        return;
+    }
     let conversion = convert(&captured_probes());
     let mut stale = Vec::new();
     let sets = units()

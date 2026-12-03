@@ -16,8 +16,8 @@
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, BDNZ_8, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_store_data_wait/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_store_data_wait";
 
 /// The payload's word 19 when the probe wrote every word.
 const DONE: u64 = 0x5050_5344;
@@ -25,10 +25,12 @@ const DONE: u64 = 0x5050_5344;
 /// The loops the probe times.
 const LOOPS: usize = 8;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 160);
     let words: Vec<u64> = p
@@ -36,7 +38,7 @@ fn console_words() -> Vec<u64> {
         .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
         .collect();
     assert_eq!(words[19], DONE, "the probe wrote every word");
-    words
+    Some(words)
 }
 
 /// Loop `l`'s cycles an iteration on the console: the fastest run and the
@@ -113,7 +115,9 @@ const RESIDUALS: [(usize, f64); 3] = [(0, 14.0), (4, 30.0), (5, 30.0)];
 
 #[test]
 fn each_loop_lands_within_the_console_s_tolerance_or_its_named_residual() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for (l, (name, r)) in PROBE_LOOPS.iter().enumerate() {
         let cellgov = replay(r, 0).expect("the loop replays");
         let (fastest, slowest) = console_cycles(&w, l);
@@ -143,7 +147,9 @@ fn each_loop_lands_within_the_console_s_tolerance_or_its_named_residual() {
 
 #[test]
 fn a_store_string_and_a_store_multiple_wait_for_no_load_into_their_first_source() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let console = |l: usize| console_cycles(&w, l).0;
     let cellgov = |l: usize| replay(&PROBE_LOOPS[l].1, 0).expect("the loop replays");
     for (first, none) in [(4, 5), (6, 7)] {

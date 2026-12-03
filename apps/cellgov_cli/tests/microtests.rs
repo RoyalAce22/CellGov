@@ -201,11 +201,7 @@ fn known_defect(name: &str) -> Option<u32> {
 }
 
 fn manifest_path(name: &str) -> PathBuf {
-    workspace_root()
-        .join("tests")
-        .join("micro")
-        .join(name)
-        .join("manifest.toml")
+    cellgov_micro_suite::microtest_dir!(name).join("manifest.toml")
 }
 
 /// Boot one microtest as `run` says and return what the boot left.
@@ -289,7 +285,7 @@ fn run_observation(case: &Case, run: Run<'_>) -> Boot {
     let json = std::fs::read_to_string(&observation_path).unwrap_or_else(|e| {
         panic!(
             "{}: read {}: {e}\nthe microtests feature declares the microtest tree built; \
-             build it with tests/micro/{}/build.sh",
+             build it with the build.sh of {}",
             case.name,
             observation_path.display(),
             case.name,

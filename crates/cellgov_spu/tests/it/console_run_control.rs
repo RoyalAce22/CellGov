@@ -12,7 +12,8 @@ use cellgov_ps3_abi::hw::spu::{SPU_STATUS_H, SPU_STATUS_P};
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/spu_run_control/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "spu_run_control";
 
 const ENTRIES: usize = 21;
 const ENTRY_STRIDE: u32 = 0x800;
@@ -34,23 +35,28 @@ struct Record {
     slot: [u32; 16],
 }
 
-fn console() -> Vec<Record> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The capture, or `None` when the probe has no capture under the reference
+/// profile.
+fn console() -> Option<Vec<Record>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
-    (0..ENTRIES)
-        .map(|k| {
-            let at = 16 + k * 80;
-            Record {
-                status: word(at),
-                npc: word(at + 4),
-                class0: u64::from(word(at + 8)) << 32 | u64::from(word(at + 12)),
-                slot: std::array::from_fn(|i| word(at + 16 + i * 4)),
-            }
-        })
-        .collect()
+    Some(
+        (0..ENTRIES)
+            .map(|k| {
+                let at = 16 + k * 80;
+                Record {
+                    status: word(at),
+                    npc: word(at + 4),
+                    class0: u64::from(word(at + 8)) << 32 | u64::from(word(at + 12)),
+                    slot: std::array::from_fn(|i| word(at + 16 + i * 4)),
+                }
+            })
+            .collect(),
+    )
 }
 
 /// Words placed at increasing addresses from an entry's base.
@@ -263,14 +269,20 @@ fn run(k: usize, code: &Code) -> (u32, u32, [u32; 16]) {
 
 #[test]
 fn no_entry_latches_a_class_0_status_on_the_console() {
-    for (k, record) in console().iter().enumerate() {
+    let Some(records) = console() else {
+        return;
+    };
+    for (k, record) in records.iter().enumerate() {
         assert_eq!(record.class0, 0, "entry {k}");
     }
 }
 
 #[test]
 fn a_branch_with_d_and_e_disables_interrupts_as_on_the_console() {
-    let record = console()[12];
+    let Some(console) = console() else {
+        return;
+    };
+    let record = console[12];
     assert_eq!(
         record.slot[..6],
         [1, 0, 0, 0, 1, 0],
@@ -283,7 +295,10 @@ fn a_branch_with_d_and_e_disables_interrupts_as_on_the_console() {
 
 #[test]
 fn mfspr_reads_zero_and_mtspr_has_no_effect_as_on_the_console() {
-    let record = console()[13];
+    let Some(console) = console() else {
+        return;
+    };
+    let record = console[13];
     assert_eq!(record.slot[..9], [0; 9], "the console's SPR reads");
     let (status, npc, slot) = run(13, &sprs());
     assert_eq!((status, npc), (record.status, record.npc));
@@ -297,7 +312,9 @@ fn mfspr_reads_zero_and_mtspr_has_no_effect_as_on_the_console() {
 /// the old one.
 #[test]
 fn a_store_over_the_next_fetched_line_is_not_seen_on_the_console_only() {
-    let console = console();
+    let Some(console) = console() else {
+        return;
+    };
     let mut held = 0;
     for (k, d, fence) in PREFETCH {
         let record = console[k];
@@ -333,7 +350,9 @@ fn a_store_over_the_next_fetched_line_is_not_seen_on_the_console_only() {
 /// the halt. CellGov stops at the halt, 4 bytes past it.
 #[test]
 fn a_met_halt_runs_on_before_it_stops_on_the_console_only() {
-    let console = console();
+    let Some(console) = console() else {
+        return;
+    };
     for (k, odd) in [(0, false), (1, true)] {
         let record = console[k];
         let (code, heq) = halt(k, odd);

@@ -31,9 +31,8 @@ pub const RUNNER_PS3_CEX: &str = "ps3-cex";
 /// The one `provenance.json` layout this crate reads.
 pub const CAPTURE_PROVENANCE_SCHEMA: u32 = 1;
 
-/// The directory the captures live in, under the microtest's own; each
-/// sits in a subdirectory named for its console profile.
-pub const CAPTURE_DIR: &str = "ps3";
+pub use cellgov_micro_suite::CAPTURE_DIR;
+
 /// The kernel a [`RUNNER_PS3_CEX`] capture runs on.
 pub const CAPTURE_KERNEL: &str = "cex";
 /// The observation the runner converted from the frame.

@@ -28,5 +28,7 @@ serde_json = "1"
 thiserror = "2"
 
 [dev-dependencies]
+# Finds each microtest and its reference capture by ID.
+cellgov_micro_suite = { path = "../cellgov_micro_suite" }
 # Scratch directories for the regression-directory tests, removed on drop.
 cellgov_testkit = { path = "../cellgov_testkit", features = ["scratch"] }

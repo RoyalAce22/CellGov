@@ -717,12 +717,12 @@ pub const OHCI_ROOT_HUB_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {
     writer: None,
 }];
 
-/// The console capture of the kernel's copies of NumberDownstreamPorts, as a
-/// path from the workspace root.
+/// The console capture of the kernel's copies of NumberDownstreamPorts, as its
+/// ID in the microtest suite.
 ///
 /// The capture reads the object of the controller of device 1 in the
 /// kernel's memory. It reads no controller register.
-pub const OHCI_ROOT_HUB_CAPTURE: &str = "tests/micro/lv2_ohci_root_hub_ports";
+pub const OHCI_ROOT_HUB_CAPTURE: &str = "lv2_ohci_root_hub_ports";
 
 /// The NumberDownstreamPorts value of one OpenHCI controller in one
 /// firmware.

@@ -290,12 +290,7 @@ fn resolve_eboot_firmware_exec_missing_file_reports_the_firmware_dir() {
 #[test]
 fn resolve_eboot_manifest_relative_uses_its_dir_and_ignores_vfs_root() {
     let tmp = TmpDir::new("resolve_manifest_relative");
-    let builddir = tmp
-        .path()
-        .join("tests")
-        .join("micro")
-        .join("mt")
-        .join("build");
+    let builddir = tmp.path().join("suite").join("mt").join("build");
     std::fs::create_dir_all(&builddir).unwrap();
     std::fs::write(builddir.join("mt.elf"), b"x").unwrap();
 
@@ -315,12 +310,7 @@ fn resolve_eboot_manifest_relative_uses_its_dir_and_ignores_vfs_root() {
 #[test]
 fn resolve_eboot_manifest_relative_missing_file_reports_the_build_dir() {
     let tmp = TmpDir::new("resolve_manifest_relative_absent");
-    let builddir = tmp
-        .path()
-        .join("tests")
-        .join("micro")
-        .join("mt")
-        .join("build");
+    let builddir = tmp.path().join("suite").join("mt").join("build");
     let mut m = hdd_manifest("mt", "mt", &["mt.elf"]);
     m.source = GameSource::ManifestRelative {
         dir: builddir.clone(),

@@ -127,7 +127,7 @@ pub(crate) fn package_on_disk(root: &std::path::Path) -> std::path::PathBuf {
 /// The committed crash ledger and its stop list, written under `root`
 /// where a verb's workspace root reads them.
 pub(crate) fn ledger_on_disk(root: &std::path::Path) {
-    let micro = root.join("tests").join("micro");
+    let micro = root.join(cellgov_micro_suite::MICRO_DIR);
     std::fs::create_dir_all(&micro).expect("micro dir");
     std::fs::write(
         root.join(crate::ledger::LEDGER),

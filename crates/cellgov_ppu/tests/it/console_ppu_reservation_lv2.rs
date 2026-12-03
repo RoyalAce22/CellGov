@@ -24,7 +24,8 @@ use cellgov_testkit::fixtures::ScenarioFixture;
 use cellgov_testkit::runner::{self, ScenarioOutcome};
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/ppu_reservation_lv2/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_reservation_lv2";
 
 const CASES: usize = 4;
 
@@ -43,8 +44,10 @@ const fn count_reg(c: usize) -> u32 {
 
 /// Returns the trial count and each case's CR0[EQ] count from the
 /// capture.
-fn console() -> (u64, [u64; CASES]) {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn console() -> Option<(u64, [u64; CASES])> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -63,7 +66,7 @@ fn console() -> (u64, [u64; CASES]) {
         (1..=trials).contains(&ran),
         "the second thread ran in {ran} of {trials} yield trials"
     );
-    (trials, std::array::from_fn(|c| word(3 + 3 * c)))
+    Some((trials, std::array::from_fn(|c| word(3 + 3 * c))))
 }
 
 fn addi(rt: u32, ra: u32, si: i16) -> u32 {
@@ -145,7 +148,9 @@ fn run(trials: u64) -> [u64; CASES] {
 
 #[test]
 fn a_system_call_drops_the_caller_s_reservation_as_on_the_console() {
-    let (trials, console) = console();
+    let Some((trials, console)) = console() else {
+        return;
+    };
     assert_eq!(console, [trials, 0, 0, 0]);
     assert_eq!(run(trials), console);
 }

@@ -7,6 +7,9 @@ use crate::regenerate::write_if_asked;
 
 #[test]
 fn each_vector_float_file_is_its_captures_converted() {
+    if !super::capture::reference_has_captures() {
+        return;
+    }
     let conversion = convert(&captured_probes());
     let mut stale = Vec::new();
     for unit in VMX_FLOAT_UNITS {

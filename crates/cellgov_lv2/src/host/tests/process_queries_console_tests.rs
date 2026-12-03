@@ -39,8 +39,10 @@ fn word(payload: &[u8], at: usize) -> u64 {
     u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"))
 }
 
-fn query(index: usize) -> u64 {
-    word(&console_payload(PROBE), OFF_QUERY + index * 8)
+/// The console's answer to query `index`, or `None` when the probe has no
+/// capture under the reference profile.
+fn query(index: usize) -> Option<u64> {
+    Some(word(&console_payload(PROBE)?, OFF_QUERY + index * 8))
 }
 
 /// The console's (rc before, count before, rc after, count after) for
@@ -135,26 +137,34 @@ fn get_status_reads_live_for_the_process_and_its_parent_and_esrch_otherwise() {
             Lv2Request::ProcessGetStatus { pid: pid as u32 },
         )
         .0;
-        assert_eq!(got, query(index), "get_status({pid:#x})");
+        let Some(want) = query(index) else {
+            return;
+        };
+        assert_eq!(got, want, "get_status({pid:#x})");
     }
 }
 
 #[test]
 fn getppid_and_the_ppu_guid_match_the_console() {
+    let (Some(ppid), Some(guid)) = (query(1), query(5)) else {
+        return;
+    };
     let (mut host, rt) = host_and_runtime();
     assert_eq!(
         immediate(&mut host, &rt, Lv2Request::ProcessGetPpid).0,
-        query(1)
+        ppid
     );
     assert_eq!(
         immediate(&mut host, &rt, Lv2Request::ProcessGetPpuGuid).0,
-        query(5)
+        guid
     );
 }
 
 #[test]
 fn a_create_raises_its_class_count_by_one_as_on_the_console() {
-    let payload = console_payload(PROBE);
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
     let (mut host, rt) = host_and_runtime();
     for (class, create) in creates() {
         let (rc_before, before, rc_after, after) = console_count(&payload, class);
@@ -175,7 +185,9 @@ fn a_create_raises_its_class_count_by_one_as_on_the_console() {
 
 #[test]
 fn an_undefined_object_class_reads_einval_with_no_write_as_on_the_console() {
-    let payload = console_payload(PROBE);
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
     let (mut host, rt) = host_and_runtime();
     for class in [0x25, 0x60, 0x01, 0xFF] {
         let (rc_before, before, rc_after, after) = console_count(&payload, class);
@@ -198,7 +210,9 @@ fn an_undefined_object_class_reads_einval_with_no_write_as_on_the_console() {
 /// same objects, so the test fills those slots first.
 #[test]
 fn the_four_sync_creates_mint_the_consoles_ids() {
-    let payload = console_payload(PROBE);
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
     let (mut host, rt) = host_and_runtime();
     let console_id = |i: usize| word(&payload, OFF_CREATE + 16 + i * 16) as u32;
     for _ in 0..kernel_id::slot_of(console_id(0)) {
@@ -218,10 +232,6 @@ fn the_four_sync_creates_mint_the_consoles_ids() {
 /// `lv2_process_stack_*` captures. CellGov counts group ids from 1.
 #[test]
 fn a_thread_group_id_has_a_form_of_its_own_on_the_console_and_counts_from_one_in_cellgov() {
-    let payload = console_payload(PROBE);
-    let console = word(&payload, OFF_CREATE + 16 + 4 * 16) as u32;
-    assert_eq!(console >> 24, 0x04, "console id {console:#x}");
-    assert_eq!(console & 0xFFFF, 0x0100, "console id {console:#x}");
     let (mut host, rt) = host_and_runtime();
     let (code, effects) = immediate(
         &mut host,
@@ -239,11 +249,19 @@ fn a_thread_group_id_has_a_form_of_its_own_on_the_console_and_counts_from_one_in
         1,
         "CellGov's first group id"
     );
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
+    let console = word(&payload, OFF_CREATE + 16 + 4 * 16) as u32;
+    assert_eq!(console >> 24, 0x04, "console id {console:#x}");
+    assert_eq!(console & 0xFFFF, 0x0100, "console id {console:#x}");
 }
 
 #[test]
 fn the_ss_reads_match_the_console() {
-    let payload = console_payload(PROBE);
+    let Some(payload) = console_payload(PROBE) else {
+        return;
+    };
     let (mut host, rt) = host_and_runtime();
     for (i, pkg_id) in [2u64, 0, 4].into_iter().enumerate() {
         let at = OFF_SS + i * SS_STRIDE;

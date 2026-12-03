@@ -12,7 +12,8 @@ use crate::console_ppu_issue_sibling_rate::{
 use crate::console_ppu_issue_timing::{replay_beside, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_loop_shape/ps3/cech20-cex-493/cgov_frame.bin";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_loop_shape";
 
 /// The payload's word 164 when the probe wrote every word.
 const DONE: u64 = 0x5050_534C;
@@ -78,9 +79,10 @@ const DIVD: Sibling = Sibling {
     seeds: SEEDS,
 };
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
     let words: Vec<u64> = frame[8..]
@@ -96,7 +98,7 @@ fn console_words() -> Vec<u64> {
         assert_eq!(words[144 + p], SIBLING_EXIT, "phase {p}'s sibling exited");
         assert_eq!(words[153 + p], 1, "phase {p}'s sibling ran");
     }
-    words
+    Some(words)
 }
 
 /// The share of its alone rate the sibling of `phase` keeps beside chain
@@ -119,7 +121,9 @@ fn the_later_thread_gives_way_beside_a_dependent_chain_in_every_loop_shape() {
     // On the console the `addi` sibling keeps under a quarter of its rate
     // beside `fadd` and under two fifths beside `ld` in every shape: no
     // time-base read and no return to C between rounds lets it through.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let (fadd, ld) = (1, 2);
     for (s, shape) in SHAPES.iter().enumerate() {
         let p = phase(false, s);
@@ -148,7 +152,9 @@ fn beside_a_held_divide_sibling_the_model_waits_short_of_the_console() {
     // alone time in this frame, and the level moves between runs of this
     // probe and between probes. The model's stall is the 13 that `ppu_issue_shared`,
     // `ppu_issue_units`, `ppu_issue_layout` and `ppu_issue_multiply` hold.
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let mut held = 0;
     for (s, shape) in SHAPES.iter().enumerate() {
         let p = phase(true, s);

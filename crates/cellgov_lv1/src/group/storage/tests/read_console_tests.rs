@@ -13,6 +13,7 @@ use cellgov_ps3_abi::lv1::call::{OPEN_DEVICE, STORAGE_GET_ASYNC_STATUS, STORAGE_
 use cellgov_ps3_abi::lv1::storage::{NOTIFY_REQUEST_CAPTURE, NOTIFY_WRITE_COMMAND};
 use cellgov_ps3_abi::lv1::storage_registration::REGISTRATION_CAPTURE;
 use cellgov_time::GuestTicks;
+use std::path::Path;
 
 /// The global that holds the storage bus object, from the TOC slot at
 /// r2 - 23408 [OFW-4.93 lv1 a:0x2514C8] [OFW-4.93 lv1 a:0x3544C8-0x3544CC].
@@ -85,11 +86,8 @@ const MAX_READS: usize = 16;
 /// # Panics
 ///
 /// Panics unless both reads of the doubleword agree.
-fn captured(dir: &str, name: &str, address: u64) -> u64 {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(dir)
-        .join(name);
+fn captured(dir: &Path, name: &str, address: u64) -> u64 {
+    let path = dir.join(name);
     let file = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
     let mut lines = text.lines();
@@ -113,33 +111,24 @@ fn captured(dir: &str, name: &str, address: u64) -> u64 {
     hex(row[3])
 }
 
-fn registration_word(name: &str, address: u64) -> u64 {
-    captured(REGISTRATION_CAPTURE, name, address)
-}
-
-fn request_word(name: &str, address: u64) -> u64 {
-    captured(
-        &format!("{NOTIFY_REQUEST_CAPTURE}/peek/cech20-cex-493"),
-        name,
-        address,
-    )
-}
-
 /// The console's open record of the game OS partition: the last record
 /// of the list in both captures, which holds the partition of slot 1 and
 /// the kernel's event mask.
-fn console_game_os_record() -> u64 {
-    let bus = registration_word("bus.tsv", STORAGE_BUS_GLOBAL);
-    assert_eq!(request_word("bus.tsv", STORAGE_BUS_GLOBAL), bus);
-    let record = registration_word("list.tsv", bus + LAST_RECORD_OFFSET);
-    assert_eq!(request_word("list.tsv", bus + LAST_RECORD_OFFSET), record);
-    let game_os = request_word("slots.tsv", bus + SLOT_1_OFFSET);
+fn console_game_os_record(registration: &Path, request: &Path) -> u64 {
+    let bus = captured(registration, "bus.tsv", STORAGE_BUS_GLOBAL);
+    assert_eq!(captured(request, "bus.tsv", STORAGE_BUS_GLOBAL), bus);
+    let record = captured(registration, "list.tsv", bus + LAST_RECORD_OFFSET);
     assert_eq!(
-        request_word("records.tsv", record + RECORD_PARTITION_OFFSET),
+        captured(request, "list.tsv", bus + LAST_RECORD_OFFSET),
+        record
+    );
+    let game_os = captured(request, "slots.tsv", bus + SLOT_1_OFFSET);
+    assert_eq!(
+        captured(request, "records.tsv", record + RECORD_PARTITION_OFFSET),
         game_os
     );
     assert_eq!(
-        request_word("records.tsv", record + RECORD_MASK_OFFSET),
+        captured(request, "records.tsv", record + RECORD_MASK_OFFSET),
         KERNEL_MASK
     );
     record
@@ -187,8 +176,15 @@ fn kernel_memory() -> GuestMemory {
 /// [OFW-4.93 lv2_kernel a:0x80000000000AE100-0x80000000000AE408].
 #[test]
 fn the_kernel_reads_get_the_captured_reports_and_wait_under_the_captured_tag() {
-    let record = console_game_os_record();
-    let bus = registration_word("bus.tsv", STORAGE_BUS_GLOBAL);
+    let (Some(registration), Some(request)) = (
+        cellgov_micro_suite::reference_peek_dir!(REGISTRATION_CAPTURE),
+        cellgov_micro_suite::reference_peek_dir!(NOTIFY_REQUEST_CAPTURE),
+    ) else {
+        return;
+    };
+    let (registration, request) = (registration.as_path(), request.as_path());
+    let record = console_game_os_record(registration, request);
+    let bus = captured(registration, "bus.tsv", STORAGE_BUS_GLOBAL);
     let memory = kernel_memory();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
@@ -216,14 +212,18 @@ fn the_kernel_reads_get_the_captured_reports_and_wait_under_the_captured_tag() {
         };
         reports.push(bytes.bytes().to_vec());
     }
-    let reported = registration_word("records.tsv", record + RECORD_REPORT_INDEX_OFFSET);
-    let ready = registration_word("counts.tsv", bus + DEVICE_READY_COUNT_OFFSET);
+    let reported = captured(
+        registration,
+        "records.tsv",
+        record + RECORD_REPORT_INDEX_OFFSET,
+    );
+    let ready = captured(registration, "counts.tsv", bus + DEVICE_READY_COUNT_OFFSET);
     assert_eq!(reports.len() as u64, reported);
     assert_eq!(reported, ready);
     for (index, report) in (0u64..).zip(&reports) {
         let entry = bus + TABLE_OFFSET + index * TABLE_ENTRY_BYTES;
         let expected: Vec<u8> = std::iter::once(NOTIFY_READ_DEVICE_EVENT)
-            .chain((0..4).map(|word| registration_word("table.tsv", entry + word * 8)))
+            .chain((0..4).map(|word| captured(registration, "table.tsv", entry + word * 8)))
             .flat_map(u64::to_be_bytes)
             .collect();
         assert_eq!(*report, expected, "report {index}");
@@ -233,22 +233,38 @@ fn the_kernel_reads_get_the_captured_reports_and_wait_under_the_captured_tag() {
     let waiting = storage.waiting_read().expect("a waiting read");
     assert_eq!(
         u64::from(waiting.tag),
-        registration_word("records.tsv", record + RECORD_WAITING_TAG_OFFSET)
+        captured(
+            registration,
+            "records.tsv",
+            record + RECORD_WAITING_TAG_OFFSET
+        )
     );
     assert_ne!(
-        registration_word("records.tsv", record + RECORD_WAITING_BUFFER_OFFSET),
+        captured(
+            registration,
+            "records.tsv",
+            record + RECORD_WAITING_BUFFER_OFFSET
+        ),
         0
     );
     assert_eq!(
-        registration_word("records.tsv", record + RECORD_TYPE0_INDEX_OFFSET),
+        captured(
+            registration,
+            "records.tsv",
+            record + RECORD_TYPE0_INDEX_OFFSET
+        ),
         0
     );
     assert_eq!(
-        registration_word("records.tsv", record + RECORD_QUEUE_OFFSET),
+        captured(registration, "records.tsv", record + RECORD_QUEUE_OFFSET),
         0
     );
     assert_eq!(
-        registration_word("records.tsv", record + RECORD_QUEUE_COUNT_OFFSET),
+        captured(
+            registration,
+            "records.tsv",
+            record + RECORD_QUEUE_COUNT_OFFSET
+        ),
         0
     );
 }

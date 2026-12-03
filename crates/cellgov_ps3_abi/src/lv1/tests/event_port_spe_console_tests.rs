@@ -11,10 +11,8 @@ const PORT_OFFSET: u64 = 88;
 /// The address and the value of the field `field` in the capture. Both
 /// reads of the doubleword must agree.
 fn captured(field: &str) -> (u64, u64) {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(LOGICAL_SPE_OBJECT_CAPTURE)
-        .join("peek/cech20-cex-493/spe_object.tsv");
+    let path = cellgov_micro_suite::reference_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv")
+        .expect("the probe has a capture");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -40,8 +38,16 @@ fn captured(field: &str) -> (u64, u64) {
     (hex(row[0]), hex(row[5]))
 }
 
+/// Whether the probe has a capture under the reference profile.
+fn has_capture() -> bool {
+    cellgov_micro_suite::reference_peek_dir!(LOGICAL_SPE_OBJECT_CAPTURE).is_some()
+}
+
 #[test]
 fn the_boot_spe_call_of_thread_0_gets_the_id_at_88_of_the_captured_object() {
+    if !has_capture() {
+        return;
+    }
     let (_, object) = captured("object");
     assert_eq!(object, 0x8000_0000_003d_df48, "the TOC slot's stock value");
     let (address, id) = captured("port");

@@ -9,7 +9,8 @@ use cellgov_ppu::PpuExecutionUnit;
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CACHE_LINE_BYTES, PPU_CYCLES_PER_TB_TICK};
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/ppu_issue_line_cross/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE_NAME: &str = "ppu_issue_line_cross";
 
 /// The payload's word 58 when the probe wrote every word.
 const DONE: u64 = 0x5050_4c58;
@@ -80,9 +81,12 @@ struct Console {
     slot: u64,
 }
 
-fn console() -> Vec<Console> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's loops, or `None` when the probe has no capture under the
+/// reference profile.
+fn console() -> Option<Vec<Console>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE_NAME, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 472);
     let w: Vec<u64> = p
@@ -90,17 +94,19 @@ fn console() -> Vec<Console> {
         .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
         .collect();
     assert_eq!(w[58], DONE, "the probe wrote every word");
-    (0..LOOPS)
-        .map(|l| {
-            let n = w[42 + l] as f64;
-            let per = |ticks: u64| (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / n;
-            Console {
-                fastest: per(w[2 * l]),
-                slowest: per(w[2 * l + 1]),
-                slot: w[28 + l],
-            }
-        })
-        .collect()
+    Some(
+        (0..LOOPS)
+            .map(|l| {
+                let n = w[42 + l] as f64;
+                let per = |ticks: u64| (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / n;
+                Console {
+                    fastest: per(w[2 * l]),
+                    slowest: per(w[2 * l + 1]),
+                    slot: w[28 + l],
+                }
+            })
+            .collect(),
+    )
 }
 
 /// Where the replay places its code.
@@ -250,13 +256,16 @@ fn cellgov(l: usize, slot: u64) -> f64 {
     (rt.registry().clock(unit).raw() - start) as f64 / timed as f64
 }
 
-/// Each loop's (CellGov, console) cycles an iteration.
-fn rows() -> Vec<(f64, Console)> {
-    console()
-        .into_iter()
-        .enumerate()
-        .map(|(l, c)| (cellgov(l, slot_at(c.slot)), c))
-        .collect()
+/// Each loop's (CellGov, console) cycles an iteration, or `None` when the probe
+/// has no capture under the reference profile.
+fn rows() -> Option<Vec<(f64, Console)>> {
+    Some(
+        console()?
+            .into_iter()
+            .enumerate()
+            .map(|(l, c)| (cellgov(l, slot_at(c.slot)), c))
+            .collect(),
+    )
 }
 
 /// The loops the model times outside the console's spread, each with the
@@ -285,7 +294,9 @@ const RESIDUALS: [(usize, f64); 6] = [
 
 #[test]
 fn the_issue_model_times_each_line_cross_loop_within_the_console_s_spread() {
-    let rows = rows();
+    let Some(rows) = rows() else {
+        return;
+    };
     for (l, (cellgov, c)) in rows.iter().enumerate() {
         let apart = (cellgov - c.fastest).abs();
         let within = apart <= c.slowest - c.fastest;
@@ -323,7 +334,9 @@ const SECOND_COLD: [(usize, usize); 2] = [(5, 4), (11, 10)];
 
 #[test]
 fn an_access_into_a_flushed_second_line_waits_for_a_trip_to_memory() {
-    let rows = rows();
+    let Some(rows) = rows() else {
+        return;
+    };
     for (who, cycles) in [
         ("CellGov", rows.iter().map(|r| r.0).collect::<Vec<_>>()),
         ("console", rows.iter().map(|r| r.1.fastest).collect()),
@@ -352,7 +365,9 @@ const WARM_PAIRS: [(usize, usize); 3] = [(3, 2), (9, 8), (13, 12)];
 
 #[test]
 fn an_access_into_a_second_line_in_the_l1_costs_what_it_costs_on_one_line() {
-    let rows = rows();
+    let Some(rows) = rows() else {
+        return;
+    };
     for (across, one_line) in WARM_PAIRS {
         let (c_across, c_one) = (rows[across].1, rows[one_line].1);
         let spread = c_one.slowest - c_one.fastest;

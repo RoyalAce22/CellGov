@@ -89,7 +89,7 @@ pub enum RepositoryTableError {
     AbsentKeyOutsideWalk {
         /// The key.
         key: RepositoryKey,
-        /// The capture directory of the walk that the entry names.
+        /// The ID of the capture of the walk that the entry names.
         capture: &'static str,
     },
     /// The absent-key table holds a key that lv1's storage registration

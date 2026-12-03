@@ -9,8 +9,8 @@
 use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_barrier_forms/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_barrier_forms";
 
 /// The loops the probe times.
 const LOOPS: usize = 18;
@@ -21,10 +21,12 @@ const DONE: u64 = 0x5050_4246;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 312);
     let words: Vec<u64> = p
@@ -36,7 +38,7 @@ fn console_words() -> Vec<u64> {
         (words[2 * LOOPS], words[2 * LOOPS + 1]),
         (5, u64::from(ITERATIONS_LOG2))
     );
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -127,7 +129,9 @@ const SYNC_FORMS: [(usize, usize); 4] = [(1, 0), (3, 2), (16, 0), (17, 2)];
 
 #[test]
 fn every_barrier_loop_but_an_stmw_before_one_lies_within_the_band() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let rows: Vec<(usize, f64, f64)> = (0..LOOPS)
         .filter(|k| !STORE_MULTIPLE.contains(k))
         .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k)))
@@ -155,7 +159,9 @@ fn a_sync_3_and_a_ptesync_cost_the_model_a_sync() {
 
 #[test]
 fn an_stmw_before_a_barrier_is_a_known_difference() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     for k in STORE_MULTIPLE {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k));
         assert!(

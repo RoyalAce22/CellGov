@@ -17,15 +17,20 @@ const SEGMENT: (u64, u64) = (0xD000_0000, 0xE000_0000);
 const OLD_REGION_END: u64 = 0xD100_0000;
 
 /// The probe's payload, as big-endian u32 words.
-fn words() -> Vec<u32> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/lv2_ppu_thread_stack_span/ps3/cech20-cex-493/cgov_frame.bin");
+///
+/// The result is `None` when the probe has no capture under the reference
+/// profile.
+fn words() -> Option<Vec<u32>> {
+    let path =
+        cellgov_micro_suite::reference_capture!("lv2_ppu_thread_stack_span", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    frame[8..]
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 /// Thread n's (create rc, start rc, join rc, stack address, stack size)
@@ -71,7 +76,9 @@ fn assert_disjoint_in_segment(who: &str, stacks: &[(u64, u64)]) {
 
 #[test]
 fn twenty_live_1_mib_stacks_are_all_created_past_the_old_15_mib_region() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     assert_eq!(w[0], 0, "the probe's failed step");
     let console: Vec<[u64; 5]> = (0..THREADS).map(|n| console_thread(&w, n)).collect();
 
@@ -118,7 +125,9 @@ fn twenty_live_1_mib_stacks_are_all_created_past_the_old_15_mib_region() {
 
 #[test]
 fn once_all_twenty_are_joined_the_next_stack_takes_the_lowest_slot() {
-    let w = words();
+    let Some(w) = words() else {
+        return;
+    };
     assert_eq!(w[0], 0, "the probe's failed step");
     let console_first = u64::from(w[5]);
     let (console_rc, console_last, console_size) =

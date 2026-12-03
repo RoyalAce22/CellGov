@@ -35,13 +35,10 @@ const MAPPING_BOUND: usize = 16;
 /// The words of the capture file `file`, by address.
 ///
 /// The column `address` holds each address and the last column the
-/// word. Both reads of each word must agree.
-fn words(file: &str) -> BTreeMap<u64, u64> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(DMA_MAPPINGS_CAPTURE)
-        .join("peek/cech20-cex-493")
-        .join(file);
+/// word. Both reads of each word must agree. The result is `None` when the
+/// probe has no capture under the reference profile.
+fn words(file: &str) -> Option<BTreeMap<u64, u64>> {
+    let path = cellgov_micro_suite::reference_peek!(DMA_MAPPINGS_CAPTURE, file)?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -62,17 +59,18 @@ fn words(file: &str) -> BTreeMap<u64, u64> {
             "{name}: {line}"
         );
     }
-    words
+    Some(words)
 }
 
 /// The doublewords of the capture: the globals, the devices, the regions
-/// and the mappings.
-fn doublewords() -> BTreeMap<u64, u64> {
+/// and the mappings, or `None` when the probe has no capture under the
+/// reference profile.
+fn doublewords() -> Option<BTreeMap<u64, u64>> {
     let mut all = BTreeMap::new();
     for file in ["globals.tsv", "devices.tsv", "regions.tsv", "mappings.tsv"] {
-        all.extend(words(file));
+        all.extend(words(file)?);
     }
-    all
+    Some(all)
 }
 
 /// The device of each device id, from the system bus object.
@@ -139,7 +137,9 @@ fn key(row: &GameOsDmaMapping) -> (u64, u64, u64, u64) {
 
 #[test]
 fn the_rows_of_devices_1_and_2_are_the_captured_mappings_of_their_devices() {
-    let words = doublewords();
+    let Some(words) = doublewords() else {
+        return;
+    };
     let mut captured = BTreeSet::new();
     for (device, object) in devices(&words) {
         for mapping in captured_mappings(&words, device, object) {
@@ -157,8 +157,10 @@ fn the_rows_of_devices_1_and_2_are_the_captured_mappings_of_their_devices() {
 
 #[test]
 fn the_word_at_160_of_devices_1_and_2_lets_the_entry_give_an_io_address() {
-    let io_words = words("device_160.tsv");
-    let objects = devices(&doublewords());
+    let (Some(io_words), Some(all_words)) = (words("device_160.tsv"), doublewords()) else {
+        return;
+    };
+    let objects = devices(&all_words);
     assert_eq!(objects.len(), 2);
     for (device, object) in objects {
         let word = io_words[&(object + 160)];
@@ -168,7 +170,9 @@ fn the_word_at_160_of_devices_1_and_2_lets_the_entry_give_an_io_address() {
 
 #[test]
 fn the_region_lists_of_devices_1_and_2_hold_no_region_of_lv1() {
-    let words = doublewords();
+    let Some(words) = doublewords() else {
+        return;
+    };
     let mut regions = 0;
     for (device, object) in devices(&words) {
         assert!(

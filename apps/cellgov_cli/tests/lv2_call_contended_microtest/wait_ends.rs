@@ -78,10 +78,12 @@ fn lost_per_wake(w: &[u64]) -> Vec<f64> {
 
 #[test]
 fn each_wait_end_and_user_mode_wake_lies_within_the_console_s_spread() {
-    let console = console_words(PROBE);
     let cellgov = cellgov_words(PROBE);
-    check("console", &console);
     check("cellgov", &cellgov);
+    let Some(console) = console_words(PROBE) else {
+        return;
+    };
+    check("console", &console);
     let mut misses = Vec::new();
     for k in 0..3 {
         for t in SIX_US..TIMEOUTS {

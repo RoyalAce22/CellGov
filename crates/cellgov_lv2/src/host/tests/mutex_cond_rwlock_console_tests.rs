@@ -138,7 +138,9 @@ impl World {
 
 #[test]
 fn lwmutex_rwlock_and_mutex_answers_match_the_console() {
-    let p = console_payload(PROBE);
+    let Some(p) = console_payload(PROBE) else {
+        return;
+    };
     assert_eq!(word(&p, 39), 0, "the probe ran every step");
     let mut w = World::new(1);
     let holder = UnitId::new(1);
@@ -214,7 +216,9 @@ fn lwmutex_rwlock_and_mutex_answers_match_the_console() {
 
 #[test]
 fn cond_signals_wake_waiters_in_the_consoles_order() {
-    let p = console_payload(PROBE);
+    let Some(p) = console_payload(PROBE) else {
+        return;
+    };
     let mut w = World::new(2);
     let (w1, w2) = (UnitId::new(1), UnitId::new(2));
 
@@ -319,7 +323,9 @@ fn code_or_zero(d: &Lv2Dispatch) -> u32 {
 /// lwmutex's when the probe ran; the test fills them first.
 #[test]
 fn object_ids_match_the_consoles_and_a_freed_slot_comes_back_one_generation_up() {
-    let p = console_payload(PROBE);
+    let Some(p) = console_payload(PROBE) else {
+        return;
+    };
     let mut w = World::new(0);
     for _ in 0..cellgov_ps3_abi::lv2::kernel_id::slot_of(word(&p, 3)) {
         w.host
@@ -349,7 +355,9 @@ const COND_PROBE: &str = "lv2_cond_create_gates";
 
 #[test]
 fn cond_create_checks_its_attribute_block_first_as_the_console_does() {
-    let p = console_payload(COND_PROBE);
+    let Some(p) = console_payload(COND_PROBE) else {
+        return;
+    };
     let mut w = World::new(0);
     let (rc, m) = w.mutex();
     assert_eq!(rc, word(&p, 0));

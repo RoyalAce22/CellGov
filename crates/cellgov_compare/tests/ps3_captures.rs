@@ -52,7 +52,7 @@ struct Gap {
 }
 
 fn micro_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/micro")
+    cellgov_micro_suite::micro_suite!().dir().to_path_buf()
 }
 
 /// The ledger rows by microtest name, or every line that is malformed.
@@ -104,25 +104,11 @@ fn parse_ledger(text: &str) -> Result<BTreeMap<String, Gap>, Vec<String>> {
 
 /// Every microtest directory, by name.
 fn microtests() -> BTreeMap<String, PathBuf> {
-    let root = micro_root();
-    fs::read_dir(&root)
-        .unwrap_or_else(|e| panic!("cannot read {}: {e}", root.display()))
-        .map(|entry| entry.expect("directory entry"))
-        // The entry carries its own type, so only a link costs a stat.
-        .filter(|entry| {
-            let kind = entry.file_type().expect("directory entry type");
-            kind.is_dir() || (kind.is_symlink() && entry.path().is_dir())
-        })
-        .map(|entry| entry.path())
-        .filter(|path| path.join("manifest.toml").is_file())
-        .map(|path| {
-            let name = path
-                .file_name()
-                .expect("a microtest directory has a name")
-                .to_string_lossy()
-                .into_owned();
-            (name, path)
-        })
+    cellgov_micro_suite::micro_suite!()
+        .microtests()
+        .unwrap_or_else(|e| panic!("{e}"))
+        .into_iter()
+        .map(|entry| (entry.id, entry.dir))
         .collect()
 }
 
@@ -210,7 +196,7 @@ fn every_microtest_has_a_hardware_capture_or_a_named_gap() {
     }
     for name in ledger.keys().filter(|name| !tests.contains_key(*name)) {
         problems.push(format!(
-            "the ledger names {name}, which has no tests/micro/{name}/manifest.toml"
+            "the ledger names {name}, which is no microtest in the suite"
         ));
     }
     if !uncovered.is_empty() {
@@ -505,7 +491,7 @@ fn every_emulator_disagreement_with_hardware_is_classified() {
         if !baselines.is_dir() {
             continue;
         }
-        let dir = micro_root().join(&name);
+        let dir = cellgov_micro_suite::microtest_dir!(&name);
         let manifest_path = dir.join("manifest.toml");
         let m = manifest::load_console(&manifest_path)
             .unwrap_or_else(|e| panic!("{} does not parse: {e}", manifest_path.display()));
@@ -673,8 +659,9 @@ fn capture_problems(name: &str, capture: &Path, profiles: &ConsoleProfiles) -> V
     if observation.state_hashes.is_some() {
         problems.push(format!("{name}: carries state hashes"));
     }
-    let m = manifest::load_console(&micro_root().join(name).join("manifest.toml"))
-        .unwrap_or_else(|e| panic!("{name}: {e}"));
+    let m =
+        manifest::load_console(&cellgov_micro_suite::microtest_dir!(name).join("manifest.toml"))
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
     let declared: Vec<(&str, u64)> = m
         .observe
         .memory_regions

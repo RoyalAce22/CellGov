@@ -29,7 +29,8 @@ use cellgov_testkit::fixtures::ScenarioFixture;
 use cellgov_testkit::runner::{self, ScenarioOutcome};
 use cellgov_time::Budget;
 
-const CONSOLE: &str = "../../tests/micro/ppu_shm_alias/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_shm_alias";
 
 const CASES: usize = 5;
 
@@ -65,8 +66,10 @@ fn line(c: usize) -> u16 {
 }
 
 /// The capture's trial count and each case's two counts.
-fn console() -> (u64, [[u64; 2]; CASES]) {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(CONSOLE);
+///
+/// It is `None` when the probe has no capture under the reference profile.
+fn console() -> Option<(u64, [[u64; 2]; CASES])> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -81,10 +84,10 @@ fn console() -> (u64, [[u64; 2]; CASES]) {
     for w in 16..20 {
         assert_eq!(word(w), 0, "teardown word {w} returned 0");
     }
-    (
+    Some((
         word(2),
         std::array::from_fn(|c| [word(6 + 2 * c), word(7 + 2 * c)]),
-    )
+    ))
 }
 
 fn d_form(op: u32, rt: u32, ra: u32, d: u16) -> u32 {
@@ -248,7 +251,9 @@ fn run(trials: u64) -> [[u64; 2]; CASES] {
 #[test]
 fn two_effective_addresses_of_one_real_page_share_its_bytes_and_its_reservation_as_on_the_console()
 {
-    let (trials, console) = console();
+    let Some((trials, console)) = console() else {
+        return;
+    };
     assert_eq!(
         console, [[trials; 2]; CASES],
         "the console's answer in every trial"

@@ -54,7 +54,7 @@ fn workspace_root() -> PathBuf {
 }
 
 fn manifest() -> PathBuf {
-    let dir = workspace_root().join("tests/micro").join(TEST);
+    let dir = cellgov_micro_suite::microtest_dir!(TEST);
     let eboot = dir.join("build/ps3/EBOOT.BIN");
     assert!(
         eboot.is_file(),

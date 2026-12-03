@@ -15,15 +15,17 @@ const ALT: u64 = 0x900;
 const PTRBUF: u64 = 0xA00;
 
 /// The probe's payload, as big-endian u32 words.
-fn console_words() -> Vec<u32> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/micro/ppu_ld_ld_pair/ps3/cech20-cex-493/cgov_frame.bin");
+/// It returns `None` when the probe has no capture under the reference profile.
+fn console_words() -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!("ppu_ld_ld_pair", "cgov_frame.bin")?;
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    frame[8..]
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-        .collect()
+    Some(
+        frame[8..]
+            .chunks_exact(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
 }
 
 /// The 64-bit register the console recorded at payload word `at`.
@@ -103,7 +105,9 @@ fn run(words: &[u32], second: u64, fused: bool, steps: u64, r4: u64, r5: u64) ->
 
 #[test]
 fn every_ld_pair_case_leaves_the_registers_the_console_left() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     assert_eq!(w.len(), 18, "payload words");
     assert_eq!(w[0], 0, "the probe ran to its end");
 

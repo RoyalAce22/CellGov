@@ -15,8 +15,8 @@
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling, ONE_LINE};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
-const CONSOLE: &str =
-    "../../tests/micro/ppu_issue_store_queue_drain/ps3/cech20-cex-493/observation.json";
+/// The probe whose console capture this file replays.
+const PROBE: &str = "ppu_issue_store_queue_drain";
 
 /// The loops the probe times.
 const LOOP_COUNT: usize = 17;
@@ -31,10 +31,12 @@ const DONE: u64 = 0x5053_5144;
 /// The runs the probe takes of each loop.
 const REPS: u64 = 11;
 
-/// The console's payload as big-endian words.
-fn console_words() -> Vec<u64> {
-    let observation = cellgov_compare::baseline::load(std::path::Path::new(CONSOLE))
-        .unwrap_or_else(|e| panic!("{CONSOLE}: {e}"));
+/// The console's payload as big-endian words, or `None` when the probe
+/// has no capture under the reference profile.
+fn console_words() -> Option<Vec<u64>> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let observation = cellgov_compare::baseline::load(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 8 * (2 * LOOP_COUNT + 3));
     let words: Vec<u64> = p
@@ -47,7 +49,7 @@ fn console_words() -> Vec<u64> {
         "the probe wrote every word"
     );
     assert_eq!(words[2 * LOOP_COUNT + 1], REPS, "the runs a loop");
-    words
+    Some(words)
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -205,7 +207,9 @@ const RESIDUALS: [(usize, f64); 12] = [
 
 #[test]
 fn the_issue_model_times_each_store_queue_drain_loop_within_the_console_s_spread() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     let cycles = cellgov_cycles();
     assert_eq!(cycles.len(), LOOPS.len());
     let rows: Vec<_> = cycles
@@ -242,7 +246,9 @@ fn the_issue_model_times_each_store_queue_drain_loop_within_the_console_s_spread
 
 #[test]
 fn stores_two_to_a_block_cost_less_than_stores_one_to_a_block() {
-    let w = console_words();
+    let Some(w) = console_words() else {
+        return;
+    };
     // Loop 11 runs 32 stores two to a block, loop 8 one to a block.
     let (two, _) = console_cycles(&w, 11);
     let (one, _) = console_cycles(&w, 8);

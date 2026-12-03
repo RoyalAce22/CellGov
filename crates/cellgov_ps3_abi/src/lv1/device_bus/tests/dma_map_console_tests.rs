@@ -12,13 +12,10 @@ const MAPPING_CLASS: u64 = 0x35c538;
 const MAPPING_LIST_OFFSET: u64 = 72;
 
 /// The rows of the capture file `file` under `capture`, as (field,
-/// address, value). Both reads of each doubleword must agree.
-fn rows(capture: &str, file: &str) -> Vec<(String, u64, u64)> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(capture)
-        .join("peek/cech20-cex-493")
-        .join(file);
+/// address, value). Both reads of each doubleword must agree. The result is `None`
+/// when the probe has no capture under the reference profile.
+fn rows(capture: &str, file: &str) -> Option<Vec<(String, u64, u64)>> {
+    let path = cellgov_micro_suite::reference_peek!(capture, file)?;
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -31,7 +28,7 @@ fn rows(capture: &str, file: &str) -> Vec<(String, u64, u64)> {
         u64::from_str_radix(text.trim_start_matches("0x"), 16)
             .unwrap_or_else(|e| panic!("{name}: {text}: {e}"))
     };
-    lines
+    let rows = lines
         .map(|line| {
             let row: Vec<&str> = line.split('\t').collect();
             assert_eq!(row.len(), 6, "{name}: {line}");
@@ -42,7 +39,8 @@ fn rows(capture: &str, file: &str) -> Vec<(String, u64, u64)> {
             );
             (row[1].to_string(), hex(row[0]), hex(row[5]))
         })
-        .collect()
+        .collect();
+    Some(rows)
 }
 
 /// The address and the value of the field `field`.
@@ -63,8 +61,12 @@ fn at(rows: &[(String, u64, u64)], field: &str, address: u64) -> u64 {
 
 #[test]
 fn the_kernel_call_mapping_is_the_one_mapping_of_the_game_os_region() {
-    let regions = rows(DMA_REGION_CAPTURE, "dma_region.tsv");
-    let maps = rows(DMA_MAP_CAPTURE, "dma_map.tsv");
+    let (Some(regions), Some(maps)) = (
+        rows(DMA_REGION_CAPTURE, "dma_region.tsv"),
+        rows(DMA_MAP_CAPTURE, "dma_map.tsv"),
+    ) else {
+        return;
+    };
     let (_, game_os) = captured(&regions, "device_partition");
     let (_, region) = captured(&regions, "region_1_next");
     assert_eq!(at(&regions, "region_2_partition", region + 8), game_os);
@@ -98,7 +100,9 @@ fn the_kernel_call_mapping_is_the_one_mapping_of_the_game_os_region() {
 
 #[test]
 fn lv1s_own_region_is_region_1_of_the_capture_with_partition_0() {
-    let regions = rows(DMA_REGION_CAPTURE, "dma_region.tsv");
+    let Some(regions) = rows(DMA_REGION_CAPTURE, "dma_region.tsv") else {
+        return;
+    };
     let (_, first) = captured(&regions, "device_regions");
     assert_eq!(at(&regions, "region_1_partition", first + 8), 0);
     let address = at(&regions, "region_1_address", first + 48);

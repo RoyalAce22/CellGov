@@ -956,9 +956,9 @@ pub fn net_control_handler(firmware: &str) -> Option<&'static NetControlHandler>
 /// The console capture of the network device's flag byte and state word
 /// that `net_control` reads.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const NET_CONTROL_CAPTURE: &str = "tests/micro/lv1_network_control";
+pub const NET_CONTROL_CAPTURE: &str = "lv1_network_control";
 
 /// The largest bus id that the handler's first check passes, unsigned
 /// [OFW-4.93 lv1 a:0x307DD4-0x307DD8].
@@ -1058,9 +1058,9 @@ pub const NET_CONTROL_VLAN_FLAG_SET_ID: u64 = 296;
 /// The console capture of the two fields of the network device's global
 /// object that request [`NET_CONTROL_GET_VLAN_ID`] reads.
 ///
-/// The path is relative to the workspace root. Its README gives the
+/// The value is the capture's ID in the microtest suite. Its README gives the
 /// method and the analysis.
-pub const NET_CONTROL_VLAN_FIELDS_CAPTURE: &str = "tests/micro/lv1_network_vlan_fields";
+pub const NET_CONTROL_VLAN_FIELDS_CAPTURE: &str = "lv1_network_vlan_fields";
 
 /// The offset in the global object of [`VlanFields::capability`]
 /// [OFW-4.93 lv1 a:0x244DE0].
