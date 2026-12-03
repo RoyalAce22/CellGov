@@ -1284,7 +1284,7 @@ Usage: cellgov ps3 [OPTIONS] <COMMAND>
 Read the console's identity and check it against the claimed profile.
 
 ```console
-$ cellgov ps3 status --host 192.0.2.2 --profile cech20-cex-493 --model CECH-2001A --cfw EvilNAT --debugger none
+$ cellgov ps3 status --host 192.0.2.2 --profile my-console --model CECH-2001A --cfw EvilNAT --debugger none
 ```
 
 ```
@@ -1319,7 +1319,7 @@ Exit codes particular to this command:
 Copy a packaged microtest to the console.
 
 ```console
-$ cellgov ps3 deploy --model CECH-2001A --cfw EvilNAT --debugger none --manifest tests/micro/spu_fixed_value/manifest.toml
+$ cellgov ps3 deploy --model CECH-2001A --cfw EvilNAT --debugger none --manifest my_probe/manifest.toml
 ```
 
 ```
@@ -1357,7 +1357,7 @@ Exit codes particular to this command:
 Start the deployed test and wait for its result.
 
 ```console
-$ cellgov ps3 run --model CECH-2001A --cfw EvilNAT --debugger none --manifest tests/micro/spu_fixed_value/manifest.toml
+$ cellgov ps3 run --model CECH-2001A --cfw EvilNAT --debugger none --manifest my_probe/manifest.toml
 ```
 
 ```
@@ -1395,7 +1395,7 @@ Exit codes particular to this command:
 Copy the result file to this machine.
 
 ```console
-$ cellgov ps3 fetch --model CECH-2001A --cfw EvilNAT --debugger none --manifest tests/micro/spu_fixed_value/manifest.toml --out frame.bin
+$ cellgov ps3 fetch --model CECH-2001A --cfw EvilNAT --debugger none --manifest my_probe/manifest.toml --out frame.bin
 ```
 
 ```
@@ -1433,7 +1433,7 @@ Exit codes particular to this command:
 Remove the package and the result from the console.
 
 ```console
-$ cellgov ps3 cleanup --model CECH-2001A --cfw EvilNAT --debugger none --manifest tests/micro/spu_fixed_value/manifest.toml
+$ cellgov ps3 cleanup --model CECH-2001A --cfw EvilNAT --debugger none --manifest my_probe/manifest.toml
 ```
 
 ```
@@ -1469,7 +1469,7 @@ Exit codes particular to this command:
 Deploy, run, fetch and clean up, writing a committed capture.
 
 ```console
-$ cellgov ps3 capture --model CECH-2001A --cfw EvilNAT --debugger none --manifest tests/micro/spu_fixed_value/manifest.toml --harness-revision 0123abcd
+$ cellgov ps3 capture --model CECH-2001A --cfw EvilNAT --debugger none --manifest my_probe/manifest.toml --harness-revision 0123abcd
 ```
 
 ```
@@ -1513,7 +1513,7 @@ Exit codes particular to this command:
 Convert a fetched frame into an observation, offline.
 
 ```console
-$ cellgov ps3 convert --frame frame.bin --manifest tests/micro/spu_fixed_value/manifest.toml --profile cech20-cex-493
+$ cellgov ps3 convert --frame frame.bin --manifest my_probe/manifest.toml --profile my-console
 ```
 
 ```
