@@ -192,12 +192,3 @@ pub(super) fn uio_err<'a>(
         source,
     }
 }
-
-/// A version list as a refusal renders it.
-pub(super) fn render_versions(versions: &[String]) -> String {
-    if versions.is_empty() {
-        "<none>".to_string()
-    } else {
-        versions.join(", ")
-    }
-}

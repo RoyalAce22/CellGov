@@ -9,8 +9,8 @@ use std::path::Path;
 use cellgov_install::firmware_verify::{verify_firmware_entry, ModuleDivergence, ModuleFault};
 use cellgov_install::keys::KeyVault;
 use cellgov_install::store::{
-    verify_record_tree, Artifact, Divergence, DivergenceKind, InstallRecord, KernelAbsence,
-    StoreLayout, TitleId, VersionKey,
+    render_installed, verify_record_tree, Artifact, Divergence, DivergenceKind, InstallRecord,
+    KernelAbsence, RecordLoadError, StoreLayout, TitleId, VersionKey,
 };
 
 use crate::cli::exit::{CommandError, CommandExitCode};
@@ -35,7 +35,7 @@ pub(crate) fn firmware_verify(
     let entry = view.inventory.firmware(version).ok_or_else(|| {
         CommandError::failed(format!(
             "no firmware {version:?} is installed; installed: {}",
-            super::key_list(&view.inventory.firmware_versions())
+            render_installed(&view.inventory.firmware_versions())
         ))
     })?;
     let keys = cellgov_install::keys::KeyVault::load_for_vfs(root)
@@ -103,7 +103,7 @@ pub(crate) fn title_verify(
     let entry = view.inventory.title(title_id).ok_or_else(|| {
         CommandError::failed(format!(
             "no title {title_id:?} is installed; installed: {}",
-            super::key_list(
+            render_installed(
                 &view
                     .inventory
                     .titles()
@@ -136,7 +136,7 @@ pub(crate) fn title_verify(
             if entry.base.is_none() {
                 return Err(CommandError::failed(format!(
                     "title {title_id} has no base installed; installed: {}",
-                    super::key_list(&entry.candidates())
+                    render_installed(&entry.candidates())
                 )));
             }
             wanted.push((
@@ -150,7 +150,7 @@ pub(crate) fn title_verify(
             if !entry.updates.contains_key(version) {
                 return Err(CommandError::failed(format!(
                     "title {title_id} has no version {version:?} installed; installed: {}",
-                    super::key_list(&entry.candidates())
+                    render_installed(&entry.candidates())
                 )));
             }
             wanted.push((version.to_string(), update_artifact(&key, version)?));
@@ -207,11 +207,13 @@ fn update_artifact(title_id: &TitleId, version: &str) -> Result<Artifact, Comman
 }
 
 fn load_record(path: &Path) -> Result<InstallRecord, CommandError> {
-    let text = std::fs::read_to_string(path).map_err(|error| {
-        CommandError::failed(format!("read install record {}: {error}", path.display()))
-    })?;
-    InstallRecord::parse(&text).map_err(|error| {
-        CommandError::failed(format!("install record {}: {error}", path.display()))
+    InstallRecord::read(path).map_err(|error| match error {
+        RecordLoadError::Read { path, source } => {
+            CommandError::failed(format!("read install record {}: {source}", path.display()))
+        }
+        RecordLoadError::Parse { path, source } => {
+            CommandError::failed(format!("install record {}: {source}", path.display()))
+        }
     })
 }
 

@@ -17,8 +17,9 @@ use crate::fs_util::{remove_dir_all_if_present, remove_file_if_present};
 use crate::store::inventory::{firmware_record_versions, RecordDirError};
 use crate::store::layout::{tombstone_sibling, Artifact, ArtifactKind, StoreLayout, VersionKey};
 use crate::store::lock::lock_artifact;
-use crate::store::record::{CoreOsRecord, InstallRecord};
+use crate::store::record::{CoreOsRecord, InstallRecord, RecordLoadError};
 use crate::store::rename::{rename_with_retry, RenameRefused};
+use crate::store::select::render_installed;
 
 /// Why a firmware uninstall failed.
 #[derive(Debug, thiserror::Error)]
@@ -220,27 +221,18 @@ pub fn plan(
         version: key.clone(),
     };
     let record_path = layout.record_path(&artifact);
-    let text = match std::fs::read_to_string(&record_path) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            let installed = installed_versions(output_dir)?;
-            return Err(FirmwareUninstallError::NoRecord {
-                version: version.to_string(),
-                installed: if installed.is_empty() {
-                    "<none>".to_string()
-                } else {
-                    installed.join(", ")
-                },
-            });
+    let loaded = InstallRecord::load(&record_path).map_err(|e| match e {
+        RecordLoadError::Read { path, source } => {
+            FirmwareUninstallError::RecordRead { path, source }
         }
-        Err(source) => {
-            return Err(FirmwareUninstallError::RecordRead {
-                path: record_path,
-                source,
-            })
-        }
+        RecordLoadError::Parse { source, .. } => FirmwareUninstallError::RecordParse(*source),
+    })?;
+    let Some(record) = loaded else {
+        return Err(FirmwareUninstallError::NoRecord {
+            version: version.to_string(),
+            installed: render_installed(&installed_versions(output_dir)?),
+        });
     };
-    let record = InstallRecord::parse(&text)?;
     check_record_describes(version, &layout, &artifact, &record)?;
     Ok(FirmwareUninstallPlan {
         version: version.to_string(),

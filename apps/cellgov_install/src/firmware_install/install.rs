@@ -55,7 +55,7 @@ use crate::progress::{FirmwarePhase, ProgressSink};
 use crate::store::layout::{Artifact, ArtifactKind, StoreLayout, VersionKey};
 use crate::store::lock::{lock_artifact, lock_firmware_staging};
 use crate::store::record::{
-    ArtifactRecord, CoreOsRecord, InstallRecord, InstallRecordParseError, SourceRecord,
+    ArtifactRecord, CoreOsRecord, InstallRecord, RecordLoadError, SourceRecord,
     INSTALL_RECORD_FORMAT_VERSION,
 };
 use crate::store::rename::rename_with_retry;
@@ -219,19 +219,12 @@ pub(super) fn dir_non_empty(path: &Path) -> Result<bool, FirmwareInstallError> {
 /// Read an install record, distinguishing absence from a record that is
 /// there and unreadable.
 fn read_record(path: &Path) -> Result<Option<InstallRecord>, FirmwareInstallError> {
-    let text = match std::fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(io_err("read", path)(e)),
-    };
-    InstallRecord::parse(&text)
-        .map(Some)
-        .map_err(
-            |source: InstallRecordParseError| FirmwareInstallError::RecordParse {
-                path: path.to_path_buf(),
-                source: Box::new(source),
-            },
-        )
+    InstallRecord::load(path).map_err(|e| match e {
+        RecordLoadError::Read { path, source } => io_err("read", &path)(source),
+        RecordLoadError::Parse { path, source } => {
+            FirmwareInstallError::RecordParse { path, source }
+        }
+    })
 }
 
 /// The record of the firmware entry keyed `version`, when one is

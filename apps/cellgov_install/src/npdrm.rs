@@ -31,7 +31,7 @@ use crate::keys::{KeyVault, KeyVaultError, SelfClass};
 #[cfg(feature = "decrypt")]
 use crate::sce::{
     assemble_elf_from_sections, decrypt_sections_from_envelope, inner_elf_segment_file_sizes,
-    open_envelope_with, parse_sce_header,
+    open_envelope_with, retail_revision,
 };
 use crate::sce::{find_supplemental_body, SceError};
 
@@ -287,14 +287,7 @@ pub fn decrypt_self_to_elf_npdrm(
     keys: &KeyVault,
     klicensee: &[u8; 16],
 ) -> Result<Vec<u8>, SceError> {
-    let hdr = parse_sce_header(data)?;
-    // High bit of revision_flags marks an unencrypted debug SELF.
-    if hdr.revision_flags & 0x8000 != 0 {
-        return Err(SceError::DebugSelfUnsupported {
-            revision_flags: hdr.revision_flags,
-        });
-    }
-    let revision = hdr.revision_flags & 0x7FFF;
+    let (hdr, revision) = retail_revision(data)?;
     let layer_key = klicensee_to_layer_key(keys, klicensee)?;
     let envelope = open_envelope_with(
         data,

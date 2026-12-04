@@ -11,6 +11,8 @@ use cellgov_ps3_abi::format::sce::{
     SCE_MAGIC_U32, SELF_PROGRAM_ID_SIZE, SELF_PROGRAM_ID_TYPE_OFFSET,
     SELF_PROGRAM_ID_VERSION_OFFSET,
 };
+#[cfg(feature = "decrypt")]
+use cellgov_ps3_abi::format::sce::{SCE_REVISION_DEBUG_FLAG, SCE_REVISION_KEY_MASK};
 
 use super::error::SceError;
 use crate::field::{read_be_u16, read_be_u32, read_be_u64, usize_from_header, usize_from_u32};
@@ -140,6 +142,29 @@ pub fn parse_sce_header(data: &[u8]) -> Result<SceContainerHeader, SceError> {
         header_size: read_be_u64(data, 16),
         plaintext_size: read_be_u64(data, 24),
     })
+}
+
+/// Parse the outer SCE header of a retail SELF and return it with its
+/// key revision.
+///
+/// # Errors
+///
+/// - Every [`parse_sce_header`] refusal.
+/// - [`SceError::DebugSelfUnsupported`] when the header marks a debug
+///   SELF.
+#[cfg(feature = "decrypt")]
+pub(crate) fn retail_revision(data: &[u8]) -> Result<(SceContainerHeader, u16), SceError> {
+    let hdr = parse_sce_header(data)?;
+    // High bit of revision_flags marks an unencrypted debug SELF;
+    // `decrypt_envelope` skips the key peel for one. Both the APP and
+    // the NPDRM entry points refuse that shape here.
+    if hdr.revision_flags & SCE_REVISION_DEBUG_FLAG != 0 {
+        return Err(SceError::DebugSelfUnsupported {
+            revision_flags: hdr.revision_flags,
+        });
+    }
+    let revision = hdr.revision_flags & SCE_REVISION_KEY_MASK;
+    Ok((hdr, revision))
 }
 
 /// Program authority id from a SELF's plaintext program

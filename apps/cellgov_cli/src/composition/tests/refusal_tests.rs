@@ -64,7 +64,7 @@ fn a_shipped_firmware_with_nothing_installed_offers_no_flag() {
             installed: Vec::new(),
         }),
         "firmware 3.55 shipped with this disc and is recorded on its title, but is not \
-         installed under store; installed: (none). Reinstall the disc with \
+         installed under store; installed: <none>. Reinstall the disc with \
          `cellgov title install --force <ISO>`, or install it with \
          `cellgov firmware install <PS3UPDAT.PUP>`"
     );

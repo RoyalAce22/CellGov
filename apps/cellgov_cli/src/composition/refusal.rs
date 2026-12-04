@@ -7,7 +7,7 @@
 
 use cellgov_boot::compose::ComposeError as Composition;
 use cellgov_install::store::select::{
-    render_list, FirmwareSelectError, FirmwareSelectedBy, GameVersionSelectError,
+    render_installed, FirmwareSelectError, FirmwareSelectedBy, GameVersionSelectError,
 };
 
 use crate::env_vars::NO_FIRMWARE_DIR;
@@ -63,7 +63,7 @@ pub(crate) fn firmware_refusal(error: &FirmwareSelectError) -> String {
             installed,
         } => format!(
             "--fw {asked:?} is not installed under {root}; installed: {}",
-            render_list(installed)
+            render_installed(installed)
         ),
         FirmwareSelectError::NoneInstalled { root } => format!(
             "no firmware is installed under {root}, and no record names one this title shipped \
@@ -84,14 +84,14 @@ pub(crate) fn firmware_refusal(error: &FirmwareSelectError) -> String {
              installed under {root}; installed: {}. Reinstall the disc with \
              `cellgov title install --force <ISO>`, or install it with \
              `cellgov firmware install <PS3UPDAT.PUP>`{}",
-            render_list(installed),
+            render_installed(installed),
             fw_alternative(installed)
         ),
         FirmwareSelectError::Ambiguous { root, installed } => format!(
             "{} firmware versions are installed under {root} ({}); name the one to boot against \
              with --fw",
             installed.len(),
-            render_list(installed)
+            render_installed(installed)
         ),
         FirmwareSelectError::TreeMissing { version, root, dir } => format!(
             "firmware {version} is recorded under {root} but its tree at {dir} is missing; \
@@ -110,7 +110,7 @@ fn game_version_refusal(error: &GameVersionSelectError) -> String {
             installed,
         } => format!(
             "--game-ver {asked:?} is not installed for {title_id}; installed: {}",
-            render_list(installed)
+            render_installed(installed)
         ),
         GameVersionSelectError::Ambiguous {
             title_id,
@@ -118,13 +118,13 @@ fn game_version_refusal(error: &GameVersionSelectError) -> String {
         } => format!(
             "{title_id} has {} versions installed ({}); name the one to boot with --game-ver",
             installed.len(),
-            render_list(installed)
+            render_installed(installed)
         ),
         GameVersionSelectError::OrphanUpdates { title_id, updates } => format!(
             "{title_id} has update(s) {} installed but no base; an update tree patches a base \
              and cannot be composed alone. Install the base with \
              `cellgov title install <PKG|ISO>`",
-            render_list(updates)
+            render_installed(updates)
         ),
     }
 }

@@ -45,12 +45,3 @@ pub(super) fn human_bytes(bytes: u64) -> String {
         format!("{value:.1} {}", UNITS[unit])
     }
 }
-
-/// A list of keys as a refusal renders it.
-pub(super) fn key_list(keys: &[String]) -> String {
-    if keys.is_empty() {
-        "<none>".to_string()
-    } else {
-        keys.join(", ")
-    }
-}

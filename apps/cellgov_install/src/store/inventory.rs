@@ -22,7 +22,7 @@ use crate::store::layout::{
 use crate::store::pre_store::{preflight, PreStoreError};
 use crate::store::record::{
     stored_kernel, CoreOsRecord, InstallRecord, InstallRecordParseError, KernelAbsence,
-    KernelRecord, TitleRecord,
+    KernelRecord, RecordLoadError, TitleRecord,
 };
 
 /// Why the store's install records could not be read.
@@ -602,13 +602,9 @@ fn title_block<'a>(
 }
 
 fn load_record(path: &Path) -> Result<InstallRecord, InventoryError> {
-    let text = std::fs::read_to_string(path).map_err(|source| InventoryError::ReadRecord {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    InstallRecord::parse(&text).map_err(|source| InventoryError::ParseRecord {
-        path: path.to_path_buf(),
-        source: Box::new(source),
+    InstallRecord::read(path).map_err(|e| match e {
+        RecordLoadError::Read { path, source } => InventoryError::ReadRecord { path, source },
+        RecordLoadError::Parse { path, source } => InventoryError::ParseRecord { path, source },
     })
 }
 

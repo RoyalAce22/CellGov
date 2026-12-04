@@ -63,7 +63,7 @@ pub enum FirmwareSelectError {
     /// The named version is not in the store.
     #[error(
         "firmware {asked:?} is not installed under {root}; installed: {}",
-        render_list(installed)
+        render_installed(installed)
     )]
     NotInstalled {
         /// The version the caller named.
@@ -87,7 +87,7 @@ pub enum FirmwareSelectError {
     #[error(
         "firmware {version} shipped with this disc and is recorded on its title, but is not \
          installed under {root}; installed: {}",
-        render_list(installed)
+        render_installed(installed)
     )]
     ShippedNotInstalled {
         /// The version the title's record names.
@@ -101,7 +101,7 @@ pub enum FirmwareSelectError {
     #[error(
         "{} firmware versions are installed under {root} ({})",
         installed.len(),
-        render_list(installed)
+        render_installed(installed)
     )]
     Ambiguous {
         /// The VFS root the store was read under.
@@ -144,7 +144,7 @@ pub enum GameVersionSelectError {
     /// The named version is not installed for this title.
     #[error(
         "version {asked:?} is not installed for {title_id}; installed: {}",
-        render_list(installed)
+        render_installed(installed)
     )]
     NotInstalled {
         /// The version the caller named.
@@ -158,7 +158,7 @@ pub enum GameVersionSelectError {
     #[error(
         "{title_id} has {} versions installed ({})",
         installed.len(),
-        render_list(installed)
+        render_installed(installed)
     )]
     Ambiguous {
         /// The title the selection searched.
@@ -170,7 +170,7 @@ pub enum GameVersionSelectError {
     #[error(
         "{title_id} has update(s) {} installed but no base; an update tree patches a base \
          and cannot be composed alone",
-        render_list(updates)
+        render_installed(updates)
     )]
     OrphanUpdates {
         /// The title the selection searched.
@@ -180,11 +180,12 @@ pub enum GameVersionSelectError {
     },
 }
 
-/// A version list as a refusal renders it, or `(none)` when empty.
+/// A version list as a refusal or a store report renders it, or
+/// `<none>` when empty.
 #[must_use]
-pub fn render_list(versions: &[String]) -> String {
+pub fn render_installed(versions: &[String]) -> String {
     if versions.is_empty() {
-        "(none)".to_string()
+        "<none>".to_string()
     } else {
         versions.join(", ")
     }
@@ -312,3 +313,7 @@ pub fn select_game_version(
 #[cfg(test)]
 #[path = "tests/select_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/render_installed_tests.rs"]
+mod render_installed_tests;

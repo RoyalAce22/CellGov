@@ -11,7 +11,8 @@ use aes::cipher::{BlockDecryptMut, KeyIvInit, StreamCipher, StreamCipherSeek};
 
 use cellgov_ps3_abi::format::sce::{
     SCE_COMP_KIND_NONE, SCE_COMP_KIND_ZLIB, SCE_DATA_KEY_SIZE, SCE_ENC_KIND_AES128_CTR,
-    SCE_ENC_KIND_PLAIN, SCE_SECTION_DESCRIPTOR_SIZE, SCE_SECTION_KIND_PHDR, SELF_PROGRAM_TYPE_LV1,
+    SCE_ENC_KIND_PLAIN, SCE_REVISION_DEBUG_FLAG, SCE_REVISION_KEY_MASK,
+    SCE_SECTION_DESCRIPTOR_SIZE, SCE_SECTION_KIND_PHDR, SELF_PROGRAM_TYPE_LV1,
     SELF_PROGRAM_TYPE_LV2,
 };
 
@@ -22,7 +23,7 @@ use super::elf::{assemble_elf_from_sections, inner_elf_segment_file_sizes};
 use super::error::SceError;
 use super::raw::{
     checked_add_oob, checked_mul_oob, parse_program_identification, parse_sce_header,
-    EncryptedSectionDescriptor, SceContainerHeader,
+    retail_revision, EncryptedSectionDescriptor, SceContainerHeader,
 };
 
 type Aes256CbcDec = cbc::Decryptor<aes::Aes256>;
@@ -40,7 +41,7 @@ type Aes128Ctr = ctr::Ctr128BE<aes::Aes128>;
 /// does.
 pub fn decrypt_package(data: &[u8], keys: &KeyVault) -> Result<Vec<u8>, SceError> {
     let hdr = parse_sce_header(data)?;
-    let revision = hdr.revision_flags & 0x7FFF;
+    let revision = hdr.revision_flags & SCE_REVISION_KEY_MASK;
     let mut tried = 0usize;
     let mut last = None;
     for key in keys.scepkg_keys()? {
@@ -86,16 +87,7 @@ pub fn decrypt_package(data: &[u8], keys: &KeyVault) -> Result<Vec<u8>, SceError
 /// - [`SceError::KeyEnvelopePadding`]: the one candidate does not fit,
 ///   so the walk returns its own refusal.
 pub fn decrypt_self_to_elf(data: &[u8], keys: &KeyVault) -> Result<Vec<u8>, SceError> {
-    let hdr = parse_sce_header(data)?;
-    // High bit of revision_flags marks an unencrypted debug SELF;
-    // `decrypt_envelope` skips the key peel for one. The NPDRM entry
-    // point refuses the same shape.
-    if hdr.revision_flags & 0x8000 != 0 {
-        return Err(SceError::DebugSelfUnsupported {
-            revision_flags: hdr.revision_flags,
-        });
-    }
-    let revision = hdr.revision_flags & 0x7FFF;
+    let (hdr, revision) = retail_revision(data)?;
     let program = parse_program_identification(data)?;
     let envelope = if program.program_type == SELF_PROGRAM_TYPE_LV2 {
         open_envelope_with(
@@ -286,7 +278,7 @@ pub(crate) fn decrypt_envelope(
     let mut envelope = [0u8; 0x40];
     envelope.copy_from_slice(envelope_bytes);
 
-    let is_debug = (hdr.revision_flags & 0x8000) != 0;
+    let is_debug = (hdr.revision_flags & SCE_REVISION_DEBUG_FLAG) != 0;
     if !is_debug {
         if let Some(layer_key) = npdrm_layer_key {
             type Aes128CbcDec = cbc::Decryptor<aes::Aes128>;

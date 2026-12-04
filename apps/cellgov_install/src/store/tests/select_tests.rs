@@ -186,9 +186,3 @@ fn version_strings_are_compared_verbatim() {
         GameVersionSelectError::NotInstalled { .. }
     ));
 }
-
-#[test]
-fn an_empty_version_list_renders_as_none() {
-    assert_eq!(render_list(&[]), "(none)");
-    assert_eq!(render_list(&versions(&["base", "02.51"])), "base, 02.51");
-}

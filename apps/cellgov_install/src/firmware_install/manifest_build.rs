@@ -12,6 +12,7 @@
 use std::path::{Path, PathBuf};
 
 use cellgov_ps3_abi::format::elf::ELF_MAGIC;
+use cellgov_ps3_abi::format::sce::SCE_REVISION_KEY_MASK;
 use sha2::{Digest, Sha256};
 
 use super::error::FirmwareInstallError;
@@ -146,7 +147,7 @@ pub(super) fn build_manifest(
             let revision = sce::parse_sce_header(&raw)
                 .expect("decrypt_self_to_elf success implies parse_sce_header success")
                 .revision_flags
-                & 0x7FFF;
+                & SCE_REVISION_KEY_MASK;
             (elf, revision)
         } else if raw.starts_with(&ELF_MAGIC) {
             // A pre-decrypted `.prx` carries no SCE wrapper, so its raw

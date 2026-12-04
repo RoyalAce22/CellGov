@@ -24,7 +24,7 @@ pub(crate) use status::status;
 pub(crate) use verify::{firmware_verify, title_verify};
 pub(crate) use view::store_root;
 
-use render::{emit, human_bytes, key_list};
+use render::{emit, human_bytes};
 use size::tree_bytes;
 use view::view;
 

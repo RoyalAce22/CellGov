@@ -36,8 +36,9 @@ pub use lock::{lock_artifact, lock_firmware_staging, StoreLock, StoreLockError};
 pub use pre_store::{preflight, PreStoreArtifact, PreStoreError, PreStoreResidue};
 pub use record::{
     stored_kernel, ArtifactRecord, CoreOsFileRecord, CoreOsRecord, InstallRecord,
-    InstallRecordParseError, KernelAbsence, KernelRecord, RapRecord, SourceRecord, TitleRecord,
-    DISC_DISTRIBUTION, INSTALL_RECORD_FORMAT_VERSION, PSN_HDD_DISTRIBUTION,
+    InstallRecordParseError, KernelAbsence, KernelRecord, RapRecord, RecordLoadError, SourceRecord,
+    TitleRecord, DISC_DISTRIBUTION, INSTALL_RECORD_FORMAT_VERSION, PSN_HDD_DISTRIBUTION,
 };
 pub use rename::{rename_with_retry, RenameRefused};
+pub use select::render_installed;
 pub use verify::{verify_record_tree, Divergence, DivergenceKind, VerifyReadError, VerifyReport};

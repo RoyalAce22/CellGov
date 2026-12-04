@@ -38,6 +38,31 @@ pub const DISC_DISTRIBUTION: &str = "disc-iso";
 /// Install-record schema version; a record declaring any other is refused.
 pub const INSTALL_RECORD_FORMAT_VERSION: u32 = 3;
 
+/// Why [`InstallRecord::read`] or [`InstallRecord::load`] returned no
+/// record. Each caller maps it into its own refusal.
+#[derive(Debug, thiserror::Error)]
+pub enum RecordLoadError {
+    /// The record file could not be read.
+    #[error("read install record {}: {source}", path.display())]
+    Read {
+        /// The record file.
+        path: PathBuf,
+        /// The underlying failure.
+        #[source]
+        source: std::io::Error,
+    },
+    /// The record text is not a record this build reads.
+    #[error("install record {}: {source}", path.display())]
+    Parse {
+        /// The record file.
+        path: PathBuf,
+        /// Why the record was refused. Boxed: the TOML parse error
+        /// it wraps is far larger than the other variant.
+        #[source]
+        source: Box<InstallRecordParseError>,
+    },
+}
+
 /// Why an install record could not be loaded.
 #[derive(Debug, thiserror::Error)]
 pub enum InstallRecordParseError {
@@ -614,6 +639,43 @@ impl InstallRecord {
         Self::try_from(toml::from_str::<RawInstallRecord>(text)?)
     }
 
+    /// Read and parse the record at `path`. An absent file is a
+    /// [`RecordLoadError::Read`] error.
+    ///
+    /// # Errors
+    ///
+    /// - [`RecordLoadError::Read`] when the file cannot be read.
+    /// - [`RecordLoadError::Parse`] when [`InstallRecord::parse`] refuses
+    ///   the text.
+    pub fn read(path: &Path) -> Result<Self, RecordLoadError> {
+        let text = std::fs::read_to_string(path).map_err(|source| RecordLoadError::Read {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        Self::parse(&text).map_err(|source| RecordLoadError::Parse {
+            path: path.to_path_buf(),
+            source: Box::new(source),
+        })
+    }
+
+    /// Read and parse the record at `path`, or return `None` when no
+    /// file is there.
+    ///
+    /// # Errors
+    ///
+    /// The [`InstallRecord::read`] errors, except a `NotFound` read.
+    pub fn load(path: &Path) -> Result<Option<Self>, RecordLoadError> {
+        match Self::read(path) {
+            Ok(record) => Ok(Some(record)),
+            Err(RecordLoadError::Read { source, .. })
+                if source.kind() == std::io::ErrorKind::NotFound =>
+            {
+                Ok(None)
+            }
+            Err(e) => Err(e),
+        }
+    }
+
     /// Serialize a record for writing beside the tree it describes.
     ///
     /// # Errors
@@ -627,6 +689,10 @@ impl InstallRecord {
 #[cfg(test)]
 #[path = "tests/record_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/record_load_tests.rs"]
+mod record_load_tests;
 
 #[cfg(test)]
 #[path = "tests/title_block_gate_tests.rs"]

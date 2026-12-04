@@ -34,7 +34,7 @@ use crate::store::layout::{
     staging_sibling, Artifact, ArtifactKind, StoreLayout, TitleId, TitleTree, VersionKey,
 };
 use crate::store::lock::lock_artifact;
-use crate::store::record::{ArtifactRecord, InstallRecord, TitleRecord};
+use crate::store::record::{ArtifactRecord, InstallRecord, RecordLoadError, TitleRecord};
 
 /// PARAM.SFO categories an update PKG carries: `GD` patches a disc
 /// title, `HG` patches an HDD title.
@@ -77,17 +77,10 @@ pub struct UpdateInstallOutcome {
 /// [`GameInstallError::Io`] for a read failure other than absence, and
 /// [`GameInstallError::RecordParse`] for a record this build refuses.
 fn read_record(path: &Path) -> Result<Option<InstallRecord>, GameInstallError> {
-    let text = match std::fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(io_err("read", path)(e)),
-    };
-    InstallRecord::parse(&text)
-        .map(Some)
-        .map_err(|source| GameInstallError::RecordParse {
-            path: path.to_path_buf(),
-            source: Box::new(source),
-        })
+    InstallRecord::load(path).map_err(|e| match e {
+        RecordLoadError::Read { path, source } => io_err("read", &path)(source),
+        RecordLoadError::Parse { path, source } => GameInstallError::RecordParse { path, source },
+    })
 }
 
 /// Hold the title entry the update is about to be written into: a base

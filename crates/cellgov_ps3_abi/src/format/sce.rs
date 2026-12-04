@@ -46,6 +46,15 @@ pub const SCE_MAGIC: [u8; 4] = *b"SCE\0";
 /// [`SCE_MAGIC`] as the big-endian word a header parser reads at offset 0.
 pub const SCE_MAGIC_U32: u32 = u32::from_be_bytes(SCE_MAGIC);
 
+/// The high bit of the SCE header's `revision_flags` halfword at offset
+/// 0x08. It marks an unencrypted debug SELF.
+pub const SCE_REVISION_DEBUG_FLAG: u16 = 0x8000;
+
+/// The low 15 bits of the SCE header's `revision_flags` halfword: the
+/// key revision. It selects the keyset of an APP or NPDRM SELF; LV1
+/// and LV2 SELFs select theirs by program version.
+pub const SCE_REVISION_KEY_MASK: u16 = 0x7FFF;
+
 /// Bytes of one section descriptor in the decrypted metadata directory.
 pub const SCE_SECTION_DESCRIPTOR_SIZE: usize = 0x30;
 

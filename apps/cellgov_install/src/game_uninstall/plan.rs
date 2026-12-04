@@ -8,9 +8,10 @@ use std::path::{Path, PathBuf};
 
 use crate::store::inventory::{update_record_versions, RecordDirError};
 use crate::store::layout::{Artifact, StoreLayout, TitleId, VersionKey};
-use crate::store::record::InstallRecord;
+use crate::store::record::{InstallRecord, RecordLoadError};
+use crate::store::select::render_installed;
 
-use super::error::{render_versions, GameUninstallError};
+use super::error::GameUninstallError;
 
 /// Which of a title's entries an uninstall removes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,7 +125,7 @@ pub fn plan(
                 return Err(GameUninstallError::UpdatesInstalled {
                     title_id: title_id.to_string(),
                     count: installed.len(),
-                    updates: render_versions(&installed),
+                    updates: render_installed(&installed),
                 });
             }
             (Vec::new(), true)
@@ -134,7 +135,7 @@ pub fn plan(
                 return Err(GameUninstallError::NoUpdateRecord {
                     title_id: title_id.to_string(),
                     version: version.clone(),
-                    installed: render_versions(&installed),
+                    installed: render_installed(&installed),
                 });
             }
             (vec![version.clone()], false)
@@ -256,31 +257,23 @@ fn read_record(
     title_id: &str,
     version: &EntryVersion,
 ) -> Result<InstallRecord, GameUninstallError> {
-    let text = match std::fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return Err(match version {
-                EntryVersion::Base => GameUninstallError::NoRecord {
-                    title_id: title_id.to_string(),
-                },
-                // The enumeration named this version from its own
-                // record file, so a miss here means it went away between
-                // the walk and the read.
-                EntryVersion::Update(v) => GameUninstallError::NoUpdateRecord {
-                    title_id: title_id.to_string(),
-                    version: v.clone(),
-                    installed: render_versions(&[]),
-                },
-            });
-        }
-        Err(source) => {
-            return Err(GameUninstallError::RecordRead {
-                path: path.to_path_buf(),
-                source,
-            })
-        }
-    };
-    Ok(InstallRecord::parse(&text)?)
+    let loaded = InstallRecord::load(path).map_err(|e| match e {
+        RecordLoadError::Read { path, source } => GameUninstallError::RecordRead { path, source },
+        RecordLoadError::Parse { source, .. } => GameUninstallError::RecordParse(*source),
+    })?;
+    loaded.ok_or_else(|| match version {
+        EntryVersion::Base => GameUninstallError::NoRecord {
+            title_id: title_id.to_string(),
+        },
+        // The enumeration named this version from its own
+        // record file, so a miss here means it went away between
+        // the walk and the read.
+        EntryVersion::Update(v) => GameUninstallError::NoUpdateRecord {
+            title_id: title_id.to_string(),
+            version: v.clone(),
+            installed: render_installed(&[]),
+        },
+    })
 }
 
 /// Refuse a record that does not describe the entry the caller named.

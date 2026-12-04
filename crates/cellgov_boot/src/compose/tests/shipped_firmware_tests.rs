@@ -141,7 +141,7 @@ fn a_shipped_firmware_with_nothing_installed_is_refused_by_name_not_by_count() {
         "the empty count must not answer for a recorded version: {err}"
     );
     let msg = err.to_string();
-    assert!(msg.contains("installed: (none)"), "got: {msg}");
+    assert!(msg.contains("installed: <none>"), "got: {msg}");
 }
 
 #[test]
