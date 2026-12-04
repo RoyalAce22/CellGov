@@ -291,33 +291,6 @@ fn lvx_aligns_ea_down_to_16_byte_boundary() {
 }
 
 #[test]
-fn lvxl_matches_lvx_semantics() {
-    // lvxl is lvx with an ignored cache hint; same bytes -> same VR.
-    let mut mem = vec![0u8; 0x200];
-    let pattern: [u8; 16] = [
-        0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E,
-        0x2F,
-    ];
-    mem[0x100..0x110].copy_from_slice(&pattern);
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x100);
-    s.set_gpr(2, 0);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lvxl {
-            vt: 4,
-            ra: 1,
-            rb: 2,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.vr[4], u128::from_be_bytes(pattern));
-}
-
-#[test]
 fn lvx_from_a_reserved_zero_region_logs_one_sixteen_byte_line_read() {
     use cellgov_mem::{GuestMemory, PageSize, ProvisionalRead, Region, RegionAccess};
     let mem = GuestMemory::from_regions(vec![
@@ -518,32 +491,6 @@ fn lvewx_fills_vd_with_the_aligned_quadword() {
         9,
     );
     assert_eq!(vd, line);
-}
-
-#[test]
-fn lvlxl_matches_lvlx_semantics() {
-    let mut mem = vec![0u8; 0x200];
-    let pattern: [u8; 16] = [
-        0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF,
-        0x10,
-    ];
-    mem[0x100..0x110].copy_from_slice(&pattern);
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x100);
-    s.set_gpr(2, 0x3);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lvlxl {
-            vt: 5,
-            ra: 1,
-            rb: 2,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.vr[5], u128::from_be_bytes(pattern) << 24);
 }
 
 #[test]
@@ -771,81 +718,6 @@ fn stvrx_aligned_ea_is_noop() {
     );
     assert_eq!(v, ExecuteVerdict::Continue);
     assert!(effects.is_empty());
-}
-
-#[test]
-fn stvlxl_matches_stvlx_semantics() {
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x100);
-    s.set_gpr(2, 0xC); // 16 - 12 = 4 bytes
-    s.set_vr(
-        3,
-        u128::from_be_bytes([
-            0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAC, 0xAD,
-            0xAE, 0xAF,
-        ]),
-    );
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stvlxl {
-            vs: 3,
-            ra: 1,
-            rb: 2,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x200],
-        &mut effects,
-    );
-    let writes: Vec<(u64, u8)> = effects
-        .iter()
-        .filter_map(|e| match e {
-            Effect::SharedWriteIntent { range, bytes, .. } => {
-                Some((range.start().raw(), bytes.bytes()[0]))
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        writes,
-        vec![(0x10C, 0xA0), (0x10D, 0xA1), (0x10E, 0xA2), (0x10F, 0xA3),]
-    );
-}
-
-#[test]
-fn stvrxl_matches_stvrx_semantics() {
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x100);
-    s.set_gpr(2, 0x2); // 2 bytes from VS[14..16] -> [0x100, 0x101]
-    s.set_vr(
-        3,
-        u128::from_be_bytes([
-            0xB0, 0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xBB, 0xBC, 0xBD,
-            0xBE, 0xBF,
-        ]),
-    );
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stvrxl {
-            vs: 3,
-            ra: 1,
-            rb: 2,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x200],
-        &mut effects,
-    );
-    let writes: Vec<(u64, u8)> = effects
-        .iter()
-        .filter_map(|e| match e {
-            Effect::SharedWriteIntent { range, bytes, .. } => {
-                Some((range.start().raw(), bytes.bytes()[0]))
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(writes, vec![(0x100, 0xBE), (0x101, 0xBF)]);
 }
 
 #[test]

@@ -18,6 +18,8 @@ mod muldiv;
 mod ppe_illegal;
 #[path = "ppe_privileged_tests.rs"]
 mod ppe_privileged;
+#[path = "alu_record_cr0_tests.rs"]
+mod record_cr0;
 #[path = "alu_retire_tests.rs"]
 mod retire;
 #[path = "alu_rotate_word_wrap_tests.rs"]

@@ -263,43 +263,6 @@ fn subfe_uses_carry_in() {
 // sticky SO on overflow.
 
 #[test]
-fn add_dot_sets_cr0_eq_when_result_is_zero() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 1);
-    s.set_gpr(4, (-1i64) as u64);
-    exec_no_mem(
-        &PpuInstruction::Add {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.gpr[5], 0);
-    assert_eq!(s.cr_field(0), 0b0010);
-}
-
-#[test]
-fn add_dot_sets_cr0_lt_when_result_is_negative() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 1);
-    s.set_gpr(4, (-2i64) as u64);
-    exec_no_mem(
-        &PpuInstruction::Add {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b1000);
-}
-
-#[test]
 fn add_rc_zero_leaves_cr0_untouched() {
     let mut s = PpuState::new();
     s.set_cr_field(0, 0b0100);
@@ -525,24 +488,6 @@ fn subfo_signed_overflow_sets_ov_and_so() {
     assert_eq!(s.xer() & (1u64 << 31), 1u64 << 31, "SO set");
 }
 
-#[test]
-fn subf_dot_sets_cr0_lt_on_negative_result() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 5); // RA
-    s.set_gpr(4, 2); // RB; result = 2 - 5 = -3
-    exec_no_mem(
-        &PpuInstruction::Subf {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b1000);
-}
-
 // -- Subfc OE/Rc --
 
 #[test]
@@ -562,24 +507,6 @@ fn subfco_signed_overflow_sets_ov() {
         &mut s,
     );
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
-}
-
-#[test]
-fn subfc_dot_sets_cr0_eq_on_zero_result() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 7);
-    s.set_gpr(4, 7);
-    exec_no_mem(
-        &PpuInstruction::Subfc {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b0010);
 }
 
 // -- Subfe CA / OE / Rc --
@@ -643,43 +570,6 @@ fn subfeo_signed_overflow_sets_ov() {
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
 }
 
-#[test]
-fn subfe_dot_sets_cr0_lt_on_negative_result() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 10); // RA
-    s.set_gpr(4, 3); // RB
-    s.set_xer_ca(true); // rb - ra = -7
-    exec_no_mem(
-        &PpuInstruction::Subfe {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b1000);
-}
-
-// -- Neg Rc --
-
-#[test]
-fn neg_dot_sets_cr0_lt_on_negative_result() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 5); // -5 result
-    exec_no_mem(
-        &PpuInstruction::Neg {
-            rt: 5,
-            ra: 3,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b1000);
-}
-
 // -- Adde OE/Rc --
 
 #[test]
@@ -699,44 +589,6 @@ fn addeo_signed_overflow_sets_ov() {
         &mut s,
     );
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
-}
-
-#[test]
-fn adde_dot_sets_cr0_eq_on_zero() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, u64::MAX); // -1
-    s.set_gpr(4, 0);
-    s.set_xer_ca(true); // -1 + 0 + 1 = 0
-    exec_no_mem(
-        &PpuInstruction::Adde {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b0010);
-}
-
-// -- Addze Rc --
-
-#[test]
-fn addze_dot_sets_cr0_gt_on_positive() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 41);
-    s.set_xer_ca(true);
-    exec_no_mem(
-        &PpuInstruction::Addze {
-            rt: 5,
-            ra: 3,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b0100);
 }
 
 // -- Addme CA/OE/Rc --
@@ -793,23 +645,6 @@ fn addmeo_signed_overflow_sets_ov() {
         &mut s,
     );
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
-}
-
-#[test]
-fn addme_dot_sets_cr0_lt_on_negative() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 0);
-    s.set_xer_ca(false); // result = -1
-    exec_no_mem(
-        &PpuInstruction::Addme {
-            rt: 5,
-            ra: 3,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b1000);
 }
 
 // -- Subfze CA/OE/Rc --
@@ -871,24 +706,6 @@ fn subfzeo_signed_overflow_sets_ov() {
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
 }
 
-#[test]
-fn subfze_dot_sets_cr0_lt_on_negative_result() {
-    // RA = 0 -> ~RA = u64::MAX = -1; + CA(0) = -1.
-    let mut s = PpuState::new();
-    s.set_gpr(3, 0);
-    s.set_xer_ca(false);
-    exec_no_mem(
-        &PpuInstruction::Subfze {
-            rt: 5,
-            ra: 3,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b1000);
-}
-
 // -- Subfme CA/OE/Rc --
 
 #[test]
@@ -947,22 +764,4 @@ fn subfmeo_signed_overflow_sets_ov() {
         &mut s,
     );
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
-}
-
-#[test]
-fn subfme_dot_sets_cr0_lt_on_negative_result() {
-    // RA = 0 -> ~RA = u64::MAX; + CA(0) + (-1) = u64::MAX - 1 = -2.
-    let mut s = PpuState::new();
-    s.set_gpr(3, 0);
-    s.set_xer_ca(false);
-    exec_no_mem(
-        &PpuInstruction::Subfme {
-            rt: 5,
-            ra: 3,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b1000);
 }

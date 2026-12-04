@@ -327,27 +327,6 @@ fn divwu_cr0_treats_high_bit_result_as_positive() {
     assert_eq!(s.cr_field(0), 0b0100, "GT, not LT");
 }
 
-// -- Mullw Rc --
-
-#[test]
-fn mullw_dot_sets_cr0_lt_on_negative_product() {
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0xFFFF_FFFF_FFFF_FFFE); // i32 -2
-    s.set_gpr(2, 0x0000_0000_0000_0003);
-    exec_no_mem(
-        &PpuInstruction::Mullw {
-            rt: 3,
-            ra: 1,
-            rb: 2,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    // -6 sign-extended is negative.
-    assert_eq!(s.cr_field(0), 0b1000);
-}
-
 // -- Mulld OE/Rc --
 
 #[test]
@@ -368,82 +347,7 @@ fn mulldo_signed_overflow_sets_ov() {
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30, "OV set");
 }
 
-#[test]
-fn mulld_dot_sets_cr0_gt_on_positive_product() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 7);
-    s.set_gpr(4, 8);
-    exec_no_mem(
-        &PpuInstruction::Mulld {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b0100);
-}
-
-// -- Mulhw / Mulhd Rc --
-
-#[test]
-fn mulhw_dot_sets_cr0_lt_on_negative_high() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, (-2i32) as u32 as u64);
-    s.set_gpr(4, 3);
-    exec_no_mem(
-        &PpuInstruction::Mulhw {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-            rc: true,
-        },
-        &mut s,
-    );
-    // High 32 of (-2 * 3) = high(-6 i64) = 0xFFFF_FFFF, sign-ext negative.
-    assert_eq!(s.cr_field(0), 0b1000);
-}
-
-#[test]
-fn mulhd_dot_sets_cr0_eq_on_small_product() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 7);
-    s.set_gpr(4, 8);
-    exec_no_mem(
-        &PpuInstruction::Mulhd {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b0010);
-}
-
 // -- Divw / Divd / Divdu OE / Rc --
-
-#[test]
-fn divw_dot_compares_the_zero_extended_negative_quotient_as_positive() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, (-12i32) as u32 as u64);
-    s.set_gpr(5, u64::MAX);
-    s.set_gpr(4, 4);
-    exec_no_mem(
-        &PpuInstruction::Divw {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.gpr[5], 0x0000_0000_FFFF_FFFD);
-    assert_eq!(s.cr_field(0), 0b0100);
-}
 
 #[test]
 fn divwuo_div_by_zero_sets_ov() {
@@ -500,24 +404,6 @@ fn divdo_min_div_neg1_sets_ov() {
 }
 
 #[test]
-fn divd_dot_sets_cr0_lt_on_negative_quotient() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, (-12i64) as u64);
-    s.set_gpr(4, 4);
-    exec_no_mem(
-        &PpuInstruction::Divd {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b1000);
-}
-
-#[test]
 fn divduo_div_by_zero_sets_ov() {
     let mut s = PpuState::new();
     s.set_gpr(3, 100);
@@ -533,22 +419,4 @@ fn divduo_div_by_zero_sets_ov() {
         &mut s,
     );
     assert_eq!(s.xer() & (1u64 << 30), 1u64 << 30);
-}
-
-#[test]
-fn divdu_dot_sets_cr0_eq_on_zero_quotient() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 1);
-    s.set_gpr(4, 100); // 1 / 100 = 0
-    exec_no_mem(
-        &PpuInstruction::Divdu {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-            oe: false,
-            rc: true,
-        },
-        &mut s,
-    );
-    assert_eq!(s.cr_field(0), 0b0010);
 }

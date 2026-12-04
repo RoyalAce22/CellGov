@@ -38,6 +38,8 @@ mod floats;
 mod inhibited_hole;
 #[path = "mem_invalid_form_loads_tests.rs"]
 mod invalid_form_loads;
+#[path = "mem_l_form_tests.rs"]
+mod l_form;
 #[path = "mem_lmw_form_tests.rs"]
 mod lmw_form;
 #[path = "mem_load_wrap_tests.rs"]

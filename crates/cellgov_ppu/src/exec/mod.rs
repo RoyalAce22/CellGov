@@ -23,6 +23,10 @@ mod verdict;
 mod test_support;
 
 #[cfg(test)]
+#[path = "tests/exec_runner.rs"]
+mod exec_runner;
+
+#[cfg(test)]
 #[path = "tests/exec_tests.rs"]
 mod tests;
 
