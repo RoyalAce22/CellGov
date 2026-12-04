@@ -181,18 +181,26 @@ pub(super) fn stretch_pending(c: &mut Core, tables: &mut Tables, began: u64, sta
         return;
     }
     tables.caches.stretch_touches(began, stalled);
-    let pending = c
-        .ready
-        .iter_mut()
-        .chain(c.addr_ready.iter_mut())
-        .chain(c.miss.iter_mut())
-        .chain(c.unit_free.iter_mut())
-        .chain(tables.stores.iter_mut().map(|s| &mut s.done))
-        .chain(std::iter::once(&mut tables.line_fetched));
-    for r in pending {
-        if *r > began {
-            *r += stalled;
-        }
+    // One plain loop for each array lets the compiler vectorize it. A
+    // chain of the arrays does not, and on the instructions that a
+    // sibling stalls, a chain costs most of the issue model's time.
+    for times in [&mut c.ready, &mut c.addr_ready, &mut c.miss] {
+        stretch_after(times, began, stalled);
+    }
+    stretch_after(&mut c.unit_free, began, stalled);
+    let stores = tables.stores.iter_mut().map(|s| &mut s.done);
+    stretch_after(
+        stores.chain(std::iter::once(&mut tables.line_fetched)),
+        began,
+        stalled,
+    );
+}
+
+/// Adds `stalled` to each time in `times` that is later than `began`.
+#[inline(always)]
+fn stretch_after<'a>(times: impl IntoIterator<Item = &'a mut u64>, began: u64, stalled: u64) {
+    for time in times {
+        *time += if *time > began { stalled } else { 0 };
     }
 }
 

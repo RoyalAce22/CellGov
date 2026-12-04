@@ -94,16 +94,20 @@ threads-required = "num-test-threads"
 slow-timeout = { period = "40s", terminate-after = 3 }
 
 # Each test of the contended-call suite boots one probe in a `cellgov`
-# process of its own. The wait-ends probe's boot retires about 79 million
-# guest instructions in 2.2 million steps, against 3.3 million
-# instructions for the contended probe. In the debug build the test took
-# 100 s alone in a 4-CPU Linux container and 101 s beside the suite's
-# other tests, and the boot alone took 96 s on Windows. The wait-ends
-# test gets SLOW at 150 s and a kill at 300 s.
+# process of its own. The wait-ends test boots its probe once. The boot
+# retires about 79 million guest instructions in 2.2 million steps:
+# - main retires 43 million of them, ten runs of a two-instruction loop
+#   that counts down 2^21;
+# - the spinner beside it retires 32 million, spinning on the time base.
+# Those loop counts are the ones captured on the console, so the test
+# cannot boot a shorter run. In the debug build the test took 58 s to
+# 59 s alone on Windows. On the CI runner it took 149 s before the issue
+# model's pending-time stretch became one loop for each array. It gets
+# SLOW at 120 s and a kill at 240 s.
 
 [[profile.ci-microtests.overrides]]
-filter = 'binary_id(cellgov_cli::lv2_call_contended_microtest) & test(/^wait_ends::/)'
-slow-timeout = { period = "150s", terminate-after = 2 }
+filter = 'binary_id(cellgov_cli::lv2_call_contended_microtest) & test(=wait_ends::each_wait_end_and_user_mode_wake_lies_within_the_console_s_spread)'
+slow-timeout = { period = "120s", terminate-after = 2 }
 
 # The preempted-forms test of the same suite boots its probe once. The
 # boot retires about 17.7 million guest instructions in 1.03 million

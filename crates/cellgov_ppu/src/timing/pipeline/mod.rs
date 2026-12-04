@@ -75,6 +75,9 @@ mod resumed_call_tests;
 #[path = "tests/sized_call_tests.rs"]
 mod sized_call_tests;
 #[cfg(test)]
+#[path = "tests/stretch_pending_tests.rs"]
+mod stretch_pending_tests;
+#[cfg(test)]
 #[path = "tests/timed_out_call_tests.rs"]
 mod timed_out_call_tests;
 
