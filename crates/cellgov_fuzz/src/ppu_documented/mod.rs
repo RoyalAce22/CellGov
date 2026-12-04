@@ -46,3 +46,7 @@ mod open_tests;
 #[cfg(test)]
 #[path = "../tests/ppu_documented_clean_tests.rs"]
 mod clean_tests;
+
+#[cfg(test)]
+#[path = "../tests/ppu_documented_citation_tests.rs"]
+mod citation_tests;

@@ -14,11 +14,12 @@ use super::types::{
 const REFERENCE_DATA_BASE: u64 = 0x1000_0000;
 
 /// Documents a PPU vector cites, with the page form each one prints.
-const PPU_REFERENCE_DOCUMENTS: [(&str, PageForm); 4] = [
+pub(crate) const PPU_REFERENCE_DOCUMENTS: [(&str, PageForm); 5] = [
     ("PPC-Book1", PageForm::Number),
     ("PPC-Book2", PageForm::Number),
     ("PPC-Book3", PageForm::Number),
     ("AltiVec-PEM", PageForm::ChapterPage),
+    ("PowerISA-3.1", PageForm::BookPage),
 ];
 
 /// Parses and validates a repository-data artifact.

@@ -149,6 +149,9 @@ pub(crate) enum PageForm {
     /// `<chapter>-<page>`, such as `6-34`. The chapter is a number, an
     /// appendix letter, `Glossary` or `Index`.
     ChapterPage,
+    /// `<book><page>`, such as `I128`. The book is `I`, `II`, `III` or
+    /// `App`, and the page count runs across all the books.
+    BookPage,
 }
 
 /// Whether `citation` is `<key> p:PAGE s:SECTION` for one of `keys`.
@@ -182,6 +185,10 @@ fn valid_page_and_section(form: PageForm, rest: &str) -> bool {
                 || chapter == "Index";
             chapter_ok && is_page_number(number)
         }),
+        PageForm::BookPage => ["III", "II", "I", "App"]
+            .iter()
+            .find_map(|book| page.strip_prefix(book))
+            .is_some_and(is_page_number),
     };
     page_ok && !section.trim().is_empty() && section.trim() == section
 }
