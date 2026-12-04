@@ -1,10 +1,6 @@
 use super::*;
-use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
-
-/// The r3 of a check whose high word holds `bits`.
-fn marked(bits: u64, status: i64) -> u64 {
-    (bits << 32) | zero_extended(status)
-}
+use crate::lv1::r3_marks::high_word_marked;
+use crate::lv1::status::{LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 
 /// [OFW-4.93 lv1 a:0x306ED8-0x306EE4] `li 1; sldi 32; oris 0xffff; ori 0xffef`;
 /// [OFW-4.93 lv1 a:0x236420-0x236428] mark 1 and -6;
@@ -19,19 +15,25 @@ fn each_mmio_map_check_r3_puts_its_mark_over_its_status() {
     let cases = [
         (
             MMIO_MAP_BUS_RANGE_R3,
-            marked(1, LV1_ILLEGAL_PARAMETER_VALUE),
+            high_word_marked(1, LV1_ILLEGAL_PARAMETER_VALUE),
         ),
-        (MMIO_MAP_NO_BUS_R3, marked(1, LV1_NO_ENTRY)),
+        (MMIO_MAP_NO_BUS_R3, high_word_marked(1, LV1_NO_ENTRY)),
         (MMIO_MAP_NOT_OPEN_R3, 0x0000_0000_FFFF_FFF5),
-        (MMIO_MAP_DEVICE_0_R3, marked(4, LV1_ILLEGAL_PARAMETER_VALUE)),
+        (
+            MMIO_MAP_DEVICE_0_R3,
+            high_word_marked(4, LV1_ILLEGAL_PARAMETER_VALUE),
+        ),
         (
             MMIO_MAP_NO_REGION_R3,
-            marked(4, LV1_ILLEGAL_PARAMETER_VALUE),
+            high_word_marked(4, LV1_ILLEGAL_PARAMETER_VALUE),
         ),
-        (MMIO_MAP_SIZE_R3, marked(8, LV1_ILLEGAL_PARAMETER_VALUE)),
+        (
+            MMIO_MAP_SIZE_R3,
+            high_word_marked(8, LV1_ILLEGAL_PARAMETER_VALUE),
+        ),
         (
             MMIO_MAP_PAGE_SHIFT_R3,
-            marked(16, LV1_ILLEGAL_PARAMETER_VALUE),
+            high_word_marked(16, LV1_ILLEGAL_PARAMETER_VALUE),
         ),
     ];
     assert_eq!(cases.len(), 7);

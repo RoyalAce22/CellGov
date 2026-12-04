@@ -1,12 +1,8 @@
 use super::*;
+use crate::lv1::r3_marks::high_word_marked;
 use crate::lv1::status::{
-    zero_extended, LV1_DUPLICATE_ENTRY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY, LV1_WRONG_STATE,
+    LV1_DUPLICATE_ENTRY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY, LV1_WRONG_STATE,
 };
-
-/// The r3 of a check whose high word holds `mark`.
-fn marked(mark: u64, status: i64) -> u64 {
-    (mark << 32) | zero_extended(status)
-}
 
 /// The r3 that `li li; sldi 32; oris oris; ori ori` builds.
 fn built(li: u64, oris: u64, ori: u64) -> u64 {
@@ -25,37 +21,37 @@ fn each_check_r3_marks_the_argument_it_reads_over_its_status() {
     let cases = [
         (
             STATUS_INDICATOR_BUS_RANGE_R3,
-            marked(1, LV1_ILLEGAL_PARAMETER_VALUE),
+            high_word_marked(1, LV1_ILLEGAL_PARAMETER_VALUE),
             built(1, 0xffff, 0xffef),
         ),
         (
             STATUS_INDICATOR_NO_BUS_R3,
-            marked(1, LV1_NO_ENTRY),
+            high_word_marked(1, LV1_NO_ENTRY),
             built(1, 0xffff, 0xfffa),
         ),
         (
             STATUS_INDICATOR_NO_DEVICE_R3,
-            marked(2, LV1_NO_ENTRY),
+            high_word_marked(2, LV1_NO_ENTRY),
             built(2, 0xffff, 0xfffa),
         ),
         (
             STATUS_INDICATOR_R6_R3,
-            marked(8, LV1_ILLEGAL_PARAMETER_VALUE),
+            high_word_marked(8, LV1_ILLEGAL_PARAMETER_VALUE),
             built(8, 0xffff, 0xffef),
         ),
         (
             STATUS_INDICATOR_ADDRESS_R3,
-            marked(4, LV1_ILLEGAL_PARAMETER_VALUE),
+            high_word_marked(4, LV1_ILLEGAL_PARAMETER_VALUE),
             built(4, 0xffff, 0xffef),
         ),
         (
             STATUS_INDICATOR_SET_R3,
-            marked(0, LV1_DUPLICATE_ENTRY),
+            high_word_marked(0, LV1_DUPLICATE_ENTRY),
             built(0, 0xffff, 0xfff9),
         ),
         (
             STATUS_INDICATOR_WRONG_STATE_R3,
-            marked(0, LV1_WRONG_STATE),
+            high_word_marked(0, LV1_WRONG_STATE),
             built(0, 0xffff, 0xfff5),
         ),
     ];

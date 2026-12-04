@@ -1,18 +1,13 @@
 use super::*;
 use crate::hw::ppu_mmu::{large_page_log2, PTE_C, PTE_G, PTE_I, PTE_N, PTE_PP, PTE_R};
-use crate::lv1::status::{
-    zero_extended, LV1_ALIGNMENT_ERROR, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY,
-};
+use crate::lv1::r3_marks::high_word_marked;
+use crate::lv1::status::{LV1_ALIGNMENT_ERROR, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 use crate::lv1::table::{table_entry, TableEntry};
 
 /// The page shifts the 4.93 kernel passes to hypercall 2
 /// [OFW-4.93 lv2_kernel a:0x800000000005dcc0-0x800000000005dce4]: 16 and
 /// 20.
 const KERNEL_PAGE_SHIFTS: u64 = 0x1014_0000_0000_0000;
-
-fn marked(mark: u64, status: i64) -> u64 {
-    (mark << 32) | zero_extended(status)
-}
 
 /// Hypercall 0 is `allocate_memory` in Linux `lv1call.h`.
 #[test]
@@ -27,13 +22,19 @@ fn the_4_93_map_htab_and_allocate_memory_entries_share_the_memory_call_thunk() {
 #[test]
 fn each_status_marks_the_argument_its_check_reads() {
     let illegal = LV1_ILLEGAL_PARAMETER_VALUE;
-    assert_eq!(HTAB_NO_ENTRY_R3, marked(0b0001, LV1_NO_ENTRY));
-    assert_eq!(READ_HTAB_INDEX_R3, marked(0b0010, illegal));
-    assert_eq!(WRITE_HTAB_INDEX_R3, marked(0b0010, illegal));
-    assert_eq!(WRITE_HTAB_DOUBLEWORD0_R3, marked(0b0100, illegal));
-    assert_eq!(WRITE_HTAB_DOUBLEWORD1_R3, marked(0b1000, illegal));
-    assert_eq!(WRITE_HTAB_PAGE_SIZE_R3, marked(0b1000, LV1_NO_ENTRY));
-    assert_eq!(WRITE_HTAB_ALIGNMENT_R3, marked(0b1000, LV1_ALIGNMENT_ERROR));
+    assert_eq!(HTAB_NO_ENTRY_R3, high_word_marked(0b0001, LV1_NO_ENTRY));
+    assert_eq!(READ_HTAB_INDEX_R3, high_word_marked(0b0010, illegal));
+    assert_eq!(WRITE_HTAB_INDEX_R3, high_word_marked(0b0010, illegal));
+    assert_eq!(WRITE_HTAB_DOUBLEWORD0_R3, high_word_marked(0b0100, illegal));
+    assert_eq!(WRITE_HTAB_DOUBLEWORD1_R3, high_word_marked(0b1000, illegal));
+    assert_eq!(
+        WRITE_HTAB_PAGE_SIZE_R3,
+        high_word_marked(0b1000, LV1_NO_ENTRY)
+    );
+    assert_eq!(
+        WRITE_HTAB_ALIGNMENT_R3,
+        high_word_marked(0b1000, LV1_ALIGNMENT_ERROR)
+    );
 }
 
 /// `LV1_DUPLICATE_ENTRY` is -7 and `LV1_RESOURCE_SHORTAGE` is -2 in Linux

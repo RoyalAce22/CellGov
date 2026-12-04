@@ -1,10 +1,6 @@
 use super::*;
+use crate::lv1::r3_marks::high_word_marked;
 use crate::lv1::status::{LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
-
-/// The r3 of a check whose high word holds `mark`.
-fn marked(mark: u64, status: i64) -> u64 {
-    (mark << 32) | zero_extended(status)
-}
 
 /// - [OFW-4.93 lv1 a:0x3081D4-0x3081E0] builds -17 with mark 1.
 /// - [OFW-4.93 lv1 a:0x3081B4-0x3081C0] builds -6 with mark 1.
@@ -15,11 +11,17 @@ fn marked(mark: u64, status: i64) -> u64 {
 fn each_interrupt_mask_status_is_its_lv1_status_with_the_mark_in_the_high_word() {
     assert_eq!(
         INTERRUPT_MASK_BUS_RANGE_R3,
-        marked(1, LV1_ILLEGAL_PARAMETER_VALUE)
+        high_word_marked(1, LV1_ILLEGAL_PARAMETER_VALUE)
     );
-    assert_eq!(INTERRUPT_MASK_NO_BUS_R3, marked(1, LV1_NO_ENTRY));
-    assert_eq!(INTERRUPT_MASK_NO_DEVICE_R3, marked(2, LV1_NO_ENTRY));
-    assert_eq!(INTERRUPT_MASK_R6_R3, marked(8, LV1_ILLEGAL_PARAMETER_VALUE));
+    assert_eq!(INTERRUPT_MASK_NO_BUS_R3, high_word_marked(1, LV1_NO_ENTRY));
+    assert_eq!(
+        INTERRUPT_MASK_NO_DEVICE_R3,
+        high_word_marked(2, LV1_NO_ENTRY)
+    );
+    assert_eq!(
+        INTERRUPT_MASK_R6_R3,
+        high_word_marked(8, LV1_ILLEGAL_PARAMETER_VALUE)
+    );
     assert_eq!(INTERRUPT_MASK_WRONG_STATE_R3, 0xFFFF_FFF5);
 }
 

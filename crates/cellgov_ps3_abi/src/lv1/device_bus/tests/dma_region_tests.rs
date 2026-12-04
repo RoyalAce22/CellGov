@@ -1,12 +1,8 @@
 use super::*;
+use crate::lv1::r3_marks::high_word_marked;
 use crate::lv1::status::{
-    zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY, LV1_UNSUPPORTED_PARAMETER_VALUE,
+    LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY, LV1_UNSUPPORTED_PARAMETER_VALUE,
 };
-
-/// The r3 of a check whose high word holds `mark`.
-fn marked(mark: u64, status: i64) -> u64 {
-    (mark << 32) | zero_extended(status)
-}
 
 /// [OFW-4.93 lv1 a:0x306BE8-0x306BF4] `li 1; sldi 32; oris 0xffff; ori 0xffef`;
 /// [OFW-4.93 lv1 a:0x306BFC-0x306C08] `li 16; sldi 32; oris 0xffff; ori 0xffef`;
@@ -22,22 +18,25 @@ fn each_dma_region_check_r3_puts_its_mark_over_its_status() {
     let cases = [
         (
             DMA_REGION_BUS_RANGE_R3,
-            marked(1, LV1_ILLEGAL_PARAMETER_VALUE),
+            high_word_marked(1, LV1_ILLEGAL_PARAMETER_VALUE),
         ),
         (
             DMA_REGION_FLAGS_RANGE_R3,
-            marked(16, LV1_ILLEGAL_PARAMETER_VALUE),
+            high_word_marked(16, LV1_ILLEGAL_PARAMETER_VALUE),
         ),
-        (DMA_REGION_NO_BUS_R3, marked(1, LV1_NO_ENTRY)),
+        (DMA_REGION_NO_BUS_R3, high_word_marked(1, LV1_NO_ENTRY)),
         (DMA_REGION_NOT_OPEN_R3, 0x0000_0000_FFFF_FFF5),
         (
             DMA_REGION_FLAGS_R3,
-            marked(16, LV1_UNSUPPORTED_PARAMETER_VALUE),
+            high_word_marked(16, LV1_UNSUPPORTED_PARAMETER_VALUE),
         ),
-        (DMA_REGION_SIZE_R3, marked(4, LV1_ILLEGAL_PARAMETER_VALUE)),
+        (
+            DMA_REGION_SIZE_R3,
+            high_word_marked(4, LV1_ILLEGAL_PARAMETER_VALUE),
+        ),
         (
             DMA_REGION_PAGE_SHIFT_R3,
-            marked(8, LV1_ILLEGAL_PARAMETER_VALUE),
+            high_word_marked(8, LV1_ILLEGAL_PARAMETER_VALUE),
         ),
         (DMA_REGION_TOO_LARGE_R3, 0x0000_0000_FFFF_FFEF),
     ];

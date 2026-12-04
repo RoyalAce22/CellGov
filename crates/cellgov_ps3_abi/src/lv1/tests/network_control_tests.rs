@@ -1,10 +1,6 @@
 use super::*;
+use crate::lv1::r3_marks::high_word_marked;
 use crate::lv1::status::{LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
-
-/// The r3 of a check whose high word holds `mark`.
-fn marked(mark: u64, status: i64) -> u64 {
-    (mark << 32) | zero_extended(status)
-}
 
 /// - [OFW-4.93 lv1 a:0x307FB0-0x307FBC] builds -17 with mark 1.
 /// - [OFW-4.93 lv1 a:0x307F0C-0x307F18] builds -6 with mark 1.
@@ -14,13 +10,13 @@ fn marked(mark: u64, status: i64) -> u64 {
 fn each_marked_status_is_its_lv1_status_with_the_mark_in_the_high_word() {
     assert_eq!(
         NET_CONTROL_BUS_RANGE_R3,
-        marked(1, LV1_ILLEGAL_PARAMETER_VALUE)
+        high_word_marked(1, LV1_ILLEGAL_PARAMETER_VALUE)
     );
-    assert_eq!(NET_CONTROL_NO_BUS_R3, marked(1, LV1_NO_ENTRY));
-    assert_eq!(NET_CONTROL_NO_DEVICE_R3, marked(2, LV1_NO_ENTRY));
+    assert_eq!(NET_CONTROL_NO_BUS_R3, high_word_marked(1, LV1_NO_ENTRY));
+    assert_eq!(NET_CONTROL_NO_DEVICE_R3, high_word_marked(2, LV1_NO_ENTRY));
     assert_eq!(
         NET_CONTROL_REQUEST_RANGE_R3,
-        marked(4, LV1_ILLEGAL_PARAMETER_VALUE)
+        high_word_marked(4, LV1_ILLEGAL_PARAMETER_VALUE)
     );
     assert_eq!(NET_CONTROL_WRONG_STATE_R3, 0xFFFF_FFF5);
     assert_eq!(NET_CONTROL_NOT_IMPLEMENTED_R3, 0xFFFF_FFEC);

@@ -62,6 +62,10 @@ pub mod uart;
 pub(crate) mod boot_record_capture;
 
 #[cfg(test)]
+#[path = "tests/r3_marks.rs"]
+pub(crate) mod r3_marks;
+
+#[cfg(test)]
 #[path = "tests/call_rows_tests.rs"]
 mod call_rows_tests;
 

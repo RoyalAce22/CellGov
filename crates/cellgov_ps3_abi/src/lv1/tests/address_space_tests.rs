@@ -1,21 +1,27 @@
 use super::*;
-use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE};
+use crate::lv1::r3_marks::high_word_marked;
+use crate::lv1::status::LV1_ILLEGAL_PARAMETER_VALUE;
 
 /// The page shifts the 4.93 kernel passes in r5
 /// [OFW-4.93 lv2_kernel a:0x800000000005dcc0-0x800000000005dce4]: 16 and
 /// 20.
 const KERNEL_PAGE_SHIFTS: u64 = 0x1014_0000_0000_0000;
 
-fn marked(mark: u64, status: i64) -> u64 {
-    (mark << 32) | zero_extended(status)
-}
-
 #[test]
 fn each_check_result_marks_its_argument_over_illegal_parameter_value() {
     let illegal = LV1_ILLEGAL_PARAMETER_VALUE;
-    assert_eq!(CONSTRUCT_VAS_HTAB_SIZE_EXP_R3, marked(0b001, illegal));
-    assert_eq!(CONSTRUCT_VAS_PAGE_SIZE_COUNT_R3, marked(0b010, illegal));
-    assert_eq!(CONSTRUCT_VAS_PAGE_SHIFT_R3, marked(0b100, illegal));
+    assert_eq!(
+        CONSTRUCT_VAS_HTAB_SIZE_EXP_R3,
+        high_word_marked(0b001, illegal)
+    );
+    assert_eq!(
+        CONSTRUCT_VAS_PAGE_SIZE_COUNT_R3,
+        high_word_marked(0b010, illegal)
+    );
+    assert_eq!(
+        CONSTRUCT_VAS_PAGE_SHIFT_R3,
+        high_word_marked(0b100, illegal)
+    );
 }
 
 #[test]

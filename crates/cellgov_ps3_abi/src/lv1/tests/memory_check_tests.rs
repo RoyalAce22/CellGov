@@ -3,21 +3,29 @@ use super::{
     ALLOCATE_MEMORY_PAGE_SIZE_EXP_MIN, ALLOCATE_MEMORY_PAGE_SIZE_EXP_R3, ALLOCATE_MEMORY_R5_R3,
     ALLOCATE_MEMORY_SIZE_ALIGNMENT_R3, ALLOCATE_MEMORY_SIZE_TOO_LARGE_R3, ALLOCATE_MEMORY_WORKERS,
 };
-use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
-
-/// The r3 of a check whose high word holds `mark`.
-fn marked(mark: u64, status: i64) -> u64 {
-    (mark << 32) | zero_extended(status)
-}
+use crate::lv1::r3_marks::high_word_marked;
+use crate::lv1::status::{LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 
 #[test]
 fn each_check_result_marks_its_arguments_over_its_status() {
     let illegal = LV1_ILLEGAL_PARAMETER_VALUE;
-    assert_eq!(ALLOCATE_MEMORY_SIZE_TOO_LARGE_R3, marked(0b0001, illegal));
-    assert_eq!(ALLOCATE_MEMORY_PAGE_SIZE_EXP_R3, marked(0b0010, illegal));
-    assert_eq!(ALLOCATE_MEMORY_SIZE_ALIGNMENT_R3, marked(0b0011, illegal));
-    assert_eq!(ALLOCATE_MEMORY_R5_R3, marked(0b0100, LV1_NO_ENTRY));
-    assert_eq!(ALLOCATE_MEMORY_FLAGS_R3, marked(0b1000, illegal));
+    assert_eq!(
+        ALLOCATE_MEMORY_SIZE_TOO_LARGE_R3,
+        high_word_marked(0b0001, illegal)
+    );
+    assert_eq!(
+        ALLOCATE_MEMORY_PAGE_SIZE_EXP_R3,
+        high_word_marked(0b0010, illegal)
+    );
+    assert_eq!(
+        ALLOCATE_MEMORY_SIZE_ALIGNMENT_R3,
+        high_word_marked(0b0011, illegal)
+    );
+    assert_eq!(
+        ALLOCATE_MEMORY_R5_R3,
+        high_word_marked(0b0100, LV1_NO_ENTRY)
+    );
+    assert_eq!(ALLOCATE_MEMORY_FLAGS_R3, high_word_marked(0b1000, illegal));
 }
 
 #[test]

@@ -1,10 +1,6 @@
 use super::*;
-use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
-
-/// The r3 of a check whose high word holds `mark`.
-fn marked(mark: u64, status: i64) -> u64 {
-    (mark << 32) | zero_extended(status)
-}
+use crate::lv1::r3_marks::high_word_marked;
+use crate::lv1::status::{LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
 
 /// [OFW-4.93 lv1 a:0x305B78-0x305B84] `li 1; sldi 32; oris 0xffff; ori 0xffef`;
 /// [OFW-4.93 lv1 a:0x237724-0x237750] `li 1; sldi 32; oris 0xffff; ori 0xfffa`;
@@ -14,10 +10,10 @@ fn each_check_r3_marks_the_argument_it_reads_over_its_status() {
     let cases = [
         (
             OPEN_DEVICE_BUS_RANGE_R3,
-            marked(1, LV1_ILLEGAL_PARAMETER_VALUE),
+            high_word_marked(1, LV1_ILLEGAL_PARAMETER_VALUE),
         ),
-        (OPEN_DEVICE_NO_BUS_R3, marked(1, LV1_NO_ENTRY)),
-        (OPEN_DEVICE_NO_DEVICE_R3, marked(2, LV1_NO_ENTRY)),
+        (OPEN_DEVICE_NO_BUS_R3, high_word_marked(1, LV1_NO_ENTRY)),
+        (OPEN_DEVICE_NO_DEVICE_R3, high_word_marked(2, LV1_NO_ENTRY)),
     ];
     assert_eq!(cases.len(), 3);
     for (r3, expected) in cases {

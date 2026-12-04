@@ -1,27 +1,36 @@
 use super::*;
 use crate::lv1::memory::region_address;
+use crate::lv1::r3_marks::high_word_marked;
 use crate::lv1::status::{
-    zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY, LV1_TYPE_MISMATCH, LV1_WRONG_STATE,
+    LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY, LV1_TYPE_MISMATCH, LV1_WRONG_STATE,
 };
-
-fn marked(mark: u64, status: i64) -> u64 {
-    (mark << 32) | zero_extended(status)
-}
 
 #[test]
 fn each_check_result_marks_its_argument_over_the_status_lv1_builds() {
-    assert_eq!(IRQ_STATE_BITMAP_PPE_ID_R3, marked(0b001, LV1_NO_ENTRY));
-    assert_eq!(IRQ_STATE_BITMAP_THREAD_R3, marked(0b010, LV1_NO_ENTRY));
+    assert_eq!(
+        IRQ_STATE_BITMAP_PPE_ID_R3,
+        high_word_marked(0b001, LV1_NO_ENTRY)
+    );
+    assert_eq!(
+        IRQ_STATE_BITMAP_THREAD_R3,
+        high_word_marked(0b010, LV1_NO_ENTRY)
+    );
     assert_eq!(
         IRQ_STATE_BITMAP_NOT_REGISTERED_R3,
-        marked(0, LV1_WRONG_STATE)
+        high_word_marked(0, LV1_WRONG_STATE)
     );
     assert_eq!(
         IRQ_STATE_BITMAP_ALIGNMENT_R3,
-        marked(0b100, LV1_ILLEGAL_PARAMETER_VALUE)
+        high_word_marked(0b100, LV1_ILLEGAL_PARAMETER_VALUE)
     );
-    assert_eq!(IRQ_STATE_BITMAP_NO_REGION_R3, marked(0b100, LV1_NO_ENTRY));
-    assert_eq!(IRQ_STATE_BITMAP_REGION_R3, marked(0b100, LV1_TYPE_MISMATCH));
+    assert_eq!(
+        IRQ_STATE_BITMAP_NO_REGION_R3,
+        high_word_marked(0b100, LV1_NO_ENTRY)
+    );
+    assert_eq!(
+        IRQ_STATE_BITMAP_REGION_R3,
+        high_word_marked(0b100, LV1_TYPE_MISMATCH)
+    );
 }
 
 /// Linux `struct ps3_bmp`: four status doublewords, then the mask
