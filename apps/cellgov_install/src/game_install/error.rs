@@ -126,15 +126,6 @@ pub enum GameInstallError {
         /// Source-container hash the installed version came from.
         existing_source: HexSha256,
     },
-    /// An install record that is present but this build will not read.
-    #[error("install record {}: {source}", path.display())]
-    RecordParse {
-        /// The record that would not parse.
-        path: PathBuf,
-        /// Why the record was refused.
-        #[source]
-        source: Box<crate::store::record::InstallRecordParseError>,
-    },
     /// A license-1/2 (Network/Local) title was installed with no RAP.
     #[error("NPDRM title {content_id:?} requires a RAP (license 1/2); pass --rap")]
     RapRequired {
@@ -197,20 +188,10 @@ pub enum GameInstallError {
         #[source]
         source: RenameRefused,
     },
-    /// A filesystem operation failed.
-    #[error("{op} {}: {source}", path.display())]
-    Io {
-        /// The operation, e.g. "write" or "remove".
-        op: &'static str,
-        /// The path involved.
-        path: PathBuf,
-        /// Underlying error.
-        #[source]
-        source: std::io::Error,
-    },
-    /// Serialising the install record failed.
-    #[error("install-record serialise: {0}")]
-    RecordSerialise(#[from] toml::ser::Error),
+    /// A store-layer failure: the root, the lock, the key, the record
+    /// or a filesystem operation.
+    #[error(transparent)]
+    Store(#[from] crate::store::StoreError),
     /// A staged entry's path carried an absolute, prefix, or `..`
     /// component and would escape the staging root.
     #[error("unsafe entry path {path:?}")]
@@ -225,20 +206,6 @@ pub enum GameInstallError {
         /// The offending content-id.
         content_id: String,
     },
-    /// The pre-store check refused the root.
-    #[error("{0}")]
-    PreStore(#[from] crate::store::pre_store::PreStoreError),
-    /// Another writer holds this artifact.
-    #[error("{0}")]
-    Locked(#[from] crate::store::lock::StoreLockError),
-    /// A store key -- the title id that names the store directory --
-    /// is not usable as a directory name.
-    #[error("store key: {0}")]
-    StoreKey(#[from] crate::store::layout::StoreKeyError),
-    /// The installed tree could not be expressed as a record
-    /// `store_path` under the VFS root the record lives in.
-    #[error("record store path: {0}")]
-    StorePath(#[from] crate::store::layout::StorePathError),
     /// A pre-commit fault was followed by a cleanup that could not
     /// discard the staging root, so residue outlived the failed install.
     #[error("{cause}; the staging root {} could not be discarded: {source}", path.display())]
@@ -251,4 +218,28 @@ pub enum GameInstallError {
         /// The pre-commit fault that triggered the cleanup.
         cause: Box<GameInstallError>,
     },
+}
+
+crate::store::error::from_store_sources!(GameInstallError:
+    crate::store::pre_store::PreStoreError,
+    crate::store::lock::StoreLockError,
+    crate::store::layout::StoreKeyError,
+    crate::store::layout::StorePathError,
+    toml::ser::Error,
+);
+
+impl GameInstallError {
+    /// The [`Self::StagingResidue`] for a pre-commit `cause` whose
+    /// cleanup could not remove the staging root `path`.
+    #[cfg_attr(
+        not(feature = "decrypt"),
+        allow(dead_code, reason = "only the gated installers stage a tree")
+    )]
+    pub(crate) fn staging_residue(path: PathBuf, source: std::io::Error, cause: Self) -> Self {
+        Self::StagingResidue {
+            path,
+            source,
+            cause: Box::new(cause),
+        }
+    }
 }

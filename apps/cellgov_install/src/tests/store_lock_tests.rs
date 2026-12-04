@@ -217,7 +217,10 @@ fn a_held_base_refuses_a_second_install_and_stages_nothing() {
     let err = install_base(&vfs).expect_err("a claimed base refuses");
 
     assert!(
-        matches!(err, game_install::GameInstallError::Locked(_)),
+        matches!(
+            err,
+            game_install::GameInstallError::Store(crate::store::StoreError::Locked(_))
+        ),
         "{err}"
     );
     assert!(
@@ -279,7 +282,10 @@ fn a_held_base_refuses_a_disc_install_of_the_same_title() {
     .expect_err("a claimed base refuses the disc path too");
 
     assert!(
-        matches!(err, game_install::GameInstallError::Locked(_)),
+        matches!(
+            err,
+            game_install::GameInstallError::Store(crate::store::StoreError::Locked(_))
+        ),
         "{err}"
     );
     assert!(
@@ -363,7 +369,10 @@ fn a_held_update_version_refuses_a_second_install_and_lets_go() {
     )
     .expect_err("a claimed update refuses");
     assert!(
-        matches!(err, game_install::GameInstallError::Locked(_)),
+        matches!(
+            err,
+            game_install::GameInstallError::Store(crate::store::StoreError::Locked(_))
+        ),
         "{err}"
     );
     assert!(
@@ -410,7 +419,10 @@ fn a_held_firmware_staging_directory_refuses_an_install() {
         .expect_err("a claimed staging directory refuses");
 
     assert!(
-        matches!(err, firmware_install::FirmwareInstallError::Locked(_)),
+        matches!(
+            err,
+            firmware_install::FirmwareInstallError::Store(crate::store::StoreError::Locked(_))
+        ),
         "{err}"
     );
     assert!(
@@ -451,7 +463,10 @@ fn a_held_base_refuses_an_uninstall_and_removes_nothing() {
         .expect_err("a claimed base refuses");
 
     assert!(
-        matches!(err, game_uninstall::GameUninstallError::Locked(_)),
+        matches!(
+            err,
+            game_uninstall::GameUninstallError::Store(crate::store::StoreError::Locked(_))
+        ),
         "{err}"
     );
     assert!(tree.join("USRDIR/EBOOT.BIN").is_file());
@@ -474,7 +489,10 @@ fn one_held_update_refuses_the_whole_title_and_leaves_the_base() {
         .expect_err("one claimed entry refuses the scope");
 
     assert!(
-        matches!(err, game_uninstall::GameUninstallError::Locked(_)),
+        matches!(
+            err,
+            game_uninstall::GameUninstallError::Store(crate::store::StoreError::Locked(_))
+        ),
         "{err}"
     );
     assert!(base.join("USRDIR/EBOOT.BIN").is_file(), "all or none");
@@ -571,7 +589,10 @@ fn a_held_firmware_version_refuses_an_uninstall_and_removes_nothing() {
         .expect_err("a claimed version refuses");
 
     assert!(
-        matches!(err, firmware_uninstall::FirmwareUninstallError::Locked(_)),
+        matches!(
+            err,
+            firmware_uninstall::FirmwareUninstallError::Store(crate::store::StoreError::Locked(_))
+        ),
         "{err}"
     );
     assert!(tree.join("dev_flash/vsh/etc/version.txt").is_file());

@@ -24,10 +24,9 @@ use std::path::{Path, PathBuf};
 use crate::firmware_install::{self, FirmwareInstallOutcome};
 use crate::game_install::error::GameInstallError;
 use crate::game_install::staging::{
-    build_record, check_header_title_id, commit, dir_non_empty, emit_totals, parse_identity,
-    pkg_identity, pkg_staged_files, prepare_staging, run_or_clean, sha256_of, stage_tree,
-    validate_content_id, write_and_sync, InstallOptions, SfoIdentity, StagedData, StagedFile,
-    StagedRap,
+    build_record, check_header_title_id, commit, emit_totals, parse_identity, pkg_identity,
+    pkg_staged_files, sha256_of, stage_tree, validate_content_id, write_and_sync, InstallOptions,
+    SfoIdentity, StagedData, StagedFile, StagedRap,
 };
 use crate::iso;
 use crate::keys::KeyVault;
@@ -43,6 +42,7 @@ use crate::store::lock::{lock_artifact, StoreLock};
 use crate::store::record::{
     ArtifactRecord, RapRecord, TitleRecord, DISC_DISTRIBUTION, PSN_HDD_DISTRIBUTION,
 };
+use crate::store::staging::{dir_non_empty, prepare_staging, run_or_clean};
 use cellgov_ps3_abi::format::elf::ELF_MAGIC;
 use cellgov_ps3_abi::format::hdd0::{GAME_DIR, HDD0_MOUNT};
 use cellgov_ps3_abi::format::title_tree::BDVD_MOUNT;
@@ -317,8 +317,11 @@ struct BaseClaim {
 ///
 /// # Errors
 ///
-/// [`GameInstallError::Locked`] when another process holds the claim,
-/// [`GameInstallError::TargetExists`], and the layout refusals.
+/// [`GameInstallError::Store`] with [`StoreError::Locked`] when another
+/// process holds the claim, [`GameInstallError::TargetExists`], and the
+/// layout refusals.
+///
+/// [`StoreError::Locked`]: crate::store::StoreError::Locked
 fn claim_title_base(
     output_dir: &Path,
     final_dir: &Path,
@@ -460,14 +463,19 @@ fn refuse_encrypted_eboot(eboot_bytes: &[u8]) -> Result<(), GameInstallError> {
 ///
 /// # Errors
 ///
-/// [`GameInstallError::PreStore`] when the root still holds the
-/// pre-store layout. Nothing is read or staged before this refusal.
+/// [`GameInstallError::Store`] with [`StoreError::PreStore`] when the
+/// root still holds the pre-store layout. Nothing is read or staged
+/// before this refusal.
 ///
-/// [`GameInstallError::Locked`] when another process holds this title's
-/// base. The install claims the base once the identity gates pass and
-/// before the staging sweep, so this refusal also stages nothing.
+/// [`GameInstallError::Store`] with [`StoreError::Locked`] when another
+/// process holds this title's base. The install claims the base once
+/// the identity gates pass and before the staging sweep, so this
+/// refusal also stages nothing.
 ///
 /// The shared identity / RAP / staging / record failures also apply.
+///
+/// [`StoreError::PreStore`]: crate::store::StoreError::PreStore
+/// [`StoreError::Locked`]: crate::store::StoreError::Locked
 #[cfg(feature = "decrypt")]
 pub fn install_pkg(
     pkg_bytes: &[u8],
@@ -528,32 +536,33 @@ pub fn install_pkg(
     emit_totals(progress, &staged);
 
     // Build the whole batch (tree + RAP + proof) under the staging root.
-    prepare_staging(&staging_root, progress)?;
-    let (file_digests, staged_rap) = run_or_clean(&staging_root, || {
-        progress.phase(Phase::Staging.code());
-        let file_digests = stage_tree(&staged, &tree_staging, progress)?;
-        let staged_rap = plan_staged_rap(rap_needed, rap, &content_id, &staging_root, &exdata);
-        if let Some(sr) = &staged_rap {
-            let rap_bytes = rap.expect(
-                "invariant: plan_staged_rap returns Some only when rap_needed, so rap is set",
-            );
-            write_and_sync(&sr.staged_path, rap_bytes)?;
-        }
-        // The proof resolves the RAP the way the load path will -- a
-        // content-id-keyed read -- but against the staged copy, so a
-        // fault before commit touches no live exdata.
-        let rap_staging = staging_root.join("rap");
-        let resolver = move |n: &NpdHeaderInfo| {
-            npdrm::read_rap(
-                &rap_staging.join(format!("{}.rap", n.content_id)),
-                npdrm::RapPresence::MayBeAbsent,
-            )
-        };
-        progress.phase(Phase::Proving.code());
-        npdrm::decrypt_self_to_elf_auto(eboot_data, keys, resolver)
-            .map_err(GameInstallError::DecryptProof)?;
-        Ok((file_digests, staged_rap))
-    })?;
+    prepare_staging(&staging_root, progress, Phase::ClearingStaging.code())?;
+    let (file_digests, staged_rap) =
+        run_or_clean(&staging_root, GameInstallError::staging_residue, || {
+            progress.phase(Phase::Staging.code());
+            let file_digests = stage_tree(&staged, &tree_staging, progress)?;
+            let staged_rap = plan_staged_rap(rap_needed, rap, &content_id, &staging_root, &exdata);
+            if let Some(sr) = &staged_rap {
+                let rap_bytes = rap.expect(
+                    "invariant: plan_staged_rap returns Some only when rap_needed, so rap is set",
+                );
+                write_and_sync(&sr.staged_path, rap_bytes)?;
+            }
+            // The proof resolves the RAP the way the load path will -- a
+            // content-id-keyed read -- but against the staged copy, so a
+            // fault before commit touches no live exdata.
+            let rap_staging = staging_root.join("rap");
+            let resolver = move |n: &NpdHeaderInfo| {
+                npdrm::read_rap(
+                    &rap_staging.join(format!("{}.rap", n.content_id)),
+                    npdrm::RapPresence::MayBeAbsent,
+                )
+            };
+            progress.phase(Phase::Proving.code());
+            npdrm::decrypt_self_to_elf_auto(eboot_data, keys, resolver)
+                .map_err(GameInstallError::DecryptProof)?;
+            Ok((file_digests, staged_rap))
+        })?;
 
     let rap_installed = staged_rap.is_some();
     let rap_ignored = rap.is_some() && !rap_installed;
@@ -623,8 +632,9 @@ pub fn install_pkg(
 ///
 /// # Errors
 ///
-/// [`GameInstallError::PreStore`] when the root still holds the
-/// pre-store layout. Nothing is read or staged before this refusal.
+/// [`GameInstallError::Store`] with [`StoreError::PreStore`] when the
+/// root still holds the pre-store layout. Nothing is read or staged
+/// before this refusal.
 ///
 /// [`GameInstallError::DiscImageEncrypted`] for an image still carrying
 /// its disc encryption, refused before anything is staged.
@@ -633,10 +643,13 @@ pub fn install_pkg(
 /// [`GameInstallError::ShippedFirmwareVersionMismatch`] when the disc's
 /// package cannot be registered; nothing of the title is staged.
 ///
-/// [`GameInstallError::Locked`] when another process holds this title's
-/// base. A disc base and an HDD base of one title share one record, so
-/// they share one claim. An [`install_pkg`] of the same title raises
-/// this refusal too.
+/// [`GameInstallError::Store`] with [`StoreError::Locked`] when another
+/// process holds this title's base. A disc base and an HDD base of one
+/// title share one record, so they share one claim. An [`install_pkg`]
+/// of the same title raises this refusal too.
+///
+/// [`StoreError::PreStore`]: crate::store::StoreError::PreStore
+/// [`StoreError::Locked`]: crate::store::StoreError::Locked
 #[cfg(feature = "decrypt")]
 pub fn install_iso(
     image: &[u8],
@@ -697,8 +710,8 @@ pub fn install_iso(
         .collect::<Result<_, iso::IsoError>>()?;
     emit_totals(progress, &staged);
 
-    prepare_staging(&staging_dir, progress)?;
-    let file_digests = run_or_clean(&staging_dir, || {
+    prepare_staging(&staging_dir, progress, Phase::ClearingStaging.code())?;
+    let file_digests = run_or_clean(&staging_dir, GameInstallError::staging_residue, || {
         progress.phase(Phase::Staging.code());
         let file_digests = stage_tree(&staged, &staging_dir, progress)?;
         // APP-keyed disc EBOOT: prove it decrypts end-to-end, discard.

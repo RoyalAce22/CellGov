@@ -235,7 +235,7 @@ pub(crate) fn bench_boot(
 /// # Errors
 ///
 /// Returns an error when the step cap, the firmware module directory or
-/// the forwarded selection does not resolve. Nothing is measured then.
+/// the forwarded selection does not resolve. The set does not start.
 pub(in crate::cli) fn run_bench_set(
     gate_args: &BenchGateArgs,
     inputs: &BootInputs,

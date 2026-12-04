@@ -6,6 +6,7 @@
 use super::*;
 use crate::progress::ProgressSink;
 use crate::scratch_dir::scratch;
+use crate::store::staging::{prepare_staging, run_or_clean};
 use crate::store::{Artifact, ArtifactKind, StoreLayout, TitleId};
 use crate::test_support::{build_param_sfo, codes, RecordingReporter};
 
@@ -230,7 +231,7 @@ fn prepare_staging_clears_stale_content() {
     let staging = out.join(".staging-X");
     std::fs::create_dir_all(&staging).unwrap();
     std::fs::write(staging.join("foreign.bin"), b"old").unwrap();
-    prepare_staging(&staging, &()).unwrap();
+    prepare_staging(&staging, &(), Phase::ClearingStaging.code()).unwrap();
     assert!(staging.exists());
     assert!(
         !staging.join("foreign.bin").exists(),
@@ -243,13 +244,18 @@ fn prepare_staging_reports_its_own_phase_only_when_there_is_residue() {
     let out = scratch();
 
     let fresh = RecordingReporter::default();
-    prepare_staging(&out.join(".staging-fresh"), &fresh).unwrap();
+    prepare_staging(
+        &out.join(".staging-fresh"),
+        &fresh,
+        Phase::ClearingStaging.code(),
+    )
+    .unwrap();
     assert_eq!(fresh.phases(), Vec::<u8>::new());
 
     let stale = out.join(".staging-stale");
     std::fs::create_dir_all(&stale).unwrap();
     let reporter = RecordingReporter::default();
-    prepare_staging(&stale, &reporter).unwrap();
+    prepare_staging(&stale, &reporter, Phase::ClearingStaging.code()).unwrap();
     assert_eq!(reporter.phases(), codes(&[Phase::ClearingStaging]));
 
     // A regular file at the path is residue too: the probe is an
@@ -257,7 +263,7 @@ fn prepare_staging_reports_its_own_phase_only_when_there_is_residue() {
     let file = out.join(".staging-file");
     std::fs::write(&file, b"not a dir").unwrap();
     let on_file = RecordingReporter::default();
-    prepare_staging(&file, &on_file).unwrap_err();
+    prepare_staging(&file, &on_file, Phase::ClearingStaging.code()).unwrap_err();
     assert_eq!(on_file.phases(), codes(&[Phase::ClearingStaging]));
 }
 
@@ -269,9 +275,9 @@ fn prepare_staging_surfaces_non_notfound_removal_error() {
     let out = scratch();
     let staging = out.join(".staging-X");
     std::fs::write(&staging, b"not a dir").unwrap();
-    let err = prepare_staging(&staging, &()).unwrap_err();
+    let err = prepare_staging(&staging, &(), Phase::ClearingStaging.code()).unwrap_err();
     assert!(
-        matches!(err, GameInstallError::Io { op: "remove", .. }),
+        matches!(err, crate::store::StoreError::Io { op: "remove", .. }),
         "non-NotFound removal error must surface, got {err:?}"
     );
 }
@@ -285,8 +291,10 @@ fn a_cleanup_that_cannot_discard_the_staging_root_names_the_residue() {
     let staging = out.join("not-a-staging-dir");
     std::fs::write(&staging, b"x").unwrap();
 
-    let err = run_or_clean::<()>(&staging, || Err(GameInstallError::NoParamSfo))
-        .expect_err("the pre-commit fault still fails the install");
+    let err = run_or_clean::<(), _>(&staging, GameInstallError::staging_residue, || {
+        Err(GameInstallError::NoParamSfo)
+    })
+    .expect_err("the pre-commit fault still fails the install");
     let GameInstallError::StagingResidue { path, cause, .. } = &err else {
         panic!("expected StagingResidue, got {err:?}");
     };
@@ -313,8 +321,10 @@ fn a_cleanup_that_succeeds_passes_the_original_fault_through_unwrapped() {
     let staging = out.join("staging");
     std::fs::create_dir_all(staging.join("tree")).unwrap();
 
-    let err = run_or_clean::<()>(&staging, || Err(GameInstallError::NoEboot))
-        .expect_err("the pre-commit fault fails the install");
+    let err = run_or_clean::<(), _>(&staging, GameInstallError::staging_residue, || {
+        Err(GameInstallError::NoEboot)
+    })
+    .expect_err("the pre-commit fault fails the install");
     assert!(matches!(err, GameInstallError::NoEboot), "got {err:?}");
     assert!(!staging.exists(), "the batch was discarded whole");
 }

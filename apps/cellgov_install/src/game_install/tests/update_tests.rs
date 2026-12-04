@@ -7,7 +7,7 @@
 use super::*;
 use crate::game_install::staging::sha256_of;
 use crate::scratch_dir::scratch;
-use crate::store::record::INSTALL_RECORD_FORMAT_VERSION;
+use crate::store::record::{InstallRecord, INSTALL_RECORD_FORMAT_VERSION};
 use crate::test_support::build_param_sfo;
 #[cfg(feature = "decrypt")]
 use crate::test_support::{build_pkg, pkg_file};
@@ -242,7 +242,13 @@ fn a_version_string_that_is_no_directory_name_is_refused_as_a_store_key() {
         false,
     )
     .unwrap_err();
-    assert!(matches!(err, GameInstallError::StoreKey(_)), "{err:?}");
+    assert!(
+        matches!(
+            err,
+            GameInstallError::Store(crate::store::StoreError::StoreKey(_))
+        ),
+        "{err:?}"
+    );
 }
 
 #[cfg(feature = "decrypt")]
@@ -396,7 +402,10 @@ fn a_base_record_that_will_not_parse_is_named_rather_than_ignored() {
     std::fs::write(&path, "format_version = 1\n").unwrap();
     let err = check_base_entry(&path, TITLE_ID).unwrap_err();
     assert!(
-        matches!(err, GameInstallError::RecordParse { .. }),
+        matches!(
+            err,
+            GameInstallError::Store(crate::store::StoreError::RecordParse { .. })
+        ),
         "{err:?}"
     );
 }
@@ -458,7 +467,7 @@ fn an_update_record_that_will_not_parse_refuses_the_install_under_force_too() {
     for force in [false, true] {
         let err = install(&vfs, &update_pkg("GD", VERSION, b"e"), force).unwrap_err();
         assert!(
-            matches!(&err, GameInstallError::RecordParse { path, .. } if path == &record_path),
+            matches!(&err, GameInstallError::Store(crate::store::StoreError::RecordParse { path, .. }) if path == &record_path),
             "force={force}: {err:?}"
         );
     }

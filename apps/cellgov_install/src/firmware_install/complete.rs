@@ -21,13 +21,15 @@ use std::path::{Path, PathBuf};
 
 use super::core_os::{self, CoreOsUnpack};
 use super::error::FirmwareInstallError;
-use super::install::{dir_non_empty, installed_record, update_files_payload};
+use super::install::{installed_record, update_files_payload};
 use crate::keys::KeyVault;
 use crate::manifest;
 use crate::progress::{FirmwarePhase, ProgressSink};
+use crate::store::error::io_err;
 use crate::store::layout::{Artifact, StoreLayout, VersionKey};
 use crate::store::lock::lock_artifact;
 use crate::store::record::{CoreOsRecord, KernelRecord};
+use crate::store::staging::dir_non_empty;
 use crate::{pup, tar};
 
 /// What a completion pass did with one CoreOS SELF: the kernel or the
@@ -206,13 +208,7 @@ pub fn complete_kernel(
     let text = record.to_toml()?;
     // The old record is valid; a truncate-then-write that stops short
     // would leave the entry unreadable.
-    core_os::write_whole(&record_path, text.as_bytes()).map_err(|source| {
-        FirmwareInstallError::Io {
-            op: "write",
-            path: record_path.clone(),
-            source,
-        }
-    })?;
+    core_os::write_whole(&record_path, text.as_bytes()).map_err(io_err("write", &record_path))?;
     progress.finished();
     Ok(KernelCompletionOutcome {
         version,

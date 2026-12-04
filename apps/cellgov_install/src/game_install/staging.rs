@@ -30,6 +30,8 @@
 //!   already committed, and a `.staging-<target>` left behind is swept
 //!   by name by the next [`prepare_staging`] on that target.
 //! - Both commit renames go through [`rename_with_retry`].
+//!
+//! [`prepare_staging`]: crate::store::staging::prepare_staging
 
 #![cfg_attr(
     not(feature = "decrypt"),
@@ -45,18 +47,19 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
-use crate::fs_util::{remove_dir_all_if_present, remove_file_if_present};
 use crate::game_install::error::GameInstallError;
 use crate::manifest::Sha256 as HexSha256;
 use crate::param_sfo;
 use crate::pkg::{PkgArchive, PkgEntryKind, PkgHeader};
 use crate::progress::{Phase, ProgressSink};
+use crate::store::error::io_err;
 use crate::store::layout::is_safe_component;
 use crate::store::record::{
     tree_rel_path_is_safe, ArtifactRecord, InstallRecord, RapRecord, SourceRecord, TitleRecord,
     INSTALL_RECORD_FORMAT_VERSION,
 };
 use crate::store::rename::{rename_with_retry, RenameRefused};
+use crate::store::staging::remove_record;
 use cellgov_ps3_abi::format::param_sfo::PS3_SYSTEM_VER_KEY;
 
 /// Knobs shared by every installer.
@@ -118,17 +121,6 @@ pub(crate) fn sha256_of(bytes: &[u8]) -> HexSha256 {
     let mut h = Sha256::new();
     h.update(bytes);
     HexSha256(h.finalize().into())
-}
-
-pub(super) fn io_err<'a>(
-    op: &'static str,
-    path: &'a Path,
-) -> impl Fn(std::io::Error) -> GameInstallError + 'a {
-    move |source| GameInstallError::Io {
-        op,
-        path: path.to_path_buf(),
-        source,
-    }
 }
 
 /// Bytes written (and hashed) per progress event: large enough that
@@ -273,18 +265,6 @@ pub(super) fn validate_content_id(id: &str) -> Result<(), GameInstallError> {
     }
 }
 
-/// Whether `path` exists and contains at least one entry.
-///
-/// A stat that fails is not an absent directory: it refuses here
-/// rather than reporting an occupied target as free.
-pub(super) fn dir_non_empty(path: &Path) -> Result<bool, GameInstallError> {
-    if !std::fs::exists(path).map_err(io_err("stat", path))? {
-        return Ok(false);
-    }
-    let mut entries = std::fs::read_dir(path).map_err(io_err("read dir", path))?;
-    Ok(entries.next().is_some())
-}
-
 /// The identity fields every installer reads from a PARAM.SFO.
 #[derive(Debug)]
 pub(super) struct SfoIdentity {
@@ -401,45 +381,6 @@ pub(super) fn pkg_staged_files<'a>(
         .collect()
 }
 
-/// Clear and recreate a staging directory, so no foreign residue
-/// survives into the commit rename.
-pub(super) fn prepare_staging(
-    staging_dir: &Path,
-    progress: &dyn ProgressSink,
-) -> Result<(), GameInstallError> {
-    // An interrupted multi-GB install leaves a staging tree whose
-    // removal takes minutes; under the reading phase that reads as a
-    // stall.
-    if staging_dir.exists() {
-        progress.phase(Phase::ClearingStaging.code());
-    }
-    remove_dir_all_if_present(staging_dir).map_err(io_err("remove", staging_dir))?;
-    std::fs::create_dir_all(staging_dir).map_err(io_err("create dir", staging_dir))
-}
-
-/// Run `f`, removing the staging directory if it fails.
-///
-/// A cleanup that cannot remove the root falsifies the module's
-/// discard-whole invariant, so it surfaces as
-/// [`GameInstallError::StagingResidue`] carrying the original fault
-/// rather than being dropped.
-pub(super) fn run_or_clean<T>(
-    staging_dir: &Path,
-    f: impl FnOnce() -> Result<T, GameInstallError>,
-) -> Result<T, GameInstallError> {
-    match f() {
-        Ok(v) => Ok(v),
-        Err(e) => match remove_dir_all_if_present(staging_dir) {
-            Ok(_) => Err(e),
-            Err(c) => Err(GameInstallError::StagingResidue {
-                path: staging_dir.to_path_buf(),
-                source: c,
-                cause: Box::new(e),
-            }),
-        },
-    }
-}
-
 /// Write every staged entry into `tree_dest`, creating directories and
 /// `fsync`-ing files, hashing each file's bytes as they are written.
 ///
@@ -476,12 +417,6 @@ pub(super) fn stage_tree(
         }
     }
     Ok(digests)
-}
-
-/// An absent record is success; every other failure is named.
-fn remove_record(record_path: &Path) -> Result<(), GameInstallError> {
-    remove_file_if_present(record_path).map_err(io_err("remove", record_path))?;
-    Ok(())
 }
 
 /// What [`commit`] reports back.

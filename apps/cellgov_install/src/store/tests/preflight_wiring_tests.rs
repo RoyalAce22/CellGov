@@ -47,7 +47,10 @@ fn uninstall_refuses_a_pre_store_root_before_it_reads_a_record() {
     )
     .expect_err("a pre-store root is refused");
     assert!(
-        matches!(err, crate::game_uninstall::GameUninstallError::PreStore(_)),
+        matches!(
+            err,
+            crate::game_uninstall::GameUninstallError::Store(crate::store::StoreError::PreStore(_))
+        ),
         "got {err:?}"
     );
 }
@@ -87,7 +90,10 @@ mod installers {
         let err = install_pup(&[], &synthetic_vault(), &dir, false, &reporter)
             .expect_err("a pre-store root is refused");
         assert!(
-            matches!(err, FirmwareInstallError::PreStore(_)),
+            matches!(
+                err,
+                FirmwareInstallError::Store(crate::store::StoreError::PreStore(_))
+            ),
             "got {err:?}"
         );
         assert!(
@@ -116,7 +122,13 @@ mod installers {
             InstallOptions::default(),
         )
         .expect_err("a pre-store root is refused");
-        assert!(matches!(err, GameInstallError::PreStore(_)), "got {err:?}");
+        assert!(
+            matches!(
+                err,
+                GameInstallError::Store(crate::store::StoreError::PreStore(_))
+            ),
+            "got {err:?}"
+        );
     }
 
     #[test]
@@ -124,7 +136,13 @@ mod installers {
         let dir = pre_store_root();
         let err = install_iso(&[], &synthetic_vault(), &dir, InstallOptions::default())
             .expect_err("a pre-store root is refused");
-        assert!(matches!(err, GameInstallError::PreStore(_)), "got {err:?}");
+        assert!(
+            matches!(
+                err,
+                GameInstallError::Store(crate::store::StoreError::PreStore(_))
+            ),
+            "got {err:?}"
+        );
     }
 
     #[test]
@@ -132,7 +150,13 @@ mod installers {
         let dir = pre_store_root();
         let err = install_update_pkg(&[], &synthetic_vault(), &dir, InstallOptions::default())
             .expect_err("a pre-store root is refused");
-        assert!(matches!(err, GameInstallError::PreStore(_)), "got {err:?}");
+        assert!(
+            matches!(
+                err,
+                GameInstallError::Store(crate::store::StoreError::PreStore(_))
+            ),
+            "got {err:?}"
+        );
     }
 
     #[test]

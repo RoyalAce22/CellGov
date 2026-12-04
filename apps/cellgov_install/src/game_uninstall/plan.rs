@@ -93,8 +93,8 @@ impl UninstallPlan {
 ///
 /// # Errors
 ///
-/// - [`GameUninstallError::PreStore`] when the root still holds the
-///   pre-store layout.
+/// - [`StoreError::PreStore`](crate::store::StoreError::PreStore) when
+///   the root still holds the pre-store layout.
 /// - [`GameUninstallError::NoRecord`] when the title has no base and
 ///   the scope needs one. [`UninstallScope::Updates`] over an id that
 ///   names no entry at all refuses here rather than reading as a

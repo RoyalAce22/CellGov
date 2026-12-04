@@ -62,7 +62,9 @@ fn a_version_that_is_not_a_store_key_is_refused_before_any_read() {
     let root = scratch();
     assert!(matches!(
         installed_record(&root, "../2.76"),
-        Err(FirmwareInstallError::StoreKey(_))
+        Err(FirmwareInstallError::Store(
+            crate::store::StoreError::StoreKey(_)
+        ))
     ));
 }
 
@@ -77,7 +79,9 @@ fn a_record_this_build_will_not_read_is_refused_not_absent() {
     std::fs::write(&path, "format_version = 99\n").unwrap();
     assert!(matches!(
         installed_record(&root, "2.76"),
-        Err(FirmwareInstallError::RecordParse { .. })
+        Err(FirmwareInstallError::Store(
+            crate::store::StoreError::RecordParse { .. }
+        ))
     ));
 }
 
@@ -93,7 +97,10 @@ fn a_record_that_is_there_and_unreadable_is_refused_not_absent() {
     std::fs::create_dir_all(&path).unwrap();
     assert!(matches!(
         installed_record(&root, "2.76"),
-        Err(FirmwareInstallError::Io { op: "read", .. })
+        Err(FirmwareInstallError::Store(crate::store::StoreError::Io {
+            op: "read",
+            ..
+        }))
     ));
 }
 

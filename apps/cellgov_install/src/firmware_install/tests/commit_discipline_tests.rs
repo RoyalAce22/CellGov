@@ -149,7 +149,7 @@ fn a_record_that_cannot_be_removed_is_named_rather_than_passed_over() {
     std::fs::create_dir_all(&occupied).unwrap();
     assert!(matches!(
         remove_record(&occupied),
-        Err(FirmwareInstallError::Io { op: "remove", .. })
+        Err(crate::store::StoreError::Io { op: "remove", .. })
     ));
 }
 
@@ -158,7 +158,7 @@ fn a_target_whose_stat_fails_is_not_reported_free() {
     let dir = scratch();
     assert!(matches!(
         dir_non_empty(&unstattable_path(&dir)),
-        Err(FirmwareInstallError::Io { op: "stat", .. })
+        Err(crate::store::StoreError::Io { op: "stat", .. })
     ));
 }
 

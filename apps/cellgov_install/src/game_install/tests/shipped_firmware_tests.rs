@@ -343,7 +343,9 @@ fn an_unreadable_record_under_the_shipped_version_is_refused_not_read_as_absent(
         matches!(
             err,
             GameInstallError::ShippedFirmware {
-                source: firmware_install::FirmwareInstallError::RecordParse { .. },
+                source: firmware_install::FirmwareInstallError::Store(
+                    crate::store::StoreError::RecordParse { .. }
+                ),
             }
         ),
         "{err:?}"

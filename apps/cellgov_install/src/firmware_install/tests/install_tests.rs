@@ -172,7 +172,7 @@ fn preparing_staging_sweeps_an_interrupted_installs_residue() {
     std::fs::write(staging.join("dev_flash/sys/leftover.sprx"), b"old").unwrap();
 
     let reporter = RecordingReporter::default();
-    prepare_staging(&staging, &reporter).expect("prepare");
+    prepare_staging(&staging, &reporter, FirmwarePhase::ClearingStaging.code()).expect("prepare");
     assert!(staging.is_dir(), "the staging root is recreated");
     assert_eq!(
         std::fs::read_dir(&staging).unwrap().count(),
@@ -187,7 +187,7 @@ fn preparing_a_fresh_staging_directory_announces_no_sweep() {
     let dir = scratch();
     let staging = StoreLayout::new(&*dir).firmware_staging_dir();
     let reporter = RecordingReporter::default();
-    prepare_staging(&staging, &reporter).expect("prepare");
+    prepare_staging(&staging, &reporter, FirmwarePhase::ClearingStaging.code()).expect("prepare");
     assert!(staging.is_dir());
     assert!(reporter.phases().is_empty());
 }
@@ -199,7 +199,7 @@ fn a_failed_stage_discards_the_whole_staging_tree() {
     std::fs::create_dir_all(&staging).unwrap();
     std::fs::write(staging.join("half-written.bin"), b"x").unwrap();
 
-    let err = run_or_clean(&staging, || {
+    let err = run_or_clean(&staging, FirmwareInstallError::staging_residue, || {
         Err::<(), _>(FirmwareInstallError::ProducedNothing { packages: 3 })
     })
     .expect_err("the fault propagates");
@@ -228,7 +228,7 @@ fn a_record_that_is_there_and_unreadable_is_not_absence() {
     std::fs::write(&path, "format_version = 99\n").unwrap();
     assert!(matches!(
         read_record(&path),
-        Err(FirmwareInstallError::RecordParse { .. })
+        Err(crate::store::StoreError::RecordParse { .. })
     ));
     assert!(read_record(&dir.join("absent.install.toml"))
         .unwrap()

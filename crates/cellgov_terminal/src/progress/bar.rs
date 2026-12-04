@@ -301,8 +301,7 @@ impl ProgressBar {
     }
 
     /// Run `work` against this bar's sink, then finish the bar on `Ok`
-    /// or abort it on `Err`. A test holds the sink across this call to
-    /// see which teardown ran.
+    /// or abort it on `Err`.
     fn run_work<T, E>(self, work: impl FnOnce(&ProgressState) -> Result<T, E>) -> Result<T, E> {
         let sink = self.sink();
         let result = work(&sink);

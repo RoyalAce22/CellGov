@@ -45,14 +45,20 @@ fn an_unreadable_firmware_tree_is_named_rather_than_yielding_a_short_manifest() 
     let dir = scratch();
     assert!(matches!(
         build(&dir.join("absent")),
-        Err(FirmwareInstallError::Io { op: "read dir", .. })
+        Err(FirmwareInstallError::Store(crate::store::StoreError::Io {
+            op: "read dir",
+            ..
+        }))
     ));
 
     let not_a_dir = dir.join("dev_flash.txt");
     std::fs::write(&not_a_dir, b"x").unwrap();
     assert!(matches!(
         build(&not_a_dir),
-        Err(FirmwareInstallError::Io { op: "read dir", .. })
+        Err(FirmwareInstallError::Store(crate::store::StoreError::Io {
+            op: "read dir",
+            ..
+        }))
     ));
 }
 

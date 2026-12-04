@@ -23,9 +23,8 @@ use std::path::{Path, PathBuf};
 
 use crate::game_install::error::GameInstallError;
 use crate::game_install::staging::{
-    build_record, check_header_title_id, commit, dir_non_empty, emit_totals, io_err, pkg_identity,
-    pkg_staged_files, prepare_staging, run_or_clean, stage_tree, validate_content_id,
-    InstallOptions, SfoIdentity,
+    build_record, check_header_title_id, commit, emit_totals, pkg_identity, pkg_staged_files,
+    stage_tree, validate_content_id, InstallOptions, SfoIdentity,
 };
 use crate::keys::KeyVault;
 use crate::pkg;
@@ -34,7 +33,8 @@ use crate::store::layout::{
     staging_sibling, Artifact, ArtifactKind, StoreLayout, TitleId, TitleTree, VersionKey,
 };
 use crate::store::lock::lock_artifact;
-use crate::store::record::{ArtifactRecord, InstallRecord, RecordLoadError, TitleRecord};
+use crate::store::record::{ArtifactRecord, TitleRecord};
+use crate::store::staging::{dir_non_empty, prepare_staging, read_record, run_or_clean};
 
 /// PARAM.SFO categories an update PKG carries: `GD` patches a disc
 /// title, `HG` patches an HDD title.
@@ -67,20 +67,6 @@ pub struct UpdateInstallOutcome {
     /// Refusals the tree rename outwaited. See
     /// [`rename_with_retry`](crate::store::rename_with_retry).
     pub rename_retries: u32,
-}
-
-/// Read an install record, distinguishing absence from a record that
-/// is there and unreadable.
-///
-/// # Errors
-///
-/// [`GameInstallError::Io`] for a read failure other than absence, and
-/// [`GameInstallError::RecordParse`] for a record this build refuses.
-fn read_record(path: &Path) -> Result<Option<InstallRecord>, GameInstallError> {
-    InstallRecord::load(path).map_err(|e| match e {
-        RecordLoadError::Read { path, source } => io_err("read", &path)(source),
-        RecordLoadError::Parse { path, source } => GameInstallError::RecordParse { path, source },
-    })
 }
 
 /// Hold the title entry the update is about to be written into: a base
@@ -117,8 +103,9 @@ fn check_base_entry(base_record_path: &Path, title_id: &str) -> Result<bool, Gam
 ///
 /// # Errors
 ///
-/// [`GameInstallError::PreStore`] when the root still holds the
-/// pre-store layout. Nothing is read or staged before this refusal.
+/// [`GameInstallError::Store`] with [`StoreError::PreStore`] when the
+/// root still holds the pre-store layout. Nothing is read or staged
+/// before this refusal.
 ///
 /// [`GameInstallError::NotUpdatePackage`] for a category that is
 /// neither `GD` nor `HG`, [`GameInstallError::MissingAppVersion`] when
@@ -129,8 +116,11 @@ fn check_base_entry(base_record_path: &Path, title_id: &str) -> Result<bool, Gam
 /// base record under this title's entry is not this title's base, and
 /// the shared container / staging / record failures.
 ///
-/// [`GameInstallError::Locked`] when another process holds this version
-/// of this title.
+/// [`GameInstallError::Store`] with [`StoreError::Locked`] when another
+/// process holds this version of this title.
+///
+/// [`StoreError::PreStore`]: crate::store::StoreError::PreStore
+/// [`StoreError::Locked`]: crate::store::StoreError::Locked
 #[cfg(feature = "decrypt")]
 pub fn install_update_pkg(
     pkg_bytes: &[u8],
@@ -206,8 +196,8 @@ pub fn install_update_pkg(
     let staged = pkg_staged_files(&archive, Some(TitleTree::Game.dir_name()))?;
     emit_totals(progress, &staged);
 
-    prepare_staging(&staging_root, progress)?;
-    let file_digests = run_or_clean(&staging_root, || {
+    prepare_staging(&staging_root, progress, Phase::ClearingStaging.code())?;
+    let file_digests = run_or_clean(&staging_root, GameInstallError::staging_residue, || {
         progress.phase(Phase::Staging.code());
         stage_tree(&staged, &staging_root, progress)
     })?;

@@ -14,8 +14,9 @@ use crate::store::record::InstallRecord;
 use crate::store::rename::{rename_with_retry, RenameRefused};
 use crate::store::verify::{verify_record_tree, verify_recorded_rap, DivergenceKind, VerifyReport};
 
-use super::error::{uio_err, GameUninstallError};
+use super::error::GameUninstallError;
 use super::plan::{plan, recheck_under_claim, EntryVersion, UninstallPlan, UninstallScope};
+use crate::store::error::io_err;
 
 /// Options for [`uninstall`].
 #[derive(Debug, Clone, Copy)]
@@ -81,7 +82,7 @@ impl GameUninstallOutcome {
 }
 
 fn remove_dir_if_present(path: &Path) -> Result<(), GameUninstallError> {
-    remove_dir_all_if_present(path).map_err(uio_err("remove", path))?;
+    remove_dir_all_if_present(path).map_err(io_err("remove", path))?;
     Ok(())
 }
 
@@ -103,7 +104,7 @@ fn verify_against_record(
     record: &InstallRecord,
     force: bool,
 ) -> Result<(usize, usize), GameUninstallError> {
-    let report = if std::fs::exists(tree_dir).map_err(uio_err("stat", tree_dir))? {
+    let report = if std::fs::exists(tree_dir).map_err(io_err("stat", tree_dir))? {
         verify_record_tree(tree_dir, rap_path, record)?
     } else {
         let mut report = VerifyReport::default();
@@ -158,9 +159,12 @@ pub fn uninstall(
 /// [`GameUninstallError::HiddenSibling`] for a recorded tree with no
 /// tombstone sibling.
 ///
-/// [`GameUninstallError::Locked`] when another process holds any entry
-/// the plan names, and [`GameUninstallError::RecordMovedSincePlan`] when
-/// a record moved between the plan and the claim.
+/// [`GameUninstallError::Store`] with [`StoreError::Locked`] when another
+/// process holds any entry the plan names, and
+/// [`GameUninstallError::RecordMovedSincePlan`] when a record moved
+/// between the plan and the claim.
+///
+/// [`StoreError::Locked`]: crate::store::StoreError::Locked
 pub fn execute(
     plan: &UninstallPlan,
     opts: UninstallOptions,
@@ -228,7 +232,7 @@ pub(super) fn execute_with(
         // Tombstone rename: the atomic point. An absent tree is
         // idempotent; a stat that fails refuses here, since the record
         // removal below would otherwise leave the tree unnamed.
-        if std::fs::exists(&entry.tree_dir).map_err(uio_err("stat", &entry.tree_dir))? {
+        if std::fs::exists(&entry.tree_dir).map_err(io_err("stat", &entry.tree_dir))? {
             rename_retries += rename(&entry.tree_dir, tombstone).map_err(|source| {
                 GameUninstallError::Rename {
                     path: entry.tree_dir.clone(),
@@ -245,14 +249,13 @@ pub(super) fn execute_with(
             .as_ref()
             .filter(|_| entry.version == EntryVersion::Base && !opts.keep_rap)
         {
-            if remove_file_if_present(rap).map_err(uio_err("remove", rap))? {
+            if remove_file_if_present(rap).map_err(io_err("remove", rap))? {
                 rap_removed = Some(rap.clone());
             }
         }
 
         // Record before tombstone (see the module ordering).
-        remove_file_if_present(&entry.record_path)
-            .map_err(uio_err("remove", &entry.record_path))?;
+        remove_file_if_present(&entry.record_path).map_err(io_err("remove", &entry.record_path))?;
 
         // Tombstone last. An orphan tombstone is acceptable residue.
         remove_dir_if_present(tombstone)?;

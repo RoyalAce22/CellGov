@@ -1,7 +1,3 @@
-//! `ProgressBar::run`: the bar is live while the work runs and down
-//! before the result comes back, on either outcome; an `Ok` finishes
-//! the bar and an `Err` aborts it.
-//!
 //! Every bar here renders in `Plain` with no totals emitted, or in
 //! `Off`, so no render thread writes to the harness's stderr.
 

@@ -157,7 +157,6 @@ pub(super) fn report_against_baseline(
     )))
 }
 
-/// Print the three state-hash lines of `obs`, when it carries hashes.
 pub(super) fn print_hash_lines(obs: &Observation) {
     if let Some(hashes) = &obs.state_hashes {
         println!("memory_hash: 0x{:016x}", hashes.memory.raw());

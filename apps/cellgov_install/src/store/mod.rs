@@ -11,8 +11,11 @@
 //! still holds the layout that came before this one. [`verify`] holds
 //! a tree against the record that describes it. [`lock`] keeps two
 //! writers off one entry; readers take nothing. [`rename`] is the one
-//! policy every publish and teardown rename goes through.
+//! policy every publish and teardown rename goes through. [`error`] holds
+//! the failures every installer and uninstaller shares. `staging` holds
+//! the staging steps the two installers share.
 
+pub mod error;
 pub mod floor;
 pub mod inventory;
 pub mod layout;
@@ -21,8 +24,10 @@ pub mod pre_store;
 pub mod record;
 pub mod rename;
 pub mod select;
+pub(crate) mod staging;
 pub mod verify;
 
+pub use error::StoreError;
 pub use floor::{base_system_ver, installed_param_sfo, FloorReadError};
 pub use inventory::{
     dir_exists, BaseEntry, FirmwareEntry, InventoryError, StoreInventory, TitleEntry, UpdateEntry,

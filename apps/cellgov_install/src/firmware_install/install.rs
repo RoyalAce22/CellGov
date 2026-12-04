@@ -48,17 +48,19 @@ use super::manifest_build::build_manifest;
 use super::manifest_build::ManifestOmission;
 use super::prune::is_install_excluded;
 use super::version_txt::read_version;
-use crate::fs_util::{remove_dir_all_if_present, remove_file_if_present};
 use crate::keys::KeyVault;
 use crate::manifest::{self, serialize_manifest, MANIFEST_FILE};
 use crate::progress::{FirmwarePhase, ProgressSink};
+use crate::store::error::io_err;
 use crate::store::layout::{Artifact, ArtifactKind, StoreLayout, VersionKey};
 use crate::store::lock::{lock_artifact, lock_firmware_staging};
 use crate::store::record::{
-    ArtifactRecord, CoreOsRecord, InstallRecord, RecordLoadError, SourceRecord,
-    INSTALL_RECORD_FORMAT_VERSION,
+    ArtifactRecord, CoreOsRecord, InstallRecord, SourceRecord, INSTALL_RECORD_FORMAT_VERSION,
 };
 use crate::store::rename::rename_with_retry;
+use crate::store::staging::{
+    dir_non_empty, prepare_staging, read_record, remove_record, run_or_clean,
+};
 use crate::{pup, sce, tar};
 
 /// `source.kind` every firmware record carries.
@@ -156,77 +158,6 @@ pub struct FirmwareInstallOutcome {
     pub rename_retries: u32,
 }
 
-fn io_err<'a>(
-    op: &'static str,
-    path: &'a Path,
-) -> impl Fn(std::io::Error) -> FirmwareInstallError + 'a {
-    move |source| FirmwareInstallError::Io {
-        op,
-        path: path.to_path_buf(),
-        source,
-    }
-}
-
-/// Clear and recreate the staging directory, so no residue from an
-/// interrupted install survives into the commit rename.
-fn prepare_staging(
-    staging_dir: &Path,
-    progress: &dyn ProgressSink,
-) -> Result<(), FirmwareInstallError> {
-    // Removing an interrupted install's multi-gigabyte tree takes long
-    // enough that, unannounced, it reads as a stall.
-    if staging_dir.exists() {
-        progress.phase(FirmwarePhase::ClearingStaging.code());
-    }
-    remove_dir_all_if_present(staging_dir).map_err(io_err("remove", staging_dir))?;
-    std::fs::create_dir_all(staging_dir).map_err(io_err("create dir", staging_dir))
-}
-
-/// Run `f`, removing the staging directory if it fails.
-///
-/// A cleanup that cannot remove the root falsifies the module's
-/// discard-whole invariant, so it surfaces as
-/// [`FirmwareInstallError::StagingResidue`] carrying the original fault.
-fn run_or_clean<T>(
-    staging_dir: &Path,
-    f: impl FnOnce() -> Result<T, FirmwareInstallError>,
-) -> Result<T, FirmwareInstallError> {
-    match f() {
-        Ok(v) => Ok(v),
-        Err(e) => match remove_dir_all_if_present(staging_dir) {
-            Ok(_) => Err(e),
-            Err(c) => Err(FirmwareInstallError::StagingResidue {
-                path: staging_dir.to_path_buf(),
-                source: c,
-                cause: Box::new(e),
-            }),
-        },
-    }
-}
-
-/// Whether `path` exists and contains at least one entry.
-///
-/// A stat that fails is not an absent directory: it refuses here
-/// rather than reporting an occupied target as free.
-pub(super) fn dir_non_empty(path: &Path) -> Result<bool, FirmwareInstallError> {
-    if !std::fs::exists(path).map_err(io_err("stat", path))? {
-        return Ok(false);
-    }
-    let mut entries = std::fs::read_dir(path).map_err(io_err("read dir", path))?;
-    Ok(entries.next().is_some())
-}
-
-/// Read an install record, distinguishing absence from a record that is
-/// there and unreadable.
-fn read_record(path: &Path) -> Result<Option<InstallRecord>, FirmwareInstallError> {
-    InstallRecord::load(path).map_err(|e| match e {
-        RecordLoadError::Read { path, source } => io_err("read", &path)(source),
-        RecordLoadError::Parse { path, source } => {
-            FirmwareInstallError::RecordParse { path, source }
-        }
-    })
-}
-
 /// The record of the firmware entry keyed `version`, when one is
 /// installed.
 ///
@@ -235,12 +166,12 @@ fn read_record(path: &Path) -> Result<Option<InstallRecord>, FirmwareInstallErro
 ///
 /// # Errors
 ///
-/// - [`FirmwareInstallError::StoreKey`] when `version` is not a store
-///   directory name.
-/// - [`FirmwareInstallError::Io`] for a record that is there and cannot
-///   be read.
-/// - [`FirmwareInstallError::RecordParse`] for a record this build
-///   refuses.
+/// - [`StoreError::StoreKey`](crate::store::StoreError::StoreKey) when
+///   `version` is not a store directory name.
+/// - [`StoreError::Io`](crate::store::StoreError::Io) for a record that
+///   is there and cannot be read.
+/// - [`StoreError::RecordParse`](crate::store::StoreError::RecordParse)
+///   for a record this build refuses.
 /// - [`FirmwareInstallError::RecordMismatch`] for a record under that
 ///   key that describes something else.
 pub fn installed_record(
@@ -419,8 +350,9 @@ impl ExtractTally {
 ///
 /// # Errors
 ///
-/// [`FirmwareInstallError::PreStore`] when the root still holds the
-/// pre-store layout. Nothing is read or staged before this refusal.
+/// [`StoreError::PreStore`](crate::store::StoreError::PreStore) when the
+/// root still holds the pre-store layout. Nothing is read or staged
+/// before this refusal.
 ///
 /// [`FirmwareInstallError::NoDevFlashPackages`] when the PUP names no
 /// firmware tree, [`FirmwareInstallError::PartialInstall`] when any
@@ -430,7 +362,8 @@ impl ExtractTally {
 /// entry directory that is not empty, and the container / staging /
 /// record failures.
 ///
-/// [`FirmwareInstallError::Locked`] comes from either of two claims:
+/// [`StoreError::Locked`](crate::store::StoreError::Locked) comes from
+/// either of two claims:
 ///
 /// - the staging directory, claimed before the sweep;
 /// - the version's own entry, which the install cannot name until it
@@ -467,75 +400,80 @@ pub fn install_pup(
     // that moves the staging directory onto the entry it becomes.
     let _staging_lock = lock_firmware_staging(&layout)?;
     let staging_root = layout.firmware_staging_dir();
-    prepare_staging(&staging_root, progress)?;
+    prepare_staging(
+        &staging_root,
+        progress,
+        FirmwarePhase::ClearingStaging.code(),
+    )?;
 
-    let (staged, _version_lock) = run_or_clean(&staging_root, || {
-        let tally = extract_packages(&packages, &staging_root, keys, progress)
-            .into_complete(packages.len())?;
+    let (staged, _version_lock) =
+        run_or_clean(&staging_root, FirmwareInstallError::staging_residue, || {
+            let tally = extract_packages(&packages, &staging_root, keys, progress)
+                .into_complete(packages.len())?;
 
-        let dev_flash_dir = staging_root.join(FLASH_MOUNT);
-        let version = VersionKey::new(&read_version(&dev_flash_dir)?)?;
-        let artifact = Artifact::Firmware {
-            version: version.clone(),
-        };
-        let entry_dir = layout.entry_dir(&artifact);
-        let record_path = layout.record_path(&artifact);
-        // The install knows the version only here. The claim holds past
-        // the commit that fills the entry.
-        let version_lock = lock_artifact(&layout, &artifact)?;
-        let replaced = check_entry(
-            &record_path,
-            &entry_dir,
-            version.as_str(),
-            pup_sha256,
-            force,
-        )?;
+            let dev_flash_dir = staging_root.join(FLASH_MOUNT);
+            let version = VersionKey::new(&read_version(&dev_flash_dir)?)?;
+            let artifact = Artifact::Firmware {
+                version: version.clone(),
+            };
+            let entry_dir = layout.entry_dir(&artifact);
+            let record_path = layout.record_path(&artifact);
+            // The install knows the version only here. The claim holds past
+            // the commit that fills the entry.
+            let version_lock = lock_artifact(&layout, &artifact)?;
+            let replaced = check_entry(
+                &record_path,
+                &entry_dir,
+                version.as_str(),
+                pup_sha256,
+                force,
+            )?;
 
-        progress.phase(FirmwarePhase::BuildingManifest.code());
-        let (manifest, omissions) = build_manifest(
-            pup_sha256,
-            pup.image_version,
-            &version,
-            &dev_flash_dir,
-            keys,
-        )?;
-        let manifest_entries = manifest.files.len();
-        let staged_manifest = dev_flash_dir.join(MANIFEST_FILE);
-        std::fs::write(&staged_manifest, serialize_manifest(&manifest)?)
-            .map_err(io_err("write", &staged_manifest))?;
+            progress.phase(FirmwarePhase::BuildingManifest.code());
+            let (manifest, omissions) = build_manifest(
+                pup_sha256,
+                pup.image_version,
+                &version,
+                &dev_flash_dir,
+                keys,
+            )?;
+            let manifest_entries = manifest.files.len();
+            let staged_manifest = dev_flash_dir.join(MANIFEST_FILE);
+            std::fs::write(&staged_manifest, serialize_manifest(&manifest)?)
+                .map_err(io_err("write", &staged_manifest))?;
 
-        // A kernel omission fails nothing; the record names it.
-        progress.phase(FirmwarePhase::UnpackingKernel.code());
-        let core_os = core_os::unpack(&outer_tar, &staging_root, keys).into_record();
+            // A kernel omission fails nothing; the record names it.
+            progress.phase(FirmwarePhase::UnpackingKernel.code());
+            let core_os = core_os::unpack(&outer_tar, &staging_root, keys).into_record();
 
-        let staged = Staged {
-            record: InstallRecord {
-                format_version: INSTALL_RECORD_FORMAT_VERSION,
-                artifact: ArtifactRecord {
-                    kind: artifact.kind(),
-                    version: version.as_str().to_string(),
-                    store_path: layout.store_path_of(&entry_dir)?,
+            let staged = Staged {
+                record: InstallRecord {
+                    format_version: INSTALL_RECORD_FORMAT_VERSION,
+                    artifact: ArtifactRecord {
+                        kind: artifact.kind(),
+                        version: version.as_str().to_string(),
+                        store_path: layout.store_path_of(&entry_dir)?,
+                    },
+                    source: SourceRecord::local(FIRMWARE_SOURCE_KIND, pup_sha256),
+                    // A firmware entry's per-file manifest is the
+                    // `firmware.toml` inside its tree, so the record carries
+                    // no file map.
+                    title: None,
+                    files: std::collections::BTreeMap::new(),
+                    rap: None,
+                    core_os: Some(core_os),
                 },
-                source: SourceRecord::local(FIRMWARE_SOURCE_KIND, pup_sha256),
-                // A firmware entry's per-file manifest is the
-                // `firmware.toml` inside its tree, so the record carries
-                // no file map.
-                title: None,
-                files: std::collections::BTreeMap::new(),
-                rap: None,
-                core_os: Some(core_os),
-            },
-            version: version.as_str().to_string(),
-            entry_dir,
-            record_path,
-            manifest_entries,
-            omissions,
-            files: tally.files,
-            packages: tally.packages,
-            replaced,
-        };
-        Ok((staged, version_lock))
-    })?;
+                version: version.as_str().to_string(),
+                entry_dir,
+                record_path,
+                manifest_entries,
+                omissions,
+                files: tally.files,
+                packages: tally.packages,
+                replaced,
+            };
+            Ok((staged, version_lock))
+        })?;
 
     let rename_retries = commit(&staging_root, &staged, progress)?;
     progress.finished();
@@ -569,12 +507,6 @@ struct Staged {
     files: usize,
     packages: Vec<PackageSummary>,
     replaced: bool,
-}
-
-/// An absent record is success; every other failure is named.
-fn remove_record(record_path: &Path) -> Result<(), FirmwareInstallError> {
-    remove_file_if_present(record_path).map_err(io_err("remove", record_path))?;
-    Ok(())
 }
 
 /// Drop the entry's record, rename the staged tree onto it, then write
@@ -626,3 +558,7 @@ mod commit_discipline_tests;
 #[cfg(test)]
 #[path = "tests/installed_record_tests.rs"]
 mod installed_record_tests;
+
+#[cfg(test)]
+#[path = "tests/staging_residue_tests.rs"]
+mod staging_residue_tests;

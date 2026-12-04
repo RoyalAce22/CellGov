@@ -14,6 +14,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::fs_util::{remove_dir_all_if_present, remove_file_if_present};
+use crate::store::error::io_err;
 use crate::store::inventory::{firmware_record_versions, RecordDirError};
 use crate::store::layout::{tombstone_sibling, Artifact, ArtifactKind, StoreLayout, VersionKey};
 use crate::store::lock::lock_artifact;
@@ -24,12 +25,10 @@ use crate::store::select::render_installed;
 /// Why a firmware uninstall failed.
 #[derive(Debug, thiserror::Error)]
 pub enum FirmwareUninstallError {
-    /// The pre-store check refused the root.
-    #[error("{0}")]
-    PreStore(#[from] crate::store::pre_store::PreStoreError),
-    /// Another writer holds this version's entry.
-    #[error("{0}")]
-    Locked(#[from] crate::store::lock::StoreLockError),
+    /// A store-layer failure: the root, the lock or a filesystem
+    /// operation.
+    #[error(transparent)]
+    Store(#[from] crate::store::StoreError),
     /// The entry directory names no tombstone sibling to rename onto.
     #[error("{0}")]
     HiddenSibling(#[from] crate::store::layout::HiddenSiblingError),
@@ -106,18 +105,12 @@ pub enum FirmwareUninstallError {
         #[source]
         source: RenameRefused,
     },
-    /// A filesystem operation failed.
-    #[error("{op} {}: {source}", path.display())]
-    Io {
-        /// The operation that failed.
-        op: &'static str,
-        /// The path involved.
-        path: PathBuf,
-        /// Underlying error.
-        #[source]
-        source: std::io::Error,
-    },
 }
+
+crate::store::error::from_store_sources!(FirmwareUninstallError:
+    crate::store::pre_store::PreStoreError,
+    crate::store::lock::StoreLockError,
+);
 
 /// What a firmware uninstall will remove, resolved from the record
 /// before anything is touched.
@@ -163,17 +156,6 @@ pub struct FirmwareUninstallOutcome {
     pub rename_retries: u32,
 }
 
-fn io_err<'a>(
-    op: &'static str,
-    path: &'a Path,
-) -> impl Fn(std::io::Error) -> FirmwareUninstallError + 'a {
-    move |source| FirmwareUninstallError::Io {
-        op,
-        path: path.to_path_buf(),
-        source,
-    }
-}
-
 /// The firmware versions with a record under `output_dir`, ascending.
 ///
 /// The listing omits a record filename that is no usable
@@ -202,8 +184,8 @@ pub fn installed_versions(output_dir: &Path) -> Result<Vec<String>, FirmwareUnin
 ///
 /// # Errors
 ///
-/// - [`FirmwareUninstallError::PreStore`] when the root still holds the
-///   pre-store layout.
+/// - [`StoreError::PreStore`](crate::store::StoreError::PreStore) when
+///   the root still holds the pre-store layout.
 /// - [`FirmwareUninstallError::NoRecord`] when the version is not
 ///   installed.
 /// - The record read, parse, and identity refusals.
@@ -296,9 +278,9 @@ pub fn uninstall(
 /// - The filesystem failures.
 /// - [`FirmwareUninstallError::HiddenSibling`] for an entry directory
 ///   with no tombstone sibling.
-/// - [`FirmwareUninstallError::Locked`] when another process holds this
-///   version's entry. The claim precedes the first rename, so a refused
-///   pass removes nothing.
+/// - [`StoreError::Locked`](crate::store::StoreError::Locked) when
+///   another process holds this version's entry. The claim precedes the
+///   first rename, so a refused pass removes nothing.
 pub fn execute(
     plan: &FirmwareUninstallPlan,
 ) -> Result<FirmwareUninstallOutcome, FirmwareUninstallError> {

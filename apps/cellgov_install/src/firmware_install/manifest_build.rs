@@ -20,6 +20,7 @@ use crate::keys::KeyVault;
 use crate::manifest::{
     self, FirmwareFileEntry, FirmwareIdentity, FirmwareManifest, SUPPORTED_FORMAT_VERSION,
 };
+use crate::store::error::io_err;
 use crate::store::layout::VersionKey;
 use crate::{sce, self_image};
 
@@ -58,14 +59,10 @@ fn collect_modules(
     rel: &str,
     out: &mut Vec<(PathBuf, String)>,
 ) -> Result<(), FirmwareInstallError> {
-    let read_err = |source| FirmwareInstallError::Io {
-        op: "read dir",
-        path: dir.to_path_buf(),
-        source,
-    };
+    let read_err = io_err("read dir", dir);
     let mut sorted: Vec<PathBuf> = std::fs::read_dir(dir)
-        .map_err(read_err)?
-        .map(|e| e.map(|e| e.path()).map_err(read_err))
+        .map_err(&read_err)?
+        .map(|e| e.map(|e| e.path()).map_err(&read_err))
         .collect::<Result<_, _>>()?;
     sorted.sort();
     for p in sorted {
@@ -81,11 +78,7 @@ fn collect_modules(
         // `Path::is_dir` answers false both for a regular file and for
         // a stat that failed, and the second would drop a whole subtree
         // from the manifest without naming it.
-        let meta = p.metadata().map_err(|source| FirmwareInstallError::Io {
-            op: "stat",
-            path: p.clone(),
-            source,
-        })?;
+        let meta = p.metadata().map_err(io_err("stat", &p))?;
         if meta.is_dir() {
             collect_modules(&p, &child_rel, out)?;
         } else if p
@@ -108,9 +101,10 @@ fn collect_modules(
 ///
 /// # Errors
 ///
-/// [`FirmwareInstallError::Io`] when the walk cannot list or stat part
-/// of the tree, [`FirmwareInstallError::ModuleReadFailed`] for a module that
-/// will not read, and [`FirmwareInstallError::NonUtf8Path`] for a path
+/// [`StoreError::Io`](crate::store::StoreError::Io) when the walk cannot
+/// list or stat part of the tree,
+/// [`FirmwareInstallError::ModuleReadFailed`] for a module that will not
+/// read, and [`FirmwareInstallError::NonUtf8Path`] for a path
 /// `firmware.toml` cannot name.
 #[cfg(feature = "decrypt")]
 pub(super) fn build_manifest(

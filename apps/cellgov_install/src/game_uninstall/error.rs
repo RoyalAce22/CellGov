@@ -1,6 +1,6 @@
 //! Why an uninstall was refused.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::manifest::Sha256 as HexSha256;
 use crate::store::layout::ArtifactKind;
@@ -10,12 +10,10 @@ use crate::store::verify::VerifyReadError;
 /// Why an uninstall failed.
 #[derive(Debug, thiserror::Error)]
 pub enum GameUninstallError {
-    /// The pre-store check refused the root.
-    #[error("{0}")]
-    PreStore(#[from] crate::store::pre_store::PreStoreError),
-    /// Another writer holds one of the entries the scope names.
-    #[error("{0}")]
-    Locked(#[from] crate::store::lock::StoreLockError),
+    /// A store-layer failure: the root, the lock or a filesystem
+    /// operation.
+    #[error(transparent)]
+    Store(#[from] crate::store::StoreError),
     /// The recorded tree names no tombstone sibling to rename onto.
     #[error("{0}")]
     HiddenSibling(#[from] crate::store::layout::HiddenSiblingError),
@@ -169,26 +167,9 @@ pub enum GameUninstallError {
         #[source]
         source: RenameRefused,
     },
-    /// A filesystem operation failed.
-    #[error("{op} {}: {source}", path.display())]
-    Io {
-        /// What was being attempted.
-        op: &'static str,
-        /// The path involved.
-        path: PathBuf,
-        /// Underlying error.
-        #[source]
-        source: std::io::Error,
-    },
 }
 
-pub(super) fn uio_err<'a>(
-    op: &'static str,
-    path: &'a Path,
-) -> impl Fn(std::io::Error) -> GameUninstallError + 'a {
-    move |source| GameUninstallError::Io {
-        op,
-        path: path.to_path_buf(),
-        source,
-    }
-}
+crate::store::error::from_store_sources!(GameUninstallError:
+    crate::store::pre_store::PreStoreError,
+    crate::store::lock::StoreLockError,
+);

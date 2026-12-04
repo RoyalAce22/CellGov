@@ -324,6 +324,12 @@ fn a_held_version_refuses_the_completion() {
     )
     .expect("claim the version");
     let err = complete_kernel(&pup, &keys, &vfs, &()).unwrap_err();
-    assert!(matches!(err, FirmwareInstallError::Locked(_)), "{err}");
+    assert!(
+        matches!(
+            err,
+            FirmwareInstallError::Store(crate::store::StoreError::Locked(_))
+        ),
+        "{err}"
+    );
     assert!(!entry_dir.join("core_os").exists());
 }
