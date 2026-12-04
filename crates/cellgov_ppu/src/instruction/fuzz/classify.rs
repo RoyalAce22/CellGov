@@ -114,9 +114,10 @@ pub(super) fn fuzz_kind(instruction: PpuInstruction) -> PpuFuzzKind {
     }
 }
 
-pub(super) fn form_for_word(kind: PpuInstructionKind, raw: u32) -> PpuEncodingForm {
+/// Whether `kind` is a predecoded synthetic instruction with no standalone encoding.
+pub(super) fn is_synthetic_kind(kind: PpuInstructionKind) -> bool {
     use PpuInstructionKind as K;
-    if matches!(
+    matches!(
         kind,
         K::Li
             | K::Mr
@@ -137,7 +138,11 @@ pub(super) fn form_for_word(kind: PpuInstructionKind, raw: u32) -> PpuEncodingFo
             | K::RlwinmMask
             | K::Fused
             | K::Consumed
-    ) {
+    )
+}
+
+pub(super) fn form_for_word(kind: PpuInstructionKind, raw: u32) -> PpuEncodingForm {
+    if is_synthetic_kind(kind) {
         return PpuEncodingForm::Synthetic;
     }
     match raw >> 26 {

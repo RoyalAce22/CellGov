@@ -7,7 +7,7 @@ use strum::{IntoEnumIterator, VariantArray};
 use crate::instruction::ops::{Fp59Op, Fp63Op, VaOp, VxOp};
 use crate::instruction::PpuInstructionKind;
 
-use super::classify::{sequence_class, sequence_dependency, sequence_flow};
+use super::classify::{is_synthetic_kind, sequence_class, sequence_dependency, sequence_flow};
 use super::fields::{generation_operands_are_valid, operand_fields};
 use super::types::{PpuEncodingForm, PpuFuzzKind, PpuGenerationDescriptor};
 
@@ -45,32 +45,6 @@ pub fn expected_generation_kinds() -> BTreeSet<PpuFuzzKind> {
     expected.extend(Fp59Op::iter().map(PpuFuzzKind::Fp59));
     expected.extend(Fp63Op::iter().map(PpuFuzzKind::Fp63));
     expected
-}
-
-fn is_synthetic_kind(kind: PpuInstructionKind) -> bool {
-    use PpuInstructionKind as K;
-    matches!(
-        kind,
-        K::Li
-            | K::Mr
-            | K::Slwi
-            | K::Srwi
-            | K::Clrlwi
-            | K::Nop
-            | K::CmpwZero
-            | K::CmpdZero
-            | K::Clrldi
-            | K::Sldi
-            | K::Srdi
-            | K::Lis
-            | K::Bdnz
-            | K::BcTrue
-            | K::BcFalse
-            | K::Blr
-            | K::RlwinmMask
-            | K::Fused
-            | K::Consumed
-    )
 }
 
 /// Finds the generation recipe for a decoded word.
