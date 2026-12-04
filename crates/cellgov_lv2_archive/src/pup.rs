@@ -2,7 +2,7 @@
 
 use super::firmware::is_date;
 use super::spec::PUP;
-use super::table::{ArchiveError, Table, NONE};
+use super::table::{is_lower_hex, ArchiveError, Table, NONE};
 use cellgov_ps3_abi::format::pup::PUP_HEADER_SIZE;
 
 /// Describes one `pup.tsv` entry for a PUP image.
@@ -86,13 +86,6 @@ pub enum PupTableError {
         /// Contains the malformed acquisition date.
         acquired: String,
     },
-}
-
-fn is_lower_hex(text: &str, digits: usize) -> bool {
-    text.len() == digits
-        && text
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 /// Checks the PUP-row invariants that the generic loader cannot verify.

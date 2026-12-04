@@ -160,12 +160,8 @@ pub fn reach_rows(table: &Table) -> Result<Vec<ReachRow>, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn caller_tsv(rows: &[CallerRow]) -> Result<String, ArchiveError> {
-    let mut sorted: Vec<&CallerRow> = rows.iter().collect();
-    sorted.sort_by(|a, b| {
-        (&a.pup_sha256, &a.module, a.ordinal).cmp(&(&b.pup_sha256, &b.module, b.ordinal))
-    });
-    let cells: Vec<Vec<String>> = sorted
-        .into_iter()
+    let cells = rows
+        .iter()
         .map(|row| {
             vec![
                 row.pup_sha256.clone(),
@@ -175,7 +171,7 @@ pub fn caller_tsv(rows: &[CallerRow]) -> Result<String, ArchiveError> {
             ]
         })
         .collect();
-    table::render(&CALLER, &cells)
+    table::render_sorted(&CALLER, cells)
 }
 
 /// Canonicalizes unresolved rows by PUP and module.
@@ -184,10 +180,8 @@ pub fn caller_tsv(rows: &[CallerRow]) -> Result<String, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn caller_unresolved_tsv(rows: &[CallerUnresolvedRow]) -> Result<String, ArchiveError> {
-    let mut sorted: Vec<&CallerUnresolvedRow> = rows.iter().collect();
-    sorted.sort_by(|a, b| (&a.pup_sha256, &a.module).cmp(&(&b.pup_sha256, &b.module)));
-    let cells: Vec<Vec<String>> = sorted
-        .into_iter()
+    let cells = rows
+        .iter()
         .map(|row| {
             vec![
                 row.pup_sha256.clone(),
@@ -200,7 +194,7 @@ pub fn caller_unresolved_tsv(rows: &[CallerUnresolvedRow]) -> Result<String, Arc
             ]
         })
         .collect();
-    table::render(&CALLER_UNRESOLVED, &cells)
+    table::render_sorted(&CALLER_UNRESOLVED, cells)
 }
 
 /// Canonicalizes reach rows by PUP, module, export NID and ordinal.
@@ -209,17 +203,8 @@ pub fn caller_unresolved_tsv(rows: &[CallerUnresolvedRow]) -> Result<String, Arc
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn reach_tsv(rows: &[ReachRow]) -> Result<String, ArchiveError> {
-    let mut sorted: Vec<&ReachRow> = rows.iter().collect();
-    sorted.sort_by(|a, b| {
-        (&a.pup_sha256, &a.module, a.export_nid, a.ordinal).cmp(&(
-            &b.pup_sha256,
-            &b.module,
-            b.export_nid,
-            b.ordinal,
-        ))
-    });
-    let cells: Vec<Vec<String>> = sorted
-        .into_iter()
+    let cells = rows
+        .iter()
         .map(|row| {
             vec![
                 row.pup_sha256.clone(),
@@ -229,7 +214,7 @@ pub fn reach_tsv(rows: &[ReachRow]) -> Result<String, ArchiveError> {
             ]
         })
         .collect();
-    table::render(&REACH, &cells)
+    table::render_sorted(&REACH, cells)
 }
 
 fn list_cell(values: &[u64]) -> String {

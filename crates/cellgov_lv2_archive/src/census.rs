@@ -510,9 +510,7 @@ pub fn gate_rows(table: &Table) -> Result<Vec<GateRow>, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn kernel_tsv(rows: &[KernelRow]) -> Result<String, ArchiveError> {
-    let mut cells: Vec<Vec<String>> = rows.iter().map(KernelRow::cells).collect();
-    cells.sort_by(|a, b| a[0].cmp(&b[0]));
-    table::render(&KERNEL, &cells)
+    table::render_sorted(&KERNEL, rows.iter().map(KernelRow::cells).collect())
 }
 
 /// Canonicalizes stub rows by source PUP and descriptor.
@@ -521,9 +519,7 @@ pub fn kernel_tsv(rows: &[KernelRow]) -> Result<String, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn stub_tsv(rows: &[StubRow]) -> Result<String, ArchiveError> {
-    let mut cells: Vec<Vec<String>> = rows.iter().map(StubRow::cells).collect();
-    cells.sort_by(|a, b| a[0].cmp(&b[0]).then_with(|| a[1].cmp(&b[1])));
-    table::render(&STUB, &cells)
+    table::render_sorted(&STUB, rows.iter().map(StubRow::cells).collect())
 }
 
 /// Canonicalizes census rows by firmware version and ordinal.
@@ -532,12 +528,7 @@ pub fn stub_tsv(rows: &[StubRow]) -> Result<String, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn census_tsv(rows: &[CensusRow]) -> Result<String, ArchiveError> {
-    let mut cells: Vec<Vec<String>> = rows.iter().map(CensusRow::cells).collect();
-    cells.sort_by(|a, b| {
-        a[0].cmp(&b[0])
-            .then_with(|| parse_usize(&a[1]).cmp(&parse_usize(&b[1])))
-    });
-    table::render(&CENSUS, &cells)
+    table::render_sorted(&CENSUS, rows.iter().map(CensusRow::cells).collect())
 }
 
 /// Canonicalizes subentry rows by PUP, ordinal, and packet.
@@ -546,17 +537,7 @@ pub fn census_tsv(rows: &[CensusRow]) -> Result<String, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn subentry_tsv(rows: &[SubentryRow]) -> Result<String, ArchiveError> {
-    let mut cells: Vec<Vec<String>> = rows.iter().map(SubentryRow::cells).collect();
-    cells.sort_by(|a, b| {
-        a[0].cmp(&b[0])
-            .then_with(|| parse_usize(&a[1]).cmp(&parse_usize(&b[1])))
-            .then_with(|| {
-                a[3].parse::<u64>()
-                    .expect("packet cell came from u64")
-                    .cmp(&b[3].parse().expect("packet cell came from u64"))
-            })
-    });
-    table::render(&SUBENTRY, &cells)
+    table::render_sorted(&SUBENTRY, rows.iter().map(SubentryRow::cells).collect())
 }
 
 /// Canonicalizes capability-gate rows by PUP and ordinal.
@@ -565,12 +546,7 @@ pub fn subentry_tsv(rows: &[SubentryRow]) -> Result<String, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn gate_tsv(rows: &[GateRow]) -> Result<String, ArchiveError> {
-    let mut cells: Vec<Vec<String>> = rows.iter().map(GateRow::cells).collect();
-    cells.sort_by(|a, b| {
-        a[0].cmp(&b[0])
-            .then_with(|| parse_usize(&a[1]).cmp(&parse_usize(&b[1])))
-    });
-    table::render(&CAPABILITY_GATE, &cells)
+    table::render_sorted(&CAPABILITY_GATE, rows.iter().map(GateRow::cells).collect())
 }
 
 /// Canonicalizes ordinal presence rows by ordinal.
@@ -579,9 +555,7 @@ pub fn gate_tsv(rows: &[GateRow]) -> Result<String, ArchiveError> {
 ///
 /// Returns [`ArchiveError`] when a row violates the frozen schema.
 pub fn presence_tsv(rows: &[PresenceRow]) -> Result<String, ArchiveError> {
-    let mut cells: Vec<Vec<String>> = rows.iter().map(PresenceRow::cells).collect();
-    cells.sort_by(|a, b| parse_usize(&a[0]).cmp(&parse_usize(&b[0])));
-    table::render(&PRESENCE, &cells)
+    table::render_sorted(&PRESENCE, rows.iter().map(PresenceRow::cells).collect())
 }
 
 fn hex32(value: u32) -> String {
@@ -590,12 +564,6 @@ fn hex32(value: u32) -> String {
 
 fn hex64(value: u64) -> String {
     format!("0x{value:016x}")
-}
-
-fn parse_usize(value: &str) -> usize {
-    value
-        .parse()
-        .expect("the archive parser checked the decimal integer")
 }
 
 #[cfg(test)]

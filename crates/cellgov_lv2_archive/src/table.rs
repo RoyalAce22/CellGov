@@ -191,7 +191,7 @@ fn is_ident(cell: &str) -> bool {
     !cell.is_empty() && cell.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
-fn is_lower_hex(cell: &str, digits: usize) -> bool {
+pub(crate) fn is_lower_hex(cell: &str, digits: usize) -> bool {
     cell.len() == digits
         && cell
             .bytes()
@@ -315,10 +315,10 @@ fn check_row<S: AsRef<str>>(
     Ok(())
 }
 
-fn key_of(spec: &TableSpec, cells: &[&str]) -> Vec<KeyPart> {
+fn key_of<S: AsRef<str>>(spec: &TableSpec, cells: &[S]) -> Vec<KeyPart> {
     spec.key_indexes()
         .into_iter()
-        .filter_map(|i| Some((spec.columns.get(i)?, *cells.get(i)?)))
+        .filter_map(|i| Some((spec.columns.get(i)?, cells.get(i)?.as_ref())))
         .map(|(column, cell)| match column.kind {
             ColumnKind::Integer => cell
                 .parse()
@@ -530,6 +530,19 @@ pub fn render(spec: &'static TableSpec, rows: &[Vec<String>]) -> Result<String, 
     Ok(out)
 }
 
+/// Sort `rows` by `spec`'s key, then [`render`] them.
+///
+/// # Errors
+///
+/// Whatever [`render`] refuses, such as two rows with one key.
+pub fn render_sorted(
+    spec: &'static TableSpec,
+    mut rows: Vec<Vec<String>>,
+) -> Result<String, ArchiveError> {
+    rows.sort_by_cached_key(|row| key_of(spec, row));
+    render(spec, &rows)
+}
+
 /// Check every referencing column of every table in `tables` against
 /// the table it names.
 ///
@@ -600,3 +613,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/checked_rows_tests.rs"]
 mod checked_rows_tests;
+
+#[cfg(test)]
+#[path = "tests/render_sorted_tests.rs"]
+mod render_sorted_tests;
