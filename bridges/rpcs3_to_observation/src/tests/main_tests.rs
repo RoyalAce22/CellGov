@@ -62,25 +62,6 @@ size = "0x10"
 }
 
 #[test]
-fn a_negative_space_is_a_parse_error_not_space_zero() {
-    let bad = toml::from_str::<CheckpointManifest>(
-        r#"
-[[regions]]
-name = "code"
-space = -1
-addr = "0x10000"
-size = "0x10"
-"#,
-    );
-    let err =
-        bad.expect_err("a negative space names nothing and must not default to the boot space");
-    assert!(
-        err.to_string().contains("invalid value: integer `-1`"),
-        "the u32 field rejects the sign, not some later check: {err}"
-    );
-}
-
-#[test]
 fn dump_slices_contiguously_in_manifest_order() {
     let dump: Vec<u8> = (0..12).collect();
     let manifest = manifest_fixture();

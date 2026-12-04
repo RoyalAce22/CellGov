@@ -235,43 +235,79 @@ size = "0x4"
     );
 }
 
-#[test]
-fn adapter_rejects_dump_with_wrong_oracle_config_hash() {
-    let work = tmp("bad_config");
+/// One adapter conversion of a 16-byte zero dump through a one-region
+/// manifest.
+struct AdapterRun<'a> {
+    output_name: &'a str,
+    decoder: &'a str,
+    /// `None` passes the adapter's own expected hash.
+    config_hash: Option<&'a str>,
+    runner_dir: Option<&'a Path>,
+    region_name: &'a str,
+}
 
+impl AdapterRun<'static> {
+    const LLVM: Self = Self {
+        output_name: "rpcs3_llvm.json",
+        decoder: "llvm",
+        config_hash: None,
+        runner_dir: None,
+        region_name: "code",
+    };
+}
+
+fn run_adapter(work: &ScratchDir, run: &AdapterRun) -> std::process::Output {
     let dump_path = work.join("rpcs3.dump");
     fs::write(&dump_path, [0u8; 16]).unwrap();
 
     let manifest_path = work.join("manifest.toml");
     fs::write(
         &manifest_path,
-        r#"
-[[regions]]
-name = "r"
-addr = "0x10000"
-size = "0x10"
-"#,
+        format!(
+            "[[regions]]\nname = \"{}\"\naddr = \"0x10000\"\nsize = \"0x10\"\n",
+            run.region_name
+        ),
     )
     .unwrap();
 
+    let out_path = work.join(run.output_name);
+    let config_hash = run
+        .config_hash
+        .map_or_else(expected_config_hash_hex, str::to_string);
+    let mut cmd = Command::new(adapter_bin());
+    cmd.args([
+        "--dump",
+        dump_path.to_str().unwrap(),
+        "--manifest",
+        manifest_path.to_str().unwrap(),
+        "--outcome",
+        "completed",
+        "--decoder",
+        run.decoder,
+        "--output",
+        out_path.to_str().unwrap(),
+        "--config-hash",
+        &config_hash,
+    ]);
+    if let Some(dir) = run.runner_dir {
+        cmd.args(["--rpcs3-dir", dir.to_str().unwrap()]);
+    }
+    cmd.output().expect("adapter runs")
+}
+
+#[test]
+fn adapter_rejects_dump_with_wrong_oracle_config_hash() {
+    let work = tmp("bad_config");
+    let out = run_adapter(
+        &work,
+        &AdapterRun {
+            output_name: "rpcs3.json",
+            config_hash: Some("0xdeadbeefdeadbeef"),
+            region_name: "r",
+            ..AdapterRun::LLVM
+        },
+    );
     let out_path = work.join("rpcs3.json");
-    let out = Command::new(adapter_bin())
-        .args([
-            "--dump",
-            dump_path.to_str().unwrap(),
-            "--manifest",
-            manifest_path.to_str().unwrap(),
-            "--outcome",
-            "completed",
-            "--decoder",
-            "llvm",
-            "--output",
-            out_path.to_str().unwrap(),
-            "--config-hash",
-            "0xdeadbeefdeadbeef",
-        ])
-        .output()
-        .expect("adapter runs");
     assert!(
         !out.status.success(),
         "adapter must fail on config-hash mismatch"
@@ -298,40 +334,14 @@ size = "0x10"
 #[test]
 fn adapter_accepts_the_fixture_tree_output_name() {
     let work = tmp("fixture_name");
-
-    let dump_path = work.join("rpcs3.dump");
-    fs::write(&dump_path, [0u8; 16]).unwrap();
-
-    let manifest_path = work.join("manifest.toml");
-    fs::write(
-        &manifest_path,
-        r#"
-[[regions]]
-name = "code"
-addr = "0x10000"
-size = "0x10"
-"#,
-    )
-    .unwrap();
-
+    let out = run_adapter(
+        &work,
+        &AdapterRun {
+            output_name: "observation.json",
+            ..AdapterRun::LLVM
+        },
+    );
     let out_path = work.join("observation.json");
-    let out = Command::new(adapter_bin())
-        .args([
-            "--dump",
-            dump_path.to_str().unwrap(),
-            "--manifest",
-            manifest_path.to_str().unwrap(),
-            "--outcome",
-            "completed",
-            "--decoder",
-            "llvm",
-            "--output",
-            out_path.to_str().unwrap(),
-            "--config-hash",
-            &expected_config_hash_hex(),
-        ])
-        .output()
-        .expect("adapter runs");
     assert!(
         out.status.success(),
         "adapter rejected the fixture-tree name: {}",
@@ -344,40 +354,14 @@ size = "0x10"
 #[test]
 fn adapter_rejects_an_output_named_for_the_other_decoder() {
     let work = tmp("wrong_decoder_name");
-
-    let dump_path = work.join("rpcs3.dump");
-    fs::write(&dump_path, [0u8; 16]).unwrap();
-
-    let manifest_path = work.join("manifest.toml");
-    fs::write(
-        &manifest_path,
-        r#"
-[[regions]]
-name = "code"
-addr = "0x10000"
-size = "0x10"
-"#,
-    )
-    .unwrap();
-
+    let out = run_adapter(
+        &work,
+        &AdapterRun {
+            decoder: "interpreter",
+            ..AdapterRun::LLVM
+        },
+    );
     let out_path = work.join("rpcs3_llvm.json");
-    let out = Command::new(adapter_bin())
-        .args([
-            "--dump",
-            dump_path.to_str().unwrap(),
-            "--manifest",
-            manifest_path.to_str().unwrap(),
-            "--outcome",
-            "completed",
-            "--decoder",
-            "interpreter",
-            "--output",
-            out_path.to_str().unwrap(),
-            "--config-hash",
-            &expected_config_hash_hex(),
-        ])
-        .output()
-        .expect("adapter runs");
     assert!(!out.status.success(), "adapter must refuse the wrong name");
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
@@ -404,49 +388,17 @@ fn runner_install(work: &ScratchDir, version_txt: Option<&str>) -> PathBuf {
     root
 }
 
-fn convert_with_runner_dir(work: &ScratchDir, runner_dir: &Path) -> std::process::Output {
-    let dump_path = work.join("rpcs3.dump");
-    fs::write(&dump_path, [0u8; 16]).unwrap();
-
-    let manifest_path = work.join("manifest.toml");
-    fs::write(
-        &manifest_path,
-        r#"
-[[regions]]
-name = "code"
-addr = "0x10000"
-size = "0x10"
-"#,
-    )
-    .unwrap();
-    let out_path = work.join("rpcs3_llvm.json");
-
-    Command::new(adapter_bin())
-        .args([
-            "--dump",
-            dump_path.to_str().unwrap(),
-            "--manifest",
-            manifest_path.to_str().unwrap(),
-            "--outcome",
-            "completed",
-            "--decoder",
-            "llvm",
-            "--output",
-            out_path.to_str().unwrap(),
-            "--config-hash",
-            &expected_config_hash_hex(),
-            "--rpcs3-dir",
-            runner_dir.to_str().unwrap(),
-        ])
-        .output()
-        .expect("adapter runs")
-}
-
 #[test]
 fn the_runner_dir_stamps_the_observation_with_the_version_it_found() {
     let work = tmp("runner_firmware_stamp");
     let runner = runner_install(&work, Some("release:04.9300:\nbuild:1,2:host\n"));
-    let out = convert_with_runner_dir(&work, &runner);
+    let out = run_adapter(
+        &work,
+        &AdapterRun {
+            runner_dir: Some(&runner),
+            ..AdapterRun::LLVM
+        },
+    );
     assert!(
         out.status.success(),
         "adapter refused a stamped conversion: {}",
@@ -461,7 +413,13 @@ fn the_runner_dir_stamps_the_observation_with_the_version_it_found() {
 fn a_runner_dir_with_no_firmware_refuses_instead_of_writing_an_unstamped_observation() {
     let work = tmp("runner_firmware_missing");
     let runner = runner_install(&work, None);
-    let out = convert_with_runner_dir(&work, &runner);
+    let out = run_adapter(
+        &work,
+        &AdapterRun {
+            runner_dir: Some(&runner),
+            ..AdapterRun::LLVM
+        },
+    );
     assert!(!out.status.success(), "adapter must refuse");
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("--rpcs3-dir"), "{stderr}");
@@ -476,37 +434,8 @@ fn a_runner_dir_with_no_firmware_refuses_instead_of_writing_an_unstamped_observa
 #[test]
 fn omitting_the_runner_dir_leaves_the_firmware_field_absent() {
     let work = tmp("runner_firmware_absent");
-    let dump_path = work.join("rpcs3.dump");
-    fs::write(&dump_path, [0u8; 16]).unwrap();
-    let manifest_path = work.join("manifest.toml");
-    fs::write(
-        &manifest_path,
-        r#"
-[[regions]]
-name = "code"
-addr = "0x10000"
-size = "0x10"
-"#,
-    )
-    .unwrap();
+    let out = run_adapter(&work, &AdapterRun::LLVM);
     let out_path = work.join("rpcs3_llvm.json");
-    let out = Command::new(adapter_bin())
-        .args([
-            "--dump",
-            dump_path.to_str().unwrap(),
-            "--manifest",
-            manifest_path.to_str().unwrap(),
-            "--outcome",
-            "completed",
-            "--decoder",
-            "llvm",
-            "--output",
-            out_path.to_str().unwrap(),
-            "--config-hash",
-            &expected_config_hash_hex(),
-        ])
-        .output()
-        .expect("adapter runs");
     assert!(
         out.status.success(),
         "{}",
