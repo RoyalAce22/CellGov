@@ -342,51 +342,56 @@ fn apply_shared_writes(memory: &mut [u8], base: u64, effects: &[Effect]) {
 }
 
 /// Field-by-field diff between two [`PpuStateSnapshot`]s.
+///
+/// The destructure names every snapshot field, so a new field does not
+/// compile until this diff compares it.
 fn diff_state(expected: &PpuStateSnapshot, observed: &PpuStateSnapshot) -> StateDiff {
-    let mut diff = StateDiff::default();
-    for i in 0..expected.gpr.len() {
-        if expected.gpr[i] != observed.gpr[i] {
-            diff.gpr.push((i, expected.gpr[i], observed.gpr[i]));
-        }
+    let PpuStateSnapshot {
+        gpr,
+        fpr,
+        vr,
+        cr,
+        lr,
+        ctr,
+        xer,
+        fpscr,
+        vrsave,
+        vscr,
+        reservation,
+    } = expected;
+    StateDiff {
+        gpr: changed_lanes(gpr, &observed.gpr),
+        fpr: changed_lanes(fpr, &observed.fpr),
+        vr: changed_lanes(vr, &observed.vr),
+        cr: changed(*cr, observed.cr),
+        lr: changed(*lr, observed.lr),
+        ctr: changed(*ctr, observed.ctr),
+        xer: changed(*xer, observed.xer),
+        fpscr: changed(*fpscr, observed.fpscr),
+        vrsave: changed(*vrsave, observed.vrsave),
+        vscr: changed(*vscr, observed.vscr),
+        reservation: changed(*reservation, observed.reservation)
+            .map(|(e, o)| (e.map(|r| r.addr()), o.map(|r| r.addr()))),
     }
-    for i in 0..expected.fpr.len() {
-        if expected.fpr[i] != observed.fpr[i] {
-            diff.fpr.push((i, expected.fpr[i], observed.fpr[i]));
-        }
-    }
-    for i in 0..expected.vr.len() {
-        if expected.vr[i] != observed.vr[i] {
-            diff.vr.push((i, expected.vr[i], observed.vr[i]));
-        }
-    }
-    if expected.cr != observed.cr {
-        diff.cr = Some((expected.cr, observed.cr));
-    }
-    if expected.lr != observed.lr {
-        diff.lr = Some((expected.lr, observed.lr));
-    }
-    if expected.ctr != observed.ctr {
-        diff.ctr = Some((expected.ctr, observed.ctr));
-    }
-    if expected.xer != observed.xer {
-        diff.xer = Some((expected.xer, observed.xer));
-    }
-    if expected.fpscr != observed.fpscr {
-        diff.fpscr = Some((expected.fpscr, observed.fpscr));
-    }
-    if expected.vrsave != observed.vrsave {
-        diff.vrsave = Some((expected.vrsave, observed.vrsave));
-    }
-    if expected.vscr != observed.vscr {
-        diff.vscr = Some((expected.vscr, observed.vscr));
-    }
-    if expected.reservation != observed.reservation {
-        diff.reservation = Some((
-            expected.reservation.map(|r| r.addr()),
-            observed.reservation.map(|r| r.addr()),
-        ));
-    }
-    diff
+}
+
+/// `(expected, observed)` when the two values differ.
+fn changed<T: Copy + PartialEq>(expected: T, observed: T) -> Option<(T, T)> {
+    (expected != observed).then_some((expected, observed))
+}
+
+/// `(index, expected, observed)` for each register that differs, in index order.
+fn changed_lanes<T: Copy + PartialEq, const N: usize>(
+    expected: &[T; N],
+    observed: &[T; N],
+) -> Vec<(usize, T, T)> {
+    expected
+        .iter()
+        .zip(observed)
+        .enumerate()
+        .filter(|(_, (e, o))| e != o)
+        .map(|(i, (&e, &o))| (i, e, o))
+        .collect()
 }
 
 /// Byte-by-byte diff between expected and observed memory snapshots.
@@ -416,59 +421,58 @@ fn diff_memory(expected: &[u8], observed: &[u8]) -> Vec<MemoryByteMismatch> {
     diffs
 }
 
+/// One line per diverging field; every label ends in column 10.
+///
+/// The destructure names every [`StateDiff`] field, so a new field does
+/// not compile until the report prints it.
 fn format_state_diff(diff: &StateDiff) -> String {
+    let StateDiff {
+        gpr,
+        fpr,
+        vr,
+        cr,
+        lr,
+        ctr,
+        xer,
+        fpscr,
+        vrsave,
+        vscr,
+        reservation,
+    } = diff;
     let mut lines = Vec::new();
-    for &(i, exp, obs) in &diff.gpr {
+    for &(i, exp, obs) in gpr {
         lines.push(format!(
             "  gpr[{i:>2}]: expected 0x{exp:016x}, observed 0x{obs:016x}"
         ));
     }
-    for &(i, exp, obs) in &diff.fpr {
+    for &(i, exp, obs) in fpr {
         lines.push(format!(
             "  fpr[{i:>2}]: expected 0x{exp:016x}, observed 0x{obs:016x}"
         ));
     }
-    for &(i, exp, obs) in &diff.vr {
+    for &(i, exp, obs) in vr {
         lines.push(format!(
             "   vr[{i:>2}]: expected 0x{exp:032x}, observed 0x{obs:032x}"
         ));
     }
-    if let Some((exp, obs)) = diff.cr {
-        lines.push(format!(
-            "       cr: expected 0x{exp:08x}, observed 0x{obs:08x}"
-        ));
+    let widen = |d: Option<(u32, u32)>| d.map(|(e, o)| (u64::from(e), u64::from(o)));
+    let scalars = [
+        ("cr", 8, widen(*cr)),
+        ("lr", 16, *lr),
+        ("ctr", 16, *ctr),
+        ("xer", 16, *xer),
+        ("fpscr", 8, widen(*fpscr)),
+        ("vrsave", 8, widen(*vrsave)),
+        ("vscr", 8, widen(*vscr)),
+    ];
+    for (name, width, d) in scalars {
+        if let Some((exp, obs)) = d {
+            lines.push(format!(
+                "{name:>9}: expected 0x{exp:0width$x}, observed 0x{obs:0width$x}"
+            ));
+        }
     }
-    if let Some((exp, obs)) = diff.lr {
-        lines.push(format!(
-            "       lr: expected 0x{exp:016x}, observed 0x{obs:016x}"
-        ));
-    }
-    if let Some((exp, obs)) = diff.ctr {
-        lines.push(format!(
-            "      ctr: expected 0x{exp:016x}, observed 0x{obs:016x}"
-        ));
-    }
-    if let Some((exp, obs)) = diff.xer {
-        lines.push(format!(
-            "      xer: expected 0x{exp:016x}, observed 0x{obs:016x}"
-        ));
-    }
-    if let Some((exp, obs)) = diff.fpscr {
-        lines.push(format!(
-            "    fpscr: expected 0x{exp:08x}, observed 0x{obs:08x}"
-        ));
-    }
-    if let Some((exp, obs)) = diff.vrsave {
-        lines.push(format!(
-            "   vrsave: expected 0x{exp:08x}, observed 0x{obs:08x}"
-        ));
-    }
-    if let Some((exp, obs)) = diff.vscr {
-        lines.push(format!(
-            "   vscr: expected 0x{exp:08x}, observed 0x{obs:08x}"
-        ));
-    }
-    if let Some((exp, obs)) = diff.reservation {
+    if let Some((exp, obs)) = *reservation {
         let fmt = |o: Option<u64>| match o {
             Some(a) => format!("Some(0x{a:016x})"),
             None => String::from("None"),
@@ -506,3 +510,7 @@ mod vscr_snapshot_tests;
 #[cfg(test)]
 #[path = "tests/rpcs3_control_bits_tests.rs"]
 mod rpcs3_control_bits_tests;
+
+#[cfg(test)]
+#[path = "tests/diff_state_field_tests.rs"]
+mod diff_state_field_tests;
