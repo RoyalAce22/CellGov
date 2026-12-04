@@ -215,10 +215,7 @@ impl FuzzFindingArtifact {
             return Err(ArtifactError::Invalid("host execution bounds are invalid"));
         }
         self.reference.validate(self.original.replay.target)?;
-        if self.campaign.campaign_version != self.original.replay.campaign_version
-            || self.campaign.seed != self.original.replay.seed
-            || self.campaign.strategy != self.original.replay.strategy
-            || self.campaign.sequence_words != self.original.replay.sequence_words
+        if !self.original.replay.agrees_with(&self.campaign)
             || self.fingerprint.target != self.original.replay.target
         {
             return Err(ArtifactError::Invalid(

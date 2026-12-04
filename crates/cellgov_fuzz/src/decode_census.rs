@@ -379,26 +379,7 @@ pub fn census(domain: RawDecodeDomain) -> Result<DecodeCensusArtifact, DecodeCen
             }
         }
     }
-    let artifact = DecodeCensusArtifact {
-        schema_version: DECODE_CENSUS_SCHEMA_VERSION,
-        domain,
-        classes,
-        primaries: primaries
-            .into_iter()
-            .map(|(primary, counts)| PrimaryCensus { primary, counts })
-            .collect(),
-        extended: extended
-            .into_iter()
-            .map(|((primary, xo), counts)| ExtendedCensus {
-                primary,
-                xo,
-                counts,
-            })
-            .collect(),
-        samples,
-    };
-    artifact.validate()?;
-    Ok(artifact)
+    DecodeCensusArtifact::assemble(domain, classes, primaries, extended, samples)
 }
 
 /// Merges parts that tile one contiguous interval, in any order.
@@ -453,29 +434,41 @@ pub fn merge(parts: &[DecodeCensusArtifact]) -> Result<DecodeCensusArtifact, Dec
     samples.truncate(MAX_DECODE_CENSUS_SAMPLES);
     let domain =
         RawDecodeDomain::new(first.domain.first, count).map_err(DecodeCensusError::Domain)?;
-    let artifact = DecodeCensusArtifact {
-        schema_version: DECODE_CENSUS_SCHEMA_VERSION,
-        domain,
-        classes,
-        primaries: primaries
-            .into_iter()
-            .map(|(primary, counts)| PrimaryCensus { primary, counts })
-            .collect(),
-        extended: extended
-            .into_iter()
-            .map(|((primary, xo), counts)| ExtendedCensus {
-                primary,
-                xo,
-                counts,
-            })
-            .collect(),
-        samples,
-    };
-    artifact.validate()?;
-    Ok(artifact)
+    DecodeCensusArtifact::assemble(domain, classes, primaries, extended, samples)
 }
 
 impl DecodeCensusArtifact {
+    /// Builds a census from its counted buckets, in ascending key order,
+    /// and validates it.
+    fn assemble(
+        domain: RawDecodeDomain,
+        classes: ClassCounts,
+        primaries: BTreeMap<u8, BucketCounts>,
+        extended: BTreeMap<(u8, u16), BucketCounts>,
+        samples: Vec<CensusSample>,
+    ) -> Result<Self, DecodeCensusError> {
+        let artifact = Self {
+            schema_version: DECODE_CENSUS_SCHEMA_VERSION,
+            domain,
+            classes,
+            primaries: primaries
+                .into_iter()
+                .map(|(primary, counts)| PrimaryCensus { primary, counts })
+                .collect(),
+            extended: extended
+                .into_iter()
+                .map(|((primary, xo), counts)| ExtendedCensus {
+                    primary,
+                    xo,
+                    counts,
+                })
+                .collect(),
+            samples,
+        };
+        artifact.validate()?;
+        Ok(artifact)
+    }
+
     /// Parses a versioned census and validates its counts.
     ///
     /// # Errors

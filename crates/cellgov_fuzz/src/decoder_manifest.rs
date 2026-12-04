@@ -701,55 +701,22 @@ fn rank_failures(failures: Vec<DecoderFailure>) -> Vec<DecoderFailure> {
     ranked
 }
 
-/// Whether one complete raw partition is internally consistent: its
-/// counts add up, its domain fits the 32-bit word space, and its panic
-/// and disagreement samples are the right number, strictly sorted and
-/// inside the domain.
+/// Whether one complete raw partition is internally consistent: it is
+/// complete, its domain fits the 32-bit word space, and its counts and
+/// samples agree with the whole domain.
 fn raw_artifact_is_well_formed(artifact: &RawDecodeArtifact) -> bool {
-    use crate::raw_decode::{MAX_RAW_DECODE_DISAGREEMENT_SAMPLES, MAX_RAW_DECODE_PANIC_SAMPLES};
     let domain = &artifact.domain;
-    let in_domain = |raw: u32| {
-        u64::from(raw)
-            .checked_sub(u64::from(domain.first))
-            .is_some_and(|offset| offset < domain.count)
-    };
-    let counts_add_up = artifact.schema_version == RAW_DECODE_SCHEMA_VERSION
+    // A complete artifact processed the whole domain, so the artifact's
+    // rules on the processed prefix then apply to the whole domain.
+    let complete = artifact.schema_version == RAW_DECODE_SCHEMA_VERSION
         && artifact.status == RawDecodeStatus::Complete
-        && artifact.processed == domain.count
-        && artifact
-            .accepted
-            .checked_add(artifact.refused)
-            .and_then(|count| count.checked_add(artifact.panics))
-            == Some(domain.count)
-        && artifact.disagreements <= artifact.accepted;
+        && artifact.processed == domain.count;
     // RawDecodeDomain::new requires a nonempty interval.
     let domain_fits = domain.count != 0
         && u64::from(domain.first)
             .checked_add(domain.count)
             .is_some_and(|end| end <= u64::from(u32::MAX) + 1);
-    let panics_sampled = artifact.panic_samples.len() as u64
-        == artifact.panics.min(MAX_RAW_DECODE_PANIC_SAMPLES as u64)
-        && artifact
-            .panic_samples
-            .windows(2)
-            .all(|pair| pair[0].raw < pair[1].raw)
-        && artifact
-            .panic_samples
-            .iter()
-            .all(|sample| in_domain(sample.raw));
-    let disagreements_sampled = artifact.disagreement_samples.len() as u64
-        == artifact
-            .disagreements
-            .min(MAX_RAW_DECODE_DISAGREEMENT_SAMPLES as u64)
-        && artifact
-            .disagreement_samples
-            .windows(2)
-            .all(|pair| pair[0] < pair[1])
-        && artifact
-            .disagreement_samples
-            .iter()
-            .all(|&raw| in_domain(raw));
-    counts_add_up && domain_fits && panics_sampled && disagreements_sampled
+    complete && domain_fits && artifact.counts_and_samples_consistent()
 }
 
 impl DecoderRawTotals {

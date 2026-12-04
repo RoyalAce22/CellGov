@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ConfigurationError, FuzzTarget, ReplayVersionError};
+use crate::{ConfigurationError, FuzzConfig, FuzzTarget, ReplayVersionError};
 
 /// Version of the deterministic case-to-input mapping.
 pub const CAMPAIGN_VERSION: CampaignVersion = CampaignVersion(4);
@@ -323,6 +323,15 @@ impl ReplayCoordinates {
             });
         }
         Ok(())
+    }
+
+    /// Returns true when `config` has the campaign version, seed, strategy
+    /// and sequence length of these coordinates.
+    pub(crate) fn agrees_with(&self, config: &FuzzConfig) -> bool {
+        config.campaign_version == self.campaign_version
+            && config.seed == self.seed
+            && config.strategy == self.strategy
+            && config.sequence_words == self.sequence_words
     }
 }
 

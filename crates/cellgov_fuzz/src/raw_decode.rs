@@ -199,47 +199,61 @@ impl RawDecodeArtifact {
             });
         }
         RawDecodeDomain::new(artifact.domain.first, artifact.domain.count)?;
-        let covered = artifact
-            .accepted
-            .checked_add(artifact.refused)
-            .and_then(|count| count.checked_add(artifact.panics));
         let valid_status = match artifact.status {
             RawDecodeStatus::Complete => artifact.processed == artifact.domain.count,
             RawDecodeStatus::Cancelled => artifact.processed < artifact.domain.count,
         };
-        let valid_samples = artifact.panic_samples.len() as u64
-            == artifact.panics.min(MAX_RAW_DECODE_PANIC_SAMPLES as u64)
-            && artifact
-                .panic_samples
-                .windows(2)
-                .all(|pair| pair[0].raw < pair[1].raw)
-            && artifact.panic_samples.iter().all(|sample| {
-                u64::from(sample.raw)
-                    .checked_sub(u64::from(artifact.domain.first))
-                    .is_some_and(|offset| offset < artifact.processed)
-            });
-        let valid_disagreements = artifact.disagreements <= artifact.accepted
-            && artifact.disagreement_samples.len() as u64
-                == artifact
-                    .disagreements
-                    .min(MAX_RAW_DECODE_DISAGREEMENT_SAMPLES as u64)
-            && artifact
-                .disagreement_samples
-                .windows(2)
-                .all(|pair| pair[0] < pair[1])
-            && artifact.disagreement_samples.iter().all(|&raw| {
-                u64::from(raw)
-                    .checked_sub(u64::from(artifact.domain.first))
-                    .is_some_and(|offset| offset < artifact.processed)
-            });
-        if !valid_status
-            || covered != Some(artifact.processed)
-            || !valid_samples
-            || !valid_disagreements
-        {
+        if !valid_status || !artifact.counts_and_samples_consistent() {
             return Err(RawDecodeError::InvalidArtifact);
         }
         Ok(artifact)
+    }
+
+    /// Returns true when the counts and samples agree with the `processed`
+    /// prefix of the domain.
+    ///
+    /// The rules are:
+    ///
+    /// - `accepted`, `refused` and `panics` add up to `processed`.
+    /// - `disagreements` is not more than `accepted`.
+    /// - Each sample list holds `min(count, cap)` words, in strictly
+    ///   ascending order.
+    /// - Each sample word is inside the first `processed` words of the
+    ///   domain.
+    pub(crate) fn counts_and_samples_consistent(&self) -> bool {
+        let processed_word = |raw: u32| {
+            u64::from(raw)
+                .checked_sub(u64::from(self.domain.first))
+                .is_some_and(|offset| offset < self.processed)
+        };
+        let covered = self
+            .accepted
+            .checked_add(self.refused)
+            .and_then(|count| count.checked_add(self.panics));
+        let valid_samples = self.panic_samples.len() as u64
+            == self.panics.min(MAX_RAW_DECODE_PANIC_SAMPLES as u64)
+            && self
+                .panic_samples
+                .windows(2)
+                .all(|pair| pair[0].raw < pair[1].raw)
+            && self
+                .panic_samples
+                .iter()
+                .all(|sample| processed_word(sample.raw));
+        let valid_disagreements = self.disagreements <= self.accepted
+            && self.disagreement_samples.len() as u64
+                == self
+                    .disagreements
+                    .min(MAX_RAW_DECODE_DISAGREEMENT_SAMPLES as u64)
+            && self
+                .disagreement_samples
+                .windows(2)
+                .all(|pair| pair[0] < pair[1])
+            && self
+                .disagreement_samples
+                .iter()
+                .all(|&raw| processed_word(raw));
+        covered == Some(self.processed) && valid_samples && valid_disagreements
     }
     /// Reports whether the entire interval finished without a target panic
     /// or a disassembler disagreement.

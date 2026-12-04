@@ -606,11 +606,7 @@ pub fn reduce_finding(
         .replay
         .validate()
         .map_err(|_| ReductionError::IncompatibleReplay)?;
-    if config.campaign_version != finding.replay.campaign_version
-        || config.seed != finding.replay.seed
-        || config.strategy != finding.replay.strategy
-        || config.sequence_words != finding.replay.sequence_words
-    {
+    if !finding.replay.agrees_with(&config) {
         return Err(ReductionError::IncompatibleReplay);
     }
     let target = finding.replay.target;
