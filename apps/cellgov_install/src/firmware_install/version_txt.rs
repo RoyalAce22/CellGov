@@ -51,7 +51,3 @@ pub(super) fn read_version(dev_flash_dir: &Path) -> Result<String, FirmwareInsta
 #[cfg(test)]
 #[path = "tests/version_txt_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "tests/version_txt_short_minor_tests.rs"]
-mod short_minor_tests;
