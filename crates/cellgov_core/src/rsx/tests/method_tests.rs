@@ -68,169 +68,117 @@ fn method_address_zero_in_low_bits() {
     assert_eq!(h.method, 0x0050, "low 2 bits masked off");
 }
 
-#[test]
-fn old_jump_decodes() {
-    let h = hdr(0x2000_1000 | NV_FLAG_JUMP);
-    assert_eq!(h.kind, NvCommandKind::Jump { offset: 0x1000 });
-    let h = hdr(NV_FLAG_JUMP | 0x0004_0000);
-    assert_eq!(
-        h.kind,
+/// Control-flow and malformed header words, each with the kind it
+/// decodes to. A `Malformed` row carries the raw word verbatim.
+const DECODE: &[(&str, u32, NvCommandKind)] = &[
+    (
+        "old jump",
+        0x2000_1000 | NV_FLAG_JUMP,
+        NvCommandKind::Jump { offset: 0x1000 },
+    ),
+    (
+        "old jump to bit 18",
+        NV_FLAG_JUMP | 0x0004_0000,
         NvCommandKind::Jump {
-            offset: 0x0004_0000
-        }
-    );
-}
-
-#[test]
-fn old_jump_maximum_offset_fits_29_bits() {
-    let h = hdr(NV_FLAG_JUMP | 0x1FFF_FFFC);
-    assert_eq!(
-        h.kind,
+            offset: 0x0004_0000,
+        },
+    ),
+    (
+        "old jump to the maximum 29-bit offset",
+        NV_FLAG_JUMP | 0x1FFF_FFFC,
         NvCommandKind::Jump {
-            offset: 0x1FFF_FFFC
-        }
-    );
-}
-
-#[test]
-fn old_jump_with_bit_31_set_is_malformed() {
-    let h = hdr(0x8000_0000 | NV_FLAG_JUMP);
-    match h.kind {
-        NvCommandKind::Malformed { .. } => {}
-        other => panic!("expected Malformed, got {:?}", other),
-    }
-}
-
-#[test]
-fn new_jump_decodes() {
-    let h = hdr(NV_FLAG_NEW_JUMP | 0x0003_0000);
-    assert_eq!(
-        h.kind,
+            offset: 0x1FFF_FFFC,
+        },
+    ),
+    (
+        "old jump with bit 31 set",
+        0x8000_0000 | NV_FLAG_JUMP,
+        NvCommandKind::Malformed {
+            raw: 0x8000_0000 | NV_FLAG_JUMP,
+        },
+    ),
+    (
+        "new jump",
+        NV_FLAG_NEW_JUMP | 0x0003_0000,
         NvCommandKind::NewJump {
-            offset: 0x0003_0000
-        }
-    );
-}
-
-#[test]
-fn call_decodes() {
-    let h = hdr(NV_FLAG_CALL | 0x0010_1000);
-    assert_eq!(
-        h.kind,
+            offset: 0x0003_0000,
+        },
+    ),
+    (
+        "call",
+        NV_FLAG_CALL | 0x0010_1000,
         NvCommandKind::Call {
-            offset: 0x0010_1000
-        }
-    );
-}
+            offset: 0x0010_1000,
+        },
+    ),
+    ("return", NV_FLAG_RETURN, NvCommandKind::Return),
+    (
+        "return with extra bits",
+        NV_FLAG_RETURN | 0x0004_0000,
+        NvCommandKind::Malformed {
+            raw: NV_FLAG_RETURN | 0x0004_0000,
+        },
+    ),
+    (
+        "return with a stray method",
+        NV_FLAG_RETURN | 0x0000_0050,
+        NvCommandKind::Malformed {
+            raw: NV_FLAG_RETURN | 0x0000_0050,
+        },
+    ),
+    (
+        "bit 31 alone",
+        0x8000_0000,
+        NvCommandKind::Malformed { raw: 0x8000_0000 },
+    ),
+    (
+        "reserved bit 16",
+        0x0001_0000,
+        NvCommandKind::Malformed { raw: 0x0001_0000 },
+    ),
+    // The pusher tests only the low two bits for a new JUMP, so it reads
+    // this word as a new JUMP to 0x2000_0000. The narrower bits 31..=29
+    // screen in `decode_header` refuses it.
+    (
+        "jump plus new jump",
+        NV_FLAG_JUMP | NV_FLAG_NEW_JUMP,
+        NvCommandKind::Malformed {
+            raw: NV_FLAG_JUMP | NV_FLAG_NEW_JUMP,
+        },
+    ),
+    (
+        "return plus call decodes as a call",
+        NV_FLAG_RETURN | NV_FLAG_CALL,
+        NvCommandKind::Call {
+            offset: NV_FLAG_RETURN & NV_CALL_OFFSET_MASK,
+        },
+    ),
+    (
+        "return plus new jump decodes as a new jump",
+        NV_FLAG_RETURN | NV_FLAG_NEW_JUMP,
+        NvCommandKind::NewJump {
+            offset: NV_FLAG_RETURN & NV_NEW_JUMP_OFFSET_MASK,
+        },
+    ),
+    (
+        "call with bit 31 set drops the high bit",
+        0x8000_0000 | NV_FLAG_CALL,
+        NvCommandKind::Call { offset: 0 },
+    ),
+    (
+        "call with the jump flag drops the jump bit",
+        NV_FLAG_JUMP | NV_FLAG_CALL,
+        NvCommandKind::Call {
+            offset: NV_FLAG_JUMP & NV_CALL_OFFSET_MASK,
+        },
+    ),
+];
 
 #[test]
-fn return_decodes() {
-    let h = hdr(NV_FLAG_RETURN);
-    assert_eq!(h.kind, NvCommandKind::Return);
-}
-
-#[test]
-fn return_with_extra_bits_is_malformed() {
-    let h = hdr(NV_FLAG_RETURN | 0x0004_0000);
-    match h.kind {
-        NvCommandKind::Malformed { raw } => {
-            assert_eq!(raw, NV_FLAG_RETURN | 0x0004_0000);
-        }
-        _ => panic!("expected Malformed, got {:?}", h.kind),
-    }
-}
-
-#[test]
-fn malformed_with_bit_31_set() {
-    let h = hdr(0x8000_0000);
-    match h.kind {
-        NvCommandKind::Malformed { raw } => assert_eq!(raw, 0x8000_0000),
-        _ => panic!("expected Malformed"),
-    }
-}
-
-#[test]
-fn malformed_with_reserved_bit_16_set() {
-    let h = hdr(0x0001_0000);
-    match h.kind {
-        NvCommandKind::Malformed { raw } => assert_eq!(raw, 0x0001_0000),
-        _ => panic!("expected Malformed"),
-    }
-}
-
-// The pusher tests only the low two bits for a new JUMP, so it reads
-// this word as a new JUMP to 0x2000_0000. The narrower bits 31..=29
-// screen in `decode_header` refuses it.
-#[test]
-fn jump_plus_new_jump_is_malformed() {
-    let h = hdr(NV_FLAG_JUMP | NV_FLAG_NEW_JUMP);
-    match h.kind {
-        NvCommandKind::Malformed { .. } => {}
-        other => panic!("expected Malformed, got {:?}", other),
-    }
-}
-
-#[test]
-fn return_plus_call_decodes_as_call_per_hardware() {
-    let h = hdr(NV_FLAG_RETURN | NV_FLAG_CALL);
-    match h.kind {
-        NvCommandKind::Call { offset } => {
-            assert_eq!(offset, NV_FLAG_RETURN & NV_CALL_OFFSET_MASK);
-        }
-        other => panic!("expected Call, got {:?}", other),
-    }
-}
-
-#[test]
-fn return_plus_new_jump_decodes_as_new_jump_per_hardware() {
-    let h = hdr(NV_FLAG_RETURN | NV_FLAG_NEW_JUMP);
-    match h.kind {
-        NvCommandKind::NewJump { offset } => {
-            assert_eq!(offset, NV_FLAG_RETURN & NV_NEW_JUMP_OFFSET_MASK);
-        }
-        other => panic!("expected NewJump, got {:?}", other),
-    }
-}
-
-#[test]
-fn call_with_bit_31_set_decodes_as_call_with_the_high_bit_dropped() {
-    let h = hdr(0x8000_0000 | NV_FLAG_CALL);
-    match h.kind {
-        NvCommandKind::Call { offset } => {
-            assert_eq!(offset, 0);
-        }
-        other => panic!("expected Call, got {:?}", other),
-    }
-}
-
-#[test]
-fn call_with_jump_flag_decodes_as_call_with_the_jump_bit_dropped() {
-    let h = hdr(NV_FLAG_JUMP | NV_FLAG_CALL);
-    match h.kind {
-        NvCommandKind::Call { offset } => {
-            assert_eq!(offset, NV_FLAG_JUMP & NV_CALL_OFFSET_MASK);
-        }
-        other => panic!("expected Call, got {:?}", other),
-    }
-}
-
-#[test]
-fn bit_31_alone_is_malformed() {
-    let h = hdr(0x8000_0000);
-    match h.kind {
-        NvCommandKind::Malformed { raw } => assert_eq!(raw, 0x8000_0000),
-        other => panic!("expected Malformed, got {:?}", other),
-    }
-}
-
-#[test]
-fn return_bit_with_stray_method_is_malformed() {
-    let h = hdr(NV_FLAG_RETURN | 0x0000_0050);
-    match h.kind {
-        NvCommandKind::Malformed { raw } => {
-            assert_eq!(raw, NV_FLAG_RETURN | 0x0000_0050);
-        }
-        other => panic!("expected Malformed, got {:?}", other),
+fn header_words_decode_as_recorded() {
+    assert_eq!(DECODE.len(), 16);
+    for &(name, raw, expected) in DECODE {
+        assert_eq!(hdr(raw).kind, expected, "{name}: header {raw:#010x}");
     }
 }
 
@@ -369,16 +317,6 @@ fn nv406e_semaphore_offset_stores_arg_into_sem_offset() {
 }
 
 #[test]
-fn nv406e_semaphore_offset_noop_on_empty_args() {
-    let mut cursor = RsxFifoCursor::new();
-    let mut sem_offset: u32 = 0xDEAD_BEEF;
-    let mut emitted: Vec<Effect> = Vec::new();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
-    nv406e_semaphore_offset(&mut ctx, &[]);
-    assert_eq!(sem_offset, 0xDEAD_BEEF);
-}
-
-#[test]
 fn nv406e_semaphore_release_emits_label_write_with_current_offset() {
     let mut cursor = RsxFifoCursor::new();
     let mut sem_offset: u32 = 0x80;
@@ -394,27 +332,51 @@ fn nv406e_semaphore_release_emits_label_write_with_current_offset() {
     );
 }
 
-#[test]
-fn nv406e_semaphore_release_noop_on_empty_args() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
-    nv406e_semaphore_release(&mut ctx, &[]);
-    assert!(emitted.is_empty());
-}
+/// Offset handler, release handler, offset argument, release argument,
+/// and the value the release writes.
+type SemaphorePair = (
+    &'static str,
+    NvMethodHandler,
+    NvMethodHandler,
+    u32,
+    u32,
+    u32,
+);
+
+const SEMAPHORE_PAIRS: &[SemaphorePair] = &[
+    (
+        "nv406e",
+        nv406e_semaphore_offset,
+        nv406e_semaphore_release,
+        0x100,
+        42,
+        42,
+    ),
+    // 0xAADD_CCBB is the pre-swap of 0xAABB_CCDD.
+    (
+        "nv4097 back end",
+        nv4097_set_semaphore_offset,
+        nv4097_back_end_write_semaphore_release,
+        0x10,
+        0xAADD_CCBB,
+        0xAABB_CCDD,
+    ),
+];
 
 #[test]
-fn nv406e_offset_release_pair_threads_offset_through_emitted_write() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
-    nv406e_semaphore_offset(&mut ctx, &[0x100]);
-    nv406e_semaphore_release(&mut ctx, &[42]);
-    assert_eq!(
-        emitted.as_slice(),
-        &[Effect::RsxLabelWrite {
-            offset: 0x100,
-            value: 42,
-        }]
-    );
+fn an_offset_then_release_pair_writes_at_the_stored_offset() {
+    assert_eq!(SEMAPHORE_PAIRS.len(), 2);
+    for &(name, set_offset, release, offset, arg, value) in SEMAPHORE_PAIRS {
+        let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
+        let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
+        set_offset(&mut ctx, &[offset]);
+        release(&mut ctx, &[arg]);
+        assert_eq!(
+            emitted.as_slice(),
+            &[Effect::RsxLabelWrite { offset, value }],
+            "{name}: offset {offset:#x}, release {arg:#010x}"
+        );
+    }
 }
 
 #[test]
@@ -441,17 +403,6 @@ fn nv406e_set_reference_stores_arg_into_cursor_current_reference() {
     assert_eq!(cursor.current_reference(), 0xCAFE_BABE);
     assert_eq!(sem_offset, 0, "reference handler must not touch sem_offset");
     assert!(emitted.is_empty(), "reference handler emits no effect");
-}
-
-#[test]
-fn nv406e_set_reference_noop_on_empty_args() {
-    let mut cursor = RsxFifoCursor::new();
-    cursor.set_reference(0xDEAD_BEEF);
-    let mut sem_offset = 0u32;
-    let mut emitted: Vec<Effect> = Vec::new();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
-    nv406e_set_reference(&mut ctx, &[]);
-    assert_eq!(cursor.current_reference(), 0xDEAD_BEEF);
 }
 
 #[test]
@@ -491,14 +442,6 @@ fn nv4097_flip_buffer_truncates_large_arg_to_buffer_index_byte() {
         emitted.as_slice(),
         &[Effect::RsxFlipRequest { buffer_index: 0xFF }]
     );
-}
-
-#[test]
-fn nv4097_flip_buffer_noop_on_empty_args() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
-    nv4097_flip_buffer(&mut ctx, &[]);
-    assert!(emitted.is_empty());
 }
 
 // --- NV4097 GET_REPORT handler ---
@@ -695,34 +638,44 @@ fn a_semaphore_release_under_a_label_base_carries_the_bare_offset() {
     );
 }
 
-#[test]
-fn nv4097_get_report_noop_on_empty_args() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-    let mut ctx = ctx_with_time(
-        &mut cursor,
-        &mut sem_offset,
-        &mut emitted,
-        GuestTicks::new(5),
-    );
-    nv4097_get_report(&mut ctx, &[]);
-    assert!(emitted.is_empty());
-}
+const HANDLERS: &[(&str, NvMethodHandler)] = &[
+    ("nv406e semaphore offset", nv406e_semaphore_offset),
+    ("nv406e semaphore release", nv406e_semaphore_release),
+    ("nv406e set reference", nv406e_set_reference),
+    ("nv4097 flip buffer", nv4097_flip_buffer),
+    ("nv4097 get report", nv4097_get_report),
+    ("nv4097 set semaphore offset", nv4097_set_semaphore_offset),
+    (
+        "nv4097 back-end semaphore release",
+        nv4097_back_end_write_semaphore_release,
+    ),
+];
 
 #[test]
-fn register_nv4097_report_handler_inserts_address() {
-    let mut t = NvMethodTable::new();
-    register_nv4097_report_handler(&mut t).expect("fresh table");
-    assert!(t.lookup(NV4097_GET_REPORT).is_some());
-    assert_eq!(t.len(), 1);
-}
-
-#[test]
-fn register_nv4097_report_handler_surfaces_collision() {
-    let mut t = NvMethodTable::new();
-    t.register_unique(NV4097_GET_REPORT, noop_handler).unwrap();
-    let err =
-        register_nv4097_report_handler(&mut t).expect_err("pre-existing registration must collide");
-    assert_eq!(err.method, NV4097_GET_REPORT);
+fn handlers_ignore_empty_args() {
+    assert_eq!(HANDLERS.len(), 7);
+    for &(name, handler) in HANDLERS {
+        let mut cursor = RsxFifoCursor::new();
+        cursor.set_reference(0xDEAD_BEEF);
+        let mut sem_offset = 0xDEAD_BEEFu32;
+        let mut emitted: Vec<Effect> = Vec::new();
+        handler(
+            &mut ctx_with_time(
+                &mut cursor,
+                &mut sem_offset,
+                &mut emitted,
+                GuestTicks::new(5),
+            ),
+            &[],
+        );
+        assert_eq!(sem_offset, 0xDEAD_BEEF, "{name}: sem_offset moved");
+        assert_eq!(
+            cursor.current_reference(),
+            0xDEAD_BEEF,
+            "{name}: reference moved"
+        );
+        assert!(emitted.is_empty(), "{name}: emitted {emitted:?}");
+    }
 }
 
 // --- NV4097 back-end semaphore handlers ---
@@ -763,16 +716,6 @@ fn nv4097_set_semaphore_offset_stores_arg() {
 }
 
 #[test]
-fn nv4097_set_semaphore_offset_noop_on_empty_args() {
-    let mut cursor = RsxFifoCursor::new();
-    let mut sem_offset = 0xDEAD_BEEFu32;
-    let mut emitted: Vec<Effect> = Vec::new();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
-    nv4097_set_semaphore_offset(&mut ctx, &[]);
-    assert_eq!(sem_offset, 0xDEAD_BEEF);
-}
-
-#[test]
 fn nv4097_back_end_release_emits_label_write_with_byte_swap() {
     let mut cursor = RsxFifoCursor::new();
     let mut sem_offset: u32 = 0x20;
@@ -790,71 +733,83 @@ fn nv4097_back_end_release_emits_label_write_with_byte_swap() {
     );
 }
 
-#[test]
-fn nv4097_back_end_release_noop_on_empty_args() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
-    nv4097_back_end_write_semaphore_release(&mut ctx, &[]);
-    assert!(emitted.is_empty());
-}
+type Registrar = fn(&mut NvMethodTable) -> Result<(), DuplicateRegistration>;
+
+/// Each registrar, the addresses it owns in registration order, and
+/// addresses it must leave to the unknown-method fallback.
+const REGISTRARS: &[(&str, Registrar, &[u16], &[u16])] = &[
+    (
+        "nv406e label",
+        register_nv406e_label_handlers,
+        &[NV406E_SEMAPHORE_OFFSET, NV406E_SEMAPHORE_RELEASE],
+        &[],
+    ),
+    (
+        "nv406e reference",
+        register_nv406e_reference_handler,
+        &[NV406E_SET_REFERENCE],
+        &[],
+    ),
+    // Head 0 takes the fallback.
+    (
+        "nv4097 flip",
+        register_nv4097_flip_handler,
+        &[GCM_FLIP_COMMAND, GCM_FLIP_HEAD + 4],
+        &[GCM_FLIP_HEAD],
+    ),
+    (
+        "nv4097 report",
+        register_nv4097_report_handler,
+        &[NV4097_GET_REPORT],
+        &[],
+    ),
+    (
+        "nv4097 back-end semaphore",
+        register_nv4097_back_end_semaphore_handlers,
+        &[
+            NV4097_SET_SEMAPHORE_OFFSET,
+            NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE,
+        ],
+        &[],
+    ),
+];
 
 #[test]
-fn nv4097_back_end_pair_threads_offset_through_emitted_write_post_swap() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
-    nv4097_set_semaphore_offset(&mut ctx, &[0x10]);
-    // 0xAADD_CCBB is the pre-swap of 0xAABB_CCDD.
-    nv4097_back_end_write_semaphore_release(&mut ctx, &[0xAADD_CCBB]);
-    assert_eq!(
-        emitted.as_slice(),
-        &[Effect::RsxLabelWrite {
-            offset: 0x10,
-            value: 0xAABB_CCDD,
-        }]
-    );
+fn a_registrar_inserts_each_address() {
+    assert_eq!(REGISTRARS.len(), 5);
+    for &(name, register, owned, left) in REGISTRARS {
+        let mut t = NvMethodTable::new();
+        register(&mut t).unwrap_or_else(|e| panic!("{name}: fresh table refused: {e}"));
+        assert_eq!(t.len(), owned.len(), "{name}: table size");
+        for &method in owned {
+            assert!(t.lookup(method).is_some(), "{name}: {method:#06x} missing");
+        }
+        for &method in left {
+            assert!(t.lookup(method).is_none(), "{name}: {method:#06x} taken");
+        }
+    }
 }
 
+/// A registrar is not all-or-nothing: the addresses before the
+/// collision stay registered and the addresses after it stay absent.
 #[test]
-fn register_nv4097_back_end_semaphore_handlers_inserts_both_addresses() {
-    let mut t = NvMethodTable::new();
-    register_nv4097_back_end_semaphore_handlers(&mut t).expect("fresh table");
-    assert!(t.lookup(NV4097_SET_SEMAPHORE_OFFSET).is_some());
-    assert!(t.lookup(NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE).is_some());
-    assert_eq!(t.len(), 2);
-}
-
-#[test]
-fn register_nv4097_back_end_semaphore_handlers_surfaces_offset_collision() {
-    let mut t = NvMethodTable::new();
-    t.register_unique(NV4097_SET_SEMAPHORE_OFFSET, noop_handler)
-        .unwrap();
-    let err = register_nv4097_back_end_semaphore_handlers(&mut t)
-        .expect_err("pre-existing OFFSET registration must collide");
-    assert_eq!(err.method, NV4097_SET_SEMAPHORE_OFFSET);
-    assert!(t.lookup(NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE).is_none());
-}
-
-#[test]
-fn register_nv4097_back_end_semaphore_handlers_surfaces_release_collision() {
-    let mut t = NvMethodTable::new();
-    t.register_unique(NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE, noop_handler)
-        .unwrap();
-    let err = register_nv4097_back_end_semaphore_handlers(&mut t)
-        .expect_err("pre-existing RELEASE registration must collide");
-    assert_eq!(err.method, NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE);
-}
-
-#[test]
-fn register_nv4097_flip_handler_inserts_the_command_and_head_one_methods() {
-    let mut t = NvMethodTable::new();
-    register_nv4097_flip_handler(&mut t).expect("fresh table");
-    assert!(t.lookup(GCM_FLIP_COMMAND).is_some());
-    assert!(t.lookup(GCM_FLIP_HEAD + 4).is_some());
-    assert!(
-        t.lookup(GCM_FLIP_HEAD).is_none(),
-        "head 0 takes the fallback"
-    );
-    assert_eq!(t.len(), 2);
+fn a_registrar_refuses_each_preregistered_address() {
+    assert_eq!(REGISTRARS.len(), 5);
+    for &(name, register, owned, _) in REGISTRARS {
+        for (taken_at, &taken) in owned.iter().enumerate() {
+            let mut t = NvMethodTable::new();
+            t.register_unique(taken, noop_handler).unwrap();
+            let err = register(&mut t).expect_err("a pre-existing registration must collide");
+            assert_eq!(err.method, taken, "{name}: collision at {taken:#06x}");
+            for (at, &method) in owned.iter().enumerate() {
+                assert_eq!(
+                    t.lookup(method).is_some(),
+                    at <= taken_at,
+                    "{name}: collision at {taken:#06x}, registration of {method:#06x}"
+                );
+            }
+        }
+    }
 }
 
 /// libgcm_sys.sprx's `cellGcmSetFlip` sends head 1's flip method with
@@ -872,66 +827,6 @@ fn the_head_one_flip_method_requests_a_flip_of_its_buffer() {
         matches!(emitted[..], [Effect::RsxFlipRequest { buffer_index: 2 }]),
         "{emitted:?}"
     );
-}
-
-#[test]
-fn register_nv4097_flip_handler_surfaces_collision() {
-    let mut t = NvMethodTable::new();
-    t.register_unique(GCM_FLIP_COMMAND, noop_handler).unwrap();
-    let err =
-        register_nv4097_flip_handler(&mut t).expect_err("pre-existing registration must collide");
-    assert_eq!(err.method, GCM_FLIP_COMMAND);
-}
-
-#[test]
-fn register_nv406e_reference_handler_inserts_address() {
-    let mut t = NvMethodTable::new();
-    register_nv406e_reference_handler(&mut t).expect("fresh table");
-    assert!(t.lookup(NV406E_SET_REFERENCE).is_some());
-    assert_eq!(t.len(), 1);
-}
-
-#[test]
-fn register_nv406e_reference_handler_surfaces_collision() {
-    let mut t = NvMethodTable::new();
-    t.register_unique(NV406E_SET_REFERENCE, noop_handler)
-        .unwrap();
-    let err = register_nv406e_reference_handler(&mut t)
-        .expect_err("pre-existing registration must collide");
-    assert_eq!(err.method, NV406E_SET_REFERENCE);
-}
-
-#[test]
-fn register_nv406e_label_handlers_inserts_both_addresses() {
-    let mut t = NvMethodTable::new();
-    register_nv406e_label_handlers(&mut t).expect("fresh table");
-    assert!(t.lookup(NV406E_SEMAPHORE_OFFSET).is_some());
-    assert!(t.lookup(NV406E_SEMAPHORE_RELEASE).is_some());
-    assert_eq!(t.len(), 2);
-}
-
-#[test]
-fn register_nv406e_label_handlers_surfaces_offset_collision() {
-    let mut t = NvMethodTable::new();
-    t.register_unique(NV406E_SEMAPHORE_OFFSET, noop_handler)
-        .unwrap();
-    let err =
-        register_nv406e_label_handlers(&mut t).expect_err("OFFSET already present must collide");
-    assert_eq!(err.method, NV406E_SEMAPHORE_OFFSET);
-    assert!(t.lookup(NV406E_SEMAPHORE_RELEASE).is_none());
-}
-
-#[test]
-fn register_nv406e_label_handlers_surfaces_release_collision() {
-    let mut t = NvMethodTable::new();
-    t.register_unique(NV406E_SEMAPHORE_RELEASE, noop_handler)
-        .unwrap();
-    let err =
-        register_nv406e_label_handlers(&mut t).expect_err("RELEASE already present must collide");
-    assert_eq!(err.method, NV406E_SEMAPHORE_RELEASE);
-    // Offset registers before the release collision, so it
-    // remains in the table. The helper is not all-or-nothing.
-    assert!(t.lookup(NV406E_SEMAPHORE_OFFSET).is_some());
 }
 
 /// The envytools / nouveau project documents the NV4-family DMA
