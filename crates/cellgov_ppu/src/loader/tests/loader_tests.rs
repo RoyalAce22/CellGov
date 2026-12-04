@@ -266,14 +266,14 @@ fn skips_empty_segment() {
 
 /// The built ELF of microtest `id`.
 fn microtest_bytes(id: &str) -> Vec<u8> {
-    let dir = cellgov_micro_suite::microtest_dir!(id);
-    let path = dir.join("build").join(format!("{id}.elf"));
+    let dir = cellgov_micro_suite::microtest_build_dir!(id);
+    let path = dir.join(format!("{id}.elf"));
     std::fs::read(&path).unwrap_or_else(|e| {
         panic!(
             "{}: {e}\nthe ppu-microtests feature declares the microtest artifact \
              present; build it with {}/build.sh",
             path.display(),
-            dir.display()
+            cellgov_micro_suite::microtest_dir!(id).display()
         )
     })
 }

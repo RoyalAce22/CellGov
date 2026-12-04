@@ -13,7 +13,8 @@ fn packaged() -> (ScratchDir, Package, Target) {
     let manifest_path = package_on_disk(&scratch);
     let manifest = manifest::load_console(&manifest_path).expect("manifest");
     let target = Target::new(&manifest.ps3.appid, &manifest.result_file_name());
-    (scratch, Package::of(&manifest_path, &manifest), target)
+    let entry = crate::deploy::manifest_entry(&manifest_path, &manifest).expect("entry");
+    (scratch, Package::of(&entry, &manifest), target)
 }
 
 #[test]

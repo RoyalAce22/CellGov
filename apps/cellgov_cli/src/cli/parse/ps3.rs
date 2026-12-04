@@ -113,12 +113,16 @@ pub(crate) struct Ps3Identity {
 
 /// `cellgov ps3 cleanup`, and the part every verb with a package shares.
 #[derive(Debug, Clone, clap::Args)]
+#[group(id = "test", required = true, multiple = false, args = ["manifest", "case"])]
 pub(crate) struct Ps3ManifestArgs {
     #[command(flatten)]
     pub identity: Ps3Identity,
-    /// The microtest's manifest.toml.
+    /// The microtest's manifest.toml; a family manifest is refused.
     #[arg(long, value_name = "FILE")]
-    pub manifest: PathBuf,
+    pub manifest: Option<PathBuf>,
+    /// The ID of a microtest or a family case in the workspace suite.
+    #[arg(long, value_name = "ID")]
+    pub case: Option<String>,
 }
 
 /// `cellgov ps3 deploy`
@@ -173,7 +177,8 @@ pub(crate) struct Ps3CaptureArgs {
     /// The harness revision the capture records; the runner reads no git.
     #[arg(long, value_name = "SHA")]
     pub harness_revision: String,
-    /// The capture directory (default: ps3/PROFILE/ beside the manifest).
+    /// The capture directory (default: ps3/PROFILE/ beside the manifest,
+    /// and ps3/PROFILE/CASE/ for a family case).
     #[arg(long, value_name = "DIR")]
     pub out: Option<PathBuf>,
     /// The wait between polls for the result, in milliseconds

@@ -110,6 +110,17 @@ const LINES: &[&[&str]] = &[
         "--wait-cool",
     ],
     &["cleanup", "--manifest", "m.toml", "--host", "ps3"],
+    &["deploy", "--case", "fam_one"],
+    &["run", "--case", "fam_one"],
+    &["fetch", "--case", "fam_one", "--out", "frame.bin"],
+    &["cleanup", "--case", "fam_one"],
+    &[
+        "capture",
+        "--case",
+        "fam_one",
+        "--harness-revision",
+        "0123abcd",
+    ],
     &[
         "capture",
         "--manifest",
@@ -245,6 +256,32 @@ fn a_line_the_runner_refuses_is_a_usage_error_here() {
             runner_ps3::cli::parse(&args).is_err(),
             "{words:?}: the runner refuses it too"
         );
+    }
+}
+
+/// The runner checks `--manifest` against `--case` when the verb runs,
+/// so only the clap group refuses these lines at parse time.
+#[test]
+fn both_or_neither_of_manifest_and_case_is_a_usage_error_here() {
+    use clap::error::ErrorKind;
+    let both = ["--manifest", "m.toml", "--case", "fam_one"];
+    let lines: [(&[&str], &[&str]); 5] = [
+        (&["deploy"], &[]),
+        (&["run"], &[]),
+        (&["fetch"], &["--out", "frame.bin"]),
+        (&["cleanup"], &[]),
+        (&["capture"], &["--harness-revision", "0123abcd"]),
+    ];
+    for (verb, rest) in lines {
+        for (target, kind) in [
+            (&both[..], ErrorKind::ArgumentConflict),
+            (&[][..], ErrorKind::MissingRequiredArgument),
+        ] {
+            let words: Vec<&str> = [verb, target, rest].concat();
+            let error = parsed(&words).expect_err("refused");
+            assert_eq!(error.kind(), kind, "{words:?}: {error}");
+            assert_eq!(error.exit_code(), exit_codes::USAGE, "{words:?}: {error}");
+        }
     }
 }
 

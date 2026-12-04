@@ -9,7 +9,8 @@
 //! - the suite directory alone (`tests/micro` at the end of the
 //!   literal), which a caller
 //!   then joins an ID onto;
-//! - the suite directory and the ID of a real suite entry, or a format
+//! - the suite directory and the ID of a real suite entry or the name of
+//!   a family, or a format
 //!   placeholder in the ID's place;
 //! - the name of a tracked console profile.
 //!
@@ -92,7 +93,7 @@ fn scanned_files(root: &Path) -> Vec<PathBuf> {
 
 /// What the literals may not name.
 struct Layout {
-    /// The ID of every suite entry.
+    /// The ID of every suite entry, and the name of every family.
     ids: Vec<String>,
     /// The name of every tracked console profile.
     profiles: Vec<String>,
@@ -101,12 +102,23 @@ struct Layout {
 impl Layout {
     fn of_workspace(root: &Path) -> Self {
         let suite = MicroSuite::at(root);
-        let ids = suite
-            .entries()
-            .unwrap_or_else(|e| panic!("{e}"))
-            .into_iter()
-            .map(|entry| entry.id)
-            .collect();
+        let mut ids: Vec<String> = Vec::new();
+        for entry in suite.entries().unwrap_or_else(|e| panic!("{e}")) {
+            // A family case lives in its family's directory, so the
+            // family's name is a layout name too.
+            let family = entry
+                .row
+                .is_some()
+                .then(|| {
+                    entry
+                        .dir
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                })
+                .flatten();
+            ids.extend(family.filter(|name| !ids.contains(name)));
+            ids.push(entry.id);
+        }
         let profiles = suite.profile_names().unwrap_or_else(|e| panic!("{e}"));
         Self { ids, profiles }
     }

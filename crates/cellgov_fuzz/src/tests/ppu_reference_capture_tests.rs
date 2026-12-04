@@ -85,7 +85,7 @@ fn an_ended_floating_point_access_starts_from_the_fprs_its_case_loads() {
     if !reference_has_captures() {
         return;
     }
-    use cellgov_testkit::console_cases::{parse_table, Reg};
+    use cellgov_testkit::console_cases::{table, Reg};
     let probes: Vec<String> = captured_probes()
         .into_iter()
         .filter(|p| p.starts_with("ppu_may_trap_stf") || p.starts_with("ppu_may_trap_lf"))
@@ -94,10 +94,7 @@ fn an_ended_floating_point_access_starts_from_the_fprs_its_case_loads() {
     let vectors: Vec<_> = conversion.candidates.values().flatten().collect();
     let mut checked = 0;
     for probe in &probes {
-        let text =
-            std::fs::read_to_string(cellgov_micro_suite::microtest_dir!(probe).join("cases.tsv"))
-                .unwrap();
-        let [case] = &parse_table(&text).unwrap()[..] else {
+        let [case] = &table(probe)[..] else {
             panic!("{probe}: one case");
         };
         // The console loads the inputs and a preset for each recorded

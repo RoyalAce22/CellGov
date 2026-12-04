@@ -22,16 +22,17 @@ pub const USAGE: &str = "\
 usage: runner_ps3 <verb> [flags]
   status   --host H --profile P --model M --cfw C --debugger none|attached [--profiles F]
            [--json]
-  deploy   (status flags) --manifest F [--reclaim] [--wait-cool]
-  run      (status flags) --manifest F [--poll-ms N] [--wait-cool]
-  fetch    (status flags) --manifest F --out FILE [--wait-cool]
-  cleanup  (status flags) --manifest F
-  capture  (status flags) --manifest F --harness-revision SHA [--out DIR] [--poll-ms N]
+  deploy   (status flags) --manifest F | --case ID [--reclaim] [--wait-cool]
+  run      (status flags) --manifest F | --case ID [--poll-ms N] [--wait-cool]
+  fetch    (status flags) --manifest F | --case ID --out FILE [--wait-cool]
+  cleanup  (status flags) --manifest F | --case ID
+  capture  (status flags) --manifest F | --case ID --harness-revision SHA [--out DIR] [--poll-ms N]
            [--reclaim] [--keep-deployed] [--recapture --reason TEXT] [--wait-cool]
   convert  --frame FILE --manifest F --profile P [--profiles F] [--out FILE]
   unlock   --host H [--json]
   peek     --host H --space lv1|lv2 --width 1|2|4|8 --address A[,A...] [--reads N]
            [--out FILE] [--json]
+--case names a microtest or a family case of the workspace suite by its ID.
 --host defaults to CELLGOV_PS3_HOST and --profile to CELLGOV_PS3_PROFILE.
 --json prints the report as JSON; convert always prints JSON.
 Every verb but convert waits its turn in the host-wide console queue.
@@ -105,6 +106,7 @@ impl Verb {
                 "--debugger",
                 "--json",
                 "--manifest",
+                "--case",
                 "--reclaim",
                 "--wait-cool",
             ],
@@ -117,6 +119,7 @@ impl Verb {
                 "--debugger",
                 "--json",
                 "--manifest",
+                "--case",
                 "--poll-ms",
                 "--wait-cool",
             ],
@@ -129,6 +132,7 @@ impl Verb {
                 "--debugger",
                 "--json",
                 "--manifest",
+                "--case",
                 "--out",
                 "--wait-cool",
             ],
@@ -141,6 +145,7 @@ impl Verb {
                 "--debugger",
                 "--json",
                 "--manifest",
+                "--case",
             ],
             Self::Capture => &[
                 "--host",
@@ -151,6 +156,7 @@ impl Verb {
                 "--debugger",
                 "--json",
                 "--manifest",
+                "--case",
                 "--harness-revision",
                 "--out",
                 "--poll-ms",
@@ -194,6 +200,8 @@ pub struct Command {
     pub debugger: Option<bool>,
     /// `--manifest`.
     pub manifest: Option<PathBuf>,
+    /// `--case`: a microtest ID in the workspace suite.
+    pub case: Option<String>,
     /// `--out`.
     pub out: Option<PathBuf>,
     /// `--frame`.
@@ -326,6 +334,7 @@ fn set_valued_flag(command: &mut Command, flag: &str, value: &str) -> Result<(),
         "--cfw" => set_once(&mut command.cfw, flag, text),
         "--debugger" => set_once(&mut command.debugger, flag, parse_debugger(value)?),
         "--manifest" => set_once(&mut command.manifest, flag, PathBuf::from(value)),
+        "--case" => set_once(&mut command.case, flag, text),
         "--out" => set_once(&mut command.out, flag, PathBuf::from(value)),
         "--frame" => set_once(&mut command.frame, flag, PathBuf::from(value)),
         "--harness-revision" => set_once(&mut command.harness_revision, flag, text),

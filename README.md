@@ -42,8 +42,10 @@ the claim that rests on that check is narrow.
   firmware 4.93 and managed through webMAN MOD. Each capture records
   the webMAN version; it is not part of the profile.
 - **Every hardware result names its profile.** A capture lives under
-  `tests/micro/<name>/ps3/<profile>/` with its provenance. Captures
-  under different profiles are not assumed comparable.
+  `tests/micro/<name>/ps3/<profile>/` (for one case of a family,
+  `ps3/<profile>/<case ID>/` in the family directory) with its
+  provenance. Captures under different profiles are not assumed
+  comparable.
 - **Nothing broader.** CellGov does not claim, and will not claim, to
   have tested or to test every game on every system-software version
   on every PS3 generation (fat, slim, super-slim), NAND consoles, DEX

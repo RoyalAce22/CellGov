@@ -45,9 +45,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cellgov_ppu::differential::{execute_state_in, PpuStateSnapshot};
 use cellgov_ppu::instruction::PpuInstruction as I;
-use cellgov_testkit::console_cases::{
-    capture, parse_table, reference_profile, Capture, Case, Reg, Run,
-};
+use cellgov_testkit::console_cases::{capture, reference_profile, table, Capture, Case, Reg, Run};
 
 use super::floor::{features, floor};
 use super::fp::FP_UNITS;
@@ -161,11 +159,6 @@ pub(super) struct Conversion {
     pub(super) skipped: BTreeMap<Skip, usize>,
 }
 
-/// The directory of the microtest `probe`.
-fn probe_dir(probe: &str) -> std::path::PathBuf {
-    cellgov_micro_suite::microtest_dir!(probe)
-}
-
 /// Every PPU probe with a case table and a committed capture under the
 /// reference profile, in name order, except the [`FACILITY_PROBES`].
 pub(super) fn captured_probes() -> Vec<String> {
@@ -190,8 +183,30 @@ pub(super) fn captured_probes() -> Vec<String> {
 /// Whether any probe has a capture under the reference profile. The
 /// committed reference files are converted from the captures, so a test
 /// that rebuilds them has nothing to rebuild them from when none does.
+///
+/// # Panics
+///
+/// Panics when no probe is listed but a probe with a case table has a
+/// capture directory under the reference profile: the no-capture return
+/// is for a reference profile nothing is captured under, and a listing
+/// that lost a capture it holds must not turn every caller green.
 pub(super) fn reference_has_captures() -> bool {
-    !captured_probes().is_empty()
+    if !captured_probes().is_empty() {
+        return true;
+    }
+    let reference = reference_profile();
+    let suite = cellgov_micro_suite::micro_suite!();
+    for entry in suite.microtests().expect("the microtest suite lists") {
+        let probe = entry.id.starts_with("ppu_")
+            && !FACILITY_PROBES.contains(&entry.id.as_str())
+            && entry.dir.join("cases.tsv").is_file();
+        assert!(
+            !(probe && entry.capture_dir(&reference).is_dir()),
+            "{}: a capture directory under the reference profile {reference}, and no probe listed",
+            entry.id
+        );
+    }
+    false
 }
 
 /// The console fields of a capture's `provenance.json`.
@@ -781,9 +796,7 @@ pub(super) fn convert(probes: &[String]) -> Conversion {
 }
 
 fn convert_probe(probe: &str, out: &mut Conversion) {
-    let path = probe_dir(probe).join("cases.tsv");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let cases = parse_table(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let cases = table(probe);
     let Some(console) = capture(probe, cases.len()) else {
         return;
     };
@@ -874,9 +887,7 @@ fn loaded_fpscr(raw: u32) -> u32 {
 /// The list is empty when the probe has no capture under the reference
 /// profile.
 pub(super) fn facility_vectors(probe: &str) -> Vec<PpuReferenceVector> {
-    let path = probe_dir(probe).join("cases.tsv");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let cases = parse_table(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let cases = table(probe);
     let Some(console) = capture(probe, cases.len()) else {
         return Vec::new();
     };

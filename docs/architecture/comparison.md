@@ -265,13 +265,15 @@ build commands and the build-config workarounds.
 
 `bridges/runner_ps3` is the third runner, and the one the other two
 are held to where it has answered. It deploys a microtest's
-`build/ps3/` package to a retail console over webMAN's FTP server,
+`build/ps3/` package (`build/<case ID>/ps3/` for a family case) to a
+retail console over webMAN's FTP server,
 starts it through webMAN's HTTP server, fetches the `CGOV` frame the
 test writes to `/dev_hdd0/tmp`, or to its own `USRDIR` when its
 manifest sets `[ps3] result_in_usrdir`, and converts the frame into an
 `Observation` holding the regions the microtest's manifest names. The
 result is committed beside the microtest as a **hardware capture**,
-under `tests/micro/<name>/ps3/<profile>/`, with the untouched frame,
+under `tests/micro/<name>/ps3/<profile>/` (`ps3/<profile>/<case ID>/`
+for a family case), with the untouched frame,
 its provenance and a redacted transcript; its runner string is
 `ps3-cex`.
 

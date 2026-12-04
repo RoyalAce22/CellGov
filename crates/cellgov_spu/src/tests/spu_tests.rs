@@ -10,7 +10,7 @@ use cellgov_time::{Budget, InstructionCost};
 
 /// Read the built SPU ELF of microtest `id`.
 pub(crate) fn microtest_elf(id: &str) -> Vec<u8> {
-    let path = cellgov_micro_suite::microtest_dir!(id).join("build/spu_main.elf");
+    let path = cellgov_micro_suite::microtest_build_dir!(id).join("spu_main.elf");
     std::fs::read(&path).unwrap_or_else(|e| {
         panic!(
             "{}: {e}\nthe spu-microtests feature declares the microtest artifacts \

@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use cellgov_observation::console_profile::ConsoleProfileError;
 use cellgov_observation::hardware_capture::HardwareCaptureError;
 use cellgov_observation::manifest::ManifestError;
+use cellgov_observation::micro_suite::SuiteError;
 
 use crate::console::ConsoleError;
 use crate::lease::LeaseError;
@@ -90,6 +91,9 @@ pub enum RunnerPs3Error {
     /// The manifest a verb names does not load.
     #[error("manifest: {0}")]
     Manifest(#[from] ManifestError),
+    /// The microtest a verb names is not found in the suite.
+    #[error("{0}")]
+    Suite(#[from] SuiteError),
     /// A committed capture does not load.
     #[error("committed capture: {0}")]
     Capture(#[from] HardwareCaptureError),
@@ -219,6 +223,7 @@ impl RunnerPs3Error {
             Self::Usage(_)
             | Self::LocalRead { .. }
             | Self::Manifest(_)
+            | Self::Suite(_)
             | Self::Capture(_)
             | Self::Console(ConsoleError::OperatorMissing { .. }) => ExitCode::Usage,
             Self::LocalWrite { .. }

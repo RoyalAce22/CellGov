@@ -1,7 +1,8 @@
 //! A microtest capture taken on a PS3 and committed beside the test.
 //!
 //! `tests/micro/<name>/ps3/<profile>/` holds four files the console
-//! runner wrote under the console profile the run claimed:
+//! runner wrote under the console profile the run claimed (for a family
+//! case, `ps3/<profile>/<case ID>/` in the family's directory):
 //! `observation.json` (an [`Observation`] whose runner is
 //! [`RUNNER_PS3_CEX`]), `cgov_frame.bin` (the bytes fetched from the
 //! console), `provenance.json` (a [`CaptureProvenance`]) and
@@ -17,6 +18,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+use cellgov_micro_suite::SuiteEntry;
 
 use crate::console_profile::{ConsoleProfileError, ConsoleProfiles};
 use crate::observation::{Observation, ObservedOutcome};
@@ -395,9 +398,11 @@ fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, HardwareCap
     })
 }
 
-/// Load the capture in `dir` (a `ps3/<profile>/` directory) and check
-/// it: the provenance record's own consistency; its profile against the
-/// directory name and against the tracked profile's hard fields; the
+/// Load the capture in `dir` (a `ps3/<profile>/` directory, or a
+/// family case's `ps3/<profile>/<case ID>/`) and check it: the
+/// provenance record's own consistency; a case directory's name against
+/// the recorded test; its profile against the
+/// profile directory's name and against the tracked profile's hard fields; the
 /// kernel the runner string implies; the frame's length and hash; the
 /// observation's runner, firmware and console-only shape; and the
 /// transcript's presence.
@@ -408,10 +413,28 @@ pub fn load(
     let provenance: CaptureProvenance = read_json(&dir.join(PROVENANCE_FILE))?;
     provenance.check()?;
     let console = &provenance.console;
-    let directory = dir.file_name().and_then(OsStr::to_str).unwrap_or_default();
+    let leaf = |path: &Path| {
+        path.file_name()
+            .and_then(OsStr::to_str)
+            .unwrap_or_default()
+            .to_string()
+    };
+    let mut directory = leaf(dir);
+    let parent = dir.parent().map(leaf).unwrap_or_default();
+    // A family case's capture sits in the directory named for its case
+    // under the profile directory. A case directory under the right
+    // profile that names another test is refused for its test name.
+    if directory == provenance.microtest.name {
+        directory = parent;
+    } else if directory != console.profile && parent == console.profile {
+        return Err(HardwareCaptureError::TestName {
+            found: provenance.microtest.name.clone(),
+            expected: directory,
+        });
+    }
     if directory != console.profile {
         return Err(HardwareCaptureError::ProfileDirectory {
-            directory: directory.to_string(),
+            directory,
             profile: console.profile.clone(),
         });
     }
@@ -539,6 +562,34 @@ pub fn profile_directories(test_dir: &Path) -> Result<Vec<PathBuf>, HardwareCapt
     Ok(dirs)
 }
 
+/// Every runner capture directory of `entry`, one per profile, sorted.
+/// For a family case, it is the case's directory under each profile
+/// directory that holds one.
+///
+/// # Errors
+///
+/// See [`profile_directories`]. [`HardwareCaptureError::LooseFile`] for
+/// a file where a family case's directory belongs.
+pub fn capture_directories(entry: &SuiteEntry) -> Result<Vec<PathBuf>, HardwareCaptureError> {
+    let profiles = profile_directories(&entry.dir)?;
+    if entry.row.is_none() {
+        return Ok(profiles);
+    }
+    let mut dirs = Vec::new();
+    for profile in profiles {
+        let dir = profile.join(&entry.id);
+        match directory_present(&dir) {
+            Ok(true) => dirs.push(dir),
+            Ok(false) => {}
+            Err(HardwareCaptureError::NotADirectory(_)) => {
+                return Err(HardwareCaptureError::LooseFile(dir))
+            }
+            Err(other) => return Err(other),
+        }
+    }
+    Ok(dirs)
+}
+
 /// The reference for the microtest in `test_dir`: its capture under the
 /// reference profile when that directory exists, the emulator
 /// observations when nothing is there. A directory that exists but does
@@ -577,3 +628,7 @@ mod capture_shape_tests;
 #[cfg(test)]
 #[path = "tests/capture_transcript_tests.rs"]
 mod capture_transcript_tests;
+
+#[cfg(test)]
+#[path = "tests/family_capture_tests.rs"]
+mod family_capture_tests;

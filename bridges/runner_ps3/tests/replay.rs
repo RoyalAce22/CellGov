@@ -1,5 +1,5 @@
 //! Every committed console capture reproduces: for each
-//! `tests/micro/<name>/ps3/<profile>/`, the capture loads with every
+//! capture directory of a microtest or a family case, the capture loads with every
 //! check the reference lookup makes, and `convert` on its frame
 //! reproduces its `observation.json` byte for byte.
 //!
@@ -11,22 +11,23 @@
 
 use std::path::PathBuf;
 
+use cellgov_micro_suite::SuiteEntry;
 use cellgov_observation::console_profile::ConsoleProfiles;
-use cellgov_observation::hardware_capture::profile_directories;
+use cellgov_observation::hardware_capture::capture_directories;
 use runner_ps3::capture::replay;
 
-/// Every `ps3/<profile>/` directory under a microtest, with its manifest.
-/// A file directly in a `ps3/` directory fails the target here: it is a
-/// capture no lookup would ever read.
-fn committed_captures() -> Vec<(PathBuf, PathBuf)> {
+/// Every capture directory of a microtest or a family case, one per
+/// profile, with its entry. A file where a capture directory belongs
+/// fails the target here: it is a capture no lookup would ever read.
+fn committed_captures() -> Vec<(PathBuf, SuiteEntry)> {
     let mut captures = Vec::new();
     let tests = cellgov_micro_suite::micro_suite!()
         .microtests()
         .unwrap_or_else(|e| panic!("{e}"));
     for test in tests {
-        let dirs = profile_directories(&test.dir).unwrap_or_else(|e| panic!("{e}"));
+        let dirs = capture_directories(&test).unwrap_or_else(|e| panic!("{e}"));
         for capture in dirs {
-            captures.push((capture, test.dir.join("manifest.toml")));
+            captures.push((capture, test.clone()));
         }
     }
     captures
@@ -38,8 +39,8 @@ fn every_committed_capture_replays_from_its_frame() {
         .expect("the tracked profiles load");
     let captures = committed_captures();
     let mut problems = Vec::new();
-    for (capture, manifest) in &captures {
-        if let Err(error) = replay(capture, manifest, &profiles) {
+    for (capture, entry) in &captures {
+        if let Err(error) = replay(capture, entry, &profiles) {
             problems.push(format!("  {}: {error}", capture.display()));
         }
     }

@@ -414,11 +414,8 @@ fn plant_exit_stub(mem: &mut GuestMemory) {
 /// Run a microtest PPU ELF to halt, returning (yield_reason, r11,
 /// consumed_cost, pc).
 fn run_microtest_ppu(id: &str) -> (YieldReason, u64, u64, u64) {
-    let data = microtest_bytes(
-        cellgov_micro_suite::microtest_dir!(id)
-            .join("build")
-            .join(format!("{id}.elf")),
-    );
+    let data =
+        microtest_bytes(cellgov_micro_suite::microtest_build_dir!(id).join(format!("{id}.elf")));
     let mem_size = 0x1002_0000usize;
     let mut mem = GuestMemory::new(mem_size);
     plant_exit_stub(&mut mem);
@@ -798,7 +795,7 @@ fn run_lv2_driven_baseline_check(
     region_defs: &[(&str, u64, u64)],
     markers: &[(&str, &[u8])],
 ) {
-    let build = cellgov_micro_suite::microtest_dir!(microtest).join("build");
+    let build = cellgov_micro_suite::microtest_build_dir!(microtest);
     let ppu_path = build.join(format!("{microtest}.elf"));
     let spu_path = build.join("spu_main.elf");
     let ppu_elf = microtest_bytes(&ppu_path);

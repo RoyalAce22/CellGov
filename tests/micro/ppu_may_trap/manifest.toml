@@ -1,0 +1,20 @@
+[test]
+name = "ppu_may_trap"
+
+# A family of hardware probes: each row of cases.tsv is one instruction
+# the PPE may not run in problem state, alone in its run. The case ID is
+# ppu_may_trap_<row ID>. Each case has its own ELF under build/<case ID>/
+# and its own capture under ps3/<profile>/<case ID>/. The console
+# capture is the answer: a final frame with what the case recorded, or
+# a progress record naming the case that ended the run.
+[family]
+
+[observe]
+# The cgov_cases.h frame for one case: a 16-byte header and two 64-byte
+# runs.
+memory_regions = [
+  { name = "result", addr = 0, size = 144 },
+]
+
+[expect]
+outcome = "completed"

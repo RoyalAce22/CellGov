@@ -16,6 +16,7 @@ use cellgov_observation::hardware_capture::{
 };
 use cellgov_observation::identity::RunIdentity;
 use cellgov_observation::manifest::{self, ConsoleManifest};
+use cellgov_observation::micro_suite::SuiteEntry;
 use cellgov_observation::observation::{Observation, ObservationMetadata, ObservedOutcome};
 
 use crate::deploy::{self, Package};
@@ -190,9 +191,10 @@ pub fn convert(
 }
 
 /// Reproduce the committed capture in `capture_dir` (a
-/// `ps3/<profile>/` directory) under the manifest at `manifest_path`:
+/// `ps3/<profile>/` directory, or a family case's `ps3/<profile>/<case ID>/`)
+/// under the manifest the runner reads for `entry`:
 /// the capture loads with every check the reference lookup makes, names
-/// this manifest's test, and its frame converts to its committed
+/// the entry's test, and its frame converts to its committed
 /// `observation.json` byte for byte.
 ///
 /// # Errors
@@ -203,11 +205,11 @@ pub fn convert(
 /// error.
 pub fn replay(
     capture_dir: &Path,
-    manifest_path: &Path,
+    entry: &SuiteEntry,
     profiles: &ConsoleProfiles,
 ) -> Result<(), RunnerPs3Error> {
     let capture = hardware_capture::load(capture_dir, profiles)?;
-    let manifest = manifest::load_console(manifest_path)?;
+    let manifest = manifest::load_console_entry(entry)?;
     if capture.provenance.microtest.name != manifest.test.name {
         return Err(RunnerPs3Error::Frame(format!(
             "{} records test {:?} but its manifest is {:?}",
@@ -238,8 +240,8 @@ pub fn replay(
 /// One capture's settings, from the command line and the manifest.
 #[derive(Debug, Clone)]
 pub struct CapturePlan {
-    /// The manifest file.
-    pub manifest_path: PathBuf,
+    /// The microtest: its directory, ID and build directory.
+    pub entry: SuiteEntry,
     /// The manifest, as the console runner reads it.
     pub manifest: ConsoleManifest,
     /// The directory the four files go to.
@@ -338,7 +340,7 @@ fn capture_inputs(
 ) -> Result<CaptureInputs, RunnerPs3Error> {
     Ok(CaptureInputs {
         name: plan.manifest.test.name.clone(),
-        manifest: plan.manifest_path.clone(),
+        manifest: plan.entry.manifest_path(),
         sources: [
             source_files(&package.test_dir)?,
             common_files(&package.test_dir)?,
@@ -480,7 +482,7 @@ pub fn capture<C: ConsoleOps>(
         });
     }
     let target = plan.target();
-    let package = Package::of(&plan.manifest_path, &plan.manifest);
+    let package = Package::of(&plan.entry, &plan.manifest);
     let inputs = capture_inputs(plan, &package, facts, &target)?;
     deploy::admit(&package)?;
     run::preflight(

@@ -3,7 +3,10 @@
 **PSL1GHT-compiled C microtests run end-to-end as LV2-driven
 scenarios from the PPU's own compiled code.** They live under
 `tests/micro/<name>/`, each with its own `manifest.toml` and
-`build.sh`. Kinds of test include:
+`build.sh`. A family directory, whose manifest holds a `[family]`
+table, holds many one-case probes instead: each row of its `cases.tsv`
+is a case with the ID `<family>_<row ID>`, its own ELF under
+`build/<case ID>/` and its own capture. Kinds of test include:
 
 - SPU-bearing tests, which drive the full SPU lifecycle through
   syscalls, with no harness pre-registration of SPU execution units;
@@ -48,7 +51,8 @@ console.** Where the console has answered, its capture is the
 reference; the emulator observations are peers.
 
 - **Hardware capture.** A console's answer, committed under
-  `tests/micro/<name>/ps3/<profile>/`. The reference is the capture
+  `tests/micro/<name>/ps3/<profile>/`, or `ps3/<profile>/<case ID>/`
+  in the family directory for a family case. The reference is the capture
   under the reference profile named in
   `tests/micro/console_profiles.toml`; a capture under any other
   profile is a peer.

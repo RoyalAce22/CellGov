@@ -369,17 +369,23 @@ pub fn probe_dir(probe: &str) -> PathBuf {
     cellgov_micro_suite::microtest_dir!(probe)
 }
 
-/// The probe's parsed case table.
+/// The probe's parsed case table. A family case's table is its one row,
+/// so the case is case 0, as in the ELF that its build gives it.
 ///
 /// # Panics
 ///
-/// Panics if the probe's `cases.tsv` cannot be read or does not parse.
+/// Panics if the probe's case table cannot be read or does not parse.
 pub fn table(probe: &str) -> Vec<Case> {
-    let path = probe_dir(probe).join("cases.tsv");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    parse_table(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    let text = cellgov_micro_suite::micro_suite!()
+        .case_table(probe)
+        .unwrap_or_else(|e| panic!("{probe}: {e}"));
+    parse_table(&text).unwrap_or_else(|e| panic!("{probe}: case table: {e}"))
 }
 
 #[cfg(test)]
 #[path = "tests/table_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/reference_profile_tests.rs"]
+mod reference_profile_tests;

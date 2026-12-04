@@ -3,45 +3,67 @@
 //! differential harness. The case table and the capture reader live in
 //! `cellgov_testkit::console_cases`.
 //!
-//! The generator and the replay both read a probe's
-//! `tests/micro/<probe>/cases.tsv`. The replay runs the same words
-//! through `execute` from the same state and compares each recorded
-//! component bit for bit.
+//! The generator and the replay both read a probe's case table: its
+//! `cases.tsv`, or one row of its family's. The replay runs the same
+//! words through `execute` from the same state and compares each
+//! recorded component bit for bit.
 //!
 //! [PPC-Book1 p:3 s:1.5.1] An undefined value may vary between
 //! executions, so the two console runs are compared with each other as
 //! well as with CellGov.
 
 mod checks;
+mod family_checks;
 mod render;
 mod replay;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+
+use cellgov_micro_suite::SuiteEntry;
 
 pub use cellgov_testkit::console_cases::{
     capture, parse_table, probe_dir, table, Capture, Case, Run,
 };
-pub use render::render;
+pub use render::{render, render_family};
 pub use replay::{cellgov_after, replay, run_with_branches, varies, RUN_BASE};
 
-/// The table-driven probes, each with its own `cases.tsv`.
+/// Every family in the suite, by directory, with its cases in table
+/// order.
+pub fn families() -> BTreeMap<PathBuf, Vec<SuiteEntry>> {
+    let dirs: BTreeSet<PathBuf> = cellgov_micro_suite::micro_suite!()
+        .microtests()
+        .unwrap_or_else(|e| panic!("{e}"))
+        .into_iter()
+        .filter(|entry| entry.row.is_some())
+        .map(|entry| entry.dir)
+        .collect();
+    dirs.into_iter()
+        .map(|dir| {
+            let cases = cellgov_micro_suite::family_cases(&dir)
+                .unwrap_or_else(|e| panic!("{e}"))
+                .unwrap_or_else(|| panic!("{} declares no family", dir.display()));
+            (dir, cases)
+        })
+        .collect()
+}
+
+/// Every table-driven probe: each of [`PROBES`], then each family case.
+pub fn table_probes() -> Vec<String> {
+    let mut probes: Vec<String> = PROBES.iter().map(|p| p.to_string()).collect();
+    probes.extend(families().into_values().flatten().map(|case| case.id));
+    probes
+}
+
+/// The table-driven probes with a directory and a `cases.tsv` of their
+/// own. Each family case is found from its family's table instead.
 /// `ppu_reference_vectors` takes its table from the `cellgov_fuzz`
 /// module `ppu_documented`, which replays its capture.
-pub const PROBES: [&str; 133] = [
+pub const PROBES: [&str; 60] = [
     "ppu_int_edges",
     "ppu_vmx_float_cr6",
     "ppu_vmx_float_arith",
     "ppu_vmx_int_arith",
-    "ppu_may_trap_vxo519",
-    "ppu_may_trap_vxo551",
-    "ppu_may_trap_vxo583",
-    "ppu_may_trap_vxo647",
-    "ppu_may_trap_vxo679",
-    "ppu_may_trap_vxo711",
-    "ppu_may_trap_vxo775",
-    "ppu_may_trap_vxo807",
-    "ppu_may_trap_vxo839",
-    "ppu_may_trap_vxo903",
-    "ppu_may_trap_vxo935",
-    "ppu_may_trap_vxo967",
     "ppu_vmx_loads",
     "ppu_vmx_stores",
     "ppu_vmx_permute",
@@ -97,66 +119,5 @@ pub const PROBES: [&str; 133] = [
     "ppu_float_edges",
     "ppu_mcrfs_ox",
     "ppu_reference_vectors",
-    "ppu_may_trap_mcrxr",
-    "ppu_may_trap_bcctr_bo2",
-    "ppu_may_trap_bcctr_bo2_taken",
-    "ppu_may_trap_bcctr_bo2_ctr",
-    "ppu_may_trap_lswi_ra",
-    "ppu_may_trap_lswx_ra",
-    "ppu_may_trap_lswx_rb",
-    "ppu_may_trap_lswx_ra0",
-    "ppu_may_trap_lswx_rt_ra_n0",
-    "ppu_may_trap_popcntb",
-    "ppu_may_trap_mfspr136",
-    "ppu_may_trap_mfspr259",
-    "ppu_may_trap_mfspr268",
-    "ppu_may_trap_mfspr269",
-    "ppu_may_trap_mfspr272",
-    "ppu_may_trap_mfspr280",
-    "ppu_may_trap_mfspr287",
-    "ppu_may_trap_mfspr1022",
-    "ppu_may_trap_mfspr1009",
-    "ppu_may_trap_mfmsr",
-    "ppu_may_trap_mfspr284",
-    "ppu_may_trap_mfspr152",
-    "ppu_may_trap_slbmfee",
-    "ppu_may_trap_slbmfev",
-    "ppu_may_trap_twi_low",
-    "ppu_may_trap_tdi_ltu",
-    "ppu_may_trap_lq",
-    "ppu_may_trap_lq_rt_ra",
-    "ppu_may_trap_stq",
-    "ppu_may_trap_lswx_n0_null",
-    "ppu_may_trap_sync_l3",
-    "ppu_may_trap_lwz_null",
-    "ppu_may_trap_lwz_low",
-    "ppu_may_trap_stw_null",
-    "ppu_may_trap_lfs_m1",
-    "ppu_may_trap_lfd_m1",
-    "ppu_may_trap_stfs_m1",
-    "ppu_may_trap_stfd_m1",
-    "ppu_may_trap_stfiwx_m1",
-    "ppu_may_trap_lfs_m2",
-    "ppu_may_trap_lfd_m2",
-    "ppu_may_trap_stfs_m2",
-    "ppu_may_trap_stfd_m2",
-    "ppu_may_trap_stfiwx_m2",
-    "ppu_may_trap_lfs_m3",
-    "ppu_may_trap_lfd_m3",
-    "ppu_may_trap_stfs_m3",
-    "ppu_may_trap_stfd_m3",
-    "ppu_may_trap_stfiwx_m3",
-    "ppu_may_trap_lfsx_m1",
-    "ppu_may_trap_lfdx_m2",
-    "ppu_may_trap_lfsux_m3",
-    "ppu_may_trap_lfdux_m1",
-    "ppu_may_trap_stfsx_m2",
-    "ppu_may_trap_stfdx_m3",
-    "ppu_may_trap_stfsux_m1",
-    "ppu_may_trap_stfdux_m2",
-    "ppu_may_trap_lfsu_m3",
-    "ppu_may_trap_lfdu_m1",
-    "ppu_may_trap_stfsu_m2",
-    "ppu_may_trap_stfdu_m3",
     "ppu_branch_keeps_fpr_vr",
 ];

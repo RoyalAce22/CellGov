@@ -1,0 +1,74 @@
+id	asm	words	inputs	record	may_end_process
+bcctr_bo2	bcctr 8, 2	0x4d020420	cr=0x0	r3	1
+bcctr_bo2_ctr	mflr r7; bcl 20, 31, 0x4; mflr r4; addi r4, r4, 20; mtctr r4; bcctr 10, 2; li r3, 1; mfctr r5; mtlr r7	0x7ce802a6,0x429f0005,0x7c8802a6,0x38840014,0x7c8903a6,0x4d420420,0x38600001,0x7ca902a6,0x7ce803a6	cr=0x20000000,r3=0x5a5a	r3,r5	1
+bcctr_bo2_taken	mflr r7; bcl 20, 31, 0x4; mflr r4; addi r4, r4, 20; mtctr r4; bcctr 8, 2; li r3, 1; mfctr r5; mtlr r7	0x7ce802a6,0x429f0005,0x7c8802a6,0x38840014,0x7c8903a6,0x4d020420,0x38600001,0x7ca902a6,0x7ce803a6	cr=0x20000000,r3=0x5a5a	r3,r5	1
+lfd_m1	lfd f1, 1(r10)	0xc82a0001	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f	f1	1
+lfd_m2	lfd f1, 2(r10)	0xc82a0002	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f	f1	1
+lfd_m3	lfd f1, 3(r10)	0xc82a0003	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f	f1	1
+lfdu_m1	lfdu f1, 1(r10)	0xcc2a0001	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f	f1	1
+lfdux_m1	lfdux f1, r10, r9	0x7c2a4cee	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,r9=0x1	f1	1
+lfdx_m2	lfdx f1, r10, r9	0x7c2a4cae	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,r9=0x2	f1	1
+lfs_m1	lfs f1, 1(r10)	0xc02a0001	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f	f1	1
+lfs_m2	lfs f1, 2(r10)	0xc02a0002	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f	f1	1
+lfs_m3	lfs f1, 3(r10)	0xc02a0003	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f	f1	1
+lfsu_m3	lfsu f1, 3(r10)	0xc42a0003	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f	f1	1
+lfsux_m3	lfsux f1, r10, r9	0x7c2a4c6e	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,r9=0x3	f1	1
+lfsx_m1	lfsx f1, r10, r9	0x7c2a4c2e	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,r9=0x1	f1	1
+lq	lq r4, 0(r10)	0xe08a0000	mem=0x0123456789abcdeffedcba9876543210	r4,r5	1
+lq_rt_ra	mr r4, r10; lq r4, 0(r4)	0x7d445378,0xe0840000	mem=0x0123456789abcdeffedcba9876543210	r4,r5	1
+lswi_ra	mr r5, r10; lswi r4, r5, 8	0x7d455378,0x7c8544aa	mem=0x1122334455667788	r4,r5	1
+lswx_n0_null	lswx r4, r0, r6	0x7c80342a	xer=0x0,r6=0x0	r4,r5	1
+lswx_ra	mr r5, r10; lswx r4, r5, r6	0x7d455378,0x7c85342a	mem=0x1122334455667788,xer=0x8,r6=0x0	r4,r5	1
+lswx_ra0	mr r6, r10; lswx r4, r0, r6	0x7d465378,0x7c80342a	mem=0x1122334455667788,xer=0x8	r4,r5	1
+lswx_rb	mr r5, r10; lswx r4, r0, r5	0x7d455378,0x7c802c2a	mem=0x1122334455667788,xer=0x8	r4,r5	1
+lswx_rt_ra_n0	mr r4, r10; lswx r4, r4, r6	0x7d445378,0x7c84342a	mem=0x1122334455667788,xer=0x0,r6=0x0	r4,r5	1
+lwz_low	lwz r4, 0(r6)	0x80860000	r6=0x8000	r4	1
+lwz_null	lwz r4, 0(r6)	0x80860000	r6=0x0	r4	1
+mcrxr	mcrxr cr1	0x7c800400	xer=0xe0000000,cr=0x12345678	-	1
+mfmsr	mfmsr r3	0x7c6000a6	r3=0x5a5a	r3	1
+mfspr1009	mfspr r3, 1009	0x7c71faa6	r3=0x5a5a	r3	1
+mfspr1022	mfspr r3, 1022	0x7c7efaa6	r3=0x5a5a	r3	1
+mfspr136	mfspr r5, 136	0x7ca822a6	-	r5	1
+mfspr152	mfspr r3, 152	0x7c7822a6	r3=0x5a5a	r3	1
+mfspr259	mfspr r5, 259	0x7ca342a6	-	r5	1
+mfspr268	mfspr r5, 268	0x7cac42a6	-	r5	1
+mfspr269	mfspr r5, 269	0x7cad42a6	-	r5	1
+mfspr272	mfspr r3, 272	0x7c7042a6	r3=0x5a5a	r3	1
+mfspr280	mfspr r3, 280	0x7c7842a6	r3=0x5a5a	r3	1
+mfspr284	mfspr r3, 284	0x7c7c42a6	r3=0x5a5a	r3	1
+mfspr287	mfspr r3, 287	0x7c7f42a6	r3=0x5a5a	r3	1
+popcntb	popcntb r5, r3	0x7c6500f4	r3=0x0123456789abcdef	r5	1
+slbmfee	slbmfee r3, r4	0x7c602726	r3=0x5a5a,r4=0x0	r3	1
+slbmfev	slbmfev r3, r4	0x7c6026a6	r3=0x5a5a,r4=0x0	r3	1
+stfd_m1	stfd f1, 1(r10)	0xd82a0001	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x400921fb54442d18	m0,m8	1
+stfd_m2	stfd f1, 2(r10)	0xd82a0002	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x400921fb54442d18	m0,m8	1
+stfd_m3	stfd f1, 3(r10)	0xd82a0003	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x400921fb54442d18	m0,m8	1
+stfdu_m3	stfdu f1, 3(r10)	0xdc2a0003	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x400921fb54442d18	m0,m8	1
+stfdux_m2	stfdux f1, r10, r9	0x7c2a4dee	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x400921fb54442d18,r9=0x2	m0,m8	1
+stfdx_m3	stfdx f1, r10, r9	0x7c2a4dae	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x400921fb54442d18,r9=0x3	m0,m8	1
+stfiwx_m1	stfiwx f1, r10, r9	0x7c2a4fae	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x0123456789abcdef,r9=0x1	m0,m8	1
+stfiwx_m2	stfiwx f1, r10, r9	0x7c2a4fae	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x0123456789abcdef,r9=0x2	m0,m8	1
+stfiwx_m3	stfiwx f1, r10, r9	0x7c2a4fae	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x0123456789abcdef,r9=0x3	m0,m8	1
+stfs_m1	stfs f1, 1(r10)	0xd02a0001	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x400921fb54442d18	m0,m8	1
+stfs_m2	stfs f1, 2(r10)	0xd02a0002	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x400921fb54442d18	m0,m8	1
+stfs_m3	stfs f1, 3(r10)	0xd02a0003	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x400921fb54442d18	m0,m8	1
+stfsu_m2	stfsu f1, 2(r10)	0xd42a0002	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x400921fb54442d18	m0,m8	1
+stfsux_m1	stfsux f1, r10, r9	0x7c2a4d6e	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x400921fb54442d18,r9=0x1	m0,m8	1
+stfsx_m2	stfsx f1, r10, r9	0x7c2a4d2e	mem=0x00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f,f1=0x400921fb54442d18,r9=0x2	m0,m8	1
+stq	stq r4, 0(r10)	0xf88a0002	mem=0x0123456789abcdeffedcba9876543210,r4=0x1111222233334444,r5=0x5555666677778888	m0,m8	1
+stw_null	stw r4, 0(r6)	0x90860000	r6=0x0	r4	1
+sync_l3	sync 3	0x7c6004ac	r3=0x1234	r3	1
+tdi_ltu	tdi 2, r3, -1	0x0843ffff	r3=0x0	r3	1
+twi_low	twi 4, r3, 5	0x0c830005	r3=0x100000005	r3	1
+vxo519	?	0x7c6a240e	cr=0x0,xer=0x0,fpscr=0x0,mem=0x123456789abcdef123456789abcdef02,v3=0xa0a1a2a3_a4a5a6a7_a8a9aaab_acadaeaf,r4=0x5	v3,m0,m8	1
+vxo551	?	0x7c6a244e	cr=0x0,xer=0x0,fpscr=0x0,mem=0x123456789abcdef123456789abcdef02,v3=0xa0a1a2a3_a4a5a6a7_a8a9aaab_acadaeaf,r4=0x5	v3,m0,m8	1
+vxo583	?	0x7c6a248e	cr=0x0,xer=0x0,fpscr=0x0,mem=0x123456789abcdef123456789abcdef02,v3=0xa0a1a2a3_a4a5a6a7_a8a9aaab_acadaeaf,r4=0x5	v3,m0,m8	1
+vxo647	?	0x7c6a250e	cr=0x0,xer=0x0,fpscr=0x0,mem=0x123456789abcdef123456789abcdef02,v3=0xa0a1a2a3_a4a5a6a7_a8a9aaab_acadaeaf,r4=0x5	v3,m0,m8	1
+vxo679	?	0x7c6a254e	cr=0x0,xer=0x0,fpscr=0x0,mem=0x123456789abcdef123456789abcdef02,v3=0xa0a1a2a3_a4a5a6a7_a8a9aaab_acadaeaf,r4=0x5	v3,m0,m8	1
+vxo711	?	0x7c6a258e	cr=0x0,xer=0x0,fpscr=0x0,mem=0x123456789abcdef123456789abcdef02,v3=0xa0a1a2a3_a4a5a6a7_a8a9aaab_acadaeaf,r4=0x5	v3,m0,m8	1
+vxo775	?	0x7c6a260e	cr=0x0,xer=0x0,fpscr=0x0,mem=0x123456789abcdef123456789abcdef02,v3=0xa0a1a2a3_a4a5a6a7_a8a9aaab_acadaeaf,r4=0x5	v3,m0,m8	1
+vxo807	?	0x7c6a264e	cr=0x0,xer=0x0,fpscr=0x0,mem=0x123456789abcdef123456789abcdef02,v3=0xa0a1a2a3_a4a5a6a7_a8a9aaab_acadaeaf,r4=0x5	v3,m0,m8	1
+vxo839	?	0x7c6a268e	cr=0x0,xer=0x0,fpscr=0x0,mem=0x123456789abcdef123456789abcdef02,v3=0xa0a1a2a3_a4a5a6a7_a8a9aaab_acadaeaf,r4=0x5	v3,m0,m8	1
+vxo903	?	0x7c6a270e	cr=0x0,xer=0x0,fpscr=0x0,mem=0x123456789abcdef123456789abcdef02,v3=0xa0a1a2a3_a4a5a6a7_a8a9aaab_acadaeaf,r4=0x5	v3,m0,m8	1
+vxo935	?	0x7c6a274e	cr=0x0,xer=0x0,fpscr=0x0,mem=0x123456789abcdef123456789abcdef02,v3=0xa0a1a2a3_a4a5a6a7_a8a9aaab_acadaeaf,r4=0x5	v3,m0,m8	1
+vxo967	?	0x7c6a278e	cr=0x0,xer=0x0,fpscr=0x0,mem=0x123456789abcdef123456789abcdef02,v3=0xa0a1a2a3_a4a5a6a7_a8a9aaab_acadaeaf,r4=0x5	v3,m0,m8	1

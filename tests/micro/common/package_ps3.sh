@@ -3,8 +3,9 @@
 #
 #   package_ps3.sh <name> <ppu source> [sibling...]
 #
-# Called as the last line of a microtest's build.sh, inside the same
-# ps3dev image. It leaves under /src/build/ps3/:
+# Called as the last line of a microtest's build.sh, or once per case of
+# a family, inside the same ps3dev image. It leaves under
+# $CGOV_BUILD_DIR/ps3/ (/src/build/ps3/ by default):
 #
 #   <name>.elf   the PPU program relinked with -DCGOV_OUT_FILE, so the
 #                CGOV frame also lands in /dev_hdd0/tmp/cgov_<name>.bin
@@ -48,6 +49,12 @@
 #                            0x40000000 (root) make_self_npdrm signs with
 #                            (common/patch_ctrl_flags.py); 0 is a retail
 #                            title's value
+#   CGOV_BUILD_DIR           the build directory that holds crt0.o and
+#                            gets ps3/ (default /src/build); a family
+#                            passes the case's build/<case ID>
+#   CGOV_PS3_CFLAGS          extra compiler flags for the relink, such as
+#                            the -DCGOV_ROW_<row ID> that selects a
+#                            family's case
 #   CGOV_PS3_RESULT_IN_USRDIR=1  write the result file under the deployed
 #                            USRDIR instead of /dev_hdd0/tmp, which a
 #                            process without root permission may not
@@ -63,7 +70,7 @@ NAME="${1:?usage: package_ps3.sh <name> <ppu source> [sibling...]}"
 PPU_SOURCE="${2:?usage: package_ps3.sh <name> <ppu source> [sibling...]}"
 shift 2
 
-OUT=/src/build
+OUT="${CGOV_BUILD_DIR:-/src/build}"
 PS3OUT="$OUT/ps3"
 COMMON="${COMMON:-/src/../common}"
 APPID="${CGOV_PS3_APPID:-CGOV00001}"
@@ -97,7 +104,7 @@ ${PPU_PREFIX}-gcc \
     -I${PSL1GHT}/ppu/include \
     -I"$COMMON" \
     -L${PSL1GHT}/ppu/lib \
-    -O2 -Wall \
+    -O2 -Wall ${CGOV_PS3_CFLAGS:-} \
     -DCGOV_OUT_FILE="\"$RESULT_FILE\"" \
     -DCGOV_PS3_USRDIR="\"/dev_hdd0/game/$APPID/USRDIR\"" \
     -o "$PS3OUT/$NAME.elf" \

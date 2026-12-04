@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use cellgov_micro_suite::SuiteEntry;
 use serde::Deserialize;
 
 use crate::observation::ObservedOutcome;
@@ -436,9 +437,27 @@ pub fn parse_console(text: &str) -> Result<ConsoleManifest, ManifestError> {
     Ok(manifest)
 }
 
+/// Load the console runner's view of the manifest of a suite entry, as
+/// the test that the entry names.
+///
+/// A family case reads the family's manifest with the case ID as its
+/// test name. Its result file, its package and its capture then name the
+/// case.
+pub fn load_console_entry(entry: &SuiteEntry) -> Result<ConsoleManifest, ManifestError> {
+    let mut manifest = load_console(&entry.manifest_path())?;
+    if entry.row.is_some() {
+        manifest.test.name.clone_from(&entry.id);
+    }
+    Ok(manifest)
+}
+
 #[cfg(test)]
 #[path = "tests/manifest_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/family_entry_tests.rs"]
+mod family_entry_tests;
 
 #[cfg(test)]
 #[path = "tests/ps3_section_tests.rs"]

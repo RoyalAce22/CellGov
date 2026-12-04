@@ -7,9 +7,11 @@
 //! started program has no `/app_home`, even when webMAN mounts the game
 //! directory first, so it reads them by their `/dev_hdd0/game` path.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use cellgov_observation::manifest::ConsoleManifest;
+use cellgov_observation::micro_suite::{family_cases, EntryKind, SuiteEntry, MANIFEST_FILE};
 use cellgov_ps3_abi::format::elf::{ELFCLASS64, ELF_EI_CLASS, ELF_MAGIC};
 use cellgov_ps3_abi::format::sce::SCE_MAGIC;
 
@@ -23,31 +25,31 @@ pub const EBOOT: &str = "EBOOT.BIN";
 /// The package's parameter file name.
 pub const PARAM_SFO: &str = "PARAM.SFO";
 
-/// The files of one packaged microtest, on this machine.
+/// The files of one packaged microtest, on this machine. The build
+/// directory is the entry's: `build/`, or `build/<case ID>/` for a
+/// family case.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Package {
     /// The microtest directory, the manifest's.
     pub test_dir: PathBuf,
-    /// `build/ps3/EBOOT.BIN`.
+    /// `<build>/ps3/EBOOT.BIN`.
     pub eboot: PathBuf,
-    /// `build/ps3/PARAM.SFO`.
+    /// `<build>/ps3/PARAM.SFO`.
     pub param_sfo: PathBuf,
-    /// `build/ps3/<name>.elf`, the relink the EBOOT wraps.
+    /// `<build>/ps3/<name>.elf`, the relink the EBOOT wraps.
     pub ps3_elf: PathBuf,
-    /// `build/<name>.elf`, the reference the emulators run.
+    /// `<build>/<name>.elf`, the reference the emulators run.
     pub reference_elf: PathBuf,
-    /// Each `[ps3] files` entry, by name, under `build/ps3/`.
+    /// Each `[ps3] files` entry, by name, under `<build>/ps3/`.
     pub siblings: Vec<(String, PathBuf)>,
 }
 
 impl Package {
-    /// The package of the microtest whose manifest sits at
-    /// `manifest_path`.
-    pub fn of(manifest_path: &Path, manifest: &ConsoleManifest) -> Self {
-        let test_dir = manifest_path
-            .parent()
-            .map_or_else(PathBuf::new, Path::to_path_buf);
-        let build = test_dir.join("build");
+    /// The package of the suite entry `entry`, whose manifest the runner
+    /// reads as `manifest`.
+    pub fn of(entry: &SuiteEntry, manifest: &ConsoleManifest) -> Self {
+        let test_dir = entry.dir.clone();
+        let build = entry.build_dir();
         let ps3 = build.join("ps3");
         let name = &manifest.test.name;
         Self {
@@ -64,6 +66,47 @@ impl Package {
             test_dir,
         }
     }
+}
+
+/// The suite entry of the microtest whose manifest `manifest` sits at
+/// `manifest_path`. The entry has the manifest's test name as its ID.
+///
+/// # Errors
+///
+/// [`RunnerPs3Error::Usage`] when the file is not named
+/// [`MANIFEST_FILE`] or the manifest declares a family, whose cases the
+/// runner deploys one at a time by `--case`, and
+/// [`RunnerPs3Error::Suite`] when the family's table does not read.
+pub fn manifest_entry(
+    manifest_path: &Path,
+    manifest: &ConsoleManifest,
+) -> Result<SuiteEntry, RunnerPs3Error> {
+    // The entry reads its manifest, family table and provenance hash from
+    // `<dir>/manifest.toml`, so any other file name would run under one
+    // manifest and record another.
+    if manifest_path.file_name() != Some(OsStr::new(MANIFEST_FILE)) {
+        return Err(RunnerPs3Error::Usage(format!(
+            "{} is not a microtest manifest: name the {MANIFEST_FILE} in the microtest directory",
+            manifest_path.display()
+        )));
+    }
+    let dir = manifest_path
+        .parent()
+        .map_or_else(PathBuf::new, Path::to_path_buf);
+    if let Some(cases) = family_cases(&dir)? {
+        let first = cases.first().map_or("<case ID>", |case| case.id.as_str());
+        return Err(RunnerPs3Error::Usage(format!(
+            "{} declares a family of {} cases; name one with --case, such as --case {first}",
+            manifest_path.display(),
+            cases.len()
+        )));
+    }
+    Ok(SuiteEntry {
+        id: manifest.test.name.clone(),
+        dir,
+        kind: EntryKind::Microtest,
+        row: None,
+    })
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, RunnerPs3Error> {

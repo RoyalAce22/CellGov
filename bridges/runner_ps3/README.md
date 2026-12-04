@@ -19,7 +19,8 @@ name, their exit codes and the `--reclaim` prompt.
 - A writable `/dev_hdd0/tmp`, where the microtest writes its result.
 
 The runner needs TCP 21 and 80 to the console and a built
-`tests/micro/<name>/build/ps3/` package, which the microtest's
+`tests/micro/<name>/build/ps3/` package (for a family case,
+`build/<case ID>/ps3/` in the family directory), which the microtest's
 `build.sh` leaves there through `tests/micro/common/package_ps3.sh`.
 It needs nothing else: no Docker, no SDK, no debugger.
 
@@ -229,7 +230,9 @@ caught at the next verb, not during it.
 
 ## What a capture writes
 
-`capture` writes four files into `tests/micro/<name>/ps3/<profile>/`:
+`capture` writes four files into `tests/micro/<name>/ps3/<profile>/`,
+or into `ps3/<profile>/<case ID>/` in the family directory for a family
+case:
 
 | File | What it is |
 | --- | --- |

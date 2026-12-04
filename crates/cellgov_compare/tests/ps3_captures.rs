@@ -21,14 +21,18 @@ use std::path::{Path, PathBuf};
 use cellgov_compare::baseline;
 use cellgov_compare::console_profile::{ConsoleProfiles, CONSOLE_PROFILES_FILE};
 use cellgov_compare::hardware_capture::{
-    self, profile_directories, CaptureProvenance, CAPTURE_DIR, RUNNER_PS3_CEX, TRANSCRIPT_FILE,
+    self, capture_directories, CaptureProvenance, RUNNER_PS3_CEX, TRANSCRIPT_FILE,
 };
 use cellgov_compare::manifest;
+use cellgov_compare::micro_suite::SuiteEntry;
 use cellgov_compare::observation::{blank_volatile, NamedMemoryRegion, Observation};
 
 #[path = "ps3_captures/host_scan.rs"]
 mod host_scan;
 use host_scan::host_leaks;
+
+#[path = "ps3_captures/family_captures.rs"]
+mod family_captures;
 
 /// The ledger, under the microtest root.
 const LEDGER: &str = "ps3_gaps.tsv";
@@ -102,13 +106,13 @@ fn parse_ledger(text: &str) -> Result<BTreeMap<String, Gap>, Vec<String>> {
     }
 }
 
-/// Every microtest directory, by name.
-fn microtests() -> BTreeMap<String, PathBuf> {
+/// Every microtest, family cases included, by name.
+fn microtests() -> BTreeMap<String, SuiteEntry> {
     cellgov_micro_suite::micro_suite!()
         .microtests()
         .unwrap_or_else(|e| panic!("{e}"))
         .into_iter()
-        .map(|entry| (entry.id, entry.dir))
+        .map(|entry| (entry.id.clone(), entry))
         .collect()
 }
 
@@ -161,12 +165,12 @@ fn every_microtest_has_a_hardware_capture_or_a_named_gap() {
 
     let mut problems = Vec::new();
     let mut uncovered = Vec::new();
-    for (name, dir) in &tests {
-        let reference = dir.join(CAPTURE_DIR).join(&profiles.reference);
-        let captured = profile_directories(dir)
+    for (name, entry) in &tests {
+        let reference = entry.capture_dir(&profiles.reference);
+        let captured = capture_directories(entry)
             .unwrap_or_else(|e| panic!("{name}: {e}"))
             .contains(&reference);
-        let manifest_path = dir.join("manifest.toml");
+        let manifest_path = entry.manifest_path();
         let m = manifest::load_console(&manifest_path)
             .unwrap_or_else(|e| panic!("{} does not parse: {e}", manifest_path.display()));
         match (captured, ledger.get(name)) {
@@ -387,8 +391,8 @@ fn check_peer(
 fn reference_captures(profiles: &ConsoleProfiles) -> Vec<(String, PathBuf)> {
     microtests()
         .into_iter()
-        .filter_map(|(name, dir)| {
-            let capture = dir.join(CAPTURE_DIR).join(&profiles.reference);
+        .filter_map(|(name, entry)| {
+            let capture = entry.capture_dir(&profiles.reference);
             capture.is_dir().then_some((name, capture))
         })
         .collect()

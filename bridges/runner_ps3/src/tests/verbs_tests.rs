@@ -5,6 +5,7 @@
 use std::ffi::OsString;
 
 use cellgov_observation::console_profile::console_profiles_path;
+use cellgov_observation::hardware_capture::CAPTURE_DIR;
 use cellgov_testkit::scratch::ScratchDir;
 
 use super::*;
@@ -33,6 +34,9 @@ mod lv1_captured_page;
 
 #[path = "verbs_lv1_undeclared_space_tests.rs"]
 mod lv1_undeclared_space;
+
+#[path = "verbs_family_case_tests.rs"]
+mod family_case;
 
 const PAGE: &str = include_str!("fixtures/cpursx.html");
 
@@ -535,7 +539,8 @@ fn run_and_capture_refuse_a_console_away_from_the_xmb_and_deploy_does_not() {
 fn deploy_and_capture_refuse_a_passive_only_call_before_reading_the_console() {
     let mut bench = Bench::new();
     let manifest = manifest::load_console(&bench.manifest).expect("manifest");
-    let relink = Package::of(&bench.manifest, &manifest).ps3_elf;
+    let entry = crate::deploy::manifest_entry(&bench.manifest, &manifest).expect("entry");
+    let relink = Package::of(&entry, &manifest).ps3_elf;
     // `li r11, sys_uart_send; sc`.
     let li_r11 = 0x3960_0000 | cellgov_ps3_abi::lv2::syscall::UART_SEND as u32;
     std::fs::write(&relink, ppu_elf(&[li_r11, EXIT_ONLY[1]])).expect("relink");

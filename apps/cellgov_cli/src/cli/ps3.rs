@@ -220,7 +220,8 @@ fn set_identity(out: &mut RunnerCommand, identity: &Ps3Identity) {
 
 fn set_target(out: &mut RunnerCommand, target: &Ps3ManifestArgs) {
     set_identity(out, &target.identity);
-    out.manifest = Some(target.manifest.clone());
+    out.manifest.clone_from(&target.manifest);
+    out.case.clone_from(&target.case);
 }
 
 /// `cellgov`'s status for a runner failure.
@@ -235,6 +236,7 @@ pub(crate) fn exit_code(error: &RunnerPs3Error) -> i32 {
         | RunnerPs3Error::Console(ConsoleError::OperatorMissing { .. }) => exit_codes::USAGE,
         RunnerPs3Error::LocalRead { .. }
         | RunnerPs3Error::Manifest(_)
+        | RunnerPs3Error::Suite(_)
         | RunnerPs3Error::Capture(_)
         | RunnerPs3Error::Profile(
             ConsoleProfileError::Io { .. }

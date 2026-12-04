@@ -11,8 +11,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use cellgov_observation::console_profile::{ConsoleProfiles, LoadLimits};
-use cellgov_observation::hardware_capture::{ConsoleFacts, LoadReading, CAPTURE_DIR};
+use cellgov_observation::hardware_capture::{ConsoleFacts, LoadReading};
 use cellgov_observation::manifest::{self, ConsoleManifest};
+use cellgov_observation::micro_suite::{EntryKind, MicroSuite, SuiteEntry};
 use serde::{Deserialize, Serialize};
 
 use crate::capture::{self, CapturePlan};
@@ -416,13 +417,18 @@ enum Action {
 struct Job {
     action: Action,
     manifest_path: PathBuf,
+    entry: SuiteEntry,
     manifest: ConsoleManifest,
 }
 
 impl Job {
     /// The job for `verb`, or `None` for a verb that changes nothing on
     /// the console.
-    fn of(verb: Verb, command: &Command) -> Result<Option<Self>, RunnerPs3Error> {
+    fn of(
+        verb: Verb,
+        command: &Command,
+        workspace_root: &Path,
+    ) -> Result<Option<Self>, RunnerPs3Error> {
         let action = match verb {
             Verb::Status | Verb::Convert | Verb::Unlock | Verb::Peek => return Ok(None),
             Verb::Deploy => Action::Deploy,
@@ -442,14 +448,55 @@ impl Job {
                 })?,
             },
         };
-        let manifest_path = command.manifest()?.to_path_buf();
-        let manifest = manifest::load_console(&manifest_path)?;
+        let (entry, manifest) = named_test(command, workspace_root)?;
         Ok(Some(Self {
             action,
-            manifest_path,
+            manifest_path: entry.manifest_path(),
+            entry,
             manifest,
         }))
     }
+}
+
+/// The microtest a console verb names, and the manifest the runner
+/// reads for it: `--case`, an ID in the suite under `workspace_root`,
+/// or `--manifest`, a microtest manifest that declares no family.
+///
+/// # Errors
+///
+/// [`RunnerPs3Error::Usage`] when the command names the test both ways
+/// or neither, `--case` names a peek capture, or `--manifest` names a
+/// family or a file not named `manifest.toml`, and a suite or manifest
+/// error when the test is not found or does not load.
+pub fn named_test(
+    command: &Command,
+    workspace_root: &Path,
+) -> Result<(SuiteEntry, ConsoleManifest), RunnerPs3Error> {
+    let Some(case) = &command.case else {
+        let manifest_path = command
+            .manifest
+            .as_deref()
+            .ok_or_else(|| RunnerPs3Error::Usage("--manifest or --case is required".to_string()))?;
+        let manifest = manifest::load_console(manifest_path)?;
+        let entry = deploy::manifest_entry(manifest_path, &manifest)?;
+        return Ok((entry, manifest));
+    };
+    if command.manifest.is_some() {
+        return Err(RunnerPs3Error::Usage(
+            "--manifest and --case both name the test; pass one".to_string(),
+        ));
+    }
+    let entry = MicroSuite::at(workspace_root).entry(case)?;
+    // A peek capture holds no manifest, so its manifest read would fail
+    // with an I/O error that names neither the ID nor the file.
+    if entry.kind != EntryKind::Microtest {
+        return Err(RunnerPs3Error::Usage(format!(
+            "--case {case} names the peek capture {}, which holds no microtest",
+            entry.dir.display()
+        )));
+    }
+    let manifest = manifest::load_console_entry(&entry)?;
+    Ok((entry, manifest))
 }
 
 /// `word`, quoted when a shell would split it.
@@ -462,15 +509,15 @@ fn shell_word(word: &str) -> String {
 }
 
 /// The `verb` line a refusal names, with every identity flag the verb
-/// requires and the manifest when it takes one, run through
-/// `invocation`.
+/// requires and, when `names_test`, the test as the command named it,
+/// run through `invocation`.
 fn verb_line(
     invocation: &str,
     verb: Verb,
     host: &str,
     claimed: &str,
     command: &Command,
-    manifest_path: Option<&Path>,
+    names_test: bool,
 ) -> String {
     let mut words = vec![
         verb.name().to_string(),
@@ -495,9 +542,14 @@ fn verb_line(
         words.push("--debugger".to_string());
         words.push(if attached { "attached" } else { "none" }.to_string());
     }
-    if let Some(manifest_path) = manifest_path {
-        words.push("--manifest".to_string());
-        words.push(manifest_path.display().to_string());
+    if names_test {
+        if let Some(case) = &command.case {
+            words.push("--case".to_string());
+            words.push(case.clone());
+        } else if let Some(manifest_path) = &command.manifest {
+            words.push("--manifest".to_string());
+            words.push(manifest_path.display().to_string());
+        }
     }
     std::iter::once(invocation.to_string())
         .chain(words.iter().map(|word| shell_word(word)))
@@ -523,12 +575,12 @@ fn on_console<C: ConsoleOps>(
     let host = command.host(context.host_env.as_deref())?;
     let claimed = claimed_profile(command, context)?;
     let profiles = load_profiles(command, context)?;
-    let job = Job::of(verb, command)?;
+    let job = Job::of(verb, command, &context.workspace_root)?;
     // A probe that would send a passive-only call is refused before the
     // runner reads the status page or takes the lease.
     if let Some(job) = &job {
         if matches!(job.action, Action::Deploy | Action::Capture { .. }) {
-            deploy::admit(&Package::of(&job.manifest_path, &job.manifest))?;
+            deploy::admit(&Package::of(&job.entry, &job.manifest))?;
         }
     }
     StopList::load(&context.workspace_root).map_err(RunnerPs3Error::from)?;
@@ -554,6 +606,7 @@ fn on_console<C: ConsoleOps>(
     let Job {
         action,
         manifest_path,
+        entry,
         manifest,
     } = job;
     let manifest_path = manifest_path.as_path();
@@ -585,10 +638,10 @@ fn on_console<C: ConsoleOps>(
     };
     let site = Site {
         session: &session,
-        manifest_path,
+        entry: &entry,
         manifest: &manifest,
         target: Target::of(&manifest),
-        clear_with: session.verb_line(Verb::Cleanup, Some(manifest_path)),
+        clear_with: session.verb_line(Verb::Cleanup, true),
         facts: &facts,
     };
     let result = dispatch(
@@ -616,14 +669,14 @@ struct Session<'a> {
 
 impl Session<'_> {
     /// The [`verb_line`] for `verb` on this session's console.
-    fn verb_line(&self, verb: Verb, manifest_path: Option<&Path>) -> String {
+    fn verb_line(&self, verb: Verb, names_test: bool) -> String {
         verb_line(
             &self.context.invocation,
             verb,
             self.host,
             self.claimed,
             self.command,
-            manifest_path,
+            names_test,
         )
     }
 }
@@ -717,7 +770,7 @@ fn admit_load<C: ConsoleOps>(
         host: session.host,
         wait_cool: session.command.wait_cool,
         needs_space: matches!(action, Action::Deploy | Action::Capture { .. }),
-        poll_with: session.verb_line(Verb::Status, None),
+        poll_with: session.verb_line(Verb::Status, false),
     };
     let reading = load::admit(webman, html, &interlock, sleep, transcript)?;
     Ok(matches!(action, Action::Capture { .. }).then_some(reading))
@@ -741,7 +794,8 @@ fn refuse_unless_at_xmb(action: &Action, html: &str) -> Result<(), RunnerPs3Erro
 /// What a console verb's action reads once the lease is held.
 struct Site<'a> {
     session: &'a Session<'a>,
-    manifest_path: &'a Path,
+    /// The microtest: its directory, ID and build directory.
+    entry: &'a SuiteEntry,
     manifest: &'a ConsoleManifest,
     target: Target,
     /// The `cleanup` line a refusal names.
@@ -764,7 +818,7 @@ fn dispatch<C: ConsoleOps>(
     let timeout_ms = site.manifest.ps3.timeout_ms;
     match action {
         Action::Deploy => {
-            let package = Package::of(site.manifest_path, site.manifest);
+            let package = Package::of(site.entry, site.manifest);
             run::preflight(
                 webman,
                 target,
@@ -798,15 +852,12 @@ fn dispatch<C: ConsoleOps>(
             Ok(None)
         }
         Action::Capture { harness_revision } => {
-            let out = command.out.clone().unwrap_or_else(|| {
-                site.manifest_path
-                    .parent()
-                    .map_or_else(PathBuf::new, Path::to_path_buf)
-                    .join(CAPTURE_DIR)
-                    .join(site.session.claimed)
-            });
+            let out = command
+                .out
+                .clone()
+                .unwrap_or_else(|| site.entry.capture_dir(site.session.claimed));
             let plan = CapturePlan {
-                manifest_path: site.manifest_path.to_path_buf(),
+                entry: site.entry.clone(),
                 manifest: site.manifest.clone(),
                 out,
                 harness_revision,

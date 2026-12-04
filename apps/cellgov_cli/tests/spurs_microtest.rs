@@ -11,7 +11,6 @@
     reason = "integration test: .unwrap() panics on unexpected failure are the right behavior"
 )]
 
-use std::path::PathBuf;
 use std::process::Command;
 
 use cellgov_compare::Observation;
@@ -33,10 +32,6 @@ const W_GROUP_ID: usize = 8;
 /// finds nothing loaded; the probe goes on past both.
 const KNOWN_DIVERGENT: [usize; 2] = [3, 18];
 
-fn probe_dir() -> PathBuf {
-    cellgov_micro_suite::microtest_dir!(NAME)
-}
-
 /// The payload after the first `CGOV` magic and its big-endian length.
 fn frame(bytes: &[u8]) -> Vec<u32> {
     let at = bytes
@@ -52,8 +47,7 @@ fn frame(bytes: &[u8]) -> Vec<u32> {
 }
 
 fn cellgov_frame() -> Vec<u32> {
-    let elf = probe_dir()
-        .join("build")
+    let elf = cellgov_micro_suite::microtest_build_dir!(NAME)
         .join("ps3")
         .join(format!("{NAME}.elf"));
     assert!(

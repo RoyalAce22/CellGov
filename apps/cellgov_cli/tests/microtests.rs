@@ -422,3 +422,6 @@ mod capture_gaps;
 
 #[path = "microtests/neutrality_tests.rs"]
 mod neutrality_tests;
+
+#[path = "microtests/family_elf_tests.rs"]
+mod family_elf_tests;

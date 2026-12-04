@@ -6,8 +6,10 @@
 
 use std::path::{Path, PathBuf};
 
-use cellgov_compare::hardware_capture::{profile_directories, OBSERVATION_FILE};
-use cellgov_compare::micro_suite::{MicroSuite, SuiteError};
+use cellgov_compare::hardware_capture::{
+    capture_directories, HardwareCaptureError, OBSERVATION_FILE,
+};
+use cellgov_compare::micro_suite::{MicroSuite, SuiteEntry, SuiteError, CASES_FILE};
 use cellgov_fuzz::ppu_census::{parse_census_record, PpuCensusRecordError};
 use cellgov_fuzz::ppu_coverage::{
     console_case_units, coverage_rows, reference_files, render_coverage, PpuCoverageEvidence,
@@ -60,13 +62,19 @@ pub(crate) enum PpuCoverageGenError {
     /// The reference directory could not be read.
     #[error(transparent)]
     Reference(#[from] PpuReferenceCampaignError),
-    /// A probe's case table does not parse.
-    #[error("{}: {source}", path.display())]
+    /// A probe's case table does not parse. `case` names the test, since
+    /// a family case's one-row table numbers its row 1 whatever its place
+    /// in the family's table.
+    #[error("{} ({case}): {source}", path.display())]
     CaseTable {
         path: PathBuf,
+        case: String,
         #[source]
         source: CaseTableError,
     },
+    /// A probe's capture directories could not be listed.
+    #[error(transparent)]
+    Capture(#[from] HardwareCaptureError),
 }
 
 fn read_error(path: &Path) -> impl FnOnce(std::io::Error) -> PpuCoverageGenError {
@@ -108,14 +116,14 @@ fn captured_case_words(suite: &MicroSuite) -> Result<Vec<Vec<u32>>, PpuCoverageG
         if !entry.id.starts_with(PPU_PROBE_PREFIX) {
             continue;
         }
-        let dir = entry.dir;
-        let table = dir.join("cases.tsv");
-        if !table.is_file() || !has_capture(&dir) {
+        let table = entry.dir.join(CASES_FILE);
+        if !table.is_file() || !has_capture(&entry)? {
             continue;
         }
-        let text = std::fs::read_to_string(&table).map_err(read_error(&table))?;
+        let text = entry.case_table()?;
         let cases = parse_table(&text).map_err(|source| PpuCoverageGenError::CaseTable {
             path: table,
+            case: entry.id.clone(),
             source,
         })?;
         words.extend(cases.into_iter().map(|case| case.words));
@@ -123,14 +131,13 @@ fn captured_case_words(suite: &MicroSuite) -> Result<Vec<Vec<u32>>, PpuCoverageG
     Ok(words)
 }
 
-/// Whether some capture profile directory of the probe in `probe` holds
-/// an observation.
-fn has_capture(probe: &Path) -> bool {
-    profile_directories(probe).is_ok_and(|profiles| {
-        profiles
-            .iter()
-            .any(|profile| profile.join(OBSERVATION_FILE).is_file())
-    })
+/// Whether some capture directory of the probe `entry` holds an
+/// observation. A capture tree that does not list is an error, never
+/// "no capture": its cases would drop out of the table unreported.
+fn has_capture(entry: &SuiteEntry) -> Result<bool, PpuCoverageGenError> {
+    Ok(capture_directories(entry)?
+        .iter()
+        .any(|capture| capture.join(OBSERVATION_FILE).is_file()))
 }
 
 #[cfg(test)]

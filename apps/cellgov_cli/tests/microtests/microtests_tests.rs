@@ -256,7 +256,9 @@ fn the_expectation_table_pins_real_values() {
 #[test]
 fn every_case_has_a_built_elf() {
     for case in CASES {
-        let build = cellgov_micro_suite::microtest_dir!(case.name).join("build");
+        let build = cellgov_micro_suite::micro_suite!()
+            .build_dir(case.name)
+            .unwrap_or_else(|e| panic!("{e}"));
         let has_elf = std::fs::read_dir(&build)
             .map(|d| {
                 d.flatten()

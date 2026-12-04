@@ -5,7 +5,7 @@
 use cellgov_ppu::decode::decode;
 use cellgov_ppu::instruction::AsmText;
 
-use super::{parse_table, probe_dir, render, table, PROBES};
+use super::{parse_table, probe_dir, render, table, table_probes, PROBES};
 
 /// The probe's assembly text for each word, as CellGov renders it.
 fn rendered(words: &[u32]) -> String {
@@ -50,8 +50,8 @@ fn each_probe_header_is_its_table_rendered() {
 fn each_row_asm_text_is_its_words() {
     let mut rows = 0;
     let mut wrong = Vec::new();
-    for probe in PROBES {
-        for case in table(probe) {
+    for probe in table_probes() {
+        for case in table(&probe) {
             rows += 1;
             if case.may_end_process {
                 continue;

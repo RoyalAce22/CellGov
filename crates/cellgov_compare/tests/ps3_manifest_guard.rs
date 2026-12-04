@@ -46,7 +46,10 @@ struct PackageCall {
 }
 
 fn package_call(script: &str) -> Option<PackageCall> {
-    let line = script.lines().find(|l| l.starts_with(PACKAGE_CALL))?;
+    let line = script
+        .lines()
+        .map(str::trim_start)
+        .find(|l| l.starts_with(PACKAGE_CALL))?;
     let args: Vec<&str> = line[PACKAGE_CALL.len()..].split_whitespace().collect();
     let name = (*args.first()?).to_string();
     let siblings = args
@@ -60,15 +63,60 @@ fn package_call(script: &str) -> Option<PackageCall> {
     Some(PackageCall { name, siblings })
 }
 
-/// Every microtest directory, in name order.
+/// Every microtest directory, in name order. A family's directory is
+/// listed once.
 fn microtest_dirs() -> Vec<PathBuf> {
-    cellgov_micro_suite::micro_suite!()
+    let dirs: std::collections::BTreeSet<PathBuf> = cellgov_micro_suite::micro_suite!()
         .microtests()
         .unwrap_or_else(|e| panic!("{e}"))
         .into_iter()
         .map(|entry| entry.dir)
-        .collect()
+        .collect();
+    dirs.into_iter().collect()
 }
+
+/// The packaged names of the microtest in `dir`, each with the manifest
+/// that the runner reads for it: one for a microtest, one per case for a
+/// family. `call` is the name argument of its packaging call, or `None`
+/// when the call names a family case but the script does not build the
+/// name from the family and the row.
+fn packaged_names(
+    dir: &Path,
+    script: &str,
+    call: &str,
+) -> Option<Vec<(String, manifest::ConsoleManifest)>> {
+    let Some(cases) = cellgov_micro_suite::family_cases(dir).unwrap_or_else(|e| panic!("{e}"))
+    else {
+        let m =
+            manifest::load_console(&dir.join("manifest.toml")).expect("the parse test covers this");
+        return Some(vec![(call.to_string(), m)]);
+    };
+    let family = manifest::load_console(&dir.join("manifest.toml"))
+        .expect("the parse test covers this")
+        .test
+        .name;
+    let lines: Vec<&str> = script.lines().map(str::trim).collect();
+    let builds_the_name = call == FAMILY_CASE_NAME
+        && lines.contains(&format!("FAMILY={family}").as_str())
+        && lines.contains(&FAMILY_CASE_RULE);
+    builds_the_name.then(|| {
+        cases
+            .iter()
+            .map(|case| {
+                let row = case.row.as_deref().expect("a family case has a row");
+                let m = manifest::load_console_entry(case).expect("the parse test covers this");
+                (format!("{family}_{row}"), m)
+            })
+            .collect()
+    })
+}
+
+/// The packaging name of every case of the family in `dir`, as its
+/// `build.sh` loop spells it.
+const FAMILY_CASE_NAME: &str = "\"$CASE\"";
+
+/// The `build.sh` line that names each case of a family from its row.
+const FAMILY_CASE_RULE: &str = "CASE=\"${FAMILY}_${ROW}\"";
 
 fn dir_name(dir: &Path) -> String {
     dir.file_name()
@@ -146,47 +194,17 @@ fn every_build_script_packages_the_test_its_manifest_declares() {
             continue;
         };
         packaged += 1;
-        let m =
-            manifest::load_console(&dir.join("manifest.toml")).expect("the parse test covers this");
-        if call.name != m.test.name {
+        let Some(names) = packaged_names(&dir, &script, &call.name) else {
             problems.push(format!(
-                "  {}: packages {:?} but the manifest is {:?}",
+                "  {}: a family build packages {:?}, not {FAMILY_CASE_NAME} from \
+                 FAMILY=<test name> and {FAMILY_CASE_RULE}",
                 script_path.display(),
-                call.name,
-                m.test.name
+                call.name
             ));
-        }
-        let written = format!("cgov_{}.bin", call.name);
-        if m.result_file_name() != written {
-            problems.push(format!(
-                "  {}: the ELF writes {written} but the manifest derives {}",
-                script_path.display(),
-                m.result_file_name()
-            ));
-        }
-        let writes_in_usrdir = script
-            .lines()
-            .any(|l| l.contains(USRDIR_RESULT_SETTING) && !l.trim_start().starts_with('#'));
-        if writes_in_usrdir != m.ps3.result_in_usrdir {
-            problems.push(format!(
-                "  {}: the build {} {USRDIR_RESULT_SETTING} but the manifest's \
-                 result_in_usrdir is {}",
-                script_path.display(),
-                if writes_in_usrdir {
-                    "sets"
-                } else {
-                    "does not set"
-                },
-                m.ps3.result_in_usrdir
-            ));
-        }
-        if call.siblings != m.ps3.files {
-            problems.push(format!(
-                "  {}: packages siblings {:?} but the manifest declares files {:?}",
-                script_path.display(),
-                call.siblings,
-                m.ps3.files
-            ));
+            continue;
+        };
+        for (name, m) in names {
+            package_problems(&script_path, &script, &call, &name, &m, &mut problems);
         }
     }
     assert!(
@@ -198,6 +216,58 @@ fn every_build_script_packages_the_test_its_manifest_declares() {
         "build scripts and manifests disagree:\n{}",
         problems.join("\n")
     );
+}
+
+/// The disagreements between one packaged `name` of the build script at
+/// `script_path` and the manifest `m` the runner reads for it.
+fn package_problems(
+    script_path: &Path,
+    script: &str,
+    call: &PackageCall,
+    name: &str,
+    m: &manifest::ConsoleManifest,
+    problems: &mut Vec<String>,
+) {
+    if name != m.test.name {
+        problems.push(format!(
+            "  {}: packages {:?} but the manifest is {:?}",
+            script_path.display(),
+            name,
+            m.test.name
+        ));
+    }
+    let written = format!("cgov_{name}.bin");
+    if m.result_file_name() != written {
+        problems.push(format!(
+            "  {}: the ELF writes {written} but the manifest derives {}",
+            script_path.display(),
+            m.result_file_name()
+        ));
+    }
+    let writes_in_usrdir = script
+        .lines()
+        .any(|l| l.contains(USRDIR_RESULT_SETTING) && !l.trim_start().starts_with('#'));
+    if writes_in_usrdir != m.ps3.result_in_usrdir {
+        problems.push(format!(
+            "  {}: the build {} {USRDIR_RESULT_SETTING} but the manifest's \
+             result_in_usrdir is {}",
+            script_path.display(),
+            if writes_in_usrdir {
+                "sets"
+            } else {
+                "does not set"
+            },
+            m.ps3.result_in_usrdir
+        ));
+    }
+    if call.siblings != m.ps3.files {
+        problems.push(format!(
+            "  {}: packages siblings {:?} but the manifest declares files {:?}",
+            script_path.display(),
+            call.siblings,
+            m.ps3.files
+        ));
+    }
 }
 
 #[test]

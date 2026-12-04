@@ -67,8 +67,9 @@ fn plan() -> (ScratchDir, CapturePlan) {
         .expect("test dir")
         .join("ps3")
         .join(PROFILE);
+    let entry = crate::deploy::manifest_entry(&manifest_path, &manifest).expect("entry");
     let plan = CapturePlan {
-        manifest_path,
+        entry,
         manifest,
         out,
         harness_revision: "0123456789abcdef".to_string(),
@@ -217,7 +218,7 @@ fn a_capture_writes_four_files_that_replay_and_leaves_the_console_restored() {
         std::fs::read(plan.out.join(FRAME_FILE)).expect("frame"),
         PACKAGED_FRAME
     );
-    replay(&plan.out, &plan.manifest_path, &profiles()).expect("the capture replays");
+    replay(&plan.out, &plan.entry, &profiles()).expect("the capture replays");
     assert_eq!(
         console.dirs.iter().collect::<Vec<_>>(),
         ["/dev_hdd0/game", "/dev_hdd0/tmp"]
@@ -251,7 +252,7 @@ fn an_existing_capture_is_refused_unless_recaptured_with_a_reason() {
 #[test]
 fn a_probe_that_sends_a_passive_only_call_is_refused_before_a_stale_result_is_cleared() {
     let (_scratch, plan) = plan();
-    let package = Package::of(&plan.manifest_path, &plan.manifest);
+    let package = Package::of(&plan.entry, &plan.manifest);
     let send = 0x3960_0000 | cellgov_ps3_abi::lv2::syscall::UART_SEND as u32;
     std::fs::write(
         &package.ps3_elf,
@@ -357,7 +358,7 @@ fn a_recapture_whose_frame_does_not_convert_leaves_the_old_capture_whole() {
     let mut console = console_writing(&plan, short);
     let err = run_capture(&mut console, &plan).expect_err("4 bytes cannot hold an 8-byte region");
     assert_eq!(err.exit_code(), crate::ExitCode::Frame);
-    replay(&plan.out, &plan.manifest_path, &profiles()).expect("the old capture still replays");
+    replay(&plan.out, &plan.entry, &profiles()).expect("the old capture still replays");
     assert!(
         !staging_dir(&plan.out).exists(),
         "no staging directory remains"
@@ -372,7 +373,7 @@ fn a_cleanup_failure_after_the_capture_keeps_the_capture_and_exits_six() {
     console.unmount_status = Some(500);
     let err = run_capture(&mut console, &plan).expect_err("unmount fails");
     assert_eq!(err.exit_code(), crate::ExitCode::Cleanup);
-    replay(&plan.out, &plan.manifest_path, &profiles()).expect("the capture still stands");
+    replay(&plan.out, &plan.entry, &profiles()).expect("the capture still stands");
 }
 
 #[test]
@@ -383,7 +384,7 @@ fn replay_refuses_a_changed_frame_byte() {
     *frame.last_mut().expect("bytes") ^= 1;
     std::fs::write(plan.out.join(FRAME_FILE), frame).expect("rewrite");
     assert!(matches!(
-        replay(&plan.out, &plan.manifest_path, &profiles()),
+        replay(&plan.out, &plan.entry, &profiles()),
         Err(RunnerPs3Error::Capture(
             HardwareCaptureError::FrameHash { .. }
         ))
@@ -397,7 +398,7 @@ fn replay_refuses_a_capture_moved_under_another_profile() {
     let moved = plan.out.with_file_name("cech20-cex-492");
     std::fs::rename(&plan.out, &moved).expect("rename");
     assert!(matches!(
-        replay(&moved, &plan.manifest_path, &profiles()),
+        replay(&moved, &plan.entry, &profiles()),
         Err(RunnerPs3Error::Capture(
             HardwareCaptureError::ProfileDirectory { .. }
         ))
@@ -411,7 +412,7 @@ fn replay_refuses_an_observation_its_frame_does_not_reproduce() {
     let path = plan.out.join(OBSERVATION_FILE);
     let text = std::fs::read_to_string(&path).expect("observation");
     std::fs::write(&path, format!("{text}\n")).expect("rewrite");
-    match replay(&plan.out, &plan.manifest_path, &profiles()) {
+    match replay(&plan.out, &plan.entry, &profiles()) {
         Err(RunnerPs3Error::Frame(message)) => {
             assert!(
                 message.ends_with("does not reproduce from its frame"),
@@ -428,11 +429,16 @@ fn convert_names_an_untracked_profile() {
     let dir = cellgov_testkit::scratch::scratch();
     let frame = dir.join(FRAME_FILE);
     std::fs::write(&frame, PACKAGED_FRAME).expect("frame");
-    let observation =
-        convert(&frame, &plan.manifest_path, &profiles(), "cech20-cex-492").expect("tracked");
+    let observation = convert(
+        &frame,
+        &plan.entry.manifest_path(),
+        &profiles(),
+        "cech20-cex-492",
+    )
+    .expect("tracked");
     assert_eq!(observation.runner_firmware.as_deref(), Some("4.92"));
     assert!(matches!(
-        convert(&frame, &plan.manifest_path, &profiles(), "cech25"),
+        convert(&frame, &plan.entry.manifest_path(), &profiles(), "cech25"),
         Err(RunnerPs3Error::Profile(
             ConsoleProfileError::UnknownProfile { .. }
         ))
