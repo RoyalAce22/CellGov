@@ -2,9 +2,10 @@
 
 **PSL1GHT-compiled C microtests run end-to-end as LV2-driven
 scenarios from the PPU's own compiled code.** They live under
-`tests/micro/<name>/`, each with its own `manifest.toml` and
-`build.sh`. A family directory, whose manifest holds a `[family]`
-table, holds many one-case probes instead: each row of its `cases.tsv`
+`tests/micro/<subsystem>/<name>/`, each with its own `manifest.toml` and
+`build.sh`; `tests/micro/README.md` gives the placement rules. A
+family directory, whose manifest holds a `[family]` table, holds many
+one-case probes instead: each row of its `cases.tsv`
 is a case with the ID `<family>_<row ID>`, its own ELF under
 `build/<case ID>/` and its own capture. Kinds of test include:
 
@@ -37,26 +38,26 @@ See `tests/micro/` for the full set.
 
 ## Toolchain
 
-**`tests/micro/toolchain/Dockerfile` pins the toolchain that builds
+**`tests/micro/support/toolchain/Dockerfile` pins the toolchain that builds
 the microtests.** It wraps a named ps3dev nightly release (PPU and SPU
 gcc, PSL1GHT, make_self).
 
-**One driver, `tests/micro/common/build_microtest.sh`, builds every
+**One driver, `tests/micro/support/common/build_microtest.sh`, builds every
 microtest.** Its header holds the toolchain requirements, the
 `docker build` and `docker run` recipe, and the settings a test can
 change: extra PPU and SPU compiler flags, extra libraries and the PRX
 import stubs, the SPU program and how the PPU program reaches it, and
 a test's own start file. A test's `build.sh` sets its settings and
 then runs the driver. A table probe with no `ppu/main.c` builds the
-shared case driver `tests/micro/common/cases/main.c`. A test whose
+shared case driver `tests/micro/support/common/cases/main.c`. A test whose
 build the settings cannot express keeps its own steps.
 
 To build one test, run its `build.sh` in the toolchain image:
 
 ```bash
-docker build -t ps3dev tests/micro/toolchain
-docker run --rm -v "$PWD/tests/micro/<name>:/src" \
-    -v "$PWD/tests/micro/common:/common" \
+docker build -t ps3dev tests/micro/support/toolchain
+docker run --rm -v "$PWD/tests/micro/<subsystem>/<name>:/src" \
+    -v "$PWD/tests/micro/support/common:/common" \
     -e COMMON=/common ps3dev bash /src/build.sh
 ```
 
@@ -69,7 +70,7 @@ console.** Where the console has answered, its capture is the
 reference; the emulator observations are peers.
 
 - **Hardware capture.** A console's answer, committed under
-  `tests/micro/<name>/ps3/<profile>/`, or `ps3/<profile>/<case ID>/`
+  `tests/micro/<subsystem>/<name>/ps3/<profile>/`, or `ps3/<profile>/<case ID>/`
   in the family directory for a family case. The reference is the capture
   under the reference profile named in
   `tests/micro/console_profiles.toml`; a capture under any other

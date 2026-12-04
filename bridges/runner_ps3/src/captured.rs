@@ -5,7 +5,8 @@
 //! ([`crate::ledger::admit_lv1`]). A committed capture read each such
 //! page, and the console went on answering.
 //!
-//! A capture of lv1 is a directory `tests/micro/lv1_<name>/`. A TSV file
+//! A capture of lv1 is a peek capture whose ID starts `lv1_`, in any
+//! subsystem directory of the suite, such as `tests/micro/lv1/`. A TSV file
 //! under `peek/<profile>/` can hold `peek.lv2` reads, so
 //! [`LV1_PEEK_SPACES`] gives the memory of each file. Each file that the
 //! record declares `lv1` names the pages of these cells:
@@ -20,7 +21,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use cellgov_observation::console_profile::MICRO_DIR;
+use cellgov_observation::micro_suite::{EntryKind, MicroSuite, SuiteError};
 use cellgov_ps3_abi::hw::ppu_mmu::PPE_REAL_ADDRESS_BITS;
 
 use crate::ledger::LedgerError;
@@ -34,7 +35,7 @@ const LV1_CAPTURE_PREFIX: &str = "lv1_";
 pub const LV1_PEEK_SPACES: &str = "tests/micro/lv1_peek_spaces.tsv";
 
 /// The first line of [`LV1_PEEK_SPACES`]. A row holds a capture TSV's
-/// path under [`MICRO_DIR`] with `/` separators, and `lv1` or `lv2`.
+/// key, `<capture ID>/peek/<profile>/<file>`, and `lv1` or `lv2`.
 pub const LV1_PEEK_SPACES_HEADER: &str = "file\tspace";
 
 /// The first address of each lv1 page that a committed capture names.
@@ -45,29 +46,27 @@ pub struct CapturedLv1Pages {
 
 impl CapturedLv1Pages {
     /// Read every lv1 capture TSV under `workspace_root` that
-    /// [`LV1_PEEK_SPACES`] declares `lv1`. A missing [`MICRO_DIR`], or a
+    /// [`LV1_PEEK_SPACES`] declares `lv1`. A missing suite directory, or a
     /// capture with no `peek` directory, names no page.
     ///
     /// # Errors
     ///
     /// - [`LedgerError::Io`] for a directory or a file that exists and
     ///   does not read;
+    /// - [`LedgerError::Suite`] for a suite whose layout the walk refuses;
     /// - [`LedgerError::Malformed`] for a line of [`LV1_PEEK_SPACES`]
     ///   that does not parse, or a row that names no lv1 capture TSV;
     /// - [`LedgerError::UndeclaredSpace`] for an lv1 capture TSV that
     ///   [`LV1_PEEK_SPACES`] gives no row, or whose path is not UTF-8.
     pub fn load(workspace_root: &Path) -> Result<Self, LedgerError> {
-        // The record lies under MICRO_DIR. List MICRO_DIR first: when it
-        // is a file, Linux refuses the record read with NotADirectory and
-        // Windows with NotFound, and only this order names MICRO_DIR on both.
-        let captures = entries(&workspace_root.join(MICRO_DIR))?;
+        // The record lies in the suite directory. List the suite first: when
+        // it is a file, Linux refuses the record read with NotADirectory and
+        // Windows with NotFound, and only this order names the suite on both.
+        let captures = lv1_captures(workspace_root)?;
         let spaces = load_spaces(workspace_root)?;
         let mut found = BTreeSet::new();
         let mut pages = BTreeSet::new();
         for capture in captures {
-            if !is_lv1_capture(&capture) {
-                continue;
-            }
             for (file, path) in capture_tsvs(&capture)? {
                 let Some(declared) = spaces.get(&file) else {
                     return Err(LedgerError::UndeclaredSpace { file });
@@ -159,13 +158,27 @@ fn page_of(address: u64) -> u64 {
     address & !(PAGE - 1)
 }
 
-/// Whether `path` is a capture directory that reads lv1.
-fn is_lv1_capture(path: &Path) -> bool {
-    let is_lv1 = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| name.starts_with(LV1_CAPTURE_PREFIX));
-    is_lv1 && path.is_dir()
+/// The directory of each peek capture of lv1 in the suite under
+/// `workspace_root`. A missing suite directory holds none.
+fn lv1_captures(workspace_root: &Path) -> Result<Vec<PathBuf>, LedgerError> {
+    let suite = MicroSuite::at(workspace_root);
+    let entries = match suite.entries() {
+        Ok(entries) => entries,
+        Err(SuiteError::Io { path, source })
+            if source.kind() == std::io::ErrorKind::NotFound && path == suite.dir() =>
+        {
+            return Ok(Vec::new());
+        }
+        Err(SuiteError::Io { path, source }) => return Err(LedgerError::Io { path, source }),
+        Err(other) => return Err(LedgerError::Suite(other)),
+    };
+    Ok(entries
+        .into_iter()
+        .filter(|entry| {
+            entry.kind == EntryKind::PeekCapture && entry.id.starts_with(LV1_CAPTURE_PREFIX)
+        })
+        .map(|entry| entry.dir)
+        .collect())
 }
 
 /// The TSV files of one capture's `peek` directory, whatever the profile
@@ -260,3 +273,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/captured_lv1_spaces_tests.rs"]
 mod spaces_tests;
+
+#[cfg(test)]
+#[path = "tests/captured_lv1_suite_tests.rs"]
+mod suite_tests;

@@ -1,5 +1,5 @@
 //! Every hardware-capture SPU reference vector names a committed console
-//! capture, `tests/micro/<probe>/ps3/<profile>/`, and carries that
+//! capture, `tests/micro/<subsystem>/<probe>/ps3/<profile>/`, and carries that
 //! capture's frame digest. A recapture changes `provenance.json`'s
 //! `frame.sha256`; the vectors built from the old frame then fail here.
 

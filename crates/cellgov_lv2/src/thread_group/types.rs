@@ -158,8 +158,8 @@ impl GroupKind {
     /// one in all for a group that shares an SPU with the system. No
     /// container type lacks a scheduler context, so a group without one
     /// takes none.
-    // The console captures of tests/micro/spu_group_container and
-    // tests/micro/spu_group_container_coop fix the first two amounts.
+    // The console captures of tests/micro/spu/spu_group_container and
+    // tests/micro/spu/spu_group_container_coop fix the first two amounts.
     pub fn container_memory(self, num_threads: u32) -> u64 {
         match self {
             Self::Context => u64::from(num_threads) * GROUP_MEMORY_PER_THREAD,

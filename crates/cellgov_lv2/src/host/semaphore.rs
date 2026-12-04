@@ -5,11 +5,11 @@
 //!
 //! The hardware trace in `tests/ps3autotests/tests/lv2/sys_semaphore`
 //! pins a refusal code on every arm here and the wake count on post.
-//! The console capture of `tests/micro/lv2_semaphore_gates` settles the
+//! The console capture of `tests/micro/lv2/lv2_semaphore_gates` settles the
 //! create order of a null attribute block, the bounds and a null id
 //! pointer, the get_value order of the id and the out-pointer, and the
 //! zero-count post refusal. Every other gate order below is CellGov's
-//! own. The console capture of `tests/micro/lv2_destroy_parked` settles
+//! own. The console capture of `tests/micro/lv2/lv2_destroy_parked` settles
 //! destroy's `CELL_EBUSY` with a parked waiter, who stays parked.
 
 use cellgov_event::UnitId;
@@ -37,7 +37,7 @@ impl Lv2Host {
         rt: &dyn Lv2Runtime,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
-        // The console capture of tests/micro/lv2_semaphore_gates fixes
+        // The console capture of tests/micro/lv2/lv2_semaphore_gates fixes
         // the order: a null attribute block is EFAULT before the
         // bounds are checked, and out-of-range bounds are EINVAL
         // before a null id pointer is EFAULT.
@@ -56,7 +56,7 @@ impl Lv2Host {
         if protocol != SYS_SYNC_FIFO && protocol != SYS_SYNC_PRIORITY {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        // The console capture of tests/micro/lv2_sync_attr_values creates
+        // The console capture of tests/micro/lv2/lv2_sync_attr_values creates
         // a semaphore for the two pshared enumerants alone.
         let pshared = attr.u32_at(attr_layout::PSHARED_OFFSET);
         if pshared != SYS_SYNC_PROCESS_SHARED && pshared != SYS_SYNC_NOT_PROCESS_SHARED {
@@ -154,7 +154,7 @@ impl Lv2Host {
         tick: GuestTicks,
     ) -> Lv2Dispatch {
         // The id is checked before the out-pointer: the console
-        // capture of tests/micro/lv2_semaphore_gates answers ESRCH
+        // capture of tests/micro/lv2/lv2_semaphore_gates answers ESRCH
         // for a stale id with a null out-pointer.
         let Some(entry) = self.state.semaphores.lookup(id) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
@@ -171,7 +171,7 @@ impl Lv2Host {
         // The hardware trace in
         // tests/ps3autotests/tests/lv2/sys_semaphore posts val 0 to a
         // stale id and gets ESRCH. The console capture of
-        // tests/micro/lv2_semaphore_gates posts 0 and -1 to a live id
+        // tests/micro/lv2/lv2_semaphore_gates posts 0 and -1 to a live id
         // and gets EINVAL for both, with the count unchanged.
         //
         // The overflow check folds in waiters: post(N) wakes up to N

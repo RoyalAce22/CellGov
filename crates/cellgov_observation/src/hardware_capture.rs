@@ -1,6 +1,6 @@
 //! A microtest capture taken on a PS3 and committed beside the test.
 //!
-//! `tests/micro/<name>/ps3/<profile>/` holds four files the console
+//! `tests/micro/<subsystem>/<name>/ps3/<profile>/` holds four files the console
 //! runner wrote under the console profile the run claimed (for a family
 //! case, `ps3/<profile>/<case ID>/` in the family's directory):
 //! `observation.json` (an [`Observation`] whose runner is
@@ -154,7 +154,8 @@ pub struct MicrotestFacts {
     /// SHA-256 of the manifest.
     pub manifest_sha256: String,
     /// SHA-256 of each source file, by path relative to the test; the
-    /// shared build inputs sit under `../common/`.
+    /// shared build inputs sit under `../../support/common/`, or under
+    /// `../common/` in a capture taken before the subsystem directories.
     pub sources: BTreeMap<String, String>,
 }
 
@@ -399,13 +400,16 @@ fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, HardwareCap
 }
 
 /// Load the capture in `dir` (a `ps3/<profile>/` directory, or a
-/// family case's `ps3/<profile>/<case ID>/`) and check it: the
-/// provenance record's own consistency; a case directory's name against
-/// the recorded test; its profile against the
-/// profile directory's name and against the tracked profile's hard fields; the
-/// kernel the runner string implies; the frame's length and hash; the
-/// observation's runner, firmware and console-only shape; and the
-/// transcript's presence.
+/// family case's `ps3/<profile>/<case ID>/`) and check it:
+///
+/// - the provenance record's own consistency;
+/// - a case directory's name against the recorded test;
+/// - its profile against the profile directory's name and against the
+///   tracked profile's hard fields;
+/// - the kernel the runner string implies;
+/// - the frame's length and hash;
+/// - the observation's runner, firmware and console-only shape;
+/// - the transcript's presence.
 pub fn load(
     dir: &Path,
     profiles: &ConsoleProfiles,
@@ -568,8 +572,9 @@ pub fn profile_directories(test_dir: &Path) -> Result<Vec<PathBuf>, HardwareCapt
 ///
 /// # Errors
 ///
-/// See [`profile_directories`]. [`HardwareCaptureError::LooseFile`] for
-/// a file where a family case's directory belongs.
+/// - See [`profile_directories`].
+/// - [`HardwareCaptureError::LooseFile`] when a file sits where a family
+///   case's directory belongs.
 pub fn capture_directories(entry: &SuiteEntry) -> Result<Vec<PathBuf>, HardwareCaptureError> {
     let profiles = profile_directories(&entry.dir)?;
     if entry.row.is_none() {

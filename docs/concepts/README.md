@@ -158,7 +158,7 @@ tool prints `MATCH`.
 
 A real console is a third runner, and where it has answered, the one
 the other two are held to. A **hardware capture** is a console's answer to one microtest,
-committed under `tests/micro/<name>/ps3/<profile>/` with its
+committed under `tests/micro/<subsystem>/<name>/ps3/<profile>/` with its
 provenance. Its `<profile>` is a **console profile**: a named hardware
 class (board family, kernel, system software, custom firmware), never
 one machine. The **reference profile** is the one the committed
@@ -180,7 +180,7 @@ Comparison needs something to compare against, and the three trees
 that hold it answer different questions.
 
 A **hardware capture** is a retail console's answer for one
-microtest, under `tests/micro/<name>/ps3/<profile>/` beside the
+microtest, under `tests/micro/<subsystem>/<name>/ps3/<profile>/` beside the
 microtest itself. Where one exists under the reference profile, it is
 the reference the other two runners are held to.
 

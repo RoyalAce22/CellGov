@@ -1,23 +1,23 @@
 //! Convention guard: a PPU microtest takes its small helpers and its LV2
-//! system call numbers from the shared headers in `common/`.
+//! system call numbers from the shared headers in `support/common/`.
 //!
-//! `common/cgov_ppu.h` and `common/cgov_lv2.h` hold one body of each
-//! helper, and `common/cgov_lv2_syscalls.h` holds one define of each
-//! system call number. A probe source under `<test>/ppu/` that holds one
-//! of these copies is refused:
+//! `support/common/cgov_ppu.h` and `support/common/cgov_lv2.h` hold one body of each
+//! helper, and `support/common/cgov_lv2_syscalls.h` holds one define of each
+//! system call number. The guard refuses a probe source under
+//! `<test>/ppu/` that holds one of these copies:
 //!
 //! - a definition of `timebase`, `self_tls`, `sc` or `make_thread_param`;
 //! - a definition of `put(unsigned slot, u64 v)`, which
 //!   `CGOV_DEFINE_PUT(buf)` writes;
 //! - a definition of `struct elfv1_opd` or `struct cg_thread_param`;
-//! - a `#define` of a name that `common/cgov_lv2_syscalls.h` defines.
+//! - a `#define` of a name that `support/common/cgov_lv2_syscalls.h` defines.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The header of system call numbers, relative to the suite directory.
-const SYSCALL_HEADER: &str = "common/cgov_lv2_syscalls.h";
+const SYSCALL_HEADER: &str = "support/common/cgov_lv2_syscalls.h";
 
 /// The helper functions the shared headers own, whatever the signature.
 const SHARED_FUNCTIONS: &[&str] = &["timebase", "self_tls", "sc", "make_thread_param"];
@@ -29,12 +29,12 @@ const SHARED_STRUCTS: &[&str] = &["elfv1_opd", "cg_thread_param"];
 /// A `put` with other parameters is a different helper.
 const SHARED_PUT_PARAMS: &[&str] = &["unsignedslot,u64v", "unsignedintslot,u64v"];
 
-/// Floor on the probe sources read, so a walk that finds nothing reads
-/// as broken rather than as a tidied tree.
+/// Floor on the probe sources the guard reads. A walk that finds fewer is
+/// broken.
 const MIN_SOURCES: usize = 400;
 
-/// Floor on the names the syscall header defines, so a header that
-/// parses to nothing reads as broken.
+/// Floor on the names the syscall header defines. A header that yields
+/// fewer is broken.
 const MIN_SYSCALL_NAMES: usize = 100;
 
 fn is_ident_byte(b: u8) -> bool {
@@ -201,7 +201,7 @@ fn no_probe_source_copies_a_shared_helper_or_syscall_number() {
         .collect();
     assert!(
         problems.is_empty(),
-        "probe sources that copy a helper or a system call number the common/ headers hold:\n{}",
+        "probe sources that copy a helper or a system call number the support/common/ headers hold:\n{}",
         problems.join("\n")
     );
 }
@@ -263,4 +263,24 @@ fn a_header_or_assembly_file_beside_a_probe_is_a_probe_source() {
         assert!(is_probe_source(Path::new(name)), "{name}");
     }
     assert!(!is_probe_source(Path::new("t/ppu/Makefile")));
+}
+
+#[test]
+fn shared_copies_names_the_unsigned_int_spelling_of_put() {
+    let src = "static void put(unsigned int slot, u64 v) { out[slot] = v; }\n";
+    assert_eq!(
+        shared_copies(src, &BTreeSet::new()),
+        ["put(unsigned slot, u64 v)"]
+    );
+}
+
+#[test]
+fn shared_copies_reads_crlf_sources_and_a_spaced_define() {
+    let names = BTreeSet::from(["SYS_TIMER_USLEEP"]);
+    let src = "#  define SYS_TIMER_USLEEP 141\r\n\
+               static inline u64 timebase(void)\r\n{ return 0; }\r\n";
+    assert_eq!(
+        shared_copies(src, &names),
+        ["timebase()", "#define SYS_TIMER_USLEEP"]
+    );
 }

@@ -1,6 +1,6 @@
 //! The hypervisor answers the 4.93 kernel's bus reads with the nodes that
 //! lv1 holds on the reference console, read from the committed capture
-//! `tests/micro/lv1_repository_bus`.
+//! `tests/micro/lv1/lv1_repository_bus`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::repository::{field, first_field};

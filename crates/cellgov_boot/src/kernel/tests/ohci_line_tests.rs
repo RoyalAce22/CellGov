@@ -9,7 +9,7 @@ use super::ohci_declare_tests::{bases, declared, step, DISABLE_STORE};
 
 /// The console's repository gives interrupt 0 of device 1 of bus 1 the id
 /// 0x10, and interrupt 0 of device 2 the id 0x11
-/// (`tests/micro/lv1_repository_bus`, `node.tsv`). HcControl is the
+/// (`tests/micro/lv1/lv1_repository_bus`, `node.tsv`). HcControl is the
 /// lowest register that the run declares.
 #[test]
 fn each_companion_line_is_routed_from_its_lowest_register_to_its_repository_interrupt() {

@@ -21,7 +21,7 @@ use cellgov_ps3_abi::hw::spu::SPU_IN_MBOX_DEPTH;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// `tests/micro/spu_bisled_d_and_e/spu/main.S` as the SPU assembler
+/// `tests/micro/spu/spu_bisled_d_and_e/spu/main.S` as the SPU assembler
 /// encodes it (`spu-objdump` of the built image), from address 0.
 const PROGRAM: [u32; 70] = [
     0x4080_0807,

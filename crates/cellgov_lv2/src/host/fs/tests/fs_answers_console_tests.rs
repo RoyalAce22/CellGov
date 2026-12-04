@@ -1,7 +1,7 @@
 //! CellGov held to the `lv2_fs_answers` capture: the probe's calls run
 //! through dispatch against a mounted host directory holding the
 //! probe's four files, and each payload word is rebuilt the way
-//! `tests/micro/lv2_fs_answers/ppu/main.c` builds it.
+//! `tests/micro/lv2/lv2_fs_answers/ppu/main.c` builds it.
 //!
 //! Three answers differ by name, each asserted on its own:
 //!

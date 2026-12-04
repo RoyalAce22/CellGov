@@ -738,10 +738,9 @@ fn unassigned_vectors() -> Vec<PpuReferenceVector> {
 ///
 /// # Panics
 ///
-/// Panics when the probe has no capture under the reference profile, as
-/// [`captured`] does: an empty list would render, and under
-/// `CELLGOV_REGENERATE=1` write, a facility set with no vector. Every
-/// caller first checks that the reference profile holds captures.
+/// Panics if the probe has no capture under the reference profile, as [`captured`] does. An empty
+/// list would render a facility set with no vector, and `CELLGOV_REGENERATE=1` would write it.
+/// Every caller first checks that the reference profile holds captures.
 fn thread_entry_vectors() -> Vec<PpuReferenceVector> {
     const SAVE: usize = 1088;
     let probe = "ppu_entry_state";

@@ -180,16 +180,15 @@ pub(super) fn captured_probes() -> Vec<String> {
         .collect()
 }
 
-/// Whether any probe has a capture under the reference profile. The
-/// committed reference files are converted from the captures, so a test
-/// that rebuilds them has nothing to rebuild them from when none does.
+/// Whether any probe has a capture under the reference profile.
+///
+/// The committed reference files are converted from the captures. A test that rebuilds them has
+/// nothing to rebuild them from when no probe has a capture.
 ///
 /// # Panics
 ///
-/// Panics when no probe is listed but a probe with a case table has a
-/// capture directory under the reference profile: the no-capture return
-/// is for a reference profile nothing is captured under, and a listing
-/// that lost a capture it holds must not turn every caller green.
+/// Panics if no probe is listed but a probe with a case table has a capture directory under the
+/// reference profile. A `false` result means that nothing is captured under the profile.
 pub(super) fn reference_has_captures() -> bool {
     if !captured_probes().is_empty() {
         return true;

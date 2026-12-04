@@ -4,7 +4,9 @@ use crate::ledger::LedgerError;
 #[test]
 fn an_lv1_peek_is_refused_as_usage_before_it_waits_or_sends_while_a_capture_file_has_no_space() {
     let mut bench = Bench::new();
-    let dir = bench.scratch.join("tests/micro/lv1_walk/peek/profile");
+    let dir = bench
+        .scratch
+        .join("tests/micro/peeks/lv1_walk/peek/profile");
     std::fs::create_dir_all(&dir).expect("capture dir");
     std::fs::write(
         dir.join("walk.tsv"),

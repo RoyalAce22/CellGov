@@ -1,15 +1,25 @@
 //! The microtest suite's layout: where each microtest and each console
 //! capture lives under the workspace root, found by ID.
 //!
-//! A suite entry is a directory under [`MICRO_DIR`] whose leaf name is
-//! its ID. The walk finds two kinds:
+//! A suite entry is a directory whose leaf name is its ID. The walk
+//! finds two kinds:
 //!
 //! - a microtest, which holds a [`MANIFEST_FILE`];
 //! - a peek capture, which holds a [`PEEK_DIR`] and no manifest.
 //!
-//! The walk descends into any other directory, so an entry is found at
-//! any depth. It never descends into an entry or into
-//! [`SUPPORT_DIRS`]. Two entries with one ID are an error.
+//! Each directory in [`MICRO_DIR`] other than [`SUPPORT_DIR`] is a
+//! subsystem directory, and each entry lies directly in one of them:
+//! `tests/micro/<subsystem>/<ID>/`. The walk refuses these layouts:
+//!
+//! - an entry directly in [`MICRO_DIR`];
+//! - an entry deeper than one subsystem directory;
+//! - two entries with one ID;
+//! - a directory in the place of an entry that holds a [`CAPTURE_DIR`]
+//!   and is no entry, such as a captured microtest whose manifest is gone.
+//!
+//! The walk skips a directory in a subsystem directory that holds no
+//! entry at any depth, such as the build output of a removed test. It
+//! never descends into an entry or into [`SUPPORT_DIR`].
 //!
 //! A family is a microtest directory whose manifest holds a
 //! [`FAMILY_TABLE`] header. It is no entry itself. Each row of its
@@ -23,8 +33,7 @@
 //! `peek/<profile>/` for a peek capture. A family case's capture is in
 //! the directory named for its ID under that. The reference profile is the
 //! one that [`CONSOLE_PROFILES_FILE`] names. Every path to a microtest
-//! directory or to a reference capture comes from this crate, so a
-//! change of layout or of reference profile edits one file.
+//! directory or to a reference capture comes from this crate.
 //!
 //! The crate has no workspace dependency and reads the profiles file
 //! only for the reference name and the profile names.
@@ -43,15 +52,15 @@ pub const MICRO_DIR: &str = "tests/micro";
 /// The console profiles file, under [`MICRO_DIR`].
 pub const CONSOLE_PROFILES_FILE: &str = "console_profiles.toml";
 
-/// The directory that holds a microtest's runner captures. Each of its
-/// subdirectories is named for a console profile.
+/// The directory that holds a microtest's runner captures. Each
+/// subdirectory carries a console profile's name.
 pub const CAPTURE_DIR: &str = "ps3";
 
 /// The file that makes a directory a microtest.
 pub const MANIFEST_FILE: &str = "manifest.toml";
 
-/// The directory that makes a directory a peek capture. Each of its
-/// subdirectories is named for a console profile.
+/// The directory that makes a directory a peek capture. Each
+/// subdirectory carries a console profile's name.
 pub const PEEK_DIR: &str = "peek";
 
 /// The directory a microtest's `build.sh` writes its ELFs into. A family
@@ -65,9 +74,16 @@ pub const CASES_FILE: &str = "cases.tsv";
 /// The manifest table header that makes a microtest directory a family.
 pub const FAMILY_TABLE: &str = "[family]";
 
-/// The directories under [`MICRO_DIR`] that hold shared build inputs.
-/// The walk never descends into them.
-pub const SUPPORT_DIRS: &[&str] = &["common", "toolchain", "support"];
+/// The directory in [`MICRO_DIR`] that holds the shared build inputs.
+/// The walk never descends into it.
+pub const SUPPORT_DIR: &str = "support";
+
+/// The shared build inputs of every microtest build, in [`SUPPORT_DIR`]:
+/// the build driver, the start file and the shared headers.
+pub const COMMON_DIR: &str = "common";
+
+/// The common directory, relative to a microtest directory.
+pub const COMMON_FROM_TEST: &str = "../../support/common";
 
 /// What a suite entry holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -291,6 +307,25 @@ pub enum SuiteError {
         /// The other entry.
         second: PathBuf,
     },
+    /// An entry lies directly in the suite directory.
+    #[error(
+        "microtest suite: {0} lies directly in the suite directory; move it into the \
+         directory of the subsystem it tests"
+    )]
+    Ungrouped(PathBuf),
+    /// An entry lies deeper than one subsystem directory.
+    #[error(
+        "microtest suite: {0} lies below a directory of its subsystem directory; move it \
+         directly into the subsystem directory"
+    )]
+    TooDeep(PathBuf),
+    /// A directory in the place of an entry holds a [`CAPTURE_DIR`] and
+    /// is no entry, so no walk reaches its captures.
+    #[error(
+        "microtest suite: {0} holds console captures but no {MANIFEST_FILE}; restore the \
+         manifest or remove the captures"
+    )]
+    OrphanedCapture(PathBuf),
     /// No entry has the ID.
     #[error("microtest suite {suite}: no entry has the ID {id:?}")]
     Unknown {
@@ -360,9 +395,9 @@ impl MicroSuite {
     ///
     /// # Errors
     ///
-    /// [`SuiteError::NoSuite`] when no ancestor holds the file, and
-    /// [`SuiteError::Io`] when the current directory is needed and
-    /// cannot be read.
+    /// - [`SuiteError::NoSuite`] when no ancestor holds the file;
+    /// - [`SuiteError::Io`] when the search needs the current directory
+    ///   and cannot read it.
     pub fn find(start: &Path) -> Result<Self, SuiteError> {
         let start = std::path::absolute(start).map_err(|source| SuiteError::Io {
             path: start.to_path_buf(),
@@ -378,6 +413,11 @@ impl MicroSuite {
     /// The suite directory.
     pub fn dir(&self) -> &Path {
         &self.dir
+    }
+
+    /// The shared build inputs: [`COMMON_DIR`] in [`SUPPORT_DIR`].
+    pub fn common_dir(&self) -> PathBuf {
+        self.dir.join(SUPPORT_DIR).join(COMMON_DIR)
     }
 
     /// The console profiles file.
@@ -418,10 +458,22 @@ impl MicroSuite {
     ///
     /// - [`SuiteError::Io`] for a directory that does not read;
     /// - [`SuiteError::NotUtf8`] for an entry whose name is not UTF-8;
+    /// - [`SuiteError::Ungrouped`] for an entry directly in the suite
+    ///   directory;
+    /// - [`SuiteError::TooDeep`] for an entry below a directory of a
+    ///   subsystem directory;
+    /// - [`SuiteError::OrphanedCapture`] for a subsystem directory, or a
+    ///   directory in one, that holds a [`CAPTURE_DIR`] and is no entry;
     /// - [`SuiteError::DuplicateId`] for two entries with one ID.
     pub fn entries(&self) -> Result<Vec<SuiteEntry>, SuiteError> {
         let mut found = BTreeMap::new();
-        walk(&self.dir, true, &mut found)?;
+        for (_, subsystem) in child_dirs(&self.dir, true)? {
+            if entry_kind(&subsystem).is_some() {
+                return Err(SuiteError::Ungrouped(subsystem));
+            }
+            refuse_orphaned_capture(&subsystem)?;
+            walk_subsystem(&subsystem, &mut found)?;
+        }
         Ok(found.into_values().collect())
     }
 
@@ -438,29 +490,33 @@ impl MicroSuite {
 
     /// The entry `id`.
     ///
-    /// The lookup checks `<dir>/<id>` in each directory it descends into
-    /// before it lists that directory, so it reads only the grouping
-    /// directories above a found entry. It reads the case table of a
-    /// family only when `id` starts with the family's name and `_`. It
-    /// returns the first entry it finds and does not look for a second
-    /// one with the ID; [`MicroSuite::entries`] refuses two.
+    /// The lookup checks `<subsystem>/<id>` in each subsystem directory
+    /// and does not list the subsystem directories. It reads the case
+    /// table of a family only when `id` starts with the family's name and
+    /// `_`. It visits the subsystem directories in name order and returns
+    /// the first entry it finds. It does not look for a second entry with
+    /// the ID. [`MicroSuite::entries`] refuses two entries with one ID,
+    /// and refuses an entry below a directory of a subsystem directory.
     ///
     /// # Errors
     ///
+    /// - [`SuiteError::Ungrouped`] when the entry `id` lies directly in
+    ///   the suite directory;
     /// - [`SuiteError::Unknown`] when no entry has the ID, or the ID is
     ///   empty, hidden or holds a path separator;
     /// - [`SuiteError::Io`] for a directory, manifest or case table that
     ///   does not read;
     /// - [`SuiteError::NotUtf8`] for a directory whose name is not UTF-8;
     /// - [`SuiteError::CaseRow`] for a family row the lookup reads that
-    ///   has no valid ID, and [`SuiteError::DuplicateCaseRow`] for a
-    ///   family table it reads that holds two rows with one ID.
+    ///   has no valid ID;
+    /// - [`SuiteError::DuplicateCaseRow`] for a family table the lookup
+    ///   reads that holds two rows with one ID.
     pub fn entry(&self, id: &str) -> Result<SuiteEntry, SuiteError> {
         // An ID is one leaf name the walk can list: a path, an empty or a
         // hidden name would reach a directory that entries() never holds.
         let leaf = !id.is_empty() && !id.starts_with('.') && !id.contains(['/', '\\']);
         let found = if leaf {
-            find_entry(&self.dir, id, true)?
+            find_entry(&self.dir, id)?
         } else {
             None
         };
@@ -505,9 +561,9 @@ impl MicroSuite {
     ///
     /// # Errors
     ///
-    /// See [`MicroSuite::test_dir`] and [`MicroSuite::reference_profile`].
-    /// [`SuiteError::NotADirectory`] when the capture path is a file, and
-    /// [`SuiteError::Io`] when it does not read.
+    /// - See [`MicroSuite::test_dir`] and [`MicroSuite::reference_profile`].
+    /// - [`SuiteError::NotADirectory`] when the capture path is a file.
+    /// - [`SuiteError::Io`] when the capture path does not read.
     pub fn reference_capture_dir(&self, id: &str) -> Result<Option<PathBuf>, SuiteError> {
         self.reference_dir(id, CAPTURE_DIR)
     }
@@ -618,8 +674,12 @@ fn entry_kind(path: &Path) -> Option<EntryKind> {
 }
 
 /// Each directory directly in `dir` the walk may enter, with its name.
-/// The walk skips hidden directories and, at the top, [`SUPPORT_DIRS`].
+/// The walk skips hidden directories and, at the top, [`SUPPORT_DIR`].
 /// A `dir` that does not read, the suite included, is an error.
+///
+/// The list is in name order, so the walk, the lookup and the paths an
+/// error names do not depend on the order in which the host file system
+/// lists a directory.
 fn child_dirs(dir: &Path, top: bool) -> Result<Vec<(String, PathBuf)>, SuiteError> {
     let io = |source| SuiteError::Io {
         path: dir.to_path_buf(),
@@ -636,11 +696,12 @@ fn child_dirs(dir: &Path, top: bool) -> Result<Vec<(String, PathBuf)>, SuiteErro
         let Some(name) = item.file_name().to_str().map(str::to_string) else {
             return Err(SuiteError::NotUtf8(path));
         };
-        if name.starts_with('.') || (top && SUPPORT_DIRS.contains(&name.as_str())) {
+        if name.starts_with('.') || (top && name == SUPPORT_DIR) {
             continue;
         }
         dirs.push((name, path));
     }
+    dirs.sort();
     Ok(dirs)
 }
 
@@ -664,11 +725,14 @@ fn entries_in(path: &Path, name: &str) -> Result<Option<Vec<SuiteEntry>>, SuiteE
     }]))
 }
 
-/// Add every entry under `dir` to `found`.
-fn walk(dir: &Path, top: bool, found: &mut BTreeMap<String, SuiteEntry>) -> Result<(), SuiteError> {
-    for (name, path) in child_dirs(dir, top)? {
+/// Add every entry in the subsystem directory `dir` to `found`.
+fn walk_subsystem(dir: &Path, found: &mut BTreeMap<String, SuiteEntry>) -> Result<(), SuiteError> {
+    for (name, path) in child_dirs(dir, false)? {
         let Some(entries) = entries_in(&path, &name)? else {
-            walk(&path, false, found)?;
+            refuse_orphaned_capture(&path)?;
+            if let Some(nested) = first_entry_below(&path)? {
+                return Err(SuiteError::TooDeep(nested));
+            }
             continue;
         };
         for entry in entries {
@@ -685,8 +749,19 @@ fn walk(dir: &Path, top: bool, found: &mut BTreeMap<String, SuiteEntry>) -> Resu
     Ok(())
 }
 
+/// Refuse `dir`, a directory that is no entry, when it holds a
+/// [`CAPTURE_DIR`]. Such a directory is a microtest that lost its
+/// manifest, so the walk would skip its captures without a refusal.
+fn refuse_orphaned_capture(dir: &Path) -> Result<(), SuiteError> {
+    if dir.join(CAPTURE_DIR).is_dir() {
+        return Err(SuiteError::OrphanedCapture(dir.to_path_buf()));
+    }
+    Ok(())
+}
+
 /// The case `id` of the microtest `path` named `name`, when `id` names
-/// one: only a family whose name and `_` start `id` is read.
+/// one. The function reads the table of a family only when the family's
+/// name and `_` start `id`.
 fn family_case(path: &Path, name: &str, id: &str) -> Result<Option<SuiteEntry>, SuiteError> {
     let prefixed = id
         .strip_prefix(name)
@@ -697,49 +772,66 @@ fn family_case(path: &Path, name: &str, id: &str) -> Result<Option<SuiteEntry>, 
     Ok(family_cases(path)?.and_then(|cases| cases.into_iter().find(|case| case.id == id)))
 }
 
-/// The first entry `id` under `dir`: `<dir>/<id>` when it is an entry
-/// that is no family, else the first found in or under a directory in
-/// `dir`.
-fn find_entry(dir: &Path, id: &str, top: bool) -> Result<Option<SuiteEntry>, SuiteError> {
-    let direct = dir.join(id);
-    if !(top && SUPPORT_DIRS.contains(&id)) {
-        if let Some(entries) = entries_in(&direct, id)? {
-            if let Some(entry) = entries.into_iter().find(|entry| entry.id == id) {
-                return Ok(Some(entry));
-            }
-        }
-    }
-    // A case ID is `<family>_<row>`, so each `_` names one candidate
-    // family here. Trying them first saves a walk of the whole suite.
-    for (end, _) in id.match_indices('_') {
-        let name = &id[..end];
-        let path = dir.join(name);
-        if name.starts_with('.') || (top && SUPPORT_DIRS.contains(&name)) || !path.is_dir() {
-            continue;
-        }
+/// The first entry found in or below a directory of `dir`, or `None`.
+fn first_entry_below(dir: &Path) -> Result<Option<PathBuf>, SuiteError> {
+    for (_, path) in child_dirs(dir, false)? {
         if entry_kind(&path).is_some() {
-            if let Some(case) = family_case(&path, name, id)? {
-                return Ok(Some(case));
-            }
+            return Ok(Some(path));
         }
-    }
-    for (name, path) in child_dirs(dir, top)? {
-        if entry_kind(&path).is_some() {
-            if let Some(case) = family_case(&path, &name, id)? {
-                return Ok(Some(case));
-            }
-            continue;
-        }
-        if let Some(found) = find_entry(&path, id, false)? {
+        if let Some(found) = first_entry_below(&path)? {
             return Ok(Some(found));
         }
     }
     Ok(None)
 }
 
+/// The first entry `id` in a subsystem directory of the suite `suite`:
+/// `<subsystem>/<id>` when it is an entry that is no family, else a case
+/// of a family in that subsystem directory.
+fn find_entry(suite: &Path, id: &str) -> Result<Option<SuiteEntry>, SuiteError> {
+    // entries() refuses an entry in the suite directory itself, so the
+    // lookup names that layout too instead of reporting no such ID.
+    let flat = suite.join(id);
+    if id != SUPPORT_DIR && entry_kind(&flat).is_some() {
+        return Err(SuiteError::Ungrouped(flat));
+    }
+    for (_, subsystem) in child_dirs(suite, true)? {
+        if let Some(entry) = entry_in_subsystem(&subsystem, id)? {
+            return Ok(Some(entry));
+        }
+    }
+    Ok(None)
+}
+
+/// The entry `id` in the subsystem directory `subsystem`: the microtest
+/// directory of that name that is no family, else a case of a family.
+fn entry_in_subsystem(subsystem: &Path, id: &str) -> Result<Option<SuiteEntry>, SuiteError> {
+    let direct = entries_in(&subsystem.join(id), id)?
+        .and_then(|entries| entries.into_iter().find(|entry| entry.id == id));
+    if direct.is_some() {
+        return Ok(direct);
+    }
+    // A case ID is `<family>_<row>`, so each `_` names one candidate
+    // family. Trying them saves a listing of each subsystem directory.
+    for (end, _) in id.match_indices('_') {
+        let name = &id[..end];
+        let path = subsystem.join(name);
+        if name.is_empty() || entry_kind(&path).is_none() {
+            continue;
+        }
+        if let Some(case) = family_case(&path, name, id)? {
+            return Ok(Some(case));
+        }
+    }
+    Ok(None)
+}
+
 /// The suite that holds the calling crate, found from its
-/// `CARGO_MANIFEST_DIR`. It panics when no ancestor holds the suite, so
-/// it is for tests.
+/// `CARGO_MANIFEST_DIR`. It is for tests.
+///
+/// # Panics
+///
+/// Panics when no ancestor holds the suite.
 #[macro_export]
 macro_rules! micro_suite {
     () => {
@@ -750,8 +842,12 @@ macro_rules! micro_suite {
 
 /// [`MicroSuite::reference_capture`] in the suite of [`micro_suite!`]:
 /// `Some(path)` to the file of the reference capture, or `None` when the
-/// microtest has no capture under the reference profile. It panics on
-/// an unknown ID or a suite that does not read, so it is for tests.
+/// microtest has no capture under the reference profile. It is for
+/// tests.
+///
+/// # Panics
+///
+/// Panics on an unknown ID or a suite that does not read.
 #[macro_export]
 macro_rules! reference_capture {
     ($id:expr, $file:expr) => {
@@ -763,9 +859,12 @@ macro_rules! reference_capture {
 
 /// [`MicroSuite::reference_peek`] in the suite of [`micro_suite!`]:
 /// `Some(path)` to the file of the reference peek capture, or `None`
-/// when the entry has no peek capture under the reference profile. It
-/// panics on an unknown ID or a suite that does not read, so it is for
-/// tests.
+/// when the entry has no peek capture under the reference profile. It is
+/// for tests.
+///
+/// # Panics
+///
+/// Panics on an unknown ID or a suite that does not read.
 #[macro_export]
 macro_rules! reference_peek {
     ($id:expr, $file:expr) => {
@@ -776,8 +875,11 @@ macro_rules! reference_peek {
 }
 
 /// [`MicroSuite::reference_capture_dir`] in the suite of
-/// [`micro_suite!`]. It panics on an unknown ID or a suite that does
-/// not read, so it is for tests.
+/// [`micro_suite!`]. It is for tests.
+///
+/// # Panics
+///
+/// Panics on an unknown ID or a suite that does not read.
 #[macro_export]
 macro_rules! reference_capture_dir {
     ($id:expr) => {
@@ -788,8 +890,11 @@ macro_rules! reference_capture_dir {
 }
 
 /// [`MicroSuite::reference_peek_dir`] in the suite of [`micro_suite!`].
-/// It panics on an unknown ID or a suite that does not read, so it is
-/// for tests.
+/// It is for tests.
+///
+/// # Panics
+///
+/// Panics on an unknown ID or a suite that does not read.
 #[macro_export]
 macro_rules! reference_peek_dir {
     ($id:expr) => {
@@ -799,8 +904,12 @@ macro_rules! reference_peek_dir {
     };
 }
 
-/// [`MicroSuite::test_dir`] in the suite of [`micro_suite!`]. It panics
-/// on an unknown ID, so it is for tests.
+/// [`MicroSuite::test_dir`] in the suite of [`micro_suite!`]. It is for
+/// tests.
+///
+/// # Panics
+///
+/// Panics on an unknown ID.
 #[macro_export]
 macro_rules! microtest_dir {
     ($id:expr) => {
@@ -810,8 +919,12 @@ macro_rules! microtest_dir {
     };
 }
 
-/// [`MicroSuite::build_dir`] in the suite of [`micro_suite!`]. It panics
-/// on an unknown ID, so it is for tests.
+/// [`MicroSuite::build_dir`] in the suite of [`micro_suite!`]. It is for
+/// tests.
+///
+/// # Panics
+///
+/// Panics on an unknown ID.
 #[macro_export]
 macro_rules! microtest_build_dir {
     ($id:expr) => {
@@ -828,3 +941,11 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/family_tests.rs"]
 mod family_tests;
+
+#[cfg(test)]
+#[path = "tests/layout_tests.rs"]
+mod layout_tests;
+
+#[cfg(test)]
+#[path = "tests/orphan_tests.rs"]
+mod orphan_tests;

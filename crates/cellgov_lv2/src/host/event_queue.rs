@@ -77,7 +77,7 @@ impl Lv2Host {
     ///
     /// `CELL_EINVAL` for a `port_type` outside
     /// {`SYS_EVENT_PORT_LOCAL`, `SYS_EVENT_PORT_IPC`}. The console
-    /// capture of `tests/micro/lv2_event_port_answers` creates types 1
+    /// capture of `tests/micro/lv2/lv2_event_port_answers` creates types 1
     /// and 3 and refuses types 0 and 2.
     ///
     /// `CELL_EAGAIN` when the kernel-id table is full.
@@ -125,7 +125,7 @@ impl Lv2Host {
     /// A port binds to at most one queue, and its type must match the
     /// connect form. The two forms differ only in how the queue is
     /// named, so they share one body. The console capture of
-    /// `tests/micro/lv2_event_port_answers` shows each refusal below
+    /// `tests/micro/lv2/lv2_event_port_answers` shows each refusal below
     /// for the IPC form.
     ///
     /// # Errors
@@ -227,8 +227,8 @@ impl Lv2Host {
     /// - `CELL_ESRCH` for an unknown queue.
     /// - `CELL_EBUSY` for mode 0 while a receiver waits on the queue.
     ///
-    /// The console captures of `tests/micro/lv2_destroy_parked` and
-    /// `tests/micro/lv2_event_queue_destroy_mode` show each answer and
+    /// The console captures of `tests/micro/lv2/lv2_destroy_parked` and
+    /// `tests/micro/lv2/lv2_event_queue_destroy_mode` show each answer and
     /// the mode-before-id order.
     ///
     /// [`SYS_EVENT_QUEUE_DESTROY_FORCE`]: cellgov_ps3_abi::lv2::sync::SYS_EVENT_QUEUE_DESTROY_FORCE

@@ -9,7 +9,7 @@ An expected value comes from one of two sources:
 - A documented vector cites the printed page and section of the rule
   that fixes it, as `PPC-Book1 p:52 s:3.3.8`. Resolve each citation with
   the citation resolver before commit.
-- A console capture names the capture under `tests/micro/<name>/ps3/`
+- A console capture names the capture under `tests/micro/<subsystem>/<name>/ps3/`
   and records its SHA-256, the console model and its firmware.
 
 A value the documents leave open and no capture settles is `undefined`.

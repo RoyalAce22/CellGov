@@ -1,6 +1,6 @@
 //! The kernel's MMIO map of device 1 of bus 1 through the hypervisor,
 //! held to the mapping that the console capture
-//! `tests/micro/lv1_device_mmio_map` reads.
+//! `tests/micro/lv1/lv1_device_mmio_map` reads.
 
 use super::*;
 use crate::{answered_numbers, Hypervisor};

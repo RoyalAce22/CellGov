@@ -6,7 +6,7 @@
 //! Compiled only under the `microtests` feature: the ELFs are
 //! gitignored build output, so opting in declares them built and a
 //! missing fixture is a hard error rather than a skip. Build with
-//! tests/micro/process_spawn_wait/build.sh in any ps3dev+PSL1GHT
+//! tests/micro/lv2/process_spawn_wait/build.sh in any ps3dev+PSL1GHT
 //! toolchain container -- requirements are in that script's header.
 
 use cellgov_core::{AddressSpaceId, Runtime, SpawnedProcessImage, StepError};

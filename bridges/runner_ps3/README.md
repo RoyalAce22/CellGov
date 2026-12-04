@@ -3,7 +3,7 @@
 The PS3 runner deploys a packaged microtest to a retail PlayStation 3,
 starts it, fetches the `CGOV` frame it leaves behind, and converts the
 frame into an observation. A committed capture under
-`tests/micro/<name>/ps3/<profile>/` is the reference a microtest is
+`tests/micro/<subsystem>/<name>/ps3/<profile>/` is the reference a microtest is
 held to when one exists; the emulator observations are peers.
 
 Two front ends drive the same verbs: the standalone `runner_ps3`
@@ -19,9 +19,9 @@ name, their exit codes and the `--reclaim` prompt.
 - A writable `/dev_hdd0/tmp`, where the microtest writes its result.
 
 The runner needs TCP 21 and 80 to the console and a built
-`tests/micro/<name>/build/ps3/` package (for a family case,
+`tests/micro/<subsystem>/<name>/build/ps3/` package (for a family case,
 `build/<case ID>/ps3/` in the family directory), which the microtest's
-`build.sh` leaves there through `tests/micro/common/package_ps3.sh`.
+`build.sh` leaves there through `tests/micro/support/common/package_ps3.sh`.
 It needs nothing else: no Docker, no SDK, no debugger.
 
 ## Console profiles
@@ -181,13 +181,13 @@ address order, and prints one TSV line per address: the address, the
 read count, whether every read agrees, and the value at the first
 read. `--out` writes the TSV to a file. Each address must be a multiple
 of the width. The committed peek captures under
-`tests/micro/<name>/peek/<profile>/` with this shape are reproduced by
+`tests/micro/<subsystem>/<name>/peek/<profile>/` with this shape are reproduced by
 the same command once the lv1 RAM bound is recorded; for example, the
 console gate is
 
 ```text
 cellgov ps3 peek --space lv1 --width 1 --address 0x374000 \
-  --out tests/micro/lv1_console_gate/peek/cech20-cex-493/gate.tsv
+  --out tests/micro/lv1/lv1_console_gate/peek/cech20-cex-493/gate.tsv
 ```
 
 ### The thermal and capacity interlock
@@ -230,7 +230,7 @@ caught at the next verb, not during it.
 
 ## What a capture writes
 
-`capture` writes four files into `tests/micro/<name>/ps3/<profile>/`,
+`capture` writes four files into `tests/micro/<subsystem>/<name>/ps3/<profile>/`,
 or into `ps3/<profile>/<case ID>/` in the family directory for a family
 case:
 
@@ -284,7 +284,7 @@ runs the runner against the console. It needs `CELLGOV_PS3_HOST` and
 `CELLGOV_PS3_PROFILE`, and the three facts the status page does not
 state: `CELLGOV_PS3_MODEL`, `CELLGOV_PS3_CFW` and `CELLGOV_PS3_DEBUGGER`
 (`none` or `attached`). It also needs the PS3 build of
-`tests/micro/spu_fixed_value`. It checks that the console satisfies the
+`tests/micro/spu/spu_fixed_value`. It checks that the console satisfies the
 claimed profile, that a capture of `spu_fixed_value` reproduces the
 committed frame byte for byte, and that a console left dirty is refused
 with the command that clears it, then cleans it up.

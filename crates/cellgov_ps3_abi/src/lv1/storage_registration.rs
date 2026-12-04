@@ -30,8 +30,8 @@
 use super::partition::LPAR_ID_PME;
 use super::repository::{field, first_field, RepositoryKey};
 
-/// The console capture of the registration's nodes, its device table
-/// and the device objects, as its ID in the microtest suite.
+/// The ID in the microtest suite of the console capture of the
+/// registration's nodes, its device table and the device objects.
 pub const REGISTRATION_CAPTURE: &str = "lv1_storage_registration";
 
 /// The bus index of the storage bus in lpar 1's repository keys.

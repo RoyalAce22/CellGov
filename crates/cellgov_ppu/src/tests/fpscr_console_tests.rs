@@ -8,7 +8,7 @@ use crate::exec::{execute, ExecuteVerdict};
 use crate::state::PpuState;
 use crate::store_buffer::StoreBuffer;
 
-/// The payload of `tests/micro/<probe>`'s capture, as big-endian u32 words.
+/// The payload of `tests/micro/<subsystem>/<probe>`'s capture, as big-endian u32 words.
 /// It returns `None` when the probe has no capture under the reference profile.
 pub(super) fn captured(probe: &str) -> Option<Vec<u32>> {
     let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;

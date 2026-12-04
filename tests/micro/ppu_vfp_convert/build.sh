@@ -1,6 +1,0 @@
-#!/bin/bash
-# Build the ppu_vfp_convert probe: vcfsx, vcfux, vctsxs and vctuxs
-# in both NJ modes. ppu/cases.h is rendered from
-# cases.tsv by the cellgov_ppu test console_cases and committed.
-NAME=ppu_vfp_convert
-. "${COMMON:-/src/../common}/build_microtest.sh"

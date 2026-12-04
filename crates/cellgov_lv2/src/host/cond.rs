@@ -34,8 +34,8 @@ impl Lv2Host {
     ) -> Lv2Dispatch {
         // The kernel reads the whole attribute block before it looks at
         // the mutex id. The console captures of
-        // tests/micro/lv2_semaphore_gates (name bytes unmapped) and
-        // tests/micro/lv2_cond_create_gates (null block, null id pointer,
+        // tests/micro/lv2/lv2_semaphore_gates (name bytes unmapped) and
+        // tests/micro/lv2/lv2_cond_create_gates (null block, null id pointer,
         // stale mutex) show each answer and that order. A null id pointer
         // is EFAULT, but no capture orders it against a stale mutex, so
         // its place last is unestablished.
@@ -51,9 +51,9 @@ impl Lv2Host {
         let Some(attr) = attr else {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         };
-        // The console capture of tests/micro/lv2_sync_attr_values refuses
+        // The console capture of tests/micro/lv2/lv2_sync_attr_values refuses
         // every pshared value outside the two enumerants. The capture of
-        // tests/micro/lv2_cond_pshared shows a process-shared cond held to
+        // tests/micro/lv2/lv2_cond_pshared shows a process-shared cond held to
         // the mutex's rules -- a nonzero key and an attach flag of 1 to 3
         // -- and refused on a mutex that is not process-shared. No capture
         // orders the key and flag checks against a stale mutex.
@@ -356,7 +356,7 @@ impl Lv2Host {
         }
         let target = PpuThreadId::new(target_thread as u64);
         // A thread id that names no thread is ESRCH, as the console
-        // capture of tests/micro/lv2_mutex_cond_rwlock_rows answers for
+        // capture of tests/micro/lv2/lv2_mutex_cond_rwlock_rows answers for
         // a live cond. A live thread that is not waiting on this cond
         // stays EPERM; no capture settles that row.
         if self.state.ppu_threads.get(target).is_none() {

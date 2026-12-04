@@ -21,7 +21,7 @@ pub const PS3_PRIMARY_STACK_SIZE: usize = 0x0010_1000;
 ///
 /// The reference console's `sys_ppu_thread_get_stack_information`
 /// reads this base for every declared size, from 0x2000 to 1 MiB
-/// (`tests/micro/lv2_process_stack_*`, `tests/micro/lv2_process_queries`).
+/// (`tests/micro/lv2_process_stack_*`, `tests/micro/lv2/lv2_process_queries`).
 pub const PS3_PRIMARY_STACK_START: u64 = 0xD000_1000;
 
 /// Bytes between the top of the primary stack and the primary thread's
@@ -100,7 +100,7 @@ pub const PS3_PRIMARY_STACK_SIZE_MAX: u32 = 0x10_0000;
 /// outside [`PS3_PRIMARY_STACK_SIZE_MIN`]..=[`PS3_PRIMARY_STACK_SIZE_MAX`].
 ///
 /// The reference console gives a title with no `sys_proc_param` a
-/// 64 KiB stack (`tests/micro/lv2_process_stack_undeclared`).
+/// 64 KiB stack (`tests/micro/lv2/lv2_process_stack_undeclared`).
 pub const PS3_PRIMARY_STACK_SIZE_DEFAULT: u32 = 0x1_0000;
 
 /// Granularity the kernel rounds an adopted primary-stack size up to.

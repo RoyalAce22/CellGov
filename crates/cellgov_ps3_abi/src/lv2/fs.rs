@@ -21,7 +21,7 @@ pub const LV2_FS_OBJECT_ID_BASE: u32 = 3;
 
 /// The last fd the kernel hands out. One more open while every fd from
 /// [`LV2_FS_OBJECT_ID_BASE`] to this one is held is `CELL_EMFILE`.
-// The console capture of tests/micro/lv2_error_codes_fs_more opens one
+// The console capture of tests/micro/lv2/lv2_error_codes_fs_more opens one
 // file under /dev_hdd0/tmp 253 times, on fds 3 to 255, and the 254th
 // open answers EMFILE.
 pub const LV2_FS_OBJECT_ID_LAST: u32 = 255;
@@ -29,11 +29,11 @@ pub const LV2_FS_OBJECT_ID_LAST: u32 = 255;
 /// The roots a game process finds mounted. An absolute path under any
 /// other root is `CELL_ENOTMOUNTED` from `sys_fs_open` and
 /// `sys_fs_opendir`; a missing name under one of these is `CELL_ENOENT`.
-// The console capture of tests/micro/lv2_fs_unmounted_paths: a missing
+// The console capture of tests/micro/lv2/lv2_fs_unmounted_paths: a missing
 // name under /dev_hdd0, /app_home and /host_root answers ENOENT, as does
 // a path with no leading slash. /dev_usb007 (nothing plugged in),
 // /dev_hdd1, /dev_cgov and /cgov_nodev answer ENOTMOUNTED. The
-// tests/micro/lv2_error_codes_fs_more capture answers ENOTMOUNTED for
+// tests/micro/lv2/lv2_error_codes_fs_more capture answers ENOTMOUNTED for
 // /dev_bdvd with no disc inserted. The flash mounts follow the firmware
 // flash layout (format::dev_flash); the lv2_fs_blksize and
 // lv2_fs_constants captures read under /dev_flash, and no capture reads
@@ -51,7 +51,7 @@ pub const GAME_PROCESS_MOUNTED_ROOTS: [&str; 6] = [
 
 // -- sys_fs_open flag bits --
 //
-// The console capture of tests/micro/lv2_fs_constants, from a game
+// The console capture of tests/micro/lv2/lv2_fs_constants, from a game
 // process on a file under /dev_hdd0, shows each bit's effect: a write on
 // an O_RDONLY fd and a read on an O_WRONLY fd answer EBADF; O_RDWR and
 // O_ACCMODE itself open; O_CREAT | O_EXCL on an existing file answers
@@ -87,7 +87,7 @@ pub const CELL_FS_O_MSELF: u32 = 0o10000;
 /// The longest a path may run below its first component, the device
 /// it names (`/dev_hdd0`, `/dev_flash`), not counting the NUL. One byte
 /// more is `CELL_ENAMETOOLONG`.
-// The console capture of tests/micro/lv2_fs_path_limit_mount takes a
+// The console capture of tests/micro/lv2/lv2_fs_path_limit_mount takes a
 // path of 1033 bytes under /dev_hdd0 and 1034 under /dev_flash and
 // refuses one byte more under each.
 pub const CELL_FS_MAX_PATH_LENGTH: usize = 1024;
@@ -153,7 +153,7 @@ pub const CELL_FS_S_IXOTH: u32 = 0x001;
 /// Wire size of `CellFsDirent`. The struct is
 /// `{ u8 d_type; u8 d_namlen; char d_name[256] }` with the name
 /// stored as a fixed 256-byte buffer (NUL-padded).
-// The console capture of tests/micro/lv2_fs_constants: each readdir
+// The console capture of tests/micro/lv2/lv2_fs_constants: each readdir
 // writes 258 bytes over a filled buffer and reports nread 258, and the
 // call at the end of the directory writes 258 bytes too and reports 0.
 pub const CELL_FS_DIRENT_SIZE: u64 = 258;
@@ -161,7 +161,7 @@ pub const CELL_FS_DIRENT_SIZE: u64 = 258;
 /// The longest name a path may carry, excluding the trailing NUL, and
 /// so the longest `CellFsDirent::d_name` holds. A path naming a longer
 /// one is `CELL_ENAMETOOLONG`.
-// The console capture of tests/micro/lv2_fs_constants: sys_fs_stat of
+// The console capture of tests/micro/lv2/lv2_fs_constants: sys_fs_stat of
 // a 255-byte name answers ENOENT, of a 256-byte one ENAMETOOLONG.
 pub const CELL_FS_MAX_FS_FILE_NAME_LENGTH: u8 = 255;
 

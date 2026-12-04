@@ -1,0 +1,52 @@
+[test]
+name = "ppu_cond_prodcons"
+
+# Structural microtest for the cond primitive. Consumer holds a
+# heavy mutex, checks a bounded-buffer count, cond_waits when the
+# buffer is empty (which drops the mutex). Producer acquires the
+# mutex, deposits a message, cond_signals the consumer. Consumer
+# resumes, re-acquires the mutex, drains the message, signals back
+# for space. N messages pass through a BUF_SIZE-slot buffer; the
+# consumer's sum must equal N*(N-1)/2 with zero syscall errors.
+
+[rpcs3]
+binary = "build/ppu_cond_prodcons.elf"
+decoder = "interpreter"
+timeout_ms = 10000
+
+[observe]
+# TestResult: status + sum + producer_errs + consumer_errs
+memory_regions = [
+  { name = "result", addr = 0, size = 16 },
+]
+
+[expect]
+outcome = "completed"
+
+# Usage:
+#   1. Build:
+#        docker run --rm \
+#          -v "$(pwd)/tests/micro/ppu/ppu_cond_prodcons:/src" \
+#          -v "$(pwd)/tests/micro/support/common:/common" \
+#          -e COMMON=/common ps3dev bash /src/build.sh
+#
+#   2. Run:
+#        cargo run --release -p cellgov_cli -- boot run \
+#          --title-manifest tests/micro/ppu/ppu_cond_prodcons/\
+# manifest.toml --max-steps 10000000
+
+[cellgov.title]
+short_name = "cond"
+display_name = "CellGov cond producer-consumer microtest"
+eboot_candidates = ["ppu_cond_prodcons.elf"]
+year = 2026
+developer = "CellGov"
+engine = "microtest"
+distribution = "microtest"
+
+[cellgov.source]
+kind = "manifest-relative"
+path = "build"
+
+[cellgov.checkpoint]
+kind = "process-exit"

@@ -14,7 +14,7 @@ const D0: u64 = 0x0000_0012_3456_7841;
 /// The doubleword 1 of a 4 KB page at 0x123000, in the real mode region.
 const D1: u64 = 0x0000_0000_0012_3000;
 
-/// The vas id that the console capture `tests/micro/lv2_vas_boot_record`
+/// The vas id that the console capture `tests/micro/lv2/lv2_vas_boot_record`
 /// reads from the 4.93 kernel's record.
 fn vas_id() -> u64 {
     game_os_boot_vas_id("4.93").expect("the 4.93 boot vas id")

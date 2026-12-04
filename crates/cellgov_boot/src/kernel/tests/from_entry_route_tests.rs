@@ -16,7 +16,7 @@ fn runtime_declared(firmware: &str) -> Runtime {
 
 /// The console's repository gives interrupt 0 of device 1 of bus 1 the id
 /// 0x10, and interrupt 0 of device 2 the id 0x11
-/// (`tests/micro/lv1_repository_bus`, `node.tsv`). No source gives
+/// (`tests/micro/lv1/lv1_repository_bus`, `node.tsv`). No source gives
 /// MasterInterruptEnable when the kernel starts, so each line is unknown.
 #[test]
 fn the_runtime_samples_each_companion_line_at_its_repository_interrupt() {

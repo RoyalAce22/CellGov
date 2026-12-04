@@ -17,7 +17,7 @@ const KERNEL_SC: u64 = 0x8000_0000_000A_2930;
 const KERNEL_PORT_SC: u64 = 0x8000_0000_000A_28E0;
 
 /// The port id of the kernel's call: the id that the console capture
-/// `tests/micro/lv1_network_port_id` reads for the port lv1 connected.
+/// `tests/micro/lv1/lv1_network_port_id` reads for the port lv1 connected.
 const KERNEL_PORT: u64 = 19;
 
 /// The logical PPE id of the 4.93 GameOS partition.

@@ -13,7 +13,7 @@ use cellgov_time::GuestTicks;
 const PC: u64 = 0x8000_0000_0005_dcf4;
 
 /// The vas id and the page table size that the console capture
-/// `tests/micro/lv2_vas_boot_record` reads from the 4.93 kernel's
+/// `tests/micro/lv2/lv2_vas_boot_record` reads from the 4.93 kernel's
 /// record.
 const CAPTURED_VAS_ID: u64 = 2;
 const CAPTURED_HTAB_SIZE: u64 = 0x4_0000;

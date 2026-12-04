@@ -3,15 +3,15 @@
 //!
 //! `cellgov_micro_suite` maps a microtest ID to its
 //! directory and an ID and a file name to that file in the reference
-//! profile's capture. A Rust string literal anywhere else that spells
-//! one of these is refused:
+//! profile's capture. The guard refuses a Rust string literal anywhere
+//! else that spells one of these:
 //!
 //! - the suite directory alone (`tests/micro` at the end of the
-//!   literal), which a caller
-//!   then joins an ID onto;
-//! - the suite directory and the ID of a real suite entry or the name of
-//!   a family, or a format
-//!   placeholder in the ID's place;
+//!   literal), which a caller then joins an ID onto;
+//! - the suite directory and then a subsystem directory, the support
+//!   directory or a format placeholder;
+//! - the suite directory and, at any depth below it, the ID of a real
+//!   suite entry or the name of a family;
 //! - the name of a tracked console profile.
 //!
 //! A synthetic path that a test passes as data, such as
@@ -21,7 +21,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use cellgov_micro_suite::{MicroSuite, MICRO_DIR};
+use cellgov_micro_suite::{MicroSuite, MICRO_DIR, SUPPORT_DIR};
 use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
 
 /// The files that may write the layout: the resolver and its tests.
@@ -95,6 +95,8 @@ fn scanned_files(root: &Path) -> Vec<PathBuf> {
 struct Layout {
     /// The ID of every suite entry, and the name of every family.
     ids: Vec<String>,
+    /// The name of every subsystem directory, and [`SUPPORT_DIR`].
+    dirs: Vec<String>,
     /// The name of every tracked console profile.
     profiles: Vec<String>,
 }
@@ -103,7 +105,14 @@ impl Layout {
     fn of_workspace(root: &Path) -> Self {
         let suite = MicroSuite::at(root);
         let mut ids: Vec<String> = Vec::new();
+        let mut dirs = vec![SUPPORT_DIR.to_string()];
         for entry in suite.entries().unwrap_or_else(|e| panic!("{e}")) {
+            let subsystem = entry
+                .dir
+                .parent()
+                .and_then(Path::file_name)
+                .map(|n| n.to_string_lossy().into_owned());
+            dirs.extend(subsystem.filter(|name| !dirs.contains(name)));
             // A family case lives in its family's directory, so the
             // family's name is a layout name too.
             let family = entry
@@ -120,11 +129,15 @@ impl Layout {
             ids.push(entry.id);
         }
         let profiles = suite.profile_names().unwrap_or_else(|e| panic!("{e}"));
-        Self { ids, profiles }
+        Self {
+            ids,
+            dirs,
+            profiles,
+        }
     }
 
-    /// Why `text`, the inside of one string literal, is refused, or
-    /// `None`.
+    /// The reason the guard refuses `text`, the inside of one string
+    /// literal, or `None` when it accepts `text`.
     fn refusal(&self, text: &str) -> Option<String> {
         if let Some(profile) = self.profiles.iter().find(|p| names_word(text, p)) {
             return Some(format!("names the console profile {profile:?}"));
@@ -137,18 +150,43 @@ impl Layout {
             let Some(rest) = rest.strip_prefix('/') else {
                 continue;
             };
-            let component: String = rest.chars().take_while(|&c| is_name_char(c)).collect();
             if rest.starts_with('{') {
                 return Some(format!(
                     "builds a path under {MICRO_DIR} from a placeholder"
                 ));
             }
-            if self.ids.contains(&component) {
-                return Some(format!("names the suite entry {component:?}"));
+            let first = leading_name(rest);
+            if self.dirs.iter().any(|d| d == first) {
+                return Some(format!("names the suite directory {first:?}"));
+            }
+            if let Some(id) = self.entry_in_path(rest) {
+                return Some(format!("names the suite entry {id:?}"));
             }
         }
         None
     }
+
+    /// The first component of the path `rest` that is a suite entry's
+    /// ID or a family's name. The path ends at the first component that
+    /// holds a character other than a name character.
+    fn entry_in_path<'a>(&self, rest: &'a str) -> Option<&'a str> {
+        for segment in rest.split('/') {
+            let name = leading_name(segment);
+            if self.ids.iter().any(|id| id == name) {
+                return Some(name);
+            }
+            if name.len() != segment.len() {
+                break;
+            }
+        }
+        None
+    }
+}
+
+/// The name characters at the start of `text`.
+fn leading_name(text: &str) -> &str {
+    let end = text.find(|c: char| !is_name_char(c)).unwrap_or(text.len());
+    &text[..end]
 }
 
 /// Whether `c` can be part of a microtest ID or a profile name.
@@ -209,6 +247,11 @@ fn string_literals(source: &str) -> Vec<(usize, String)> {
 fn sample() -> Layout {
     Layout {
         ids: vec!["ppu_probe".to_string(), "lv1_reads".to_string()],
+        dirs: vec![
+            "ppu".to_string(),
+            "lv1".to_string(),
+            SUPPORT_DIR.to_string(),
+        ],
         profiles: vec!["fixture-ref".to_string()],
     }
 }
@@ -219,6 +262,9 @@ fn the_matcher_refuses_a_real_entry_the_bare_suite_and_a_profile() {
     for refused in [
         "tests/micro/ppu_probe/ps3/x/cgov_frame.bin",
         "tests/micro/lv1_reads",
+        "tests/micro/lv1/lv1_reads/peek",
+        "tests/micro/support/common/cgov_out.h",
+        "../../tests/micro/ppu",
         "../../tests/micro",
         "tests/micro/",
         "tests/micro/{name}/build",
@@ -230,14 +276,67 @@ fn the_matcher_refuses_a_real_entry_the_bare_suite_and_a_profile() {
 }
 
 #[test]
+fn the_matcher_refuses_a_real_id_below_any_subsystem_name() {
+    let layout = sample();
+    for refused in [
+        "tests/micro/x/lv1_reads",
+        "tests/micro/lv9/ppu_probe/ps3/x/cgov_frame.bin",
+        "tests/micro/a/b/lv1_reads/peek",
+    ] {
+        assert!(layout.refusal(refused).is_some(), "{refused:?} is refused");
+    }
+    for spared in [
+        "tests/micro/x/lv1_reads_other",
+        "tests/micro/x/y z/lv1_reads",
+        "tests/micro/x lv1_reads",
+    ] {
+        assert_eq!(layout.refusal(spared), None, "{spared:?} is spared");
+    }
+}
+
+#[test]
+fn the_matcher_refuses_the_nested_path_of_every_real_entry() {
+    let root = workspace_root();
+    let layout = Layout::of_workspace(&root);
+    let entries = MicroSuite::at(&root)
+        .entries()
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(
+        entries.len() >= MIN_ENTRIES,
+        "only {} suite entries",
+        entries.len()
+    );
+    for entry in &entries {
+        let dir = entry
+            .dir
+            .strip_prefix(&root)
+            .expect("an entry lies under the workspace root")
+            .to_string_lossy()
+            .replace('\\', "/");
+        assert_eq!(
+            dir.split('/').count(),
+            4,
+            "{dir} is not tests/micro/<subsystem>/<ID>"
+        );
+        for literal in [
+            format!("{dir}/manifest.toml"),
+            format!("../../{dir}/ps3/x/cgov_frame.bin"),
+        ] {
+            assert!(layout.refusal(&literal).is_some(), "{literal:?} is refused");
+        }
+    }
+}
+
+#[test]
 fn the_matcher_spares_synthetic_paths_prose_and_longer_names() {
     let layout = sample();
     for spared in [
         "tests/micro/x/ps3/y",
         "tests/micro/ppu_probe_other/manifest.toml",
         "the probes under `tests/micro/` run it",
-        "tests/micro/*/build.sh",
+        "tests/micro/*/*/build.sh",
         "fixture-ref-cobra",
+        "not-fixture-ref",
         "ppu_probe",
         "tests/micro/console_profiles.toml",
     ] {
@@ -252,13 +351,20 @@ fn the_literal_reader_skips_comments_and_reads_raw_and_byte_strings() {
                   const A: &str = \"plain\";\n\
                   const B: &str = r#\"raw \"q\"\"#;\n\
                   const C: &[u8] = b\"bytes\";\n\
-                  const D: u32 = 7;\n";
+                  const D: u32 = 7;\n\
+                  fn f() { g(\"nested\", [\"deep\"]); }\n\
+                  m! { \"braced\" }\n\
+                  const E: &str = r\"zero\";\n";
     assert_eq!(
         string_literals(source),
         [
             (3, "plain".to_string()),
             (4, "raw \"q\"".to_string()),
             (5, "bytes".to_string()),
+            (7, "nested".to_string()),
+            (7, "deep".to_string()),
+            (8, "braced".to_string()),
+            (9, "zero".to_string()),
         ]
     );
 }

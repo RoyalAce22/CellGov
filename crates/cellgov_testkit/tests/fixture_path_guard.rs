@@ -29,7 +29,7 @@ use cellgov_micro_suite::MICRO_DIR;
 /// [`MICRO_BUILD_DIR`].
 const EXTERNAL_DATA_PREFIXES: &[&str] = &["tests/ps3autotests/"];
 
-/// `tests/micro/<name>/build/` holds ELFs produced by that test's
+/// `tests/micro/<subsystem>/<name>/build/` holds ELFs produced by that test's
 /// `build.sh` in a ps3dev toolchain container. The suites reading them
 /// are behind `spu-microtests` / `ppu-microtests` / `microtests`.
 const MICRO_BUILD_DIR: &str = "build";

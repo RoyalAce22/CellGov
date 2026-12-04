@@ -1,5 +1,5 @@
 //! Drift check: each LV2 system call number in the microtests' shared
-//! header, `common/cgov_lv2_syscalls.h`, agrees with the Rust tables.
+//! header, `support/common/cgov_lv2_syscalls.h`, agrees with the Rust tables.
 //!
 //! The comment above each define names the call and cites the 4.93
 //! dispatch-table slot that the number selects. The check requires:
@@ -22,7 +22,7 @@ use cellgov_ps3_abi::lv2::syscall::{
 };
 
 /// The header of system call numbers, relative to the suite directory.
-const SYSCALL_HEADER: &str = "common/cgov_lv2_syscalls.h";
+const SYSCALL_HEADER: &str = "support/common/cgov_lv2_syscalls.h";
 
 /// The firmware whose dispatch table the header cites.
 const FIRMWARE: &str = "4.93";
@@ -36,8 +36,8 @@ const UNNAMED: &str = "unnamed";
 /// Bytes per dispatch-table entry.
 const ENTRY_BYTES: u64 = 8;
 
-/// Floor on the defines read, so a header that parses to nothing reads
-/// as broken.
+/// Floor on the defines the check reads. A header that yields fewer is
+/// broken.
 const MIN_ENTRIES: usize = 100;
 
 /// One define of the header with the facts its comment gives.
@@ -74,8 +74,8 @@ fn is_define_directive(line: &str) -> bool {
 }
 
 /// Reads each `#define <name> <number>` of `src` with the comment on the
-/// line above it. The include guard is the one define with no value. A
-/// define in another spelling is refused, so that no define skips the
+/// line above it. The include guard is the one define with no value. The
+/// reader refuses a define in another spelling, so no define skips the
 /// check.
 fn parse_header(src: &str) -> Result<Vec<Entry>, String> {
     let lines: Vec<&str> = src.lines().collect();
@@ -178,30 +178,40 @@ fn abi_entry(number: u64) -> Option<&'static Lv2Syscall> {
         .find(|entry| entry.number == number)
 }
 
-#[test]
-fn every_shared_syscall_number_matches_the_lv2_tables() {
-    let suite = cellgov_micro_suite::micro_suite!();
-    let entries = parse_header(&read(&suite.dir().join(SYSCALL_HEADER)))
-        .unwrap_or_else(|e| panic!("{SYSCALL_HEADER}: {e}"));
-    assert!(
-        entries.len() >= MIN_ENTRIES,
-        "only {} defines found in {SYSCALL_HEADER}",
-        entries.len()
-    );
-    let root = workspace_root();
-    let pup = firmware_pup(&root);
-    let base = table_base(&root, &pup);
-    let pup_digest = digest(&pup);
-    let names = read(&root.join("docs/lv2/tables/name.tsv"));
-    let archive_names: BTreeSet<(u64, &str)> = tsv_rows(&names)
-        .into_iter()
-        .map(|row| (row[0].parse().expect("name.tsv ordinal"), row[2]))
-        .collect();
+/// The archive facts of `FIRMWARE` that the check compares each define with.
+struct Tables {
+    /// The dispatch-table base of the kernel.
+    base: u64,
+    /// The source PUP digest, the key of the census.
+    pup_digest: [u8; 32],
+    /// Every `(number, name)` pair of the archive's name table.
+    archive_names: BTreeSet<(u64, String)>,
+}
 
+fn load_tables(root: &Path) -> Tables {
+    let pup = firmware_pup(root);
+    let names = read(&root.join("docs/lv2/tables/name.tsv"));
+    Tables {
+        base: table_base(root, &pup),
+        pup_digest: digest(&pup),
+        archive_names: tsv_rows(&names)
+            .into_iter()
+            .map(|row| {
+                (
+                    row[0].parse().expect("name.tsv ordinal"),
+                    row[2].to_string(),
+                )
+            })
+            .collect(),
+    }
+}
+
+/// The disagreements between `entries` and the LV2 tables.
+fn entry_problems(entries: &[Entry], tables: &Tables) -> Vec<String> {
     let mut macros = BTreeSet::new();
     let mut numbers = BTreeSet::new();
     let mut problems = Vec::new();
-    for entry in &entries {
+    for entry in entries {
         let at = format!("{} {}", entry.macro_name, entry.number);
         if !macros.insert(entry.macro_name.as_str()) {
             problems.push(format!("{at}: the name repeats"));
@@ -211,7 +221,10 @@ fn every_shared_syscall_number_matches_the_lv2_tables() {
         }
         let expected_name = match abi_entry(entry.number) {
             Some(abi) => abi.name.unwrap_or(UNNAMED).to_string(),
-            None if archive_names.contains(&(entry.number, entry.lv2_name.as_str())) => {
+            None if tables
+                .archive_names
+                .contains(&(entry.number, entry.lv2_name.clone())) =>
+            {
                 entry.lv2_name.clone()
             }
             None => format!("a name.tsv name at {}", entry.number),
@@ -222,23 +235,128 @@ fn every_shared_syscall_number_matches_the_lv2_tables() {
                 entry.lv2_name
             ));
         }
-        let slot = base + ENTRY_BYTES * entry.number;
+        let slot = tables.base + ENTRY_BYTES * entry.number;
         if entry.slot != slot {
             problems.push(format!("{at}: cites {:#X}, expected {slot:#X}", entry.slot));
         }
         let class = lookup(
-            &pup_digest,
+            &tables.pup_digest,
             usize::try_from(entry.number).expect("number fits usize"),
         );
         if !matches!(class, PupCensusClass::Implemented | PupCensusClass::Stub) {
             problems.push(format!("{at}: the {FIRMWARE} census class is {class:?}"));
         }
     }
+    problems
+}
+
+#[test]
+fn every_shared_syscall_number_matches_the_lv2_tables() {
+    let suite = cellgov_micro_suite::micro_suite!();
+    let entries = parse_header(&read(&suite.dir().join(SYSCALL_HEADER)))
+        .unwrap_or_else(|e| panic!("{SYSCALL_HEADER}: {e}"));
+    assert!(
+        entries.len() >= MIN_ENTRIES,
+        "only {} defines found in {SYSCALL_HEADER}",
+        entries.len()
+    );
+    let problems = entry_problems(&entries, &load_tables(&workspace_root()));
     assert!(
         problems.is_empty(),
         "{SYSCALL_HEADER} disagrees with the LV2 tables:\n  {}",
         problems.join("\n  ")
     );
+}
+
+/// The define of `sys_timer_usleep` as the header writes it: number 141
+/// at the 4.93 dispatch slot `0x8000000000364048`.
+fn usleep_entry() -> Entry {
+    Entry {
+        macro_name: "SYS_TIMER_USLEEP".to_string(),
+        number: 141,
+        lv2_name: "sys_timer_usleep".to_string(),
+        slot: 0x8000_0000_0036_4048,
+    }
+}
+
+#[test]
+fn entry_problems_passes_a_define_that_agrees_with_the_tables() {
+    let tables = load_tables(&workspace_root());
+    assert_eq!(
+        entry_problems(&[usleep_entry()], &tables),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn entry_problems_reports_a_repeated_name_and_a_repeated_number() {
+    let tables = load_tables(&workspace_root());
+    assert_eq!(
+        entry_problems(&[usleep_entry(), usleep_entry()], &tables),
+        [
+            "SYS_TIMER_USLEEP 141: the name repeats",
+            "SYS_TIMER_USLEEP 141: the number repeats",
+        ]
+    );
+}
+
+#[test]
+fn entry_problems_reports_a_name_the_tables_do_not_give_the_number() {
+    let tables = load_tables(&workspace_root());
+    let wrong = Entry {
+        lv2_name: "sys_timer_sleep".to_string(),
+        ..usleep_entry()
+    };
+    assert_eq!(
+        entry_problems(&[wrong], &tables),
+        ["SYS_TIMER_USLEEP 141: named sys_timer_sleep, expected sys_timer_usleep"]
+    );
+    let number = (0..1024)
+        .find(|&n| abi_entry(n).is_none())
+        .expect("some number is outside the cellgov_ps3_abi lists");
+    let invented = Entry {
+        macro_name: "SYS_INVENTED".to_string(),
+        number,
+        lv2_name: "sys_invented_call".to_string(),
+        slot: tables.base + ENTRY_BYTES * number,
+    };
+    assert!(entry_problems(&[invented], &tables).contains(&format!(
+        "SYS_INVENTED {number}: named sys_invented_call, expected a name.tsv name at {number}"
+    )));
+}
+
+#[test]
+fn entry_problems_reports_a_slot_one_entry_off() {
+    let tables = load_tables(&workspace_root());
+    let off = Entry {
+        slot: 0x8000_0000_0036_4050,
+        ..usleep_entry()
+    };
+    assert_eq!(
+        entry_problems(&[off], &tables),
+        ["SYS_TIMER_USLEEP 141: cites 0x8000000000364050, expected 0x8000000000364048"]
+    );
+}
+
+#[test]
+fn entry_problems_reports_a_number_the_census_does_not_call_implemented_or_stub() {
+    let tables = load_tables(&workspace_root());
+    let (number, class) = (0..4096u64)
+        .map(|n| {
+            let at = usize::try_from(n).expect("number fits usize");
+            (n, lookup(&tables.pup_digest, at))
+        })
+        .find(|(_, class)| !matches!(class, PupCensusClass::Implemented | PupCensusClass::Stub))
+        .expect("the 4.93 census leaves some ordinal neither implemented nor a stub");
+    let unclassified = Entry {
+        macro_name: "SYS_UNCLASSIFIED".to_string(),
+        number,
+        lv2_name: UNNAMED.to_string(),
+        slot: tables.base + ENTRY_BYTES * number,
+    };
+    assert!(entry_problems(&[unclassified], &tables).contains(&format!(
+        "SYS_UNCLASSIFIED {number}: the {FIRMWARE} census class is {class:?}"
+    )));
 }
 
 #[test]
@@ -282,5 +400,33 @@ fn parse_header_refuses_a_define_without_its_citation() {
         Err(format!(
             "line 2: SYS_TIMER_USLEEP has no name and {TAG_KEY} slot citation above it"
         ))
+    );
+}
+
+#[test]
+fn parse_header_refuses_a_citation_of_another_firmware() {
+    let src = "/* sys_timer_usleep [OFW-4.92 lv2_kernel a:0x8000000000364048] */\n\
+               #define SYS_TIMER_USLEEP 141\n";
+    assert_eq!(
+        parse_header(src),
+        Err(format!(
+            "line 2: SYS_TIMER_USLEEP has no name and {TAG_KEY} slot citation above it"
+        ))
+    );
+}
+
+#[test]
+fn parse_header_refuses_a_define_on_the_first_line_and_a_value_that_is_no_number() {
+    assert_eq!(
+        parse_header("#define SYS_TIMER_USLEEP 141\n"),
+        Err(format!(
+            "line 1: SYS_TIMER_USLEEP has no name and {TAG_KEY} slot citation above it"
+        ))
+    );
+    let src = "/* sys_timer_usleep [OFW-4.93 lv2_kernel a:0x8000000000364048] */\n\
+               #define SYS_TIMER_USLEEP 0x8d\n";
+    assert_eq!(
+        parse_header(src),
+        Err("line 2: SYS_TIMER_USLEEP has value 0x8d".to_string())
     );
 }

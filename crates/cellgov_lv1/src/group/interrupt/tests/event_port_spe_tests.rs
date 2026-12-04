@@ -13,7 +13,7 @@ use cellgov_time::GuestTicks;
 const SPE: u64 = 0x8000_0000_0004_f218;
 
 /// The port id at +88 of the boot SPE object in the committed capture
-/// `tests/micro/lv2_logical_spe_object`, or `None` when the capture is
+/// `tests/micro/lv2/lv2_logical_spe_object`, or `None` when the capture is
 /// absent under the reference profile. Both reads of the doubleword
 /// must agree.
 fn spe_port_id() -> Option<u64> {

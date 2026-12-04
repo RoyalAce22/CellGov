@@ -14,7 +14,7 @@ use crate::raw_spu_window::{
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_raw_status";
 
-/// `tests/micro/spu_raw_status/spu/main.S` as the SPU assembler encodes
+/// `tests/micro/spu/spu_raw_status/spu/main.S` as the SPU assembler encodes
 /// it (`spu-objdump` of the built image): `il $3,0x55`, `nop $127`,
 /// `stop 0x1234`, `stop 0x2222`.
 const PROGRAM: [u32; 4] = [0x4080_2a83, 0x4020_007f, 0x0000_1234, 0x0000_2222];

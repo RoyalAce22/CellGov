@@ -137,8 +137,8 @@ pub const CONSTRUCT_VAS_PAGE_SIZE_COUNT_R3: u64 = 0x0000_0002_FFFF_FFEF;
 /// not one of [`PAGE_SHIFTS`]: -17, with r5 marked [OFW-4.93 lv1 a:0x2EC790].
 pub const CONSTRUCT_VAS_PAGE_SHIFT_R3: u64 = 0x0000_0004_FFFF_FFEF;
 
-/// The console capture of the 4.93 kernel's record of its virtual
-/// address space, as its ID in the microtest suite.
+/// The ID in the microtest suite of the console capture of the 4.93
+/// kernel's record of its virtual address space.
 /// Its README gives the method and the analysis.
 pub const VAS_BOOT_RECORD_CAPTURE: &str = "lv2_vas_boot_record";
 

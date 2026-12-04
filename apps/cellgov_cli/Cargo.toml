@@ -85,7 +85,7 @@ decrypt = ["cellgov_install/decrypt"]
 installed-firmware-tests = ["decrypt"]
 installed-title-tests = ["installed-firmware-tests"]
 
-# Suites that boot the micro-test ELFs built by tests/micro/*/build.sh.
+# Suites that boot the micro-test ELFs built by tests/micro/*/*/build.sh.
 # The C sources are committed and the toolchain instructions ship with
 # them, but the build output is gitignored, so opting in declares the
 # microtests built and a missing artifact is a hard error. The spawn suite

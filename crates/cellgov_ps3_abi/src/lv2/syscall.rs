@@ -14,7 +14,7 @@
 //! committed sources say.
 //!
 //! The reference console runs the 4.93 table the census extracts. The
-//! console capture of tests/micro/lv2_syscall_table_live reads all
+//! console capture of tests/micro/lv2/lv2_syscall_table_live reads all
 //! 1024 slots. Every slot holds the census row's handler except eight
 //! not-implemented stubs: 6 to 11, 15 and 35. The console's CFW points
 //! these eight at handlers of its own.
@@ -493,7 +493,7 @@ lv2_syscalls! {
     /// call site in the installed firmware image loads 1, 2 or 3, so
     /// the kernel's answer to any other `pkg_id` is unestablished. The
     /// name is inherited vocabulary; no first-party list carries it.
-    // The console capture of tests/micro/lv2_syscall_table_live shows
+    // The console capture of tests/micro/lv2/lv2_syscall_table_live shows
     // a handler of its own at this slot on 4.93, the census row's.
     SS_ACCESS_CONTROL_ENGINE = 871 => "sys_ss_access_control_engine";
 }
@@ -504,7 +504,7 @@ lv2_syscalls! {
 /// it, so the call answers `CELL_ENOSYS`.
 // The count and the slot-0 fallback are the compare-and-clear the
 // census reads in the kernel's sc vector. The console capture of
-// tests/micro/lv2_syscall_bound shows CELL_ENOSYS, sign-extended into
+// tests/micro/lv2/lv2_syscall_bound shows CELL_ENOSYS, sign-extended into
 // r3, for r11 = 1024, 1025, 0xFFFF, 0x10000, 0x7FFFF, 0x80000 and
 // 0x1_0000_0001, as for slots 0 and 1023.
 pub const SYSCALL_TABLE_SLOTS: u64 = 1024;
@@ -552,7 +552,7 @@ lv2_syscalls! {
     /// just above the module-id-by-address query at 461. What it does
     /// is unestablished. No committed source names it, so the constant
     /// carries no LV2 name.
-    // The console capture of tests/micro/lv2_syscall_table_live shows
+    // The console capture of tests/micro/lv2/lv2_syscall_table_live shows
     // the shared not-implemented stub at this slot on 4.93.
     UNS_FUNC_462 = 462;
     /// `_sys_prx_register_module`.
@@ -576,13 +576,13 @@ lv2_syscalls! {
     /// Gamepad YCON interface. The number sits just below the sys_io
     /// buffer block that starts at 624; the name is inherited
     /// vocabulary, not a Sony one.
-    // The console capture of tests/micro/lv2_syscall_table_live shows
+    // The console capture of tests/micro/lv2/lv2_syscall_table_live shows
     // a handler of its own at this slot on 4.93, the census row's.
     GAMEPAD_YCON_IF = 621 => "sys_gamepad_ycon_if";
     /// HID is-root query. The number's owner is unestablished, and the
     /// name is uncorroborated: inherited vocabulary the archive reports
     /// under the `cellgov` source alone.
-    // The console capture of tests/micro/lv2_syscall_table_live shows
+    // The console capture of tests/micro/lv2/lv2_syscall_table_live shows
     // a handler of its own at this slot on 4.93, the census row's.
     HID_IS_ROOT = 512 => "sys_hid_manager_is_process_permission_root";
     /// `sys_rsx_attribute`, the last entry of the sys_rsx block. The

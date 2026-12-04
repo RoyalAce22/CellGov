@@ -252,6 +252,7 @@ pub(crate) fn exit_code(error: &RunnerPs3Error) -> i32 {
         | RunnerPs3Error::Ledger(
             LedgerError::Io { .. }
             | LedgerError::Malformed { .. }
+            | LedgerError::Suite(_)
             | LedgerError::UndeclaredSpace { .. }
             | LedgerError::Disagree { .. },
         ) => exit_codes::FAILED,

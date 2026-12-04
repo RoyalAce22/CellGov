@@ -1,7 +1,7 @@
 //! After lv1 registers each device of the bus table, the hypervisor
 //! answers each `bus.4` node of the committed captures
-//! `tests/micro/lv1_storage_registration` and
-//! `tests/micro/lv1_storage_placeholder_nodes` with the captured values.
+//! `tests/micro/lv1/lv1_storage_registration` and
+//! `tests/micro/lv1/lv1_storage_placeholder_nodes` with the captured values.
 
 use cellgov_ps3_abi::lv1::storage_registration::{registration, REGISTRATION_CAPTURE};
 use cellgov_time::GuestTicks;

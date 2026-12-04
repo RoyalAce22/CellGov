@@ -127,7 +127,7 @@ test_linux() {
     timed bench-build cargo bench --workspace --no-run --benches --locked
     # The microtest post-link patcher tests. -B keeps __pycache__ out of
     # the tree.
-    timed patch-toc python3 -B -m unittest discover -s tests/micro/common -p 'test_*.py'
+    timed patch-toc python3 -B -m unittest discover -s tests/micro/support/common -p 'test_*.py'
 }
 
 test_local() {
@@ -264,25 +264,26 @@ deny() {
     timed deny cargo deny check advisories bans licenses sources
 }
 
-# Runs each tests/micro/<name>/build.sh in <image>. The ELFs go to its
-# gitignored build/ directory, which the microtest suites read. The
-# workflow's microtests job runs `micro-build` when its cache of those
-# directories misses. Each log goes to target/micro-build/<name>.log and
-# prints only on failure.
+# Runs each tests/micro/<subsystem>/<name>/build.sh in <image>, with the
+# test directory at /src and tests/micro/support/common at /common. The
+# ELFs go to its gitignored build/ directory, which the microtest suites
+# read. The workflow's microtests job runs `micro-build` when its cache
+# of those directories misses. Each log goes to
+# target/micro-build/<name>.log and prints only on failure.
 build_every_microtest() {
     local image=$1 root dir name built=0
     # Docker on Windows needs a drive path. MSYS_NO_PATHCONV stops Git
     # Bash from rewriting the container paths.
     root=$(pwd -W 2>/dev/null || pwd)
     mkdir -p target/micro-build
-    for dir in tests/micro/*/; do
+    for dir in tests/micro/*/*/; do
         name=$(basename "$dir")
         [ -f "$dir/build.sh" ] || continue
         if ! MSYS_NO_PATHCONV=1 docker run --rm \
-            -v "$root/tests/micro/$name:/src" -v "$root/tests/micro/common:/common" \
+            -v "$root/${dir%/}:/src" -v "$root/tests/micro/support/common:/common" \
             -e COMMON=/common "$image" bash /src/build.sh >"target/micro-build/$name.log" 2>&1; then
             cat "target/micro-build/$name.log"
-            echo "ci.sh: tests/micro/$name/build.sh failed" >&2
+            echo "ci.sh: ${dir}build.sh failed" >&2
             return 1
         fi
         built=$((built + 1))
@@ -293,7 +294,7 @@ build_every_microtest() {
 
 micro_build() {
     local image=${MICRO_IMAGE:-ps3dev}
-    timed toolchain-image docker build -q -t "$image" tests/micro/toolchain
+    timed toolchain-image docker build -q -t "$image" tests/micro/support/toolchain
     timed build-microtests build_every_microtest "$image"
 }
 
@@ -418,7 +419,7 @@ push_microtests() {
         MICRO_IMAGE=cellgov-push-micro-toolchain bash .github/ci.sh micro-build
         mkdir -p "$CARGO_TARGET_DIR/micro-build"
         rm -f "$CARGO_TARGET_DIR"/micro-build/*.tar
-        timed save-elfs tar --force-local -cf "$cache" tests/micro/*/build
+        timed save-elfs tar --force-local -cf "$cache" tests/micro/*/*/build
     fi
     spec=$(microtests_image)
     read -r image toolchain nextest <<<"$spec"

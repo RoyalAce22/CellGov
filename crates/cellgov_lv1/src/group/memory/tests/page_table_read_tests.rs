@@ -8,7 +8,7 @@ use cellgov_ps3_abi::lv1::call::{
 };
 use cellgov_time::GuestTicks;
 
-/// The vas id that the console capture `tests/micro/lv2_vas_boot_record`
+/// The vas id that the console capture `tests/micro/lv2/lv2_vas_boot_record`
 /// reads from the 4.93 kernel's record.
 fn vas_id() -> u64 {
     game_os_boot_vas_id("4.93").expect("the 4.93 boot vas id")

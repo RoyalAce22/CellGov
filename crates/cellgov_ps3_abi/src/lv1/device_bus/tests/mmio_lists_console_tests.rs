@@ -8,7 +8,7 @@ use crate::lv1::memory::region_address;
 use crate::lv1::partition::LPAR_ID_GAME_OS;
 
 /// The address of device 1 of bus 1 on the reference console, from the
-/// capture `tests/micro/lv1_device_bus_open`.
+/// capture `tests/micro/lv1/lv1_device_bus_open`.
 const DEVICE_1: u64 = 0x61_E050;
 
 /// The class of a mapping, from the TOC slot r2 - 28320

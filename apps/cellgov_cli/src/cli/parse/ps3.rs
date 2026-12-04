@@ -117,7 +117,7 @@ pub(crate) struct Ps3Identity {
 pub(crate) struct Ps3ManifestArgs {
     #[command(flatten)]
     pub identity: Ps3Identity,
-    /// The microtest's manifest.toml; a family manifest is refused.
+    /// The microtest's manifest.toml. The command refuses a family manifest.
     #[arg(long, value_name = "FILE")]
     pub manifest: Option<PathBuf>,
     /// The ID of a microtest or a family case in the workspace suite.

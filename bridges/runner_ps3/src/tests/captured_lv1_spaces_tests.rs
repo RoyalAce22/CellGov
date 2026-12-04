@@ -11,12 +11,12 @@ fn put(root: &Path, path: &str, text: &str) {
 fn mixed_capture(root: &Path) {
     put(
         root,
-        "tests/micro/lv1_mixed/peek/p/node.tsv",
+        "tests/micro/peeks/lv1_mixed/peek/p/node.tsv",
         "address\treads\n0x2008\t2\n",
     );
     put(
         root,
-        "tests/micro/lv1_mixed/peek/p/kernel.tsv",
+        "tests/micro/peeks/lv1_mixed/peek/p/kernel.tsv",
         "address\treads\n0x5010\t2\n",
     );
 }
@@ -75,7 +75,7 @@ fn a_space_row_that_names_no_lv1_capture_file_is_malformed_at_its_line() {
     mixed_capture(&root);
     put(
         &root,
-        "tests/micro/lv2_walk/peek/p/walk.tsv",
+        "tests/micro/peeks/lv2_walk/peek/p/walk.tsv",
         "address\treads\n0xd000\t2\n",
     );
     let cases: &[(&str, &str)] = &[
@@ -180,7 +180,7 @@ fn a_space_record_that_is_not_utf8_text_is_an_io_error_naming_it() {
 fn a_capture_file_declared_lv1_that_is_not_utf8_text_is_an_io_error_naming_it() {
     let root = cellgov_testkit::scratch::scratch();
     mixed_capture(&root);
-    let node = root.join("tests/micro/lv1_mixed/peek/p/node.tsv");
+    let node = root.join("tests/micro/peeks/lv1_mixed/peek/p/node.tsv");
     std::fs::write(&node, [0xFF, 0xFE]).expect("node");
     put(
         &root,
@@ -222,7 +222,7 @@ fn a_capture_file_whose_name_is_not_utf8_is_refused_though_its_lossy_name_has_a_
     mixed_capture(&root);
     let lossy = "lv1_mixed/peek/p/\u{FFFD}.tsv";
     std::fs::write(
-        root.join("tests/micro/lv1_mixed/peek/p")
+        root.join("tests/micro/peeks/lv1_mixed/peek/p")
             .join(non_utf8_tsv_name()),
         "address\treads\n0x7010\t2\n",
     )
@@ -255,7 +255,7 @@ fn a_capture_file_under_a_profile_directory_whose_name_is_not_utf8_is_refused_th
     mixed_capture(&root);
     let lossy = "lv1_mixed/peek/\u{FFFD}.tsv/words.tsv";
     let profile = root
-        .join("tests/micro/lv1_mixed/peek")
+        .join("tests/micro/peeks/lv1_mixed/peek")
         .join(non_utf8_tsv_name());
     std::fs::create_dir_all(&profile).expect("profile dir");
     std::fs::write(profile.join("words.tsv"), "address\treads\n0x7010\t2\n").expect("file");

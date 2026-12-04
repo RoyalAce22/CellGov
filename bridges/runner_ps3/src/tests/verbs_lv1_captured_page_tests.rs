@@ -17,7 +17,9 @@ fn lv1_peek(address: &str) -> [&str; 7] {
 /// Commits an lv1 capture under the bench's workspace root that read the
 /// doubleword at 0x689D40.
 fn commit_capture(bench: &Bench) {
-    let dir = bench.scratch.join("tests/micro/lv1_walk/peek/profile");
+    let dir = bench
+        .scratch
+        .join("tests/micro/peeks/lv1_walk/peek/profile");
     std::fs::create_dir_all(&dir).expect("capture dir");
     std::fs::write(
         dir.join("walk.tsv"),

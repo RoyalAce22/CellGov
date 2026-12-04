@@ -1,7 +1,7 @@
 //! The hypervisor answers the 4.93 kernel's boot call of hypercall 64
 //! after its construct of the boot SPE and its port. The spe id and the
 //! port id are the values that the reference console's kernel holds, read
-//! from the committed capture `tests/micro/lv2_logical_spe_object`.
+//! from the committed capture `tests/micro/lv2/lv2_logical_spe_object`.
 
 use super::*;
 use crate::{answered_numbers, Hypervisor};

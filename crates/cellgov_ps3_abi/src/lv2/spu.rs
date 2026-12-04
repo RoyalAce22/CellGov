@@ -5,7 +5,7 @@
 
 /// The bytes `sys_spu_image_open` scans for the path's NUL. A path with
 /// no NUL in them is a path the kernel does not find: `CELL_ENOENT`.
-// The console capture of tests/micro/spu_image_segments shows the
+// The console capture of tests/micro/spu/spu_image_segments shows the
 // bound: a path with its NUL at index 1023 reaches the name check, and
 // paths of 1024, 1025 and 2048 bytes answer CELL_ENOENT whatever their
 // names. The console runs Cobra, which hooks the kernel's path lookup;
@@ -14,7 +14,7 @@ pub const IMAGE_PATH_MAX: usize = 1024;
 
 /// The longest name in a path that `sys_spu_image_open` accepts; a
 /// longer one answers `CELL_ENAMETOOLONG`.
-// The console capture of tests/micro/spu_image_segments shows that a
+// The console capture of tests/micro/spu/spu_image_segments shows that a
 // 255-byte name answers CELL_ENOENT and a 256-byte name answers
 // CELL_ENAMETOOLONG.
 pub const IMAGE_PATH_NAME_MAX: usize = 255;
@@ -38,7 +38,7 @@ pub const LS_SIZE: u32 = crate::hw::spu::SPU_LS_SIZE as u32;
 /// its local store first and its problem-state area at `PROBLEM_STATE`.
 // No public document gives this layout; the open PS3 toolchain's
 // sys/spu.h names the same three values. The console capture of
-// tests/micro/spu_thread_window_slots shows them. Slot 0 of a
+// tests/micro/spu/spu_thread_window_slots shows them. Slot 0 of a
 // four-thread group gets each slot's local store, its own included,
 // through BASE + n * STRIDE. Its signals reach the SPU_Sig_Notify_1 of
 // each other slot through that slot's PROBLEM_STATE area.
@@ -58,7 +58,7 @@ pub mod thread_window {
 // No public document gives this layout; the open PS3 toolchain's
 // sys/spu.h names the same three values, and its problem-storage
 // accessors reach the registers there. The console capture of
-// tests/micro/spu_raw_status runs a Raw SPU through them.
+// tests/micro/spu/spu_raw_status runs a Raw SPU through them.
 pub mod raw_window {
     /// The window's first effective address.
     pub const BASE: u64 = 0xE000_0000;
@@ -71,7 +71,7 @@ pub mod raw_window {
 
 /// The arguments the Raw SPU calls (150-154, 160, 161, 163, 196, 197,
 /// 199) take and the values they hand back.
-// The console capture of tests/micro/spu_raw_lifecycle shows each one.
+// The console capture of tests/micro/spu/spu_raw_lifecycle shows each one.
 pub mod raw_spu {
     /// An interrupt class whose tag, mask and status a process may
     /// reach: class 0, the error interrupts.
@@ -122,7 +122,7 @@ pub mod raw_spu {
 /// The 16-byte `sys_spu_image` record `sys_spu_thread_initialize`
 /// reads: `type`, `entry_point`, `segs`, `nsegs`, each a big-endian
 /// 32-bit word.
-// The console capture of tests/micro/spu_image_segments shows the user
+// The console capture of tests/micro/spu/spu_image_segments shows the user
 // record: a record built word by word at these offsets runs. The
 // kernel accepts an entry of ENTRY_MAX and answers CELL_EINVAL for
 // ENTRY_MAX + 4. No capture shows a kernel record: the retail kernel
@@ -163,7 +163,7 @@ pub mod image {
 /// layout the firmware's liblv2 `sys_spu_image_import` writes. The
 /// union is 64-bit wide, so the record is 0x18 bytes even though the
 /// three leading words and the copy source total 0x14.
-// The console capture of tests/micro/spu_image_segments shows the
+// The console capture of tests/micro/spu/spu_image_segments shows the
 // layout. In a table of 0x18-byte records, a COPY record with decoy
 // sources at +0x0C and +0x14 loads from the source at ADDR_OFFSET. A
 // segment type of 3 answers CELL_EINVAL.
@@ -184,7 +184,7 @@ pub mod segment {
     pub const TYPE_COPY: u32 = 1;
     /// `SYS_SPU_SEGMENT_TYPE_FILL`: `size` bytes that read zero when
     /// the thread runs, whatever the `value` word holds.
-    // The console capture of tests/micro/spu_image_segments shows that
+    // The console capture of tests/micro/spu/spu_image_segments shows that
     // two FILL ranges read zero: one with 0x11223344 at ADDR_OFFSET, one
     // with 0x77777777 in all three source words. A local store the
     // kernel clears before it loads reads the same, so the console
@@ -305,9 +305,9 @@ pub mod group_type {
     /// kernel answers `CELL_EINVAL` for any other.
     // The capture shows NORMAL, EXCLUSIVE_NON_CONTEXT and
     // COOPERATE_WITH_SYSTEM accepted and 0x01 refused. The
-    // tests/micro/spu_pool_edges capture shows both MEMORY_FROM_CONTAINER
+    // tests/micro/spu/spu_pool_edges capture shows both MEMORY_FROM_CONTAINER
     // forms reaching the container lookup. Those probes run with root
-    // permission. The tests/micro/spu_group_priority_user capture, from a
+    // permission. The tests/micro/spu/spu_group_priority_user capture, from a
     // process without it (control_flags1 0, as a retail title is signed),
     // shows NORMAL, EXCLUSIVE_NON_CONTEXT and COOPERATE_WITH_SYSTEM
     // accepted; no capture asks such a process for the
@@ -322,11 +322,11 @@ pub mod group_type {
 
     /// The further types only a process with root permission may create.
     /// vsh creates 0x20A.
-    // The console capture of tests/micro/spu_group_root_types, from a
+    // The console capture of tests/micro/spu/spu_group_root_types, from a
     // process with root permission, shows 0x002, 0x00A, 0x022 and 0x102
     // accepted, 0x30A refused, and 0x20A held to one thread. The first
     // 0x20A group answers CELL_EBUSY there: the running system already
-    // holds what that type takes. The tests/micro/spu_group_root_types_user
+    // holds what that type takes. The tests/micro/spu/spu_group_root_types_user
     // capture, from a process without root permission, refuses 0x20A,
     // 0x002, 0x00A, 0x022 and 0x102 with CELL_EINVAL. The other entries are
     // unprobed.
@@ -362,10 +362,10 @@ pub mod group_type {
 
 /// The priorities of an SPU thread group with a scheduler context. A
 /// group without one takes any priority at create and reads back 0.
-// The console capture of tests/micro/spu_group_priority shows the root
+// The console capture of tests/micro/spu/spu_group_priority shows the root
 // range: a root process creates and sets 15, and 256 and -1 answer
 // CELL_EINVAL. It shows a cooperating group reading back COOPERATING
-// whatever it was created with. The tests/micro/spu_group_priority_user
+// whatever it was created with. The tests/micro/spu/spu_group_priority_user
 // capture, from a process without root permission, shows the user floor:
 // create and set with 15 answer CELL_EINVAL, and 16 is accepted.
 pub mod group_priority {
@@ -394,15 +394,15 @@ pub mod group_attr {
 /// The memory an SPU thread group with a scheduler context takes for
 /// each of its threads: the save area of one local store. A group that
 /// shares an SPU with the system takes one in all.
-// The console capture of tests/micro/spu_group_container shows a 1 MiB
+// The console capture of tests/micro/spu/spu_group_container shows a 1 MiB
 // container holding a group of four threads and refusing a fifth thread
 // with CELL_ENOMEM, and a destroy returning the memory;
-// tests/micro/spu_group_container_coop shows the cooperating group's one.
+// tests/micro/spu/spu_group_container_coop shows the cooperating group's one.
 pub const GROUP_MEMORY_PER_THREAD: u64 = 0x4_0000;
 
 /// `cause` enum returned by `sys_spu_thread_group_join`.
-// The console captures of tests/micro/spu_thread_window_slots and
-// tests/micro/spu_stop_service_codes show all three, each with the
+// The console captures of tests/micro/spu/spu_thread_window_slots and
+// tests/micro/spu/spu_stop_service_codes show all three, each with the
 // join status it carries: GROUP_EXIT with the exit status,
 // ALL_THREADS_EXIT with 0, and TERMINATED with the terminate value.
 pub mod group_join_cause {
@@ -427,10 +427,10 @@ pub mod group_join_cause {
 ///
 /// [CBEA p:94 s:8.5.2] a stop-and-signal copies its 14-bit code into bits 2 through 15 of SPU_Status.
 // The console captures show each service:
-// - tests/micro/spu_thread_window_slots: YIELD resumes the thread,
+// - tests/micro/spu/spu_thread_window_slots: YIELD resumes the thread,
 //   GROUP_EXIT ends the group with its status, and THREAD_EXIT ends
 //   the thread.
-// - tests/micro/spu_stop_service_codes: RECEIVE_EVENT takes an event
+// - tests/micro/spu/spu_stop_service_codes: RECEIVE_EVENT takes an event
 //   from a bound queue. TRY_RECEIVE_EVENT answers CELL_EBUSY on an
 //   empty queue and CELL_EINVAL on an unbound queue number.
 // Each probe's SPU program issues these codes after its build.sh runs.

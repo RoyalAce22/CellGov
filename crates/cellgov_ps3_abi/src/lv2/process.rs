@@ -44,8 +44,8 @@ pub const SYS_PROCESS_STATUS_LIVE: u64 = 2;
 /// One past the highest `sys_process_param.primary_prio` the kernel
 /// adopts; a declaration at or above it leaves the default of 1001
 /// standing rather than failing the load.
-// The console captures of tests/micro/lv2_process_prio_3071 and
-// tests/micro/lv2_process_prio_3072: a process declaring 3071 runs its
+// The console captures of tests/micro/lv2/lv2_process_prio_3071 and
+// tests/micro/lv2/lv2_process_prio_3072: a process declaring 3071 runs its
 // primary thread at 3071, and one declaring 3072 launches and runs it
 // at 1001.
 pub const SYS_PROCESS_PARAM_PRIO_LIMIT: i32 = 3072;
@@ -107,7 +107,7 @@ pub mod exit2_param {
 
 /// Every class `sys_process_get_number_of_object` counts, in numeric
 /// order. Any other class is EINVAL.
-// The console capture of tests/micro/lv2_process_classes sweeps every
+// The console capture of tests/micro/lv2/lv2_process_classes sweeps every
 // class from 0x00 to 0xFF: these 24 answer CELL_OK and the other 232
 // answer EINVAL. `kernel_id` names 0x08 (shared memory) and 0x41 / 0x42
 // (config handles and listeners), the lv2_prx_start_gate capture reads

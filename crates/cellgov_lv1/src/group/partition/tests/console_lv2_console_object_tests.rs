@@ -1,6 +1,6 @@
 //! The hypervisor answers the 4.93 kernel's boot-time console calls on
 //! the console id that the reference console's kernel holds, read from
-//! the committed capture `tests/micro/lv2_console_object`.
+//! the committed capture `tests/micro/lv2/lv2_console_object`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_CONSTRUCT, LOGICAL_CONSOLE_DESTRUCT};

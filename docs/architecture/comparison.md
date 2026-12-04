@@ -272,7 +272,7 @@ test writes to `/dev_hdd0/tmp`, or to its own `USRDIR` when its
 manifest sets `[ps3] result_in_usrdir`, and converts the frame into an
 `Observation` holding the regions the microtest's manifest names. The
 result is committed beside the microtest as a **hardware capture**,
-under `tests/micro/<name>/ps3/<profile>/` (`ps3/<profile>/<case ID>/`
+under `tests/micro/<subsystem>/<name>/ps3/<profile>/` (`ps3/<profile>/<case ID>/`
 for a family case), with the untouched frame,
 its provenance and a redacted transcript; its runner string is
 `ps3-cex`.

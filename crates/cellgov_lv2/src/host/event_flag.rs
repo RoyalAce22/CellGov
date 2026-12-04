@@ -8,9 +8,9 @@
 //! The hardware trace in `tests/ps3autotests/tests/lv2/sys_event_flag`
 //! pins a refusal code on every arm here, the set / clear arithmetic,
 //! and the count cancel reports. It never presents two faults at once.
-//! The console capture of `tests/micro/lv2_event_flag_check_order`
+//! The console capture of `tests/micro/lv2/lv2_event_flag_check_order`
 //! does: wait and trywait check the id before the mode. The console
-//! capture of `tests/micro/lv2_destroy_parked` settles destroy's
+//! capture of `tests/micro/lv2/lv2_destroy_parked` settles destroy's
 //! `CELL_EBUSY` with a parked waiter, who stays parked.
 
 use cellgov_effects::{Effect, WritePayload};
@@ -31,7 +31,7 @@ impl Lv2Host {
     ///
     /// [`CLEAR_ALL`] clears every bit of the flag on a match, where
     /// [`CLEAR`] clears only the waited bits. The console capture of
-    /// `tests/micro/lv2_event_flag_clear_all` shows the `CLEAR_ALL`
+    /// `tests/micro/lv2/lv2_event_flag_clear_all` shows the `CLEAR_ALL`
     /// arms, and EINVAL for the two clear bits together.
     ///
     /// [`CLEAR`]: cellgov_ps3_abi::lv2::sync::event_flag_wait_mode::CLEAR
@@ -80,7 +80,7 @@ impl Lv2Host {
         if protocol != SYS_SYNC_FIFO && protocol != SYS_SYNC_PRIORITY {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        // The console capture of tests/micro/lv2_sync_attr_values creates
+        // The console capture of tests/micro/lv2/lv2_sync_attr_values creates
         // an event flag for the two pshared enumerants alone.
         let pshared = attr.u32_at(attr_layout::PSHARED_OFFSET);
         if pshared != SYS_SYNC_PROCESS_SHARED && pshared != SYS_SYNC_NOT_PROCESS_SHARED {
@@ -165,7 +165,7 @@ impl Lv2Host {
     /// otherwise the call's answer: ESRCH, EINVAL, or the match with its
     /// observed pattern. The id comes before the mode, so an unknown id
     /// answers ESRCH whatever the mode; the console capture of
-    /// tests/micro/lv2_event_flag_check_order shows this order.
+    /// tests/micro/lv2/lv2_event_flag_check_order shows this order.
     fn event_flag_poll(
         &mut self,
         id: u32,

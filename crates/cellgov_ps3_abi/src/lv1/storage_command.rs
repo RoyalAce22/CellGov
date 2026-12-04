@@ -175,8 +175,8 @@ use super::status::{
     LV1_BUSY, LV1_DENIED_BY_POLICY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY, LV1_WRONG_STATE,
 };
 
-/// The console capture of lv1's policy table and of device 2's command
-/// ring, controller and request tags, as its ID in the microtest suite.
+/// The ID in the microtest suite of the console capture of lv1's policy
+/// table and of device 2's command ring, controller and request tags.
 pub const CONTROLLER_QUERY_CAPTURE: &str = "lv1_storage_controller_query";
 
 /// The handler of hypercall 248 in one firmware's lv1.

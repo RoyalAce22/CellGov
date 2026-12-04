@@ -1,0 +1,71 @@
+[test]
+name = "process_spawn_wait"
+
+# Structural microtest for the LV2 process model. The parent spawns
+# child.elf as a separate guest process via _sys_process_spawn
+# (sc 21, the vsh audio-fallback shape) with the marshalled
+# path/argv/envp block, then polls sys_process_get_status (sc 4)
+# until the child's exit is observed. Both processes run under the
+# deterministic scheduler in disjoint address spaces.
+#
+# RPCS3 cannot run this test: it todo-stubs sc 21/27 (spawn), sc 4
+# (get_status), and sc 2/23 (wait); there is no [rpcs3] section.
+# apps/cellgov_cli/tests/process_spawn_microtest.rs boots the pair
+# twice and requires bit-identical hash streams. The child is an
+# SCE-wrapped SELF, so the suite and this case need the operator's key
+# vault and run only with the `microtests` and
+# `installed-firmware-tests` features on (ELFs are gitignored; build
+# via build.sh in the tests/micro/support/toolchain image -- see the
+# requirements comment in that script).
+
+[observe]
+# Parent TestResult at 0x100 (parent space):
+#   status + pid + spawn_rc + polls
+# The parent emits the same 16 bytes as its whole CGOV payload, so a
+# runner that reads the frame finds them at payload offset 0.
+memory_regions = [
+  { name = "result", addr = 256, size = 16, payload_offset = 0 },
+]
+
+[expect]
+outcome = "completed"
+
+# CellGov title manifest. Consumed by `cellgov boot run
+# --title-manifest <this file>`; both processes load straight out of
+# build/.
+#
+# The boot pipeline registers the EBOOT's sibling `child.self` under
+# /app_home/child.self in the LV2 content store, so the spawn target
+# is found without being named here. build.sh's child.self is
+# genuinely SCE-wrapped via make_self and the spawn loader unwraps it;
+# a raw child.elf works too, since the loader detects by magic.
+#
+# Expected TTY payload (CGOV magic + 16 bytes):
+#   status=0x00000000 pid=0x01000600 spawn_rc=0x00000000 polls>0
+
+[cellgov.title]
+short_name = "spawn"
+display_name = "CellGov process spawn/exit/wait microtest"
+eboot_candidates = ["parent.elf"]
+year = 2026
+developer = "CellGov"
+engine = "microtest"
+distribution = "microtest"
+
+[cellgov.source]
+kind = "manifest-relative"
+path = "build"
+
+[cellgov.checkpoint]
+kind = "process-exit"
+
+[ps3]
+# The parent spawns /app_home/child.self, so it deploys beside
+# the EBOOT.
+files = ["child.self"]
+# On the reference console (4.93 CEX, Cobra) the run stopped every
+# answer from the console, ping included, seconds after it started,
+# before any result file landed; it took a power cycle. The same reason
+# is the test's row in tests/micro/ps3_gaps.tsv.
+portable = false
+not_portable_reason = "hangs a retail 4.93 CEX console seconds after the start, before any result is written"

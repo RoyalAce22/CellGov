@@ -146,7 +146,7 @@ impl Runtime {
 
     /// Write the signal-notification values the kernel keeps for the
     /// thread the new SPU `uid` runs into its registers. A register with
-    /// no kept value stays empty (tests/micro/spu_snr_run_save).
+    /// no kept value stays empty (tests/micro/spu/spu_snr_run_save).
     fn load_saved_signals(&mut self, uid: UnitId) {
         let saved = self.lv2_host.thread_groups().saved_signals_of_unit(uid);
         for (register, value) in [
@@ -396,7 +396,7 @@ impl Runtime {
             if let Some(PendingResponse::PpuThreadJoin { status_out_ptr, .. }) = pending {
                 // The join collects the thread, so a later call that
                 // names it answers CELL_ESRCH
-                // (tests/micro/lv2_ppu_thread_answers).
+                // (tests/micro/lv2/lv2_ppu_thread_answers).
                 if let Some(tid) = self.lv2_host.ppu_threads().thread_id_for_unit(source) {
                     self.lv2_host.ppu_threads_mut().reap(tid);
                 }

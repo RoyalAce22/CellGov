@@ -23,7 +23,7 @@ One directory per scenario RPCS3 has answered; the directory listing
 is the set.
 
 Hardware captures do not live here. A console's answer sits beside its
-microtest, under `tests/micro/<name>/ps3/<profile>/`, and where one
+microtest, under `tests/micro/<subsystem>/<name>/ps3/<profile>/`, and where one
 exists under the reference profile it is the reference: these
 observations are then peers, and a difference between them and the
 capture is classified rather than copied.
@@ -85,7 +85,7 @@ frame, and RPCS3 logs that to `tools/rpcs3/log/TTY.log`.
 ```bash
 rm -f tools/rpcs3/RPCS3.buf tools/rpcs3/log/TTY.log
 MSYS_NO_PATHCONV=1 timeout 90 ./tools/rpcs3/rpcs3.exe --headless \
-  tests/micro/<scenario>/build/<scenario>.elf
+  tests/micro/<subsystem>/<scenario>/build/<scenario>.elf
 rm -f tools/rpcs3/RPCS3.buf
 cp tools/rpcs3/log/TTY.log /tmp/<scenario>.tty
 ```
@@ -112,7 +112,7 @@ cargo run -p rpcs3_to_observation --   --tty /tmp/<scenario>.tty   --manifest <r
 per region with `name`, `addr`, and `size`, the last two as hex
 strings, plus an optional `space` that must be 0 (RPCS3 runs one
 guest process; the bridge refuses any other value). Copy them from the scenario's
-`tests/micro/<scenario>/manifest.toml` `[observe] memory_regions`.
+`tests/micro/<subsystem>/<scenario>/manifest.toml` `[observe] memory_regions`.
 `addr` is the region's offset inside the emitted struct and the address
 the observation reports, so regions can sit apart where the struct has
 padding. `--outcome` is one of `completed|stalled|timeout|fault`.

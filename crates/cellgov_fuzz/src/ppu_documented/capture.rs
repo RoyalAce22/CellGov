@@ -11,7 +11,7 @@ const RUN_BYTES: usize = 64;
 const HEADER_BYTES: usize = 16;
 
 /// The bytes before the payload: the `CGOV` magic and the payload's
-/// byte count, as `cgov_cases_tty` in `tests/micro/common/cgov_cases.h`
+/// byte count, as `cgov_cases_tty` in `tests/micro/support/common/cgov_cases.h`
 /// writes them.
 const FRAME_PREFIX: usize = 8;
 
@@ -46,7 +46,7 @@ pub struct ConsoleCapture {
 /// starts on an even slot.
 ///
 /// This is the slot order of the frame layout of
-/// `tests/micro/common/cgov_cases.h`.
+/// `tests/micro/support/common/cgov_cases.h`.
 pub fn slots(vector: &DocumentedVector) -> Vec<(Location, usize)> {
     let mut next = 0;
     vector

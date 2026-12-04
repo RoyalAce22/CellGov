@@ -10,7 +10,7 @@ use cellgov_ps3_abi::lv1::memory::WRITE_HTAB_ALLOCATED_PAGE_SIZE_R3;
 use cellgov_ps3_abi::lv1::page_table::PTE_M;
 use cellgov_time::GuestTicks;
 
-/// The vas id that the console capture `tests/micro/lv2_vas_boot_record`
+/// The vas id that the console capture `tests/micro/lv2/lv2_vas_boot_record`
 /// reads from the 4.93 kernel's record.
 const VAS_ID: u64 = 2;
 

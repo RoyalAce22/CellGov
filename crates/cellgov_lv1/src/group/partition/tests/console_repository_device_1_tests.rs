@@ -1,6 +1,6 @@
 //! The hypervisor answers the 4.93 kernel's reads of devices 1 to 3 of
 //! bus 1 after the open of device 1 as lv1 does on the reference console,
-//! from the committed capture `tests/micro/lv1_repository_bus`.
+//! from the committed capture `tests/micro/lv1/lv1_repository_bus`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::repository::{field, RepositoryKey};

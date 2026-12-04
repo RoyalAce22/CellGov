@@ -14,7 +14,7 @@ use cellgov_time::Budget;
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_carry_reserved_bits";
 
-/// `tests/micro/spu_carry_reserved_bits/spu/main.S` as the SPU assembler
+/// `tests/micro/spu/spu_carry_reserved_bits/spu/main.S` as the SPU assembler
 /// encodes it (`spu-objdump` of the built image), from address 0: case
 /// `4i + k` loads RT, RA and RB from input set `k`, runs instruction `i`
 /// as `insn $3, $4, $5` and stores `$3`.

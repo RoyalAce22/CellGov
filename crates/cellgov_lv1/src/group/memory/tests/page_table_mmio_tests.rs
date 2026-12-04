@@ -15,14 +15,14 @@ use cellgov_ps3_abi::lv1::device_bus::{
 use cellgov_ps3_abi::lv1::memory::region_address;
 use cellgov_time::GuestTicks;
 
-/// The vas id that the console capture `tests/micro/lv2_vas_boot_record`
+/// The vas id that the console capture `tests/micro/lv2/lv2_vas_boot_record`
 /// reads from the 4.93 kernel's record.
 const VAS_ID: u64 = 2;
 
 /// The mapping that the console's lv1 made for the 4.93 kernel's call:
 /// the region at bus address 0x3010000 of device 1 of bus 1, 64 KB, at
 /// the logical partition address of the capture
-/// `tests/micro/lv1_device_mmio_map`.
+/// `tests/micro/lv1/lv1_device_mmio_map`.
 const MAPPING: MmioMapping = MmioMapping {
     bus: 1,
     device: 1,

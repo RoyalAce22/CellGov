@@ -12,7 +12,7 @@ use cellgov_time::Budget;
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_bgx_reserved_bits";
 
-/// `tests/micro/spu_bgx_reserved_bits/spu/main.S` as the SPU assembler
+/// `tests/micro/spu/spu_bgx_reserved_bits/spu/main.S` as the SPU assembler
 /// encodes it (`spu-objdump` of the built image), from address 0: case
 /// `k` loads RT, RA and RB from input set `k`, runs `bgx $3, $4, $5` and
 /// stores `$3`.

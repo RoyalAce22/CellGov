@@ -62,8 +62,8 @@ pub(crate) enum PpuCoverageGenError {
     /// The reference directory could not be read.
     #[error(transparent)]
     Reference(#[from] PpuReferenceCampaignError),
-    /// A probe's case table does not parse. `case` names the test, since
-    /// a family case's one-row table numbers its row 1 whatever its place
+    /// A probe's case table does not parse. `case` names the test.
+    /// A family case's one-row table numbers its row 1, whatever its place
     /// in the family's table.
     #[error("{} ({case}): {source}", path.display())]
     CaseTable {

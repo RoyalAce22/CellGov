@@ -17,7 +17,7 @@ const PACKAGE_CALL: &str = "bash \"$COMMON/package_ps3.sh\" ";
 
 /// The `build.sh` line that runs the shared build driver, which invokes
 /// the packaging script with the test's settings.
-const DRIVER_LINE: &str = ". \"${COMMON:-/src/../common}/build_microtest.sh\"";
+const DRIVER_LINE: &str = ". \"${COMMON:-/src/../../support/common}/build_microtest.sh\"";
 
 /// The sibling the driver packages for an SPU program it does not embed.
 const DRIVER_SPU_SIBLING: &str = "spu_main.elf";
@@ -113,9 +113,9 @@ fn microtest_dirs() -> Vec<PathBuf> {
 
 /// The packaged names of the microtest in `dir`, each with the manifest
 /// that the runner reads for it: one for a microtest, one per case for a
-/// family. `call` is the name argument of its packaging call, or `None`
-/// when the call names a family case but the script does not build the
-/// name from the family and the row.
+/// family. `call` is the name argument of its packaging call. The result
+/// is `None` when the call names a family case and the script does not
+/// build the name from the family and the row.
 fn packaged_names(
     dir: &Path,
     script: &str,
@@ -147,8 +147,7 @@ fn packaged_names(
     })
 }
 
-/// The packaging name of every case of the family in `dir`, as its
-/// `build.sh` loop spells it.
+/// The packaging name of a family case, as the `build.sh` loop spells it.
 const FAMILY_CASE_NAME: &str = "\"$CASE\"";
 
 /// The `build.sh` line that names each case of a family from its row.
@@ -334,7 +333,9 @@ fn package_problems(
 
 #[test]
 fn the_package_script_names_the_result_file_the_parser_derives() {
-    let path = micro_root().join("common/package_ps3.sh");
+    let path = cellgov_micro_suite::micro_suite!()
+        .common_dir()
+        .join("package_ps3.sh");
     let script =
         fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
     assert!(
@@ -356,4 +357,140 @@ fn the_package_script_names_the_result_file_the_parser_derives() {
     )
     .expect("parse");
     assert_eq!(m.result_file_name(), "cgov_sample.bin");
+}
+
+/// A console manifest named `sample`, with `ps3` appended verbatim.
+fn console_manifest(ps3: &str) -> manifest::ConsoleManifest {
+    manifest::parse_console(&format!(
+        "[test]\nname = \"sample\"\n[observe]\n[expect]\noutcome = \"completed\"\n{ps3}\n"
+    ))
+    .expect("parse")
+}
+
+/// The problems of the build script `script` that packages `name` with
+/// `siblings`, against `m`.
+fn problems_for(
+    script: &str,
+    name: &str,
+    siblings: &[&str],
+    m: &manifest::ConsoleManifest,
+) -> Vec<String> {
+    let call = PackageCall {
+        name: name.to_string(),
+        siblings: siblings.iter().map(|s| (*s).to_string()).collect(),
+    };
+    let mut problems = Vec::new();
+    package_problems(Path::new("build.sh"), script, &call, name, m, &mut problems);
+    problems
+}
+
+#[test]
+fn the_call_parser_reads_an_indented_packaging_call() {
+    assert_eq!(
+        package_call(
+            "for x in a; do\n    bash \"$COMMON/package_ps3.sh\" sample /src/ppu/main.c \"$OUT/spu_main.elf\"\ndone\n"
+        ),
+        Some(PackageCall {
+            name: "sample".to_string(),
+            siblings: vec!["spu_main.elf".to_string()],
+        })
+    );
+}
+
+#[test]
+fn package_problems_is_silent_for_a_build_that_matches_its_manifest() {
+    let m = console_manifest("[ps3]\nfiles = [\"spu_main.elf\"]\nresult_in_usrdir = true\n");
+    assert_eq!(
+        problems_for(
+            "CGOV_PS3_RESULT_IN_USRDIR=1\n",
+            "sample",
+            &["spu_main.elf"],
+            &m
+        ),
+        Vec::<String>::new()
+    );
+    let plain = console_manifest("");
+    assert_eq!(
+        problems_for("# CGOV_PS3_RESULT_IN_USRDIR=1\n", "sample", &[], &plain),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn package_problems_reports_a_name_the_manifest_does_not_declare() {
+    let m = console_manifest("");
+    assert_eq!(
+        problems_for("", "other", &[], &m),
+        [
+            "  build.sh: packages \"other\" but the manifest is \"sample\"",
+            "  build.sh: the ELF writes cgov_other.bin but the manifest derives cgov_sample.bin",
+        ]
+    );
+}
+
+#[test]
+fn package_problems_reports_a_usrdir_setting_the_manifest_does_not_match() {
+    let in_usrdir = console_manifest("[ps3]\nresult_in_usrdir = true\n");
+    assert_eq!(
+        problems_for("", "sample", &[], &in_usrdir),
+        [format!(
+            "  build.sh: the build does not set {USRDIR_RESULT_SETTING} but the manifest's \
+             result_in_usrdir is true"
+        )]
+    );
+    let plain = console_manifest("");
+    assert_eq!(
+        problems_for("CGOV_PS3_RESULT_IN_USRDIR=1\n", "sample", &[], &plain),
+        [format!(
+            "  build.sh: the build sets {USRDIR_RESULT_SETTING} but the manifest's \
+             result_in_usrdir is false"
+        )]
+    );
+}
+
+#[test]
+fn package_problems_reports_siblings_the_manifest_does_not_declare() {
+    let m = console_manifest("[ps3]\nfiles = [\"spu_main.elf\"]\n");
+    assert_eq!(
+        problems_for("", "sample", &[], &m),
+        ["  build.sh: packages siblings [] but the manifest declares files [\"spu_main.elf\"]"]
+    );
+}
+
+#[test]
+fn a_family_build_packages_each_case_only_when_it_names_the_case_from_its_row() {
+    let family = cellgov_micro_suite::micro_suite!()
+        .microtests()
+        .unwrap_or_else(|e| panic!("{e}"))
+        .into_iter()
+        .find(|entry| entry.row.is_some() && entry.dir.join("build.sh").is_file())
+        .expect("some family has a build script");
+    let dir = family.dir;
+    let script = fs::read_to_string(dir.join("build.sh"))
+        .unwrap_or_else(|e| panic!("cannot read the build script of {}: {e}", dir.display()));
+    let name = manifest::load_console(&dir.join("manifest.toml"))
+        .expect("the parse test covers this")
+        .test
+        .name;
+    let cases = cellgov_micro_suite::family_cases(&dir)
+        .unwrap_or_else(|e| panic!("{e}"))
+        .expect("the entry is a family case");
+
+    let packaged = packaged_names(&dir, &script, FAMILY_CASE_NAME)
+        .expect("the family's own build script names each case from its row");
+    assert_eq!(packaged.len(), cases.len());
+    assert!(!packaged.is_empty(), "the family has no case");
+    for (packaged_name, m) in &packaged {
+        assert!(
+            packaged_name.starts_with(&format!("{name}_")),
+            "{packaged_name}"
+        );
+        assert_eq!(*packaged_name, m.test.name);
+    }
+
+    assert!(packaged_names(&dir, &script, "\"$OTHER\"").is_none());
+    let other_family = script.replace(&format!("FAMILY={name}"), "FAMILY=other");
+    assert!(packaged_names(&dir, &other_family, FAMILY_CASE_NAME).is_none());
+    let no_row = script.replace(FAMILY_CASE_RULE, "CASE=\"${FAMILY}\"");
+    assert!(packaged_names(&dir, &no_row, FAMILY_CASE_NAME).is_none());
 }

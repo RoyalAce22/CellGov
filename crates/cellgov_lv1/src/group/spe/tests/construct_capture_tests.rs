@@ -1,6 +1,6 @@
 //! The hypervisor answers the 4.93 kernel's boot call with the spe id and
 //! the shadow page that the reference console's kernel holds, read from
-//! the committed capture `tests/micro/lv2_logical_spe_object`.
+//! the committed capture `tests/micro/lv2/lv2_logical_spe_object`.
 
 use super::tests::after_boot_ports;
 use super::*;

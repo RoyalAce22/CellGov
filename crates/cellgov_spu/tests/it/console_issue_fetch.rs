@@ -19,7 +19,7 @@ const LQA: &[u32] = &[0x3092_000a];
 const STQA: &[u32] = &[0x2092_000b];
 const LNOP: &[u32] = &[0x0020_0000];
 
-/// `tests/micro/spu_issue_fetch/spu/main.S` as the SPU assembler encodes
+/// `tests/micro/spu/spu_issue_fetch/spu/main.S` as the SPU assembler encodes
 /// it (`spu-objdump` of the built image), block by block, each block a
 /// list of repeated runs. The table omits the zero words and the result
 /// slots, because local store starts zeroed.

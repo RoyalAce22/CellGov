@@ -20,8 +20,8 @@ const PAIR: usize = 16;
 /// # Panics
 ///
 /// Panics when the probe has no capture and the suite's `ps3_gaps.tsv`
-/// does not name it, since a missing capture with no named gap is a
-/// failure and never a skip.
+/// does not name it, since a missing capture with no named gap fails
+/// the test.
 pub(crate) fn has_capture(capture: &str) -> bool {
     if cellgov_micro_suite::reference_capture_dir!(capture).is_some() {
         return true;
@@ -56,8 +56,8 @@ pub(crate) fn captured_doubleword(address: u64) -> u64 {
     captured_doubleword_in(BOOT_RECORD_CAPTURE, READS, address)
 }
 
-/// The doubleword that the capture of the probe `capture`, of `reads`
-/// reads, read at `address`. A test calls it only when [`has_capture`]
+/// The doubleword at `address` in the capture of the probe `capture`,
+/// which holds `reads` reads. A test calls it only when [`has_capture`]
 /// holds.
 ///
 /// # Panics

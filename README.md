@@ -42,7 +42,7 @@ the claim that rests on that check is narrow.
   firmware 4.93 and managed through webMAN MOD. Each capture records
   the webMAN version; it is not part of the profile.
 - **Every hardware result names its profile.** A capture lives under
-  `tests/micro/<name>/ps3/<profile>/` (for one case of a family,
+  `tests/micro/<subsystem>/<name>/ps3/<profile>/` (for one case of a family,
   `ps3/<profile>/<case ID>/` in the family directory) with its
   provenance. Captures under different profiles are not assumed
   comparable.

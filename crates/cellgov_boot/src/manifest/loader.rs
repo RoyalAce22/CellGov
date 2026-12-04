@@ -145,7 +145,7 @@ fn reject_empty_source_path(origin: &Path, kind: &str, raw: &str) -> Result<(), 
 }
 
 /// Identity for a manifest-relative title: the directory the manifest
-/// sits in, so `tests/micro/<name>/manifest.toml` yields `<name>`.
+/// sits in, so `tests/micro/<subsystem>/<name>/manifest.toml` yields `<name>`.
 fn derive_content_id(origin: &Path) -> Option<String> {
     origin
         .parent()?

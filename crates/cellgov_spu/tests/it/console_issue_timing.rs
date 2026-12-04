@@ -12,7 +12,7 @@ use cellgov_ps3_abi::hw::spu_issue::SPU_CYCLES_PER_TB_TICK;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// `tests/micro/spu_issue_timing/spu/main.S` as the SPU assembler
+/// `tests/micro/spu/spu_issue_timing/spu/main.S` as the SPU assembler
 /// encodes it (`spu-objdump` of the built image), block by block. The
 /// table omits the zero words and the result slots, because local store
 /// starts zeroed.

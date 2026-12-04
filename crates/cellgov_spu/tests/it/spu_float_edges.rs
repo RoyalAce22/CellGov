@@ -1,6 +1,6 @@
 //! The `spu_float_edges` microtest's cases run on CellGov's SPU in the gate.
 //!
-//! `tests/micro/spu_float_edges/cases.tsv` is the one source: each case's
+//! `tests/micro/spu/spu_float_edges/cases.tsv` is the one source: each case's
 //! instructions, inputs and expected `$3` and FPSCR. This test assembles
 //! each case, runs `fscrwr`, the case and `fscrrd` on a fresh SPU state,
 //! and compares. Under `CELLGOV_REGENERATE=1`, the drift test of the
@@ -307,7 +307,7 @@ fn the_generated_program_matches_cases_tsv() {
 #[test]
 #[cfg_attr(
     not(feature = "spu-microtests"),
-    ignore = "needs the built microtest (tests/micro/*/build.sh); CI's microtests job runs it with --features spu-microtests"
+    ignore = "needs the built microtest (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn the_built_program_stores_every_expected_result() {
     use cellgov_exec::{ExecutionContext, ExecutionUnit, YieldReason};
@@ -404,9 +404,23 @@ fn case_results(payload: &[u8]) -> Vec<(u128, u128)> {
 /// Per case, the console's `$3` and FPSCR from the capture of the built
 /// program, a retail PS3's own answer for every case: one entry per row of
 /// `cases`. It is `None` when the probe has no capture under the reference
-/// profile.
+/// profile and `ps3_gaps.tsv` names it as a gap. A probe with neither is a
+/// failure.
 fn console_results(cases: &[Case]) -> Option<Vec<(u128, u128)>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    let Some(path) = cellgov_micro_suite::reference_capture!(PROBE, "observation.json") else {
+        let gaps = cellgov_micro_suite::micro_suite!()
+            .dir()
+            .join("ps3_gaps.tsv");
+        let text =
+            std::fs::read_to_string(&gaps).unwrap_or_else(|e| panic!("{}: {e}", gaps.display()));
+        assert!(
+            text.lines()
+                .skip(1)
+                .any(|row| row.split('\t').next() == Some(PROBE)),
+            "{PROBE}: no capture under the reference profile and no row in ps3_gaps.tsv"
+        );
+        return None;
+    };
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let console = case_results(&observation.memory_regions[0].data);

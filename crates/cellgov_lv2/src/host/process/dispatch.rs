@@ -412,7 +412,7 @@ impl Lv2Host {
     /// the calling process's Raw SPUs, leaving the rest of its pool to
     /// its SPU thread groups. Each process has its own split.
     /// `max_usable_spu` is not checked: the reference console accepts
-    /// `(0, 0)` (`tests/micro/spu_group_limits`).
+    /// `(0, 0)` (`tests/micro/spu/spu_group_limits`).
     ///
     /// # Errors
     ///

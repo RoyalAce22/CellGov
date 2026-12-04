@@ -342,7 +342,7 @@ impl Lv2Host {
 
     /// `sys_rwlock_destroy`: ESRCH for an id no create returned or
     /// that a destroy already freed, as the console capture of
-    /// `tests/micro/lv2_mutex_cond_rwlock_rows` answers.
+    /// `tests/micro/lv2/lv2_mutex_cond_rwlock_rows` answers.
     pub(super) fn dispatch_rwlock_destroy(&mut self, id: u32) -> Lv2Dispatch {
         if !self.state.process_counts.rwlock_remove(id) {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());

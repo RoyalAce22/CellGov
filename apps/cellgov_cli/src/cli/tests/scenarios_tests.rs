@@ -114,7 +114,7 @@ fn explore_single_unit_returns_none() {
 const WHOLLY_EXPLORED: &[&str] = &["mailbox_roundtrip", "atomic_reservation"];
 
 // The `microtests` feature is the one declaration that the ELF set
-// under tests/micro/*/build/ exists; without it this test is not
+// under tests/micro/*/*/build/ exists; without it this test is not
 // compiled, so no invocation can reach it and silently skip.
 #[cfg(feature = "microtests")]
 #[test]

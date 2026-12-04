@@ -1,0 +1,60 @@
+[test]
+name = "spu_atomic_cross_spu"
+
+# Two SPUs contending on a shared 128-byte line. Each SPU performs
+# INCREMENTS_PER_THREAD getllar / putllc retry increments. Final
+# counter must be exactly 2 * INCREMENTS_PER_THREAD (64 with the
+# default) regardless of scheduler interleaving. Without real
+# reservation contention (always-succeed putllc) both SPUs could
+# "succeed" concurrently and drop updates, producing a final
+# counter less than 64.
+
+[rpcs3]
+binary = "build/spu_atomic_cross_spu.elf"
+decoder = "interpreter"
+timeout_ms = 15000
+
+[observe]
+# 48-byte result: two 16-byte SPU result slots + summary slot.
+memory_regions = [
+  { name = "result", addr = 0, size = 48 },
+]
+
+[expect]
+outcome = "completed"
+
+# CellGov title manifest. Build + run:
+#   docker run --rm \
+#     -v "$(pwd)/tests/micro/spu/spu_atomic_cross_spu:/src" \
+#     -v "$(pwd)/tests/micro/support/common:/common" \
+#     -e COMMON=/common ps3dev bash /src/build.sh
+#
+#   cargo run --release -p cellgov_cli -- boot run \
+#     --title-manifest tests/micro/spu/spu_atomic_cross_spu/manifest.toml \
+#     --max-steps 5000000
+
+[cellgov.title]
+short_name = "spuatomic"
+display_name = "CellGov cross-SPU atomic contention microtest"
+eboot_candidates = ["spu_atomic_cross_spu.elf"]
+year = 2026
+developer = "CellGov"
+engine = "microtest"
+distribution = "microtest"
+
+[cellgov.source]
+kind = "manifest-relative"
+path = "build"
+
+[cellgov.checkpoint]
+kind = "process-exit"
+
+[ps3]
+# The PPU opens the SPU image under /app_home/, so it deploys
+# beside the EBOOT.
+files = ["spu_main.elf"]
+# Bytes the design table leaves free (Any): a hardware run may vary them.
+volatile = [
+  { region = "result", offset = 4, size = 8, reason = "SPU 0's counter reading and putllc retries depend on how the two SPUs interleave" },
+  { region = "result", offset = 20, size = 8, reason = "SPU 1's counter reading and putllc retries depend on how the two SPUs interleave" },
+]

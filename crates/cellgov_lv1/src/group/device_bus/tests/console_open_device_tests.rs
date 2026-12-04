@@ -1,6 +1,6 @@
 //! The hypervisor leaves device 0 of bus 1 open after the 4.93 kernel's
 //! open, as lv1 does on the reference console, read from the committed
-//! capture `tests/micro/lv1_device_bus_open`.
+//! capture `tests/micro/lv1/lv1_device_bus_open`.
 
 use super::*;
 use crate::Hypervisor;

@@ -1,6 +1,6 @@
 //! Each RSX command header form, held against the reference console.
 //!
-//! The `rsx_fifo_forms` probe (`tests/micro/rsx_fifo_forms/ppu/main.c`)
+//! The `rsx_fifo_forms` probe (`tests/micro/rsx/rsx_fifo_forms/ppu/main.c`)
 //! writes command words by hand into libgcm's command buffer, one step
 //! at a time, and polls the reference register or a label after each
 //! flush. This file lays the same words into guest memory, drains each

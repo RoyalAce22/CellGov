@@ -76,7 +76,7 @@ fn booted() -> Hypervisor {
 /// frequency in r4
 /// [OFW-4.93 lv2_kernel a:0x800000000004f260-0x800000000004f278]. The
 /// captured `sys.flash.ext` value 0xFE selects that limit; see
-/// `tests/micro/lv1_repository_flash`.
+/// `tests/micro/lv1/lv1_repository_flash`.
 fn boot_call(limit: u64) -> HypercallRequest {
     call(
         LOGICAL_SPU_SET_RUN_TIMEOUT,

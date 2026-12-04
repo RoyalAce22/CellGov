@@ -1,0 +1,7 @@
+# Every case where CellGov's result differs from the measured one. The
+# expected columns of cases.tsv are the console capture's answers
+# (ps3/cech20-cex-493/), so each row is a CellGov defect named by the
+# issue that owns it, with CellGov's own value; the gate test
+# every_case_matches_its_expected_result_or_names_its_defect fails on a
+# difference with no row and on a row that no longer differs.
+case	field	cellgov	class	issue	note

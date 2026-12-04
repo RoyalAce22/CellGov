@@ -20,7 +20,7 @@ const CASE: &str = "fam_probe_two";
 /// built in its own directory with an EBOOT that names the case;
 /// returns the family's directory.
 fn family_on_disk(root: &Path) -> PathBuf {
-    let dir = root.join(MICRO_DIR).join(FAMILY);
+    let dir = root.join(MICRO_DIR).join("ppu").join(FAMILY);
     std::fs::create_dir_all(dir.join("ppu")).expect("family dir");
     std::fs::write(
         dir.join("manifest.toml"),
@@ -136,7 +136,7 @@ fn a_case_and_a_manifest_together_are_refused() {
 #[test]
 fn a_case_that_names_a_peek_capture_is_refused_as_holding_no_microtest() {
     let mut bench = Bench::new();
-    let peek = bench.scratch.join(MICRO_DIR).join("lv1_probe");
+    let peek = bench.scratch.join(MICRO_DIR).join("lv1").join("lv1_probe");
     std::fs::create_dir_all(peek.join("peek").join(PROFILE)).expect("peek capture");
     let mut words = vec!["deploy"];
     words.extend(OPERATOR);

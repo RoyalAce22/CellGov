@@ -23,7 +23,7 @@ const KERNEL_SC: u64 = 0x8000_0000_0009_64CC;
 const KERNEL_PORT_SC: u64 = 0x8000_0000_0009_6494;
 
 /// The port id of the kernel's call: the id that the console capture
-/// `tests/micro/lv1_storage_port_id` reads for the port lv1 connected.
+/// `tests/micro/lv1/lv1_storage_port_id` reads for the port lv1 connected.
 const KERNEL_PORT: u64 = 20;
 
 /// A second port of the hypervisor.

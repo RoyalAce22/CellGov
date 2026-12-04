@@ -1,6 +1,6 @@
 //! The hypervisor holds the storage bus open after the 4.93 kernel's
 //! open, as lv1 does on the reference console. The committed capture
-//! `tests/micro/lv1_storage_bus_open` gives the console's state.
+//! `tests/micro/lv1/lv1_storage_bus_open` gives the console's state.
 
 use super::*;
 use crate::Hypervisor;

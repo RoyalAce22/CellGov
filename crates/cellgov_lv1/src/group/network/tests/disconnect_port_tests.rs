@@ -16,7 +16,7 @@ const KERNEL_SC: u64 = 0x8000_0000_0009_63C8;
 /// network device's port [OFW-4.93 lv2_kernel a:0x80000000000A28E0].
 const KERNEL_PORT_SC: u64 = 0x8000_0000_000A_28E0;
 
-/// The port id that the console capture `tests/micro/lv1_network_port_id`
+/// The port id that the console capture `tests/micro/lv1/lv1_network_port_id`
 /// reads for the network device's port.
 const NETWORK_PORT: u64 = 19;
 

@@ -18,9 +18,9 @@ mod render;
 mod replay;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use cellgov_micro_suite::SuiteEntry;
+use cellgov_micro_suite::{SuiteEntry, CASES_FILE, MICRO_DIR};
 
 pub use cellgov_testkit::console_cases::{
     capture, parse_table, probe_dir, table, Capture, Case, Run,
@@ -48,6 +48,17 @@ pub fn families() -> BTreeMap<PathBuf, Vec<SuiteEntry>> {
         .collect()
 }
 
+/// The workspace path of the case table in the probe directory `dir`,
+/// with `/` separators.
+pub fn table_path(dir: &Path) -> String {
+    let suite = cellgov_micro_suite::micro_suite!();
+    let rel = dir
+        .strip_prefix(suite.dir())
+        .unwrap_or_else(|_| panic!("{} is outside the suite", dir.display()));
+    let rel = rel.to_string_lossy().replace('\\', "/");
+    format!("{MICRO_DIR}/{rel}/{CASES_FILE}")
+}
+
 /// Every table-driven probe: each of [`PROBES`], then each family case.
 pub fn table_probes() -> Vec<String> {
     let mut probes: Vec<String> = PROBES.iter().map(|p| p.to_string()).collect();
@@ -56,7 +67,7 @@ pub fn table_probes() -> Vec<String> {
 }
 
 /// The table-driven probes with a directory and a `cases.tsv` of their
-/// own. Each family case is found from its family's table instead.
+/// own. The code finds each family case from its family's table instead.
 /// `ppu_reference_vectors` takes its table from the `cellgov_fuzz`
 /// module `ppu_documented`, which replays its capture.
 pub const PROBES: [&str; 60] = [

@@ -5,7 +5,7 @@
 use cellgov_ppu::decode::decode;
 use cellgov_ppu::instruction::AsmText;
 
-use super::{parse_table, probe_dir, render, table, table_probes, PROBES};
+use super::{parse_table, probe_dir, render, table, table_path, table_probes, PROBES};
 
 /// The probe's assembly text for each word, as CellGov renders it.
 fn rendered(words: &[u32]) -> String {
@@ -31,7 +31,7 @@ fn rendered(words: &[u32]) -> String {
 fn each_probe_header_is_its_table_rendered() {
     let regenerate = std::env::var_os("CELLGOV_REGENERATE").is_some();
     for probe in PROBES {
-        let want = render(probe, &table(probe));
+        let want = render(&table_path(&probe_dir(probe)), &table(probe));
         let path = probe_dir(probe).join("ppu/cases.h");
         if regenerate {
             std::fs::write(&path, &want).unwrap_or_else(|e| panic!("{}: {e}", path.display()));

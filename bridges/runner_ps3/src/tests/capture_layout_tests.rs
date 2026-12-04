@@ -69,8 +69,8 @@ fn the_spawn_microtest_converts_from_a_frame_of_its_sixteen_byte_result() {
 #[test]
 fn the_shared_build_inputs_are_named_relative_to_the_test() {
     let scratch = cellgov_testkit::scratch::scratch();
-    let test_dir = scratch.join("suite").join("probe");
-    let common = scratch.join("suite").join("common");
+    let test_dir = scratch.join("suite").join("ppu").join("probe");
+    let common = scratch.join("suite").join("support").join("common");
     std::fs::create_dir_all(&test_dir).expect("test dir");
     std::fs::create_dir_all(common.join("sub")).expect("common dir");
     std::fs::write(common.join("cgov_out.h"), "h").expect("header");
@@ -80,7 +80,13 @@ fn the_shared_build_inputs_are_named_relative_to_the_test() {
         .into_iter()
         .map(|(name, _)| name)
         .collect();
-    assert_eq!(names, ["../common/cgov_out.h", "../common/sub/crt0.S"]);
+    assert_eq!(
+        names,
+        [
+            "../../support/common/cgov_out.h",
+            "../../support/common/sub/crt0.S"
+        ]
+    );
     std::fs::remove_dir_all(&common).expect("remove");
     assert!(common_files(&test_dir).expect("absent").is_empty());
 }

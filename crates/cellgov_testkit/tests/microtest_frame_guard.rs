@@ -1,9 +1,9 @@
 //! Convention guard: every PPU microtest writes its result frame through
-//! the one shared writer, `cgov_write_frame` in `common/cgov_out.h`.
+//! the one shared writer, `cgov_write_frame` in `support/common/cgov_out.h`.
 //!
 //! The frame format is the contract between a probe and both readers of
 //! its output. A probe source under `<test>/ppu/` that holds one of these
-//! marks writes the frame itself and is refused:
+//! marks writes the frame itself, and the guard refuses it:
 //!
 //! - the identifier `CGOV_MAGIC`;
 //! - the character literals `'C', 'G', 'O', 'V'` in sequence, or the
@@ -15,13 +15,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The shared header, relative to the suite directory.
-const HEADER: &str = "common/cgov_out.h";
+const HEADER: &str = "support/common/cgov_out.h";
 
 /// The definition the header must hold.
 const SHARED_WRITER: &str = "cgov_write_frame(const volatile void *payload,";
 
-/// Floor on the probe sources read, so a walk that finds nothing reads
-/// as broken rather than as a tidied tree.
+/// Floor on the probe sources the guard reads. A walk that finds fewer is
+/// broken.
 const MIN_SOURCES: usize = 400;
 
 fn is_ident_byte(b: u8) -> bool {
@@ -131,7 +131,9 @@ fn a_header_or_assembly_file_beside_a_probe_is_a_probe_source() {
     for name in ["t/ppu/main.c", "t/ppu/cases.h", "t/ppu/entry_crt0.S"] {
         assert!(is_probe_source(Path::new(name)), "{name}");
     }
-    assert!(!is_probe_source(Path::new("t/ppu/Makefile")));
+    for name in ["t/ppu/Makefile", "t/ppu/main.o", "t/ppu/README.md"] {
+        assert!(!is_probe_source(Path::new(name)), "{name}");
+    }
 }
 
 #[test]
@@ -155,5 +157,13 @@ fn frame_writer_marks_passes_a_probe_that_calls_the_shared_writer() {
     let src = "/* The CGOV frame goes out through the shared writer. */\n\
                #define CGOV_MAGIC_WORDS 2\n\
                int main(void) { cgov_write_frame(out, sizeof(out)); return 0; }\n";
+    assert_eq!(frame_writer_marks(src), Vec::<&str>::new());
+}
+
+#[test]
+fn frame_writer_marks_passes_longer_identifiers_and_a_partial_tag() {
+    let src = "int MY_CGOV_MAGIC = 1;\n\
+               void g(void) { xsysTtyWrite(); sysTtyWriteAll(); }\n\
+               static const char t[] = { 'C', 'G', 'O' };\n";
     assert_eq!(frame_writer_marks(src), Vec::<&str>::new());
 }

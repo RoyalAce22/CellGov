@@ -209,7 +209,7 @@ Never wall-clock time; CellGov has no host-time dependency.
 console profile: the result frame, its observation, a redacted
 transcript, and a provenance block (profile, observed console facts,
 capture date, source and binary hashes, harness revision), under
-`tests/micro/<name>/ps3/<profile>/`.
+`tests/micro/<subsystem>/<name>/ps3/<profile>/`.
 [README.md](../../README.md#hardware-evidence)
 
 **Honest divergence.** A gap where CellGov reported not-implemented
@@ -241,7 +241,7 @@ syscall surface; the host is reached only through the `Lv2Runtime`
 trait and answers through `Lv2Dispatch`.
 [lv2_host.md](../architecture/lv2_host.md)
 
-**Microtest.** A PSL1GHT-compiled C test under `tests/micro/<name>/`
+**Microtest.** A PSL1GHT-compiled C test under `tests/micro/<subsystem>/<name>/`
 that runs end-to-end as an LV2-driven scenario, with scenario
 observations from both RPCS3 decoders.
 [microtests.md](../architecture/microtests.md)

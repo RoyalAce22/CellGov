@@ -1,6 +1,0 @@
-#!/bin/bash
-# Build the ppu_cr_moves probe: the condition-register logical
-# instructions and moves. ppu/cases.h is rendered from cases.tsv by
-# the cellgov_ppu test console_cases and committed.
-NAME=ppu_cr_moves
-. "${COMMON:-/src/../common}/build_microtest.sh"

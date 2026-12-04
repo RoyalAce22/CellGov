@@ -265,7 +265,7 @@ impl Lv2Host {
     /// thread group then cannot take, and nothing from the available
     /// user memory, which the container's size already left. A
     /// `sys_memory_free` of the block gives it back to the container.
-    /// The console capture of `tests/micro/spu_group_container_shared`
+    /// The console capture of `tests/micro/spu/spu_group_container_shared`
     /// shows a container allocation leaving no room for a group.
     ///
     /// # Errors

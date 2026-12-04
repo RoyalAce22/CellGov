@@ -246,7 +246,7 @@ pub(super) fn valid_sync_attr_bytes() -> [u8; SYNC_ATTR_SIZE] {
 }
 
 /// The payload of the frame the reference console wrote for the probe
-/// `tests/micro/<probe>`: the bytes after the `CGOV` magic and the
+/// `tests/micro/<subsystem>/<probe>`: the bytes after the `CGOV` magic and the
 /// big-endian length, or `None` when the probe has no capture under the
 /// reference profile.
 ///

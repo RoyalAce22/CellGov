@@ -166,7 +166,7 @@ fn bus_4_is_the_first_bus_of_type_5_in_the_captures_and_answers_its_captured_id(
 }
 
 /// lv1 keeps v1 at +104 of a node. The README of
-/// `tests/micro/lv1_repository_debug_support` gives the layout.
+/// `tests/micro/lv1/lv1_repository_debug_support` gives the layout.
 #[test]
 fn each_bus_4_v1_address_is_its_list_node_address_plus_104() {
     if !has_capture() {

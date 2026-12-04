@@ -1,7 +1,7 @@
 //! The generator: a probe's `ppu/cases.h` from its case table, and a
 //! family's from the one-case table of each of its cases.
 
-use cellgov_micro_suite::{CASES_FILE, MICRO_DIR};
+use cellgov_micro_suite::{COMMON_DIR, MICRO_DIR, SUPPORT_DIR};
 use cellgov_testkit::console_cases::{Case, Reg, MEM_BASE_GPR, MEM_BYTES, RUN_BYTES};
 
 /// One line of the routine's assembly string.
@@ -9,18 +9,19 @@ fn line(asm: &mut Vec<String>, text: String) {
     asm.push(format!("        \"{text}\\n\\t\""));
 }
 
-/// The probe's `ppu/cases.h`, rendered from its table.
+/// The probe's `ppu/cases.h`, rendered from its table. `table` is the
+/// table's workspace path, which the header's comment names.
 ///
 /// A table with no VR and no memory buffer renders with no trace of
 /// either, so its header stays byte-identical to the one its capture ran.
-pub fn render(probe: &str, cases: &[Case]) -> String {
+pub fn render(table: &str, cases: &[Case]) -> String {
     format!(
-        "/* Generated from {MICRO_DIR}/{probe}/{CASES_FILE} by the cellgov_ppu test\n \
+        "/* Generated from {table} by the cellgov_ppu test\n \
          * console_cases (CELLGOV_REGENERATE=1); do not edit.\n \
          *\n \
          * cgov_case_data: an FPSCR save slot, then per case CR, XER, FPSCR and\n \
          * each register the case loads. cgov_run_cases runs every case twice\n \
-         * into the frame layout tests/micro/common/cgov_cases.h gives.\n \
+         * into the frame layout {MICRO_DIR}/{SUPPORT_DIR}/{COMMON_DIR}/cgov_cases.h gives.\n \
          */\n\n{}",
         body(cases)
     )
@@ -28,13 +29,14 @@ pub fn render(probe: &str, cases: &[Case]) -> String {
 
 /// The family's `ppu/cases.h`: for each case, in table order, the
 /// header of its one-case table under `#if defined(CGOV_ROW_<row ID>)`.
+/// `table` is the family's table, as [`render`] takes it.
 ///
 /// The build defines that macro for one row, so each case's ELF holds
 /// only its own case. The selected block is the text [`render`] gives
 /// the case after its comment.
-pub fn render_family(family: &str, cases: &[(String, Vec<Case>)]) -> String {
+pub fn render_family(table: &str, cases: &[(String, Vec<Case>)]) -> String {
     let mut out = format!(
-        "/* Generated from {MICRO_DIR}/{family}/{CASES_FILE} by the cellgov_ppu test\n \
+        "/* Generated from {table} by the cellgov_ppu test\n \
          * console_cases (CELLGOV_REGENERATE=1); do not edit.\n \
          *\n \
          * One block per row. The build of a case defines CGOV_ROW_<row ID>,\n \

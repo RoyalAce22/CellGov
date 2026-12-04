@@ -9,7 +9,7 @@ use crate::answer::{HypercallDisposition, HypercallRefusal};
 use crate::request::HypercallRequest;
 use crate::Hypervisor;
 
-/// The vas id that the console capture `tests/micro/lv2_vas_boot_record`
+/// The vas id that the console capture `tests/micro/lv2/lv2_vas_boot_record`
 /// reads from the 4.93 kernel's record of its boot address space.
 const BOOT_VAS_ID: u64 = 2;
 

@@ -1,6 +1,6 @@
 //! Which runnable PPU threads hold the PPE's two hardware threads.
 //!
-//! The `ppu_sched_third` capture (`tests/micro/ppu_sched_third/`,
+//! The `ppu_sched_third` capture (`tests/micro/ppu/ppu_sched_third/`,
 //! reference profile `cech20-cex-493`) shows LV2's rule:
 //!
 //! - At most two PPU threads run at once.

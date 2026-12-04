@@ -1,20 +1,20 @@
 //! Convention guard: the console package keeps every `rldicr` the
 //! compiler emitted.
 //!
-//! `tests/micro/common/patch_toc.py` rewrites `rldicr rN,rN,16,47`
+//! `tests/micro/support/common/patch_toc.py` rewrites `rldicr rN,rN,16,47`
 //! (`sldi rN,rN,16`) into a 32-bit shift for the reference ELF. The
 //! rewrite clears the high word, so in a console build it changes the
 //! value of a 64-bit constant the probe sends. `package_ps3.sh` passes
 //! `--toc-only` to keep it off the console ELF.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// The flag that stops the rewrite.
 const TOC_ONLY: &str = "--toc-only";
 
 fn common_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/micro/common")
+    cellgov_micro_suite::micro_suite!().common_dir()
 }
 
 fn read(name: &str) -> String {

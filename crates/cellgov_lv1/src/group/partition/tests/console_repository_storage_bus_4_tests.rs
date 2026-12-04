@@ -1,6 +1,6 @@
 //! The hypervisor answers the storage bus search's bus 4 reads with the
 //! values that lv1 holds on the reference console, read from the
-//! committed capture `tests/micro/lv1_repository_storage_bus`.
+//! committed capture `tests/micro/lv1/lv1_repository_storage_bus`.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::repository::{field, first_field};

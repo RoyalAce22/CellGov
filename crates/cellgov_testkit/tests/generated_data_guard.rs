@@ -6,7 +6,7 @@
 //! it stays expanded. This guard reads the attribute through
 //! `git check-attr` and fails when:
 //!
-//! - a console capture under `tests/micro/*/ps3/`, an RPCS3 baseline
+//! - a console capture under `tests/micro/*/*/ps3/`, an RPCS3 baseline
 //!   under `tests/scenario_observations/*/`, or a `.tsv` / `.csv` table
 //!   carries neither the attribute nor a named exemption;
 //! - a file in `docs/lv2/` or `docs/lv1/` disagrees with the owner class
@@ -112,13 +112,13 @@ fn tracked_attributes(root: &Path) -> BTreeMap<String, String> {
 }
 
 /// Whether `path` is a recorded run: a file in a console capture
-/// directory, `tests/micro/<probe>/ps3/...`, or an RPCS3 baseline,
+/// directory, `tests/micro/<subsystem>/<probe>/ps3/...`, or an RPCS3 baseline,
 /// `tests/scenario_observations/<scenario>/<file>`.
 fn is_capture(path: &str) -> bool {
     let parts: Vec<&str> = path.split('/').collect();
     matches!(
         parts.as_slice(),
-        ["tests", "micro", _, "ps3", _, ..] | ["tests", "scenario_observations", _, _]
+        ["tests", "micro", _, _, "ps3", _, ..] | ["tests", "scenario_observations", _, _]
     )
 }
 
@@ -160,11 +160,16 @@ fn the_check_attr_reader_pairs_each_path_with_its_value() {
 #[test]
 fn the_capture_matcher_takes_the_recorded_runs_and_nothing_beside_them() {
     assert!(is_capture(
-        "tests/micro/fixture_probe/ps3/fixture-ref/observation.json"
+        "tests/micro/fixture_group/fixture_probe/ps3/fixture-ref/observation.json"
     ));
-    assert!(!is_capture("tests/micro/fixture_probe/ppu/main.c"));
+    assert!(!is_capture(
+        "tests/micro/fixture_group/fixture_probe/ppu/main.c"
+    ));
     assert!(!is_capture("tests/micro/ps3_gaps.tsv"));
-    assert!(!is_capture("tests/micro/fixture_probe/ps3"));
+    assert!(!is_capture("tests/micro/fixture_group/fixture_probe/ps3"));
+    assert!(!is_capture(
+        "tests/micro/fixture_probe/ps3/fixture-ref/x.json"
+    ));
     assert!(is_capture(
         "tests/scenario_observations/spu_events/rpcs3_llvm.json"
     ));

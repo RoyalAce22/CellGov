@@ -9,7 +9,7 @@ use cellgov_ps3_abi::hw::ppu_mmu::{PTE_G, PTE_I};
 use cellgov_ps3_abi::lv1::device_bus::{GAME_OS_MMIO_MAPPINGS, MMIO_REAL_BASE};
 use cellgov_time::GuestTicks;
 
-/// The vas id that the console capture `tests/micro/lv2_vas_boot_record`
+/// The vas id that the console capture `tests/micro/lv2/lv2_vas_boot_record`
 /// reads from the 4.93 kernel's record.
 const VAS_ID: u64 = 2;
 

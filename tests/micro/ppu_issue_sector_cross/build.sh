@@ -1,6 +1,0 @@
-#!/bin/bash
-# Build the ppu_issue_sector_cross probe: integer loads whose bytes
-# cross from one 32-byte L1 sector into the next.
-NAME=ppu_issue_sector_cross
-PPU_CFLAGS=-mcpu=cell
-. "${COMMON:-/src/../common}/build_microtest.sh"

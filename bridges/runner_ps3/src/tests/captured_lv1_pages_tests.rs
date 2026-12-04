@@ -1,3 +1,5 @@
+use cellgov_observation::console_profile::MICRO_DIR;
+
 use super::*;
 
 /// Writes `text` at `path` under `root`, with its directories.
@@ -12,7 +14,7 @@ fn only_address_cells_of_read_rows_in_lv1_capture_tsvs_name_pages() {
     let root = cellgov_testkit::scratch::scratch();
     put(
         &root,
-        "tests/micro/lv1_walk/peek/p/walk.tsv",
+        "tests/micro/peeks/lv1_walk/peek/p/walk.tsv",
         "fw\tnode_address\taddress\treads\tvalue\n\
          4.93\t0x1000\t0x2008\t2\t0x4000\n\
          4.93\t0x6000\t0x7000\t0\t0x0\n\
@@ -24,22 +26,22 @@ fn only_address_cells_of_read_rows_in_lv1_capture_tsvs_name_pages() {
     );
     put(
         &root,
-        "tests/micro/lv1_walk/peek/p/no_reads.tsv",
+        "tests/micro/peeks/lv1_walk/peek/p/no_reads.tsv",
         "address\tvalue\n0xa000\t0x0\n",
     );
     put(
         &root,
-        "tests/micro/lv1_walk/peek/p/walk.txt",
+        "tests/micro/peeks/lv1_walk/peek/p/walk.txt",
         "address\treads\n0xb000\t2\n",
     );
     put(
         &root,
-        "tests/micro/lv1_walk/walk.tsv",
+        "tests/micro/peeks/lv1_walk/walk.tsv",
         "address\treads\n0xc000\t2\n",
     );
     put(
         &root,
-        "tests/micro/lv2_walk/peek/p/walk.tsv",
+        "tests/micro/peeks/lv2_walk/peek/p/walk.tsv",
         "address\treads\n0xd000\t2\n",
     );
     put(

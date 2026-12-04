@@ -13,7 +13,7 @@ use cellgov_mem::GuestMemory;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// `tests/micro/spu_raw_mailbox_events/spu/main.S` as the SPU assembler
+/// `tests/micro/spu/spu_raw_mailbox_events/spu/main.S` as the SPU assembler
 /// encodes it (`spu-objdump` of the built image), block by block.
 const BLOCKS: [(usize, &[u32]); 3] = [
     (

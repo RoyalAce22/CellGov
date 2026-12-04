@@ -5,7 +5,7 @@ use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::SELECT_VIRTUAL_ADDRESS_SPACE;
 use cellgov_time::GuestTicks;
 
-/// The vas id that the console capture `tests/micro/lv2_vas_boot_record`
+/// The vas id that the console capture `tests/micro/lv2/lv2_vas_boot_record`
 /// reads from the 4.93 kernel's record.
 const CAPTURED_VAS_ID: u64 = 2;
 

@@ -717,8 +717,8 @@ pub const OHCI_ROOT_HUB_READERS: &[OhciRegisterRead] = &[OhciRegisterRead {
     writer: None,
 }];
 
-/// The console capture of the kernel's copies of NumberDownstreamPorts, as its
-/// ID in the microtest suite.
+/// The ID in the microtest suite of the console capture of the kernel's
+/// copies of NumberDownstreamPorts.
 ///
 /// The capture reads the object of the controller of device 1 in the
 /// kernel's memory. It reads no controller register.

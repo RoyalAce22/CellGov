@@ -2,7 +2,7 @@
 //!
 //! The measured values come from the `ppu_issue_timing` and
 //! `ppu_issue_table` captures (CECH-2001A, 4.93 CEX,
-//! `tests/micro/<probe>/ps3/cech20-cex-493/`). Each probe times each loop
+//! `tests/micro/<subsystem>/<probe>/ps3/cech20-cex-493/`). Each probe times each loop
 //! with `mftb` five times. A measured value is one of:
 //!
 //! - the fastest of the five at [`PPU_CYCLES_PER_TB_TICK`], rounded to the

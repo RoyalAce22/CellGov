@@ -1,6 +1,6 @@
 //! The close of device 0 of bus 1, held to the DMA region and mapping
-//! that the console captures `tests/micro/lv1_device_dma_region` and
-//! `tests/micro/lv1_device_dma_map` read.
+//! that the console captures `tests/micro/lv1/lv1_device_dma_region` and
+//! `tests/micro/lv1/lv1_device_dma_map` read.
 
 use super::*;
 use crate::group::device_bus::{DmaMapping, DmaRegion};

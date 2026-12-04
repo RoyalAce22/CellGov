@@ -24,7 +24,7 @@ pub struct CaptureInputs {
     /// The manifest file.
     pub manifest: PathBuf,
     /// Each source file, by its path relative to the microtest, the
-    /// shared `../common/` build inputs included.
+    /// shared build inputs under `../../support/common/` included.
     pub sources: Vec<(String, PathBuf)>,
     /// `build/ps3/EBOOT.BIN`.
     pub eboot: PathBuf,

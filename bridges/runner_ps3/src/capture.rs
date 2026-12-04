@@ -16,7 +16,7 @@ use cellgov_observation::hardware_capture::{
 };
 use cellgov_observation::identity::RunIdentity;
 use cellgov_observation::manifest::{self, ConsoleManifest};
-use cellgov_observation::micro_suite::SuiteEntry;
+use cellgov_observation::micro_suite::{SuiteEntry, COMMON_FROM_TEST};
 use cellgov_observation::observation::{Observation, ObservationMetadata, ObservedOutcome};
 
 use crate::deploy::{self, Package};
@@ -316,17 +316,17 @@ fn source_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, RunnerPs3Error> {
     Ok(out)
 }
 
-/// The shared build inputs every microtest build reads, `../common/`
-/// beside the test directory, keyed by that relative path; none when
-/// the directory is absent.
+/// The shared build inputs every microtest build reads, the common
+/// directory at [`COMMON_FROM_TEST`], each keyed by its path relative to
+/// the test directory; none when the directory is absent.
 fn common_files(test_dir: &Path) -> Result<Vec<(String, PathBuf)>, RunnerPs3Error> {
-    let common = test_dir.join("..").join("common");
+    let common = test_dir.join(COMMON_FROM_TEST);
     if !common.is_dir() {
         return Ok(Vec::new());
     }
     Ok(source_files(&common)?
         .into_iter()
-        .map(|(relative, path)| (format!("../common/{relative}"), path))
+        .map(|(relative, path)| (format!("{COMMON_FROM_TEST}/{relative}"), path))
         .collect())
 }
 

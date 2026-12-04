@@ -5,7 +5,7 @@
 //! [CBE-Handbook p:763 s:B.1.2] the SPU issues up to two instructions a cycle, one in each of the even and odd pipelines; Table B-1 names each instruction's pipeline, latency and stall cycles.
 //!
 //! The measured values are the `spu_issue_timing` capture's (CECH-2001A,
-//! 4.93 CEX, `tests/micro/spu_issue_timing/ps3/cech20-cex-493/`): loops
+//! 4.93 CEX, `tests/micro/spu/spu_issue_timing/ps3/cech20-cex-493/`): loops
 //! of 65536 iterations, each timed with the SPU decrementer. The test
 //! `crates/cellgov_spu/tests/it/console_issue_timing.rs` holds the model
 //! to every loop of the capture.

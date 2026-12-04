@@ -144,7 +144,7 @@ impl ThreadGroupTable {
     ///
     /// # Errors
     /// See [`SetLimitsError`]; an error keeps the old split.
-    // The console capture of tests/micro/spu_raw_lifecycle answers
+    // The console capture of tests/micro/spu/spu_raw_lifecycle answers
     // CELL_EBUSY to a limit of 1 while two Raw SPUs exist.
     pub fn set_raw_limit(
         &mut self,

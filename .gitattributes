@@ -6,7 +6,7 @@
 # Count microtest C sources in language stats.
 tests/micro/**/*.c linguist-vendored=false
 # The startup file is maintained source, not a generated linker artifact.
-tests/micro/common/crt0.S linguist-detectable=true linguist-generated=false
+tests/micro/support/common/crt0.S linguist-detectable=true linguist-generated=false
 
 # The archive SQL is generated, but remains a reviewed, usable database build
 # script and should contribute to the repository language statistics.
@@ -20,7 +20,7 @@ docs/lv1/**/*.sql linguist-detectable=true linguist-generated=false
 # decision. Collapsed files stay one click from their diff.
 *.tsv linguist-generated=true
 *.csv linguist-generated=true
-tests/micro/*/ps3/** linguist-generated=true
+tests/micro/*/*/ps3/** linguist-generated=true
 tests/scenario_observations/*/* linguist-generated=true
 crates/cellgov_fuzz/tests/fixtures/spu_reference/*.json linguist-generated=true
 crates/cellgov_fuzz/tests/fixtures/ppu_reference/*.json linguist-generated=true
@@ -33,7 +33,7 @@ docs/ppu_census.json linguist-generated=true
 docs/ppu_coverage.md linguist-generated=true
 docs/lv2/README.md linguist-generated=true
 docs/lv1/README.md linguist-generated=true
-tests/micro/*/ppu/cases.h linguist-generated=true
+tests/micro/*/*/ppu/cases.h linguist-generated=true
 
 # Tables written by hand stay expanded: a reviewer reads their edits.
 # The docs/lv2 rows are the archive's curated and attributed tables
@@ -46,8 +46,8 @@ docs/lv2/tables/subentry_attribution.tsv -linguist-generated
 crates/cellgov_ps3_abi/src/nid/table.tsv -linguist-generated
 tests/micro/ps3_gaps.tsv -linguist-generated
 tests/micro/console_crashes.tsv -linguist-generated
-tests/micro/spu_float_edges/*.tsv -linguist-generated
-tests/micro/*/cases.tsv -linguist-generated
+tests/micro/spu/spu_float_edges/*.tsv -linguist-generated
+tests/micro/*/*/cases.tsv -linguist-generated
 crates/cellgov_fuzz/tests/fixtures/ppu_reference/addi.json -linguist-generated
 crates/cellgov_fuzz/tests/fixtures/ppu_reference/mtfsb1.json -linguist-generated
 crates/cellgov_fuzz/tests/fixtures/ppu_reference/vaddsws.json -linguist-generated
@@ -66,4 +66,4 @@ tests/ps3autotests/**/*.elf -text
 
 # Console capture frames are byte-exact binary; tests check their whole
 # length, so no line-ending rule may apply to them.
-tests/micro/*/ps3/**/*.bin -text
+tests/micro/*/*/ps3/**/*.bin -text

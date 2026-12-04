@@ -233,6 +233,7 @@ impl RunnerPs3Error {
             Self::Ledger(
                 LedgerError::Io { .. }
                 | LedgerError::Malformed { .. }
+                | LedgerError::Suite(_)
                 | LedgerError::UndeclaredSpace { .. }
                 | LedgerError::Disagree { .. },
             ) => ExitCode::Usage,

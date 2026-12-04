@@ -1,7 +1,7 @@
 //! MFC transfer times a retail console measures, in time-base ticks.
 //!
 //! Every value is the `spu_dma_timing` capture's (CECH-2001A, 4.93 CEX,
-//! `tests/micro/spu_dma_timing/ps3/cech20-cex-493/`): the sum of
+//! `tests/micro/spu/spu_dma_timing/ps3/cech20-cex-493/`): the sum of
 //! [`MFC_TIMING_RUNS`] runs, each read from the SPU decrementer from the
 //! command's issue to its tag group's completion. The decrementer runs at
 //! the time-base frequency, 79.8 MHz. The test

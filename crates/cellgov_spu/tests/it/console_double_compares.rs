@@ -13,7 +13,7 @@ use cellgov_time::Budget;
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_double_compares";
 
-/// `tests/micro/spu_double_compares/spu/main.S` as the SPU assembler
+/// `tests/micro/spu/spu_double_compares/spu/main.S` as the SPU assembler
 /// encodes it (`spu-objdump` of the built image): entry k at 0x40k is
 /// `lqr $4`, `lqr $5`, the word, `stqr $3` to result slot k, and
 /// `stop 0x2000 + k`.

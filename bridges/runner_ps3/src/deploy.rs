@@ -2,7 +2,7 @@
 //! PARAM.SFO and the siblings the manifest declares, under the game
 //! directory of the manifest's appid.
 //!
-//! The package is what `tests/micro/common/package_ps3.sh` leaves in
+//! The package is what `tests/micro/support/common/package_ps3.sh` leaves in
 //! `build/ps3/`. The siblings go into `USRDIR` beside the EBOOT. The
 //! started program has no `/app_home`, even when webMAN mounts the game
 //! directory first, so it reads them by their `/dev_hdd0/game` path.
@@ -73,10 +73,11 @@ impl Package {
 ///
 /// # Errors
 ///
-/// [`RunnerPs3Error::Usage`] when the file is not named
-/// [`MANIFEST_FILE`] or the manifest declares a family, whose cases the
-/// runner deploys one at a time by `--case`, and
-/// [`RunnerPs3Error::Suite`] when the family's table does not read.
+/// - [`RunnerPs3Error::Usage`] when the file is not named
+///   [`MANIFEST_FILE`].
+/// - [`RunnerPs3Error::Usage`] when the manifest declares a family. The
+///   runner deploys the cases of a family one at a time by `--case`.
+/// - [`RunnerPs3Error::Suite`] when the family's table does not read.
 pub fn manifest_entry(
     manifest_path: &Path,
     manifest: &ConsoleManifest,

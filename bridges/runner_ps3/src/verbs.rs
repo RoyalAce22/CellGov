@@ -464,10 +464,13 @@ impl Job {
 ///
 /// # Errors
 ///
-/// [`RunnerPs3Error::Usage`] when the command names the test both ways
-/// or neither, `--case` names a peek capture, or `--manifest` names a
-/// family or a file not named `manifest.toml`, and a suite or manifest
-/// error when the test is not found or does not load.
+/// - [`RunnerPs3Error::Usage`] when the command names the test both ways
+///   or neither.
+/// - [`RunnerPs3Error::Usage`] when `--case` names a peek capture.
+/// - [`RunnerPs3Error::Usage`] when `--manifest` names a family or a file
+///   not named `manifest.toml`.
+/// - A suite or manifest error when the test is not found or does not
+///   load.
 pub fn named_test(
     command: &Command,
     workspace_root: &Path,

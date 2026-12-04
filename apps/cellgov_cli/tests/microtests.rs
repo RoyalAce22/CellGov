@@ -5,7 +5,7 @@
 //! Compiled only under the `microtests` feature: the ELFs are
 //! gitignored build output, so opting in declares the microtest tree built and
 //! a missing artifact is a hard error rather than a skip. Build each
-//! with `tests/micro/<name>/build.sh` in a ps3dev+PSL1GHT toolchain
+//! with `tests/micro/<subsystem>/<name>/build.sh` in a ps3dev+PSL1GHT toolchain
 //! image -- requirements are in each script's header.
 //!
 //! Every expectation below is derived from the microtest's own

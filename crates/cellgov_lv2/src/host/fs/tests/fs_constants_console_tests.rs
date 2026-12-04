@@ -3,7 +3,7 @@
 //! stat and readdir records fill. The probe's calls run through dispatch
 //! against a mounted host directory holding the probe's file `f`, and
 //! each payload word is rebuilt the way
-//! `tests/micro/lv2_fs_constants/ppu/main.c` builds it.
+//! `tests/micro/lv2/lv2_fs_constants/ppu/main.c` builds it.
 //!
 //! The write-side words (creates, truncates, appends) have no
 //! counterpart in CellGov's read-only model and are not compared here.

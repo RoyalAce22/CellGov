@@ -223,7 +223,7 @@ impl Lv2Host {
     /// - `CELL_EFAULT` when `arg_ptr` is null or the block is
     ///   unreadable. The dispatch reads the block first: the reference
     ///   console answers EFAULT for a null block on an unknown thread
-    ///   (`tests/micro/spu_group_control`).
+    ///   (`tests/micro/spu/spu_group_control`).
     /// - `CELL_ESRCH` when no initialized thread has `thread_id`.
     pub(super) fn dispatch_set_argument(
         &mut self,

@@ -22,7 +22,7 @@ pub const SYS_SYNC_PRIORITY: u32 = 0x2;
 /// `protocol = SYS_SYNC_PRIORITY_INHERIT`: wake parked waiters in
 /// priority order, and lend the owner the highest waiter's priority.
 /// Only `sys_mutex_create` accepts it.
-// The console capture of tests/micro/lv2_sync_attr_values sweeps
+// The console capture of tests/micro/lv2/lv2_sync_attr_values sweeps
 // `protocol` 0 to 8 through the semaphore, mutex and event-flag creates:
 // FIFO and PRIORITY pass everywhere, PRIORITY_INHERIT passes the mutex
 // alone, and every other value is EINVAL.
@@ -35,7 +35,7 @@ pub const SYS_SYNC_PROCESS_SHARED: u32 = 0x100;
 /// `pshared = SYS_SYNC_NOT_PROCESS_SHARED`: the primitive is visible
 /// to one process, and its `ipc_key` is not read. Any other `pshared`
 /// is EINVAL at create.
-// The console capture of tests/micro/lv2_sync_attr_values answers
+// The console capture of tests/micro/lv2/lv2_sync_attr_values answers
 // EINVAL from the semaphore, mutex, event-flag and cond creates for
 // `pshared` 0, 0x80, 0x300 and 0x400.
 pub const SYS_SYNC_NOT_PROCESS_SHARED: u32 = 0x200;
@@ -46,14 +46,14 @@ pub const SYS_SYNC_RECURSIVE: u32 = 0x10;
 
 /// `recursive = SYS_SYNC_NOT_RECURSIVE`: an owner re-lock is EDEADLK.
 /// Any other `recursive` is EINVAL at create.
-// The console capture of tests/micro/lv2_sync_attr_values answers
+// The console capture of tests/micro/lv2/lv2_sync_attr_values answers
 // EINVAL for `recursive` 0, 0x8, 0x30 and 0x40.
 pub const SYS_SYNC_NOT_RECURSIVE: u32 = 0x20;
 
 /// `adaptive = SYS_SYNC_ADAPTIVE`: the create asks that a contending
 /// thread spin before it parks.
 // No public document states the pair. The console capture of
-// tests/micro/lv2_mutex_create_attr shows that `sys_mutex_create`
+// tests/micro/lv2/lv2_mutex_create_attr shows that `sys_mutex_create`
 // accepts either member, zero, 0x3000 and 0xFFFF, so the kernel does
 // not range-check the word; no capture tries a value above 0xFFFF.
 //
@@ -73,7 +73,7 @@ pub const SYS_SYNC_WAITER_SINGLE: u32 = 0x10000;
 
 /// `type = SYS_SYNC_WAITER_MULTIPLE`: any number of threads may park.
 /// Any other `type` is EINVAL at create.
-// The console capture of tests/micro/lv2_sync_attr_values answers
+// The console capture of tests/micro/lv2/lv2_sync_attr_values answers
 // EINVAL from `sys_event_flag_create` for `type` 0, 0x8000, 0x30000 and
 // 0x40000.
 pub const SYS_SYNC_WAITER_MULTIPLE: u32 = 0x20000;
@@ -120,7 +120,7 @@ pub const LWCOND_SIGNAL_ANY_THREAD: u32 = u32::MAX;
 /// Either clear gives the waiter the flag value from before the clear.
 // The split between the two clear bits comes from a non-public
 // description of the wait mode, so it carries no citation. The console
-// capture of tests/micro/lv2_event_flag_clear_all shows it: CLEAR_ALL
+// capture of tests/micro/lv2/lv2_event_flag_clear_all shows it: CLEAR_ALL
 // leaves the flag 0, and the two clear bits together are EINVAL.
 pub mod event_flag_wait_mode {
     /// Match when every requested bit is set.
@@ -144,12 +144,12 @@ pub mod event_flag_wait_mode {
 /// `protocol@0` (u32), `pshared@4` (u32), `ipc_key@8` (u64),
 /// `flags@16` (s32), `pad@20` (u32), `name@24` (8 bytes), for a
 /// declared [`SIZE`](semaphore_attribute::SIZE) of 32 bytes.
-// The console capture of tests/micro/lv2_sync_attr_values pins the
+// The console capture of tests/micro/lv2/lv2_sync_attr_values pins the
 // field order: a block with `protocol` and `recursive`, `pshared` and
 // `adaptive`, or `flags` and `type` swapped is EINVAL. It also pins the
 // size: each create passes a block that ends at the last mapped byte
 // and answers EFAULT for one that ends 4 bytes past it, as the capture
-// of tests/micro/lv2_semaphore_gates does for unmapped name bytes. No
+// of tests/micro/lv2/lv2_semaphore_gates does for unmapped name bytes. No
 // create answer depends on the name's contents, so the name is
 // observable only through that mapping.
 pub mod semaphore_attribute {
@@ -270,7 +270,7 @@ pub mod cond_attribute {
     /// A process-shared cond needs a nonzero `ipc_key`, a `flags` of 1
     /// to 3 and a process-shared mutex; `sys_cond_create` answers
     /// EINVAL to any other.
-    // The console capture of tests/micro/lv2_cond_pshared shows these rules.
+    // The console capture of tests/micro/lv2/lv2_cond_pshared shows these rules.
     pub const FLAGS_OFFSET: usize = 0x04;
     /// `ipc_key` -- the process-shared namespace key.
     pub const IPC_KEY_OFFSET: usize = 0x08;
@@ -285,7 +285,7 @@ pub mod cond_attribute {
 /// (129): destroy the queue even with receivers parked on it, and wake
 /// each of them with `CELL_ECANCELED`.
 // No public document states the value. The console capture of
-// tests/micro/lv2_destroy_parked passes 1 and observes the forced
+// tests/micro/lv2/lv2_destroy_parked passes 1 and observes the forced
 // destroy succeed and the parked receiver return ECANCELED.
 pub const SYS_EVENT_QUEUE_DESTROY_FORCE: u32 = 1;
 

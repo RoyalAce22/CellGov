@@ -51,9 +51,10 @@ fn payload(probe: &str, bytes: usize) -> Option<Vec<u32>> {
     Some(words)
 }
 
-/// The six deltas of each `ppu_lazy_unit_switch` round: integer,
-/// floating-point and vector, each first and then warm. It is `None` when the
-/// probe has no capture under the reference profile.
+/// The six deltas of each `ppu_lazy_unit_switch` round, in this order:
+/// integer, floating-point and vector, each first and then warm.
+///
+/// It is `None` when the probe has no capture under the reference profile.
 fn lazy_rounds() -> Option<Vec<[u32; 6]>> {
     /// The value of word 2 after every helper thread ran.
     const HELPER_DONE: u32 = 0x600D;

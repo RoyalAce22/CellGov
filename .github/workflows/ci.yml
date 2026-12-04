@@ -287,7 +287,7 @@ jobs:
         run: bash .github/ci.sh test
 
   # Blocking. The suites that boot the microtest ELFs, which git ignores:
-  # the job builds every tests/micro/<name>/build.sh in the pinned
+  # the job builds every tests/micro/<subsystem>/<name>/build.sh in the pinned
   # toolchain image, then runs the suites with their features on. The
   # built directories are cached by the hash of tests/micro at checkout,
   # before any build/ directory exists, so a run that changes no microtest
@@ -320,7 +320,7 @@ jobs:
         id: micro-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: tests/micro/*/build
+          path: tests/micro/*/*/build
           key: microtests-${{ hashFiles('tests/micro/**') }}
 
       - name: repository microtest build
@@ -331,7 +331,7 @@ jobs:
         if: steps.micro-cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: tests/micro/*/build
+          path: tests/micro/*/*/build
           key: ${{ steps.micro-cache.outputs.cache-primary-key }}
 
       - name: Install cargo-nextest

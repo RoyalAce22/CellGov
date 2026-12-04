@@ -123,10 +123,13 @@ pub enum LedgerError {
         /// What is wrong with it.
         reason: String,
     },
+    /// The runner cannot walk the microtest suite that holds the lv1 captures.
+    #[error("list the lv1 captures: {0}")]
+    Suite(#[source] cellgov_observation::micro_suite::SuiteError),
     /// An lv1 capture TSV has no row in the record of capture spaces.
     #[error("{LV1_PEEK_SPACES} gives no space for the lv1 capture file {file}; add its row")]
     UndeclaredSpace {
-        /// The file's path under the microtest directory.
+        /// The file's key in the record, `<capture ID>/peek/<profile>/<file>`.
         file: String,
     },
     /// The stop list does not hold exactly the ledger's peek ranges.

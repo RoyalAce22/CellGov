@@ -21,7 +21,7 @@ pub(crate) type Run = (&'static [u32], usize);
 /// A program block: its local-store address and its runs.
 pub(crate) type Block = (u32, &'static [Run]);
 
-/// `tests/micro/spu_issue_runout/spu/main.S` as the SPU assembler
+/// `tests/micro/spu/spu_issue_runout/spu/main.S` as the SPU assembler
 /// encodes it (`spu-objdump` of the built image), block by block, each
 /// block a list of repeated runs. The table omits the zero words and the
 /// result slots, because local store starts zeroed.

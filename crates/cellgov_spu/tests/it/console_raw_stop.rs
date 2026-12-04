@@ -9,7 +9,7 @@ use cellgov_mem::GuestMemory;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// `tests/micro/spu_raw_status/spu/main.S` as the SPU assembler encodes
+/// `tests/micro/spu/spu_raw_status/spu/main.S` as the SPU assembler encodes
 /// it (`spu-objdump` of the built image): `il $3,0x55`, `nop $127`,
 /// `stop 0x1234`, `stop 0x2222`.
 const PROGRAM: [u32; 4] = [0x4080_2a83, 0x4020_007f, 0x0000_1234, 0x0000_2222];

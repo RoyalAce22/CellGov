@@ -46,8 +46,8 @@ impl Lv2Host {
     /// - `CELL_EAGAIN` when the group allocator is exhausted.
     ///
     /// The reference console answers each of these in this order
-    /// (`tests/micro/spu_group_limits`, `tests/micro/spu_pool_edges`,
-    /// `tests/micro/spu_group_priority`, `tests/micro/spu_group_container`),
+    /// (`tests/micro/spu/spu_group_limits`, `tests/micro/spu/spu_pool_edges`,
+    /// `tests/micro/spu/spu_group_priority`, `tests/micro/spu/spu_group_container`),
     /// except that no capture places `CELL_ENOMEM` against `CELL_EBUSY`.
     /// A container-type group takes its memory from the container the
     /// attribute names (see [`GroupKind::container_memory`]), and its
@@ -215,7 +215,7 @@ impl Lv2Host {
         // CELL_ESTAT while the group runs. A finished group is
         // initialized again, whether or not a join has read it: its
         // previous run's units are dropped and it starts afresh
-        // (tests/micro/spu_group_suspend).
+        // (tests/micro/spu/spu_group_suspend).
         let restart = group.state == GroupState::Finished;
         if group.state != GroupState::Created && !restart {
             return Lv2Dispatch::immediate(errno::CELL_ESTAT.into());
@@ -258,7 +258,7 @@ impl Lv2Host {
             .expect("group existed above");
         group.state = GroupState::Running;
         // Each run starts from the configuration the kernel keeps
-        // (tests/micro/spu_signal_mbox_edges).
+        // (tests/micro/spu/spu_signal_mbox_edges).
         for slot in group.slots.values_mut() {
             slot.live_signal_config = None;
         }
