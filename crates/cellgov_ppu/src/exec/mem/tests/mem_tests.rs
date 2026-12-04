@@ -62,6 +62,8 @@ mod stores;
 mod string_form;
 #[path = "mem_string_tests.rs"]
 mod strings;
+#[path = "test_support.rs"]
+mod test_support;
 #[path = "mem_witness_retry_tests.rs"]
 mod witness_retry;
 #[path = "mem_wrap_tests.rs"]

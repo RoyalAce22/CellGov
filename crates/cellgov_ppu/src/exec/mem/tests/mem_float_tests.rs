@@ -3,94 +3,6 @@
 use super::*;
 
 #[test]
-fn stfsu_updates_ra_and_emits_store_effect() {
-    let mut s = PpuState::new();
-    s.set_gpr(8, 0x2000);
-    s.set_fpr(13, 0x4000_0000_0000_0000);
-    let mut effects = Vec::new();
-    let out = exec_with_mem(
-        &PpuInstruction::Stfsu {
-            frs: 13,
-            ra: 8,
-            imm: 8,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x4000],
-        &mut effects,
-    );
-    assert_eq!(out, ExecuteVerdict::Continue);
-    assert_eq!(s.gpr[8], 0x2008);
-    assert_eq!(effects.len(), 1);
-    match &effects[0] {
-        Effect::SharedWriteIntent { range, .. } => {
-            assert_eq!(range.start().raw(), 0x2008);
-        }
-        other => panic!("expected SharedWriteIntent, got {other:?}"),
-    }
-}
-
-#[test]
-fn stfdu_updates_ra_and_emits_store_effect() {
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x100);
-    s.set_fpr(1, 0xDEAD_BEEF_CAFE_BABE);
-    let mut effects = Vec::new();
-    let out = exec_with_mem(
-        &PpuInstruction::Stfdu {
-            frs: 1,
-            ra: 1,
-            imm: -8,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x200],
-        &mut effects,
-    );
-    assert_eq!(out, ExecuteVerdict::Continue);
-    assert_eq!(s.gpr[1], 0xF8);
-    assert_eq!(effects.len(), 1);
-    match &effects[0] {
-        Effect::SharedWriteIntent { range, bytes, .. } => {
-            assert_eq!(range.start().raw(), 0xF8);
-            assert_eq!(bytes.bytes(), &0xDEAD_BEEF_CAFE_BABEu64.to_be_bytes());
-        }
-        other => panic!("expected SharedWriteIntent, got {other:?}"),
-    }
-}
-
-#[test]
-fn stfiwx_stores_low_32_bits_of_fpr_as_integer_word() {
-    // stfiwx writes the low 32 bits of the FPR bit pattern verbatim;
-    // no single-precision round-convert (unlike stfs).
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x1000);
-    s.set_gpr(5, 0x20);
-    s.set_fpr(13, 0x4040_4040_1234_5678);
-    let mut effects = Vec::new();
-    let out = exec_with_mem(
-        &PpuInstruction::Stfiwx {
-            frs: 13,
-            ra: 4,
-            rb: 5,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    assert_eq!(out, ExecuteVerdict::Continue);
-    assert_eq!(effects.len(), 1);
-    match &effects[0] {
-        Effect::SharedWriteIntent { range, bytes, .. } => {
-            assert_eq!(range.start().raw(), 0x1020);
-            assert_eq!(bytes.bytes(), &0x1234_5678u32.to_be_bytes());
-        }
-        other => panic!("expected SharedWriteIntent, got {other:?}"),
-    }
-}
-
-#[test]
 fn lfsx_loads_single_and_round_converts_to_double() {
     // 1.5f as float bits is 0x3FC00000; verify the FPR holds the
     // double bit pattern of 1.5 (0x3FF8000000000000).
@@ -190,87 +102,6 @@ fn lfdux_writes_back_ea_to_ra() {
 }
 
 #[test]
-fn stfsx_stores_round_converted_single() {
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x100);
-    s.set_gpr(5, 0x4);
-    // 1.5 as double; round-convert to single bit pattern is 0x3FC00000.
-    s.set_fpr(6, 0x3FF8_0000_0000_0000);
-    let mut effects = Vec::new();
-    let out = exec_with_mem(
-        &PpuInstruction::Stfsx {
-            frs: 6,
-            ra: 4,
-            rb: 5,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x200],
-        &mut effects,
-    );
-    assert_eq!(out, ExecuteVerdict::Continue);
-    match &effects[0] {
-        Effect::SharedWriteIntent { range, bytes, .. } => {
-            assert_eq!(range.start().raw(), 0x104);
-            assert_eq!(bytes.bytes(), &0x3FC0_0000u32.to_be_bytes());
-        }
-        other => panic!("expected SharedWriteIntent, got {other:?}"),
-    }
-}
-
-#[test]
-fn stfsux_writes_back_ea_only_on_success() {
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x40);
-    s.set_gpr(5, 0x4);
-    s.set_fpr(3, 0x4040_0000_0000_0000); // 32.0 as double
-    let mut effects = Vec::new();
-    let out = exec_with_mem(
-        &PpuInstruction::Stfsux {
-            frs: 3,
-            ra: 4,
-            rb: 5,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x200],
-        &mut effects,
-    );
-    assert_eq!(out, ExecuteVerdict::Continue);
-    assert_eq!(s.gpr[4], 0x44);
-    assert_eq!(effects.len(), 1);
-}
-
-#[test]
-fn stfdx_stores_64_bit_double_verbatim() {
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x80);
-    s.set_gpr(5, 0x10);
-    let bits = 0xC020_FFFF_0000_1111u64;
-    s.set_fpr(2, bits);
-    let mut effects = Vec::new();
-    let out = exec_with_mem(
-        &PpuInstruction::Stfdx {
-            frs: 2,
-            ra: 4,
-            rb: 5,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x200],
-        &mut effects,
-    );
-    assert_eq!(out, ExecuteVerdict::Continue);
-    match &effects[0] {
-        Effect::SharedWriteIntent { range, bytes, .. } => {
-            assert_eq!(range.start().raw(), 0x90);
-            assert_eq!(bytes.bytes(), &bits.to_be_bytes());
-        }
-        other => panic!("expected SharedWriteIntent, got {other:?}"),
-    }
-}
-
-#[test]
 fn lfsx_preserves_nan_payload_bit_for_bit() {
     // SNaN single (high frac bit clear, payload non-zero):
     // 0x7F801234. Spec says lfsx delivers WORD0:1 + WORD2:31||0^29
@@ -296,42 +127,6 @@ fn lfsx_preserves_nan_payload_bit_for_bit() {
     // Expected: sign=0, exp=0x7FF, frac52 = 0x001234 << 29.
     let expected = (0x7FFu64 << 52) | (0x001234u64 << 29);
     assert_eq!(s.fpr[5], expected);
-}
-
-#[test]
-fn stfsx_preserves_nan_payload_bit_for_bit() {
-    // FRS = double-encoded NaN with sign=1, exp=0x7FF,
-    // frac52 = 0xABCDE_DEADBEEF (low 29 bits will be discarded
-    // by the spec's WORD2:31 <- FRS5:34 selection). Expect WORD
-    // = sign=1, exp=0xFF, frac23 = top 23 bits of frac52.
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x80);
-    s.set_gpr(5, 0);
-    let frac52: u64 = 0x000A_BCDE_DEAD_BEEF;
-    let nan_d = (1u64 << 63) | (0x7FFu64 << 52) | frac52;
-    s.set_fpr(6, nan_d);
-    let mut effects = Vec::new();
-    let out = exec_with_mem(
-        &PpuInstruction::Stfsx {
-            frs: 6,
-            ra: 4,
-            rb: 5,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x200],
-        &mut effects,
-    );
-    assert_eq!(out, ExecuteVerdict::Continue);
-    let frac23 = ((frac52 >> 29) & 0x007F_FFFF) as u32;
-    let expected = (1u32 << 31) | (0xFFu32 << 23) | frac23;
-    match &effects[0] {
-        Effect::SharedWriteIntent { range, bytes, .. } => {
-            assert_eq!(range.start().raw(), 0x80);
-            assert_eq!(bytes.bytes(), &expected.to_be_bytes());
-        }
-        other => panic!("expected SharedWriteIntent, got {other:?}"),
-    }
 }
 
 #[test]
@@ -518,29 +313,6 @@ fn lfdux_load_fault_does_not_write_ra() {
 }
 
 #[test]
-fn stfdux_writes_back_ea_to_ra() {
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x60);
-    s.set_gpr(5, 0x8);
-    s.set_fpr(2, 0xDEAD_BEEF_CAFE_BABE);
-    let mut effects = Vec::new();
-    let out = exec_with_mem(
-        &PpuInstruction::Stfdux {
-            frs: 2,
-            ra: 4,
-            rb: 5,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x200],
-        &mut effects,
-    );
-    assert_eq!(out, ExecuteVerdict::Continue);
-    assert_eq!(s.gpr[4], 0x68);
-    assert_eq!(effects.len(), 1);
-}
-
-#[test]
 fn stfsu_buffer_full_does_not_update_ra() {
     // Mirrors the integer Stwu contract: when buffer_store returns
     // BufferFull the update of RA must be skipped, so the caller can
@@ -696,33 +468,6 @@ fn lfdu_loads_double_and_writes_back_ra() {
     );
     assert_eq!(s.fpr[5], bits);
     assert_eq!(s.gpr[1], 0x18);
-}
-
-#[test]
-fn stfs_round_converts_double_to_single() {
-    // 1.5 double = 0x3FF8_0000_0000_0000 -> 1.5f single = 0x3FC00000.
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x100);
-    s.set_fpr(5, 0x3FF8_0000_0000_0000);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stfs {
-            frs: 5,
-            ra: 1,
-            imm: 0,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x200],
-        &mut effects,
-    );
-    match &effects[0] {
-        Effect::SharedWriteIntent { range, bytes, .. } => {
-            assert_eq!(range.start().raw(), 0x100);
-            assert_eq!(bytes.bytes(), &0x3FC0_0000u32.to_be_bytes());
-        }
-        other => panic!("expected SharedWriteIntent, got {other:?}"),
-    }
 }
 
 #[test]

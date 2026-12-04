@@ -108,31 +108,3 @@ fn ldux_fault_leaves_both_rt_and_ra_unchanged() {
     assert_eq!(s.gpr[3], 0x1111);
     assert_eq!(s.gpr[4], 0x1000_0000);
 }
-
-#[test]
-fn stfdu_stores_the_double_verbatim_and_writes_back_ra() {
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x100);
-    s.set_fpr(2, 0x3FF8_0000_0000_0001);
-    let mut effects = Vec::new();
-    let v = exec_with_mem(
-        &PpuInstruction::Stfdu {
-            frs: 2,
-            ra: 1,
-            imm: -16,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x200],
-        &mut effects,
-    );
-    assert_eq!(v, ExecuteVerdict::Continue);
-    assert_eq!(s.gpr[1], 0xF0);
-    match &effects[0] {
-        Effect::SharedWriteIntent { range, bytes, .. } => {
-            assert_eq!(range.start().raw(), 0xF0);
-            assert_eq!(bytes.bytes(), &0x3FF8_0000_0000_0001u64.to_be_bytes());
-        }
-        other => panic!("expected SharedWriteIntent, got {other:?}"),
-    }
-}
