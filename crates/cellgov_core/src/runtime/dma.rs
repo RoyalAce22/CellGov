@@ -10,11 +10,10 @@
 
 use std::borrow::Cow;
 
-use cellgov_dma::{DmaCompletion, MfcCommandError, TransferReach};
+use cellgov_dma::{translation_fault, DmaCompletion, MfcCommandError, TransferReach};
 use cellgov_exec::UnitStatus;
 use cellgov_lv2::thread_group::ThreadGroupTable;
-use cellgov_mem::{ByteRange, GuestMemory, MemError};
-use cellgov_ps3_abi::hw::ppu::CELL_EA_LIMIT;
+use cellgov_mem::{ByteRange, GuestMemory};
 use cellgov_time::GuestTicks;
 use cellgov_trace::HostWriter;
 
@@ -164,47 +163,6 @@ fn unsettled_landing(
             }),
     );
     unsettled_target(memory, spaces, &targets)
-}
-
-fn translation_fault(
-    memory: &GuestMemory,
-    c: &DmaCompletion,
-    payloaded: bool,
-) -> Option<MfcCommandError> {
-    let check = |range: ByteRange, write: bool| {
-        if range.length() == 0 {
-            return None;
-        }
-        let ea = range.start().raw();
-        // `ByteRange` holds only ranges that fit the 64-bit space.
-        let last = ea + (range.length() - 1);
-        // A byte that a device owns is storage the machine has; the
-        // register files judge a transfer that reaches one.
-        let backed = last <= CELL_EA_LIMIT
-            && memory.with_reads_unlogged(|mem: &GuestMemory| {
-                matches!(
-                    mem.read_checked(range),
-                    Ok(_) | Err(MemError::OwnedByDevice { .. })
-                )
-            });
-        if !backed {
-            return Some(MfcCommandError::DataSegment { ea });
-        }
-        let permitted = !write
-            || memory
-                .validate_write(range, range.length() as usize)
-                .is_ok();
-        (!permitted).then_some(MfcCommandError::DataStorage { ea })
-    };
-    let request = c.request();
-    request
-        .main_storage_read(payloaded)
-        .and_then(|range| check(range, false))
-        .or_else(|| {
-            request
-                .main_storage_write()
-                .and_then(|range| check(range, true))
-        })
 }
 
 impl Runtime {

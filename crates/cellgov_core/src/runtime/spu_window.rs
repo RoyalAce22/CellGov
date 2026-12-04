@@ -16,13 +16,12 @@
 //! [CBEA p:37 s:3.2] a local store can be aliased into the main storage domain.
 //! [CBEA p:38 s:3.2.1] an MFC effective address can name an aliased local store, its own included.
 
-use cellgov_dma::{DmaCompletion, DmaDirection, MfcCommandError};
+use cellgov_dma::{
+    classify_window_offset, DmaCompletion, DmaDirection, MfcCommandError, WindowSlotTarget,
+};
 use cellgov_event::UnitId;
 use cellgov_exec::SignalNotifier;
 use cellgov_lv2::thread_group::{ThreadGroupTable, MAX_SLOTS_PER_GROUP};
-use cellgov_ps3_abi::hw::spu::{
-    SPU_IN_MBOX_OFFSET, SPU_LS_SIZE, SPU_SIG_NOTIFY_1_OFFSET, SPU_SIG_NOTIFY_2_OFFSET,
-};
 use cellgov_ps3_abi::lv2::spu::thread_window;
 
 /// Where a transfer into the SPU thread window lands.
@@ -80,28 +79,20 @@ pub(super) fn window_target(
     let Some(unit) = thread.and_then(|thread| groups.unit_for_thread(thread)) else {
         return refused;
     };
-    if offset + len <= SPU_LS_SIZE as u64 {
-        return Some(Ok(WindowTarget::LocalStore {
-            unit,
-            lsa: offset as u32,
-        }));
-    }
-    if c.direction() != DmaDirection::Put || len != 4 {
-        return refused;
-    }
-    let register = offset.checked_sub(thread_window::PROBLEM_STATE);
-    Some(Ok(match register.map(|r| r as u32) {
-        Some(SPU_SIG_NOTIFY_1_OFFSET) => WindowTarget::Signal {
-            unit,
-            register: SignalNotifier::One,
-        },
-        Some(SPU_SIG_NOTIFY_2_OFFSET) => WindowTarget::Signal {
-            unit,
-            register: SignalNotifier::Two,
-        },
-        Some(SPU_IN_MBOX_OFFSET) => WindowTarget::InboundMailbox { unit },
-        _ => return refused,
-    }))
+    Some(
+        classify_window_offset(offset, len, c.direction(), ea).map(|target| match target {
+            WindowSlotTarget::LocalStore { lsa } => WindowTarget::LocalStore { unit, lsa },
+            WindowSlotTarget::Signal1 => WindowTarget::Signal {
+                unit,
+                register: SignalNotifier::One,
+            },
+            WindowSlotTarget::Signal2 => WindowTarget::Signal {
+                unit,
+                register: SignalNotifier::Two,
+            },
+            WindowSlotTarget::InboundMailbox => WindowTarget::InboundMailbox { unit },
+        }),
+    )
 }
 
 #[cfg(test)]

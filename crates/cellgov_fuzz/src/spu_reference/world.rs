@@ -16,7 +16,10 @@
 //! mailbox has a reader: LV2 reads it for an SPU thread, and the PPU
 //! for a raw SPU.
 
-use cellgov_dma::{DmaCompletion, DmaDirection, MfcCommandError};
+use cellgov_dma::{
+    classify_window_offset, translation_fault, DmaCompletion, DmaDirection, MfcCommandError,
+    WindowSlotTarget,
+};
 use cellgov_effects::{Effect, FaultKind};
 use cellgov_event::UnitId;
 use cellgov_exec::{
@@ -24,10 +27,7 @@ use cellgov_exec::{
     YieldReason,
 };
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region};
-use cellgov_ps3_abi::hw::ppu::CELL_EA_LIMIT;
-use cellgov_ps3_abi::hw::spu::{
-    SPU_IN_MBOX_OFFSET, SPU_LS_SIZE, SPU_SIG_NOTIFY_1_OFFSET, SPU_SIG_NOTIFY_2_OFFSET,
-};
+use cellgov_ps3_abi::hw::spu::SPU_LS_SIZE;
 use cellgov_ps3_abi::lv2::spu::thread_window;
 use cellgov_spu::state::SpuState;
 use cellgov_spu::{SpuExecutionUnit, SpuSnapshot};
@@ -87,66 +87,20 @@ fn window_target(
         _ => return refused,
     };
     let offset = (ea - thread_window::BASE) % thread_window::STRIDE;
-    if offset + len <= SPU_LS_SIZE as u64 {
-        return Some(Ok(WindowTarget::LocalStore {
-            unit,
-            lsa: offset as u32,
-        }));
-    }
-    if c.direction() != DmaDirection::Put || len != 4 {
-        return refused;
-    }
-    let register = offset.checked_sub(thread_window::PROBLEM_STATE);
-    Some(Ok(match register.map(|r| r as u32) {
-        Some(SPU_SIG_NOTIFY_1_OFFSET) => WindowTarget::Signal {
-            unit,
-            register: SignalNotifier::One,
-        },
-        Some(SPU_SIG_NOTIFY_2_OFFSET) => WindowTarget::Signal {
-            unit,
-            register: SignalNotifier::Two,
-        },
-        Some(SPU_IN_MBOX_OFFSET) => WindowTarget::InboundMailbox { unit },
-        _ => return refused,
-    }))
-}
-
-/// The fault a main-storage transfer raises, or `None`: a data-segment
-/// fault for a range no region backs, as the `spu_ea_bound` console
-/// capture shows, and a data-storage fault for a backed range the access
-/// may not use.
-///
-/// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt; a mapping fault or a protection violation raises the MFC data-storage interrupt.
-fn translation_fault(
-    memory: &GuestMemory,
-    c: &DmaCompletion,
-    payloaded: bool,
-) -> Option<MfcCommandError> {
-    let check = |range: ByteRange, write: bool| {
-        if range.length() == 0 {
-            return None;
-        }
-        let ea = range.start().raw();
-        let backed =
-            ea + (range.length() - 1) <= CELL_EA_LIMIT && memory.read_checked(range).is_ok();
-        if !backed {
-            return Some(MfcCommandError::DataSegment { ea });
-        }
-        let permitted = !write
-            || memory
-                .validate_write(range, range.length() as usize)
-                .is_ok();
-        (!permitted).then_some(MfcCommandError::DataStorage { ea })
-    };
-    let request = c.request();
-    request
-        .main_storage_read(payloaded)
-        .and_then(|range| check(range, false))
-        .or_else(|| {
-            request
-                .main_storage_write()
-                .and_then(|range| check(range, true))
-        })
+    Some(
+        classify_window_offset(offset, len, c.direction(), ea).map(|target| match target {
+            WindowSlotTarget::LocalStore { lsa } => WindowTarget::LocalStore { unit, lsa },
+            WindowSlotTarget::Signal1 => WindowTarget::Signal {
+                unit,
+                register: SignalNotifier::One,
+            },
+            WindowSlotTarget::Signal2 => WindowTarget::Signal {
+                unit,
+                register: SignalNotifier::Two,
+            },
+            WindowSlotTarget::InboundMailbox => WindowTarget::InboundMailbox { unit },
+        }),
+    )
 }
 
 /// The view of the world a step of the SPU at slot 0 starts from.
