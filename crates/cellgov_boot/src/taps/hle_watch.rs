@@ -15,7 +15,7 @@ use cellgov_event::UnitId;
 use cellgov_ppu::instruction::{branch_target, PpuInstruction};
 use cellgov_ppu::state::PpuState;
 
-use super::record_file::{FirstFailure, RecordFile};
+use super::record_file::RecordFile;
 
 /// Record layouts: one builder per kind returns the complete record,
 /// kind byte first, every field little-endian, no padding. A layout
@@ -258,7 +258,6 @@ pub struct HleWatch<W: Write> {
     in_flight: Vec<InFlightCall>,
     pending_syscall_returns: Vec<PendingSyscallReturn>,
     last_dispatch: BTreeMap<UnitId, (u32, u32)>,
-    failure: FirstFailure,
 }
 
 impl<W: Write> HleWatch<W> {
@@ -276,7 +275,6 @@ impl<W: Write> HleWatch<W> {
             in_flight: Vec::new(),
             pending_syscall_returns: Vec::new(),
             last_dispatch: BTreeMap::new(),
-            failure: FirstFailure::default(),
         };
         for (pc, name) in &spec.raw_pcs {
             let on_wire_nid = pc | RAW_PC_ID_BIT;
@@ -287,9 +285,7 @@ impl<W: Write> HleWatch<W> {
                     entry_pc: *pc,
                 },
             );
-            watch
-                .failure
-                .note(watch.out.append(&wire::resolution(on_wire_nid, *pc, name)));
+            watch.out.append(&wire::resolution(on_wire_nid, *pc, name));
         }
         watch
     }
@@ -308,14 +304,13 @@ impl<W: Write> HleWatch<W> {
                 entry_pc,
             },
         );
-        self.failure
-            .note(self.out.append(&wire::resolution(nid, entry_pc, name)));
+        self.out.append(&wire::resolution(nid, entry_pc, name));
     }
 
     fn append(&mut self, build: impl FnOnce(u64) -> Vec<u8>) -> u64 {
         let record_no = self.record_counter;
         self.record_counter = self.record_counter.wrapping_add(1);
-        self.failure.note(self.out.append(&build(record_no)));
+        self.out.append(&build(record_no));
         record_no
     }
 
@@ -485,7 +480,7 @@ impl<W: Write> HleWatch<W> {
     /// The first write failure since the last call, once. The capture
     /// ends at it; the watch keeps tracking calls and writes nothing.
     pub fn take_write_failure(&mut self) -> Option<std::io::Error> {
-        self.failure.take()
+        self.out.take_failure()
     }
 
     /// The writer the records went to.

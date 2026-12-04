@@ -64,12 +64,7 @@ impl<W: Write> PpuTap for PpuTaps<W> {
         if let Some(hle) = &self.hle {
             let mut hle = hle.borrow_mut();
             hle.dispatch(unit, insn, state);
-            if let Some(error) = hle.take_write_failure() {
-                (self.report)(WatchEvent::WriteFailed {
-                    watch: WatchKind::HleReturn,
-                    error: &error,
-                });
-            }
+            report_failure(&self.report, WatchKind::HleReturn, hle.take_write_failure());
         }
     }
 }
@@ -87,12 +82,7 @@ impl<W: Write> RuntimeTap for RuntimeTaps<W> {
         if space == 0 {
             if let Some(store) = &mut self.store {
                 store.write(self.last_pc.get(), addr, bytes);
-                if let Some(error) = store.take_write_failure() {
-                    (self.report)(WatchEvent::WriteFailed {
-                        watch: WatchKind::Store,
-                        error: &error,
-                    });
-                }
+                report_failure(&self.report, WatchKind::Store, store.take_write_failure());
             }
         }
     }
@@ -100,13 +90,22 @@ impl<W: Write> RuntimeTap for RuntimeTaps<W> {
     fn step(&mut self, step: u64, memory: &GuestMemory) {
         if let Some(sample) = &mut self.sample {
             sample.step(step, memory);
-            if let Some(error) = sample.take_write_failure() {
-                (self.report)(WatchEvent::WriteFailed {
-                    watch: WatchKind::ValueSample,
-                    error: &error,
-                });
-            }
+            report_failure(
+                &self.report,
+                WatchKind::ValueSample,
+                sample.take_write_failure(),
+            );
         }
+    }
+}
+
+/// Report `error`, when present, as `watch`'s write failure.
+fn report_failure(report: &WatchReporter, watch: WatchKind, error: Option<std::io::Error>) {
+    if let Some(error) = error {
+        report(WatchEvent::WriteFailed {
+            watch,
+            error: &error,
+        });
     }
 }
 
@@ -189,12 +188,7 @@ impl<W: Write + 'static> DebugTaps for WatchTaps<W> {
         let lines = hle.bind(exports, |opd| opd_code(mem, opd));
         // A resolution record is written while the set binds, before
         // the lines that report it.
-        if let Some(error) = hle.take_write_failure() {
-            (self.report)(WatchEvent::WriteFailed {
-                watch: WatchKind::HleReturn,
-                error: &error,
-            });
-        }
+        report_failure(&self.report, WatchKind::HleReturn, hle.take_write_failure());
         for line in &lines {
             (self.report)(WatchEvent::Bound(line));
         }

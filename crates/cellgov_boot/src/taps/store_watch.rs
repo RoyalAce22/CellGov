@@ -19,7 +19,7 @@
 use std::io::Write;
 use std::path::PathBuf;
 
-use super::record_file::{FirstFailure, RecordFile};
+use super::record_file::RecordFile;
 
 /// The largest window the watch accepts.
 pub const MAX_LEN: u64 = 0x10000;
@@ -77,7 +77,6 @@ pub struct StoreWatch<W: Write> {
     len: u64,
     records: u64,
     out: RecordFile<W>,
-    failure: FirstFailure,
 }
 
 impl<W: Write> StoreWatch<W> {
@@ -89,7 +88,6 @@ impl<W: Write> StoreWatch<W> {
             len: spec.len,
             records: 0,
             out,
-            failure: FirstFailure::default(),
         }
     }
 
@@ -110,19 +108,19 @@ impl<W: Write> StoreWatch<W> {
         value[..take].copy_from_slice(&bytes[..take]);
         let record = self.records;
         self.records = self.records.wrapping_add(1);
-        self.failure.note(self.out.append(&pack_record(
+        self.out.append(&pack_record(
             record,
             pc,
             ea,
             bytes.len() as u32,
             u64::from_le_bytes(value),
-        )));
+        ));
     }
 
     /// The first write failure since the last call, once. The capture
     /// ends at it.
     pub fn take_write_failure(&mut self) -> Option<std::io::Error> {
-        self.failure.take()
+        self.out.take_failure()
     }
 
     /// The writer the records went to.

@@ -17,7 +17,7 @@ use std::path::PathBuf;
 
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 
-use super::record_file::{FirstFailure, RecordFile};
+use super::record_file::RecordFile;
 
 /// The widest range the sample reads.
 pub const MAX_WIDTH: u64 = 256;
@@ -65,7 +65,6 @@ pub struct ValueSample<W: Write> {
     width: u32,
     stride: u64,
     out: RecordFile<W>,
-    failure: FirstFailure,
 }
 
 impl<W: Write> ValueSample<W> {
@@ -77,7 +76,6 @@ impl<W: Write> ValueSample<W> {
             width: spec.width,
             stride: spec.stride,
             out,
-            failure: FirstFailure::default(),
         }
     }
 
@@ -112,16 +110,14 @@ impl<W: Write> ValueSample<W> {
             }
             None => (0, 0),
         };
-        self.failure.note(
-            self.out
-                .append(&pack_record(step, status, actual_len, &value)),
-        );
+        self.out
+            .append(&pack_record(step, status, actual_len, &value));
     }
 
     /// The first write failure since the last call, once. The capture
     /// ends at it.
     pub fn take_write_failure(&mut self) -> Option<std::io::Error> {
-        self.failure.take()
+        self.out.take_failure()
     }
 
     /// The writer the records went to.
