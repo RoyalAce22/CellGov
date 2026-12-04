@@ -517,28 +517,6 @@ fn dcbz_pre_checks_capacity_for_full_block() {
 }
 
 #[test]
-fn stwu_with_ra_zero_faults_as_an_invalid_form() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 0xDEAD_BEEF);
-    let before = *s.gpr.as_array();
-    let mut effects = Vec::new();
-    let v = exec_with_mem(
-        &PpuInstruction::Stwu {
-            rs: 3,
-            ra: 0,
-            imm: 0x10,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x100],
-        &mut effects,
-    );
-    assert_eq!(v, ExecuteVerdict::Fault(PpuFault::illegal("stwu")));
-    assert_eq!(*s.gpr.as_array(), before);
-    assert!(effects.is_empty(), "nothing is staged: {effects:?}");
-}
-
-#[test]
 fn stmw_emits_words_starting_at_rs_through_r31() {
     let mut s = PpuState::new();
     s.set_gpr(1, 0x100);

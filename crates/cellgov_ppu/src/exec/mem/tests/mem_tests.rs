@@ -8,7 +8,7 @@ use cellgov_effects::Effect;
 
 use crate::exec::execute;
 
-use crate::exec::test_support::{exec_no_mem, exec_with_mem, uid};
+use crate::exec::test_support::{exec_with_mem, uid};
 
 use cellgov_event::UnitId;
 
@@ -30,6 +30,8 @@ mod change_bit;
 mod dcbz_console;
 #[path = "mem_dcbz_rsx_tests.rs"]
 mod dcbz_rsx;
+#[path = "mem_fault_case_tests.rs"]
+mod fault_cases;
 #[path = "mem_float_tests.rs"]
 mod floats;
 #[path = "mem_inhibited_hole_tests.rs"]

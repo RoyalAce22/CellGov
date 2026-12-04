@@ -2,8 +2,7 @@
 //!
 //! The integration tests mount this file as `asm`. The unit tests mount
 //! the same file as `crate::test_asm`. Each encoder takes its operands
-//! in assembler order. A channel is a `u8` and a register is a `u32`,
-//! so the compiler refuses a swapped call that passes typed values.
+//! in assembler order.
 
 use cellgov_ps3_abi::hw::spu_isa::{row_named, SPU_OPCODE_MAP};
 

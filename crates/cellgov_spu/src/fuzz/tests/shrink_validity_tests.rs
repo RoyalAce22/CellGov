@@ -11,8 +11,6 @@ fn descriptor(kind: SpuInstructionKind) -> SpuGenerationDescriptor {
         .expect("a generation descriptor")
 }
 
-/// The descriptor's canonical word with its I8 field set to `imm`, RA set
-/// to 4 and RT set to 3.
 fn with_scale(descriptor: &SpuGenerationDescriptor, imm: u8) -> u32 {
     descriptor.canonical_word & !0x003f_ffff | u32::from(imm) << 14 | 4 << 7 | 3
 }

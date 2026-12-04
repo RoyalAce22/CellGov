@@ -1,68 +1,375 @@
-//! Fixed-point loads: D/DS/X-form, update forms, sign extension, lmw, and fault paths.
+//! Fixed-point loads: D/DS/X-form, update forms, sign extension, lmw,
+//! and loads that read across views or through the store buffer.
 
+use super::test_support::{run_load_cases, LoadCase, LoadExpect};
 use super::*;
 
-#[test]
-fn ldu_writes_ea_back_to_ra() {
-    let mut mem = vec![0u8; 0x1028];
-    mem[0x1018..0x1020].copy_from_slice(&0xDEAD_BEEF_CAFE_BABEu64.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x1020);
-    let mut effects = Vec::new();
-    let result = exec_with_mem(
-        &PpuInstruction::Ldu {
+const ALL_ONES: u64 = 0xFFFF_FFFF_FFFF_FFFF;
+
+/// Every fixed-point load that completes, sorted by name.
+const LOAD_CASES: &[LoadCase] = &[
+    LoadCase {
+        name: "lbz",
+        insn: PpuInstruction::Lbz {
+            rt: 3,
+            ra: 1,
+            imm: 0x10,
+        },
+        mem: (0x20, &[0xA5]),
+        gprs: &[(1, 0x10), (3, ALL_ONES)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xA5)],
+        ra_after: None,
+        note: "zero-extends over an all-ones RT",
+    },
+    LoadCase {
+        name: "lbzu",
+        insn: PpuInstruction::Lbzu {
+            rt: 3,
+            ra: 1,
+            imm: 1,
+        },
+        mem: (0x11, &[0x7E]),
+        gprs: &[(1, 0x10)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0x7E)],
+        ra_after: Some((1, 0x11)),
+        note: "",
+    },
+    LoadCase {
+        name: "lbzux",
+        insn: PpuInstruction::Lbzux {
+            rt: 3,
+            ra: 4,
+            rb: 5,
+        },
+        mem: (0x21, &[0x99]),
+        gprs: &[(4, 0x10), (5, 0x11)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0x99)],
+        ra_after: Some((4, 0x21)),
+        note: "",
+    },
+    LoadCase {
+        name: "lbzx",
+        insn: PpuInstruction::Lbzx {
+            rt: 3,
+            ra: 1,
+            rb: 2,
+        },
+        mem: (0x30, &[0x42]),
+        gprs: &[(1, 0x10), (2, 0x20), (3, ALL_ONES)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0x42)],
+        ra_after: None,
+        note: "zero-extends over an all-ones RT",
+    },
+    LoadCase {
+        name: "ld",
+        insn: PpuInstruction::Ld {
+            rt: 3,
+            ra: 1,
+            imm: 0,
+        },
+        mem: (0x10, &0x0123_4567_89AB_CDEFu64.to_be_bytes()),
+        gprs: &[(1, 0x10)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0x0123_4567_89AB_CDEF)],
+        ra_after: None,
+        note: "big-endian doubleword",
+    },
+    LoadCase {
+        name: "ldu",
+        insn: PpuInstruction::Ldu {
             rt: 7,
             ra: 4,
             imm: -8,
         },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(result, ExecuteVerdict::Continue);
-    assert_eq!(s.gpr[7], 0xDEAD_BEEF_CAFE_BABE);
-    assert_eq!(s.gpr[4], 0x1018);
-}
-
-#[test]
-fn lwz_loads_from_memory() {
-    let mut mem = vec![0u8; 0x2000];
-    mem[0x1008..0x100C].copy_from_slice(&0xDEAD_BEEFu32.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x1000);
-    let mut effects = Vec::new();
-    let result = exec_with_mem(
-        &PpuInstruction::Lwz {
+        mem: (0x1018, &0xDEAD_BEEF_CAFE_BABEu64.to_be_bytes()),
+        gprs: &[(4, 0x1020)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(7, 0xDEAD_BEEF_CAFE_BABE)],
+        ra_after: Some((4, 0x1018)),
+        note: "negative displacement; RA receives EA = 0x1020 - 8",
+    },
+    LoadCase {
+        name: "ldux",
+        insn: PpuInstruction::Ldux {
+            rt: 3,
+            ra: 4,
+            rb: 5,
+        },
+        mem: (0x18, &0xDEAD_BEEF_CAFE_BABEu64.to_be_bytes()),
+        gprs: &[(4, 0x10), (5, 0x8)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xDEAD_BEEF_CAFE_BABE)],
+        ra_after: Some((4, 0x18)),
+        note: "",
+    },
+    LoadCase {
+        name: "ldx",
+        insn: PpuInstruction::Ldx {
+            rt: 3,
+            ra: 0,
+            rb: 2,
+        },
+        mem: (0x18, &0xCAFE_F00D_DEAD_BEEFu64.to_be_bytes()),
+        gprs: &[(0, 0xDEAD), (2, 0x18)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xCAFE_F00D_DEAD_BEEF)],
+        ra_after: None,
+        note: "RA=0 is a literal 0 base, so the 0xDEAD in r0 is ignored",
+    },
+    LoadCase {
+        name: "lha",
+        insn: PpuInstruction::Lha {
+            rt: 3,
+            ra: 1,
+            imm: 2,
+        },
+        mem: (0x1002, &0xFF80u16.to_be_bytes()),
+        gprs: &[(1, 0x1000)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xFFFF_FFFF_FFFF_FF80)],
+        ra_after: None,
+        note: "0xFF80 is -128 as i16; lha sign-extends to the full GPR width",
+    },
+    LoadCase {
+        name: "lhau",
+        insn: PpuInstruction::Lhau {
+            rt: 3,
+            ra: 1,
+            imm: 2,
+        },
+        mem: (0x12, &0x8000u16.to_be_bytes()),
+        gprs: &[(1, 0x10)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xFFFF_FFFF_FFFF_8000)],
+        ra_after: Some((1, 0x12)),
+        note: "0x8000 is i16::MIN, sign-extended",
+    },
+    LoadCase {
+        name: "lhaux",
+        insn: PpuInstruction::Lhaux {
+            rt: 3,
+            ra: 4,
+            rb: 5,
+        },
+        mem: (0x20, &0xFFFFu16.to_be_bytes()),
+        gprs: &[(4, 0x10), (5, 0x10)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, ALL_ONES)],
+        ra_after: Some((4, 0x20)),
+        note: "0xFFFF is -1 as i16, sign-extended",
+    },
+    LoadCase {
+        name: "lhax",
+        insn: PpuInstruction::Lhax {
+            rt: 3,
+            ra: 1,
+            rb: 2,
+        },
+        mem: (0x20, &0xFF80u16.to_be_bytes()),
+        gprs: &[(1, 0x10), (2, 0x10)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xFFFF_FFFF_FFFF_FF80)],
+        ra_after: None,
+        note: "0xFF80 is -128 as i16, sign-extended",
+    },
+    LoadCase {
+        name: "lhz",
+        insn: PpuInstruction::Lhz {
+            rt: 3,
+            ra: 1,
+            imm: 0,
+        },
+        mem: (0x10, &[0xBE, 0xEF]),
+        gprs: &[(1, 0x10), (3, ALL_ONES)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xBEEF)],
+        ra_after: None,
+        note: "big-endian; zero-extends over an all-ones RT",
+    },
+    LoadCase {
+        name: "lhzu",
+        insn: PpuInstruction::Lhzu {
+            rt: 3,
+            ra: 4,
+            imm: 0x10,
+        },
+        mem: (0x1010, &0xBEEFu16.to_be_bytes()),
+        gprs: &[(4, 0x1000)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xBEEF)],
+        ra_after: Some((4, 0x1010)),
+        note: "",
+    },
+    LoadCase {
+        name: "lhzux",
+        insn: PpuInstruction::Lhzux {
+            rt: 3,
+            ra: 4,
+            rb: 5,
+        },
+        mem: (0x20, &0xC0DEu16.to_be_bytes()),
+        gprs: &[(4, 0x10), (5, 0x10)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xC0DE)],
+        ra_after: Some((4, 0x20)),
+        note: "",
+    },
+    LoadCase {
+        name: "lhzx",
+        insn: PpuInstruction::Lhzx {
+            rt: 3,
+            ra: 1,
+            rb: 2,
+        },
+        mem: (0x20, &0xABCDu16.to_be_bytes()),
+        gprs: &[(1, 0x10), (2, 0x10)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xABCD)],
+        ra_after: None,
+        note: "",
+    },
+    LoadCase {
+        name: "lmw",
+        insn: PpuInstruction::Lmw {
+            rt: 29,
+            ra: 1,
+            imm: 0,
+        },
+        mem: (
+            0x10,
+            &[
+                0xAA, 0xBB, 0x00, 0x00, 0xAA, 0xBB, 0x00, 0x01, 0xAA, 0xBB, 0x00, 0x02,
+            ],
+        ),
+        gprs: &[(1, 0x10)],
+        fprs: &[],
+        expect: &[
+            LoadExpect::Gpr(29, 0xAABB_0000),
+            LoadExpect::Gpr(30, 0xAABB_0001),
+            LoadExpect::Gpr(31, 0xAABB_0002),
+        ],
+        ra_after: None,
+        note: "RT=29 loads consecutive words into r29, r30 and r31",
+    },
+    LoadCase {
+        name: "lwa",
+        insn: PpuInstruction::Lwa {
+            rt: 3,
+            ra: 1,
+            imm: 4,
+        },
+        mem: (0x1004, &0xFFFF_FFFEu32.to_be_bytes()),
+        gprs: &[(1, 0x1000)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xFFFF_FFFF_FFFF_FFFE)],
+        ra_after: None,
+        note: "-2 as i32 sign-extends; a zero-extending lwz gives 0x0000_0000_FFFF_FFFE",
+    },
+    LoadCase {
+        name: "lwaux",
+        insn: PpuInstruction::Lwaux {
+            rt: 3,
+            ra: 4,
+            rb: 5,
+        },
+        mem: (0x20, &0x8000_0000u32.to_be_bytes()),
+        gprs: &[(4, 0x10), (5, 0x10)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xFFFF_FFFF_8000_0000)],
+        ra_after: Some((4, 0x20)),
+        note: "0x8000_0000 is i32::MIN, sign-extended",
+    },
+    LoadCase {
+        name: "lwax",
+        insn: PpuInstruction::Lwax {
+            rt: 3,
+            ra: 1,
+            rb: 2,
+        },
+        mem: (0x20, &0xFFFF_FFFEu32.to_be_bytes()),
+        gprs: &[(1, 0x10), (2, 0x10)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xFFFF_FFFF_FFFF_FFFE)],
+        ra_after: None,
+        note: "-2 as i32, sign-extended",
+    },
+    LoadCase {
+        name: "lwz",
+        insn: PpuInstruction::Lwz {
             rt: 3,
             ra: 1,
             imm: 8,
         },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(result, ExecuteVerdict::Continue);
-    assert_eq!(s.gpr[3], 0xDEAD_BEEF);
+        mem: (0x1008, &0xDEAD_BEEFu32.to_be_bytes()),
+        gprs: &[(1, 0x1000)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xDEAD_BEEF)],
+        ra_after: None,
+        note: "",
+    },
+    LoadCase {
+        name: "lwzu",
+        insn: PpuInstruction::Lwzu {
+            rt: 3,
+            ra: 1,
+            imm: 4,
+        },
+        mem: (0x14, &0xDEAD_BEEFu32.to_be_bytes()),
+        gprs: &[(1, 0x10)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xDEAD_BEEF)],
+        ra_after: Some((1, 0x14)),
+        note: "",
+    },
+    LoadCase {
+        name: "lwzux",
+        insn: PpuInstruction::Lwzux {
+            rt: 3,
+            ra: 4,
+            rb: 5,
+        },
+        mem: (0x20, &0xDEAD_BEEFu32.to_be_bytes()),
+        gprs: &[(4, 0x10), (5, 0x10)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xDEAD_BEEF)],
+        ra_after: Some((4, 0x20)),
+        note: "",
+    },
+    LoadCase {
+        name: "lwzx",
+        insn: PpuInstruction::Lwzx {
+            rt: 3,
+            ra: 1,
+            rb: 2,
+        },
+        mem: (0x20, &0xCAFE_BABEu32.to_be_bytes()),
+        gprs: &[(1, 0x10), (2, 0x10)],
+        fprs: &[],
+        expect: &[LoadExpect::Gpr(3, 0xCAFE_BABE)],
+        ra_after: None,
+        note: "",
+    },
+];
+
+#[test]
+fn load_case_table_is_sorted_by_name() {
+    for pair in LOAD_CASES.windows(2) {
+        assert!(
+            pair[0].name < pair[1].name,
+            "row {} must sort before row {}",
+            pair[0].name,
+            pair[1].name
+        );
+    }
 }
 
 #[test]
-fn lwz_mem_fault_on_bad_address() {
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x1000);
-    let result = exec_no_mem(
-        &PpuInstruction::Lwz {
-            rt: 3,
-            ra: 1,
-            imm: 8,
-        },
-        &mut s,
-    );
-    assert!(matches!(
-        result,
-        ExecuteVerdict::MemFault(cellgov_mem::MemError::Unmapped(ctx)) if ctx.addr == 0x1008
-    ));
+fn each_load_case_writes_its_targets_and_updates_ra() {
+    run_load_cases(LOAD_CASES);
 }
 
 #[test]
@@ -110,55 +417,6 @@ fn a_load_straddling_a_plain_view_and_a_reserved_view_reads_both_and_logs_the_re
         (0x1_0000, 4, 1),
         "only the reserved piece is a provisional read"
     );
-}
-
-#[test]
-fn lha_sign_extends_halfword() {
-    // 0xFF80 == -128 as i16; lha sign-extends to the full GPR width.
-    let mut mem = vec![0u8; 0x2000];
-    mem[0x1002..0x1004].copy_from_slice(&0xFF80u16.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x1000);
-    let mut effects = Vec::new();
-    let result = exec_with_mem(
-        &PpuInstruction::Lha {
-            rt: 3,
-            ra: 1,
-            imm: 2,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(result, ExecuteVerdict::Continue);
-    assert_eq!(s.gpr[3] as i64, -128);
-}
-
-#[test]
-fn lwa_sign_extends_word_into_64_bits() {
-    // 0xFFFF_FFFE = -2 as i32; lwa must sign-extend to the full
-    // 64-bit GPR. Reading this as lwz (zero-extend) would give
-    // 0x0000_0000_FFFF_FFFE instead.
-    let mut mem = vec![0u8; 0x2000];
-    mem[0x1004..0x1008].copy_from_slice(&0xFFFF_FFFEu32.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x1000);
-    let mut effects = Vec::new();
-    let result = exec_with_mem(
-        &PpuInstruction::Lwa {
-            rt: 3,
-            ra: 1,
-            imm: 4,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(result, ExecuteVerdict::Continue);
-    assert_eq!(s.gpr[3], 0xFFFF_FFFF_FFFF_FFFE);
-    assert_eq!(s.gpr[3] as i64, -2);
 }
 
 #[test]
@@ -237,580 +495,6 @@ fn lha_sign_extends_through_store_buffer_forward() {
     );
     assert_eq!(v_lha, ExecuteVerdict::Continue);
     assert_eq!(s.gpr[3] as i64, -128);
-}
-
-#[test]
-fn lhzu_loads_halfword_and_updates_base() {
-    let mut mem = vec![0u8; 0x2000];
-    mem[0x1010..0x1012].copy_from_slice(&0xBEEFu16.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x1000);
-    let mut effects = Vec::new();
-    let result = exec_with_mem(
-        &PpuInstruction::Lhzu {
-            rt: 3,
-            ra: 4,
-            imm: 0x10,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(result, ExecuteVerdict::Continue);
-    assert_eq!(s.gpr[3], 0xBEEF);
-    assert_eq!(s.gpr[4], 0x1010);
-}
-
-#[test]
-fn lwzu_with_ra_zero_faults_as_an_invalid_form() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 0x77);
-    let before = *s.gpr.as_array();
-    let mut effects = Vec::new();
-    let v = exec_with_mem(
-        &PpuInstruction::Lwzu {
-            rt: 3,
-            ra: 0, // invalid: RA=0 has no base register to update
-            imm: 0,
-        },
-        &mut s,
-        0,
-        &[0xAAu8; 0x100],
-        &mut effects,
-    );
-    assert_eq!(v, ExecuteVerdict::Fault(PpuFault::illegal("lwzu")));
-    assert_eq!(*s.gpr.as_array(), before);
-    assert!(effects.is_empty());
-}
-
-#[test]
-fn lwzu_with_ra_eq_rt_faults_as_an_invalid_form() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 0x10);
-    let before = *s.gpr.as_array();
-    let mut effects = Vec::new();
-    let v = exec_with_mem(
-        &PpuInstruction::Lwzu {
-            rt: 3,
-            ra: 3, // invalid: EA-write to RA would clobber RT
-            imm: 0,
-        },
-        &mut s,
-        0,
-        &[0xAAu8; 0x100],
-        &mut effects,
-    );
-    assert_eq!(v, ExecuteVerdict::Fault(PpuFault::illegal("lwzu")));
-    assert_eq!(*s.gpr.as_array(), before);
-    assert!(effects.is_empty());
-}
-
-// -----------------------------------------------------------------
-// Integer D-form loads
-// -----------------------------------------------------------------
-
-#[test]
-fn lbz_loads_byte_zero_extended() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x20] = 0xA5;
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x10);
-    s.set_gpr(3, 0xFFFF_FFFF_FFFF_FFFF);
-    let mut effects = Vec::new();
-    let v = exec_with_mem(
-        &PpuInstruction::Lbz {
-            rt: 3,
-            ra: 1,
-            imm: 0x10,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(v, ExecuteVerdict::Continue);
-    assert_eq!(s.gpr[3], 0xA5);
-}
-
-#[test]
-fn lhz_loads_halfword_zero_extended_big_endian() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x10..0x12].copy_from_slice(&[0xBE, 0xEF]);
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x10);
-    s.set_gpr(3, 0xFFFF_FFFF_FFFF_FFFF);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lhz {
-            rt: 3,
-            ra: 1,
-            imm: 0,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3], 0xBEEF);
-}
-
-#[test]
-fn ld_loads_doubleword_big_endian() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x10..0x18].copy_from_slice(&0x0123_4567_89AB_CDEFu64.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x10);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Ld {
-            rt: 3,
-            ra: 1,
-            imm: 0,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3], 0x0123_4567_89AB_CDEF);
-}
-
-#[test]
-fn lhau_sign_extends_and_writes_back_ra() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x12..0x14].copy_from_slice(&0x8000u16.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x10);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lhau {
-            rt: 3,
-            ra: 1,
-            imm: 2,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3] as i64, i16::MIN as i64);
-    assert_eq!(s.gpr[1], 0x12);
-}
-
-#[test]
-fn lwzu_loads_word_and_writes_back_ra() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x14..0x18].copy_from_slice(&0xDEAD_BEEFu32.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x10);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lwzu {
-            rt: 3,
-            ra: 1,
-            imm: 4,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3], 0xDEAD_BEEF);
-    assert_eq!(s.gpr[1], 0x14);
-}
-
-#[test]
-fn lbzu_loads_byte_and_writes_back_ra() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x11] = 0x7E;
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x10);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lbzu {
-            rt: 3,
-            ra: 1,
-            imm: 1,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3], 0x7E);
-    assert_eq!(s.gpr[1], 0x11);
-}
-
-#[test]
-fn lmw_loads_consecutive_words_until_r31() {
-    let mut mem = vec![0u8; 0x100];
-    for r in 0..3u32 {
-        let off = 0x10 + (r as usize) * 4;
-        mem[off..off + 4].copy_from_slice(&(0xAABB_0000u32 + r).to_be_bytes());
-    }
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x10);
-    let mut effects = Vec::new();
-    // RT=29 -> loads r29, r30, r31 (three words).
-    let v = exec_with_mem(
-        &PpuInstruction::Lmw {
-            rt: 29,
-            ra: 1,
-            imm: 0,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(v, ExecuteVerdict::Continue);
-    assert_eq!(s.gpr[29], 0xAABB_0000);
-    assert_eq!(s.gpr[30], 0xAABB_0001);
-    assert_eq!(s.gpr[31], 0xAABB_0002);
-}
-
-#[test]
-fn lfault_lhau_does_not_update_ra() {
-    let mem = vec![0u8; 0x100];
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x1000_0000);
-    let original = s.gpr[1];
-    let mut effects = Vec::new();
-    let v = exec_with_mem(
-        &PpuInstruction::Lhau {
-            rt: 3,
-            ra: 1,
-            imm: 0x40,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert!(matches!(v, ExecuteVerdict::MemFault(_)));
-    assert_eq!(s.gpr[1], original);
-}
-
-#[test]
-fn lhau_with_ra_zero_faults_as_an_invalid_form() {
-    let mut s = PpuState::new();
-    s.set_gpr(3, 0x77);
-    let before = *s.gpr.as_array();
-    let mut effects = Vec::new();
-    let v = exec_with_mem(
-        &PpuInstruction::Lhau {
-            rt: 3,
-            ra: 0,
-            imm: 0,
-        },
-        &mut s,
-        0,
-        &[0xAAu8; 0x100],
-        &mut effects,
-    );
-    assert_eq!(v, ExecuteVerdict::Fault(PpuFault::illegal("lhau")));
-    assert_eq!(*s.gpr.as_array(), before);
-    assert!(effects.is_empty());
-}
-
-// -----------------------------------------------------------------
-// Integer X-form loads
-// -----------------------------------------------------------------
-
-#[test]
-fn lwzx_loads_word_at_ra_plus_rb() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x20..0x24].copy_from_slice(&0xCAFE_BABEu32.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x10);
-    s.set_gpr(2, 0x10);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lwzx {
-            rt: 3,
-            ra: 1,
-            rb: 2,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3], 0xCAFE_BABE);
-}
-
-#[test]
-fn lbzx_loads_byte_zero_extended() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x30] = 0x42;
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x10);
-    s.set_gpr(2, 0x20);
-    s.set_gpr(3, 0xFFFF_FFFF_FFFF_FFFF);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lbzx {
-            rt: 3,
-            ra: 1,
-            rb: 2,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3], 0x42);
-}
-
-#[test]
-fn lhzx_loads_halfword_zero_extended() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x20..0x22].copy_from_slice(&0xABCDu16.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x10);
-    s.set_gpr(2, 0x10);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lhzx {
-            rt: 3,
-            ra: 1,
-            rb: 2,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3], 0xABCD);
-}
-
-#[test]
-fn ldx_loads_doubleword_with_ra_zero_ignored() {
-    // ea_x_form with RA=0 uses literal 0, not gpr[0].
-    let mut mem = vec![0u8; 0x100];
-    mem[0x18..0x20].copy_from_slice(&0xCAFE_F00D_DEAD_BEEFu64.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(0, 0xDEAD); // must be ignored
-    s.set_gpr(2, 0x18);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Ldx {
-            rt: 3,
-            ra: 0,
-            rb: 2,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3], 0xCAFE_F00D_DEAD_BEEF);
-}
-
-#[test]
-fn lhax_sign_extends_halfword() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x20..0x22].copy_from_slice(&0xFF80u16.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x10);
-    s.set_gpr(2, 0x10);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lhax {
-            rt: 3,
-            ra: 1,
-            rb: 2,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3] as i64, -128);
-}
-
-#[test]
-fn lwax_sign_extends_word() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x20..0x24].copy_from_slice(&0xFFFF_FFFEu32.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(1, 0x10);
-    s.set_gpr(2, 0x10);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lwax {
-            rt: 3,
-            ra: 1,
-            rb: 2,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3] as i64, -2);
-}
-
-#[test]
-fn lwzux_loads_and_writes_back_ra_only_on_success() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x20..0x24].copy_from_slice(&0xDEAD_BEEFu32.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x10);
-    s.set_gpr(5, 0x10);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lwzux {
-            rt: 3,
-            ra: 4,
-            rb: 5,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3], 0xDEAD_BEEF);
-    assert_eq!(s.gpr[4], 0x20);
-}
-
-#[test]
-fn lwzux_fault_leaves_ra_unchanged() {
-    let mem = vec![0u8; 0x40];
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x1000_0000);
-    s.set_gpr(5, 0x40);
-    let original = s.gpr[4];
-    let mut effects = Vec::new();
-    let v = exec_with_mem(
-        &PpuInstruction::Lwzux {
-            rt: 3,
-            ra: 4,
-            rb: 5,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert!(matches!(v, ExecuteVerdict::MemFault(_)));
-    assert_eq!(s.gpr[4], original);
-}
-
-#[test]
-fn lbzux_loads_byte_and_writes_back_ra() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x21] = 0x99;
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x10);
-    s.set_gpr(5, 0x11);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lbzux {
-            rt: 3,
-            ra: 4,
-            rb: 5,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3], 0x99);
-    assert_eq!(s.gpr[4], 0x21);
-}
-
-#[test]
-fn lhzux_loads_halfword_and_writes_back_ra() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x20..0x22].copy_from_slice(&0xC0DEu16.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x10);
-    s.set_gpr(5, 0x10);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lhzux {
-            rt: 3,
-            ra: 4,
-            rb: 5,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3], 0xC0DE);
-    assert_eq!(s.gpr[4], 0x20);
-}
-
-#[test]
-fn ldux_loads_doubleword_and_writes_back_ra() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x18..0x20].copy_from_slice(&0xDEAD_BEEF_CAFE_BABEu64.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x10);
-    s.set_gpr(5, 0x8);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Ldux {
-            rt: 3,
-            ra: 4,
-            rb: 5,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3], 0xDEAD_BEEF_CAFE_BABE);
-    assert_eq!(s.gpr[4], 0x18);
-}
-
-#[test]
-fn lhaux_sign_extends_and_writes_back_ra() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x20..0x22].copy_from_slice(&0xFFFFu16.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x10);
-    s.set_gpr(5, 0x10);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lhaux {
-            rt: 3,
-            ra: 4,
-            rb: 5,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3] as i64, -1);
-    assert_eq!(s.gpr[4], 0x20);
-}
-
-#[test]
-fn lwaux_sign_extends_and_writes_back_ra() {
-    let mut mem = vec![0u8; 0x100];
-    mem[0x20..0x24].copy_from_slice(&0x8000_0000u32.to_be_bytes());
-    let mut s = PpuState::new();
-    s.set_gpr(4, 0x10);
-    s.set_gpr(5, 0x10);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lwaux {
-            rt: 3,
-            ra: 4,
-            rb: 5,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.gpr[3], 0xFFFF_FFFF_8000_0000);
-    assert_eq!(s.gpr[4], 0x20);
 }
 
 #[test]

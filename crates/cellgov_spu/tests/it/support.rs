@@ -72,8 +72,7 @@ pub(crate) fn slots(bytes: [u8; 16]) -> [u32; 4] {
     std::array::from_fn(|i| u32::from_be_bytes(bytes[i * 4..i * 4 + 4].try_into().expect("4")))
 }
 
-/// Asserts that CellGov has no difference from the console, and lists
-/// each difference when it has one.
+/// Asserts that CellGov has no difference from the console.
 #[track_caller]
 pub(crate) fn assert_no_differences(diffs: &[String]) {
     assert!(

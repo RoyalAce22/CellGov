@@ -153,8 +153,8 @@ pub(crate) enum PageForm {
 
 /// Whether `citation` is `<key> p:PAGE s:SECTION` for one of `keys`.
 ///
-/// The page has the key's [`PageForm`], and the section is trimmed and
-/// not blank.
+/// The page uses the key's [`PageForm`]. The section is not blank and
+/// has no outer whitespace.
 pub(crate) fn valid_citation(keys: &[(&str, PageForm)], citation: &str) -> bool {
     keys.iter().any(|(key, form)| {
         citation

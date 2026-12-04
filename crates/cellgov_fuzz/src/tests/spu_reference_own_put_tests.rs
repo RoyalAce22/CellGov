@@ -34,7 +34,7 @@ fn command(opcode: u32, lsa: u32, ea: u32, size: u32) -> Vec<u32> {
 
 /// Replays getllar of the line, then `between`, then putllc of the line.
 /// Returns the getllar status word, the putllc status word and the
-/// pending lock-line reservation lost event bit.
+/// pending bit of the lock-line lost event.
 fn reserve_then_store(between: &[u32]) -> (u32, u32, u32) {
     let mut words = command(MFC_GETLLAR, LINE_BUFFER, LINE, 128);
     words.push(rdch(3, MFC_RD_ATOMIC_STAT));
