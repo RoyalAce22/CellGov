@@ -23,3 +23,5 @@ mod round_trip;
 mod scalar;
 #[path = "decode_spr_cr_tests.rs"]
 mod spr_cr;
+#[path = "decode_table_support.rs"]
+mod table;

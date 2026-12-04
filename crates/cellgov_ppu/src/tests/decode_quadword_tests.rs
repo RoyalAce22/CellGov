@@ -17,28 +17,62 @@ fn text(raw: u32) -> String {
     .join(" ")
 }
 
-#[test]
-fn lq_decodes_as_privileged() {
-    // lq r4, 32(r10)
-    let raw = 0xE08A_0020;
-    assert_eq!(decode(raw), Ok(PpuInstruction::PpePrivileged { raw }));
-    assert_eq!(text(raw), "lq r4, 32(r10)");
+/// A quadword row: its name, its raw word, the variant, and its rendered text.
+type QuadwordRow = (&'static str, u32, PpuInstruction, &'static str);
+
+fn quadword_cases() -> Vec<QuadwordRow> {
+    let lq = 0xE08A_0020;
+    let lq_rt_eq_ra = 0xE084_FFF0;
+    let stq = 0xF88A_000A;
+    vec![
+        (
+            "lq is privileged",
+            lq,
+            PpuInstruction::PpePrivileged { raw: lq },
+            "lq r4, 32(r10)",
+        ),
+        (
+            "lq with RT equal to RA is illegal",
+            lq_rt_eq_ra,
+            PpuInstruction::PpeIllegal { raw: lq_rt_eq_ra },
+            "lq r4, -16(r4)",
+        ),
+        (
+            "stq is privileged",
+            stq,
+            PpuInstruction::PpePrivileged { raw: stq },
+            "stq r4, 8(r10)",
+        ),
+    ]
 }
 
 #[test]
-fn lq_with_rt_equal_to_ra_decodes_as_illegal() {
-    // lq r4, -16(r4)
-    let raw = 0xE084_FFF0;
-    assert_eq!(decode(raw), Ok(PpuInstruction::PpeIllegal { raw }));
-    assert_eq!(text(raw), "lq r4, -16(r4)");
-}
-
-#[test]
-fn stq_decodes_as_privileged() {
-    // stq r4, 8(r10)
-    let raw = 0xF88A_000A;
-    assert_eq!(decode(raw), Ok(PpuInstruction::PpePrivileged { raw }));
-    assert_eq!(text(raw), "stq r4, 8(r10)");
+fn quadword_encodings_decode_and_render_with_their_operands() {
+    let cases = quadword_cases();
+    assert!(!cases.is_empty(), "the quadword table has no rows");
+    let mut mismatches = Vec::new();
+    for (name, raw, expected, expected_text) in &cases {
+        let got = decode(*raw);
+        if got != Ok(*expected) {
+            mismatches.push(format!(
+                "{name}: {raw:#010x}\n   left: {got:?}\n  right: Ok({expected:?})"
+            ));
+            continue;
+        }
+        let got_text = text(*raw);
+        if got_text != *expected_text {
+            mismatches.push(format!(
+                "{name}: {raw:#010x}\n   left: {got_text:?}\n  right: {expected_text:?}"
+            ));
+        }
+    }
+    assert!(
+        mismatches.is_empty(),
+        "{} of {} quadword rows mismatched:\n{}",
+        mismatches.len(),
+        cases.len(),
+        mismatches.join("\n")
+    );
 }
 
 #[test]
