@@ -1,4 +1,5 @@
 use super::*;
+use crate::lv1::capture_support::hex;
 use crate::lv1::partition::LPAR_ID_PME;
 
 fn update_status() -> RepositoryKey {
@@ -34,13 +35,6 @@ fn capture_rows(name: &str, header: &str) -> Vec<Vec<String>> {
             row
         })
         .collect()
-}
-
-fn hex(cell: &str) -> u64 {
-    let digits = cell
-        .strip_prefix("0x")
-        .unwrap_or_else(|| panic!("{cell} is not 0x hex"));
-    u64::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{cell}: {e}"))
 }
 
 /// The one row of the capture file `name` whose four key words are those

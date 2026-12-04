@@ -1,4 +1,5 @@
 use super::*;
+use crate::lv1::capture_support::{assert_node_answers_capture, captured_node};
 use crate::lv1::partition::LPAR_ID_PME;
 
 fn debug_support() -> RepositoryKey {
@@ -34,72 +35,17 @@ fn the_served_debug_support_key_is_the_words_the_4_93_kernel_builds() {
     );
 }
 
-/// The one data row of the capture's `node.tsv`, split into its cells, or
-/// `None` when the probe has no capture under the reference profile.
-fn captured_node() -> Option<Vec<String>> {
-    let path = cellgov_micro_suite::reference_peek!(DEBUG_SUPPORT_CAPTURE, "node.tsv")?;
-    let name = path.display().to_string();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
-    let mut lines = text.lines();
-    assert_eq!(
-        lines.next(),
-        Some("fw\tlpar\tn1\tn2\tn3\tn4\taddress\treads\tagree\tv1\tv2"),
-        "{name}: header"
-    );
-    let row: Vec<String> = lines
-        .next()
-        .unwrap_or_else(|| panic!("{name}: no data row"))
-        .split('\t')
-        .map(str::to_string)
-        .collect();
-    assert_eq!(lines.next(), None, "{name}: one data row");
-    assert_eq!(row.len(), 11, "{name}: {row:?}");
-    assert_eq!(
-        (row[7].as_str(), row[8].as_str()),
-        ("2", "yes"),
-        "{name}: two reads that agree"
-    );
-    Some(row)
-}
-
-fn hex(cell: &str) -> u64 {
-    let digits = cell
-        .strip_prefix("0x")
-        .unwrap_or_else(|| panic!("{cell} is not 0x hex"));
-    u64::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{cell}: {e}"))
-}
-
 /// lpar 1's update manager sets both values to all-ones on a unit whose
 /// target id is not 0x81 or 0x82 [OFW-4.93 lv1 a:0x4F4874-0x4F48E4], and
 /// the reference console is a retail unit.
 #[test]
 fn the_4_93_debug_support_node_answers_all_ones_in_both_values_cited_to_the_lv1_capture() {
-    let Some(row) = captured_node() else {
+    let Some(row) = captured_node(DEBUG_SUPPORT_CAPTURE) else {
         return;
     };
-    let key = debug_support();
-    assert_eq!(row[0], "4.93", "the captured firmware");
-    assert_eq!(row[1].parse::<u64>().expect("a decimal lpar"), key.lpar);
-    assert_eq!(
-        [hex(&row[2]), hex(&row[3]), hex(&row[4]), hex(&row[5])],
-        [key.n1, key.n2, key.n3, key.n4],
-        "the captured key"
-    );
-    let node = lookup(&key, &row[0]).expect("a 4.93 row for ss.param.debug.support");
-    assert_eq!(node.v1, hex(&row[9]), "v1");
-    assert_eq!(node.v2, SecondValue::Given(hex(&row[10])), "v2");
+    let node = assert_node_answers_capture(&row, &debug_support(), DEBUG_SUPPORT_CAPTURE);
     assert_eq!(node.v1, 0xffff_ffff_ffff_ffff);
     assert_eq!(node.v2, SecondValue::Given(0xffff_ffff_ffff_ffff));
-    assert_eq!(
-        node.source,
-        NodeSource::Lv1NodeCapture {
-            capture: DEBUG_SUPPORT_CAPTURE,
-            address: hex(&row[6]),
-        }
-    );
-    assert_eq!(node.source.class(), "console");
-    assert_eq!(node.source.citation(), DEBUG_SUPPORT_CAPTURE);
-    assert_eq!(node.source.section().as_deref(), Some(row[6].as_str()));
 }
 
 #[test]

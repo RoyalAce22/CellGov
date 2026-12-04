@@ -1,4 +1,5 @@
 use super::*;
+use crate::lv1::capture_support::hex;
 use crate::lv1::partition::LPAR_ID_PME;
 
 /// The header of the capture's `node.tsv` and `unread_node.tsv`.
@@ -30,13 +31,6 @@ fn captured_nodes(name: &str) -> Vec<Vec<String>> {
             row
         })
         .collect()
-}
-
-fn hex(cell: &str) -> u64 {
-    let digits = cell
-        .strip_prefix("0x")
-        .unwrap_or_else(|| panic!("{cell} is not 0x hex"));
-    u64::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{cell}: {e}"))
 }
 
 /// The key of lpar 1's bus `bus` with the last three key words `n`.

@@ -1,4 +1,5 @@
 use super::*;
+use crate::lv1::capture_support::hex;
 use crate::lv1::partition::LPAR_ID_PME;
 
 const HEADER: &str = "fw\tlpar\tn1\tn2\tn3\tn4\taddress\treads\tagree\tv1\tv2";
@@ -24,13 +25,6 @@ fn bus_rows(name: &str) -> Vec<Vec<String>> {
             row
         })
         .collect()
-}
-
-fn hex(cell: &str) -> u64 {
-    let digits = cell
-        .strip_prefix("0x")
-        .unwrap_or_else(|| panic!("{cell} is not 0x hex"));
-    u64::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{cell}: {e}"))
 }
 
 fn row_key(row: &[String]) -> [u64; 4] {

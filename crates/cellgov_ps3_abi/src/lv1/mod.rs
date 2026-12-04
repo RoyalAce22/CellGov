@@ -66,6 +66,10 @@ pub(crate) mod boot_record_capture;
 pub(crate) mod r3_marks;
 
 #[cfg(test)]
+#[path = "tests/capture_support.rs"]
+pub(crate) mod capture_support;
+
+#[cfg(test)]
 #[path = "tests/call_rows_tests.rs"]
 mod call_rows_tests;
 
