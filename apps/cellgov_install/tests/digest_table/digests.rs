@@ -24,10 +24,9 @@ fn refusal<T>(what: &str, f: impl FnOnce() -> T + std::panic::UnwindSafe) -> Str
         .unwrap_or_else(|| panic!("refusal of {what:?} carried a non-string payload"))
 }
 
-/// The message [`parse_table`] refused `text` with.
-fn refusal_message(text: &str) -> String {
-    refusal(text, || parse_table(text, "t"))
-}
+/// One refused input: the row name, the text it builds, and a needle
+/// that the refusal message must contain.
+type Refusal = (&'static str, fn() -> String, &'static str);
 
 /// Rows whose key no parity suite reads yet.
 ///
@@ -86,37 +85,9 @@ fn no_committed_module_row_names_a_module_outside_the_list() {
 }
 
 #[test]
-fn a_repeated_key_is_named_rather_than_resolved_by_insertion_order() {
-    let text = format!("{A64}  eboot/X  4\n{B64}  eboot/X  4\n");
-    let msg = refusal_message(&text);
-    assert!(msg.contains("appears more than once"), "got {msg:?}");
-}
-
-#[test]
 fn an_uppercase_digest_row_folds_to_the_lowercase_the_comparison_produces() {
     let text = format!("{}  eboot/X  4\n", A64.to_ascii_uppercase());
     assert_eq!(parse_table(&text, "t")["eboot/X"].sha256, A64);
-}
-
-#[test]
-fn a_digest_column_that_is_not_64_hex_characters_is_rejected() {
-    // The last case is the one the length half of the check cannot
-    // see: 64 characters, none of them hex.
-    let non_hex_64 = "z".repeat(64);
-    for bad in [
-        "deadbeef",
-        "zz",
-        &A64[..63],
-        &format!("{A64}a"),
-        &non_hex_64,
-    ] {
-        let text = format!("{bad}  eboot/X  4\n");
-        let msg = refusal_message(&text);
-        assert!(
-            msg.contains("is not 64 hex characters"),
-            "digest column {bad:?}: got {msg:?}"
-        );
-    }
 }
 
 #[test]
@@ -129,49 +100,98 @@ fn crlf_rows_and_trailing_whitespace_parse_the_same_as_bare_newlines() {
     assert_eq!(t["eboot/Y"].bytes, 8);
 }
 
-#[test]
-fn a_line_carrying_only_a_digest_is_rejected_rather_than_silently_dropped() {
-    let msg = refusal_message(&format!("{A64}\n"));
-    assert!(msg.contains("malformed digest line"), "got {msg:?}");
-}
+/// Each table text that [`parse_table`] must refuse.
+///
+/// The `digest column` rows end with the case that the length half of
+/// the check cannot see: 64 characters, none of them hex.
+const ROW_REFUSALS: &[Refusal] = &[
+    (
+        "repeated key",
+        || format!("{A64}  eboot/X  4\n{B64}  eboot/X  4\n"),
+        "appears more than once",
+    ),
+    (
+        "digest column \"deadbeef\"",
+        || "deadbeef  eboot/X  4\n".to_owned(),
+        "is not 64 hex characters",
+    ),
+    (
+        "digest column \"zz\"",
+        || "zz  eboot/X  4\n".to_owned(),
+        "is not 64 hex characters",
+    ),
+    (
+        "digest column of 63 hex characters",
+        || format!("{}  eboot/X  4\n", &A64[..63]),
+        "is not 64 hex characters",
+    ),
+    (
+        "digest column of 65 hex characters",
+        || format!("{A64}a  eboot/X  4\n"),
+        "is not 64 hex characters",
+    ),
+    (
+        "digest column of 64 non-hex characters",
+        || format!("{}  eboot/X  4\n", "z".repeat(64)),
+        "is not 64 hex characters",
+    ),
+    (
+        "line carrying only a digest",
+        || format!("{A64}\n"),
+        "malformed digest line",
+    ),
+    (
+        "row missing the byte count",
+        || format!("{A64}  eboot/X\n"),
+        "malformed digest line",
+    ),
+    (
+        "byte count \"4a\"",
+        || format!("{A64}  eboot/X  4a\n"),
+        "is not a number",
+    ),
+    (
+        "byte count \"-1\"",
+        || format!("{A64}  eboot/X  -1\n"),
+        "is not a number",
+    ),
+    (
+        "byte count \"0x10\"",
+        || format!("{A64}  eboot/X  0x10\n"),
+        "is not a number",
+    ),
+    (
+        "byte count \"4.0\"",
+        || format!("{A64}  eboot/X  4.0\n"),
+        "is not a number",
+    ),
+    (
+        "fourth column",
+        || format!("{A64}  eboot/X  4  extra\n"),
+        "fourth column",
+    ),
+    (
+        "no data rows",
+        || "# only a comment\n".to_owned(),
+        "lists no digests",
+    ),
+];
 
 #[test]
-fn a_row_missing_the_byte_count_is_rejected_rather_than_read_as_a_digest_only_row() {
-    let msg = refusal_message(&format!("{A64}  eboot/X\n"));
-    assert!(msg.contains("malformed digest line"), "got {msg:?}");
-}
-
-#[test]
-fn a_byte_count_that_is_not_a_number_is_named() {
-    for bad in ["4a", "-1", "0x10", "4.0"] {
-        let msg = refusal_message(&format!("{A64}  eboot/X  {bad}\n"));
+fn each_malformed_table_is_refused_with_its_reason() {
+    assert_eq!(ROW_REFUSALS.len(), 14, "ROW_REFUSALS lost or gained a row");
+    for &(name, text, needle) in ROW_REFUSALS {
+        let text = text();
+        let msg = refusal(&format!("row {name}: {text}"), || parse_table(&text, "t"));
         assert!(
-            msg.contains("is not a number"),
-            "byte count {bad:?}: got {msg:?}"
+            msg.contains(needle),
+            "row {name}: text {text:?} was refused with {msg:?}, expected {needle:?}"
         );
     }
 }
 
-#[test]
-fn a_row_carrying_a_fourth_column_is_rejected() {
-    let msg = refusal_message(&format!("{A64}  eboot/X  4  extra\n"));
-    assert!(msg.contains("fourth column"), "got {msg:?}");
-}
-
-#[test]
-fn a_table_with_no_data_rows_is_rejected() {
-    let msg = refusal_message("# only a comment\n");
-    assert!(msg.contains("lists no digests"), "got {msg:?}");
-}
-
 mod reference_firmware_rows {
-    use super::{parse_table, reference_firmware, refusal, A64, B64};
-
-    /// The message [`reference_firmware`] refused the table in `text` with.
-    fn refusal_of(text: &str) -> String {
-        let t = parse_table(text, "t");
-        refusal(text, || reference_firmware(&t))
-    }
+    use super::{parse_table, reference_firmware, refusal, Refusal, A64, B64};
 
     #[test]
     fn the_version_comes_from_the_sprx_rows_alone() {
@@ -182,30 +202,54 @@ mod reference_firmware_rows {
         assert_eq!(reference_firmware(&parse_table(&text, "t")), "4.93");
     }
 
-    #[test]
-    fn sprx_rows_naming_two_versions_are_refused() {
-        let msg = refusal_of(&format!(
-            "{A64}  sprx/4.92/libfs  4\n{B64}  sprx/4.93/libio  4\n"
-        ));
-        assert!(msg.contains("\"4.92\", \"4.93\""), "got {msg:?}");
-    }
+    /// Each parsed table that [`reference_firmware`] must refuse.
+    const FIRMWARE_REFUSALS: &[Refusal] = &[
+        (
+            "sprx rows naming two versions",
+            || format!("{A64}  sprx/4.92/libfs  4\n{B64}  sprx/4.93/libio  4\n"),
+            "\"4.92\", \"4.93\"",
+        ),
+        (
+            "no sprx row",
+            || format!("{A64}  decrypted_masked/libfs  8\n"),
+            "no sprx/<version>/<module> row",
+        ),
+        (
+            "sprx key \"sprx/libfs\"",
+            || format!("{A64}  sprx/libfs  4\n"),
+            "does not name sprx/<version>/<module>",
+        ),
+        (
+            "sprx key \"sprx//libfs\"",
+            || format!("{A64}  sprx//libfs  4\n"),
+            "does not name sprx/<version>/<module>",
+        ),
+        (
+            "sprx key \"sprx/4.93/\"",
+            || format!("{A64}  sprx/4.93/  4\n"),
+            "does not name sprx/<version>/<module>",
+        ),
+        (
+            "sprx key \"sprx/4.93/a/b\"",
+            || format!("{A64}  sprx/4.93/a/b  4\n"),
+            "does not name sprx/<version>/<module>",
+        ),
+    ];
 
     #[test]
-    fn a_table_with_no_sprx_row_records_no_firmware() {
-        let msg = refusal_of(&format!("{A64}  decrypted_masked/libfs  8\n"));
-        assert!(
-            msg.contains("no sprx/<version>/<module> row"),
-            "got {msg:?}"
+    fn each_table_with_no_single_firmware_is_refused_with_its_reason() {
+        assert_eq!(
+            FIRMWARE_REFUSALS.len(),
+            6,
+            "FIRMWARE_REFUSALS lost or gained a row"
         );
-    }
-
-    #[test]
-    fn an_sprx_key_that_is_not_version_then_module_is_refused() {
-        for key in ["sprx/libfs", "sprx//libfs", "sprx/4.93/", "sprx/4.93/a/b"] {
-            let msg = refusal_of(&format!("{A64}  {key}  4\n"));
+        for &(name, text, needle) in FIRMWARE_REFUSALS {
+            let text = text();
+            let t = parse_table(&text, "t");
+            let msg = refusal(&format!("row {name}: {text}"), || reference_firmware(&t));
             assert!(
-                msg.contains("does not name sprx/<version>/<module>"),
-                "key {key:?}: got {msg:?}"
+                msg.contains(needle),
+                "row {name}: text {text:?} was refused with {msg:?}, expected {needle:?}"
             );
         }
     }
