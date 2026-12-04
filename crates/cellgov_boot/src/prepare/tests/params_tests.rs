@@ -3,27 +3,50 @@
 mod step_call_cap_tests {
     use super::super::step_call_cap;
 
-    #[test]
-    fn an_exact_multiple_reaches_every_requested_instruction() {
+    /// `(case, max_instructions, budget, (step calls, effective cap))`.
+    const CASES: &[(&str, usize, usize, (usize, usize))] = &[
         // The boot bench default: 100M instructions at the
         // architectural 256-instruction step grant.
-        assert_eq!(step_call_cap(100_000_000, 256), (390_625, 100_000_000));
-        assert_eq!(step_call_cap(256, 256), (1, 256));
-    }
-
-    #[test]
-    fn a_remainder_is_unreachable_and_shows_in_the_effective_cap() {
+        (
+            "an exact multiple reaches every requested instruction",
+            100_000_000,
+            256,
+            (390_625, 100_000_000),
+        ),
+        ("one whole grant is one step call", 256, 256, (1, 256)),
         // The boot run default: 100_000 is not a multiple of 256, so
         // 160 requested instructions can never be retired.
-        assert_eq!(step_call_cap(100_000, 256), (390, 99_840));
-        // Just under two grants still buys only one.
-        assert_eq!(step_call_cap(511, 256), (1, 256));
-    }
+        (
+            "a remainder is unreachable and shows in the effective cap",
+            100_000,
+            256,
+            (390, 99_840),
+        ),
+        (
+            "just under two grants still buys only one",
+            511,
+            256,
+            (1, 256),
+        ),
+        (
+            "a budget of one passes the instruction cap through",
+            7,
+            1,
+            (7, 7),
+        ),
+        ("a budget of one passes a zero cap through", 0, 1, (0, 0)),
+    ];
 
     #[test]
-    fn a_budget_of_one_passes_the_instruction_cap_through() {
-        assert_eq!(step_call_cap(7, 1), (7, 7));
-        assert_eq!(step_call_cap(0, 1), (0, 0));
+    fn step_call_cap_retires_only_whole_step_grants() {
+        assert_eq!(CASES.len(), 6);
+        for &(case, max_instructions, budget, want) in CASES {
+            assert_eq!(
+                step_call_cap(max_instructions, budget),
+                want,
+                "{case}: step_call_cap({max_instructions}, {budget})"
+            );
+        }
     }
 }
 

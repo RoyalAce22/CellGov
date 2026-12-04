@@ -38,30 +38,48 @@ fn lv2_host_handoff_witness_fires_red_on_stale_id() {
     assert_gating_state_coherent_with_host(&rt, true);
 }
 
-#[test]
-fn witness_passes_when_id_is_zero() {
-    let rt = build_witness_test_rt();
-    assert_gating_state_coherent_with_host(&rt, true);
-}
+/// `(case, id stamped in the once-mutex slot, host holds that id,
+/// modules loaded)`: every row is a state the witness must accept.
+const WITNESS_QUIET_CASES: &[(&str, Option<u32>, bool, bool)] = &[
+    ("an unstamped slot holds id zero", None, false, true),
+    (
+        "a stale id with no modules loaded skips the witness",
+        Some(0x4000_0005),
+        false,
+        false,
+    ),
+    (
+        "an id the host holds is coherent",
+        Some(0x4000_0007),
+        true,
+        true,
+    ),
+];
 
 #[test]
-fn witness_skipped_when_no_modules_loaded() {
-    let mut rt = build_witness_test_rt();
-    stamp_mutex_id(&mut rt, 0x4000_0005);
-    assert_gating_state_coherent_with_host(&rt, false);
-}
-
-#[test]
-fn witness_passes_when_id_lives_in_host() {
+fn the_witness_stays_quiet_on_every_coherent_gating_state() {
     use cellgov_lv2::sync_primitives::MutexAttrs;
-    let mut rt = build_witness_test_rt();
-    let id: u32 = 0x4000_0007;
-    rt.lv2_host_mut()
-        .mutexes_mut()
-        .create_with_id(id, MutexAttrs::default())
-        .expect("create witness mutex");
-    stamp_mutex_id(&mut rt, id);
-    assert_gating_state_coherent_with_host(&rt, true);
+    assert_eq!(WITNESS_QUIET_CASES.len(), 3);
+    for &(case, stamped, in_host, modules_loaded) in WITNESS_QUIET_CASES {
+        let mut rt = build_witness_test_rt();
+        if let Some(id) = stamped {
+            if in_host {
+                rt.lv2_host_mut()
+                    .mutexes_mut()
+                    .create_with_id(id, MutexAttrs::default())
+                    .unwrap_or_else(|e| panic!("{case}: create witness mutex 0x{id:x}: {e:?}"));
+            }
+            stamp_mutex_id(&mut rt, id);
+        }
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            assert_gating_state_coherent_with_host(&rt, modules_loaded)
+        }));
+        assert!(
+            outcome.is_ok(),
+            "{case}: witness fired for stamped {stamped:x?}, in host {in_host}, \
+             modules loaded {modules_loaded}",
+        );
+    }
 }
 
 fn counts(total: usize, started: usize, faulted: usize, skipped: bool) -> ModuleStartCounts {
@@ -73,19 +91,45 @@ fn counts(total: usize, started: usize, faulted: usize, skipped: bool) -> Module
     }
 }
 
-#[test]
-fn a_faulted_start_still_accounts_for_its_module() {
-    assert_module_start_completeness(&counts(3, 2, 1, false));
-}
+/// `(case, total, started, faulted, skipped)`: every row is a count the
+/// completeness check must accept.
+const COMPLETE_CASES: &[(&str, usize, usize, usize, bool)] = &[
+    (
+        "a faulted start still accounts for its module",
+        3,
+        2,
+        1,
+        false,
+    ),
+    (
+        "a boot with no modules accounts for nothing",
+        0,
+        0,
+        0,
+        false,
+    ),
+    (
+        "a suppressed loop leaves its modules unaccounted without firing",
+        3,
+        0,
+        0,
+        true,
+    ),
+];
 
 #[test]
-fn a_boot_with_no_modules_accounts_for_nothing() {
-    assert_module_start_completeness(&counts(0, 0, 0, false));
-}
-
-#[test]
-fn a_suppressed_loop_leaves_its_modules_unaccounted_without_firing() {
-    assert_module_start_completeness(&counts(3, 0, 0, true));
+fn every_accounted_or_suppressed_module_start_count_passes_the_completeness_check() {
+    assert_eq!(COMPLETE_CASES.len(), 3);
+    for &(case, total, started, faulted, skipped) in COMPLETE_CASES {
+        let outcome = std::panic::catch_unwind(|| {
+            assert_module_start_completeness(&counts(total, started, faulted, skipped))
+        });
+        assert!(
+            outcome.is_ok(),
+            "{case}: completeness fired for total {total}, started {started}, \
+             faulted {faulted}, skipped {skipped}",
+        );
+    }
 }
 
 #[test]

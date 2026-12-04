@@ -37,10 +37,10 @@ fn area_past_memory() -> TlsArea {
     TlsArea::above(0x1_0000).expect("in range")
 }
 
-fn tls_refusal(vaddr: u64, filesz: u64, memsz: u64) -> TlsError {
+fn tls_refusal(vaddr: u64, filesz: u64, memsz: u64) -> Result<(), TlsError> {
     let elf = elf_with_pt_tls(vaddr, filesz, memsz);
     let mut mem = GuestMemory::new(0x1000);
-    pre_init_tls(&elf, &mut mem, area_past_memory(), &NullSink).expect_err("refusal expected")
+    pre_init_tls(&elf, &mut mem, area_past_memory(), &NullSink).map(|_| ())
 }
 
 fn place(mem: &mut GuestMemory, addr: u64, bytes: &[u8]) {
@@ -48,85 +48,109 @@ fn place(mem: &mut GuestMemory, addr: u64, bytes: &[u8]) {
     mem.apply_commit(range, bytes).expect("commit");
 }
 
-#[test]
-fn a_pt_tls_claiming_more_file_bytes_than_memory_bytes_is_refused() {
-    assert!(
-        matches!(
-            tls_refusal(0, 0x40, 0x10),
-            TlsError::TemplateLongerThanImage {
-                filesz: 0x40,
-                memsz: 0x10
-            }
-        ),
-        "filesz past memsz must be named, not indexed past the staging buffer"
-    );
-}
+/// The reservation is 64 KB and the OPD owns its last 16 bytes. So the
+/// first memsz whose 0x30-offset template touches the slot is
+/// 0x10000 - 0x10 - 0x30 + 1.
+const FIRST_OPD_REACHING_MEMSZ: u64 = 0xFFF0 - 0x30 + 1;
+
+/// `(case, vaddr, filesz, memsz, the refusal it must name)`.
+type RefusalCase = (&'static str, u64, u64, u64, fn(&TlsError) -> bool);
+
+const REFUSAL_CASES: &[RefusalCase] = &[
+    (
+        "filesz past memsz is named, not indexed past the staging buffer",
+        0,
+        0x40,
+        0x10,
+        |e| {
+            matches!(
+                e,
+                TlsError::TemplateLongerThanImage {
+                    filesz: 0x40,
+                    memsz: 0x10
+                }
+            )
+        },
+    ),
+    (
+        "a memsz that overflows the reservation offset arithmetic is named",
+        0,
+        0,
+        u64::MAX,
+        |e| matches!(e, TlsError::DestOverflow { .. }),
+    ),
+    (
+        "a template reaching the kernel-context OPD slot is named, not silently clipped",
+        0,
+        0,
+        FIRST_OPD_REACHING_MEMSZ,
+        |e| {
+            matches!(
+                e,
+                TlsError::TemplateOverlapsOpd {
+                    opd_offset: 0xFFF0,
+                    ..
+                }
+            )
+        },
+    ),
+    (
+        "one byte less clears the OPD slot and reaches the memory bound",
+        0,
+        0,
+        FIRST_OPD_REACHING_MEMSZ - 1,
+        |e| matches!(e, TlsError::DestOutOfRange { .. }),
+    ),
+    (
+        "a template head sourced past the end of guest memory is named",
+        0x1000,
+        0x10,
+        0x10,
+        |e| {
+            matches!(
+                e,
+                TlsError::SourceOutOfRange {
+                    mem_len: 0x1000,
+                    ..
+                }
+            )
+        },
+    ),
+    (
+        "filesz == memsz is well formed and passes to the guest memory bound",
+        0,
+        0x10,
+        0x10,
+        |e| matches!(e, TlsError::DestOutOfRange { .. }),
+    ),
+    (
+        "the zero-memsz skip does not absorb a header that declares file bytes",
+        0,
+        0x10,
+        0,
+        |e| {
+            matches!(
+                e,
+                TlsError::TemplateLongerThanImage {
+                    filesz: 0x10,
+                    memsz: 0
+                }
+            )
+        },
+    ),
+];
 
 #[test]
-fn a_pt_tls_memsz_that_overflows_the_reservation_offset_is_refused() {
-    assert!(
-        matches!(tls_refusal(0, 0, u64::MAX), TlsError::DestOverflow { .. }),
-        "a memsz that overflows the offset arithmetic must be named"
-    );
-}
-
-#[test]
-fn a_pt_tls_reaching_the_kernel_context_opd_slot_is_refused() {
-    // The reservation is 64 KB and the OPD owns its last 16 bytes. So
-    // the first memsz whose 0x30-offset template touches the slot is
-    // 0x10000 - 0x10 - 0x30 + 1.
-    let memsz = 0xFFF0 - 0x30 + 1;
-    assert!(
-        matches!(
-            tls_refusal(0, 0, memsz),
-            TlsError::TemplateOverlapsOpd {
-                opd_offset: 0xFFF0,
-                ..
-            }
-        ),
-        "a template reaching the OPD slot must be named, not silently clipped"
-    );
-    // One byte less clears the slot and reaches the memory bound.
-    assert!(matches!(
-        tls_refusal(0, 0, memsz - 1),
-        TlsError::DestOutOfRange { .. }
-    ));
-}
-
-#[test]
-fn a_pt_tls_sourced_past_the_end_of_guest_memory_is_refused() {
-    assert!(
-        matches!(
-            tls_refusal(0x1000, 0x10, 0x10),
-            TlsError::SourceOutOfRange {
-                mem_len: 0x1000,
-                ..
-            }
-        ),
-        "the template head must be read from mapped memory"
-    );
-}
-
-#[test]
-fn a_well_formed_pt_tls_reaches_the_guest_memory_bound() {
-    assert!(
-        matches!(tls_refusal(0, 0x10, 0x10), TlsError::DestOutOfRange { .. }),
-        "filesz == memsz is well formed and must pass to the bounds check"
-    );
-}
-
-#[test]
-fn a_pt_tls_with_file_bytes_but_no_memory_image_is_refused_not_skipped() {
-    assert!(
-        matches!(
-            tls_refusal(0, 0x10, 0),
-            TlsError::TemplateLongerThanImage {
-                filesz: 0x10,
-                memsz: 0
-            }
-        ),
-        "the zero-memsz skip must not absorb a header that declares file bytes"
-    );
+fn pre_init_tls_names_each_malformed_or_unplaceable_pt_tls() {
+    assert_eq!(REFUSAL_CASES.len(), 7);
+    for &(case, vaddr, filesz, memsz, is_expected) in REFUSAL_CASES {
+        let got = tls_refusal(vaddr, filesz, memsz);
+        assert!(
+            got.as_ref().is_err_and(is_expected),
+            "{case}: PT_TLS vaddr 0x{vaddr:x}, filesz 0x{filesz:x}, memsz 0x{memsz:x} \
+             gave {got:?}",
+        );
+    }
 }
 
 #[test]

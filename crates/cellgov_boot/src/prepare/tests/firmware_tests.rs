@@ -52,40 +52,55 @@ fn prx_ending_at(data_end: u64) -> PrxLoadInfo {
     }
 }
 
-#[test]
-fn the_title_image_wins_when_it_reaches_highest() {
-    let elf = elf64_be_with_load(0x1_0000, 0x1_0000);
-    let p = placement_of(&elf, &[prx_ending_at(0x1_5000)], 0x1_2000);
-    assert_eq!(p.user_region_end, 0x2_0000);
-    assert_eq!(
-        p.alloc_floor, 0x2_0000,
-        "the image end is the highest floor"
-    );
-    assert_eq!(p.tls.base(), 0x2_0000);
-    assert_eq!(p.alloc_base, 0x3_0000);
-}
-
-#[test]
-fn the_code_floor_wins_when_it_reaches_highest() {
+/// `(case, PRX data_end, code floor, alloc floor, TLS base, heap base)`
+/// over a title image spanning `0x1_0000..0x2_0000`.
+const HIGHEST_FLOOR_CASES: &[(&str, u64, u32, usize, u64, u32)] = &[
+    (
+        "the title image wins when it reaches highest",
+        0x1_5000,
+        0x1_2000,
+        0x2_0000,
+        0x2_0000,
+        0x3_0000,
+    ),
     // An HLE trampoline span above the image would otherwise be
     // handed out by sys_memory_allocate.
-    let elf = elf64_be_with_load(0x1_0000, 0x1_0000);
-    let p = placement_of(&elf, &[prx_ending_at(0x1_5000)], 0x10_0000);
-    assert_eq!(p.alloc_floor, 0x10_0000, "the code floor is the highest");
-    assert_eq!(p.tls.base(), 0x10_0000);
-    assert_eq!(p.alloc_base, 0x11_0000);
-}
-
-#[test]
-fn the_firmware_set_wins_when_it_reaches_highest() {
+    (
+        "the code floor wins when it reaches highest",
+        0x1_5000,
+        0x10_0000,
+        0x10_0000,
+        0x10_0000,
+        0x11_0000,
+    ),
     // A PRX loaded above both the image and the trampolines: an
     // allocation below its data_end would land inside a loaded module.
+    (
+        "the firmware set wins when it reaches highest",
+        0x80_0000,
+        0x1_2000,
+        0x80_0000,
+        0x80_0000,
+        0x81_0000,
+    ),
+];
+
+#[test]
+fn the_highest_of_the_three_floors_places_tls_and_the_heap() {
     let elf = elf64_be_with_load(0x1_0000, 0x1_0000);
-    let p = placement_of(&elf, &[prx_ending_at(0x80_0000)], 0x1_2000);
-    assert_eq!(p.prx_region_end, 0x80_0000);
-    assert_eq!(p.alloc_floor, 0x80_0000, "the firmware set is the highest");
-    assert_eq!(p.tls.base(), 0x80_0000);
-    assert_eq!(p.alloc_base, 0x81_0000);
+    assert_eq!(HIGHEST_FLOOR_CASES.len(), 3);
+    for &(case, prx_end, code_floor, floor, tls_base, alloc_base) in HIGHEST_FLOOR_CASES {
+        let inputs = format!("PRX data_end 0x{prx_end:x}, code floor 0x{code_floor:x}");
+        let p = placement_of(&elf, &[prx_ending_at(prx_end)], code_floor);
+        assert_eq!(p.user_region_end, 0x2_0000, "{case}: image end ({inputs})");
+        assert_eq!(
+            p.prx_region_end as u64, prx_end,
+            "{case}: firmware end ({inputs})"
+        );
+        assert_eq!(p.alloc_floor, floor, "{case}: alloc floor ({inputs})");
+        assert_eq!(p.tls.base(), tls_base, "{case}: TLS base ({inputs})");
+        assert_eq!(p.alloc_base, alloc_base, "{case}: heap base ({inputs})");
+    }
 }
 
 #[test]

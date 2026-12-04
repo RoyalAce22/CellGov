@@ -62,25 +62,50 @@ fn build_classifier_context_populates_elf_header_when_code_region_present() {
     assert_eq!(ctx.elf_header_range, Some(0x10000..0x10078));
 }
 
-#[test]
-fn elf_header_range_widens_to_include_phdr_table() {
+/// `(case, phoff, phentsize, phnum, image length, table end)`.
+type TableEndCase = (&'static str, u64, u16, u16, usize, Result<u64, LoadError>);
+
+const TABLE_END_CASES: &[TableEndCase] = &[
     // phoff=0x40 + 5 * phentsize=0x38 -> PHDR end at 0x158.
-    let eboot = synthetic_elf64_be_sized(0x40, 0x38, 5, 0x158);
-    assert_eq!(header_and_phdr_table_end(&eboot).unwrap(), 0x158);
-}
-
-#[test]
-fn a_phdr_table_inside_the_header_ends_the_range_at_the_header() {
+    (
+        "the range widens to include the phdr table",
+        0x40,
+        0x38,
+        5,
+        0x158,
+        Ok(0x158),
+    ),
     // phoff=0: the one slot overlaps the header and ends at 0x38.
-    let eboot = synthetic_elf64_be_sized(0, 0x38, 1, 0x40);
-    assert_eq!(header_and_phdr_table_end(&eboot).unwrap(), 0x40);
-}
+    (
+        "a phdr table inside the header ends the range at the header",
+        0,
+        0x38,
+        1,
+        0x40,
+        Ok(0x40),
+    ),
+    // One byte short of the declared 0x158 table end.
+    (
+        "a phdr table declared past the eboot end is refused",
+        0x40,
+        0x38,
+        5,
+        0x157,
+        Err(LoadError::TooSmall),
+    ),
+];
 
 #[test]
-fn a_phdr_table_declared_past_the_eboot_end_is_refused() {
-    // One byte short of the declared 0x158 table end.
-    let eboot = synthetic_elf64_be_sized(0x40, 0x38, 5, 0x157);
-    assert_eq!(header_and_phdr_table_end(&eboot), Err(LoadError::TooSmall));
+fn the_header_range_ends_at_the_later_of_the_header_and_the_phdr_table() {
+    assert_eq!(TABLE_END_CASES.len(), 3);
+    for &(case, phoff, phentsize, phnum, len, ref want) in TABLE_END_CASES {
+        let eboot = synthetic_elf64_be_sized(phoff, phentsize, phnum, len);
+        assert_eq!(
+            &header_and_phdr_table_end(&eboot),
+            want,
+            "{case}: phoff 0x{phoff:x}, phentsize 0x{phentsize:x}, phnum {phnum}, len 0x{len:x}"
+        );
+    }
 }
 
 #[test]

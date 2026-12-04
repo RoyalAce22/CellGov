@@ -16,31 +16,39 @@ impl ResolveEbootFromVfsRoot for TitleManifest {
     }
 }
 
-#[test]
-fn resolve_eboot_hdd_finds_first_candidate() {
-    let tmp = TmpDir::new("resolve_hdd_first");
-    let usrdir = tmp.path().join("game").join("NPAA00001").join("USRDIR");
-    std::fs::create_dir_all(&usrdir).unwrap();
-    std::fs::write(usrdir.join("EBOOT.elf"), b"elf").unwrap();
-    std::fs::write(usrdir.join("EBOOT.BIN"), b"bin").unwrap();
-    let m = hdd_manifest("NPAA00001", "t", &["EBOOT.elf", "EBOOT.BIN"]);
-    let got = m
-        .resolve_eboot(tmp.path())
-        .expect("first candidate resolves");
-    assert_eq!(got, usrdir.join("EBOOT.elf"));
-}
+/// `(case, scratch label, files present in USRDIR, file resolved)` for
+/// a manifest listing `EBOOT.elf` then `EBOOT.BIN`.
+const HDD_CANDIDATE_CASES: &[(&str, &str, &[&str], &str)] = &[
+    (
+        "the first candidate wins when both exist",
+        "resolve_hdd_first",
+        &["EBOOT.elf", "EBOOT.BIN"],
+        "EBOOT.elf",
+    ),
+    (
+        "a missing first candidate falls through to the second",
+        "resolve_hdd_fallthrough",
+        &["EBOOT.BIN"],
+        "EBOOT.BIN",
+    ),
+];
 
 #[test]
-fn resolve_eboot_hdd_falls_through_to_second_candidate() {
-    let tmp = TmpDir::new("resolve_hdd_fallthrough");
-    let usrdir = tmp.path().join("game").join("NPAA00001").join("USRDIR");
-    std::fs::create_dir_all(&usrdir).unwrap();
-    std::fs::write(usrdir.join("EBOOT.BIN"), b"bin").unwrap();
-    let m = hdd_manifest("NPAA00001", "t", &["EBOOT.elf", "EBOOT.BIN"]);
-    let got = m
-        .resolve_eboot(tmp.path())
-        .expect("second candidate resolves");
-    assert_eq!(got, usrdir.join("EBOOT.BIN"));
+fn resolve_eboot_hdd_takes_the_first_candidate_present() {
+    assert_eq!(HDD_CANDIDATE_CASES.len(), 2);
+    for &(case, label, present, want) in HDD_CANDIDATE_CASES {
+        let tmp = TmpDir::new(label);
+        let usrdir = tmp.path().join("game").join("NPAA00001").join("USRDIR");
+        std::fs::create_dir_all(&usrdir).unwrap();
+        for file in present {
+            std::fs::write(usrdir.join(file), file.as_bytes()).unwrap();
+        }
+        let m = hdd_manifest("NPAA00001", "t", &["EBOOT.elf", "EBOOT.BIN"]);
+        let got = m
+            .resolve_eboot(tmp.path())
+            .unwrap_or_else(|e| panic!("{case}: present {present:?} must resolve: {e:?}"));
+        assert_eq!(got, usrdir.join(want), "{case}: present {present:?}");
+    }
 }
 
 #[test]
