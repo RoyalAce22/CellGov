@@ -543,3 +543,7 @@ fn check_eboot_order(candidates: &[String], origin: &Path) -> Result<(), Manifes
 #[cfg(test)]
 #[path = "tests/loader_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/loader_table_tests.rs"]
+mod table_tests;
