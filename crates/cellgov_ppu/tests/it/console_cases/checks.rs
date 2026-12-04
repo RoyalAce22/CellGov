@@ -4,6 +4,7 @@
 
 use cellgov_ppu::decode::decode;
 use cellgov_ppu::instruction::AsmText;
+use cellgov_testkit::regenerate::write_if_asked;
 
 use super::{parse_table, probe_dir, render, table, table_path, table_probes, PROBES};
 
@@ -29,13 +30,10 @@ fn rendered(words: &[u32]) -> String {
 
 #[test]
 fn each_probe_header_is_its_table_rendered() {
-    let regenerate = std::env::var_os("CELLGOV_REGENERATE").is_some();
     for probe in PROBES {
         let want = render(&table_path(&probe_dir(probe)), &table(probe));
         let path = probe_dir(probe).join("ppu/cases.h");
-        if regenerate {
-            std::fs::write(&path, &want).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        }
+        write_if_asked(&path, &want);
         let have =
             std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         assert!(

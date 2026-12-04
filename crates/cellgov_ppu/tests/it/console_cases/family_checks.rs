@@ -1,11 +1,12 @@
 //! The family checks: each family's committed header is its cases
 //! rendered, and each case reads as a one-case table.
 
+use cellgov_testkit::regenerate::write_if_asked;
+
 use super::{families, render_family, table, table_path};
 
 #[test]
 fn each_family_header_is_its_cases_rendered() {
-    let regenerate = std::env::var_os("CELLGOV_REGENERATE").is_some();
     let families = families();
     assert!(!families.is_empty(), "the suite holds no family");
     for (dir, cases) in families {
@@ -18,9 +19,7 @@ fn each_family_header_is_its_cases_rendered() {
             .collect();
         let want = render_family(&table_path(&dir), &rows);
         let path = dir.join("ppu/cases.h");
-        if regenerate {
-            std::fs::write(&path, &want).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        }
+        write_if_asked(&path, &want);
         let have =
             std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         assert!(
