@@ -631,25 +631,44 @@ fn validate_rejects_diverged_with_lowest_offset_some() {
     ));
 }
 
-#[test]
-fn validate_rejects_unclassified_denormalization_mismatch() {
-    let bad = crate::CrossRunnerSummary {
+/// A converged summary with the given byte-parity fields. Each entry of
+/// `run_lengths` becomes one unclassified run at offset 0 of region `r`.
+fn bad_summary(
+    byte_parity: ByteParity,
+    per_class: &[(DivergenceClass, u64)],
+    unclassified_bytes: u64,
+    run_lengths: &[u64],
+) -> CrossRunnerSummary {
+    crate::CrossRunnerSummary {
         convergence: Convergence::Yes,
-        byte_parity: ByteParity::Pending {
-            non_semantic_bytes: 0,
-            unclassified_bytes: 10,
-        },
-        per_class_bytes: BTreeMap::from([(DivergenceClass::Unclassified, 5)]),
-        unclassified_bytes: 10,
-        unclassified_runs: vec![UnclassifiedRun {
-            region_name: "r".to_string(),
-            offset: 0,
-            length: 10,
-        }],
+        byte_parity,
+        per_class_bytes: per_class.iter().copied().collect(),
+        unclassified_bytes,
+        unclassified_runs: run_lengths
+            .iter()
+            .map(|&length| UnclassifiedRun {
+                region_name: "r".to_string(),
+                offset: 0,
+                length,
+            })
+            .collect(),
         lowest_offset_class: None,
         identity: RunIdentity::default(),
         rpcs3_firmware: None,
-    };
+    }
+}
+
+#[test]
+fn validate_rejects_unclassified_denormalization_mismatch() {
+    let bad = bad_summary(
+        ByteParity::Pending {
+            non_semantic_bytes: 0,
+            unclassified_bytes: 10,
+        },
+        &[(DivergenceClass::Unclassified, 5)],
+        10,
+        &[10],
+    );
     assert!(matches!(
         bad.validate().unwrap_err(),
         CrossRunnerSummaryError::UnclassifiedDenormalizationMismatch {
@@ -661,23 +680,15 @@ fn validate_rejects_unclassified_denormalization_mismatch() {
 
 #[test]
 fn validate_rejects_unclassified_runs_sum_mismatch() {
-    let bad = crate::CrossRunnerSummary {
-        convergence: Convergence::Yes,
-        byte_parity: ByteParity::Pending {
+    let bad = bad_summary(
+        ByteParity::Pending {
             non_semantic_bytes: 0,
             unclassified_bytes: 10,
         },
-        per_class_bytes: BTreeMap::from([(DivergenceClass::Unclassified, 10)]),
-        unclassified_bytes: 10,
-        unclassified_runs: vec![UnclassifiedRun {
-            region_name: "r".to_string(),
-            offset: 0,
-            length: 7,
-        }],
-        lowest_offset_class: None,
-        identity: RunIdentity::default(),
-        rpcs3_firmware: None,
-    };
+        &[(DivergenceClass::Unclassified, 10)],
+        10,
+        &[7],
+    );
     assert!(matches!(
         bad.validate().unwrap_err(),
         CrossRunnerSummaryError::UnclassifiedRunsSumMismatch {
@@ -689,16 +700,12 @@ fn validate_rejects_unclassified_runs_sum_mismatch() {
 
 #[test]
 fn validate_rejects_equivalent_with_non_zero_totals() {
-    let bad = crate::CrossRunnerSummary {
-        convergence: Convergence::Yes,
-        byte_parity: ByteParity::Equivalent,
-        per_class_bytes: BTreeMap::from([(DivergenceClass::ElfHeader, 1)]),
-        unclassified_bytes: 0,
-        unclassified_runs: Vec::new(),
-        lowest_offset_class: None,
-        identity: RunIdentity::default(),
-        rpcs3_firmware: None,
-    };
+    let bad = bad_summary(
+        ByteParity::Equivalent,
+        &[(DivergenceClass::ElfHeader, 1)],
+        0,
+        &[],
+    );
     assert!(matches!(
         bad.validate().unwrap_err(),
         CrossRunnerSummaryError::ByteParityEquivalentButTotalsNonZero
@@ -707,16 +714,12 @@ fn validate_rejects_equivalent_with_non_zero_totals() {
 
 #[test]
 fn validate_rejects_non_semantic_bytes_disagreement() {
-    let bad = crate::CrossRunnerSummary {
-        convergence: Convergence::Yes,
-        byte_parity: ByteParity::NonSemantic { bytes: 5 },
-        per_class_bytes: BTreeMap::from([(DivergenceClass::ElfHeader, 3)]),
-        unclassified_bytes: 0,
-        unclassified_runs: Vec::new(),
-        lowest_offset_class: None,
-        identity: RunIdentity::default(),
-        rpcs3_firmware: None,
-    };
+    let bad = bad_summary(
+        ByteParity::NonSemantic { bytes: 5 },
+        &[(DivergenceClass::ElfHeader, 3)],
+        0,
+        &[],
+    );
     assert!(matches!(
         bad.validate().unwrap_err(),
         CrossRunnerSummaryError::ByteParityNonSemanticBytesMismatch {
@@ -728,23 +731,15 @@ fn validate_rejects_non_semantic_bytes_disagreement() {
 
 #[test]
 fn validate_rejects_non_semantic_with_unclassified_present() {
-    let bad = crate::CrossRunnerSummary {
-        convergence: Convergence::Yes,
-        byte_parity: ByteParity::NonSemantic { bytes: 3 },
-        per_class_bytes: BTreeMap::from([
+    let bad = bad_summary(
+        ByteParity::NonSemantic { bytes: 3 },
+        &[
             (DivergenceClass::ElfHeader, 3),
             (DivergenceClass::Unclassified, 2),
-        ]),
-        unclassified_bytes: 2,
-        unclassified_runs: vec![UnclassifiedRun {
-            region_name: "r".to_string(),
-            offset: 0,
-            length: 2,
-        }],
-        lowest_offset_class: None,
-        identity: RunIdentity::default(),
-        rpcs3_firmware: None,
-    };
+        ],
+        2,
+        &[2],
+    );
     assert!(matches!(
         bad.validate().unwrap_err(),
         CrossRunnerSummaryError::ByteParityNonSemanticButUnclassifiedNonZero
@@ -753,26 +748,18 @@ fn validate_rejects_non_semantic_with_unclassified_present() {
 
 #[test]
 fn validate_rejects_pending_non_semantic_disagreement() {
-    let bad = crate::CrossRunnerSummary {
-        convergence: Convergence::Yes,
-        byte_parity: ByteParity::Pending {
+    let bad = bad_summary(
+        ByteParity::Pending {
             non_semantic_bytes: 10,
             unclassified_bytes: 2,
         },
-        per_class_bytes: BTreeMap::from([
+        &[
             (DivergenceClass::ElfHeader, 3),
             (DivergenceClass::Unclassified, 2),
-        ]),
-        unclassified_bytes: 2,
-        unclassified_runs: vec![UnclassifiedRun {
-            region_name: "r".to_string(),
-            offset: 0,
-            length: 2,
-        }],
-        lowest_offset_class: None,
-        identity: RunIdentity::default(),
-        rpcs3_firmware: None,
-    };
+        ],
+        2,
+        &[2],
+    );
     assert!(matches!(
         bad.validate().unwrap_err(),
         CrossRunnerSummaryError::ByteParityPendingNonSemanticMismatch {
@@ -784,26 +771,18 @@ fn validate_rejects_pending_non_semantic_disagreement() {
 
 #[test]
 fn validate_rejects_pending_unclassified_disagreement() {
-    let bad = crate::CrossRunnerSummary {
-        convergence: Convergence::Yes,
-        byte_parity: ByteParity::Pending {
+    let bad = bad_summary(
+        ByteParity::Pending {
             non_semantic_bytes: 3,
             unclassified_bytes: 10,
         },
-        per_class_bytes: BTreeMap::from([
+        &[
             (DivergenceClass::ElfHeader, 3),
             (DivergenceClass::Unclassified, 2),
-        ]),
-        unclassified_bytes: 2,
-        unclassified_runs: vec![UnclassifiedRun {
-            region_name: "r".to_string(),
-            offset: 0,
-            length: 2,
-        }],
-        lowest_offset_class: None,
-        identity: RunIdentity::default(),
-        rpcs3_firmware: None,
-    };
+        ],
+        2,
+        &[2],
+    );
     assert!(matches!(
         bad.validate().unwrap_err(),
         CrossRunnerSummaryError::ByteParityPendingUnclassifiedMismatch {

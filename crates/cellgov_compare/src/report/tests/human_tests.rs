@@ -7,17 +7,22 @@ use crate::compare::{
 };
 use crate::observation::{ObservedEvent, ObservedEventKind, ObservedOutcome};
 
-#[test]
-fn human_match_report() {
-    let result = CompareResult {
-        classification: Classification::Match,
-        mode: CompareMode::Memory,
+/// A result with the given classification and mode and no divergence detail.
+fn result(classification: Classification, mode: CompareMode) -> CompareResult {
+    CompareResult {
+        classification,
+        mode,
         outcome_mismatch: None,
         memory_divergence: None,
         state_hash_divergence: None,
         scheme_mismatch: None,
         event_divergence: None,
-    };
+    }
+}
+
+#[test]
+fn human_match_report() {
+    let result = result(Classification::Match, CompareMode::Memory);
     let text = format_human(&result);
     assert!(text.contains("MATCH"));
     assert!(text.contains("memory"));
@@ -27,13 +32,8 @@ fn human_match_report() {
 #[test]
 fn human_divergence_with_outcome() {
     let result = CompareResult {
-        classification: Classification::Divergence,
-        mode: CompareMode::Strict,
         outcome_mismatch: Some((ObservedOutcome::Completed, ObservedOutcome::Fault)),
-        memory_divergence: None,
-        state_hash_divergence: None,
-        scheme_mismatch: None,
-        event_divergence: None,
+        ..result(Classification::Divergence, CompareMode::Strict)
     };
     let text = format_human(&result);
     assert!(text.contains("DIVERGENCE"));
@@ -44,9 +44,6 @@ fn human_divergence_with_outcome() {
 #[test]
 fn human_divergence_with_memory() {
     let result = CompareResult {
-        classification: Classification::Divergence,
-        mode: CompareMode::Memory,
-        outcome_mismatch: None,
         memory_divergence: Some(MemoryDivergence {
             region: "result".into(),
             offset: 3,
@@ -54,9 +51,7 @@ fn human_divergence_with_memory() {
             actual: 0xBB,
             lengths: None,
         }),
-        state_hash_divergence: None,
-        scheme_mismatch: None,
-        event_divergence: None,
+        ..result(Classification::Divergence, CompareMode::Memory)
     };
     let text = format_human(&result);
     assert!(text.contains("region=\"result\""));
@@ -70,9 +65,6 @@ fn human_divergence_with_memory() {
 #[test]
 fn human_memory_divergence_names_both_lengths_when_they_differ() {
     let result = CompareResult {
-        classification: Classification::Divergence,
-        mode: CompareMode::Memory,
-        outcome_mismatch: None,
         memory_divergence: Some(MemoryDivergence {
             region: "data".into(),
             offset: 2,
@@ -80,9 +72,7 @@ fn human_memory_divergence_names_both_lengths_when_they_differ() {
             actual: 0,
             lengths: Some((2, 4)),
         }),
-        state_hash_divergence: None,
-        scheme_mismatch: None,
-        event_divergence: None,
+        ..result(Classification::Divergence, CompareMode::Memory)
     };
     let text = format_human(&result);
     assert!(text.contains("expected_len=2"), "got {text}");
@@ -92,12 +82,6 @@ fn human_memory_divergence_names_both_lengths_when_they_differ() {
 #[test]
 fn human_divergence_with_events() {
     let result = CompareResult {
-        classification: Classification::Divergence,
-        mode: CompareMode::Events,
-        outcome_mismatch: None,
-        memory_divergence: None,
-        state_hash_divergence: None,
-        scheme_mismatch: None,
         event_divergence: Some(EventDivergence {
             index: 1,
             expected: Some(ObservedEvent {
@@ -111,6 +95,7 @@ fn human_divergence_with_events() {
                 sequence: 1,
             }),
         }),
+        ..result(Classification::Divergence, CompareMode::Events)
     };
     let text = format_human(&result);
     assert!(text.contains("index=1"));
@@ -121,12 +106,6 @@ fn human_divergence_with_events() {
 #[test]
 fn human_event_divergence_with_missing_actual() {
     let result = CompareResult {
-        classification: Classification::Divergence,
-        mode: CompareMode::Strict,
-        outcome_mismatch: None,
-        memory_divergence: None,
-        state_hash_divergence: None,
-        scheme_mismatch: None,
         event_divergence: Some(EventDivergence {
             index: 2,
             expected: Some(ObservedEvent {
@@ -136,6 +115,7 @@ fn human_event_divergence_with_missing_actual() {
             }),
             actual: None,
         }),
+        ..result(Classification::Divergence, CompareMode::Strict)
     };
     let text = format_human(&result);
     assert!(text.contains("<missing>"));
@@ -143,30 +123,14 @@ fn human_event_divergence_with_missing_actual() {
 
 #[test]
 fn human_unsupported_report() {
-    let result = CompareResult {
-        classification: Classification::Unsupported,
-        mode: CompareMode::Memory,
-        outcome_mismatch: None,
-        memory_divergence: None,
-        state_hash_divergence: None,
-        scheme_mismatch: None,
-        event_divergence: None,
-    };
+    let result = result(Classification::Unsupported, CompareMode::Memory);
     let text = format_human(&result);
     assert!(text.contains("UNSUPPORTED"));
 }
 
 #[test]
 fn human_unsettled_oracle_report() {
-    let result = CompareResult {
-        classification: Classification::UnsettledOracle,
-        mode: CompareMode::Strict,
-        outcome_mismatch: None,
-        memory_divergence: None,
-        state_hash_divergence: None,
-        scheme_mismatch: None,
-        event_divergence: None,
-    };
+    let result = result(Classification::UnsettledOracle, CompareMode::Strict);
     let text = format_human(&result);
     assert!(text.contains("UNSETTLED_ORACLE"));
 }
@@ -177,15 +141,7 @@ fn multi_human_match() {
         classification: Classification::Match,
         mode: CompareMode::Memory,
         oracle_divergence: None,
-        cellgov_result: Some(CompareResult {
-            classification: Classification::Match,
-            mode: CompareMode::Memory,
-            outcome_mismatch: None,
-            memory_divergence: None,
-            state_hash_divergence: None,
-            scheme_mismatch: None,
-            event_divergence: None,
-        }),
+        cellgov_result: Some(result(Classification::Match, CompareMode::Memory)),
     };
     let text = format_multi_human(&result, 2);
     assert!(text.contains("MATCH"));
@@ -199,13 +155,8 @@ fn multi_human_unsettled() {
         classification: Classification::UnsettledOracle,
         mode: CompareMode::Strict,
         oracle_divergence: Some(CompareResult {
-            classification: Classification::Divergence,
-            mode: CompareMode::Strict,
             outcome_mismatch: Some((ObservedOutcome::Completed, ObservedOutcome::Fault)),
-            memory_divergence: None,
-            state_hash_divergence: None,
-            scheme_mismatch: None,
-            event_divergence: None,
+            ..result(Classification::Divergence, CompareMode::Strict)
         }),
         cellgov_result: None,
     };

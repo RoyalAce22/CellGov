@@ -12,17 +12,22 @@ fn obs(outcome: ObservedOutcome) -> Observation {
     obs_full(outcome, vec![], vec![])
 }
 
-#[test]
-fn json_match_report_roundtrips() {
-    let result = CompareResult {
-        classification: Classification::Match,
-        mode: CompareMode::Memory,
+/// A result with the given classification and mode and no divergence detail.
+fn result(classification: Classification, mode: CompareMode) -> CompareResult {
+    CompareResult {
+        classification,
+        mode,
         outcome_mismatch: None,
         memory_divergence: None,
         state_hash_divergence: None,
         scheme_mismatch: None,
         event_divergence: None,
-    };
+    }
+}
+
+#[test]
+fn json_match_report_roundtrips() {
+    let result = result(Classification::Match, CompareMode::Memory);
     let a = obs(ObservedOutcome::Completed);
     let json = format_json(&result, &a, &a).expect("json");
     assert!(json.contains("\"match\""));
@@ -34,8 +39,6 @@ fn json_match_report_roundtrips() {
 #[test]
 fn json_divergence_includes_details() {
     let result = CompareResult {
-        classification: Classification::Divergence,
-        mode: CompareMode::Strict,
         outcome_mismatch: Some((ObservedOutcome::Completed, ObservedOutcome::Timeout)),
         memory_divergence: Some(MemoryDivergence {
             region: "r".into(),
@@ -44,9 +47,7 @@ fn json_divergence_includes_details() {
             actual: 2,
             lengths: None,
         }),
-        state_hash_divergence: None,
-        scheme_mismatch: None,
-        event_divergence: None,
+        ..result(Classification::Divergence, CompareMode::Strict)
     };
     let mut a = obs(ObservedOutcome::Completed);
     a.memory_regions.push(NamedMemoryRegion {
@@ -69,15 +70,7 @@ fn json_divergence_includes_details() {
 
 #[test]
 fn json_is_valid_json() {
-    let result = CompareResult {
-        classification: Classification::Match,
-        mode: CompareMode::Prefix,
-        outcome_mismatch: None,
-        memory_divergence: None,
-        state_hash_divergence: None,
-        scheme_mismatch: None,
-        event_divergence: None,
-    };
+    let result = result(Classification::Match, CompareMode::Prefix);
     let a = obs(ObservedOutcome::Completed);
     let json = format_json(&result, &a, &a).expect("json");
     let parsed: serde_json::Value = serde_json::from_str(&json).expect("valid json");
@@ -87,15 +80,7 @@ fn json_is_valid_json() {
 
 #[test]
 fn json_unsupported_classification() {
-    let result = CompareResult {
-        classification: Classification::Unsupported,
-        mode: CompareMode::Memory,
-        outcome_mismatch: None,
-        memory_divergence: None,
-        state_hash_divergence: None,
-        scheme_mismatch: None,
-        event_divergence: None,
-    };
+    let result = result(Classification::Unsupported, CompareMode::Memory);
     let a = obs(ObservedOutcome::Completed);
     let json = format_json(&result, &a, &a).expect("json");
     assert!(json.contains("\"unsupported\""));
@@ -107,15 +92,7 @@ fn multi_json_settled() {
         classification: Classification::Match,
         mode: CompareMode::Memory,
         oracle_divergence: None,
-        cellgov_result: Some(CompareResult {
-            classification: Classification::Match,
-            mode: CompareMode::Memory,
-            outcome_mismatch: None,
-            memory_divergence: None,
-            state_hash_divergence: None,
-            scheme_mismatch: None,
-            event_divergence: None,
-        }),
+        cellgov_result: Some(result(Classification::Match, CompareMode::Memory)),
     };
     let a = obs(ObservedOutcome::Completed);
     let json = format_multi_json(&result, std::slice::from_ref(&a), &a).expect("json");
@@ -129,15 +106,7 @@ fn multi_json_unsettled() {
     let result = MultiCompareResult {
         classification: Classification::UnsettledOracle,
         mode: CompareMode::Strict,
-        oracle_divergence: Some(CompareResult {
-            classification: Classification::Divergence,
-            mode: CompareMode::Strict,
-            outcome_mismatch: None,
-            memory_divergence: None,
-            state_hash_divergence: None,
-            scheme_mismatch: None,
-            event_divergence: None,
-        }),
+        oracle_divergence: Some(result(Classification::Divergence, CompareMode::Strict)),
         cellgov_result: None,
     };
     let a = obs(ObservedOutcome::Completed);
@@ -155,8 +124,6 @@ fn multi_json_settled_includes_cellgov_result_details() {
         mode: CompareMode::Strict,
         oracle_divergence: None,
         cellgov_result: Some(CompareResult {
-            classification: Classification::Divergence,
-            mode: CompareMode::Strict,
             outcome_mismatch: Some((ObservedOutcome::Completed, ObservedOutcome::Fault)),
             memory_divergence: Some(MemoryDivergence {
                 region: "result".into(),
@@ -165,9 +132,7 @@ fn multi_json_settled_includes_cellgov_result_details() {
                 actual: 0xBB,
                 lengths: None,
             }),
-            state_hash_divergence: None,
-            scheme_mismatch: None,
-            event_divergence: None,
+            ..result(Classification::Divergence, CompareMode::Strict)
         }),
     };
     let a = obs(ObservedOutcome::Completed);
@@ -188,12 +153,6 @@ fn multi_json_unsettled_includes_oracle_divergence_details() {
         classification: Classification::UnsettledOracle,
         mode: CompareMode::Events,
         oracle_divergence: Some(CompareResult {
-            classification: Classification::Divergence,
-            mode: CompareMode::Events,
-            outcome_mismatch: None,
-            memory_divergence: None,
-            state_hash_divergence: None,
-            scheme_mismatch: None,
             event_divergence: Some(EventDivergence {
                 index: 3,
                 expected: Some(ObservedEvent {
@@ -203,6 +162,7 @@ fn multi_json_unsettled_includes_oracle_divergence_details() {
                 }),
                 actual: None,
             }),
+            ..result(Classification::Divergence, CompareMode::Events)
         }),
         cellgov_result: None,
     };
@@ -222,13 +182,8 @@ fn multi_json_unsettled_includes_oracle_divergence_details() {
 #[test]
 fn json_outcome_serialization_matches_observation_schema() {
     let result = CompareResult {
-        classification: Classification::Divergence,
-        mode: CompareMode::Strict,
         outcome_mismatch: Some((ObservedOutcome::Completed, ObservedOutcome::Fault)),
-        memory_divergence: None,
-        state_hash_divergence: None,
-        scheme_mismatch: None,
-        event_divergence: None,
+        ..result(Classification::Divergence, CompareMode::Strict)
     };
     let a = obs(ObservedOutcome::Completed);
     let b = obs(ObservedOutcome::Fault);
