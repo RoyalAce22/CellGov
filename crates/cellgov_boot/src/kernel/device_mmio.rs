@@ -107,12 +107,8 @@ mod ehci_setup_tests;
 mod ehci_bit_set_tests;
 
 #[cfg(test)]
-#[path = "tests/ehci_async_list_tests.rs"]
-mod ehci_async_list_tests;
-
-#[cfg(test)]
-#[path = "tests/ehci_periodic_list_tests.rs"]
-mod ehci_periodic_list_tests;
+#[path = "tests/ehci_list_register_tests.rs"]
+mod ehci_list_register_tests;
 
 #[cfg(test)]
 #[path = "tests/ehci_start_tests.rs"]

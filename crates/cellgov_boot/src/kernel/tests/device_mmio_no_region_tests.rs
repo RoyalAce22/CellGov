@@ -26,6 +26,23 @@ fn lacking_region(bus: u64, device: u64, region: u64) -> u64 {
     lacking
 }
 
+/// Asserts that `tables` at 4.93 gets the no-region refusal for device
+/// `device` of bus `bus` at `region`, and that it declares nothing.
+fn assert_no_region_refusal(tables: MmioTables, bus: u64, device: u64, region: u64) {
+    let mut mem = GuestMemory::new(0x1000);
+    assert_eq!(
+        declare_from(&mut mem, tables, "4.93"),
+        Err(DeviceMmioError::NoRealAddress {
+            firmware: "4.93".to_owned(),
+            bus,
+            device,
+            bus_address: region,
+            source: MmioRealRefusal::NoRegion,
+        })
+    );
+    assert_declares_nothing(&mem);
+}
+
 #[test]
 fn a_register_word_whose_region_the_table_lacks_gets_the_no_region_refusal_and_declares_nothing() {
     let shipped = SHIPPED
@@ -39,18 +56,7 @@ fn a_register_word_whose_region_the_table_lacks_gets_the_no_region_refusal_and_d
         reads: &reads,
         ..SHIPPED
     };
-    let mut mem = GuestMemory::new(0x1000);
-    assert_eq!(
-        declare_from(&mut mem, tables, "4.93"),
-        Err(DeviceMmioError::NoRealAddress {
-            firmware: "4.93".to_owned(),
-            bus: shipped.bus,
-            device: shipped.device,
-            bus_address: region,
-            source: MmioRealRefusal::NoRegion,
-        })
-    );
-    assert_declares_nothing(&mem);
+    assert_no_region_refusal(tables, shipped.bus, shipped.device, region);
 }
 
 #[test]
@@ -67,16 +73,5 @@ fn an_ehci_controller_whose_region_the_table_lacks_gets_the_no_region_refusal_an
         controllers: &controllers,
         ..SHIPPED
     };
-    let mut mem = GuestMemory::new(0x1000);
-    assert_eq!(
-        declare_from(&mut mem, tables, "4.93"),
-        Err(DeviceMmioError::NoRealAddress {
-            firmware: "4.93".to_owned(),
-            bus: shipped.bus,
-            device: shipped.device,
-            bus_address: region,
-            source: MmioRealRefusal::NoRegion,
-        })
-    );
-    assert_declares_nothing(&mem);
+    assert_no_region_refusal(tables, shipped.bus, shipped.device, region);
 }
