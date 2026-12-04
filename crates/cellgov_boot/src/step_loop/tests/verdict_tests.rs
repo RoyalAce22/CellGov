@@ -5,18 +5,27 @@ use cellgov_exec::ExecutionStepResult;
 use cellgov_mem::MemError;
 use manifest::CheckpointTrigger;
 
-fn ok_commit() -> Result<CommitOutcome, CommitError> {
+type Commit = Result<CommitOutcome, CommitError>;
+
+fn ok_commit() -> Commit {
     Ok(CommitOutcome::default())
 }
 
-fn rsx_checkpoint_err() -> Result<CommitOutcome, CommitError> {
+fn rsx_checkpoint_err() -> Commit {
     Err(CommitError::Memory(MemError::ReservedWrite {
         addr: 0xC000_0040,
         region: "rsx",
     }))
 }
 
-fn other_commit_err() -> Result<CommitOutcome, CommitError> {
+fn spu_reserved_err() -> Commit {
+    Err(CommitError::Memory(MemError::ReservedWrite {
+        addr: 0xE000_0000,
+        region: "spu_reserved",
+    }))
+}
+
+fn other_commit_err() -> Commit {
     Err(CommitError::PayloadLengthMismatch { effect_index: 0 })
 }
 
@@ -39,157 +48,156 @@ fn faulted_step() -> ExecutionStepResult {
     }
 }
 
-#[test]
-fn rsx_checkpoint_fires_on_reserved_write_to_rsx() {
-    assert_eq!(
-        rsx_write_checkpoint_addr(CheckpointTrigger::FirstRsxWrite, &rsx_checkpoint_err()),
-        Some(0xC000_0040)
-    );
-}
+/// One `rsx_write_checkpoint_addr` case: name, trigger, commit result, expected address.
+type CheckpointCase = (&'static str, CheckpointTrigger, fn() -> Commit, Option<u64>);
+
+const CHECKPOINT_CASES: &[CheckpointCase] = &[
+    (
+        "fires on a reserved write to rsx",
+        CheckpointTrigger::FirstRsxWrite,
+        rsx_checkpoint_err,
+        Some(0xC000_0040),
+    ),
+    (
+        "ignores other reserved regions",
+        CheckpointTrigger::FirstRsxWrite,
+        spu_reserved_err,
+        None,
+    ),
+    (
+        "inert for the process-exit trigger",
+        CheckpointTrigger::ProcessExit,
+        rsx_checkpoint_err,
+        None,
+    ),
+    (
+        "ignores a successful commit",
+        CheckpointTrigger::FirstRsxWrite,
+        ok_commit,
+        None,
+    ),
+    (
+        "ignores non-memory commit errors",
+        CheckpointTrigger::FirstRsxWrite,
+        other_commit_err,
+        None,
+    ),
+];
 
 #[test]
-fn rsx_checkpoint_ignores_other_reserved_regions() {
-    let err: Result<CommitOutcome, CommitError> =
-        Err(CommitError::Memory(MemError::ReservedWrite {
-            addr: 0xE000_0000,
-            region: "spu_reserved",
-        }));
-    assert_eq!(
-        rsx_write_checkpoint_addr(CheckpointTrigger::FirstRsxWrite, &err),
-        None
-    );
+fn rsx_checkpoint_addr_matches_each_case() {
+    assert_eq!(CHECKPOINT_CASES.len(), 5);
+    for &(name, trigger, commit, expected) in CHECKPOINT_CASES {
+        let commit = commit();
+        assert_eq!(
+            rsx_write_checkpoint_addr(trigger, &commit),
+            expected,
+            "case `{name}`: trigger {trigger:?}, commit {commit:?}"
+        );
+    }
 }
 
-#[test]
-fn rsx_checkpoint_inert_for_process_exit_trigger() {
-    assert_eq!(
-        rsx_write_checkpoint_addr(CheckpointTrigger::ProcessExit, &rsx_checkpoint_err()),
-        None
-    );
+/// One `classify_step_outcome` case. `pc` overwrites the step's
+/// diagnostic PC before the call.
+struct ClassifyCase {
+    name: &'static str,
+    step: fn() -> ExecutionStepResult,
+    pc: Option<u64>,
+    commit: fn() -> Commit,
+    trigger: CheckpointTrigger,
+    target: Option<u64>,
+    expected: StepVerdict,
 }
 
-#[test]
-fn rsx_checkpoint_ignores_successful_commit() {
-    assert_eq!(
-        rsx_write_checkpoint_addr(CheckpointTrigger::FirstRsxWrite, &ok_commit()),
-        None
-    );
-}
+const CLASSIFY_CASES: &[ClassifyCase] = &[
+    ClassifyCase {
+        name: "continue on a clean step and commit",
+        step: ok_step,
+        pc: None,
+        commit: ok_commit,
+        trigger: CheckpointTrigger::ProcessExit,
+        target: None,
+        expected: StepVerdict::Continue,
+    },
+    ClassifyCase {
+        name: "commit fault on a non-checkpoint error",
+        step: ok_step,
+        pc: None,
+        commit: other_commit_err,
+        trigger: CheckpointTrigger::FirstRsxWrite,
+        target: None,
+        expected: StepVerdict::CommitFault,
+    },
+    ClassifyCase {
+        name: "commit fault wins over a step fault",
+        step: faulted_step,
+        pc: None,
+        commit: other_commit_err,
+        trigger: CheckpointTrigger::FirstRsxWrite,
+        target: None,
+        expected: StepVerdict::CommitFault,
+    },
+    ClassifyCase {
+        name: "step fault wins over a reached PC",
+        step: faulted_step,
+        pc: Some(0x1000),
+        commit: ok_commit,
+        trigger: CheckpointTrigger::ProcessExit,
+        target: Some(0x1000),
+        expected: StepVerdict::StepFault,
+    },
+    ClassifyCase {
+        name: "rsx checkpoint fires under the first-rsx-write trigger",
+        step: ok_step,
+        pc: None,
+        commit: rsx_checkpoint_err,
+        trigger: CheckpointTrigger::FirstRsxWrite,
+        target: None,
+        expected: StepVerdict::RsxCheckpoint(0xC000_0040),
+    },
+    ClassifyCase {
+        name: "rsx checkpoint demotes to a commit fault under another trigger",
+        step: ok_step,
+        pc: None,
+        commit: rsx_checkpoint_err,
+        trigger: CheckpointTrigger::ProcessExit,
+        target: None,
+        expected: StepVerdict::CommitFault,
+    },
+    ClassifyCase {
+        name: "PC reached when no fault and no checkpoint",
+        step: ok_step,
+        pc: Some(0x4000),
+        commit: ok_commit,
+        trigger: CheckpointTrigger::ProcessExit,
+        target: Some(0x4000),
+        expected: StepVerdict::PcReached(0x4000),
+    },
+    ClassifyCase {
+        name: "PC target mismatch continues",
+        step: ok_step,
+        pc: Some(0x4000),
+        commit: ok_commit,
+        trigger: CheckpointTrigger::ProcessExit,
+        target: Some(0x5000),
+        expected: StepVerdict::Continue,
+    },
+];
 
 #[test]
-fn rsx_checkpoint_ignores_non_memory_commit_errors() {
-    assert_eq!(
-        rsx_write_checkpoint_addr(CheckpointTrigger::FirstRsxWrite, &other_commit_err()),
-        None
-    );
-}
-
-#[test]
-fn classify_continue_on_clean_step_and_commit() {
-    assert_eq!(
-        classify_step_outcome(
-            &ok_step(),
-            &ok_commit(),
-            CheckpointTrigger::ProcessExit,
-            None
-        ),
-        StepVerdict::Continue
-    );
-}
-
-#[test]
-fn classify_commit_fault_when_non_checkpoint_err() {
-    assert_eq!(
-        classify_step_outcome(
-            &ok_step(),
-            &other_commit_err(),
-            CheckpointTrigger::FirstRsxWrite,
-            None,
-        ),
-        StepVerdict::CommitFault
-    );
-}
-
-#[test]
-fn classify_commit_fault_wins_over_step_fault() {
-    assert_eq!(
-        classify_step_outcome(
-            &faulted_step(),
-            &other_commit_err(),
-            CheckpointTrigger::FirstRsxWrite,
-            None,
-        ),
-        StepVerdict::CommitFault
-    );
-}
-
-#[test]
-fn classify_step_fault_wins_over_pc_reached() {
-    let mut s = faulted_step();
-    s.local_diagnostics.pc = Some(0x1000);
-    assert_eq!(
-        classify_step_outcome(
-            &s,
-            &ok_commit(),
-            CheckpointTrigger::ProcessExit,
-            Some(0x1000),
-        ),
-        StepVerdict::StepFault
-    );
-}
-
-#[test]
-fn classify_rsx_checkpoint_fires_under_first_rsx_write() {
-    assert_eq!(
-        classify_step_outcome(
-            &ok_step(),
-            &rsx_checkpoint_err(),
-            CheckpointTrigger::FirstRsxWrite,
-            None,
-        ),
-        StepVerdict::RsxCheckpoint(0xC000_0040)
-    );
-}
-
-#[test]
-fn classify_rsx_checkpoint_demotes_to_commit_fault_when_trigger_mismatched() {
-    assert_eq!(
-        classify_step_outcome(
-            &ok_step(),
-            &rsx_checkpoint_err(),
-            CheckpointTrigger::ProcessExit,
-            None,
-        ),
-        StepVerdict::CommitFault
-    );
-}
-
-#[test]
-fn classify_pc_reached_only_when_no_fault_and_no_checkpoint() {
-    let mut s = ok_step();
-    s.local_diagnostics.pc = Some(0x4000);
-    assert_eq!(
-        classify_step_outcome(
-            &s,
-            &ok_commit(),
-            CheckpointTrigger::ProcessExit,
-            Some(0x4000),
-        ),
-        StepVerdict::PcReached(0x4000)
-    );
-}
-
-#[test]
-fn classify_pc_target_mismatch_continues() {
-    let mut s = ok_step();
-    s.local_diagnostics.pc = Some(0x4000);
-    assert_eq!(
-        classify_step_outcome(
-            &s,
-            &ok_commit(),
-            CheckpointTrigger::ProcessExit,
-            Some(0x5000),
-        ),
-        StepVerdict::Continue
-    );
+fn classify_step_outcome_matches_each_case() {
+    assert_eq!(CLASSIFY_CASES.len(), 8);
+    for case in CLASSIFY_CASES {
+        let mut step = (case.step)();
+        step.local_diagnostics.pc = case.pc;
+        let commit = (case.commit)();
+        assert_eq!(
+            classify_step_outcome(&step, &commit, case.trigger, case.target),
+            case.expected,
+            "case `{}`: step {step:?}, commit {commit:?}, trigger {:?}, target {:?}",
+            case.name,
+            case.trigger,
+            case.target
+        );
+    }
 }

@@ -31,60 +31,63 @@ fn classify(step: &ExecutionStepResult, trigger: CheckpointTrigger) -> StepVerdi
     classify_step_outcome(step, &Ok(CommitOutcome::default()), trigger, None)
 }
 
-#[test]
-fn a_store_refused_by_the_rsx_region_is_the_checkpoint() {
-    assert_eq!(
-        classify(
-            &store_fault(0xC000_0040, Some("rsx")),
-            CheckpointTrigger::FirstRsxWrite
-        ),
-        StepVerdict::RsxCheckpoint(0xC000_0040)
-    );
-}
+/// One store-fault case: name, faulting address, refusing region, trigger, expected verdict.
+type StoreCase = (
+    &'static str,
+    u64,
+    Option<&'static str>,
+    CheckpointTrigger,
+    StepVerdict,
+);
+
+const STORE_CASES: &[StoreCase] = &[
+    (
+        "a store refused by the rsx region is the checkpoint",
+        0xC000_0040,
+        Some("rsx"),
+        CheckpointTrigger::FirstRsxWrite,
+        StepVerdict::RsxCheckpoint(0xC000_0040),
+    ),
+    (
+        "a store refused by the control block is the checkpoint",
+        0x4000_0040,
+        Some(crate::prepare::RSX_CONTROL_REGION),
+        CheckpointTrigger::FirstRsxWrite,
+        StepVerdict::RsxCheckpoint(0x4000_0040),
+    ),
+    (
+        "a store refused by the rsx region faults under another trigger",
+        0xC000_0040,
+        Some("rsx"),
+        CheckpointTrigger::ProcessExit,
+        StepVerdict::StepFault,
+    ),
+    (
+        "a store refused by another region faults",
+        0xE000_0000,
+        Some("spu_reserved"),
+        CheckpointTrigger::FirstRsxWrite,
+        StepVerdict::StepFault,
+    ),
+    (
+        "a store to an unmapped address faults",
+        0xC000_0040,
+        None,
+        CheckpointTrigger::FirstRsxWrite,
+        StepVerdict::StepFault,
+    ),
+];
 
 #[test]
-fn a_store_refused_by_the_control_block_is_the_checkpoint() {
-    let region = crate::prepare::RSX_CONTROL_REGION;
-    assert_eq!(
-        classify(
-            &store_fault(0x4000_0040, Some(region)),
-            CheckpointTrigger::FirstRsxWrite
-        ),
-        StepVerdict::RsxCheckpoint(0x4000_0040)
-    );
-}
-
-#[test]
-fn a_store_refused_by_the_rsx_region_faults_under_another_trigger() {
-    assert_eq!(
-        classify(
-            &store_fault(0xC000_0040, Some("rsx")),
-            CheckpointTrigger::ProcessExit
-        ),
-        StepVerdict::StepFault
-    );
-}
-
-#[test]
-fn a_store_refused_by_another_region_faults() {
-    assert_eq!(
-        classify(
-            &store_fault(0xE000_0000, Some("spu_reserved")),
-            CheckpointTrigger::FirstRsxWrite
-        ),
-        StepVerdict::StepFault
-    );
-}
-
-#[test]
-fn a_store_to_an_unmapped_address_faults() {
-    assert_eq!(
-        classify(
-            &store_fault(0xC000_0040, None),
-            CheckpointTrigger::FirstRsxWrite
-        ),
-        StepVerdict::StepFault
-    );
+fn a_store_fault_classifies_as_each_case_expects() {
+    assert_eq!(STORE_CASES.len(), 5);
+    for (name, addr, refused_by, trigger, expected) in STORE_CASES {
+        assert_eq!(
+            &classify(&store_fault(*addr, *refused_by), *trigger),
+            expected,
+            "case `{name}`: addr {addr:#x}, refused by {refused_by:?}, trigger {trigger:?}"
+        );
+    }
 }
 
 #[test]
