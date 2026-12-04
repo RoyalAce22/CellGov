@@ -386,6 +386,7 @@ dependencies = [
  "cellgov_lv2_archive",
  "cellgov_micro_suite",
  "cellgov_ps3_abi",
+ "cellgov_testkit",
  "serde_json",
  "thiserror",
 ]
@@ -416,6 +417,7 @@ dependencies = [
  "cellgov_mem",
  "cellgov_micro_suite",
  "cellgov_ps3_abi",
+ "cellgov_testkit",
  "cellgov_time",
  "sha2",
  "strum",

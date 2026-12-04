@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use crate::regenerate::write_if_asked;
+use cellgov_testkit::regenerate::write_if_asked;
 
 use super::*;
 

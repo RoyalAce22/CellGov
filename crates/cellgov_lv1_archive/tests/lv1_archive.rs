@@ -14,9 +14,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-#[path = "support/regenerate.rs"]
-mod regenerate;
-
 use cellgov_lv1_archive::{
     self as archive, GATE, HYPERCALL, HYPERCALL_GATE, HYPERCALL_REGENERATE, HYPERCALL_SITE,
     HYPERCALL_UNRESOLVED, REGENERATE, REPOSITORY, REPOSITORY_GATE, REPOSITORY_LOGGED_FIRMWARE,
@@ -234,7 +231,7 @@ fn committed_census_answered() -> BTreeSet<u64> {
 /// Panics when no registration answers a committed number.
 fn census_answered_numbers() -> BTreeSet<u64> {
     let registered = registered_numbers();
-    if regenerate::asked() {
+    if cellgov_testkit::regenerate::asked() {
         return registered;
     }
     let committed = committed_census_answered();
@@ -332,7 +329,7 @@ fn normalize_markdown(text: &str) -> String {
 #[test]
 fn committed_archive_matches_generator() {
     let dir = archive_dir();
-    if regenerate::asked() {
+    if cellgov_testkit::regenerate::asked() {
         for (name, text) in rendered() {
             let path = dir.join(name);
             let parent = path
@@ -340,7 +337,7 @@ fn committed_archive_matches_generator() {
                 .expect("archive output has a parent directory");
             std::fs::create_dir_all(parent)
                 .unwrap_or_else(|e| panic!("create {}: {e}", parent.display()));
-            regenerate::write_if_asked(&path, text);
+            cellgov_testkit::regenerate::write_if_asked(&path, text);
         }
         return;
     }

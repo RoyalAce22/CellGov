@@ -7,7 +7,7 @@ use crate::ppu_reference::{
     parse_reference_file, replay_reference, PpuReferenceFile, PpuReferenceSet, PpuReferenceVector,
     ReferenceField,
 };
-use crate::regenerate::write_if_asked;
+use cellgov_testkit::regenerate::write_if_asked;
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ppu_reference")

@@ -4,7 +4,7 @@ use super::capture::{captured_probes, convert, file_name, render};
 use super::vmx_int::*;
 use super::vmx_tests::{committed, fails, fixtures};
 use crate::ppu_reference::{replay_reference, ReferenceField};
-use crate::regenerate::write_if_asked;
+use cellgov_testkit::regenerate::write_if_asked;
 
 #[test]
 fn each_vector_integer_file_is_its_captures_converted() {

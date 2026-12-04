@@ -23,4 +23,6 @@ thiserror = "2"
 cellgov_event = { path = "../cellgov_event" }
 # Finds each microtest and its reference capture by ID.
 cellgov_micro_suite = { path = "../cellgov_micro_suite" }
+# The drift tests' write mode (`CELLGOV_REGENERATE=1`).
+cellgov_testkit = { path = "../cellgov_testkit" }
 serde_json = "1"

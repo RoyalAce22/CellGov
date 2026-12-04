@@ -1,5 +1,8 @@
 //! The drift tests' write mode: `CELLGOV_REGENERATE=1` makes each one
 //! write the file it checks instead of comparing it.
+//!
+//! This is a copy of `cellgov_testkit::regenerate`. The testkit depends
+//! on this crate, so this crate keeps its own copy. Keep the two in step.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};

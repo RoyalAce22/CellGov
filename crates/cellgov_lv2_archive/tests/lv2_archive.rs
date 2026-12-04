@@ -15,9 +15,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-#[path = "../src/tests/regenerate.rs"]
-mod regenerate;
-
 use cellgov_lv2::request::fidelity::ArmFidelity;
 use cellgov_lv2_archive::{
     self as archive, CensusClass, ConflictRow, DispatchShape, FirmwareRole, FirmwareRow, GateRow,
@@ -756,8 +753,11 @@ fn normalize_markdown(text: &str) -> String {
 #[test]
 fn committed_archive_matches_generator() {
     let dir = archive_dir();
-    if regenerate::asked() {
-        regenerate::write_if_asked(&archive_dir().join(NAME.file()), cellgov_names_tsv());
+    if cellgov_testkit::regenerate::asked() {
+        cellgov_testkit::regenerate::write_if_asked(
+            &archive_dir().join(NAME.file()),
+            cellgov_names_tsv(),
+        );
         for (name, text) in rendered() {
             let path = dir.join(name);
             let parent = path
@@ -765,7 +765,7 @@ fn committed_archive_matches_generator() {
                 .expect("archive output has a parent directory");
             std::fs::create_dir_all(parent)
                 .unwrap_or_else(|e| panic!("create {}: {e}", parent.display()));
-            regenerate::write_if_asked(&path, text);
+            cellgov_testkit::regenerate::write_if_asked(&path, text);
         }
         return;
     }
@@ -1351,7 +1351,7 @@ fn cellgov_names_tsv() -> String {
 fn cellgov_name_rows_match_the_macro() {
     let path = archive_dir().join(NAME.file());
     let rendered_tsv = cellgov_names_tsv();
-    if regenerate::write_if_asked(&path, &rendered_tsv) {
+    if cellgov_testkit::regenerate::write_if_asked(&path, &rendered_tsv) {
         return;
     }
     let committed: Vec<NameRow> = committed_names()

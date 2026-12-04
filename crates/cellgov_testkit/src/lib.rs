@@ -33,6 +33,7 @@ pub mod fixtures;
 pub mod golden;
 pub mod param_sfo;
 pub mod paths;
+pub mod regenerate;
 pub mod runner;
 #[cfg(feature = "scratch")]
 pub mod scratch;

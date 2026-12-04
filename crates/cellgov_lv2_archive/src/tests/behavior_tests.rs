@@ -271,9 +271,9 @@ fn handled() -> BTreeMap<u64, &'static str> {
 /// ordinal instead, and keeps the rows the table has.
 #[test]
 fn behavior_rows_cover_the_handled_surface() {
-    if crate::regenerate::asked() {
+    if cellgov_testkit::regenerate::asked() {
         let path = behavior_path();
-        crate::regenerate::write_if_asked(&path, with_placeholder_rows());
+        cellgov_testkit::regenerate::write_if_asked(&path, with_placeholder_rows());
         return;
     }
     let rows = read_rows();

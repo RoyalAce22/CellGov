@@ -23,4 +23,6 @@ cellgov_micro_suite = { path = "../cellgov_micro_suite" }
 cellgov_event = { path = "../cellgov_event" }
 cellgov_mem = { path = "../cellgov_mem" }
 cellgov_time = { path = "../cellgov_time" }
+# The drift tests' write mode (`CELLGOV_REGENERATE=1`).
+cellgov_testkit = { path = "../cellgov_testkit" }
 sha2 = "0.10"

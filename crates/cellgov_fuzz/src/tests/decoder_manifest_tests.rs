@@ -62,7 +62,7 @@ fn the_committed_decoder_manifest_matches_the_sample_campaign() {
     );
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/decoder_campaign_v2.json");
-    if crate::regenerate::write_if_asked(&path, &rendered) {
+    if cellgov_testkit::regenerate::write_if_asked(&path, &rendered) {
         return;
     }
     let committed = std::fs::read_to_string(&path)

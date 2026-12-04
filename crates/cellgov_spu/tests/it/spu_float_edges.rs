@@ -287,7 +287,7 @@ fn generated(cases: &[Case]) -> [(std::path::PathBuf, String); 2] {
 fn the_generated_program_matches_cases_tsv() {
     let cases = read_cases(&std::fs::read_to_string(microtest_file(CASES)).expect("cases.tsv"));
     for (path, text) in generated(&cases) {
-        if crate::regenerate::write_if_asked(&path, &text) {
+        if cellgov_testkit::regenerate::write_if_asked(&path, &text) {
             continue;
         }
         let committed = std::fs::read_to_string(&path)
@@ -439,7 +439,8 @@ fn hardware_capture_agrees_with_every_measured_row() {
     let Some(console) = console_results(&cases) else {
         return;
     };
-    if crate::regenerate::write_if_asked(&microtest_file(CASES), adopted(&text, &console)) {
+    if cellgov_testkit::regenerate::write_if_asked(&microtest_file(CASES), adopted(&text, &console))
+    {
         return;
     }
     let measured = measured();

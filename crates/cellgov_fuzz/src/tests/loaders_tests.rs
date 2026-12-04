@@ -247,14 +247,14 @@ const REGENERATE_SEEDS: &str =
 #[test]
 fn the_committed_seeds_match_the_generator() {
     let generated = generated_seeds();
-    if crate::regenerate::asked() {
+    if cellgov_testkit::regenerate::asked() {
         let dir = seed_dir();
         std::fs::create_dir_all(&dir).expect("create fuzz/seeds");
         for (name, _) in committed_seeds() {
             std::fs::remove_file(dir.join(format!("{name}.bin"))).expect("remove stale seed");
         }
         for (name, bytes) in &generated {
-            crate::regenerate::write_if_asked(&dir.join(format!("{name}.bin")), bytes);
+            cellgov_testkit::regenerate::write_if_asked(&dir.join(format!("{name}.bin")), bytes);
         }
         return;
     }

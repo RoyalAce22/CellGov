@@ -3,7 +3,7 @@ use super::vmx::{mnemonic, vscr_before};
 use super::vmx_float::*;
 use super::vmx_tests::{committed, fails, fixtures};
 use crate::ppu_reference::{replay_reference, ReferenceField};
-use crate::regenerate::write_if_asked;
+use cellgov_testkit::regenerate::write_if_asked;
 
 #[test]
 fn each_vector_float_file_is_its_captures_converted() {

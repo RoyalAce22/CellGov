@@ -56,7 +56,6 @@ mod problem_state_through_runtime;
 mod raw_spu_lifecycle;
 mod raw_spu_window;
 mod raw_spu_window_span;
-mod regenerate;
 mod signal_read_through_runtime;
 mod signal_write_through_lv2;
 mod spu_convert_scales;

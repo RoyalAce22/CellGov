@@ -42,10 +42,6 @@ mod transitions;
 mod unmodelled;
 
 #[cfg(test)]
-#[path = "tests/regenerate.rs"]
-mod regenerate;
-
-#[cfg(test)]
 #[path = "tests/reader_refusal_tests.rs"]
 mod reader_refusal_tests;
 
