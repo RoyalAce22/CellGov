@@ -86,7 +86,10 @@ test whose manifest sets `[ps3] portable = false`, naming its reason.
 `deploy` and `capture` refuse a test whose PPU relink holds the number
 of a call only a passive capture may settle: `sys_uart_initialize`,
 `sys_uart_receive`, `sys_uart_send` or `sys_gamepad_ycon_if`. No command
-clears that refusal; the probe must not send the call. `cellgov ps3` asks before a reclaim empties the
+clears that refusal; the probe must not send the call. Every case of a
+family shares one game directory, so `deploy` stores `CGOV_TEST.TXT`
+there naming the deployed test, and `run` and `fetch` refuse a test that
+file does not name. `cellgov ps3` asks before a reclaim empties the
 directory, naming what it holds; `--yes` answers. Every refusal names
 the command that clears it.
 

@@ -28,6 +28,10 @@ pub const PLAY_PATH: &str = "/play.ps3";
 /// How long a start may go unanswered by a title before the runner sends
 /// it once more.
 pub const RESEND_START_AFTER_MS: u64 = 10_000;
+/// The file in the game directory that names the deployed test. Every
+/// case of a family shares one appid, so the game directory alone does
+/// not say which case is on the console.
+pub const DEPLOYED_TEST_FILE: &str = "CGOV_TEST.TXT";
 
 /// The console-side paths of one microtest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,6 +73,11 @@ impl Target {
     /// The game directory's name under [`GAME_ROOT`].
     pub fn appid(&self) -> &str {
         base_name(&self.game_dir)
+    }
+
+    /// `<game_dir>/`[`DEPLOYED_TEST_FILE`].
+    pub fn deployed_test_path(&self) -> String {
+        format!("{}/{DEPLOYED_TEST_FILE}", self.game_dir)
     }
 }
 
@@ -321,6 +330,41 @@ pub fn clear_stale_result<C: ConsoleOps>(
     Ok(())
 }
 
+/// Refuse a run or fetch of `named` unless the game directory's
+/// [`DEPLOYED_TEST_FILE`] names it. Without this step, a run starts the
+/// deployed case and waits for the result of another.
+///
+/// # Errors
+///
+/// - [`RunnerPs3Error::TestNotDeployed`] naming `clear_with` when the file
+///   names another test, or when the console holds no such file or an
+///   empty one.
+/// - [`RunnerPs3Error::Transport`] for a failed read.
+pub fn require_deployed<C: ConsoleOps>(
+    console: &mut C,
+    target: &Target,
+    named: &str,
+    clear_with: &str,
+    transcript: &mut Transcript,
+) -> Result<(), RunnerPs3Error> {
+    // An empty record (a store that created the file and then failed)
+    // names no test, the same as an absent one.
+    let deployed = console
+        .fetch(&target.deployed_test_path(), transcript)?
+        .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_string())
+        .filter(|test| !test.is_empty());
+    if deployed.as_deref() == Some(named) {
+        transcript.decision(format!("{} holds the deploy of {named}", target.game_dir));
+        return Ok(());
+    }
+    Err(RunnerPs3Error::TestNotDeployed {
+        game_dir: target.game_dir.clone(),
+        named: named.to_string(),
+        deployed,
+        clear_with: clear_with.to_string(),
+    })
+}
+
 /// Unmount the test and remove the game directory and the result file.
 /// Every step runs even after one fails, so the error names everything
 /// that remains.
@@ -570,21 +614,31 @@ pub fn fetch_result<C: ConsoleOps>(
 }
 
 /// Empty and remove the game directory, which its parent lists: its
-/// `USRDIR` first when the directory lists one, then every other entry,
-/// then the directory.
+/// [`DEPLOYED_TEST_FILE`] first, then every other entry as the directory
+/// lists them (`USRDIR` emptied and removed), then the directory.
+///
+/// The deploy stores the record last, so the record names a test only
+/// while the whole package is there. A cleanup that stops part way
+/// (for example on a lost connection) therefore leaves no record beside
+/// a partial package, and `run` refuses that package.
 fn remove_game_dir<C: ConsoleOps>(
     console: &mut C,
     target: &Target,
     remaining: &mut Vec<String>,
     transcript: &mut Transcript,
 ) {
-    let names = match entries(console, &target.game_dir, transcript) {
+    let mut names = match entries(console, &target.game_dir, transcript) {
         Ok(names) => names,
         Err(_) => {
             remaining.push(target.game_dir.clone());
             return;
         }
     };
+    let listed = names.len();
+    names.retain(|name| name != DEPLOYED_TEST_FILE);
+    if names.len() != listed {
+        delete_or_record(console, &target.deployed_test_path(), remaining, transcript);
+    }
     for name in names {
         if name == "USRDIR" {
             empty_and_remove(console, &target.usrdir, remaining, transcript);

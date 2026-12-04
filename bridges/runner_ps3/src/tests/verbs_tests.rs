@@ -38,6 +38,9 @@ mod lv1_undeclared_space;
 #[path = "verbs_family_case_tests.rs"]
 mod family_case;
 
+#[path = "verbs_deployed_test_tests.rs"]
+mod deployed_test;
+
 const PAGE: &str = include_str!("fixtures/cpursx.html");
 
 const HOST: &str = "192.0.2.2";

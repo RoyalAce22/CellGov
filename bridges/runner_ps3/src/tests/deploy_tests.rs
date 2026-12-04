@@ -38,7 +38,8 @@ fn the_package_sits_under_build_ps3_with_the_reference_beside_it() {
 fn deploy_creates_the_game_directory_and_stores_every_file_in_place() {
     let (_scratch, package, target) = packaged();
     let mut console = MemoryConsole::empty();
-    deploy(&mut console, &target, &package, &mut Transcript::new()).expect("deployed");
+    let mut transcript = Transcript::new();
+    deploy(&mut console, &target, &package, &mut transcript).expect("deployed");
     assert_eq!(
         console.calls,
         [
@@ -47,7 +48,20 @@ fn deploy_creates_the_game_directory_and_stores_every_file_in_place() {
             "STOR /dev_hdd0/game/CGOV00001/PARAM.SFO (9 bytes)",
             "STOR /dev_hdd0/game/CGOV00001/USRDIR/EBOOT.BIN (9 bytes)",
             "STOR /dev_hdd0/game/CGOV00001/USRDIR/spu_main.elf (12 bytes)",
+            "STOR /dev_hdd0/game/CGOV00001/CGOV_TEST.TXT (15 bytes)",
         ]
+    );
+    // PARAM.SFO, the EBOOT, the sibling and the record: four files.
+    assert!(
+        transcript.lines().last().is_some_and(
+            |line| line.ends_with("= deployed 4 file(s) under /dev_hdd0/game/CGOV00001")
+        ),
+        "{:?}",
+        transcript.lines()
+    );
+    assert_eq!(
+        console.files["/dev_hdd0/game/CGOV00001/CGOV_TEST.TXT"],
+        b"spu_fixed_value"
     );
     assert_eq!(
         console.files["/dev_hdd0/game/CGOV00001/USRDIR/spu_main.elf"],

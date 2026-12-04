@@ -806,6 +806,18 @@ struct Site<'a> {
     facts: &'a ConsoleFacts,
 }
 
+impl Site<'_> {
+    /// The commands that replace whatever the game directory holds with
+    /// this test: `cleanup`, then `deploy`.
+    fn redeploy_with(&self) -> String {
+        format!(
+            "{}, then {}",
+            self.clear_with,
+            self.session.verb_line(Verb::Deploy, true)
+        )
+    }
+}
+
 /// Run `action` under the lease; returns the capture a `capture` wrote.
 fn dispatch<C: ConsoleOps>(
     action: Action,
@@ -834,6 +846,13 @@ fn dispatch<C: ConsoleOps>(
             Ok(None)
         }
         Action::Run => {
+            run::require_deployed(
+                webman,
+                target,
+                &site.manifest.test.name,
+                &site.redeploy_with(),
+                transcript,
+            )?;
             run::clear_stale_result(webman, target, &site.clear_with, transcript)?;
             run::start_and_wait(
                 webman,
@@ -846,6 +865,13 @@ fn dispatch<C: ConsoleOps>(
             Ok(None)
         }
         Action::Fetch { out } => {
+            run::require_deployed(
+                webman,
+                target,
+                &site.manifest.test.name,
+                &site.redeploy_with(),
+                transcript,
+            )?;
             let bytes = run::fetch_result(webman, target, timeout_ms, transcript)?;
             write(&out, &bytes)?;
             Ok(None)

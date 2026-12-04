@@ -14,12 +14,12 @@ const FAMILY: &str = "fam_probe";
 
 /// The case the tests capture; its sibling `fam_probe_one` is never
 /// deployed.
-const CASE: &str = "fam_probe_two";
+pub(super) const CASE: &str = "fam_probe_two";
 
 /// A family of two cases under the bench's suite, each case's package
 /// built in its own directory with an EBOOT that names the case;
 /// returns the family's directory.
-fn family_on_disk(root: &Path) -> PathBuf {
+pub(super) fn family_on_disk(root: &Path) -> PathBuf {
     let dir = root.join(MICRO_DIR).join("ppu").join(FAMILY);
     std::fs::create_dir_all(dir.join("ppu")).expect("family dir");
     std::fs::write(

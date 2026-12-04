@@ -494,8 +494,9 @@ impl MicroSuite {
     /// and does not list the subsystem directories. It reads the case
     /// table of a family only when `id` starts with the family's name and
     /// `_`. It checks every subsystem directory, so it finds a second
-    /// entry with the ID. Only [`MicroSuite::entries`] refuses an entry
-    /// below a directory of a subsystem directory.
+    /// entry with the ID. It does not look below a directory in a
+    /// subsystem directory; only [`MicroSuite::entries`] refuses an entry
+    /// there.
     ///
     /// # Errors
     ///

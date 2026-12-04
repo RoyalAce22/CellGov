@@ -30,6 +30,8 @@ pub const PARAM_SFO: &str = "PARAM.SFO";
 /// family case.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Package {
+    /// The manifest's test name, which is the case ID for a family case.
+    pub test: String,
     /// The microtest directory, the manifest's.
     pub test_dir: PathBuf,
     /// `<build>/ps3/EBOOT.BIN`.
@@ -53,6 +55,7 @@ impl Package {
         let ps3 = build.join("ps3");
         let name = &manifest.test.name;
         Self {
+            test: name.clone(),
             eboot: ps3.join(EBOOT),
             param_sfo: ps3.join(PARAM_SFO),
             ps3_elf: ps3.join(format!("{name}.elf")),
@@ -195,11 +198,16 @@ fn scan(path: &Path) -> Result<(), RunnerPs3Error> {
     }
 }
 
-/// Create the game directory and `USRDIR`, then store the PARAM.SFO in
-/// the first and the EBOOT and every sibling in the second. Every local
-/// file is read, and the PPU relink scanned for a passive-only syscall,
-/// before anything is sent, so a missing build output or a refused
-/// probe changes nothing on the console.
+/// Create the game directory and `USRDIR`, then store these files:
+///
+/// - the PARAM.SFO in the game directory;
+/// - the EBOOT and every sibling in `USRDIR`;
+/// - last, the [`crate::run::DEPLOYED_TEST_FILE`] that names the package's test, which
+///   `run` and `fetch` check.
+///
+/// Every local file is read, and the PPU relink scanned for a
+/// passive-only syscall, before anything is sent. A missing build output
+/// or a refused probe therefore changes nothing on the console.
 ///
 /// # Errors
 ///
@@ -230,9 +238,14 @@ pub fn deploy<C: ConsoleOps>(
     for (name, bytes) in &usrdir_files {
         console.store(&format!("{}/{name}", target.usrdir), bytes, transcript)?;
     }
+    console.store(
+        &target.deployed_test_path(),
+        package.test.as_bytes(),
+        transcript,
+    )?;
     transcript.decision(format!(
         "deployed {} file(s) under {}",
-        usrdir_files.len() + 1,
+        usrdir_files.len() + 2,
         target.game_dir
     ));
     Ok(())

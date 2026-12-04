@@ -11,6 +11,7 @@ pub(crate) const PS3_EXIT_CODES: &str = "Exit codes particular to this command:
   50  refused before changing the console: a lease, a stale result, a profile
       the console fails, an occupied game directory, an existing capture, a
       hot console, a full /dev_hdd0, a probe whose PPU code holds a UART or gamepad call number,
+      a run or fetch of a test that is not the deployed one,
       a wait in the console queue that ran out, a peek of a range the crash ledger lists,
       an lv1 peek not wholly below the recorded end of lv1 RAM, or, while no capture
       records that end, an lv1 peek of a page no committed lv1 capture names

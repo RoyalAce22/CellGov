@@ -35,6 +35,7 @@ pub enum ExitCode {
     /// - a hot console;
     /// - a full `/dev_hdd0`;
     /// - a probe whose PPU relink holds a UART or gamepad call number;
+    /// - a run or fetch of a test that is not the deployed one;
     /// - a wait in the console queue that ran out;
     /// - a peek of a range the crash ledger lists;
     /// - an lv1 peek of a page not wholly below the recorded end of lv1
@@ -208,6 +209,22 @@ pub enum RunnerPs3Error {
         /// Where its plain ELF should be.
         elf: PathBuf,
     },
+    /// A `run` or `fetch` named a test that is not the deployed one.
+    #[error(
+        "refused: {game_dir} holds {}, not {named}; clear it with `{clear_with}`",
+        deployed_text(deployed.as_deref())
+    )]
+    TestNotDeployed {
+        /// The game directory of the named test's appid.
+        game_dir: String,
+        /// The test the command names.
+        named: String,
+        /// The test the game directory names, or `None` when it names no
+        /// test.
+        deployed: Option<String>,
+        /// The commands that deploy the named test.
+        clear_with: String,
+    },
     /// Cleanup after a capture left something on the console.
     #[error("cleanup: {remaining} remains on the console")]
     Cleanup {
@@ -248,6 +265,7 @@ impl RunnerPs3Error {
             | Self::PassiveOnlySyscall { .. }
             | Self::UnscannableElf { .. }
             | Self::SelfWithoutElf { .. }
+            | Self::TestNotDeployed { .. }
             | Self::Lease(LeaseError::Held { .. })
             | Self::Console(ConsoleError::Contradiction { .. }) => ExitCode::Refused,
             Self::Console(ConsoleError::PageMissing { .. }) => ExitCode::Transport,
@@ -273,6 +291,15 @@ impl RunnerPs3Error {
             Self::Frame(_) => ExitCode::Frame,
             Self::Cleanup { .. } => ExitCode::Cleanup,
         }
+    }
+}
+
+/// What a game directory holds, as [`RunnerPs3Error::TestNotDeployed`]
+/// names it.
+fn deployed_text(deployed: Option<&str>) -> String {
+    match deployed {
+        Some(test) => format!("the deploy of {test}"),
+        None => "no record of a deployed test".to_string(),
     }
 }
 

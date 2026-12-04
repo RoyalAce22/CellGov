@@ -363,6 +363,15 @@ fn each_runner_failure_maps_to_its_status() {
             50,
         ),
         (
+            RunnerPs3Error::TestNotDeployed {
+                game_dir: "/dev_hdd0/game/CGOV00001".to_string(),
+                named: "fam_two".to_string(),
+                deployed: Some("fam_one".to_string()),
+                clear_with: "cellgov ps3 cleanup, then cellgov ps3 deploy".to_string(),
+            },
+            50,
+        ),
+        (
             RunnerPs3Error::from(LeaseError::Held {
                 host: "192.0.2.2".to_string(),
                 holder: "pid=1 holder=x".to_string(),
@@ -527,7 +536,7 @@ fn each_runner_failure_maps_to_its_status() {
             51,
         ),
     ];
-    assert_eq!(cases.len(), 40);
+    assert_eq!(cases.len(), 41);
     for (error, code) in &cases {
         assert_eq!(exit_code(error), *code, "{error}");
     }

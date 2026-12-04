@@ -176,6 +176,15 @@ fn each_error_maps_to_the_class_its_message_names() {
             ExitCode::Timeout,
         ),
         (
+            RunnerPs3Error::TestNotDeployed {
+                game_dir: "/dev_hdd0/game/CGOV00001".to_string(),
+                named: "fam_two".to_string(),
+                deployed: None,
+                clear_with: "runner_ps3 cleanup, then runner_ps3 deploy".to_string(),
+            },
+            ExitCode::Refused,
+        ),
+        (
             RunnerPs3Error::Frame("magic absent".to_string()),
             ExitCode::Frame,
         ),
