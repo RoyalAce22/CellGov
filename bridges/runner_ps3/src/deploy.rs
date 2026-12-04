@@ -70,6 +70,8 @@ impl Package {
 
 /// The suite entry of the microtest whose manifest `manifest` sits at
 /// `manifest_path`. The entry has the manifest's test name as its ID.
+/// A relative `manifest_path` resolves against the current directory, and
+/// the entry's directory is absolute.
 ///
 /// # Errors
 ///
@@ -78,8 +80,24 @@ impl Package {
 /// - [`RunnerPs3Error::Usage`] when the manifest declares a family. The
 ///   runner deploys the cases of a family one at a time by `--case`.
 /// - [`RunnerPs3Error::Suite`] when the family's table does not read.
+/// - [`RunnerPs3Error::LocalRead`] when the current directory does not
+///   read.
 pub fn manifest_entry(
     manifest_path: &Path,
+    manifest: &ConsoleManifest,
+) -> Result<SuiteEntry, RunnerPs3Error> {
+    let base = std::env::current_dir().map_err(|source| RunnerPs3Error::LocalRead {
+        path: manifest_path.to_path_buf(),
+        source,
+    })?;
+    manifest_entry_from(manifest_path, &base, manifest)
+}
+
+/// [`manifest_entry`] with a relative `manifest_path` resolved against
+/// `base`.
+fn manifest_entry_from(
+    manifest_path: &Path,
+    base: &Path,
     manifest: &ConsoleManifest,
 ) -> Result<SuiteEntry, RunnerPs3Error> {
     // The entry reads its manifest, family table and provenance hash from
@@ -91,7 +109,16 @@ pub fn manifest_entry(
             manifest_path.display()
         )));
     }
-    let dir = manifest_path
+    // The parent of a bare `manifest.toml` is empty, and that of
+    // `./manifest.toml` is `.`. Neither has the directory name that the
+    // family check reads, so the parent comes from the absolute path.
+    let resolved = std::path::absolute(base.join(manifest_path)).map_err(|source| {
+        RunnerPs3Error::LocalRead {
+            path: manifest_path.to_path_buf(),
+            source,
+        }
+    })?;
+    let dir = resolved
         .parent()
         .map_or_else(PathBuf::new, Path::to_path_buf);
     if let Some(cases) = family_cases(&dir)? {
@@ -214,3 +241,7 @@ pub fn deploy<C: ConsoleOps>(
 #[cfg(test)]
 #[path = "tests/deploy_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/deploy_manifest_entry_tests.rs"]
+mod manifest_entry_tests;

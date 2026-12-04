@@ -289,9 +289,10 @@ jobs:
   # Blocking. The suites that boot the microtest ELFs, which git ignores:
   # the job builds every tests/micro/<subsystem>/<name>/build.sh in the pinned
   # toolchain image, then runs the suites with their features on. The
-  # built directories are cached by the hash of tests/micro at checkout,
-  # before any build/ directory exists, so a run that changes no microtest
-  # source or capture builds nothing. As with the cargo cache, only a run
+  # built directories are cached under `ci.sh micro-build-key`, a hash of
+  # the tracked build inputs under tests/micro without the console
+  # captures or the suite files, so a run that changes no build input
+  # builds nothing. As with the cargo cache, only a run
   # on main saves an entry. Linux only: the build needs Docker
   # with Linux containers, which the Windows runner does not run.
   microtests:
@@ -316,12 +317,16 @@ jobs:
           shared-key: test
           save-if: false
 
+      - name: Key the built microtests by their build inputs
+        id: micro-key
+        run: echo "key=microtests-$(bash .github/ci.sh micro-build-key)" >> "$GITHUB_OUTPUT"
+
       - name: Restore built microtests
         id: micro-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: tests/micro/*/*/build
-          key: microtests-${{ hashFiles('tests/micro/**') }}
+          key: ${{ steps.micro-key.outputs.key }}
 
       - name: repository microtest build
         if: steps.micro-cache.outputs.cache-hit != 'true'

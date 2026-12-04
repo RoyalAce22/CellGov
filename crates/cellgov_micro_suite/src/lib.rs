@@ -302,7 +302,7 @@ pub enum SuiteError {
     DuplicateId {
         /// The shared ID.
         id: String,
-        /// The entry the walk found first.
+        /// The entry the walk or the lookup found first.
         first: PathBuf,
         /// The other entry.
         second: PathBuf,
@@ -493,15 +493,16 @@ impl MicroSuite {
     /// The lookup checks `<subsystem>/<id>` in each subsystem directory
     /// and does not list the subsystem directories. It reads the case
     /// table of a family only when `id` starts with the family's name and
-    /// `_`. It visits the subsystem directories in name order and returns
-    /// the first entry it finds. It does not look for a second entry with
-    /// the ID. [`MicroSuite::entries`] refuses two entries with one ID,
-    /// and refuses an entry below a directory of a subsystem directory.
+    /// `_`. It checks every subsystem directory, so it finds a second
+    /// entry with the ID. Only [`MicroSuite::entries`] refuses an entry
+    /// below a directory of a subsystem directory.
     ///
     /// # Errors
     ///
     /// - [`SuiteError::Ungrouped`] when the entry `id` lies directly in
     ///   the suite directory;
+    /// - [`SuiteError::DuplicateId`] when two entries have the ID, in
+    ///   one subsystem directory or in two;
     /// - [`SuiteError::Unknown`] when no entry has the ID, or the ID is
     ///   empty, hidden or holds a path separator;
     /// - [`SuiteError::Io`] for a directory, manifest or case table that
@@ -785,9 +786,8 @@ fn first_entry_below(dir: &Path) -> Result<Option<PathBuf>, SuiteError> {
     Ok(None)
 }
 
-/// The first entry `id` in a subsystem directory of the suite `suite`:
-/// `<subsystem>/<id>` when it is an entry that is no family, else a case
-/// of a family in that subsystem directory.
+/// The one entry `id` in the subsystem directories of the suite `suite`,
+/// or `None`. A second entry with the ID is a [`SuiteError::DuplicateId`].
 fn find_entry(suite: &Path, id: &str) -> Result<Option<SuiteEntry>, SuiteError> {
     // entries() refuses an entry in the suite directory itself, so the
     // lookup names that layout too instead of reporting no such ID.
@@ -795,35 +795,44 @@ fn find_entry(suite: &Path, id: &str) -> Result<Option<SuiteEntry>, SuiteError> 
     if id != SUPPORT_DIR && entry_kind(&flat).is_some() {
         return Err(SuiteError::Ungrouped(flat));
     }
+    let mut found: Option<SuiteEntry> = None;
     for (_, subsystem) in child_dirs(suite, true)? {
-        if let Some(entry) = entry_in_subsystem(&subsystem, id)? {
-            return Ok(Some(entry));
+        for entry in entries_in_subsystem(&subsystem, id)? {
+            if let Some(first) = found {
+                return Err(SuiteError::DuplicateId {
+                    id: entry.id,
+                    first: first.dir,
+                    second: entry.dir,
+                });
+            }
+            found = Some(entry);
         }
     }
-    Ok(None)
+    Ok(found)
 }
 
-/// The entry `id` in the subsystem directory `subsystem`: the microtest
-/// directory of that name that is no family, else a case of a family.
-fn entry_in_subsystem(subsystem: &Path, id: &str) -> Result<Option<SuiteEntry>, SuiteError> {
-    let direct = entries_in(&subsystem.join(id), id)?
-        .and_then(|entries| entries.into_iter().find(|entry| entry.id == id));
-    if direct.is_some() {
-        return Ok(direct);
-    }
+/// Each entry `id` in the subsystem directory `subsystem`, in the order
+/// of the walk:
+///
+/// - each case `id` of a family whose name and `_` start `id`;
+/// - the directory `id` when it is an entry that is no family.
+fn entries_in_subsystem(subsystem: &Path, id: &str) -> Result<Vec<SuiteEntry>, SuiteError> {
+    let mut found = Vec::new();
     // A case ID is `<family>_<row>`, so each `_` names one candidate
     // family. Trying them saves a listing of each subsystem directory.
     for (end, _) in id.match_indices('_') {
         let name = &id[..end];
         let path = subsystem.join(name);
-        if name.is_empty() || entry_kind(&path).is_none() {
+        // Only a microtest can be a family; a peek capture has no
+        // manifest to read.
+        if name.is_empty() || entry_kind(&path) != Some(EntryKind::Microtest) {
             continue;
         }
-        if let Some(case) = family_case(&path, name, id)? {
-            return Ok(Some(case));
-        }
+        found.extend(family_case(&path, name, id)?);
     }
-    Ok(None)
+    let direct = entries_in(&subsystem.join(id), id)?.unwrap_or_default();
+    found.extend(direct.into_iter().filter(|entry| entry.id == id));
+    Ok(found)
 }
 
 /// The suite that holds the calling crate, found from its
@@ -847,7 +856,8 @@ macro_rules! micro_suite {
 ///
 /// # Panics
 ///
-/// Panics on an unknown ID or a suite that does not read.
+/// Panics on an unknown ID, an ID that two entries share, or a suite
+/// that does not read.
 #[macro_export]
 macro_rules! reference_capture {
     ($id:expr, $file:expr) => {
@@ -864,7 +874,8 @@ macro_rules! reference_capture {
 ///
 /// # Panics
 ///
-/// Panics on an unknown ID or a suite that does not read.
+/// Panics on an unknown ID, an ID that two entries share, or a suite
+/// that does not read.
 #[macro_export]
 macro_rules! reference_peek {
     ($id:expr, $file:expr) => {
@@ -879,7 +890,8 @@ macro_rules! reference_peek {
 ///
 /// # Panics
 ///
-/// Panics on an unknown ID or a suite that does not read.
+/// Panics on an unknown ID, an ID that two entries share, or a suite
+/// that does not read.
 #[macro_export]
 macro_rules! reference_capture_dir {
     ($id:expr) => {
@@ -894,7 +906,8 @@ macro_rules! reference_capture_dir {
 ///
 /// # Panics
 ///
-/// Panics on an unknown ID or a suite that does not read.
+/// Panics on an unknown ID, an ID that two entries share, or a suite
+/// that does not read.
 #[macro_export]
 macro_rules! reference_peek_dir {
     ($id:expr) => {
@@ -909,7 +922,7 @@ macro_rules! reference_peek_dir {
 ///
 /// # Panics
 ///
-/// Panics on an unknown ID.
+/// Panics on an unknown ID or an ID that two entries share.
 #[macro_export]
 macro_rules! microtest_dir {
     ($id:expr) => {
@@ -924,7 +937,7 @@ macro_rules! microtest_dir {
 ///
 /// # Panics
 ///
-/// Panics on an unknown ID.
+/// Panics on an unknown ID or an ID that two entries share.
 #[macro_export]
 macro_rules! microtest_build_dir {
     ($id:expr) => {
@@ -949,3 +962,7 @@ mod layout_tests;
 #[cfg(test)]
 #[path = "tests/orphan_tests.rs"]
 mod orphan_tests;
+
+#[cfg(test)]
+#[path = "tests/lookup_tests.rs"]
+mod lookup_tests;

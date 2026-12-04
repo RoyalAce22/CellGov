@@ -97,23 +97,27 @@ fn a_lookup_of_a_microtest_directly_in_the_suite_directory_is_refused() {
 }
 
 #[test]
-fn one_id_in_two_subsystem_directories_resolves_in_name_order() {
+fn one_id_in_two_subsystem_directories_is_refused_in_name_order_by_walk_and_lookup() {
     // Byte order puts `Zsub` before `asub`; a case-folding listing, such
     // as the one NTFS gives, puts `asub` first.
     let root = workspace();
     let first = microtest(&root, "Zsub/same_id");
     let second = microtest(&root, "asub/same_id");
     let suite = MicroSuite::at(&root);
-    assert_eq!(suite.test_dir("same_id").unwrap(), first);
-    match suite.entries() {
-        Err(SuiteError::DuplicateId {
-            id,
-            first: a,
-            second: b,
-        }) => {
-            assert_eq!(id, "same_id");
-            assert_eq!((a, b), (first, second));
+    for refusal in [
+        suite.entries().map(drop),
+        suite.test_dir("same_id").map(drop),
+    ] {
+        match refusal {
+            Err(SuiteError::DuplicateId {
+                id,
+                first: a,
+                second: b,
+            }) => {
+                assert_eq!(id, "same_id");
+                assert_eq!((a, b), (first.clone(), second.clone()));
+            }
+            other => panic!("expected DuplicateId, got {other:?}"),
         }
-        other => panic!("expected DuplicateId, got {other:?}"),
     }
 }

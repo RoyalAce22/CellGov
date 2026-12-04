@@ -292,6 +292,18 @@ build_every_microtest() {
     test "$built" -gt 0
 }
 
+# The key of the built microtests: a hash over every tracked file under
+# tests/micro at <rev> (default HEAD) that a build can read. The console
+# captures (each test's ps3/ and peek/) and the suite files at the top
+# of tests/micro are left out, so a commit that only adds a capture
+# keeps the key and builds nothing. The workflow's cache and push_microtests both use it.
+micro_build_key() {
+    local rev=${1:-HEAD}
+    git ls-tree -r "$rev" tests/micro |
+        grep -v -E $'\ttests/micro/([^/]+|[^/]+/[^/]+/(ps3|peek)/.*)$' |
+        sha256sum | cut -c1-40
+}
+
 micro_build() {
     local image=${MICRO_IMAGE:-ps3dev}
     timed toolchain-image docker build -q -t "$image" tests/micro/support/toolchain
@@ -400,9 +412,9 @@ microtests_image() {
 # files in the current directory.
 #
 # - `git clean -fdx` deletes the built ELFs. A tar of them in
-#   $CARGO_TARGET_DIR/micro-build, named by the `tests/micro` tree,
-#   restores them, as the workflow's cache keyed by `tests/micro/**`
-#   does. A miss runs `micro-build` and saves the tar.
+#   $CARGO_TARGET_DIR/micro-build, named by micro_build_key, restores
+#   them, as the workflow's cache under the same key does. A miss runs
+#   `micro-build` and saves the tar.
 # - The suites run on Linux, as in the workflow. A Windows boot runs about
 #   2.5 times slower than one on the runner, and the boot-suite walks
 #   then pass their budget.
@@ -411,7 +423,7 @@ microtests_image() {
 #   the runner, and a Linux boot touches little of what it commits.
 push_microtests() {
     local cache spec image toolchain nextest
-    cache=$CARGO_TARGET_DIR/micro-build/$(git rev-parse HEAD:tests/micro).tar
+    cache=$CARGO_TARGET_DIR/micro-build/$(micro_build_key).tar
     if [ -f "$cache" ]; then
         timed restore-elfs tar --force-local -xf "$cache"
     else
@@ -527,6 +539,7 @@ case "${1:-full}" in
     smoke-artifacts) run_group smoke-artifacts smoke_artifacts ;;
     deny) run_group deny deny ;;
     micro-build) run_group micro-build micro_build ;;
+    micro-build-key) micro_build_key "${2:-HEAD}" ;;
     microtests) run_group microtests microtests ;;
     data) run_group data data ;;
     push-gate) push_gate "${2:?usage: $0 push-gate <commit>}" ;;
@@ -546,7 +559,7 @@ case "${1:-full}" in
         run_group local test_local
         ;;
     *)
-        echo "usage: $0 {lint|check|test|test-linux|local|smoke-artifacts|deny|micro-build|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
+        echo "usage: $0 {lint|check|test|test-linux|local|smoke-artifacts|deny|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
         exit 2
         ;;
 esac
