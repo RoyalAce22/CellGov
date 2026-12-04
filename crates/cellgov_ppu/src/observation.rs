@@ -582,41 +582,22 @@ fn apply_write(
     if range.length() != bytes.len() as u64 {
         return Err(PpuObservationError::PayloadLengthMismatch { kind });
     }
-    let Some(offset) = range.start().raw().checked_sub(memory_base) else {
-        return Err(PpuObservationError::WriteOutOfRange {
-            kind,
-            addr: range.start().raw(),
-            len: range.length(),
-        });
+    let out_of_range = || PpuObservationError::WriteOutOfRange {
+        kind,
+        addr: range.start().raw(),
+        len: range.length(),
     };
-    let Some(end) = offset.checked_add(range.length()) else {
-        return Err(PpuObservationError::WriteOutOfRange {
-            kind,
-            addr: range.start().raw(),
-            len: range.length(),
-        });
-    };
-    let Ok(offset) = usize::try_from(offset) else {
-        return Err(PpuObservationError::WriteOutOfRange {
-            kind,
-            addr: range.start().raw(),
-            len: range.length(),
-        });
-    };
-    let Ok(end) = usize::try_from(end) else {
-        return Err(PpuObservationError::WriteOutOfRange {
-            kind,
-            addr: range.start().raw(),
-            len: range.length(),
-        });
-    };
-    let Some(destination) = memory.get_mut(offset..end) else {
-        return Err(PpuObservationError::WriteOutOfRange {
-            kind,
-            addr: range.start().raw(),
-            len: range.length(),
-        });
-    };
+    let offset = range
+        .start()
+        .raw()
+        .checked_sub(memory_base)
+        .ok_or_else(out_of_range)?;
+    let end = offset
+        .checked_add(range.length())
+        .ok_or_else(out_of_range)?;
+    let offset = usize::try_from(offset).map_err(|_| out_of_range())?;
+    let end = usize::try_from(end).map_err(|_| out_of_range())?;
+    let destination = memory.get_mut(offset..end).ok_or_else(out_of_range)?;
     destination.copy_from_slice(bytes);
     Ok(())
 }

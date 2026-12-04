@@ -166,11 +166,7 @@ impl PpuExecutionUnit {
         effects.truncate(effects_len);
         self.store_buf.truncate(stores_len);
         mem.rewind_provisional_reads(reads);
-        // The split run visits this pc again, so the unit hands back a
-        // skip it spent at the top of this iteration.
-        if self.break_pc == Some(step_pc) {
-            self.break_skip += 1;
-        }
+        self.hand_back_break_skip(step_pc);
     }
 
     /// Puts back the `lwarx` and `ldarx` execution counts an attempt
@@ -214,11 +210,7 @@ impl PpuExecutionUnit {
         if self.retirement_counter > entry.retired {
             effects.truncate(effects_len);
             self.store_buf.truncate(stores_len);
-            // The next batch visits this pc again, so the unit hands back
-            // a skip it spent at the top of this iteration.
-            if self.break_pc == Some(step_pc) {
-                self.break_skip += 1;
-            }
+            self.hand_back_break_skip(step_pc);
             return self.budget_yield(entry, effects, last_retired);
         }
         match exit {

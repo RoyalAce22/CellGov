@@ -311,6 +311,17 @@ impl Width {
             Self::B8 => 8,
         }
     }
+
+    /// Sign-extend the zero-extended value `v` of this width to 64 bits.
+    #[inline]
+    const fn sign_extend(self, v: u64) -> u64 {
+        match self {
+            Self::B1 => v as u8 as i8 as i64 as u64,
+            Self::B2 => v as u16 as i16 as i64 as u64,
+            Self::B4 => v as u32 as i32 as i64 as u64,
+            Self::B8 => v,
+        }
+    }
 }
 
 /// Zero-extending load with store-buffer forwarding.
@@ -363,29 +374,7 @@ pub(crate) fn load_se(
     ea: u64,
     width: Width,
 ) -> Result<u64, cellgov_mem::MemError> {
-    let size = width.bytes();
-    if let Some(val) = port.forward(ea, size) {
-        // `forward` right-aligns `size` bytes; sign must come from
-        // the size's MSB, not u64 bit 63 (always 0 for sub-doubleword).
-        return Ok(match width {
-            Width::B1 => (val as u8 as i8) as i64 as u64,
-            Width::B2 => (val as u16 as i16) as i64 as u64,
-            Width::B4 => (val as u32 as i32) as i64 as u64,
-            Width::B8 => val as u64,
-        });
-    }
-    let mut bytes = [0u8; 8];
-    let n = size as usize;
-    if !port.read_committed(ea, &mut bytes[..n]) {
-        return Err(port.refusal(ea, u64::from(size)));
-    }
-    port.overlay(ea, &mut bytes[..n]);
-    Ok(match width {
-        Width::B1 => (bytes[0] as i8) as i64 as u64,
-        Width::B2 => i16::from_be_bytes([bytes[0], bytes[1]]) as i64 as u64,
-        Width::B4 => i32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as i64 as u64,
-        Width::B8 => u64::from_be_bytes(bytes),
-    })
+    load_ze(port, ea, width).map(|v| width.sign_extend(v))
 }
 
 /// Refuse a cache-block instruction whose byte at `ea` no view holds.

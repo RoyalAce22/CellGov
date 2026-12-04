@@ -451,14 +451,6 @@ impl PpuExecutionUnit {
         }
     }
 
-    /// Hands back a break skip spent at `pc`, whose instruction did not
-    /// retire and runs again after the interrupt handler returns.
-    fn hand_back_break_skip(&mut self, pc: u64) {
-        if self.break_pc == Some(pc) {
-            self.break_skip += 1;
-        }
-    }
-
     /// Raises an external exception for the thread. Returns `false`, and
     /// changes nothing, when the thread has no supervisor registers.
     ///

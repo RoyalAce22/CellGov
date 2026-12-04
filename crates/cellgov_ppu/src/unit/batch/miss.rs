@@ -291,12 +291,7 @@ impl PpuExecutionUnit {
         };
         *regions = regions.with_answer(mem.region_views(), view);
         self.device_access = true;
-        // The rerun visits this pc again, so the unit hands back the
-        // break skip it spent ahead of the fetch, as
-        // `retract_missed_attempt` does on a translating thread.
-        if self.break_pc == Some(attempt.step_pc) {
-            self.break_skip += 1;
-        }
+        self.hand_back_break_skip(attempt.step_pc);
         Some(MissStep::Rerun)
     }
 
@@ -416,9 +411,7 @@ impl PpuExecutionUnit {
         reads_before: u64,
         witnesses: Option<(u64, u64)>,
     ) {
-        if self.break_pc == Some(step_pc) {
-            self.break_skip += 1;
-        }
+        self.hand_back_break_skip(step_pc);
         mem.rewind_provisional_reads(reads_before);
         self.restore_witnesses(witnesses);
     }

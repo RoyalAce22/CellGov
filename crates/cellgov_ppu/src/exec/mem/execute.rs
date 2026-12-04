@@ -312,7 +312,17 @@ pub(crate) fn execute(
         // [AltiVec-PEM p:6-21 s:6.2] Load Vector Indexed (lvx, X-form): EA = ((RA|0)+(RB)) & ~0xF; MEM(EA,16) -> vT.
         // [AltiVec-PEM p:6-23 s:6.2] lvxl: same semantics as lvx; the "Last" suffix is a cache LRU
         // hint that CellGov's no-cache model ignores.
-        PpuInstruction::Lvx { vt, ra, rb } | PpuInstruction::Lvxl { vt, ra, rb } => {
+        // [AltiVec-PEM p:6-14 s:6.2] lvebx loads the byte at EA into byte EA[60:63] of VRT.
+        // [AltiVec-PEM p:6-16 s:6.2] lvehx loads the halfword at EA & ~1 into its slot of VRT.
+        // [AltiVec-PEM p:6-17 s:6.2] lvewx loads the word at EA & ~3 into its slot of VRT.
+        // The other lanes are undefined. The `ppu_lve_lanes` capture shows that the console
+        // fills them from the aligned quadword at every offset. Each element load is thus an
+        // lvx of EA & ~15.
+        PpuInstruction::Lvx { vt, ra, rb }
+        | PpuInstruction::Lvxl { vt, ra, rb }
+        | PpuInstruction::Lvebx { vt, ra, rb }
+        | PpuInstruction::Lvehx { vt, ra, rb }
+        | PpuInstruction::Lvewx { vt, ra, rb } => {
             let ea = state.ea_x_form(ra, rb) & !15u64;
             let mut port = LoadPort::new(region_views, store_buf, effects, unit_id);
             let val = match read_aligned_16(&mut port, ea) {
@@ -342,24 +352,6 @@ pub(crate) fn execute(
                 *b = 16u8.wrapping_add(i as u8).wrapping_sub(sh);
             }
             state.set_vr(vt as usize, u128::from_be_bytes(bytes));
-            ExecuteVerdict::Continue
-        }
-        // [AltiVec-PEM p:6-14 s:6.2] lvebx loads the byte at EA into byte EA[60:63] of VRT.
-        // [AltiVec-PEM p:6-16 s:6.2] lvehx loads the halfword at EA & ~1 into its slot of VRT.
-        // [AltiVec-PEM p:6-17 s:6.2] lvewx loads the word at EA & ~3 into its slot of VRT.
-        // The other lanes are undefined. The `ppu_lve_lanes` capture shows that the console
-        // fills them from the aligned quadword at every offset. Each element load is thus an
-        // lvx of EA & ~15.
-        PpuInstruction::Lvebx { vt, ra, rb }
-        | PpuInstruction::Lvehx { vt, ra, rb }
-        | PpuInstruction::Lvewx { vt, ra, rb } => {
-            let ea = state.ea_x_form(ra, rb) & !15u64;
-            let mut port = LoadPort::new(region_views, store_buf, effects, unit_id);
-            let val = match read_aligned_16(&mut port, ea) {
-                Ok(v) => v,
-                Err(ea) => return ExecuteVerdict::MemFault(ea),
-            };
-            state.set_vr(vt as usize, val);
             ExecuteVerdict::Continue
         }
         // [AltiVec-PEM p:6-29 s:6.2] stvebx: byte at byte-position (EA & 0xF) of VS -> MEM(EA, 1).

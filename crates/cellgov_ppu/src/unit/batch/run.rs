@@ -286,11 +286,7 @@ impl PpuExecutionUnit {
         step_pc: u64,
         last_retired: u64,
     ) -> ExecutionStepResult {
-        // The next batch visits this pc again, so the unit hands back a
-        // skip it spent at the top of this iteration.
-        if self.break_pc == Some(step_pc) {
-            self.break_skip += 1;
-        }
+        self.hand_back_break_skip(step_pc);
         self.budget_yield(entry, effects, last_retired)
     }
 
@@ -304,13 +300,21 @@ impl PpuExecutionUnit {
         effects: &mut Vec<Effect>,
         step_pc: u64,
     ) -> ExecutionStepResult {
-        // Break skips count retirements, and nothing retired, so the unit
-        // hands back a skip it spent ahead of the fetch at `step_pc`.
-        if self.break_pc == Some(step_pc) {
-            self.break_skip += 1;
-        }
+        self.hand_back_break_skip(step_pc);
         self.note_fetch(step_pc);
         self.budget_yield(entry, effects, step_pc)
+    }
+
+    /// Hands back the break skip that [`Self::stop_ahead_of_fetch`] spent
+    /// at `pc`, whose instruction did not retire and runs again.
+    ///
+    /// Break skips count retirements, so a visit that retires nothing
+    /// spends no skip.
+    #[inline]
+    pub(in crate::unit) fn hand_back_break_skip(&mut self, pc: u64) {
+        if self.break_pc == Some(pc) {
+            self.break_skip += 1;
+        }
     }
 
     /// The yield that ends the batch ahead of the fetch at `step_pc`, or
