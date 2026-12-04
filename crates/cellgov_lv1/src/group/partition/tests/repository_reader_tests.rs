@@ -15,13 +15,11 @@ const BOOT_RECORD_READS: usize = 27;
 /// capture under the reference profile.
 fn captured_rgntotal() -> Option<u64> {
     let path = cellgov_micro_suite::reference_capture!(BOOT_RECORD_CAPTURE, "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
-    assert_eq!(frame.len(), 8 + len, "one whole frame");
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    let len = payload.len();
     assert_eq!(len, BOOT_RECORD_READS * 16, "{BOOT_RECORD_READS} reads");
     let word = |b: &[u8]| u64::from_be_bytes(b.try_into().expect("8 bytes"));
-    let hits: Vec<u64> = frame[8..]
+    let hits: Vec<u64> = payload
         .chunks_exact(16)
         .filter(|pair| word(&pair[..8]) == BOOT_RECORD_4_93 + 0x68)
         .map(|pair| word(&pair[8..]))

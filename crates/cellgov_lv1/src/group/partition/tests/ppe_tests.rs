@@ -37,14 +37,12 @@ fn record_id_address(thread: u64) -> u64 {
 fn captured_id() -> Option<u64> {
     let path =
         cellgov_micro_suite::reference_capture!(LOGICAL_PPE_RECORD_CAPTURE, "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
-    assert_eq!(frame.len(), 8 + len, "one whole frame");
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    let len = payload.len();
     assert_eq!(len, RECORD_READS * 16, "{RECORD_READS} reads");
     let word = |b: &[u8]| u64::from_be_bytes(b.try_into().expect("8 bytes"));
     let read_at = |address: u64| {
-        let hits: Vec<u64> = frame[8..]
+        let hits: Vec<u64> = payload
             .chunks_exact(16)
             .filter(|pair| word(&pair[..8]) == address)
             .map(|pair| word(&pair[8..]))

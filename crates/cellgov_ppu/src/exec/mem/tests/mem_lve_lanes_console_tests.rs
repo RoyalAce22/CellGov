@@ -19,16 +19,10 @@ const RUNS: usize = 2;
 /// It returns `None` when the probe has no capture under the reference profile.
 fn payload() -> Option<Vec<u8>> {
     let path = cellgov_micro_suite::reference_capture!("ppu_lve_lanes", "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "frame magic");
+    let payload = cellgov_micro_suite::frame_payload(&path);
     let cases = OPS * OFFSETS * VARIANTS * RUNS;
-    let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
-    assert_eq!(
-        (len, frame.len() - 8),
-        (16 + 16 * cases, len),
-        "frame length"
-    );
-    let p = frame[8..].to_vec();
+    assert_eq!(payload.len(), 16 + 16 * cases, "payload length");
+    let p = payload;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!(word(0), 0x4C56_4531, "every case ran");
     assert_eq!(word(4) as usize, cases, "the case count");

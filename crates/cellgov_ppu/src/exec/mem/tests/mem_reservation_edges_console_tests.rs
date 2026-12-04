@@ -19,16 +19,10 @@ const VALUE: u64 = 0x1122_3344_5566_7700;
 /// It returns `None` when the probe has no capture under the reference profile.
 fn words() -> Option<Vec<u32>> {
     let path = cellgov_micro_suite::reference_capture!("ppu_reservation_edges", "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
-    assert_eq!(
-        (len, frame.len() - 8),
-        (4 * (3 + 3 * 18), len),
-        "frame length"
-    );
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    assert_eq!(payload.len(), 4 * (3 + 3 * 18), "payload length");
     Some(
-        frame[8..]
+        payload
             .chunks_exact(4)
             .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
             .collect(),

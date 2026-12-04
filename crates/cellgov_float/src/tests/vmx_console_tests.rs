@@ -74,9 +74,7 @@ fn every_policy_case_matches_the_console() {
     let Some(capture) = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin") else {
         return;
     };
-    let frame = std::fs::read(capture).unwrap();
-    assert_eq!(&frame[0..4], b"CGOV");
-    let payload = &frame[8..];
+    let payload = cellgov_micro_suite::frame_payload(&capture);
     let rows: Vec<&str> = table.lines().skip(1).collect();
     assert_eq!(rows.len(), 36);
     for (index, row) in rows.iter().enumerate() {

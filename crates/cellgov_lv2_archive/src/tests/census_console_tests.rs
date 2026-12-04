@@ -23,12 +23,9 @@ fn read_text(relative: &str) -> String {
 /// capture under the reference profile.
 fn console_words() -> Option<Vec<u64>> {
     let path = cellgov_micro_suite::reference_capture!("lv2_syscall_table_live", "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
-    assert_eq!(frame.len(), 8 + len, "one whole frame");
+    let payload = cellgov_micro_suite::frame_payload(&path);
     Some(
-        frame[8..]
+        payload
             .chunks_exact(8)
             .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
             .collect(),

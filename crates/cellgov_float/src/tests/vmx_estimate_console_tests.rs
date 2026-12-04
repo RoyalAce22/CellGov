@@ -21,10 +21,9 @@ const MODES: [VmxMode; 2] = [VmxMode::Java, VmxMode::NonJava];
 /// capture under the reference profile.
 fn results(probe: &str) -> Option<Vec<u32>> {
     let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
-    let frame = std::fs::read(path).unwrap();
-    assert_eq!(&frame[0..4], b"CGOV");
+    let payload = cellgov_micro_suite::frame_payload(&path);
     Some(
-        frame[8..]
+        payload
             .chunks_exact(4)
             .map(|w| u32::from_be_bytes([w[0], w[1], w[2], w[3]]))
             .collect(),

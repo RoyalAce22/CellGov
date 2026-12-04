@@ -44,9 +44,7 @@ struct Capture {
 /// reference profile.
 fn capture() -> Option<Capture> {
     let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    let payload = &frame[8..];
+    let payload = cellgov_micro_suite::frame_payload(&path);
     assert_eq!(payload.len(), 192, "payload size");
     let word = |at: usize| u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"));
     Some(Capture {

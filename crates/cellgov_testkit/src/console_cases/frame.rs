@@ -44,9 +44,7 @@ pub enum Capture {
 /// capture under the reference profile.
 fn payload(probe: &str) -> Option<Vec<u8>> {
     let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "{probe}: frame magic");
-    Some(frame[8..].to_vec())
+    Some(cellgov_micro_suite::frame_payload(&path))
 }
 
 fn word(p: &[u8], at: usize) -> u32 {
@@ -62,8 +60,11 @@ fn dword(p: &[u8], at: usize) -> u64 {
 ///
 /// # Panics
 ///
-/// Panics if the frame cannot be read, or if its magic, size, case count
-/// or status disagrees with a capture of `cases` cases.
+/// Panics when one of these holds:
+///
+/// - the frame does not read;
+/// - the frame magic is wrong, or the header length differs from the payload length;
+/// - the size, case count or status disagrees with a capture of `cases` cases.
 pub fn capture(probe: &str, cases: usize) -> Option<Capture> {
     let p = payload(probe)?;
     assert_eq!(

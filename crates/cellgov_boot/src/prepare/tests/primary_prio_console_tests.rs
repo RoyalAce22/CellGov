@@ -13,11 +13,10 @@ const PROBES: [&str; 2] = ["lv2_process_prio_3071", "lv2_process_prio_3072"];
 /// is `None` when the probe has no capture under the reference profile.
 fn words(probe: &str) -> Option<[u32; 4]> {
     let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "{probe}: frame magic");
-    assert_eq!(frame.len(), 8 + 16, "{probe}: one 16-byte frame");
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    assert_eq!(payload.len(), 16, "{probe}: one 16-byte payload");
     Some(std::array::from_fn(|i| {
-        u32::from_be_bytes(frame[8 + 4 * i..12 + 4 * i].try_into().expect("4 bytes"))
+        u32::from_be_bytes(payload[4 * i..4 + 4 * i].try_into().expect("4 bytes"))
     }))
 }
 

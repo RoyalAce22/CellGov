@@ -39,9 +39,8 @@ const VADDUBM: u32 = 0x1022_1800;
 /// `None` when the probe has no capture under the reference profile.
 fn payload(probe: &str, bytes: usize) -> Option<Vec<u32>> {
     let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "{probe}: frame magic");
-    let p = &frame[8..];
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    let p = &payload;
     assert_eq!(p.len(), bytes, "{probe}");
     let words: Vec<u32> = p
         .chunks_exact(4)

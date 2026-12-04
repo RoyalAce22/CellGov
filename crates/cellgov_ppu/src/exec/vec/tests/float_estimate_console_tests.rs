@@ -18,10 +18,9 @@ const OPS: [VxOp; 4] = [VxOp::Vrefp, VxOp::Vrsqrtefp, VxOp::Vexptefp, VxOp::Vlog
 /// It returns `None` when the probe has no capture under the reference profile.
 fn frame_words(probe: &str) -> Option<Vec<u32>> {
     let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "frame magic");
+    let payload = cellgov_micro_suite::frame_payload(&path);
     Some(
-        frame[8..]
+        payload
             .chunks_exact(4)
             .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
             .collect(),

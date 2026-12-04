@@ -35,10 +35,9 @@ const OPS: [Estimate; 2] = [fres_estimate, frsqrte_estimate];
 fn results() -> Option<Vec<u64>> {
     let path =
         cellgov_micro_suite::reference_capture!("ppu_fp_estimate_readout", "cgov_frame.bin")?;
-    let frame = std::fs::read(path).unwrap();
-    assert_eq!(&frame[0..4], b"CGOV");
+    let payload = cellgov_micro_suite::frame_payload(&path);
     Some(
-        frame[8..]
+        payload
             .chunks_exact(8)
             .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
             .collect(),

@@ -46,6 +46,10 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+mod frame;
+
+pub use frame::frame_payload;
+
 /// The microtest directory, relative to the workspace root.
 pub const MICRO_DIR: &str = "tests/micro";
 
@@ -967,3 +971,7 @@ mod orphan_tests;
 #[cfg(test)]
 #[path = "tests/lookup_tests.rs"]
 mod lookup_tests;
+
+#[cfg(test)]
+#[path = "tests/frame_tests.rs"]
+mod frame_tests;

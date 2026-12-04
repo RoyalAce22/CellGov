@@ -128,10 +128,9 @@ fn a_completed_flip_marks_the_flip_head_done() {
 /// profile.
 fn console_flip_status_set() -> Option<Vec<u32>> {
     let path = cellgov_micro_suite::reference_capture!("rsx_flip_status_set", "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "frame magic");
+    let payload = cellgov_micro_suite::frame_payload(&path);
     Some(
-        frame[8..]
+        payload
             .chunks_exact(4)
             .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
             .collect(),

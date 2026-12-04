@@ -21,13 +21,7 @@ const RGNTOTAL_RECORD_OFFSET: u64 = 0x68;
 fn captured_doubleword(address: u64) -> Option<u64> {
     let path = cellgov_micro_suite::reference_capture!(BOOT_RECORD_CAPTURE, "cgov_frame.bin")?;
     let name = path.display().to_string();
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
-    let Some((header, body)) = frame.split_at_checked(8) else {
-        panic!("{name}: {} bytes, short of the frame header", frame.len());
-    };
-    assert_eq!(&header[..4], b"CGOV", "{name}: frame magic");
-    let len = u32::from_be_bytes([header[4], header[5], header[6], header[7]]);
-    assert_eq!(u64::from(len), body.len() as u64, "{name}: frame length");
+    let body = cellgov_micro_suite::frame_payload(&path);
     assert_eq!(body.len() % 16, 0, "{name}: whole pairs");
     let word = |bytes: &[u8]| u64::from_be_bytes(bytes.try_into().expect("8 bytes"));
     let hits: Vec<u64> = body

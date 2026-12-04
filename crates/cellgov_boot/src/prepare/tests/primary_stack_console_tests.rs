@@ -34,11 +34,7 @@ const OFF_DECLARED: usize = 72;
 /// reference profile.
 fn payload(probe: &str) -> Option<Vec<u8>> {
     let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "{probe}: frame magic");
-    let len = u32::from_be_bytes(frame[4..8].try_into().expect("4 bytes")) as usize;
-    assert_eq!(frame.len(), 8 + len, "{probe}: one whole frame");
-    Some(frame[8..].to_vec())
+    Some(cellgov_micro_suite::frame_payload(&path))
 }
 
 fn word(payload: &[u8], at: usize) -> u64 {

@@ -124,8 +124,7 @@ fn each_reservation_edges_vector_stores_and_sets_eq_as_the_console_did() {
     else {
         return;
     };
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let payload = &frame[8..];
+    let payload = cellgov_micro_suite::frame_payload(&path);
     assert_eq!(payload.len(), 4 * (3 + 3 * 18), "payload size");
     let word = |n: usize| u32::from_be_bytes(payload[4 * n..4 * n + 4].try_into().expect("4"));
     assert_eq!(word(0), 0, "the probe failed a step");
@@ -233,10 +232,9 @@ fn each_dcbz_vector_zeroes_one_aligned_block_of_128_bytes() {
 /// `None` when the probe has no capture under the reference profile.
 fn payload(probe: &str, len: usize) -> Option<Vec<u8>> {
     let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "{probe}: frame magic");
-    assert_eq!(frame.len() - 8, len, "{probe}: payload size");
-    Some(frame[8..].to_vec())
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    assert_eq!(payload.len(), len, "{probe}: payload size");
+    Some(payload)
 }
 
 fn start_gprs(v: &PpuReferenceVector) -> Vec<u64> {

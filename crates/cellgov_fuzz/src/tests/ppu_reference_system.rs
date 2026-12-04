@@ -753,8 +753,7 @@ fn thread_entry_vectors() -> Vec<PpuReferenceVector> {
     let probe = "ppu_entry_state";
     let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")
         .unwrap_or_else(|| panic!("{probe}: no capture under the reference profile"));
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let p = &frame[8..];
+    let p = cellgov_micro_suite::frame_payload(&path);
     assert_eq!(p.len(), 16 + 2 * SAVE, "{probe}: payload size");
     ["main", "child"]
         .into_iter()

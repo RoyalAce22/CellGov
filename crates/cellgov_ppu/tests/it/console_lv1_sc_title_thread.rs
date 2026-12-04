@@ -58,9 +58,7 @@ fn mark(reg: u64, case: usize) -> u64 {
 /// reference profile.
 fn console_cases() -> Option<Vec<ConsoleCase>> {
     let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    let payload = &frame[8..];
+    let payload = cellgov_micro_suite::frame_payload(&path);
     let word = |at: usize| u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"));
     let count = word(0) as usize;
     assert_eq!(count, 10, "case count");

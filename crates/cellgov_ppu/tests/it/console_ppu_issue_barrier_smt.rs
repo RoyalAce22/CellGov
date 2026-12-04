@@ -37,9 +37,8 @@ const ITERATIONS_LOG2: u32 = 16;
 /// has no capture under the reference profile.
 fn console_words() -> Option<Vec<u64>> {
     let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    let words: Vec<u64> = frame[8..]
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    let words: Vec<u64> = payload
         .chunks_exact(8)
         .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
         .collect();

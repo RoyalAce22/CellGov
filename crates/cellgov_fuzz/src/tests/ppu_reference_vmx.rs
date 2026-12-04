@@ -526,8 +526,7 @@ pub(super) fn vrsave_facility_set() -> PpuReferenceSet {
             vectors: Vec::new(),
         };
     };
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let p = &frame[8..];
+    let p = cellgov_micro_suite::frame_payload(&path);
     assert_eq!(p.len(), 28, "{PROBE}: payload size");
     let word = |k: usize| u32::from_be_bytes(p[4 * k..4 * k + 4].try_into().expect("4 bytes"));
     assert_eq!(word(0), 0, "{PROBE}: step {} failed", word(0));

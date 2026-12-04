@@ -11,9 +11,8 @@ use cellgov_event::UnitId;
 /// under the reference profile.
 fn console_words() -> Option<Vec<u32>> {
     let path = cellgov_micro_suite::reference_capture!("ppu_vrsave_entry", "cgov_frame.bin")?;
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    assert_eq!(&frame[0..4], b"CGOV", "frame magic");
-    let words: Vec<u32> = frame[8..]
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    let words: Vec<u32> = payload
         .chunks_exact(4)
         .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
         .collect();

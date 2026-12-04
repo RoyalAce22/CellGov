@@ -40,7 +40,12 @@ fn frame(bytes: &[u8]) -> Vec<u32> {
         .expect("a CGOV frame");
     let len = u32::from_be_bytes(bytes[at + 4..at + 8].try_into().unwrap()) as usize;
     assert_eq!(len, FRAME_BYTES, "frame length");
-    bytes[at + 8..at + 8 + len]
+    words(&bytes[at + 8..at + 8 + len])
+}
+
+/// The payload as big-endian words.
+fn words(payload: &[u8]) -> Vec<u32> {
+    payload
         .chunks_exact(4)
         .map(|w| u32::from_be_bytes(w.try_into().unwrap()))
         .collect()
@@ -119,7 +124,9 @@ fn spurs_initialize_starts_both_handler_threads_as_on_the_console() {
     let Some(capture) = cellgov_micro_suite::reference_capture!(NAME, "cgov_frame.bin") else {
         return;
     };
-    let console = frame(&std::fs::read(capture).unwrap());
+    let payload = cellgov_micro_suite::frame_payload(&capture);
+    assert_eq!(payload.len(), FRAME_BYTES, "frame length");
+    let console = words(&payload);
     for (w, (&cg, &ps3)) in cellgov.iter().zip(&console).enumerate() {
         if w != W_GROUP_ID && !KNOWN_DIVERGENT.contains(&w) {
             assert_eq!(cg, ps3, "w{w}: CellGov {cg:#010x}, console {ps3:#010x}");

@@ -8,9 +8,6 @@ use crate::lv1::repository::BOOT_RECORD_CAPTURE;
 /// probe's three locator words and the record's 24 words.
 const READS: usize = 27;
 
-/// The frame header: the magic `CGOV` and the big-endian payload length.
-const HEADER: usize = 8;
-
 /// One read: the big-endian address and the big-endian doubleword.
 const PAIR: usize = 16;
 
@@ -71,8 +68,8 @@ pub(crate) fn captured_doubleword_in(capture: &str, reads: usize, address: u64) 
     let path = cellgov_micro_suite::reference_capture!(capture, "cgov_frame.bin")
         .expect("the probe has a capture");
     let name = path.display().to_string();
-    let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
-    let hits: Vec<u64> = frame_pairs(&name, &frame, reads)
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    let hits: Vec<u64> = frame_pairs(&name, &payload, reads)
         .into_iter()
         .filter(|(at, _)| *at == address)
         .map(|(_, value)| value)
@@ -85,33 +82,20 @@ pub(crate) fn captured_doubleword_in(capture: &str, reads: usize, address: u64) 
     hits[0]
 }
 
-/// The (address, doubleword) pairs of `frame`, the bytes of the file
-/// `name`.
+/// The (address, doubleword) pairs of `payload`, the frame payload of the
+/// file `name`.
 ///
 /// # Panics
 ///
-/// Panics, with `name`, when `frame` is not the magic, a length equal to
-/// the rest of the file, and `reads` whole pairs.
-fn frame_pairs(name: &str, frame: &[u8], reads: usize) -> Vec<(u64, u64)> {
-    let Some((header, body)) = frame.split_at_checked(HEADER) else {
-        panic!(
-            "{name}: {} bytes, short of the {HEADER}-byte frame header",
-            frame.len()
-        );
-    };
-    assert_eq!(&header[..4], b"CGOV", "{name}: frame magic");
-    let len = u32::from_be_bytes([header[4], header[5], header[6], header[7]]);
+/// Panics, with `name`, when `payload` is not `reads` whole pairs.
+fn frame_pairs(name: &str, payload: &[u8], reads: usize) -> Vec<(u64, u64)> {
     assert_eq!(
-        u64::from(len),
-        body.len() as u64,
-        "{name}: the frame length is the rest of the file"
-    );
-    assert_eq!(
-        body.len(),
+        payload.len(),
         reads * PAIR,
         "{name}: {reads} whole (address, doubleword) pairs"
     );
-    body.chunks_exact(PAIR)
+    payload
+        .chunks_exact(PAIR)
         .map(|pair| {
             let (at, value) = pair.split_at(8);
             let word = |bytes: &[u8]| u64::from_be_bytes(bytes.try_into().expect("8 bytes"));
