@@ -86,11 +86,10 @@ pub fn load_optional_json<T: DeserializeOwned>(path: &Path) -> Result<Option<T>,
         })
 }
 
-/// The anchor at `path`, or `None` when nobody has recorded it.
+/// The anchor at `path`, or `None` when the file does not exist.
 ///
-/// Only an absent file means "never recorded". An unreadable or
-/// unparseable one is an error, so a damaged anchor cannot pass for a
-/// cell nobody measured.
+/// Only an absent file gives `None`. An unreadable or unparseable file
+/// is an error, so a damaged anchor cannot pass for a cell nobody measured.
 pub fn load_anchor(path: &Path) -> Result<Option<BootSummary>, AnchorLoadError> {
     load_optional_json(path)
 }

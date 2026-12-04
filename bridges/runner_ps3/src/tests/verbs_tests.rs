@@ -20,6 +20,9 @@ use crate::ExitCode;
 #[path = "verbs_session_tests.rs"]
 mod session;
 
+#[path = "verbs_peek_support.rs"]
+mod peek_support;
+
 #[path = "verbs_queue_tests.rs"]
 mod queue_turns;
 

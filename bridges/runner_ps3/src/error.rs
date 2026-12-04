@@ -307,11 +307,6 @@ impl RunnerPs3Error {
     }
 }
 
-/// Write `bytes` to the local file at `path`.
-///
-/// # Errors
-///
-/// [`RunnerPs3Error::LocalWrite`] when the write fails.
 pub(crate) fn write_local(path: &Path, bytes: &[u8]) -> Result<(), RunnerPs3Error> {
     std::fs::write(path, bytes).map_err(|source| RunnerPs3Error::LocalWrite {
         path: path.to_path_buf(),

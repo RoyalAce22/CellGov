@@ -5,6 +5,7 @@
 use std::sync::{Arc, Barrier, Mutex};
 use std::time::Duration;
 
+use super::peek_support::assert_refused_before_console;
 use super::*;
 use crate::ledger::LedgerError;
 use crate::peek::Space;
@@ -262,8 +263,9 @@ fn a_console_that_answers_clears_an_earlier_down_mark() {
 #[test]
 fn a_peek_of_a_listed_range_is_refused_before_it_waits_or_sends() {
     let mut bench = Bench::new();
-    let failure = bench
-        .execute(&[
+    let failure = assert_refused_before_console(
+        &mut bench,
+        &[
             "peek",
             "--space",
             "lv2",
@@ -271,20 +273,19 @@ fn a_peek_of_a_listed_range_is_refused_before_it_waits_or_sends() {
             "8",
             "--address",
             "0x8000000000354d98,0x800000000f000100",
-        ])
-        .expect_err("refused");
-    match &failure.error {
-        RunnerPs3Error::Ledger(LedgerError::Listed { space, first, .. }) => {
-            assert_eq!((*space, *first), (Space::Lv2, 0x8000_0000_0f00_0000));
-        }
-        other => panic!("{other}"),
-    }
-    assert_eq!(failure.error.exit_code(), ExitCode::Refused);
-    assert_eq!(bench.console.calls, Vec::<String>::new());
-    assert!(
-        !bench.context.queue.dir().exists(),
-        "the peek joined the queue"
+        ],
+        |error| {
+            matches!(
+                error,
+                LedgerError::Listed {
+                    space: Space::Lv2,
+                    first: 0x8000_0000_0f00_0000,
+                    ..
+                }
+            )
+        },
     );
+    assert_eq!(failure.error.exit_code(), ExitCode::Refused);
 }
 
 #[test]

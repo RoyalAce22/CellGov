@@ -520,6 +520,10 @@ fn ledger_ranges(ledger: &str) -> Result<Vec<StopRange>, LedgerError> {
 mod tests;
 
 #[cfg(test)]
+#[path = "tests/ledger_stop_row_support.rs"]
+mod stop_row_support;
+
+#[cfg(test)]
 #[path = "tests/ledger_shadow_window_tests.rs"]
 mod shadow_window_tests;
 
