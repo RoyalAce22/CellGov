@@ -26,6 +26,8 @@ pub struct DocumentedDifference {
     pub vector: String,
     /// The component's name.
     pub component: String,
+    /// The bits compared.
+    pub mask: u128,
     /// What the documents say, under the mask.
     pub expected: u128,
     /// What CellGov produced, under the mask.
@@ -61,6 +63,14 @@ pub struct DocumentedReplay {
     pub differences: Vec<DocumentedDifference>,
     /// Every vector whose instructions did not all run.
     pub stopped: Vec<StoppedVector>,
+}
+
+impl DocumentedReplay {
+    /// Whether every vector ran and CellGov reproduced every documented
+    /// component.
+    pub fn is_clean(&self) -> bool {
+        self.differences.is_empty() && self.stopped.is_empty()
+    }
 }
 
 /// The record slots of one probe run.
@@ -221,6 +231,7 @@ pub fn replay_documented(vectors: &[DocumentedVector]) -> DocumentedReplay {
                         replay.differences.push(DocumentedDifference {
                             vector: vector.id.clone(),
                             component: c.name.clone(),
+                            mask: c.mask,
                             expected: value & c.mask,
                             observed,
                         });

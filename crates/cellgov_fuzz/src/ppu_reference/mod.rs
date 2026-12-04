@@ -21,6 +21,10 @@ pub use validate::*;
 mod tests;
 
 #[cfg(test)]
+#[path = "../tests/ppu_reference_citation_tests.rs"]
+mod citation_tests;
+
+#[cfg(test)]
 #[path = "../tests/ppu_reference_campaign_tests.rs"]
 mod campaign_tests;
 

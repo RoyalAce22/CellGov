@@ -6,7 +6,7 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_ps3_abi::hw::spu_fpscr::FPSCR_DEFINED;
 use cellgov_spu::state::{SpuState, TagUpdateCondition, SPU_LS_SIZE, SPU_REG_COUNT};
 
-use crate::reference::is_lower_hex;
+use crate::reference::{is_lower_hex, valid_citation, PageForm};
 
 use super::types::{
     SpuReferenceArtifact, SpuReferenceChannels, SpuReferenceError, SpuReferenceInput,
@@ -280,25 +280,5 @@ fn reservation_is_misaligned(addr: u64) -> bool {
 }
 
 pub(super) fn valid_spu_citation(citation: &str) -> bool {
-    citation
-        .strip_prefix("SPU-ISA ")
-        .is_some_and(valid_page_and_section)
-}
-
-/// Whether `rest` is `p:N s:SECTION`, with a canonical nonzero page
-/// number and a trimmed, nonblank section.
-pub(super) fn valid_page_and_section(rest: &str) -> bool {
-    let Some((page, section)) = rest
-        .strip_prefix("p:")
-        .and_then(|remainder| remainder.split_once(" s:"))
-    else {
-        return false;
-    };
-    let Ok(number) = page.parse::<u16>() else {
-        return false;
-    };
-    number > 0
-        && number.to_string() == page
-        && !section.trim().is_empty()
-        && section.trim() == section
+    valid_citation(&[("SPU-ISA", PageForm::Number)], citation)
 }

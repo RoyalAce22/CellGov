@@ -141,6 +141,57 @@ impl ReferenceProvenance {
     }
 }
 
+/// How a cited document prints its page numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PageForm {
+    /// A page number, such as `51`.
+    Number,
+    /// `<chapter>-<page>`, such as `6-34`. The chapter is a number, an
+    /// appendix letter, `Glossary` or `Index`.
+    ChapterPage,
+}
+
+/// Whether `citation` is `<key> p:PAGE s:SECTION` for one of `keys`.
+///
+/// The page has the key's [`PageForm`], and the section is trimmed and
+/// not blank.
+pub(crate) fn valid_citation(keys: &[(&str, PageForm)], citation: &str) -> bool {
+    keys.iter().any(|(key, form)| {
+        citation
+            .strip_prefix(key)
+            .and_then(|rest| rest.strip_prefix(' '))
+            .is_some_and(|rest| valid_page_and_section(*form, rest))
+    })
+}
+
+/// Whether `rest` is `p:PAGE s:SECTION`, with a page in `form` and a
+/// trimmed, nonblank section.
+fn valid_page_and_section(form: PageForm, rest: &str) -> bool {
+    let Some((page, section)) = rest
+        .strip_prefix("p:")
+        .and_then(|remainder| remainder.split_once(" s:"))
+    else {
+        return false;
+    };
+    let page_ok = match form {
+        PageForm::Number => is_page_number(page),
+        PageForm::ChapterPage => page.split_once('-').is_some_and(|(chapter, number)| {
+            let chapter_ok = is_page_number(chapter)
+                || (chapter.len() == 1 && chapter.bytes().all(|b| b.is_ascii_uppercase()))
+                || chapter == "Glossary"
+                || chapter == "Index";
+            chapter_ok && is_page_number(number)
+        }),
+    };
+    page_ok && !section.trim().is_empty() && section.trim() == section
+}
+
+/// Whether `page` is a nonzero number with no leading zero.
+fn is_page_number(page: &str) -> bool {
+    page.parse::<u16>()
+        .is_ok_and(|number| number > 0 && number.to_string() == page)
+}
+
 fn require_text(field: &'static str, value: &str) -> Result<(), ProvenanceFault<'static>> {
     if value.trim().is_empty() {
         return Err(ProvenanceFault::Blank(field));

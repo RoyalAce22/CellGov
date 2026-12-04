@@ -20,22 +20,20 @@ use super::set_types::{
     MAX_SPU_REFERENCE_WORDS, MAX_SPU_REFERENCE_WORLD_BYTES, SPU_REFERENCE_SET_SCHEMA_VERSION,
 };
 use super::types::{SpuReferenceError, SPU_REFERENCE_SCHEMA_VERSION};
-use super::validate::{
-    parse_fpscr, parse_index, parse_reference_json, parse_register, valid_page_and_section,
-};
+use super::validate::{parse_fpscr, parse_index, parse_reference_json, parse_register};
+use crate::reference::{valid_citation, PageForm};
 
 /// Documents an SPU vector cites, each paged by printed page number.
-const REFERENCE_DOCUMENTS: [&str; 3] = ["SPU-ISA", "CBEA", "CBE-Handbook"];
+const REFERENCE_DOCUMENTS: [(&str, PageForm); 3] = [
+    ("SPU-ISA", PageForm::Number),
+    ("CBEA", PageForm::Number),
+    ("CBE-Handbook", PageForm::Number),
+];
 
 /// Whether `citation` is `KEY p:N s:SECTION` for one of the SPU
 /// documents, with a canonical page number and a trimmed section.
 pub(super) fn valid_reference_citation(citation: &str) -> bool {
-    REFERENCE_DOCUMENTS.iter().any(|key| {
-        citation
-            .strip_prefix(key)
-            .and_then(|rest| rest.strip_prefix(' '))
-            .is_some_and(valid_page_and_section)
-    })
+    valid_citation(&REFERENCE_DOCUMENTS, citation)
 }
 
 /// Parses and validates a vector set.

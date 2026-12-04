@@ -4,7 +4,7 @@ use cellgov_ppu::observation::PpuArchitecturalState;
 use cellgov_ppu::state::PpuState;
 use cellgov_ps3_abi::hw::ppu::VSCR_DEFINED_BITS;
 
-use crate::reference::{is_lower_hex, ProvenanceFault, ReferenceField};
+use crate::reference::{is_lower_hex, valid_citation, PageForm, ProvenanceFault, ReferenceField};
 
 use super::types::{
     is_schema_v1_field, PpuReferenceArtifact, PpuReferenceError, PpuReferenceInputState,
@@ -12,6 +12,14 @@ use super::types::{
 };
 
 const REFERENCE_DATA_BASE: u64 = 0x1000_0000;
+
+/// Documents a PPU vector cites, with the page form each one prints.
+const PPU_REFERENCE_DOCUMENTS: [(&str, PageForm); 4] = [
+    ("PPC-Book1", PageForm::Number),
+    ("PPC-Book2", PageForm::Number),
+    ("PPC-Book3", PageForm::Number),
+    ("AltiVec-PEM", PageForm::ChapterPage),
+];
 
 /// Parses and validates a repository-data artifact.
 ///
@@ -87,13 +95,7 @@ impl PpuReferenceArtifact {
         }
         validate_observation_reasons(&self.expected)?;
         self.provenance
-            .check(|citation| {
-                ["PPC-Book1", "PPC-Book2", "PPC-Book3", "AltiVec-PEM"]
-                    .iter()
-                    .any(|key| citation.starts_with(key))
-                    && citation.contains(" p:")
-                    && citation.contains(" s:")
-            })
+            .check(|citation| valid_citation(&PPU_REFERENCE_DOCUMENTS, citation))
             .map_err(|fault| match fault {
                 ProvenanceFault::Blank(field) => PpuReferenceError::EmptyProvenance { field },
                 ProvenanceFault::Citation(citation) => PpuReferenceError::Citation {

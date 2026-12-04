@@ -57,11 +57,11 @@ type Mutation = fn(&mut PpuReferenceObservation, &mut PpuPathRun);
 
 type JsonEdit = fn(&mut serde_json::Value);
 
-fn fixture() -> serde_json::Value {
+pub(super) fn fixture() -> serde_json::Value {
     serde_json::from_str(FIXTURE).expect("fixture is JSON")
 }
 
-fn parse(json: &serde_json::Value) -> Result<PpuReferenceArtifact, PpuReferenceError> {
+pub(super) fn parse(json: &serde_json::Value) -> Result<PpuReferenceArtifact, PpuReferenceError> {
     parse_reference_json(&json.to_string())
 }
 
@@ -563,7 +563,7 @@ fn documented_vector_citations_need_a_supported_key_page_and_section() {
         "PPC-Book1 p:51 s:3.3.8",
         "PPC-Book2 p:1 s:2",
         "PPC-Book3 p:1 s:2",
-        "AltiVec-PEM p:1 s:2",
+        "AltiVec-PEM p:6-34 s:6.2",
     ] {
         let mut json = fixture();
         json["provenance"]["citation"] = citation.into();

@@ -10,7 +10,7 @@ use super::*;
 /// wire format moves it.
 const GOLDEN: u64 = 0xbd51_9025_a5cc_95b6;
 
-fn list() -> &'static [DocumentedVector] {
+pub(super) fn list() -> &'static [DocumentedVector] {
     static LIST: OnceLock<Vec<DocumentedVector>> = OnceLock::new();
     LIST.get_or_init(documented_vectors)
 }
