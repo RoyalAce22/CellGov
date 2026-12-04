@@ -177,6 +177,29 @@ pub(super) struct Fused {
     pub(super) negate: bool,
 }
 
+impl Fused {
+    /// dfma: RA x RB + RT.
+    pub(super) const FMA: Self = Self {
+        subtract: false,
+        negate: false,
+    };
+    /// dfms: RA x RB - RT.
+    pub(super) const FMS: Self = Self {
+        subtract: true,
+        negate: false,
+    };
+    /// dfnms: the negated dfms result.
+    pub(super) const FNMS: Self = Self {
+        subtract: true,
+        negate: true,
+    };
+    /// dfnma: the negated dfma result.
+    pub(super) const FNMA: Self = Self {
+        subtract: false,
+        negate: true,
+    };
+}
+
 /// Applies a fused form to each doubleword slot, with RT the addend: RT
 /// the arm reads before it writes.
 ///
@@ -407,58 +430,22 @@ pub(super) fn dfm(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcom
 
 /// [SPU-ISA p:209 s:9. Floating-Point Instructions] Double Floating Multiply and Add: RA x RB + RT per doubleword slot, rounded once.
 pub(super) fn dfma(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    fused(
-        state,
-        rt,
-        ra,
-        rb,
-        Fused {
-            subtract: false,
-            negate: false,
-        },
-    )
+    fused(state, rt, ra, rb, Fused::FMA)
 }
 
 /// [SPU-ISA p:213 s:9. Floating-Point Instructions] Double Floating Multiply and Subtract: RA x RB - RT per doubleword slot, rounded once.
 pub(super) fn dfms(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    fused(
-        state,
-        rt,
-        ra,
-        rb,
-        Fused {
-            subtract: true,
-            negate: false,
-        },
-    )
+    fused(state, rt, ra, rb, Fused::FMS)
 }
 
 /// [SPU-ISA p:211 s:9. Floating-Point Instructions] Double Floating Negative Multiply and Subtract: the negated rounded dfms result.
 pub(super) fn dfnms(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    fused(
-        state,
-        rt,
-        ra,
-        rb,
-        Fused {
-            subtract: true,
-            negate: true,
-        },
-    )
+    fused(state, rt, ra, rb, Fused::FNMS)
 }
 
 /// [SPU-ISA p:214 s:9. Floating-Point Instructions] Double Floating Negative Multiply and Add: the negated rounded dfma result.
 pub(super) fn dfnma(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    fused(
-        state,
-        rt,
-        ra,
-        rb,
-        Fused {
-            subtract: false,
-            negate: true,
-        },
-    )
+    fused(state, rt, ra, rb, Fused::FNMA)
 }
 
 /// [SPU-ISA p:224 s:9. Floating-Point Instructions] Floating Round Double to Single: RA's doublewords rounded into their left words.
