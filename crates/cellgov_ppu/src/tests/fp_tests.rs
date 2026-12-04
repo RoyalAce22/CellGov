@@ -77,15 +77,6 @@ fn fnmsub_preserves_nan_sign() {
 }
 
 #[test]
-fn fnmadd_negates_finite_results() {
-    // Sanity: non-NaN path still negates.
-    // a=2, c=3, b=1 -> fma=7 -> fnmadd=-7
-    // xo = 31 -> fnmadd
-    let r = run63(31, 2.0, 1.0, 3.0);
-    assert_eq!(r, -7.0);
-}
-
-#[test]
 fn fctiwz_nan_input_produces_min_int_low32() {
     let nan_bits = f64::NAN.to_bits();
     let mut s = PpuState::new();
@@ -135,48 +126,70 @@ fn fp59_fnmadds_preserves_nan_sign() {
     assert_eq!(r.to_bits() >> 63, 0);
 }
 
-#[test]
-fn fadd_adds_two_finite_doubles() {
-    // xo = 21 -> fadd. FRT <- FRA + FRB; FRC ignored.
-    let r = run63(21, 1.0, 2.0, 9999.0);
-    assert_eq!(r.to_bits(), 0x4008_0000_0000_0000); // 3.0
-}
+/// An op case: name, XO, FRA, FRB, FRC, and the expected FRT bits.
+type OpCase = (&'static str, u16, f64, f64, f64, u64);
+
+const FP63_CASES: &[OpCase] = &[
+    // FRT <- FRA + FRB; FRC ignored.
+    ("fadd", 21, 1.0, 2.0, 9999.0, 0x4008_0000_0000_0000), // 3.0
+    // FRT <- FRA - FRB.
+    ("fsub", 20, 5.0, 3.0, 0.0, 0x4000_0000_0000_0000), // 2.0
+    // FRT <- FRA * FRC; FRB ignored.
+    ("fmul", 25, 2.0, 9999.0, 3.0, 0x4018_0000_0000_0000), // 6.0
+    // FRT <- FRA / FRB.
+    ("fdiv", 18, 6.0, 2.0, 0.0, 0x4008_0000_0000_0000), // 3.0
+    // FRT <- (FRA * FRC) - FRB: 2*3 - 1 = 5.
+    ("fmsub", 28, 2.0, 1.0, 3.0, f64::to_bits(5.0)),
+    // FRT <- -((FRA * FRC) - FRB): -(2*3 - 1) = -5.
+    ("fnmsub", 30, 2.0, 1.0, 3.0, f64::to_bits(-5.0)),
+    // FRT <- -((FRA * FRC) + FRB): -(2*3 + 1) = -7.
+    ("fnmadd", 31, 2.0, 1.0, 3.0, f64::to_bits(-7.0)),
+    // FRT <- ~FRB[0] || FRB[1:63].
+    ("fneg", 40, 0.0, 1.0, 0.0, 0xBFF0_0000_0000_0000), // -1.0
+    (
+        "fneg, FRB negative",
+        40,
+        0.0,
+        -1.0,
+        0.0,
+        0x3FF0_0000_0000_0000,
+    ), // 1.0
+    // FRT <- 0 || FRB[1:63].
+    ("fabs", 264, 0.0, -1.0, 0.0, 0x3FF0_0000_0000_0000), // 1.0
+    // FRT <- 1 || FRB[1:63].
+    ("fnabs", 136, 0.0, 1.0, 0.0, 0xBFF0_0000_0000_0000), // -1.0
+    (
+        "fnabs, FRB negative",
+        136,
+        0.0,
+        -1.0,
+        0.0,
+        0xBFF0_0000_0000_0000,
+    ), // -1.0
+    // FRA = +0 satisfies >= 0, so FRT <- FRC.
+    ("fsel, FRA +0", 23, 0.0, 99.0, 7.0, f64::to_bits(7.0)),
+    // FRA < 0, so FRT <- FRB.
+    (
+        "fsel, FRA negative",
+        23,
+        -1.0,
+        42.0,
+        7.0,
+        f64::to_bits(42.0),
+    ),
+    // NaN is not >= 0, so FRT <- FRB.
+    ("fsel, FRA NaN", 23, f64::NAN, 42.0, 7.0, f64::to_bits(42.0)),
+];
 
 #[test]
-fn fsub_subtracts_two_finite_doubles() {
-    // xo = 20 -> fsub. FRT <- FRA - FRB.
-    let r = run63(20, 5.0, 3.0, 0.0);
-    assert_eq!(r.to_bits(), 0x4000_0000_0000_0000); // 2.0
-}
-
-#[test]
-fn fmul_multiplies_two_finite_doubles() {
-    // xo5 = 25 -> fmul. FRT <- FRA * FRC; FRB ignored.
-    let r = run63(25, 2.0, 9999.0, 3.0);
-    assert_eq!(r.to_bits(), 0x4018_0000_0000_0000); // 6.0
-}
-
-#[test]
-fn fdiv_divides_two_finite_doubles() {
-    // xo = 18 -> fdiv. FRT <- FRA / FRB.
-    let r = run63(18, 6.0, 2.0, 0.0);
-    assert_eq!(r.to_bits(), 0x4008_0000_0000_0000); // 3.0
-}
-
-#[test]
-fn fmsub_computes_a_times_c_minus_b() {
-    // xo5 = 28 -> fmsub. FRT <- (FRA * FRC) - FRB.
-    // 2*3 - 1 = 5.
-    let r = run63(28, 2.0, 1.0, 3.0);
-    assert_eq!(r, 5.0);
-}
-
-#[test]
-fn fnmsub_negates_finite_results() {
-    // xo5 = 30 -> fnmsub. FRT <- -((FRA * FRC) - FRB).
-    // 2*3 - 1 = 5 -> negated = -5.
-    let r = run63(30, 2.0, 1.0, 3.0);
-    assert_eq!(r, -5.0);
+fn each_fp63_op_writes_its_result_to_frt() {
+    for &(name, xo, a, b, c, expected) in FP63_CASES {
+        let r = run63(xo, a, b, c).to_bits();
+        assert_eq!(
+            r, expected,
+            "{name} (xo {xo}): FRA {a}, FRB {b}, FRC {c} -> {r:#018x}, want {expected:#018x}"
+        );
+    }
 }
 
 #[test]
@@ -187,48 +200,6 @@ fn fmr_copies_frb_to_frt() {
     s.set_fpr(2, payload);
     execute_fp63(&mut s, op63(72), 0, 0, 2, 0);
     assert_eq!(s.fpr[0], payload);
-}
-
-#[test]
-fn fneg_flips_sign_of_frb() {
-    // xo = 40 -> fneg. FRT <- ~FRB[0] || FRB[1:63].
-    let r = run63(40, 0.0, 1.0, 0.0);
-    assert_eq!(r.to_bits(), 0xBFF0_0000_0000_0000); // -1.0
-}
-
-#[test]
-fn fabs_clears_sign_of_frb() {
-    // xo = 264 -> fabs. FRT <- 0 || FRB[1:63].
-    let r = run63(264, 0.0, -1.0, 0.0);
-    assert_eq!(r.to_bits(), 0x3FF0_0000_0000_0000); // 1.0
-}
-
-#[test]
-fn fnabs_sets_sign_of_frb() {
-    // xo = 136 -> fnabs. FRT <- 1 || FRB[1:63].
-    let r = run63(136, 0.0, 1.0, 0.0);
-    assert_eq!(r.to_bits(), 0xBFF0_0000_0000_0000); // -1.0
-}
-
-#[test]
-fn fsel_picks_frc_when_fra_nonneg() {
-    // xo5 = 23 -> fsel. FRA = +0 satisfies >= 0, so FRT <- FRC.
-    let r = run63(23, 0.0, 99.0, 7.0);
-    assert_eq!(r, 7.0);
-}
-
-#[test]
-fn fsel_picks_frb_when_fra_negative() {
-    // FRA < 0 -> FRT <- FRB.
-    let r = run63(23, -1.0, 42.0, 7.0);
-    assert_eq!(r, 42.0);
-}
-
-#[test]
-fn fsel_picks_frb_when_fra_nan() {
-    // NaN is not >= 0 -> FRT <- FRB.
-    let r = run63(23, f64::NAN, 42.0, 7.0);
-    assert_eq!(r, 42.0);
 }
 
 #[test]
@@ -348,51 +319,30 @@ fn fctid_rounds_to_nearest_even_while_fctidz_truncates() {
 
 // ----- single-precision (Fp59) arms -----
 
-#[test]
-fn fadds_adds_two_finite_singles() {
-    // xo = 21 -> fadds. Sum rounded to single precision.
-    let r = run59(21, 1.0, 2.0, 0.0);
-    assert_eq!(r, 3.0_f32 as f64);
-}
-
-#[test]
-fn fsubs_subtracts_two_finite_singles() {
-    let r = run59(20, 5.0, 3.0, 0.0);
-    assert_eq!(r, 2.0_f32 as f64);
-}
-
-#[test]
-fn fmuls_multiplies_two_finite_singles() {
-    // FRC, not FRB. xo5 = 25.
-    let r = run59(25, 2.0, 0.0, 3.0);
-    assert_eq!(r, 6.0_f32 as f64);
-}
-
-#[test]
-fn fdivs_divides_two_finite_singles() {
-    let r = run59(18, 6.0, 2.0, 0.0);
-    assert_eq!(r, 3.0_f32 as f64);
-}
-
-#[test]
-fn fmadds_does_single_rounding() {
-    // 2*3+1 = 7, exactly representable in single.
-    let r = run59(29, 2.0, 1.0, 3.0);
-    assert_eq!(r, 7.0_f32 as f64);
-}
-
-#[test]
-fn fmsubs_computes_a_times_c_minus_b_in_single() {
+const FP59_CASES: &[OpCase] = &[
+    // Sum rounded to single precision.
+    ("fadds", 21, 1.0, 2.0, 0.0, f64::to_bits(3.0_f32 as f64)),
+    ("fsubs", 20, 5.0, 3.0, 0.0, f64::to_bits(2.0_f32 as f64)),
+    // FRT <- FRA * FRC; FRB ignored.
+    ("fmuls", 25, 2.0, 0.0, 3.0, f64::to_bits(6.0_f32 as f64)),
+    ("fdivs", 18, 6.0, 2.0, 0.0, f64::to_bits(3.0_f32 as f64)),
+    // 2*3 + 1 = 7, exactly representable in single.
+    ("fmadds", 29, 2.0, 1.0, 3.0, f64::to_bits(7.0_f32 as f64)),
     // 2*3 - 1 = 5.
-    let r = run59(28, 2.0, 1.0, 3.0);
-    assert_eq!(r, 5.0_f32 as f64);
-}
+    ("fmsubs", 28, 2.0, 1.0, 3.0, f64::to_bits(5.0_f32 as f64)),
+    // -(2*3 - 1) = -5.
+    ("fnmsubs", 30, 2.0, 1.0, 3.0, f64::to_bits(-5.0_f32 as f64)),
+];
 
 #[test]
-fn fnmsubs_negates_finite_results() {
-    // -(2*3 - 1) = -5.
-    let r = run59(30, 2.0, 1.0, 3.0);
-    assert_eq!(r, -5.0_f32 as f64);
+fn each_fp59_op_writes_its_single_precision_result_to_frt() {
+    for &(name, xo, a, b, c, expected) in FP59_CASES {
+        let r = run59(xo, a, b, c).to_bits();
+        assert_eq!(
+            r, expected,
+            "{name} (xo {xo}): FRA {a}, FRB {b}, FRC {c} -> {r:#018x}, want {expected:#018x}"
+        );
+    }
 }
 
 // ----- NaN operand propagation -----

@@ -22,60 +22,112 @@ fn insert_and_forward_u32() {
     assert_eq!(fwd, Some(0xDEADBEEF));
 }
 
-#[test]
-fn insert_and_forward_u8() {
-    let mut buf = StoreBuffer::new();
-    buf.insert(0x200, 1, 0x42).expect("staged");
-    let fwd = buf.forward(0x200, 1);
-    assert_eq!(fwd, Some(0x42));
-}
+/// A forwarding case: the stores staged in program order, the load
+/// `(addr, len)`, and the value the load forwards.
+type ForwardCase = (
+    &'static str,
+    &'static [(u64, u8, u128)],
+    (u64, u8),
+    Option<u128>,
+);
+
+const FORWARD_CASES: &[ForwardCase] = &[
+    ("u8", &[(0x200, 1, 0x42)], (0x200, 1), Some(0x42)),
+    (
+        "u64",
+        &[(0x300, 8, 0xCAFEBABE_DEADBEEF)],
+        (0x300, 8),
+        Some(0xCAFEBABE_DEADBEEF),
+    ),
+    (
+        "u128 vector",
+        &[(0x100, 16, 0x0102030405060708090A0B0C0D0E0F10)],
+        (0x100, 16),
+        Some(0x0102030405060708090A0B0C0D0E0F10),
+    ),
+    ("no overlap", &[(0x100, 4, 0xAA)], (0x200, 4), None),
+    (
+        "a newer store above the load leaves an older covering store",
+        &[(0x100, 4, 0xAABBCCDD), (0x200, 4, 0x11)],
+        (0x100, 4),
+        Some(0xAABBCCDD),
+    ),
+    (
+        "a newer store below the load leaves an older covering store",
+        &[(0x100, 4, 0xAABBCCDD), (0x80, 4, 0x11)],
+        (0x100, 4),
+        Some(0xAABBCCDD),
+    ),
+    ("partial overlap", &[(0x100, 2, 0xBBCC)], (0x100, 4), None),
+    (
+        "most recent store wins",
+        &[(0x100, 4, 0x11111111), (0x100, 4, 0x22222222)],
+        (0x100, 4),
+        Some(0x22222222),
+    ),
+    (
+        "u64 store, low u32 load",
+        &[(0x100, 8, 0x1122334455667788)],
+        (0x100, 4),
+        Some(0x11223344),
+    ),
+    (
+        "u64 store, offset u32 load",
+        &[(0x100, 8, 0x1122334455667788)],
+        (0x104, 4),
+        Some(0x55667788),
+    ),
+    (
+        "u32 store, low u16 load",
+        &[(0x100, 4, 0xAABBCCDD)],
+        (0x100, 2),
+        Some(0xAABB),
+    ),
+    (
+        "u32 store, high u16 load",
+        &[(0x100, 4, 0xAABBCCDD)],
+        (0x102, 2),
+        Some(0xCCDD),
+    ),
+    (
+        "u32 store, byte 0",
+        &[(0x100, 4, 0xAABBCCDD)],
+        (0x100, 1),
+        Some(0xAA),
+    ),
+    (
+        "u32 store, byte 1",
+        &[(0x100, 4, 0xAABBCCDD)],
+        (0x101, 1),
+        Some(0xBB),
+    ),
+    (
+        "u32 store, byte 2",
+        &[(0x100, 4, 0xAABBCCDD)],
+        (0x102, 1),
+        Some(0xCC),
+    ),
+    (
+        "u32 store, byte 3",
+        &[(0x100, 4, 0xAABBCCDD)],
+        (0x103, 1),
+        Some(0xDD),
+    ),
+];
 
 #[test]
-fn insert_and_forward_u64() {
-    let mut buf = StoreBuffer::new();
-    let val = 0xCAFEBABE_DEADBEEF_u128;
-    buf.insert(0x300, 8, val).expect("staged");
-    let fwd = buf.forward(0x300, 8);
-    assert_eq!(fwd, Some(0xCAFEBABE_DEADBEEF));
-}
-
-#[test]
-fn forward_no_overlap_returns_none() {
-    let mut buf = StoreBuffer::new();
-    buf.insert(0x100, 4, 0xAA).expect("staged");
-    assert!(buf.forward(0x200, 4).is_none());
-}
-
-#[test]
-fn forward_partial_overlap_returns_none() {
-    let mut buf = StoreBuffer::new();
-    buf.insert(0x100, 2, 0xBBCC).expect("staged");
-    assert!(buf.forward(0x100, 4).is_none());
-}
-
-#[test]
-fn most_recent_store_wins() {
-    let mut buf = StoreBuffer::new();
-    buf.insert(0x100, 4, 0x11111111).expect("staged");
-    buf.insert(0x100, 4, 0x22222222).expect("staged");
-    let fwd = buf.forward(0x100, 4);
-    assert_eq!(fwd, Some(0x22222222));
-}
-
-#[test]
-fn wider_store_covers_narrower_load() {
-    let mut buf = StoreBuffer::new();
-    buf.insert(0x100, 8, 0x1122334455667788).expect("staged");
-    let fwd = buf.forward(0x100, 4);
-    assert_eq!(fwd, Some(0x11223344));
-}
-
-#[test]
-fn wider_store_covers_offset_load() {
-    let mut buf = StoreBuffer::new();
-    buf.insert(0x100, 8, 0x1122334455667788).expect("staged");
-    let fwd = buf.forward(0x104, 4);
-    assert_eq!(fwd, Some(0x55667788));
+fn forward_returns_the_bytes_of_the_covering_store() {
+    for &(name, stores, (addr, len), expected) in FORWARD_CASES {
+        let mut buf = StoreBuffer::new();
+        for &(store_addr, store_len, value) in stores {
+            buf.insert(store_addr, store_len, value).expect("staged");
+        }
+        assert_eq!(
+            buf.forward(addr, len),
+            expected,
+            "{name}: stores {stores:x?}, load {addr:#x} len {len}"
+        );
+    }
 }
 
 #[test]
@@ -179,35 +231,6 @@ fn overlay_range_skips_entries_outside_window() {
     let mut out = [0xAAu8; 16];
     buf.overlay_range(0x100, &mut out);
     assert_eq!(out, [0xAA; 16]);
-}
-
-#[test]
-fn forward_u16_from_u32_store() {
-    let mut buf = StoreBuffer::new();
-    buf.insert(0x100, 4, 0xAABBCCDD).expect("staged");
-    let fwd = buf.forward(0x100, 2);
-    assert_eq!(fwd, Some(0xAABB));
-    let fwd = buf.forward(0x102, 2);
-    assert_eq!(fwd, Some(0xCCDD));
-}
-
-#[test]
-fn forward_single_byte_from_u32_store() {
-    let mut buf = StoreBuffer::new();
-    buf.insert(0x100, 4, 0xAABBCCDD).expect("staged");
-    assert_eq!(buf.forward(0x100, 1), Some(0xAA));
-    assert_eq!(buf.forward(0x101, 1), Some(0xBB));
-    assert_eq!(buf.forward(0x102, 1), Some(0xCC));
-    assert_eq!(buf.forward(0x103, 1), Some(0xDD));
-}
-
-#[test]
-fn insert_u16_vector_store() {
-    let mut buf = StoreBuffer::new();
-    let val = 0x0102030405060708090A0B0C0D0E0F10_u128;
-    buf.insert(0x100, 16, val).expect("staged");
-    let fwd = buf.forward(0x100, 16);
-    assert_eq!(fwd, Some(val));
 }
 
 #[test]
