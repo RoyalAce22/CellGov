@@ -1,6 +1,7 @@
 //! Cell-unaligned VXU store differential vectors, including stvlx+stvrx full-vector composition.
 
-use super::super::super::{assert_case, execute_into_memory, run_vectors};
+use super::super::super::execute_into_memory;
+use super::super::vector_set_support::{check_covers_ops, check_each_case, check_vector_set};
 use super::*;
 
 /// Run one store into `memory` with RA=BASE_ADDR, RB=`ea_offset`,
@@ -19,46 +20,19 @@ fn exec_store(raw: u32, vs_index: u8, ea_offset: u64, memory: Vec<u8>) -> Vec<u8
 
 #[test]
 fn cell_unaligned_vxu_store_vectors_pass_against_executor() {
-    let cases = cases();
-    assert!(
-        !cases.is_empty(),
-        "Cell-unaligned VXU store vectors must produce at least one case"
-    );
-    let report = run_vectors(&cases);
-    if !report.is_clean() {
-        let detail = report
-            .failed
-            .iter()
-            .map(|(label, outcome)| format!("  '{label}': {outcome:?}"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        panic!(
-            "Cell-unaligned VXU store vectors: {} failure(s) of {}:\n{detail}",
-            report.failed.len(),
-            report.total()
-        );
-    }
+    check_vector_set("Cell-unaligned VXU store vectors", &cases());
 }
 
 // Re-runs what the batch test above covers; kept for per-case
 // isolation and finer failure attribution.
 #[test]
 fn each_case_passes_through_assert_case() {
-    for case in cases() {
-        assert_case(&case);
-    }
+    check_each_case(&cases());
 }
 
 #[test]
 fn vectors_cover_all_four_ops() {
-    let cases = cases();
-    let labels: Vec<&str> = cases.iter().map(|c| c.label.as_str()).collect();
-    for prefix in ["stvlx_", "stvrx_", "stvlxl_", "stvrxl_"] {
-        assert!(
-            labels.iter().any(|l| l.starts_with(prefix)),
-            "vectors missing any '{prefix}' case"
-        );
-    }
+    check_covers_ops(&cases(), &["stvlx_", "stvrx_", "stvlxl_", "stvrxl_"]);
 }
 
 // Every vector expects initial == post registers, so a passing

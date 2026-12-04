@@ -16,4 +16,8 @@ mod builders;
 pub mod byte_reverse;
 pub mod cell_unaligned_vxu_stores;
 
+#[cfg(test)]
+#[path = "tests/vector_set_support.rs"]
+mod vector_set_support;
+
 use builders::{case_keep_memory, state_with_gpr, state_with_three_gprs, state_with_two_gprs};
