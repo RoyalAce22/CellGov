@@ -31,24 +31,8 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 
 static const unsigned int OFFSETS[4] = { 0x80, 0x200, 0x800, 0x2000 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static unsigned int results[RESULT_WORDS] __attribute__((aligned(128)));
 static unsigned char block[BIG * CASES] __attribute__((aligned(128)));
-
-static void write_frame(const void *payload, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, payload, len, &written);
-    CGOV_OUT_FILE_WRITE(payload, len);
-}
 
 static unsigned int get32(const unsigned char *p)
 {
@@ -60,7 +44,7 @@ static int __attribute__((noinline)) fail(unsigned int step, int rc)
 {
     results[0] = step;
     results[1] = (unsigned int)rc;
-    write_frame(results, sizeof(results));
+    cgov_write_frame(results, sizeof(results));
     return (int)step;
 }
 
@@ -119,7 +103,7 @@ int main(void)
         results[8 + i] = get32(block + BIG * i + OFFSETS[i / 5]);
     sysSpuThreadGroupDestroy(group);
 
-    write_frame(results, sizeof(results));
+    cgov_write_frame(results, sizeof(results));
     /* No sysSpuImageClose: it is a sysPrxForUser export reached through a
      * stub a PRX import table would fill in, and this ELF declares no
      * imports. The process is exiting, so the image leaks nothing. */

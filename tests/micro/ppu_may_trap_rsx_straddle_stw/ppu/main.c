@@ -76,28 +76,11 @@ static volatile u64 result[WORDS] __attribute__((aligned(128)));
 static volatile unsigned int w32 __attribute__((aligned(8)));
 static gcmContextData *context;
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
 static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
 {
     return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = PAYLOAD;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)result, len);
 }
 
 int main(void)
@@ -119,12 +102,12 @@ int main(void)
         result[i] = SKIP;
 
     if (sysMemoryAllocate(HOST_SIZE, SYS_MEMORY_PAGE_SIZE_1M, &host) != 0) {
-        write_frame();
+        cgov_write_frame(result, PAYLOAD);
         return 1;
     }
     result[2] = (u64)(s64)rsxInit(&context, CMD_SIZE, HOST_SIZE, (void *)(unsigned long)host);
     if (result[2] != 0) {
-        write_frame();
+        cgov_write_frame(result, PAYLOAD);
         return 1;
     }
     gcmGetConfiguration(&config);
@@ -150,7 +133,7 @@ int main(void)
     for (i = 0; i < n; i++)
         sc(SYS_MMAPPER_FREE_ADDRESS, got[i], 0, 0, 0);
     if (area == 0) {
-        write_frame();
+        cgov_write_frame(result, PAYLOAD);
         return 1;
     }
 
@@ -159,7 +142,7 @@ int main(void)
     result[6] = rc;
     if (rc != 0) {
         result[12] = sc(SYS_MMAPPER_FREE_ADDRESS, area, 0, 0, 0);
-        write_frame();
+        cgov_write_frame(result, PAYLOAD);
         return 1;
     }
     seg = w32;
@@ -168,7 +151,7 @@ int main(void)
     if (rc != 0) {
         result[11] = sc(SYS_MMAPPER_FREE_SHM, seg, 0, 0, 0);
         result[12] = sc(SYS_MMAPPER_FREE_ADDRESS, area, 0, 0, 0);
-        write_frame();
+        cgov_write_frame(result, PAYLOAD);
         return 1;
     }
     top = (volatile unsigned char *)(unsigned long)(area + AREA - 16);
@@ -189,6 +172,6 @@ int main(void)
     result[12] = sc(SYS_MMAPPER_FREE_ADDRESS, area, 0, 0, 0);
     result[0] = DONE;
     result[1] = 0;
-    write_frame();
+    cgov_write_frame(result, PAYLOAD);
     return 0;
 }

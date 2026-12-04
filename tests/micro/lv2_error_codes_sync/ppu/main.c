@@ -65,24 +65,7 @@ static volatile unsigned int sem_attr[8] __attribute__((aligned(8)));
 static volatile unsigned int id_word __attribute__((aligned(8)));
 static volatile unsigned int addr_word __attribute__((aligned(8)));
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 #define EA(p) ((unsigned long)(const void *)(p))
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)result, len);
-}
 
 static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
 {
@@ -151,6 +134,6 @@ int main(void)
     result[10] = sc(SYS_MEMORY_ALLOCATE, 0x10000000, PAGE_1M, EA(&addr_word), 0);
     result[11] = sc(SYS_MEMORY_ALLOCATE, 0x10001, PAGE_64K, EA(&addr_word), 0);
 
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

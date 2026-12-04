@@ -30,29 +30,7 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define LI_R3_1 0x38600001u
 #define BLR     0x4E800020u
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int result[WORDS] __attribute__((aligned(128)));
-
-static void write_file(void)
-{
-    CGOV_OUT_FILE_WRITE((const void *)result, sizeof(result));
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    write_file();
-}
 
 /* Runs dcbst, sync, icbi and isync over the block at `at` and calls it.
  * Returns the r3 the call leaves. */
@@ -84,11 +62,11 @@ int main(void)
 
     result[0] = PROGRESS;
     result[1] = 1;
-    write_file();
+    CGOV_OUT_FILE_WRITE(result, sizeof(result));
     result[2] = sync_call(code);
 
     result[0] = DONE;
     result[1] = 0;
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

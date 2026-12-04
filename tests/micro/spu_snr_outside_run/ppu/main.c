@@ -40,30 +40,14 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define CFG 1
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int result_buf[RESULT_BYTES / 4] __attribute__((aligned(128)));
 static volatile unsigned int scratch[4] __attribute__((aligned(128)));
-
-static void write_frame(const volatile void *data, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)data, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)data, len);
-}
 
 static int __attribute__((noinline)) fail(unsigned int step, int rc)
 {
     result_buf[0] = step;
     result_buf[1] = (unsigned int)rc;
-    write_frame(result_buf, RESULT_BYTES);
+    cgov_write_frame(result_buf, RESULT_BYTES);
     return (int)step;
 }
 
@@ -135,6 +119,6 @@ int main(void)
 
     result_buf[15] = (unsigned int)sysSpuThreadGroupDestroy(group);
 
-    write_frame(result_buf, RESULT_BYTES);
+    cgov_write_frame(result_buf, RESULT_BYTES);
     return 0;
 }

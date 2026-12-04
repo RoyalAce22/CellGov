@@ -36,8 +36,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define B_12     0x4800000Cu /* b +12, over the li r3,0; blr */
 #define LINE_WORDS 32
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int result[WORDS] __attribute__((aligned(128)));
 
 /* Eight `ori 0,0,0; li r3,0; blr; li r3,1; blr` functions, one per
@@ -57,26 +55,6 @@ __asm__(
     ".endr\n");
 
 extern unsigned int cgov_patch_fns[];
-
-static void write_file(void)
-{
-    CGOV_OUT_FILE_WRITE((const void *)result, sizeof(result));
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    write_file();
-}
 
 /* The r3 the function at `fn` returns. */
 static unsigned int call_fn(const unsigned int *fn)
@@ -110,7 +88,7 @@ int main(void)
         result[0] = PROGRESS;
         result[1] = i + 1;
         result[3] = i;
-        write_file();
+        CGOV_OUT_FILE_WRITE(result, sizeof(result));
         if (call_fn(fn) != 0)
             warm_bits |= 1u << i;
         patch(fn, B_12);
@@ -120,6 +98,6 @@ int main(void)
     result[1] = 0;
     result[3] = TRIALS;
     result[12] = warm_bits;
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

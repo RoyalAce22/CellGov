@@ -65,23 +65,6 @@ static unsigned int result[WORDS] __attribute__((aligned(128)));
 static gcmContextData *context;
 static gcmControlRegister *control;
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
-static void write_result(void)
-{
-    unsigned int len = sizeof(result);
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >> 8) & 0xFF;
-    len_be[3] = len & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, result, len, &written);
-    CGOV_OUT_FILE_WRITE(result, len);
-}
-
 static unsigned int hdr(unsigned int method, unsigned int count)
 {
     return (count << COUNT_SHIFT) | method;
@@ -130,13 +113,13 @@ int main(void)
 
     if (sysMemoryAllocate(HOST_SIZE, SYS_MEMORY_PAGE_SIZE_1M, &host) != 0) {
         result[0] = 0xFFFFFFFFu;
-        write_result();
+        cgov_write_frame(result, sizeof(result));
         return 1;
     }
     rc = rsxInit(&context, CMD_SIZE, HOST_SIZE, (void *)(unsigned long)host);
     result[0] = (unsigned int)rc;
     if (rc != 0) {
-        write_result();
+        cgov_write_frame(result, sizeof(result));
         return 1;
     }
     control = gcmGetControlRegister();
@@ -234,6 +217,6 @@ int main(void)
     }
 
 done:
-    write_result();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

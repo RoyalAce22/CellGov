@@ -50,23 +50,6 @@ struct Result {
     unsigned int slot[SLOTS];
 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
-static void write_result(const struct Result *r)
-{
-    unsigned int written;
-    unsigned int len = sizeof(*r);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
-
 static const char SPU_ELF_PATH[] = "/app_home/spu_main.elf";
 
 static struct Result result __attribute__((aligned(128)));
@@ -75,7 +58,7 @@ static int __attribute__((noinline)) fail(unsigned int step, int rc)
 {
     result.failed_step = step;
     result.failed_rc = (unsigned int)rc;
-    write_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return (int)step;
 }
 
@@ -131,6 +114,6 @@ int main(void)
         result.slot[i] = sysSpuRawReadLocalStorage(spu, SLOTS_AT + i * 16);
 
     sysSpuRawDestroy(spu);
-    write_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return 0;
 }

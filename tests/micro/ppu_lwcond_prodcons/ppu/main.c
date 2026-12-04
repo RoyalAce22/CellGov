@@ -102,8 +102,6 @@ static struct cg_thread_param consumer_param __attribute__((aligned(8)));
 #define MESSAGES 32
 #define BUF_SIZE 4
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int buffer[BUF_SIZE] __attribute__((aligned(128)));
 static volatile unsigned int head_idx __attribute__((aligned(128)));
 static volatile unsigned int tail_idx __attribute__((aligned(128)));
@@ -173,28 +171,13 @@ static void consumer_entry(void *arg)
     for (;;) { }
 }
 
-static void write_tty_result(void)
-{
-    unsigned int len = sizeof(result);
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, result, len, &written);
-    CGOV_OUT_FILE_WRITE(result, len);
-}
-
 static int __attribute__((noinline)) fail(unsigned int status)
 {
     result[0] = status;
     result[1] = consumer_sum;
     result[2] = 0xFFFFFFFF;
     result[3] = consumer_errs_shared;
-    write_tty_result();
+    cgov_write_frame(result, sizeof(result));
     return (int)status;
 }
 
@@ -293,6 +276,6 @@ int main(void)
         result[0] |= 0x2000;
     if (result[3] != 0)
         result[0] |= 0x4000;
-    write_tty_result();
+    cgov_write_frame(result, sizeof(result));
     return (int)result[0];
 }

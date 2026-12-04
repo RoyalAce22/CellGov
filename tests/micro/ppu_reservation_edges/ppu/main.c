@@ -69,8 +69,6 @@ static const struct pair CASE[CASES] = {
     { TWO, 0, 0 },  { TWO, 0, 1 },  { TWO, 0, 2 },  { TWO, 0, 3 },
 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int result[WORDS] __attribute__((aligned(128)));
 static volatile unsigned long long buf[32] __attribute__((aligned(128)));
 static volatile unsigned int flag_a __attribute__((aligned(128)));
@@ -78,26 +76,11 @@ static volatile unsigned int flag_b __attribute__((aligned(128)));
 static volatile unsigned int b_op __attribute__((aligned(128)));
 static volatile unsigned int b_stop;
 
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)result, len);
-}
-
 static int __attribute__((noinline)) fail(unsigned int step, int rc)
 {
     result[0] = step;
     result[1] = (unsigned int)rc;
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return (int)step;
 }
 
@@ -311,6 +294,6 @@ int main(void)
     if (rc != 0)
         return fail(3, (int)rc);
 
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

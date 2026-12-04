@@ -29,8 +29,6 @@
 #ifndef CGOV_CASES_H
 #define CGOV_CASES_H
 
-#include <sys/tty.h>
-
 #include "cgov_out.h"
 
 #define CGOV_CASES_DONE     0x43415345u /* "CASE" */
@@ -41,33 +39,17 @@
 static volatile unsigned int cgov_cases_frame[CGOV_CASES_BYTES / 4]
     __attribute__((aligned(128)));
 
-static void cgov_cases_tty(void)
-{
-    static const char magic[4] = { 'C', 'G', 'O', 'V' };
-    unsigned int written;
-    unsigned int len = CGOV_CASES_BYTES;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, magic, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)cgov_cases_frame, len, &written);
-}
-
 static int cgov_cases_main(void)
 {
     cgov_cases_frame[1] = CGOV_CASE_COUNT;
     if (CGOV_CASE_FATAL) {
         cgov_cases_frame[0] = CGOV_CASES_PROGRESS;
         cgov_cases_frame[2] = 0;
-        CGOV_OUT_FILE_WRITE((const void *)cgov_cases_frame, CGOV_CASES_BYTES);
+        CGOV_OUT_FILE_WRITE(cgov_cases_frame, CGOV_CASES_BYTES);
     }
     cgov_run_cases((unsigned char *)&cgov_cases_frame[4], cgov_case_data);
     cgov_cases_frame[0] = CGOV_CASES_DONE;
-    cgov_cases_tty();
-    CGOV_OUT_FILE_WRITE((const void *)cgov_cases_frame, CGOV_CASES_BYTES);
+    cgov_write_frame(cgov_cases_frame, CGOV_CASES_BYTES);
     return 0;
 }
 

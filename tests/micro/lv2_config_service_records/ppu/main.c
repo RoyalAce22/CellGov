@@ -104,8 +104,6 @@ static volatile unsigned int w32 __attribute__((aligned(8)));
 static volatile int count_word __attribute__((aligned(8)));
 static struct SysEvent events[EVENTS] __attribute__((aligned(8)));
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
 static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
@@ -127,21 +125,6 @@ static u64 be8(const volatile unsigned char *p)
     for (i = 0; i < 8; i++)
         v = v << 8 | p[i];
     return v;
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = PAYLOAD;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)out, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)out, len);
 }
 
 /* Sleep 200 ms, then take up to EVENTS events. Returns the rc; the count
@@ -268,6 +251,6 @@ int main(void)
     put(94, sc(SYS_CONFIG_CLOSE, ch, 0, 0, 0));
     put(95, sc(SYS_EVENT_QUEUE_DESTROY, queue, 1, 0, 0));
 
-    write_frame();
+    cgov_write_frame(out, PAYLOAD);
     return 0;
 }

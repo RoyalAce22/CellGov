@@ -39,22 +39,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define RESULT_LEN 240
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
-static void write_result(const void *r, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
-
 static const char SPU_ELF_PATH[] = "/app_home/spu_main.elf";
 
 static unsigned int result[256 / 4] __attribute__((aligned(128)));
@@ -64,7 +48,7 @@ static int __attribute__((noinline)) fail(unsigned int step, int rc)
 {
     result[0] = step;
     result[1] = (unsigned int)rc;
-    write_result(result, RESULT_LEN);
+    cgov_write_frame(result, RESULT_LEN);
     return (int)step;
 }
 
@@ -126,6 +110,6 @@ int main(void)
 
     sysSpuThreadGroupDestroy(group);
     sysSpuImageClose(&image);
-    write_result(result, RESULT_LEN);
+    cgov_write_frame(result, RESULT_LEN);
     return 0;
 }

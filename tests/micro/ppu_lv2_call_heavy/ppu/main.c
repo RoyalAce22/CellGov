@@ -91,7 +91,6 @@ static u64 arg[8];
 static u64 first_rc[CALLS];
 
 static const char ADEC[] = "/dev_flash/sys/external/libadec.sprx";
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
@@ -153,21 +152,6 @@ static void put_sample(unsigned call, unsigned round, u64 ticks)
         ticks = 0xFFFFFFFFull;
     for (i = 0; i < 4; i++)
         out[at + i] = (unsigned char)(ticks >> (24 - 8 * i));
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = PAYLOAD;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)out, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)out, len);
 }
 
 /* One call of syscall `num` with arg[0..7], between two mftb reads.
@@ -286,6 +270,6 @@ int main(void)
     put(58, ITER);
     put(59, CALLS);
     put(60, DONE);
-    write_frame();
+    cgov_write_frame(out, PAYLOAD);
     return 0;
 }

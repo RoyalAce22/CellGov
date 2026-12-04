@@ -1,23 +1,32 @@
-/* Shared CGOV frame output for the PS3 variant of a microtest.
+/* Shared CGOV result frame for every PPU microtest.
+ *
+ * A result frame is the 4 bytes CGOV, the payload length as a
+ * big-endian u32, then the payload. runner_ps3 and the CellGov side of
+ * the comparison both read this format, so a microtest writes its frame
+ * only through this header:
+ *
+ *   cgov_write_frame(payload, len)
+ *
+ * It writes the frame to TTY 0 with sysTtyWrite, then to the result file
+ * through CGOV_OUT_FILE_WRITE.
  *
  * CGOV_OUT_FILE_WRITE(payload, len) is empty unless the build defines
- * CGOV_OUT_FILE to a path string. It then writes the same frame the
- * microtest puts on the TTY -- the CGOV magic, the big-endian length,
- * the payload -- to that file through raw LV2 syscalls: sys_fs_open
- * (801) for write with create and truncate, sys_fs_write (803) and
- * sys_fs_close (804). Raw syscalls keep the PS3 variant off the
- * toolchain's fs library, which the -nostartfiles link never
- * initializes. Each call rewrites the file, so it holds the last frame
- * the program wrote; the TTY carries every frame.
+ * CGOV_OUT_FILE to a path string. It then writes the same frame to that
+ * file through raw LV2 syscalls: sys_fs_open (801) for write with create
+ * and truncate, sys_fs_write (803) and sys_fs_close (804). Raw syscalls
+ * keep the PS3 variant off the toolchain's fs library, which the
+ * -nostartfiles link never initializes. Each call rewrites the file, so
+ * it holds the last frame the program wrote; the TTY carries every
+ * frame.
  *
- * The default build leaves the macro empty, so the reference ELFs the
- * emulator baselines were recorded from do not change by one byte.
+ * The default build leaves the macro empty, so the reference ELF writes
+ * the frame to the TTY only.
  */
 
 #ifndef CGOV_OUT_H
 #define CGOV_OUT_H
 
-#ifdef CGOV_OUT_FILE
+#include <sys/tty.h>
 
 #define CGOV_OUT_SYS_FS_OPEN  801
 #define CGOV_OUT_SYS_FS_WRITE 803
@@ -69,23 +78,45 @@ static inline long long cgov_out_sc(unsigned long long num,
 
 #define CGOV_OUT_EA(p) ((unsigned long long)(unsigned long)(p))
 
-static void cgov_out_file_write(const void *payload, unsigned int len)
-{
-    static const char cgov_out_magic[4] = { 'C', 'G', 'O', 'V' };
-    static const char cgov_out_path[] = CGOV_OUT_FILE;
-    unsigned char len_be[4];
-    int fd = -1;
-    unsigned long long nwrite = 0;
+static const char cgov_out_magic[4] __attribute__((unused)) = { 'C', 'G', 'O', 'V' };
 
+static inline void cgov_out_len_be(unsigned char len_be[4], unsigned int len)
+{
     len_be[0] = (len >> 24) & 0xFF;
     len_be[1] = (len >> 16) & 0xFF;
     len_be[2] = (len >>  8) & 0xFF;
     len_be[3] = (len      ) & 0xFF;
+}
 
-    if (cgov_out_sc6(CGOV_OUT_SYS_FS_OPEN, CGOV_OUT_EA(cgov_out_path),
-                     CGOV_OUT_OPEN_FLAGS, CGOV_OUT_EA(&fd),
-                     CGOV_OUT_OPEN_MODE, 0, 0) != 0)
-        return;
+/* Writes the frame to TTY 0 only. */
+static inline void cgov_out_tty_frame(const volatile void *payload, unsigned int len)
+{
+    unsigned int written;
+    unsigned char len_be[4];
+
+    cgov_out_len_be(len_be, len);
+    sysTtyWrite(0, cgov_out_magic, 4, &written);
+    sysTtyWrite(0, len_be, 4, &written);
+    sysTtyWrite(0, (const void *)payload, len, &written);
+}
+
+/* Writes the frame to the file at path, which sys_fs_open creates with
+ * mode or truncates. Returns 0 when the file opened, otherwise the
+ * sys_fs_open error, and then writes nothing. */
+static inline long long cgov_out_file_frame(const char *path, unsigned int mode,
+                                            const volatile void *payload,
+                                            unsigned int len)
+{
+    unsigned char len_be[4];
+    int fd = -1;
+    unsigned long long nwrite = 0;
+    long long rc;
+
+    cgov_out_len_be(len_be, len);
+    rc = cgov_out_sc6(CGOV_OUT_SYS_FS_OPEN, CGOV_OUT_EA(path),
+                      CGOV_OUT_OPEN_FLAGS, CGOV_OUT_EA(&fd), mode, 0, 0);
+    if (rc != 0)
+        return rc;
     cgov_out_sc4(CGOV_OUT_SYS_FS_WRITE, (unsigned long long)fd,
                  CGOV_OUT_EA(cgov_out_magic), 4, CGOV_OUT_EA(&nwrite));
     cgov_out_sc4(CGOV_OUT_SYS_FS_WRITE, (unsigned long long)fd,
@@ -93,6 +124,17 @@ static void cgov_out_file_write(const void *payload, unsigned int len)
     cgov_out_sc4(CGOV_OUT_SYS_FS_WRITE, (unsigned long long)fd,
                  CGOV_OUT_EA(payload), len, CGOV_OUT_EA(&nwrite));
     cgov_out_sc1(CGOV_OUT_SYS_FS_CLOSE, (unsigned long long)fd);
+    return 0;
+}
+
+#ifdef CGOV_OUT_FILE
+
+static void __attribute__((unused)) cgov_out_file_write(const volatile void *payload,
+                                                        unsigned int len)
+{
+    static const char cgov_out_path[] = CGOV_OUT_FILE;
+
+    (void)cgov_out_file_frame(cgov_out_path, CGOV_OUT_OPEN_MODE, payload, len);
 }
 
 #define CGOV_OUT_FILE_WRITE(payload, len) cgov_out_file_write((payload), (len))
@@ -102,5 +144,13 @@ static void cgov_out_file_write(const void *payload, unsigned int len)
 #define CGOV_OUT_FILE_WRITE(payload, len) ((void)0)
 
 #endif /* CGOV_OUT_FILE */
+
+/* Writes one result frame to TTY 0, then to the result file. */
+static void __attribute__((unused)) cgov_write_frame(const volatile void *payload,
+                                                     unsigned int len)
+{
+    cgov_out_tty_frame(payload, len);
+    CGOV_OUT_FILE_WRITE(payload, len);
+}
 
 #endif /* CGOV_OUT_H */

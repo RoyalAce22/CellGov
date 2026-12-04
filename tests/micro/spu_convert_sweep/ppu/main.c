@@ -25,22 +25,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 /* Matches the SPU program's output buffer. */
 #define RESULT_BYTES 135168
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
-static void write_frame(const void *payload, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, payload, len, &written);
-    CGOV_OUT_FILE_WRITE(payload, len);
-}
-
 static unsigned int results[RESULT_BYTES / 4] __attribute__((aligned(128)));
 
 static int __attribute__((noinline)) fail(unsigned int step, int rc)
@@ -48,7 +32,7 @@ static int __attribute__((noinline)) fail(unsigned int step, int rc)
     memset(results, 0, sizeof(results));
     results[0] = step;
     results[1] = (unsigned int)rc;
-    write_frame(results, RESULT_BYTES);
+    cgov_write_frame(results, RESULT_BYTES);
     return (int)step;
 }
 
@@ -96,7 +80,7 @@ int main(void)
     if (ret != 0)
         return fail(5, ret);
 
-    write_frame(results, RESULT_BYTES);
+    cgov_write_frame(results, RESULT_BYTES);
 
     sysSpuThreadGroupDestroy(group);
     sysSpuImageClose(&image);

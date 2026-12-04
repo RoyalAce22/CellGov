@@ -95,7 +95,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define PROGRESS 0x50524F47u /* "PROG" */
 #define SKIP     0xDEADD00Du
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
 static const char ABSENT[] = "/dev_hdd0/tmp/cgov_span_absent.elf";
 
 static volatile unsigned int result[WORDS] __attribute__((aligned(128)));
@@ -111,31 +110,11 @@ static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
     return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
 }
 
-static void write_file(void)
-{
-    CGOV_OUT_FILE_WRITE((const void *)result, sizeof(result));
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    write_file();
-}
-
 static void progress(unsigned int step)
 {
     result[0] = PROGRESS;
     result[1] = step;
-    write_file();
+    CGOV_OUT_FILE_WRITE(result, sizeof(result));
 }
 
 static volatile unsigned int *word_at(u64 addr)
@@ -265,6 +244,6 @@ int main(void)
 done:
     result[0] = DONE;
     result[1] = 0;
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

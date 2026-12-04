@@ -58,24 +58,8 @@ struct TestResult {
     unsigned int value;
 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
 static struct TestResult result;
 static gcmContextData *context;
-
-static void write_tty_result(const struct TestResult *r)
-{
-    unsigned int len = sizeof(*r);
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >> 8) & 0xFF;
-    len_be[3] = len & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
 
 int main(void)
 {
@@ -87,20 +71,20 @@ int main(void)
 
     if (sysMemoryAllocate(HOST_SIZE, SYS_MEMORY_PAGE_SIZE_1M, &host) != 0) {
         result.status |= STATUS_ALLOC_FAILED;
-        write_tty_result(&result);
+        cgov_write_frame(&result, sizeof(result));
         return (int)result.status;
     }
     rc = rsxInit(&context, CMD_SIZE, HOST_SIZE, (void *)(unsigned long)host);
     if (rc != 0) {
         result.status |= STATUS_INIT_FAILED;
         result.timer_low = (unsigned int)rc;
-        write_tty_result(&result);
+        cgov_write_frame(&result, sizeof(result));
         return (int)result.status;
     }
     report = gcmGetReportDataAddress(REPORT_INDEX);
     if (report == 0) {
         result.status |= STATUS_NO_REPORT;
-        write_tty_result(&result);
+        cgov_write_frame(&result, sizeof(result));
         return (int)result.status;
     }
     report->timer = 0;
@@ -122,6 +106,6 @@ int main(void)
     if (report->timer == 0)
         result.status |= STATUS_NO_TIMER;
 
-    write_tty_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return (int)result.status;
 }

@@ -93,32 +93,15 @@ struct ProbeResult {
     struct CaseRecord records[2 * CASES];
 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static struct ProbeResult result __attribute__((aligned(128)));
 static unsigned int flag_id __attribute__((aligned(8)));
 static volatile unsigned long long result_word __attribute__((aligned(8)));
-
-static void write_result(const struct ProbeResult *r)
-{
-    unsigned int written;
-    unsigned int len = sizeof(*r);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
 
 static int __attribute__((noinline)) fail(unsigned int step, int rc)
 {
     result.failed_step = step;
     result.failed_rc = (unsigned int)rc;
-    write_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return (int)step;
 }
 
@@ -167,6 +150,6 @@ int main(void)
     if (ret != 0)
         return fail(3, ret);
 
-    write_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return 0;
 }

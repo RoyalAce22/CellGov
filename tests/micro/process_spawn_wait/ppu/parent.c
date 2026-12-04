@@ -48,7 +48,6 @@ struct TestResult {
     unsigned int polls;
 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
 static const char child_path[] = CHILD_PATH;
 
 /* Marshalled spawn block: header (2 x u64), pointer table
@@ -57,21 +56,6 @@ static const char child_path[] = CHILD_PATH;
 static unsigned long long spawn_block[5] __attribute__((aligned(16)));
 
 static struct TestResult result;
-
-static void write_tty_result(const struct TestResult *r)
-{
-    unsigned int len = sizeof(*r);
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
 
 /* The copy at RESULT_ADDR is for CellGov's observation of the parent's
  * space. The console build (CGOV_OUT_FILE defined) skips it: 0x100 is
@@ -87,7 +71,7 @@ static void publish(const struct TestResult *r)
     fixed->spawn_rc = r->spawn_rc;
     fixed->polls = r->polls;
 #endif
-    write_tty_result(r);
+    cgov_write_frame(r, sizeof(*r));
 }
 
 int main(void)

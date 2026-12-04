@@ -37,34 +37,12 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define LI_R3(n) (0x38600000u | (n))
 #define BLR      0x4E800020u
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int result[WORDS] __attribute__((aligned(128)));
 
 /* Writable data: the code line the steps patch and call. */
 static unsigned int code[32] __attribute__((aligned(128))) = {
     LI_R3(0), BLR,
 };
-
-static void write_file(void)
-{
-    CGOV_OUT_FILE_WRITE((const void *)result, sizeof(result));
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    write_file();
-}
 
 /* Stores `insn` at `at`, runs the sequence over its block and calls
  * `at`. Returns the r3 the call leaves. */
@@ -90,7 +68,7 @@ static void step(unsigned int n, unsigned int slot)
 {
     result[0] = PROGRESS;
     result[1] = n;
-    write_file();
+    CGOV_OUT_FILE_WRITE(result, sizeof(result));
     result[slot] = store_sync_call(code, LI_R3(n));
 }
 
@@ -103,6 +81,6 @@ int main(void)
 
     result[0] = DONE;
     result[1] = 0;
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

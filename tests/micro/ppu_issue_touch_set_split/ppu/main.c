@@ -68,8 +68,6 @@ static unsigned char conflict[CONFLICT_BYTES] __attribute__((aligned(65536)));
 static u64 pass;
 static u64 live;
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
 static inline u64 timebase(void)
@@ -102,21 +100,6 @@ static void put(unsigned slot, u64 v)
         put(2 * (loop), lo_);                          \
         put(2 * (loop) + 1, hi_);                      \
     } while (0)
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = PAYLOAD;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)out, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)out, len);
-}
 
 #define LOOP_BEGIN "mtctr %[n]\n" ".p2align 5\n" "1:\n"
 #define LOOP_END   "bdnz 1b\n"
@@ -186,6 +169,6 @@ int main(void)
     put(2 * LOOPS + 2, ITER_LOG2);
     put(2 * LOOPS + 3, 0x50505458ull);
 
-    write_frame();
+    cgov_write_frame(out, PAYLOAD);
     return 0;
 }

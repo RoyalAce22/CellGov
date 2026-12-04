@@ -72,23 +72,7 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define LOCATORS 5
 #define READS (LOCATORS + 2 * THREADS + THREADS * (A_WORDS + B_WORDS + C_WORDS))
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile u64 result[2 * READS] __attribute__((aligned(128)));
-
-static void write_frame(const volatile void *data, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)data, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)data, len);
-}
 
 static u64 peek(u64 addr)
 {
@@ -138,6 +122,6 @@ int main(void)
         index = read_entries(index, TABLE_C, 40ULL, C_WORDS);
     }
 
-    write_frame(result, sizeof(result));
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

@@ -61,24 +61,8 @@ static const char ADEC[] = "/dev_flash/sys/external/libadec.sprx";
 static const char ADEC2[] = "/dev_flash/sys/external/libadec2.sprx";
 static const char ADEC_INTERNAL[] = "/dev_flash/sys/external/libadec_internal.sprx";
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile u64 result[STEPS] __attribute__((aligned(128)));
 static volatile u64 opt[5] __attribute__((aligned(16)));
-
-static void write_frame(const volatile void *data, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)data, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)data, len);
-}
 
 static u64 raw_stop(sysPrxId id, u64 cmd, u64 res)
 {
@@ -155,6 +139,6 @@ int main(void)
     stop_unload(c, 20);
     stop_unload(b, 22);
 
-    write_frame(result, sizeof(result));
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

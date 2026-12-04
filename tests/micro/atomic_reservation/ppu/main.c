@@ -26,26 +26,10 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
-static void write_tty_tagged(const void *data, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, data, len, &written);
-    CGOV_OUT_FILE_WRITE(data, len);
-}
-
 static int __attribute__((noinline)) fail(unsigned int status)
 {
     unsigned int buf[2] = { status, 0 };
-    write_tty_tagged(buf, 8);
+    cgov_write_frame(buf, 8);
     return (int)status;
 }
 
@@ -98,7 +82,7 @@ int main(void)
     if (ret != 0) return fail(5);
 
     /* Output status header (16 bytes) + data copy (128 bytes). */
-    write_tty_tagged(buf, 16 + 128);
+    cgov_write_frame(buf, 16 + 128);
 
     sysSpuThreadGroupDestroy(group);
     /* No sysSpuImageClose: it is a sysPrxForUser export reached through a

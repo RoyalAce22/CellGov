@@ -52,8 +52,6 @@ static const unsigned long long SOURCES_G[7] = {
     0xF0F0F0F0A0B0C0D6ull,
 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static void fill(void)
 {
     unsigned i;
@@ -69,21 +67,6 @@ static unsigned long long buffer_dword(unsigned n)
     for (i = 0; i < 8; i++)
         v = (v << 8) | buf[8 * n + i];
     return v;
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = PAYLOAD;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)out, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)out, len);
 }
 
 static void __attribute__((noinline)) case_a(void)
@@ -202,6 +185,6 @@ int main(void)
     case_f();
     case_g();
     out[23] = 0x53545257ull;
-    write_frame();
+    cgov_write_frame(out, PAYLOAD);
     return 0;
 }

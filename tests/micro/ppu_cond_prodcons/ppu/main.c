@@ -136,8 +136,6 @@ struct TestResult {
     unsigned int consumer_errs;
 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int buffer[BUF_SIZE] __attribute__((aligned(128)));
 static volatile unsigned int head_idx __attribute__((aligned(128)));
 static volatile unsigned int tail_idx __attribute__((aligned(128)));
@@ -187,28 +185,13 @@ static void consumer_entry(void *arg)
     for (;;) { }
 }
 
-static void write_tty_result(const struct TestResult *r)
-{
-    unsigned int len = sizeof(*r);
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
-
 static int __attribute__((noinline)) fail(unsigned int status)
 {
     result.status = status;
     result.sum = consumer_sum;
     result.producer_errs = 0xFFFFFFFF;
     result.consumer_errs = consumer_errs_shared;
-    write_tty_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return (int)status;
 }
 
@@ -310,6 +293,6 @@ int main(void)
         result.status |= 0x2000;
     if (result.consumer_errs != 0)
         result.status |= 0x4000;
-    write_tty_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return (int)result.status;
 }

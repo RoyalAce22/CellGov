@@ -51,8 +51,6 @@ struct reader {
 static volatile unsigned char out[PAYLOAD] __attribute__((aligned(128)));
 static volatile struct reader rd[READERS];
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 struct elfv1_opd {
     unsigned long long code;
     unsigned long long toc;
@@ -100,21 +98,6 @@ static void put(unsigned slot, u64 v)
     unsigned i;
     for (i = 0; i < 8; i++)
         out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = PAYLOAD;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)out, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)out, len);
 }
 
 /* Read CTRL for WINDOW_TB and tally the distinct values into rd[k]. */
@@ -191,6 +174,6 @@ int main(void)
         put_reader(i);
     put(37, 0x43545254ull);
 
-    write_frame();
+    cgov_write_frame(out, PAYLOAD);
     return 0;
 }

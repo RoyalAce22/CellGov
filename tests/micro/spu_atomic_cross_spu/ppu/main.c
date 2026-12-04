@@ -28,26 +28,10 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define INCREMENTS_PER_THREAD 32
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
-static void write_tty_tagged(const void *data, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, data, len, &written);
-    CGOV_OUT_FILE_WRITE(data, len);
-}
-
 static int __attribute__((noinline)) fail(unsigned int status)
 {
     unsigned int buf[12] = { status, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    write_tty_tagged(buf, 48);
+    cgov_write_frame(buf, 48);
     return (int)status;
 }
 
@@ -132,7 +116,7 @@ int main(void)
     summary[2] = 0;
     summary[3] = 0;
 
-    write_tty_tagged(buf, 48);
+    cgov_write_frame(buf, 48);
 
     /* Encode the verdict into the process exit code: 0 on counter ==
      * 2 * INCREMENTS_PER_THREAD, 0x80 on mismatch so the CellGov-

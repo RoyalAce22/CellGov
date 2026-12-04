@@ -61,8 +61,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define BEFORE_TICKS 80000000ull  /* about one second of time base */
 #define AFTER_TICKS  160000000ull /* about two seconds */
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int result[WORDS] __attribute__((aligned(128)));
 static volatile unsigned char window[64] __attribute__((aligned(128)));
 static volatile unsigned int before;
@@ -70,31 +68,11 @@ static volatile unsigned int after;
 static volatile unsigned long long dest;
 static volatile unsigned long access_ea;
 
-static void write_file(void)
-{
-    CGOV_OUT_FILE_WRITE((const void *)result, sizeof(result));
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    write_file();
-}
-
 static void progress(unsigned int step)
 {
     result[0] = PROGRESS;
     result[1] = step;
-    write_file();
+    CGOV_OUT_FILE_WRITE(result, sizeof(result));
 }
 
 /* The toolchain's &fn is a 24-byte ELFv1 descriptor; syscall 52's
@@ -207,13 +185,13 @@ int main(void)
                                            make_param(&param, (const void *)&child), 0, 0,
                                            CHILD_PRIO, STACK_SIZE, THREAD_JOINABLE, 0);
     if (result[2] != 0) {
-        write_frame();
+        cgov_write_frame(result, sizeof(result));
         return 0;
     }
     progress(2);
     result[3] = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, tid, 0);
     if (result[3] != 0) {
-        write_frame();
+        cgov_write_frame(result, sizeof(result));
         return 0;
     }
     progress(3);
@@ -239,6 +217,6 @@ int main(void)
 
     result[0] = DONE;
     result[1] = 0;
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

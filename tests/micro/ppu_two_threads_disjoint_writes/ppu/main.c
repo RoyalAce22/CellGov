@@ -82,8 +82,6 @@ struct TestResult {
     unsigned int join_retval;
 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int child_word __attribute__((aligned(128)));
 static volatile unsigned int parent_word __attribute__((aligned(128)));
 static struct TestResult result __attribute__((aligned(128)));
@@ -99,28 +97,13 @@ static void child_entry(void *arg)
     for (;;) { }
 }
 
-static void write_tty_result(const struct TestResult *r)
-{
-    unsigned int len = sizeof(*r);
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
-
 static int __attribute__((noinline)) fail(unsigned int status)
 {
     result.status = status;
     result.child_word = child_word;
     result.parent_word = parent_word;
     result.join_retval = 0;
-    write_tty_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return (int)status;
 }
 
@@ -169,6 +152,6 @@ int main(void)
     if (result.join_retval != 0xCAFEF00D)
         result.status |= 0x40;
 
-    write_tty_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return (int)result.status;
 }

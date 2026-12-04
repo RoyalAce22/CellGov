@@ -91,8 +91,6 @@ struct TestResult {
     unsigned int child_retries;
 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 /* Shared counter plus per-thread retry counters. 128-byte-aligned
  * so the counter has its own cache line; the retry counters are
  * thread-private and go on separate lines to avoid false sharing
@@ -143,28 +141,13 @@ static void child_entry(void *arg)
     for (;;) { }
 }
 
-static void write_tty_result(const struct TestResult *r)
-{
-    unsigned int len = sizeof(*r);
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
-
 static int __attribute__((noinline)) fail(unsigned int status)
 {
     result.status = status;
     result.counter = counter;
     result.parent_retries = 0;
     result.child_retries = child_retries;
-    write_tty_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return (int)status;
 }
 
@@ -212,6 +195,6 @@ int main(void)
     result.status = 0;
     if (result.counter != (unsigned int)(2 * INCREMENTS_PER_THREAD))
         result.status |= 0x20;
-    write_tty_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return (int)result.status;
 }

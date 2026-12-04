@@ -55,7 +55,6 @@ static volatile unsigned char out[PAYLOAD] __attribute__((aligned(128)));
 static volatile unsigned int w32 __attribute__((aligned(8)));
 static volatile unsigned int info[2] __attribute__((aligned(8)));
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
 static const char SELF_PATH[] = CGOV_PS3_USRDIR "/EBOOT.BIN";
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
@@ -97,21 +96,6 @@ static void put(unsigned slot, u64 v)
         out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
 }
 
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = PAYLOAD;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)out, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)out, len);
-}
-
 static void child(u64 sp)
 {
     sys_ppu_thread_t self = 0;
@@ -129,7 +113,7 @@ static void child(u64 sp)
     put(6, (u64)cgov_sc(SYS_MEMORY_GET_USER_MEMORY_SIZE, EA(info), 0, 0, 0, 0, 0, 0, 0));
     put(7, info[0]);
     put(8, info[1]);
-    write_frame();
+    cgov_write_frame(out, PAYLOAD);
 }
 
 int main(void)
@@ -157,6 +141,6 @@ int main(void)
     put(0, 0xBAD);
     put(1, rc);
     put(2, w32);
-    write_frame();
+    cgov_write_frame(out, PAYLOAD);
     return 0;
 }

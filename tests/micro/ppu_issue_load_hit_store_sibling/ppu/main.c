@@ -81,8 +81,6 @@ static volatile u64 rounds;
 static volatile u64 line_a[16] __attribute__((aligned(128)));
 static volatile u64 line_sibling[16] __attribute__((aligned(128)));
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
 #define R2(x) x x
@@ -128,21 +126,6 @@ static void put(unsigned slot, u64 v)
     unsigned i;
     for (i = 0; i < 8; i++)
         out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = PAYLOAD;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)out, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)out, len);
 }
 
 static void sibling_round(unsigned k)
@@ -323,6 +306,6 @@ int main(void)
     put(67, REPS);
     put(68, 0x504c5353ull);
 
-    write_frame();
+    cgov_write_frame(out, PAYLOAD);
     return 0;
 }

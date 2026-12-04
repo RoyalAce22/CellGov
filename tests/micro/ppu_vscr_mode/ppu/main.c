@@ -78,8 +78,6 @@ static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn
 
 static struct cg_thread_param child_param __attribute__((aligned(8)));
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int result[WORDS] __attribute__((aligned(128)));
 
 /* Operand and result vectors. The child has its own VSCR buffer so the
@@ -162,21 +160,6 @@ static void child_entry(void *arg)
     for (;;) { }
 }
 
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)result, len);
-}
-
 int main(void)
 {
     unsigned int entry_vscr = read_vscr(vscr_main);
@@ -205,18 +188,18 @@ int main(void)
     if (ret != 0) {
         result[0] = 1;
         result[1] = (unsigned int)ret;
-        write_frame();
+        cgov_write_frame(result, sizeof(result));
         return 1;
     }
     ret = syscall2_s32(SYS_PPU_THREAD_JOIN, tid, (unsigned long)&retval);
     if (ret != 0) {
         result[0] = 2;
         result[1] = (unsigned int)ret;
-        write_frame();
+        cgov_write_frame(result, sizeof(result));
         return 2;
     }
     result[17] = read_vscr(vscr_main);
     result[18] = (unsigned int)retval;
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

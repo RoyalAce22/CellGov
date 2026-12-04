@@ -156,8 +156,6 @@ static inline s32 event_queue_receive(unsigned int equeue_id,
     return (s32)r3;
 }
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static unsigned int queue_id __attribute__((aligned(128)));
 static unsigned int port_id __attribute__((aligned(128)));
 static volatile unsigned int receiver_sum __attribute__((aligned(128)));
@@ -188,21 +186,6 @@ static void receiver_entry(void *arg)
     for (;;) { }
 }
 
-static void write_tty_result(const struct TestResult *r)
-{
-    unsigned int len = sizeof(*r);
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
-
 int main(void)
 {
     unsigned long long tid = 0;
@@ -218,31 +201,31 @@ int main(void)
      * public document states the 127 bound. */
     ret = syscall4_s32(SYS_EVENT_QUEUE_CREATE,
         (unsigned long)&queue_id, (unsigned long)&equeue_attr, 0, 16);
-    if (ret != 0) { result.status = 0x01; write_tty_result(&result); return 1; }
+    if (ret != 0) { result.status = 0x01; cgov_write_frame(&result, sizeof(result)); return 1; }
 
     /* Create a LOCAL port and connect it to the queue. */
     ret = syscall3_s32(SYS_EVENT_PORT_CREATE,
         (unsigned long)&port_id, SYS_EVENT_PORT_LOCAL, 0);
-    if (ret != 0) { result.status = 0x20; write_tty_result(&result); return 1; }
+    if (ret != 0) { result.status = 0x20; cgov_write_frame(&result, sizeof(result)); return 1; }
     ret = syscall2_s32(SYS_EVENT_PORT_CONNECT_LOCAL, port_id, queue_id);
-    if (ret != 0) { result.status = 0x40; write_tty_result(&result); return 1; }
+    if (ret != 0) { result.status = 0x40; cgov_write_frame(&result, sizeof(result)); return 1; }
 
     /* Spawn receiver and start it. */
     ret = cgov_ppu_thread_create(&tid,
         make_thread_param(&receiver_param, (const void *)&receiver_entry),
         0, 0, 1000, 0x4000, THREAD_JOINABLE, 0);
-    if (ret != 0) { result.status = 0x02; write_tty_result(&result); return 1; }
+    if (ret != 0) { result.status = 0x02; cgov_write_frame(&result, sizeof(result)); return 1; }
 
     /* Send N payloads through the connected port. data1 = i. */
     for (unsigned int i = 0; i < MESSAGES; i++) {
         s32 s = syscall4_s32(SYS_EVENT_PORT_SEND, port_id, i, 0, 0);
-        if (s != 0) { result.status = 0x04; write_tty_result(&result); return 1; }
+        if (s != 0) { result.status = 0x04; cgov_write_frame(&result, sizeof(result)); return 1; }
     }
 
     /* Join receiver. */
     ret = syscall2_s32(SYS_PPU_THREAD_JOIN, tid, (unsigned long)&retval);
-    if (ret != 0) { result.status = 0x08; write_tty_result(&result); return 1; }
-    if (retval != 0xBEEF0001) { result.status = 0x10; write_tty_result(&result); return 1; }
+    if (ret != 0) { result.status = 0x08; cgov_write_frame(&result, sizeof(result)); return 1; }
+    if (retval != 0xBEEF0001) { result.status = 0x10; cgov_write_frame(&result, sizeof(result)); return 1; }
 
     unsigned int expected = (MESSAGES * (MESSAGES - 1)) / 2;
 
@@ -253,6 +236,6 @@ int main(void)
     if (result.sum != expected)          result.status |= 0x100;
     if (result.errors != 0)              result.status |= 0x200;
     if (result.last_d1 != MESSAGES - 1)  result.status |= 0x400;
-    write_tty_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return (int)result.status;
 }

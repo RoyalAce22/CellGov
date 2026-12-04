@@ -46,24 +46,9 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define PAYLOAD (8 + CASES * 16)
 
 static const char LIBLV2[] = "liblv2";
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
 
 static volatile unsigned char result[PAYLOAD] __attribute__((aligned(128)));
 static volatile u64 opt[5] __attribute__((aligned(16)));
-
-static void write_frame(const volatile void *data, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)data, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)data, len);
-}
 
 static void put_u64(unsigned int off, u64 v)
 {
@@ -108,6 +93,6 @@ int main(void)
     one(12, SYS_PRX_STOP_MODULE, stale | 0x80000000ULL, 0x28, 1);
     one(13, SYS_PRX_START_MODULE, 0x5EADBEEFULL, 0x28, 1);
 
-    write_frame(result, sizeof(result));
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

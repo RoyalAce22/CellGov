@@ -31,24 +31,8 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define BAD_ID 0xDEADBEEFULL
 #define PAYLOAD 0x38
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned char result[PAYLOAD] __attribute__((aligned(128)));
 static volatile u64 opt[5] __attribute__((aligned(16)));
-
-static void write_frame(const volatile void *data, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)data, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)data, len);
-}
 
 static void put_u64(unsigned int off, u64 v)
 {
@@ -86,6 +70,6 @@ int main(void)
 
     put_u64(0x30, (u64)cgov_sc(SYS_UNOWNED_462, 0, 0, 0, 0, 0, 0, 0, 0));
 
-    write_frame(result, sizeof(result));
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

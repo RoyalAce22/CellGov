@@ -123,27 +123,10 @@ static volatile unsigned int mutex_id, cond_id;
 static volatile unsigned int release_holder, holding;
 static volatile unsigned int done[2], rcs[2];
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
-static void write_result(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, result, len, &written);
-    CGOV_OUT_FILE_WRITE(result, len);
-}
-
 static int __attribute__((noinline)) fail(unsigned int step)
 {
     result[39] = step;
-    write_result();
+    cgov_write_frame(result, sizeof(result));
     return (int)step;
 }
 
@@ -296,6 +279,6 @@ int main(void)
     result[37] = (unsigned int)syscall1_s32(SYS_COND_DESTROY, cond_id);
     result[38] = (unsigned int)syscall1_s32(SYS_MUTEX_DESTROY, mutex_id);
 
-    write_result();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

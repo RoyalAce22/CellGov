@@ -20,11 +20,11 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define SYS_FS_OPEN   801
-#define SYS_FS_WRITE  803
 #define SYS_FS_CLOSE  804
 #define SYS_FS_UNLINK 814
 
@@ -43,9 +43,6 @@ static const char *const PATHS[WORDS] = {
 
 static volatile u64 result[WORDS] __attribute__((aligned(128)));
 static volatile int fd_word __attribute__((aligned(8)));
-static volatile u64 nwritten __attribute__((aligned(8)));
-
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
 
 #define EA(p) ((unsigned long)(const void *)(p))
 
@@ -58,9 +55,7 @@ static u64 create(const char *path)
 
 int main(void)
 {
-    unsigned int i, written;
-    unsigned int len = sizeof(result);
-    unsigned char frame_head[8] = { 'C', 'G', 'O', 'V', 0, 0, 0, 0 };
+    unsigned int i;
 
     for (i = 0; i < WORDS; i++) {
         result[i] = create(PATHS[i]);
@@ -70,18 +65,10 @@ int main(void)
         }
     }
 
-    frame_head[7] = (unsigned char)len;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, frame_head + 4, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-
+    cgov_out_tty_frame(result, sizeof(result));
     for (i = 0; i < 2; i++) {
-        if (create(PATHS[i]) != 0)
-            continue;
-        (void)cgov_sc(SYS_FS_WRITE, (u64)fd_word, EA(frame_head), 8, EA(&nwritten), 0, 0, 0, 0);
-        (void)cgov_sc(SYS_FS_WRITE, (u64)fd_word, EA(result), len, EA(&nwritten), 0, 0, 0, 0);
-        (void)cgov_sc(SYS_FS_CLOSE, (u64)fd_word, 0, 0, 0, 0, 0, 0, 0);
-        break;
+        if (cgov_out_file_frame(PATHS[i], MODE_FILE, result, sizeof(result)) == 0)
+            break;
     }
     return 0;
 }

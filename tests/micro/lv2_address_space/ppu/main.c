@@ -54,7 +54,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define LOCAL_PROBE 0x10000
 #define LOCAL_MARK  0xC0DE1569u
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
 static const unsigned int child_stack[CHILDREN] = { 0x4000, 0x8000, 0x10000, 0x40000 };
 static const unsigned long long early_page[5] = {
     0x0ull, 0x8000ull, 0xF000ull, 0x10000ull, 0x40000000ull,
@@ -67,26 +66,11 @@ static volatile unsigned int child_r1[CHILDREN];
 static volatile unsigned int child_rc[CHILDREN];
 static gcmContextData *context;
 
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)result, len);
-}
-
 static int __attribute__((noinline)) fail(unsigned int step, int rc)
 {
     result[0] = step;
     result[1] = (unsigned int)rc;
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return (int)step;
 }
 
@@ -256,6 +240,6 @@ int main(void)
     sweep(0xC0000000ull, 0xE0000000ull);
     result[50] = nruns;
 
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

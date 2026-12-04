@@ -61,28 +61,11 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 static volatile unsigned int result[WORDS] __attribute__((aligned(128)));
 static volatile unsigned int w32 __attribute__((aligned(8)));
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
 static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
 {
     return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)result, len);
 }
 
 static unsigned int unmap(u64 addr)
@@ -224,6 +207,6 @@ teardown:
     result[17] = have_y ? unmap(y) : SKIP;
     result[18] = have_m ? (unsigned int)sc(SYS_MMAPPER_FREE_SHM, m, 0, 0, 0) : SKIP;
     result[19] = have_a ? (unsigned int)sc(SYS_MMAPPER_FREE_ADDRESS, a, 0, 0, 0) : SKIP;
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

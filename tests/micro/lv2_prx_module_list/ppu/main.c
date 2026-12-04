@@ -54,25 +54,9 @@ static const struct list_case CASES[] = {
 
 #define NCASES (sizeof(CASES) / sizeof(CASES[0]))
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned char result[NCASES * CASE_BYTES] __attribute__((aligned(128)));
 static volatile unsigned char info[LIST_STRUCT] __attribute__((aligned(16)));
 static volatile u32 ids[LIST_SLOTS] __attribute__((aligned(16)));
-
-static void write_frame(const volatile void *data, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)data, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)data, len);
-}
 
 static void put_u64(unsigned int off, u64 v)
 {
@@ -119,6 +103,6 @@ int main(void)
     for (k = 0; k < NCASES; k++)
         run_case(k, &CASES[k]);
 
-    write_frame(result, sizeof(result));
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

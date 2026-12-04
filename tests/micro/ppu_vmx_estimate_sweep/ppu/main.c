@@ -29,22 +29,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define WORDS_PER_SWEEP 8
 #define BLOCK 1024
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
-static void write_frame(const void *payload, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, payload, len, &written);
-    CGOV_OUT_FILE_WRITE(payload, len);
-}
-
 static unsigned int RECIP_B[32] = {
     0x7ff800, 0x783800, 0x70ea00, 0x6a0800, 0x638800, 0x5d6200, 0x579000, 0x520800,
     0x4cc800, 0x47ca00, 0x430800, 0x3e8000, 0x3a2c00, 0x360800, 0x321400, 0x2e4a00,
@@ -345,6 +329,6 @@ int main(void)
     RECIP_B[5] -= 1;
     set_vscr(0x10000);
 
-    write_frame(results, sizeof(results));
+    cgov_write_frame(results, sizeof(results));
     return 0;
 }

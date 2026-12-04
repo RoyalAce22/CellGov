@@ -40,8 +40,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 
 static volatile unsigned char out[PAYLOAD] __attribute__((aligned(128)));
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 /* The FP inputs: f20, f21 and f22. */
 static const double fin[3] __attribute__((aligned(8))) = { 1.0, 3.0, 2.0 };
 
@@ -75,21 +73,6 @@ static void put(unsigned slot, u64 v)
         put(2 * (loop), lo_);                          \
         put(2 * (loop) + 1, hi_);                      \
     } while (0)
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = PAYLOAD;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)out, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)out, len);
-}
 
 /* The inputs load before the loop, outside its body. */
 #define SETUP                                                   \
@@ -158,6 +141,6 @@ int main(void)
     put(21, ITER_LOG2);
     put(22, 0x50505646ull);
 
-    write_frame();
+    cgov_write_frame(out, PAYLOAD);
     return 0;
 }

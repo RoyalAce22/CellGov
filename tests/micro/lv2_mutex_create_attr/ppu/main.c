@@ -79,8 +79,6 @@ struct ProbeResult {
     struct CaseRecord records[CASES];
 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static struct ProbeResult result __attribute__((aligned(128)));
 /* volatile: each field is one 32-bit store. Without it the compiler
  * merges two fields into a 64-bit constant built with rldicr, which
@@ -88,21 +86,6 @@ static struct ProbeResult result __attribute__((aligned(128)));
  * high word. */
 static volatile struct MutexAttr attr __attribute__((aligned(8)));
 static unsigned int mutex_id __attribute__((aligned(8)));
-
-static void write_result(const struct ProbeResult *r)
-{
-    unsigned int written;
-    unsigned int len = sizeof(*r);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
 
 static void base_attr(void)
 {
@@ -161,6 +144,6 @@ int main(void)
     memset(&result, 0, sizeof(result));
     for (i = 0; i < CASES; i++)
         run_case(i, &result.records[i]);
-    write_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return 0;
 }

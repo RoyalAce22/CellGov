@@ -38,11 +38,6 @@ struct TestResult {
     unsigned int value;
 };
 
-/* TTY protocol tag. */
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
-static void write_tty_result(const struct TestResult *r);
-
 /* Report a failure status code and return it. Noinline prevents the
  * compiler from merging error paths with rldicr instructions. */
 static int __attribute__((noinline)) fail(unsigned int status)
@@ -50,28 +45,8 @@ static int __attribute__((noinline)) fail(unsigned int status)
     struct TestResult r;
     r.status = status;
     r.value  = 0;
-    write_tty_result(&r);
+    cgov_write_frame(&r, sizeof(r));
     return (int)status;
-}
-
-static void write_tty_result(const struct TestResult *r)
-{
-    unsigned int len;
-    unsigned int written;
-
-    len = sizeof(*r);
-
-    /* Convert length to big-endian bytes. PS3 is big-endian natively. */
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
 }
 
 /* SPU ELF path on the PS3 virtual filesystem. /app_home is the
@@ -135,7 +110,7 @@ int main(void)
         return fail(5);
 
     /* The SPU DMA'd the TestResult to &result before exiting. */
-    write_tty_result(&result);
+    cgov_write_frame(&result, sizeof(result));
 
     sysSpuThreadGroupDestroy(group);
     /* No sysSpuImageClose: it is a sysPrxForUser export reached through a

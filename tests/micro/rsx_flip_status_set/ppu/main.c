@@ -33,26 +33,10 @@ struct TestResult {
     unsigned int after_set2;
 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
 static struct TestResult result = {
     0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu
 };
 static gcmContextData *context;
-
-static void write_tty_result(const struct TestResult *r)
-{
-    unsigned int len = sizeof(*r);
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >> 8) & 0xFF;
-    len_be[3] = len & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
 
 int main(void)
 {
@@ -73,6 +57,6 @@ int main(void)
         gcmSetFlipStatus();
         result.after_set2 = gcmGetFlipStatus();
     }
-    write_tty_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return 0;
 }

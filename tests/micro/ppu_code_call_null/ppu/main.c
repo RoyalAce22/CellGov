@@ -25,29 +25,7 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define DONE     0x43414C44u /* "CALD" */
 #define PROGRESS 0x50524F47u /* "PROG" */
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int result[WORDS] __attribute__((aligned(128)));
-
-static void write_file(void)
-{
-    CGOV_OUT_FILE_WRITE((const void *)result, sizeof(result));
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    write_file();
-}
 
 /* Calls `at` with bctrl and returns the r3 the call leaves. */
 static unsigned int call_at(unsigned long at)
@@ -69,11 +47,11 @@ int main(void)
 
     result[0] = PROGRESS;
     result[1] = 1;
-    write_file();
+    CGOV_OUT_FILE_WRITE(result, sizeof(result));
     result[2] = call_at(0);
 
     result[0] = DONE;
     result[1] = 0;
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

@@ -113,8 +113,6 @@ struct TestResult {
     unsigned int unlock_errors;
 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 /* Shared state. 128-byte-aligned so each word lives on its own
  * cache line and the scheduler has no false-sharing artifact to
  * chase. */
@@ -156,28 +154,13 @@ static void child_entry(void *arg)
     for (;;) { }
 }
 
-static void write_tty_result(const struct TestResult *r)
-{
-    unsigned int len = sizeof(*r);
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
-
 static int __attribute__((noinline)) fail(unsigned int status)
 {
     result.status = status;
     result.counter = counter;
     result.lock_errors = child_lock_errors;
     result.unlock_errors = child_unlock_errors;
-    write_tty_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return (int)status;
 }
 
@@ -257,6 +240,6 @@ int main(void)
         result.status |= 0x40;
     if (result.unlock_errors != 0)
         result.status |= 0x80;
-    write_tty_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return (int)result.status;
 }

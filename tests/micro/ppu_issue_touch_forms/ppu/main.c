@@ -70,8 +70,6 @@ static u64 mem_head;
 static u64 l2_head;
 static u64 l1_head;
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
 static inline u64 timebase(void)
@@ -104,21 +102,6 @@ static void put(unsigned slot, u64 v)
         put(2 * (loop), lo_);                          \
         put(2 * (loop) + 1, hi_);                      \
     } while (0)
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = PAYLOAD;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)out, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)out, len);
-}
 
 /* Link `bytes` at `ring` into one cycle of one doubleword per line, in
  * line order. Returns the address of the first node. */
@@ -200,6 +183,6 @@ int main(void)
     put(24, ITER_LOG2);
     put(25, 0x5050544full);
 
-    write_frame();
+    cgov_write_frame(out, PAYLOAD);
     return 0;
 }

@@ -32,27 +32,10 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define WORDS 32
 #define DONE 0x41524756u /* "ARGV" */
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int result[WORDS] __attribute__((aligned(128)));
 
 /* r1, r3, r4, r5 and r6 at the first instruction; entry_crt0.S fills it. */
 unsigned long long cgov_entry_args[5] __attribute__((aligned(8)));
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)result, sizeof(result));
-}
 
 /* The 8-byte slot at the 32-bit address `at`. */
 static unsigned long long slot(unsigned long long at, unsigned int index)
@@ -98,6 +81,6 @@ int main(void)
         result[12] = i;
     }
     result[0] = DONE;
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

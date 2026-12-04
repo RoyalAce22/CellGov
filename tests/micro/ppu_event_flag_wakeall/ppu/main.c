@@ -110,8 +110,6 @@ struct TestResult {
     unsigned int wake_cnt;
 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static unsigned int flag_id __attribute__((aligned(128)));
 static volatile unsigned int waker_a_observed __attribute__((aligned(128)));
 static volatile unsigned int waker_b_observed __attribute__((aligned(128)));
@@ -148,21 +146,6 @@ static void waiter_b_entry(void *arg)
     for (;;) { }
 }
 
-static void write_tty_result(const struct TestResult *r)
-{
-    unsigned int len = sizeof(*r);
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
-
 int main(void)
 {
     unsigned long long tid_a = 0, tid_b = 0;
@@ -177,17 +160,17 @@ int main(void)
     /* Create event flag with init bits = 0. */
     ret = syscall3_s32(SYS_EVENT_FLAG_CREATE,
         (unsigned long)&flag_id, (unsigned long)&flag_attr, 0);
-    if (ret != 0) { result.status = 0x01; write_tty_result(&result); return 1; }
+    if (ret != 0) { result.status = 0x01; cgov_write_frame(&result, sizeof(result)); return 1; }
 
     /* Spawn both waiters and start them. */
     ret = cgov_ppu_thread_create(&tid_a,
         make_thread_param(&waiter_a_param, (const void *)&waiter_a_entry),
         0, 0, 1000, 0x4000, THREAD_JOINABLE, 0);
-    if (ret != 0) { result.status = 0x02; write_tty_result(&result); return 1; }
+    if (ret != 0) { result.status = 0x02; cgov_write_frame(&result, sizeof(result)); return 1; }
     ret = cgov_ppu_thread_create(&tid_b,
         make_thread_param(&waiter_b_param, (const void *)&waiter_b_entry),
         0, 0, 1000, 0x4000, THREAD_JOINABLE, 0);
-    if (ret != 0) { result.status = 0x04; write_tty_result(&result); return 1; }
+    if (ret != 0) { result.status = 0x04; cgov_write_frame(&result, sizeof(result)); return 1; }
 
     /* Whether the waiters are parked at set-time is schedule-
      * dependent: a waiter whose wait runs AFTER the set below is
@@ -197,12 +180,12 @@ int main(void)
 
     /* Set both bits in one call -- should wake A and B. */
     ret = syscall2_s32(SYS_EVENT_FLAG_SET, flag_id, 0b0011);
-    if (ret != 0) { result.status = 0x08; write_tty_result(&result); return 1; }
+    if (ret != 0) { result.status = 0x08; cgov_write_frame(&result, sizeof(result)); return 1; }
 
     ret = syscall2_s32(SYS_PPU_THREAD_JOIN, tid_a, (unsigned long)&retval);
-    if (ret != 0 || retval != 0xA001) { result.status = 0x10; write_tty_result(&result); return 1; }
+    if (ret != 0 || retval != 0xA001) { result.status = 0x10; cgov_write_frame(&result, sizeof(result)); return 1; }
     ret = syscall2_s32(SYS_PPU_THREAD_JOIN, tid_b, (unsigned long)&retval);
-    if (ret != 0 || retval != 0xB001) { result.status = 0x20; write_tty_result(&result); return 1; }
+    if (ret != 0 || retval != 0xB001) { result.status = 0x20; cgov_write_frame(&result, sizeof(result)); return 1; }
 
     result.status = 0;
     result.waker_a = waker_a_observed;
@@ -211,6 +194,6 @@ int main(void)
     if (result.waker_a != 0b0011)  result.status |= 0x100;
     if (result.waker_b != 0b0011)  result.status |= 0x200;
     if (result.wake_cnt != 2)      result.status |= 0x400;
-    write_tty_result(&result);
+    cgov_write_frame(&result, sizeof(result));
     return (int)result.status;
 }

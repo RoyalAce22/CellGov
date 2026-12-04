@@ -58,22 +58,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define SOURCE_BYTES 0x4000
 #define CTRL_AT (DATA_BYTES + 6 * SOURCE_BYTES)
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
-static void write_result(const void *r, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, r, len, &written);
-    CGOV_OUT_FILE_WRITE(r, len);
-}
-
 static const char SPU_ELF_PATH[] = "/app_home/spu_main.elf";
 
 static unsigned int result[RESULT_LEN / 4] __attribute__((aligned(128)));
@@ -160,12 +144,12 @@ int main(void)
     ret = CGOV_SPU_IMAGE_OPEN(&image, SPU_ELF_PATH);
     if (ret != 0) {
         failed(100, ret);
-        write_result(result, RESULT_LEN);
+        cgov_write_frame(result, RESULT_LEN);
         return 0;
     }
     for (k = 0; k < GROUPS; k++)
         (void)run_group(&image, k);
     sysSpuImageClose(&image);
-    write_result(result, RESULT_LEN);
+    cgov_write_frame(result, RESULT_LEN);
     return 0;
 }

@@ -45,23 +45,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 static volatile u64 result[WORDS] __attribute__((aligned(128)));
 static gcmContextData *context;
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = PAYLOAD;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)result, len);
-}
-
 int main(void)
 {
     sys_mem_addr_t host = 0;
@@ -78,12 +61,12 @@ int main(void)
         result[i] = SKIP;
 
     if (sysMemoryAllocate(HOST_SIZE, SYS_MEMORY_PAGE_SIZE_1M, &host) != 0) {
-        write_frame();
+        cgov_write_frame(result, PAYLOAD);
         return 1;
     }
     result[2] = (u64)(s64)rsxInit(&context, CMD_SIZE, HOST_SIZE, (void *)(unsigned long)host);
     if (result[2] != 0) {
-        write_frame();
+        cgov_write_frame(result, PAYLOAD);
         return 1;
     }
     gcmGetConfiguration(&config);
@@ -101,6 +84,6 @@ int main(void)
 
     result[0] = DONE;
     result[1] = 0;
-    write_frame();
+    cgov_write_frame(result, PAYLOAD);
     return 0;
 }

@@ -47,8 +47,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 static volatile unsigned char out[PAYLOAD] __attribute__((aligned(128)));
 static unsigned char buf[128] __attribute__((aligned(128)));
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static inline u64 timebase(void)
 {
     u64 tb;
@@ -79,21 +77,6 @@ static void put(unsigned slot, u64 v)
         put(2 * (loop), lo_);                          \
         put(2 * (loop) + 1, hi_);                      \
     } while (0)
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = PAYLOAD;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)out, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)out, len);
-}
 
 #define MFFS    "mffs 0\n"
 #define FADD    "fadd 1,14,14\n"
@@ -166,6 +149,6 @@ int main(void)
     put(2 * LOOPS + 1, ITER_LOG2);
     put(2 * LOOPS + 2, 0x50504659ull);
 
-    write_frame();
+    cgov_write_frame(out, PAYLOAD);
     return 0;
 }

@@ -39,38 +39,16 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define SYS_MEMORY_FREE     349
 #define PAGE_SIZE_64K       0x200
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int result[WORDS] __attribute__((aligned(128)));
 static volatile unsigned char local[64] __attribute__((aligned(128)));
 static volatile unsigned long long scratch __attribute__((aligned(8)));
 static volatile unsigned int addr;
 
-static void write_file(void)
-{
-    CGOV_OUT_FILE_WRITE((const void *)result, sizeof(result));
-}
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    write_file();
-}
-
 static void progress(unsigned int step)
 {
     result[0] = PROGRESS;
     result[1] = step;
-    write_file();
+    CGOV_OUT_FILE_WRITE(result, sizeof(result));
 }
 
 /* Fills the 32 bytes at `window` with 0x10, 0x11, ... */
@@ -104,7 +82,7 @@ int main(void)
                            (u64)(unsigned long)&addr);
         result[3] = (unsigned int)ret;
         if (ret != 0) {
-            write_frame();
+            cgov_write_frame(result, sizeof(result));
             return 0;
         }
         /* 16 bytes below the 64 KiB page boundary, 16 above. */
@@ -182,6 +160,6 @@ int main(void)
 
     result[0] = DONE;
     result[1] = 0;
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

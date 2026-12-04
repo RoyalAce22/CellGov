@@ -34,8 +34,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define WORDS 15
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int result[WORDS] __attribute__((aligned(128)));
 
 static volatile unsigned int va[4] __attribute__((aligned(16)));
@@ -86,21 +84,6 @@ static unsigned int vaddubm(void)
     return vd[0];
 }
 
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)result, len);
-}
-
 int main(void)
 {
     unsigned int entry_vscr = read_vscr();
@@ -148,6 +131,6 @@ int main(void)
     result[13] = read_vscr();
 
     write_vscr(entry_vscr);
-    write_frame();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

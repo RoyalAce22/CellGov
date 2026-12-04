@@ -78,8 +78,6 @@ extern const unsigned char spu_blob_end[] __asm__("spu_blob_end");
 #define MAX_SEGS  33
 #define FILL_LS   0x30000u
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static volatile unsigned int out[WORDS] __attribute__((aligned(128)));
 static unsigned int info_bytes[80] __attribute__((aligned(16)));
 static volatile unsigned int segs[MAX_SEGS * SEG_WORDS] __attribute__((aligned(16)));
@@ -89,21 +87,6 @@ static sysSpuThreadGroupAttribute g_grpattr;
 static sysSpuThreadAttribute g_thrattr;
 static sysSpuThreadArgument g_args;
 static unsigned int first_destroy_failure;
-
-static void write_frame(void)
-{
-    unsigned int written;
-    unsigned int len = WORDS * 4;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)out, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)out, len);
-}
 
 static unsigned int ea(const volatile void *p)
 {
@@ -241,6 +224,6 @@ int main(void)
 
     out[22] = first_destroy_failure;
 
-    write_frame();
+    cgov_write_frame(out, WORDS * 4);
     return 0;
 }

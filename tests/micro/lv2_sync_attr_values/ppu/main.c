@@ -86,31 +86,14 @@ static const unsigned int PSHARED[6] = { 0, 0x80, 0x100, 0x200, 0x300, 0x400 };
 static const unsigned int RECURSIVE[6] = { 0, 0x8, 0x10, 0x20, 0x30, 0x40 };
 static const unsigned int TYPE[6] = { 0, 0x8000, 0x10000, 0x20000, 0x30000, 0x40000 };
 
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
-
 static unsigned int next_case;
 static unsigned int helper;
-
-static void write_result(void)
-{
-    unsigned int written;
-    unsigned int len = sizeof(result);
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, (const void *)result, len, &written);
-    CGOV_OUT_FILE_WRITE((const void *)result, len);
-}
 
 static int __attribute__((noinline)) fail(unsigned int step, int rc)
 {
     result[0] = step;
     result[1] = (unsigned int)rc;
-    write_result();
+    cgov_write_frame(result, sizeof(result));
     return (int)step;
 }
 
@@ -269,6 +252,6 @@ int main(void)
     (void)syscall1_s32(SYS_MUTEX_DESTROY, helper);
     (void)syscall1_s32(SYS_MEMORY_FREE, alloc_addr);
 
-    write_result();
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }

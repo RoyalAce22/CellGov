@@ -81,7 +81,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define EA(p) ((u64)(unsigned long)(p))
 
 static const char SCRATCH[] = "/dev_hdd0/tmp/cgov_rsx_scratch";
-static const char CGOV_MAGIC[4] = { 'C', 'G', 'O', 'V' };
 
 static unsigned char result[PAYLOAD] __attribute__((aligned(128)));
 static gcmContextData *context;
@@ -89,20 +88,6 @@ static volatile u32 handle_word __attribute__((aligned(8)));
 static volatile u64 addr_word;
 static volatile u32 fd_word __attribute__((aligned(8)));
 static volatile u64 nwrite_word;
-
-static void write_frame(const void *data, unsigned int len)
-{
-    unsigned int written;
-    unsigned char len_be[4];
-    len_be[0] = (len >> 24) & 0xFF;
-    len_be[1] = (len >> 16) & 0xFF;
-    len_be[2] = (len >>  8) & 0xFF;
-    len_be[3] = (len      ) & 0xFF;
-    sysTtyWrite(0, CGOV_MAGIC, 4, &written);
-    sysTtyWrite(0, len_be, 4, &written);
-    sysTtyWrite(0, data, len, &written);
-    CGOV_OUT_FILE_WRITE(data, len);
-}
 
 static void put_u32(unsigned int off, u32 v)
 {
@@ -151,14 +136,14 @@ int main(void)
     if (sysMemoryAllocate(HOST_SIZE, SYS_MEMORY_PAGE_SIZE_1M, &host) != 0
         || sysMemoryAllocate(HOST_SIZE, SYS_MEMORY_PAGE_SIZE_1M, &host2) != 0) {
         put_u32(0x000, 0xA110CFA1u);
-        write_frame(result, sizeof(result));
+        cgov_write_frame(result, sizeof(result));
         return 1;
     }
     put_u32(0x03C, (u32)host2);
     rc = rsxInit(&context, CMD_SIZE, HOST_SIZE, (void *)(unsigned long)host);
     put_u32(0x000, (u32)rc);
     if (rc != 0) {
-        write_frame(result, sizeof(result));
+        cgov_write_frame(result, sizeof(result));
         return 1;
     }
 
@@ -203,6 +188,6 @@ int main(void)
     put_u64(0x080, sc(SYS_RSX_CONTEXT_ATTRIBUTE, CONTEXT_ID, 0x102, 0, 0x8000000FULL, 0,
                       0, 0));
 
-    write_frame(result, sizeof(result));
+    cgov_write_frame(result, sizeof(result));
     return 0;
 }
