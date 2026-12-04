@@ -42,8 +42,7 @@ impl PpuExecutionUnit {
         }
 
         if ctx.trace_per_step() {
-            self.per_step_hashes
-                .push((step_pc, self.state.state_hash()));
+            self.push_step_hash(step_pc);
             if let Some(kind) = attempt.insn.barrier_kind() {
                 self.barriers
                     .push(cellgov_exec::RetiredBarrier { pc: step_pc, kind });
@@ -99,8 +98,7 @@ impl PpuExecutionUnit {
             self.operand_profile.record(step_pc);
         }
         if ctx.trace_per_step() {
-            self.per_step_hashes
-                .push((step_pc, self.state.state_hash()));
+            self.push_step_hash(step_pc);
             self.note_syscall_code_events(step_pc);
         }
         self.record_retirement(step_pc);
@@ -202,11 +200,21 @@ impl PpuExecutionUnit {
                 ));
             }
         }
+        self.retirement_counter += 1;
+    }
+
+    /// Records the state hash after the retirement at `step_pc`.
+    ///
+    /// In a debug build, this function first checks the hash against
+    /// every lane, because it reads the hash inside the batch.
+    #[inline]
+    fn push_step_hash(&mut self, step_pc: u64) {
         debug_assert!(
             self.state.hash_is_current(),
             "state-hash accumulator out of date after retirement at 0x{step_pc:x}"
         );
-        self.retirement_counter += 1;
+        self.per_step_hashes
+            .push((step_pc, self.state.state_hash()));
     }
 
     /// Counts the dispatched variant, and the pair it forms with the one

@@ -113,6 +113,19 @@ slow-timeout = { period = "150s", terminate-after = 2 }
 filter = 'binary_id(cellgov_cli::lv2_call_contended_microtest) & test(/^preempted_forms::/)'
 slow-timeout = { period = "20s", terminate-after = 3 }
 
+# The woken-handoff test of the same suite boots its probe once. The boot
+# retires about 10.3 million guest instructions in 625,000 steps. The
+# probe's loop counts are the ones captured on the console, so the test
+# cannot boot a shorter run. In the debug build the test took 7 s alone
+# and 9 s beside the suite's other tests on Windows. On the CI runner it
+# was killed at 20 s before the state-hash check moved to the batch exit,
+# and the CI runner is at least 1.67 times slower for this test. It gets
+# SLOW at 20 s and a kill at 60 s.
+
+[[profile.ci-microtests.overrides]]
+filter = 'binary_id(cellgov_cli::lv2_call_contended_microtest) & test(=each_woken_handoff_lies_within_the_console_s_spread)'
+slow-timeout = { period = "20s", terminate-after = 3 }
+
 [[profile.ci-data.overrides]]
 filter = 'binary_id(cellgov_cli::microtests)'
 threads-required = "num-test-threads"

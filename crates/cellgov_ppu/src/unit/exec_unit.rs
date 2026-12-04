@@ -29,14 +29,25 @@ impl ExecutionUnit for PpuExecutionUnit {
         ctx: &ExecutionContext<'_>,
         effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
-        match self.tap.take() {
+        let result = match self.tap.take() {
             None => self.run_batch(budget, ctx, effects, &NoTap),
             Some(tap) => {
                 let result = self.run_batch(budget, ctx, effects, tap.as_ref());
                 self.tap = Some(tap);
                 result
             }
-        }
+        };
+        // The runtime reads the state hash only between batches. One
+        // check here costs the same at any batch length. A PPU tap that
+        // reads the hash at dispatch reads it inside the batch, and only
+        // this check covers it: the check does not catch an accumulator
+        // that goes out of date and comes back inside one batch.
+        debug_assert!(
+            self.state.hash_is_current(),
+            "state-hash accumulator out of date at the batch exit, pc 0x{:x}",
+            self.state.pc
+        );
+        result
     }
 
     fn snapshot(&self) -> PpuSnapshot {
