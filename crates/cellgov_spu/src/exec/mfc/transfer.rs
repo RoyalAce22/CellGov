@@ -11,6 +11,7 @@ use cellgov_exec::YieldReason;
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::hw::ppu::CELL_EA_LIMIT;
 use cellgov_ps3_abi::hw::spu::MfcTagId;
+use cellgov_sync::ReservedLine;
 
 use super::command::queue_invalid;
 use crate::exec::outcome::SpuStepOutcome;
@@ -43,12 +44,21 @@ pub(super) fn issue_transfer(
         .with_tag_id(tag)
         .with_ordering(ordering)
         .with_command_word(cmd);
+    enqueue(state, request, None)
+}
+
+/// Queues `request` with `payload` in one command-queue slot.
+///
+/// The caller has checked that a slot is free.
+#[inline]
+pub(super) fn enqueue(
+    state: &mut SpuState,
+    request: DmaRequest,
+    payload: Option<Vec<u8>>,
+) -> SpuStepOutcome {
     state.channels.cmd_queue_free -= 1;
     SpuStepOutcome::Yield {
-        effects: vec![Effect::DmaEnqueue {
-            request,
-            payload: None,
-        }],
+        effects: vec![Effect::DmaEnqueue { request, payload }],
         reason: YieldReason::DmaSubmitted,
     }
 }
@@ -94,16 +104,30 @@ pub(super) fn checked_transfer(
     state: &mut SpuState,
     unit_id: UnitId,
 ) -> Result<MfcTagId, SpuStepOutcome> {
-    let params = latched_parameters(state);
-    let error = match cellgov_dma::validate(class, params) {
-        Ok(()) => match u8::try_from(params.tag).ok().and_then(MfcTagId::new) {
-            Some(tag) => return Ok(tag),
+    if let Err(error) = cellgov_dma::validate(class, latched_parameters(state)) {
+        return Err(queue_invalid(cmd, error, state, unit_id));
+    }
+    queued_tag(cmd, state, unit_id)
+}
+
+/// The tag group latched in MFC_TagID for the command `cmd`.
+///
+/// A tag with a reserved bit set queues `cmd` as an invalid command, and
+/// the `Err` is that step's outcome.
+#[inline]
+pub(super) fn queued_tag(
+    cmd: u32,
+    state: &mut SpuState,
+    unit_id: UnitId,
+) -> Result<MfcTagId, SpuStepOutcome> {
+    let raw = state.channels.mfc_tag_id;
+    u8::try_from(raw)
+        .ok()
+        .and_then(MfcTagId::new)
+        .ok_or_else(|| {
             // [CBE-Handbook p:456 s:17. SPE Channel and Related MMIO Interface sub:17.9 MFC Command Parameter Channels] A set bit above the tag field suspends MFC command queue processing
-            None => MfcCommandError::ReservedTagBits(params.tag),
-        },
-        Err(error) => error,
-    };
-    Err(queue_invalid(cmd, error, state, unit_id))
+            queue_invalid(cmd, MfcCommandError::ReservedTagBits(raw), state, unit_id)
+        })
 }
 
 /// The parameters the channels latched for the next command.
@@ -128,6 +152,24 @@ pub(super) fn latched_parameters(state: &SpuState) -> MfcParameters {
 /// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
 pub(super) fn atomic_segment_fault(ea: u64) -> Option<MfcCommandError> {
     (ea > CELL_EA_LIMIT).then_some(MfcCommandError::DataSegment { ea })
+}
+
+/// The reservation line that contains `ea` for the atomic command `cmd`.
+///
+/// An address past the real-address bound queues `cmd` as an invalid
+/// command ([`atomic_segment_fault`]), and the `Err` is that step's
+/// outcome.
+#[inline]
+pub(super) fn atomic_line(
+    cmd: u32,
+    ea: u64,
+    state: &mut SpuState,
+    unit_id: UnitId,
+) -> Result<ReservedLine, SpuStepOutcome> {
+    match atomic_segment_fault(ea) {
+        Some(error) => Err(queue_invalid(cmd, error, state, unit_id)),
+        None => Ok(ReservedLine::containing(ea)),
+    }
 }
 
 #[cfg(test)]

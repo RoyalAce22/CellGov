@@ -130,12 +130,10 @@ fn start_list(mut list: ListCursor, state: &mut SpuState, unit_id: UnitId) -> Ve
     }
     state.channels.cmd_queue_free = state.channels.cmd_queue_free.saturating_sub(1);
     let effects = if list.remaining == 0 {
-        vec![ordered_empty_command(
-            list.word,
-            list.tag,
-            list.ordering,
-            unit_id,
-        )]
+        vec![Effect::DmaEnqueue {
+            request: ordered_empty_command(list.word, list.tag, list.ordering, unit_id),
+            payload: Some(Vec::new()),
+        }]
     } else {
         queue_list_segment(list.word, &mut list, state, unit_id)
     };

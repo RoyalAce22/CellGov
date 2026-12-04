@@ -18,7 +18,7 @@ use cellgov_time::GuestTicks;
 
 use super::list::{held_list_orders, issue_list};
 use super::ordering::{issue_ordering_command, issue_queued_lock_line, issue_storage_control};
-use super::transfer::{atomic_segment_fault, issue_transfer, latched_parameters};
+use super::transfer::{atomic_line, atomic_segment_fault, issue_transfer, latched_parameters};
 use crate::exec::channel::stall;
 use crate::exec::outcome::{SpuFault, SpuStepOutcome};
 
@@ -118,7 +118,7 @@ pub(crate) fn owned_atomic_byte(
     else {
         return None;
     };
-    let line = atomic_line(state.reg_word(rt), state)?;
+    let line = moved_line(state.reg_word(rt), state)?;
     memory
         .owned_in(line, RESERVATION_LINE_BYTES)
         .map(|(addr, _)| addr)
@@ -131,7 +131,7 @@ pub(crate) fn owned_atomic_byte(
 /// - a write that stalls on a full queue;
 /// - a command the MFC refuses;
 /// - a putllc whose reservation does not hold the line.
-fn atomic_line(cmd: u32, state: &SpuState) -> Option<u64> {
+fn moved_line(cmd: u32, state: &SpuState) -> Option<u64> {
     let word = MfcCmd::new(cmd);
     if state.channels.cmd_queue_free == 0 || opcode_error(word).is_some() {
         return None;
@@ -249,10 +249,10 @@ pub(in crate::exec) fn execute_mfc_cmd(
         // getllar's line in the step that issues it. A putllc yields its
         // store to the step's commit before the next instruction runs.
         spu::MFC_GETLLAR => {
-            if let Some(error) = atomic_segment_fault(ea) {
-                return queue_invalid(cmd, error, state, unit_id);
-            }
-            let line = cellgov_sync::ReservedLine::containing(ea);
+            let line = match atomic_line(cmd, ea, state, unit_id) {
+                Ok(line) => line,
+                Err(queued) => return queued,
+            };
             SpuStepOutcome::MemoryRead {
                 ea: line.addr(),
                 lsa: line_lsa,
@@ -262,10 +262,10 @@ pub(in crate::exec) fn execute_mfc_cmd(
         }
         // [CBEA p:66 s:7. MFC Commands sub:7.8 MFC Atomic Update Commands] putllc: conditional store that succeeds only if the local reservation is still held for this line.
         spu::MFC_PUTLLC => {
-            if let Some(error) = atomic_segment_fault(ea) {
-                return queue_invalid(cmd, error, state, unit_id);
-            }
-            let line = cellgov_sync::ReservedLine::containing(ea);
+            let line = match atomic_line(cmd, ea, state, unit_id) {
+                Ok(line) => line,
+                Err(queued) => return queued,
+            };
             let success = match state.reservation() {
                 Some(l) => l.addr() == line.addr(),
                 None => false,
@@ -300,18 +300,13 @@ pub(in crate::exec) fn execute_mfc_cmd(
         // The store covers the line that contains the effective address,
         // as getllar's read does, and the status channel reports U.
         spu::MFC_PUTLLUC => {
-            if let Some(error) = atomic_segment_fault(ea) {
-                return queue_invalid(cmd, error, state, unit_id);
-            }
-            let line = cellgov_sync::ReservedLine::containing(ea);
+            let line = match atomic_line(cmd, ea, state, unit_id) {
+                Ok(line) => line,
+                Err(queued) => return queued,
+            };
             let ls_bytes = state.read_ls_wrapped(line_lsa, RESERVATION_LINE_BYTES as u32);
             // [CBE-Handbook p:479 s:18.6.4] a matching putllc, putlluc or putqlluc resets the SPE's reservation, and raises no lock-line reservation lost event.
-            if state
-                .reservation()
-                .is_some_and(|held| held.addr() == line.addr())
-            {
-                state.set_reservation(None);
-            }
+            state.drop_reservation_on(line);
             let range = ByteRange::new(GuestAddr::new(line.addr()), RESERVATION_LINE_BYTES)
                 .expect("valid EA range");
             state.channels.atomic_status = spu::MFC_ATOMIC_STAT_U;

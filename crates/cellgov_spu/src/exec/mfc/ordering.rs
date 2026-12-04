@@ -3,16 +3,14 @@
 
 use crate::state::SpuState;
 use cellgov_dma::{DmaDirection, DmaRequest, MfcCommandClass, MfcCommandError, MfcOrdering};
-use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::YieldReason;
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::hw::spu;
 use cellgov_ps3_abi::hw::spu::MfcTagId;
 use cellgov_sync::RESERVATION_LINE_BYTES;
 
 use super::command::queue_invalid;
-use super::transfer::{atomic_segment_fault, checked_transfer, local_store_transfer};
+use super::transfer::{atomic_line, checked_transfer, enqueue, local_store_transfer, queued_tag};
 use crate::exec::outcome::SpuStepOutcome;
 
 /// Queues an ordering command, a command that moves no bytes.
@@ -32,25 +30,12 @@ pub(super) fn issue_ordering_command(
     state: &mut SpuState,
     unit_id: UnitId,
 ) -> SpuStepOutcome {
-    let raw = state.channels.mfc_tag_id;
-    let Some(tag) = u8::try_from(raw).ok().and_then(MfcTagId::new) else {
-        // [CBE-Handbook p:456 s:17. SPE Channel and Related MMIO Interface sub:17.9 MFC Command Parameter Channels] A set bit above the tag field suspends MFC command queue processing
-        return queue_invalid(cmd, MfcCommandError::ReservedTagBits(raw), state, unit_id);
+    let tag = match queued_tag(cmd, state, unit_id) {
+        Ok(tag) => tag,
+        Err(queued) => return queued,
     };
-    let none = ByteRange::new(GuestAddr::new(0), 0).expect("an empty range");
-    let request = DmaRequest::new(DmaDirection::Put, none, none, unit_id)
-        .expect("matching sizes")
-        .with_tag_id(tag)
-        .with_ordering(ordering)
-        .with_command_word(cmd);
-    state.channels.cmd_queue_free -= 1;
-    SpuStepOutcome::Yield {
-        effects: vec![Effect::DmaEnqueue {
-            request,
-            payload: Some(Vec::new()),
-        }],
-        reason: YieldReason::DmaSubmitted,
-    }
+    let request = ordered_empty_command(cmd, tag, ordering, unit_id);
+    enqueue(state, request, Some(Vec::new()))
 }
 
 /// Queues a putqlluc: a put of the local-store line at `line_lsa` over
@@ -68,38 +53,25 @@ pub(super) fn issue_queued_lock_line(
     state: &mut SpuState,
     unit_id: UnitId,
 ) -> SpuStepOutcome {
-    let raw = state.channels.mfc_tag_id;
-    let Some(tag) = u8::try_from(raw).ok().and_then(MfcTagId::new) else {
-        // [CBE-Handbook p:456 s:17. SPE Channel and Related MMIO Interface sub:17.9 MFC Command Parameter Channels] A set bit above the tag field suspends MFC command queue processing
-        return queue_invalid(cmd, MfcCommandError::ReservedTagBits(raw), state, unit_id);
+    let tag = match queued_tag(cmd, state, unit_id) {
+        Ok(tag) => tag,
+        Err(queued) => return queued,
     };
-    if let Some(error) = atomic_segment_fault(ea) {
-        return queue_invalid(cmd, error, state, unit_id);
-    }
-    let line = cellgov_sync::ReservedLine::containing(ea);
+    let line = match atomic_line(cmd, ea, state, unit_id) {
+        Ok(line) => line,
+        Err(queued) => return queued,
+    };
     let main = ByteRange::new(GuestAddr::new(line.addr()), RESERVATION_LINE_BYTES)
         .expect("valid EA range");
     let local = ByteRange::new(GuestAddr::new(u64::from(line_lsa)), RESERVATION_LINE_BYTES)
         .expect("valid LS range");
     // [CBE-Handbook p:479 s:18.6.4] a matching putllc, putlluc or putqlluc resets the SPE's reservation, and raises no lock-line reservation lost event.
-    if state
-        .reservation()
-        .is_some_and(|held| held.addr() == line.addr())
-    {
-        state.set_reservation(None);
-    }
+    state.drop_reservation_on(line);
     let request = local_store_transfer(DmaDirection::Put, local, main, unit_id)
         .with_tag_id(tag)
         .with_ordering(MfcOrdering::Fence)
         .with_command_word(cmd);
-    state.channels.cmd_queue_free -= 1;
-    SpuStepOutcome::Yield {
-        effects: vec![Effect::DmaEnqueue {
-            request,
-            payload: None,
-        }],
-        reason: YieldReason::DmaSubmitted,
-    }
+    enqueue(state, request, None)
 }
 
 /// Queues an SL1 storage control command as a tag-specific barrier.
@@ -144,34 +116,25 @@ pub(super) fn issue_storage_control(
         .with_tag_id(tag)
         .with_ordering(MfcOrdering::TagBarrier)
         .with_command_word(cmd);
-    state.channels.cmd_queue_free -= 1;
-    SpuStepOutcome::Yield {
-        effects: vec![Effect::DmaEnqueue {
-            request,
-            payload: Some(vec![0; blocks.length() as usize]),
-        }],
-        reason: YieldReason::DmaSubmitted,
-    }
+    enqueue(state, request, Some(vec![0; blocks.length() as usize]))
 }
 
-/// A queued command `cmd` of no length under `tag`: it holds a slot and
-/// its tag group until the queue completes it.
+/// The request for a queued command `cmd` of no length under `tag`: it
+/// holds a slot and its tag group until the queue completes it.
+///
+/// The command queues with an empty payload.
 pub(super) fn ordered_empty_command(
     cmd: u32,
     tag: MfcTagId,
     ordering: MfcOrdering,
     unit_id: UnitId,
-) -> Effect {
+) -> DmaRequest {
     let none = ByteRange::new(GuestAddr::new(0), 0).expect("an empty range");
-    let request = DmaRequest::new(DmaDirection::Put, none, none, unit_id)
+    DmaRequest::new(DmaDirection::Put, none, none, unit_id)
         .expect("matching sizes")
         .with_tag_id(tag)
         .with_ordering(ordering)
-        .with_command_word(cmd);
-    Effect::DmaEnqueue {
-        request,
-        payload: Some(Vec::new()),
-    }
+        .with_command_word(cmd)
 }
 
 #[cfg(test)]

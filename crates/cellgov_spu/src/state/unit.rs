@@ -292,6 +292,17 @@ impl SpuState {
         self.reservation = r;
     }
 
+    /// Clear the local reservation when it holds `line`.
+    #[inline]
+    pub(crate) fn drop_reservation_on(&mut self, line: ReservedLine) {
+        if self
+            .reservation
+            .is_some_and(|held| held.addr() == line.addr())
+        {
+            self.set_reservation(None);
+        }
+    }
+
     /// The canonical fingerprint input set for this state.
     ///
     /// [`Self::state_hash`] hashes exactly these fields.
