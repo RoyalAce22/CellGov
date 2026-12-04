@@ -10,12 +10,10 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use cellgov_terminal::caps::RenderFlags;
-use cellgov_terminal::progress::ProgressBar;
 
 use super::boot_cmd::{
-    bench_options, firmware_module_dir, resolve_max_steps, selection_args,
-    separate_spawn_command_error, try_resolve_cell_inputs, try_resolve_composition,
-    CompositionResolutionError, RunRole, EXIT_SPREAD_EXCEEDED,
+    run_bench_set, separate_spawn_command_error, try_resolve_cell_inputs, try_resolve_composition,
+    CompositionResolutionError, EXIT_SPREAD_EXCEEDED,
 };
 use super::declared_cells::{
     declared_cells, filter_declared, read_registry, refuse_undeclared, DeclaredCell,
@@ -27,7 +25,6 @@ use super::self_load::LoadPpuImageError;
 use super::title::{resolve_ps3_vfs_root, DEFAULT_TITLE_REGISTRY_DIR};
 use crate::composition::{ComposeError, FirmwareSelectError, GameVersionSelectError};
 use crate::game;
-use crate::progress::BENCH_PAIR_TASK;
 use cellgov_boot::compose::ComposeError as Composition;
 use cellgov_boot::compose::ResolvedPlan;
 use cellgov_boot::manifest::TitleManifest;
@@ -369,42 +366,10 @@ fn gate_cell(
                 .map_or_else(|| "no cell".to_string(), |c| c.label()),
         )));
     }
-    let max_steps = resolve_max_steps(args, &plan, &inputs)?;
-    let firmware_dir = firmware_module_dir(&inputs.composition)?;
-    let owned = selection_args(&selection, vfs_flag)?;
-    let bar = ProgressBar::start(render.caps(), &BENCH_PAIR_TASK, inputs.title.name());
-    let sink = bar.sink();
-    let outcome = game::bench_boot_runs(
-        bench_options(
-            args,
-            &inputs,
-            &plan,
-            max_steps,
-            firmware_dir.as_deref(),
-            owned.as_args(),
-            RunRole {
-                check_anchor: !gate_args.no_anchor_check,
-                // The set overwrites this with each child's own index.
-                run_index: 0,
-            },
-        ),
-        game::ThroughputPolicy {
-            runs: gate_args.runs,
-            strict: gate_args.strict_perf,
-        },
-        &*sink,
-    );
-    match outcome {
-        Ok(o) => {
-            bar.finish();
-            classify(o, cell.gated)
-        }
-        Err(game::SpawnError::Command(error)) => {
-            bar.abort();
-            Err(error)
-        }
+    match run_bench_set(gate_args, &inputs, &plan, &selection, vfs_flag, render)? {
+        Ok(o) => classify(o, cell.gated),
+        Err(game::SpawnError::Command(error)) => Err(error),
         Err(error) => {
-            bar.abort();
             let e = separate_spawn_command_error(error)?;
             let stderr_tail: Vec<&str> = e.captured_stderr().lines().rev().take(8).collect();
             if !stderr_tail.is_empty() {

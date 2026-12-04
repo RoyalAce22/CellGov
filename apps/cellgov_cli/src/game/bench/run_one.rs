@@ -6,6 +6,7 @@ use std::time::Instant;
 use cellgov_compare::bench::{format_bench_result, BenchBootResult};
 
 use super::options::BenchOptions;
+use crate::game::sink::warn_first_invariant_break;
 use cellgov_boot::prepare::{
     prepare, BootServices, DiagnosticOptions, ExecutionOptions, PrepareOptions, TitleOptions,
 };
@@ -187,17 +188,6 @@ fn load_summary(rt: &cellgov_core::Runtime) -> cellgov_ppu::profile::LoadSummary
         }
     }
     summary
-}
-
-/// Report the first LV2 host invariant break of the boot as a warning.
-///
-/// The witness block counts the breaks per site, and this line names
-/// the first break. The host records each break and prints nothing.
-/// The line carries no `BENCH_` prefix, so the witness reader skips it.
-fn warn_first_invariant_break(rt: &cellgov_core::Runtime, sink: &dyn cellgov_boot::BootSink) {
-    if let Some(line) = rt.lv2_host().observability().first_invariant_break_line() {
-        sink.warn(&line);
-    }
 }
 
 /// Emits one parent-readable result from a measured boot.

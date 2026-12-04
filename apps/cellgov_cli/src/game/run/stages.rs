@@ -20,6 +20,7 @@ use cellgov_core::{AddressSpaceId, Runtime};
 use super::artifacts::{save_artifacts, RunError, RunFacts};
 use super::options::{RunArtifacts, RunExecution, RunReporting};
 use super::report::{self, InsnPair, RunSpans, FREQUENCY_ROWS};
+use crate::game::sink::warn_first_invariant_break;
 
 /// Terminal-state summary from [`run_game`].
 pub struct RunSummary {
@@ -244,7 +245,7 @@ fn drive_step_loop(
     let (outcome, boot_outcome) = match step_loop(rt, &mut ctx) {
         Ok(output) => output,
         Err(error) => {
-            report_first_invariant_break(rt, sink.as_ref());
+            warn_first_invariant_break(rt, sink.as_ref());
             return Err(error.into());
         }
     };
@@ -275,23 +276,13 @@ fn report_outcome(rt: &mut Runtime, loop_out: &LoopOutput, sink: &dyn BootSink) 
     println!("outcome: {}", loop_out.outcome);
     println!("steps: {}", loop_out.steps);
     report::print_out(&report::anomaly_lines(&counters));
-    report_first_invariant_break(rt, sink);
+    warn_first_invariant_break(rt, sink);
     report_hle_summary(&loop_out.hle_calls, sink);
     report_insn_coverage(&loop_out.insn_coverage, sink);
     report_top_pcs(rt, &loop_out.pc_hits, sink);
     report_shadow_stats(rt, sink);
     super::unmodelled::print(rt);
     counters
-}
-
-/// Report the first LV2 host invariant break of the run as a warning.
-///
-/// The host records each break and prints nothing. Without this call,
-/// the run reports the count of breaks and no detail.
-fn report_first_invariant_break(rt: &Runtime, sink: &dyn BootSink) {
-    if let Some(line) = rt.lv2_host().observability().first_invariant_break_line() {
-        sink.warn(&line);
-    }
 }
 
 /// Report the per-unit instruction and adjacent-pair tallies the

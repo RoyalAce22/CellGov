@@ -12,7 +12,7 @@ use cellgov_boot::compose::ResolvedPlan;
 
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::exit_codes;
-use crate::cli::parse::{BenchArgs, BenchGateArgs};
+use crate::cli::parse::{BenchArgs, BenchGateArgs, BootSelection};
 use crate::cli::title::resolve_ps3_vfs_root;
 
 use super::compose::{anchor_plan, firmware_module_dir, plan_max_steps, selection_args};
@@ -224,19 +224,46 @@ pub(crate) fn bench_boot(
         "boot bench",
     )?;
     let plan = ResolvedPlan::resolve(&inputs.title, &inputs.composition);
-    let max_steps = resolve_max_steps(args, &plan, &inputs)?;
+    let outcome = match run_bench_set(gate_args, &inputs, &plan, &args.selection, vfs_flag, render)?
+    {
+        Ok(o) => o,
+        Err(error) => return report_spawn_failure(error),
+    };
+    Ok(gate_failure_exit(&outcome, &plan, &inputs)?.unwrap_or(CommandExitCode::SUCCESS))
+}
+
+/// Measure `inputs` as one run set under a progress bar.
+///
+/// The bar is down before this returns, so the caller can print to
+/// stderr. The bar finishes when the set ran and aborts on a spawn
+/// failure. The caller classifies the outcome and reports the failure.
+///
+/// # Errors
+///
+/// Returns an error when the step cap, the firmware module directory or
+/// the forwarded selection does not resolve. Nothing is measured then.
+pub(in crate::cli) fn run_bench_set(
+    gate_args: &BenchGateArgs,
+    inputs: &BootInputs,
+    plan: &ResolvedPlan,
+    selection: &BootSelection,
+    vfs_flag: Option<&Path>,
+    render: RenderFlags,
+) -> Result<Result<game::BenchRunsOutcome, game::SpawnError>, CommandError> {
+    let args = &gate_args.bench;
+    let max_steps = resolve_max_steps(args, plan, inputs)?;
     let firmware_dir = firmware_module_dir(&inputs.composition)?;
-    let selection = selection_args(&args.selection, vfs_flag)?;
+    let owned = selection_args(selection, vfs_flag)?;
     let bar = ProgressBar::start(render.caps(), &BENCH_PAIR_TASK, inputs.title.name());
     let sink = bar.sink();
-    let outcome = match game::bench_boot_runs(
+    let outcome = game::bench_boot_runs(
         bench_options(
             args,
-            &inputs,
-            &plan,
+            inputs,
+            plan,
             max_steps,
             firmware_dir.as_deref(),
-            selection.as_args(),
+            owned.as_args(),
             RunRole {
                 check_anchor: !gate_args.no_anchor_check,
                 // The set overwrites this with each child's own index.
@@ -248,15 +275,12 @@ pub(crate) fn bench_boot(
             strict: gate_args.strict_perf,
         },
         &*sink,
-    ) {
-        Ok(o) => o,
-        Err(error) => {
-            bar.abort();
-            return report_spawn_failure(error);
-        }
-    };
-    bar.finish();
-    Ok(gate_failure_exit(&outcome, &plan, &inputs)?.unwrap_or(CommandExitCode::SUCCESS))
+    );
+    match outcome {
+        Ok(_) => bar.finish(),
+        Err(_) => bar.abort(),
+    }
+    Ok(outcome)
 }
 
 /// Print a run set's subprocess failure with what the child wrote; a
