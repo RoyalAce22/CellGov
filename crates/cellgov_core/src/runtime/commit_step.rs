@@ -841,7 +841,7 @@ impl Runtime {
 
     /// Read the big-endian boot-space word at `addr`, or `None` when the
     /// memory refuses the read: a byte is unmapped, strictly reserved or
-    /// owned by a device.
+    /// a device owns it.
     #[inline]
     fn read_boot_u32(&self, addr: u32) -> Option<u32> {
         let bytes = self.memory.read(ByteRange::contiguous_u32(addr, 4))?;

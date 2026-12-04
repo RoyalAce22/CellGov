@@ -110,7 +110,7 @@ impl Runtime {
                         space.raw(),
                     );
                     // No LV2 emitter targets shared segments yet; the
-                    // guard surfaces the first one instead of silent
+                    // guard stops on the first one instead of silent
                     // incoherence.
                     self.guard_unreplicated_write(
                         "dispatch.lv2_write_targets_shared_view",

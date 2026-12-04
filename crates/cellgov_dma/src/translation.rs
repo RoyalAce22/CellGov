@@ -7,7 +7,7 @@ use crate::{DmaCompletion, MfcCommandError};
 
 /// Return the fault the main-storage ranges of `c` raise, or `None`.
 ///
-/// The read range is checked before the write range. A range faults
+/// The guard checks the read range before the write range. A range faults
 /// when:
 ///
 /// - it runs past the effective-address space, or `memory` has no region

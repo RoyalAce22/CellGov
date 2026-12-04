@@ -57,17 +57,7 @@ impl Lv2Runtime for ZeroProbeRuntime {
     }
 
     fn committed_overlap_end(&self, addr: u64, size: u64) -> Option<u64> {
-        if size == 0 {
-            return None;
-        }
-        let Some(end) = addr.checked_add(size) else {
-            return Some(u64::MAX);
-        };
-        self.memory
-            .regions()
-            .filter(|r| r.base() < end && addr < r.base() + r.size())
-            .map(|r| r.base() + r.size())
-            .max()
+        self.memory.committed_overlap_end(addr, size)
     }
 }
 

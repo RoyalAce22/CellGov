@@ -1014,6 +1014,29 @@ impl GuestMemory {
         self.regions.iter()
     }
 
+    /// Return the highest exclusive end of the regions that the window
+    /// `[addr, addr + size)` intersects, or `None` when it intersects
+    /// none.
+    ///
+    /// The answer is:
+    ///
+    /// - `None` for an empty window;
+    /// - `Some(u64::MAX)` when `addr + size` overflows, because a window
+    ///   that runs past the address space is never claimable.
+    pub fn committed_overlap_end(&self, addr: u64, size: u64) -> Option<u64> {
+        if size == 0 {
+            return None;
+        }
+        let Some(end) = addr.checked_add(size) else {
+            return Some(u64::MAX);
+        };
+        self.regions
+            .iter()
+            .filter(|r| r.base() < end && addr < r.end())
+            .map(Region::end)
+            .max()
+    }
+
     /// Byte slice of the region at base 0, or an empty slice if none exists.
     ///
     /// Auxiliary regions (stack, reserved RSX/SPU ranges) are not visible
@@ -1549,3 +1572,7 @@ mod owned_overlap_tests;
 #[cfg(test)]
 #[path = "tests/owned_overlap_count_tests.rs"]
 mod owned_overlap_count_tests;
+
+#[cfg(test)]
+#[path = "tests/committed_overlap_end_tests.rs"]
+mod committed_overlap_end_tests;

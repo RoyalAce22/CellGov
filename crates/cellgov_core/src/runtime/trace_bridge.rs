@@ -165,22 +165,7 @@ impl Lv2Runtime for MemoryView<'_> {
     }
 
     fn committed_overlap_end(&self, addr: u64, size: u64) -> Option<u64> {
-        if size == 0 {
-            return None;
-        }
-        // A window running past the address space cannot be claimed;
-        // report the overflow as an overlap ending at the space's end.
-        let Some(end) = addr.checked_add(size) else {
-            return Some(u64::MAX);
-        };
-        self.memory
-            .regions()
-            .filter(|r| {
-                let r_end = r.base() + r.size();
-                r.base() < end && addr < r_end
-            })
-            .map(|r| r.base() + r.size())
-            .max()
+        self.memory.committed_overlap_end(addr, size)
     }
 
     fn writable(&self, addr: u64, len: usize) -> bool {

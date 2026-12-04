@@ -144,7 +144,7 @@ impl Runtime {
     }
 
     /// Read one outbound mailbox of `unit` through `read`. A read that
-    /// takes a message wakes a unit parked writing the mailbox.
+    /// takes a message wakes a unit that parked on a write to the mailbox.
     #[inline]
     fn read_unit_outbound(
         &mut self,
