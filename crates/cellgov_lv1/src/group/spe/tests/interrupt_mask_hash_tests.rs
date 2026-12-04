@@ -18,11 +18,6 @@ fn masks(list: &[InterruptMask]) -> InterruptMaskState {
     state
 }
 
-#[test]
-fn a_state_with_no_mask_adds_no_term() {
-    assert_eq!(InterruptMaskState::default().sync_term(), 0);
-}
-
 /// The list holds every nonzero lane of a state with `mask(11, 2)`.
 #[test]
 fn interrupt_mask_sync_term_lane_vector_golden() {

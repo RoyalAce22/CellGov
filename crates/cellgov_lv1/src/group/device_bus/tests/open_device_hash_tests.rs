@@ -11,11 +11,6 @@ fn state(devices: &[OpenDevice]) -> DeviceBusState {
 
 const BUS_1_DEVICE_0: OpenDevice = OpenDevice { bus: 1, device: 0 };
 
-#[test]
-fn a_state_with_no_open_device_adds_no_term() {
-    assert_eq!(DeviceBusState::default().sync_term(), 0);
-}
-
 /// The list holds every nonzero lane of a state with bus 1 device 0 open.
 #[test]
 fn open_device_sync_term_lane_vector_golden() {

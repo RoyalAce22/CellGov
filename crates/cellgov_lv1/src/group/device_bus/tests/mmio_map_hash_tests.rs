@@ -79,15 +79,3 @@ fn each_mapping_field_moves_the_term_and_a_close_of_its_device_removes_it() {
     closed.apply(DeviceBusChange::Closed(OpenDevice { bus: 1, device: 1 }));
     assert_eq!(closed.sync_term(), DeviceBusState::default().sync_term());
 }
-
-#[test]
-fn the_mmio_mapping_surface_is_on_its_own_source() {
-    let surfaces: Vec<_> = GROUP
-        .hashed_surfaces
-        .iter()
-        .filter(|surface| surface.source == Some(MMIO_MAPPING_SOURCE))
-        .collect();
-    assert_eq!(surfaces.len(), 1);
-    assert_eq!(surfaces[0].stamp, Stamp::Version(34));
-    assert_eq!(MMIO_MAPPING_SOURCE, 183);
-}

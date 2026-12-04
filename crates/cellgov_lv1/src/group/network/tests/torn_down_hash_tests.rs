@@ -41,7 +41,7 @@ fn the_state_word_adds_its_own_term_and_a_set_up_removes_it() {
 /// The stamp is pending until the scheme's tag moves, and then a version
 /// after the one that first covered the mask.
 #[test]
-fn the_torn_down_surface_is_on_its_own_source_and_newer_than_the_mask_surface() {
+fn the_torn_down_surface_is_newer_than_the_mask_surface() {
     let stamp_of = |source: u8| {
         let surfaces: Vec<_> = GROUP
             .hashed_surfaces
@@ -61,5 +61,4 @@ fn the_torn_down_surface_is_on_its_own_source_and_newer_than_the_mask_surface() 
     );
     assert_eq!(TORN_DOWN_SOURCE, 235);
     assert_eq!(TORN_DOWN_STATE_WORD, 3);
-    assert!(GROUP.lanes.iter().any(|lanes| lanes.contains(&235)));
 }

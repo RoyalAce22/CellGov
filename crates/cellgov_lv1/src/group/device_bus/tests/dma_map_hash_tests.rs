@@ -129,15 +129,3 @@ fn mappings_of_gives_only_the_mappings_of_one_device() {
         0
     );
 }
-
-#[test]
-fn the_dma_mapping_surface_is_on_its_own_source() {
-    let surfaces: Vec<_> = GROUP
-        .hashed_surfaces
-        .iter()
-        .filter(|surface| surface.source == Some(DMA_MAPPING_SOURCE))
-        .collect();
-    assert_eq!(surfaces.len(), 1);
-    assert_eq!(DMA_MAPPING_SOURCE, 178);
-    assert!(GROUP.lanes.iter().any(|lanes| lanes.contains(&178)));
-}

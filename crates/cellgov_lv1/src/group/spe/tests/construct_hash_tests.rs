@@ -21,12 +21,6 @@ fn spes(list: &[LogicalSpe]) -> LogicalSpeState {
     state
 }
 
-#[test]
-fn a_state_with_no_spe_adds_no_term() {
-    assert_eq!(LogicalSpeState::default().sync_term(), 0);
-    assert_eq!(SpeState::default().sync_term(), 0);
-}
-
 /// The list holds every nonzero lane of a state with the SPE `spe(11)`.
 #[test]
 fn logical_spe_sync_term_lane_vector_golden() {

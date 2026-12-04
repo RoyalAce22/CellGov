@@ -63,19 +63,3 @@ fn a_new_open_and_a_second_close_keep_the_record() {
     assert_eq!(state, freed(&[DEVICE_1]));
     assert_eq!(state.sync_term(), term);
 }
-
-#[test]
-fn the_freed_pool_surface_is_on_its_own_source() {
-    let surfaces: Vec<_> = GROUP
-        .hashed_surfaces
-        .iter()
-        .filter(|surface| surface.source == Some(FREED_POOL_SOURCE))
-        .collect();
-    assert_eq!(surfaces.len(), 1);
-    assert_eq!(surfaces[0].stamp, Stamp::Version(36));
-    assert_eq!(FREED_POOL_SOURCE, 185);
-    assert!(GROUP
-        .lanes
-        .iter()
-        .any(|range| range.contains(&FREED_POOL_SOURCE)));
-}

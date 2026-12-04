@@ -58,19 +58,3 @@ fn the_page_shift_moves_the_term() {
     assert_ne!(mapped(&[mapping(0x301_0000, 16)]).sync_term(), term);
     assert_ne!(mapped(&[mapping(0x301_0000, 0)]).sync_term(), term);
 }
-
-#[test]
-fn the_page_shift_surface_is_on_its_own_source() {
-    let surfaces: Vec<_> = GROUP
-        .hashed_surfaces
-        .iter()
-        .filter(|surface| surface.source == Some(MMIO_PAGE_SHIFT_SOURCE))
-        .collect();
-    assert_eq!(surfaces.len(), 1);
-    assert_eq!(surfaces[0].stamp, Stamp::Version(35));
-    assert_eq!(MMIO_PAGE_SHIFT_SOURCE, 184);
-    assert!(GROUP
-        .lanes
-        .iter()
-        .any(|range| range.contains(&MMIO_PAGE_SHIFT_SOURCE)));
-}

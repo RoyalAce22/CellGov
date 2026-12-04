@@ -21,16 +21,3 @@ fn an_open_with_r3_0_adds_a_term() {
     assert_eq!(state.sync_term(), presence);
     assert_ne!(state.sync_term(), 0);
 }
-
-#[test]
-fn the_gpu_open_surface_is_on_its_own_source() {
-    assert_eq!(GROUP.hashed_surfaces.len(), 1);
-    let surface = &GROUP.hashed_surfaces[0];
-    assert_eq!(surface.source, Some(GPU_OPEN_SOURCE));
-    assert_eq!(surface.stamp, Stamp::Version(37));
-    assert_eq!(GPU_OPEN_SOURCE, 216);
-    assert!(GROUP
-        .lanes
-        .iter()
-        .any(|range| range.contains(&GPU_OPEN_SOURCE)));
-}

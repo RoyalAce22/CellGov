@@ -121,14 +121,3 @@ fn regions_of_gives_only_the_regions_of_one_device() {
     assert_eq!(of_0, [REGION]);
     assert_eq!(held.regions_of(OpenDevice { bus: 2, device: 0 }).count(), 0);
 }
-
-#[test]
-fn the_dma_region_surface_is_on_its_own_source() {
-    let surfaces: Vec<_> = GROUP
-        .hashed_surfaces
-        .iter()
-        .filter(|surface| surface.source == Some(DMA_REGION_SOURCE))
-        .collect();
-    assert_eq!(surfaces.len(), 1);
-    assert!(GROUP.lanes.iter().any(|lanes| lanes.contains(&177)));
-}

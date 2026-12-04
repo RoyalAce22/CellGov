@@ -16,11 +16,6 @@ fn timeouts(list: &[RunTimeout]) -> RunTimeoutState {
     state
 }
 
-#[test]
-fn a_state_with_no_limit_adds_no_term() {
-    assert_eq!(RunTimeoutState::default().sync_term(), 0);
-}
-
 /// The list holds every nonzero lane of a state with `timeout(11)`.
 #[test]
 fn run_timeout_sync_term_lane_vector_golden() {

@@ -128,11 +128,6 @@ fn each_binding_field_moves_the_interrupt_group_hash() {
 }
 
 #[test]
-fn a_state_with_no_binding_adds_no_term_to_the_hash() {
-    assert_eq!(IoIrqBindingState::default().sync_term(), 0);
-}
-
-#[test]
 fn the_binding_hash_counts_every_binding_and_ignores_the_order_of_the_calls() {
     let hash = |bindings: &[IoIrqBinding]| {
         let mut state = IoIrqBindingState::default();

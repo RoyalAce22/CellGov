@@ -7,11 +7,6 @@ fn set(address: u64) -> NetworkState {
     state
 }
 
-#[test]
-fn a_state_with_no_indicator_adds_no_term() {
-    assert_eq!(NetworkState::default().sync_term(), 0);
-}
-
 /// The list holds every nonzero lane of a state with the indicator set.
 #[test]
 fn status_indicator_sync_term_lane_vector_golden() {
@@ -32,15 +27,4 @@ fn each_indicator_address_moves_the_term() {
         0,
         "an indicator at address 0 is present"
     );
-}
-
-#[test]
-fn the_status_indicator_surface_is_on_its_own_source() {
-    let surfaces: Vec<_> = GROUP
-        .hashed_surfaces
-        .iter()
-        .filter(|surface| surface.source == Some(STATUS_INDICATOR_SOURCE))
-        .collect();
-    assert_eq!(surfaces.len(), 1);
-    assert!(GROUP.lanes.iter().any(|lanes| lanes.contains(&232)));
 }

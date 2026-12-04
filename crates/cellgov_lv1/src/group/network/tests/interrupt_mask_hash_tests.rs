@@ -39,14 +39,3 @@ fn a_later_mask_replaces_the_earlier_one() {
     assert_eq!(state.interrupt_mask(), Some(0xC000_0000));
     assert_eq!(state.sync_term(), masked(0xC000_0000).sync_term());
 }
-
-#[test]
-fn the_interrupt_mask_surface_is_on_its_own_source() {
-    let surfaces: Vec<_> = GROUP
-        .hashed_surfaces
-        .iter()
-        .filter(|surface| surface.source == Some(INTERRUPT_MASK_SOURCE))
-        .collect();
-    assert_eq!(surfaces.len(), 1);
-    assert!(GROUP.lanes.iter().any(|lanes| lanes.contains(&234)));
-}

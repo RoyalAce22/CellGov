@@ -29,14 +29,3 @@ fn each_port_id_moves_the_term_and_adds_to_the_indicator_term() {
     indicator.apply(NetworkChange::StatusIndicatorSet(0x0012_3458));
     assert_eq!(both.sync_term(), one.wrapping_add(indicator.sync_term()));
 }
-
-#[test]
-fn the_interrupt_port_surface_is_on_its_own_source() {
-    let surfaces: Vec<_> = GROUP
-        .hashed_surfaces
-        .iter()
-        .filter(|surface| surface.source == Some(INTERRUPT_PORT_SOURCE))
-        .collect();
-    assert_eq!(surfaces.len(), 1);
-    assert!(GROUP.lanes.iter().any(|lanes| lanes.contains(&233)));
-}

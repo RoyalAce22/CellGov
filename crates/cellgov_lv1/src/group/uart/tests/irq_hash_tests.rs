@@ -22,11 +22,6 @@ fn configured_irq_sync_term_lane_vector_golden() {
 }
 
 #[test]
-fn a_state_with_no_configuration_adds_no_term() {
-    assert_eq!(UartState::default().sync_term(), 0);
-}
-
-#[test]
 fn the_outlet_and_the_bitmap_take_different_lanes() {
     assert_ne!(
         configured(18, 0x40).sync_term(),

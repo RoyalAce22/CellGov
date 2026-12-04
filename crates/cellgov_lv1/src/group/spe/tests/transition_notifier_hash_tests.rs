@@ -18,11 +18,6 @@ fn notifiers(list: &[TransitionNotifier]) -> TransitionNotifierState {
     state
 }
 
-#[test]
-fn a_state_with_no_notifier_adds_no_term() {
-    assert_eq!(TransitionNotifierState::default().sync_term(), 0);
-}
-
 /// The list holds every nonzero lane of a state with `notifier(11)`.
 #[test]
 fn transition_notifier_sync_term_lane_vector_golden() {

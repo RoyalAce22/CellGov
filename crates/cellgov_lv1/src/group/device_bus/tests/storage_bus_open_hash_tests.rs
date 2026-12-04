@@ -31,14 +31,3 @@ fn the_r5_moves_the_term_and_the_open_adds_to_the_open_device_term() {
         held(0).sync_term().wrapping_add(open_term)
     );
 }
-
-#[test]
-fn the_storage_bus_open_surface_is_on_its_own_source() {
-    let surfaces: Vec<_> = GROUP
-        .hashed_surfaces
-        .iter()
-        .filter(|surface| surface.source == Some(STORAGE_BUS_OPEN_SOURCE))
-        .collect();
-    assert_eq!(surfaces.len(), 1);
-    assert_eq!(STORAGE_BUS_OPEN_SOURCE, 179);
-}

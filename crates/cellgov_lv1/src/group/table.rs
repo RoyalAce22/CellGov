@@ -78,3 +78,7 @@ mod scheme_tests;
 #[cfg(test)]
 #[path = "tests/lane_tests.rs"]
 mod lane_tests;
+
+#[cfg(test)]
+#[path = "tests/hashed_surface_tests.rs"]
+mod hashed_surface_tests;
