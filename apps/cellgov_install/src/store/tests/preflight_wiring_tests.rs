@@ -78,7 +78,7 @@ fn uninstall_on_a_store_root_reaches_the_record_read() {
 mod installers {
     use std::path::Path;
 
-    use super::{pre_store_root, store_root};
+    use super::{pre_store_root, store_root, ScratchDir};
     use crate::firmware_install::{install_pup, FirmwareInstallError};
     use crate::game_install::{
         install_iso, install_pkg, install_update_pkg, GameInstallError, InstallOptions,
@@ -97,8 +97,27 @@ mod installers {
         Other(String),
     }
 
-    /// One store-mutating entry point, called on empty container bytes.
-    type EntryPoint = (&'static str, fn(&Path) -> Reached);
+    /// The root a case runs on.
+    #[derive(Debug, Clone, Copy)]
+    enum Root {
+        /// The pre-store firmware mount (dev_flash) is present.
+        PreStore,
+        /// The records directory is present.
+        Store,
+    }
+
+    impl Root {
+        fn build(self) -> ScratchDir {
+            match self {
+                Root::PreStore => pre_store_root(),
+                Root::Store => store_root(),
+            }
+        }
+    }
+
+    /// One case: a root, a store-mutating entry point called on empty
+    /// container bytes, and the point it must reach.
+    type Case = (Root, &'static str, fn(&Path) -> Reached, Reached);
 
     /// The firmware refusal also requires that no progress phase precedes it.
     fn firmware(root: &Path) -> Reached {
@@ -153,38 +172,31 @@ mod installers {
         ))
     }
 
-    /// Every installer. Each one refuses a pre-store root before it reads its container.
-    const PRE_STORE_REFUSED: &[EntryPoint] = &[
-        ("firmware install", firmware),
-        ("title install", title),
-        ("disc install", disc),
-        ("update install", update),
+    /// Every installer refuses a pre-store root before it reads its
+    /// container. On a store root the listed installers pass the gate and
+    /// reach their container parse. Sorted by root, then entry point.
+    const CASES: &[Case] = &[
+        (Root::PreStore, "disc install", disc, Reached::PreStore),
+        (
+            Root::PreStore,
+            "firmware install",
+            firmware,
+            Reached::PreStore,
+        ),
+        (Root::PreStore, "title install", title, Reached::PreStore),
+        (Root::PreStore, "update install", update, Reached::PreStore),
+        (Root::Store, "firmware install", firmware, Reached::Parse),
+        (Root::Store, "title install", title, Reached::Parse),
     ];
 
-    /// The installers that pass the gate and reach their container parse.
-    const STORE_ROOT_REACHES_PARSE: &[EntryPoint] =
-        &[("firmware install", firmware), ("title install", title)];
-
     #[test]
-    fn every_installer_refuses_a_pre_store_root_before_it_reads_its_container() {
-        for (name, run) in PRE_STORE_REFUSED {
-            let dir = pre_store_root();
+    fn each_installer_reaches_the_layout_gate_or_the_container_parse_by_root() {
+        for (root, name, run, expected) in CASES {
+            let dir = root.build();
             assert_eq!(
-                run(&dir),
-                Reached::PreStore,
-                "{name} on a pre-store root (dev_flash present, empty container bytes)"
-            );
-        }
-    }
-
-    #[test]
-    fn installers_on_a_store_root_reach_the_container_parse() {
-        for (name, run) in STORE_ROOT_REACHES_PARSE {
-            let dir = store_root();
-            assert_eq!(
-                run(&dir),
-                Reached::Parse,
-                "{name} on a store root (records directory present, empty container bytes)"
+                &run(&dir),
+                expected,
+                "{root:?} root, {name}: empty container bytes"
             );
         }
     }

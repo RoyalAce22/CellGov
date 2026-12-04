@@ -74,28 +74,40 @@ fn a_new_spu_has_le_pending_and_neither_me_nor_a() {
     assert_eq!(take_status(&mut s), event::LE);
 }
 
-#[test]
-fn a_full_outbound_mailbox_raises_le_once_it_is_read() {
-    let mut s = started();
-    wrch(&mut s, spu::SPU_WR_EVENT_MASK, event::LE | event::ME);
-    wrch(&mut s, spu::SPU_WR_OUT_MBOX, 0x1111_1111);
-    s.update_events();
-    assert_eq!(take_status(&mut s), 0, "full: nothing yet");
-    assert_eq!(s.channels.out_mbox.take(), Some(0x1111_1111));
-    s.update_events();
-    assert_eq!(take_status(&mut s), event::LE);
-}
+/// One full-mailbox case: the mailbox, the channel that fills it, how the
+/// PPU side reads it, the payload, and the event only the read raises.
+type FullMailboxCase = (&'static str, u8, fn(&mut SpuState) -> Option<u32>, u32, u32);
+
+/// Sorted by mailbox name.
+const FULL_MAILBOX_CASES: &[FullMailboxCase] = &[
+    (
+        "interrupt",
+        spu::SPU_WR_OUT_INTR_MBOX,
+        |s| s.channels.out_intr_mbox.take(),
+        0x0122_2222,
+        event::ME,
+    ),
+    (
+        "outbound",
+        spu::SPU_WR_OUT_MBOX,
+        |s| s.channels.out_mbox.take(),
+        0x1111_1111,
+        event::LE,
+    ),
+];
 
 #[test]
-fn a_full_interrupt_mailbox_raises_me_once_it_is_read() {
-    let mut s = started();
-    wrch(&mut s, spu::SPU_WR_EVENT_MASK, event::LE | event::ME);
-    wrch(&mut s, spu::SPU_WR_OUT_INTR_MBOX, 0x0122_2222);
-    s.update_events();
-    assert_eq!(take_status(&mut s), 0, "full: nothing yet");
-    assert_eq!(s.channels.out_intr_mbox.take(), Some(0x0122_2222));
-    s.update_events();
-    assert_eq!(take_status(&mut s), event::ME);
+fn each_full_spu_to_ppu_mailbox_raises_its_event_once_it_is_read() {
+    for &(name, channel, take, payload, expected) in FULL_MAILBOX_CASES {
+        let mut s = started();
+        wrch(&mut s, spu::SPU_WR_EVENT_MASK, event::LE | event::ME);
+        wrch(&mut s, channel, payload);
+        s.update_events();
+        assert_eq!(take_status(&mut s), 0, "{name}: full raises nothing yet");
+        assert_eq!(take(&mut s), Some(payload), "{name}: the read");
+        s.update_events();
+        assert_eq!(take_status(&mut s), expected, "{name}: after the read");
+    }
 }
 
 #[test]

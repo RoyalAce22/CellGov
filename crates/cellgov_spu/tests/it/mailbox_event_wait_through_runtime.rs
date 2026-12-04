@@ -6,7 +6,7 @@
 
 use cellgov_core::Runtime;
 use cellgov_event::UnitId;
-use cellgov_exec::{StallWake, UnitStatus};
+use cellgov_exec::{ProblemStateError, StallWake, UnitStatus};
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu::{
     event, SPU_IN_MBOX_DEPTH, SPU_RD_EVENT_STAT, SPU_WR_EVENT_ACK, SPU_WR_EVENT_MASK,
@@ -88,26 +88,37 @@ fn finish(rt: &mut Runtime, unit: UnitId) -> u32 {
         .reg_word(5)
 }
 
-#[test]
-fn reading_the_outbound_mailbox_ends_a_wait_on_le() {
-    let (mut rt, unit) = runtime(SPU_WR_OUT_MBOX, event::LE | event::ME);
+/// A host read of one SPU mailbox.
+type MailboxRead = fn(&mut Runtime, UnitId) -> Result<Option<u32>, ProblemStateError>;
+
+/// Fills the mailbox behind `mailbox`, parks the SPU on Le and Me, reads
+/// the mailbox with `read`, and checks that the wait ends with `expected`.
+fn reading_the_full_mailbox_ends_the_wait(mailbox: u8, read: MailboxRead, expected: u32) {
+    let case = format!("mailbox channel {mailbox}, expected {expected:#x}");
+    let (mut rt, unit) = runtime(mailbox, event::LE | event::ME);
     step(&mut rt);
     assert!(
         parked_on_an_event(&rt, unit),
-        "the full mailbox raised nothing"
+        "{case}: the full mailbox raised nothing"
     );
-    assert_eq!(rt.read_unit_out_mbox(unit), Ok(Some(0x0122_2222)));
-    assert_eq!(finish(&mut rt, unit), event::LE);
+    assert_eq!(
+        read(&mut rt, unit),
+        Ok(Some(0x0122_2222)),
+        "{case}: the read"
+    );
+    assert_eq!(finish(&mut rt, unit), expected, "{case}: the wait's status");
+}
+
+#[test]
+fn reading_the_outbound_mailbox_ends_a_wait_on_le() {
+    reading_the_full_mailbox_ends_the_wait(SPU_WR_OUT_MBOX, Runtime::read_unit_out_mbox, event::LE);
 }
 
 #[test]
 fn reading_the_interrupt_mailbox_ends_a_wait_on_me() {
-    let (mut rt, unit) = runtime(SPU_WR_OUT_INTR_MBOX, event::LE | event::ME);
-    step(&mut rt);
-    assert!(
-        parked_on_an_event(&rt, unit),
-        "the full mailbox raised nothing"
+    reading_the_full_mailbox_ends_the_wait(
+        SPU_WR_OUT_INTR_MBOX,
+        Runtime::read_unit_out_intr_mbox,
+        event::ME,
     );
-    assert_eq!(rt.read_unit_out_intr_mbox(unit), Ok(Some(0x0122_2222)));
-    assert_eq!(finish(&mut rt, unit), event::ME);
 }
