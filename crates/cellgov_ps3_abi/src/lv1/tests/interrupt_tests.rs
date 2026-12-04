@@ -1,43 +1,11 @@
 use super::*;
-use crate::lv1::call::{self, CallSource, CONFIGURE_IRQ_STATE_BITMAP};
 use crate::lv1::memory::region_address;
 use crate::lv1::status::{
     zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY, LV1_TYPE_MISMATCH, LV1_WRONG_STATE,
 };
-use crate::lv1::table::{table_entry, TableEntry};
 
 fn marked(mark: u64, status: i64) -> u64 {
     (mark << 32) | zero_extended(status)
-}
-
-/// The row is the `LV1_CALL` row of Linux `lv1call.h` for 11.
-#[test]
-fn configure_irq_state_bitmap_carries_its_header_number_name_and_counts() {
-    assert_eq!(CONFIGURE_IRQ_STATE_BITMAP, 11);
-    let row =
-        call::lookup(CONFIGURE_IRQ_STATE_BITMAP).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(
-        row,
-        Some(("configure_irq_state_bitmap", 3, 0, CallSource::Linux))
-    );
-}
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_11() {
-    assert_eq!(IRQ_STATE_BITMAP_HANDLERS.len(), 1);
-    let handler = irq_state_bitmap_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(handler.handler, 0x2EA35C);
-    assert_eq!(
-        table_entry("4.93", CONFIGURE_IRQ_STATE_BITMAP),
-        Some(TableEntry::Handler(handler.handler))
-    );
-}
-
-#[test]
-fn no_handler_row_exists_for_a_firmware_whose_lv1_is_not_read() {
-    assert_eq!(irq_state_bitmap_handler("3.70"), None);
-    assert_eq!(irq_state_bitmap_handler("4.92"), None);
-    assert_eq!(irq_state_bitmap_handler(""), None);
 }
 
 #[test]

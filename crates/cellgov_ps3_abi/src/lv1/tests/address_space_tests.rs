@@ -1,6 +1,5 @@
 use super::*;
 use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE};
-use crate::lv1::table::{table_entry, TableEntry};
 
 /// The page shifts the 4.93 kernel passes in r5
 /// [OFW-4.93 lv2_kernel a:0x800000000005dcc0-0x800000000005dce4]: 16 and
@@ -17,20 +16,6 @@ fn each_check_result_marks_its_argument_over_illegal_parameter_value() {
     assert_eq!(CONSTRUCT_VAS_HTAB_SIZE_EXP_R3, marked(0b001, illegal));
     assert_eq!(CONSTRUCT_VAS_PAGE_SIZE_COUNT_R3, marked(0b010, illegal));
     assert_eq!(CONSTRUCT_VAS_PAGE_SHIFT_R3, marked(0b100, illegal));
-}
-
-#[test]
-fn the_4_93_handlers_are_the_live_table_entries_of_2_and_7() {
-    let handlers = address_space_handlers("4.93").expect("4.93 handlers");
-    assert_eq!(
-        table_entry("4.93", 2),
-        Some(TableEntry::Handler(handlers.construct))
-    );
-    assert_eq!(
-        table_entry("4.93", 7),
-        Some(TableEntry::Handler(handlers.select))
-    );
-    assert_eq!(address_space_handlers("4.92"), None);
 }
 
 #[test]

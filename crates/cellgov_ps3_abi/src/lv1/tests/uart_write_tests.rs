@@ -1,7 +1,5 @@
 use super::*;
-use crate::lv1::call::WRITE_VIRTUAL_UART;
 use crate::lv1::status::{zero_extended, LV1_NO_ENTRY, LV1_TYPE_MISMATCH, LV1_WRONG_STATE};
-use crate::lv1::table::{table_entry, TableEntry};
 
 /// The header that the 4.93 kernel sends first on port 10: request count
 /// 0, service id 0x19000, 0x38 request bytes and 0x38 reply bytes. The
@@ -18,24 +16,6 @@ use crate::lv1::table::{table_entry, TableEntry};
 const KERNEL_HEADER: [u8; 16] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x90, 0x00, 0x00, 0x00, 0x00, 0x38, 0x00, 0x00, 0x00, 0x38,
 ];
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_163() {
-    assert_eq!(VIRTUAL_UART_WRITE_HANDLERS.len(), 1);
-    let handler = virtual_uart_write_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(handler.handler, 0x2F2AF4);
-    assert_eq!(
-        table_entry("4.93", WRITE_VIRTUAL_UART),
-        Some(TableEntry::Handler(handler.handler))
-    );
-}
-
-#[test]
-fn no_write_handler_row_exists_for_a_firmware_whose_lv1_is_not_read() {
-    for firmware in ["3.70", "4.92", ""] {
-        assert_eq!(virtual_uart_write_handler(firmware), None, "{firmware:?}");
-    }
-}
 
 /// lv1 builds each refusal as `(mark << 32) | status`
 /// [OFW-4.93 lv1 a:0x2F2EC8-0x2F2ED4] [OFW-4.93 lv1 a:0x2F2EF0-0x2F2EFC]

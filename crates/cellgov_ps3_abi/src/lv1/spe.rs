@@ -820,10 +820,6 @@ mod irq_outlet_tests;
 mod transition_notifier_tests;
 
 #[cfg(test)]
-#[path = "tests/spe_run_timeout_tests.rs"]
-mod run_timeout_tests;
-
-#[cfg(test)]
 #[path = "tests/spe_interrupt_mask_tests.rs"]
 mod interrupt_mask_tests;
 

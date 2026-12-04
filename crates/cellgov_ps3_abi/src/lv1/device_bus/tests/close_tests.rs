@@ -1,27 +1,4 @@
 use super::*;
-use crate::lv1::call::CLOSE_DEVICE;
-use crate::lv1::table::LIVE_TABLE_HANDLERS;
-
-#[test]
-fn the_4_93_close_device_handler_is_the_live_table_entry_of_171() {
-    let live = LIVE_TABLE_HANDLERS
-        .iter()
-        .find(|(number, _)| u64::from(*number) == CLOSE_DEVICE)
-        .map(|(_, handler)| *handler);
-    assert_eq!(live, Some(0x306EEC));
-    assert_eq!(
-        close_device_handler("4.93").map(|handler| handler.handler),
-        live
-    );
-}
-
-#[test]
-fn no_close_device_handler_row_exists_for_a_firmware_whose_lv1_is_not_read() {
-    assert_eq!(CLOSE_DEVICE_HANDLERS.len(), 1);
-    for firmware in ["4.92", "4.91", "3.55", "1.00", ""] {
-        assert_eq!(close_device_handler(firmware), None, "{firmware}");
-    }
-}
 
 /// [OFW-4.93 lv1 a:0x306F74-0x306F78] compares the bus id unsigned with
 /// 4; [OFW-4.93 lv1 a:0x30701C-0x30702C] builds 1 << 32 | 0xFFFFFFEF.

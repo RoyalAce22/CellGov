@@ -1,25 +1,5 @@
 use super::*;
-use crate::lv1::call::{self, CallSource, ENABLE_LOGICAL_SPE};
 use crate::lv1::status::{zero_extended, LV1_NO_ENTRY};
-use crate::lv1::table::{table_entry, TableEntry};
-
-#[test]
-fn enable_logical_spe_carries_its_header_row() {
-    assert_eq!(ENABLE_LOGICAL_SPE, 207);
-    let row = call::lookup(ENABLE_LOGICAL_SPE).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(row, Some(("enable_logical_spe", 2, 0, CallSource::Linux)));
-}
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_207() {
-    let handler = enable_logical_spe_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(handler.handler, 0x2FD394);
-    assert_eq!(
-        table_entry("4.93", ENABLE_LOGICAL_SPE),
-        Some(TableEntry::Handler(handler.handler))
-    );
-    assert_eq!(enable_logical_spe_handler("4.92"), None);
-}
 
 #[test]
 fn a_type_1_spe_does_not_hold_the_state_that_enable_requires() {

@@ -1,29 +1,5 @@
 use super::*;
-use crate::lv1::call::{self, CallSource, CLEAR_SPE_INTERRUPT_STATUS};
 use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
-use crate::lv1::table::{table_entry, TableEntry};
-
-#[test]
-fn clear_spe_interrupt_status_carries_its_header_row() {
-    assert_eq!(CLEAR_SPE_INTERRUPT_STATUS, 66);
-    let row =
-        call::lookup(CLEAR_SPE_INTERRUPT_STATUS).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(
-        row,
-        Some(("clear_spe_interrupt_status", 4, 0, CallSource::Linux))
-    );
-}
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_66() {
-    let handler = clear_spe_interrupt_status_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(handler.handler, 0x2FE208);
-    assert_eq!(
-        table_entry("4.93", CLEAR_SPE_INTERRUPT_STATUS),
-        Some(TableEntry::Handler(handler.handler))
-    );
-    assert_eq!(clear_spe_interrupt_status_handler("4.92"), None);
-}
 
 /// lv1 builds the class r3 from 2 shifted left by 32, with the low word
 /// of `LV1_ILLEGAL_PARAMETER_VALUE` [OFW-4.93 lv1 a:0x2FE194-0x2FE1A0].

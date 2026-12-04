@@ -1,37 +1,9 @@
 use super::*;
-use crate::lv1::call::{self, CallSource, UNMAP_DEVICE_MMIO_REGION};
 use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
-use crate::lv1::table::{table_entry, TableEntry};
 
 /// The r3 of a check whose high word holds `bits`.
 fn marked(bits: u64, status: i64) -> u64 {
     (bits << 32) | zero_extended(status)
-}
-
-/// The row is the `LV1_CALL` row of Linux `lv1call.h` for 173.
-#[test]
-fn unmap_device_mmio_region_carries_its_header_number_name_and_counts() {
-    assert_eq!(UNMAP_DEVICE_MMIO_REGION, 173);
-    let row =
-        call::lookup(UNMAP_DEVICE_MMIO_REGION).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(
-        row,
-        Some(("unmap_device_mmio_region", 3, 0, CallSource::Linux))
-    );
-}
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_173() {
-    assert_eq!(MMIO_UNMAP_HANDLERS.len(), 1);
-    let handler = mmio_unmap_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(handler.handler, 0x306C10);
-    assert_eq!(
-        table_entry("4.93", UNMAP_DEVICE_MMIO_REGION),
-        Some(TableEntry::Handler(handler.handler))
-    );
-    for firmware in ["3.70", "4.92", ""] {
-        assert_eq!(mmio_unmap_handler(firmware), None, "{firmware:?}");
-    }
 }
 
 /// [OFW-4.93 lv1 a:0x306D50-0x306D5C] `li 1; sldi 32; oris 0xffff; ori 0xffef`;

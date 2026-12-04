@@ -1,40 +1,5 @@
 use super::*;
-use crate::lv1::call::{self, CallSource, SET_VIRTUAL_UART_PARAM};
 use crate::lv1::status::{zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
-use crate::lv1::table::{table_entry, TableEntry};
-
-/// The row is the `LV1_CALL` row of Linux `lv1call.h` for 164.
-#[test]
-fn set_virtual_uart_param_carries_its_header_number_name_and_counts() {
-    assert_eq!(SET_VIRTUAL_UART_PARAM, 164);
-    let row = call::lookup(SET_VIRTUAL_UART_PARAM).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(
-        row,
-        Some(("set_virtual_uart_param", 3, 0, CallSource::Linux))
-    );
-}
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_164() {
-    assert_eq!(VIRTUAL_UART_SET_PARAM_HANDLERS.len(), 1);
-    let handler = virtual_uart_set_param_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(handler.handler, 0x2F4100);
-    assert_eq!(
-        table_entry("4.93", SET_VIRTUAL_UART_PARAM),
-        Some(TableEntry::Handler(handler.handler))
-    );
-}
-
-#[test]
-fn no_set_param_handler_row_exists_for_a_firmware_whose_lv1_is_not_read() {
-    for firmware in ["3.70", "4.92", ""] {
-        assert_eq!(
-            virtual_uart_set_param_handler(firmware),
-            None,
-            "{firmware:?}"
-        );
-    }
-}
 
 /// lv1 builds the three refusals as `(1 << 32) | 0xFFFFFFFA`,
 /// `(2 << 32) | 0xFFFFFFFA` and `(4 << 32) | 0xFFFFFFEF`

@@ -1,39 +1,7 @@
 use super::*;
-use crate::lv1::call::{self, CallSource, CONFIGURE_VIRTUAL_UART_IRQ};
 use crate::lv1::status::{
     zero_extended, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY, LV1_TYPE_MISMATCH, LV1_WRONG_STATE,
 };
-use crate::lv1::table::{table_entry, TableEntry};
-
-/// The row is the `LV1_CALL` row of Linux `lv1call.h` for 166.
-#[test]
-fn configure_virtual_uart_irq_carries_its_header_number_name_and_counts() {
-    assert_eq!(CONFIGURE_VIRTUAL_UART_IRQ, 166);
-    let row =
-        call::lookup(CONFIGURE_VIRTUAL_UART_IRQ).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(
-        row,
-        Some(("configure_virtual_uart_irq", 1, 1, CallSource::Linux))
-    );
-}
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_166() {
-    assert_eq!(VIRTUAL_UART_IRQ_HANDLERS.len(), 1);
-    let handler = virtual_uart_irq_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(handler.handler, 0x2F2810);
-    assert_eq!(
-        table_entry("4.93", CONFIGURE_VIRTUAL_UART_IRQ),
-        Some(TableEntry::Handler(handler.handler))
-    );
-}
-
-#[test]
-fn no_handler_row_exists_for_a_firmware_whose_lv1_is_not_read() {
-    for firmware in ["3.70", "4.92", ""] {
-        assert_eq!(virtual_uart_irq_handler(firmware), None, "{firmware:?}");
-    }
-}
 
 #[test]
 fn each_refusal_marks_r3_or_is_zero_extended() {

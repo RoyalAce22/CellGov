@@ -1,13 +1,4 @@
 use super::*;
-use crate::lv1::call::{lookup, CallSource, ALLOCATE_MEMORY};
-
-/// The row is the `LV1_CALL` row of Linux `lv1call.h` for 0.
-#[test]
-fn allocate_memory_carries_its_header_number_name_and_counts() {
-    assert_eq!(ALLOCATE_MEMORY, 0);
-    let row = lookup(ALLOCATE_MEMORY).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(row, Some(("allocate_memory", 4, 2, CallSource::Linux)));
-}
 
 /// Each row is a region the page lists with its size and address
 /// [PS3DEVWIKI-HV-RE s:Physical_Memory_Region_class]: a 4 KiB, a 128 KiB

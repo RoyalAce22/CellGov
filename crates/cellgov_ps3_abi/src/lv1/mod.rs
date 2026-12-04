@@ -60,3 +60,11 @@ pub mod uart;
 #[cfg(test)]
 #[path = "tests/boot_record_capture.rs"]
 pub(crate) mod boot_record_capture;
+
+#[cfg(test)]
+#[path = "tests/call_rows_tests.rs"]
+mod call_rows_tests;
+
+#[cfg(test)]
+#[path = "tests/handler_rows_tests.rs"]
+mod handler_rows_tests;

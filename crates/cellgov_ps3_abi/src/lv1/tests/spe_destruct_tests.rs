@@ -1,25 +1,5 @@
 use super::*;
-use crate::lv1::call::{self, CallSource, DESTRUCT_LOGICAL_SPE};
 use crate::lv1::status::{zero_extended, LV1_NO_ENTRY};
-use crate::lv1::table::{table_entry, TableEntry};
-
-#[test]
-fn destruct_logical_spe_carries_its_header_row() {
-    assert_eq!(DESTRUCT_LOGICAL_SPE, 54);
-    let row = call::lookup(DESTRUCT_LOGICAL_SPE).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(row, Some(("destruct_logical_spe", 1, 0, CallSource::Linux)));
-}
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_54() {
-    let handler = destruct_logical_spe_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(handler.handler, 0x2FD878);
-    assert_eq!(
-        table_entry("4.93", DESTRUCT_LOGICAL_SPE),
-        Some(TableEntry::Handler(handler.handler))
-    );
-    assert_eq!(destruct_logical_spe_handler("4.92"), None);
-}
 
 /// lv1 builds the r3 from 1 shifted left by 32, with the low word of
 /// `LV1_NO_ENTRY` [OFW-4.93 lv1 a:0x2FD7C4-0x2FD7E8].

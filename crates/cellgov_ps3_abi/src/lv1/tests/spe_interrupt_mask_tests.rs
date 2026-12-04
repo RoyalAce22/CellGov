@@ -1,29 +1,5 @@
 use super::*;
-use crate::lv1::call::{self, CallSource, SET_SPE_INTERRUPT_MASK};
 use crate::lv1::status::LV1_ILLEGAL_PARAMETER_VALUE;
-use crate::lv1::table::{table_entry, TableEntry};
-
-/// The row is the `LV1_CALL` row of Linux `lv1call.h` for 61.
-#[test]
-fn set_spe_interrupt_mask_carries_its_header_number_name_and_counts() {
-    assert_eq!(SET_SPE_INTERRUPT_MASK, 61);
-    let row = call::lookup(SET_SPE_INTERRUPT_MASK).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(
-        row,
-        Some(("set_spe_interrupt_mask", 3, 0, CallSource::Linux))
-    );
-}
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_61() {
-    let handler = spe_interrupt_mask_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(handler.handler, 0x2FE570);
-    assert_eq!(
-        table_entry("4.93", SET_SPE_INTERRUPT_MASK),
-        Some(TableEntry::Handler(handler.handler))
-    );
-    assert_eq!(spe_interrupt_mask_handler("4.92"), None);
-}
 
 /// The worker builds the status as 2 << 32, then `oris` 0xFFFF and `ori`
 /// 0xFFEF [OFW-4.93 lv1 a:0x2FE500-0x2FE50C].

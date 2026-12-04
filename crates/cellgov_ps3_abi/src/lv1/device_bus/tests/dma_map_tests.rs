@@ -1,36 +1,9 @@
 use super::*;
-use crate::lv1::call::{self, CallSource, MAP_DEVICE_DMA_REGION};
 use crate::lv1::status::{zero_extended, LV1_BUSY, LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
-use crate::lv1::table::{table_entry, TableEntry};
 
 /// The r3 of a check whose high word holds `mark`.
 fn marked(mark: u64, status: i64) -> u64 {
     (mark << 32) | zero_extended(status)
-}
-
-/// The row is the `LV1_CALL` row of Linux `lv1call.h` for 176.
-#[test]
-fn map_device_dma_region_carries_its_header_number_name_and_counts() {
-    assert_eq!(MAP_DEVICE_DMA_REGION, 176);
-    let row = call::lookup(MAP_DEVICE_DMA_REGION).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(
-        row,
-        Some(("map_device_dma_region", 6, 0, CallSource::Linux))
-    );
-}
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_176() {
-    assert_eq!(DMA_MAP_HANDLERS.len(), 1);
-    let handler = dma_map_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(handler.handler, 0x306770);
-    assert_eq!(
-        table_entry("4.93", MAP_DEVICE_DMA_REGION),
-        Some(TableEntry::Handler(handler.handler))
-    );
-    for firmware in ["3.70", "4.92", ""] {
-        assert_eq!(dma_map_handler(firmware), None, "{firmware:?}");
-    }
 }
 
 /// [OFW-4.93 lv1 a:0x306904-0x306910] `li 1; sldi 32; oris 0xffff; ori 0xffef`;

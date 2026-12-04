@@ -14,20 +14,6 @@ fn marked(mark: u64, status: i64) -> u64 {
     (mark << 32) | zero_extended(status)
 }
 
-#[test]
-fn the_4_93_handlers_are_the_live_table_entries_of_1_and_95() {
-    let handlers = page_table_handlers("4.93").expect("4.93 handlers");
-    assert_eq!(
-        table_entry("4.93", 1),
-        Some(TableEntry::Handler(handlers.write))
-    );
-    assert_eq!(
-        table_entry("4.93", 95),
-        Some(TableEntry::Handler(handlers.read))
-    );
-    assert_eq!(page_table_handlers("4.92"), None);
-}
-
 /// Hypercall 0 is `allocate_memory` in Linux `lv1call.h`.
 #[test]
 fn the_4_93_map_htab_and_allocate_memory_entries_share_the_memory_call_thunk() {

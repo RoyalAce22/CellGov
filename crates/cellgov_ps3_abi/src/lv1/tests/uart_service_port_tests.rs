@@ -1,13 +1,4 @@
 use super::*;
-use crate::lv1::call::{self, CallSource, WRITE_VIRTUAL_UART};
-
-/// The row is the `LV1_CALL` row of Linux `lv1call.h` for 163.
-#[test]
-fn write_virtual_uart_carries_its_header_number_name_and_counts() {
-    assert_eq!(WRITE_VIRTUAL_UART, 163);
-    let row = call::lookup(WRITE_VIRTUAL_UART).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(row, Some(("write_virtual_uart", 3, 1, CallSource::Linux)));
-}
 
 /// The 4.93 system manager constructs port 2 with `li r4, 2` and a buffer
 /// of `li r5, 2048` [OFW-4.93 lv1 a:0x44CF04-0x44CF0C].

@@ -1,40 +1,9 @@
 use super::*;
-use crate::lv1::call::{self, CallSource, NET_SET_INTERRUPT_MASK};
 use crate::lv1::status::{LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
-use crate::lv1::table::{table_entry, TableEntry};
 
 /// The r3 of a check whose high word holds `mark`.
 fn marked(mark: u64, status: i64) -> u64 {
     (mark << 32) | zero_extended(status)
-}
-
-/// The row is the `LV1_CALL` row of Linux `lv1call.h` for 193.
-#[test]
-fn net_set_interrupt_mask_carries_its_header_number_name_and_counts() {
-    assert_eq!(NET_SET_INTERRUPT_MASK, 193);
-    let row = call::lookup(NET_SET_INTERRUPT_MASK).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(
-        row,
-        Some(("net_set_interrupt_mask", 4, 0, CallSource::Linux))
-    );
-}
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_193() {
-    assert_eq!(INTERRUPT_MASK_HANDLERS.len(), 1);
-    let handler = interrupt_mask_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(handler.handler, 0x307FE0);
-    assert_eq!(
-        table_entry("4.93", NET_SET_INTERRUPT_MASK),
-        Some(TableEntry::Handler(handler.handler))
-    );
-}
-
-#[test]
-fn no_interrupt_mask_handler_row_exists_for_a_firmware_whose_lv1_is_not_read() {
-    for firmware in ["3.70", "4.92", "4.94", ""] {
-        assert_eq!(interrupt_mask_handler(firmware), None, "{firmware:?}");
-    }
 }
 
 /// - [OFW-4.93 lv1 a:0x3081D4-0x3081E0] builds -17 with mark 1.

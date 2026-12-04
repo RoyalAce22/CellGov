@@ -1,25 +1,5 @@
 use super::tests::{captured, has_capture};
 use super::*;
-use crate::lv1::call::{self, CallSource, GET_SPE_IRQ_OUTLET};
-use crate::lv1::table::{table_entry, TableEntry};
-
-/// The row is the `LV1_CALL` row of Linux `lv1call.h` for 78.
-#[test]
-fn get_spe_irq_outlet_carries_its_header_number_name_and_counts() {
-    assert_eq!(GET_SPE_IRQ_OUTLET, 78);
-    let row = call::lookup(GET_SPE_IRQ_OUTLET).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(row, Some(("get_spe_irq_outlet", 2, 1, CallSource::Linux)));
-}
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_78() {
-    let handler = spe_irq_outlet_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(
-        table_entry("4.93", GET_SPE_IRQ_OUTLET),
-        Some(TableEntry::Handler(handler.handler))
-    );
-    assert_eq!(spe_irq_outlet_handler("4.92"), None);
-}
 
 #[test]
 fn the_kernels_boot_spe_has_the_captured_outlet_ids() {

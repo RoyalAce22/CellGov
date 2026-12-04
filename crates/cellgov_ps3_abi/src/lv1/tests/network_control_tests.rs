@@ -1,37 +1,9 @@
 use super::*;
-use crate::lv1::call::{self, CallSource, NET_CONTROL};
 use crate::lv1::status::{LV1_ILLEGAL_PARAMETER_VALUE, LV1_NO_ENTRY};
-use crate::lv1::table::{table_entry, TableEntry};
 
 /// The r3 of a check whose high word holds `mark`.
 fn marked(mark: u64, status: i64) -> u64 {
     (mark << 32) | zero_extended(status)
-}
-
-/// The row is the `LV1_CALL` row of Linux `lv1call.h` for 194.
-#[test]
-fn net_control_carries_its_header_number_name_and_counts() {
-    assert_eq!(NET_CONTROL, 194);
-    let row = call::lookup(NET_CONTROL).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(row, Some(("net_control", 6, 2, CallSource::Linux)));
-}
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_194() {
-    assert_eq!(NET_CONTROL_HANDLERS.len(), 1);
-    let handler = net_control_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(handler.handler, 0x307D2C);
-    assert_eq!(
-        table_entry("4.93", NET_CONTROL),
-        Some(TableEntry::Handler(handler.handler))
-    );
-}
-
-#[test]
-fn no_net_control_handler_row_exists_for_a_firmware_whose_lv1_is_not_read() {
-    for firmware in ["3.70", "4.92", "4.94", ""] {
-        assert_eq!(net_control_handler(firmware), None, "{firmware:?}");
-    }
 }
 
 /// - [OFW-4.93 lv1 a:0x307FB0-0x307FBC] builds -17 with mark 1.

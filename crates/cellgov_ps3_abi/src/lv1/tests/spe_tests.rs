@@ -1,7 +1,5 @@
 use super::*;
-use crate::lv1::call::{self, CallSource, CONSTRUCT_LOGICAL_SPE};
 use crate::lv1::memory::{region_address, REGION_SIZE_EXP_SHIFT};
-use crate::lv1::table::{table_entry, TableEntry};
 
 /// The shadow page size of the kernel's boot call, whose r7 is 12
 /// [OFW-4.93 lv2_kernel a:0x800000000004f168].
@@ -36,27 +34,6 @@ pub(super) fn captured(field: &str) -> u64 {
 /// Whether the probe has a capture under the reference profile.
 pub(super) fn has_capture() -> bool {
     cellgov_micro_suite::reference_peek_dir!(LOGICAL_SPE_OBJECT_CAPTURE).is_some()
-}
-
-/// The row is the `LV1_CALL` row of Linux `lv1call.h` for 57.
-#[test]
-fn construct_logical_spe_carries_its_header_number_name_and_counts() {
-    assert_eq!(CONSTRUCT_LOGICAL_SPE, 57);
-    let row = call::lookup(CONSTRUCT_LOGICAL_SPE).map(|c| (c.name, c.inputs, c.outputs, c.source));
-    assert_eq!(
-        row,
-        Some(("construct_logical_spe", 7, 6, CallSource::Linux))
-    );
-}
-
-#[test]
-fn the_4_93_handler_is_the_live_table_entry_of_57() {
-    let handler = construct_logical_spe_handler("4.93").expect("the 4.93 handler");
-    assert_eq!(
-        table_entry("4.93", CONSTRUCT_LOGICAL_SPE),
-        Some(TableEntry::Handler(handler.handler))
-    );
-    assert_eq!(construct_logical_spe_handler("4.92"), None);
 }
 
 /// The stock TOC slot holds the object's address
