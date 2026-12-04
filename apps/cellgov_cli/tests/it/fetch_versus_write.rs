@@ -63,28 +63,26 @@ fn a_block_records_the_text_it_fetched() {
 }
 
 #[test]
-fn a_write_to_the_text_a_block_fetched_conflicts_with_it() {
+fn a_write_conflicts_with_a_fetched_block_only_inside_its_text() {
     let fetching = ppu_block_footprint(4);
-    let writing = StepFootprint::from_effects(&[Effect::shared_write(
-        ByteRange::new(GuestAddr::new(TEXT + 4), 4).unwrap(),
-        cellgov_effects::WritePayload::new(vec![0; 4]),
-        UnitId::new(1),
-        cellgov_time::GuestTicks::ZERO,
-    )]);
-    assert!(fetching.conflicts(&writing));
-    assert!(writing.conflicts(&fetching));
-}
-
-#[test]
-fn a_write_clear_of_the_text_a_block_fetched_prunes_against_it() {
-    let fetching = ppu_block_footprint(4);
-    let writing = StepFootprint::from_effects(&[Effect::shared_write(
-        ByteRange::new(GuestAddr::new(TEXT + 0x200), 4).unwrap(),
-        cellgov_effects::WritePayload::new(vec![0; 4]),
-        UnitId::new(1),
-        cellgov_time::GuestTicks::ZERO,
-    )]);
-    assert!(!fetching.conflicts(&writing));
+    for (offset, conflicts) in [(TEXT + 4, true), (TEXT + 0x200, false)] {
+        let writing = StepFootprint::from_effects(&[Effect::shared_write(
+            ByteRange::new(GuestAddr::new(offset), 4).unwrap(),
+            cellgov_effects::WritePayload::new(vec![0; 4]),
+            UnitId::new(1),
+            cellgov_time::GuestTicks::ZERO,
+        )]);
+        assert_eq!(
+            fetching.conflicts(&writing),
+            conflicts,
+            "fetch then write at {offset:#x}"
+        );
+        assert_eq!(
+            writing.conflicts(&fetching),
+            conflicts,
+            "write at {offset:#x} then fetch"
+        );
+    }
 }
 
 /// The search holds the two units apart rather than pruning them.

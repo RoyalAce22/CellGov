@@ -406,24 +406,30 @@ fn the_committed_detail_pages_are_exactly_the_generated_set() {
 }
 
 #[test]
-fn drift_gate_ignores_table_padding() {
-    let padded = "| Serial    | Steps |\n| --------- | ----: |\n| NPAA00001 |    11 |\n";
-    let tight = "| Serial | Steps |\n| --- | ---: |\n| NPAA00001 | 11 |\n";
-    assert_eq!(normalize(padded), normalize(tight));
-}
-
-#[test]
-fn drift_gate_still_sees_content_change() {
-    let a = "| Serial | Steps |\n| --- | ---: |\n| NPAA00001 | 11,224 |\n";
-    let b = "| Serial | Steps |\n| --- | ---: |\n| NPAA00001 | 11,299 |\n";
-    assert_ne!(normalize(a), normalize(b));
-}
-
-#[test]
-fn drift_gate_keeps_column_alignment_distinct() {
-    let right = "| Steps |\n| ---: |\n";
-    let left = "| Steps |\n| --- |\n";
-    assert_ne!(normalize(right), normalize(left));
+fn drift_gate_ignores_padding_but_sees_content_and_alignment() {
+    let cases = [
+        (
+            "table padding",
+            "| Serial    | Steps |\n| --------- | ----: |\n| NPAA00001 |    11 |\n",
+            "| Serial | Steps |\n| --- | ---: |\n| NPAA00001 | 11 |\n",
+            true,
+        ),
+        (
+            "a content change",
+            "| Serial | Steps |\n| --- | ---: |\n| NPAA00001 | 11,224 |\n",
+            "| Serial | Steps |\n| --- | ---: |\n| NPAA00001 | 11,299 |\n",
+            false,
+        ),
+        (
+            "column alignment",
+            "| Steps |\n| ---: |\n",
+            "| Steps |\n| --- |\n",
+            false,
+        ),
+    ];
+    for (name, a, b, same) in cases {
+        assert_eq!(normalize(a) == normalize(b), same, "{name}: {a:?} vs {b:?}");
+    }
 }
 
 #[test]

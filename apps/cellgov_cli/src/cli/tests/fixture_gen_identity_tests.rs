@@ -37,21 +37,25 @@ fn absent_capture_halves_remain_compatible() {
 }
 
 #[test]
-fn a_different_firmware_is_refused_by_name() {
-    let captured = identity(Some("4.91"), Some("base"));
-    let selected = identity(Some("4.93"), Some("base"));
-    let refusal = capture_identity_refusal("cg.json", &captured, &selected)
-        .expect("a mismatched firmware is refused");
-    assert!(refusal.contains("cg.json"), "{refusal}");
-    assert!(refusal.contains("firmware identity"), "{refusal}");
-}
-
-#[test]
-fn a_different_game_version_is_refused_by_name() {
-    let captured = identity(Some("4.93"), Some("base"));
-    let selected = identity(Some("4.93"), Some("update:01.01"));
-    let refusal = capture_identity_refusal("cg.json", &captured, &selected)
-        .expect("a mismatched game is refused");
-    assert!(refusal.contains("cg.json"), "{refusal}");
-    assert!(refusal.contains("game identity"), "{refusal}");
+fn a_different_identity_half_is_refused_by_name() {
+    let cases = [
+        (
+            "a different firmware",
+            identity(Some("4.91"), Some("base")),
+            identity(Some("4.93"), Some("base")),
+            "firmware identity",
+        ),
+        (
+            "a different game version",
+            identity(Some("4.93"), Some("base")),
+            identity(Some("4.93"), Some("update:01.01")),
+            "game identity",
+        ),
+    ];
+    for (name, captured, selected, half) in cases {
+        let refusal = capture_identity_refusal("cg.json", &captured, &selected)
+            .unwrap_or_else(|| panic!("{name}: the capture is refused"));
+        assert!(refusal.contains("cg.json"), "{name}: {refusal}");
+        assert!(refusal.contains(half), "{name}: lacks {half:?}: {refusal}");
+    }
 }

@@ -130,40 +130,47 @@ fn default_help_exposes_no_decrypt_dev_entry_points() {
     assert!(dev.find_subcommand("caller-census").is_none());
 }
 
-#[test]
+/// The long help of `dev <subcommand>` in the built CLI tree.
 #[cfg(feature = "decrypt")]
-fn decrypt_help_exposes_caller_census_scope_and_output() {
+fn help_of(subcommand: &str) -> String {
     let mut command = Cli::command();
     command.build();
     let dev = command
         .find_subcommand("dev")
         .expect("the tree declares dev");
-    let mut census = dev
-        .find_subcommand("caller-census")
-        .expect("the decrypt tree declares dev caller-census")
+    let mut sub = dev
+        .find_subcommand(subcommand)
+        .unwrap_or_else(|| panic!("the decrypt tree declares dev {subcommand}"))
         .clone();
-    let help = census.render_long_help().to_string();
-    assert!(help.contains("--all"), "{help}");
-    assert!(help.contains("--fw <VERSION>"), "{help}");
-    assert!(help.contains("--output-dir <DIR>"), "{help}");
+    sub.render_long_help().to_string()
 }
+
+/// Each decrypt-only dev command and the flag texts its long help shows.
+#[cfg(feature = "decrypt")]
+const DECRYPT_HELP: &[(&str, &[&str])] = &[
+    (
+        "caller-census",
+        &["--all", "--fw <VERSION>", "--output-dir <DIR>"],
+    ),
+    (
+        "lv2-extract",
+        &["--fw <VERSION>", "--output-dir <DIR>", "only installed"],
+    ),
+];
 
 #[test]
 #[cfg(feature = "decrypt")]
-fn decrypt_help_exposes_lv2_extract_selection_and_output() {
-    let mut command = Cli::command();
-    command.build();
-    let dev = command
-        .find_subcommand("dev")
-        .expect("the tree declares dev");
-    let mut extract = dev
-        .find_subcommand("lv2-extract")
-        .expect("the decrypt tree declares dev lv2-extract")
-        .clone();
-    let help = extract.render_long_help().to_string();
-    assert!(help.contains("--fw <VERSION>"), "{help}");
-    assert!(help.contains("--output-dir <DIR>"), "{help}");
-    assert!(help.contains("only installed"), "{help}");
+fn every_decrypt_dev_command_documents_its_flags() {
+    assert_eq!(DECRYPT_HELP.len(), 2);
+    for (subcommand, needles) in DECRYPT_HELP {
+        let help = help_of(subcommand);
+        for needle in *needles {
+            assert!(
+                help.contains(needle),
+                "dev {subcommand}: help lacks {needle:?}\n{help}"
+            );
+        }
+    }
 }
 
 #[test]

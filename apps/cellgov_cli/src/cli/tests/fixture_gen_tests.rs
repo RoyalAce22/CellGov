@@ -30,19 +30,52 @@ fn region(name: &str, addr: u64, data: Vec<u8>) -> NamedMemoryRegion {
     }
 }
 
-#[test]
-fn apply_subs_replaces_named_tokens() {
-    let out = apply_subs(
+/// One `apply_subs` case: name, template, substitutions, rendered text.
+type SubsCase = (
+    &'static str,
+    &'static str,
+    &'static [(&'static str, &'static str)],
+    &'static str,
+);
+
+/// Each template, its substitutions, and the text `apply_subs` renders.
+const SUBS: &[SubsCase] = &[
+    (
+        "named tokens are replaced",
         "Hello {{name}} -- you are {{role}}",
         &[("name", "World"), ("role", "tester")],
-    );
-    assert_eq!(out, "Hello World -- you are tester");
-}
+        "Hello World -- you are tester",
+    ),
+    (
+        "an unknown token stays visible",
+        "Stale: {{ghost}}",
+        &[("ignored", "value")],
+        "Stale: {{ghost}}",
+    ),
+    (
+        "a value is not substituted again",
+        "[{{a}}]",
+        &[("a", "{{b}}"), ("b", "EVIL")],
+        "[{{b}}]",
+    ),
+    (
+        "an unterminated token stays as written",
+        "trailing {{open",
+        &[("open", "X")],
+        "trailing {{open",
+    ),
+];
 
 #[test]
-fn apply_subs_leaves_unknown_tokens_visible() {
-    let out = apply_subs("Stale: {{ghost}}", &[("ignored", "value")]);
-    assert_eq!(out, "Stale: {{ghost}}");
+fn apply_subs_renders_each_template() {
+    assert_eq!(SUBS.len(), 4);
+    for (name, template, subs, expected) in SUBS {
+        assert_eq!(
+            apply_subs(template, subs),
+            *expected,
+            "{name}: {template:?}"
+        );
+    }
 }
 
 #[test]
@@ -50,18 +83,6 @@ fn apply_subs_is_deterministic_regardless_of_slice_order() {
     let a = apply_subs("{{a}}/{{b}}", &[("a", "1"), ("b", "2")]);
     let b = apply_subs("{{a}}/{{b}}", &[("b", "2"), ("a", "1")]);
     assert_eq!(a, b);
-}
-
-#[test]
-fn apply_subs_does_not_re_substitute_into_value() {
-    let out = apply_subs("[{{a}}]", &[("a", "{{b}}"), ("b", "EVIL")]);
-    assert_eq!(out, "[{{b}}]");
-}
-
-#[test]
-fn apply_subs_handles_unterminated_token() {
-    let out = apply_subs("trailing {{open", &[("open", "X")]);
-    assert_eq!(out, "trailing {{open");
 }
 
 #[test]
@@ -232,39 +253,33 @@ fn render_unclassified_run_names_runner_missing_region() {
 }
 
 #[test]
-fn region_slice_empty_length_returns_empty_vec() {
-    let o = obs(
-        ObservedOutcome::Completed,
-        vec![region("r", 0, vec![0xAA; 4])],
-    );
-    assert_eq!(region_slice(&o, "r", 0, 0), Some(Vec::new()));
-}
-
-#[test]
-fn region_slice_offset_at_end_with_zero_length_is_some_empty() {
-    let o = obs(
-        ObservedOutcome::Completed,
-        vec![region("r", 0, vec![0xAA; 4])],
-    );
-    assert_eq!(region_slice(&o, "r", 4, 0), Some(Vec::new()));
-}
-
-#[test]
-fn region_slice_offset_plus_length_at_end_is_inclusive_some() {
-    let o = obs(
-        ObservedOutcome::Completed,
-        vec![region("r", 0, vec![0xAA, 0xBB, 0xCC, 0xDD])],
-    );
-    assert_eq!(region_slice(&o, "r", 2, 2), Some(vec![0xCC, 0xDD]));
-}
-
-#[test]
-fn region_slice_offset_plus_length_past_end_is_none() {
-    let o = obs(
-        ObservedOutcome::Completed,
-        vec![region("r", 0, vec![0xAA; 4])],
-    );
-    assert_eq!(region_slice(&o, "r", 3, 2), None);
+fn region_slice_returns_bytes_inside_the_region_and_none_past_its_end() {
+    let cases = [
+        ("an empty length", vec![0xAA; 4], 0, 0, Some(Vec::new())),
+        (
+            "an offset at the end with zero length",
+            vec![0xAA; 4],
+            4,
+            0,
+            Some(Vec::new()),
+        ),
+        (
+            "offset plus length at the end",
+            vec![0xAA, 0xBB, 0xCC, 0xDD],
+            2,
+            2,
+            Some(vec![0xCC, 0xDD]),
+        ),
+        ("offset plus length past the end", vec![0xAA; 4], 3, 2, None),
+    ];
+    for (name, data, offset, length, expected) in cases {
+        let o = obs(ObservedOutcome::Completed, vec![region("r", 0, data)]);
+        assert_eq!(
+            region_slice(&o, "r", offset, length),
+            expected,
+            "{name}: offset {offset} length {length}"
+        );
+    }
 }
 
 #[test]

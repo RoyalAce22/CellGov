@@ -66,19 +66,20 @@ fn a_patch_byte_value_is_at_most_two_hex_digits() {
 }
 
 #[test]
-fn a_fault_dump_range_without_a_length_takes_the_default() {
-    assert_eq!(
-        parse_dump_mem_fault_spec("0x10000").unwrap(),
-        (0x10000, 0x40)
-    );
-}
-
-#[test]
-fn a_fault_dump_range_reads_both_fields_as_hex() {
-    assert_eq!(
-        parse_dump_mem_fault_spec("0x10000:20").unwrap(),
-        (0x10000, 0x20)
-    );
+fn a_fault_dump_range_reads_hex_fields_and_defaults_the_length() {
+    for (spec, expected) in [
+        ("0x10000", (0x10000, 0x40)),
+        ("0x10000:20", (0x10000, 0x20)),
+        // The longest accepted range, and one ending on the last address.
+        ("0x1000:10000", (0x1000, 0x10000)),
+        ("0xfffffffffffffff8:8", (0xffff_ffff_ffff_fff8, 8)),
+    ] {
+        assert_eq!(
+            parse_dump_mem_fault_spec(spec).unwrap(),
+            expected,
+            "{spec:?}"
+        );
+    }
 }
 
 #[test]

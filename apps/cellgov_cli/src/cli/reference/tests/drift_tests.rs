@@ -66,15 +66,15 @@ fn the_feature_dependent_regions_are_found_in_the_committed_document() {
 }
 
 #[test]
-fn drift_gate_sees_a_changed_flag_description() {
-    let renamed = render_doc(&command_tree().mut_arg("quiet", |a| a.help("something else")));
-    assert_ne!(normalize(&renamed), normalize(&render_doc(&command_tree())));
-}
-
-#[test]
-fn drift_gate_still_sees_a_change_next_to_a_feature_dependent_region() {
-    let changed = render_doc(&command_tree().mut_arg("no_color", |a| a.help("something else")));
-    assert_ne!(normalize(&changed), normalize(&render_doc(&command_tree())));
+fn drift_gate_sees_a_changed_flag_description_anywhere() {
+    let committed = normalize(&render_doc(&command_tree()));
+    for (place, arg) in [
+        ("an ordinary flag", "quiet"),
+        ("a flag next to a feature-dependent region", "no_color"),
+    ] {
+        let changed = render_doc(&command_tree().mut_arg(arg, |a| a.help("something else")));
+        assert_ne!(normalize(&changed), committed, "{place}: --{arg}");
+    }
 }
 
 /// Every subcommand name in the tree, without clap's own `help`.

@@ -282,3 +282,7 @@ fn collect_args_or_die() -> Vec<String> {
 #[cfg(test)]
 #[path = "tests/main_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/census_support.rs"]
+mod census_support;

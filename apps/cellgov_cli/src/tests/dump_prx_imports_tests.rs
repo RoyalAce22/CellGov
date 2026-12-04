@@ -5,31 +5,22 @@ use super::*;
 // -- fit_name_column ---------------------------------------------------
 
 #[test]
-fn fit_name_column_passes_short_unchanged() {
-    assert_eq!(fit_name_column("cellFsOpen"), "cellFsOpen");
-}
-
-#[test]
-fn fit_name_column_passes_exact_width_unchanged() {
-    let exact = "x".repeat(NAME_COLUMN_WIDTH);
-    assert_eq!(fit_name_column(&exact), exact);
-    assert_eq!(fit_name_column(&exact).chars().count(), NAME_COLUMN_WIDTH);
-}
-
-#[test]
-fn fit_name_column_truncates_at_width_plus_one() {
-    let plus_one = "x".repeat(NAME_COLUMN_WIDTH + 1);
-    let fit = fit_name_column(&plus_one);
-    assert_eq!(fit.chars().count(), NAME_COLUMN_WIDTH);
-    assert!(fit.ends_with("..."));
-}
-
-#[test]
-fn fit_name_column_truncates_overlong_with_ellipsis() {
-    let long = "x".repeat(NAME_COLUMN_WIDTH + 10);
-    let fit = fit_name_column(&long);
-    assert_eq!(fit.chars().count(), NAME_COLUMN_WIDTH);
-    assert!(fit.ends_with("..."));
+fn fit_name_column_keeps_names_up_to_the_width_and_truncates_longer_ones() {
+    let cases = [
+        ("a short name", "cellFsOpen".to_string(), false),
+        ("an exact-width name", "x".repeat(NAME_COLUMN_WIDTH), false),
+        ("width plus one", "x".repeat(NAME_COLUMN_WIDTH + 1), true),
+        ("an overlong name", "x".repeat(NAME_COLUMN_WIDTH + 10), true),
+    ];
+    for (name, input, truncated) in cases {
+        let fit = fit_name_column(&input);
+        if truncated {
+            assert_eq!(fit.chars().count(), NAME_COLUMN_WIDTH, "{name}: {fit:?}");
+            assert!(fit.ends_with("..."), "{name}: {fit:?}");
+        } else {
+            assert_eq!(fit, input, "{name}");
+        }
+    }
 }
 
 // -- classify_source ---------------------------------------------------
@@ -47,31 +38,31 @@ fn pad_with_sce_magic(len: usize) -> Vec<u8> {
 }
 
 #[test]
-fn classify_source_routes_elf_magic_to_elf() {
-    let buf = pad_with_elf_magic(cellgov_ps3_abi::format::elf::ELF_HEADER_SIZE);
-    assert_eq!(classify_source(&buf), Ok(SourceKind::Elf));
-}
-
-#[test]
-fn classify_source_routes_sce_magic_to_sce_wrapped() {
-    let buf = pad_with_sce_magic(cellgov_ps3_abi::format::elf::ELF_HEADER_SIZE);
-    assert_eq!(classify_source(&buf), Ok(SourceKind::SceWrapped));
-}
-
-#[test]
-fn classify_source_rejects_short_file_even_with_valid_magic() {
-    let buf = ELF_MAGIC.to_vec();
-    assert_eq!(classify_source(&buf), Err(LoadError::TooSmall { len: 4 }));
-}
-
-#[test]
-fn classify_source_rejects_bad_magic() {
-    let mut buf = vec![0u8; cellgov_ps3_abi::format::elf::ELF_HEADER_SIZE];
-    buf[0..4].copy_from_slice(b"BAD!");
-    assert_eq!(
-        classify_source(&buf),
-        Err(LoadError::BadMagic { magic: *b"BAD!" })
-    );
+fn classify_source_routes_each_header_to_its_kind_or_refusal() {
+    let header = cellgov_ps3_abi::format::elf::ELF_HEADER_SIZE;
+    let mut bad_magic = vec![0u8; header];
+    bad_magic[0..4].copy_from_slice(b"BAD!");
+    let cases = [
+        ("ELF magic", pad_with_elf_magic(header), Ok(SourceKind::Elf)),
+        (
+            "SCE magic",
+            pad_with_sce_magic(header),
+            Ok(SourceKind::SceWrapped),
+        ),
+        (
+            "a short file with valid magic",
+            ELF_MAGIC.to_vec(),
+            Err(LoadError::TooSmall { len: 4 }),
+        ),
+        (
+            "bad magic",
+            bad_magic,
+            Err(LoadError::BadMagic { magic: *b"BAD!" }),
+        ),
+    ];
+    for (name, buf, expected) in cases {
+        assert_eq!(classify_source(&buf), expected, "{name}");
+    }
 }
 
 // -- nearest_stub_hint -------------------------------------------------

@@ -32,6 +32,15 @@ fn cellgov(args: &[&str], paths: &[&Path]) -> Output {
         .unwrap()
 }
 
+/// Assert that `out` exited 32 and its stdout holds `needle`, and
+/// return that stdout.
+fn assert_scheme_mismatch(out: &Output, needle: &str) -> String {
+    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert_eq!(out.status.code(), Some(EXIT_SCHEME_MISMATCH), "{stdout}");
+    assert!(stdout.contains(needle), "stdout lacks {needle:?}: {stdout}");
+    stdout
+}
+
 /// A trace of one `PpuStateHash` record, after a scheme record when
 /// `scheme` is `Some`. A trace without a scheme record reads as the
 /// FNV-1a scheme.
@@ -59,8 +68,7 @@ fn diverge_exits_32_for_two_schemes() {
     std::fs::write(&a, state_trace(None)).unwrap();
     std::fs::write(&b, state_trace(Some(SCHEME_ID))).unwrap();
     let out = cellgov(&["diff", "diverge"], &[&a, &b]);
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert_eq!(out.status.code(), Some(EXIT_SCHEME_MISMATCH), "{stdout}");
+    let stdout = assert_scheme_mismatch(&out, "SCHEME_MISMATCH");
     assert!(stdout.starts_with("SCHEME_MISMATCH"), "{stdout}");
     assert!(!stdout.contains("DIVERGE"), "{stdout}");
 }
@@ -105,9 +113,7 @@ fn observations_exit_32_for_two_schemes() {
         std::fs::write(path, serde_json::to_string(&observation(scheme)).unwrap()).unwrap();
     }
     let out = cellgov(&["diff", "observations"], &[&a, &b]);
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert_eq!(out.status.code(), Some(EXIT_SCHEME_MISMATCH), "{stdout}");
-    assert!(stdout.contains("SCHEME_MISMATCH"), "{stdout}");
+    let stdout = assert_scheme_mismatch(&out, "SCHEME_MISMATCH");
     assert!(!stdout.contains("DIVERGE"), "{stdout}");
 }
 
@@ -115,27 +121,13 @@ fn observations_exit_32_for_two_schemes() {
 fn compare_against_a_baseline_of_another_scheme_exits_32() {
     let dir = scratch_labeled("scheme_baseline");
     let baseline = dir.join("mailbox.json");
-    let save = cellgov(
-        &["diff", "compare", "mailbox", "--save-baseline"],
-        &[&baseline],
-    );
-    assert!(save.status.success(), "{save:?}");
-    let mut saved: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(&baseline).unwrap()).unwrap();
-    assert_eq!(saved["state_hashes"]["scheme"], CHECKPOINT_HASH_SCHEME);
-    saved["state_hashes"]["scheme"] = SCHEME_ID.into();
-    std::fs::write(&baseline, saved.to_string()).unwrap();
+    save_restamped_baseline("mailbox", &baseline);
 
     let out = cellgov(
         &["diff", "compare", "mailbox", "--against-baseline"],
         &[&baseline],
     );
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert_eq!(out.status.code(), Some(EXIT_SCHEME_MISMATCH), "{stdout}");
-    assert!(
-        stdout.contains("classification: SCHEME_MISMATCH"),
-        "{stdout}"
-    );
+    assert_scheme_mismatch(&out, "classification: SCHEME_MISMATCH");
 }
 
 /// A manifest whose CellGov side is the `mailbox` scenario, observed
@@ -178,12 +170,7 @@ fn a_manifest_against_a_baseline_of_another_scheme_exits_32() {
         &["diff", "compare", manifest, "--against-baseline"],
         &[&baseline],
     );
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert_eq!(out.status.code(), Some(EXIT_SCHEME_MISMATCH), "{stdout}");
-    assert!(
-        stdout.contains("classification: SCHEME_MISMATCH"),
-        "{stdout}"
-    );
+    assert_scheme_mismatch(&out, "classification: SCHEME_MISMATCH");
 }
 
 #[test]
@@ -200,12 +187,7 @@ fn a_manifest_against_an_observations_dir_of_another_scheme_exits_32() {
         &["diff", "compare", manifest, "--observations-dir"],
         &[&observations],
     );
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert_eq!(out.status.code(), Some(EXIT_SCHEME_MISMATCH), "{stdout}");
-    assert!(
-        stdout.contains("classification: SCHEME_MISMATCH"),
-        "{stdout}"
-    );
+    assert_scheme_mismatch(&out, "classification: SCHEME_MISMATCH");
 }
 
 #[test]
@@ -225,8 +207,7 @@ fn a_json_compare_report_names_both_schemes() {
         ],
         &[&baseline],
     );
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert_eq!(out.status.code(), Some(EXIT_SCHEME_MISMATCH), "{stdout}");
+    let stdout = assert_scheme_mismatch(&out, "scheme_mismatch");
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(report["classification"], "scheme_mismatch", "{stdout}");
     assert_eq!(report["scheme_mismatch"]["expected"], SCHEME_ID, "{stdout}");
@@ -244,8 +225,7 @@ fn a_json_observations_report_names_the_scheme_mismatch() {
         std::fs::write(path, serde_json::to_string(&observation(scheme)).unwrap()).unwrap();
     }
     let out = cellgov(&["diff", "observations", "--format", "json"], &[&a, &b]);
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert_eq!(out.status.code(), Some(EXIT_SCHEME_MISMATCH), "{stdout}");
+    let stdout = assert_scheme_mismatch(&out, "scheme_mismatch");
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(
         report["state_hash_compare"]["kind"], "scheme_mismatch",

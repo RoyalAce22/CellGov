@@ -22,45 +22,39 @@ fn a_relocated_vfs_root_reads_the_vault_beside_it_not_under_the_working_director
     );
 }
 
-#[test]
-fn a_bare_relative_root_stays_relative_instead_of_naming_the_filesystem_root() {
-    assert_eq!(install_root_of(Path::new("dev_hdd0")), PathBuf::from("."));
-}
+/// Each portable root shape and the install root it maps to.
+///
+/// Every row names its expected parent. `Path` compares by component,
+/// so a trailing separator is already invisible, and a comparison of
+/// two calls passes even when `install_root_of` returns its argument.
+const INSTALL_ROOTS: &[(&str, &str, &str)] = &[
+    ("a bare relative root stays relative", "dev_hdd0", "."),
+    ("a filesystem root stands in for its own parent", "/", "/"),
+    (
+        "a trailing separator does not move the root up a level",
+        "ps3/dev_hdd0/",
+        "ps3",
+    ),
+    ("a root with no trailing separator", "ps3/dev_hdd0", "ps3"),
+    ("a working-directory root climbs out of it", ".", "./.."),
+    ("a dot-dot root climbs above itself", "..", "../.."),
+    (
+        "a root ending in dot-dot is not read as the name before it",
+        "ps3/..",
+        "ps3/../..",
+    ),
+];
 
 #[test]
-fn a_filesystem_root_stands_in_for_its_own_parent() {
-    let root = Path::new("/");
-    assert_eq!(install_root_of(root), root.to_path_buf());
-}
-
-#[test]
-fn a_trailing_separator_does_not_move_the_root_up_a_level() {
-    // Each call must match a named parent. `Path` compares by
-    // component, so a trailing separator is already invisible. A
-    // comparison between the two calls passes even when
-    // `install_root_of` returns its argument unchanged.
-    let want = PathBuf::from("ps3");
-    assert_eq!(install_root_of(Path::new("ps3/dev_hdd0/")), want);
-    assert_eq!(install_root_of(Path::new("ps3/dev_hdd0")), want);
-}
-
-#[test]
-fn a_working_directory_root_climbs_out_of_it_rather_than_staying_in_it() {
-    let root = Path::new(".");
-    assert_eq!(install_root_of(root), root.join(".."));
-}
-
-#[test]
-fn a_dot_dot_root_climbs_above_itself_rather_than_back_down_to_the_working_directory() {
-    let root = Path::new("..");
-    assert_eq!(install_root_of(root), root.join(".."));
-}
-
-#[test]
-fn a_root_ending_in_dot_dot_is_not_read_as_the_name_that_precedes_it() {
-    let root = Path::new("ps3/..");
-    assert_eq!(install_root_of(root), root.join(".."));
-    assert_ne!(install_root_of(root), PathBuf::from("ps3"));
+fn each_portable_root_maps_to_its_install_root() {
+    assert_eq!(INSTALL_ROOTS.len(), 7);
+    for (name, root, want) in INSTALL_ROOTS {
+        assert_eq!(
+            install_root_of(Path::new(root)),
+            PathBuf::from(want),
+            "{name}: install_root_of({root:?})"
+        );
+    }
 }
 
 /// `C:` names the working directory on that drive, not the drive root.

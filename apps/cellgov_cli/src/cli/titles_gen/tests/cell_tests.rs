@@ -31,38 +31,60 @@ fn with_anchor(outcome: BootOutcome) -> CellArtifacts {
 }
 
 #[test]
-fn a_byte_equivalent_convergence_is_ok() {
-    assert_eq!(
-        classify(CellExpectation::Frontier, with_cross(converged(0))),
-        "ok"
-    );
-}
-
-#[test]
-fn classified_divergent_bytes_are_still_ok() {
-    assert_eq!(
-        classify(CellExpectation::Frontier, with_cross(converged(975))),
-        "ok"
-    );
-}
-
-#[test]
-fn unclassified_bytes_render_pending() {
-    assert_eq!(
-        classify(
+fn each_expectation_and_artifact_set_renders_its_token() {
+    let cases: [(&str, CellExpectation, CellArtifacts, String); 8] = [
+        (
+            "a byte-equivalent convergence",
             CellExpectation::Frontier,
-            with_cross(converged_pending(666, 56))
+            with_cross(converged(0)),
+            "ok".to_string(),
         ),
-        "pending"
-    );
-}
-
-#[test]
-fn a_frontier_cells_divergence_names_the_reason() {
-    assert_eq!(
-        classify(CellExpectation::Frontier, with_cross(diverged())),
-        format!("frontier ({DIVERGED_REASON})")
-    );
+        (
+            "classified divergent bytes",
+            CellExpectation::Frontier,
+            with_cross(converged(975)),
+            "ok".to_string(),
+        ),
+        (
+            "unclassified bytes",
+            CellExpectation::Frontier,
+            with_cross(converged_pending(666, 56)),
+            "pending".to_string(),
+        ),
+        (
+            "a frontier cell's divergence",
+            CellExpectation::Frontier,
+            with_cross(diverged()),
+            format!("frontier ({DIVERGED_REASON})"),
+        ),
+        (
+            "a probe cell that converged",
+            CellExpectation::Probe,
+            with_cross(converged(0)),
+            "probe (converged unexpectedly)".to_string(),
+        ),
+        (
+            "an anchor alone",
+            CellExpectation::Frontier,
+            with_anchor(BootOutcome::Fault),
+            "anchor (Fault)".to_string(),
+        ),
+        (
+            "a probe cell's anchor",
+            CellExpectation::Probe,
+            with_anchor(BootOutcome::Fault),
+            "probe (Fault)".to_string(),
+        ),
+        (
+            "a declared cell with nothing recorded",
+            CellExpectation::Frontier,
+            CellArtifacts::default(),
+            ".".to_string(),
+        ),
+    ];
+    for (name, expect, artifacts, token) in cases {
+        assert_eq!(classify(expect, artifacts), token, "{name}");
+    }
 }
 
 #[test]
@@ -70,38 +92,6 @@ fn a_probe_cells_divergence_is_never_the_frontier_map() {
     let token = classify(CellExpectation::Probe, with_cross(diverged()));
     assert_eq!(token, format!("probe ({DIVERGED_REASON})"));
     assert!(!token.contains("frontier"), "{token}");
-}
-
-#[test]
-fn a_probe_cell_that_converged_renders_distinctly() {
-    assert_eq!(
-        classify(CellExpectation::Probe, with_cross(converged(0))),
-        "probe (converged unexpectedly)"
-    );
-}
-
-#[test]
-fn an_anchor_alone_names_its_outcome_and_claims_no_verdict() {
-    assert_eq!(
-        classify(CellExpectation::Frontier, with_anchor(BootOutcome::Fault)),
-        "anchor (Fault)"
-    );
-}
-
-#[test]
-fn a_probe_cells_anchor_is_the_error_the_guest_got() {
-    assert_eq!(
-        classify(CellExpectation::Probe, with_anchor(BootOutcome::Fault)),
-        "probe (Fault)"
-    );
-}
-
-#[test]
-fn a_declared_cell_with_nothing_recorded_is_a_dot() {
-    assert_eq!(
-        classify(CellExpectation::Frontier, CellArtifacts::default()),
-        "."
-    );
 }
 
 #[test]
