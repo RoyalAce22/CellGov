@@ -337,36 +337,13 @@ impl SpuAllowedFootprint {
         use cellgov_ps3_abi::hw::spu as ch;
         // Any channel access may sample the decrementer and raise an
         // event (`step::execute_instruction`).
-        let channel_access = matches!(
-            instruction,
-            SpuInstruction::Rdch { .. }
-                | SpuInstruction::Wrch { .. }
-                | SpuInstruction::Rchcnt { .. }
-        );
+        let channel_access = instruction.is_channel_access();
         let mut footprint = Self {
             registers: BTreeSet::new(),
             local_store: false,
             channels: BTreeSet::new(),
             reservation: false,
-            control_transfer: matches!(
-                instruction,
-                SpuInstruction::Br { .. }
-                    | SpuInstruction::Brsl { .. }
-                    | SpuInstruction::Bra { .. }
-                    | SpuInstruction::Brasl { .. }
-                    | SpuInstruction::Brz { .. }
-                    | SpuInstruction::Brnz { .. }
-                    | SpuInstruction::Bi { .. }
-                    | SpuInstruction::Bisl { .. }
-                    | SpuInstruction::Bisled { .. }
-                    | SpuInstruction::Brhnz { .. }
-                    | SpuInstruction::Brhz { .. }
-                    | SpuInstruction::Biz { .. }
-                    | SpuInstruction::Binz { .. }
-                    | SpuInstruction::Bihz { .. }
-                    | SpuInstruction::Bihnz { .. }
-                    | SpuInstruction::Iret { .. }
-            ),
+            control_transfer: instruction.is_branch(),
             events: channel_access,
             decrementer: channel_access,
             out_intr_mbox: matches!(

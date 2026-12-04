@@ -1751,6 +1751,51 @@ pub enum SpuInstruction {
     },
 }
 
+#[cfg(test)]
+#[path = "tests/instruction_class_tests.rs"]
+mod class_tests;
+
+impl SpuInstruction {
+    /// Whether this instruction is a relative, absolute or indirect
+    /// branch, `iret` included.
+    ///
+    /// The timing model and the allowed footprint both read this set.
+    #[inline]
+    pub(crate) const fn is_branch(&self) -> bool {
+        use SpuInstruction as I;
+        matches!(
+            self,
+            I::Br { .. }
+                | I::Brsl { .. }
+                | I::Bra { .. }
+                | I::Brasl { .. }
+                | I::Brz { .. }
+                | I::Brnz { .. }
+                | I::Brhz { .. }
+                | I::Brhnz { .. }
+                | I::Bi { .. }
+                | I::Iret { .. }
+                | I::Bisl { .. }
+                | I::Bisled { .. }
+                | I::Biz { .. }
+                | I::Binz { .. }
+                | I::Bihz { .. }
+                | I::Bihnz { .. }
+        )
+    }
+
+    /// Whether this instruction reads, writes or counts a channel.
+    #[inline]
+    pub(crate) const fn is_channel_access(&self) -> bool {
+        matches!(
+            self,
+            SpuInstruction::Rdch { .. }
+                | SpuInstruction::Wrch { .. }
+                | SpuInstruction::Rchcnt { .. }
+        )
+    }
+}
+
 /// Decode failure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum SpuDecodeError {

@@ -435,22 +435,7 @@ fn kind(state: &SpuState, insn: &SpuInstruction) -> Kind {
     let pc = state.pc;
     let word = |offset: i32| state.insn_addr(pc.wrapping_add((offset as u32) << 2));
     match *insn {
-        I::Br { .. }
-        | I::Brsl { .. }
-        | I::Bra { .. }
-        | I::Brasl { .. }
-        | I::Brz { .. }
-        | I::Brnz { .. }
-        | I::Brhz { .. }
-        | I::Brhnz { .. }
-        | I::Bi { .. }
-        | I::Iret { .. }
-        | I::Bisl { .. }
-        | I::Bisled { .. }
-        | I::Biz { .. }
-        | I::Binz { .. }
-        | I::Bihz { .. }
-        | I::Bihnz { .. } => Kind::Branch,
+        _ if insn.is_branch() => Kind::Branch,
         // [SPU-ISA p:192 s:8] hbr with the P bit set is an inline-prefetch hint and names no branch.
         I::Hbr { p: true, .. } => Kind::Plain,
         I::Hbr { p: false, ra, ro } => Kind::Hint(Hint {
