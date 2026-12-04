@@ -20,7 +20,8 @@ pub(super) fn read_reference(
     path: &Path,
     target: FuzzTarget,
 ) -> Result<ArtifactReference, FuzzCliError> {
-    let json = std::fs::read_to_string(path).map_err(|source| FuzzCliError::ReferenceRead {
+    let json = std::fs::read_to_string(path).map_err(|source| FuzzCliError::Read {
+        what: "reference",
         path: path.to_path_buf(),
         source,
     })?;
@@ -85,11 +86,11 @@ pub(super) fn run_replay_with(
     args: &FuzzReplayArgs,
     replay: impl FnOnce(&FuzzFindingArtifact) -> Result<Finding, ArtifactReplayError>,
 ) -> Result<CommandExitCode, FuzzCliError> {
-    let json =
-        std::fs::read_to_string(&args.artifact).map_err(|source| FuzzCliError::ArtifactRead {
-            path: args.artifact.clone(),
-            source,
-        })?;
+    let json = std::fs::read_to_string(&args.artifact).map_err(|source| FuzzCliError::Read {
+        what: "artifact",
+        path: args.artifact.clone(),
+        source,
+    })?;
     let artifact = FuzzFindingArtifact::parse_json(&json)?;
     let finding = replay(&artifact)?;
     let outcome = ReplayOutcome {

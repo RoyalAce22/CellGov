@@ -119,7 +119,8 @@ pub(super) fn run_census_merge(
     let started = Instant::now();
     let mut parts = Vec::with_capacity(args.inputs.len());
     for path in &args.inputs {
-        let json = std::fs::read_to_string(path).map_err(|source| FuzzCliError::CensusRead {
+        let json = std::fs::read_to_string(path).map_err(|source| FuzzCliError::Read {
+            what: "census",
             path: path.clone(),
             source,
         })?;

@@ -181,7 +181,7 @@ fn merging_two_shards_reproduces_the_census_of_their_union() {
     let unreadable = parse(&["census-merge", "missing-census.json"]).expect("merge parses");
     assert!(matches!(
         run_inner(&unreadable),
-        Err(FuzzCliError::CensusRead { .. })
+        Err(FuzzCliError::Read { what: "census", .. })
     ));
 }
 

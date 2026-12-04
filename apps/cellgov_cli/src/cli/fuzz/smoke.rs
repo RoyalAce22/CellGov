@@ -28,11 +28,11 @@ use crate::cli::parse::{FuzzPromoteArgs, FuzzRegressionProfile, FuzzSmokeArgs};
 
 /// Promotes one stored artifact into a regression directory as open.
 pub(super) fn run_promote(args: &FuzzPromoteArgs) -> Result<CommandExitCode, FuzzCliError> {
-    let json =
-        std::fs::read_to_string(&args.artifact).map_err(|source| FuzzCliError::ArtifactRead {
-            path: args.artifact.clone(),
-            source,
-        })?;
+    let json = std::fs::read_to_string(&args.artifact).map_err(|source| FuzzCliError::Read {
+        what: "artifact",
+        path: args.artifact.clone(),
+        source,
+    })?;
     let artifact = FuzzFindingArtifact::parse_json(&json)?;
     let profile = match args.profile {
         FuzzRegressionProfile::Both => RegressionProfile::Both,

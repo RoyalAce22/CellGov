@@ -162,7 +162,8 @@ fn run_trials(
 }
 
 fn read_results(path: &Path) -> Result<EvaluationResults, FuzzCliError> {
-    let json = std::fs::read_to_string(path).map_err(|source| FuzzCliError::EvaluationRead {
+    let json = std::fs::read_to_string(path).map_err(|source| FuzzCliError::Read {
+        what: "evaluation results",
         path: path.to_path_buf(),
         source,
     })?;

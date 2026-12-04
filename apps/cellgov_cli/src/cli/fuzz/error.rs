@@ -34,8 +34,11 @@ pub(crate) enum FuzzCliError {
     Configuration(#[from] cellgov_fuzz::ConfigurationError),
     #[error("fuzz: raw scans retain exactly {MAX_RAW_DECODE_PANIC_SAMPLES} panic samples")]
     RawFindingLimit,
-    #[error("fuzz: reference read {}: {source}", path.display())]
-    ReferenceRead {
+    /// The command could not read an input file. `what` names the file:
+    /// `reference`, `census`, `artifact` or `evaluation results`.
+    #[error("fuzz: {what} read {}: {source}", path.display())]
+    Read {
+        what: &'static str,
         path: PathBuf,
         #[source]
         source: std::io::Error,
@@ -50,12 +53,6 @@ pub(crate) enum FuzzCliError {
     Raw(#[from] RawDecodeError),
     #[error("fuzz: decoder census: {0}")]
     Census(#[from] DecodeCensusError),
-    #[error("fuzz: census read {}: {source}", path.display())]
-    CensusRead {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
     #[error("fuzz: census partition: {0}")]
     CensusPartition(#[source] cellgov_fuzz::FinitePartitionError),
     #[error("fuzz: census offset overflows the 32-bit word space")]
@@ -97,12 +94,6 @@ pub(crate) enum FuzzCliError {
     Artifact(#[from] ArtifactError),
     #[error("fuzz: finding replay: {0}")]
     ArtifactReplay(#[from] ArtifactReplayError),
-    #[error("fuzz: artifact read {}: {source}", path.display())]
-    ArtifactRead {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
     #[error("fuzz: artifact encoding failed: {source}; original case {} words {:?}", artifact.original.replay.case_index, artifact.original.words)]
     ArtifactEncoding {
         #[source]
@@ -138,12 +129,6 @@ pub(crate) enum FuzzCliError {
     EvaluationPlan(#[from] EvaluationPlanError),
     #[error("fuzz: evaluation results: {0}")]
     EvaluationResults(#[from] ResultsError),
-    #[error("fuzz: evaluation results read {}: {source}", path.display())]
-    EvaluationRead {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
     #[error("fuzz: evaluation comparison: {0}")]
     EvaluationComparison(#[from] ComparisonError),
     #[error("fuzz: evaluation trial seed {seed} failed inside the harness: {message}")]
@@ -196,8 +181,7 @@ impl FuzzCliError {
             // An interval the census cannot cover is a refused request; a
             // part that cannot be merged or parsed is a failed operation.
             Self::Census(source) => matches!(source, DecodeCensusError::Domain(_)),
-            Self::CensusRead { .. }
-            | Self::CensusPartition(_)
+            Self::CensusPartition(_)
             | Self::CensusOffsetOverflow
             | Self::CensusProgressClosed
             | Self::CensusIncomplete { .. } => false,
@@ -208,12 +192,11 @@ impl FuzzCliError {
                 ComparisonError::Invalid { .. } | ComparisonError::HarnessFailed { .. }
             ),
             Self::EvaluationResults(_)
-            | Self::EvaluationRead { .. }
             | Self::TrialHarness { .. }
             | Self::Regressions(_)
             | Self::SpuReferenceCampaign(_)
             | Self::PpuReferenceCampaign(_) => false,
-            Self::ReferenceRead { .. }
+            Self::Read { .. }
             | Self::PpuReference(_)
             | Self::SpuReference(_)
             | Self::ReferenceMismatch
@@ -227,7 +210,6 @@ impl FuzzCliError {
             | Self::NoEligibleCases { .. } => false,
             Self::Artifact(_)
             | Self::ArtifactReplay(_)
-            | Self::ArtifactRead { .. }
             | Self::ArtifactEncoding { .. }
             | Self::ArtifactWrite { .. }
             | Self::ArtifactCollision { .. }
@@ -279,12 +261,11 @@ impl FuzzCliError {
             | Self::RawFindingLimit
             | Self::Raw(_)
             | Self::Census(_)
-            | Self::CensusRead { .. }
             | Self::CensusPartition(_)
             | Self::CensusOffsetOverflow
             | Self::CensusProgressClosed
             | Self::CensusIncomplete { .. }
-            | Self::ReferenceRead { .. }
+            | Self::Read { .. }
             | Self::PpuReference(_)
             | Self::SpuReference(_)
             | Self::ReferenceMismatch
@@ -294,10 +275,8 @@ impl FuzzCliError {
             | Self::WorkerPanic
             | Self::WorkerSpawn(_)
             | Self::CounterOverflow
-            | Self::ArtifactRead { .. }
             | Self::EvaluationPlan(_)
             | Self::EvaluationResults(_)
-            | Self::EvaluationRead { .. }
             | Self::EvaluationComparison(_)
             | Self::Regressions(_)
             | Self::SpuReferenceCampaign(_)
@@ -310,3 +289,7 @@ impl FuzzCliError {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/read_error_tests.rs"]
+mod read_error_tests;
