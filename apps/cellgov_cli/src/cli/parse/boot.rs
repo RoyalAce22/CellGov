@@ -14,23 +14,7 @@ const MAX_BENCH_RUNS: usize = 25;
 
 /// A `--runs` count inside the run set's window.
 fn bench_runs(s: &str) -> Result<usize, CliArgError> {
-    let n: usize = s
-        .parse()
-        .map_err(|source| CliArgError::CannotParseDecimal {
-            context: "runs".to_string(),
-            raw: s.to_string(),
-            source,
-        })?;
-    if n == 0 {
-        return Err(CliArgError::CountIsZero);
-    }
-    if n > MAX_BENCH_RUNS {
-        return Err(CliArgError::CountTooLarge {
-            got: n,
-            max: MAX_BENCH_RUNS,
-        });
-    }
-    Ok(n)
+    value::bounded_count(s, "runs", MAX_BENCH_RUNS)
 }
 
 /// The group [`TitleSelector`] declares; `boot bench --all` joins it,

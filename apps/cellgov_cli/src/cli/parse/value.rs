@@ -27,6 +27,28 @@ pub(crate) fn step_count(s: &str) -> Result<u64, CliArgError> {
     })
 }
 
+/// A decimal count from 1 to `max`.
+pub(crate) fn bounded_count(
+    s: &str,
+    context: &'static str,
+    max: usize,
+) -> Result<usize, CliArgError> {
+    let n: usize = s
+        .parse()
+        .map_err(|source| CliArgError::CannotParseDecimal {
+            context: context.to_string(),
+            raw: s.to_string(),
+            source,
+        })?;
+    if n == 0 {
+        return Err(CliArgError::CountIsZero);
+    }
+    if n > max {
+        return Err(CliArgError::CountTooLarge { got: n, max });
+    }
+    Ok(n)
+}
+
 /// One hex address of a comma list.
 pub(crate) fn hex_addr(entry: &str) -> Result<u64, CliArgError> {
     reject_empty_entry(entry)?;
@@ -70,3 +92,7 @@ fn reject_empty_entry(entry: &str) -> Result<(), CliArgError> {
 #[cfg(test)]
 #[path = "tests/value_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/bounded_count_tests.rs"]
+mod bounded_count_tests;

@@ -63,19 +63,7 @@ pub(crate) enum CliArgError {
 
 /// Parse `s` as a hex u64 with optional `0x`/`0X` prefix.
 pub(crate) fn parse_hex_u64_value(s: &str, context: &str) -> Result<u64, CliArgError> {
-    let trimmed = s.trim();
-    if trimmed.is_empty() {
-        return Err(CliArgError::EmptyHexValue {
-            context: context.to_string(),
-        });
-    }
-    let stripped = strip_hex_prefix(trimmed);
-    if stripped.is_empty() {
-        return Err(CliArgError::HexPrefixNoDigits {
-            context: context.to_string(),
-            raw: s.to_string(),
-        });
-    }
+    let stripped = hex_digits(s, context)?;
     u64::from_str_radix(stripped, 16).map_err(|source| CliArgError::CannotParseHexU64 {
         context: context.to_string(),
         raw: s.to_string(),
@@ -83,7 +71,13 @@ pub(crate) fn parse_hex_u64_value(s: &str, context: &str) -> Result<u64, CliArgE
     })
 }
 
-fn parse_hex_u8_value(s: &str, context: &str) -> Result<u8, CliArgError> {
+/// The hex digits of `s`: trimmed, with an optional `0x` / `0X` prefix removed.
+///
+/// # Errors
+///
+/// - [`CliArgError::EmptyHexValue`] if `s` is blank.
+/// - [`CliArgError::HexPrefixNoDigits`] if no digit follows the prefix.
+fn hex_digits<'a>(s: &'a str, context: &str) -> Result<&'a str, CliArgError> {
     let trimmed = s.trim();
     if trimmed.is_empty() {
         return Err(CliArgError::EmptyHexValue {
@@ -97,6 +91,11 @@ fn parse_hex_u8_value(s: &str, context: &str) -> Result<u8, CliArgError> {
             raw: s.to_string(),
         });
     }
+    Ok(stripped)
+}
+
+fn parse_hex_u8_value(s: &str, context: &str) -> Result<u8, CliArgError> {
+    let stripped = hex_digits(s, context)?;
     if stripped.len() > 2 {
         return Err(CliArgError::HexU8TooLong {
             raw: s.to_string(),

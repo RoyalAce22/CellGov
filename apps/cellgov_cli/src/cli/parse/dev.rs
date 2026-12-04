@@ -303,23 +303,7 @@ pub(crate) struct PpuCoverageGenArgs {
 
 /// A `--count` inside the disassembler's window.
 fn disasm_count(s: &str) -> Result<usize, CliArgError> {
-    let n: usize = s
-        .parse()
-        .map_err(|source| CliArgError::CannotParseDecimal {
-            context: "count".to_string(),
-            raw: s.to_string(),
-            source,
-        })?;
-    if n == 0 {
-        return Err(CliArgError::CountIsZero);
-    }
-    if n > MAX_DISASM_COUNT {
-        return Err(CliArgError::CountTooLarge {
-            got: n,
-            max: MAX_DISASM_COUNT,
-        });
-    }
-    Ok(n)
+    value::bounded_count(s, "count", MAX_DISASM_COUNT)
 }
 
 /// `cellgov dev prx-imports`

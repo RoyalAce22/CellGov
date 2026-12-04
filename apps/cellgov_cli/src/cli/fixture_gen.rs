@@ -435,18 +435,7 @@ fn render_summary_section(
                 "Pending bytes: {unclassified_bytes} across {} run(s)\n",
                 summary.unclassified_runs.len(),
             ));
-            if !summary.per_class_bytes.is_empty() {
-                out.push_str("Per-class breakdown:\n");
-                for (class, bytes) in &summary.per_class_bytes {
-                    out.push_str(&format!("  {class}: {bytes} bytes\n"));
-                }
-            }
-            if let Some((cls, ident, off)) = &summary.lowest_offset_class {
-                out.push_str(&format!(
-                    "Lowest-offset divergence: {cls} in region {}@0x{:x} at offset 0x{off:x}\n",
-                    ident.name, ident.addr,
-                ));
-            }
+            render_summary_tail(&mut out, summary);
             out.push_str("\nUnclassified runs:\n");
             for run in &summary.unclassified_runs {
                 out.push_str(&render_unclassified_run(run, cellgov, rpcs3));
