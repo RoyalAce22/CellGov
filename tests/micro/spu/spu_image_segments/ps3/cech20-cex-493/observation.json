@@ -1,0 +1,56 @@
+{
+  "outcome": "Completed",
+  "memory_regions": [
+    {
+      "name": "answers",
+      "addr": 0,
+      "data_hex": [
+        "00000000 00000000 00000000 80010002 00000000 80010002 00000000 00000000"
+      ]
+    },
+    {
+      "name": "open",
+      "addr": 32,
+      "data_hex": [
+        "80010006 80010006 80010006 80010034 80010034 80010034 80010034 80010006",
+        "80010006 80010006 80010006 80010006 80010006 80010006 80010006 80010006"
+      ]
+    },
+    {
+      "name": "copied",
+      "addr": 96,
+      "data_hex": [
+        "c0c0c0c0 c1c1c1c1 c2c2c2c2 c3c3c3c3"
+      ]
+    },
+    {
+      "name": "filled",
+      "addr": 112,
+      "data_hex": [
+        "00000000 00000000 00000000 00000000"
+      ]
+    },
+    {
+      "name": "filled_everywhere",
+      "addr": 128,
+      "data_hex": [
+        "00000000 00000000 00000000 00000000"
+      ]
+    },
+    {
+      "name": "untouched",
+      "addr": 144,
+      "data_hex": [
+        "00000000 00000000 00000000 00000000"
+      ]
+    }
+  ],
+  "events": [],
+  "state_hashes": null,
+  "metadata": {
+    "runner": "ps3-cex",
+    "steps": null
+  },
+  "tty_log": [],
+  "runner_firmware": "4.93"
+}

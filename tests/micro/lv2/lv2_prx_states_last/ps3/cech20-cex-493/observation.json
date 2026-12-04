@@ -1,0 +1,25 @@
+{
+  "outcome": "Completed",
+  "memory_regions": [
+    {
+      "name": "result",
+      "addr": 0,
+      "data_hex": [
+        "00000000 23002600 00000000 00000000 ffffffff 80011138 ffffffff 80010005",
+        "ffffffff 80010005 ffffffff 80010005 00000000 23012600 00000000 00000000",
+        "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000",
+        "00000000 23022600 00000000 00000000 00000000 00000005 ffffffff 80010005",
+        "ffffffff 80010005 00000000 23032600 00000000 00000000 ffffffff 80011138",
+        "ffffffff 80010005 ffffffff 80010005 ffffffff 80010005"
+      ]
+    }
+  ],
+  "events": [],
+  "state_hashes": null,
+  "metadata": {
+    "runner": "ps3-cex",
+    "steps": null
+  },
+  "tty_log": [],
+  "runner_firmware": "4.93"
+}

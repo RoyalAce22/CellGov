@@ -143,7 +143,7 @@ its `name_source`. A number that neither header lists has `none` as its
 
 `lv1_493` is `handler`, `invalid` or `past_table`. It comes from
 `cellgov_ps3_abi::lv1::table`, which holds the console capture
-`tests/micro/lv1_hypercall_table`. A `past_table` number
+`tests/micro/lv1/lv1_hypercall_table`. A `past_table` number
 (0 numbers) is not below the table's entry
 count, 256. The state is `answered`
 (55 numbers) or `null_backend`: no handler answers

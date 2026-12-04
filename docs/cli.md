@@ -1334,7 +1334,7 @@ Usage: cellgov ps3 deploy [OPTIONS] <--manifest <FILE>|--case <ID>>
 | `--model` | `MODEL` | The console's model, which the status page does not state. |
 | `--cfw` | `CFW` | The CFW name and build, which the status page does not state. |
 | `--debugger` | `DEBUGGER` | Whether a debugger holds the console. One of `none`, `attached`. |
-| `--manifest` | `FILE` | The microtest's manifest.toml; a family manifest is refused. |
+| `--manifest` | `FILE` | The microtest's manifest.toml. The command refuses a family manifest. |
 | `--case` | `ID` | The ID of a microtest or a family case in the workspace suite. |
 | `--reclaim` | -- | Empty an occupied game directory before the deploy; asks first, and --yes answers. |
 | `--wait-cool` | -- | Wait for a hot console to cool below the profiles file's floor instead of refusing. |
@@ -1373,7 +1373,7 @@ Usage: cellgov ps3 run [OPTIONS] <--manifest <FILE>|--case <ID>>
 | `--model` | `MODEL` | The console's model, which the status page does not state. |
 | `--cfw` | `CFW` | The CFW name and build, which the status page does not state. |
 | `--debugger` | `DEBUGGER` | Whether a debugger holds the console. One of `none`, `attached`. |
-| `--manifest` | `FILE` | The microtest's manifest.toml; a family manifest is refused. |
+| `--manifest` | `FILE` | The microtest's manifest.toml. The command refuses a family manifest. |
 | `--case` | `ID` | The ID of a microtest or a family case in the workspace suite. |
 | `--poll-ms` | `N` | The wait between polls for the result, in milliseconds (default: 500). |
 | `--wait-cool` | -- | Wait for a hot console to cool below the profiles file's floor instead of refusing. |
@@ -1412,7 +1412,7 @@ Usage: cellgov ps3 fetch [OPTIONS] --out <FILE> <--manifest <FILE>|--case <ID>>
 | `--model` | `MODEL` | The console's model, which the status page does not state. |
 | `--cfw` | `CFW` | The CFW name and build, which the status page does not state. |
 | `--debugger` | `DEBUGGER` | Whether a debugger holds the console. One of `none`, `attached`. |
-| `--manifest` | `FILE` | The microtest's manifest.toml; a family manifest is refused. |
+| `--manifest` | `FILE` | The microtest's manifest.toml. The command refuses a family manifest. |
 | `--case` | `ID` | The ID of a microtest or a family case in the workspace suite. |
 | `--out` | `FILE` | Where to write the result file. Required. |
 | `--wait-cool` | -- | Wait for a hot console to cool below the profiles file's floor instead of refusing. |
@@ -1451,7 +1451,7 @@ Usage: cellgov ps3 cleanup [OPTIONS] <--manifest <FILE>|--case <ID>>
 | `--model` | `MODEL` | The console's model, which the status page does not state. |
 | `--cfw` | `CFW` | The CFW name and build, which the status page does not state. |
 | `--debugger` | `DEBUGGER` | Whether a debugger holds the console. One of `none`, `attached`. |
-| `--manifest` | `FILE` | The microtest's manifest.toml; a family manifest is refused. |
+| `--manifest` | `FILE` | The microtest's manifest.toml. The command refuses a family manifest. |
 | `--case` | `ID` | The ID of a microtest or a family case in the workspace suite. |
 
 ```
@@ -1488,7 +1488,7 @@ Usage: cellgov ps3 capture [OPTIONS] --harness-revision <SHA> <--manifest <FILE>
 | `--model` | `MODEL` | The console's model, which the status page does not state. |
 | `--cfw` | `CFW` | The CFW name and build, which the status page does not state. |
 | `--debugger` | `DEBUGGER` | Whether a debugger holds the console. One of `none`, `attached`. |
-| `--manifest` | `FILE` | The microtest's manifest.toml; a family manifest is refused. |
+| `--manifest` | `FILE` | The microtest's manifest.toml. The command refuses a family manifest. |
 | `--case` | `ID` | The ID of a microtest or a family case in the workspace suite. |
 | `--harness-revision` | `SHA` | The harness revision the capture records; the runner reads no git. Required. |
 | `--out` | `DIR` | The capture directory (default: ps3/PROFILE/ beside the manifest, and ps3/PROFILE/CASE/ for a family case). |

@@ -1,0 +1,30 @@
+{
+  "outcome": "Completed",
+  "memory_regions": [
+    {
+      "name": "header",
+      "addr": 0,
+      "data_hex": [
+        "00000000 00000080"
+      ]
+    },
+    {
+      "name": "pattern",
+      "addr": 16,
+      "data_hex": [
+        "deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef",
+        "deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef",
+        "deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef",
+        "deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef deadbeef"
+      ]
+    }
+  ],
+  "events": [],
+  "state_hashes": null,
+  "metadata": {
+    "runner": "ps3-cex",
+    "steps": null
+  },
+  "tty_log": [],
+  "runner_firmware": "4.93"
+}
