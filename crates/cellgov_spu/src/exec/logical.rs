@@ -3,7 +3,7 @@
 
 use super::lanes::{from_halfwords, from_words, words};
 use super::outcome::SpuStepOutcome;
-use super::slots::{low_signed, words2};
+use super::slots::{low_signed, words2, words_n};
 use crate::state::SpuState;
 
 /// [SPU-ISA p:116 s:5 Table 5-1] 10xxxxxx gives 0x00, 110xxxxx gives 0xFF, 111xxxxx gives 0x80.
@@ -41,21 +41,13 @@ fn halfword_mask(imm: i16) -> u32 {
 /// [SPU-ISA p:101 s:5. Integer and Logical Instructions] And Word Immediate: per-slot AND of RA with sign-extended I10.
 pub(super) fn andi(state: &mut SpuState, rt: u8, ra: u8, imm: i16) -> SpuStepOutcome {
     let v = imm as i32 as u32;
-    for slot in 0..4 {
-        let a = state.reg_word_slot(ra, slot);
-        state.set_reg_word_slot(rt, slot, a & v);
-    }
-    SpuStepOutcome::Continue
+    words_n(state, rt, [ra], |[a]| a & v)
 }
 
 /// [SPU-ISA p:106 s:5. Integer and Logical Instructions] Or Word Immediate: per-slot OR of RA with sign-extended I10.
 pub(super) fn ori(state: &mut SpuState, rt: u8, ra: u8, imm: i16) -> SpuStepOutcome {
     let v = imm as i32 as u32;
-    for slot in 0..4 {
-        let a = state.reg_word_slot(ra, slot);
-        state.set_reg_word_slot(rt, slot, a | v);
-    }
-    SpuStepOutcome::Continue
+    words_n(state, rt, [ra], |[a]| a | v)
 }
 
 /// [SPU-ISA p:98 s:5. Integer and Logical Instructions] And with Complement: RA AND the complement of RB.
@@ -241,8 +233,7 @@ pub(super) fn gbb(state: &mut SpuState, rt: u8, ra: u8) -> SpuStepOutcome {
     let bits = state.regs[ra as usize]
         .iter()
         .fold(0u32, |bits, b| (bits << 1) | u32::from(b & 1));
-    state.set_reg(rt as usize, [0u8; 16]);
-    state.set_reg_word_slot(rt, 0, bits);
+    state.set_reg_preferred_word(rt, bits);
     SpuStepOutcome::Continue
 }
 
@@ -252,8 +243,7 @@ pub(super) fn gb(state: &mut SpuState, rt: u8, ra: u8) -> SpuStepOutcome {
     for slot in 0..4 {
         bits = (bits << 1) | (state.reg_word_slot(ra, slot) & 1);
     }
-    state.set_reg(rt as usize, [0u8; 16]);
-    state.set_reg_word_slot(rt, 0, bits);
+    state.set_reg_preferred_word(rt, bits);
     SpuStepOutcome::Continue
 }
 
@@ -263,8 +253,7 @@ pub(super) fn gbh(state: &mut SpuState, rt: u8, ra: u8) -> SpuStepOutcome {
     for slot in 0..8 {
         bits = (bits << 1) | (state.regs[ra as usize][slot * 2 + 1] & 1) as u32;
     }
-    state.set_reg(rt as usize, [0u8; 16]);
-    state.set_reg_word_slot(rt, 0, bits);
+    state.set_reg_preferred_word(rt, bits);
     SpuStepOutcome::Continue
 }
 

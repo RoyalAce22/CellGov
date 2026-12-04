@@ -401,11 +401,12 @@ impl SpuState {
         self.set_reg(r as usize, std::array::from_fn(|i| bytes[i % 4]));
     }
 
-    /// Write a 32-bit channel read result: `val` in the preferred slot,
-    /// zero in the other three slots.
+    /// Write `val` to the preferred slot and zero to the other three
+    /// slots, in one register write.
     ///
     /// [SPU-ISA p:248 s:11] a 32-bit channel value occupies the preferred slot and the other slots return zeros.
-    pub fn set_reg_channel_word(&mut self, r: u8, val: u32) {
+    #[inline]
+    pub fn set_reg_preferred_word(&mut self, r: u8, val: u32) {
         let mut reg = [0u8; 16];
         reg[..4].copy_from_slice(&val.to_be_bytes());
         self.set_reg(r as usize, reg);

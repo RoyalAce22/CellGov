@@ -3,7 +3,7 @@
 
 use super::lanes::{from_halfwords, from_words, halfwords, words};
 use super::outcome::SpuStepOutcome;
-use super::slots::{low_signed, words2};
+use super::slots::{halfwords2, low_signed, words2, words_n};
 use crate::state::SpuState;
 
 /// The high halfword of a word, sign-extended.
@@ -13,32 +13,18 @@ fn high_signed(word: u32) -> i32 {
 
 /// [SPU-ISA p:60 s:5. Integer and Logical Instructions] Add Word: per-slot 32-bit modulo addition.
 pub(super) fn a(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    for slot in 0..4 {
-        let a = state.reg_word_slot(ra, slot);
-        let b = state.reg_word_slot(rb, slot);
-        state.set_reg_word_slot(rt, slot, a.wrapping_add(b));
-    }
-    SpuStepOutcome::Continue
+    words2(state, rt, ra, rb, u32::wrapping_add)
 }
 
 /// [SPU-ISA p:61 s:5. Integer and Logical Instructions] Add Word Immediate: per-slot 32-bit add of sign-extended I10.
 pub(super) fn ai(state: &mut SpuState, rt: u8, ra: u8, imm: i16) -> SpuStepOutcome {
     let v = imm as i32 as u32;
-    for slot in 0..4 {
-        let a = state.reg_word_slot(ra, slot);
-        state.set_reg_word_slot(rt, slot, a.wrapping_add(v));
-    }
-    SpuStepOutcome::Continue
+    words_n(state, rt, [ra], |[a]| a.wrapping_add(v))
 }
 
 /// [SPU-ISA p:64 s:5. Integer and Logical Instructions] Subtract from Word: per-slot RB minus RA.
 pub(super) fn sf(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    for slot in 0..4 {
-        let a = state.reg_word_slot(ra, slot);
-        let b = state.reg_word_slot(rb, slot);
-        state.set_reg_word_slot(rt, slot, b.wrapping_sub(a));
-    }
-    SpuStepOutcome::Continue
+    words2(state, rt, ra, rb, |a, b| b.wrapping_sub(a))
 }
 
 /// [SPU-ISA p:91 s:5. Integer and Logical Instructions] Average Bytes: (RA + RB + 1) >> 1 per unsigned byte, computed in nine bits.
@@ -102,14 +88,9 @@ pub(super) fn mpyui(state: &mut SpuState, rt: u8, ra: u8, imm: i16) -> SpuStepOu
 
 /// [SPU-ISA p:76 s:5. Integer and Logical Instructions] Multiply and Add: the signed low-halfword product plus RC.
 pub(super) fn mpya(state: &mut SpuState, rt: u8, ra: u8, rb: u8, rc: u8) -> SpuStepOutcome {
-    let [a, b, c] = [ra, rb, rc].map(|r| words(state.regs[r as usize]));
-    state.set_reg(
-        rt as usize,
-        from_words(std::array::from_fn(|i| {
-            ((low_signed(a[i]) * low_signed(b[i])) as u32).wrapping_add(c[i])
-        })),
-    );
-    SpuStepOutcome::Continue
+    words_n(state, rt, [ra, rb, rc], |[a, b, c]| {
+        ((low_signed(a) * low_signed(b)) as u32).wrapping_add(c)
+    })
 }
 
 /// [SPU-ISA p:77 s:5. Integer and Logical Instructions] Multiply High: the high halfword of RA times the low halfword of RB; the product's low 16 bits move to the high half.
@@ -135,14 +116,9 @@ pub(super) fn mpyhh(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutc
 
 /// [SPU-ISA p:80 s:5. Integer and Logical Instructions] Multiply High High and Add: the signed high-halfword product plus RT.
 pub(super) fn mpyhha(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    let [a, b, t] = [ra, rb, rt].map(|r| words(state.regs[r as usize]));
-    state.set_reg(
-        rt as usize,
-        from_words(std::array::from_fn(|i| {
-            ((high_signed(a[i]) * high_signed(b[i])) as u32).wrapping_add(t[i])
-        })),
-    );
-    SpuStepOutcome::Continue
+    words_n(state, rt, [ra, rb, rt], |[a, b, t]| {
+        ((high_signed(a) * high_signed(b)) as u32).wrapping_add(t)
+    })
 }
 
 /// [SPU-ISA p:81 s:5. Integer and Logical Instructions] Multiply High High Unsigned: unsigned high halfwords.
@@ -152,102 +128,55 @@ pub(super) fn mpyhhu(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOut
 
 /// [SPU-ISA p:82 s:5. Integer and Logical Instructions] Multiply High High Unsigned and Add: the unsigned high-halfword product plus RT.
 pub(super) fn mpyhhau(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    let [a, b, t] = [ra, rb, rt].map(|r| words(state.regs[r as usize]));
-    state.set_reg(
-        rt as usize,
-        from_words(std::array::from_fn(|i| {
-            ((a[i] >> 16) * (b[i] >> 16)).wrapping_add(t[i])
-        })),
-    );
-    SpuStepOutcome::Continue
+    words_n(state, rt, [ra, rb, rt], |[a, b, t]| {
+        ((a >> 16) * (b >> 16)).wrapping_add(t)
+    })
 }
 
 /// [SPU-ISA p:66 s:5. Integer and Logical Instructions] Add Extended: RA + RB + the low bit of each RT word.
 /// [SPU-ISA p:66 s:5] bits 0 to 30 of the RT input are reserved; the RTL reads bit 31 alone.
 pub(super) fn addx(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    let [a, b, t] = [ra, rb, rt].map(|r| words(state.regs[r as usize]));
-    state.set_reg(
-        rt as usize,
-        from_words(std::array::from_fn(|i| {
-            a[i].wrapping_add(b[i]).wrapping_add(t[i] & 1)
-        })),
-    );
-    SpuStepOutcome::Continue
+    words_n(state, rt, [ra, rb, rt], |[a, b, t]| {
+        a.wrapping_add(b).wrapping_add(t & 1)
+    })
 }
 
 /// [SPU-ISA p:67 s:5. Integer and Logical Instructions] Carry Generate: the carry out of RA + RB in bit 31, other bits zero.
 pub(super) fn cg(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    let [a, b] = [ra, rb].map(|r| words(state.regs[r as usize]));
-    state.set_reg(
-        rt as usize,
-        from_words(std::array::from_fn(|i| {
-            ((u64::from(a[i]) + u64::from(b[i])) >> 32) as u32
-        })),
-    );
-    SpuStepOutcome::Continue
+    words2(state, rt, ra, rb, |a, b| {
+        ((u64::from(a) + u64::from(b)) >> 32) as u32
+    })
 }
 
 /// [SPU-ISA p:68 s:5. Integer and Logical Instructions] Carry Generate Extended: the carry out of RA + RB + RT bit 31.
 pub(super) fn cgx(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    let [a, b, t] = [ra, rb, rt].map(|r| words(state.regs[r as usize]));
-    state.set_reg(
-        rt as usize,
-        from_words(std::array::from_fn(|i| {
-            ((u64::from(a[i]) + u64::from(b[i]) + u64::from(t[i] & 1)) >> 32) as u32
-        })),
-    );
-    SpuStepOutcome::Continue
+    words_n(state, rt, [ra, rb, rt], |[a, b, t]| {
+        ((u64::from(a) + u64::from(b) + u64::from(t & 1)) >> 32) as u32
+    })
 }
 
 /// [SPU-ISA p:69 s:5. Integer and Logical Instructions] Subtract from Extended: RB + not RA + RT bit 31.
 pub(super) fn sfx(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    let [a, b, t] = [ra, rb, rt].map(|r| words(state.regs[r as usize]));
-    state.set_reg(
-        rt as usize,
-        from_words(std::array::from_fn(|i| {
-            b[i].wrapping_add(!a[i]).wrapping_add(t[i] & 1)
-        })),
-    );
-    SpuStepOutcome::Continue
+    words_n(state, rt, [ra, rb, rt], |[a, b, t]| {
+        b.wrapping_add(!a).wrapping_add(t & 1)
+    })
 }
 
 /// [SPU-ISA p:70 s:5. Integer and Logical Instructions] Borrow Generate: 1 when RB >= RA unsigned, else 0.
 pub(super) fn bg(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    let [a, b] = [ra, rb].map(|r| words(state.regs[r as usize]));
-    state.set_reg(
-        rt as usize,
-        from_words(std::array::from_fn(|i| u32::from(b[i] >= a[i]))),
-    );
-    SpuStepOutcome::Continue
+    words2(state, rt, ra, rb, |a, b| u32::from(b >= a))
 }
 
 /// [SPU-ISA p:71 s:5. Integer and Logical Instructions] Borrow Generate Extended: RB >= RA when RT bit 31 is set, RB > RA when it is clear.
 pub(super) fn bgx(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    let [a, b, t] = [ra, rb, rt].map(|r| words(state.regs[r as usize]));
-    state.set_reg(
-        rt as usize,
-        from_words(std::array::from_fn(|i| {
-            u32::from(if t[i] & 1 != 0 {
-                b[i] >= a[i]
-            } else {
-                b[i] > a[i]
-            })
-        })),
-    );
-    SpuStepOutcome::Continue
+    words_n(state, rt, [ra, rb, rt], |[a, b, t]| {
+        u32::from(if t & 1 != 0 { b >= a } else { b > a })
+    })
 }
 
 /// [SPU-ISA p:58 s:5. Integer and Logical Instructions] Add Halfword: per-halfword 16-bit modulo addition.
 pub(super) fn ah(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    let (a, b) = (
-        halfwords(state.regs[ra as usize]),
-        halfwords(state.regs[rb as usize]),
-    );
-    state.set_reg(
-        rt as usize,
-        from_halfwords(std::array::from_fn(|i| a[i].wrapping_add(b[i]))),
-    );
-    SpuStepOutcome::Continue
+    halfwords2(state, rt, ra, rb, u16::wrapping_add)
 }
 
 /// [SPU-ISA p:59 s:5. Integer and Logical Instructions] Add Halfword Immediate: I10 sign-extended to 16 bits, added to each halfword.
@@ -262,15 +191,7 @@ pub(super) fn ahi(state: &mut SpuState, rt: u8, ra: u8, imm: i16) -> SpuStepOutc
 
 /// [SPU-ISA p:62 s:5. Integer and Logical Instructions] Subtract from Halfword: per-halfword RB + not RA + 1.
 pub(super) fn sfh(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    let (a, b) = (
-        halfwords(state.regs[ra as usize]),
-        halfwords(state.regs[rb as usize]),
-    );
-    state.set_reg(
-        rt as usize,
-        from_halfwords(std::array::from_fn(|i| b[i].wrapping_sub(a[i]))),
-    );
-    SpuStepOutcome::Continue
+    halfwords2(state, rt, ra, rb, |a, b| b.wrapping_sub(a))
 }
 
 /// [SPU-ISA p:63 s:5. Integer and Logical Instructions] Subtract from Halfword Immediate: I10 sign-extended to 16 bits, minus each halfword.

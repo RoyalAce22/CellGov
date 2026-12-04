@@ -2,7 +2,7 @@
 //! byte, halfword and word.
 
 use super::outcome::SpuStepOutcome;
-use super::slots::{halfwords2, words2};
+use super::slots::{halfwords2, words2, words_n};
 use crate::state::SpuState;
 
 /// Applies `f` to each byte of `ra` and `rb` and writes the sixteen
@@ -21,22 +21,19 @@ fn bytes2(
 
 /// [SPU-ISA p:160 s:7. Compare, Branch, and Halt Instructions] Compare Equal Word: per-slot all-ones if equal, else zero.
 pub(super) fn ceq(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    for slot in 0..4 {
-        let a = state.reg_word_slot(ra, slot);
-        let b = state.reg_word_slot(rb, slot);
-        state.set_reg_word_slot(rt, slot, if a == b { 0xFFFFFFFF } else { 0 });
-    }
-    SpuStepOutcome::Continue
+    words2(
+        state,
+        rt,
+        ra,
+        rb,
+        |a, b| if a == b { 0xFFFFFFFF } else { 0 },
+    )
 }
 
 /// [SPU-ISA p:161 s:7. Compare, Branch, and Halt Instructions] Compare Equal Word Immediate: compare RA slot to sign-extended I10.
 pub(super) fn ceqi(state: &mut SpuState, rt: u8, ra: u8, imm: i16) -> SpuStepOutcome {
     let v = imm as i32 as u32;
-    for slot in 0..4 {
-        let a = state.reg_word_slot(ra, slot);
-        state.set_reg_word_slot(rt, slot, if a == v { 0xFFFFFFFF } else { 0 });
-    }
-    SpuStepOutcome::Continue
+    words_n(state, rt, [ra], |[a]| if a == v { 0xFFFFFFFF } else { 0 })
 }
 
 /// [SPU-ISA p:157 s:7. Compare, Branch, and Halt Instructions] Compare Equal Byte Immediate: each byte of RA against the rightmost 8 bits of I10, all ones on a match.
@@ -52,21 +49,23 @@ pub(super) fn ceqbi(state: &mut SpuState, rt: u8, ra: u8, imm: u8) -> SpuStepOut
 /// [SPU-ISA p:167 s:7. Compare, Branch, and Halt Instructions] Compare Greater Than Word Immediate: signed compare of each RA slot against sign-extended I10.
 pub(super) fn cgti(state: &mut SpuState, rt: u8, ra: u8, imm: i16) -> SpuStepOutcome {
     let v = imm as i32;
-    for slot in 0..4 {
-        let a = state.reg_word_slot(ra, slot) as i32;
-        state.set_reg_word_slot(rt, slot, if a > v { 0xFFFFFFFF } else { 0 });
-    }
-    SpuStepOutcome::Continue
+    words_n(
+        state,
+        rt,
+        [ra],
+        |[a]| {
+            if a as i32 > v {
+                0xFFFFFFFF
+            } else {
+                0
+            }
+        },
+    )
 }
 
 /// [SPU-ISA p:172 s:7. Compare, Branch, and Halt Instructions] Compare Logical Greater Than Word: unsigned per-slot compare of RA against RB.
 pub(super) fn clgt(state: &mut SpuState, rt: u8, ra: u8, rb: u8) -> SpuStepOutcome {
-    for slot in 0..4 {
-        let a = state.reg_word_slot(ra, slot);
-        let b = state.reg_word_slot(rb, slot);
-        state.set_reg_word_slot(rt, slot, if a > b { 0xFFFFFFFF } else { 0 });
-    }
-    SpuStepOutcome::Continue
+    words2(state, rt, ra, rb, |a, b| if a > b { 0xFFFFFFFF } else { 0 })
 }
 
 /// [SPU-ISA p:156 s:7. Compare, Branch, and Halt Instructions] Compare Equal Byte: per byte, all ones when RA equals RB.

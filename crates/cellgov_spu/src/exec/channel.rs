@@ -198,7 +198,7 @@ pub(super) fn execute_rdch(
     // [CBE-Handbook p:442 s:17.1] the CBE differs from the SPU ISA: an rdch of a valid write channel returns zeros.
     // The `spu_invalid_channel` console capture: an rdch of SPU_WrOutMbox reads 0 and does not stop the SPU.
     if spu::channel_direction(channel) == Some(ChannelDirection::Write) {
-        state.set_reg_channel_word(rt, 0);
+        state.set_reg_preferred_word(rt, 0);
         return SpuStepOutcome::Continue;
     }
     match channel {
@@ -208,7 +208,7 @@ pub(super) fn execute_rdch(
         // read by name, unless an interrupt can end the wait.
         spu::MFC_RD_TAG_STAT => match state.channels.tag_status_read.take() {
             Some(status) => {
-                state.set_reg_channel_word(rt, status);
+                state.set_reg_preferred_word(rt, status);
                 SpuStepOutcome::Continue
             }
             None if state.channels.tag_update.is_some() || state.interruptible() => stall(),
@@ -221,7 +221,7 @@ pub(super) fn execute_rdch(
         spu::MFC_RD_LIST_STALL_STAT => {
             let status = core::mem::take(&mut state.channels.list_stall_status);
             if status != 0 {
-                state.set_reg_channel_word(rt, status);
+                state.set_reg_preferred_word(rt, status);
                 SpuStepOutcome::Continue
             } else if state.channels.lists.iter().any(|list| !list.stalled) || state.interruptible()
             {
@@ -232,7 +232,7 @@ pub(super) fn execute_rdch(
         }
         // [CBEA p:126 s:9.3.4] MFC_RdTagMask returns the current tag-group query mask.
         spu::MFC_RD_TAG_MASK => {
-            state.set_reg_channel_word(rt, state.channels.tag_mask);
+            state.set_reg_preferred_word(rt, state.channels.tag_mask);
             SpuStepOutcome::Continue
         }
         // [CBE-Handbook p:543 s:19. DMA Transfers and Interprocessor Communication sub:19.6 Mailboxes] SPU Read Inbound Mailbox is read-blocking when the mailbox is empty.
@@ -247,12 +247,12 @@ pub(super) fn execute_rdch(
             let c = &mut state.channels;
             c.event_count = false;
             let status = c.pending_events & c.event_mask;
-            state.set_reg_channel_word(rt, status);
+            state.set_reg_preferred_word(rt, status);
             SpuStepOutcome::Continue
         }
         // [CBEA p:153 s:9.11.3] a read returns the last data written to SPU_WrEventMask.
         spu::SPU_RD_EVENT_MASK => {
-            state.set_reg_channel_word(rt, state.channels.event_mask);
+            state.set_reg_preferred_word(rt, state.channels.event_mask);
             SpuStepOutcome::Continue
         }
         spu::SPU_RD_IN_MBOX => {
@@ -260,7 +260,7 @@ pub(super) fn execute_rdch(
                 return stall();
             }
             let message = state.channels.in_mbox.remove(0);
-            state.set_reg_channel_word(rt, message);
+            state.set_reg_preferred_word(rt, message);
             SpuStepOutcome::Yield {
                 effects: vec![Effect::MailboxPop {
                     mailbox: cellgov_sync::MailboxId::new(unit_id.raw()),
@@ -282,7 +282,7 @@ pub(super) fn execute_rdch(
             let word = signal.word;
             signal.word = 0;
             signal.pending = false;
-            state.set_reg_channel_word(rt, word);
+            state.set_reg_preferred_word(rt, word);
             SpuStepOutcome::Continue
         }
         // [CBE-Handbook p:462 s:17. SPE Channel and Related MMIO Interface sub:17.11 MFC Read Atomic Command Status Channel] Reports success/failure status for the most recent atomic command (e.g. putllc).
@@ -291,7 +291,7 @@ pub(super) fn execute_rdch(
             if !state.channels.atomic_status_ready {
                 return stall();
             }
-            state.set_reg_channel_word(rt, state.channels.atomic_status);
+            state.set_reg_preferred_word(rt, state.channels.atomic_status);
             state.channels.atomic_status = 0;
             state.channels.atomic_status_ready = false;
             SpuStepOutcome::Continue
@@ -299,12 +299,12 @@ pub(super) fn execute_rdch(
         // [CBEA p:141 s:9.8 SPU Read Machine Status Channel] Two status bits: IS (bit 30) isolation and IE (bit 31) interrupt enable; the model runs nonisolated, so IS reads as zero.
         // The isolation facility is out of scope; docs/architecture/execution_units.md records why.
         spu::SPU_RD_MACH_STAT => {
-            state.set_reg_channel_word(rt, u32::from(state.interrupts_enabled()));
+            state.set_reg_preferred_word(rt, u32::from(state.interrupts_enabled()));
             SpuStepOutcome::Continue
         }
         // [CBEA p:142 s:9.9.2] a read of SPU_RdSRR0 returns the contents of SRR0.
         spu::SPU_RD_SRR0 => {
-            state.set_reg_channel_word(rt, state.srr0());
+            state.set_reg_preferred_word(rt, state.srr0());
             SpuStepOutcome::Continue
         }
         // [CBEA p:140 s:9.7.2] SPU_RdDec returns the current count.
@@ -314,12 +314,12 @@ pub(super) fn execute_rdch(
             if crossed {
                 state.raise_events(spu::event::TM);
             }
-            state.set_reg_channel_word(rt, value);
+            state.set_reg_preferred_word(rt, value);
             SpuStepOutcome::Continue
         }
         // [CBE-Handbook p:443 s:17.1.4] a read of a reserved channel returns zeros and raises no interrupt.
         _ if spu::is_reserved_channel(channel) => {
-            state.set_reg_channel_word(rt, 0);
+            state.set_reg_preferred_word(rt, 0);
             SpuStepOutcome::Continue
         }
         _ => SpuStepOutcome::Fault(SpuFault::UnsupportedChannel {
@@ -334,7 +334,7 @@ pub(super) fn execute_rchcnt(rt: u8, channel: u8, state: &mut SpuState) -> SpuSt
         return SpuStepOutcome::Fault(SpuFault::UnsupportedChannelCount(channel));
     };
     // [SPU-ISA p:249 s:11] rchcnt places the channel count in the preferred slot and zeros bytes 4 to 15.
-    state.set_reg_channel_word(rt, count);
+    state.set_reg_preferred_word(rt, count);
     SpuStepOutcome::Continue
 }
 

@@ -38,6 +38,32 @@ fn branch_indirect_if(
     }
 }
 
+/// The taken path of every relative branch: PC <- PC + `offset` words,
+/// masked to the local store range.
+#[inline]
+fn take_relative(state: &mut SpuState, offset: i32) -> SpuStepOutcome {
+    state.pc = state.insn_addr(state.pc.wrapping_add((offset << 2) as u32));
+    SpuStepOutcome::Branch
+}
+
+/// The shared body of the relative conditional branches.
+#[inline]
+fn branch_relative_if(state: &mut SpuState, offset: i32, taken: bool) -> SpuStepOutcome {
+    if taken {
+        take_relative(state, offset)
+    } else {
+        SpuStepOutcome::Continue
+    }
+}
+
+/// Writes the link of a set-link branch to `rt`: (PC+4) masked by
+/// LSLR in the preferred slot, zero in the other slots.
+#[inline]
+fn set_link(state: &mut SpuState, rt: u8) {
+    let link = state.ls_wrap(state.pc.wrapping_add(4));
+    state.set_reg_preferred_word(rt, link);
+}
+
 /// A halt instruction's outcome: a stop of kind `Halt` when its condition
 /// holds, else the next instruction.
 ///
@@ -58,17 +84,13 @@ fn halt_if(condition: bool) -> SpuStepOutcome {
 
 /// [SPU-ISA p:174 s:7. Compare, Branch, and Halt Instructions] Branch Relative: PC <- PC + sign-extended I16<<2, masked to LS range.
 pub(super) fn br(state: &mut SpuState, offset: i32) -> SpuStepOutcome {
-    state.pc = state.insn_addr(state.pc.wrapping_add((offset << 2) as u32));
-    SpuStepOutcome::Branch
+    take_relative(state, offset)
 }
 
 /// [SPU-ISA p:176 s:7. Compare, Branch, and Halt Instructions] Branch Relative and Set Link: the link is (PC+4) masked by LSLR in RT's preferred slot with the other slots zeroed, then the relative branch is taken.
 pub(super) fn brsl(state: &mut SpuState, rt: u8, offset: i32) -> SpuStepOutcome {
-    let link = state.ls_wrap(state.pc.wrapping_add(4));
-    state.set_reg(rt as usize, [0u8; 16]);
-    state.set_reg_word_slot(rt, 0, link);
-    state.pc = state.insn_addr(state.pc.wrapping_add((offset << 2) as u32));
-    SpuStepOutcome::Branch
+    set_link(state, rt);
+    take_relative(state, offset)
 }
 
 /// [SPU-ISA p:175 s:7. Compare, Branch, and Halt Instructions] Branch Absolute: PC <- sign-extended I16<<2, masked to LS range.
@@ -79,31 +101,19 @@ pub(super) fn bra(state: &mut SpuState, address: i32) -> SpuStepOutcome {
 
 /// [SPU-ISA p:177 s:7. Compare, Branch, and Halt Instructions] Branch Absolute and Set Link: the link is (PC+4) masked by LSLR in RT's preferred slot with the other slots zeroed, then the absolute branch is taken.
 pub(super) fn brasl(state: &mut SpuState, rt: u8, address: i32) -> SpuStepOutcome {
-    let link = state.ls_wrap(state.pc.wrapping_add(4));
-    state.set_reg(rt as usize, [0u8; 16]);
-    state.set_reg_word_slot(rt, 0, link);
+    set_link(state, rt);
     state.pc = state.insn_addr((address << 2) as u32);
     SpuStepOutcome::Branch
 }
 
 /// [SPU-ISA p:183 s:7. Compare, Branch, and Halt Instructions] Branch If Zero Word: branch when RT preferred slot is zero.
 pub(super) fn brz(state: &mut SpuState, rt: u8, offset: i32) -> SpuStepOutcome {
-    if state.reg_word(rt) == 0 {
-        state.pc = state.insn_addr(state.pc.wrapping_add((offset << 2) as u32));
-        SpuStepOutcome::Branch
-    } else {
-        SpuStepOutcome::Continue
-    }
+    branch_relative_if(state, offset, state.reg_word(rt) == 0)
 }
 
 /// [SPU-ISA p:182 s:7. Compare, Branch, and Halt Instructions] Branch If Not Zero Word: branch when RT preferred slot is non-zero.
 pub(super) fn brnz(state: &mut SpuState, rt: u8, offset: i32) -> SpuStepOutcome {
-    if state.reg_word(rt) != 0 {
-        state.pc = state.insn_addr(state.pc.wrapping_add((offset << 2) as u32));
-        SpuStepOutcome::Branch
-    } else {
-        SpuStepOutcome::Continue
-    }
+    branch_relative_if(state, offset, state.reg_word(rt) != 0)
 }
 
 /// [SPU-ISA p:178 s:7. Compare, Branch, and Halt Instructions] Branch Indirect: PC <- RA preferred slot masked to LS range.
@@ -121,9 +131,7 @@ pub(super) fn iret(state: &mut SpuState, d: bool, e: bool) -> SpuStepOutcome {
 /// [SPU-ISA p:181 s:7. Compare, Branch, and Halt Instructions] Branch Indirect and Set Link: the target is read from RA before RT is written; the link is (PC+4) masked by LSLR in RT's preferred slot with the other slots zeroed, then PC <- RA masked to LS range.
 pub(super) fn bisl(state: &mut SpuState, rt: u8, ra: u8, d: bool, e: bool) -> SpuStepOutcome {
     let target = state.insn_addr(state.reg_word(ra));
-    let link = state.ls_wrap(state.pc.wrapping_add(4));
-    state.set_reg(rt as usize, [0u8; 16]);
-    state.set_reg_word_slot(rt, 0, link);
+    set_link(state, rt);
     take_indirect(state, target, d, e)
 }
 
@@ -133,9 +141,7 @@ pub(super) fn bisl(state: &mut SpuState, rt: u8, ra: u8, d: bool, e: bool) -> Sp
 // branch not taken leaves the interrupt-enable state as it was.
 pub(super) fn bisled(state: &mut SpuState, rt: u8, ra: u8, d: bool, e: bool) -> SpuStepOutcome {
     let target = state.insn_addr(state.reg_word(ra));
-    let link = state.ls_wrap(state.pc.wrapping_add(4));
-    state.set_reg(rt as usize, [0u8; 16]);
-    state.set_reg_word_slot(rt, 0, link);
+    set_link(state, rt);
     if state.channels.event_count {
         take_indirect(state, target, d, e)
     } else {
@@ -145,22 +151,12 @@ pub(super) fn bisled(state: &mut SpuState, rt: u8, ra: u8, d: bool, e: bool) -> 
 
 /// [SPU-ISA p:184 s:7. Compare, Branch, and Halt Instructions] Branch If Not Zero Halfword: branch when the low halfword of RT's preferred slot is non-zero.
 pub(super) fn brhnz(state: &mut SpuState, rt: u8, offset: i32) -> SpuStepOutcome {
-    if state.reg_word(rt) & 0xFFFF != 0 {
-        state.pc = state.insn_addr(state.pc.wrapping_add((offset << 2) as u32));
-        SpuStepOutcome::Branch
-    } else {
-        SpuStepOutcome::Continue
-    }
+    branch_relative_if(state, offset, state.reg_word(rt) & 0xFFFF != 0)
 }
 
 /// [SPU-ISA p:185 s:7. Compare, Branch, and Halt Instructions] Branch If Zero Halfword: branch when the low halfword of RT's preferred slot is zero.
 pub(super) fn brhz(state: &mut SpuState, rt: u8, offset: i32) -> SpuStepOutcome {
-    if state.reg_word(rt) & 0xFFFF == 0 {
-        state.pc = state.insn_addr(state.pc.wrapping_add((offset << 2) as u32));
-        SpuStepOutcome::Branch
-    } else {
-        SpuStepOutcome::Continue
-    }
+    branch_relative_if(state, offset, state.reg_word(rt) & 0xFFFF == 0)
 }
 
 /// [SPU-ISA p:186 s:7. Compare, Branch, and Halt Instructions] Branch Indirect If Zero: PC <- RA preferred slot masked to LS range when RT's preferred word is zero.

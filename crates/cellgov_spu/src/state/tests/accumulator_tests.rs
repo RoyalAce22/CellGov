@@ -28,8 +28,8 @@ fn every_hashed_setter_keeps_the_accumulator_current() {
     assert_current(&s, "set_reg_all");
     s.set_reg_word_splat(3, 0xdead_beef);
     assert_current(&s, "set_reg_word_splat");
-    s.set_reg_channel_word(4, 0x1234);
-    assert_current(&s, "set_reg_channel_word");
+    s.set_reg_preferred_word(4, 0x1234);
+    assert_current(&s, "set_reg_preferred_word");
     s.set_reg_word_slot(5, 2, u32::MAX);
     assert_current(&s, "set_reg_word_slot");
     s.set_lslr(0x3_fff0);
