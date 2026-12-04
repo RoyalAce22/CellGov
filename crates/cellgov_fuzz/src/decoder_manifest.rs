@@ -706,8 +706,8 @@ fn rank_failures(failures: Vec<DecoderFailure>) -> Vec<DecoderFailure> {
 /// samples agree with the whole domain.
 fn raw_artifact_is_well_formed(artifact: &RawDecodeArtifact) -> bool {
     let domain = &artifact.domain;
-    // A complete artifact processed the whole domain, so the artifact's
-    // rules on the processed prefix then apply to the whole domain.
+    // A complete artifact processed the whole domain, so the prefix rules
+    // in `counts_and_samples_consistent` cover the whole domain.
     let complete = artifact.schema_version == RAW_DECODE_SCHEMA_VERSION
         && artifact.status == RawDecodeStatus::Complete
         && artifact.processed == domain.count;

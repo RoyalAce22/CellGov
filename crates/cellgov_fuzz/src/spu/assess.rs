@@ -15,7 +15,7 @@ pub(super) fn assess_instruction_case(
     execution_is_supported: bool,
     descriptor: SpuFuzzDescriptor,
     outcome: &SpuStepOutcome,
-    mut features: BTreeSet<CaseFeature>,
+    features: BTreeSet<CaseFeature>,
 ) -> CaseAssessment {
     if has_undefined_operands {
         return CaseAssessment::new(
@@ -45,20 +45,9 @@ pub(super) fn assess_instruction_case(
     }
     if strategy == GenerationStrategy::Structured && descriptor.outcomes == [SpuOutcomeClass::Fault]
     {
-        features.insert(CaseFeature::NamedFaultBoundary);
-        return CaseAssessment::new(
-            CaseEligibility::Eligible,
-            EligibilityReason::NamedFaultBoundary,
-            features,
-        )
-        .with_reason(EligibilityReason::InterpreterContract);
+        return CaseAssessment::named_fault_boundary(features);
     }
-    let reason = match strategy {
-        GenerationStrategy::Structured => EligibilityReason::StatePreconditions,
-        GenerationStrategy::RawWords => EligibilityReason::DecoderRobustness,
-    };
-    CaseAssessment::new(CaseEligibility::Eligible, reason, features)
-        .with_reason(EligibilityReason::InterpreterContract)
+    CaseAssessment::eligible_for(strategy, features)
 }
 
 pub(super) fn assess_sequence_case(
@@ -89,12 +78,7 @@ pub(super) fn assess_sequence_case(
             features,
         );
     }
-    let reason = match strategy {
-        GenerationStrategy::Structured => EligibilityReason::StatePreconditions,
-        GenerationStrategy::RawWords => EligibilityReason::DecoderRobustness,
-    };
-    CaseAssessment::new(CaseEligibility::Eligible, reason, features)
-        .with_reason(EligibilityReason::InterpreterContract)
+    CaseAssessment::eligible_for(strategy, features)
 }
 
 #[cfg(test)]

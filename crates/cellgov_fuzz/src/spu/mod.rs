@@ -3,8 +3,8 @@
 //! The instruction engine and the sequence engine draw their cases from
 //! `generate` and run them through `execute`. Each engine takes a case's
 //! eligibility from `assess`, and `record` names a write outside the
-//! allowed footprint. The sequence engine also
-//! checks one sequence relation per case through `sequence_relations`, and
+//! allowed footprint. The sequence engine also checks one sequence
+//! relation per case through `sequence_relations`, and
 //! `counterexample` keeps each relation finding's start state as a fixture
 //! the engine replays first. `catalog` writes the rows as a reference, and
 //! `fused_results` checks an external fused form's result states against

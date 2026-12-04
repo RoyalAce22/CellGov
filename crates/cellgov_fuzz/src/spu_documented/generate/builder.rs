@@ -17,7 +17,11 @@ use crate::spu_documented::vector::{build, DocumentedVector};
 
 /// The draws the documented list takes from [`Rng`], beyond its own.
 pub(super) trait Draw {
-    /// A value in `[0, n)`. The caller gives a nonzero `n`.
+    /// A value in `[0, n)`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `n` is zero.
     fn below_nonzero(&mut self, n: u64) -> u64;
 
     /// A value in `[low, high]`.

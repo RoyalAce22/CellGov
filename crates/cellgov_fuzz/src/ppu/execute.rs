@@ -243,7 +243,6 @@ pub(super) fn ppu_sequence_replay_asymmetry(
     )
 }
 
-/// Returns true for a component whose replay difference is a state asymmetry.
 const fn is_replay_state(component: &PpuObservationComponent) -> bool {
     matches!(
         component,
@@ -255,7 +254,6 @@ const fn is_replay_state(component: &PpuObservationComponent) -> bool {
     )
 }
 
-/// Returns true for a component whose replay difference is an effect asymmetry.
 const fn is_replay_effect(component: &PpuObservationComponent) -> bool {
     matches!(
         component,

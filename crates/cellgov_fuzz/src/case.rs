@@ -2,6 +2,8 @@
 
 use std::collections::BTreeSet;
 
+use crate::GenerationStrategy;
+
 /// Whether a generated case can enter its selected semantic check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CaseEligibility {
@@ -87,8 +89,39 @@ impl CaseAssessment {
         self.reasons.insert(reason);
         self
     }
+
+    /// Classifies a case as eligible, with the check that fits `strategy`.
+    ///
+    /// - A structured case also enters the state-precondition check.
+    /// - A raw-word case also enters the decoder-robustness check.
+    pub(crate) fn eligible_for(
+        strategy: GenerationStrategy,
+        features: BTreeSet<CaseFeature>,
+    ) -> Self {
+        let reason = match strategy {
+            GenerationStrategy::Structured => EligibilityReason::StatePreconditions,
+            GenerationStrategy::RawWords => EligibilityReason::DecoderRobustness,
+        };
+        Self::new(CaseEligibility::Eligible, reason, features)
+            .with_reason(EligibilityReason::InterpreterContract)
+    }
+
+    /// Classifies a case that selects a defined fault as an eligible named fault boundary.
+    pub(crate) fn named_fault_boundary(mut features: BTreeSet<CaseFeature>) -> Self {
+        features.insert(CaseFeature::NamedFaultBoundary);
+        Self::new(
+            CaseEligibility::Eligible,
+            EligibilityReason::NamedFaultBoundary,
+            features,
+        )
+        .with_reason(EligibilityReason::InterpreterContract)
+    }
 }
 
 #[cfg(test)]
 #[path = "tests/case_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/case_constructor_tests.rs"]
+mod constructor_tests;

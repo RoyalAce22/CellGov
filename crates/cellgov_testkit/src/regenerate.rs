@@ -14,7 +14,7 @@ pub fn asked() -> bool {
 
 /// Writes `contents` to `path` and returns `true` when [`asked`];
 /// otherwise returns `false`. The write goes through a sibling file and
-/// a rename, so a test that reads `path` at the same time reads the old
+/// a rename. A test that reads `path` at the same time reads the old
 /// file or the new one. Each write stages under its own name, so two
 /// tests that write one path do not take each other's staged file.
 pub fn write_if_asked(path: &Path, contents: impl AsRef<[u8]>) -> bool {
