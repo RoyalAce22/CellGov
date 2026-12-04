@@ -3,8 +3,9 @@
 #
 #   package_ps3.sh <name> <ppu source> [sibling...]
 #
-# Called as the last line of a microtest's build.sh, or once per case of
-# a family, inside the same ps3dev image. It leaves under
+# Called as the last step of build_microtest.sh, or of a microtest's own
+# build.sh, once per case of a family, inside the same ps3dev image. It
+# leaves under
 # $CGOV_BUILD_DIR/ps3/ (/src/build/ps3/ by default):
 #
 #   <name>.elf   the PPU program relinked with -DCGOV_OUT_FILE, so the

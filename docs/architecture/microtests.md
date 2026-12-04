@@ -41,8 +41,26 @@ See `tests/micro/` for the full set.
 the microtests.** It wraps a named ps3dev nightly release (PPU and SPU
 gcc, PSL1GHT, make_self).
 
-Each `build.sh` header contains the `docker build` and `docker run`
-recipe.
+**One driver, `tests/micro/common/build_microtest.sh`, builds every
+microtest.** Its header holds the toolchain requirements, the
+`docker build` and `docker run` recipe, and the settings a test can
+change: extra PPU and SPU compiler flags, extra libraries and the PRX
+import stubs, the SPU program and how the PPU program reaches it, and
+a test's own start file. A test's `build.sh` sets its settings and
+then runs the driver. A table probe with no `ppu/main.c` builds the
+shared case driver `tests/micro/common/cases/main.c`. A test whose
+build the settings cannot express keeps its own steps.
+
+To build one test, run its `build.sh` in the toolchain image:
+
+```bash
+docker build -t ps3dev tests/micro/toolchain
+docker run --rm -v "$PWD/tests/micro/<name>:/src" \
+    -v "$PWD/tests/micro/common:/common" \
+    -e COMMON=/common ps3dev bash /src/build.sh
+```
+
+Git Bash on Windows needs `MSYS_NO_PATHCONV=1` before `docker run`.
 
 ## Observations
 

@@ -1,27 +1,10 @@
 #!/bin/bash
 # Build the process_spawn_wait microtest (parent + child ELFs).
 #
-# Requirements -- any environment providing:
-#   1. the ps3dev PPU toolchain (powerpc64-ps3-elf-gcc) and
-#      PSL1GHT, installed under $PS3DEV / $PSL1GHT (default
-#      /usr/local/ps3dev, the ps3toolchain standard prefix;
-#      override via env),
-#   2. python3 (for common/patch_toc.py),
-#   3. this test directory mounted/available at /src and the shared
-#      tests/micro/common at /common (or as /src/../common).
-#
-# Any ps3dev+PSL1GHT container works; the pinned one is built from
-# tests/micro/toolchain/Dockerfile:
-#
-#   docker build -t ps3dev tests/micro/toolchain
-#   docker run --rm -v /path/to/process_spawn_wait:/src \
-#       -v /path/to/common:/common \
-#       -e COMMON=/common ps3dev bash /src/build.sh
-#
-# Git Bash on Windows rewrites the /src and /common mount targets
-# to Windows paths, which leaves stray "<dir>;C" directories on the
-# host; prefix the command with MSYS_NO_PATHCONV=1 there.
-#
+# The shared driver, common/build_microtest.sh, builds one PPU program,
+# so this test keeps its own steps: two programs, the child wrapped as
+# an SCE SELF, and a console child. The driver's header holds the
+# toolchain requirements and the docker recipe, which apply here too.
 set -e
 
 PS3DEV="${PS3DEV:-/usr/local/ps3dev}"

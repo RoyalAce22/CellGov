@@ -12,8 +12,15 @@ use std::path::{Path, PathBuf};
 
 use cellgov_compare::manifest;
 
-/// How every `build.sh` invokes the packaging script.
+/// How a `build.sh` with its own steps invokes the packaging script.
 const PACKAGE_CALL: &str = "bash \"$COMMON/package_ps3.sh\" ";
+
+/// The `build.sh` line that runs the shared build driver, which invokes
+/// the packaging script with the test's settings.
+const DRIVER_LINE: &str = ". \"${COMMON:-/src/../common}/build_microtest.sh\"";
+
+/// The sibling the driver packages for an SPU program it does not embed.
+const DRIVER_SPU_SIBLING: &str = "spu_main.elf";
 
 /// The one line of `package_ps3.sh` that names the result file.
 const RESULT_FILE_RULE: &str = "RESULT_FILE=\"/dev_hdd0/tmp/cgov_${NAME}.bin\"";
@@ -46,10 +53,13 @@ struct PackageCall {
 }
 
 fn package_call(script: &str) -> Option<PackageCall> {
-    let line = script
+    let Some(line) = script
         .lines()
         .map(str::trim_start)
-        .find(|l| l.starts_with(PACKAGE_CALL))?;
+        .find(|l| l.starts_with(PACKAGE_CALL))
+    else {
+        return driver_call(script);
+    };
     let args: Vec<&str> = line[PACKAGE_CALL.len()..].split_whitespace().collect();
     let name = (*args.first()?).to_string();
     let siblings = args
@@ -61,6 +71,32 @@ fn package_call(script: &str) -> Option<PackageCall> {
         })
         .collect();
     Some(PackageCall { name, siblings })
+}
+
+/// The packaging call the driver makes for a script that runs it: the
+/// `NAME` setting, and `spu_main.elf` when the `SPU` setting builds an
+/// SPU program that `SPU_EMBED` leaves out of the PPU program.
+fn driver_call(script: &str) -> Option<PackageCall> {
+    if !script.lines().any(|l| l.trim() == DRIVER_LINE) {
+        return None;
+    }
+    let name = setting(script, "NAME")?.to_string();
+    let spu = setting(script, "SPU").unwrap_or("none");
+    let embed = setting(script, "SPU_EMBED").unwrap_or("none");
+    let siblings = if spu != "none" && embed == "none" {
+        vec![DRIVER_SPU_SIBLING.to_string()]
+    } else {
+        Vec::new()
+    };
+    Some(PackageCall { name, siblings })
+}
+
+/// The value of the first `<key>=<value>` line of `script`.
+fn setting<'a>(script: &'a str, key: &str) -> Option<&'a str> {
+    script
+        .lines()
+        .map(str::trim)
+        .find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
 }
 
 /// Every microtest directory, in name order. A family's directory is
@@ -151,6 +187,31 @@ fn the_call_parser_reads_the_name_and_the_sibling_file_names() {
         })
     );
     assert_eq!(package_call("echo \"=== Build complete ===\"\n"), None);
+    let driver = format!("{DRIVER_LINE}\n");
+    assert_eq!(
+        package_call(&format!("NAME=spu_dma_list\nSPU=c\n{driver}")),
+        Some(PackageCall {
+            name: "spu_dma_list".to_string(),
+            siblings: vec!["spu_main.elf".to_string()],
+        })
+    );
+    assert_eq!(
+        package_call(&format!(
+            "NAME=spu_raw_lifecycle\nSPU=asm\nSPU_EMBED=words\n{driver}"
+        )),
+        Some(PackageCall {
+            name: "spu_raw_lifecycle".to_string(),
+            siblings: Vec::new(),
+        })
+    );
+    assert_eq!(
+        package_call(&format!("    NAME=\"$CASE\"\n    {driver}")),
+        Some(PackageCall {
+            name: "\"$CASE\"".to_string(),
+            siblings: Vec::new(),
+        })
+    );
+    assert_eq!(package_call("NAME=ppu_addc_xer\n"), None);
 }
 
 #[test]
@@ -188,7 +249,8 @@ fn every_build_script_packages_the_test_its_manifest_declares() {
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", script_path.display()));
         let Some(call) = package_call(&script) else {
             problems.push(format!(
-                "  {}: no `{PACKAGE_CALL}<name> ...` line",
+                "  {}: no `{PACKAGE_CALL}<name> ...` line and no NAME setting \
+                 before `{DRIVER_LINE}`",
                 script_path.display()
             ));
             continue;
