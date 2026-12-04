@@ -501,6 +501,12 @@ fn each_runner_failure_maps_to_its_status() {
             1,
         ),
         (
+            RunnerPs3Error::from(LedgerError::Suite(
+                cellgov_micro_suite::SuiteError::Ungrouped(PathBuf::from("lv1_walk")),
+            )),
+            1,
+        ),
+        (
             RunnerPs3Error::from(LedgerError::UndeclaredSpace {
                 file: "lv1_walk/peek/profile/walk.tsv".to_string(),
             }),
@@ -543,7 +549,7 @@ fn each_runner_failure_maps_to_its_status() {
             51,
         ),
     ];
-    assert_eq!(cases.len(), 42);
+    assert_eq!(cases.len(), 43);
     for (error, code) in &cases {
         assert_eq!(exit_code(error), *code, "{error}");
     }
