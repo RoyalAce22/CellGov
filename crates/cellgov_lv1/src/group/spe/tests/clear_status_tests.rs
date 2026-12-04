@@ -1,10 +1,8 @@
 use super::*;
-use crate::group::interrupt::InterruptChange;
-use crate::group::spe::{LogicalSpe, SpeChange};
+use crate::group::spe::id_checks;
 use crate::{answered_numbers, Hypervisor};
 use cellgov_event::UnitId;
 use cellgov_mem::GuestMemory;
-use cellgov_ps3_abi::lv1::call::DESTRUCT_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::spe::{game_os_spe_call, GameOsSpeCall};
 use cellgov_time::GuestTicks;
 
@@ -105,66 +103,27 @@ fn a_class_above_2_answers_illegal_parameter_value_whatever_r3_names() {
 /// hypercall 54 destroyed.
 #[test]
 fn an_id_of_a_port_an_outlet_an_address_space_or_a_released_id_gets_no_entry() {
-    let mut hv = held();
-    let port = *hv
-        .event_receive_ports()
-        .ports()
-        .keys()
-        .next()
-        .expect("a boot port below the SPE");
-    let vas_id =
-        cellgov_ps3_abi::lv1::address_space::game_os_boot_vas_id("4.93").expect("the boot vas id");
-    for id in [port, boot_spe().outlets[0], vas_id] {
-        let before = hv.clone();
-        assert_eq!(
-            hv.dispatch(&request(id, 0, 1)),
-            answered(0x0000_0001_FFFF_FFFA),
-            "id {id}"
-        );
-        assert_eq!(hv, before, "id {id}");
+    for class in 0..3 {
+        id_checks::assert_non_spe_ids_get_no_entry(held, |id| request(id, class, 1), true);
     }
-    let mut destroy = request(boot_spe().id, 0, 0);
-    destroy.number = DESTRUCT_LOGICAL_SPE;
-    assert!(matches!(
-        hv.dispatch(&destroy),
-        HypercallDisposition::Answered(_)
-    ));
-    assert_eq!(
-        hv.dispatch(&request(boot_spe().id, 2, 1)),
-        answered(0x0000_0001_FFFF_FFFA)
-    );
-    hv.apply_change_unchecked(InterruptChange::PortDestructed(port).into());
-    assert_eq!(
-        hv.dispatch(&request(port, 1, 1)),
-        answered(0x0000_0001_FFFF_FFFA)
-    );
 }
 
 #[test]
 fn an_id_that_names_no_held_object_is_refused() {
-    let what = "an SPE interrupt status clear whose spe id names no object CellGov holds";
-    let mut hv = held();
-    for id in [boot_spe().id + 100, u64::MAX] {
-        let r = request(id, 0, 1);
-        assert_eq!(hv.dispatch(&r), refused(&r, what), "id {id}");
-    }
+    id_checks::assert_unheld_id_refused(
+        held,
+        |id| request(id, 0, 1),
+        "an SPE interrupt status clear whose spe id names no object CellGov holds",
+    );
 }
 
 #[test]
 fn an_spe_that_is_not_type_1_is_refused() {
-    let what = "an SPE interrupt status clear on an SPE whose type's +184 doubleword no read gives";
-    for spe_type in [0, 2] {
-        let mut hv = held();
-        let spe = *hv
-            .groups()
-            .spe()
-            .spes()
-            .spe(boot_spe().id)
-            .expect("the SPE");
-        hv.apply_change_unchecked(SpeChange::Constructed(LogicalSpe { spe_type, ..spe }).into());
-        let r = request(boot_spe().id, 0, 1);
-        assert_eq!(hv.dispatch(&r), refused(&r, what), "type {spe_type}");
-    }
+    id_checks::assert_non_type_1_spe_refused(
+        held,
+        |id| request(id, 0, 1),
+        "an SPE interrupt status clear on an SPE whose type's +184 doubleword no read gives",
+    );
 }
 
 #[test]

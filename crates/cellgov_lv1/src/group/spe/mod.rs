@@ -12,6 +12,10 @@ mod run_timeout;
 pub(crate) mod shadow;
 mod transition_notifier;
 
+#[cfg(test)]
+#[path = "tests/id_checks.rs"]
+mod id_checks;
+
 pub use construct::{LogicalSpe, LogicalSpeState};
 pub use interrupt_mask::{InterruptMask, InterruptMaskState};
 pub use registration::{SpeChange, SpeState};

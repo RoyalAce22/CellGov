@@ -1,5 +1,5 @@
 use super::*;
-use crate::group::spe::{InterruptMask, LogicalSpe, RunTimeout};
+use crate::group::spe::{id_checks, InterruptMask, LogicalSpe, RunTimeout};
 use crate::{
     answered_numbers, EventReceivePort, Hypervisor, IrqStateBitmapKey, IrqStateBitmapRegistration,
     StatusShadowWrite,
@@ -276,49 +276,25 @@ fn two_outlets_on_one_threads_plugs_both_have_their_bits_cleared() {
 
 #[test]
 fn an_id_of_a_port_an_outlet_an_address_space_or_a_released_id_gets_no_entry() {
-    let mut hv = held();
-    let port = *hv
-        .event_receive_ports()
-        .ports()
-        .keys()
-        .next()
-        .expect("a boot port below the SPE");
-    let vas_id =
-        cellgov_ps3_abi::lv1::address_space::game_os_boot_vas_id("4.93").expect("the boot vas id");
-    for id in [port, boot_spe().outlets[0], vas_id] {
-        let before = hv.clone();
-        assert_eq!(hv.dispatch(&request(id)), no_entry(), "id {id}");
-        assert_eq!(hv, before, "id {id}");
-    }
-    hv.apply_change_unchecked(InterruptChange::PortDestructed(port).into());
-    assert_eq!(hv.dispatch(&request(port)), no_entry());
+    id_checks::assert_non_spe_ids_get_no_entry(held, request, false);
 }
 
 #[test]
 fn an_id_that_names_no_held_object_is_refused() {
-    let what = "an SPE destruct call whose spe id names no object CellGov holds";
-    let mut hv = held();
-    for id in [boot_spe().id + 100, u64::MAX] {
-        let r = request(id);
-        assert_eq!(hv.dispatch(&r), refused(&r, what), "id {id}");
-    }
+    id_checks::assert_unheld_id_refused(
+        held,
+        request,
+        "an SPE destruct call whose spe id names no object CellGov holds",
+    );
 }
 
 #[test]
 fn an_spe_that_is_not_type_1_is_refused() {
-    let what = "an SPE destruct call on an SPE whose type's teardown no read gives";
-    for spe_type in [0, 2] {
-        let mut hv = held();
-        let spe = *hv
-            .groups()
-            .spe()
-            .spes()
-            .spe(boot_spe().id)
-            .expect("the SPE");
-        hv.apply_change_unchecked(SpeChange::Constructed(LogicalSpe { spe_type, ..spe }).into());
-        let r = request(boot_spe().id);
-        assert_eq!(hv.dispatch(&r), refused(&r, what), "type {spe_type}");
-    }
+    id_checks::assert_non_type_1_spe_refused(
+        held,
+        request,
+        "an SPE destruct call on an SPE whose type's teardown no read gives",
+    );
 }
 
 #[test]
