@@ -192,10 +192,11 @@ pub(crate) fn binade(exact: Exact) -> i32 {
 }
 
 /// `x >> k`, with whether any dropped bit was set.
-fn shift_right_sticky(x: u128, k: u32) -> (u128, bool) {
+#[inline]
+pub(crate) fn shift_right_sticky(x: u128, k: u64) -> (u128, bool) {
     if k == 0 {
         (x, false)
-    } else if k >= u128::BITS {
+    } else if k >= u64::from(u128::BITS) {
         (0, x != 0)
     } else {
         (x >> k, x & ((1u128 << k) - 1) != 0)
@@ -239,7 +240,7 @@ fn round_spu_extended<F: Format>(exact: Exact) -> Packed {
     // Truncation keeps the leading FRAC_BITS + 1 bits.
     let drop = significant_bits(exact.significand) as i32 - (F::FRAC_BITS as i32 + 1);
     let kept = if drop >= 0 {
-        shift_right_sticky(exact.significand, drop as u32).0
+        shift_right_sticky(exact.significand, u64::from(drop as u32)).0
     } else {
         exact.significand << (-drop) as u32
     };
@@ -298,9 +299,9 @@ pub(crate) fn round_ieee_traced<F: Format>(rounding: Rounding, exact: Exact) -> 
         )
     } else {
         let drop = (lsb - exact.exponent) as u32;
-        let (kept, below_guard) = shift_right_sticky(exact.significand, drop);
+        let (kept, below_guard) = shift_right_sticky(exact.significand, u64::from(drop));
         let guard = drop <= u128::BITS && (exact.significand >> (drop - 1)) & 1 == 1;
-        let lower = shift_right_sticky(exact.significand, drop - 1).1 || exact.sticky;
+        let lower = shift_right_sticky(exact.significand, u64::from(drop - 1)).1 || exact.sticky;
         let inexact = below_guard || exact.sticky;
         (kept, guard && !lower, guard && lower, inexact)
     };

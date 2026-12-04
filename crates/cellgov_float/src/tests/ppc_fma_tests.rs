@@ -7,13 +7,12 @@
 //! - the invalid causes, NaN selection and infinities;
 //! - the single-precision operand range in each position.
 
-use super::oracle::{define, rounds_up};
-use super::round_tests::{finite, product, sum};
-use crate::format::{Binary32, Binary64, Format};
-use crate::operand::{unpack, Operand};
+use super::ppc_oracle::{self, oracle};
+use super::round_tests::{finite, product};
+use crate::format::Binary64;
 use crate::ppc::{PpcInvalid, PpcPrecision, PpcResult, PpcStatus, PPC_GENERATED_NAN};
 use crate::ppc_arith::{ppc_madd, ppc_msub, ppc_mul, ppc_nmadd, ppc_nmsub, ppc_sub};
-use crate::round::{round_pack, Exact, Policy, Rounding};
+use crate::round::{Exact, Policy, Rounding};
 
 const MODES: [Rounding; 4] = [
     Rounding::NearestEven,
@@ -69,41 +68,6 @@ fn exact(bits: u64) -> Exact {
         .unwrap_or_else(|| Exact::new(bits & NEG != 0, 0, 0).unwrap())
 }
 
-/// The binary32 pattern `bits` in double format.
-fn widen(bits: u64) -> u64 {
-    let sign = (bits >> 31 & 1) << 63;
-    match unpack::<Binary32>(Policy::PowerPc, bits).0 {
-        Operand::Finite(x) => {
-            round_pack::<Binary64>(Policy::PowerPc, Rounding::NearestEven, x).bits
-        }
-        Operand::Infinity { .. } => sign | INF,
-        _ => sign,
-    }
-}
-
-/// The oracle's result for the exact value `x` in `precision`.
-fn oracle(precision: PpcPrecision, rounding: Rounding, x: Exact) -> PpcResult {
-    fn round<F: Format>(rounding: Rounding, x: Exact) -> (u64, PpcStatus) {
-        let want = define::<F>(Policy::PowerPc, rounding, x);
-        let status = PpcStatus {
-            fr: want.flags.overflow || rounds_up::<F>(x, want.bits),
-            fi: want.flags.inexact,
-            ox: want.flags.overflow,
-            ux: want.flags.underflow,
-            ..PpcStatus::default()
-        };
-        (want.bits, status)
-    }
-    let (bits, status) = match precision {
-        PpcPrecision::Double => round::<Binary64>(rounding, x),
-        PpcPrecision::Single => {
-            let (bits, status) = round::<Binary32>(rounding, x);
-            (widen(bits), status)
-        }
-    };
-    PpcResult { bits, status }
-}
-
 /// Whether the test's sum, which shifts the term with the higher exponent
 /// left to the other's, holds `p + e` in 127 bits.
 fn aligns(p: Exact, e: Exact) -> bool {
@@ -118,24 +82,7 @@ fn aligns(p: Exact, e: Exact) -> bool {
 /// The exact `p + e`, with the sign an exact zero sum takes in `rounding`.
 /// `None` when the terms are too far apart for the test's sum.
 fn exact_sum(rounding: Rounding, p: Exact, e: Exact) -> Option<Exact> {
-    match (p.significand(), e.significand()) {
-        (0, 0) => {}
-        (0, _) => return Some(e),
-        (_, 0) => return Some(p),
-        _ if !aligns(p, e) => return None,
-        _ => {
-            let s = sum(p, e);
-            if s.significand() != 0 {
-                return Some(s);
-            }
-        }
-    }
-    let negative = if p.negative() == e.negative() {
-        p.negative()
-    } else {
-        rounding == Rounding::TowardNegative
-    };
-    Some(Exact::new(negative, 0, 0).unwrap())
+    ppc_oracle::exact_sum(rounding, p, e, aligns)
 }
 
 /// `r` with its sign flipped.

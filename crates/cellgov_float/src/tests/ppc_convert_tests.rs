@@ -2,13 +2,14 @@
 //! against integer and definitional oracles and the documents.
 
 use super::oracle::{define, rounds_up};
-use crate::format::{Binary32, Binary64};
+use super::ppc_oracle::oracle;
+use crate::format::Binary64;
 use crate::operand::{unpack, Operand};
-use crate::ppc::{PpcInvalid, PpcResult, PpcStatus};
+use crate::ppc::{PpcInvalid, PpcPrecision, PpcResult, PpcStatus};
 use crate::ppc_convert::{
     ppc_convert_to_integer, ppc_from_integer, ppc_round_to_single, PpcInteger,
 };
-use crate::round::{round_pack, Exact, Policy, Rounding};
+use crate::round::{Exact, Policy, Rounding};
 
 const MODES: [Rounding; 4] = [
     Rounding::NearestEven,
@@ -213,18 +214,6 @@ fn every_integer_converts_to_the_double_the_oracle_rounds() {
     assert_eq!(checked, 56 * 4);
 }
 
-/// The binary32 pattern `bits` in double format.
-fn widen(bits: u64) -> u64 {
-    let sign = (bits >> 31 & 1) << 63;
-    match unpack::<Binary32>(Policy::PowerPc, bits).0 {
-        Operand::Finite(x) => {
-            round_pack::<Binary64>(Policy::PowerPc, Rounding::NearestEven, x).bits
-        }
-        Operand::Infinity { .. } => sign | INF,
-        _ => sign,
-    }
-}
-
 /// [PPC-Book1 p:115 s:4.6.6] frsp rounds FRB once to single precision by `FPSCR[RN]`.
 /// [PPC-Book1 p:139 s:A.1] an overflow gives an infinity or the largest single by mode and sign.
 #[test]
@@ -251,19 +240,8 @@ fn every_finite_double_rounds_to_the_single_the_oracle_gives() {
                 let Operand::Finite(x) = unpack::<Binary64>(Policy::PowerPc, b).0 else {
                     unreachable!("a finite operand")
                 };
-                let want = define::<Binary32>(Policy::PowerPc, rounding, x);
-                let status = PpcStatus {
-                    fr: want.flags.overflow || rounds_up::<Binary32>(x, want.bits),
-                    fi: want.flags.inexact,
-                    ox: want.flags.overflow,
-                    ux: want.flags.underflow,
-                    ..PpcStatus::default()
-                };
                 let got = ppc_round_to_single(rounding, b);
-                let want = PpcResult {
-                    bits: widen(want.bits),
-                    status,
-                };
+                let want = oracle(PpcPrecision::Single, rounding, x);
                 assert_eq!(got, want, "{b:#018x} {rounding:?}");
                 checked += 1;
             }

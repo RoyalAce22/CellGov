@@ -128,6 +128,10 @@ mod ppc_tests;
 mod ppc_console_tests;
 
 #[cfg(test)]
+#[path = "tests/ppc_oracle.rs"]
+mod ppc_oracle;
+
+#[cfg(test)]
 #[path = "tests/ppc_arith_tests.rs"]
 mod ppc_arith_tests;
 

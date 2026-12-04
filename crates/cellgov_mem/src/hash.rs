@@ -37,8 +37,8 @@
 //! The bound holds only while these conditions stay true:
 //!
 //! - The scheme's lane encoding is fixed-length and injective.
-//! - No state that the runtime produces depends on the keys. The keys
-//!   are fixed, and the bound is over the key draw. A fixed key keeps the
+//! - No state that the runtime produces depends on the keys. The scheme
+//!   fixes the keys, and the bound is over the key draw. A fixed key keeps the
 //!   bound while nothing that picks the input knows the key
 //!   [CarterWegman1979 p:147 s:Properties of Universal Classes]. So a
 //!   hash value must not steer which states the runtime produces.
@@ -147,8 +147,8 @@ pub const fn indexed_key(seed: u64, k: u64) -> u128 {
 /// The Multilinear-128 accumulator of `lanes` under `keys`.
 ///
 /// `keys[0]` is the additive key, and `keys[i + 1]` multiplies
-/// `lanes[i]`. A key set that does not hold exactly one key more than
-/// the lanes does not compile, so no lane is dropped and no index fails.
+/// `lanes[i]`. The compiler rejects a key set that does not hold exactly
+/// one key more than the lanes. So no lane drops and no index fails.
 #[inline]
 pub fn multilinear_accumulate<const K: usize, const L: usize>(
     keys: &[u128; K],

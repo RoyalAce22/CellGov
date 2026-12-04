@@ -5,11 +5,10 @@
 //! division and a digit-by-digit square root, independent of the
 //! widened integer division and `isqrt` that the engine uses.
 
-use super::oracle::{define, rounds_up};
+use super::ppc_oracle::{oracle, widen};
 use super::round_tests::finite;
 use crate::arith::square_root;
-use crate::format::{Binary32, Binary64, Format};
-use crate::operand::{unpack, Operand};
+use crate::format::Binary64;
 use crate::ppc::{PpcInvalid, PpcPrecision, PpcResult, PpcStatus, PPC_GENERATED_NAN};
 use crate::ppc_arith::{ppc_div, ppc_div_sqrt_precision, ppc_sqrt};
 use crate::round::{round_pack, Exact, Policy, Rounding};
@@ -121,41 +120,6 @@ fn digit_root(a: Exact) -> Exact {
     } else {
         x
     }
-}
-
-/// The binary32 pattern `bits` in double format.
-fn widen(bits: u64) -> u64 {
-    let sign = (bits >> 31 & 1) << 63;
-    match unpack::<Binary32>(Policy::PowerPc, bits).0 {
-        Operand::Finite(x) => {
-            round_pack::<Binary64>(Policy::PowerPc, Rounding::NearestEven, x).bits
-        }
-        Operand::Infinity { .. } => sign | INF,
-        _ => sign,
-    }
-}
-
-/// The oracle's result for the exact value `x` in `precision`.
-fn oracle(precision: PpcPrecision, rounding: Rounding, x: Exact) -> PpcResult {
-    fn round<F: Format>(rounding: Rounding, x: Exact) -> (u64, PpcStatus) {
-        let want = define::<F>(Policy::PowerPc, rounding, x);
-        let status = PpcStatus {
-            fr: want.flags.overflow || rounds_up::<F>(x, want.bits),
-            fi: want.flags.inexact,
-            ox: want.flags.overflow,
-            ux: want.flags.underflow,
-            ..PpcStatus::default()
-        };
-        (want.bits, status)
-    }
-    let (bits, status) = match precision {
-        PpcPrecision::Double => round::<Binary64>(rounding, x),
-        PpcPrecision::Single => {
-            let (bits, status) = round::<Binary32>(rounding, x);
-            (widen(bits), status)
-        }
-    };
-    PpcResult { bits, status }
 }
 
 /// [PPC-Book1 p:112 s:4.6.5.1] fdiv rounds the exact quotient once to the target precision by FPSCR[RN].

@@ -224,8 +224,6 @@ fn bases() -> Vec<[u64; LANE_COUNT]> {
 
 // --- Part 1: the side conditions of the collision bound ---
 
-/// The first and the last key of the table that the keys had before they
-/// came from the shared stream.
 #[test]
 fn the_key_set_keeps_the_ends_of_the_table_it_replaced() {
     assert_eq!(KEYS[0], 0xe220_a839_7b1d_cdaf_6e78_9e6a_a1b9_65f4);

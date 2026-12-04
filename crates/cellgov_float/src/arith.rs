@@ -8,7 +8,7 @@
 //! cancels at most one leading bit, and every sticky sum keeps at least 124
 //! significant bits, beyond any format's guard, round and sticky positions.
 
-use crate::round::{Exact, MAX_SIGNIFICAND_BITS};
+use crate::round::{shift_right_sticky, Exact, MAX_SIGNIFICAND_BITS};
 
 /// The precision `add` normalizes the larger operand to.
 const ALIGN_BITS: u32 = 126;
@@ -25,17 +25,6 @@ fn operand(x: Exact) -> bool {
 
 fn significant_bits(x: u128) -> u32 {
     u128::BITS - x.leading_zeros()
-}
-
-/// `x >> k`, with whether any dropped bit was set.
-fn shift_right_sticky(x: u128, k: u64) -> (u128, bool) {
-    if k == 0 {
-        (x, false)
-    } else if k >= u64::from(u128::BITS) {
-        (0, x != 0)
-    } else {
-        (x >> k, x & ((1u128 << k) - 1) != 0)
-    }
 }
 
 /// The exact product of two exact values, or `None` when an operand is

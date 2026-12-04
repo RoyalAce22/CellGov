@@ -10,7 +10,6 @@ fn plain() -> Option<PpuInstruction> {
     })
 }
 
-/// A `blr`: an unconditional branch to the link register.
 fn blr() -> Option<PpuInstruction> {
     Some(PpuInstruction::Bclr {
         bo: 20,
@@ -138,7 +137,6 @@ fn decoding_words_keeps_a_word_that_does_not_decode_as_none() {
     assert_eq!(decode_words(&words), vec![plain_r30(), None]);
 }
 
-/// The instruction that `or r30, r3, r3` decodes to.
 fn plain_r30() -> Option<PpuInstruction> {
     Some(PpuInstruction::Or {
         ra: 30,
