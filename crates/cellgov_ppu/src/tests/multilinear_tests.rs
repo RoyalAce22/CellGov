@@ -66,10 +66,13 @@ fn flips_over(lanes: Vec<usize>) -> Vec<Flip> {
 /// A lane vector whose lanes are distinct, nonzero, and carry bits in
 /// every position.
 fn patterned() -> [u64; LANE_COUNT] {
-    let mut state = 0x5eed;
     let mut out = [0u64; LANE_COUNT];
-    for lane in &mut out {
-        *lane = splitmix64(&mut state) | 1;
+    for (k, pair) in out.chunks_mut(2).enumerate() {
+        let key = cellgov_mem::indexed_key(0x5eed, k as u64);
+        pair[0] = (key >> 64) as u64 | 1;
+        if let Some(lo) = pair.get_mut(1) {
+            *lo = key as u64 | 1;
+        }
     }
     out
 }
@@ -221,9 +224,24 @@ fn bases() -> Vec<[u64; LANE_COUNT]> {
 
 // --- Part 1: the side conditions of the collision bound ---
 
+/// The first and the last key of the table that the keys had before they
+/// came from the shared stream.
 #[test]
-fn keys_are_the_splitmix64_stream_from_the_seed() {
+fn the_key_set_keeps_the_ends_of_the_table_it_replaced() {
+    assert_eq!(KEYS[0], 0xe220_a839_7b1d_cdaf_6e78_9e6a_a1b9_65f4);
+    assert_eq!(
+        KEYS[KEY_COUNT - 1],
+        0xf981_9878_b605_2e93_42ca_b1f6_2747_38af
+    );
     assert_eq!(derive_keys(KEY_SEED), KEYS);
+}
+
+#[test]
+fn a_derived_key_set_follows_its_seed() {
+    let n = KEY_COUNT.min(SUPERVISOR_KEYS.len());
+    assert!(n > 100, "the two key sets share too few keys to compare");
+    assert_eq!(derive_keys(SUPERVISOR_KEY_SEED)[..n], SUPERVISOR_KEYS[..n]);
+    assert_ne!(derive_keys(SUPERVISOR_KEY_SEED)[..n], KEYS[..n]);
 }
 
 #[test]

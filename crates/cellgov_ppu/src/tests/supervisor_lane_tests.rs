@@ -9,17 +9,6 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{PPE_MSR_IGNORED, PPE_SLB_ENTRIES};
 use std::collections::BTreeSet;
 
 #[test]
-fn supervisor_keys_are_the_indexed_keys_of_their_seed() {
-    for (k, key) in SUPERVISOR_KEYS.iter().enumerate() {
-        assert_eq!(
-            cellgov_mem::indexed_key(SUPERVISOR_KEY_SEED, k as u64),
-            *key,
-            "key {k}"
-        );
-    }
-}
-
-#[test]
 fn supervisor_keys_are_distinct_nonzero_and_apart_from_the_lane_keys() {
     let distinct: BTreeSet<u128> = SUPERVISOR_KEYS.iter().copied().collect();
     assert_eq!(distinct.len(), SUPERVISOR_KEYS.len(), "two keys are equal");
