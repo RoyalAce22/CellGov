@@ -183,8 +183,34 @@ fn each_reservation_edges_vector_stores_and_sets_eq_as_the_console_did() {
     assert_eq!(stored_cases, 13);
 }
 
+/// Asserts that `v` zeroes the 128-byte block that holds its address and
+/// changes no other byte.
+fn assert_zeroes_one_aligned_block(v: &PpuReferenceVector) {
+    let after = value_of(&v.expected.memory);
+    let zeroed: Vec<usize> = (0..after.len())
+        .filter(|&i| after[i] != v.initial_memory[i])
+        .collect();
+    assert_eq!(zeroed.len(), 128, "{}", v.name);
+    // [PPC-Book2 p:20 s:3.2.2] The block is the one that holds
+    // (RA|0) + (RB).
+    let w = v.words[0];
+    let (ra, rb) = (((w >> 16) & 31) as u8, ((w >> 11) & 31) as u8);
+    let base = if ra == 0 { 0 } else { v.initial_state.gpr[&ra] };
+    let ea = base.wrapping_add(v.initial_state.gpr[&rb]);
+    assert_eq!(zeroed[0] as u64, (ea - BASE) & !127, "{}", v.name);
+    assert!(zeroed.iter().all(|&i| after[i] == 0), "{}", v.name);
+}
+
 #[test]
 fn each_dcbz_vector_zeroes_one_aligned_block_of_128_bytes() {
+    let model: Vec<PpuReferenceVector> = ["dcbz", "dcbz-width"]
+        .into_iter()
+        .flat_map(dcbz_model_vectors)
+        .collect();
+    assert_eq!(model.len(), 10);
+    for v in &model {
+        assert_zeroes_one_aligned_block(v);
+    }
     if !super::capture::reference_has_captures() {
         return;
     }
@@ -195,20 +221,8 @@ fn each_dcbz_vector_zeroes_one_aligned_block_of_128_bytes() {
             .iter()
             .find(|(f, _)| f == file)
             .unwrap_or_else(|| panic!("no set {file}"));
-        for v in set.vectors.clone() {
-            let after = value_of(&v.expected.memory);
-            let zeroed: Vec<usize> = (0..after.len())
-                .filter(|&i| after[i] != v.initial_memory[i])
-                .collect();
-            assert_eq!(zeroed.len(), 128, "{}", v.name);
-            // [PPC-Book2 p:20 s:3.2.2] The block is the one that holds
-            // (RA|0) + (RB).
-            let w = v.words[0];
-            let (ra, rb) = (((w >> 16) & 31) as u8, ((w >> 11) & 31) as u8);
-            let base = if ra == 0 { 0 } else { v.initial_state.gpr[&ra] };
-            let ea = base.wrapping_add(v.initial_state.gpr[&rb]);
-            assert_eq!(zeroed[0] as u64, (ea - BASE) & !127, "{}", v.name);
-            assert!(zeroed.iter().all(|&i| after[i] == 0), "{}", v.name);
+        for v in &set.vectors {
+            assert_zeroes_one_aligned_block(v);
             checked += 1;
         }
     }

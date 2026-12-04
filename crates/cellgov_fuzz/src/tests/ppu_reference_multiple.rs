@@ -354,37 +354,53 @@ fn addr(off: u64) -> u64 {
     MEMORY_BASE + off
 }
 
+/// The primary opcode and the mnemonic of `lmw` or `stmw`.
+fn multiple_form(store: bool) -> (u32, &'static str) {
+    if store {
+        (47, "stmw")
+    } else {
+        (46, "lmw")
+    }
+}
+
 /// `lmw` or `stmw` from RT 31, 28, 20 and 3, with a zero, positive and
-/// negative displacement; then each misaligned console capture.
+/// negative displacement.
 fn multiple_vectors(store: bool) -> Vec<PpuReferenceVector> {
-    let (primary, name) = if store { (47, "stmw") } else { (46, "lmw") };
-    let op = |rt, ra, d| d_form(primary, rt, ra, d);
-    let mut out = Vec::new();
-    for (rt, base, d) in [(31, 0, 0), (28, 0, 12), (20, 32, -16), (3, 0, 4)] {
-        out.push(model_vector(
-            format!("{name}-r{rt}-base{base}-d{d}"),
-            MULTIPLE,
-            op(rt, RA, d),
-            &[(RA, addr(base))],
-            0,
-        ));
-    }
-    // [PPC-Book1 p:46 s:3.3.5] The multiple-word EA should be
-    // word-aligned.
-    // [CBE-Handbook p:253 s:9.5.8] The PPE takes an alignment interrupt
-    // when an lmw or stmw operand is not aligned. The console captures
-    // settle what the system does with that interrupt. The probes start
-    // at r28, with an EA 1, 2 and 3 bytes past a word boundary.
-    for k in 1..=3 {
-        out.push(ended_vector(
-            format!("{name}-r28-misaligned{k}"),
-            &format!("ppu_may_trap_{name}_m{k}"),
-            vec![op(28, 6, 0)],
-            &[(6, addr(16 + k))],
-            0,
-        ));
-    }
-    out
+    let (primary, name) = multiple_form(store);
+    [(31, 0, 0), (28, 0, 12), (20, 32, -16), (3, 0, 4)]
+        .into_iter()
+        .map(|(rt, base, d)| {
+            model_vector(
+                format!("{name}-r{rt}-base{base}-d{d}"),
+                MULTIPLE,
+                d_form(primary, rt, RA, d),
+                &[(RA, addr(base))],
+                0,
+            )
+        })
+        .collect()
+}
+
+/// Each misaligned `lmw` or `stmw` console capture.
+///
+/// [PPC-Book1 p:46 s:3.3.5] The multiple-word EA should be word-aligned.
+/// [CBE-Handbook p:253 s:9.5.8] The PPE takes an alignment interrupt when
+/// an lmw or stmw operand is not aligned. The console captures settle what
+/// the system does with that interrupt. The probes start at r28, with an
+/// EA 1, 2 and 3 bytes past a word boundary.
+fn misaligned_multiple_vectors(store: bool) -> Vec<PpuReferenceVector> {
+    let (primary, name) = multiple_form(store);
+    (1..=3)
+        .map(|k| {
+            ended_vector(
+                format!("{name}-r28-misaligned{k}"),
+                &format!("ppu_may_trap_{name}_m{k}"),
+                vec![d_form(primary, 28, 6, 0)],
+                &[(6, addr(16 + k))],
+                0,
+            )
+        })
+        .collect()
 }
 
 /// The first register, byte count and data offset of each string run:
@@ -499,9 +515,10 @@ const INVALID_STRING_PROBES: [(&str, &str); 4] = [
     ("lswx", "ppu_may_trap_lswx_rt_ra_n0"),
 ];
 
-/// The set this module writes for `unit`.
-pub(super) fn multiple_set(unit: &str) -> PpuReferenceSet {
-    let mut vectors = match unit {
+/// The vectors of `unit`'s set whose expected end comes from the model
+/// alone, in set order. They read no console capture.
+pub(super) fn model_vectors(unit: &str) -> Vec<PpuReferenceVector> {
+    match unit {
         "lmw" => multiple_vectors(false),
         "stmw" => multiple_vectors(true),
         "lswi" => immediate_vectors(LSWI, "lswi", LOAD_STRING),
@@ -519,7 +536,24 @@ pub(super) fn multiple_set(unit: &str) -> PpuReferenceSet {
             out
         }
         other => panic!("{other} is not a multiple or string unit"),
-    };
+    }
+}
+
+/// The set this module writes for `unit`: the [`model_vectors`], then the
+/// vectors of the console captures.
+///
+/// # Panics
+///
+/// Panics if a misaligned `lmw`/`stmw` or invalid string capture is absent
+/// under the reference profile. An absent `ppu_reference_vectors` capture
+/// does not panic: the `lswx` set then has no zero-count console vector.
+pub(super) fn multiple_set(unit: &str) -> PpuReferenceSet {
+    let mut vectors = model_vectors(unit);
+    match unit {
+        "lmw" => vectors.extend(misaligned_multiple_vectors(false)),
+        "stmw" => vectors.extend(misaligned_multiple_vectors(true)),
+        _ => {}
+    }
     vectors.extend(
         INVALID_STRING_PROBES
             .iter()

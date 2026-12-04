@@ -407,13 +407,28 @@ fn sync_vectors() -> Vec<PpuReferenceVector> {
     out
 }
 
-/// `dcbz` over 512 bytes of 0xee, then the console's capture.
+/// The documented `dcbz` vectors, then the console's capture.
+fn dcbz_vectors(unit_name: &str) -> Vec<PpuReferenceVector> {
+    let mut out = dcbz_model_vectors(unit_name);
+    // The ppu_granule_nan capture zeroes the 128 bytes from 168's block
+    // start in a 512-byte buffer of 0xee.
+    out.push(model_vector(
+        format!("{unit_name}-ea168-console"),
+        captured("ppu_granule_nan"),
+        vec![x(DCBZ_XO, 0, 0, 9)],
+        Machine::new(&[(9, addr(168))], vec![0xee; 512]),
+    ));
+    out
+}
+
+/// The documented `dcbz` vectors over 512 bytes of 0xee. They read no
+/// console capture.
 ///
-/// The documented vectors run `dcbz`:
+/// The vectors run `dcbz`:
 ///
 /// - at the first or the last byte of each of the four blocks;
 /// - with RA and RB both naming registers.
-fn dcbz_vectors(unit_name: &str) -> Vec<PpuReferenceVector> {
+pub(super) fn dcbz_model_vectors(unit_name: &str) -> Vec<PpuReferenceVector> {
     let mut out: Vec<PpuReferenceVector> = [0, 255, 256, 511]
         .into_iter()
         .map(|off| {
@@ -432,14 +447,6 @@ fn dcbz_vectors(unit_name: &str) -> Vec<PpuReferenceVector> {
         documented(DCBZ, &name),
         vec![x(DCBZ_XO, 0, 10, 9)],
         Machine::new(&[(10, addr(256)), (9, 100)], vec![0xee; 512]),
-    ));
-    // The ppu_granule_nan capture zeroes the 128 bytes from 168's block
-    // start in a 512-byte buffer of 0xee.
-    out.push(model_vector(
-        format!("{unit_name}-ea168-console"),
-        captured("ppu_granule_nan"),
-        vec![x(DCBZ_XO, 0, 0, 9)],
-        Machine::new(&[(9, addr(168))], vec![0xee; 512]),
     ));
     out
 }

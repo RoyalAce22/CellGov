@@ -53,8 +53,8 @@ fn expected_gprs(v: &PpuReferenceVector) -> Vec<u64> {
     }
 }
 
-fn vector<'a>(set: &'a PpuReferenceSet, name: &str) -> &'a PpuReferenceVector {
-    set.vectors
+fn vector<'a>(vectors: &'a [PpuReferenceVector], name: &str) -> &'a PpuReferenceVector {
+    vectors
         .iter()
         .find(|v| v.name == name)
         .unwrap_or_else(|| panic!("no vector {name}"))
@@ -62,12 +62,9 @@ fn vector<'a>(set: &'a PpuReferenceSet, name: &str) -> &'a PpuReferenceVector {
 
 #[test]
 fn the_model_follows_the_cited_rules_on_fixed_vectors() {
-    if !super::capture::reference_has_captures() {
-        return;
-    }
     // [PPC-Book1 p:48 s:3.3.6] Five bytes fill r5 and the top byte of
     // r6's low half; the rest of r6 is cleared.
-    let lswi = multiple_set("lswi");
+    let lswi = model_vectors("lswi");
     let v = vector(&lswi, "lswi-r5-n5-off1");
     let m = &v.initial_memory;
     let g = expected_gprs(v);
@@ -84,7 +81,7 @@ fn the_model_follows_the_cited_rules_on_fixed_vectors() {
         u64::from(u32::from_be_bytes([m[10], m[11], m[12], m[13]]))
     );
     // [PPC-Book1 p:46 s:3.3.5] lmw clears each high half.
-    let lmw = multiple_set("lmw");
+    let lmw = model_vectors("lmw");
     let v = vector(&lmw, "lmw-r31-base0-d0");
     let m = &v.initial_memory;
     assert_eq!(
@@ -92,7 +89,7 @@ fn the_model_follows_the_cited_rules_on_fixed_vectors() {
         u64::from(u32::from_be_bytes([m[0], m[1], m[2], m[3]]))
     );
     // stmw stores only the low halves.
-    let stmw = multiple_set("stmw");
+    let stmw = model_vectors("stmw");
     let v = vector(&stmw, "stmw-r31-base0-d0");
     let ReferenceField::Value { value: data } = &v.expected.memory else {
         panic!("stmw data is a value");
@@ -104,7 +101,7 @@ fn the_model_follows_the_cited_rules_on_fixed_vectors() {
     // the top byte of r6's low half; the bytes past them keep their
     // start values.
     for (unit, name) in [("stswi", "stswi-r5-n5-off1"), ("stswx", "stswx-r5-n5-off1")] {
-        let set = multiple_set(unit);
+        let set = model_vectors(unit);
         let v = vector(&set, name);
         let ReferenceField::Value { value: data } = &v.expected.memory else {
             panic!("{name} data is a value");
@@ -116,7 +113,7 @@ fn the_model_follows_the_cited_rules_on_fixed_vectors() {
         assert_eq!(data[6..], v.initial_memory[6..], "{name}");
     }
     // Twelve bytes from r30 wrap into r0.
-    let stswi = multiple_set("stswi");
+    let stswi = model_vectors("stswi");
     let v = vector(&stswi, "stswi-r30-n12-off2");
     let ReferenceField::Value { value: data } = &v.expected.memory else {
         panic!("stswi data is a value");
