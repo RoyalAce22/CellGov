@@ -8,13 +8,15 @@ use cellgov_fuzz::{
 use cellgov_spu::instruction::SpuInstructionKind;
 
 fn small_config() -> FuzzConfig {
+    config_with_cases(16)
+}
+
+/// The small campaign over cases `0..count`.
+fn config_with_cases(count: u64) -> FuzzConfig {
     FuzzConfig {
         seed: 7,
         schedule: CampaignSchedule {
-            cases: CaseRange {
-                first: 0,
-                count: 16,
-            },
+            cases: CaseRange { first: 0, count },
             ..CampaignSchedule::default()
         },
         max_findings: 4,
@@ -28,16 +30,7 @@ fn small_config() -> FuzzConfig {
 /// The smoke tier and the scheduled campaigns hold the larger runs.
 #[test]
 fn structured_spu_campaign_executes_every_typed_relation() {
-    let config = FuzzConfig {
-        schedule: CampaignSchedule {
-            cases: CaseRange {
-                first: 0,
-                count: 2_048,
-            },
-            ..CampaignSchedule::default()
-        },
-        ..small_config()
-    };
+    let config = config_with_cases(2_048);
     let run = spu::run_instructions(config);
     assert!(
         !matches!(run.outcome, RunOutcome::HarnessFailure(_)),
@@ -77,15 +70,8 @@ fn structured_spu_campaign_executes_every_typed_relation() {
 #[test]
 fn structured_spu_sequences_keep_complete_footprints_and_fault_discard() {
     let config = FuzzConfig {
-        schedule: CampaignSchedule {
-            cases: CaseRange {
-                first: 0,
-                count: 4_096,
-            },
-            ..CampaignSchedule::default()
-        },
         sequence_words: 4,
-        ..small_config()
+        ..config_with_cases(4_096)
     };
     let run = spu::run_sequences(config);
     assert_eq!(run.outcome, RunOutcome::CleanCompletion);
@@ -124,16 +110,7 @@ fn concurrent_runs_keep_independent_results() {
 
 #[test]
 fn structured_instruction_campaigns_decode_every_generated_case() {
-    let config = FuzzConfig {
-        schedule: CampaignSchedule {
-            cases: CaseRange {
-                first: 0,
-                count: 2_048,
-            },
-            ..CampaignSchedule::default()
-        },
-        ..small_config()
-    };
+    let config = config_with_cases(2_048);
 
     for run in [ppu::run_instructions(config), spu::run_instructions(config)] {
         assert!(
@@ -150,14 +127,7 @@ fn structured_instruction_campaigns_decode_every_generated_case() {
 fn raw_word_campaigns_remain_a_separate_decoder_strategy() {
     let config = FuzzConfig {
         strategy: GenerationStrategy::RawWords,
-        schedule: CampaignSchedule {
-            cases: CaseRange {
-                first: 0,
-                count: 256,
-            },
-            ..CampaignSchedule::default()
-        },
-        ..small_config()
+        ..config_with_cases(256)
     };
     let ppu_run = ppu::run_instructions(config);
     let spu_run = spu::run_instructions(config);
@@ -173,12 +143,8 @@ fn raw_spu_undefined_encodings_are_refused_before_semantic_checks() {
     let config = FuzzConfig {
         seed: 0xA481_CE8D_0FF0_3E2A,
         strategy: GenerationStrategy::RawWords,
-        schedule: CampaignSchedule {
-            cases: CaseRange { first: 0, count: 1 },
-            ..CampaignSchedule::default()
-        },
         sequence_words: 1,
-        ..small_config()
+        ..config_with_cases(1)
     };
 
     for run in [spu::run_instructions(config), spu::run_sequences(config)] {
@@ -205,12 +171,8 @@ fn raw_spu_unmodeled_channels_are_unsupported_not_named_faults() {
     let config = FuzzConfig {
         seed: 0x1D03_0CE2_EEA0_9F38,
         strategy: GenerationStrategy::RawWords,
-        schedule: CampaignSchedule {
-            cases: CaseRange { first: 0, count: 1 },
-            ..CampaignSchedule::default()
-        },
         sequence_words: 1,
-        ..small_config()
+        ..config_with_cases(1)
     };
 
     for run in [spu::run_instructions(config), spu::run_sequences(config)] {
@@ -242,12 +204,8 @@ fn raw_spu_interrupt_options_execute_as_modeled() {
     let config = FuzzConfig {
         seed: 0xA212_C9E1_694B_D553,
         strategy: GenerationStrategy::RawWords,
-        schedule: CampaignSchedule {
-            cases: CaseRange { first: 0, count: 1 },
-            ..CampaignSchedule::default()
-        },
         sequence_words: 1,
-        ..small_config()
+        ..config_with_cases(1)
     };
 
     for run in [spu::run_instructions(config), spu::run_sequences(config)] {
@@ -263,16 +221,7 @@ fn raw_spu_interrupt_options_execute_as_modeled() {
 
 #[test]
 fn structured_spu_constraints_retry_without_aborting_the_campaign() {
-    let config = FuzzConfig {
-        schedule: CampaignSchedule {
-            cases: CaseRange {
-                first: 0,
-                count: 4_096,
-            },
-            ..CampaignSchedule::default()
-        },
-        ..small_config()
-    };
+    let config = config_with_cases(4_096);
     let run = spu::run_instructions(config);
 
     assert!(!matches!(
@@ -304,15 +253,8 @@ fn structured_spu_constraints_retry_without_aborting_the_campaign() {
 #[test]
 fn state_aware_campaigns_report_eligibility_and_generation_features() {
     let config = FuzzConfig {
-        schedule: CampaignSchedule {
-            cases: CaseRange {
-                first: 0,
-                count: 512,
-            },
-            ..CampaignSchedule::default()
-        },
         sequence_words: 8,
-        ..small_config()
+        ..config_with_cases(512)
     };
 
     let ppu_instructions = ppu::run_instructions(config);
@@ -343,15 +285,8 @@ fn state_aware_campaigns_report_eligibility_and_generation_features() {
 #[test]
 fn structured_sequences_expose_dependencies_and_deeper_execution_than_raw_words() {
     let structured = FuzzConfig {
-        schedule: CampaignSchedule {
-            cases: CaseRange {
-                first: 0,
-                count: 256,
-            },
-            ..CampaignSchedule::default()
-        },
         sequence_words: 8,
-        ..small_config()
+        ..config_with_cases(256)
     };
     let raw = FuzzConfig {
         strategy: GenerationStrategy::RawWords,
@@ -385,15 +320,8 @@ fn structured_sequences_expose_dependencies_and_deeper_execution_than_raw_words(
 #[test]
 fn dependency_chain_metrics_require_two_generated_consumers() {
     let config = FuzzConfig {
-        schedule: CampaignSchedule {
-            cases: CaseRange {
-                first: 0,
-                count: 256,
-            },
-            ..CampaignSchedule::default()
-        },
         sequence_words: 2,
-        ..small_config()
+        ..config_with_cases(256)
     };
 
     let run = spu::run_sequences(config);
@@ -419,11 +347,7 @@ const STATE_BIAS_CASES: u64 = 4_096;
 fn state_bias_config(strategy: GenerationStrategy, count: u64) -> FuzzConfig {
     FuzzConfig {
         strategy,
-        schedule: CampaignSchedule {
-            cases: CaseRange { first: 0, count },
-            ..CampaignSchedule::default()
-        },
-        ..small_config()
+        ..config_with_cases(count)
     }
 }
 

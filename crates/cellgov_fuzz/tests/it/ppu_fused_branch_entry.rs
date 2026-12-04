@@ -151,29 +151,26 @@ fn a_branch_into_the_second_slot_stores_what_the_plain_path_stores() {
 }
 
 #[test]
-fn a_return_into_the_second_slot_runs_it() {
-    let words = [BLR, li(3, 7), stw(3, 4, 0)];
-    let mut state = seeded_state();
-    state.set_lr(8);
+fn a_register_jump_into_the_second_slot_runs_it() {
+    type SetTarget = fn(&mut PpuState, u64);
+    let cases: [(&str, u32, SetTarget); 2] = [
+        ("return", BLR, PpuState::set_lr),
+        ("count register jump", BCTR, PpuState::set_ctr),
+    ];
 
-    assert_entry_matches(&words, 8, &state);
-    let runs = run_all_paths(&words, &state, &seeded_data()).expect("case must run");
-    assert!(runs
-        .iter()
-        .all(|run| run.observation.memory[..4] == 9u32.to_be_bytes()));
-}
+    for (name, jump, set_target) in cases {
+        let words = [jump, li(3, 7), stw(3, 4, 0)];
+        let mut state = seeded_state();
+        set_target(&mut state, 8);
 
-#[test]
-fn a_count_register_jump_into_the_second_slot_runs_it() {
-    let words = [BCTR, li(3, 7), stw(3, 4, 0)];
-    let mut state = seeded_state();
-    state.set_ctr(8);
-
-    assert_entry_matches(&words, 8, &state);
-    let runs = run_all_paths(&words, &state, &seeded_data()).expect("case must run");
-    assert!(runs
-        .iter()
-        .all(|run| run.observation.memory[..4] == 9u32.to_be_bytes()));
+        assert_entry_matches(&words, 8, &state);
+        let runs = run_all_paths(&words, &state, &seeded_data()).expect("case must run");
+        assert!(
+            runs.iter()
+                .all(|run| run.observation.memory[..4] == 9u32.to_be_bytes()),
+            "{name}"
+        );
+    }
 }
 
 /// SplitMix64: a fixed-seed generator, so every run checks the same

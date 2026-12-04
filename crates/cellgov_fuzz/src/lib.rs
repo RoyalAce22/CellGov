@@ -85,3 +85,7 @@ mod module_coverage_tests;
 #[cfg(test)]
 #[path = "tests/mirror_checks.rs"]
 mod mirror_checks;
+
+#[cfg(test)]
+#[path = "tests/declaration_order.rs"]
+mod declaration_order;

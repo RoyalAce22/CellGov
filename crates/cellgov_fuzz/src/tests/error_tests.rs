@@ -202,33 +202,26 @@ fn worker_failures_wrap_the_harness_failure_as_their_source() {
 }
 
 #[test]
-fn worker_panics_name_the_worker() {
-    let error = WorkerError::Panicked { worker: 0 };
+fn leaf_errors_name_their_worker_object_or_sink_and_have_no_source() {
+    let cases: [(&dyn Error, &str); 3] = [
+        (
+            &WorkerError::Panicked { worker: 0 },
+            "worker 0 panicked outside the target boundary",
+        ),
+        (
+            &SynchronizationError { object: "findings" },
+            "fuzz synchronization object findings was poisoned",
+        ),
+        (
+            &ReportingError { sink: "artifact" },
+            "finding sink artifact rejected a report",
+        ),
+    ];
 
-    assert_eq!(
-        error.to_string(),
-        "worker 0 panicked outside the target boundary"
-    );
-    assert_eq!(source_text(&error), None);
-}
-
-#[test]
-fn synchronization_errors_name_the_poisoned_object() {
-    let error = SynchronizationError { object: "findings" };
-
-    assert_eq!(
-        error.to_string(),
-        "fuzz synchronization object findings was poisoned"
-    );
-    assert_eq!(source_text(&error), None);
-}
-
-#[test]
-fn reporting_errors_name_the_sink() {
-    let error = ReportingError { sink: "artifact" };
-
-    assert_eq!(error.to_string(), "finding sink artifact rejected a report");
-    assert_eq!(source_text(&error), None);
+    for (error, expected) in cases {
+        assert_eq!(error.to_string(), expected, "{error:?}");
+        assert_eq!(source_text(error), None, "{error:?}");
+    }
 }
 
 #[test]

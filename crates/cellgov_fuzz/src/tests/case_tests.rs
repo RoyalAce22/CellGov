@@ -1,5 +1,7 @@
 use super::*;
 
+use crate::declaration_order::assert_orders_by_declaration;
+
 #[test]
 fn a_new_assessment_holds_exactly_the_given_reason() {
     let assessment = CaseAssessment::new(
@@ -91,7 +93,7 @@ fn eligibility_orders_eligible_before_unsupported_before_undefined() {
 
 #[test]
 fn eligibility_reasons_order_by_declaration() {
-    let declared = [
+    assert_orders_by_declaration(&[
         EligibilityReason::InterpreterContract,
         EligibilityReason::DecoderRobustness,
         EligibilityReason::StatePreconditions,
@@ -99,17 +101,12 @@ fn eligibility_reasons_order_by_declaration() {
         EligibilityReason::UnmetStatePrecondition,
         EligibilityReason::UnmodeledExecution,
         EligibilityReason::ArchitecturallyUndefined,
-    ];
-    let mut reversed = declared;
-    reversed.reverse();
-    reversed.sort();
-
-    assert_eq!(reversed, declared);
+    ]);
 }
 
 #[test]
 fn case_features_order_by_declaration() {
-    let declared = [
+    assert_orders_by_declaration(&[
         CaseFeature::OperandAlias,
         CaseFeature::OperandBoundary,
         CaseFeature::MappedMemory,
@@ -118,10 +115,5 @@ fn case_features_order_by_declaration() {
         CaseFeature::DependencyChain,
         CaseFeature::ControlledFlow,
         CaseFeature::NamedFaultBoundary,
-    ];
-    let mut reversed = declared;
-    reversed.reverse();
-    reversed.sort();
-
-    assert_eq!(reversed, declared);
+    ]);
 }

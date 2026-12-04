@@ -3,6 +3,7 @@ use super::*;
 use cellgov_ppu::instruction::PpuInstructionKind;
 use serde_json::json;
 
+use crate::declaration_order::assert_orders_by_declaration;
 use crate::{ConfigurationError, CrossReferenceAsymmetry, OperandAliasClass, StateTransitionClass};
 
 const SPU_NOP: InstructionIdentity = InstructionIdentity::Spu(SpuInstructionKind::Nop);
@@ -759,22 +760,17 @@ fn fuzz_targets_serialize_by_variant_name() {
 
 #[test]
 fn fuzz_targets_order_by_declaration() {
-    let declared = [
+    assert_orders_by_declaration(&[
         FuzzTarget::PpuInstruction,
         FuzzTarget::PpuSequence,
         FuzzTarget::SpuInstruction,
         FuzzTarget::SpuSequence,
-    ];
-    let mut reversed = declared;
-    reversed.reverse();
-    reversed.sort();
-
-    assert_eq!(reversed, declared);
+    ]);
 }
 
 #[test]
 fn finding_kinds_order_by_declaration() {
-    let declared = [
+    assert_orders_by_declaration(&[
         FindingKind::TargetPanic,
         FindingKind::Nondeterministic,
         FindingKind::MetamorphicViolation,
@@ -784,17 +780,12 @@ fn finding_kinds_order_by_declaration() {
         FindingKind::InvalidProgramCounter,
         FindingKind::Unsupported,
         FindingKind::Undefined,
-    ];
-    let mut reversed = declared;
-    reversed.reverse();
-    reversed.sort();
-
-    assert_eq!(reversed, declared);
+    ]);
 }
 
 #[test]
 fn divergence_classes_order_by_declaration() {
-    let declared = [
+    assert_orders_by_declaration(&[
         DivergenceClass::TargetPanic,
         DivergenceClass::ArchitecturalState,
         DivergenceClass::ReferenceDisagreement,
@@ -803,12 +794,7 @@ fn divergence_classes_order_by_declaration() {
         DivergenceClass::ControlFlow,
         DivergenceClass::Unsupported,
         DivergenceClass::Undefined,
-    ];
-    let mut reversed = declared;
-    reversed.reverse();
-    reversed.sort();
-
-    assert_eq!(reversed, declared);
+    ]);
 }
 
 #[test]

@@ -193,21 +193,23 @@ fn declared_relations_are_counted_as_executed_or_inapplicable() {
     }
 }
 
-#[test]
-fn undeclared_descriptor_relation_is_a_visible_finding() {
+/// Runs the metamorphic checks once over the canonical word of `kind`, ORed
+/// with `raw_tweak`; `relations` replaces the descriptor's declared relations.
+fn metamorphic_run(
+    kind: PpuInstructionKind,
+    raw_tweak: u32,
+    relations: Option<&'static [PpuMetamorphicRelation]>,
+) -> (CrossReferenceAsymmetry, FuzzReport) {
     let generation = generation_descriptors()
         .into_iter()
-        .find(|descriptor| {
-            descriptor.kind
-                == cellgov_ppu::instruction::fuzz::PpuFuzzKind::Ordinary(
-                    cellgov_ppu::instruction::PpuInstructionKind::Ori,
-                )
-        })
+        .find(|descriptor| descriptor.kind == PpuFuzzKind::Ordinary(kind))
         .unwrap();
-    let raw = generation.canonical_word;
+    let raw = generation.canonical_word | raw_tweak;
     let instruction = cellgov_ppu::decode::decode(raw).unwrap();
     let mut descriptor = instruction.fuzz_descriptor(raw);
-    descriptor.relations = &[PpuMetamorphicRelation::RecordCr0];
+    if let Some(relations) = relations {
+        descriptor.relations = relations;
+    }
     let initial = PpuState::new();
     let memory = vec![0; DATA_LEN];
     let baseline = run_once(&instruction, &initial, &memory).unwrap();
@@ -235,6 +237,16 @@ fn undeclared_descriptor_relation_is_a_visible_finding() {
         },
     )
     .unwrap();
+    (asymmetry, report)
+}
+
+#[test]
+fn undeclared_descriptor_relation_is_a_visible_finding() {
+    let (asymmetry, report) = metamorphic_run(
+        PpuInstructionKind::Ori,
+        0,
+        Some(&[PpuMetamorphicRelation::RecordCr0]),
+    );
 
     assert_eq!(asymmetry, CrossReferenceAsymmetry::Outcome);
     assert!(report.metamorphic_executions.is_empty());
@@ -259,45 +271,7 @@ fn undeclared_descriptor_relation_is_a_visible_finding() {
 
 #[test]
 fn enabled_controls_are_counted_as_inapplicable_not_executed() {
-    let generation = generation_descriptors()
-        .into_iter()
-        .find(|descriptor| {
-            descriptor.kind
-                == cellgov_ppu::instruction::fuzz::PpuFuzzKind::Ordinary(
-                    cellgov_ppu::instruction::PpuInstructionKind::Add,
-                )
-        })
-        .unwrap();
-    let raw = generation.canonical_word | 1;
-    let instruction = cellgov_ppu::decode::decode(raw).unwrap();
-    let descriptor = instruction.fuzz_descriptor(raw);
-    let initial = PpuState::new();
-    let memory = vec![0; DATA_LEN];
-    let baseline = run_once(&instruction, &initial, &memory).unwrap();
-    let config = FuzzConfig::default();
-    let mut report = FuzzReport::new(
-        FuzzTarget::PpuInstruction,
-        config.seed,
-        config.strategy,
-        config.retention,
-        config.max_findings as usize,
-        config.sequence_words,
-    );
-
-    let asymmetry = run_metamorphic_checks(
-        &mut report,
-        MetamorphicRun {
-            instruction: &instruction,
-            descriptor,
-            initial: &initial,
-            memory: &memory,
-            raw,
-            identity: InstructionIdentity::Ppu(descriptor.kind),
-            iteration: 0,
-            baseline: &baseline,
-        },
-    )
-    .unwrap();
+    let (asymmetry, report) = metamorphic_run(PpuInstructionKind::Add, 1, None);
 
     assert_eq!(asymmetry, CrossReferenceAsymmetry::None);
     assert!(report.metamorphic_executions.is_empty());
