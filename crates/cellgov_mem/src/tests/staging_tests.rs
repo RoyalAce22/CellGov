@@ -136,57 +136,32 @@ fn clone_is_independent() {
 }
 
 #[test]
-fn drain_into_reserved_region_returns_reserved_write() {
+fn drain_into_a_reserved_region_returns_reserved_write() {
     use crate::{PageSize, Region, RegionAccess};
-    let mut mem = GuestMemory::from_regions(vec![
-        Region::new(0, 256, "main", PageSize::Page64K),
-        Region::with_access(
-            0xC000_0000,
-            256,
-            "rsx",
-            PageSize::Page64K,
-            RegionAccess::ReservedZeroReadable,
-        ),
-    ])
-    .unwrap();
-    let mut s = StagingMemory::new();
-    s.stage(staged(0xC000_0000, &[1, 2, 3, 4]));
-    let err = s.drain_into(&mut mem).unwrap_err();
-    assert!(
-        matches!(err, MemError::ReservedWrite { region: "rsx", .. }),
-        "expected ReservedWrite, got {err:?}"
-    );
-    s.clear();
-}
-
-#[test]
-fn drain_into_reserved_strict_region_returns_reserved_write() {
-    use crate::{PageSize, Region, RegionAccess};
-    let mut mem = GuestMemory::from_regions(vec![
-        Region::new(0, 256, "main", PageSize::Page64K),
-        Region::with_access(
-            0xE000_0000,
-            256,
-            "spu_reserved",
-            PageSize::Page64K,
-            RegionAccess::ReservedStrict,
-        ),
-    ])
-    .unwrap();
-    let mut s = StagingMemory::new();
-    s.stage(staged(0xE000_0000, &[1, 2, 3, 4]));
-    let err = s.drain_into(&mut mem).unwrap_err();
-    assert!(
-        matches!(
+    let cases: &[(u64, &'static str, RegionAccess)] = &[
+        (0xC000_0000, "rsx", RegionAccess::ReservedZeroReadable),
+        (0xE000_0000, "spu_reserved", RegionAccess::ReservedStrict),
+    ];
+    assert_eq!(cases.len(), 2);
+    for &(base, name, access) in cases {
+        let mut mem = GuestMemory::from_regions(vec![
+            Region::new(0, 256, "main", PageSize::Page64K),
+            Region::with_access(base, 256, name, PageSize::Page64K, access),
+        ])
+        .unwrap();
+        let mut s = StagingMemory::new();
+        s.stage(staged(base, &[1, 2, 3, 4]));
+        let err = s.drain_into(&mut mem).unwrap_err();
+        assert_eq!(
             err,
             MemError::ReservedWrite {
-                region: "spu_reserved",
-                ..
-            }
-        ),
-        "expected ReservedWrite, got {err:?}"
-    );
-    s.clear();
+                addr: base,
+                region: name
+            },
+            "{name} ({access:?}) at {base:#x}: drain_into"
+        );
+        s.clear();
+    }
 }
 
 #[test]

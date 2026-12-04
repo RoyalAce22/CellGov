@@ -52,82 +52,72 @@ fn overlap_near_u64_max() {
     assert!(a.overlaps(c));
 }
 
-#[test]
-fn contains_addr_inside() {
-    let br = r(0x100, 0x10);
-    assert!(br.contains_addr(GuestAddr::new(0x100)));
-    assert!(br.contains_addr(GuestAddr::new(0x108)));
-    assert!(br.contains_addr(GuestAddr::new(0x10f)));
-}
+/// One `contains_addr` case: (name, range (start, length), address, expected).
+const CONTAINS_ADDR: &[(&str, (u64, u64), u64, bool)] = &[
+    ("first byte", (0x100, 0x10), 0x100, true),
+    ("middle byte", (0x100, 0x10), 0x108, true),
+    ("last byte", (0x100, 0x10), 0x10f, true),
+    ("end is exclusive", (0x100, 0x10), 0x110, false),
+    ("byte below the start", (0x100, 0x10), 0xff, false),
+    ("empty range at its start", (0x100, 0), 0x100, false),
+];
 
 #[test]
-fn contains_addr_at_end_is_false() {
-    let br = r(0x100, 0x10);
-    assert!(!br.contains_addr(GuestAddr::new(0x110)));
+fn contains_addr_matrix() {
+    assert_eq!(CONTAINS_ADDR.len(), 6);
+    for &(name, (start, length), addr, expected) in CONTAINS_ADDR {
+        assert_eq!(
+            r(start, length).contains_addr(GuestAddr::new(addr)),
+            expected,
+            "{name}: r({start:#x}, {length:#x}).contains_addr({addr:#x})"
+        );
+    }
 }
 
-#[test]
-fn contains_addr_below_is_false() {
-    let br = r(0x100, 0x10);
-    assert!(!br.contains_addr(GuestAddr::new(0xff)));
-}
+/// One overlap case: (name, a (start, length), b (start, length), expected).
+type OverlapCase = (&'static str, (u64, u64), (u64, u64), bool);
+
+const OVERLAPS: &[OverlapCase] = &[
+    ("partial overlap", (0x100, 0x20), (0x110, 0x20), true),
+    (
+        "one contains the other",
+        (0x100, 0x100),
+        (0x140, 0x10),
+        true,
+    ),
+    ("identical ranges", (0x100, 0x20), (0x100, 0x20), true),
+    ("adjacent", (0x100, 0x10), (0x110, 0x10), false),
+    ("disjoint", (0x100, 0x10), (0x200, 0x10), false),
+    (
+        "empty inside a non-empty range",
+        (0x100, 0x10),
+        (0x108, 0),
+        false,
+    ),
+    (
+        "two empty ranges at one address",
+        (0x100, 0),
+        (0x100, 0),
+        false,
+    ),
+];
 
 #[test]
-fn empty_range_contains_nothing() {
-    let br = r(0x100, 0);
-    assert!(!br.contains_addr(GuestAddr::new(0x100)));
-}
-
-#[test]
-fn overlap_overlapping_ranges() {
-    let a = r(0x100, 0x20);
-    let b = r(0x110, 0x20);
-    assert!(a.overlaps(b));
-    assert!(b.overlaps(a));
-}
-
-#[test]
-fn overlap_one_contains_other() {
-    let outer = r(0x100, 0x100);
-    let inner = r(0x140, 0x10);
-    assert!(outer.overlaps(inner));
-    assert!(inner.overlaps(outer));
-}
-
-#[test]
-fn overlap_identical_ranges() {
-    let a = r(0x100, 0x20);
-    assert!(a.overlaps(a));
-}
-
-#[test]
-fn overlap_adjacent_is_false() {
-    let a = r(0x100, 0x10);
-    let b = r(0x110, 0x10);
-    assert!(!a.overlaps(b));
-    assert!(!b.overlaps(a));
-}
-
-#[test]
-fn overlap_disjoint_is_false() {
-    let a = r(0x100, 0x10);
-    let b = r(0x200, 0x10);
-    assert!(!a.overlaps(b));
-}
-
-#[test]
-fn overlap_with_empty_is_false() {
-    let a = r(0x100, 0x10);
-    let empty = r(0x108, 0);
-    assert!(!a.overlaps(empty));
-    assert!(!empty.overlaps(a));
-}
-
-#[test]
-fn overlap_two_empty_is_false() {
-    let a = r(0x100, 0);
-    let b = r(0x100, 0);
-    assert!(!a.overlaps(b));
+fn overlap_matrix_is_symmetric() {
+    assert_eq!(OVERLAPS.len(), 7);
+    for &(name, (a_start, a_len), (b_start, b_len), expected) in OVERLAPS {
+        let (a, b) = (r(a_start, a_len), r(b_start, b_len));
+        assert_eq!(
+            a.overlaps(b),
+            expected,
+            "{name}: r({a_start:#x}, {a_len:#x}).overlaps(r({b_start:#x}, {b_len:#x}))"
+        );
+        assert_eq!(
+            b.overlaps(a),
+            expected,
+            "{name}: r({b_start:#x}, {b_len:#x}).overlaps(r({a_start:#x}, {a_len:#x}))"
+        );
+    }
 }
 
 #[test]

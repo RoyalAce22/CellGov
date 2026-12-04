@@ -123,29 +123,31 @@ fn read_in_range() {
 }
 
 #[test]
-fn read_zero_length_at_in_bounds_start() {
+fn zero_length_reads_at_boundaries() {
     let mem = GuestMemory::new(16);
-    let s = mem.read(range(8, 0)).unwrap();
-    assert!(s.is_empty());
+    let cases: &[(&str, u64)] = &[("in-bounds start", 8), ("size boundary", 16)];
+    assert_eq!(cases.len(), 2);
+    for &(name, addr) in cases {
+        let bytes = mem.read(range(addr, 0));
+        assert!(
+            bytes.as_deref().is_some_and(<[u8]>::is_empty),
+            "{name}: read(range({addr:#x}, 0)) on 16 bytes gave {bytes:?}"
+        );
+    }
 }
 
 #[test]
-fn read_zero_length_at_size_boundary() {
+fn reads_past_the_end_are_none() {
     let mem = GuestMemory::new(16);
-    let s = mem.read(range(16, 0)).unwrap();
-    assert!(s.is_empty());
-}
-
-#[test]
-fn read_past_end_is_none() {
-    let mem = GuestMemory::new(16);
-    assert_eq!(mem.read(range(15, 2)), None);
-}
-
-#[test]
-fn read_starting_past_end_is_none() {
-    let mem = GuestMemory::new(16);
-    assert_eq!(mem.read(range(17, 1)), None);
+    let cases: &[(&str, u64, u64)] = &[("overruns the end", 15, 2), ("starts past the end", 17, 1)];
+    assert_eq!(cases.len(), 2);
+    for &(name, addr, len) in cases {
+        assert_eq!(
+            mem.read(range(addr, len)),
+            None,
+            "{name}: read(range({addr:#x}, {len})) on 16 bytes"
+        );
+    }
 }
 
 #[test]
@@ -227,24 +229,25 @@ fn a_range_ending_exactly_on_a_region_end_is_readable() {
 }
 
 #[test]
-fn fault_context_no_regions_below_returns_none() {
-    let mem =
-        GuestMemory::from_regions(vec![Region::new(0x1000, 0x100, "heap", PageSize::Page64K)])
-            .unwrap();
-    let ctx = mem.fault_context(0x500);
-    assert_eq!(ctx.addr, 0x500);
-    assert_eq!(ctx.nearest_below, None);
-    assert_eq!(ctx.nearest_above, Some("heap"));
-}
-
-#[test]
-fn fault_context_no_regions_above_returns_none() {
-    let mem =
-        GuestMemory::from_regions(vec![Region::new(0, 0x100, "heap", PageSize::Page64K)]).unwrap();
-    let ctx = mem.fault_context(0x500);
-    assert_eq!(ctx.addr, 0x500);
-    assert_eq!(ctx.nearest_below, Some("heap"));
-    assert_eq!(ctx.nearest_above, None);
+fn fault_context_outside_all_regions_is_none() {
+    // (name, heap region base, expected nearest_below, expected nearest_above)
+    let cases: &[(&str, u64, Option<&str>, Option<&str>)] = &[
+        ("no region below", 0x1000, None, Some("heap")),
+        ("no region above", 0, Some("heap"), None),
+    ];
+    assert_eq!(cases.len(), 2);
+    for &(name, base, below, above) in cases {
+        let mem =
+            GuestMemory::from_regions(vec![Region::new(base, 0x100, "heap", PageSize::Page64K)])
+                .unwrap();
+        let ctx = mem.fault_context(0x500);
+        let ctx_fields = (ctx.addr, ctx.nearest_below, ctx.nearest_above);
+        assert_eq!(
+            ctx_fields,
+            (0x500, below, above),
+            "{name}: fault_context(0x500) with heap at {base:#x}"
+        );
+    }
 }
 
 #[test]
@@ -355,44 +358,41 @@ fn from_regions_single_region_matches_new() {
     assert_eq!(a.content_hash(), b.content_hash());
 }
 
-#[test]
-fn from_regions_rejects_overlap_at_base() {
-    let err = GuestMemory::from_regions(vec![
-        Region::new(0, 0x100, "a", PageSize::Page64K),
-        Region::new(0, 0x100, "b", PageSize::Page64K),
-    ])
-    .unwrap_err();
-    assert_eq!(err, MemError::OverlappingRegions);
-}
+/// One two-region layout: (name, [(base, length); 2], expected region count or error).
+type RegionLayoutCase = (&'static str, [(u64, usize); 2], Result<usize, MemError>);
 
 #[test]
-fn from_regions_rejects_partial_overlap() {
-    let err = GuestMemory::from_regions(vec![
-        Region::new(0, 0x100, "a", PageSize::Page64K),
-        Region::new(0x80, 0x100, "b", PageSize::Page64K),
-    ])
-    .unwrap_err();
-    assert_eq!(err, MemError::OverlappingRegions);
-}
-
-#[test]
-fn from_regions_rejects_containment() {
-    let err = GuestMemory::from_regions(vec![
-        Region::new(0, 0x200, "big", PageSize::Page64K),
-        Region::new(0x80, 0x100, "small", PageSize::Page64K),
-    ])
-    .unwrap_err();
-    assert_eq!(err, MemError::OverlappingRegions);
-}
-
-#[test]
-fn from_regions_accepts_adjacent_non_overlapping() {
-    let mem = GuestMemory::from_regions(vec![
-        Region::new(0, 0x100, "a", PageSize::Page64K),
-        Region::new(0x100, 0x100, "b", PageSize::Page64K),
-    ])
-    .unwrap();
-    assert_eq!(mem.regions().count(), 2);
+fn from_regions_accepts_or_rejects_each_layout() {
+    let cases: &[RegionLayoutCase] = &[
+        (
+            "overlap at base",
+            [(0, 0x100), (0, 0x100)],
+            Err(MemError::OverlappingRegions),
+        ),
+        (
+            "partial overlap",
+            [(0, 0x100), (0x80, 0x100)],
+            Err(MemError::OverlappingRegions),
+        ),
+        (
+            "containment",
+            [(0, 0x200), (0x80, 0x100)],
+            Err(MemError::OverlappingRegions),
+        ),
+        ("adjacent", [(0, 0x100), (0x100, 0x100)], Ok(2)),
+    ];
+    assert_eq!(cases.len(), 4);
+    for &(name, [(base_a, len_a), (base_b, len_b)], expected) in cases {
+        let got = GuestMemory::from_regions(vec![
+            Region::new(base_a, len_a, "a", PageSize::Page64K),
+            Region::new(base_b, len_b, "b", PageSize::Page64K),
+        ])
+        .map(|mem| mem.regions().count());
+        assert_eq!(
+            got, expected,
+            "{name}: regions [{base_a:#x}, +{len_a:#x}) and [{base_b:#x}, +{len_b:#x})"
+        );
+    }
 }
 
 #[test]
@@ -414,23 +414,35 @@ fn reserved_zero_readable_region_reads_zero_and_bumps_counter() {
 }
 
 #[test]
-fn reserved_zero_readable_region_writes_fault() {
-    let mut mem = GuestMemory::from_regions(vec![Region::with_access(
-        0xC000_0000,
-        0x100,
-        "rsx",
-        PageSize::Page64K,
-        RegionAccess::ReservedZeroReadable,
-    )])
-    .unwrap();
-    let err = mem
-        .apply_commit(range(0xC000_0000, 4), &[1, 2, 3, 4])
-        .unwrap_err();
-    assert!(matches!(err, MemError::ReservedWrite { region: "rsx", .. }));
+fn reserved_region_writes_fault() {
+    let cases: &[(u64, &'static str, RegionAccess)] = &[
+        (0xC000_0000, "rsx", RegionAccess::ReservedZeroReadable),
+        (0xE000_0000, "spu_reserved", RegionAccess::ReservedStrict),
+    ];
+    assert_eq!(cases.len(), 2);
+    for &(base, name, access) in cases {
+        let mut mem = GuestMemory::from_regions(vec![Region::with_access(
+            base,
+            0x100,
+            name,
+            PageSize::Page64K,
+            access,
+        )])
+        .unwrap();
+        let err = mem.apply_commit(range(base, 4), &[1, 2, 3, 4]).unwrap_err();
+        assert_eq!(
+            err,
+            MemError::ReservedWrite {
+                addr: base,
+                region: name
+            },
+            "{name} ({access:?}) at {base:#x}: apply_commit"
+        );
+    }
 }
 
 #[test]
-fn reserved_strict_region_blocks_both_reads_and_writes() {
+fn reserved_strict_region_blocks_reads_without_bumping_the_counter() {
     let mut mem = GuestMemory::from_regions(vec![Region::with_access(
         0xE000_0000,
         0x100,
@@ -440,16 +452,13 @@ fn reserved_strict_region_blocks_both_reads_and_writes() {
     )])
     .unwrap();
     assert_eq!(mem.read(range(0xE000_0000, 4)), None);
-    let err = mem
-        .apply_commit(range(0xE000_0000, 4), &[1, 2, 3, 4])
-        .unwrap_err();
-    assert!(matches!(
-        err,
-        MemError::ReservedWrite {
-            region: "spu_reserved",
-            ..
-        }
-    ));
+    assert_eq!(
+        mem.apply_commit(range(0xE000_0000, 4), &[1, 2, 3, 4]),
+        Err(MemError::ReservedWrite {
+            addr: 0xE000_0000,
+            region: "spu_reserved"
+        })
+    );
     assert_eq!(mem.provisional_read_count(), 0);
 }
 
