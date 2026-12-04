@@ -128,39 +128,60 @@ fn single_runnable_picks_it_repeatedly() {
 }
 
 #[test]
-fn syscall_yield_with_no_wake_sticks_to_same_unit() {
-    let r = registry_with(&[UnitStatus::Runnable, UnitStatus::Runnable]);
-    let mut s = RoundRobinScheduler::new();
-    assert_eq!(s.select_next(&r), Some(UnitId::new(0)));
-    s.notify_yielded(UnitId::new(0), YieldReason::Syscall, false, false);
-    assert_eq!(s.select_next(&r), Some(UnitId::new(0)));
-}
-
-#[test]
-fn syscall_yield_that_wakes_others_rotates() {
-    let r = registry_with(&[UnitStatus::Runnable, UnitStatus::Runnable]);
-    let mut s = RoundRobinScheduler::new();
-    assert_eq!(s.select_next(&r), Some(UnitId::new(0)));
-    s.notify_yielded(UnitId::new(0), YieldReason::Syscall, true, false);
-    assert_eq!(s.select_next(&r), Some(UnitId::new(1)));
-}
-
-#[test]
-fn budget_exhausted_with_held_lwmutex_sticks_to_same_unit() {
-    let r = registry_with(&[UnitStatus::Runnable, UnitStatus::Runnable]);
-    let mut s = RoundRobinScheduler::new();
-    assert_eq!(s.select_next(&r), Some(UnitId::new(0)));
-    s.notify_yielded(UnitId::new(0), YieldReason::BudgetExhausted, false, true);
-    assert_eq!(s.select_next(&r), Some(UnitId::new(0)));
-}
-
-#[test]
-fn budget_exhausted_without_lwmutex_rotates() {
-    let r = registry_with(&[UnitStatus::Runnable, UnitStatus::Runnable]);
-    let mut s = RoundRobinScheduler::new();
-    assert_eq!(s.select_next(&r), Some(UnitId::new(0)));
-    s.notify_yielded(UnitId::new(0), YieldReason::BudgetExhausted, false, false);
-    assert_eq!(s.select_next(&r), Some(UnitId::new(1)));
+fn yield_reason_picks_the_next_unit() {
+    // (rule, reason, woke_others, held_lwmutex, expected next unit)
+    const CASES: &[(&str, YieldReason, bool, bool, u64)] = &[
+        (
+            "syscall_yield_with_no_wake_sticks_to_same_unit",
+            YieldReason::Syscall,
+            false,
+            false,
+            0,
+        ),
+        (
+            "syscall_yield_that_wakes_others_rotates",
+            YieldReason::Syscall,
+            true,
+            false,
+            1,
+        ),
+        (
+            "budget_exhausted_with_held_lwmutex_sticks_to_same_unit",
+            YieldReason::BudgetExhausted,
+            false,
+            true,
+            0,
+        ),
+        (
+            "budget_exhausted_without_lwmutex_rotates",
+            YieldReason::BudgetExhausted,
+            false,
+            false,
+            1,
+        ),
+        (
+            "waiting_sync_releases_critical_section_stickiness",
+            YieldReason::WaitingSync,
+            false,
+            true,
+            1,
+        ),
+    ];
+    for &(name, reason, w, h, expected) in CASES {
+        let r = registry_with(&[UnitStatus::Runnable, UnitStatus::Runnable]);
+        let mut s = RoundRobinScheduler::new();
+        assert_eq!(
+            s.select_next(&r),
+            Some(UnitId::new(0)),
+            "case {name}: first pick"
+        );
+        s.notify_yielded(UnitId::new(0), reason, w, h);
+        assert_eq!(
+            s.select_next(&r),
+            Some(UnitId::new(expected)),
+            "case {name}: reason {reason:?} woke={w} held={h}"
+        );
+    }
 }
 
 #[test]
@@ -187,15 +208,6 @@ fn sticky_streak_resets_on_non_sticky_yield() {
     s.notify_yielded(UnitId::new(0), YieldReason::Syscall, true, false);
     assert_eq!(s.select_next(&r), Some(UnitId::new(1)));
     s.notify_yielded(UnitId::new(1), YieldReason::Syscall, false, true);
-    assert_eq!(s.select_next(&r), Some(UnitId::new(1)));
-}
-
-#[test]
-fn waiting_sync_releases_critical_section_stickiness() {
-    let r = registry_with(&[UnitStatus::Runnable, UnitStatus::Runnable]);
-    let mut s = RoundRobinScheduler::new();
-    assert_eq!(s.select_next(&r), Some(UnitId::new(0)));
-    s.notify_yielded(UnitId::new(0), YieldReason::WaitingSync, false, true);
     assert_eq!(s.select_next(&r), Some(UnitId::new(1)));
 }
 

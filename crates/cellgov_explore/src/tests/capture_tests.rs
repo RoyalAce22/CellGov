@@ -48,4 +48,12 @@ fn a_mapped_region_spec_is_captured_resolved() {
     let r = result.expect("should have branching points");
     assert!(r.baseline.regions[0].resolved);
     assert_eq!(r.baseline.regions[0].data.len(), 4);
+    assert!(
+        !r.alternates.is_empty(),
+        "overlapping writers must produce at least one explored alternate"
+    );
+    for alt in &r.alternates {
+        assert!(alt.regions[0].resolved);
+        assert_eq!(alt.regions[0].data.len(), 4);
+    }
 }
