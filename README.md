@@ -71,6 +71,8 @@ the claim that rests on that check is narrow.
   default-build command, its examples, its flags, and its exit codes.
 - [docs/firmware_inputs.md](docs/firmware_inputs.md) -- operator runbook
   for recording and verifying an out-of-repository PUP set.
+- [docs/references.md](docs/references.md) -- the bibliography: the
+  manual or paper, and its edition, that each citation key names.
 - [docs/titles.md](docs/titles.md) -- generated compatibility
   matrix: which titles boot, to which checkpoint, and whether they
   converge with RPCS3. This is where current status lives.

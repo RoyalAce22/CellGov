@@ -4,7 +4,9 @@
 //! `s:SECTION` text, in a comment or a public document. The key names
 //! one of the documents below and the page follows that document's
 //! own page-identifier grammar, so a reviewer can resolve any tag to
-//! its printed page without guessing which book "p:34" means.
+//! its printed page without guessing which book "p:34" means. Each
+//! key has one entry in the bibliography, `docs/references.md`, which
+//! names the document and its edition.
 //!
 //! A web page is cited as `[WEB-KEY s:SECTION]`. The key names one of
 //! the web sources below, which holds the page's archived snapshot.
@@ -125,6 +127,36 @@ const DOCUMENTS: &[(&str, PageGrammar)] = &[
     ("Martignoni2012", PageGrammar::Integer),
     ("Kistler2006", PageGrammar::Integer),
 ];
+
+/// The bibliography, relative to the workspace root. It holds one
+/// entry for each key in [`DOCUMENTS`], headed `` ### `KEY` ``.
+const BIBLIOGRAPHY: &str = "docs/references.md";
+
+/// The key of each entry heading in `text`, in file order.
+fn bibliography_keys(text: &str) -> Vec<&str> {
+    text.lines()
+        .filter_map(|line| line.strip_prefix("### `")?.strip_suffix('`'))
+        .collect()
+}
+
+/// How the bibliography `entries` fail to match the document `keys`
+/// one to one. The list is empty when they match.
+fn bibliography_faults(entries: &[&str], keys: &[&str]) -> Vec<String> {
+    let mut faults = Vec::new();
+    for key in keys {
+        match entries.iter().filter(|e| *e == key).count() {
+            0 => faults.push(format!("{key}: no entry")),
+            1 => {}
+            n => faults.push(format!("{key}: {n} entries")),
+        }
+    }
+    for entry in entries {
+        if !keys.contains(entry) {
+            faults.push(format!("{entry}: entry for no known document"));
+        }
+    }
+    faults
+}
 
 /// The web pages a citation may name, each by its alias and its one
 /// archived snapshot. The 14-digit stamp in each URL is the snapshot's
@@ -1014,6 +1046,41 @@ fn every_web_source_holds_one_dated_wayback_snapshot_of_a_psdevwiki_page() {
     aliases.sort_unstable();
     aliases.dedup();
     assert_eq!(aliases.len(), WEB_SOURCES.len(), "an alias repeats");
+}
+
+#[test]
+fn a_bibliography_matches_the_document_keys_only_one_to_one() {
+    let keys = ["A", "B"];
+    let cases: &[(&str, &[&str], &[&str])] = &[
+        ("one entry per key", &["B", "A"], &[]),
+        ("key without an entry", &["A"], &["B: no entry"]),
+        ("key with two entries", &["A", "B", "A"], &["A: 2 entries"]),
+        (
+            "entry for an unknown key",
+            &["A", "B", "C"],
+            &["C: entry for no known document"],
+        ),
+    ];
+    for (name, entries, expected) in cases {
+        assert_eq!(bibliography_faults(entries, &keys), *expected, "{name}");
+    }
+    let text = "# T\n\n### `A`\n\nEntry.\n\n#### `B`\n\n### `C` and more\n";
+    assert_eq!(bibliography_keys(text), ["A"]);
+}
+
+#[test]
+fn every_document_key_has_exactly_one_bibliography_entry() {
+    let path = workspace_root().join(BIBLIOGRAPHY);
+    let text =
+        fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+    let keys: Vec<&str> = DOCUMENTS.iter().map(|(key, _)| *key).collect();
+    let faults = bibliography_faults(&bibliography_keys(&text), &keys);
+    assert!(
+        faults.is_empty(),
+        "{BIBLIOGRAPHY} must hold exactly one `### `KEY`` entry for each document key \
+         and none for any other key:\n  {}",
+        faults.join("\n  ")
+    );
 }
 
 #[test]
