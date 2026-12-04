@@ -36,6 +36,29 @@ fn setup_table() -> NvMethodTable {
     t
 }
 
+/// Drains `cursor` through `rsx_advance` under the identity IoMap, label base 0,
+/// time zero and a fresh call stack.
+fn advance(
+    memory: &GuestMemory,
+    cursor: &mut RsxFifoCursor,
+    sem_offset: &mut u32,
+    table: &NvMethodTable,
+    emitted: &mut Vec<Effect>,
+) -> RsxAdvanceOutcome {
+    let mut call_stack = RsxCallStack::new();
+    rsx_advance(
+        memory,
+        &IoMap::IDENTITY,
+        cursor,
+        sem_offset,
+        0,
+        &mut call_stack,
+        table,
+        emitted,
+        GuestTicks::ZERO,
+    )
+}
+
 #[test]
 fn advance_is_noop_when_get_equals_put() {
     let memory = make_memory();
@@ -43,20 +66,7 @@ fn advance_is_noop_when_get_equals_put() {
     let mut sem_offset = 0u32;
     let table = NvMethodTable::new();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert_eq!(
         outcome,
         RsxAdvanceOutcome {
@@ -90,20 +100,7 @@ fn advance_dispatches_nv406e_offset_release_pair_and_emits_label_write() {
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
 
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert!(outcome.reached_put(), "drain must consume the FIFO");
     assert_eq!(outcome.methods_dispatched, 2);
     assert_eq!(outcome.methods_unknown, 0);
@@ -140,20 +137,7 @@ fn advance_is_deterministic_across_two_runs() {
         let mut sem_offset = 0u32;
         let table = setup_table();
         let mut emitted: Vec<Effect> = Vec::new();
-        {
-            let mut call_stack = RsxCallStack::new();
-            rsx_advance(
-                &memory,
-                &IoMap::IDENTITY,
-                &mut cursor,
-                &mut sem_offset,
-                0,
-                &mut call_stack,
-                &table,
-                &mut emitted,
-                GuestTicks::ZERO,
-            )
-        };
+        advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
         (cursor.get(), sem_offset, emitted)
     }
     let a = run();
@@ -182,20 +166,7 @@ fn advance_preserves_fifo_address_order_in_emitted_effects() {
     let mut sem_offset = 0u32;
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert_eq!(
         emitted,
         vec![
@@ -234,20 +205,7 @@ fn advance_counts_unknown_methods_and_keeps_draining() {
     let mut sem_offset = 0u32;
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(outcome.methods_unknown, 2);
     assert_eq!(outcome.methods_dispatched, 2);
@@ -326,20 +284,7 @@ fn advance_stops_on_out_of_range_header_read() {
     let mut sem_offset = 0u32;
     let table = NvMethodTable::new();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert_eq!(outcome.stop, RsxAdvanceStop::HeaderOutOfRange);
     assert!(emitted.is_empty());
 }
@@ -362,20 +307,7 @@ fn advance_stops_on_arg_out_of_range() {
     let mut sem_offset = 0u32;
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert_eq!(outcome.stop, RsxAdvanceStop::ArgOutOfRange);
     assert_eq!(
         cursor.get(),
@@ -396,20 +328,7 @@ fn advance_stops_on_truncated_method() {
     let mut sem_offset = 0u32;
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert_eq!(outcome.stop, RsxAdvanceStop::TruncatedMethod);
     assert_eq!(
         cursor.get(),
@@ -444,20 +363,7 @@ fn advance_stops_on_address_overflow() {
     let mut sem_offset = 0u32;
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert_eq!(
         outcome.stop,
         RsxAdvanceStop::AddressOverflow,
@@ -480,20 +386,7 @@ fn advance_refuses_wrapped_cursor() {
     let mut sem_offset = 0u32;
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert_eq!(outcome.stop, RsxAdvanceStop::WrappedCursor);
     assert_eq!(cursor.get(), 0x200, "cursor state preserved on refusal");
     assert!(emitted.is_empty());
@@ -510,20 +403,7 @@ fn advance_malformed_stop_carries_raw_header() {
     let mut sem_offset = 0u32;
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert_eq!(outcome.stop, RsxAdvanceStop::Malformed { raw: bogus });
     assert_eq!(cursor.get(), FIFO_BASE);
 }
@@ -549,20 +429,7 @@ fn advance_non_increment_dispatches_each_arg_to_the_same_method() {
     let mut table = NvMethodTable::new();
     table.register_unique(method, record_args).unwrap();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(
         outcome.methods_dispatched, 2,
@@ -601,20 +468,7 @@ fn advance_increment_dispatches_per_arg_to_sequential_methods() {
     table.register_unique(method_a, handler_a).unwrap();
     table.register_unique(method_b, handler_b).unwrap();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(
         outcome.methods_dispatched, 2,
@@ -637,20 +491,7 @@ fn advance_unknown_non_increment_header_counts_one_attempt_per_arg() {
     let mut sem_offset = 0u32;
     let table = NvMethodTable::new();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(
         outcome.methods_unknown, 3,
@@ -671,20 +512,7 @@ fn advance_dispatches_set_reference_into_cursor() {
     let mut sem_offset = 0u32;
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(outcome.methods_dispatched, 1);
     assert_eq!(cursor.current_reference(), 0xABCD_1234);
@@ -712,20 +540,7 @@ fn advance_handles_zero_count_header() {
     let mut sem_offset = 0u32;
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = {
-        let mut call_stack = RsxCallStack::new();
-        rsx_advance(
-            &memory,
-            &IoMap::IDENTITY,
-            &mut cursor,
-            &mut sem_offset,
-            0,
-            &mut call_stack,
-            &table,
-            &mut emitted,
-            GuestTicks::ZERO,
-        )
-    };
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(
         outcome.methods_dispatched, 2,
@@ -759,18 +574,7 @@ fn return_on_empty_stack_emits_underflow_raw_not_overflow_raw() {
     let mut sem_offset = 0u32;
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let mut call_stack = RsxCallStack::new();
-    let outcome = rsx_advance(
-        &memory,
-        &IoMap::IDENTITY,
-        &mut cursor,
-        &mut sem_offset,
-        0,
-        &mut call_stack,
-        &table,
-        &mut emitted,
-        GuestTicks::ZERO,
-    );
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert!(!outcome.reached_put());
     assert_eq!(
         outcome.stop,
@@ -875,18 +679,7 @@ fn jump_target_past_put_surfaces_wrapped_cursor_not_silent_drift() {
     let mut sem_offset = 0u32;
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let mut call_stack = RsxCallStack::new();
-    let outcome = rsx_advance(
-        &memory,
-        &IoMap::IDENTITY,
-        &mut cursor,
-        &mut sem_offset,
-        0,
-        &mut call_stack,
-        &table,
-        &mut emitted,
-        GuestTicks::ZERO,
-    );
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert_eq!(
         outcome.stop,
         RsxAdvanceStop::WrappedCursor,
@@ -1061,18 +854,7 @@ fn partial_increment_dispatches_known_and_counts_unknown_per_sub_method() {
     table.register_unique(method_a, record).unwrap();
     // method_a + 4 (= 0x0504) is not registered.
     let mut emitted: Vec<Effect> = Vec::new();
-    let mut call_stack = RsxCallStack::new();
-    let outcome = rsx_advance(
-        &memory,
-        &IoMap::IDENTITY,
-        &mut cursor,
-        &mut sem_offset,
-        0,
-        &mut call_stack,
-        &table,
-        &mut emitted,
-        GuestTicks::ZERO,
-    );
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(
         outcome.methods_dispatched, 1,
@@ -1116,18 +898,7 @@ fn unpaired_release_emits_label_write_at_offset_zero() {
     let mut sem_offset = 0u32;
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let mut call_stack = RsxCallStack::new();
-    let outcome = rsx_advance(
-        &memory,
-        &IoMap::IDENTITY,
-        &mut cursor,
-        &mut sem_offset,
-        0,
-        &mut call_stack,
-        &table,
-        &mut emitted,
-        GuestTicks::ZERO,
-    );
+    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(outcome.methods_dispatched, 1);
     assert_eq!(
