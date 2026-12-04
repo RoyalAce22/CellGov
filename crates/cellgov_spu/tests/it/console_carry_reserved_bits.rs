@@ -5,11 +5,7 @@
 //! alone. No `bgx` input set has RA equal to RB, so the borrow never
 //! changes its result and the capture leaves its reserved bits open.
 
-use cellgov_exec::{ExecutionContext, ExecutionUnit, YieldReason};
-use cellgov_mem::GuestMemory;
-use cellgov_ps3_abi::hw::spu::SPU_STATUS_P;
-use cellgov_spu::SpuExecutionUnit;
-use cellgov_time::Budget;
+use crate::support::{assert_cases, assert_console_stop, console_end, run_probe_program};
 
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_carry_reserved_bits";
@@ -126,78 +122,28 @@ const INPUTS: [[[u32; 4]; 3]; 4] = [
         [5; 4],
     ],
 ];
-const INPUTS_AT: usize = 0x1000;
-const OUT_AT: usize = 0x1400;
 const CASES: usize = 16;
-const UNSTORED: u32 = 0xEEEE_EEEE;
 
-/// (SPU_Status, SPU_NPC, class 0 status, result words) from the capture, or
-/// `None` when the probe has no capture under the reference profile.
-fn console() -> Option<(u32, u32, u64, Vec<u32>)> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
-    let observation = cellgov_compare::baseline::load(&path)
-        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let p = &observation.memory_regions[0].data;
-    assert_eq!(p.len(), 288);
-    let word = |at: usize| u32::from_be_bytes(p[4 * at..4 * at + 4].try_into().expect("4 bytes"));
-    assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
-    Some((
-        word(4),
-        word(5),
-        u64::from(word(6)) << 32 | u64::from(word(7)),
-        (0..CASES * 4).map(|k| word(8 + k)).collect(),
-    ))
-}
-
-fn put(ls: &mut [u8], at: usize, words: &[u32]) {
-    for (i, w) in words.iter().enumerate() {
-        ls[at + i * 4..at + i * 4 + 4].copy_from_slice(&w.to_be_bytes());
-    }
-}
+/// The instructions in program order: case `4i + k` runs instruction `i`.
+const INSTRUCTIONS: [&str; 4] = ["addx", "sfx", "cgx", "bgx"];
 
 #[test]
 fn the_carry_instructions_end_each_reserved_bit_case_as_on_the_console() {
-    let Some((status, npc, class0, console_words)) = console() else {
+    let Some(console) = console_end(PROBE, CASES * 4) else {
         return;
     };
-    assert_eq!(
-        status,
-        0x2000 << 16 | SPU_STATUS_P,
-        "the console stopped at 0x2000"
-    );
-    assert_eq!(class0, 0, "the console latched no SPU error");
+    assert_console_stop(&console);
     // addx on input set 0: the RT words 0xFFFFFFFE and 0x00000002 carry
     // nothing, 0xFFFFFFFF and 0x80000001 carry one.
-    assert_eq!(console_words[..4], [8, 9, 8, 9], "addx, input set 0");
+    assert_eq!(console.results[..4], [8, 9, 8, 9], "addx, input set 0");
 
-    let mut spu = SpuExecutionUnit::new(cellgov_event::UnitId::new(0));
-    let ls = &mut spu.state_mut().ls;
-    put(ls, 0, &PROGRAM);
-    for (k, set) in INPUTS.iter().enumerate() {
-        for (j, quad) in set.iter().enumerate() {
-            put(ls, INPUTS_AT + (3 * k + j) * 16, quad);
-        }
-    }
-    put(ls, OUT_AT, &[UNSTORED; CASES * 4]);
-    let mem = GuestMemory::new(0x1000);
-    let mut effects = Vec::new();
-    let result = spu.run_until_yield(
-        Budget::new(1000),
-        &ExecutionContext::new(&mem),
-        &mut effects,
-    );
-    assert_eq!(result.yield_reason, YieldReason::Finished);
-    let stop = spu.stop_registers().expect("a stopped SPU");
-    assert_eq!((stop.status, stop.npc), (status, npc));
-    let ls = &spu.state().ls;
-    let cellgov: Vec<u32> = (0..CASES * 4)
-        .map(|k| {
-            let at = OUT_AT + 4 * k;
-            u32::from_be_bytes(ls[at..at + 4].try_into().expect("4 bytes"))
-        })
-        .collect();
-    assert_eq!(
-        cellgov, console_words,
-        "case 4i + k: instruction i on input set k"
-    );
+    let (stop, cellgov) = run_probe_program(&PROGRAM, &INPUTS, CASES * 4);
+    assert_eq!(stop, (console.status, console.npc));
+    assert_cases(&cellgov, &console.results, |c| {
+        let (i, k) = (c / 4, c % 4);
+        format!(
+            "case {c}: {} on input set {k} (RT, RA, RB) {:08x?}",
+            INSTRUCTIONS[i], INPUTS[k]
+        )
+    });
 }
