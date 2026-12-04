@@ -17,13 +17,12 @@
     reason = "integration test: a panic on unexpected failure is the right behavior"
 )]
 
+use crate::support::assert_relation;
 use crate::timer_deadline::runnable_after_of;
 use cellgov_core::Runtime;
 use cellgov_event::UnitId;
 use cellgov_explore::config::ExplorationConfig;
-use cellgov_explore::execution::Execution;
 use cellgov_explore::explorer::explore_window;
-use cellgov_explore::observer::observe_decisions;
 use cellgov_explore::prescribed::PrescribedScheduler;
 use cellgov_explore::util::run_to_stall;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -161,23 +160,21 @@ fn the_reader_stores_its_own_clock_whatever_the_counters_spend() {
 
 #[test]
 fn the_relation_holds_the_reader_against_the_counters() {
-    let mut rt = workload();
-    let (log, stop) = observe_decisions(&mut rt);
-    assert!(!stop.is_truncated(), "a prefix answers for no pair: {stop}");
-    let execution = Execution::from_log(&log);
-    assert!(
-        !execution.units_independent(READER, CHEAP),
-        "the clause pairs the read with the cheap counter",
-    );
-    assert!(
-        !execution.units_independent(READER, EXPENSIVE),
-        "and with the expensive one",
-    );
-    // Without this the two above pass under a relation that pairs every
-    // step with every other.
-    assert!(
-        execution.units_independent(CHEAP, EXPENSIVE),
-        "neither counter reads the clock, and they share nothing else",
+    assert_relation(
+        &mut workload(),
+        &[
+            (
+                READER,
+                CHEAP,
+                "the clause pairs the read with the cheap counter",
+            ),
+            (READER, EXPENSIVE, "and with the expensive one"),
+        ],
+        (
+            CHEAP,
+            EXPENSIVE,
+            "neither counter reads the clock, and they share nothing else",
+        ),
     );
 }
 
@@ -200,17 +197,27 @@ fn a_reader_whose_store_nothing_else_reaches_still_conflicts() {
         let private = ByteRange::new(GuestAddr::new(0), 8).unwrap();
         let reader = rt.register_unit_with(|id| ClockWriter::new(id, private));
         let cheap = rt.register_unit_with(|id| CountingUnit::of_cost(id, 2, CHEAP_COST));
+        let expensive = rt.register_unit_with(|id| CountingUnit::of_cost(id, 2, BUDGET));
         assert_eq!(reader, READER, "registration order moved the reader");
         assert_eq!(cheap, CHEAP, "registration order moved the counter");
+        assert_eq!(
+            expensive, EXPENSIVE,
+            "registration order moved the expensive counter",
+        );
         rt
     };
-    let mut rt = build();
-    let (log, stop) = observe_decisions(&mut rt);
-    assert!(!stop.is_truncated(), "{stop}");
-    let execution = Execution::from_log(&log);
-    assert!(
-        !execution.units_independent(READER, CHEAP),
-        "the counter cannot reach what the reader stored, and the pair still conflicts",
+    assert_relation(
+        &mut build(),
+        &[(
+            READER,
+            CHEAP,
+            "the counter cannot reach what the reader stored, and the pair still conflicts",
+        )],
+        (
+            CHEAP,
+            EXPENSIVE,
+            "neither counter reads the clock, and they share nothing else",
+        ),
     );
 }
 

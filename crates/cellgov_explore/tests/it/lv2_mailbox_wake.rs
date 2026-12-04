@@ -18,14 +18,13 @@
 
 use std::cell::Cell;
 
+use crate::support::{assert_relation, UnitPair};
 use cellgov_core::Runtime;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
     ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
 };
-use cellgov_explore::execution::Execution;
-use cellgov_explore::observer::observe_decisions;
 use cellgov_explore::prescribed::PrescribedScheduler;
 use cellgov_lv2::thread_group::MAX_SLOTS_PER_GROUP;
 use cellgov_lv2::GroupState;
@@ -41,6 +40,13 @@ const MESSAGE: u64 = 0x5150;
 const RECEIVER: UnitId = UnitId::new(0);
 const SENDER: UnitId = UnitId::new(1);
 const LONER: UnitId = UnitId::new(2);
+
+/// The control pair of both relation tests.
+const LONER_CONTROL: UnitPair = (
+    RECEIVER,
+    LONER,
+    "the loner writes bytes the receiver never reads, and sends nothing",
+);
 
 /// The handler sends to the mailbox keyed by the target unit's id.
 fn receiver_mailbox() -> MailboxId {
@@ -277,20 +283,14 @@ fn the_handler_sends_a_message_the_senders_own_step_never_names() {
 
 #[test]
 fn the_relation_holds_the_sender_against_the_unit_its_handler_wakes() {
-    let mut rt = workload();
-    let (log, stop) = observe_decisions(&mut rt);
-    assert!(!stop.is_truncated(), "a prefix answers for no pair: {stop}");
-    let execution = Execution::from_log(&log);
-
-    assert!(
-        !execution.units_independent(SENDER, RECEIVER),
-        "the handler's send is what lets the receiver run again",
-    );
-    // Without this the case above passes under a relation that pairs
-    // every step with every other.
-    assert!(
-        execution.units_independent(RECEIVER, LONER),
-        "the loner writes bytes the receiver never reads, and sends nothing",
+    assert_relation(
+        &mut workload(),
+        &[(
+            SENDER,
+            RECEIVER,
+            "the handler's send is what lets the receiver run again",
+        )],
+        LONER_CONTROL,
     );
 }
 
@@ -346,19 +346,14 @@ fn the_relation_holds_the_sender_against_a_park_no_mailbox_pairs() {
         Some(RECEIVER),
         Some(LONER),
     ]));
-    let (log, stop) = observe_decisions(&mut rt);
-    assert!(!stop.is_truncated(), "a prefix answers for no pair: {stop}");
-    let execution = Execution::from_log(&log);
-
-    assert!(
-        !execution.units_independent(SENDER, RECEIVER),
-        "the handler's send is what lets the receiver run again, whatever \
-         mailbox the receiver parked on",
-    );
-    // Without this the case above passes under a relation that pairs
-    // every step with every other.
-    assert!(
-        execution.units_independent(RECEIVER, LONER),
-        "the loner writes bytes the receiver never reads, and sends nothing",
+    assert_relation(
+        &mut rt,
+        &[(
+            SENDER,
+            RECEIVER,
+            "the handler's send is what lets the receiver run again, whatever \
+             mailbox the receiver parked on",
+        )],
+        LONER_CONTROL,
     );
 }

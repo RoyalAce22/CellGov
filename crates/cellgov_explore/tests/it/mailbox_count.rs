@@ -13,14 +13,13 @@
 
 use std::cell::Cell;
 
+use crate::support::assert_relation;
 use cellgov_core::Runtime;
 use cellgov_effects::{Effect, MailboxMessage, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_explore::config::ExplorationConfig;
-use cellgov_explore::execution::Execution;
 use cellgov_explore::explorer::explore_window;
-use cellgov_explore::observer::observe_decisions;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_sync::MailboxId;
 use cellgov_testkit::world::WritingUnit;
@@ -153,20 +152,18 @@ fn workload() -> Runtime {
 
 #[test]
 fn the_relation_holds_a_send_against_the_occupancy_read_it_changes() {
-    let mut rt = workload();
-    let (log, stop) = observe_decisions(&mut rt);
-    assert!(!stop.is_truncated(), "a prefix answers for no pair: {stop}");
-    let execution = Execution::from_log(&log);
-
-    assert!(
-        !execution.units_independent(SENDER, COUNTER),
-        "the send changes the occupancy the counter stores",
-    );
-    // Without this the case above passes under a relation that pairs
-    // every step with every other.
-    assert!(
-        execution.units_independent(COUNTER, LONER),
-        "the loner writes bytes the counter never reads, and sends nothing",
+    assert_relation(
+        &mut workload(),
+        &[(
+            SENDER,
+            COUNTER,
+            "the send changes the occupancy the counter stores",
+        )],
+        (
+            COUNTER,
+            LONER,
+            "the loner writes bytes the counter never reads, and sends nothing",
+        ),
     );
 }
 

@@ -18,6 +18,7 @@
 
 use std::cell::Cell;
 
+use crate::support::assert_relation;
 use crate::timer_deadline::runnable_after_of;
 use cellgov_core::Runtime;
 use cellgov_effects::Effect;
@@ -26,9 +27,7 @@ use cellgov_exec::{
     ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
 };
 use cellgov_explore::config::ExplorationConfig;
-use cellgov_explore::execution::Execution;
 use cellgov_explore::explorer::explore_window;
-use cellgov_explore::observer::observe_decisions;
 use cellgov_explore::prescribed::PrescribedScheduler;
 use cellgov_explore::util::run_to_stall;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -153,25 +152,26 @@ fn the_handler_lands_bytes_the_callers_own_step_never_names() {
 
 #[test]
 fn the_relation_holds_the_caller_against_the_unit_that_shares_the_bytes() {
-    let mut rt = workload();
-    let (log, stop) = observe_decisions(&mut rt);
-    assert!(!stop.is_truncated(), "a prefix answers for no pair: {stop}");
-    let execution = Execution::from_log(&log);
-
-    assert!(
-        !execution.units_independent(CALLER, PEER),
-        "the peer writes the bytes the handler wrote, so the order decides them",
-    );
-    assert!(
-        !execution.units_independent(CALLER, LONER),
-        "and the handler-write clause pairs the caller with the loner, \
-         though the loner touches none of those bytes",
-    );
-    // Without this the two above pass under a relation that pairs every
-    // step with every other.
-    assert!(
-        execution.units_independent(PEER, LONER),
-        "neither writer reads the clock, and their ranges are disjoint",
+    assert_relation(
+        &mut workload(),
+        &[
+            (
+                CALLER,
+                PEER,
+                "the peer writes the bytes the handler wrote, so the order decides them",
+            ),
+            (
+                CALLER,
+                LONER,
+                "and the handler-write clause pairs the caller with the loner, \
+                 though the loner touches none of those bytes",
+            ),
+        ],
+        (
+            PEER,
+            LONER,
+            "neither writer reads the clock, and their ranges are disjoint",
+        ),
     );
 }
 
