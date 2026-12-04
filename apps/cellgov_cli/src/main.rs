@@ -260,7 +260,7 @@ fn store_root(
 ) -> Result<std::path::PathBuf, CommandError> {
     Ok(match &output.output {
         Some(dir) => dir.clone(),
-        None => cli::keys::install_root_of(&cli::title::resolve_ps3_vfs_root(vfs_flag)?),
+        None => cli::store::read::store_root(vfs_flag)?,
     })
 }
 

@@ -5,12 +5,14 @@
 
 use std::path::{Path, PathBuf};
 
-use cellgov_install::store::{Artifact, StoreLayout, TitleId, VersionKey};
+use cellgov_install::store::{render_installed, Artifact, StoreLayout, TitleId, VersionKey};
 
 use cellgov_boot::compose::tree_app_version;
 use cellgov_boot::manifest::{CellKey, TitleManifest, TitleRegistry};
 use cellgov_install::store::inventory::{FirmwareEntry, StoreInventory, TitleEntry};
 use cellgov_install::store::select::select_game_version;
+
+use crate::cli::exit::CommandError;
 
 use super::model::{
     store_rel, AnchorDoc, BaseDoc, CoreOsDoc, CoreOsFileDoc, FirmwareDoc, KernelDoc, TitleDoc,
@@ -159,6 +161,42 @@ impl StoreView {
             updates,
             anchors: manifest.map_or_else(Vec::new, |m| self.anchor_docs(m, Some(entry))),
         }
+    }
+
+    /// The installed firmware entry for `version`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error that names every installed version when
+    /// `version` is not installed.
+    pub(crate) fn firmware_entry(&self, version: &str) -> Result<&FirmwareEntry, CommandError> {
+        self.inventory.firmware(version).ok_or_else(|| {
+            CommandError::failed(format!(
+                "no firmware {version:?} is installed; installed: {}",
+                render_installed(&self.inventory.firmware_versions())
+            ))
+        })
+    }
+
+    /// The installed title entry for `title_id`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error that names every installed title when
+    /// `title_id` is not installed.
+    pub(crate) fn title_entry(&self, title_id: &str) -> Result<&TitleEntry, CommandError> {
+        self.inventory.title(title_id).ok_or_else(|| {
+            CommandError::failed(format!(
+                "no title {title_id:?} is installed; installed: {}",
+                render_installed(
+                    &self
+                        .inventory
+                        .titles()
+                        .map(|t| t.title_id.clone())
+                        .collect::<Vec<_>>()
+                )
+            ))
+        })
     }
 
     /// Every installed title as documents, ascending by title id.

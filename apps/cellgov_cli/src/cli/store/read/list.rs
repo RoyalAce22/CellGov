@@ -5,8 +5,6 @@
 
 use std::path::Path;
 
-use cellgov_install::store::render_installed;
-
 use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::parse::OutputFormat;
 
@@ -43,12 +41,7 @@ pub(crate) fn firmware_show(
     format: OutputFormat,
 ) -> Result<CommandExitCode, CommandError> {
     let view = view(root)?;
-    let entry = view.inventory.firmware(version).ok_or_else(|| {
-        CommandError::failed(format!(
-            "no firmware {version:?} is installed; installed: {}",
-            render_installed(&view.inventory.firmware_versions())
-        ))
-    })?;
+    let entry = view.firmware_entry(version)?;
     let doc = FirmwareListDoc {
         format_version: view.format_version(),
         store: view.store_label(),
@@ -84,18 +77,7 @@ pub(crate) fn title_show(
     format: OutputFormat,
 ) -> Result<CommandExitCode, CommandError> {
     let view = view(root)?;
-    let entry = view.inventory.title(title_id).ok_or_else(|| {
-        CommandError::failed(format!(
-            "no title {title_id:?} is installed; installed: {}",
-            render_installed(
-                &view
-                    .inventory
-                    .titles()
-                    .map(|t| t.title_id.clone())
-                    .collect::<Vec<_>>()
-            )
-        ))
-    })?;
+    let entry = view.title_entry(title_id)?;
     let doc = TitleListDoc {
         format_version: view.format_version(),
         store: view.store_label(),

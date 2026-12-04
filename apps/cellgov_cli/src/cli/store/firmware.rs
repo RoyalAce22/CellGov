@@ -31,12 +31,7 @@ pub(crate) fn install(
     _render: RenderFlags,
     _v: bool,
 ) -> Result<CommandExitCode, CommandError> {
-    Err(CommandError::failed(
-        super::StoreCliError::DecryptFeatureDisabled {
-            command: "firmware install".to_string(),
-        }
-        .to_string(),
-    ))
+    crate::cli::store::decrypt_disabled("firmware install")
 }
 
 /// Install system software from a PUP into `store`, or with

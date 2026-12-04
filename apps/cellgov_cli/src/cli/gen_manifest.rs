@@ -26,7 +26,6 @@ use cellgov_ps3_abi::format::dev_flash::{FLASH_MOUNT, VSH_MODULE_DIR, VSH_SELF};
 use cellgov_ps3_abi::format::param_sfo::PS3_SYSTEM_VER_KEY;
 
 use crate::cli::exit::{CommandError, CommandExitCode};
-use crate::cli::keys::install_root_of;
 use crate::cli::parse::GenManifestArgs;
 use crate::cli::title::DEFAULT_TITLE_REGISTRY_DIR;
 use cellgov_boot::manifest::{TitleManifest, REFERENCE_FIRMWARE};
@@ -42,14 +41,6 @@ fn vsh_source_path() -> String {
 
 /// The system software's `[title] distribution` tag.
 const VSH_DISTRIBUTION: &str = "firmware-exec";
-
-/// The store root `--vfs-root` implies: the install root that encloses
-/// the PS3 VFS root, where the read commands look too.
-fn store_root_of(vfs_flag: Option<&Path>) -> Result<PathBuf, CommandError> {
-    Ok(install_root_of(&super::title::resolve_ps3_vfs_root(
-        vfs_flag,
-    )?))
-}
 
 /// The install-record directory under `store_root`, where the
 /// installers write.
@@ -98,7 +89,7 @@ pub(crate) fn run(
     // serves both, so a record and the floor written beside it never
     // come from two stores. A firmware record named by path resolves
     // none.
-    let store_root = || store_root_of(vfs_flag);
+    let store_root = || super::store::read::store_root(vfs_flag);
     let (record_path, asked) = resolve_record_path(args, &store_root)?;
     let registry = args
         .registry

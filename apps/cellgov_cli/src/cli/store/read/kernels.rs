@@ -62,12 +62,7 @@ pub(crate) fn firmware_kernels(
     _root: &Path,
     _format: OutputFormat,
 ) -> Result<CommandExitCode, CommandError> {
-    Err(CommandError::failed(
-        crate::cli::store::StoreCliError::DecryptFeatureDisabled {
-            command: "firmware kernels".to_string(),
-        }
-        .to_string(),
-    ))
+    crate::cli::store::decrypt_disabled("firmware kernels")
 }
 
 /// `cellgov firmware kernels`

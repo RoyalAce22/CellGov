@@ -37,7 +37,9 @@ pub(super) fn view(root: &Path) -> Result<StoreView, CommandError> {
     })
 }
 
-/// Resolves the store root for read commands.
+/// Resolves the store root: the install root that encloses the PS3 VFS
+/// root. The read commands, the write commands without `--output` and
+/// `gen-manifest` all use this root.
 ///
 /// # Errors
 ///

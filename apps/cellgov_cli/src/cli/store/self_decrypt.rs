@@ -16,12 +16,7 @@ pub(crate) fn run(
     _vfs_root: &Path,
     _store: &Path,
 ) -> Result<CommandExitCode, CommandError> {
-    Err(CommandError::failed(
-        super::StoreCliError::DecryptFeatureDisabled {
-            command: "self decrypt".to_string(),
-        }
-        .to_string(),
-    ))
+    crate::cli::store::decrypt_disabled("self decrypt")
 }
 
 /// Write the plaintext ELF of one SELF.

@@ -19,6 +19,25 @@ pub(crate) use container::{container_label, install_caps, map_container, megabyt
 pub(crate) use error::StoreCliError;
 pub(crate) use registry::registry_dir;
 
+/// The refusal a decrypt command gives in a build without the
+/// `decrypt` feature.
+///
+/// # Errors
+///
+/// Always returns the [`StoreCliError::DecryptFeatureDisabled`] refusal
+/// that names `command`.
+#[cfg(not(feature = "decrypt"))]
+pub(crate) fn decrypt_disabled(
+    command: &str,
+) -> Result<crate::cli::exit::CommandExitCode, crate::cli::exit::CommandError> {
+    Err(crate::cli::exit::CommandError::failed(
+        StoreCliError::DecryptFeatureDisabled {
+            command: command.to_string(),
+        }
+        .to_string(),
+    ))
+}
+
 /// Print the note for renames that landed only after a retry.
 ///
 /// `retries` sums every rename the command made: a PKG install renames

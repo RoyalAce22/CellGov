@@ -32,12 +32,7 @@ pub(crate) fn firmware_verify(
     format: OutputFormat,
 ) -> Result<CommandExitCode, CommandError> {
     let view = view(root)?;
-    let entry = view.inventory.firmware(version).ok_or_else(|| {
-        CommandError::failed(format!(
-            "no firmware {version:?} is installed; installed: {}",
-            render_installed(&view.inventory.firmware_versions())
-        ))
-    })?;
+    let entry = view.firmware_entry(version)?;
     let keys = cellgov_install::keys::KeyVault::load_for_vfs(root)
         .map_err(|error| CommandError::failed(error.to_string()))?;
     let entry = firmware_entry_doc(&view, entry, &keys)?;
@@ -100,18 +95,7 @@ pub(crate) fn title_verify(
     format: OutputFormat,
 ) -> Result<CommandExitCode, CommandError> {
     let view = view(root)?;
-    let entry = view.inventory.title(title_id).ok_or_else(|| {
-        CommandError::failed(format!(
-            "no title {title_id:?} is installed; installed: {}",
-            render_installed(
-                &view
-                    .inventory
-                    .titles()
-                    .map(|t| t.title_id.clone())
-                    .collect::<Vec<_>>()
-            )
-        ))
-    })?;
+    let entry = view.title_entry(title_id)?;
     let key = TitleId::new(title_id)
         .map_err(|error| CommandError::failed(format!("title verify {title_id}: {error}")))?;
 

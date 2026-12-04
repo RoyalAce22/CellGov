@@ -27,12 +27,7 @@ pub(crate) fn install(
     _store: &Path,
     _render: RenderFlags,
 ) -> Result<CommandExitCode, CommandError> {
-    Err(CommandError::failed(
-        super::StoreCliError::DecryptFeatureDisabled {
-            command: "title install".to_string(),
-        }
-        .to_string(),
-    ))
+    crate::cli::store::decrypt_disabled("title install")
 }
 
 /// Install a base title, routed by the container the file holds.
@@ -210,12 +205,7 @@ pub(crate) fn install_update(
     _store: &Path,
     _render: RenderFlags,
 ) -> Result<CommandExitCode, CommandError> {
-    Err(CommandError::failed(
-        super::StoreCliError::DecryptFeatureDisabled {
-            command: "title install-update".to_string(),
-        }
-        .to_string(),
-    ))
+    crate::cli::store::decrypt_disabled("title install-update")
 }
 
 /// Install a GD/HG update PKG over an installed base.
