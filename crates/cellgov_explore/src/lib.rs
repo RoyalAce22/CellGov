@@ -35,6 +35,10 @@ pub use prescribed::PrescribedScheduler;
 pub use util::{open_window, DrivenStop, StopClass, StopReason, WindowNeverOpened, WindowStart};
 
 #[cfg(test)]
+#[path = "tests/fake_isa_support.rs"]
+pub(crate) mod fake_isa_support;
+
+#[cfg(test)]
 #[path = "tests/read_intent_tests.rs"]
 mod read_intent_tests;
 

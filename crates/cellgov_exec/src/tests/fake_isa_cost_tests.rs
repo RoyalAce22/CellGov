@@ -1,4 +1,4 @@
-//! FakeIsaUnit step cost -- every step retires the whole budget it was given.
+//! FakeIsaUnit step cost -- every step retires the whole budget.
 
 use super::*;
 use cellgov_mem::GuestMemory;

@@ -28,6 +28,7 @@ mod runner_oracle;
 mod shared_clock;
 mod step_bound_boundary;
 mod stop_honesty;
+mod support;
 mod timer_deadline;
 mod wake_precision;
 mod waker_edge;

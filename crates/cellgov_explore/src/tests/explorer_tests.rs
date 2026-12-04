@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::classify::OutcomeClass;
+use crate::fake_isa_support::{fake_isa_runtime, store_then_end, writers_runtime};
 use cellgov_core::AddressSpaceId;
 use cellgov_event::UnitId;
 use cellgov_exec::fake_isa::{FakeIsaUnit, FakeOp};
@@ -10,21 +11,7 @@ use cellgov_time::Budget;
 
 /// Two units that write disjoint ranges, so the workload branches.
 fn branching_runtime() -> Runtime {
-    let mem = GuestMemory::new(64);
-    let mut rt = Runtime::new(mem, Budget::new(100), 100);
-    for (imm, addr) in [(0xAA, 0), (0xBB, 8)] {
-        rt.register_unit_with(|id| {
-            FakeIsaUnit::new(
-                id,
-                vec![
-                    FakeOp::LoadImm(imm),
-                    FakeOp::SharedStore { addr, len: 4 },
-                    FakeOp::End,
-                ],
-            )
-        });
-    }
-    rt
+    writers_runtime(&[(0xAA, 0), (0xBB, 8)])
 }
 
 #[test]
@@ -57,21 +44,18 @@ fn a_result_carries_the_exploration_s_first_invariant_break_for_its_driver_to_re
 /// Two units that write the same range, so their stores conflict and
 /// the search runs both orders.
 fn contending_runtime() -> Runtime {
-    let mem = GuestMemory::new(64);
-    let mut rt = Runtime::new(mem, Budget::new(100), 100);
-    for imm in [0xAA, 0xBB] {
-        rt.register_unit_with(|id| {
-            FakeIsaUnit::new(
-                id,
-                vec![
-                    FakeOp::LoadImm(imm),
-                    FakeOp::SharedStore { addr: 0, len: 4 },
-                    FakeOp::End,
-                ],
-            )
-        });
-    }
-    rt
+    writers_runtime(&[(0xAA, 0), (0xBB, 0)])
+}
+
+/// [`contending_runtime`] under a cap of 4 steps. Its two 3-op units
+/// need 6 steps, so the cap refuses the 5th.
+fn contending_runtime_capped_at_4() -> Runtime {
+    fake_isa_runtime(
+        64,
+        100,
+        4,
+        &[store_then_end(0xAA, 0), store_then_end(0xBB, 0)],
+    )
 }
 
 #[test]
@@ -127,31 +111,7 @@ fn the_break_line_reaches_the_result_through_a_run_that_replays() {
 #[test]
 fn explore_disjoint_writes_is_stable() {
     let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 8, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 8)]),
         &ExplorationConfig::default(),
     );
 
@@ -240,31 +200,7 @@ fn explore_two_unit_atomic_same_value_is_stable() {
 #[test]
 fn explore_overlapping_writes_is_sensitive() {
     let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 0)]),
         &ExplorationConfig::default(),
     );
 
@@ -287,26 +223,8 @@ fn explore_cross_space_same_address_is_stable() {
                     .unwrap();
             rt.create_address_space_with(AddressSpaceId::new(1), child)
                 .unwrap();
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
+            rt.register_unit_with(|id| FakeIsaUnit::new(id, store_then_end(0xAA, 0)));
+            rt.register_unit_with(|id| FakeIsaUnit::new(id, store_then_end(0xBB, 0)));
             rt.assign_unit_space(UnitId::new(1), AddressSpaceId::new(1))
                 .unwrap();
             rt
@@ -332,26 +250,8 @@ fn explore_child_space_only_divergence_is_sensitive() {
                     .unwrap();
             rt.create_address_space_with(AddressSpaceId::new(1), child)
                 .unwrap();
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
+            rt.register_unit_with(|id| FakeIsaUnit::new(id, store_then_end(0xAA, 0)));
+            rt.register_unit_with(|id| FakeIsaUnit::new(id, store_then_end(0xBB, 0)));
             rt.assign_unit_space(UnitId::new(0), AddressSpaceId::new(1))
                 .unwrap();
             rt.assign_unit_space(UnitId::new(1), AddressSpaceId::new(1))
@@ -384,32 +284,8 @@ fn explore_shared_view_cross_space_is_sensitive() {
                 ],
             )
             .unwrap();
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore {
-                            addr: 0x2000,
-                            len: 4,
-                        },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore {
-                            addr: 0x3000,
-                            len: 4,
-                        },
-                        FakeOp::End,
-                    ],
-                )
-            });
+            rt.register_unit_with(|id| FakeIsaUnit::new(id, store_then_end(0xAA, 0x2000)));
+            rt.register_unit_with(|id| FakeIsaUnit::new(id, store_then_end(0xBB, 0x3000)));
             rt.assign_unit_space(UnitId::new(1), AddressSpaceId::new(1))
                 .unwrap();
             rt
@@ -451,22 +327,8 @@ fn a_window_with_no_branching_point_still_reports_what_the_baseline_did() {
 #[test]
 fn a_window_with_no_branching_point_that_stopped_short_is_inconclusive() {
     let r = explore_window(
-        || {
-            let mem = GuestMemory::new(64);
-            // One 3-op unit needs 3 steps; the cap refuses the 3rd.
-            let mut rt = Runtime::new(mem, Budget::new(100), 2);
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt
-        },
+        // One 3-op unit needs 3 steps; the cap refuses the 3rd.
+        || fake_isa_runtime(64, 100, 2, &[store_then_end(0xAA, 0)]),
         &ExplorationConfig::default(),
     );
     assert_eq!(r.total_branching_points, 0);
@@ -485,41 +347,7 @@ fn a_window_with_no_branching_point_that_stopped_short_is_inconclusive() {
 #[test]
 fn three_unit_disjoint_is_stable() {
     let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 8, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xCC),
-                        FakeOp::SharedStore { addr: 16, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 8), (0xCC, 16)]),
         &ExplorationConfig::default(),
     );
 
@@ -537,41 +365,7 @@ fn three_unit_disjoint_is_stable() {
 #[test]
 fn three_unit_overlapping_is_sensitive() {
     let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xCC),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 0), (0xCC, 0)]),
         &ExplorationConfig::default(),
     );
 
@@ -586,27 +380,11 @@ fn max_schedules_bound_produces_inconclusive() {
         max_steps_per_run: 10_000,
     };
     let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            // Three units race on one word (so the alternate is not
-            // footprint-pruned) but store the same value, so no
-            // ordering can change the final memory: the only verdict
-            // the bound can produce is an inconclusive one.
-            for _ in 0..3 {
-                rt.register_unit_with(|id| {
-                    FakeIsaUnit::new(
-                        id,
-                        vec![
-                            FakeOp::LoadImm(0xAA),
-                            FakeOp::SharedStore { addr: 0, len: 4 },
-                            FakeOp::End,
-                        ],
-                    )
-                });
-            }
-            rt
-        },
+        // Three units race on one word (so the alternate is not
+        // footprint-pruned) but store the same value, so no ordering
+        // can change the final memory: the only verdict the bound can
+        // produce is an inconclusive one.
+        || writers_runtime(&[(0xAA, 0); 3]),
         &config,
     );
 
@@ -622,26 +400,7 @@ fn a_replay_cut_short_by_the_step_bound_is_inconclusive_not_a_divergence() {
         max_schedules: 256,
         max_steps_per_run: 1,
     };
-    let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            for imm in [0xAAu32, 0xBB] {
-                rt.register_unit_with(|id| {
-                    FakeIsaUnit::new(
-                        id,
-                        vec![
-                            FakeOp::LoadImm(imm),
-                            FakeOp::SharedStore { addr: 0, len: 4 },
-                            FakeOp::End,
-                        ],
-                    )
-                });
-            }
-            rt
-        },
-        &config,
-    );
+    let result = explore(contending_runtime, &config);
 
     let r = result.expect("should have branching points");
     assert!(
@@ -664,27 +423,7 @@ fn a_replay_cut_short_by_a_step_error_is_inconclusive_not_a_divergence() {
         max_schedules: 256,
         max_steps_per_run: 10_000,
     };
-    let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            // Two 3-op units need 6 steps; the cap refuses the 5th.
-            let mut rt = Runtime::new(mem, Budget::new(100), 4);
-            for imm in [0xAAu32, 0xBB] {
-                rt.register_unit_with(|id| {
-                    FakeIsaUnit::new(
-                        id,
-                        vec![
-                            FakeOp::LoadImm(imm),
-                            FakeOp::SharedStore { addr: 0, len: 4 },
-                            FakeOp::End,
-                        ],
-                    )
-                });
-            }
-            rt
-        },
-        &config,
-    );
+    let result = explore(contending_runtime_capped_at_4, &config);
 
     let r = result.expect("should have branching points");
     assert!(
@@ -696,23 +435,7 @@ fn a_replay_cut_short_by_a_step_error_is_inconclusive_not_a_divergence() {
 
 #[test]
 fn a_truncated_replay_with_no_divergence_is_inconclusive_not_stable() {
-    let make = || {
-        let mem = GuestMemory::new(64);
-        let mut rt = Runtime::new(mem, Budget::new(100), 100);
-        for _ in 0..2 {
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0x42),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-        }
-        rt
-    };
+    let make = || writers_runtime(&[(0x42, 0); 2]);
 
     let unbounded = explore(make, &ExplorationConfig::default())
         .expect("matching-value workload must have branching points");
@@ -734,28 +457,13 @@ fn a_truncated_replay_with_no_divergence_is_inconclusive_not_stable() {
 
 #[test]
 fn a_baseline_stopped_by_the_runtime_step_cap_forces_inconclusive() {
-    // Two 3-op units need 6 steps; the cap refuses the 5th, so the
-    // baseline hash covers only a prefix of the default schedule.
-    let make = || {
-        let mem = GuestMemory::new(64);
-        let mut rt = Runtime::new(mem, Budget::new(100), 4);
-        for imm in [0xAAu32, 0xBB] {
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(imm),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-        }
-        rt
-    };
-
-    let r = explore(make, &ExplorationConfig::default())
-        .expect("two contending units must produce a branching point");
+    // The cap leaves the baseline hash over only a prefix of the
+    // default schedule.
+    let r = explore(
+        contending_runtime_capped_at_4,
+        &ExplorationConfig::default(),
+    )
+    .expect("two contending units must produce a branching point");
     assert!(r.bounds_hit);
     assert_eq!(r.outcome, OutcomeClass::Inconclusive);
     assert!(r.baseline_stop.is_truncated());
@@ -776,21 +484,12 @@ fn a_truncated_baseline_with_nothing_left_to_compare_is_not_stable() {
     // execution and the verdict rests entirely on the baseline rule.
     let r = explore(
         || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 4);
-            for (addr, v) in [(0u64, 0xAAu32), (8, 0xBB)] {
-                rt.register_unit_with(move |id| {
-                    FakeIsaUnit::new(
-                        id,
-                        vec![
-                            FakeOp::LoadImm(v),
-                            FakeOp::SharedStore { addr, len: 4 },
-                            FakeOp::End,
-                        ],
-                    )
-                });
-            }
-            rt
+            fake_isa_runtime(
+                64,
+                100,
+                4,
+                &[store_then_end(0xAA, 0), store_then_end(0xBB, 8)],
+            )
         },
         &ExplorationConfig::default(),
     )
@@ -807,27 +506,8 @@ fn a_truncated_baseline_with_nothing_left_to_compare_is_not_stable() {
 
 #[test]
 fn a_baseline_that_ran_itself_out_leaves_no_truncation_witness() {
-    let r = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            for imm in [0xAAu32, 0xBB] {
-                rt.register_unit_with(|id| {
-                    FakeIsaUnit::new(
-                        id,
-                        vec![
-                            FakeOp::LoadImm(imm),
-                            FakeOp::SharedStore { addr: 0, len: 4 },
-                            FakeOp::End,
-                        ],
-                    )
-                });
-            }
-            rt
-        },
-        &ExplorationConfig::default(),
-    )
-    .expect("two contending units must produce a branching point");
+    let r = explore(contending_runtime, &ExplorationConfig::default())
+        .expect("two contending units must produce a branching point");
     assert_eq!(r.schedules_truncated, 0);
     assert!(r.schedules.iter().all(|s| !s.truncated));
 }
@@ -872,31 +552,7 @@ fn a_truncated_baseline_withdraws_a_divergence_that_was_already_found() {
 #[test]
 fn result_fields_are_populated() {
     let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 0)]),
         &ExplorationConfig::default(),
     );
 
@@ -910,31 +566,7 @@ fn result_fields_are_populated() {
 #[test]
 fn disjoint_writers_cost_one_execution() {
     let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 8, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 8)]),
         &ExplorationConfig::default(),
     );
 

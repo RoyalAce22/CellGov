@@ -1,8 +1,6 @@
 use super::*;
 use crate::config::ExplorationConfig;
-use cellgov_exec::fake_isa::{FakeIsaUnit, FakeOp};
-use cellgov_mem::GuestMemory;
-use cellgov_time::Budget;
+use crate::fake_isa_support::writers_runtime;
 
 #[test]
 fn an_unmapped_region_spec_is_captured_unresolved_not_zero_filled() {
@@ -15,31 +13,7 @@ fn an_unmapped_region_spec_is_captured_unresolved_not_zero_filled() {
         size: 4,
     }];
     let result = explore_with_regions(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 0)]),
         &ExplorationConfig::default(),
         &specs,
     );
@@ -66,31 +40,7 @@ fn a_mapped_region_spec_is_captured_resolved() {
         size: 4,
     }];
     let result = explore_with_regions(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 0)]),
         &ExplorationConfig::default(),
         &specs,
     );

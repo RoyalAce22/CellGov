@@ -3,9 +3,8 @@
 //! carries.
 
 use super::*;
-use cellgov_exec::fake_isa::{FakeIsaUnit, FakeOp};
-use cellgov_mem::GuestMemory;
-use cellgov_time::Budget;
+use crate::fake_isa_support::fake_isa_runtime;
+use cellgov_exec::fake_isa::FakeOp;
 
 /// The word every unit writes, so each pair of writes conflicts.
 const SHARED: u64 = 0;
@@ -13,12 +12,7 @@ const DMA_SRC: u64 = 64;
 const DMA_DST: u64 = 128;
 
 fn rt_of(programs: &[Vec<FakeOp>]) -> Runtime {
-    let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(1), 400);
-    for program in programs {
-        let program = program.clone();
-        rt.register_unit_with(move |id| FakeIsaUnit::new(id, program.clone()));
-    }
-    rt
+    fake_isa_runtime(256, 1, 400, programs)
 }
 
 fn store() -> FakeOp {

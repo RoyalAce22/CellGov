@@ -13,12 +13,11 @@
     reason = "integration test: a panic on unexpected failure is the right behavior"
 )]
 
+use crate::support::{fake_isa_runtime, store_then_end};
 use cellgov_core::Runtime;
-use cellgov_exec::fake_isa::{FakeIsaUnit, FakeOp};
+use cellgov_exec::fake_isa::FakeOp;
 use cellgov_explore::{explore_backtrack, explore_window, ExplorationConfig, ExplorationResult};
-use cellgov_mem::GuestMemory;
 use cellgov_testkit::fixtures;
-use cellgov_time::Budget;
 use std::collections::BTreeSet;
 
 /// Every final memory hash a search reached and can answer for.
@@ -81,71 +80,29 @@ fn agree_on(name: &str, expected: usize, make_runtime: fn() -> Runtime) -> (usiz
     (optimal, scaffold)
 }
 
-fn fake_isa_program(units: Vec<Vec<FakeOp>>) -> Runtime {
-    let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 200);
-    for program in units {
-        rt.register_unit_with(|id| FakeIsaUnit::new(id, program.clone()));
-    }
-    rt
+fn fake_isa_program(units: &[Vec<FakeOp>]) -> Runtime {
+    fake_isa_runtime(64, 1, 200, units)
 }
 
 fn two_writers_one_address() -> Runtime {
-    fake_isa_program(vec![
-        vec![
-            FakeOp::LoadImm(0xAA),
-            FakeOp::SharedStore { addr: 0, len: 4 },
-            FakeOp::End,
-        ],
-        vec![
-            FakeOp::LoadImm(0xBB),
-            FakeOp::SharedStore { addr: 0, len: 4 },
-            FakeOp::End,
-        ],
-    ])
+    fake_isa_program(&[store_then_end(0xAA, 0), store_then_end(0xBB, 0)])
 }
 
 fn three_writers_one_address() -> Runtime {
-    fake_isa_program(vec![
-        vec![
-            FakeOp::LoadImm(0xAA),
-            FakeOp::SharedStore { addr: 0, len: 4 },
-            FakeOp::End,
-        ],
-        vec![
-            FakeOp::LoadImm(0xBB),
-            FakeOp::SharedStore { addr: 0, len: 4 },
-            FakeOp::End,
-        ],
-        vec![
-            FakeOp::LoadImm(0xCC),
-            FakeOp::SharedStore { addr: 0, len: 4 },
-            FakeOp::End,
-        ],
+    fake_isa_program(&[
+        store_then_end(0xAA, 0),
+        store_then_end(0xBB, 0),
+        store_then_end(0xCC, 0),
     ])
 }
 
 fn two_writers_disjoint() -> Runtime {
-    fake_isa_program(vec![
-        vec![
-            FakeOp::LoadImm(0xAA),
-            FakeOp::SharedStore { addr: 0, len: 4 },
-            FakeOp::End,
-        ],
-        vec![
-            FakeOp::LoadImm(0xBB),
-            FakeOp::SharedStore { addr: 8, len: 4 },
-            FakeOp::End,
-        ],
-    ])
+    fake_isa_program(&[store_then_end(0xAA, 0), store_then_end(0xBB, 8)])
 }
 
 fn reader_and_writer() -> Runtime {
-    fake_isa_program(vec![
-        vec![
-            FakeOp::LoadImm(0xAA),
-            FakeOp::SharedStore { addr: 0, len: 4 },
-            FakeOp::End,
-        ],
+    fake_isa_program(&[
+        store_then_end(0xAA, 0),
         vec![
             FakeOp::SharedLoad { addr: 0, len: 4 },
             FakeOp::SharedStore { addr: 8, len: 4 },
@@ -234,23 +191,19 @@ fn the_cost_of_three_writers_is_recorded() {
 /// steps outruns a cap of four without putting the uncapped run near
 /// `max_schedules`.
 fn longer_than_the_cap() -> Runtime {
-    let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 400);
-    for value in 0..2u32 {
-        rt.register_unit_with(|id| {
-            FakeIsaUnit::new(
-                id,
-                vec![
-                    FakeOp::LoadImm(0xA0 + value),
-                    FakeOp::SharedStore { addr: 0, len: 4 },
-                    FakeOp::LoadImm(0xB0 + value),
-                    FakeOp::SharedStore { addr: 0, len: 4 },
-                    FakeOp::LoadImm(0xC0 + value),
-                    FakeOp::End,
-                ],
-            )
-        });
-    }
-    rt
+    let programs: Vec<Vec<FakeOp>> = (0..2u32)
+        .map(|value| {
+            vec![
+                FakeOp::LoadImm(0xA0 + value),
+                FakeOp::SharedStore { addr: 0, len: 4 },
+                FakeOp::LoadImm(0xB0 + value),
+                FakeOp::SharedStore { addr: 0, len: 4 },
+                FakeOp::LoadImm(0xC0 + value),
+                FakeOp::End,
+            ]
+        })
+        .collect();
+    fake_isa_runtime(64, 1, 400, &programs)
 }
 
 /// Both searches take the same bound from the same origin.

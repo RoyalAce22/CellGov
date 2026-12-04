@@ -12,11 +12,10 @@
     reason = "integration test: a panic on unexpected failure is the right behavior"
 )]
 
+use crate::support::fake_isa_runtime;
 use cellgov_core::Runtime;
-use cellgov_exec::fake_isa::{FakeIsaUnit, FakeOp};
+use cellgov_exec::fake_isa::FakeOp;
 use cellgov_explore::{explore_optimal, ExplorationConfig};
-use cellgov_mem::GuestMemory;
-use cellgov_time::Budget;
 
 /// One shared variable per address, spaced past the four bytes each
 /// access touches so distinct variables never overlap.
@@ -33,13 +32,13 @@ fn load(addr: u64) -> Vec<FakeOp> {
     vec![FakeOp::SharedLoad { addr, len: 4 }]
 }
 
-fn program(programs: Vec<Vec<FakeOp>>) -> Runtime {
-    let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(1), 400);
-    for mut ops in programs {
+/// A runtime that runs each access list as one unit that ends with
+/// `FakeOp::End`.
+fn program(mut programs: Vec<Vec<FakeOp>>) -> Runtime {
+    for ops in &mut programs {
         ops.push(FakeOp::End);
-        rt.register_unit_with(|id| FakeIsaUnit::new(id, ops.clone()));
     }
-    rt
+    fake_isa_runtime(256, 1, 400, &programs)
 }
 
 fn classes(make: fn() -> Runtime) -> usize {

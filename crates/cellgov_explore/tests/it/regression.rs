@@ -5,6 +5,7 @@
     reason = "integration test: .unwrap() panics on unexpected failure are the right behavior"
 )]
 
+use crate::support::{store_then_end, writers_runtime};
 use cellgov_core::Runtime;
 use cellgov_exec::fake_isa::{FakeIsaUnit, FakeOp};
 use cellgov_explore::{explore, ExplorationConfig, OutcomeClass};
@@ -18,31 +19,7 @@ fn default_config() -> ExplorationConfig {
 #[test]
 fn regression_disjoint_writes_stable() {
     let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 8, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 8)]),
         &default_config(),
     );
     let r = result.expect("branching points exist");
@@ -56,25 +33,7 @@ fn regression_disjoint_writes_stable() {
 #[test]
 fn regression_three_disjoint_writers_stable() {
     let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            for (i, val) in [0xAA, 0xBB, 0xCC].iter().enumerate() {
-                let addr = (i * 8) as u64;
-                let v = *val;
-                rt.register_unit_with(move |id| {
-                    FakeIsaUnit::new(
-                        id,
-                        vec![
-                            FakeOp::LoadImm(v),
-                            FakeOp::SharedStore { addr, len: 4 },
-                            FakeOp::End,
-                        ],
-                    )
-                });
-            }
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 8), (0xCC, 16)]),
         &default_config(),
     );
     let r = result.expect("branching points exist");
@@ -88,31 +47,7 @@ fn regression_three_disjoint_writers_stable() {
 #[test]
 fn regression_overlapping_writes_sensitive() {
     let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 0)]),
         &default_config(),
     );
     let r = result.expect("branching points exist");
@@ -126,23 +61,7 @@ fn regression_overlapping_writes_sensitive() {
 #[test]
 fn regression_three_overlapping_writers_sensitive() {
     let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            for val in [0xAA, 0xBB, 0xCC] {
-                rt.register_unit_with(move |id| {
-                    FakeIsaUnit::new(
-                        id,
-                        vec![
-                            FakeOp::LoadImm(val),
-                            FakeOp::SharedStore { addr: 0, len: 4 },
-                            FakeOp::End,
-                        ],
-                    )
-                });
-            }
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 0), (0xCC, 0)]),
         &default_config(),
     );
     let r = result.expect("branching points exist");
@@ -173,31 +92,7 @@ fn regression_single_unit_no_branching() {
 #[test]
 fn regression_disjoint_writers_cost_one_execution() {
     let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 8, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 8)]),
         &default_config(),
     );
     let r = result.expect("branching points exist");
@@ -215,31 +110,7 @@ fn regression_disjoint_writers_cost_one_execution() {
 #[test]
 fn regression_overlapping_writers_not_pruned() {
     let result = explore(
-        || {
-            let mem = GuestMemory::new(64);
-            let mut rt = Runtime::new(mem, Budget::new(100), 100);
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAA),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xBB),
-                        FakeOp::SharedStore { addr: 0, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt
-        },
+        || writers_runtime(&[(0xAA, 0), (0xBB, 0)]),
         &default_config(),
     );
     let r = result.expect("branching points exist");
@@ -270,29 +141,8 @@ fn regression_rsx_put_write_stable_vs_disjoint_write() {
     let result = explore(
         || {
             let mut rt = build_rsx_runtime();
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAB),
-                        FakeOp::SharedStore {
-                            addr: 0xC000_0040,
-                            len: 4,
-                        },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xCD),
-                        FakeOp::SharedStore { addr: 0x10, len: 4 },
-                        FakeOp::End,
-                    ],
-                )
-            });
+            rt.register_unit_with(|id| FakeIsaUnit::new(id, store_then_end(0xAB, 0xC000_0040)));
+            rt.register_unit_with(|id| FakeIsaUnit::new(id, store_then_end(0xCD, 0x10)));
             rt
         },
         &default_config(),
@@ -310,32 +160,8 @@ fn regression_rsx_two_writers_to_same_control_slot_sensitive() {
     let result = explore(
         || {
             let mut rt = build_rsx_runtime();
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xAB),
-                        FakeOp::SharedStore {
-                            addr: 0xC000_0040,
-                            len: 4,
-                        },
-                        FakeOp::End,
-                    ],
-                )
-            });
-            rt.register_unit_with(|id| {
-                FakeIsaUnit::new(
-                    id,
-                    vec![
-                        FakeOp::LoadImm(0xCD),
-                        FakeOp::SharedStore {
-                            addr: 0xC000_0040,
-                            len: 4,
-                        },
-                        FakeOp::End,
-                    ],
-                )
-            });
+            rt.register_unit_with(|id| FakeIsaUnit::new(id, store_then_end(0xAB, 0xC000_0040)));
+            rt.register_unit_with(|id| FakeIsaUnit::new(id, store_then_end(0xCD, 0xC000_0040)));
             rt
         },
         &default_config(),
