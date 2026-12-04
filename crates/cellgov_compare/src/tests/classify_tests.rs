@@ -90,76 +90,112 @@ fn sync_primitive_id_range_classifies_when_populated() {
     );
 }
 
-#[test]
-fn elf_header_offset_inside_range_classifies_as_elf_header() {
-    let r = region("code", 0x10000, 0x40);
-    let ctx = ClassifierContext {
-        elf_header_range: Some(0x10000..0x10040),
-        ..ClassifierContext::default()
-    };
-    let class = classify(&div(0x35, 1), r.addr, &ctx, &r.data, &r.data);
-    assert_eq!(class, DivergenceClass::ElfHeader);
+/// The [`ClassifierContext`] range field a [`RangeCase`] populates.
+#[derive(Debug, Clone, Copy)]
+enum RangeField {
+    ElfHeader,
+    SysProcParam,
+}
+
+/// One single-range classification case over a code region at 0x10000.
+struct RangeCase {
+    name: &'static str,
+    field: RangeField,
+    range: Range<u64>,
+    region_len: u64,
+    off: u64,
+    len: u64,
+    expected: DivergenceClass,
 }
 
 #[test]
-fn elf_header_offset_just_past_end_does_not_match() {
-    let r = region("code", 0x10000, 0x40);
-    let ctx = ClassifierContext {
-        elf_header_range: Some(0x10000..0x10040),
-        ..ClassifierContext::default()
-    };
-    let class = classify(&div(0x40, 1), r.addr, &ctx, &r.data, &r.data);
-    assert_eq!(class, DivergenceClass::Unclassified);
-}
-
-#[test]
-fn run_straddling_elf_header_boundary_is_unclassified() {
-    let r = region("code", 0x10000, 0x80);
-    let ctx = ClassifierContext {
-        elf_header_range: Some(0x10000..0x10040),
-        ..ClassifierContext::default()
-    };
-    let class = classify(&div(0x38, 0x10), r.addr, &ctx, &r.data, &r.data);
-    assert_eq!(class, DivergenceClass::Unclassified);
-}
-
-#[test]
-fn divergence_exactly_filling_range_classifies() {
-    let r = region("code", 0x10000, 0x40);
-    let ctx = ClassifierContext {
-        elf_header_range: Some(0x10000..0x10040),
-        ..ClassifierContext::default()
-    };
-    assert_eq!(
-        classify(&div(0x00, 0x40), r.addr, &ctx, &r.data, &r.data),
-        DivergenceClass::ElfHeader
-    );
-}
-
-#[test]
-fn divergence_at_range_start_classifies() {
-    let r = region("code", 0x10000, 0x40);
-    let ctx = ClassifierContext {
-        elf_header_range: Some(0x10000..0x10040),
-        ..ClassifierContext::default()
-    };
-    assert_eq!(
-        classify(&div(0x00, 1), r.addr, &ctx, &r.data, &r.data),
-        DivergenceClass::ElfHeader
-    );
-}
-
-#[test]
-fn divergence_ending_at_range_end_classifies() {
-    let r = region("code", 0x10000, 0x40);
-    let ctx = ClassifierContext {
-        elf_header_range: Some(0x10000..0x10040),
-        ..ClassifierContext::default()
-    };
-    assert_eq!(
-        classify(&div(0x3F, 1), r.addr, &ctx, &r.data, &r.data),
-        DivergenceClass::ElfHeader
-    );
+fn range_boundaries_classify_as_recorded() {
+    use RangeField::{ElfHeader, SysProcParam};
+    let cases = [
+        RangeCase {
+            name: "elf header offset inside range",
+            field: ElfHeader,
+            range: 0x10000..0x10040,
+            region_len: 0x40,
+            off: 0x35,
+            len: 1,
+            expected: DivergenceClass::ElfHeader,
+        },
+        RangeCase {
+            name: "elf header offset just past end",
+            field: ElfHeader,
+            range: 0x10000..0x10040,
+            region_len: 0x40,
+            off: 0x40,
+            len: 1,
+            expected: DivergenceClass::Unclassified,
+        },
+        RangeCase {
+            name: "run straddling elf header end",
+            field: ElfHeader,
+            range: 0x10000..0x10040,
+            region_len: 0x80,
+            off: 0x38,
+            len: 0x10,
+            expected: DivergenceClass::Unclassified,
+        },
+        RangeCase {
+            name: "run exactly filling elf header range",
+            field: ElfHeader,
+            range: 0x10000..0x10040,
+            region_len: 0x40,
+            off: 0x00,
+            len: 0x40,
+            expected: DivergenceClass::ElfHeader,
+        },
+        RangeCase {
+            name: "run at elf header range start",
+            field: ElfHeader,
+            range: 0x10000..0x10040,
+            region_len: 0x40,
+            off: 0x00,
+            len: 1,
+            expected: DivergenceClass::ElfHeader,
+        },
+        RangeCase {
+            name: "run ending at elf header range end",
+            field: ElfHeader,
+            range: 0x10000..0x10040,
+            region_len: 0x40,
+            off: 0x3F,
+            len: 1,
+            expected: DivergenceClass::ElfHeader,
+        },
+        RangeCase {
+            name: "run inside populated sys_proc_param range",
+            field: SysProcParam,
+            range: 0x10700..0x10720,
+            region_len: 0x800,
+            off: 0x710,
+            len: 0x10,
+            expected: DivergenceClass::SysProcParam,
+        },
+    ];
+    assert_eq!(cases.len(), 7);
+    for case in &cases {
+        let r = region("code", 0x10000, case.region_len);
+        let mut ctx = ClassifierContext::default();
+        match case.field {
+            ElfHeader => ctx.elf_header_range = Some(case.range.clone()),
+            SysProcParam => ctx.sys_proc_param_range = Some(case.range.clone()),
+        }
+        assert_eq!(
+            classify(&div(case.off, case.len), r.addr, &ctx, &r.data, &r.data),
+            case.expected,
+            "{}: field {:?} range {:#x?} region_len {:#x} off {:#x} len {:#x}",
+            case.name,
+            case.field,
+            case.range,
+            case.region_len,
+            case.off,
+            case.len,
+        );
+    }
 }
 
 #[test]
@@ -170,17 +206,6 @@ fn empty_context_returns_unclassified_for_any_divergence() {
         classify(&div(0x10, 1), r.addr, &ctx, &r.data, &r.data),
         DivergenceClass::Unclassified
     );
-}
-
-#[test]
-fn sys_proc_param_range_classifies_when_populated() {
-    let r = region("code", 0x10000, 0x800);
-    let ctx = ClassifierContext {
-        sys_proc_param_range: Some(0x10700..0x10720),
-        ..ClassifierContext::default()
-    };
-    let class = classify(&div(0x710, 0x10), r.addr, &ctx, &r.data, &r.data);
-    assert_eq!(class, DivergenceClass::SysProcParam);
 }
 
 #[test]
@@ -310,25 +335,30 @@ fn hle_opd_partial_slot_run_checks_covering_slot() {
 }
 
 #[test]
-fn from_observation_populates_elf_header_for_code_region() {
-    let ctx = ClassifierContext::from_observation(&obs_with(vec![
-        region("code", 0x10000, 0x800000),
-        region("data", 0x820000, 0x80000),
-    ]))
-    .expect("well-formed code region must classify");
-    assert_eq!(ctx.elf_header_range, Some(0x10000..0x10040));
-    assert!(ctx.sys_proc_param_range.is_none());
-    assert!(ctx.hle_opd_ranges.is_empty());
-}
-
-#[test]
-fn from_observation_picks_first_code_region_when_duplicated() {
-    let ctx = ClassifierContext::from_observation(&obs_with(vec![
-        region("code", 0x10000, 0x800000),
-        region("code", 0x20000, 0x800000),
-    ]))
-    .expect("first matching code region must classify");
-    assert_eq!(ctx.elf_header_range, Some(0x10000..0x10040));
+fn from_observation_sets_elf_header_from_first_code_region() {
+    let cases: [(&str, Vec<NamedMemoryRegion>); 2] = [
+        (
+            "code region beside a data region",
+            vec![
+                region("code", 0x10000, 0x800000),
+                region("data", 0x820000, 0x80000),
+            ],
+        ),
+        (
+            "duplicated code region",
+            vec![
+                region("code", 0x10000, 0x800000),
+                region("code", 0x20000, 0x800000),
+            ],
+        ),
+    ];
+    for (name, regions) in cases {
+        let ctx = ClassifierContext::from_observation(&obs_with(regions))
+            .unwrap_or_else(|e| panic!("{name}: from_observation refused: {e:?}"));
+        assert_eq!(ctx.elf_header_range, Some(0x10000..0x10040), "{name}");
+        assert!(ctx.sys_proc_param_range.is_none(), "{name}");
+        assert!(ctx.hle_opd_ranges.is_empty(), "{name}");
+    }
 }
 
 #[test]
