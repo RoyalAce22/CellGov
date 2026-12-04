@@ -1,5 +1,6 @@
 //! `mfvscr`, `mtvscr` and the sticky SAT bit.
 
+use super::lane_support::vx;
 use crate::exec::test_support::exec_no_mem;
 use crate::exec::ExecuteVerdict;
 use crate::instruction::ops::VxOp;
@@ -22,20 +23,6 @@ fn mfvscr(s: &mut PpuState) -> u128 {
         ExecuteVerdict::Continue
     );
     s.vr[31]
-}
-
-fn vx(s: &mut PpuState, op: VxOp, a: u128, b: u128) -> u128 {
-    s.set_vr(1, a);
-    s.set_vr(2, b);
-    let insn = PpuInstruction::Vx {
-        op,
-        rc: false,
-        vt: 3,
-        va: 1,
-        vb: 2,
-    };
-    assert_eq!(exec_no_mem(&insn, s), ExecuteVerdict::Continue);
-    s.vr[3]
 }
 
 fn sat(s: &PpuState) -> bool {

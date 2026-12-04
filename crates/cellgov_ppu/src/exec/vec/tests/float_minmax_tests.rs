@@ -2,39 +2,14 @@
 //! from the PEM text and the exact order of the compare tests.
 
 use super::float_compare_tests::{classes, order};
-use super::lane_support::{lane, pack_u32x4, with_lane};
+use super::lane_support::{lane, pack_u32x4, run_nj as run, with_lane};
 use crate::exec::test_support::exec_no_mem;
 use crate::exec::ExecuteVerdict;
 use crate::instruction::ops::VxOp;
 use crate::instruction::PpuInstruction;
 use crate::state::PpuState;
-use cellgov_ps3_abi::hw::ppu::{VSCR_NJ, VSCR_SAT};
+use cellgov_ps3_abi::hw::ppu::VSCR_NJ;
 use std::cmp::Ordering;
-
-/// vD after `op` on vA, vB = `a`, `b` with VSCR[NJ] = `nj`; checks that
-/// SAT and CR do not change.
-fn run(op: VxOp, nj: bool, a: u128, b: u128) -> u128 {
-    let mut s = PpuState::new();
-    s.set_vscr(if nj { VSCR_NJ } else { 0 });
-    s.set_cr(0xABCD_EF51);
-    s.set_vr(1, a);
-    s.set_vr(2, b);
-    s.set_vr(3, u128::MAX);
-    let insn = PpuInstruction::Vx {
-        op,
-        rc: false,
-        vt: 3,
-        va: 1,
-        vb: 2,
-    };
-    assert_eq!(
-        exec_no_mem(&insn, &mut s),
-        ExecuteVerdict::Continue,
-        "{op:?}"
-    );
-    assert_eq!((s.vscr() & VSCR_SAT, s.cr()), (0, 0xABCD_EF51), "{op:?}");
-    s.vr[3]
-}
 
 fn is_nan(x: u32) -> bool {
     x & 0x7F80_0000 == 0x7F80_0000 && x & 0x7F_FFFF != 0

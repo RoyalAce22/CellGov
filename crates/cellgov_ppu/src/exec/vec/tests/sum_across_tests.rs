@@ -1,13 +1,12 @@
 //! The five sum-across instructions and the SAT they set, against a
 //! wide-integer reference written from the PEM pseudocode.
 
-use super::lane_support::pack_u32x4;
+use super::lane_support::{pack_u32x4, run_sat as run};
 use crate::exec::test_support::exec_no_mem;
 use crate::exec::ExecuteVerdict;
 use crate::instruction::ops::VxOp;
 use crate::instruction::PpuInstruction;
 use crate::state::PpuState;
-use cellgov_ps3_abi::hw::ppu::VSCR_SAT;
 
 const OPS: [VxOp; 5] = [
     VxOp::Vsumsws,
@@ -16,31 +15,6 @@ const OPS: [VxOp; 5] = [
     VxOp::Vsum4shs,
     VxOp::Vsum4ubs,
 ];
-
-/// Runs `op` with vD preset to all ones from a state whose SAT is `sat`;
-/// returns vD and SAT after.
-fn run(op: VxOp, sat: bool, a: u128, b: u128) -> (u128, bool) {
-    let mut s = PpuState::new();
-    if sat {
-        s.set_sat();
-    }
-    s.set_vr(1, a);
-    s.set_vr(2, b);
-    s.set_vr(3, u128::MAX);
-    let insn = PpuInstruction::Vx {
-        op,
-        rc: false,
-        vt: 3,
-        va: 1,
-        vb: 2,
-    };
-    assert_eq!(
-        exec_no_mem(&insn, &mut s),
-        ExecuteVerdict::Continue,
-        "{op:?}"
-    );
-    (s.vr[3], s.vscr() & VSCR_SAT != 0)
-}
 
 fn word(v: u128, i: usize) -> u64 {
     ((v >> (96 - 32 * i)) as u64) & 0xFFFF_FFFF

@@ -1,4 +1,11 @@
-//! Vector lane packing shared by the vector tests.
+//! Vector lane packing and VX-form runners shared by the vector tests.
+
+use crate::exec::test_support::exec_no_mem;
+use crate::exec::ExecuteVerdict;
+use crate::instruction::ops::VxOp;
+use crate::instruction::PpuInstruction;
+use crate::state::PpuState;
+use cellgov_ps3_abi::hw::ppu::{VSCR_NJ, VSCR_SAT};
 
 /// Pack four words into a vector, word 0 most significant.
 pub(super) fn pack_u32x4(lanes: [u32; 4]) -> u128 {
@@ -61,4 +68,70 @@ pub(super) fn unpack_f32x4(v: u128) -> [f32; 4] {
         r[i] = f32::from_be_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]]);
     }
     r
+}
+
+/// Runs `op` on vD, vA, vB = v3, v1, v2 in `s` with vA = `a` and
+/// vB = `b`; returns vD.
+pub(super) fn vx(s: &mut PpuState, op: VxOp, a: u128, b: u128) -> u128 {
+    s.set_vr(1, a);
+    s.set_vr(2, b);
+    let insn = PpuInstruction::Vx {
+        op,
+        rc: false,
+        vt: 3,
+        va: 1,
+        vb: 2,
+    };
+    assert_eq!(exec_no_mem(&insn, s), ExecuteVerdict::Continue, "{op:?}");
+    s.vr[3]
+}
+
+/// Runs `op` on vD, vA, vB = v3, v1, v2 with vD preset to all ones from
+/// a state whose SAT is `sat`; returns vD and SAT after.
+pub(super) fn run_sat(op: VxOp, sat: bool, a: u128, b: u128) -> (u128, bool) {
+    let mut s = PpuState::new();
+    if sat {
+        s.set_sat();
+    }
+    s.set_vr(1, a);
+    s.set_vr(2, b);
+    s.set_vr(3, u128::MAX);
+    let insn = PpuInstruction::Vx {
+        op,
+        rc: false,
+        vt: 3,
+        va: 1,
+        vb: 2,
+    };
+    assert_eq!(
+        exec_no_mem(&insn, &mut s),
+        ExecuteVerdict::Continue,
+        "{op:?}"
+    );
+    (s.vr[3], s.vscr() & VSCR_SAT != 0)
+}
+
+/// vD after `op` on vA, vB = `a`, `b` with `VSCR[NJ]` = `nj`; checks that
+/// SAT and CR do not change.
+pub(super) fn run_nj(op: VxOp, nj: bool, a: u128, b: u128) -> u128 {
+    let mut s = PpuState::new();
+    s.set_vscr(if nj { VSCR_NJ } else { 0 });
+    s.set_cr(0xABCD_EF51);
+    s.set_vr(1, a);
+    s.set_vr(2, b);
+    s.set_vr(3, u128::MAX);
+    let insn = PpuInstruction::Vx {
+        op,
+        rc: false,
+        vt: 3,
+        va: 1,
+        vb: 2,
+    };
+    assert_eq!(
+        exec_no_mem(&insn, &mut s),
+        ExecuteVerdict::Continue,
+        "{op:?}"
+    );
+    assert_eq!((s.vscr() & VSCR_SAT, s.cr()), (0, 0xABCD_EF51), "{op:?}");
+    s.vr[3]
 }

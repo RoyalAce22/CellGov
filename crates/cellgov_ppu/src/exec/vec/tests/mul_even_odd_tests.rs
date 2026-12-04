@@ -1,11 +1,8 @@
 //! The eight even and odd multiplies against a wide-integer reference
 //! written from the PEM pseudocode.
 
-use super::lane_support::{lane, operand_classes, pack_u32x4, with_lane};
-use crate::exec::test_support::exec_no_mem;
-use crate::exec::ExecuteVerdict;
+use super::lane_support::{lane, operand_classes, pack_u32x4, vx, with_lane};
 use crate::instruction::ops::VxOp;
-use crate::instruction::PpuInstruction;
 use crate::state::PpuState;
 use cellgov_ps3_abi::hw::ppu::VSCR_SAT;
 
@@ -21,20 +18,6 @@ const OPS: [(VxOp, u32, bool, bool); 8] = [
     (VxOp::Vmulesh, 16, false, true),
     (VxOp::Vmulosh, 16, true, true),
 ];
-
-fn vx(s: &mut PpuState, op: VxOp, a: u128, b: u128) -> u128 {
-    s.set_vr(1, a);
-    s.set_vr(2, b);
-    let insn = PpuInstruction::Vx {
-        op,
-        rc: false,
-        vt: 3,
-        va: 1,
-        vb: 2,
-    };
-    assert_eq!(exec_no_mem(&insn, s), ExecuteVerdict::Continue, "{op:?}");
-    s.vr[3]
-}
 
 /// The `2w`-bit product of two `w`-bit elements, computed in 64 bits.
 ///

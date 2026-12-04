@@ -1,11 +1,8 @@
 //! The element rotates and the byte and half-word shifts against a
 //! reference written from the PEM pseudocode.
 
-use super::lane_support::{lane, with_lane};
-use crate::exec::test_support::exec_no_mem;
-use crate::exec::ExecuteVerdict;
+use super::lane_support::{lane, vx, with_lane};
 use crate::instruction::ops::VxOp;
-use crate::instruction::PpuInstruction;
 use crate::state::PpuState;
 use cellgov_ps3_abi::hw::ppu::VSCR_SAT;
 
@@ -25,20 +22,6 @@ const OPS: [(VxOp, u32, Kind); 7] = [
     (VxOp::Vsrb, 8, Kind::Shr),
     (VxOp::Vsrh, 16, Kind::Shr),
 ];
-
-fn vx(s: &mut PpuState, op: VxOp, a: u128, b: u128) -> u128 {
-    s.set_vr(1, a);
-    s.set_vr(2, b);
-    let insn = PpuInstruction::Vx {
-        op,
-        rc: false,
-        vt: 3,
-        va: 1,
-        vb: 2,
-    };
-    assert_eq!(exec_no_mem(&insn, s), ExecuteVerdict::Continue, "{op:?}");
-    s.vr[3]
-}
 
 /// One `w`-bit element of vA moved by the vB element `count`.
 ///

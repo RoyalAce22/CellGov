@@ -1,7 +1,9 @@
 //! The nine pack instructions and the SAT they set, against a
 //! per-element reference written from the PEM pages.
 
-use super::lane_support::{class_pair_vectors, lane, operand_classes, pack_u32x4, with_lane};
+use super::lane_support::{
+    class_pair_vectors, lane, operand_classes, pack_u32x4, run_sat as run, with_lane,
+};
 use crate::exec::test_support::exec_no_mem;
 use crate::exec::ExecuteVerdict;
 use crate::instruction::ops::VxOp;
@@ -20,31 +22,6 @@ const OPS: [VxOp; 9] = [
     VxOp::Vpkswss,
     VxOp::Vpkpx,
 ];
-
-/// Runs `op` on vD, vA, vB = v3, v1, v2 with vD preset to all ones from
-/// a state whose SAT is `sat`; returns vD and SAT after.
-fn run(op: VxOp, sat: bool, a: u128, b: u128) -> (u128, bool) {
-    let mut s = PpuState::new();
-    if sat {
-        s.set_sat();
-    }
-    s.set_vr(1, a);
-    s.set_vr(2, b);
-    s.set_vr(3, u128::MAX);
-    let insn = PpuInstruction::Vx {
-        op,
-        rc: false,
-        vt: 3,
-        va: 1,
-        vb: 2,
-    };
-    assert_eq!(
-        exec_no_mem(&insn, &mut s),
-        ExecuteVerdict::Continue,
-        "{op:?}"
-    );
-    (s.vr[3], s.vscr() & VSCR_SAT != 0)
-}
 
 fn sx(x: u64, w: u32) -> i64 {
     ((x << (64 - w)) as i64) >> (64 - w)
