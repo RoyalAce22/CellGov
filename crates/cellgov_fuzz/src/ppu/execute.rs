@@ -185,16 +185,7 @@ pub(super) fn ppu_step_replay_asymmetry(
         &second.observation,
         PpuObservationCheck::DeterministicReplay,
     );
-    let state_differs = comparison.relevant_differences.iter().any(|component| {
-        matches!(
-            component,
-            PpuObservationComponent::State
-                | PpuObservationComponent::Memory
-                | PpuObservationComponent::Reservations
-                | PpuObservationComponent::StoreBuffer
-                | PpuObservationComponent::FaultDiscard
-        )
-    });
+    let state_differs = comparison.relevant_differences.iter().any(is_replay_state);
     let mut outcome_asymmetry =
         ppu_observed_outcome_asymmetry(&first.observation.outcome, &second.observation.outcome)
             .max(ppu_verdict_asymmetry(
@@ -207,15 +198,10 @@ pub(super) fn ppu_step_replay_asymmetry(
     {
         outcome_asymmetry = outcome_asymmetry.max(CrossReferenceAsymmetry::Outcome);
     }
-    replay_asymmetry(
+    CrossReferenceAsymmetry::from_replay(
         state_differs,
         outcome_asymmetry,
-        comparison.relevant_differences.iter().any(|component| {
-            matches!(
-                component,
-                PpuObservationComponent::StagedEffects | PpuObservationComponent::CommittedEffects
-            )
-        }),
+        comparison.relevant_differences.iter().any(is_replay_effect),
     )
 }
 
@@ -228,16 +214,8 @@ pub(super) fn ppu_sequence_replay_asymmetry(
         &second.observed.observation,
         PpuObservationCheck::DeterministicReplay,
     );
-    let state_or_trajectory_differs = comparison.relevant_differences.iter().any(|component| {
-        matches!(
-            component,
-            PpuObservationComponent::State
-                | PpuObservationComponent::Memory
-                | PpuObservationComponent::Reservations
-                | PpuObservationComponent::StoreBuffer
-                | PpuObservationComponent::FaultDiscard
-        )
-    }) || decode_refusal_differs
+    let state_or_trajectory_differs = comparison.relevant_differences.iter().any(is_replay_state)
+        || decode_refusal_differs
         || first.observed.deterministic != second.observed.deterministic
         || first.decoded != second.decoded
         || first.decoded_kinds != second.decoded_kinds
@@ -258,15 +236,30 @@ pub(super) fn ppu_sequence_replay_asymmetry(
     {
         outcome_asymmetry = outcome_asymmetry.max(CrossReferenceAsymmetry::Outcome);
     }
-    replay_asymmetry(
+    CrossReferenceAsymmetry::from_replay(
         state_or_trajectory_differs,
         outcome_asymmetry,
-        comparison.relevant_differences.iter().any(|component| {
-            matches!(
-                component,
-                PpuObservationComponent::StagedEffects | PpuObservationComponent::CommittedEffects
-            )
-        }),
+        comparison.relevant_differences.iter().any(is_replay_effect),
+    )
+}
+
+/// Returns true for a component whose replay difference is a state asymmetry.
+const fn is_replay_state(component: &PpuObservationComponent) -> bool {
+    matches!(
+        component,
+        PpuObservationComponent::State
+            | PpuObservationComponent::Memory
+            | PpuObservationComponent::Reservations
+            | PpuObservationComponent::StoreBuffer
+            | PpuObservationComponent::FaultDiscard
+    )
+}
+
+/// Returns true for a component whose replay difference is an effect asymmetry.
+const fn is_replay_effect(component: &PpuObservationComponent) -> bool {
+    matches!(
+        component,
+        PpuObservationComponent::StagedEffects | PpuObservationComponent::CommittedEffects
     )
 }
 
@@ -275,38 +268,24 @@ fn ppu_verdict_asymmetry(
     first: Option<&ExecuteVerdict>,
     second: Option<&ExecuteVerdict>,
 ) -> CrossReferenceAsymmetry {
-    if first == second {
-        return CrossReferenceAsymmetry::None;
-    }
-    if [first, second].into_iter().flatten().any(|verdict| {
+    CrossReferenceAsymmetry::fault_dominated(first, second, |verdict| {
         ppu_outcome_asymmetry(PpuOutcomeClass::from_verdict(verdict))
             == CrossReferenceAsymmetry::Fault
-    }) {
-        CrossReferenceAsymmetry::Fault
-    } else {
-        CrossReferenceAsymmetry::Outcome
-    }
+    })
 }
 
 fn ppu_observed_outcome_asymmetry(
     first: &PpuObservedOutcome,
     second: &PpuObservedOutcome,
 ) -> CrossReferenceAsymmetry {
-    if first == second {
-        return CrossReferenceAsymmetry::None;
-    }
-    if [first, second].into_iter().any(|outcome| {
+    CrossReferenceAsymmetry::fault_dominated(Some(first), Some(second), |outcome| {
         matches!(
             outcome,
             PpuObservedOutcome::Execution(verdict)
                 if ppu_outcome_asymmetry(PpuOutcomeClass::from_verdict(verdict))
                     == CrossReferenceAsymmetry::Fault
         )
-    }) {
-        CrossReferenceAsymmetry::Fault
-    } else {
-        CrossReferenceAsymmetry::Outcome
-    }
+    })
 }
 
 /// [Jiang2022 p:7 s:4.2] Most device and emulator inconsistencies differ in the signal raised and few in register or memory values alone, so a fault on either side outranks a state or outcome difference.
@@ -319,22 +298,6 @@ pub(super) fn ppu_outcome_asymmetry(outcome: PpuOutcomeClass) -> CrossReferenceA
     } else {
         CrossReferenceAsymmetry::Outcome
     }
-}
-
-fn replay_asymmetry(
-    state_differs: bool,
-    outcome: CrossReferenceAsymmetry,
-    effects_differ: bool,
-) -> CrossReferenceAsymmetry {
-    let mut asymmetry = CrossReferenceAsymmetry::None;
-    if state_differs {
-        asymmetry = CrossReferenceAsymmetry::State;
-    }
-    asymmetry = asymmetry.max(outcome);
-    if effects_differ {
-        asymmetry = asymmetry.max(CrossReferenceAsymmetry::Effect);
-    }
-    asymmetry
 }
 
 #[cfg(test)]

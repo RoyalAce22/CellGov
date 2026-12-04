@@ -192,7 +192,7 @@ pub(super) fn spu_step_replay_asymmetry(
     let differences =
         SpuObservation::compare_parts(&first.state, &first.outcome, &second.state, &second.outcome)
             .differences;
-    replay_asymmetry(
+    CrossReferenceAsymmetry::from_replay(
         differences.iter().any(|component| {
             matches!(
                 component,
@@ -235,7 +235,7 @@ pub(super) fn spu_sequence_replay_asymmetry(
     if first.decode_refusal.is_some() != second.decode_refusal.is_some() {
         outcome_asymmetry = outcome_asymmetry.max(CrossReferenceAsymmetry::Outcome);
     }
-    replay_asymmetry(
+    CrossReferenceAsymmetry::from_replay(
         state_or_trajectory_differs,
         outcome_asymmetry,
         optional_outcome_effects(first_outcome) != optional_outcome_effects(second_outcome)
@@ -248,17 +248,10 @@ fn spu_outcome_asymmetry(
     first: Option<&SpuStepOutcome>,
     second: Option<&SpuStepOutcome>,
 ) -> CrossReferenceAsymmetry {
-    if first == second {
-        return CrossReferenceAsymmetry::None;
-    }
-    if [first, second].into_iter().flatten().any(|outcome| {
+    CrossReferenceAsymmetry::fault_dominated(first, second, |outcome| {
         spu_outcome_class_asymmetry(SpuOutcomeClass::from_outcome(outcome))
             == CrossReferenceAsymmetry::Fault
-    }) {
-        CrossReferenceAsymmetry::Fault
-    } else {
-        CrossReferenceAsymmetry::Outcome
-    }
+    })
 }
 
 /// [Jiang2022 p:7 s:4.2] Most device and emulator inconsistencies differ in the signal raised and few in register or memory values alone, so a fault on either side outranks a state or outcome difference.
@@ -268,22 +261,6 @@ pub(super) fn spu_outcome_class_asymmetry(outcome: SpuOutcomeClass) -> CrossRefe
     } else {
         CrossReferenceAsymmetry::Outcome
     }
-}
-
-fn replay_asymmetry(
-    state_differs: bool,
-    outcome: CrossReferenceAsymmetry,
-    effects_differ: bool,
-) -> CrossReferenceAsymmetry {
-    let mut asymmetry = CrossReferenceAsymmetry::None;
-    if state_differs {
-        asymmetry = CrossReferenceAsymmetry::State;
-    }
-    asymmetry = asymmetry.max(outcome);
-    if effects_differ {
-        asymmetry = asymmetry.max(CrossReferenceAsymmetry::Effect);
-    }
-    asymmetry
 }
 
 fn optional_outcome_effects(outcome: Option<&SpuStepOutcome>) -> &[Effect] {

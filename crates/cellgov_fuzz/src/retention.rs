@@ -167,6 +167,46 @@ pub enum CrossReferenceAsymmetry {
     TargetPanic,
 }
 
+impl CrossReferenceAsymmetry {
+    /// Classifies a run against its replay and returns the highest class that applies.
+    ///
+    /// The candidate classes are:
+    /// - `State` when the architectural state differs;
+    /// - the `outcome` class;
+    /// - `Effect` when the effects differ.
+    pub(crate) fn from_replay(state_differs: bool, outcome: Self, effects_differ: bool) -> Self {
+        let mut asymmetry = Self::None;
+        if state_differs {
+            asymmetry = Self::State;
+        }
+        asymmetry = asymmetry.max(outcome);
+        if effects_differ {
+            asymmetry = asymmetry.max(Self::Effect);
+        }
+        asymmetry
+    }
+
+    /// Classifies the difference between two terminal outcomes.
+    ///
+    /// - Equal outcomes give `None`.
+    /// - A fault that `is_fault` finds on either side gives `Fault`.
+    /// - Any other difference gives `Outcome`.
+    pub(crate) fn fault_dominated<T: PartialEq>(
+        first: Option<&T>,
+        second: Option<&T>,
+        is_fault: impl Fn(&T) -> bool,
+    ) -> Self {
+        if first == second {
+            return Self::None;
+        }
+        if [first, second].into_iter().flatten().any(is_fault) {
+            Self::Fault
+        } else {
+            Self::Outcome
+        }
+    }
+}
+
 /// Ordered semantic observation for one executed case.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SemanticObservation {
@@ -731,3 +771,7 @@ pub enum EvaluationError {
         seed: u64,
     },
 }
+
+#[cfg(test)]
+#[path = "tests/retention_asymmetry_tests.rs"]
+mod asymmetry_tests;
