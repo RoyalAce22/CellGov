@@ -100,53 +100,110 @@ fn a_zero_wall_reports_a_zero_rate() {
     assert_eq!(r.steps_per_sec(), 0);
 }
 
-#[test]
-fn parse_bench_result_errors_on_missing_run_index() {
-    let stdout = "BENCH_RESULT steps=1 wall_ns=1 steps_per_sec=1 budget=256 outcome=ProcessExit\n";
-    assert_eq!(parse(stdout).unwrap_err(), ParseBenchError::MissingRunIndex);
-}
+/// The `key=value` fields of a well-formed result line, in emitter order.
+const LINE_FIELDS: &[(&str, &str)] = &[
+    ("run_index", "0"),
+    ("steps", "1"),
+    ("wall_ns", "1"),
+    ("steps_per_sec", "1"),
+    ("budget", "256"),
+    ("outcome", "ProcessExit"),
+];
 
-#[test]
-fn parse_bench_result_errors_on_malformed_run_index() {
-    let stdout =
-        "BENCH_RESULT run_index=last steps=1 wall_ns=1 steps_per_sec=1 budget=256 outcome=ProcessExit\n";
-    assert_eq!(
-        parse(stdout).unwrap_err(),
-        ParseBenchError::MalformedRunIndex("last".to_string())
+/// Renders a result line from `LINE_FIELDS`, with `key` dropped when
+/// `value` is `None` and set to the value otherwise.
+fn line(key: &str, value: Option<&str>) -> String {
+    assert!(
+        LINE_FIELDS.iter().any(|(k, _)| *k == key),
+        "no result-line field {key:?}"
     );
+    let mut out = String::from("BENCH_RESULT");
+    for (k, v) in LINE_FIELDS {
+        let v = if *k == key { value } else { Some(*v) };
+        if let Some(v) = v {
+            out.push_str(&format!(" {k}={v}"));
+        }
+    }
+    out.push('\n');
+    out
+}
+
+fn line_without(key: &str) -> String {
+    line(key, None)
+}
+
+fn line_with(key: &str, value: &str) -> String {
+    line(key, Some(value))
+}
+
+/// Each row is a case name, a stdout and the error the parse returns.
+fn parse_error_cases() -> Vec<(String, String, ParseBenchError)> {
+    use ParseBenchError as E;
+    let missing = [
+        ("run_index", E::MissingRunIndex),
+        ("steps", E::MissingSteps),
+        ("wall_ns", E::MissingWallNs),
+        ("budget", E::MissingBudget),
+        ("outcome", E::MissingOutcome),
+    ];
+    type Variant = fn(String) -> E;
+    let malformed: [(&str, &str, Variant); 5] = [
+        ("run_index", "last", E::MalformedRunIndex),
+        ("steps", "abc", E::MalformedSteps),
+        ("wall_ns", "xyz", E::MalformedWallNs),
+        // A wall beyond u64 nanoseconds is malformed, not clamped.
+        ("wall_ns", "99999999999999999999999", E::MalformedWallNs),
+        ("budget", "lots", E::MalformedBudget),
+    ];
+    let mut cases: Vec<_> = missing
+        .into_iter()
+        .map(|(key, want)| (format!("missing {key}"), line_without(key), want))
+        .collect();
+    cases.extend(malformed.into_iter().map(|(key, value, want)| {
+        let name = format!("malformed {key}={value}");
+        (name, line_with(key, value), want(value.to_string()))
+    }));
+    let full = line_with("run_index", "0");
+    cases.extend([
+        (
+            "no result line".to_string(),
+            "just some noise\nbut no result line\n".to_string(),
+            E::NoResultLine,
+        ),
+        // The prefix is a whole token: a line that only starts with the
+        // same letters is not a result line.
+        (
+            "longer token sharing the prefix".to_string(),
+            full.replacen("BENCH_RESULT", "BENCH_RESULTS", 1),
+            E::NoResultLine,
+        ),
+        (
+            "duplicate result line".to_string(),
+            format!("{full}{}", line_with("run_index", "1")),
+            E::DuplicateResultLine,
+        ),
+    ]);
+    cases
 }
 
 #[test]
-fn a_wall_beyond_u64_nanoseconds_is_malformed_not_clamped() {
-    let stdout =
-        "BENCH_RESULT run_index=0 steps=1 wall_ns=99999999999999999999999 steps_per_sec=1 budget=256 outcome=ProcessExit\n";
-    assert_eq!(
-        parse(stdout).unwrap_err(),
-        ParseBenchError::MalformedWallNs("99999999999999999999999".to_string())
-    );
-}
-
-#[test]
-fn parse_bench_result_errors_on_missing_line() {
-    let stdout = "just some noise\nbut no result line\n";
-    assert_eq!(parse(stdout).unwrap_err(), ParseBenchError::NoResultLine);
-}
-
-/// The prefix is a whole token: a line that only starts with the same
-/// letters is not a result line.
-#[test]
-fn a_longer_token_sharing_the_prefix_is_not_a_result_line() {
-    let stdout = "BENCH_RESULTS run_index=0 steps=1 wall_ns=1 budget=256 outcome=ProcessExit\n";
-    assert_eq!(parse(stdout).unwrap_err(), ParseBenchError::NoResultLine);
-}
-
-#[test]
-fn parse_bench_result_errors_on_duplicate_line() {
-    let stdout = "BENCH_RESULT run_index=0 steps=1 wall_ns=1 steps_per_sec=1 budget=256 outcome=ProcessExit\n\
-                  BENCH_RESULT run_index=1 steps=2 wall_ns=2 steps_per_sec=1 budget=256 outcome=ProcessExit\n";
-    assert_eq!(
-        parse(stdout).unwrap_err(),
-        ParseBenchError::DuplicateResultLine
+fn parse_bench_result_refuses_each_malformed_line() {
+    let cases = parse_error_cases();
+    assert_eq!(cases.len(), 13);
+    let mismatches: Vec<String> = cases
+        .iter()
+        .filter_map(|(name, stdout, want)| {
+            let got = parse(stdout);
+            (got.as_ref().err() != Some(want))
+                .then(|| format!("case {name}: {stdout:?}: expected Err({want:?}), got {got:?}"))
+        })
+        .collect();
+    assert!(
+        mismatches.is_empty(),
+        "{} of {} rows failed:\n{}",
+        mismatches.len(),
+        cases.len(),
+        mismatches.join("\n")
     );
 }
 
@@ -160,61 +217,6 @@ fn parse_bench_result_errors_on_unknown_outcome() {
         }
         other => panic!("expected UnparseableOutcome, got {other:?}"),
     }
-}
-
-#[test]
-fn parse_bench_result_errors_on_malformed_steps() {
-    let stdout =
-        "BENCH_RESULT run_index=0 steps=abc wall_ns=1 steps_per_sec=1 budget=256 outcome=ProcessExit\n";
-    assert_eq!(
-        parse(stdout).unwrap_err(),
-        ParseBenchError::MalformedSteps("abc".to_string())
-    );
-}
-
-#[test]
-fn parse_bench_result_errors_on_missing_steps() {
-    let stdout =
-        "BENCH_RESULT run_index=0 wall_ns=1 steps_per_sec=1 budget=256 outcome=ProcessExit\n";
-    assert_eq!(parse(stdout).unwrap_err(), ParseBenchError::MissingSteps);
-}
-
-#[test]
-fn parse_bench_result_errors_on_malformed_wall_ns() {
-    let stdout =
-        "BENCH_RESULT run_index=0 steps=1 wall_ns=xyz steps_per_sec=1 budget=256 outcome=ProcessExit\n";
-    assert_eq!(
-        parse(stdout).unwrap_err(),
-        ParseBenchError::MalformedWallNs("xyz".to_string())
-    );
-}
-
-#[test]
-fn parse_bench_result_errors_on_missing_wall_ns() {
-    let stdout =
-        "BENCH_RESULT run_index=0 steps=1 steps_per_sec=1 budget=256 outcome=ProcessExit\n";
-    assert_eq!(parse(stdout).unwrap_err(), ParseBenchError::MissingWallNs);
-}
-
-#[test]
-fn parse_bench_result_errors_on_missing_outcome() {
-    let stdout = "BENCH_RESULT run_index=0 steps=1 wall_ns=1 steps_per_sec=1 budget=256\n";
-    assert_eq!(parse(stdout).unwrap_err(), ParseBenchError::MissingOutcome);
-}
-
-#[test]
-fn parse_bench_result_errors_on_missing_budget() {
-    let stdout = "BENCH_RESULT run_index=0 steps=1 wall_ns=1 steps_per_sec=1 outcome=ProcessExit\n";
-    assert_eq!(parse(stdout).unwrap_err(), ParseBenchError::MissingBudget);
-}
-
-#[test]
-fn parse_bench_result_errors_on_malformed_budget() {
-    let stdout = "BENCH_RESULT run_index=0 steps=1 wall_ns=1 steps_per_sec=1 budget=lots outcome=ProcessExit\n";
-    assert_eq!(
-        parse(stdout).unwrap_err(),
-        ParseBenchError::MalformedBudget("lots".to_string())
-    );
 }
 
 /// A skipped token is data the caller renders, never a print from

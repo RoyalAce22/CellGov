@@ -107,19 +107,43 @@ fn a_baseline_witness_unknown_to_this_build_fails() {
 }
 
 #[test]
-fn a_duplicate_bench_line_is_a_parse_error() {
-    let errs = parse_witness_lines("BENCH_DCBZ_WITNESS: count=1\nBENCH_DCBZ_WITNESS: count=2\n")
-        .expect_err("a duplicate line must not silently last-write-win");
-    assert_eq!(errs.len(), 1);
-    assert!(errs[0].to_string().contains("more than once"));
-}
-
-#[test]
-fn an_unknown_key_on_a_tracked_line_is_a_parse_error() {
-    let errs = parse_witness_lines("BENCH_PRX_LOAD_WITNESS: hle_stubs=1 missing=2\n")
-        .expect_err("a renamed emitter token must fail, not drop the witness");
-    assert_eq!(errs.len(), 1);
-    assert!(errs[0].to_string().contains("missing"));
+fn parse_witness_lines_refuses_each_malformed_line() {
+    // Each row is a case name, a stderr, and a substring of its one error.
+    let cases = [
+        (
+            "duplicate line, not last-write-wins",
+            "BENCH_DCBZ_WITNESS: count=1\nBENCH_DCBZ_WITNESS: count=2\n",
+            "more than once",
+        ),
+        (
+            "unknown key on a tracked line, not a dropped witness",
+            "BENCH_PRX_LOAD_WITNESS: hle_stubs=1 missing=2\n",
+            "missing",
+        ),
+        // The old parser read a malformed value as zero, which is
+        // indistinguishable from a boot that never reached the path.
+        (
+            "malformed value, not a zero",
+            "BENCH_DCBZ_WITNESS: count=banana",
+            "banana",
+        ),
+    ];
+    let mismatches: Vec<String> = cases
+        .iter()
+        .filter_map(|(name, stderr, want)| match parse_witness_lines(stderr) {
+            Err(errs) if errs.len() == 1 && errs[0].to_string().contains(want) => None,
+            got => Some(format!(
+                "case {name}: {stderr:?}: expected one error containing {want:?}, got {got:?}"
+            )),
+        })
+        .collect();
+    assert!(
+        mismatches.is_empty(),
+        "{} of {} rows failed:\n{}",
+        mismatches.len(),
+        cases.len(),
+        mismatches.join("\n")
+    );
 }
 
 #[test]
@@ -321,16 +345,6 @@ fn the_unsupported_syscall_count_is_exact_on_first_record() {
         WitnessClass::Exact,
         "a zero frontier row is held at zero, not merely Absent"
     );
-}
-
-/// The old parser read a malformed value as zero, which is
-/// indistinguishable from a boot that never reached the path.
-#[test]
-fn a_malformed_value_is_an_error_not_a_zero() {
-    let errs = parse_witness_lines("BENCH_DCBZ_WITNESS: count=banana")
-        .expect_err("a non-numeric count must not read as 0");
-    assert_eq!(errs.len(), 1);
-    assert!(errs[0].to_string().contains("banana"));
 }
 
 #[test]
