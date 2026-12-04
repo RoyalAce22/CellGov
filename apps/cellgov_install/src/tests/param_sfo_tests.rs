@@ -120,81 +120,87 @@ fn string_value_trims_at_first_nul() {
     assert_eq!(p.get_string("TITLE"), Some("flOw"));
 }
 
-#[test]
-fn rejects_too_small() {
-    assert!(matches!(
-        parse(&[0u8; 10]).unwrap_err(),
-        SfoError::TooSmall { len: 10 }
-    ));
+/// One structurally corrupt PARAM.SFO image and the refusal it must get.
+struct Corruption {
+    name: &'static str,
+    input: fn() -> Vec<u8>,
+    refusal: fn(&SfoError) -> bool,
 }
 
-#[test]
-fn rejects_bad_magic() {
+/// A one-entry SFO (`CATEGORY=HG`) with `bytes` written at `at`.
+fn hg_sfo_with(at: usize, bytes: &[u8]) -> Vec<u8> {
     let mut sfo = build_sfo(&[("CATEGORY", BuildVal::Str("HG"))]);
-    sfo[1] ^= 0xFF;
-    assert!(matches!(parse(&sfo).unwrap_err(), SfoError::BadMagic(_)));
+    sfo[at..at + bytes.len()].copy_from_slice(bytes);
+    sfo
 }
 
-#[test]
-fn rejects_bad_version() {
-    let mut sfo = build_sfo(&[("CATEGORY", BuildVal::Str("HG"))]);
-    sfo[0x04..0x08].copy_from_slice(&0x0102u32.to_le_bytes());
-    assert!(matches!(
-        parse(&sfo).unwrap_err(),
-        SfoError::UnsupportedVersion { found: 0x0102 }
-    ));
-}
+const CORRUPTIONS: &[Corruption] = &[
+    Corruption {
+        name: "10-byte file",
+        input: || vec![0u8; 10],
+        refusal: |e| matches!(e, SfoError::TooSmall { len: 10 }),
+    },
+    Corruption {
+        name: "magic byte 1 flipped",
+        input: || {
+            let mut sfo = build_sfo(&[("CATEGORY", BuildVal::Str("HG"))]);
+            sfo[1] ^= 0xFF;
+            sfo
+        },
+        refusal: |e| matches!(e, SfoError::BadMagic(_)),
+    },
+    Corruption {
+        name: "version 0x0102",
+        input: || hg_sfo_with(0x04, &0x0102u32.to_le_bytes()),
+        refusal: |e| matches!(e, SfoError::UnsupportedVersion { found: 0x0102 }),
+    },
+    Corruption {
+        name: "entry 0 key offset 0xFFFF",
+        input: || hg_sfo_with(rec_field(0, 0x00), &0xFFFFu16.to_le_bytes()),
+        refusal: |e| matches!(e, SfoError::KeyOffsetOutOfRange { .. }),
+    },
+    Corruption {
+        name: "entry 0 param_len 0xFFFF over param_max",
+        input: || hg_sfo_with(rec_field(0, 0x04), &0xFFFFu32.to_le_bytes()),
+        refusal: |e| matches!(e, SfoError::ParamLenExceedsMax { .. }),
+    },
+    Corruption {
+        name: "entry 0 data offset 0xFFFF past end of file",
+        input: || hg_sfo_with(rec_field(0, 0x0C), &0xFFFFu32.to_le_bytes()),
+        refusal: |e| matches!(e, SfoError::DataOutOfRange { .. }),
+    },
+    Corruption {
+        name: "data table offset 0xFFFF past end of file",
+        input: || hg_sfo_with(0x0C, &0xFFFFu32.to_le_bytes()),
+        refusal: |e| matches!(e, SfoError::DataTableOutOfRange { .. }),
+    },
+    Corruption {
+        name: "entry count 1000 truncates the index table",
+        input: || hg_sfo_with(0x10, &1000u32.to_le_bytes()),
+        refusal: |e| matches!(e, SfoError::IndexTruncated { .. }),
+    },
+];
 
 #[test]
-fn rejects_key_offset_out_of_range() {
-    let mut sfo = build_sfo(&[("CATEGORY", BuildVal::Str("HG"))]);
-    sfo[rec_field(0, 0x00)..rec_field(0, 0x00) + 2].copy_from_slice(&0xFFFFu16.to_le_bytes());
-    assert!(matches!(
-        parse(&sfo).unwrap_err(),
-        SfoError::KeyOffsetOutOfRange { .. }
-    ));
-}
-
-#[test]
-fn rejects_param_len_over_max() {
-    let mut sfo = build_sfo(&[("CATEGORY", BuildVal::Str("HG"))]);
-    sfo[rec_field(0, 0x04)..rec_field(0, 0x04) + 4].copy_from_slice(&0xFFFFu32.to_le_bytes());
-    assert!(matches!(
-        parse(&sfo).unwrap_err(),
-        SfoError::ParamLenExceedsMax { .. }
-    ));
-}
-
-#[test]
-fn rejects_data_escaping_file() {
-    let mut sfo = build_sfo(&[("CATEGORY", BuildVal::Str("HG"))]);
-    // Push data_off past the end of the file.
-    sfo[rec_field(0, 0x0C)..rec_field(0, 0x0C) + 4].copy_from_slice(&0xFFFFu32.to_le_bytes());
-    assert!(matches!(
-        parse(&sfo).unwrap_err(),
-        SfoError::DataOutOfRange { .. }
-    ));
-}
-
-#[test]
-fn rejects_data_table_past_eof() {
-    let mut sfo = build_sfo(&[("CATEGORY", BuildVal::Str("HG"))]);
-    sfo[0x0C..0x10].copy_from_slice(&0xFFFFu32.to_le_bytes());
-    assert!(matches!(
-        parse(&sfo).unwrap_err(),
-        SfoError::DataTableOutOfRange { .. }
-    ));
-}
-
-#[test]
-fn rejects_truncated_index_table() {
-    let mut sfo = build_sfo(&[("CATEGORY", BuildVal::Str("HG"))]);
-    // Claim 1000 entries; the file cannot hold that index table.
-    sfo[0x10..0x14].copy_from_slice(&1000u32.to_le_bytes());
-    assert!(matches!(
-        parse(&sfo).unwrap_err(),
-        SfoError::IndexTruncated { .. }
-    ));
+fn a_corrupted_param_sfo_is_refused_by_kind() {
+    assert_eq!(CORRUPTIONS.len(), 8);
+    for case in CORRUPTIONS {
+        let input = (case.input)();
+        match parse(&input) {
+            Err(e) => assert!(
+                (case.refusal)(&e),
+                "{}: input {:02X?} refused with the wrong kind: {e:?}",
+                case.name,
+                input
+            ),
+            Ok(p) => panic!(
+                "{}: input {:02X?} parsed with {} entries",
+                case.name,
+                input,
+                p.len()
+            ),
+        }
+    }
 }
 
 #[test]
