@@ -2,47 +2,40 @@
 
 use super::*;
 use crate::classify::OutcomeClass;
-use cellgov_exec::fake_isa::{FakeIsaUnit, FakeOp};
-use cellgov_mem::GuestMemory;
-use cellgov_time::Budget;
+use crate::fake_isa_support::{fake_isa_runtime, store_then_end};
+
+/// Committed-memory size, in bytes, of every runtime in this file.
+const MEMORY: usize = 64;
+/// Per-step budget of every runtime in this file.
+const BUDGET: u64 = 1;
+/// Step cap of every runtime in this file.
+const MAX_STEPS: usize = 200;
+
+/// A builder of one fresh runtime for each schedule the search runs.
+type Build = fn() -> Runtime;
 
 /// `count` units that each store a distinct byte over the same four
 /// bytes.
 fn writers(count: u32) -> Runtime {
-    let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 200);
-    for index in 0..count {
-        rt.register_unit_with(|id| {
-            FakeIsaUnit::new(
-                id,
-                vec![
-                    FakeOp::LoadImm(0xA0 + index),
-                    FakeOp::SharedStore { addr: 0, len: 4 },
-                    FakeOp::End,
-                ],
-            )
-        });
-    }
-    rt
+    let programs: Vec<_> = (0..count)
+        .map(|index| store_then_end(0xA0 + index, 0))
+        .collect();
+    fake_isa_runtime(MEMORY, BUDGET, MAX_STEPS, &programs)
 }
 
 fn disjoint_writers(count: u32) -> Runtime {
-    let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 200);
-    for index in 0..count {
-        rt.register_unit_with(|id| {
-            FakeIsaUnit::new(
-                id,
-                vec![
-                    FakeOp::LoadImm(0xA0 + index),
-                    FakeOp::SharedStore {
-                        addr: u64::from(index) * 8,
-                        len: 4,
-                    },
-                    FakeOp::End,
-                ],
-            )
-        });
-    }
-    rt
+    let programs: Vec<_> = (0..count)
+        .map(|index| store_then_end(0xA0 + index, u64::from(index) * 8))
+        .collect();
+    fake_isa_runtime(MEMORY, BUDGET, MAX_STEPS, &programs)
+}
+
+/// `count` units that store one value over one address: the stores
+/// conflict, so the classes are their orders, and every order commits
+/// the same memory.
+fn writers_of_one_value(count: u32) -> Runtime {
+    let programs: Vec<_> = (0..count).map(|_| store_then_end(0xAA, 0)).collect();
+    fake_isa_runtime(MEMORY, BUDGET, MAX_STEPS, &programs)
 }
 
 #[test]
@@ -59,33 +52,35 @@ fn disjoint_writers_are_schedule_stable() {
     assert!(!result.bounds_hit);
 }
 
-/// Two conflicting stores have `2! = 2` orders. Every other step is
-/// local, so the class count is 2.
-#[test]
-fn two_writers_cost_one_execution_per_class() {
-    let result = explore_optimal(|| writers(2), &ExplorationConfig::default());
-    assert_eq!(result.classes_explored, Some(2));
-}
+/// Each row is a workload name, its builder, and its class count.
+///
+/// Every step other than a store is local, so `n` conflicting stores
+/// give `n!` classes and disjoint stores give one.
+const CLASS_COUNT_CASES: &[(&str, Build, Option<usize>)] = &[
+    ("two conflicting stores, 2! orders", || writers(2), Some(2)),
+    (
+        "three conflicting stores, 3! orders",
+        || writers(3),
+        Some(6),
+    ),
+    (
+        "four conflicting stores, 4! orders",
+        || writers(4),
+        Some(24),
+    ),
+    (
+        "three disjoint stores, one class",
+        || disjoint_writers(3),
+        Some(1),
+    ),
+];
 
-/// Three conflicting stores have `3! = 6` orders.
 #[test]
-fn three_writers_cost_one_execution_per_class() {
-    let result = explore_optimal(|| writers(3), &ExplorationConfig::default());
-    assert_eq!(result.classes_explored, Some(6));
-}
-
-/// Four conflicting stores have `4! = 24` orders.
-#[test]
-fn four_writers_cost_one_execution_per_class() {
-    let result = explore_optimal(|| writers(4), &ExplorationConfig::default());
-    assert_eq!(result.classes_explored, Some(24));
-}
-
-/// Disjoint stores never conflict, so every schedule is one class.
-#[test]
-fn disjoint_writers_cost_one_execution() {
-    let result = explore_optimal(|| disjoint_writers(3), &ExplorationConfig::default());
-    assert_eq!(result.classes_explored, Some(1));
+fn classes_explored_per_workload() {
+    for &(name, build, classes) in CLASS_COUNT_CASES {
+        let result = explore_optimal(build, &ExplorationConfig::default());
+        assert_eq!(result.classes_explored, classes, "{name}: classes explored");
+    }
 }
 
 #[test]
@@ -101,37 +96,39 @@ fn a_step_bound_reports_no_class_count() {
     assert!(result.bounds_hit);
 }
 
-/// A divergence the search reached stands whatever the bound withheld.
+/// Each row is a workload name, its builder, and its outcome when the
+/// class bound stops the search.
+///
+/// A divergence the search reached stands whatever the bound withheld;
+/// with no divergence reached, the outcome is inconclusive.
+const CLASS_BOUND_CASES: &[(&str, Build, OutcomeClass)] = &[
+    (
+        "four writers of distinct values",
+        || writers(4),
+        OutcomeClass::ScheduleSensitive,
+    ),
+    (
+        "three writers of one value",
+        || writers_of_one_value(3),
+        OutcomeClass::Inconclusive,
+    ),
+];
+
 #[test]
 fn a_class_bound_reports_no_class_count() {
     let config = ExplorationConfig {
         max_schedules: 2,
         max_steps_per_run: 10_000,
     };
-    let result = explore_optimal(|| writers(4), &config);
-    assert_eq!(result.classes_explored, None);
-    assert!(result.bounds_hit);
-    assert_eq!(result.outcome, OutcomeClass::ScheduleSensitive);
-}
-
-/// `count` units that store one value over one address: the stores
-/// conflict, so the classes are their orders, and every order commits
-/// the same memory.
-fn writers_of_one_value(count: u32) -> Runtime {
-    let mut rt = Runtime::new(GuestMemory::new(64), Budget::new(1), 200);
-    for _ in 0..count {
-        rt.register_unit_with(|id| {
-            FakeIsaUnit::new(
-                id,
-                vec![
-                    FakeOp::LoadImm(0xAA),
-                    FakeOp::SharedStore { addr: 0, len: 4 },
-                    FakeOp::End,
-                ],
-            )
-        });
+    for &(name, build, outcome) in CLASS_BOUND_CASES {
+        let result = explore_optimal(build, &config);
+        assert_eq!(result.classes_explored, None, "{name}: classes explored");
+        assert!(
+            result.bounds_hit,
+            "{name}: the class bound must stop the search"
+        );
+        assert_eq!(result.outcome, outcome, "{name}: outcome");
     }
-    rt
 }
 
 #[test]
@@ -139,16 +136,4 @@ fn conflicting_writers_of_one_value_are_schedule_stable() {
     let result = explore_optimal(|| writers_of_one_value(3), &ExplorationConfig::default());
     assert_eq!(result.classes_explored, Some(6));
     assert_eq!(result.outcome, OutcomeClass::ScheduleStable);
-}
-
-#[test]
-fn a_class_bound_without_a_divergence_is_inconclusive() {
-    let config = ExplorationConfig {
-        max_schedules: 2,
-        max_steps_per_run: 10_000,
-    };
-    let result = explore_optimal(|| writers_of_one_value(3), &config);
-    assert_eq!(result.classes_explored, None);
-    assert!(result.bounds_hit);
-    assert_eq!(result.outcome, OutcomeClass::Inconclusive);
 }
