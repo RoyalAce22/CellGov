@@ -1,39 +1,8 @@
-//! Two adjacent `ldu` loads fuse; an invalid `ldu`, or a second base the
-//! first load writes, does not.
+//! An invalid `ldu`, or a second base the first load writes, does not
+//! fuse, and a fused `ldu` pair disassembles as its halves.
 
 use crate::instruction::{AsmText, FusedPair, PpuInstruction as I};
-use crate::shadow::test_support::build_from_words;
-
-/// `ldu rT, off(rA)` (opcode 58, XO 1).
-fn ldu_raw(rt: u32, ra: u32, off: i16) -> u32 {
-    (58 << 26) | (rt << 21) | (ra << 16) | (u32::from(off as u16) & 0xFFFC) | 1
-}
-
-#[test]
-fn two_ldus_on_one_base_fuse() {
-    let shadow = build_from_words(0, &[ldu_raw(0, 9, 8), ldu_raw(11, 9, 8)]);
-    assert_eq!(
-        shadow.get(0),
-        Some(I::Fused(FusedPair::LduLdu {
-            rt1: 0,
-            ra1: 9,
-            off1: 8,
-            rt2: 11,
-            ra2: 9,
-            off2: 8,
-        }))
-    );
-    assert_eq!(shadow.get(4), Some(I::Consumed));
-}
-
-#[test]
-fn two_ldus_on_two_bases_fuse() {
-    let shadow = build_from_words(0, &[ldu_raw(3, 9, -8), ldu_raw(4, 10, 16)]);
-    assert!(matches!(
-        shadow.get(0),
-        Some(I::Fused(FusedPair::LduLdu { ra2: 10, .. }))
-    ));
-}
+use crate::shadow::test_support::{build_from_words, ldu_raw};
 
 /// [PPC-Book1 p:39 s:3.3.2] an ldu with RA = 0 or RA = RT is invalid, and
 /// a second base equal to RT1 reads the first load's value, so none of

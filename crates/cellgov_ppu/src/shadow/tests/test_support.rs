@@ -13,6 +13,7 @@
 //! than corrupted opcode bits.
 
 use super::PredecodedShadow;
+use crate::instruction::PpuInstruction;
 
 /// Assemble a shadow over `words` placed at `base`.
 pub(super) fn build_from_words(base: u64, words: &[u32]) -> PredecodedShadow {
@@ -21,6 +22,66 @@ pub(super) fn build_from_words(base: u64, words: &[u32]) -> PredecodedShadow {
         bytes.extend_from_slice(&w.to_be_bytes());
     }
     PredecodedShadow::build(base, &bytes)
+}
+
+/// A pair that fuses: its name, its two words, and the fused head at slot 0.
+pub(super) type FuseRow = (&'static str, [u32; 2], PpuInstruction);
+
+/// A pair that does not fuse: its name, its two words, and the two slots it leaves.
+pub(super) type NoFuseRow = (&'static str, [u32; 2], [PpuInstruction; 2]);
+
+/// Builds a shadow over each row's words and fails with each row whose
+/// slot 0 is not its fused head or whose slot 4 is not `Consumed`.
+pub(super) fn assert_rows_fuse(rows: &[FuseRow]) {
+    assert!(!rows.is_empty(), "the fuse table has no rows");
+    let mismatches: Vec<String> = rows
+        .iter()
+        .filter_map(|(name, words, head)| {
+            let shadow = build_from_words(0, words);
+            let got = [shadow.get(0), shadow.get(4)];
+            let want = [Some(*head), Some(PpuInstruction::Consumed)];
+            (got != want).then(|| {
+                format!(
+                    "{name}: [{:#010x}, {:#010x}]\n   left: {got:?}\n  right: {want:?}",
+                    words[0], words[1]
+                )
+            })
+        })
+        .collect();
+    assert!(
+        mismatches.is_empty(),
+        "{} of {} fuse rows mismatched:\n{}",
+        mismatches.len(),
+        rows.len(),
+        mismatches.join("\n")
+    );
+}
+
+/// Builds a shadow over each row's words and fails with each row whose
+/// two slots are not the two unfused instructions it expects.
+pub(super) fn assert_rows_no_fuse(rows: &[NoFuseRow]) {
+    assert!(!rows.is_empty(), "the no-fuse table has no rows");
+    let mismatches: Vec<String> = rows
+        .iter()
+        .filter_map(|(name, words, slots)| {
+            let shadow = build_from_words(0, words);
+            let got = [shadow.get(0), shadow.get(4)];
+            let want = slots.map(Some);
+            (got != want).then(|| {
+                format!(
+                    "{name}: [{:#010x}, {:#010x}]\n   left: {got:?}\n  right: {want:?}",
+                    words[0], words[1]
+                )
+            })
+        })
+        .collect();
+    assert!(
+        mismatches.is_empty(),
+        "{} of {} no-fuse rows mismatched:\n{}",
+        mismatches.len(),
+        rows.len(),
+        mismatches.join("\n")
+    );
 }
 
 /// Encode `addi rT, 0, simm` (i.e. `li rT, simm`).
@@ -147,6 +208,18 @@ pub(super) fn mtlr_raw(rs: u32) -> u32 {
 pub(super) fn ld_raw(rt: u32, ra: u32, off: i16) -> u32 {
     debug_assert!(rt < 32 && ra < 32, "GPR index out of range");
     (58 << 26) | ((rt & 0x1F) << 21) | ((ra & 0x1F) << 16) | ((off as u16 as u32) & 0xFFFC)
+}
+
+/// Encode `ldu rT, off(rA)` (opcode 58, sub=1; off must be 4-aligned).
+pub(super) fn ldu_raw(rt: u32, ra: u32, off: i16) -> u32 {
+    debug_assert!(rt < 32 && ra < 32, "GPR index out of range");
+    (58 << 26) | ((rt & 0x1F) << 21) | ((ra & 0x1F) << 16) | ((off as u16 as u32) & 0xFFFC) | 1
+}
+
+/// Encode `lbzu rT, off(rA)` (opcode 35).
+pub(super) fn lbzu_raw(rt: u32, ra: u32, off: i16) -> u32 {
+    debug_assert!(rt < 32 && ra < 32, "GPR index out of range");
+    (35 << 26) | ((rt & 0x1F) << 21) | ((ra & 0x1F) << 16) | (off as u16 as u32)
 }
 
 /// Encode `std rS, off(rA)` (opcode 62, sub=0; off must be 4-aligned).

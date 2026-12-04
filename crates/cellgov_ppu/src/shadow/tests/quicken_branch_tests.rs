@@ -4,7 +4,7 @@
 use super::quicken_insn;
 use crate::exec::{execute, ExecuteVerdict};
 use crate::instruction::{FusedPair, PpuInstruction as I};
-use crate::shadow::test_support::{bc_raw, build_from_words, cmpw_raw, cmpwi_raw};
+use crate::shadow::test_support::{assert_rows_fuse, bc_raw, cmpw_raw, cmpwi_raw, FuseRow};
 use crate::state::PpuState;
 use crate::store_buffer::StoreBuffer;
 
@@ -166,53 +166,49 @@ fn bdnz_decrements_the_whole_ctr_before_testing_it() {
     );
 }
 
-#[test]
-fn a_hinted_bne_after_cmpwi_still_fuses() {
-    let shadow = build_from_words(0, &[cmpwi_raw(0, 3, 5), bc_raw(0b00111, 2, 8)]);
-    assert_eq!(
-        shadow.get(0),
-        Some(I::Fused(FusedPair::CmpwiBc {
-            bf: 0,
-            ra: 3,
-            imm: 5,
-            bo: 0b00111,
-            bi: 2,
-            target_offset: 8,
-        }))
-    );
-    assert_eq!(shadow.get(4), Some(I::Consumed));
+/// Compare-and-branch pairs whose `bc` carries hint bits, each with its fused head.
+fn hinted_bc_fuse_cases() -> [FuseRow; 3] {
+    [
+        (
+            "cmpwi cr0, r3, 5; bne with BO 00111",
+            [cmpwi_raw(0, 3, 5), bc_raw(0b00111, 2, 8)],
+            I::Fused(FusedPair::CmpwiBc {
+                bf: 0,
+                ra: 3,
+                imm: 5,
+                bo: 0b00111,
+                bi: 2,
+                target_offset: 8,
+            }),
+        ),
+        (
+            "cmpwi cr1, r3, -1; bdnz with BO 11001",
+            [cmpwi_raw(1, 3, -1), bc_raw(0b11001, 0, -16)],
+            I::Fused(FusedPair::CmpwiBc {
+                bf: 1,
+                ra: 3,
+                imm: -1,
+                bo: 0b11001,
+                bi: 0,
+                target_offset: -16,
+            }),
+        ),
+        (
+            "cmpw cr0, r3, r4; beq with BO 01111",
+            [cmpw_raw(0, 3, 4), bc_raw(0b01111, 2, 12)],
+            I::Fused(FusedPair::CmpwBc {
+                bf: 0,
+                ra: 3,
+                rb: 4,
+                bo: 0b01111,
+                bi: 2,
+                target_offset: 12,
+            }),
+        ),
+    ]
 }
 
 #[test]
-fn a_hinted_bdnz_after_cmpwi_still_fuses() {
-    let shadow = build_from_words(0, &[cmpwi_raw(1, 3, -1), bc_raw(0b11001, 0, -16)]);
-    assert_eq!(
-        shadow.get(0),
-        Some(I::Fused(FusedPair::CmpwiBc {
-            bf: 1,
-            ra: 3,
-            imm: -1,
-            bo: 0b11001,
-            bi: 0,
-            target_offset: -16,
-        }))
-    );
-    assert_eq!(shadow.get(4), Some(I::Consumed));
-}
-
-#[test]
-fn a_hinted_beq_after_cmpw_still_fuses() {
-    let shadow = build_from_words(0, &[cmpw_raw(0, 3, 4), bc_raw(0b01111, 2, 12)]);
-    assert_eq!(
-        shadow.get(0),
-        Some(I::Fused(FusedPair::CmpwBc {
-            bf: 0,
-            ra: 3,
-            rb: 4,
-            bo: 0b01111,
-            bi: 2,
-            target_offset: 12,
-        }))
-    );
-    assert_eq!(shadow.get(4), Some(I::Consumed));
+fn every_hinted_bc_after_a_compare_still_fuses() {
+    assert_rows_fuse(&hinted_bc_fuse_cases());
 }
