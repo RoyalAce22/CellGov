@@ -18,6 +18,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use cellgov_compare::bench::{load_optional_json, JsonLoadError};
 use cellgov_compare::{BootSummary, CrossRunnerSummary, RunIdentity};
 
 use super::cell::{CellArtifacts, CellResult};
@@ -447,22 +448,10 @@ fn check_cell(path: &Path, cell: &CellKey, recorded: &RunIdentity) -> Result<(),
 fn load_summary_file<T: serde::de::DeserializeOwned>(
     path: &Path,
 ) -> Result<Option<T>, SummaryLoadError> {
-    let bytes = match std::fs::read(path) {
-        Ok(b) => b,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(err) => {
-            return Err(SummaryLoadError::Io {
-                path: path.to_path_buf(),
-                err,
-            })
-        }
-    };
-    serde_json::from_slice(&bytes)
-        .map(Some)
-        .map_err(|err| SummaryLoadError::Parse {
-            path: path.to_path_buf(),
-            err,
-        })
+    load_optional_json(path).map_err(|err| match err {
+        JsonLoadError::Read { path, source } => SummaryLoadError::Io { path, err: source },
+        JsonLoadError::Parse { path, source } => SummaryLoadError::Parse { path, err: source },
+    })
 }
 
 #[cfg(test)]

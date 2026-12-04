@@ -29,6 +29,7 @@ use cellgov_compare::observation::{
     NamedMemoryRegion, Observation, ObservationMetadata, ObservedOutcome,
 };
 use cellgov_compare::runner_rpcs3::{parse_tty_log, TtyRegion};
+use cellgov_mem::hash::fnv1a;
 use runner_firmware::RunnerFirmwareError;
 use std::collections::BTreeSet;
 use std::fs;
@@ -103,17 +104,6 @@ fn parse_decoder(s: &str) -> Result<Decoder, Rpcs3BridgeError> {
     }
 }
 
-fn fnv1a_64(bytes: &[u8]) -> u64 {
-    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-    const PRIME: u64 = 0x0000_0100_0000_01b3;
-    let mut h = OFFSET;
-    for &b in bytes {
-        h ^= b as u64;
-        h = h.wrapping_mul(PRIME);
-    }
-    h
-}
-
 /// The lines between the two markers: the settings every capture must
 /// share. Everything outside varies per capture or is commentary.
 ///
@@ -135,7 +125,7 @@ fn hashed_config_section(yaml: &str) -> &str {
 }
 
 fn expected_config_hash() -> u64 {
-    fnv1a_64(hashed_config_section(REFERENCE_MODE_CONFIG_YAML).as_bytes())
+    fnv1a(hashed_config_section(REFERENCE_MODE_CONFIG_YAML).as_bytes())
 }
 
 /// Why the rpcs3 to-observation bridge failed.

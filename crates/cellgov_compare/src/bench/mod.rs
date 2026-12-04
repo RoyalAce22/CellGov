@@ -14,8 +14,8 @@ mod runs;
 mod test_fixtures;
 
 pub use anchor::{
-    anchor_from_measurement, hold_against_anchor, load_anchor, AnchorLoadError, AnchorMeasurement,
-    AnchorVerdict, MeasuredRun,
+    anchor_from_measurement, hold_against_anchor, load_anchor, load_optional_json, AnchorLoadError,
+    AnchorMeasurement, AnchorVerdict, JsonLoadError, MeasuredRun,
 };
 pub use result_line::{
     format_bench_result, parse_bench_result, BenchBootResult, BenchLineWarning, ParseBenchError,

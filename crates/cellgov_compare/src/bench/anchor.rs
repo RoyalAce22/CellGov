@@ -11,6 +11,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use cellgov_time::Budget;
+use serde::de::DeserializeOwned;
 
 use crate::boot_summary::{BootSummary, BootSummaryError, CheckpointKind};
 use crate::identity::RUN_IDENTITY_SENTINEL;
@@ -36,27 +37,53 @@ pub enum AnchorVerdict {
     Drift(Vec<String>),
 }
 
-/// Why a committed anchor did not load.
+/// Why a JSON file that may be absent did not load.
 #[derive(Debug, thiserror::Error)]
-pub enum AnchorLoadError {
+pub enum JsonLoadError {
     /// The file exists, but reading it failed.
     #[error("read {}: {source}", path.display())]
     Read {
-        /// The anchor file.
+        /// The file.
         path: PathBuf,
         /// The read failure.
         #[source]
         source: io::Error,
     },
-    /// The file holds no valid `BootSummary`.
+    /// The file does not decode as the requested type.
     #[error("parse {}: {source}", path.display())]
     Parse {
-        /// The anchor file.
+        /// The file.
         path: PathBuf,
         /// The decode failure.
         #[source]
         source: serde_json::Error,
     },
+}
+
+/// Why a committed anchor did not load.
+pub type AnchorLoadError = JsonLoadError;
+
+/// The JSON value at `path`, or `None` when the file does not exist.
+///
+/// Only an absent file gives `None`. An unreadable or undecodable file
+/// is an error, so a damaged file cannot pass for one nobody wrote.
+pub fn load_optional_json<T: DeserializeOwned>(path: &Path) -> Result<Option<T>, JsonLoadError> {
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(source) => {
+            return Err(JsonLoadError::Read {
+                path: path.to_path_buf(),
+                source,
+            })
+        }
+    };
+    serde_json::from_slice(&bytes)
+        .map(Some)
+        .map_err(|source| JsonLoadError::Parse {
+            path: path.to_path_buf(),
+            source,
+        })
 }
 
 /// The anchor at `path`, or `None` when nobody has recorded it.
@@ -65,22 +92,7 @@ pub enum AnchorLoadError {
 /// unparseable one is an error, so a damaged anchor cannot pass for a
 /// cell nobody measured.
 pub fn load_anchor(path: &Path) -> Result<Option<BootSummary>, AnchorLoadError> {
-    let text = match std::fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(source) => {
-            return Err(AnchorLoadError::Read {
-                path: path.to_path_buf(),
-                source,
-            })
-        }
-    };
-    serde_json::from_str(&text)
-        .map(Some)
-        .map_err(|source| AnchorLoadError::Parse {
-            path: path.to_path_buf(),
-            source,
-        })
+    load_optional_json(path)
 }
 
 /// What one measured run produced, in the terms the anchor records.
@@ -319,3 +331,7 @@ mod hold_tests;
 #[cfg(test)]
 #[path = "tests/anchor_override_tests.rs"]
 mod override_tests;
+
+#[cfg(test)]
+#[path = "tests/optional_json_tests.rs"]
+mod optional_json_tests;

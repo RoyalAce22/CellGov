@@ -216,9 +216,9 @@ fn manifest_parses_hex_addresses() {
 }
 
 #[test]
-fn fnv1a_64_matches_known_vector() {
-    assert_eq!(fnv1a_64(b""), 0xcbf2_9ce4_8422_2325);
-    assert_eq!(fnv1a_64(b"abc"), 0xe71f_a219_0541_574b);
+fn the_config_hash_function_matches_known_fnv1a_vectors() {
+    assert_eq!(fnv1a(b""), 0xcbf2_9ce4_8422_2325);
+    assert_eq!(fnv1a(b"abc"), 0xe71f_a219_0541_574b);
 }
 
 #[test]
@@ -299,7 +299,7 @@ fn changing_a_decoder_line_does_not_move_the_hash() {
     );
     assert_ne!(swapped, REFERENCE_MODE_CONFIG_YAML, "the edit applied");
     assert_eq!(
-        fnv1a_64(hashed_config_section(&swapped).as_bytes()),
+        fnv1a(hashed_config_section(&swapped).as_bytes()),
         expected_config_hash()
     );
 }
@@ -309,7 +309,7 @@ fn changing_a_shared_setting_does_move_the_hash() {
     let swapped = REFERENCE_MODE_CONFIG_YAML.replace("Renderer: \"Null\"", "Renderer: \"Vulkan\"");
     assert_ne!(swapped, REFERENCE_MODE_CONFIG_YAML, "the edit applied");
     assert_ne!(
-        fnv1a_64(hashed_config_section(&swapped).as_bytes()),
+        fnv1a(hashed_config_section(&swapped).as_bytes()),
         expected_config_hash()
     );
 }
