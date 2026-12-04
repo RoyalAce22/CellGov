@@ -39,31 +39,13 @@ impl Runtime {
             );
             return;
         };
-        // Wake payloads bypass the commit pipeline's shared-view
-        // fanout; one landing inside a shared view would leave
-        // sibling views incoherent (same guard as the LV2
-        // SharedWriteIntent path in apply_lv2_effects). The
-        // invariant break keeps the witness loud in release
-        // builds, where the debug_assert compiles out.
-        if self.range_intersects_shared_view(space, range) {
-            self.lv2_host.log_invariant_break(
-                "runtime.commit_bytes_at_targets_shared_view",
-                format_args!(
-                    "wake payload at 0x{ptr:x}+0x{:x} targets a shared view in \
-                     space {}; cross-space replication of direct commits is not \
-                     modeled, sibling views are now incoherent",
-                    bytes.len(),
-                    space.raw(),
-                ),
-            );
-            debug_assert!(
-                false,
-                "wake payload at {ptr:#x}+{:#x} targets a shared view in space {}; \
-                 cross-space replication of direct commits is not modeled",
-                bytes.len(),
-                space.raw(),
-            );
-        }
+        self.guard_unreplicated_write(
+            "runtime.commit_bytes_at_targets_shared_view",
+            "wake payload",
+            "direct commits",
+            space,
+            range,
+        );
         if let Err(err) = self.host_write(writer, space, range, bytes, Some(unit)) {
             self.lv2_host.log_invariant_break(
                 "runtime.commit_bytes_at_write_failed",

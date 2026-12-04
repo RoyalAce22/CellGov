@@ -109,38 +109,16 @@ impl Runtime {
                         source.raw(),
                         space.raw(),
                     );
-                    // LV2 direct commits bypass the commit pipeline's
-                    // shared-view fanout; a write landing inside a
-                    // shared view would leave sibling views incoherent.
-                    // No LV2 emitter targets shared segments yet --
-                    // surface the first one here instead of as silent
-                    // incoherence (same guard as ConditionalStore in
-                    // fanout_shared_writes). The invariant break keeps
-                    // the witness loud in release builds, where the
-                    // debug_assert compiles out and the write would
-                    // otherwise land in this view alone.
-                    if self.range_intersects_shared_view(space, *range) {
-                        self.lv2_host.log_invariant_break(
-                            "dispatch.lv2_write_targets_shared_view",
-                            format_args!(
-                                "LV2 SharedWriteIntent at 0x{:x}+0x{:x} targets a shared \
-                                 view in space {}; cross-space replication of LV2 direct \
-                                 commits is not modeled, sibling views are now incoherent",
-                                range.start().raw(),
-                                range.length(),
-                                space.raw(),
-                            ),
-                        );
-                        debug_assert!(
-                            false,
-                            "LV2 SharedWriteIntent at {:#x}+{:#x} targets a shared view in \
-                             space {}; cross-space replication of LV2 direct commits is not \
-                             modeled",
-                            range.start().raw(),
-                            range.length(),
-                            space.raw(),
-                        );
-                    }
+                    // No LV2 emitter targets shared segments yet; the
+                    // guard surfaces the first one instead of silent
+                    // incoherence.
+                    self.guard_unreplicated_write(
+                        "dispatch.lv2_write_targets_shared_view",
+                        "LV2 SharedWriteIntent",
+                        "LV2 direct commits",
+                        space,
+                        *range,
+                    );
                     let written = self.host_write(
                         HostWriter::Lv2Effect,
                         space,

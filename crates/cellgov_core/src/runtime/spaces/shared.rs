@@ -346,6 +346,49 @@ pub(super) fn sibling_views(
         .filter(move |&(view_space, view_base)| !(view_space == space && view_base == base))
 }
 
+impl Runtime {
+    /// Guard a direct write that skips the commit pipeline's shared-view
+    /// fanout.
+    ///
+    /// A write into a shared view of `space` would leave the sibling
+    /// views incoherent. The guard logs `site` as an invariant break, so
+    /// the witness stays loud in a release build, then fails a debug
+    /// assertion. `what` names the write and `replication` names the
+    /// replication that is not modeled.
+    #[inline]
+    pub(in crate::runtime) fn guard_unreplicated_write(
+        &mut self,
+        site: &'static str,
+        what: &str,
+        replication: &str,
+        space: AddressSpaceId,
+        range: ByteRange,
+    ) {
+        if !self.range_intersects_shared_view(space, range) {
+            return;
+        }
+        self.lv2_host.log_invariant_break(
+            site,
+            format_args!(
+                "{what} at 0x{:x}+0x{:x} targets a shared view in space {}; \
+                 cross-space replication of {replication} is not modeled, sibling \
+                 views are now incoherent",
+                range.start().raw(),
+                range.length(),
+                space.raw(),
+            ),
+        );
+        debug_assert!(
+            false,
+            "{what} at {:#x}+{:#x} targets a shared view in space {}; \
+             cross-space replication of {replication} is not modeled",
+            range.start().raw(),
+            range.length(),
+            space.raw(),
+        );
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/shared_view_store_tests.rs"]
 mod shared_view_store_tests;
@@ -357,3 +400,7 @@ mod shared_view_span_tests;
 #[cfg(test)]
 #[path = "tests/shared_view_install_check_tests.rs"]
 mod shared_view_install_check_tests;
+
+#[cfg(test)]
+#[path = "tests/unreplicated_write_guard_tests.rs"]
+mod unreplicated_write_guard_tests;

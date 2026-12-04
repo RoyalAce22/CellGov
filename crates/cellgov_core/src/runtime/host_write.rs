@@ -402,32 +402,13 @@ impl Runtime {
     ) -> Result<usize, MemError> {
         let cleared = self.host_write(HostWriter::Placement, space, range, bytes, None)?;
         self.wake_reservation_lost_waiters();
-        // A placement skips the commit pipeline's shared-view fanout,
-        // so bytes that land inside a shared view leave the sibling
-        // views incoherent. `commit_bytes_at` and the LV2
-        // `SharedWriteIntent` path in `apply_lv2_effects` guard the
-        // same way.
-        if self.range_intersects_shared_view(space, range) {
-            self.lv2_host.log_invariant_break(
-                "runtime.place_bytes_targets_shared_view",
-                format_args!(
-                    "placement at 0x{:x}+0x{:x} targets a shared view in space {}; \
-                     cross-space replication of a placement is not modeled, sibling \
-                     views are now incoherent",
-                    range.start().raw(),
-                    range.length(),
-                    space.raw(),
-                ),
-            );
-            debug_assert!(
-                false,
-                "placement at {:#x}+{:#x} targets a shared view in space {}; \
-                 cross-space replication of a placement is not modeled",
-                range.start().raw(),
-                range.length(),
-                space.raw(),
-            );
-        }
+        self.guard_unreplicated_write(
+            "runtime.place_bytes_targets_shared_view",
+            "placement",
+            "a placement",
+            space,
+            range,
+        );
         Ok(cleared)
     }
 }
