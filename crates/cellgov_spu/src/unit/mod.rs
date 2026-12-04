@@ -13,6 +13,10 @@ mod transfer;
 pub use spu_unit::{SpuExecutionUnit, SpuSnapshot};
 
 #[cfg(test)]
+#[path = "tests/mfc_issue_support.rs"]
+pub(crate) mod mfc_issue_support;
+
+#[cfg(test)]
 #[path = "tests/read_intent_tests.rs"]
 mod read_intent_tests;
 

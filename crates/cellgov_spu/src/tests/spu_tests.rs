@@ -6,10 +6,12 @@ use crate::reference_support::{
     microtest_spu, one_spu, register_spu_group_pair, register_spu_with_inbound_mail,
     run_spu_microtest, RESULT_EA,
 };
+use crate::unit::mfc_issue_support::{unit_issuing, MfcIssue};
 use cellgov_effects::FaultKind;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::GuestMemory;
+use cellgov_ps3_abi::hw::spu::{MFC_GETLLAR, MFC_PUT, MFC_PUTLLC};
 use cellgov_time::{Budget, InstructionCost};
 
 /// Read the built SPU ELF of microtest `id`.
@@ -128,22 +130,18 @@ fn snapshot_captures_state() {
 
 #[test]
 fn mfc_getllar_sets_local_reservation_and_emits_acquire() {
-    let mut unit = SpuExecutionUnit::new(UnitId::new(7));
-    let s = unit.state_mut();
-
-    s.channels.mfc_lsa = 0x200;
-    s.channels.mfc_eah = 0;
     // An address inside the line 0x1000: the command names the whole
     // line by this byte, so the marked bytes land 0x40 past LSA.
-    s.channels.mfc_eal = 0x1040;
-    s.channels.mfc_size = 128;
-    s.channels.mfc_tag_id = 0;
-
-    // il $10, 0xD0 (MFC_GETLLAR); wrch $ch21, $10.
-    let il_raw: u32 = 0x081 << 23 | (0xD0u32 << 7) | 10;
-    s.ls[0..4].copy_from_slice(&il_raw.to_be_bytes());
-    let wrch_raw: u32 = 0x10D << 21 | (21u32 << 7) | 10;
-    s.ls[4..8].copy_from_slice(&wrch_raw.to_be_bytes());
+    let mut unit = unit_issuing(
+        7,
+        &MfcIssue {
+            cmd: MFC_GETLLAR,
+            lsa: 0x200,
+            eal: 0x1040,
+            size: 128,
+            tag: 0,
+        },
+    );
 
     let mut mem = GuestMemory::new(0x2000);
     let range = cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(0x1040), 8).unwrap();
@@ -180,19 +178,19 @@ fn mfc_getllar_sets_local_reservation_and_emits_acquire() {
 
 #[test]
 fn mfc_putllc_with_matching_reservation_emits_conditional_store() {
-    let mut unit = SpuExecutionUnit::new(UnitId::new(8));
+    let mut unit = unit_issuing(
+        8,
+        &MfcIssue {
+            cmd: MFC_PUTLLC,
+            lsa: 0x200,
+            eal: 0x1000,
+            size: 128,
+            tag: 0,
+        },
+    );
     let s = unit.state_mut();
     s.set_reservation(Some(cellgov_sync::ReservedLine::containing(0x1000)));
-    s.channels.mfc_lsa = 0x200;
-    s.channels.mfc_eal = 0x1000;
-    s.channels.mfc_size = 128;
     s.ls[0x200..0x208].copy_from_slice(&[0xCA, 0xFE, 0xBA, 0xBE, 0x12, 0x34, 0x56, 0x78]);
-
-    // il $10, 0xB4 (MFC_PUTLLC); wrch $ch21, $10.
-    let il_raw: u32 = 0x081 << 23 | (0xB4u32 << 7) | 10;
-    s.ls[0..4].copy_from_slice(&il_raw.to_be_bytes());
-    let wrch_raw: u32 = 0x10D << 21 | (21u32 << 7) | 10;
-    s.ls[4..8].copy_from_slice(&wrch_raw.to_be_bytes());
 
     let mem = GuestMemory::new(0x2000);
     // Install matching reservation in the table; step-start refresh
@@ -235,16 +233,16 @@ fn mfc_putllc_with_matching_reservation_emits_conditional_store() {
 
 #[test]
 fn mfc_putllc_without_reservation_fails_silently() {
-    let mut unit = SpuExecutionUnit::new(UnitId::new(9));
-    let s = unit.state_mut();
-    s.channels.mfc_lsa = 0x200;
-    s.channels.mfc_eal = 0x1000;
-    s.channels.mfc_size = 128;
-
-    let il_raw: u32 = 0x081 << 23 | (0xB4u32 << 7) | 10;
-    s.ls[0..4].copy_from_slice(&il_raw.to_be_bytes());
-    let wrch_raw: u32 = 0x10D << 21 | (21u32 << 7) | 10;
-    s.ls[4..8].copy_from_slice(&wrch_raw.to_be_bytes());
+    let mut unit = unit_issuing(
+        9,
+        &MfcIssue {
+            cmd: MFC_PUTLLC,
+            lsa: 0x200,
+            eal: 0x1000,
+            size: 128,
+            tag: 0,
+        },
+    );
 
     let mem = GuestMemory::new(0x2000);
     let ctx = ExecutionContext::new(&mem);
@@ -261,17 +259,18 @@ fn mfc_putllc_without_reservation_fails_silently() {
 
 #[test]
 fn mfc_putllc_with_reservation_on_different_line_fails() {
-    let mut unit = SpuExecutionUnit::new(UnitId::new(10));
-    let s = unit.state_mut();
-    s.set_reservation(Some(cellgov_sync::ReservedLine::containing(0x1000)));
-    s.channels.mfc_lsa = 0x200;
-    s.channels.mfc_eal = 0x1100;
-    s.channels.mfc_size = 128;
-
-    let il_raw: u32 = 0x081 << 23 | (0xB4u32 << 7) | 10;
-    s.ls[0..4].copy_from_slice(&il_raw.to_be_bytes());
-    let wrch_raw: u32 = 0x10D << 21 | (21u32 << 7) | 10;
-    s.ls[4..8].copy_from_slice(&wrch_raw.to_be_bytes());
+    let mut unit = unit_issuing(
+        10,
+        &MfcIssue {
+            cmd: MFC_PUTLLC,
+            lsa: 0x200,
+            eal: 0x1100,
+            size: 128,
+            tag: 0,
+        },
+    );
+    unit.state_mut()
+        .set_reservation(Some(cellgov_sync::ReservedLine::containing(0x1000)));
 
     let mem = GuestMemory::new(0x2000);
     let mut table = cellgov_sync::ReservationTable::new();
@@ -295,19 +294,18 @@ fn mfc_putllc_with_reservation_on_different_line_fails() {
 /// reservation when it lands, not when it issues.
 #[test]
 fn mfc_put_overlapping_reserved_line_keeps_the_reservation_until_it_lands() {
-    let mut unit = SpuExecutionUnit::new(UnitId::new(11));
-    let s = unit.state_mut();
-    s.set_reservation(Some(cellgov_sync::ReservedLine::containing(0x1000)));
-    s.channels.mfc_lsa = 0x200;
-    s.channels.mfc_eal = 0x1040;
-    s.channels.mfc_size = 16;
-    s.channels.mfc_tag_id = 0;
-
-    // il $10, 0x20 (MFC_PUT); wrch $ch21, $10.
-    let il_raw: u32 = 0x081 << 23 | (0x20u32 << 7) | 10;
-    s.ls[0..4].copy_from_slice(&il_raw.to_be_bytes());
-    let wrch_raw: u32 = 0x10D << 21 | (21u32 << 7) | 10;
-    s.ls[4..8].copy_from_slice(&wrch_raw.to_be_bytes());
+    let mut unit = unit_issuing(
+        11,
+        &MfcIssue {
+            cmd: MFC_PUT,
+            lsa: 0x200,
+            eal: 0x1040,
+            size: 16,
+            tag: 0,
+        },
+    );
+    unit.state_mut()
+        .set_reservation(Some(cellgov_sync::ReservedLine::containing(0x1000)));
 
     let mem = GuestMemory::new(0x2000);
     let mut table = cellgov_sync::ReservationTable::new();
@@ -328,19 +326,16 @@ fn mfc_put_overlapping_reserved_line_keeps_the_reservation_until_it_lands() {
 
 #[test]
 fn wrch_mfc_cmd_yields_dma_submitted() {
-    let mut unit = SpuExecutionUnit::new(UnitId::new(6));
-    let s = unit.state_mut();
-
-    s.channels.mfc_lsa = 0x3000;
-    s.channels.mfc_eal = 0x10000;
-    s.channels.mfc_size = 16;
-    s.channels.mfc_tag_id = 0;
-
-    // il $10, 0x20 (MFC_PUT); wrch $ch21, $10 (MFC_CMD = 21).
-    let il_raw: u32 = 0x081 << 23 | (0x20u32 << 7) | 10;
-    s.ls[0..4].copy_from_slice(&il_raw.to_be_bytes());
-    let wrch_raw: u32 = 0x10D << 21 | (21u32 << 7) | 10;
-    s.ls[4..8].copy_from_slice(&wrch_raw.to_be_bytes());
+    let mut unit = unit_issuing(
+        6,
+        &MfcIssue {
+            cmd: MFC_PUT,
+            lsa: 0x3000,
+            eal: 0x10000,
+            size: 16,
+            tag: 0,
+        },
+    );
 
     let mem = GuestMemory::new(16);
     let ctx = ExecutionContext::new(&mem);

@@ -1,5 +1,6 @@
 //! The read intents the SPU transfer paths record.
 
+use super::mfc_issue_support::{self, MfcIssue};
 use crate::SpuExecutionUnit;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
@@ -30,22 +31,19 @@ fn read_ranges(effects: &[Effect]) -> Vec<(u64, u64, UnitId)> {
         .collect()
 }
 
-/// A unit whose local store holds `il $10, cmd; wrch $ch21, $10` and
-/// whose MFC channels name a `TRANSFER_BYTES` transfer from
+/// A unit that issues `cmd` for a `TRANSFER_BYTES` transfer from
 /// [`SOURCE_EA`].
 fn unit_issuing(cmd: u32) -> SpuExecutionUnit {
-    let mut unit = SpuExecutionUnit::new(UnitId::new(UNIT));
-    let s = unit.state_mut();
-    s.channels.mfc_lsa = 0x200;
-    s.channels.mfc_eah = 0;
-    s.channels.mfc_eal = SOURCE_EA as u32;
-    s.channels.mfc_size = TRANSFER_BYTES;
-    s.channels.mfc_tag_id = 0;
-    let il_raw: u32 = 0x081 << 23 | (cmd << 7) | 10;
-    s.ls[0..4].copy_from_slice(&il_raw.to_be_bytes());
-    let wrch_raw: u32 = 0x10D << 21 | (21u32 << 7) | 10;
-    s.ls[4..8].copy_from_slice(&wrch_raw.to_be_bytes());
-    unit
+    mfc_issue_support::unit_issuing(
+        UNIT,
+        &MfcIssue {
+            cmd,
+            lsa: 0x200,
+            eal: SOURCE_EA as u32,
+            size: TRANSFER_BYTES,
+            tag: 0,
+        },
+    )
 }
 
 #[test]
