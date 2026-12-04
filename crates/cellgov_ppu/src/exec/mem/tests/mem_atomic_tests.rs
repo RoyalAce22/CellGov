@@ -1,6 +1,7 @@
 //! lwarx / ldarx / stwcx. / stdcx. reservation semantics, CR0/XER.SO results, and reservation-clearing stores.
 
 use super::*;
+use crate::exec::exec_runner::ExecRow;
 
 #[test]
 fn ldarx_loads_from_memory() {
@@ -290,145 +291,80 @@ fn stdcx_on_matching_line_retires_local_reservation() {
     assert!(s.reservation().is_none());
 }
 
+/// One width of the reservation pair: its load-and-reserve and its conditional store.
+#[derive(Clone, Copy)]
+struct Width {
+    /// The access size in bytes.
+    bytes: u64,
+    load: fn(u8, u8, u8) -> PpuInstruction,
+    store: fn(u8, u8, u8) -> PpuInstruction,
+    load_count: fn(&PpuState) -> u64,
+    store_count: fn(&PpuState) -> u64,
+}
+
+/// The word pair (lwarx, stwcx.) and the doubleword pair (ldarx, stdcx.).
+fn widths() -> [Width; 2] {
+    [
+        Width {
+            bytes: 4,
+            load: |rt, ra, rb| PpuInstruction::Lwarx { rt, ra, rb },
+            store: |rs, ra, rb| PpuInstruction::Stwcx { rs, ra, rb },
+            load_count: |s| s.lwarx_executed,
+            store_count: |s| s.stwcx_executed,
+        },
+        Width {
+            bytes: 8,
+            load: |rt, ra, rb| PpuInstruction::Ldarx { rt, ra, rb },
+            store: |rs, ra, rb| PpuInstruction::Stdcx { rs, ra, rb },
+            load_count: |s| s.ldarx_executed,
+            store_count: |s| s.stdcx_executed,
+        },
+    ]
+}
+
 #[test]
-fn ldarx_increments_counter_on_each_execution() {
+fn reservation_load_increments_counter_on_each_execution() {
     let mem = vec![0u8; 0x2000];
-    let mut s = PpuState::new();
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0x8);
-    assert_eq!(s.ldarx_executed, 0);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Ldarx {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.ldarx_executed, 1);
-    s.set_gpr(4, 0x10);
-    exec_with_mem(
-        &PpuInstruction::Ldarx {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.ldarx_executed, 2);
+    for w in widths() {
+        let row = ExecRow::new(
+            "reservation load counter",
+            (w.load)(5, 3, 4),
+            &[(3, 0x1000), (4, 0x40)],
+        );
+        let mut s = row.seeded_state();
+        let mut effects = Vec::new();
+        assert_eq!((w.load_count)(&s), 0, "{}", row.label());
+        for run in 1..=2 {
+            let verdict = row.run_with_mem(&mut s, &mem, &mut effects);
+            assert_eq!(verdict, ExecuteVerdict::Continue, "{}", row.label());
+            assert_eq!((w.load_count)(&s), run, "{} run {run}", row.label());
+        }
+    }
 }
 
 #[test]
-fn lwarx_increments_counter_on_each_execution() {
-    let mem = vec![0u8; 0x2000];
-    let mut s = PpuState::new();
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0x40);
-    assert_eq!(s.lwarx_executed, 0);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Lwarx {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.lwarx_executed, 1);
-    s.set_gpr(4, 0x44);
-    exec_with_mem(
-        &PpuInstruction::Lwarx {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(s.lwarx_executed, 2);
-}
-
-#[test]
-fn stdcx_increments_counter_on_each_execution() {
-    let mut s = PpuState::new();
-    s.set_reservation(Some(ReservedLine::containing(0x1000)));
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0x0);
-    s.set_gpr(5, 0xCAFE_BABE_DEAD_BEEF);
-    assert_eq!(s.stdcx_executed, 0);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stdcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    assert_eq!(s.stdcx_executed, 1);
-    // Counter counts arm entries, not successful conditional stores.
-    exec_with_mem(
-        &PpuInstruction::Stdcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    assert_eq!(s.stdcx_executed, 2);
-}
-
-#[test]
-fn stwcx_increments_counter_on_each_execution() {
-    let mut s = PpuState::new();
-    s.set_reservation(Some(ReservedLine::containing(0x1000)));
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0x0);
-    s.set_gpr(5, 0xCAFE_BABE);
-    assert_eq!(s.stwcx_executed, 0);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stwcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    assert_eq!(s.stwcx_executed, 1);
-    exec_with_mem(
-        &PpuInstruction::Stwcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    assert_eq!(s.stwcx_executed, 2);
+fn conditional_store_increments_counter_on_each_execution() {
+    let mem = [0u8; 0x2000];
+    for w in widths() {
+        let row = ExecRow::new(
+            "conditional store counter",
+            (w.store)(5, 3, 4),
+            &[(3, 0x1000), (4, 0x0), (5, 0xCAFE_BABE_DEAD_BEEF)],
+        );
+        let mut s = row.seeded_state();
+        s.set_reservation(Some(ReservedLine::containing(0x1000)));
+        let mut effects = Vec::new();
+        assert_eq!((w.store_count)(&s), 0, "{}", row.label());
+        // The first run succeeds and the second fails: the counter counts
+        // executions, not successful conditional stores.
+        for run in 1..=2 {
+            let verdict = row.run_with_mem(&mut s, &mem, &mut effects);
+            assert_eq!(verdict, ExecuteVerdict::Continue, "{}", row.label());
+            let eq = if run == 1 { 0b0010 } else { 0b0000 };
+            assert_eq!(s.cr_field(0) & 0b0010, eq, "{} run {run}", row.label());
+            assert_eq!((w.store_count)(&s), run, "{} run {run}", row.label());
+        }
+    }
 }
 
 #[test]
@@ -482,346 +418,139 @@ fn stfd_over_the_reserved_line_keeps_the_holders_reservation() {
     );
 }
 
+/// A conditional-store row: the state before the run and the CR0 field that the run records.
+struct ConditionalStoreCase {
+    name: &'static str,
+    /// The address whose line the unit holds reserved before the run.
+    reserved: Option<u64>,
+    cr0_before: u8,
+    xer_so: bool,
+    cr0: u8,
+}
+
+/// Each row stores to 0x1008, which is aligned for both widths and lies on line 0x1000.
+const CONDITIONAL_STORE_CASES: &[ConditionalStoreCase] = &[
+    ConditionalStoreCase {
+        name: "success propagates XER[SO] into CR0",
+        reserved: Some(0x1008),
+        cr0_before: 0b0000,
+        xer_so: true,
+        cr0: 0b0011,
+    },
+    ConditionalStoreCase {
+        name: "failure propagates XER[SO] into CR0",
+        reserved: None,
+        cr0_before: 0b0000,
+        xer_so: true,
+        cr0: 0b0001,
+    },
+    ConditionalStoreCase {
+        name: "failure with no reservation clears EQ",
+        reserved: None,
+        cr0_before: 0b0010,
+        xer_so: false,
+        cr0: 0b0000,
+    },
+    ConditionalStoreCase {
+        name: "success clears CR0 LT and GT",
+        reserved: Some(0x1000),
+        cr0_before: 0b1100,
+        xer_so: false,
+        cr0: 0b0010,
+    },
+    ConditionalStoreCase {
+        name: "failure clears CR0 LT and GT",
+        reserved: None,
+        cr0_before: 0b1100,
+        xer_so: false,
+        cr0: 0b0000,
+    },
+    ConditionalStoreCase {
+        name: "reservation on another line fails",
+        reserved: Some(0x2000),
+        cr0_before: 0b0000,
+        xer_so: false,
+        cr0: 0b0000,
+    },
+];
+
 #[test]
-fn stwcx_success_propagates_xer_so_into_cr0() {
+fn conditional_store_records_cr0_and_retires_the_reservation() {
     // [PPC-Book2 p:25 s:3.3.2 Atomic Update Primitives] stwcx
-    // CR0 = 0b00 || n || XER[SO]. Earlier code zeroed the SO bit
-    // unconditionally.
-    let mut s = PpuState::new();
-    s.set_reservation(Some(ReservedLine::containing(0x1000)));
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0);
-    s.set_gpr(5, 0xDEAD_BEEF);
-    s.set_xer_ov(true); // sets SO sticky
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stwcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    // success (0b0010) | SO (0b0001) = 0b0011.
-    assert_eq!(s.cr_field(0), 0b0011);
+    // CR0 = 0b00 || n || XER[SO]. The store overwrites the whole field
+    // and retires the reservation on success and on failure.
+    let mem = [0u8; 0x2000];
+    for case in CONDITIONAL_STORE_CASES {
+        for w in widths() {
+            let row = ExecRow::new(
+                case.name,
+                (w.store)(5, 3, 4),
+                &[(3, 0x1000), (4, 0x8), (5, 0xDEAD_BEEF_CAFE_BABE)],
+            );
+            let mut s = row.seeded_state();
+            s.set_cr_field(0, case.cr0_before);
+            s.set_reservation(case.reserved.map(ReservedLine::containing));
+            // XER[OV] set also sets the sticky XER[SO].
+            s.set_xer_ov(case.xer_so);
+            let mut effects = Vec::new();
+            let verdict = row.run_with_mem(&mut s, &mem, &mut effects);
+            assert_eq!(verdict, ExecuteVerdict::Continue, "{}", row.label());
+            assert_eq!(s.cr_field(0), case.cr0, "{}", row.label());
+            assert!(s.reservation().is_none(), "{}", row.label());
+        }
+    }
 }
 
 #[test]
-fn stwcx_failure_propagates_xer_so_into_cr0() {
-    let mut s = PpuState::new();
-    // No reservation: stwcx fails.
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0);
-    s.set_gpr(5, 0);
-    s.set_xer_ov(true);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stwcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    // failure (0b0000) | SO (0b0001) = 0b0001.
-    assert_eq!(s.cr_field(0), 0b0001);
+fn misaligned_reservation_load_raises_alignment_fault() {
+    let mem = [0u8; 0x2000];
+    for w in widths() {
+        for offset in [1, w.bytes / 2] {
+            let gprs = [(3, 0x1000), (4, offset)];
+            let row = ExecRow::new("misaligned reservation load", (w.load)(5, 3, 4), &gprs);
+            let mut s = row.seeded_state();
+            let mut effects = Vec::new();
+            let verdict = row.run_with_mem(&mut s, &mem, &mut effects);
+            assert_eq!(
+                verdict,
+                ExecuteVerdict::Fault(PpuFault::alignment(0x1000 + offset, false)),
+                "{}",
+                row.label()
+            );
+            assert!(s.reservation().is_none(), "{}", row.label());
+            assert!(effects.is_empty(), "{}", row.label());
+        }
+    }
 }
 
 #[test]
-fn stdcx_success_propagates_xer_so_into_cr0() {
-    let mut s = PpuState::new();
-    s.set_reservation(Some(ReservedLine::containing(0x1008)));
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0x8);
-    s.set_gpr(5, 0xDEAD_BEEF_CAFE_BABE);
-    s.set_xer_ov(true);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stdcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    assert_eq!(s.cr_field(0), 0b0011);
-}
-
-#[test]
-fn stdcx_failure_propagates_xer_so_into_cr0() {
-    // Symmetric to the success test; covers the failure code
-    // path which writes a different CR0 value.
-    let mut s = PpuState::new();
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0x8);
-    s.set_gpr(5, 0);
-    s.set_xer_ov(true);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stdcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    assert_eq!(s.cr_field(0), 0b0001);
-}
-
-#[test]
-fn lwarx_misaligned_ea_raises_alignment_fault() {
-    let mem = vec![0u8; 0x2000];
-    let mut s = PpuState::new();
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0x1);
-    let mut effects = Vec::new();
-    let result = exec_with_mem(
-        &PpuInstruction::Lwarx {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(
-        result,
-        ExecuteVerdict::Fault(PpuFault::alignment(0x1001, false))
-    );
-    assert!(s.reservation().is_none());
-    assert!(effects.is_empty());
-}
-
-#[test]
-fn ldarx_misaligned_ea_raises_alignment_fault() {
-    let mem = vec![0u8; 0x2000];
-    let mut s = PpuState::new();
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0x4);
-    let mut effects = Vec::new();
-    let result = exec_with_mem(
-        &PpuInstruction::Ldarx {
-            rt: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &mem,
-        &mut effects,
-    );
-    assert_eq!(
-        result,
-        ExecuteVerdict::Fault(PpuFault::alignment(0x1004, false))
-    );
-    assert!(s.reservation().is_none());
-    assert!(effects.is_empty());
-}
-
-#[test]
-fn stwcx_sets_cr0_neq_when_reservation_lost() {
-    let mut s = PpuState::new();
-    // No reservation held -> conditional store fails.
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0);
-    s.set_gpr(5, 0xAABB_CCDD);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stwcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    // LT=0, GT=0, EQ=0, SO=0.
-    assert_eq!(s.cr_field(0), 0b0000);
-}
-
-#[test]
-fn stwcx_always_clears_cr0_lt_and_gt() {
-    // Pre-poison CR0 with LT=1, GT=1, EQ=0, SO=0. stwcx must
-    // overwrite the whole field, not OR into it.
-    let mut s = PpuState::new();
-    s.set_cr_field(0, 0b1100);
-    s.set_reservation(Some(ReservedLine::containing(0x1000)));
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0);
-    s.set_gpr(5, 0);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stwcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    // Success: 0b0010. LT and GT must have been cleared.
-    assert_eq!(s.cr_field(0), 0b0010);
-
-    // Same check on the failure path.
-    let mut s = PpuState::new();
-    s.set_cr_field(0, 0b1100);
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0);
-    s.set_gpr(5, 0);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stwcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    assert_eq!(s.cr_field(0), 0b0000);
-}
-
-#[test]
-fn stwcx_misaligned_ea_raises_alignment_fault() {
-    let mut s = PpuState::new();
-    s.set_reservation(Some(ReservedLine::containing(0x1000)));
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0x2);
-    s.set_gpr(5, 0);
-    let mut effects = Vec::new();
-    let result = exec_with_mem(
-        &PpuInstruction::Stwcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    assert_eq!(
-        result,
-        ExecuteVerdict::Fault(PpuFault::alignment(0x1002, true))
-    );
-    // Fault path returns early: CR0 untouched, reservation intact,
-    // no effects emitted.
-    assert_eq!(s.cr_field(0), 0b0000);
-    assert_eq!(s.reservation().map(|l| l.addr()), Some(0x1000));
-    assert!(effects.is_empty());
-}
-
-#[test]
-fn stdcx_clears_reservation_on_failure_too() {
-    let mut s = PpuState::new();
-    s.set_reservation(Some(ReservedLine::containing(0x2000)));
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0x8);
-    s.set_gpr(5, 0);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stdcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    assert_eq!(s.cr_field(0), 0b0000);
-    assert!(s.reservation().is_none());
-}
-
-#[test]
-fn stdcx_always_clears_cr0_lt_and_gt() {
-    let mut s = PpuState::new();
-    s.set_cr_field(0, 0b1100);
-    s.set_reservation(Some(ReservedLine::containing(0x1000)));
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0x8);
-    s.set_gpr(5, 0);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stdcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    assert_eq!(s.cr_field(0), 0b0010);
-
-    let mut s = PpuState::new();
-    s.set_cr_field(0, 0b1100);
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0x8);
-    s.set_gpr(5, 0);
-    let mut effects = Vec::new();
-    exec_with_mem(
-        &PpuInstruction::Stdcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    assert_eq!(s.cr_field(0), 0b0000);
-}
-
-#[test]
-fn stdcx_misaligned_ea_raises_alignment_fault() {
-    let mut s = PpuState::new();
-    s.set_reservation(Some(ReservedLine::containing(0x1000)));
-    s.set_gpr(3, 0x1000);
-    s.set_gpr(4, 0x4);
-    s.set_gpr(5, 0);
-    let mut effects = Vec::new();
-    let result = exec_with_mem(
-        &PpuInstruction::Stdcx {
-            rs: 5,
-            ra: 3,
-            rb: 4,
-        },
-        &mut s,
-        0,
-        &[0u8; 0x2000],
-        &mut effects,
-    );
-    assert_eq!(
-        result,
-        ExecuteVerdict::Fault(PpuFault::alignment(0x1004, true))
-    );
-    assert_eq!(s.cr_field(0), 0b0000);
-    assert_eq!(s.reservation().map(|l| l.addr()), Some(0x1000));
-    assert!(effects.is_empty());
+fn misaligned_conditional_store_raises_alignment_fault() {
+    let mem = [0u8; 0x2000];
+    for w in widths() {
+        for offset in [1, w.bytes / 2] {
+            let gprs = [(3, 0x1000), (4, offset), (5, 0)];
+            let row = ExecRow::new("misaligned conditional store", (w.store)(5, 3, 4), &gprs);
+            let mut s = row.seeded_state();
+            s.set_reservation(Some(ReservedLine::containing(0x1000)));
+            let mut effects = Vec::new();
+            let verdict = row.run_with_mem(&mut s, &mem, &mut effects);
+            assert_eq!(
+                verdict,
+                ExecuteVerdict::Fault(PpuFault::alignment(0x1000 + offset, true)),
+                "{}",
+                row.label()
+            );
+            // The fault returns early: CR0, the reservation and the effects stay as they were.
+            assert_eq!(s.cr_field(0), 0b0000, "{}", row.label());
+            assert_eq!(
+                s.reservation().map(|l| l.addr()),
+                Some(0x1000),
+                "{}",
+                row.label()
+            );
+            assert!(effects.is_empty(), "{}", row.label());
+        }
+    }
 }
 
 /// A conditional store must not drain the plain-store buffer: a

@@ -1,10 +1,11 @@
 //! Named-row runner for `execute` tests: a row seeds a fresh PPU state,
 //! runs one instruction, and names itself and its inputs when it fails.
 
-use crate::exec::test_support::exec_no_mem;
+use crate::exec::test_support::{exec_no_mem, exec_with_mem};
 use crate::exec::ExecuteVerdict;
 use crate::instruction::PpuInstruction;
 use crate::state::PpuState;
+use cellgov_effects::Effect;
 
 /// One instruction and the register inputs that it runs on.
 #[derive(Debug, Clone, Copy)]
@@ -60,5 +61,17 @@ impl<'a> ExecRow<'a> {
     pub(crate) fn run_no_mem(&self, s: &mut PpuState) {
         let verdict = exec_no_mem(&self.insn, s);
         assert_eq!(verdict, ExecuteVerdict::Continue, "{}", self.label());
+    }
+
+    /// Runs the instruction on `s` over one plain memory region at address 0.
+    ///
+    /// The flushed stores go to `effects`, and the caller asserts the verdict.
+    pub(crate) fn run_with_mem(
+        &self,
+        s: &mut PpuState,
+        mem: &[u8],
+        effects: &mut Vec<Effect>,
+    ) -> ExecuteVerdict {
+        exec_with_mem(&self.insn, s, 0, mem, effects)
     }
 }
