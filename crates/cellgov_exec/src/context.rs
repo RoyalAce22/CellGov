@@ -124,28 +124,8 @@ impl<'a> ExecutionContext<'a> {
     #[inline]
     pub fn with_received(memory: &'a GuestMemory, received: &'a [u32]) -> Self {
         Self {
-            memory,
             received,
-            syscall_return: None,
-            register_writes: &[],
-            reservations: None,
-            current_tick: GuestTicks::ZERO,
-            trace_per_step: false,
-            outstanding_dma_tags: 0,
-            list_stall_tags: 0,
-            dma_queue_occupancy: 0,
-            dma_barrier_tags: 0,
-            dma_queue_barrier: false,
-            dma_next_sequence: 0,
-            oldest_mfc_transfer: None,
-            inbound_mailbox: &[],
-            mailbox_read: None,
-            ppe_siblings: 0,
-            ppe_sibling_pressure: PpeIssuePressure::NONE,
-            ppe_older_sibling: false,
-            time_base: 0,
-            resumed: None,
-            compare_fields: None,
+            ..Self::new(memory)
         }
     }
 
@@ -156,28 +136,9 @@ impl<'a> ExecutionContext<'a> {
     #[inline]
     pub fn with_syscall_return(memory: &'a GuestMemory, received: &'a [u32], code: u64) -> Self {
         Self {
-            memory,
             received,
             syscall_return: Some(code),
-            register_writes: &[],
-            reservations: None,
-            current_tick: GuestTicks::ZERO,
-            trace_per_step: false,
-            outstanding_dma_tags: 0,
-            list_stall_tags: 0,
-            dma_queue_occupancy: 0,
-            dma_barrier_tags: 0,
-            dma_queue_barrier: false,
-            dma_next_sequence: 0,
-            oldest_mfc_transfer: None,
-            inbound_mailbox: &[],
-            mailbox_read: None,
-            ppe_siblings: 0,
-            ppe_sibling_pressure: PpeIssuePressure::NONE,
-            ppe_older_sibling: false,
-            time_base: 0,
-            resumed: None,
-            compare_fields: None,
+            ..Self::new(memory)
         }
     }
 
@@ -192,28 +153,10 @@ impl<'a> ExecutionContext<'a> {
         register_writes: &'a [(u8, u64)],
     ) -> Self {
         Self {
-            memory,
             received,
             syscall_return: Some(code),
             register_writes,
-            reservations: None,
-            current_tick: GuestTicks::ZERO,
-            trace_per_step: false,
-            outstanding_dma_tags: 0,
-            list_stall_tags: 0,
-            dma_queue_occupancy: 0,
-            dma_barrier_tags: 0,
-            dma_queue_barrier: false,
-            dma_next_sequence: 0,
-            oldest_mfc_transfer: None,
-            inbound_mailbox: &[],
-            mailbox_read: None,
-            ppe_siblings: 0,
-            ppe_sibling_pressure: PpeIssuePressure::NONE,
-            ppe_older_sibling: false,
-            time_base: 0,
-            resumed: None,
-            compare_fields: None,
+            ..Self::new(memory)
         }
     }
 
