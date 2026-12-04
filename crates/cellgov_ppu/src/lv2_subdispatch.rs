@@ -5,10 +5,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use cellgov_ps3_abi::lv2::syscall;
 
 use crate::instruction::PpuInstruction;
-use crate::loader::{file_offset_at, pt_load_segments, LoadError, LoadSegment};
+use crate::loader::{pt_load_segments, LoadError, LoadSegment};
 use crate::local_cfg::{
     add_signed, decode_function, falls_through, function_extent, is_unconditional,
-    local_branch_index,
+    local_branch_index, read_i32_at, read_u64_at,
 };
 use crate::lv2_stub::{self, Lv2StubClassification, Lv2StubClassificationError};
 
@@ -409,20 +409,6 @@ fn update_linear(linear: &mut [Option<Linear>; 32], instruction: &PpuInstruction
         }
         _ => {}
     }
-}
-
-fn read_u64_at(elf: &[u8], segments: &[LoadSegment], address: u64) -> Option<u64> {
-    let offset = file_offset_at(segments, address, 8)?;
-    Some(u64::from_be_bytes(
-        elf.get(offset..offset + 8)?.try_into().ok()?,
-    ))
-}
-
-fn read_i32_at(elf: &[u8], segments: &[LoadSegment], address: u64) -> Option<i32> {
-    let offset = file_offset_at(segments, address, 4)?;
-    Some(i32::from_be_bytes(
-        elf.get(offset..offset + 4)?.try_into().ok()?,
-    ))
 }
 
 #[cfg(test)]

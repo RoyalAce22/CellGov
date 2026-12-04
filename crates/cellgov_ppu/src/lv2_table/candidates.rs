@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 use crate::loader::{file_offset_at, LoadSegment};
 
 use super::code_scan::{constant_return, IndexShape};
-use super::read::{descriptor_at, read_u64_at, Descriptor};
+use super::read::{descriptor_at, Descriptor};
+use crate::local_cfg::read_u64_at;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct TableCandidate {

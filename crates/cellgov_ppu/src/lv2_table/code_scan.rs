@@ -5,7 +5,7 @@ use crate::loader::LoadSegment;
 use crate::local_cfg::{falls_through, is_unconditional, local_branch_index};
 
 use super::discover::MAX_DISCOVERED_SLOTS;
-use super::read::words_at;
+use crate::local_cfg::words_at;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct IndexShape {

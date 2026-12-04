@@ -5,9 +5,10 @@ use std::collections::BTreeMap;
 use cellgov_ps3_abi::lv2::errno;
 
 use crate::instruction::PpuInstruction;
-use crate::loader::{file_offset_at, pt_load_segments, LoadError, LoadSegment};
+use crate::loader::{pt_load_segments, LoadError, LoadSegment};
 use crate::local_cfg::{
-    add_signed, decode_function, function_extent, is_unconditional, local_branch_index,
+    add_signed, decode_function, function_extent, is_unconditional, local_branch_index, read_be_at,
+    read_u64_at,
 };
 use crate::lv2_stub::{Lv2OrdinalClass, Lv2StubClassification};
 
@@ -379,17 +380,9 @@ fn straight_path_returns(
 }
 
 fn permission_record_mask(elf: &[u8], segments: &[LoadSegment], address: u64) -> Option<u32> {
-    let offset = file_offset_at(segments, address, PERMISSION_RECORD_BYTES)?;
-    let record = elf.get(offset..offset + PERMISSION_RECORD_BYTES)?;
+    let record: [u8; PERMISSION_RECORD_BYTES] = read_be_at(elf, segments, address)?;
     let mask = u32::from_be_bytes(record[..4].try_into().ok()?);
     record[4..].iter().all(|byte| *byte == 0).then_some(mask)
-}
-
-fn read_u64_at(elf: &[u8], segments: &[LoadSegment], address: u64) -> Option<u64> {
-    let offset = file_offset_at(segments, address, 8)?;
-    Some(u64::from_be_bytes(
-        elf.get(offset..offset + 8)?.try_into().ok()?,
-    ))
 }
 
 #[cfg(test)]

@@ -6,11 +6,12 @@ use crate::loader::{pt_load_segments, LoadSegment};
 
 use super::candidates::scan_candidates;
 use super::code_scan::{index_shapes, materialized_addresses, IndexShape};
-use super::read::{descriptor_at, is_executable_address, read_u64_at, words_at};
+use super::read::{descriptor_at, is_executable_address};
 use super::types::{
     Lv2DiscoveryConfidence, Lv2DiscoveryEvidence, Lv2DiscoveryMethod, Lv2DispatchEntry,
     Lv2TableDiscovery, Lv2TableDiscoveryError, Lv2TableEntryFormat,
 };
+use crate::local_cfg::{read_u64_at, words_at};
 
 const VECTOR_WORDS: usize = 64;
 const HANDLER_WORDS: usize = 512;

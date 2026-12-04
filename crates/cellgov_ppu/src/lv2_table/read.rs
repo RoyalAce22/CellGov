@@ -1,4 +1,4 @@
-//! Reading words, doublewords and function descriptors out of the loaded segments.
+//! Reading function descriptors out of the loaded segments, and testing which segment maps an address.
 
 use cellgov_ps3_abi::format::elf::ppc64_function_descriptor;
 
@@ -28,36 +28,6 @@ pub(super) fn descriptor_at(
         return None;
     }
     Some(Descriptor { code, toc, env })
-}
-
-pub(super) fn words_at(
-    elf: &[u8],
-    segments: &[LoadSegment],
-    address: u64,
-    max_words: usize,
-) -> Option<Vec<u32>> {
-    let segment = segments.iter().find(|segment| {
-        segment.executable
-            && address >= segment.vaddr
-            && address < segment.vaddr.saturating_add(segment.filesz)
-    })?;
-    let available = segment
-        .vaddr
-        .checked_add(segment.filesz)?
-        .checked_sub(address)? as usize;
-    let word_count = max_words.min(available / 4);
-    let offset = file_offset_at(segments, address, word_count * 4)?;
-    Some(
-        elf[offset..offset + word_count * 4]
-            .chunks_exact(4)
-            .map(|bytes| u32::from_be_bytes(bytes.try_into().expect("four-byte chunk")))
-            .collect(),
-    )
-}
-
-pub(super) fn read_u64_at(elf: &[u8], segments: &[LoadSegment], address: u64) -> Option<u64> {
-    let offset = file_offset_at(segments, address, core::mem::size_of::<u64>())?;
-    read_be_u64(elf, offset)
 }
 
 fn read_be_u64(bytes: &[u8], offset: usize) -> Option<u64> {

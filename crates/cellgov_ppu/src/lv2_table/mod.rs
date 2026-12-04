@@ -17,3 +17,7 @@ pub use types::{
 #[cfg(test)]
 #[path = "tests/lv2_table_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/lv2_table_truncated_tests.rs"]
+mod truncated_tests;

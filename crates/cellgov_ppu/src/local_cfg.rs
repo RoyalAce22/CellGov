@@ -27,7 +27,10 @@ pub(crate) fn decode_function(
 
 /// Up to `maximum` big-endian words from the executable segment that
 /// holds `address`, stopping at the segment's file end.
-fn words_at(
+///
+/// Returns `None` when no executable segment holds `address`, or when
+/// the file does not hold the bytes the segment claims.
+pub(crate) fn words_at(
     elf: &[u8],
     segments: &[LoadSegment],
     address: u64,
@@ -53,6 +56,29 @@ fn words_at(
             .map(|bytes| u32::from_be_bytes(bytes.try_into().expect("four-byte chunk")))
             .collect(),
     )
+}
+
+/// The `N` file bytes that back `address` in one loaded segment.
+///
+/// Returns `None` when no segment's file bytes hold the range, or when
+/// the file is shorter than the segment claims.
+pub(crate) fn read_be_at<const N: usize>(
+    elf: &[u8],
+    segments: &[LoadSegment],
+    address: u64,
+) -> Option<[u8; N]> {
+    let offset = file_offset_at(segments, address, N)?;
+    elf.get(offset..offset.checked_add(N)?)?.try_into().ok()
+}
+
+/// The big-endian doubleword at `address`; see [`read_be_at`].
+pub(crate) fn read_u64_at(elf: &[u8], segments: &[LoadSegment], address: u64) -> Option<u64> {
+    read_be_at(elf, segments, address).map(u64::from_be_bytes)
+}
+
+/// The big-endian signed word at `address`; see [`read_be_at`].
+pub(crate) fn read_i32_at(elf: &[u8], segments: &[LoadSegment], address: u64) -> Option<i32> {
+    read_be_at(elf, segments, address).map(i32::from_be_bytes)
 }
 
 /// The index of the last word before the second stack-frame prologue
@@ -128,3 +154,7 @@ pub(crate) fn falls_through(bo: u8, link: bool) -> bool {
 #[cfg(test)]
 #[path = "tests/local_cfg_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/local_cfg_reader_tests.rs"]
+mod reader_tests;

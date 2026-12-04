@@ -48,7 +48,7 @@ fn program_header(
     write_u64(elf, base + PHDR_P_MEMSZ_OFFSET, size as u64);
 }
 
-fn kernel_with_table(include_table: bool) -> Vec<u8> {
+pub(super) fn kernel_with_table(include_table: bool) -> Vec<u8> {
     let mut elf = vec![0u8; DATA_FILE + DATA_SIZE];
     elf[..4].copy_from_slice(&ELF_MAGIC);
     elf[ELF_EI_CLASS] = ELFCLASS64;
