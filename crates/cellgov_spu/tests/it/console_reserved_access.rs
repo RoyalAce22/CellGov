@@ -20,6 +20,8 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{a, il, lqa, rchcnt, rdch, stqa, wrch};
+
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_reserved_access";
 
@@ -51,28 +53,6 @@ fn words() -> Option<Vec<u32>> {
         .collect();
     assert_eq!((w[0], w[1]), (0, 0), "the probe ran every step");
     Some(w)
-}
-
-fn il(rt: u32, imm: u32) -> u32 {
-    0x4080_0000 | (imm & 0xFFFF) << 7 | rt
-}
-fn a(rt: u32, ra: u32, rb: u32) -> u32 {
-    0x1800_0000 | rb << 14 | ra << 7 | rt
-}
-fn wrch(channel: u8, rt: u32) -> u32 {
-    0x21A0_0000 | u32::from(channel) << 7 | rt
-}
-fn rdch(rt: u32, channel: u8) -> u32 {
-    0x01A0_0000 | u32::from(channel) << 7 | rt
-}
-fn rchcnt(rt: u32, channel: u8) -> u32 {
-    0x01E0_0000 | u32::from(channel) << 7 | rt
-}
-fn lqa(rt: u32, addr: u32) -> u32 {
-    0x3080_0000 | (addr >> 2 & 0xFFFF) << 7 | rt
-}
-fn stqa(rt: u32, addr: u32) -> u32 {
-    0x2080_0000 | (addr >> 2 & 0xFFFF) << 7 | rt
 }
 
 /// Case `n`'s words, as `spu/main.S` places them at `0x20 n`.

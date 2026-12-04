@@ -12,6 +12,8 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::support::spu;
+
 /// `rdch r5, SPU_RdInMbox` then `stop`.
 fn read_mailbox_program() -> [u32; 2] {
     [(0x00D << 21) | (u32::from(SPU_RD_IN_MBOX) << 7) | 5, 0]
@@ -56,13 +58,6 @@ fn run_to_stop(rt: &mut Runtime, unit: UnitId) {
         step(rt).expect("the SPU runs");
     }
     panic!("the SPU did not stop");
-}
-
-fn spu(rt: &Runtime, unit: UnitId) -> &SpuExecutionUnit {
-    rt.registry()
-        .get(unit)
-        .and_then(|unit| unit.as_any().downcast_ref::<SpuExecutionUnit>())
-        .expect("the SPU unit")
 }
 
 fn r5(rt: &Runtime, unit: UnitId) -> u32 {

@@ -48,3 +48,12 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/reference_support.rs"]
 mod reference_support;
+
+// The shared encoder tests name the decoder as `cellgov_spu::decode` in
+// both the unit and the integration test binary.
+#[cfg(test)]
+extern crate self as cellgov_spu;
+
+#[cfg(test)]
+#[path = "../tests/it/asm.rs"]
+pub(crate) mod test_asm;

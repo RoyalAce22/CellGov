@@ -8,10 +8,12 @@
 //! compare of that model with both instructions over all 2^32 inputs.
 
 use cellgov_event::UnitId;
-use cellgov_ps3_abi::hw::spu_isa::{row_named, SPU_OPCODE_MAP};
 use cellgov_spu::exec::{execute, SpuStepOutcome};
 use cellgov_spu::instruction::SpuInstruction;
 use cellgov_spu::state::SpuState;
+
+use crate::asm::rr_named;
+use crate::support::{quad, slots, words};
 
 /// The probe whose console capture this file replays.
 const READOUT: &str = "spu_estimate_readout";
@@ -32,39 +34,6 @@ const DBZ_INPUTS: [u32; 5] = [
     0x007F_FFFF,
 ];
 
-/// The big-endian words of the capture of `probe`, or `None` when it has no
-/// capture under the reference profile.
-fn words(probe: &str) -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
-    let observation = cellgov_compare::baseline::load(&path)
-        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    Some(
-        observation.memory_regions[0]
-            .data
-            .chunks(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
-}
-
-/// [SPU-ISA p:28 s:2.3] RR: RA in bits 18:24, RT in 25:31.
-fn rr(mnemonic: &str, rt: u32, ra: u32) -> u32 {
-    let row = row_named(mnemonic).unwrap_or_else(|| panic!("{mnemonic}"));
-    SPU_OPCODE_MAP[row].canonical_word() | ra << 7 | rt
-}
-
-fn quad(slots: [u32; 4]) -> [u8; 16] {
-    let mut bytes = [0; 16];
-    for (chunk, slot) in bytes.chunks_mut(4).zip(slots) {
-        chunk.copy_from_slice(&slot.to_be_bytes());
-    }
-    bytes
-}
-
-fn slots(bytes: [u8; 16]) -> [u32; 4] {
-    std::array::from_fn(|i| u32::from_be_bytes(bytes[i * 4..i * 4 + 4].try_into().expect("4")))
-}
-
 /// One estimate on four inputs, from a zero FPSCR: the results and the
 /// FPSCR read back. Callers reuse one `state`, since each carries a
 /// local store.
@@ -75,8 +44,12 @@ fn estimate(state: &mut SpuState, mnemonic: &str, x: [u32; 4]) -> ([u32; 4], [u3
 /// The decoded instructions of one estimate: the FPSCR write, `mnemonic`,
 /// and the FPSCR read.
 fn estimate_program(mnemonic: &str) -> [SpuInstruction; 3] {
-    [rr("fscrwr", 0, 4), rr(mnemonic, 2, 1), rr("fscrrd", 3, 0)]
-        .map(|raw| cellgov_spu::decode::decode(raw).expect("decodes"))
+    [
+        rr_named("fscrwr", 0, 4, 0),
+        rr_named(mnemonic, 2, 1, 0),
+        rr_named("fscrrd", 3, 0, 0),
+    ]
+    .map(|raw| cellgov_spu::decode::decode(raw).expect("decodes"))
 }
 
 /// [`estimate`] with its instructions decoded already.

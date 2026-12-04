@@ -5,12 +5,12 @@
 //! pipeline, and must take the console's cycles an iteration.
 
 use cellgov_core::Runtime;
-use cellgov_event::UnitId;
-use cellgov_exec::UnitStatus;
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu_issue::SPU_CYCLES_PER_TB_TICK;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
+
+use crate::support::run_to_stop;
 
 /// `tests/micro/spu/spu_issue_retire/spu/main.S` as the SPU assembler
 /// encodes it (`spu-objdump` of the built image), block by block. The
@@ -160,17 +160,6 @@ fn cycles_per_iteration(delta: u32) -> u64 {
     (u64::from(delta) * SPU_CYCLES_PER_TB_TICK + ITERATIONS / 2) / ITERATIONS
 }
 
-fn run_to_stop(rt: &mut Runtime, unit: UnitId) {
-    for _ in 0..100_000 {
-        if rt.registry().effective_status(unit) == Some(UnitStatus::Finished) {
-            return;
-        }
-        let mut step = rt.step().expect("the SPU runs");
-        rt.commit_step(&mut step).expect("the step commits");
-    }
-    panic!("the SPU never stopped");
-}
-
 #[test]
 fn an_instruction_that_completes_with_an_earlier_one_on_its_pipeline_takes_the_consoles_cycles() {
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(10_000), 100_000);
@@ -185,7 +174,7 @@ fn an_instruction_that_completes_with_an_earlier_one_on_its_pipeline_takes_the_c
         }
         spu
     });
-    run_to_stop(&mut rt, unit);
+    run_to_stop(&mut rt, unit, 100_000);
 
     let spu = rt
         .registry()

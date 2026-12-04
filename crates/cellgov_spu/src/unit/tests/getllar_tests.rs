@@ -14,6 +14,8 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize};
 use cellgov_ps3_abi::hw::spu::{MFC_CMD, MFC_EAL, MFC_GETLLAR};
 use cellgov_time::Budget;
 
+use crate::test_asm::{il, wrch};
+
 const UNIT: u64 = 7;
 const MEM_BYTES: usize = 0x2000;
 
@@ -39,16 +41,6 @@ fn line_range(ea: u64) -> ByteRange {
     ByteRange::new(GuestAddr::new(ea), u64::from(LINE_BYTES)).expect("a 128-byte range")
 }
 
-/// `il $rt, imm`.
-fn il(rt: u32, imm: u32) -> [u8; 4] {
-    (0x081u32 << 23 | (imm << 7) | rt).to_be_bytes()
-}
-
-/// `wrch $chN, $rt`.
-fn wrch(channel: u8, rt: u32) -> [u8; 4] {
-    (0x10Du32 << 21 | (u32::from(channel) << 7) | rt).to_be_bytes()
-}
-
 /// A unit whose local store holds `il $10, MFC_GETLLAR; wrch $ch21, $10`
 /// and whose MFC channels name a line at `ea`.
 fn unit_getllar(ea: u64) -> SpuExecutionUnit {
@@ -59,8 +51,8 @@ fn unit_getllar(ea: u64) -> SpuExecutionUnit {
     s.channels.mfc_eal = ea as u32;
     s.channels.mfc_size = LINE_BYTES;
     s.channels.mfc_tag_id = 0;
-    s.ls[0..4].copy_from_slice(&il(10, MFC_GETLLAR));
-    s.ls[4..8].copy_from_slice(&wrch(MFC_CMD, 10));
+    s.ls[0..4].copy_from_slice(&il(10, MFC_GETLLAR).to_be_bytes());
+    s.ls[4..8].copy_from_slice(&wrch(MFC_CMD, 10).to_be_bytes());
     unit
 }
 
@@ -70,10 +62,10 @@ fn unit_getllar(ea: u64) -> SpuExecutionUnit {
 fn unit_getllar_twice(second_ea: u32) -> SpuExecutionUnit {
     let mut unit = unit_getllar(AUX_EA);
     let s = unit.state_mut();
-    s.ls[8..12].copy_from_slice(&il(11, second_ea));
-    s.ls[12..16].copy_from_slice(&wrch(MFC_EAL, 11));
-    s.ls[16..20].copy_from_slice(&il(10, MFC_GETLLAR));
-    s.ls[20..24].copy_from_slice(&wrch(MFC_CMD, 10));
+    s.ls[8..12].copy_from_slice(&il(11, second_ea).to_be_bytes());
+    s.ls[12..16].copy_from_slice(&wrch(MFC_EAL, 11).to_be_bytes());
+    s.ls[16..20].copy_from_slice(&il(10, MFC_GETLLAR).to_be_bytes());
+    s.ls[20..24].copy_from_slice(&wrch(MFC_CMD, 10).to_be_bytes());
     unit
 }
 

@@ -15,6 +15,8 @@ use cellgov_ps3_abi::hw::spu::{MfcCmd, MFC_CMD, MFC_PUT, MFC_PUTLLC, SPU_LS_SIZE
 use cellgov_sync::{ReservationTable, ReservedLine};
 use cellgov_time::Budget;
 
+use crate::test_asm::{ilhu, iohl, wrch};
+
 const UNIT: u64 = 7;
 const MEM_BYTES: usize = 0x2000;
 
@@ -26,21 +28,6 @@ const TRANSFER_EAL: u32 = 0x40;
 const TCLASS: u32 = 0x03;
 /// A replacement class id the guest sets, in bits 8:15.
 const RCLASS: u32 = 0x02;
-
-/// `ilhu rt, imm` -- the immediate lands in the upper halfword.
-fn ilhu(rt: u32, imm: u32) -> u32 {
-    0x082 << 23 | ((imm & 0xFFFF) << 7) | rt
-}
-
-/// `iohl rt, imm` -- OR the immediate into the lower halfword.
-fn iohl(rt: u32, imm: u32) -> u32 {
-    0x0C1 << 23 | ((imm & 0xFFFF) << 7) | rt
-}
-
-/// `wrch $ch<channel>, rt` -- the channel sits in the RA field.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    0x10D << 21 | (u32::from(channel) << 7) | rt
-}
 
 /// A unit whose local store holds a program that writes `word` to
 /// `MFC_Cmd`, with the transfer parameters the cases share staged.

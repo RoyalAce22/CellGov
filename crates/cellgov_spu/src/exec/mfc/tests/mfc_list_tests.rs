@@ -14,19 +14,11 @@ use cellgov_ps3_abi::hw::spu::{
 };
 use cellgov_time::Budget;
 
+use crate::test_asm::{rdch, wrch};
+
 const TAG: u32 = 5;
 const LIST: u32 = 0x200;
 const DATA: u32 = 0x400;
-
-/// `wrch $ch<channel>, rt`.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    0x10D << 21 | (u32::from(channel) << 7) | rt
-}
-
-/// `rdch rt, $ch<channel>`.
-fn rdch(channel: u8, rt: u32) -> u32 {
-    0x00D << 21 | (u32::from(channel) << 7) | rt
-}
 
 /// A unit that runs `program`, with `elements` staged at [`LIST`].
 ///
@@ -170,7 +162,7 @@ fn a_list_stops_at_a_stall_element_and_resumes_on_acknowledgment() {
         ],
         &[
             wrch(MFC_CMD, 2),
-            rdch(MFC_RD_LIST_STALL_STAT, 5),
+            rdch(5, MFC_RD_LIST_STALL_STAT),
             wrch(MFC_WR_LIST_STALL_ACK, 9),
         ],
     );
@@ -284,7 +276,7 @@ fn a_stall_read_with_no_list_is_refused_and_an_acknowledgment_restarts_nothing()
     let (reason, effects) = step(&mut ack, 0);
     assert_eq!(reason, YieldReason::BudgetExhausted);
     assert!(effects.is_empty());
-    let mut read = unit(MFC_GETL, &[], &[rdch(MFC_RD_LIST_STALL_STAT, 5)]);
+    let mut read = unit(MFC_GETL, &[], &[rdch(5, MFC_RD_LIST_STALL_STAT)]);
     assert_eq!(step(&mut read, 0).0, YieldReason::Fault);
 }
 

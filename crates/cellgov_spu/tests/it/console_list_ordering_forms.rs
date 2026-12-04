@@ -23,6 +23,8 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::wrch;
+
 /// The probe's block in CellGov's guest memory.
 const BLOCK: u32 = 0x1000;
 /// Where the lists sit in local store.
@@ -61,11 +63,6 @@ fn console() -> Option<[u32; 6]> {
     assert_eq!(word(0), 0, "no step of the probe failed");
     assert_eq!(word(20), 0, "the SPU exited cleanly");
     Some(std::array::from_fn(|i| word(32 + 4 * i)))
-}
-
-/// `wrch channel, rt`.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | (u32::from(channel) << 7) | rt
 }
 
 /// One MFC command: local store address, effective address, size, tag

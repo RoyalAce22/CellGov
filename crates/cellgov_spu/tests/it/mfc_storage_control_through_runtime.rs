@@ -11,17 +11,9 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{rdch, wrch};
+
 const TAG: u32 = 3;
-
-/// `wrch $ch<channel>, rt`.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | (u32::from(channel) << 7) | rt
-}
-
-/// `rdch rt, $ch<channel>`.
-fn rdch(channel: u8, rt: u32) -> u32 {
-    (0x00D << 21) | (u32::from(channel) << 7) | rt
-}
 
 #[test]
 fn sdcrz_zeroes_the_blocks_its_range_touches_and_nothing_else() {
@@ -34,7 +26,7 @@ fn sdcrz_zeroes_the_blocks_its_range_touches_and_nothing_else() {
         let program = [
             wrch(MFC_CMD, 2),
             wrch(MFC_WR_TAG_UPDATE, 7),
-            rdch(MFC_RD_TAG_STAT, 6),
+            rdch(6, MFC_RD_TAG_STAT),
             0,
         ];
         let state = spu.state_mut();

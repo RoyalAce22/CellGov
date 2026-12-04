@@ -9,9 +9,11 @@
 //! sequences over all 2^23 fractions at both exponent parities.
 
 use cellgov_event::UnitId;
-use cellgov_ps3_abi::hw::spu_isa::{row_named, SPU_OPCODE_MAP};
 use cellgov_spu::exec::{execute, SpuStepOutcome};
 use cellgov_spu::state::SpuState;
+
+use crate::asm::{rr_named, rrr_named};
+use crate::support::{quad, slots, words};
 
 /// The probe whose console capture this file replays.
 const DATAPATH: &str = "spu_fi_datapath";
@@ -33,36 +35,6 @@ const SWEEPS: [(bool, u32); 4] = [(false, 127), (false, 128), (true, 127), (true
 const ONE: u32 = 0x3F80_0000;
 const HALF: u32 = 0x3F00_0000;
 
-/// The big-endian words of the capture of `probe`, or `None` when it has no
-/// capture under the reference profile.
-fn words(probe: &str) -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
-    let observation = cellgov_compare::baseline::load(&path)
-        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    Some(
-        observation.memory_regions[0]
-            .data
-            .chunks(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
-}
-
-fn opcode(mnemonic: &str) -> u32 {
-    let row = row_named(mnemonic).unwrap_or_else(|| panic!("{mnemonic}"));
-    SPU_OPCODE_MAP[row].canonical_word()
-}
-
-/// [SPU-ISA p:28 s:2.3] RR: RB in bits 11:17, RA in 18:24, RT in 25:31.
-fn rr(mnemonic: &str, rt: u32, ra: u32, rb: u32) -> u32 {
-    opcode(mnemonic) | rb << 14 | ra << 7 | rt
-}
-
-/// [SPU-ISA p:28 s:2.3] RRR: RT in bits 4:10, RB in 11:17, RA in 18:24, RC in 25:31.
-fn rrr(mnemonic: &str, rt: u32, ra: u32, rb: u32, rc: u32) -> u32 {
-    opcode(mnemonic) | rt << 21 | rb << 14 | ra << 7 | rc
-}
-
 fn step(state: &mut SpuState, raw: u32) {
     let insn = cellgov_spu::decode::decode(raw).expect("decodes");
     assert_eq!(
@@ -71,25 +43,13 @@ fn step(state: &mut SpuState, raw: u32) {
     );
 }
 
-fn quad(slots: [u32; 4]) -> [u8; 16] {
-    let mut bytes = [0; 16];
-    for (chunk, slot) in bytes.chunks_mut(4).zip(slots) {
-        chunk.copy_from_slice(&slot.to_be_bytes());
-    }
-    bytes
-}
-
-fn slots(bytes: [u8; 16]) -> [u32; 4] {
-    std::array::from_fn(|i| u32::from_be_bytes(bytes[i * 4..i * 4 + 4].try_into().expect("4")))
-}
-
 fn clear_fpscr(state: &mut SpuState) {
     state.set_reg(20, [0; 16]);
-    step(state, rr("fscrwr", 0, 20, 0));
+    step(state, rr_named("fscrwr", 0, 20, 0));
 }
 
 fn read_fpscr(state: &mut SpuState) -> [u32; 4] {
-    step(state, rr("fscrrd", 21, 0, 0));
+    step(state, rr_named("fscrrd", 21, 0, 0));
     slots(state.regs[21])
 }
 
@@ -97,7 +57,7 @@ fn read_fpscr(state: &mut SpuState) -> [u32; 4] {
 fn fi(state: &mut SpuState, ra: [u32; 4], rb: [u32; 4]) -> [u32; 4] {
     state.set_reg(1, quad(ra));
     state.set_reg(2, quad(rb));
-    step(state, rr("fi", 3, 1, 2));
+    step(state, rr_named("fi", 3, 1, 2));
     slots(state.regs[3])
 }
 
@@ -128,7 +88,7 @@ fn entries(state: &mut SpuState) -> Vec<u32> {
     for (mnemonic, exponent) in [("frest", 127u32), ("frsqest", 128), ("frsqest", 127)] {
         for index in 0..32u32 {
             state.set_reg(1, quad([exponent << 23 | index << 18; 4]));
-            step(state, rr(mnemonic, 2, 1, 0));
+            step(state, rr_named(mnemonic, 2, 1, 0));
             out.push(slots(state.regs[2])[0] & 0x7F_FFFF);
         }
     }
@@ -282,18 +242,18 @@ fn sequence(state: &mut SpuState, sqrt: bool, exponent: u32, f: u32) -> [u32; 4]
     state.set_reg(7, quad([HALF; 4]));
     state.set_reg(8, quad([0x7FFF_FFFF; 4]));
     if sqrt {
-        step(state, rr("frsqest", 2, 1, 0));
-        step(state, rr("and", 9, 1, 8));
-        step(state, rr("fi", 3, 9, 2));
-        step(state, rr("fm", 4, 9, 3));
-        step(state, rr("fm", 10, 3, 7));
-        step(state, rrr("fnms", 4, 4, 3, 6));
-        step(state, rrr("fma", 5, 4, 10, 3));
+        step(state, rr_named("frsqest", 2, 1, 0));
+        step(state, rr_named("and", 9, 1, 8));
+        step(state, rr_named("fi", 3, 9, 2));
+        step(state, rr_named("fm", 4, 9, 3));
+        step(state, rr_named("fm", 10, 3, 7));
+        step(state, rrr_named("fnms", 4, 4, 3, 6));
+        step(state, rrr_named("fma", 5, 4, 10, 3));
     } else {
-        step(state, rr("frest", 2, 1, 0));
-        step(state, rr("fi", 3, 1, 2));
-        step(state, rrr("fnms", 4, 1, 3, 6));
-        step(state, rrr("fma", 5, 4, 3, 3));
+        step(state, rr_named("frest", 2, 1, 0));
+        step(state, rr_named("fi", 3, 1, 2));
+        step(state, rrr_named("fnms", 4, 1, 3, 6));
+        step(state, rrr_named("fma", 5, 4, 3, 3));
     }
     slots(state.regs[5])
 }

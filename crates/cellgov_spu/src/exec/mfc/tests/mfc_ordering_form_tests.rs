@@ -13,17 +13,9 @@ use cellgov_ps3_abi::hw::spu::{
 };
 use cellgov_time::Budget;
 
+use crate::test_asm::{il, wrch};
+
 const TAG: u32 = 3;
-
-/// `il $rt, imm`.
-fn il(rt: u32, imm: u32) -> u32 {
-    0x081 << 23 | (imm << 7) | rt
-}
-
-/// `wrch $ch<channel>, rt`.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    0x10D << 21 | (u32::from(channel) << 7) | rt
-}
 
 /// Issues `cmd` with a `size`-byte transfer staged under `tag`, and
 /// returns the step's yield and effects.

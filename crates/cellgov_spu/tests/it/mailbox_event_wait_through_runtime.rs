@@ -15,15 +15,7 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// `wrch $ch<channel>, rt`.
-const fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | ((channel as u32) << 7) | rt
-}
-
-/// `rdch rt, $ch<channel>`.
-const fn rdch(channel: u8, rt: u32) -> u32 {
-    (0x00D << 21) | ((channel as u32) << 7) | rt
-}
+use crate::asm::{rdch, wrch};
 
 /// A runtime with one SPU whose program does these steps:
 ///
@@ -37,7 +29,7 @@ fn runtime(mailbox: u8, events: u32) -> (Runtime, UnitId) {
         wrch(SPU_WR_EVENT_ACK, 12),
         wrch(mailbox, 11),
         wrch(SPU_WR_EVENT_MASK, 10),
-        rdch(SPU_RD_EVENT_STAT, 5),
+        rdch(5, SPU_RD_EVENT_STAT),
         0,
     ];
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(100), 200);

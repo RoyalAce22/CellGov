@@ -1,6 +1,7 @@
 //! The integration tests of `cellgov_spu`, one module per subject, linked as
 //! one test binary so each profile links the crate's dependencies once.
 
+mod asm;
 mod channel_stall_through_runtime;
 mod clock_read_explore;
 mod console_bgx_reserved_bits;
@@ -67,4 +68,5 @@ mod spu_float_truncation;
 mod spu_observation_contract;
 mod spu_state_records_through_runtime;
 mod stop_through_runtime;
+mod support;
 mod tag_status_live_through_runtime;

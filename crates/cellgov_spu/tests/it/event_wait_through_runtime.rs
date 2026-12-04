@@ -19,20 +19,7 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// `wrch $ch<channel>, rt`.
-const fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | ((channel as u32) << 7) | rt
-}
-
-/// `rdch rt, $ch<channel>`.
-const fn rdch(channel: u8, rt: u32) -> u32 {
-    (0x00D << 21) | ((channel as u32) << 7) | rt
-}
-
-/// `rchcnt rt, $ch<channel>`.
-const fn rchcnt(channel: u8, rt: u32) -> u32 {
-    (0x00F << 21) | ((channel as u32) << 7) | rt
-}
+use crate::asm::{rchcnt, rdch, wrch};
 
 /// A runtime holding one SPU that runs `program` with `regs` set, and
 /// an inbound mailbox beside it.
@@ -99,7 +86,7 @@ fn parked_on_an_event(rt: &Runtime, unit: UnitId) -> bool {
 }
 
 /// Enable the events in register 10, wait, stop.
-const WAIT: [u32; 3] = [wrch(SPU_WR_EVENT_MASK, 10), rdch(SPU_RD_EVENT_STAT, 5), 0];
+const WAIT: [u32; 3] = [wrch(SPU_WR_EVENT_MASK, 10), rdch(5, SPU_RD_EVENT_STAT), 0];
 
 /// [CBEA p:150 s:9.11.1] Mb is set when the SPU_RdInMbox count changes from 0 to nonzero.
 #[test]
@@ -143,7 +130,7 @@ fn a_tag_status_update_ends_a_wait_on_tg() {
         wrch(MFC_WR_TAG_MASK, 16),
         wrch(MFC_WR_TAG_UPDATE, 17),
         wrch(SPU_WR_EVENT_MASK, 10),
-        rdch(SPU_RD_EVENT_STAT, 5),
+        rdch(5, SPU_RD_EVENT_STAT),
         0,
     ];
     let (mut rt, unit) = runtime(
@@ -178,7 +165,7 @@ fn a_multisource_request_with_nothing_in_flight_ends_a_wait_on_ms_at_once() {
     let program = [
         wrch(SPU_WR_EVENT_MASK, 10),
         wrch(MFC_WR_MSSYNC_REQ, 0),
-        rdch(SPU_RD_EVENT_STAT, 5),
+        rdch(5, SPU_RD_EVENT_STAT),
         0,
     ];
     let (mut rt, unit) = runtime(&program, &[(10, event::MS)]);
@@ -198,8 +185,8 @@ const RESERVE_AND_WAIT: [u32; 7] = [
     wrch(MFC_LSA, 11),
     wrch(MFC_EAL, 12),
     wrch(MFC_CMD, 13),
-    rdch(MFC_RD_ATOMIC_STAT, 6),
-    rdch(SPU_RD_EVENT_STAT, 5),
+    rdch(6, MFC_RD_ATOMIC_STAT),
+    rdch(5, SPU_RD_EVENT_STAT),
     0,
 ];
 
@@ -227,7 +214,7 @@ fn another_spus_putlluc_into_the_line_ends_a_wait_on_lr() {
             wrch(MFC_LSA, 11),
             wrch(MFC_EAL, 12),
             wrch(MFC_CMD, 13),
-            rdch(MFC_RD_ATOMIC_STAT, 6),
+            rdch(6, MFC_RD_ATOMIC_STAT),
             0,
         ],
         &[(11, 0x800), (12, LINE_A), (13, MFC_PUTLLUC)],
@@ -265,19 +252,19 @@ fn putllc_getllar_to_another_line_and_putlluc_raise_no_lr() {
         wrch(MFC_LSA, 11),
         wrch(MFC_EAL, 12),
         wrch(MFC_CMD, 13),
-        rdch(MFC_RD_ATOMIC_STAT, 6),
+        rdch(6, MFC_RD_ATOMIC_STAT),
         wrch(MFC_CMD, 14),
-        rdch(MFC_RD_ATOMIC_STAT, 6),
-        rchcnt(SPU_RD_EVENT_STAT, 20),
+        rdch(6, MFC_RD_ATOMIC_STAT),
+        rchcnt(20, SPU_RD_EVENT_STAT),
         wrch(MFC_CMD, 13),
-        rdch(MFC_RD_ATOMIC_STAT, 6),
+        rdch(6, MFC_RD_ATOMIC_STAT),
         wrch(MFC_EAL, 15),
         wrch(MFC_CMD, 13),
-        rdch(MFC_RD_ATOMIC_STAT, 6),
-        rchcnt(SPU_RD_EVENT_STAT, 21),
+        rdch(6, MFC_RD_ATOMIC_STAT),
+        rchcnt(21, SPU_RD_EVENT_STAT),
         wrch(MFC_CMD, 16),
-        rdch(MFC_RD_ATOMIC_STAT, 6),
-        rchcnt(SPU_RD_EVENT_STAT, 22),
+        rdch(6, MFC_RD_ATOMIC_STAT),
+        rchcnt(22, SPU_RD_EVENT_STAT),
         0,
     ];
     let (mut rt, unit) = runtime(
@@ -344,8 +331,8 @@ fn an_interrupt_ends_a_stalled_mailbox_read() {
         assert_eq!(id.raw(), mailbox.raw());
         let mut spu = SpuExecutionUnit::new(id);
         let state = spu.state_mut();
-        let handler = [rdch(SPU_RD_SRR0, 20), 0];
-        let main = [rdch(SPU_RD_IN_MBOX, 5), 0];
+        let handler = [rdch(20, SPU_RD_SRR0), 0];
+        let main = [rdch(5, SPU_RD_IN_MBOX), 0];
         for (base, words) in [(0usize, &handler), (0x100, &main)] {
             for (i, word) in words.iter().enumerate() {
                 state.ls[base + i * 4..base + i * 4 + 4].copy_from_slice(&word.to_be_bytes());

@@ -5,12 +5,8 @@
 use super::*;
 use crate::exec::lanes::{doublewords, from_doublewords};
 use crate::state::SpuState;
+use crate::test_asm::rr;
 use cellgov_ps3_abi::hw::spu_fpscr::{fpscr_field, FPSCR_DOUBLE_FIRST, FPSCR_RN_FIRST};
-
-/// [SPU-ISA p:28 s:2.3] RR: 11-bit opcode, RB, RA, RT.
-fn rr(op: u32, rt: u32, ra: u32, rb: u32) -> u32 {
-    op << 21 | rb << 14 | ra << 7 | rt
-}
 
 const DFA: u32 = 0x2CC;
 const DFS: u32 = 0x2CD;

@@ -5,15 +5,8 @@ use super::single_float_tests::{fpscr_of, truncate, SpFlags};
 use super::*;
 use crate::exec::lanes::{from_words, words};
 use crate::state::SpuState;
+use crate::test_asm::{rr, rrr};
 use cellgov_ps3_abi::hw::spu_fpscr::fpscr_field;
-
-/// [SPU-ISA p:28 s:2.3] RR: 11-bit opcode, RB, RA, RT; RRR: 4-bit opcode, RT, RB, RA, RC.
-fn rr(op: u32, rt: u32, ra: u32, rb: u32) -> u32 {
-    op << 21 | rb << 14 | ra << 7 | rt
-}
-fn rrr(op: u32, rt: u32, rb: u32, ra: u32, rc: u32) -> u32 {
-    op << 28 | rt << 21 | rb << 14 | ra << 7 | rc
-}
 
 const FREST: u32 = 0x1B8;
 const FRSQEST: u32 = 0x1B9;
@@ -115,8 +108,8 @@ fn reciprocal(x: [u32; 4]) -> ([u32; 4], u128) {
     s.set_reg(6, from_words([ONE; 4]));
     step(&mut s, rr(FREST, 2, 1, 0));
     step(&mut s, rr(FI, 3, 1, 2));
-    step(&mut s, rrr(FNMS, 4, 3, 1, 6));
-    step(&mut s, rrr(FMA, 5, 3, 4, 3));
+    step(&mut s, rrr(FNMS, 4, 1, 3, 6));
+    step(&mut s, rrr(FMA, 5, 4, 3, 3));
     (words(s.regs[5]), s.fpscr())
 }
 
@@ -134,8 +127,8 @@ fn reciprocal_sqrt(x: [u32; 4]) -> [u32; 4] {
     step(&mut s, rr(FI, 3, 9, 2));
     step(&mut s, rr(FM, 4, 9, 3));
     step(&mut s, rr(FM, 10, 3, 7));
-    step(&mut s, rrr(FNMS, 4, 3, 4, 6));
-    step(&mut s, rrr(FMA, 5, 10, 4, 3));
+    step(&mut s, rrr(FNMS, 4, 4, 3, 6));
+    step(&mut s, rrr(FMA, 5, 4, 10, 3));
     words(s.regs[5])
 }
 

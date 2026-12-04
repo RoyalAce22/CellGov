@@ -30,6 +30,7 @@ use cellgov_spu::state::SpuState;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{a, il, ilhu, iohl, lqa, rchcnt, rdch, stop, stqa, wrch};
 use crate::raw_spu_window::{
     create_ops, poll_stopped, read, register, run_ops, runtime, Op, WINDOW,
 };
@@ -86,35 +87,34 @@ impl Program {
         self.0.push(word);
     }
     fn il(&mut self, rt: u32, imm: u32) {
-        self.put(0x4080_0000 | (imm & 0xFFFF) << 7 | rt);
+        self.put(il(rt, imm));
     }
     fn ilhu(&mut self, rt: u32, imm: u32) {
-        self.put(0x4100_0000 | (imm & 0xFFFF) << 7 | rt);
+        self.put(ilhu(rt, imm));
     }
     fn iohl(&mut self, rt: u32, imm: u32) {
-        self.put(0x6080_0000 | (imm & 0xFFFF) << 7 | rt);
+        self.put(iohl(rt, imm));
     }
-    /// `a rt, ra, rb`.
     fn a(&mut self, rt: u32, ra: u32, rb: u32) {
-        self.put(0x1800_0000 | rb << 14 | ra << 7 | rt);
+        self.put(a(rt, ra, rb));
     }
     fn wrch(&mut self, channel: u8, rt: u32) {
-        self.put(0x21A0_0000 | u32::from(channel) << 7 | rt);
+        self.put(wrch(channel, rt));
     }
     fn rdch(&mut self, rt: u32, channel: u8) {
-        self.put(0x01A0_0000 | u32::from(channel) << 7 | rt);
+        self.put(rdch(rt, channel));
     }
     fn rchcnt(&mut self, rt: u32, channel: u8) {
-        self.put(0x01E0_0000 | u32::from(channel) << 7 | rt);
+        self.put(rchcnt(rt, channel));
     }
     fn lqa(&mut self, rt: u32, addr: u32) {
-        self.put(0x3080_0000 | (addr >> 2 & 0xFFFF) << 7 | rt);
+        self.put(lqa(rt, addr));
     }
     fn stqa(&mut self, rt: u32, addr: u32) {
-        self.put(0x2080_0000 | (addr >> 2 & 0xFFFF) << 7 | rt);
+        self.put(stqa(rt, addr));
     }
     fn stop(&mut self, code: u32) {
-        self.put(code);
+        self.put(stop(code));
     }
     /// Points the parameter channels at line `k`: 16 bytes, tag 1.
     fn params(&mut self, k: u32) {

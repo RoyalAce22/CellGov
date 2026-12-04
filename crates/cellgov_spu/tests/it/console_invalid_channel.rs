@@ -17,6 +17,7 @@ use cellgov_ps3_abi::lv2::syscall::RAW_SPU_GET_INT_STAT;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::il;
 use crate::raw_spu_window::{
     create_ops, poll_stopped, read, register, run_ops, runtime, Op, OUT_PTR, WINDOW,
 };
@@ -88,11 +89,6 @@ fn console() -> Option<Vec<Record>> {
 /// `stqr rt` at `pc` naming `target`.
 fn stqr(rt: u32, pc: u32, target: u32) -> u32 {
     0b0_0100_0111 << 23 | (((target as i32 - pc as i32) >> 2) as u32 & 0xFFFF) << 7 | rt
-}
-
-/// `il rt, imm`.
-fn il(rt: u32, imm: u32) -> u32 {
-    0b0_1000_0001 << 23 | (imm & 0xFFFF) << 7 | rt
 }
 
 /// Case `k`'s five words, as `spu/main.S` places them at `k * 0x40`.

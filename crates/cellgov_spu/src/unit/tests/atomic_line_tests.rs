@@ -14,6 +14,8 @@ use cellgov_ps3_abi::hw::spu::{MFC_CMD, MFC_GETLLAR, MFC_PUTLLC, MFC_PUTLLUC};
 use cellgov_sync::{ReservationTable, ReservedLine, RESERVATION_LINE_BYTES};
 use cellgov_time::Budget;
 
+use crate::test_asm::{il, wrch};
+
 const UNIT: u64 = 7;
 const MEM_BYTES: usize = 0x2000;
 
@@ -29,16 +31,6 @@ const UNMAPPED_EA: u64 = 0x9_0000;
 
 const LINE: usize = RESERVATION_LINE_BYTES as usize;
 const LSA: u32 = 0x200;
-
-/// `il $rt, imm`.
-fn il(rt: u32, imm: u32) -> [u8; 4] {
-    (0x081u32 << 23 | (imm << 7) | rt).to_be_bytes()
-}
-
-/// `wrch $chN, $rt`.
-fn wrch(channel: u8, rt: u32) -> [u8; 4] {
-    (0x10Du32 << 21 | (u32::from(channel) << 7) | rt).to_be_bytes()
-}
 
 /// The line's bytes, one value per offset, so local store says which
 /// offset each byte came from.
@@ -60,8 +52,8 @@ fn unit_issuing(cmd: u32, ea: u64) -> SpuExecutionUnit {
     s.channels.mfc_eal = ea as u32;
     s.channels.mfc_size = RESERVATION_LINE_BYTES as u32;
     s.channels.mfc_tag_id = 0;
-    s.ls[0..4].copy_from_slice(&il(10, cmd));
-    s.ls[4..8].copy_from_slice(&wrch(MFC_CMD, 10));
+    s.ls[0..4].copy_from_slice(&il(10, cmd).to_be_bytes());
+    s.ls[4..8].copy_from_slice(&wrch(MFC_CMD, 10).to_be_bytes());
     unit
 }
 

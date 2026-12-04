@@ -21,6 +21,8 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{ai, il, rchcnt, rdch, wrch};
+
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_event_edges";
 
@@ -62,19 +64,19 @@ impl Program {
         self.0.push(word);
     }
     fn wrch(&mut self, channel: u8, rt: u32) {
-        self.put(0x21A0_0000 | u32::from(channel) << 7 | rt);
+        self.put(wrch(channel, rt));
     }
     fn rdch(&mut self, rt: u32, channel: u8) {
-        self.put(0x01A0_0000 | u32::from(channel) << 7 | rt);
+        self.put(rdch(rt, channel));
     }
     fn rchcnt(&mut self, rt: u32, channel: u8) {
-        self.put(0x01E0_0000 | u32::from(channel) << 7 | rt);
+        self.put(rchcnt(rt, channel));
     }
     fn il(&mut self, rt: u32, imm: u32) {
-        self.put(0x4080_0000 | (imm & 0xFFFF) << 7 | rt);
+        self.put(il(rt, imm));
     }
     fn ai(&mut self, rt: u32, ra: u32, imm: u32) {
-        self.put(0x1C00_0000 | (imm & 0x3FF) << 14 | ra << 7 | rt);
+        self.put(ai(rt, ra, imm));
     }
     /// `brz rt, words`: branch `words` instructions from this one.
     fn brz(&mut self, rt: u32, words: i32) {

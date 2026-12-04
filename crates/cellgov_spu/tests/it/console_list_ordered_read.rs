@@ -17,6 +17,8 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::wrch;
+
 /// The probe's block in CellGov's guest memory.
 const BLOCK: u32 = 0x1000;
 /// Where the list sits in local store.
@@ -41,11 +43,6 @@ fn console() -> Option<(u32, u32)> {
     assert_eq!(word(0), 0, "no step of the probe failed");
     assert_eq!(word(20), 0, "the SPU exited cleanly");
     Some((word(32), word(36)))
-}
-
-/// `wrch channel, rt`.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | (u32::from(channel) << 7) | rt
 }
 
 /// Where [`run`]'s put, when it has one, writes the list's bytes back.

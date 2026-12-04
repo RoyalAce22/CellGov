@@ -17,6 +17,8 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{a, ai, il, ila, lqa, rchcnt, rdch, stqa, wrch};
+
 /// The probe whose console capture holds the reservation cases.
 const RESERVATION: &str = "spu_own_put_reservation";
 /// The probe whose console capture holds the timing cases.
@@ -58,31 +60,31 @@ impl Program {
         self.0.push(word);
     }
     fn il(&mut self, rt: u32, imm: u32) {
-        self.put(0x4080_0000 | (imm & 0xFFFF) << 7 | rt);
+        self.put(il(rt, imm));
     }
     fn ila(&mut self, rt: u32, imm: u32) {
-        self.put(0x4200_0000 | (imm & 0x3_FFFF) << 7 | rt);
+        self.put(ila(rt, imm));
     }
     fn a(&mut self, rt: u32, ra: u32, rb: u32) {
-        self.put(0x1800_0000 | rb << 14 | ra << 7 | rt);
+        self.put(a(rt, ra, rb));
     }
     fn ai(&mut self, rt: u32, ra: u32, imm: u32) {
-        self.put(0x1C00_0000 | (imm & 0x3FF) << 14 | ra << 7 | rt);
+        self.put(ai(rt, ra, imm));
     }
     fn wrch(&mut self, channel: u8, rt: u32) {
-        self.put(0x21A0_0000 | u32::from(channel) << 7 | rt);
+        self.put(wrch(channel, rt));
     }
     fn rdch(&mut self, rt: u32, channel: u8) {
-        self.put(0x01A0_0000 | u32::from(channel) << 7 | rt);
+        self.put(rdch(rt, channel));
     }
     fn rchcnt(&mut self, rt: u32, channel: u8) {
-        self.put(0x01E0_0000 | u32::from(channel) << 7 | rt);
+        self.put(rchcnt(rt, channel));
     }
     fn lqa(&mut self, rt: u32, addr: u32) {
-        self.put(0x3080_0000 | (addr >> 2 & 0xFFFF) << 7 | rt);
+        self.put(lqa(rt, addr));
     }
     fn stqa(&mut self, rt: u32, addr: u32) {
-        self.put(0x2080_0000 | (addr >> 2 & 0xFFFF) << 7 | rt);
+        self.put(stqa(rt, addr));
     }
 
     /// Both probes' setup: $11 the blocks' address, the constants, and

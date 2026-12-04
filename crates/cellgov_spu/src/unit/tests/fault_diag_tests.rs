@@ -11,21 +11,13 @@ use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu::{MFC_CMD, MFC_GET, MFC_GETLLAR};
 use cellgov_time::Budget;
 
+use crate::test_asm::{il, wrch};
+
 const UNIT: u64 = 7;
 const MEM_BYTES: usize = 0x2000;
 
 /// An address no region backs.
 const UNMAPPED_EA: u64 = 0x9_0000;
-
-/// `il $rt, imm`.
-fn il(rt: u32, imm: u32) -> [u8; 4] {
-    (0x081u32 << 23 | (imm << 7) | rt).to_be_bytes()
-}
-
-/// `wrch $chN, $rt`.
-fn wrch(channel: u8, rt: u32) -> [u8; 4] {
-    (0x10Du32 << 21 | (u32::from(channel) << 7) | rt).to_be_bytes()
-}
 
 /// A unit whose local store holds `il $10, cmd; wrch $ch21, $10` and
 /// whose MFC channels name `ea`, `lsa` and `size`.
@@ -37,8 +29,8 @@ fn unit_issuing(cmd: u32, ea: u64, lsa: u32, size: u32) -> SpuExecutionUnit {
     s.channels.mfc_eal = ea as u32;
     s.channels.mfc_size = size;
     s.channels.mfc_tag_id = 0;
-    s.ls[0..4].copy_from_slice(&il(10, cmd));
-    s.ls[4..8].copy_from_slice(&wrch(MFC_CMD, 10));
+    s.ls[0..4].copy_from_slice(&il(10, cmd).to_be_bytes());
+    s.ls[4..8].copy_from_slice(&wrch(MFC_CMD, 10).to_be_bytes());
     unit
 }
 

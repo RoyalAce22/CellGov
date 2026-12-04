@@ -15,20 +15,7 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::{ticks_to_tb, Budget};
 
-/// `wrch $ch<channel>, rt`.
-const fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | ((channel as u32) << 7) | rt
-}
-
-/// `rdch rt, $ch<channel>`.
-const fn rdch(channel: u8, rt: u32) -> u32 {
-    (0x00D << 21) | ((channel as u32) << 7) | rt
-}
-
-/// `rchcnt rt, $ch<channel>`.
-const fn rchcnt(channel: u8, rt: u32) -> u32 {
-    (0x00F << 21) | ((channel as u32) << 7) | rt
-}
+use crate::asm::{rchcnt, rdch, wrch};
 
 /// `brz rt, -1`: back to the instruction before it while `rt` is 0.
 const fn brz_back(rt: u32) -> u32 {
@@ -56,9 +43,9 @@ fn a_poll_of_the_event_count_sees_tm_at_the_crossing() {
     let program = [
         wrch(SPU_WR_EVENT_MASK, 10),
         wrch(SPU_WR_DEC, 11),
-        rchcnt(SPU_RD_EVENT_STAT, 5),
+        rchcnt(5, SPU_RD_EVENT_STAT),
         brz_back(5),
-        rdch(SPU_RD_DEC, 6),
+        rdch(6, SPU_RD_DEC),
         0,
     ];
     let unit = rt.register_unit_with(|id: UnitId| {
@@ -85,8 +72,8 @@ fn an_spu_parked_on_tm_wakes_as_its_decrementer_passes_zero() {
     let program = [
         wrch(SPU_WR_EVENT_MASK, 10),
         wrch(SPU_WR_DEC, 11),
-        rdch(SPU_RD_EVENT_STAT, 5),
-        rdch(SPU_RD_DEC, 6),
+        rdch(5, SPU_RD_EVENT_STAT),
+        rdch(6, SPU_RD_DEC),
         0,
     ];
     let unit = rt.register_unit_with(|id: UnitId| {

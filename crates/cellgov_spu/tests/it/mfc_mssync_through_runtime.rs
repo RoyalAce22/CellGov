@@ -16,18 +16,11 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{rchcnt, wrch};
+use crate::support::loaded_spu;
+
 /// Slot 0's local store, where the tracking thread of the group sits.
 const TRACKER_LS: u32 = 0xF000_0000;
-
-/// `wrch $ch<channel>, rt`.
-const fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | ((channel as u32) << 7) | rt
-}
-
-/// `rchcnt rt, $ch<channel>`.
-const fn rchcnt(channel: u8, rt: u32) -> u32 {
-    (0x00F << 21) | ((channel as u32) << 7) | rt
-}
 
 /// `il $20, 0`, which touches nothing the tests read.
 const FILLER: u32 = (0x081 << 23) | 20;
@@ -35,23 +28,11 @@ const FILLER: u32 = (0x081 << 23) | 20;
 /// Request, read the count, request again, read the count, stop.
 const SYNC_TAIL: [u32; 5] = [
     wrch(MFC_WR_MSSYNC_REQ, 0),
-    rchcnt(MFC_WR_MSSYNC_REQ, 5),
+    rchcnt(5, MFC_WR_MSSYNC_REQ),
     wrch(MFC_WR_MSSYNC_REQ, 0),
-    rchcnt(MFC_WR_MSSYNC_REQ, 6),
+    rchcnt(6, MFC_WR_MSSYNC_REQ),
     0,
 ];
-
-fn spu(id: UnitId, program: &[u32], regs: &[(u8, u32)]) -> SpuExecutionUnit {
-    let mut spu = SpuExecutionUnit::new(id);
-    let state = spu.state_mut();
-    for (i, word) in program.iter().enumerate() {
-        state.ls[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
-    }
-    for &(reg, value) in regs {
-        state.set_reg_word_splat(reg, value);
-    }
-    spu
-}
 
 fn state(rt: &Runtime, unit: UnitId) -> cellgov_spu::state::SpuState {
     rt.registry()
@@ -88,7 +69,7 @@ fn a_request_tracks_the_units_own_get_until_it_lands() {
     ];
     program.extend(SYNC_TAIL);
     let unit = rt.register_unit_with(|id| {
-        spu(
+        loaded_spu(
             id,
             &program,
             &[(10, 0x800), (11, 0x100), (12, 16), (13, 1), (14, MFC_GET)],
@@ -115,9 +96,9 @@ fn a_request_tracks_a_peers_put_through_the_window_until_it_lands() {
     // Six fillers let the peer queue its put first.
     let mut program = vec![FILLER; 6];
     program.extend(SYNC_TAIL);
-    let tracker = rt.register_unit_with(|id| spu(id, &program, &[]));
+    let tracker = rt.register_unit_with(|id| loaded_spu(id, &program, &[]));
     let sender = rt.register_unit_with(|id| {
-        let mut unit = spu(
+        let mut unit = loaded_spu(
             id,
             &[
                 wrch(MFC_LSA, 10),

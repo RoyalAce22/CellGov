@@ -10,6 +10,8 @@ use cellgov_ps3_abi::hw::spu::{MFC_CMD, MFC_EAH, MFC_EAL, MFC_LSA, MFC_PUT, MFC_
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{a, il, ila, lqa, wrch};
+
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_dma_after_stop";
 
@@ -47,19 +49,19 @@ impl Program {
         self.0.push(word);
     }
     fn il(&mut self, rt: u32, imm: u32) {
-        self.put(0x4080_0000 | (imm & 0xFFFF) << 7 | rt);
+        self.put(il(rt, imm));
     }
     fn ila(&mut self, rt: u32, imm: u32) {
-        self.put(0x4200_0000 | (imm & 0x3_FFFF) << 7 | rt);
+        self.put(ila(rt, imm));
     }
     fn a(&mut self, rt: u32, ra: u32, rb: u32) {
-        self.put(0x1800_0000 | rb << 14 | ra << 7 | rt);
+        self.put(a(rt, ra, rb));
     }
     fn wrch(&mut self, channel: u8, rt: u32) {
-        self.put(0x21A0_0000 | u32::from(channel) << 7 | rt);
+        self.put(wrch(channel, rt));
     }
     fn lqa(&mut self, rt: u32, addr: u32) {
-        self.put(0x3080_0000 | (addr >> 2 & 0xFFFF) << 7 | rt);
+        self.put(lqa(rt, addr));
     }
 }
 

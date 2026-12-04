@@ -8,7 +8,7 @@ use cellgov_ps3_abi::lv2::spu::raw_spu;
 use cellgov_ps3_abi::lv2::syscall::RAW_SPU_GET_INT_STAT;
 
 use crate::raw_spu_window::{
-    create_ops, poll_stopped, read, register, run_ops, runtime, Op, OUT_PTR, WINDOW,
+    create_ops, poll_stopped, program_stores, read, register, run_ops, runtime, Op, OUT_PTR,
 };
 
 /// The probe whose console capture this file replays.
@@ -45,12 +45,7 @@ fn a_stopped_raw_spu_reports_the_consoles_status_and_interrupts() {
         return;
     };
     let mut ops = create_ops();
-    ops.extend(
-        PROGRAM
-            .iter()
-            .enumerate()
-            .map(|(i, &w)| Op::Store(WINDOW + 4 * i as u64, w)),
-    );
+    ops.extend(program_stores(&PROGRAM));
     ops.extend([
         Op::Store(register(SPU_NPC_OFFSET), 0),
         Op::Store(register(SPU_RUN_CNTL_OFFSET), 1),

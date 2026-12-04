@@ -11,19 +11,21 @@ use cellgov_ps3_abi::hw::spu::SPU_STATUS_P;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{il, rdch, wrch};
+
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_channel_direction_sweep";
 
 /// The write channels the program reads, in slot order.
-const WRITE_CHANNELS: [u32; 16] = [
+const WRITE_CHANNELS: [u8; 16] = [
     0x01, 0x02, 0x07, 0x09, 0x0E, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x1A, 0x1C, 0x1E,
 ];
 /// The read channels the program writes.
-const READ_CHANNELS: [u32; 12] = [
+const READ_CHANNELS: [u8; 12] = [
     0x00, 0x03, 0x04, 0x08, 0x0B, 0x0C, 0x0D, 0x0F, 0x18, 0x19, 0x1B, 0x1D,
 ];
 /// The nonblocking read channels read before and after the writes.
-const READ_BACK: [u32; 4] = [0x0B, 0x0C, 0x0D, 0x0F];
+const READ_BACK: [u8; 4] = [0x0B, 0x0C, 0x0D, 0x0F];
 
 const SLOTS_AT: u32 = 0x1000;
 const SLOTS: usize = 24;
@@ -49,18 +51,6 @@ fn console() -> Option<Run> {
         word(20),
         std::array::from_fn(|i| word(40 + i * 4)),
     ))
-}
-
-fn rdch(rt: u32, channel: u32) -> u32 {
-    0x01A0_0000 | channel << 7 | rt
-}
-
-fn wrch(channel: u32, rt: u32) -> u32 {
-    0x21A0_0000 | channel << 7 | rt
-}
-
-fn il(rt: u32, imm: u32) -> u32 {
-    0b0_1000_0001 << 23 | (imm & 0xFFFF) << 7 | rt
 }
 
 /// `stqr rt` at `pc`, naming slot `n`.

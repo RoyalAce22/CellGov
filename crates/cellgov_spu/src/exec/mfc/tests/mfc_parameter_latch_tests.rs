@@ -9,20 +9,12 @@ use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu::{MFC_CMD, MFC_GETLLAR, MFC_PUT, MFC_SPU_QUEUE_DEPTH};
 use cellgov_time::Budget;
 
+use crate::test_asm::{il, wrch};
+
 const LSA: u32 = 0x1000;
 const EAL: u32 = 0x2000;
 const SIZE: u32 = 16;
 const TAG: u32 = 3;
-
-/// `il $rt, imm`.
-fn il(rt: u32, imm: u32) -> u32 {
-    0x081 << 23 | (imm << 7) | rt
-}
-
-/// `wrch $ch<channel>, rt`.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    0x10D << 21 | (u32::from(channel) << 7) | rt
-}
 
 /// A unit that writes `cmd` to `MFC_Cmd` twice, with its parameters
 /// staged once and `MFC_EAH` at `eah`.

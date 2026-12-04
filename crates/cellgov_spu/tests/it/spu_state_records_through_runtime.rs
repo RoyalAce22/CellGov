@@ -10,15 +10,8 @@ use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 use cellgov_trace::{TraceReader, TraceRecord};
 
-/// `il rt, imm`.
-const fn il(rt: u32, imm: u32) -> u32 {
-    (0x081 << 23) | (imm << 7) | rt
-}
-
-/// `wrch $ch<channel>, rt`.
-const fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | ((channel as u32) << 7) | rt
-}
+use crate::asm::{il, wrch};
+use crate::support::spu;
 
 /// Three loads, then `stop 0`: four retired instructions.
 const PROGRAM: [u32; 4] = [il(3, 1), il(4, 2), il(5, 3), 0];
@@ -76,13 +69,6 @@ fn hashes(bytes: &[u8]) -> Vec<(UnitId, u64, u64, u64)> {
             _ => None,
         })
         .collect()
-}
-
-fn spu(rt: &Runtime, unit: UnitId) -> &SpuExecutionUnit {
-    rt.registry()
-        .get(unit)
-        .and_then(|u| u.as_any().downcast_ref::<SpuExecutionUnit>())
-        .expect("the SPU unit")
 }
 
 #[test]

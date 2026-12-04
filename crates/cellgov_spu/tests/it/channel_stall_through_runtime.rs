@@ -13,20 +13,8 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
-/// `il rt, imm`: RI16 opcode 0x081.
-fn il(rt: u32, imm: u32) -> u32 {
-    (0x081 << 23) | (imm << 7) | rt
-}
-
-/// `rdch rt, channel`: RR opcode 0x00D.
-fn rdch(rt: u32, channel: u8) -> u32 {
-    (0x00D << 21) | (u32::from(channel) << 7) | rt
-}
-
-/// `wrch channel, rt`: RR opcode 0x10D.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | (u32::from(channel) << 7) | rt
-}
+use crate::asm::{il, rdch, wrch};
+use crate::support::spu;
 
 /// A runtime with one SPU running `program` and an inbound mailbox,
 /// staged for a 16-byte put under tag 1 that `r2` and `r7` start.
@@ -58,13 +46,6 @@ fn step(rt: &mut Runtime) -> Option<YieldReason> {
     let mut step = rt.step().ok()?;
     rt.commit_step(&mut step).expect("the step commits");
     Some(step.result.yield_reason)
-}
-
-fn spu(rt: &Runtime, unit: UnitId) -> &SpuExecutionUnit {
-    rt.registry()
-        .get(unit)
-        .and_then(|unit| unit.as_any().downcast_ref::<SpuExecutionUnit>())
-        .expect("the SPU unit")
 }
 
 fn status(rt: &Runtime, unit: UnitId) -> Option<UnitStatus> {

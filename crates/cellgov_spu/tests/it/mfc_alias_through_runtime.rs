@@ -6,7 +6,6 @@
 // [CBEA p:72 s:7.9.4] sndsig writes another SPU's signal-notification register through its effective address.
 
 use cellgov_core::Runtime;
-use cellgov_event::UnitId;
 use cellgov_exec::YieldReason;
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu::{
@@ -16,6 +15,9 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{rdch, wrch};
+use crate::support::loaded_spu;
+
 const TAG: u32 = 2;
 /// Slot 1's local store, where the second thread of the group sits.
 const PEER_LS: u32 = 0xF010_0000;
@@ -23,33 +25,11 @@ const PEER_LS: u32 = 0xF010_0000;
 /// the register's offset in it.
 const PEER_SIGNAL_1: u32 = PEER_LS + 0x4_0000 + 0x1_400C;
 
-/// `wrch $ch<channel>, rt`.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | (u32::from(channel) << 7) | rt
-}
-
-/// `rdch rt, $ch<channel>`.
-fn rdch(channel: u8, rt: u32) -> u32 {
-    (0x00D << 21) | (u32::from(channel) << 7) | rt
-}
-
-fn spu(id: UnitId, program: &[u32], regs: &[(u8, u32)]) -> SpuExecutionUnit {
-    let mut spu = SpuExecutionUnit::new(id);
-    let state = spu.state_mut();
-    for (i, word) in program.iter().enumerate() {
-        state.ls[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
-    }
-    for &(reg, value) in regs {
-        state.set_reg_word_splat(reg, value);
-    }
-    spu
-}
-
 #[test]
 fn a_put_and_a_signal_through_the_window_reach_the_peer_thread() {
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(1), 200);
     let sender = rt.register_unit_with(|id| {
-        let mut unit = spu(
+        let mut unit = loaded_spu(
             id,
             &[
                 // put 16 bytes from 0x400 to the peer's 0x800
@@ -66,7 +46,7 @@ fn a_put_and_a_signal_through_the_window_reach_the_peer_thread() {
                 wrch(MFC_CMD, 18),
                 wrch(MFC_WR_TAG_MASK, 19),
                 wrch(MFC_WR_TAG_UPDATE, 20),
-                rdch(MFC_RD_TAG_STAT, 21),
+                rdch(21, MFC_RD_TAG_STAT),
                 0,
             ],
             &[
@@ -88,7 +68,8 @@ fn a_put_and_a_signal_through_the_window_reach_the_peer_thread() {
         ls[0x50C..0x510].copy_from_slice(&0x1234u32.to_be_bytes());
         unit
     });
-    let receiver = rt.register_unit_with(|id| spu(id, &[rdch(SPU_RD_SIG_NOTIFY_1, 3), 0], &[]));
+    let receiver =
+        rt.register_unit_with(|id| loaded_spu(id, &[rdch(3, SPU_RD_SIG_NOTIFY_1), 0], &[]));
     let groups = rt.lv2_host_mut().thread_groups_mut();
     let group = groups.create(2).expect("a group id");
     groups.record_spu(sender, group, 0).expect("slot 0");

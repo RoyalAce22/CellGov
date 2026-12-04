@@ -13,6 +13,9 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{il, rchcnt, rdch, wrch};
+use crate::support::spu;
+
 /// A second region, clear of the base one, so a get reaches a region
 /// other than the one at address 0.
 const AUX_BASE: u64 = 0x10000;
@@ -23,26 +26,6 @@ const LSA: u32 = 0x200;
 const TAG: u32 = 3;
 /// The byte that fills the get's source.
 const MARK: u8 = 0xA7;
-
-/// `rchcnt rt, channel`: RR opcode 0x00F.
-fn rchcnt(rt: u32, channel: u8) -> u32 {
-    (0x00F << 21) | (u32::from(channel) << 7) | rt
-}
-
-/// `il rt, imm`: RI16 opcode 0x081.
-fn il(rt: u32, imm: u32) -> u32 {
-    (0x081 << 23) | (imm << 7) | rt
-}
-
-/// `rdch rt, channel`: RR opcode 0x00D.
-fn rdch(rt: u32, channel: u8) -> u32 {
-    (0x00D << 21) | (u32::from(channel) << 7) | rt
-}
-
-/// `wrch channel, rt`: RR opcode 0x10D.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | (u32::from(channel) << 7) | rt
-}
 
 /// Guest memory with the second region, its transfer bytes set to MARK.
 fn memory() -> GuestMemory {
@@ -91,13 +74,6 @@ fn run(rt: &mut Runtime) -> Vec<YieldReason> {
         }
     }
     reasons
-}
-
-fn spu(rt: &Runtime, unit: UnitId) -> &SpuExecutionUnit {
-    rt.registry()
-        .get(unit)
-        .and_then(|unit| unit.as_any().downcast_ref::<SpuExecutionUnit>())
-        .expect("the SPU unit")
 }
 
 fn landed(rt: &Runtime, unit: UnitId, lsa: u32) -> bool {

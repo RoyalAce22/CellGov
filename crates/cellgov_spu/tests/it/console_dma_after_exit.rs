@@ -15,6 +15,8 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{a, il, ila, wrch};
+
 /// The probe whose console capture covers a thread exit.
 const THREAD_EXIT: &str = "spu_dma_after_exit";
 /// The probe whose console capture covers a group exit.
@@ -56,19 +58,19 @@ impl Program {
         self.0.push(word);
     }
     fn il(&mut self, rt: u32, imm: u32) {
-        self.put(0x4080_0000 | (imm & 0xFFFF) << 7 | rt);
+        self.put(il(rt, imm));
     }
     fn ila(&mut self, rt: u32, imm: u32) {
-        self.put(0x4200_0000 | (imm & 0x3_FFFF) << 7 | rt);
+        self.put(ila(rt, imm));
     }
     fn a(&mut self, rt: u32, ra: u32, rb: u32) {
-        self.put(0x1800_0000 | rb << 14 | ra << 7 | rt);
+        self.put(a(rt, ra, rb));
     }
     fn rotqbyi(&mut self, rt: u32, ra: u32, imm: u32) {
         self.put(0x3F80_0000 | (imm & 0x7F) << 14 | ra << 7 | rt);
     }
     fn wrch(&mut self, channel: u8, rt: u32) {
-        self.put(0x21A0_0000 | u32::from(channel) << 7 | rt);
+        self.put(wrch(channel, rt));
     }
 }
 

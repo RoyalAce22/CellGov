@@ -4,6 +4,8 @@ use super::*;
 use cellgov_ps3_abi::hw::spu_isa::{row_for, row_named};
 use std::collections::BTreeSet;
 
+use crate::test_asm::il;
+
 fn canonical(mnemonic: &str) -> u32 {
     SPU_OPCODE_MAP[row_named(mnemonic).expect("the row exists")].canonical_word()
 }
@@ -87,11 +89,6 @@ fn spu_elf(words: &[u32], flags: u32) -> Vec<u8> {
     out[76..80].copy_from_slice(&flags.to_be_bytes());
     out.extend_from_slice(&code);
     out
-}
-
-/// `il rt, imm`.
-const fn il(rt: u32, imm: u32) -> u32 {
-    (0x081 << 23) | (imm << 7) | rt
 }
 
 #[test]

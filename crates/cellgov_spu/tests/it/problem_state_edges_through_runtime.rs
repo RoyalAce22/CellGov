@@ -11,6 +11,8 @@ use cellgov_spu::SpuExecutionUnit;
 use cellgov_sync::MailboxId;
 use cellgov_time::Budget;
 
+use crate::support::spu;
+
 /// `rdch r5, SPU_RdInMbox`, `stop`, `il r6, 1`, `stop`.
 fn program() -> [u32; 4] {
     [
@@ -40,13 +42,6 @@ fn runtime_with_spu() -> (Runtime, UnitId) {
 fn step(rt: &mut Runtime) {
     let mut step = rt.step().expect("the SPU runs");
     rt.commit_step(&mut step).expect("the step commits");
-}
-
-fn spu(rt: &Runtime, unit: UnitId) -> &SpuExecutionUnit {
-    rt.registry()
-        .get(unit)
-        .and_then(|unit| unit.as_any().downcast_ref::<SpuExecutionUnit>())
-        .expect("the SPU unit")
 }
 
 fn occupancy(rt: &mut Runtime, unit: UnitId) -> usize {

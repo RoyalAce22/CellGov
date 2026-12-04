@@ -18,6 +18,8 @@ use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu::{MFC_CMD, MFC_GET, MFC_GETLLAR, MFC_PUT, MFC_TAG_ID};
 use cellgov_time::Budget;
 
+use crate::test_asm::{il, wrch};
+
 const UNIT: u64 = 7;
 const MEM_BYTES: usize = 0x2000;
 
@@ -30,16 +32,6 @@ const FIRST_INVALID_TAG: u32 = 32;
 /// move: every case stops at the command's own step.
 const TRANSFER_BYTES: u32 = 4;
 const TRANSFER_EAL: u32 = 0x40;
-
-/// `il rt, imm` -- RI16, so the value reaches the preferred slot.
-fn il(rt: u32, imm: u32) -> u32 {
-    0x081 << 23 | ((imm & 0xFFFF) << 7) | rt
-}
-
-/// `wrch $ch<channel>, rt` -- the channel sits in the RA field.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    0x10D << 21 | (u32::from(channel) << 7) | rt
-}
 
 /// A unit whose local store holds `words` from address zero. What
 /// follows them is zero, which decodes as `stop`.

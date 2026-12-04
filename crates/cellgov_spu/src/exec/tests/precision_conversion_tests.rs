@@ -4,12 +4,8 @@
 use super::*;
 use crate::exec::lanes::{doublewords, from_doublewords};
 use crate::state::SpuState;
+use crate::test_asm::rr;
 use cellgov_ps3_abi::hw::spu_fpscr::{fpscr_field, FPSCR_DOUBLE_FIRST, FPSCR_RN_FIRST};
-
-/// [SPU-ISA p:28 s:2.3] RR: 11-bit opcode, RB, RA, RT.
-fn rr(op: u32, rt: u32, ra: u32) -> u32 {
-    op << 21 | ra << 7 | rt
-}
 
 const FESD: u32 = 0x3B8;
 const FRDS: u32 = 0x3B9;
@@ -203,7 +199,7 @@ fn run(op: u32, a: [u64; 2], modes: [Mode; 2]) -> ([u64; 2], u128) {
     s.set_fpscr(rounding_fields(modes));
     s.set_reg(1, from_doublewords(a));
     s.set_reg(3, [0xAA; 16]);
-    let insn = crate::decode::decode(rr(op, 3, 1)).expect("decodes");
+    let insn = crate::decode::decode(rr(op, 3, 1, 0)).expect("decodes");
     assert_eq!(
         execute(&insn, &mut s, UnitId::new(0)),
         SpuStepOutcome::Continue
@@ -419,7 +415,7 @@ fn fesd_extends_the_left_word_and_ignores_the_right() {
 /// fesd matches the oracle on each even single `evens` yields and the
 /// one after it, with the complement in each right word.
 fn fesd_matches_the_oracle_on(evens: impl IntoIterator<Item = u32>) {
-    let insn = crate::decode::decode(rr(FESD, 3, 1)).expect("decodes");
+    let insn = crate::decode::decode(rr(FESD, 3, 1, 0)).expect("decodes");
     let mut s = SpuState::new();
     for w in evens {
         assert_eq!(w % 2, 0, "{w:08x} is odd");

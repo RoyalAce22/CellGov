@@ -25,6 +25,8 @@ use cellgov_ps3_abi::lv2::syscall::{SPU_THREAD_SET_SPU_CFG, SPU_THREAD_WRITE_SNR
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::{Budget, InstructionCost};
 
+use crate::asm::rdch;
+
 /// Issues one syscall per step from a fixed list, then finishes.
 #[derive(Clone)]
 struct Caller {
@@ -72,11 +74,6 @@ impl ExecutionUnit for Caller {
     }
 }
 
-/// `rdch rt, $ch<channel>`.
-fn rdch(channel: u8, rt: u32) -> u32 {
-    (0x00D << 21) | (u32::from(channel) << 7) | rt
-}
-
 /// `il $20, 0`, which touches nothing the test reads.
 const FILLER: u32 = (0x081 << 23) | 20;
 
@@ -88,8 +85,8 @@ fn read_after_writes(config: u64) -> (u32, u32) {
     // The fillers keep the SPU's reads behind the caller's five calls.
     let mut program = vec![FILLER; 8];
     program.extend([
-        rdch(SPU_RD_SIG_NOTIFY_1, 3),
-        rdch(SPU_RD_SIG_NOTIFY_2, 4),
+        rdch(3, SPU_RD_SIG_NOTIFY_1),
+        rdch(4, SPU_RD_SIG_NOTIFY_2),
         0,
     ]);
     let groups = rt.lv2_host_mut().thread_groups_mut();

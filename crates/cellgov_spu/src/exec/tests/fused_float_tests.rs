@@ -5,12 +5,8 @@ use super::single_float_tests::{decode_operand, fpscr_of, truncate, SpFlags, CLA
 use super::*;
 use crate::exec::lanes::{from_words, words};
 use crate::state::SpuState;
+use crate::test_asm::rrr;
 use cellgov_ps3_abi::hw::spu_fpscr::fpscr_field;
-
-/// [SPU-ISA p:28 s:2.3] RRR: 4-bit opcode, RT, RB, RA, RC.
-fn rrr(op: u32, rt: u32, rb: u32, ra: u32, rc: u32) -> u32 {
-    op << 28 | rt << 21 | rb << 14 | ra << 7 | rc
-}
 
 const FMA: u32 = 0xE;
 const FMS: u32 = 0xF;
@@ -82,7 +78,7 @@ fn run(op: u32, a: [u32; 4], b: [u32; 4], c: [u32; 4]) -> ([u32; 4], u128) {
     s.set_reg(2, from_words(b));
     s.set_reg(4, from_words(c));
     s.set_reg(3, [0xAA; 16]);
-    let insn = crate::decode::decode(rrr(op, 3, 2, 1, 4)).expect("decodes");
+    let insn = crate::decode::decode(rrr(op, 3, 1, 2, 4)).expect("decodes");
     assert_eq!(
         execute(&insn, &mut s, UnitId::new(0)),
         SpuStepOutcome::Continue

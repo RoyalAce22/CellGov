@@ -12,18 +12,10 @@ use cellgov_ps3_abi::hw::ppu::CELL_EA_LIMIT;
 use cellgov_ps3_abi::hw::spu::{MFC_CMD, MFC_GETLLAR, MFC_PUTLLC};
 use cellgov_time::Budget;
 
+use crate::test_asm::{il, wrch};
+
 /// The first effective address past the Cell's real-address bound.
 const PAST_THE_SPACE: u64 = CELL_EA_LIMIT + 1;
-
-/// `il $rt, imm`.
-fn il(rt: u32, imm: u32) -> [u8; 4] {
-    (0x081u32 << 23 | (imm << 7) | rt).to_be_bytes()
-}
-
-/// `wrch $chN, $rt`.
-fn wrch(channel: u8, rt: u32) -> [u8; 4] {
-    (0x10Du32 << 21 | (u32::from(channel) << 7) | rt).to_be_bytes()
-}
 
 /// Issues `cmd` with its effective address at `ea`, and returns the unit,
 /// the step's yield and its effects.
@@ -38,8 +30,8 @@ fn issue_in(cmd: u32, ea: u64, mem: &GuestMemory) -> (SpuExecutionUnit, YieldRea
     s.channels.mfc_eah = (ea >> 32) as u32;
     s.channels.mfc_eal = ea as u32;
     s.channels.mfc_lsa = 0x200;
-    s.ls[0..4].copy_from_slice(&il(10, cmd));
-    s.ls[4..8].copy_from_slice(&wrch(MFC_CMD, 10));
+    s.ls[0..4].copy_from_slice(&il(10, cmd).to_be_bytes());
+    s.ls[4..8].copy_from_slice(&wrch(MFC_CMD, 10).to_be_bytes());
     let ctx = ExecutionContext::new(mem);
     let mut effects = Vec::new();
     let result = unit.run_until_yield(Budget::new(100), &ctx, &mut effects);

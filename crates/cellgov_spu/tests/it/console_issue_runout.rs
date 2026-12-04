@@ -8,12 +8,12 @@
 //! release build also runs them at 8192.
 
 use cellgov_core::Runtime;
-use cellgov_event::UnitId;
-use cellgov_exec::UnitStatus;
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu_issue::SPU_CYCLES_PER_TB_TICK;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
+
+use crate::support::run_to_stop;
 
 /// One run of a block: `words` repeated `times` times.
 pub(crate) type Run = (&'static [u32], usize);
@@ -237,17 +237,6 @@ pub(crate) fn cycles_per_iteration(delta: u32, iterations: u64) -> u64 {
     (u64::from(delta) * SPU_CYCLES_PER_TB_TICK + iterations / 2) / iterations
 }
 
-fn run_to_stop(rt: &mut Runtime, unit: UnitId) {
-    for _ in 0..1_000_000 {
-        if rt.registry().effective_status(unit) == Some(UnitStatus::Finished) {
-            return;
-        }
-        let mut step = rt.step().expect("the SPU runs");
-        rt.commit_step(&mut step).expect("the step commits");
-    }
-    panic!("the SPU never stopped");
-}
-
 /// `ilhu r3, 1`: the probes set the count of each 65536-iteration loop
 /// with it.
 const ILHU_65536: u32 = 0x4100_0083;
@@ -310,7 +299,7 @@ pub(crate) fn run_blocks(
         assert_eq!(rewritten, short.1, "every loop's count was rewritten");
         spu
     });
-    run_to_stop(&mut rt, unit);
+    run_to_stop(&mut rt, unit, 1_000_000);
 
     let spu = rt
         .registry()

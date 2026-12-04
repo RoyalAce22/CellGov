@@ -18,33 +18,14 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{rdch, wrch};
+use crate::support::loaded_spu;
+
 const TAG: u32 = 6;
 /// The line both SPUs name.
 const LINE: u32 = 0x100;
 /// Slot 0's SPU_Sig_Notify_1 in the thread window.
 const HOLDER_SIGNAL_1: u32 = 0xF000_0000 + 0x4_0000 + 0x1_400C;
-
-/// `wrch $ch<channel>, rt`.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | (u32::from(channel) << 7) | rt
-}
-
-/// `rdch rt, $ch<channel>`.
-fn rdch(channel: u8, rt: u32) -> u32 {
-    (0x00D << 21) | (u32::from(channel) << 7) | rt
-}
-
-fn spu(id: UnitId, program: &[u32], regs: &[(u8, u32)]) -> SpuExecutionUnit {
-    let mut spu = SpuExecutionUnit::new(id);
-    let state = spu.state_mut();
-    for (i, word) in program.iter().enumerate() {
-        state.ls[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
-    }
-    for &(reg, value) in regs {
-        state.set_reg_word_splat(reg, value);
-    }
-    spu
-}
 
 fn state(rt: &Runtime, unit: UnitId) -> cellgov_spu::state::SpuState {
     rt.registry()
@@ -66,18 +47,18 @@ fn publish_over_a_reservation(
 ) {
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(1), 200);
     let holder = rt.register_unit_with(|id| {
-        spu(
+        loaded_spu(
             id,
             &[
                 wrch(MFC_LSA, 10),
                 wrch(MFC_EAL, 11),
                 wrch(MFC_CMD, 12),
-                rdch(MFC_RD_ATOMIC_STAT, 20),
-                rdch(SPU_RD_SIG_NOTIFY_1, 3),
+                rdch(20, MFC_RD_ATOMIC_STAT),
+                rdch(3, SPU_RD_SIG_NOTIFY_1),
                 wrch(MFC_LSA, 10),
                 wrch(MFC_EAL, 11),
                 wrch(MFC_CMD, 13),
-                rdch(MFC_RD_ATOMIC_STAT, 21),
+                rdch(21, MFC_RD_ATOMIC_STAT),
                 0,
             ],
             &[(10, 0x400), (11, LINE), (12, MFC_GETLLAR), (13, MFC_PUTLLC)],
@@ -90,7 +71,7 @@ fn publish_over_a_reservation(
         wrch(MFC_CMD, 12),
     ];
     if publish == MFC_PUTLLUC {
-        program.push(rdch(MFC_RD_ATOMIC_STAT, 20));
+        program.push(rdch(20, MFC_RD_ATOMIC_STAT));
     }
     program.extend([
         // A fenced sndsig of the word at 0x50C to the holder's signal 1.
@@ -101,11 +82,11 @@ fn publish_over_a_reservation(
         wrch(MFC_CMD, 18),
         wrch(MFC_WR_TAG_MASK, 19),
         wrch(MFC_WR_TAG_UPDATE, 22),
-        rdch(MFC_RD_TAG_STAT, 23),
+        rdch(23, MFC_RD_TAG_STAT),
         0,
     ]);
     let publisher = rt.register_unit_with(|id| {
-        let mut unit = spu(
+        let mut unit = loaded_spu(
             id,
             &program,
             &[
@@ -187,14 +168,14 @@ fn putqlluc_publishes_through_its_tag_group() {
 fn a_second_atomic_status_read_parks_the_unit_for_good() {
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(1), 200);
     let unit = rt.register_unit_with(|id| {
-        spu(
+        loaded_spu(
             id,
             &[
                 wrch(MFC_LSA, 10),
                 wrch(MFC_EAL, 11),
                 wrch(MFC_CMD, 12),
-                rdch(MFC_RD_ATOMIC_STAT, 20),
-                rdch(MFC_RD_ATOMIC_STAT, 21),
+                rdch(20, MFC_RD_ATOMIC_STAT),
+                rdch(21, MFC_RD_ATOMIC_STAT),
                 0,
             ],
             &[

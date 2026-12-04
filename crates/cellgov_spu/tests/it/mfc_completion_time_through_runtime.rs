@@ -15,31 +15,18 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{rdch, stqd, wrch};
+
 const TAG: u32 = 4;
 /// The local-store buffer both tests move.
 const BUFFER: u32 = 0x400;
-
-/// `wrch $ch<channel>, rt`.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | (u32::from(channel) << 7) | rt
-}
-
-/// `rdch rt, $ch<channel>`.
-fn rdch(channel: u8, rt: u32) -> u32 {
-    (0x00D << 21) | (u32::from(channel) << 7) | rt
-}
-
-/// `stqd rt, 0(ra)`.
-fn stqd(rt: u32, ra: u32) -> u32 {
-    (0x24 << 24) | (ra << 7) | rt
-}
 
 /// The tail every program ends with: wait for the tag group, then stop.
 fn wait_and_stop() -> [u32; 4] {
     [
         wrch(MFC_WR_TAG_MASK, 19),
         wrch(MFC_WR_TAG_UPDATE, 20),
-        rdch(MFC_RD_TAG_STAT, 21),
+        rdch(21, MFC_RD_TAG_STAT),
         0,
     ]
 }
@@ -101,7 +88,7 @@ fn a_put_carries_a_store_the_issuer_made_while_it_was_in_flight() {
         wrch(MFC_SIZE, 12),
         wrch(MFC_TAG_ID, 13),
         wrch(MFC_CMD, 14),
-        stqd(22, 10),
+        stqd(22, 0, 10),
     ];
     let regs = [
         (10, BUFFER),

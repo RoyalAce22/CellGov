@@ -5,11 +5,7 @@ use super::single_float_tests::decode_operand;
 use super::*;
 use crate::exec::lanes::{from_words, words};
 use crate::state::SpuState;
-
-/// [SPU-ISA p:28 s:2.3] RR: 11-bit opcode, RB, RA, RT.
-fn rr(op: u32, rt: u32, ra: u32, rb: u32) -> u32 {
-    op << 21 | rb << 14 | ra << 7 | rt
-}
+use crate::test_asm::rr;
 
 const FCEQ: u32 = 0x3C2;
 const FCMEQ: u32 = 0x3CA;

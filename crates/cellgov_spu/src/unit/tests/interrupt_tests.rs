@@ -12,25 +12,11 @@ use cellgov_ps3_abi::hw::spu::{
 };
 use cellgov_time::Budget;
 
+use crate::test_asm::{il, rchcnt, rdch, wrch};
+
 /// [SPU-ISA p:178 s:7] D is instruction bit 12 and E is bit 13.
 const D: u32 = 1 << (31 - 12);
 const E: u32 = 1 << (31 - 13);
-
-const fn rdch(channel: u8, rt: u32) -> u32 {
-    (0x00D << 21) | ((channel as u32) << 7) | rt
-}
-
-const fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | ((channel as u32) << 7) | rt
-}
-
-const fn rchcnt(channel: u8, rt: u32) -> u32 {
-    (0x00F << 21) | ((channel as u32) << 7) | rt
-}
-
-const fn il(rt: u32, imm: u32) -> u32 {
-    (0x081 << 23) | (imm << 7) | rt
-}
 
 const fn bi(ra: u32) -> u32 {
     (0x1A8 << 21) | (ra << 7)
@@ -45,7 +31,7 @@ const STOP: u32 = 0x0000_0001;
 
 /// The handler every test installs at address 0: SRR0 into r20, the
 /// machine status into r21, stop.
-const HANDLER: [u32; 3] = [rdch(SPU_RD_SRR0, 20), rdch(SPU_RD_MACH_STAT, 21), STOP];
+const HANDLER: [u32; 3] = [rdch(20, SPU_RD_SRR0), rdch(21, SPU_RD_MACH_STAT), STOP];
 
 fn unit_with(code: &[(u32, &[u32])]) -> SpuExecutionUnit {
     let mut unit = SpuExecutionUnit::new(UnitId::new(1));
@@ -117,7 +103,7 @@ fn no_interrupt_without_an_enabled_event_or_with_interrupts_off() {
 fn iret_with_e_returns_to_srr0_with_interrupts_enabled() {
     let mut unit = unit_with(&[
         (0, &[IRET | E]),
-        (0x100, &[rdch(SPU_RD_MACH_STAT, 21), STOP]),
+        (0x100, &[rdch(21, SPU_RD_MACH_STAT), STOP]),
     ]);
     unit.state_mut().set_srr0(0x100);
     run(&mut unit);
@@ -172,9 +158,9 @@ fn srr0_round_trips_through_its_channels_and_both_count_one() {
         0,
         &[
             wrch(SPU_WR_SRR0, 10),
-            rdch(SPU_RD_SRR0, 20),
-            rchcnt(SPU_WR_SRR0, 21),
-            rchcnt(SPU_RD_SRR0, 22),
+            rdch(20, SPU_RD_SRR0),
+            rchcnt(21, SPU_WR_SRR0),
+            rchcnt(22, SPU_RD_SRR0),
             STOP,
         ],
     )]);
@@ -189,7 +175,7 @@ fn srr0_round_trips_through_its_channels_and_both_count_one() {
 /// [CBEA p:96 s:8.5.3] `SPU_NPC[IE]` is the interrupt-enable state at start.
 #[test]
 fn spu_npc_carries_the_interrupt_enable_state_through_a_stop_and_restart() {
-    let mut unit = unit_with(&[(0, &[STOP, rdch(SPU_RD_MACH_STAT, 21), STOP])]);
+    let mut unit = unit_with(&[(0, &[STOP, rdch(21, SPU_RD_MACH_STAT), STOP])]);
     unit.state_mut().set_interrupts_enabled(true);
     run(&mut unit);
     assert_eq!(unit.stop_registers().map(|stop| stop.npc), Some(4 | 1));
@@ -211,10 +197,10 @@ fn spu_npc_carries_the_interrupt_enable_state_through_a_stop_and_restart() {
 /// [CBEA p:127 s:9.3.5] a tag-status read with no update request waits forever, and only an interrupt can end it.
 #[test]
 fn a_tag_status_read_with_no_request_parks_when_an_interrupt_can_end_it() {
-    let mut unit = unit_with(&[(0, &[rdch(MFC_RD_TAG_STAT, 5)])]);
+    let mut unit = unit_with(&[(0, &[rdch(5, MFC_RD_TAG_STAT)])]);
     assert_eq!(run(&mut unit), YieldReason::Fault);
 
-    let mut unit = unit_with(&[(0, &[rdch(MFC_RD_TAG_STAT, 5)])]);
+    let mut unit = unit_with(&[(0, &[rdch(5, MFC_RD_TAG_STAT)])]);
     let state = unit.state_mut();
     state.channels.set_event_state(0, S1);
     state.set_interrupts_enabled(true);

@@ -20,6 +20,8 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{rchcnt, rdch, wrch};
+
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_events";
 
@@ -48,21 +50,6 @@ fn console_record(phase: usize) -> Option<[u32; 4]> {
     Some([0, 4, 8, 12].map(|at| word(16 * phase + at)))
 }
 
-/// `wrch $ch<channel>, rt`.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | (u32::from(channel) << 7) | rt
-}
-
-/// `rdch rt, $ch<channel>`.
-fn rdch(channel: u8, rt: u32) -> u32 {
-    (0x00D << 21) | (u32::from(channel) << 7) | rt
-}
-
-/// `rchcnt rt, $ch<channel>`.
-fn rchcnt(channel: u8, rt: u32) -> u32 {
-    (0x00F << 21) | (u32::from(channel) << 7) | rt
-}
-
 /// The probe's `quiet()`: the mask cleared (r3 = 0) and every event
 /// acknowledged (r4 = all ones), then the phase's event enabled (r10).
 fn quiet_then_enable() -> [u32; 3] {
@@ -77,9 +64,9 @@ fn quiet_then_enable() -> [u32; 3] {
 /// and read the event count into r6.
 fn wait_event() -> [u32; 3] {
     [
-        rdch(SPU_RD_EVENT_STAT, 5),
+        rdch(5, SPU_RD_EVENT_STAT),
         wrch(SPU_WR_EVENT_ACK, 5),
-        rchcnt(SPU_RD_EVENT_STAT, 6),
+        rchcnt(6, SPU_RD_EVENT_STAT),
     ]
 }
 
@@ -140,9 +127,9 @@ fn cellgov_raises_qv_as_the_queue_drains_as_the_console_does() {
     };
     let mut program = quiet_then_enable().to_vec();
     program.extend([wrch(MFC_CMD, 2); MFC_SPU_QUEUE_DEPTH as usize]);
-    program.push(rchcnt(MFC_CMD, 7));
+    program.push(rchcnt(7, MFC_CMD));
     program.extend(wait_event());
-    program.extend([wrch(MFC_WR_TAG_UPDATE, 8), rdch(MFC_RD_TAG_STAT, 9), 0]);
+    program.extend([wrch(MFC_WR_TAG_UPDATE, 8), rdch(9, MFC_RD_TAG_STAT), 0]);
     let [status, count_after, free, _] = run(&program, |state| {
         state.set_reg_word_splat(10, event::QV);
         state.set_reg_word_splat(2, MFC_GET);
@@ -173,10 +160,10 @@ fn cellgov_raises_sn_at_a_stall_and_notify_element_as_the_console_does() {
     program.push(wrch(MFC_CMD, 2));
     program.extend(wait_event());
     program.extend([
-        rdch(MFC_RD_LIST_STALL_STAT, 7),
+        rdch(7, MFC_RD_LIST_STALL_STAT),
         wrch(MFC_WR_LIST_STALL_ACK, 11),
         wrch(MFC_WR_TAG_UPDATE, 8),
-        rdch(MFC_RD_TAG_STAT, 9),
+        rdch(9, MFC_RD_TAG_STAT),
         0,
     ]);
     let [status, count_after, stall, tags] = run(&program, |state| {

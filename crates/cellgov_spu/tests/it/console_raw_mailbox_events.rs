@@ -7,11 +7,11 @@
 //! The words come from the probe's console capture.
 
 use cellgov_core::Runtime;
-use cellgov_event::UnitId;
-use cellgov_exec::UnitStatus;
 use cellgov_mem::GuestMemory;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
+
+use crate::support::{run_to_stop, spu};
 
 /// `tests/micro/spu/spu_raw_mailbox_events/spu/main.S` as the SPU assembler
 /// encodes it (`spu-objdump` of the built image), block by block.
@@ -105,24 +105,6 @@ fn console_words() -> Option<Vec<u32>> {
     Some(words)
 }
 
-fn run_to_stop(rt: &mut Runtime, unit: UnitId) {
-    for _ in 0..20 {
-        if rt.registry().effective_status(unit) == Some(UnitStatus::Finished) {
-            return;
-        }
-        let mut step = rt.step().expect("the SPU runs");
-        rt.commit_step(&mut step).expect("the step commits");
-    }
-    panic!("the SPU never stopped");
-}
-
-fn spu(rt: &Runtime, unit: UnitId) -> &SpuExecutionUnit {
-    rt.registry()
-        .get(unit)
-        .and_then(|unit| unit.as_any().downcast_ref::<SpuExecutionUnit>())
-        .expect("the SPU unit")
-}
-
 #[test]
 fn the_probe_raises_the_consoles_mailbox_events() {
     let Some(console_words) = console_words() else {
@@ -143,15 +125,15 @@ fn the_probe_raises_the_consoles_mailbox_events() {
         spu
     });
 
-    run_to_stop(&mut rt, unit);
+    run_to_stop(&mut rt, unit, 20);
     assert_eq!(rt.read_unit_out_mbox(unit), Ok(Some(console_words[7])));
     rt.write_unit_npc(unit, 0x100).expect("the SPU is stopped");
     rt.restart_unit(unit).expect("the SPU restarts");
-    run_to_stop(&mut rt, unit);
+    run_to_stop(&mut rt, unit, 20);
     assert_eq!(rt.read_unit_out_intr_mbox(unit), Ok(Some(console_words[9])));
     rt.write_unit_npc(unit, 0x200).expect("the SPU is stopped");
     rt.restart_unit(unit).expect("the SPU restarts");
-    run_to_stop(&mut rt, unit);
+    run_to_stop(&mut rt, unit, 20);
 
     let ls = &spu(&rt, unit).state().ls;
     let cellgov: Vec<u32> = (0..SPU_WORDS)

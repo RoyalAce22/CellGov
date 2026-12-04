@@ -4,11 +4,7 @@
 use super::*;
 use crate::exec::lanes::{from_words, words};
 use crate::state::SpuState;
-
-/// [SPU-ISA p:28 s:2.3] RR: 11-bit opcode, RB, RA, RT.
-fn rr(op: u32, rt: u32, ra: u32) -> u32 {
-    op << 21 | ra << 7 | rt
-}
+use crate::test_asm::rr;
 
 const XSHW: u32 = 0x2AE;
 const XSWD: u32 = 0x2A6;
@@ -18,7 +14,7 @@ fn run(op: u32, a: [u32; 4]) -> [u32; 4] {
     let mut s = SpuState::new();
     s.set_reg(1, from_words(a));
     s.set_reg(3, [0xAA; 16]);
-    let insn = crate::decode::decode(rr(op, 3, 1)).expect("decodes");
+    let insn = crate::decode::decode(rr(op, 3, 1, 0)).expect("decodes");
     assert_eq!(
         execute(&insn, &mut s, UnitId::new(0)),
         SpuStepOutcome::Continue

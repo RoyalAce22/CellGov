@@ -12,6 +12,8 @@ use cellgov_ps3_abi::hw::spu::{SPU_STATUS_H, SPU_STATUS_P};
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
 
+use crate::asm::{ai, il, rdch};
+
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_run_control";
 
@@ -86,11 +88,11 @@ impl Code {
     }
 
     fn il(&mut self, rt: u32, imm: u32) {
-        self.put(0b0_1000_0001 << 23 | (imm & 0xFFFF) << 7 | rt);
+        self.put(il(rt, imm));
     }
 
     fn ai(&mut self, rt: u32, ra: u32, imm: u32) {
-        self.put(0x1C00_0000 | (imm & 0x3FF) << 14 | ra << 7 | rt);
+        self.put(ai(rt, ra, imm));
     }
 
     fn stqr(&mut self, rt: u32, target: u32) {
@@ -101,8 +103,8 @@ impl Code {
         self.ri16(0b0_0110_0111, rt, target);
     }
 
-    fn rdch(&mut self, rt: u32, channel: u32) {
-        self.put(0x01A0_0000 | channel << 7 | rt);
+    fn rdch(&mut self, rt: u32, channel: u8) {
+        self.put(rdch(rt, channel));
     }
 }
 

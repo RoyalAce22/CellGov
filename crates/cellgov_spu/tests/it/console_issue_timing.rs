@@ -5,12 +5,12 @@
 //! 2048 iterations; a release build also runs them at 65536.
 
 use cellgov_core::Runtime;
-use cellgov_event::UnitId;
-use cellgov_exec::UnitStatus;
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu_issue::SPU_CYCLES_PER_TB_TICK;
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::Budget;
+
+use crate::support::run_to_stop;
 
 /// `tests/micro/spu/spu_issue_timing/spu/main.S` as the SPU assembler
 /// encodes it (`spu-objdump` of the built image), block by block. The
@@ -804,17 +804,6 @@ fn cycles_per_iteration(delta: u32, iterations: u64) -> u64 {
     (u64::from(delta) * SPU_CYCLES_PER_TB_TICK + iterations / 2) / iterations
 }
 
-fn run_to_stop(rt: &mut Runtime, unit: UnitId) {
-    for _ in 0..100_000 {
-        if rt.registry().effective_status(unit) == Some(UnitStatus::Finished) {
-            return;
-        }
-        let mut step = rt.step().expect("the SPU runs");
-        rt.commit_step(&mut step).expect("the step commits");
-    }
-    panic!("the SPU never stopped");
-}
-
 /// Runs the probe with each loop's count set to `iterations` (the
 /// console's when `None`), and returns each loop's cycles an iteration.
 fn cellgov_cycles(iterations: Option<u16>) -> Vec<u64> {
@@ -845,7 +834,7 @@ fn cellgov_cycles(iterations: Option<u16>) -> Vec<u64> {
         }
         spu
     });
-    run_to_stop(&mut rt, unit);
+    run_to_stop(&mut rt, unit, 100_000);
 
     let spu = rt
         .registry()

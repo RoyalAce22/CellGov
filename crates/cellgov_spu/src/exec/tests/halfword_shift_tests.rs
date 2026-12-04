@@ -4,11 +4,7 @@
 use super::*;
 use crate::exec::lanes::{from_halfwords, halfwords};
 use crate::state::SpuState;
-
-/// [SPU-ISA p:28 s:2.3] RR and RI7: 11-bit opcode, RB or I7, RA, RT.
-fn rr(op: u32, rt: u32, ra: u32, rb: u32) -> u32 {
-    op << 21 | rb << 14 | ra << 7 | rt
-}
+use crate::test_asm::rr;
 
 const SHLH: u32 = 0x05F;
 const SHLHI: u32 = 0x07F;

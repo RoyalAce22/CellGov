@@ -28,6 +28,8 @@ use cellgov_testkit::world::CountingUnit;
 use cellgov_time::Budget;
 use std::collections::BTreeSet;
 
+use crate::asm::{rdch, stqd};
+
 const STEP_CAP: usize = 64;
 const DEPTH: usize = 8;
 /// Instructions per step: the SPU's first step runs this many nops.
@@ -45,23 +47,13 @@ const EXPENSIVE: UnitId = UnitId::new(2);
 const NOP: u32 = 0x4020_0000;
 const STOP: u32 = 0;
 
-/// `rdch rt, $ch<channel>`.
-const fn rdch(channel: u8, rt: u32) -> u32 {
-    (0x00D << 21) | ((channel as u32) << 7) | rt
-}
-
-/// `stqd rt, 16*i10(ra)`.
-const fn stqd(rt: u32, i10: u32, ra: u32) -> u32 {
-    (0x24 << 24) | ((i10 & 0x3FF) << 14) | (ra << 7) | rt
-}
-
 /// An SPU that runs one step of nops, then stores the count at
 /// local-store address 16 and stops.
 fn reader(id: UnitId) -> SpuExecutionUnit {
     let mut spu = SpuExecutionUnit::new(id);
     let state = spu.state_mut();
     let words =
-        std::iter::repeat_n(NOP, BUDGET as usize).chain([rdch(SPU_RD_DEC, 2), stqd(2, 1, 0), STOP]);
+        std::iter::repeat_n(NOP, BUDGET as usize).chain([rdch(2, SPU_RD_DEC), stqd(2, 1, 0), STOP]);
     for (i, word) in words.enumerate() {
         state.ls[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
     }

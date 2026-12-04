@@ -12,22 +12,9 @@ use cellgov_ps3_abi::hw::spu::{MFC_CMD, MFC_SPU_QUEUE_DEPTH};
 use cellgov_ps3_abi::hw::spu_mfc::{MfcQueues, MFC_COMMANDS};
 use cellgov_time::Budget;
 
+use crate::test_asm::{ilhu, iohl, wrch};
+
 const UNIT: u64 = 7;
-
-/// `ilhu rt, imm` -- the immediate lands in the upper halfword.
-fn ilhu(rt: u32, imm: u32) -> u32 {
-    0x082 << 23 | ((imm & 0xFFFF) << 7) | rt
-}
-
-/// `iohl rt, imm` -- OR the immediate into the lower halfword.
-fn iohl(rt: u32, imm: u32) -> u32 {
-    0x0C1 << 23 | ((imm & 0xFFFF) << 7) | rt
-}
-
-/// `wrch $ch<channel>, rt`.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    0x10D << 21 | (u32::from(channel) << 7) | rt
-}
 
 /// Writes `word` to `MFC_Cmd` with a valid 16-byte transfer staged.
 fn issue(word: u32) -> (SpuExecutionUnit, ExecutionStepResult, Vec<Effect>) {

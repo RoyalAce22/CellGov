@@ -22,6 +22,8 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_sync::{ReservationTable, ReservedLine, RESERVATION_LINE_BYTES};
 use cellgov_time::Budget;
 
+use crate::test_asm::{il, wrch};
+
 const UNIT: u64 = 7;
 const MEM_BYTES: usize = 0x2000;
 /// A second region past the one `GuestMemory::new` installs.
@@ -39,16 +41,6 @@ const LSA: u32 = 0x200;
 const LINE: usize = RESERVATION_LINE_BYTES as usize;
 /// The last line inside the effective-address space.
 const TOP_LINE: u64 = CELL_EA_LIMIT + 1 - RESERVATION_LINE_BYTES;
-
-/// `il $rt, imm`.
-fn il(rt: u32, imm: u32) -> [u8; 4] {
-    (0x081u32 << 23 | (imm << 7) | rt).to_be_bytes()
-}
-
-/// `wrch $chN, $rt`.
-fn wrch(channel: u8, rt: u32) -> [u8; 4] {
-    (0x10Du32 << 21 | (u32::from(channel) << 7) | rt).to_be_bytes()
-}
 
 fn refuse(_: &mut [RegisterWord], _: usize, _: RegisterStore, _: DmaView<'_>) -> bool {
     false
@@ -104,8 +96,8 @@ fn unit_issuing(cmd: u32) -> SpuExecutionUnit {
     s.channels.mfc_eal = INSIDE_EA as u32;
     s.channels.mfc_size = RESERVATION_LINE_BYTES as u32;
     s.channels.mfc_tag_id = 0;
-    s.ls[0..4].copy_from_slice(&il(10, cmd));
-    s.ls[4..8].copy_from_slice(&wrch(MFC_CMD, 10));
+    s.ls[0..4].copy_from_slice(&il(10, cmd).to_be_bytes());
+    s.ls[4..8].copy_from_slice(&wrch(MFC_CMD, 10).to_be_bytes());
     unit
 }
 
@@ -251,7 +243,7 @@ fn an_atomic_command_word_written_to_another_channel_is_not_stopped() {
     let mem = memory_owning(OWNED);
     let mut unit = unit_issuing(MFC_GETLLAR);
     let s = unit.state_mut();
-    s.ls[4..8].copy_from_slice(&wrch(MFC_LSA, 10));
+    s.ls[4..8].copy_from_slice(&wrch(MFC_LSA, 10).to_be_bytes());
     let (r, effects) = run(&mut unit, &mem);
     assert_eq!(r.fault, None);
     assert_eq!(stores_or_refusals(&effects), 0);

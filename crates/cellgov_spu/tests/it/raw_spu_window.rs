@@ -33,6 +33,8 @@ use cellgov_ps3_abi::lv2::syscall::{
 use cellgov_spu::SpuExecutionUnit;
 use cellgov_time::{Budget, GuestTicks, InstructionCost};
 
+use crate::asm::{il, rdch, wrch};
+
 /// One step of the scripted PPU.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Op {
@@ -215,15 +217,19 @@ pub(crate) fn create_ops() -> Vec<Op> {
     ]
 }
 
+/// The stores that write `program` through the window, from local store
+/// address 0.
+pub(crate) fn program_stores(program: &[u32]) -> impl Iterator<Item = Op> + '_ {
+    program
+        .iter()
+        .enumerate()
+        .map(|(i, &w)| Op::Store(WINDOW + 4 * i as u64, w))
+}
+
 #[test]
 fn a_raw_spu_runs_through_its_window_as_the_console_did() {
     let mut ops = create_ops();
-    ops.extend(
-        PROGRAM
-            .iter()
-            .enumerate()
-            .map(|(i, &w)| Op::Store(WINDOW + 4 * i as u64, w)),
-    );
+    ops.extend(program_stores(&PROGRAM));
     ops.extend([
         Op::Store(register(SPU_IN_MBOX_OFFSET), 0x41),
         Op::Store(register(SPU_NPC_OFFSET), 0),
@@ -262,12 +268,7 @@ fn a_raw_spu_runs_through_its_window_as_the_console_did() {
 /// to the SPU's stop, and leaves the `tail` ops for the caller to run.
 fn after_the_run(tail: Vec<Op>) -> (Runtime, UnitId) {
     let mut ops = create_ops();
-    ops.extend(
-        PROGRAM
-            .iter()
-            .enumerate()
-            .map(|(i, &w)| Op::Store(WINDOW + 4 * i as u64, w)),
-    );
+    ops.extend(program_stores(&PROGRAM));
     ops.extend([
         Op::Store(register(SPU_IN_MBOX_OFFSET), 0x41),
         Op::Store(register(SPU_RUN_CNTL_OFFSET), 1),
@@ -333,12 +334,7 @@ fn a_raw_spu_step_projects_its_local_store_writes() {
     // il r3, 0x77; stqd r3, 0x100(r0); stop.
     let program = [0x4080_3b83u32, 0x2404_0003, 0x0000_0000];
     let mut ops = create_ops();
-    ops.extend(
-        program
-            .iter()
-            .enumerate()
-            .map(|(i, &w)| Op::Store(WINDOW + 4 * i as u64, w)),
-    );
+    ops.extend(program_stores(&program));
     ops.push(Op::Store(register(SPU_RUN_CNTL_OFFSET), 1));
     let (mut rt, _) = runtime(ops);
     run_out(&mut rt);
@@ -352,28 +348,13 @@ fn a_raw_spu_that_spins_after_a_store_shows_it_in_fault_driven_mode() {
     // il r3, 0x77; stqd r3, 0x100(r0); br self.
     let program = [0x4080_3b83u32, 0x2404_0003, 0x3200_0000];
     let mut ops = create_ops();
-    ops.extend(
-        program
-            .iter()
-            .enumerate()
-            .map(|(i, &w)| Op::Store(WINDOW + 4 * i as u64, w)),
-    );
+    ops.extend(program_stores(&program));
     ops.push(Op::Store(register(SPU_RUN_CNTL_OFFSET), 1));
     ops.push(Op::Poll(WINDOW + 0x100, u32::MAX, 0x77));
     let n = ops.len();
     let (mut rt, ppu) = runtime(ops);
     rt.set_mode(RuntimeMode::FaultDriven);
     run_ops(&mut rt, ppu, n);
-}
-
-/// `il rt, imm`.
-fn il(rt: u32, imm: u32) -> u32 {
-    (0x081 << 23) | (imm << 7) | rt
-}
-
-/// `wrch channel, rt`.
-fn wrch(channel: u32, rt: u32) -> u32 {
-    (0x10D << 21) | (channel << 7) | rt
 }
 
 #[test]
@@ -395,12 +376,7 @@ fn a_get_that_lands_after_the_raw_spu_stopped_reaches_the_window() {
     ];
     let mut ops = create_ops();
     ops.push(Op::Store(0x100, 0xABCD_1234));
-    ops.extend(
-        program
-            .iter()
-            .enumerate()
-            .map(|(i, &w)| Op::Store(WINDOW + 4 * i as u64, w)),
-    );
+    ops.extend(program_stores(&program));
     ops.push(Op::Store(register(SPU_RUN_CNTL_OFFSET), 1));
     ops.push(poll_stopped());
     // The PPU continues to run while the transfer is in flight.
@@ -429,12 +405,7 @@ fn a_full_interrupt_mailbox_stalls_the_raw_spu_until_the_puint_read() {
         0x0000_0000,
     ];
     let mut ops = create_ops();
-    ops.extend(
-        program
-            .iter()
-            .enumerate()
-            .map(|(i, &w)| Op::Store(WINDOW + 4 * i as u64, w)),
-    );
+    ops.extend(program_stores(&program));
     ops.push(Op::Store(register(SPU_RUN_CNTL_OFFSET), 1));
     // The PPU waits on a word the test places after the SPU parks.
     ops.push(Op::Poll(GATE, 1, 1));
@@ -466,11 +437,6 @@ fn a_full_interrupt_mailbox_stalls_the_raw_spu_until_the_puint_read() {
     assert_eq!(read(&rt, OUT_PTR + 4), 0x22, "the read woke the write");
 }
 
-/// `rdch rt, channel`.
-fn rdch(rt: u32, channel: u32) -> u32 {
-    (0x00D << 21) | (channel << 7) | rt
-}
-
 /// The word a Raw SPU reads from signal notification 1 after two
 /// window stores of 0b01 and 0b10, under `SPU_Cfg` `cfg`.
 fn signal_after_two_stores(cfg: u64) -> u32 {
@@ -478,12 +444,7 @@ fn signal_after_two_stores(cfg: u64) -> u32 {
     let program = [rdch(3, 3), wrch(28, 3), 0x0000_0000];
     let mut ops = create_ops();
     ops.push(Op::Call([RAW_SPU_SET_SPU_CFG, 0, cfg, 0]));
-    ops.extend(
-        program
-            .iter()
-            .enumerate()
-            .map(|(i, &w)| Op::Store(WINDOW + 4 * i as u64, w)),
-    );
+    ops.extend(program_stores(&program));
     ops.extend([
         Op::Store(register(SPU_SIG_NOTIFY_1_OFFSET), 0b01),
         Op::Store(register(SPU_SIG_NOTIFY_1_OFFSET), 0b10),

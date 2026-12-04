@@ -16,21 +16,7 @@ use cellgov_ps3_abi::hw::spu::{
 use cellgov_time::Budget;
 
 use crate::state::SignalNotifyMode;
-
-/// `il rt, imm`.
-fn il(rt: u32, imm: u32) -> u32 {
-    (0x081 << 23) | (imm << 7) | rt
-}
-
-/// `wrch channel, rt`.
-fn wrch(channel: u8, rt: u32) -> u32 {
-    (0x10D << 21) | (u32::from(channel) << 7) | rt
-}
-
-/// `rchcnt rt, channel`.
-fn rchcnt(rt: u32, channel: u8) -> u32 {
-    (0x00F << 21) | (u32::from(channel) << 7) | rt
-}
+use crate::test_asm::{il, rchcnt, rdch, wrch};
 
 fn unit_with(program: &[u32]) -> SpuExecutionUnit {
     let mut unit = SpuExecutionUnit::new(UnitId::new(1));
@@ -233,11 +219,6 @@ fn an_unconnected_interrupt_mailbox_refuses_the_write_by_name() {
     assert_eq!(unit.state().reg_word(3), 1, "the count still reads free");
     assert_eq!(unit.state().channels.out_intr_mbox, None);
     assert!(!unit.take_out_intr_mbox_interrupt());
-}
-
-/// `rdch rt, channel`.
-fn rdch(rt: u32, channel: u8) -> u32 {
-    (0x00D << 21) | (u32::from(channel) << 7) | rt
 }
 
 /// [CBEA p:136 s:9.6] a read with count 1 returns the contents and resets the contents and the count to 0.
