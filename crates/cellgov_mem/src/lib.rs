@@ -32,6 +32,9 @@ pub use guest::{
     RegisterChange, RegisterExpiry, RegisterLine, RegisterOwned, RegisterPassBack, RegisterRule,
     RegisterStore, RegisterWord,
 };
-pub use hash::{fnv1a, indexed_key, Fnv1aHasher};
+pub use hash::{
+    fnv1a, indexed_key, multilinear_accumulate, multilinear_finish, multilinear_hash,
+    multilinear_lane_delta, Fnv1aHasher,
+};
 pub use range::ByteRange;
 pub use staging::{StagedWrite, StagingMemory};

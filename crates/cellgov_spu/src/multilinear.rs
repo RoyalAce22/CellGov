@@ -24,19 +24,9 @@
 //!
 //! # Collision bound
 //!
-//! [LemireKaser2014 p:4 s:3] Theorem 3.1 with K = 128 and L = 64: over a
-//! uniform draw of the keys, the family `acc >> 63` is strongly universal
-//! over fixed-length lane vectors, with K - L + 1 = 65 output bits.
-//!
-//! [LemireKaser2014 p:2 s:1] Strong universality over a set of output
-//! bits holds over each subset of those bits, so `acc >> 64` keeps it.
-//!
-//! Thus two distinct lane vectors give the same hash with a probability
-//! of at most 2^-64. Over N compared pairs the union bound gives
-//! N * 2^-64.
-//!
-//! The bound holds only while the first and the last of these conditions
-//! stay true. The middle one is a check on the keys:
+//! [`cellgov_mem::hash`] holds the arithmetic, the 2^-64 bound for two
+//! distinct lane vectors and the conditions that the bound needs. For
+//! these lanes:
 //!
 //! - The lane encoding is fixed-length and injective. Each 128-bit value
 //!   takes two lanes, and the reservation takes two lanes, so no
@@ -48,11 +38,6 @@
 //!   multiplier keys, the sum and the difference are nonzero modulo
 //!   2^65. This excludes, for these keys, the case where two lanes that
 //!   each change in bit 63 cancel.
-//! - No state that the runtime produces depends on the keys. The keys
-//!   are fixed, and the bound is over the key draw. A fixed key keeps the
-//!   bound while nothing that picks the input knows the key
-//!   [CarterWegman1979 p:147 s:Properties of Universal Classes]. So a
-//!   hash value must not steer which states the runtime produces.
 
 use cellgov_exec::SpuFingerprint;
 use cellgov_ps3_abi::hw::spu::SPU_REG_COUNT;
@@ -99,9 +84,12 @@ pub const KEYS: [u128; KEY_COUNT] = {
 
 /// The domain tag [`SCHEME_ID`] starts from.
 ///
-/// The derivation sees the lane count and the keys, but not [`lanes`],
-/// [`accumulate_with`] or [`finish`]. A change to one of those needs a
-/// new version suffix when the lane count and the keys stay the same.
+/// The derivation reads the lane count and the keys. When those stay
+/// the same, a change to one of these items needs a new version suffix:
+///
+/// - [`lanes`]
+/// - the Multilinear-128 arithmetic in [`cellgov_mem::hash`], which
+///   the PPU state hash shares
 pub const SCHEME_TAG: &[u8] = b"cellgov-spu-multilinear/v1";
 
 /// The id of the multilinear hash scheme.
@@ -154,12 +142,9 @@ pub fn reservation_lanes(line: Option<u64>) -> (u64, u64) {
 
 /// The change to an accumulator under [`KEYS`] when lane `lane` moves
 /// from `old` to `new`.
-///
-/// The accumulator is linear in each lane modulo 2^128, so the change
-/// is exact, and changes to several lanes add in any order.
 #[inline]
 pub fn lane_delta(lane: usize, old: u64, new: u64) -> u128 {
-    KEYS[lane + 1].wrapping_mul(u128::from(new).wrapping_sub(u128::from(old)))
+    cellgov_mem::multilinear_lane_delta(KEYS[lane + 1], old, new)
 }
 
 /// The change to an accumulator when the 128-bit value whose high half
@@ -173,11 +158,7 @@ pub fn wide_lane_delta(lane: usize, old: u128, new: u128) -> u128 {
 
 /// The 128-bit accumulator of `lanes` under `keys`.
 pub fn accumulate_with(keys: &[u128; KEY_COUNT], lanes: &[u64; LANE_COUNT]) -> u128 {
-    let mut acc = keys[0];
-    for (key, &lane) in keys[1..].iter().zip(lanes) {
-        acc = acc.wrapping_add(key.wrapping_mul(u128::from(lane)));
-    }
-    acc
+    cellgov_mem::multilinear_accumulate(keys, lanes)
 }
 
 /// The 128-bit accumulator of `lanes` under [`KEYS`].
@@ -188,7 +169,7 @@ pub fn accumulate(lanes: &[u64; LANE_COUNT]) -> u128 {
 /// The hash of an accumulator: its high 64 bits.
 #[inline]
 pub fn finish(acc: u128) -> u64 {
-    (acc >> 64) as u64
+    cellgov_mem::multilinear_finish(acc)
 }
 
 /// The hash of `lanes` under [`KEYS`].

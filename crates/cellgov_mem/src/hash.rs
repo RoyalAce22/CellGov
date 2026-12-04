@@ -1,11 +1,57 @@
-//! FNV-1a hashing for state snapshots. No randomized seed; the output
-//! is stable across platforms, runs, and Rust versions for a given
-//! byte sequence.
+//! FNV-1a hashing and the Multilinear-128 arithmetic for state snapshots.
+//! No hash takes a randomized seed, so the output is stable across
+//! platforms, runs, and Rust versions for a given input.
 //!
 //! Multi-byte values must be serialized in a fixed byte order before
 //! being fed in -- the byte stream is the contract, not the in-memory
 //! representation. CellGov uses little-endian for state-hash payloads
 //! (see `sync_state_hash` for the canonical layout).
+//!
+//! # Multilinear-128
+//!
+//! A Multilinear-128 hash reads a state as a fixed-length vector of
+//! 64-bit lanes. Under a key set it computes
+//!
+//! ```text
+//! acc  = keys[0] + sum over i of keys[i + 1] * lane[i]      (mod 2^128)
+//! hash = acc >> 64
+//! ```
+//!
+//! A scheme that hashes with these functions owns its lanes, its keys
+//! and its version tag. A change to these functions changes the hash of
+//! each such scheme, so each scheme's tag needs a new version.
+//!
+//! ## Collision bound
+//!
+//! [LemireKaser2014 p:4 s:3] Theorem 3.1 with K = 128 and L = 64: over a
+//! uniform draw of the keys, the family `acc >> 63` is strongly universal
+//! over fixed-length lane vectors, with K - L + 1 = 65 output bits.
+//!
+//! [LemireKaser2014 p:2 s:1] Strong universality over a set of output
+//! bits holds over each subset of those bits, so `acc >> 64` keeps it.
+//!
+//! Thus two distinct lane vectors give the same hash with a probability
+//! of at most 2^-64. Over N compared pairs the union bound gives
+//! N * 2^-64.
+//!
+//! The bound holds only while these conditions stay true:
+//!
+//! - The scheme's lane encoding is fixed-length and injective.
+//! - No state that the runtime produces depends on the keys. The keys
+//!   are fixed, and the bound is over the key draw. A fixed key keeps the
+//!   bound while nothing that picks the input knows the key
+//!   [CarterWegman1979 p:147 s:Properties of Universal Classes]. So a
+//!   hash value must not steer which states the runtime produces.
+//!
+//! ## Why the accumulator is 128 bits
+//!
+//! With a 64-bit accumulator and 64-bit keys, the theorem covers one
+//! output bit. Two lanes that each change in bit 63 change the sum by
+//! `(k_a + k_b) * 2^63`, which is 0 modulo 2^64 when `k_a` and `k_b`
+//! have the same parity. [`multilinear_accumulate`] adds the terms.
+//! [Black1999 p:13 s:4.3] For the related NH family, an XOR in place of
+//! the inner or the outer addition increases the collision probability
+//! by a large amount.
 
 /// FNV-1a offset basis (64-bit).
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -98,9 +144,60 @@ pub const fn indexed_key(seed: u64, k: u64) -> u128 {
     ((hi as u128) << 64) | lo as u128
 }
 
+/// The Multilinear-128 accumulator of `lanes` under `keys`.
+///
+/// `keys[0]` is the additive key, and `keys[i + 1]` multiplies
+/// `lanes[i]`. A key set that does not hold exactly one key more than
+/// the lanes does not compile, so no lane is dropped and no index fails.
+#[inline]
+pub fn multilinear_accumulate<const K: usize, const L: usize>(
+    keys: &[u128; K],
+    lanes: &[u64; L],
+) -> u128 {
+    // The index and the slice below are in bounds because K = L + 1 >= 1.
+    const {
+        assert!(
+            K == L + 1,
+            "a Multilinear-128 key set holds one key more than its lanes"
+        )
+    };
+    let mut acc = keys[0];
+    for (key, &lane) in keys[1..].iter().zip(lanes) {
+        acc = acc.wrapping_add(key.wrapping_mul(u128::from(lane)));
+    }
+    acc
+}
+
+/// The change to a Multilinear-128 accumulator when the lane that `key`
+/// multiplies moves from `old` to `new`.
+///
+/// The accumulator is linear in each lane modulo 2^128, so the change
+/// is exact, and changes to several lanes add in any order.
+#[inline]
+pub const fn multilinear_lane_delta(key: u128, old: u64, new: u64) -> u128 {
+    key.wrapping_mul((new as u128).wrapping_sub(old as u128))
+}
+
+/// The Multilinear-128 hash of an accumulator: its high 64 bits.
+#[inline]
+pub const fn multilinear_finish(acc: u128) -> u64 {
+    (acc >> 64) as u64
+}
+
+/// The Multilinear-128 hash of `lanes` under `keys`, which hold one key
+/// more than the lanes, as [`multilinear_accumulate`] requires.
+#[inline]
+pub fn multilinear_hash<const K: usize, const L: usize>(keys: &[u128; K], lanes: &[u64; L]) -> u64 {
+    multilinear_finish(multilinear_accumulate(keys, lanes))
+}
+
 #[cfg(test)]
 #[path = "tests/hash_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/multilinear_tests.rs"]
+mod multilinear_tests;
 
 #[cfg(test)]
 #[path = "tests/indexed_key_tests.rs"]
