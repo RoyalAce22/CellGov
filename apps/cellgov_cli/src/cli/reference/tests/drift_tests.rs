@@ -2,85 +2,10 @@
 
 use cellgov_testkit::paths::workspace_root;
 
+use super::normalize::{
+    normalize, FEATURE_COMMAND_HEADINGS, FEATURE_DEPENDENT, SCE_NOTE_HEADING, VFS_ROOT_ROW,
+};
 use super::*;
-
-/// Stands in for a region that switches on the `decrypt` feature.
-///
-/// Help strings and one command switch on that feature, so the committed
-/// document cannot be byte-exact in both builds. The gate replaces or
-/// removes those regions and still compares every other byte.
-const FEATURE_DEPENDENT: &str = "<feature-dependent>";
-
-/// First line of the note that `cellgov_cli::cli::exit` spells one way
-/// with `decrypt` and another way without.
-const SCE_NOTE_HEADING: &str = "SCE-wrapped input:";
-
-/// The `--vfs-root` row, whose description names the key vault only in
-/// a build that reads one.
-const VFS_ROOT_ROW: &str = "| `--vfs-root` |";
-
-const FEATURE_COMMAND_HEADINGS: &[&str] = &[
-    "#### `cellgov dev lv2-extract`",
-    "#### `cellgov dev caller-census`",
-];
-
-const KERNEL_ONLY_EXIT_LINE: &str =
-    "  42  --kernel-only completed, but the PUP yielded no stored kernel";
-
-/// Normalizes line endings and blanks the feature-dependent regions.
-fn normalize(text: &str) -> String {
-    let mut out = String::new();
-    let mut in_note = false;
-    let mut in_feature_command = false;
-    let mut skip_kernel_only_tail = 0u8;
-    for line in text.replace("\r\n", "\n").lines() {
-        if skip_kernel_only_tail > 0 {
-            skip_kernel_only_tail -= 1;
-            continue;
-        }
-        if line == KERNEL_ONLY_EXIT_LINE {
-            const PREFIX: &str = "```\nExit codes particular to this command:\n";
-            assert!(out.ends_with(PREFIX));
-            out.truncate(out.len() - PREFIX.len());
-            // Skip the closing fence and the blank line after it. The
-            // blank line before the opening fence already remains.
-            skip_kernel_only_tail = 2;
-            continue;
-        }
-        if FEATURE_COMMAND_HEADINGS.contains(&line) {
-            in_feature_command = true;
-            continue;
-        }
-        if in_feature_command {
-            if !line.starts_with("#### `") {
-                continue;
-            }
-            in_feature_command = false;
-        }
-        if line == SCE_NOTE_HEADING {
-            in_note = true;
-            out.push_str(FEATURE_DEPENDENT);
-            out.push('\n');
-            continue;
-        }
-        // The note's own body is indented; the first unindented line
-        // ends it.
-        if in_note {
-            if line.starts_with("  ") {
-                continue;
-            }
-            in_note = false;
-        }
-        if line.starts_with(VFS_ROOT_ROW) {
-            out.push_str(FEATURE_DEPENDENT);
-            out.push('\n');
-            continue;
-        }
-        out.push_str(line);
-        out.push('\n');
-    }
-    out
-}
 
 #[test]
 fn normalization_removes_the_feature_only_command() {
@@ -111,7 +36,7 @@ fn committed_cli_doc_matches_generator() {
 }
 
 /// The committed document is generated without `decrypt`, so only a
-/// feature build needs the blanking above.
+/// feature build needs the normalizer.
 #[cfg(not(feature = "decrypt"))]
 #[test]
 fn a_default_build_matches_the_committed_document_byte_for_byte() {

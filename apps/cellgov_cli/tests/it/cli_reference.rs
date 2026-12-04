@@ -5,6 +5,11 @@ use cellgov_testkit::paths::workspace_root;
 use cellgov_testkit::scratch::scratch_labeled;
 use std::process::Command;
 
+#[path = "../../src/cli/reference/normalize.rs"]
+mod normalize;
+
+use normalize::normalize;
+
 fn cellgov(args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_cellgov"))
         .args(args)
@@ -156,7 +161,8 @@ fn the_help_walk_finds_exactly_the_leaves_the_reference_documents() {
     let mut walked: Vec<Vec<String>> = leaves().into_iter().map(|(path, _)| path).collect();
     #[cfg(feature = "decrypt")]
     walked.retain(|path| {
-        path.as_slice() != ["dev", "lv2-extract"] && path.as_slice() != ["dev", "caller-census"]
+        let heading = format!("#### `cellgov {}`", path.join(" "));
+        !normalize::FEATURE_COMMAND_HEADINGS.contains(&heading.as_str())
     });
     let mut documented = documented_leaves();
     assert!(
@@ -280,81 +286,6 @@ fn cli_gen_writes_the_committed_reference() {
         normalize(&written),
         "docs/cli.md is stale; regenerate with `cellgov dev cli-gen`"
     );
-}
-
-/// Stands in for a region that switches on the `decrypt` feature.
-///
-/// A binary built with `decrypt` renders a document the committed one
-/// cannot equal. Both sides blank those regions, and every other byte
-/// still has to match. Mirrors the same helper in the in-crate
-/// `drift_tests` gate.
-const FEATURE_DEPENDENT: &str = "<feature-dependent>";
-const SCE_NOTE_HEADING: &str = "SCE-wrapped input:";
-const VFS_ROOT_ROW: &str = "| `--vfs-root` |";
-const FEATURE_COMMAND_HEADINGS: &[&str] = &[
-    "#### `cellgov dev lv2-extract`",
-    "#### `cellgov dev caller-census`",
-];
-const KERNEL_ONLY_EXIT_LINE: &str =
-    "  42  --kernel-only completed, but the PUP yielded no stored kernel";
-
-fn normalize(text: &str) -> String {
-    let mut out = String::new();
-    let mut in_note = false;
-    let mut in_feature_command = false;
-    let mut skip_kernel_only_tail = 0u8;
-    for line in text.replace("\r\n", "\n").lines() {
-        if skip_kernel_only_tail > 0 {
-            skip_kernel_only_tail -= 1;
-            continue;
-        }
-        if line == KERNEL_ONLY_EXIT_LINE {
-            const PREFIX: &str = "```\nExit codes particular to this command:\n";
-            assert!(out.ends_with(PREFIX));
-            out.truncate(out.len() - PREFIX.len());
-            skip_kernel_only_tail = 2;
-            continue;
-        }
-        if FEATURE_COMMAND_HEADINGS.contains(&line) {
-            in_feature_command = true;
-            continue;
-        }
-        if in_feature_command {
-            if !line.starts_with("#### `") {
-                continue;
-            }
-            in_feature_command = false;
-        }
-        if line == SCE_NOTE_HEADING {
-            in_note = true;
-            out.push_str(FEATURE_DEPENDENT);
-            out.push('\n');
-            continue;
-        }
-        if in_note {
-            if line.starts_with("  ") {
-                continue;
-            }
-            in_note = false;
-        }
-        if line.starts_with(VFS_ROOT_ROW) {
-            out.push_str(FEATURE_DEPENDENT);
-            out.push('\n');
-            continue;
-        }
-        out.push_str(line);
-        out.push('\n');
-    }
-    out
-}
-
-#[test]
-fn the_feature_dependent_regions_are_found_in_the_committed_document() {
-    let committed =
-        std::fs::read_to_string(workspace_root().join("docs/cli.md")).expect("read docs");
-    assert!(committed.contains(SCE_NOTE_HEADING));
-    assert!(committed.contains(VFS_ROOT_ROW));
-    assert!(normalize(&committed).matches(FEATURE_DEPENDENT).count() >= 5);
 }
 
 #[test]

@@ -7,6 +7,9 @@ mod render;
 mod schema;
 mod tree;
 
+#[cfg(test)]
+mod normalize;
+
 pub(crate) use render::render_doc;
 pub(crate) use tree::command_tree;
 
