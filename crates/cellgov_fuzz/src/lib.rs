@@ -35,6 +35,7 @@ mod boundary;
 mod campaign;
 mod case;
 mod config;
+mod engine;
 mod error;
 mod parameters;
 mod registry;

@@ -22,12 +22,11 @@ use super::generate::{
     GeneratedWord,
 };
 use super::local_stores::LocalStores;
-use super::record::{
-    footprint_fingerprint, guarded_run, load_descriptors, record, record_target_panic,
-};
+use super::record::footprint_fingerprint;
 use super::sequence_relations::divergence_class;
 use crate::boundary::call_target;
 use crate::case::{CaseAssessment, CaseEligibility};
+use crate::engine::{guarded_run, load_descriptors};
 use crate::error::{FuzzError, InvariantError};
 use crate::registry::spu_descriptors;
 use crate::report::{
@@ -79,7 +78,13 @@ fn run_instructions_inner(
 ) -> Result<(), FuzzError> {
     config.validate(None)?;
     let iterations = config.case_indices()?;
-    let Some(descriptors) = load_descriptors(config.strategy, iterations.clone().next(), report)?
+    let Some(descriptors) = load_descriptors(
+        config.strategy,
+        iterations.clone().next(),
+        report,
+        spu_descriptors,
+        CheckIdentity::SpuDecoder,
+    )?
     else {
         return Ok(());
     };
@@ -93,8 +98,7 @@ fn run_instructions_inner(
                     Ok(Ok(generated)) => generated,
                     Ok(Err(error)) => return Err(error.into()),
                     Err(payload) => {
-                        record_target_panic(
-                            report,
+                        report.record_target_panic(
                             CheckIdentity::SpuDecoder,
                             None,
                             Vec::new(),
@@ -117,8 +121,7 @@ fn run_instructions_inner(
         let decoded = match call_target(|| seeded::spu_decode(raw)) {
             Ok(decoded) => decoded,
             Err(payload) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     CheckIdentity::SpuDecoder,
                     None,
                     vec![raw],
@@ -144,8 +147,7 @@ fn run_instructions_inner(
         let first = match call_target(|| run_once_in(&instruction, &initial, &pool)) {
             Ok(first) => first,
             Err(payload) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     CheckIdentity::SpuExecutor,
                     Some(identity),
                     vec![raw],
@@ -275,8 +277,7 @@ impl InstructionCase<'_> {
                 second
             }
             Err(payload) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     CheckIdentity::SpuExecutor,
                     Some(self.identity),
                     vec![self.raw],
@@ -288,8 +289,7 @@ impl InstructionCase<'_> {
         };
         let replay_asymmetry = spu_step_replay_asymmetry(self.first, &second);
         if replay_asymmetry != CrossReferenceAsymmetry::None {
-            record(
-                report,
+            report.record(
                 FindingKind::Nondeterministic,
                 self.fingerprint(
                     CheckIdentity::DeterministicReplay,
@@ -315,8 +315,7 @@ impl InstructionCase<'_> {
         if self.descriptor.outcomes.contains(&outcome) {
             return Ok(CrossReferenceAsymmetry::None);
         }
-        record(
-            report,
+        report.record(
             FindingKind::IllegalOutcome,
             self.fingerprint(
                 CheckIdentity::LegalOutcome,
@@ -342,8 +341,7 @@ impl InstructionCase<'_> {
         else {
             return Ok(CrossReferenceAsymmetry::None);
         };
-        record(
-            report,
+        report.record(
             FindingKind::IllegalEffect,
             self.fingerprint(
                 CheckIdentity::LegalEffect,
@@ -370,8 +368,7 @@ impl InstructionCase<'_> {
             &self.first.outcome,
         ) {
             asymmetry = CrossReferenceAsymmetry::State;
-            record(
-                report,
+            report.record(
                 FindingKind::IllegalFootprint,
                 footprint_fingerprint(
                     FuzzTarget::SpuInstruction,
@@ -448,8 +445,7 @@ fn run_metamorphic_checks(
                 SpuRelationRefusal::Undeclared { .. } | SpuRelationRefusal::InvalidPartner { .. },
             )) => {
                 strongest = strongest.max(CrossReferenceAsymmetry::Outcome);
-                record(
-                    report,
+                report.record(
                     FindingKind::MetamorphicViolation,
                     SemanticFingerprint {
                         target: FuzzTarget::SpuInstruction,
@@ -466,7 +462,7 @@ fn run_metamorphic_checks(
                 continue;
             }
             Err(payload) => {
-                record_target_panic(report, check, Some(identity), vec![raw], iteration, payload)?;
+                report.record_target_panic(check, Some(identity), vec![raw], iteration, payload)?;
                 strongest = strongest.max(CrossReferenceAsymmetry::TargetPanic);
                 continue;
             }
@@ -486,8 +482,7 @@ fn run_metamorphic_checks(
             }
             Ok(Err(_)) => {
                 strongest = strongest.max(CrossReferenceAsymmetry::Outcome);
-                record(
-                    report,
+                report.record(
                     FindingKind::MetamorphicViolation,
                     SemanticFingerprint {
                         target: FuzzTarget::SpuInstruction,
@@ -505,8 +500,7 @@ fn run_metamorphic_checks(
             }
             Err(payload) => {
                 strongest = strongest.max(CrossReferenceAsymmetry::TargetPanic);
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     check,
                     Some(identity),
                     vec![raw, case.partner_word],
@@ -528,8 +522,7 @@ fn run_metamorphic_checks(
             continue;
         };
         strongest = strongest.max(asymmetry);
-        record(
-            report,
+        report.record(
             FindingKind::MetamorphicViolation,
             SemanticFingerprint {
                 target: FuzzTarget::SpuInstruction,

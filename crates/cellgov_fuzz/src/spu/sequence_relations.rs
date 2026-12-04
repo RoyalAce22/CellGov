@@ -21,7 +21,6 @@ use cellgov_spu::state::{SpuObservableSnapshot, SpuState, SPU_REG_COUNT};
 
 use super::counterexample::{reduce_instance, stored_counterexamples, RelationCounterexample};
 use super::local_stores::{LocalStores, Pooled};
-use super::record::record;
 use crate::error::{FuzzError, InvariantError};
 use crate::report::{
     CheckIdentity, ComponentIdentity, DivergenceClass, FindingKind, FuzzReport, FuzzTarget,
@@ -763,8 +762,7 @@ fn judge_relation_check(
         RelationVerdict::Diverged(divergence) => {
             report.metamorphic_executed(check)?;
             let words = encode(relation.id, relation.sequence, &instance.assignment)?;
-            record(
-                report,
+            report.record(
                 FindingKind::MetamorphicViolation,
                 SemanticFingerprint {
                     target: FuzzTarget::SpuSequence,

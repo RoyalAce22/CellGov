@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::boundary::call_target;
 use crate::report::{Finding, FuzzRun, FuzzTarget, ReductionOutcome, RunOutcome};
 use crate::{ppu, spu, CampaignSchedule, CampaignShard, CaseRange, FuzzConfig, ReductionError};
 
@@ -525,12 +526,73 @@ pub fn classify_run(finding: &Finding, run: &FuzzRun) -> Result<CandidateVerdict
 /// Target-owned shrink candidates for `words`.
 #[must_use]
 pub fn shrink_candidates(target: FuzzTarget, words: &[u32]) -> Vec<ReductionCandidate> {
+    let ppu_simplify = cellgov_ppu::instruction::fuzz::simplify_encoding;
+    let spu_simplify = cellgov_spu::fuzz::shrink_instruction;
     match target {
-        FuzzTarget::PpuInstruction => ppu::shrink_instruction_words(words),
-        FuzzTarget::PpuSequence => ppu::shrink_sequence_words(words),
-        FuzzTarget::SpuInstruction => spu::shrink_instruction_words(words),
-        FuzzTarget::SpuSequence => spu::shrink_sequence_words(words),
+        FuzzTarget::PpuInstruction => shrink_instruction_words(words, ppu_simplify),
+        FuzzTarget::PpuSequence => shrink_sequence_words(words, ppu_simplify),
+        FuzzTarget::SpuInstruction => shrink_instruction_words(words, spu_simplify),
+        FuzzTarget::SpuSequence => shrink_sequence_words(words, spu_simplify),
     }
+}
+
+/// Same-kind single-word candidates from the interpreter's operand shrink contract.
+fn shrink_instruction_words(
+    words: &[u32],
+    simplify: fn(u32) -> Vec<u32>,
+) -> Vec<ReductionCandidate> {
+    words.first().map_or_else(Vec::new, |&raw| {
+        cleared_operand_bits(words, 0, raw, simplify)
+    })
+}
+
+/// Shorter or same-kind-smaller sequences; every word keeps its decoded kind.
+///
+/// [Regehr2012 p:3 s:3.2] The reducer proposes variants that each remove one region of the failing case.
+fn shrink_sequence_words(words: &[u32], simplify: fn(u32) -> Vec<u32>) -> Vec<ReductionCandidate> {
+    let mut candidates = Vec::new();
+    if words.len() > 1 {
+        for index in 0..words.len() {
+            let mut shorter = words.to_vec();
+            shorter.remove(index);
+            candidates.push(ReductionCandidate {
+                transform: ReductionTransform::DropWord { index },
+                words: shorter,
+            });
+        }
+    }
+    for (index, &raw) in words.iter().enumerate() {
+        candidates.extend(cleared_operand_bits(words, index, raw, simplify));
+    }
+    candidates
+}
+
+fn cleared_operand_bits(
+    words: &[u32],
+    index: usize,
+    raw: u32,
+    simplify: fn(u32) -> Vec<u32>,
+) -> Vec<ReductionCandidate> {
+    // The shrink contract decodes `raw`; a decoder panic there is the finding
+    // under reduction, so the word has no same-kind candidates.
+    call_target(|| simplify(raw))
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|candidate| {
+            let cleared = raw & !candidate;
+            (candidate & !raw == 0 && cleared.count_ones() == 1).then(|| {
+                let mut replaced = words.to_vec();
+                replaced[index] = candidate;
+                ReductionCandidate {
+                    transform: ReductionTransform::ClearOperandBit {
+                        index,
+                        bit: cleared.trailing_zeros(),
+                    },
+                    words: replaced,
+                }
+            })
+        })
+        .collect()
 }
 
 /// Reduces one finding's case through its engine until no transform applies.
@@ -572,3 +634,7 @@ pub fn reduce_finding(
 #[cfg(test)]
 #[path = "tests/reduce_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/reduce_shrink_tests.rs"]
+mod shrink_tests;

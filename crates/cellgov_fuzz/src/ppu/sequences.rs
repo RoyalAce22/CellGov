@@ -18,10 +18,11 @@ use super::generate::{
     case_descriptors, state_aware_state_for_sequence, structured_sequence, GeneratedSequence,
     DATA_LEN,
 };
-use super::record::{guarded_run, load_descriptors, record, record_target_panic};
 use crate::boundary::call_target;
 use crate::case::{CaseAssessment, CaseEligibility};
+use crate::engine::{guarded_run, load_descriptors};
 use crate::error::{FuzzError, InvariantError};
+use crate::registry::ppu_descriptors;
 use crate::report::{
     CheckIdentity, DivergenceClass, FindingKind, FuzzReport, FuzzRun, FuzzTarget,
     SemanticFingerprint,
@@ -99,7 +100,13 @@ fn run_sequences_inner(
 ) -> Result<(), FuzzError> {
     config.validate(Some(crate::MAX_SEQUENCE_WORDS))?;
     let iterations = config.case_indices()?;
-    let Some(descriptors) = load_descriptors(config.strategy, iterations.clone().next(), report)?
+    let Some(descriptors) = load_descriptors(
+        config.strategy,
+        iterations.clone().next(),
+        report,
+        ppu_descriptors,
+        CheckIdentity::PpuDecoder,
+    )?
     else {
         return Ok(());
     };
@@ -109,8 +116,7 @@ fn run_sequences_inner(
         let generated = match generate_sequence(config, &descriptors, &mut rng) {
             Ok(generated) => generated,
             Err(WordGenerationFailure::DecoderPanic(raw, payload)) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     CheckIdentity::PpuDecoder,
                     None,
                     vec![raw],
@@ -137,8 +143,7 @@ fn run_sequences_inner(
                 Ok(Ok(first)) => first,
                 Ok(Err(error)) => return Err(error.into()),
                 Err(payload) => {
-                    record_target_panic(
-                        report,
+                    report.record_target_panic(
                         CheckIdentity::PpuExecutor,
                         executing.get(),
                         words.clone(),
@@ -234,8 +239,7 @@ impl SequenceCase<'_> {
             }
             Ok(Err(error)) => return Err(error.into()),
             Err(payload) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     CheckIdentity::PpuExecutor,
                     executing.get(),
                     self.words.to_vec(),
@@ -247,8 +251,7 @@ impl SequenceCase<'_> {
         };
         let replay_asymmetry = ppu_sequence_replay_asymmetry(self.first, &second);
         if replay_asymmetry != CrossReferenceAsymmetry::None {
-            record(
-                report,
+            report.record(
                 FindingKind::Nondeterministic,
                 SemanticFingerprint {
                     target: FuzzTarget::PpuSequence,

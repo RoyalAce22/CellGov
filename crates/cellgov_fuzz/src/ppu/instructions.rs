@@ -19,10 +19,11 @@ use super::generate::{
     case_descriptors, random_state, state_aware_state_for_instruction, structured_generated_word,
     GeneratedWord, DATA_LEN,
 };
-use super::record::{guarded_run, load_descriptors, record, record_target_panic};
 use crate::boundary::call_target;
 use crate::case::{CaseAssessment, CaseEligibility};
+use crate::engine::{guarded_run, load_descriptors};
 use crate::error::{FuzzError, InvariantError};
+use crate::registry::ppu_descriptors;
 use crate::report::{
     CheckIdentity, ComponentIdentity, DivergenceClass, FindingKind, FuzzReport, FuzzRun,
     FuzzTarget, InstructionIdentity, OutcomeIdentity, SemanticFingerprint,
@@ -72,7 +73,13 @@ fn run_instructions_inner(
 ) -> Result<(), FuzzError> {
     config.validate(None)?;
     let iterations = config.case_indices()?;
-    let Some(descriptors) = load_descriptors(config.strategy, iterations.clone().next(), report)?
+    let Some(descriptors) = load_descriptors(
+        config.strategy,
+        iterations.clone().next(),
+        report,
+        ppu_descriptors,
+        CheckIdentity::PpuDecoder,
+    )?
     else {
         return Ok(());
     };
@@ -85,8 +92,7 @@ fn run_instructions_inner(
                     Ok(Ok(generated)) => generated,
                     Ok(Err(error)) => return Err(error.into()),
                     Err(payload) => {
-                        record_target_panic(
-                            report,
+                        report.record_target_panic(
                             CheckIdentity::PpuDecoder,
                             None,
                             Vec::new(),
@@ -109,8 +115,7 @@ fn run_instructions_inner(
         let decoded = match call_target(|| seeded::ppu_decode(raw)) {
             Ok(decoded) => decoded,
             Err(payload) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     CheckIdentity::PpuDecoder,
                     None,
                     vec![raw],
@@ -136,8 +141,7 @@ fn run_instructions_inner(
             Ok(Ok(first)) => first,
             Ok(Err(error)) => return Err(error.into()),
             Err(payload) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     CheckIdentity::PpuExecutor,
                     Some(identity),
                     vec![raw],
@@ -254,8 +258,7 @@ impl InstructionCase<'_> {
         {
             return Ok(CrossReferenceAsymmetry::None);
         }
-        record(
-            report,
+        report.record(
             FindingKind::IllegalOutcome,
             self.fingerprint(
                 CheckIdentity::LegalOutcome,
@@ -285,8 +288,7 @@ impl InstructionCase<'_> {
         else {
             return Ok(CrossReferenceAsymmetry::None);
         };
-        record(
-            report,
+        report.record(
             FindingKind::IllegalEffect,
             self.fingerprint(
                 CheckIdentity::LegalEffect,
@@ -317,8 +319,7 @@ impl InstructionCase<'_> {
             }
             Ok(Err(error)) => return Err(error.into()),
             Err(payload) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     CheckIdentity::PpuExecutor,
                     Some(run.identity),
                     vec![run.raw],
@@ -330,8 +331,7 @@ impl InstructionCase<'_> {
         };
         let replay_asymmetry = ppu_step_replay_asymmetry(run.baseline, &second);
         if replay_asymmetry != CrossReferenceAsymmetry::None {
-            record(
-                report,
+            report.record(
                 FindingKind::Nondeterministic,
                 self.fingerprint(
                     CheckIdentity::DeterministicReplay,
@@ -419,8 +419,7 @@ fn run_metamorphic_checks(
                 continue;
             }
             Err(payload) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     relation_check(relation),
                     Some(identity),
                     vec![raw],
@@ -447,8 +446,7 @@ fn run_metamorphic_checks(
                 continue;
             }
             Err(payload) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     relation_check(relation),
                     Some(identity),
                     vec![raw, case.partner_word],
@@ -466,8 +464,7 @@ fn run_metamorphic_checks(
             }
             Ok(Err(error)) => return Err(error.into()),
             Err(payload) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     relation_check(relation),
                     Some(identity),
                     vec![raw, case.partner_word],
@@ -488,8 +485,7 @@ fn run_metamorphic_checks(
             continue;
         };
         strongest = strongest.max(asymmetry);
-        record(
-            report,
+        report.record(
             FindingKind::MetamorphicViolation,
             SemanticFingerprint {
                 target: FuzzTarget::PpuInstruction,
@@ -603,8 +599,7 @@ fn record_invalid_metamorphic_partner(
     original_words: Vec<u32>,
     iteration: u64,
 ) -> Result<(), InvariantError> {
-    record(
-        report,
+    report.record(
         FindingKind::MetamorphicViolation,
         SemanticFingerprint {
             target: FuzzTarget::PpuInstruction,

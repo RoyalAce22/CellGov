@@ -2,8 +2,8 @@
 //!
 //! The instruction engine and the sequence engine draw their cases from
 //! `generate` and run them through `execute`. Each engine takes a case's
-//! eligibility from `assess` and records what it finds through `record`.
-//! `shrink` supplies the reduction candidates. The sequence engine also
+//! eligibility from `assess`, and `record` names a write outside the
+//! allowed footprint. The sequence engine also
 //! checks one sequence relation per case through `sequence_relations`, and
 //! `counterexample` keeps each relation finding's start state as a fixture
 //! the engine replays first. `catalog` writes the rows as a reference, and
@@ -21,7 +21,6 @@ mod local_stores;
 mod record;
 mod sequence_relations;
 mod sequences;
-mod shrink;
 
 pub use catalog::{relation_catalog, RelationCatalog, CATALOG_JSON, CATALOG_MARKDOWN};
 pub use counterexample::{CounterexampleError, CounterexampleStoreError, RelationCounterexample};
@@ -38,4 +37,3 @@ pub(crate) use instructions::{
     declared_relation_checks, instruction_case_words, run_instructions_with,
 };
 pub(crate) use sequences::{run_sequences_with, sequence_case_words};
-pub(crate) use shrink::{shrink_instruction_words, shrink_sequence_words};

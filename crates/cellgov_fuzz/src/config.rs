@@ -173,6 +173,14 @@ impl FuzzTarget {
     pub const fn generates_sequences(self) -> bool {
         matches!(self, Self::PpuSequence | Self::SpuSequence)
     }
+
+    /// The stage that a harness panic outside a target boundary reports.
+    pub(crate) const fn campaign_stage(self) -> &'static str {
+        match self {
+            Self::PpuInstruction | Self::PpuSequence => "PPU campaign",
+            Self::SpuInstruction | Self::SpuSequence => "SPU campaign",
+        }
+    }
 }
 
 #[cfg(test)]

@@ -658,6 +658,67 @@ impl FuzzReport {
         Ok(())
     }
 
+    /// Records one unreduced finding for case `iteration` of this campaign.
+    pub(crate) fn record(
+        &mut self,
+        kind: FindingKind,
+        fingerprint: SemanticFingerprint,
+        original_words: Vec<u32>,
+        iteration: u64,
+    ) -> Result<(), InvariantError> {
+        let replay = self.replay(iteration);
+        self.finding(Finding {
+            fingerprint,
+            kind,
+            replay,
+            original_words,
+            observation: None,
+            reduction: ReductionOutcome::NotAttempted,
+            panic_payload: None,
+        })
+    }
+
+    /// Records a target panic at `check` for case `iteration`.
+    ///
+    /// The panic payload is evidence only. It is not part of the fingerprint.
+    pub(crate) fn record_target_panic(
+        &mut self,
+        check: CheckIdentity,
+        instruction_kind: Option<InstructionIdentity>,
+        original_words: Vec<u32>,
+        iteration: u64,
+        payload: TargetPanicPayload,
+    ) -> Result<(), InvariantError> {
+        let replay = self.replay(iteration);
+        self.finding(Finding {
+            fingerprint: SemanticFingerprint {
+                target: self.target,
+                instruction_kind,
+                check,
+                divergence: DivergenceClass::TargetPanic,
+                outcome: None,
+                effect: None,
+                component: None,
+            },
+            kind: FindingKind::TargetPanic,
+            replay,
+            original_words,
+            observation: None,
+            reduction: ReductionOutcome::NotAttempted,
+            panic_payload: Some(payload),
+        })
+    }
+
+    fn replay(&self, iteration: u64) -> ReplayCoordinates {
+        ReplayCoordinates::new(
+            self.target,
+            self.strategy,
+            self.seed,
+            iteration,
+            self.sequence_words,
+        )
+    }
+
     /// Whether the engine found no validation failure.
     pub fn is_clean(&self) -> bool {
         self.finding_counts.is_empty()
@@ -756,3 +817,7 @@ impl FuzzRun {
 #[cfg(test)]
 #[path = "tests/report_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/report_record_tests.rs"]
+mod record_tests;

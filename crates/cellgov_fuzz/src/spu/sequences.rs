@@ -18,13 +18,13 @@ use super::generate::{
     GeneratedSequence,
 };
 use super::local_stores::LocalStores;
-use super::record::{
-    footprint_fingerprint, guarded_run, load_descriptors, record, record_target_panic,
-};
+use super::record::footprint_fingerprint;
 use super::sequence_relations::{replay_stored, run_relation_check};
 use crate::boundary::call_target;
 use crate::case::{CaseAssessment, CaseEligibility};
+use crate::engine::{guarded_run, load_descriptors};
 use crate::error::{FuzzError, InvariantError};
+use crate::registry::spu_descriptors;
 use crate::report::{
     CheckIdentity, DivergenceClass, FindingKind, FuzzReport, FuzzRun, FuzzTarget,
     SemanticFingerprint,
@@ -103,7 +103,13 @@ fn run_sequences_inner(
 ) -> Result<(), FuzzError> {
     config.validate(Some((SPU_LS_SIZE / 4).min(crate::MAX_SEQUENCE_WORDS)))?;
     let iterations = config.case_indices()?;
-    let Some(descriptors) = load_descriptors(config.strategy, iterations.clone().next(), report)?
+    let Some(descriptors) = load_descriptors(
+        config.strategy,
+        iterations.clone().next(),
+        report,
+        spu_descriptors,
+        CheckIdentity::SpuDecoder,
+    )?
     else {
         return Ok(());
     };
@@ -119,8 +125,7 @@ fn run_sequences_inner(
         let generated = match generate_sequence(config, &descriptors, &mut rng) {
             Ok(generated) => generated,
             Err(WordGenerationFailure::DecoderPanic(raw, payload)) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     CheckIdentity::SpuDecoder,
                     None,
                     vec![raw],
@@ -174,8 +179,7 @@ fn run_sequences_inner(
         }) {
             Ok(first) => first?,
             Err(payload) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     CheckIdentity::SpuExecutor,
                     executing.get(),
                     words.clone(),
@@ -326,8 +330,7 @@ impl SequenceCase<'_> {
                 second
             }
             Err(payload) => {
-                record_target_panic(
-                    report,
+                report.record_target_panic(
                     CheckIdentity::SpuExecutor,
                     executing.get(),
                     self.words.to_vec(),
@@ -339,8 +342,7 @@ impl SequenceCase<'_> {
         };
         let replay_asymmetry = spu_sequence_replay_asymmetry(self.first, &second);
         if replay_asymmetry != CrossReferenceAsymmetry::None {
-            record(
-                report,
+            report.record(
                 FindingKind::Nondeterministic,
                 self.fingerprint(
                     CheckIdentity::DeterministicReplay,
@@ -363,8 +365,7 @@ impl SequenceCase<'_> {
         if (pc as usize) < SPU_LS_SIZE && pc & 3 == 0 {
             return Ok(CrossReferenceAsymmetry::None);
         }
-        record(
-            report,
+        report.record(
             FindingKind::InvalidProgramCounter,
             self.fingerprint(CheckIdentity::ProgramCounter, DivergenceClass::ControlFlow),
             self.words.to_vec(),
@@ -383,8 +384,7 @@ impl SequenceCase<'_> {
         let mut asymmetry = CrossReferenceAsymmetry::None;
         for component in &observed.footprint_violations {
             asymmetry = CrossReferenceAsymmetry::State;
-            record(
-                report,
+            report.record(
                 FindingKind::IllegalFootprint,
                 footprint_fingerprint(
                     FuzzTarget::SpuSequence,
