@@ -13,7 +13,10 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::sprx::LoadedOpd;
 use cellgov_ppu::PpuExecutionUnit;
 
-use crate::diag::{append_pc_ring_with_decode, append_syscall_ring, fetch_raw_at, format_fault};
+use crate::diag::{
+    append_pc_ring_with_decode, append_syscall_ring, fetch_raw_at, format_fault, ranked,
+    raw_and_mnemonic,
+};
 use crate::step_loop::tty::{classify_tty_capture, TtyCaptureDecision};
 use crate::step_loop::{system_ipc_fields, system_ipc_keys, PcRing, SyscallRing};
 use crate::BootSink;
@@ -695,9 +698,7 @@ fn report_top10<K: Ord>(
         return;
     }
     sink.note(header);
-    let mut sorted: Vec<_> = counts.iter().collect();
-    sorted.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
-    for (key, count) in sorted.iter().take(10) {
+    for (key, count) in ranked(counts).into_iter().take(10) {
         sink.note(&format!("    {count:>8}x  {}", label(key)));
     }
 }
@@ -814,22 +815,11 @@ fn report_top_pcs(rt: &Runtime, env: &ModuleStartEnv, module: &str, pc_hits: &BT
         }
     };
     sink.note("  module_start top PCs by hit count:");
-    let mut sorted: Vec<_> = pc_hits.iter().collect();
-    sorted.sort_by(|&(pc_a, c_a), &(pc_b, c_b)| c_b.cmp(c_a).then(pc_a.cmp(pc_b)));
-    for (pc, count) in sorted.iter().take(20) {
-        let (raw, disasm) = match fetch_raw_at(mem, **pc) {
-            Some(w) => (
-                format!("0x{w:08x}"),
-                cellgov_ppu::decode::decode(w)
-                    .ok()
-                    .map(|insn| <&'static str>::from(&insn).to_string())
-                    .unwrap_or_else(|| "<baddec>".into()),
-            ),
-            None => ("<unmapped>".to_string(), "<unmapped>".to_string()),
-        };
+    for (pc, count) in ranked(pc_hits).into_iter().take(20) {
+        let (raw, disasm) = raw_and_mnemonic(mem, *pc);
         sink.note(&format!(
             "    {count:>10}x  PC=0x{:08x}  raw={raw}  {disasm}",
-            **pc
+            *pc
         ));
     }
 }

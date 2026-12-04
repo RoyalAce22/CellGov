@@ -1,20 +1,11 @@
 //! Renders the stepper's PC and syscall rings into a report.
 
-use cellgov_core::{AddressSpaceId, Runtime};
+use cellgov_core::Runtime;
 
 use crate::step_loop::{PcRing, SyscallRing};
 
 use super::exit::ProcessExitInfo;
-use super::{fetch_raw_at, format_hle_idx};
-
-/// Empty for the boot space, so a single-process report is unchanged.
-fn space_tag(space: AddressSpaceId) -> String {
-    if space == AddressSpaceId::BOOT {
-        String::new()
-    } else {
-        format!("  space={}", space.raw())
-    }
-}
+use super::{format_hle_idx, raw_and_mnemonic, space_tag};
 
 pub(crate) fn append_pc_ring_with_decode(out: &mut String, rt: &Runtime, pc_ring: &PcRing) {
     let filled = pc_ring.filled();
@@ -30,16 +21,7 @@ pub(crate) fn append_pc_ring_with_decode(out: &mut String, rt: &Runtime, pc_ring
                 format!("<space {} missing: {e}>", space.raw()),
                 String::new(),
             ),
-            Ok(mem) => match fetch_raw_at(mem, pc) {
-                Some(w) => (
-                    format!("0x{w:08x}"),
-                    cellgov_ppu::decode::decode(w)
-                        .ok()
-                        .map(|insn| <&'static str>::from(&insn).to_string())
-                        .unwrap_or_else(|| "<baddec>".into()),
-                ),
-                None => ("<unmapped>".to_string(), "<unmapped>".to_string()),
-            },
+            Ok(mem) => raw_and_mnemonic(mem, pc),
         };
         out.push_str(&format!(
             "\n    0x{pc:08x}  raw={raw}  {name}{}",

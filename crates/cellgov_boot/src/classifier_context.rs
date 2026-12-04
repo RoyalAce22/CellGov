@@ -179,24 +179,12 @@ pub(crate) fn hle_opd_ranges(
     // Secondary OPD tables: adjacent tables collapse into one Range,
     // non-adjacent stay separate. Scan in
     // `cellgov_ppu::loader::find_secondary_opd_tables`.
-    let secondary: Vec<Range<u64>> = loader::find_secondary_opd_tables(eboot_bytes)
-        .into_iter()
-        .map(|t| t.guest_addr..t.guest_addr + t.size)
-        .collect();
-    let mut merged: Option<Range<u64>> = None;
-    for r in secondary {
-        merged = Some(match merged {
-            Some(cur) if cur.end == r.start => cur.start..r.end,
-            Some(cur) => {
-                ranges.push(cur);
-                r
-            }
-            None => r,
-        });
-    }
-    if let Some(r) = merged {
-        ranges.push(r);
-    }
+    coalesce_abutting(
+        loader::find_secondary_opd_tables(eboot_bytes)
+            .into_iter()
+            .map(|t| t.guest_addr..t.guest_addr + t.size),
+        &mut ranges,
+    );
 
     // Indirect OPD tables (12-byte (id, ptr, opd_slot) rows): each
     // table contributes its OPD slot at row offset
@@ -221,23 +209,33 @@ pub(crate) fn merge_adjacent_stub_ranges(stubs: &mut Vec<u32>) -> Vec<Range<u64>
     stubs.sort_unstable();
     stubs.dedup();
     let mut ranges = Vec::new();
+    coalesce_abutting(
+        stubs.iter().map(|&s| {
+            debug_assert!((s as u64).checked_add(4).is_some());
+            s as u64..s as u64 + 4
+        }),
+        &mut ranges,
+    );
+    ranges
+}
+
+/// Push `input` onto `out` in input order, joining each range that
+/// starts where the one before it ends.
+fn coalesce_abutting(input: impl IntoIterator<Item = Range<u64>>, out: &mut Vec<Range<u64>>) {
     let mut cur: Option<Range<u64>> = None;
-    for s in stubs.iter() {
-        debug_assert!((*s as u64).checked_add(4).is_some());
-        let next = *s as u64..*s as u64 + 4;
+    for next in input {
         cur = Some(match cur {
             Some(r) if r.end == next.start => r.start..next.end,
             Some(r) => {
-                ranges.push(r);
+                out.push(r);
                 next
             }
             None => next,
         });
     }
     if let Some(r) = cur {
-        ranges.push(r);
+        out.push(r);
     }
-    ranges
 }
 
 /// One class per [`cellgov_compare::ByteDivergence`] in `result`,

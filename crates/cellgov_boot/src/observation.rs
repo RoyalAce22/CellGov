@@ -202,19 +202,9 @@ pub fn save_boot_observation(inputs: ObservationInputs<'_>) -> Result<(), Observ
         identity.clone(),
     )?;
     // Pretty-print matches `rpcs3_to_observation`'s shape so the two
-    // observation files diff cleanly under line-diff tools.
-    let file =
-        std::fs::File::create(path).map_err(|source| ObservationSaveError::CreateOutput {
-            path: path.to_string(),
-            source,
-        })?;
-    let mut writer = std::io::BufWriter::new(file);
-    serde_json::to_writer_pretty(&mut writer, &observation)
-        .map_err(ObservationSaveError::Serialize)?;
-    std::io::Write::flush(&mut writer).map_err(|source| ObservationSaveError::Flush {
-        path: path.to_string(),
-        source,
-    })?;
+    // observation files diff cleanly under line-diff tools; that shape
+    // has no trailing newline.
+    write_pretty_json(path, &observation, false)?;
     sink.note(&format!(
         "observation: wrote {} regions covering {} bytes to {path}",
         observation.memory_regions.len(),
@@ -278,25 +268,42 @@ pub fn save_boot_summary_json(inputs: BootSummaryInputs<'_>) -> Result<(), Obser
     )
     .map_err(ObservationSaveError::InvalidBootSummary)?;
     summary.identity = identity;
+    write_pretty_json(path, &summary, true)?;
+    sink.note(&format!("boot-summary: wrote {path}"));
+    Ok(())
+}
+
+/// Write `value` to `path` as pretty JSON, with one trailing newline
+/// when `trailing_newline` is set.
+///
+/// # Errors
+///
+/// The [`ObservationSaveError`] variant of the step that failed:
+/// create, serialize, trailing newline, or flush.
+fn write_pretty_json<T: serde::Serialize>(
+    path: &str,
+    value: &T,
+    trailing_newline: bool,
+) -> Result<(), ObservationSaveError> {
     let file =
         std::fs::File::create(path).map_err(|source| ObservationSaveError::CreateOutput {
             path: path.to_string(),
             source,
         })?;
     let mut writer = std::io::BufWriter::new(file);
-    serde_json::to_writer_pretty(&mut writer, &summary).map_err(ObservationSaveError::Serialize)?;
-    std::io::Write::write_all(&mut writer, b"\n").map_err(|source| {
-        ObservationSaveError::TrailingNewline {
-            path: path.to_string(),
-            source,
-        }
-    })?;
+    serde_json::to_writer_pretty(&mut writer, value).map_err(ObservationSaveError::Serialize)?;
+    if trailing_newline {
+        std::io::Write::write_all(&mut writer, b"\n").map_err(|source| {
+            ObservationSaveError::TrailingNewline {
+                path: path.to_string(),
+                source,
+            }
+        })?;
+    }
     std::io::Write::flush(&mut writer).map_err(|source| ObservationSaveError::Flush {
         path: path.to_string(),
         source,
-    })?;
-    sink.note(&format!("boot-summary: wrote {path}"));
-    Ok(())
+    })
 }
 
 #[cfg(test)]
@@ -318,3 +325,7 @@ mod provisional_tests;
 #[cfg(test)]
 #[path = "tests/observation_prewrite_refusal_tests.rs"]
 mod prewrite_refusal_tests;
+
+#[cfg(test)]
+#[path = "tests/observation_byte_stream_tests.rs"]
+mod byte_stream_tests;

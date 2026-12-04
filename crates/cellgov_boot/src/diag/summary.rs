@@ -2,7 +2,7 @@
 
 use cellgov_core::{AddressSpaceId, Runtime};
 
-use super::{fetch_raw_at, format_hle_idx};
+use super::{format_hle_idx, ranked, raw_and_mnemonic, space_tag};
 use crate::BootSink;
 
 /// Which HLE imports the run called, and how often.
@@ -28,8 +28,7 @@ pub fn report_insn_coverage(
         sink.note("instruction_coverage: none");
         return;
     }
-    let mut sorted: Vec<_> = insn_coverage.iter().collect();
-    sorted.sort_by(|a, b| b.1.cmp(a.1));
+    let sorted = ranked(insn_coverage);
     sink.note(&format!(
         "instruction_coverage: {} variants executed",
         sorted.len()
@@ -88,12 +87,9 @@ pub fn report_top_pcs(
     if pc_hits.is_empty() {
         return;
     }
-    let mut sorted: Vec<_> = pc_hits.iter().collect();
-    // Tie-break by (space, PC) so the ranking is independent of iteration order.
-    sorted.sort_by(|&(key_a, c_a), &(key_b, c_b)| c_b.cmp(c_a).then(key_a.cmp(key_b)));
     sink.note("top_pcs_by_hit_count:");
-    for (key, count) in sorted.iter().take(20) {
-        let (space, pc) = **key;
+    for (key, count) in ranked(pc_hits).into_iter().take(20) {
+        let (space, pc) = *key;
         let (raw, disasm) = match rt.space_memory(space) {
             // A unit that stepped executes in a live space; a miss here
             // is runtime-state corruption and is named, not blanked.
@@ -101,24 +97,11 @@ pub fn report_top_pcs(
                 format!("<space {} missing: {e}>", space.raw()),
                 String::new(),
             ),
-            Ok(mem) => match fetch_raw_at(mem, pc) {
-                Some(w) => (
-                    format!("0x{w:08x}"),
-                    cellgov_ppu::decode::decode(w)
-                        .ok()
-                        .map(|insn| <&'static str>::from(&insn).to_string())
-                        .unwrap_or_else(|| "<baddec>".into()),
-                ),
-                None => ("<unmapped>".to_string(), "<unmapped>".to_string()),
-            },
-        };
-        let space_tag = if space == AddressSpaceId::BOOT {
-            String::new()
-        } else {
-            format!("  space={}", space.raw())
+            Ok(mem) => raw_and_mnemonic(mem, pc),
         };
         sink.note(&format!(
-            "  {count:>10}x  PC=0x{pc:08x}  raw={raw}  {disasm}{space_tag}"
+            "  {count:>10}x  PC=0x{pc:08x}  raw={raw}  {disasm}{}",
+            space_tag(space)
         ));
     }
 }

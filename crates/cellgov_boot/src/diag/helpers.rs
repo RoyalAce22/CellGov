@@ -23,6 +23,43 @@ pub(crate) fn fetch_raw_at(mem: &GuestMemory, pc: u64) -> Option<u32> {
     Some(u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
 }
 
+/// The instruction word at `pc` as `0x%08x` and its mnemonic.
+///
+/// A word that does not decode has the mnemonic `<baddec>`. An
+/// unmapped `pc` gives `<unmapped>` for both. `mem` must be the space
+/// the PC executed in.
+pub(crate) fn raw_and_mnemonic(mem: &GuestMemory, pc: u64) -> (String, String) {
+    match fetch_raw_at(mem, pc) {
+        Some(w) => (
+            format!("0x{w:08x}"),
+            cellgov_ppu::decode::decode(w)
+                .ok()
+                .map(|insn| <&'static str>::from(&insn).to_string())
+                .unwrap_or_else(|| "<baddec>".into()),
+        ),
+        None => ("<unmapped>".to_string(), "<unmapped>".to_string()),
+    }
+}
+
+/// Empty for the boot space, so a single-process report is unchanged.
+pub(crate) fn space_tag(space: cellgov_core::AddressSpaceId) -> String {
+    if space == cellgov_core::AddressSpaceId::BOOT {
+        String::new()
+    } else {
+        format!("  space={}", space.raw())
+    }
+}
+
+/// The entries of `counts`, highest count first and lowest key on a
+/// tie.
+///
+/// The tie-break makes the ranking independent of iteration order.
+pub(crate) fn ranked<K: Ord, V: Ord>(counts: &std::collections::BTreeMap<K, V>) -> Vec<(&K, &V)> {
+    let mut sorted: Vec<_> = counts.iter().collect();
+    sorted.sort_by(|&(key_a, c_a), &(key_b, c_b)| c_b.cmp(c_a).then(key_a.cmp(key_b)));
+    sorted
+}
+
 /// `len` must match the caller's read width; querying with `len=1` mislabels
 /// a PC 1-3 bytes before a boundary as mapped when a 4-byte fetch would fail.
 ///

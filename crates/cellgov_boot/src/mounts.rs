@@ -230,51 +230,40 @@ fn validate_prefix(prefix: &str) -> Result<(), MountRegisterError> {
 /// - a shape that Windows reads as another file or a device
 ///   ([`windows_reads_differently`]).
 fn validate_host_shape(prefix: &str, host: &str) -> Result<(), MountRegisterError> {
-    if host.is_empty() {
-        return Err(MountRegisterError::InvalidHost {
+    let invalid = |reason: &str| {
+        Err(MountRegisterError::InvalidHost {
             prefix: prefix.to_string(),
             host: host.to_string(),
-            reason: "host string is empty".to_string(),
-        });
+            reason: reason.to_string(),
+        })
+    };
+    if host.is_empty() {
+        return invalid("host string is empty");
     }
     // Backslash rejection must precede components(): a string like
     // `foo\..\bar` parses as one Normal segment on POSIX but as
     // `[Normal, ParentDir, Normal]` on Windows, so the dotdot
     // detector would differ across platforms.
     if host.contains('\\') {
-        return Err(MountRegisterError::InvalidHost {
-            prefix: prefix.to_string(),
-            host: host.to_string(),
-            reason: "host must not contain '\\' (backslash); use POSIX-shape \
-                     forward slashes only"
-                .to_string(),
-        });
+        return invalid(
+            "host must not contain '\\' (backslash); use POSIX-shape \
+             forward slashes only",
+        );
     }
     if Path::new(host)
         .components()
         .any(|c| matches!(c, std::path::Component::ParentDir))
     {
-        return Err(MountRegisterError::InvalidHost {
-            prefix: prefix.to_string(),
-            host: host.to_string(),
-            reason: "host must not contain '..' segments".to_string(),
-        });
+        return invalid("host must not contain '..' segments");
     }
     if !host.starts_with('/') && looks_non_posix_absolute(host) {
-        return Err(MountRegisterError::InvalidHost {
-            prefix: prefix.to_string(),
-            host: host.to_string(),
-            reason: "host must use POSIX shape; rewrite with forward slashes \
-                     and a leading '/' for an absolute path"
-                .to_string(),
-        });
+        return invalid(
+            "host must use POSIX shape; rewrite with forward slashes \
+             and a leading '/' for an absolute path",
+        );
     }
     if let Some(reason) = windows_reads_differently(host) {
-        return Err(MountRegisterError::InvalidHost {
-            prefix: prefix.to_string(),
-            host: host.to_string(),
-            reason: reason.to_string(),
-        });
+        return invalid(reason);
     }
     Ok(())
 }
