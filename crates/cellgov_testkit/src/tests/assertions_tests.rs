@@ -1,7 +1,10 @@
 //! Determinism-replay and trace-invariant assertions exercised across the stock scenario fixtures.
 
 use super::*;
-use crate::fixtures::ScenarioFixture;
+use crate::fixtures::{
+    dma_block_unblock_scenario, fake_isa_scenario, mailbox_roundtrip_scenario,
+    round_robin_fairness_scenario, ScenarioFixture,
+};
 use crate::runner::ScenarioOutcome;
 use crate::world::{CountingUnit, WritingUnit};
 use cellgov_core::Runtime;
@@ -59,50 +62,56 @@ fn replay_with_one_run_panics() {
     assert_deterministic_replay(ScenarioFixture::empty, 1);
 }
 
-#[test]
-fn guest_time_monotonic_holds_for_fairness_scenario() {
-    use crate::fixtures::round_robin_fairness_scenario;
-    let result = run(round_robin_fairness_scenario(3, 5));
-    assert_guest_time_monotonic(&result.trace_bytes);
+/// Runs `check` and adds the row `name` to the text of a panic it raises.
+fn in_row(name: &str, check: impl FnOnce()) {
+    if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(check)) {
+        let detail = payload
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| payload.downcast_ref::<&str>().copied())
+            .unwrap_or("a panic with no text");
+        panic!("{name}: {detail}");
+    }
 }
 
-#[test]
-fn epoch_strictly_increasing_holds_for_fairness_scenario() {
-    use crate::fixtures::round_robin_fairness_scenario;
-    let result = run(round_robin_fairness_scenario(3, 5));
-    assert_epoch_strictly_increasing(&result.trace_bytes);
-}
+type Build = fn() -> ScenarioFixture;
+type TraceCheck = fn(&[u8]);
+
+/// The stock scenarios that the trace invariants check.
+const INVARIANT_SCENARIOS: &[(&str, Build)] = &[
+    ("round_robin_fairness(3, 5)", || {
+        round_robin_fairness_scenario(3, 5)
+    }),
+    ("mailbox_roundtrip(0x42)", || {
+        mailbox_roundtrip_scenario(0x42)
+    }),
+    ("dma_block_unblock", dma_block_unblock_scenario),
+    ("fake_isa", fake_isa_scenario),
+];
+
+/// The trace invariants, each named for the failure text.
+const INVARIANTS: &[(&str, TraceCheck)] = &[
+    ("guest time monotonic", assert_guest_time_monotonic),
+    (
+        "epoch strictly increasing",
+        assert_epoch_strictly_increasing,
+    ),
+    (
+        "finished units not rescheduled",
+        assert_finished_units_not_rescheduled,
+    ),
+];
 
 #[test]
-fn finished_units_not_rescheduled_in_fairness_scenario() {
-    use crate::fixtures::round_robin_fairness_scenario;
-    let result = run(round_robin_fairness_scenario(3, 5));
-    assert_finished_units_not_rescheduled(&result.trace_bytes);
-}
-
-#[test]
-fn all_invariants_hold_for_mailbox_roundtrip() {
-    use crate::fixtures::mailbox_roundtrip_scenario;
-    let result = run(mailbox_roundtrip_scenario(0x42));
-    assert_guest_time_monotonic(&result.trace_bytes);
-    assert_epoch_strictly_increasing(&result.trace_bytes);
-    assert_finished_units_not_rescheduled(&result.trace_bytes);
-}
-
-#[test]
-fn all_invariants_hold_for_dma_block_unblock() {
-    use crate::fixtures::dma_block_unblock_scenario;
-    let result = run(dma_block_unblock_scenario());
-    assert_guest_time_monotonic(&result.trace_bytes);
-    assert_epoch_strictly_increasing(&result.trace_bytes);
-    assert_finished_units_not_rescheduled(&result.trace_bytes);
-}
-
-#[test]
-fn all_invariants_hold_for_fake_isa() {
-    use crate::fixtures::fake_isa_scenario;
-    let result = run(fake_isa_scenario());
-    assert_guest_time_monotonic(&result.trace_bytes);
-    assert_epoch_strictly_increasing(&result.trace_bytes);
-    assert_finished_units_not_rescheduled(&result.trace_bytes);
+fn every_fixture_satisfies_every_invariant() {
+    assert_eq!(INVARIANT_SCENARIOS.len(), 4);
+    assert_eq!(INVARIANTS.len(), 3);
+    for (scenario, build) in INVARIANT_SCENARIOS {
+        let result = run(build());
+        for (invariant, check) in INVARIANTS {
+            in_row(&format!("{scenario}, {invariant}"), || {
+                check(&result.trace_bytes)
+            });
+        }
+    }
 }

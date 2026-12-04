@@ -4,7 +4,7 @@ use super::*;
 use crate::assertions::assert_deterministic_replay;
 use crate::runner::{run, ScenarioOutcome};
 use cellgov_event::UnitId;
-use cellgov_trace::{TraceReader, TraceRecord};
+use cellgov_trace::{TraceReader, TraceRecord, TracedEffectKind};
 use std::collections::BTreeMap;
 
 /// `li r11, 22` is `addi r11, r0, 22`: opcode 14, rD 11, rA 0.
@@ -139,12 +139,190 @@ fn emitted_effect_units(trace_bytes: &[u8]) -> Vec<UnitId> {
         .collect()
 }
 
+/// Effect kinds in `EffectEmitted` order.
+fn effect_kinds(trace_bytes: &[u8]) -> Vec<TracedEffectKind> {
+    TraceReader::new(trace_bytes)
+        .map(|r| r.expect("decode"))
+        .filter_map(|r| match r {
+            TraceRecord::EffectEmitted { kind, .. } => Some(kind),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Runs `check` and adds the row `name` to the text of a panic it raises.
+fn in_row<T>(name: &str, check: impl FnOnce() -> T) -> T {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(check)).unwrap_or_else(|payload| {
+        let detail = payload
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| payload.downcast_ref::<&str>().copied())
+            .unwrap_or("a panic with no text");
+        panic!("{name}: {detail}")
+    })
+}
+
+/// A stock scenario, the steps it takes before it stalls, and the runs its replay compares.
+struct RunCase {
+    name: &'static str,
+    build: fn() -> ScenarioFixture,
+    steps: usize,
+    replay_runs: usize,
+}
+
+const RUN_CASES: &[RunCase] = &[
+    RunCase {
+        name: "write_conflict(3)",
+        build: || write_conflict_scenario(3),
+        steps: 6,
+        replay_runs: 3,
+    },
+    RunCase {
+        name: "mailbox_send(5)",
+        build: || mailbox_send_scenario(5),
+        steps: 5,
+        replay_runs: 3,
+    },
+    RunCase {
+        name: "signal_update(5)",
+        build: || signal_update_scenario(5),
+        steps: 5,
+        replay_runs: 3,
+    },
+    RunCase {
+        name: "mailbox_roundtrip(0x42)",
+        build: || mailbox_roundtrip_scenario(0x42),
+        steps: 5,
+        replay_runs: 4,
+    },
+    // Submitter: 1 step (submit+block). Burner: 32 steps to move its
+    // clock from 1 to 33 (completion fires at 33). Submitter: 1 step
+    // (wake+finish). Burner: 8 remaining steps. Total: 42.
+    RunCase {
+        name: "dma_block_unblock",
+        build: dma_block_unblock_scenario,
+        steps: 42,
+        replay_runs: 3,
+    },
+    // LoadImm + SharedStore + MailboxSend + End = 4 steps.
+    RunCase {
+        name: "fake_isa",
+        build: fake_isa_scenario,
+        steps: 4,
+        replay_runs: 3,
+    },
+    RunCase {
+        name: "store_order(2)",
+        build: || store_order_scenario(2),
+        steps: 4,
+        replay_runs: 3,
+    },
+    // The lowest-clock order writes the gate first, so the poller
+    // finishes on its first read.
+    RunCase {
+        name: "schedule_dependent_length(8)",
+        build: || schedule_dependent_length_scenario(8),
+        steps: 2,
+        replay_runs: 3,
+    },
+];
+
 #[test]
-fn write_conflict_runs_to_completion_and_replays() {
-    let result = run(write_conflict_scenario(3));
-    assert_eq!(result.outcome, ScenarioOutcome::Stalled);
-    assert_eq!(result.steps_taken, 6);
-    assert_deterministic_replay(|| write_conflict_scenario(3), 3);
+fn every_fixture_stalls_at_its_step_count_and_replays() {
+    assert_eq!(RUN_CASES.len(), 8);
+    for case in RUN_CASES {
+        let result = in_row(case.name, || {
+            assert_deterministic_replay(case.build, case.replay_runs)
+        });
+        assert_eq!(
+            result.outcome,
+            ScenarioOutcome::Stalled,
+            "{}: outcome",
+            case.name
+        );
+        assert_eq!(result.steps_taken, case.steps, "{}: steps taken", case.name);
+    }
+}
+
+/// A stock scenario and the effect kinds its trace emits.
+///
+/// `kept` names the kinds compared; `None` compares every kind.
+struct EffectCase {
+    name: &'static str,
+    build: fn() -> ScenarioFixture,
+    kept: Option<&'static [TracedEffectKind]>,
+    expected: &'static [TracedEffectKind],
+}
+
+const EFFECT_CASES: &[EffectCase] = &[
+    EffectCase {
+        name: "mailbox_send(6) sends once per message",
+        build: || mailbox_send_scenario(6),
+        kept: Some(&[TracedEffectKind::MailboxSend]),
+        expected: &[TracedEffectKind::MailboxSend; 6],
+    },
+    EffectCase {
+        name: "signal_update(7) signals once per step",
+        build: || signal_update_scenario(7),
+        kept: Some(&[TracedEffectKind::SignalUpdate]),
+        expected: &[TracedEffectKind::SignalUpdate; 7],
+    },
+    // Step 1 (sender): MailboxSend, WakeUnit, WaitOnEvent
+    // Step 2 (responder): MailboxReceiveAttempt
+    // Step 3 (responder): MailboxSend, WakeUnit
+    // Step 4 (sender): MailboxReceiveAttempt
+    // Step 5 (sender): TraceMarker
+    EffectCase {
+        name: "mailbox_roundtrip(0x42) runs the full exchange",
+        build: || mailbox_roundtrip_scenario(0x42),
+        kept: None,
+        expected: &[
+            TracedEffectKind::MailboxSend,
+            TracedEffectKind::WakeUnit,
+            TracedEffectKind::WaitOnEvent,
+            TracedEffectKind::MailboxReceiveAttempt,
+            TracedEffectKind::MailboxSend,
+            TracedEffectKind::WakeUnit,
+            TracedEffectKind::MailboxReceiveAttempt,
+            TracedEffectKind::TraceMarker,
+        ],
+    },
+    // `EffectEmitted` carries the kind and not the payload. The sender
+    // emits its final marker only after it receives the response.
+    EffectCase {
+        name: "mailbox_roundtrip(0x100) ends on one marker",
+        build: || mailbox_roundtrip_scenario(0x100),
+        kept: Some(&[TracedEffectKind::TraceMarker]),
+        expected: &[TracedEffectKind::TraceMarker],
+    },
+    EffectCase {
+        name: "dma_block_unblock enqueues then waits",
+        build: dma_block_unblock_scenario,
+        kept: Some(&[TracedEffectKind::DmaEnqueue, TracedEffectKind::WaitOnEvent]),
+        expected: &[TracedEffectKind::DmaEnqueue, TracedEffectKind::WaitOnEvent],
+    },
+    EffectCase {
+        name: "fake_isa stores then sends",
+        build: fake_isa_scenario,
+        kept: None,
+        expected: &[
+            TracedEffectKind::SharedWriteIntent,
+            TracedEffectKind::MailboxSend,
+        ],
+    },
+];
+
+#[test]
+fn every_fixture_emits_its_effect_sequence() {
+    assert_eq!(EFFECT_CASES.len(), 6);
+    for case in EFFECT_CASES {
+        let result = run((case.build)());
+        let emitted: Vec<TracedEffectKind> = effect_kinds(&result.trace_bytes)
+            .into_iter()
+            .filter(|kind| case.kept.is_none_or(|kept| kept.contains(kind)))
+            .collect();
+        assert_eq!(emitted, case.expected, "{}: effect kinds", case.name);
+    }
 }
 
 #[test]
@@ -185,18 +363,6 @@ fn write_conflict_zero_steps_panics() {
 }
 
 #[test]
-fn mailbox_send_scenario_runs_to_completion() {
-    let result = run(mailbox_send_scenario(5));
-    assert_eq!(result.outcome, ScenarioOutcome::Stalled);
-    assert_eq!(result.steps_taken, 5);
-}
-
-#[test]
-fn mailbox_send_scenario_replays_identically() {
-    assert_deterministic_replay(|| mailbox_send_scenario(4), 3);
-}
-
-#[test]
 fn mailbox_send_scenario_final_sync_hash_matches_expected_registry() {
     // Parallel runtime mirrors every sync source the hash aggregates.
     use cellgov_core::Runtime;
@@ -220,40 +386,9 @@ fn mailbox_send_scenario_final_sync_hash_matches_expected_registry() {
 }
 
 #[test]
-fn mailbox_send_scenario_emits_one_send_effect_per_message() {
-    use cellgov_trace::{TraceReader, TraceRecord, TracedEffectKind};
-    let result = run(mailbox_send_scenario(6));
-    let send_count = TraceReader::new(&result.trace_bytes)
-        .map(|r| r.expect("decode"))
-        .filter(|r| {
-            matches!(
-                r,
-                TraceRecord::EffectEmitted {
-                    kind: TracedEffectKind::MailboxSend,
-                    ..
-                }
-            )
-        })
-        .count();
-    assert_eq!(send_count, 6);
-}
-
-#[test]
 #[should_panic(expected = "needs at least 1 message")]
 fn mailbox_send_scenario_zero_messages_panics() {
     let _ = mailbox_send_scenario(0);
-}
-
-#[test]
-fn signal_update_scenario_runs_to_completion() {
-    let result = run(signal_update_scenario(5));
-    assert_eq!(result.outcome, ScenarioOutcome::Stalled);
-    assert_eq!(result.steps_taken, 5);
-}
-
-#[test]
-fn signal_update_scenario_replays_identically() {
-    assert_deterministic_replay(|| signal_update_scenario(4), 3);
 }
 
 #[test]
@@ -281,25 +416,6 @@ fn signal_update_scenario_final_sync_hash_matches_expected_register() {
 }
 
 #[test]
-fn signal_update_scenario_emits_one_signal_effect_per_step() {
-    use cellgov_trace::{TraceReader, TraceRecord, TracedEffectKind};
-    let result = run(signal_update_scenario(7));
-    let signal_effect_count = TraceReader::new(&result.trace_bytes)
-        .map(|r| r.expect("decode"))
-        .filter(|r| {
-            matches!(
-                r,
-                TraceRecord::EffectEmitted {
-                    kind: TracedEffectKind::SignalUpdate,
-                    ..
-                }
-            )
-        })
-        .count();
-    assert_eq!(signal_effect_count, 7);
-}
-
-#[test]
 #[should_panic(expected = "needs at least 1 bit")]
 fn signal_update_scenario_zero_bits_panics() {
     let _ = signal_update_scenario(0);
@@ -309,82 +425,6 @@ fn signal_update_scenario_zero_bits_panics() {
 #[should_panic(expected = "must be <= 32")]
 fn signal_update_scenario_more_than_32_bits_panics() {
     let _ = signal_update_scenario(33);
-}
-
-#[test]
-fn mailbox_roundtrip_runs_to_completion_in_five_steps() {
-    let result = run(mailbox_roundtrip_scenario(0x42));
-    assert_eq!(result.outcome, ScenarioOutcome::Stalled);
-    assert_eq!(result.steps_taken, 5);
-}
-
-#[test]
-fn mailbox_roundtrip_replays_identically() {
-    assert_deterministic_replay(|| mailbox_roundtrip_scenario(0x42), 4);
-}
-
-#[test]
-fn mailbox_roundtrip_trace_contains_full_exchange() {
-    use cellgov_trace::{TraceReader, TraceRecord, TracedEffectKind};
-    let result = run(mailbox_roundtrip_scenario(0x42));
-    let effect_kinds: Vec<TracedEffectKind> = TraceReader::new(&result.trace_bytes)
-        .map(|r| r.expect("decode"))
-        .filter_map(|r| match r {
-            TraceRecord::EffectEmitted { kind, .. } => Some(kind),
-            _ => None,
-        })
-        .collect();
-    // Step 1 (sender): MailboxSend, WakeUnit, WaitOnEvent
-    // Step 2 (responder): MailboxReceiveAttempt
-    // Step 3 (responder): MailboxSend, WakeUnit
-    // Step 4 (sender): MailboxReceiveAttempt
-    // Step 5 (sender): TraceMarker
-    assert_eq!(
-        effect_kinds,
-        vec![
-            TracedEffectKind::MailboxSend,
-            TracedEffectKind::WakeUnit,
-            TracedEffectKind::WaitOnEvent,
-            TracedEffectKind::MailboxReceiveAttempt,
-            TracedEffectKind::MailboxSend,
-            TracedEffectKind::WakeUnit,
-            TracedEffectKind::MailboxReceiveAttempt,
-            TracedEffectKind::TraceMarker,
-        ]
-    );
-}
-
-#[test]
-fn mailbox_roundtrip_response_is_command_plus_one() {
-    // EffectEmitted only carries kind, not payload; the implicit
-    // proof is that the sender only finishes if it received a
-    // response. Payload-level check in mailbox_send_scenario tests.
-    use cellgov_trace::{TraceReader, TraceRecord, TracedEffectKind};
-    let command = 0x100u32;
-    let result = run(mailbox_roundtrip_scenario(command));
-    let final_marker = TraceReader::new(&result.trace_bytes)
-        .map(|r| r.expect("decode"))
-        .filter(|r| {
-            matches!(
-                r,
-                TraceRecord::EffectEmitted {
-                    kind: TracedEffectKind::TraceMarker,
-                    ..
-                }
-            )
-        })
-        .count();
-    assert_eq!(final_marker, 1);
-}
-
-#[test]
-fn dma_block_unblock_runs_to_completion() {
-    let result = run(dma_block_unblock_scenario());
-    assert_eq!(result.outcome, ScenarioOutcome::Stalled);
-    // Submitter: 1 step (submit+block). Burner: 32 steps to move
-    // its clock from 1 to 33 (completion fires at 33). Submitter: 1
-    // step (wake+finish). Burner: 8 remaining steps. Total: 42.
-    assert_eq!(result.steps_taken, 42);
 }
 
 #[test]
@@ -412,33 +452,6 @@ fn dma_block_unblock_transfer_lands_in_committed_memory() {
 }
 
 #[test]
-fn dma_block_unblock_replays_identically() {
-    assert_deterministic_replay(dma_block_unblock_scenario, 3);
-}
-
-#[test]
-fn dma_block_unblock_trace_contains_dma_effects() {
-    use cellgov_trace::{TraceReader, TraceRecord, TracedEffectKind};
-    let result = run(dma_block_unblock_scenario());
-    let dma_effects: Vec<TracedEffectKind> = TraceReader::new(&result.trace_bytes)
-        .map(|r| r.expect("decode"))
-        .filter_map(|r| match r {
-            TraceRecord::EffectEmitted { kind, .. }
-                if kind == TracedEffectKind::DmaEnqueue
-                    || kind == TracedEffectKind::WaitOnEvent =>
-            {
-                Some(kind)
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        dma_effects,
-        vec![TracedEffectKind::DmaEnqueue, TracedEffectKind::WaitOnEvent]
-    );
-}
-
-#[test]
 fn mailbox_roundtrip_final_mailboxes_are_empty() {
     use cellgov_core::Runtime;
     use cellgov_mem::GuestMemory;
@@ -451,19 +464,6 @@ fn mailbox_roundtrip_final_mailboxes_are_empty() {
         result.final_sync_hash,
         StateHash::new(expected.sync_state_hash())
     );
-}
-
-#[test]
-fn fake_isa_scenario_runs_to_completion() {
-    // LoadImm + SharedStore + MailboxSend + End = 4 steps.
-    let result = run(fake_isa_scenario());
-    assert_eq!(result.outcome, ScenarioOutcome::Stalled);
-    assert_eq!(result.steps_taken, 4);
-}
-
-#[test]
-fn fake_isa_scenario_replays_identically() {
-    assert_deterministic_replay(fake_isa_scenario, 3);
 }
 
 #[test]
@@ -503,34 +503,6 @@ fn fake_isa_scenario_mailbox_has_message() {
     );
 }
 
-#[test]
-fn fake_isa_scenario_trace_effect_sequence() {
-    use cellgov_trace::{TraceReader, TraceRecord, TracedEffectKind};
-    let result = run(fake_isa_scenario());
-    let effects: Vec<TracedEffectKind> = TraceReader::new(&result.trace_bytes)
-        .map(|r| r.expect("decode"))
-        .filter_map(|r| match r {
-            TraceRecord::EffectEmitted { kind, .. } => Some(kind),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        effects,
-        vec![
-            TracedEffectKind::SharedWriteIntent,
-            TracedEffectKind::MailboxSend,
-        ]
-    );
-}
-
-#[test]
-fn store_order_runs_to_completion_and_replays() {
-    let result = run(store_order_scenario(2));
-    assert_eq!(result.outcome, ScenarioOutcome::Stalled);
-    assert_eq!(result.steps_taken, 4);
-    assert_deterministic_replay(|| store_order_scenario(2), 3);
-}
-
 /// The lowest-clock order ends on unit 1's byte. The byte names the
 /// writing unit, so another order ends on the other unit's byte.
 #[test]
@@ -553,17 +525,6 @@ fn store_order_ends_on_the_last_writer_s_own_value() {
 #[should_panic(expected = "needs at least 1 step")]
 fn store_order_zero_steps_panics() {
     let _ = store_order_scenario(0);
-}
-
-#[test]
-fn schedule_dependent_length_runs_to_completion_and_replays() {
-    let result = run(schedule_dependent_length_scenario(8));
-    assert_eq!(result.outcome, ScenarioOutcome::Stalled);
-    assert_eq!(
-        result.steps_taken, 2,
-        "the lowest-clock order writes the gate first, so the poller finishes on its first read",
-    );
-    assert_deterministic_replay(|| schedule_dependent_length_scenario(8), 3);
 }
 
 #[test]
