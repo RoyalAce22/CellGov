@@ -13,9 +13,8 @@
 //! cache hint that CellGov's no-cache model ignores; the vectors
 //! treats them as direct aliases of `stvlx` / `stvrx`.
 
-use super::super::{InstructionCase, MemorySnapshot};
-use super::case_keep_memory;
-use crate::differential::PpuStateSnapshot;
+use super::super::InstructionCase;
+use super::{memory_with, spec_case, state_with_ra_rb_vs, xform, zero_memory, BASE_ADDR};
 
 // Extended opcodes (primary-31 X-form), as the ppu_may_trap_vxo<XO>
 // console captures give them.
@@ -31,32 +30,6 @@ const VS_IDX_STVLX: u8 = 11;
 const VS_IDX_STVRX: u8 = 12;
 const VS_IDX_STVLXL: u8 = 13;
 const VS_IDX_STVRXL: u8 = 14;
-
-/// Encode an X-form primary-31 instruction `(vs, ra, rb, xo)`.
-fn xform(vs: u8, ra: u8, rb: u8, xo: u32) -> u32 {
-    debug_assert!(
-        xo < (1 << 10),
-        "xo {xo} exceeds 10-bit X-form extended opcode field"
-    );
-    (31u32 << 26)
-        | ((vs as u32 & 0x1F) << 21)
-        | ((ra as u32 & 0x1F) << 16)
-        | ((rb as u32 & 0x1F) << 11)
-        | ((xo & 0x3FF) << 1)
-}
-
-const BASE_ADDR: u64 = 0x4000;
-
-fn memory_with(bytes: Vec<u8>) -> MemorySnapshot {
-    MemorySnapshot {
-        base: BASE_ADDR,
-        bytes,
-    }
-}
-
-fn zero_memory(len: usize) -> MemorySnapshot {
-    memory_with(vec![0u8; len])
-}
 
 /// Decompose an EA into (misalignment m, stvlx count, aligned base
 /// offset): `m = EA & 0xF`, stvlx writes `16 - m` bytes at EA, stvrx
@@ -76,22 +49,6 @@ fn case_label(prefix: &str, ea_offset: u64, count: usize) -> String {
         0 => format!("{base}_zero_bytes"),
         _ => base,
     }
-}
-
-/// State preloaded with RA, RB, and VS.
-fn state_with_ra_rb_vs(
-    ra_index: usize,
-    ra_value: u64,
-    rb_index: usize,
-    rb_value: u64,
-    vs_index: usize,
-    vs_value: u128,
-) -> PpuStateSnapshot {
-    let mut s = PpuStateSnapshot::zero();
-    s.gpr[ra_index] = ra_value;
-    s.gpr[rb_index] = rb_value;
-    s.vr[vs_index] = vs_value;
-    s
 }
 
 /// Spec-derived cases for the entire Cell-unaligned VXU store family.
@@ -161,7 +118,7 @@ fn stvl_cases_for_xo(
         let mut expected_bytes = vec![0u8; 32];
         expected_bytes[ea_offset as usize..ea_offset as usize + count]
             .copy_from_slice(&vs_bytes[..count]);
-        cases.push(case_keep_memory(
+        cases.push(spec_case(
             case_label(prefix, ea_offset, count),
             raw,
             initial,
@@ -203,7 +160,7 @@ fn stvr_cases_for_xo(
         for i in 0..m {
             expected_bytes[aligned_offset + i] = vs_bytes[16 - m + i];
         }
-        cases.push(case_keep_memory(
+        cases.push(spec_case(
             case_label(prefix, ea_offset, m),
             raw,
             initial,

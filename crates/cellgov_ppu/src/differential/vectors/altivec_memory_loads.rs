@@ -6,31 +6,7 @@
 //! 16-byte VRT the console gives: the whole aligned quadword.
 
 use super::super::{InstructionCase, MemorySnapshot};
-use super::{case_keep_memory, state_with_two_gprs};
-
-/// Encode an X-form primary-31 instruction `(vt/vs, ra, rb, xo)`.
-fn xform(vt_or_vs: u8, ra: u8, rb: u8, xo: u32) -> u32 {
-    (31u32 << 26)
-        | ((vt_or_vs as u32 & 0x1F) << 21)
-        | ((ra as u32 & 0x1F) << 16)
-        | ((rb as u32 & 0x1F) << 11)
-        | (xo << 1)
-}
-
-const BASE_ADDR: u64 = 0x4000;
-
-fn memory_with(bytes: Vec<u8>) -> MemorySnapshot {
-    MemorySnapshot {
-        base: BASE_ADDR,
-        bytes,
-    }
-}
-
-fn padded(offset: usize, payload: &[u8], total_len: usize) -> MemorySnapshot {
-    let mut bytes = vec![0u8; total_len];
-    bytes[offset..offset + payload.len()].copy_from_slice(payload);
-    memory_with(bytes)
-}
+use super::{padded, spec_case, state_with_two_gprs, xform, BASE_ADDR};
 
 /// Spec-derived cases for the entire AltiVec-memory load family.
 pub fn cases() -> Vec<InstructionCase> {
@@ -78,7 +54,7 @@ fn lvsl_cases() -> Vec<InstructionCase> {
             *b = sh as u8 + i as u8;
         }
         expected.vr[1] = u128::from_be_bytes(bytes);
-        cases.push(case_keep_memory(
+        cases.push(spec_case(
             LABELS[sh as usize],
             raw,
             initial,
@@ -125,7 +101,7 @@ fn lvsr_cases() -> Vec<InstructionCase> {
             *b = (16i32 + i as i32 - sh as i32) as u8;
         }
         expected.vr[2] = u128::from_be_bytes(bytes);
-        cases.push(case_keep_memory(
+        cases.push(spec_case(
             LABELS[sh as usize],
             raw,
             initial,
@@ -159,7 +135,7 @@ fn element_load_cases(
             initial.vr[vt as usize] = 0xE0E1_E2E3_E4E5_E6E7_E8E9_EAEB_ECED_EEEF;
             let mut expected = initial.clone();
             expected.vr[vt as usize] = u128::from_be_bytes(line);
-            case_keep_memory(
+            spec_case(
                 label,
                 raw,
                 initial,
@@ -239,7 +215,7 @@ fn lvxl_cases() -> Vec<InstructionCase> {
     let mut bytes = [0u8; 16];
     bytes.copy_from_slice(&payload);
     expected.vr[6] = u128::from_be_bytes(bytes);
-    vec![case_keep_memory(
+    vec![spec_case(
         "lvxl_aligned_at_offset_0",
         raw,
         initial,

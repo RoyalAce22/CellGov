@@ -20,4 +20,7 @@ pub mod cell_unaligned_vxu_stores;
 #[path = "tests/vector_set_support.rs"]
 mod vector_set_support;
 
-use builders::{case_keep_memory, state_with_gpr, state_with_three_gprs, state_with_two_gprs};
+use builders::{
+    memory_with, padded, spec_case, state_with_gpr, state_with_ra_rb_vs, state_with_three_gprs,
+    state_with_two_gprs, xform, zero_memory, BASE_ADDR,
+};

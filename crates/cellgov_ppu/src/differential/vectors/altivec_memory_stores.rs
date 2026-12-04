@@ -8,47 +8,8 @@
 //! element size before the store. `stvxl` is identical to `stvx`;
 //! the LRU "Last" hint is a cache directive CellGov ignores.
 
-use super::super::{InstructionCase, MemorySnapshot};
-use super::case_keep_memory;
-use crate::differential::PpuStateSnapshot;
-
-/// Encode an X-form primary-31 instruction `(vt/vs, ra, rb, xo)`.
-fn xform(vt_or_vs: u8, ra: u8, rb: u8, xo: u32) -> u32 {
-    (31u32 << 26)
-        | ((vt_or_vs as u32 & 0x1F) << 21)
-        | ((ra as u32 & 0x1F) << 16)
-        | ((rb as u32 & 0x1F) << 11)
-        | (xo << 1)
-}
-
-const BASE_ADDR: u64 = 0x4000;
-
-fn memory_with(bytes: Vec<u8>) -> MemorySnapshot {
-    MemorySnapshot {
-        base: BASE_ADDR,
-        bytes,
-    }
-}
-
-fn zero_memory(len: usize) -> MemorySnapshot {
-    memory_with(vec![0u8; len])
-}
-
-/// State preloaded with RA, RB, and VS.
-fn state_with_ra_rb_vs(
-    ra_index: usize,
-    ra_value: u64,
-    rb_index: usize,
-    rb_value: u64,
-    vs_index: usize,
-    vs_value: u128,
-) -> PpuStateSnapshot {
-    let mut s = PpuStateSnapshot::zero();
-    s.gpr[ra_index] = ra_value;
-    s.gpr[rb_index] = rb_value;
-    s.vr[vs_index] = vs_value;
-    s
-}
+use super::super::InstructionCase;
+use super::{memory_with, spec_case, state_with_ra_rb_vs, xform, zero_memory, BASE_ADDR};
 
 /// Spec-derived cases for the entire AltiVec-memory store family.
 pub fn cases() -> Vec<InstructionCase> {
@@ -60,117 +21,96 @@ pub fn cases() -> Vec<InstructionCase> {
     v
 }
 
+/// One element store of `width` bytes from VS at each offset in
+/// `labels`, into a zeroed 16-byte line. Each case expects the VS lane
+/// at `EA & ~(width - 1)` in memory at that address, and zeros elsewhere.
+fn element_store_cases(
+    vs: u8,
+    xo: u32,
+    vs_pattern: u128,
+    width: usize,
+    labels: &[(u64, &'static str)],
+    rationale: &'static str,
+) -> Vec<InstructionCase> {
+    let raw = xform(vs, 4, 5, xo);
+    let vs_bytes = vs_pattern.to_be_bytes();
+    labels
+        .iter()
+        .map(|&(ea_offset, label)| {
+            let initial = state_with_ra_rb_vs(4, BASE_ADDR, 5, ea_offset, vs as usize, vs_pattern);
+            let expected_state = initial.clone();
+            let ea = (ea_offset as usize) & !(width - 1);
+            let lane = ea & 0xF;
+            let mut expected_bytes = vec![0u8; 16];
+            expected_bytes[ea..ea + width].copy_from_slice(&vs_bytes[lane..lane + width]);
+            spec_case(
+                label,
+                raw,
+                initial,
+                zero_memory(16),
+                expected_state,
+                memory_with(expected_bytes),
+                rationale,
+            )
+        })
+        .collect()
+}
+
 /// `stvebx`: byte at lane (EA & 0xF) of VS -> MEM(EA, 1).
 ///
 /// [AltiVec-PEM p:6-29 s:6.2] stvebx VS, RA, RB.
 fn stvebx_cases() -> Vec<InstructionCase> {
-    let raw = xform(/*vs*/ 7, /*ra*/ 4, /*rb*/ 5, 135);
-    let mut cases = Vec::new();
-
-    let vs_pattern: u128 = 0x0011_2233_4455_6677_8899_AABB_CCDD_EEFF;
-    let vs_bytes = vs_pattern.to_be_bytes();
-
-    for ea_offset in [0u64, 1, 7, 15] {
-        let initial = state_with_ra_rb_vs(4, BASE_ADDR, 5, ea_offset, 7, vs_pattern);
-        let expected_state = initial.clone();
-        let m = (ea_offset & 0xF) as usize;
-        let mut expected_bytes = vec![0u8; 16];
-        expected_bytes[ea_offset as usize] = vs_bytes[m];
-        let label: &'static str = match ea_offset {
-            0 => "stvebx_offset_0",
-            1 => "stvebx_offset_1",
-            7 => "stvebx_offset_7",
-            15 => "stvebx_offset_15",
-            _ => unreachable!(),
-        };
-        cases.push(case_keep_memory(
-            label,
-            raw,
-            initial,
-            zero_memory(16),
-            expected_state,
-            memory_with(expected_bytes),
-            "[AltiVec-PEM p:6-29 s:6.2] byte at VS lane (EA&0xF) -> MEM(EA, 1)",
-        ));
-    }
-
-    cases
+    element_store_cases(
+        7,
+        135,
+        0x0011_2233_4455_6677_8899_AABB_CCDD_EEFF,
+        1,
+        &[
+            (0, "stvebx_offset_0"),
+            (1, "stvebx_offset_1"),
+            (7, "stvebx_offset_7"),
+            (15, "stvebx_offset_15"),
+        ],
+        "[AltiVec-PEM p:6-29 s:6.2] byte at VS lane (EA&0xF) -> MEM(EA, 1)",
+    )
 }
 
 /// `stvehx`: halfword at lane (EA & 0xE) of VS -> MEM(EA & ~1, 2).
 ///
 /// [AltiVec-PEM p:6-30 s:6.2] stvehx VS, RA, RB.
 fn stvehx_cases() -> Vec<InstructionCase> {
-    let raw = xform(8, 4, 5, 167);
-    let mut cases = Vec::new();
-
-    let vs_pattern: u128 = 0x1122_3344_5566_7788_99AA_BBCC_DDEE_FF00;
-    let vs_bytes = vs_pattern.to_be_bytes();
-
-    for ea_offset in [0u64, 2, 8, 14] {
-        let initial = state_with_ra_rb_vs(4, BASE_ADDR, 5, ea_offset, 8, vs_pattern);
-        let expected_state = initial.clone();
-        let m = (ea_offset & 0xF) as usize;
-        let mut expected_bytes = vec![0u8; 16];
-        expected_bytes[ea_offset as usize] = vs_bytes[m];
-        expected_bytes[ea_offset as usize + 1] = vs_bytes[m + 1];
-        let label: &'static str = match ea_offset {
-            0 => "stvehx_offset_0",
-            2 => "stvehx_offset_2",
-            8 => "stvehx_offset_8",
-            14 => "stvehx_offset_14",
-            _ => unreachable!(),
-        };
-        cases.push(case_keep_memory(
-            label,
-            raw,
-            initial,
-            zero_memory(16),
-            expected_state,
-            memory_with(expected_bytes),
-            "[AltiVec-PEM p:6-30 s:6.2] halfword at VS lane (EA&0xE) -> MEM(EA&~1, 2)",
-        ));
-    }
-
-    cases
+    element_store_cases(
+        8,
+        167,
+        0x1122_3344_5566_7788_99AA_BBCC_DDEE_FF00,
+        2,
+        &[
+            (0, "stvehx_offset_0"),
+            (2, "stvehx_offset_2"),
+            (8, "stvehx_offset_8"),
+            (14, "stvehx_offset_14"),
+        ],
+        "[AltiVec-PEM p:6-30 s:6.2] halfword at VS lane (EA&0xE) -> MEM(EA&~1, 2)",
+    )
 }
 
 /// `stvewx`: word at lane (EA & 0xC) of VS -> MEM(EA & ~3, 4).
 ///
 /// [AltiVec-PEM p:6-31 s:6.2] stvewx VS, RA, RB.
 fn stvewx_cases() -> Vec<InstructionCase> {
-    let raw = xform(9, 4, 5, 199);
-    let mut cases = Vec::new();
-
-    let vs_pattern: u128 = 0xDEAD_BEEF_CAFE_BABE_1234_5678_9ABC_DEF0;
-    let vs_bytes = vs_pattern.to_be_bytes();
-
-    for ea_offset in [0u64, 4, 8, 12] {
-        let initial = state_with_ra_rb_vs(4, BASE_ADDR, 5, ea_offset, 9, vs_pattern);
-        let expected_state = initial.clone();
-        let m = (ea_offset & 0xF) as usize;
-        let mut expected_bytes = vec![0u8; 16];
-        expected_bytes[ea_offset as usize..ea_offset as usize + 4]
-            .copy_from_slice(&vs_bytes[m..m + 4]);
-        let label: &'static str = match ea_offset {
-            0 => "stvewx_offset_0",
-            4 => "stvewx_offset_4",
-            8 => "stvewx_offset_8",
-            12 => "stvewx_offset_12",
-            _ => unreachable!(),
-        };
-        cases.push(case_keep_memory(
-            label,
-            raw,
-            initial,
-            zero_memory(16),
-            expected_state,
-            memory_with(expected_bytes),
-            "[AltiVec-PEM p:6-31 s:6.2] word at VS lane (EA&0xC) -> MEM(EA&~3, 4)",
-        ));
-    }
-
-    cases
+    element_store_cases(
+        9,
+        199,
+        0xDEAD_BEEF_CAFE_BABE_1234_5678_9ABC_DEF0,
+        4,
+        &[
+            (0, "stvewx_offset_0"),
+            (4, "stvewx_offset_4"),
+            (8, "stvewx_offset_8"),
+            (12, "stvewx_offset_12"),
+        ],
+        "[AltiVec-PEM p:6-31 s:6.2] word at VS lane (EA&0xC) -> MEM(EA&~3, 4)",
+    )
 }
 
 /// `stvxl`: identical to stvx.
@@ -184,7 +124,7 @@ fn stvxl_cases() -> Vec<InstructionCase> {
     let expected_state = initial.clone();
     let mut expected_bytes = vec![0u8; 32];
     expected_bytes[..16].copy_from_slice(&vs_bytes);
-    vec![case_keep_memory(
+    vec![spec_case(
         "stvxl_aligned_at_offset_0",
         raw,
         initial,

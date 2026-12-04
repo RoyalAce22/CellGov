@@ -8,17 +8,11 @@
 //! for the store variants. Citations on each case route through the
 //! [`super::super::OracleSource::Spec`] `rationale` field.
 
-use super::super::{InstructionCase, MemorySnapshot, OracleSource};
-use super::{case_keep_memory, state_with_gpr, state_with_three_gprs, state_with_two_gprs};
-
-/// Encode an X-form primary-31 instruction `(rt/rs, ra, rb, xo)`.
-fn xform(rt_or_rs: u8, ra: u8, rb: u8, xo: u32) -> u32 {
-    (31u32 << 26)
-        | ((rt_or_rs as u32 & 0x1F) << 21)
-        | ((ra as u32 & 0x1F) << 16)
-        | ((rb as u32 & 0x1F) << 11)
-        | (xo << 1)
-}
+use super::super::InstructionCase;
+use super::{
+    memory_with, padded, spec_case, state_with_gpr, state_with_three_gprs, state_with_two_gprs,
+    xform, BASE_ADDR,
+};
 
 /// Spec-derived cases for the entire byte-reverse family.
 pub fn cases() -> Vec<InstructionCase> {
@@ -32,21 +26,6 @@ pub fn cases() -> Vec<InstructionCase> {
     v
 }
 
-const BASE_ADDR: u64 = 0x4000;
-
-fn make_memory(bytes: Vec<u8>) -> MemorySnapshot {
-    MemorySnapshot {
-        base: BASE_ADDR,
-        bytes,
-    }
-}
-
-fn padded_memory(offset: usize, payload: &[u8], total_len: usize) -> MemorySnapshot {
-    let mut bytes = vec![0u8; total_len];
-    bytes[offset..offset + payload.len()].copy_from_slice(payload);
-    make_memory(bytes)
-}
-
 /// `ldbrx`: 8-byte big-endian-on-disk load that the executor must
 /// byte-reverse into RT.
 ///
@@ -57,11 +36,11 @@ fn ldbrx_cases() -> Vec<InstructionCase> {
 
     // Case 1: pattern 00..07 at offset 0; expected RT is the
     // little-endian read = 0x0706050403020100.
-    let mem = padded_memory(0, &[0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07], 32);
+    let mem = padded(0, &[0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07], 32);
     let initial = state_with_two_gprs(4, BASE_ADDR, 5, 0);
     let mut expected = initial.clone();
     expected.gpr[3] = 0x0706_0504_0302_0100;
-    cases.push(case_keep_memory(
+    cases.push(spec_case(
         "ldbrx_ascending_at_offset_0",
         raw,
         initial,
@@ -74,11 +53,11 @@ fn ldbrx_cases() -> Vec<InstructionCase> {
     // Case 2: same pattern at EA = base + 8 via RB.
     let mut mem_bytes = vec![0u8; 32];
     mem_bytes[8..16].copy_from_slice(&[0xDE, 0xAD, 0xBE, 0xEF, 0xCA, 0xFE, 0xBA, 0xBE]);
-    let mem2 = make_memory(mem_bytes);
+    let mem2 = memory_with(mem_bytes);
     let initial2 = state_with_two_gprs(4, BASE_ADDR, 5, 8);
     let mut expected2 = initial2.clone();
     expected2.gpr[3] = u64::from_le_bytes([0xDE, 0xAD, 0xBE, 0xEF, 0xCA, 0xFE, 0xBA, 0xBE]);
-    cases.push(case_keep_memory(
+    cases.push(spec_case(
         "ldbrx_deadbeefcafebabe_at_offset_8",
         raw,
         initial2,
@@ -92,11 +71,11 @@ fn ldbrx_cases() -> Vec<InstructionCase> {
     let raw_ra0 = xform(3, 0, 5, 532);
     let mut mem_bytes = vec![0u8; 32];
     mem_bytes[16..24].copy_from_slice(&[0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]);
-    let mem3 = make_memory(mem_bytes);
+    let mem3 = memory_with(mem_bytes);
     let initial3 = state_with_gpr(5, BASE_ADDR + 16);
     let mut expected3 = initial3.clone();
     expected3.gpr[3] = u64::from_le_bytes([0xFF; 8]);
-    cases.push(case_keep_memory(
+    cases.push(spec_case(
         "ldbrx_ra0_ea_is_rb_only",
         raw_ra0,
         initial3,
@@ -119,11 +98,11 @@ fn lwbrx_cases() -> Vec<InstructionCase> {
     // Aligned 4-byte at offset 4, pattern 0x11_22_33_44.
     let mut mem_bytes = vec![0u8; 32];
     mem_bytes[4..8].copy_from_slice(&[0x11, 0x22, 0x33, 0x44]);
-    let mem = make_memory(mem_bytes);
+    let mem = memory_with(mem_bytes);
     let initial = state_with_two_gprs(8, BASE_ADDR, 9, 4);
     let mut expected = initial.clone();
     expected.gpr[7] = 0x4433_2211u32 as u64;
-    cases.push(case_keep_memory(
+    cases.push(spec_case(
         "lwbrx_pattern_at_offset_4",
         raw,
         initial,
@@ -136,11 +115,11 @@ fn lwbrx_cases() -> Vec<InstructionCase> {
     // Mid-region misalignment: EA at offset 5.
     let mut mem_bytes = vec![0u8; 32];
     mem_bytes[5..9].copy_from_slice(&[0xAB, 0xCD, 0xEF, 0x01]);
-    let mem2 = make_memory(mem_bytes);
+    let mem2 = memory_with(mem_bytes);
     let initial2 = state_with_two_gprs(8, BASE_ADDR, 9, 5);
     let mut expected2 = initial2.clone();
     expected2.gpr[7] = 0x01EF_CDABu32 as u64;
-    cases.push(case_keep_memory(
+    cases.push(spec_case(
         "lwbrx_misaligned_at_offset_5",
         raw,
         initial2,
@@ -162,11 +141,11 @@ fn lhbrx_cases() -> Vec<InstructionCase> {
 
     let mut mem_bytes = vec![0u8; 16];
     mem_bytes[6..8].copy_from_slice(&[0xAB, 0xCD]);
-    let mem = make_memory(mem_bytes);
+    let mem = memory_with(mem_bytes);
     let initial = state_with_two_gprs(4, BASE_ADDR, 5, 6);
     let mut expected = initial.clone();
     expected.gpr[2] = 0xCDAB;
-    cases.push(case_keep_memory(
+    cases.push(spec_case(
         "lhbrx_pattern_at_offset_6",
         raw,
         initial,
@@ -187,21 +166,19 @@ fn sdbrx_cases() -> Vec<InstructionCase> {
     let mut cases = Vec::new();
 
     let initial = state_with_three_gprs((6, 0x0123_4567_89AB_CDEFu64), (7, BASE_ADDR), (8, 0));
-    let initial_mem = padded_memory(0, &[0u8; 8], 32);
+    let initial_mem = padded(0, &[0u8; 8], 32);
     let mut expected_mem_bytes = vec![0u8; 32];
     expected_mem_bytes[0..8].copy_from_slice(&[0xEF, 0xCD, 0xAB, 0x89, 0x67, 0x45, 0x23, 0x01]);
-    let expected_mem = make_memory(expected_mem_bytes);
-    cases.push(InstructionCase {
-        label: "sdbrx_pattern_at_offset_0".to_string(),
-        initial_state: initial.clone(),
-        initial_memory: initial_mem,
-        raw_instruction: raw,
-        expected_state: initial,
-        expected_memory: expected_mem,
-        source: OracleSource::Spec {
-            rationale: "[CBE-Handbook p:734 s:A.2.1] sdbrx 8-byte little-endian store",
-        },
-    });
+    let expected_mem = memory_with(expected_mem_bytes);
+    cases.push(spec_case(
+        "sdbrx_pattern_at_offset_0",
+        raw,
+        initial.clone(),
+        initial_mem,
+        initial,
+        expected_mem,
+        "[CBE-Handbook p:734 s:A.2.1] sdbrx 8-byte little-endian store",
+    ));
 
     cases
 }
@@ -214,21 +191,19 @@ fn stwbrx_cases() -> Vec<InstructionCase> {
     let mut cases = Vec::new();
 
     let initial = state_with_three_gprs((9, 0xFFFF_FFFF_1122_3344u64), (10, BASE_ADDR), (11, 4));
-    let initial_mem = padded_memory(0, &[0u8; 16], 16);
+    let initial_mem = padded(0, &[0u8; 16], 16);
     let mut expected_mem_bytes = vec![0u8; 16];
     expected_mem_bytes[4..8].copy_from_slice(&[0x44, 0x33, 0x22, 0x11]);
-    let expected_mem = make_memory(expected_mem_bytes);
-    cases.push(InstructionCase {
-        label: "stwbrx_low32_at_offset_4".to_string(),
-        initial_state: initial.clone(),
-        initial_memory: initial_mem,
-        raw_instruction: raw,
-        expected_state: initial,
-        expected_memory: expected_mem,
-        source: OracleSource::Spec {
-            rationale: "[PPC-Book1 p:45 s:3.3.4] stwbrx low-32 little-endian store",
-        },
-    });
+    let expected_mem = memory_with(expected_mem_bytes);
+    cases.push(spec_case(
+        "stwbrx_low32_at_offset_4",
+        raw,
+        initial.clone(),
+        initial_mem,
+        initial,
+        expected_mem,
+        "[PPC-Book1 p:45 s:3.3.4] stwbrx low-32 little-endian store",
+    ));
 
     cases
 }
@@ -241,21 +216,19 @@ fn sthbrx_cases() -> Vec<InstructionCase> {
     let mut cases = Vec::new();
 
     let initial = state_with_three_gprs((12, 0xDEAD_BEEF_CAFE_BABE), (13, BASE_ADDR), (14, 2));
-    let initial_mem = padded_memory(0, &[0u8; 8], 8);
+    let initial_mem = padded(0, &[0u8; 8], 8);
     let mut expected_mem_bytes = vec![0u8; 8];
     expected_mem_bytes[2..4].copy_from_slice(&[0xBE, 0xBA]);
-    let expected_mem = make_memory(expected_mem_bytes);
-    cases.push(InstructionCase {
-        label: "sthbrx_low16_at_offset_2".to_string(),
-        initial_state: initial.clone(),
-        initial_memory: initial_mem,
-        raw_instruction: raw,
-        expected_state: initial,
-        expected_memory: expected_mem,
-        source: OracleSource::Spec {
-            rationale: "[PPC-Book1 p:45 s:3.3.4] sthbrx low-16 little-endian store",
-        },
-    });
+    let expected_mem = memory_with(expected_mem_bytes);
+    cases.push(spec_case(
+        "sthbrx_low16_at_offset_2",
+        raw,
+        initial.clone(),
+        initial_mem,
+        initial,
+        expected_mem,
+        "[PPC-Book1 p:45 s:3.3.4] sthbrx low-16 little-endian store",
+    ));
 
     cases
 }
