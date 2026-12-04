@@ -39,19 +39,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_EVENT_QUEUE_CREATE      128
-#define SYS_EVENT_QUEUE_DESTROY     129
-#define SYS_EVENT_QUEUE_TRYRECEIVE  131
-#define SYS_TIMER_USLEEP            141
-#define SYS_CONFIG_OPEN             516
-#define SYS_CONFIG_CLOSE            517
-#define SYS_CONFIG_GET_EVENT        518
-#define SYS_CONFIG_ADD_LISTENER     519
-#define SYS_CONFIG_REMOVE_LISTENER  520
 
 #define ONCE      0
 #define REPEATING 1
@@ -81,17 +72,7 @@ static struct SysEvent events[4] __attribute__((aligned(8)));
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 static u64 be8(const volatile unsigned char *p)
 {

@@ -22,11 +22,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_MUTEX_CREATE   100
-#define SYS_MUTEX_DESTROY  101
-#define SYS_COND_CREATE    105
-#define SYS_COND_DESTROY   106
-
 static const unsigned int mutex_attr[10] __attribute__((aligned(8))) =
     { 1, 0x20, 0x200, 0x2000, 0, 0, 0, 0, 0, 0 };   /* FIFO, not recursive */
 static const unsigned int cond_attr[6] __attribute__((aligned(8))) =

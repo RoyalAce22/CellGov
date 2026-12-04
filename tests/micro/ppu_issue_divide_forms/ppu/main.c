@@ -33,6 +33,7 @@
 #include <sys/tty.h>
 
 #include "cgov_out.h"
+#include "cgov_ppu.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
@@ -49,19 +50,7 @@ static volatile u64 sink;
 #define R4(x) R2(x) R2(x)
 #define R8(x) R4(x) R4(x)
 
-static inline u64 timebase(void)
-{
-    u64 tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 #define LOOP_BEGIN "mtctr %[n]\n" ".p2align 5\n" "1:\n"
 #define LOOP_END   "bdnz 1b\n" "li 0,0\n" "mtxer 0\n"

@@ -35,15 +35,11 @@
 
 #include "cgov_out.h"
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define RESULT_BYTES 80
-
-#define SYS_PPU_THREAD_EXIT         41
-#define SYS_PPU_THREAD_JOIN         44
-#define SYS_PPU_THREAD_SET_PRIORITY 47
-#define SYS_PPU_THREAD_GET_PRIORITY 48
 
 #define THREAD_JOINABLE 1
 
@@ -68,25 +64,12 @@ static int __attribute__((noinline)) fail(unsigned int step, int rc)
 
 /* The toolchain's &fn is a 24-byte ELFv1 descriptor; syscall 52's
  * thread-init block names an 8-byte { u32 code; u32 toc } one. */
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
 struct thread_param {
     unsigned int entry_opd_ptr;
     unsigned int tls;
     unsigned int opd_code;
     unsigned int opd_toc;
 };
-
-static unsigned int self_tls(void)
-{
-    unsigned long r13;
-    __asm__ volatile ("mr %0, 13" : "=r"(r13));
-    return (unsigned int)r13;
-}
 
 static u64 make_param(struct thread_param *p, const void *fn)
 {
@@ -96,13 +79,6 @@ static u64 make_param(struct thread_param *p, const void *fn)
     p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
     p->tls = self_tls();
     return (u64)(unsigned long)p;
-}
-
-static inline unsigned long long timebase(void)
-{
-    unsigned long long tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
 }
 
 static volatile unsigned int c_reached;
@@ -133,7 +109,7 @@ static int g_prio;
 
 static unsigned int create(u64 tid_ptr, u64 param)
 {
-    return (unsigned int)syscall8_s32(CGOV_SYS_PPU_THREAD_CREATE, tid_ptr, param, 0, 0,
+    return (unsigned int)syscall8_s32(SYS_PPU_THREAD_CREATE, tid_ptr, param, 0, 0,
                                       CHILD_PRIO, STACK_SIZE, THREAD_JOINABLE, 0);
 }
 
@@ -162,20 +138,20 @@ int main(void)
     ret = sysThreadGetId(&self);
     if (ret != 0) return fail(1, ret);
 
-    result_buf[2] = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, NO_SUCH_ID, 0);
-    result_buf[3] = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, self, 0);
+    result_buf[2] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, NO_SUCH_ID, 0);
+    result_buf[3] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, self, 0);
 
     /* Thread C: started, joined, then started again. */
     result_buf[4] = create((u64)(unsigned long)&c, make_param(&param_c, (const void *)&marker));
     if (result_buf[4] != 0) return fail(2, (int)result_buf[4]);
-    result_buf[5] = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, c, 0);
+    result_buf[5] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, c, 0);
     if (result_buf[5] != 0) return fail(3, (int)result_buf[5]);
     result_buf[6] = wait_flag(&c_reached, WAIT_TICKS);
     g_value = 0xFFFFFFFFFFFFFFFFull;
     if (result_buf[6] == 1) {
         result_buf[7] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_JOIN, c, value_ptr);
         result_buf[8] = (unsigned int)g_value;
-        result_buf[9] = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, c, 0);
+        result_buf[9] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, c, 0);
     } else {
         result_buf[7] = SKIP;
         result_buf[8] = SKIP;
@@ -195,7 +171,7 @@ int main(void)
     result_buf[15] = wait_flag(&d_reached, WAIT_TICKS);
 
     /* Start D so that the process can exit. */
-    result_buf[16] = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, d, 0);
+    result_buf[16] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, d, 0);
     if (result_buf[16] != 0) return fail(5, (int)result_buf[16]);
     result_buf[17] = wait_flag(&d_reached, WAIT_TICKS);
     g_value = 0xFFFFFFFFFFFFFFFFull;

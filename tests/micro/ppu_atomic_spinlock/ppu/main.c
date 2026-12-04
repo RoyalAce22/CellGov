@@ -40,9 +40,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_PPU_THREAD_EXIT   41
-#define SYS_PPU_THREAD_JOIN   44
-
 /* Syscall 52 takes 8 args: (thread_id*, param*, arg, unk, prio,
  * stacksize, flags, threadname*); the user-space wrapper passes
  * unk = 0. No public document states this raw-syscall argument
@@ -52,31 +49,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
  * kernel's 8-byte { u32 code; u32 toc } form. The toolchain's
  * `&fn` resolves to the function's ELFv1 .opd descriptor -- 24
  * bytes of u64 fields -- so repack it before the syscall. */
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr; /* -> opd_code below */
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
-}
-
 static struct cg_thread_param child_param __attribute__((aligned(8)));
 
 /* Each thread performs INCREMENTS_PER_THREAD successful CAS

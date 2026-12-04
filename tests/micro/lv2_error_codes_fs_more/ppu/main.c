@@ -41,16 +41,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_FS_OPEN     801
-#define SYS_FS_CLOSE    804
-#define SYS_FS_OPENDIR  805
-#define SYS_FS_CLOSEDIR 807
-#define SYS_FS_MKDIR    811
-#define SYS_FS_RENAME   812
-#define SYS_FS_RMDIR    813
-#define SYS_FS_UNLINK   814
-#define SYS_FS_CHMOD    834
-
 #define O_RDONLY 0x0
 #define O_WRONLY 0x1
 #define O_CREAT  0x40
@@ -75,11 +65,6 @@ static volatile int fd_word __attribute__((aligned(8)));
 static int fds[OPEN_CAP];
 
 #define EA(p) ((unsigned long)(const void *)(p))
-
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
 
 static u64 fs_open(const char *path, u64 flags, u64 mode)
 {

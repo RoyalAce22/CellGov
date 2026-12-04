@@ -45,8 +45,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define CASES        4
 #define CASE_WORDS   8
 
-#define SYS_SPU_THREAD_GROUP_JOIN 178
-
 #define SENTINEL 0xFFFFFFFFu
 
 static volatile unsigned int result_buf[RESULT_BYTES / 4] __attribute__((aligned(128)));

@@ -45,7 +45,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define WORDS        (BASE + 4 * CANDS * ROUNDS)
 #define RESULT_BYTES (WORDS * 4)
 
-#define SYS_TIMER_USLEEP 141
 #define SLEEP_US         100
 
 /* dst r9,r10,0: one 16-byte block, count 1, stride 0. */

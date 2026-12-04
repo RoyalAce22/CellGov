@@ -49,13 +49,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_PPU_THREAD_EXIT             41
-#define SYS_PPU_THREAD_JOIN             44
-#define SYS_TIME_GET_TIMEBASE_FREQUENCY 147
 
 #define WORDS   56
 #define PAYLOAD (WORDS * 8)
@@ -88,46 +85,9 @@ static volatile u64 sibling_rounds;
 #define R4(x) x x x x
 #define R8(x) R4(x) R4(x)
 
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr;
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
 static struct cg_thread_param sibling_param __attribute__((aligned(8)));
 
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
-}
-
-static inline u64 timebase(void)
-{
-    u64 tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 /* Run `expr`, one timed loop, REPS times; keep the smallest delta in
  * word 2 * loop and the largest in the word after it. */

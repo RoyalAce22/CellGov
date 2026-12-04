@@ -82,6 +82,7 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 #define MAIN_PRIORITY    1001
@@ -89,21 +90,6 @@
 #define WAITER_PRIORITY  500
 
 SYS_PROCESS_PARAM(MAIN_PRIORITY, 0x10000)
-
-#define SYS_PPU_THREAD_EXIT              41
-#define SYS_PPU_THREAD_JOIN              44
-#define SYS_EVENT_FLAG_CREATE            82
-#define SYS_EVENT_FLAG_DESTROY           83
-#define SYS_EVENT_FLAG_WAIT              85
-#define SYS_EVENT_FLAG_SET               87
-#define SYS_SEMAPHORE_CREATE             90
-#define SYS_SEMAPHORE_DESTROY            91
-#define SYS_SEMAPHORE_WAIT               92
-#define SYS_SEMAPHORE_POST               94
-#define SYS_EVENT_QUEUE_CREATE           128
-#define SYS_EVENT_QUEUE_DESTROY          129
-#define SYS_EVENT_QUEUE_RECEIVE          130
-#define SYS_TIME_GET_TIMEBASE_FREQUENCY  147
 
 #define FLAG_WAIT_OR_CLEAR 0x12
 #define QUEUE_DESTROY_FORCE 1
@@ -146,31 +132,6 @@ static const unsigned int flag_attr[8] __attribute__((aligned(8))) =
 static const unsigned int queue_attr[4] __attribute__((aligned(8))) =
     { 1, 1, 0, 0 };                                     /* FIFO, PPU queue */
 
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr;
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
-}
-
 static struct cg_thread_param waiter_param, spinner_param, helper_param[2]
     __attribute__((aligned(8)));
 
@@ -201,19 +162,7 @@ static u64 first_failed;
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static inline u64 timebase(void)
-{
-    u64 tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 static void put_sample(unsigned call, unsigned round, u64 ticks)
 {

@@ -44,26 +44,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_PPU_THREAD_EXIT      41
-#define SYS_PPU_THREAD_JOIN      44
-#define SYS_EVENT_FLAG_CREATE    82
-#define SYS_EVENT_FLAG_DESTROY   83
-#define SYS_EVENT_FLAG_WAIT      85
-#define SYS_SEMAPHORE_CREATE     90
-#define SYS_SEMAPHORE_DESTROY    91
-#define SYS_SEMAPHORE_WAIT       92
-#define SYS_MUTEX_CREATE         100
-#define SYS_MUTEX_DESTROY        101
-#define SYS_MUTEX_LOCK           102
-#define SYS_MUTEX_UNLOCK         104
-#define SYS_COND_CREATE          105
-#define SYS_COND_DESTROY         106
-#define SYS_COND_WAIT            107
-#define SYS_EVENT_QUEUE_CREATE   128
-#define SYS_EVENT_QUEUE_DESTROY  129
-#define SYS_EVENT_QUEUE_RECEIVE  130
-#define SYS_TIMER_USLEEP         141
-
 #define TIMEOUT_US   1000000u
 #define SETTLE_US    20000u
 #define EVENT_OR     0x02
@@ -89,33 +69,7 @@ static const unsigned int cond_attr[6] __attribute__((aligned(8))) =
 static const unsigned int queue_attr[4] __attribute__((aligned(8))) =
     { 1, 1, 0, 0 };                                     /* FIFO, PPU queue */
 
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr;
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
-/* Repack the toolchain's 24-byte ELFv1 descriptor into the kernel's
- * { u32 code; u32 toc } form, as ppu_event_flag_wakeall does. */
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
-}
-
+/* The thread-init block that make_thread_param fills for syscall 52. */
 static struct cg_thread_param waiter_param __attribute__((aligned(8)));
 
 struct Record {

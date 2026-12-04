@@ -38,6 +38,7 @@
 
 #include "cgov_out.h"
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
@@ -49,10 +50,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define DONE     0x45584350u /* "EXCP" */
 #define PROGRESS 0x50524F47u /* "PROG" */
 #define SKIP     0x5C1F5C1Fu
-
-#define SYS_PPU_THREAD_EXIT         41
-#define SYS_PPU_THREAD_JOIN         44
-#define SYS_PPU_THREAD_GET_PRIORITY 48
 
 #define THREAD_JOINABLE 1
 #define CHILD_EXIT  0xE5
@@ -77,25 +74,12 @@ static void progress(unsigned int step)
 
 /* The toolchain's &fn is a 24-byte ELFv1 descriptor; syscall 52's
  * thread-init block names an 8-byte { u32 code; u32 toc } one. */
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
 struct thread_param {
     unsigned int entry_opd_ptr;
     unsigned int tls;
     unsigned int opd_code;
     unsigned int opd_toc;
 };
-
-static unsigned int self_tls(void)
-{
-    unsigned long r13;
-    __asm__ volatile ("mr %0, 13" : "=r"(r13));
-    return (unsigned int)r13;
-}
 
 static u64 make_param(struct thread_param *p, const void *fn)
 {
@@ -105,13 +89,6 @@ static u64 make_param(struct thread_param *p, const void *fn)
     p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
     p->tls = self_tls();
     return (u64)(unsigned long)p;
-}
-
-static inline unsigned long long timebase(void)
-{
-    unsigned long long tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
 }
 
 static unsigned int wait_flag(volatile unsigned int *flag, unsigned long long ticks)
@@ -181,7 +158,7 @@ int main(void)
     result[11] = (unsigned int)access_ea;
 
     progress(1);
-    result[2] = (unsigned int)syscall8_s32(CGOV_SYS_PPU_THREAD_CREATE, (u64)(unsigned long)&tid,
+    result[2] = (unsigned int)syscall8_s32(SYS_PPU_THREAD_CREATE, (u64)(unsigned long)&tid,
                                            make_param(&param, (const void *)&child), 0, 0,
                                            CHILD_PRIO, STACK_SIZE, THREAD_JOINABLE, 0);
     if (result[2] != 0) {
@@ -189,7 +166,7 @@ int main(void)
         return 0;
     }
     progress(2);
-    result[3] = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, tid, 0);
+    result[3] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, tid, 0);
     if (result[3] != 0) {
         cgov_write_frame(result, sizeof(result));
         return 0;

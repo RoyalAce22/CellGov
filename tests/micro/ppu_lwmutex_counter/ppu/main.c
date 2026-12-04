@@ -51,12 +51,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_PPU_THREAD_EXIT   41
-#define SYS_PPU_THREAD_JOIN   44
-#define SYS_LWMUTEX_CREATE    95
-#define SYS_LWMUTEX_LOCK      97
-#define SYS_LWMUTEX_UNLOCK    98
-
 /* _sys_lwmutex_create (95) is (id_ptr, protocol, control_ptr,
  * has_name, name): r4 carries the protocol word -- FIFO (1),
  * PRIORITY (2), or RETRY (4); anything else is EINVAL -- and r5
@@ -75,30 +69,6 @@ static unsigned char lwmutex_control[32] __attribute__((aligned(8)));
  * kernel's 8-byte { u32 code; u32 toc } form. The toolchain's
  * `&fn` resolves to the function's ELFv1 .opd descriptor -- 24
  * bytes of u64 fields -- so repack it before the syscall. */
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr; /* -> opd_code below */
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
-}
 
 /* Each thread performs INCREMENTS_PER_THREAD lock / read / write /
  * unlock cycles. Total expected counter = 2 * INCREMENTS_PER_THREAD.

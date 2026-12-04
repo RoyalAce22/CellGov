@@ -30,17 +30,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_MMAPPER_ALLOCATE_ADDRESS 330
-#define SYS_MMAPPER_FREE_ADDRESS     331
-#define SYS_MMAPPER_ALLOCATE_SHM     332
-#define SYS_MMAPPER_FREE_SHM         329
-#define SYS_MMAPPER_MAP_SHM          334
-#define SYS_MMAPPER_UNMAP_SHM        335
-#define SYS_MMAPPER_SEARCH_AND_MAP   337
 
 #define KEYLESS   0xFFFF000000000000ULL
 #define FLAG_64K  0x200
@@ -58,17 +51,7 @@ static volatile unsigned int w32 __attribute__((aligned(8)));
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 static u64 unmap(u64 addr)
 {

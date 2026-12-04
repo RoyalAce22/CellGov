@@ -35,8 +35,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define DONE     0x414C474Eu /* "ALGN" */
 #define PROGRESS 0x50524F47u /* "PROG" */
 
-#define SYS_MEMORY_ALLOCATE 348
-#define SYS_MEMORY_FREE     349
 #define PAGE_SIZE_64K       0x200
 
 static volatile unsigned int result[WORDS] __attribute__((aligned(128)));

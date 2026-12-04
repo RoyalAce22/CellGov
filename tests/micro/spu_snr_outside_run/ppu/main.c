@@ -35,9 +35,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define RESULT_BYTES 64
 
-#define SYS_SPU_THREAD_WRITE_SNR   184
-#define SYS_SPU_THREAD_SET_SPU_CFG 187
-
 #define CFG 1
 
 static volatile unsigned int result_buf[RESULT_BYTES / 4] __attribute__((aligned(128)));

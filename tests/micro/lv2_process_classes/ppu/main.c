@@ -27,12 +27,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_PROCESS_GETPID          1
-#define SYS_PROCESS_GET_NUM_OBJECT  12
-#define SYS_PROCESS_GETPPID         18
-#define SYS_MMAPPER_FREE_SHM        329
-#define SYS_MMAPPER_ALLOCATE_SHM    332
-
 #define SYSUTIL_SHM_KEY  0x8006010000000010ull
 #define UNUSED_KEY       0x8006010000000FF0ull
 #define SHM_SIZE         0x10000
@@ -51,11 +45,6 @@ static volatile unsigned char buf8[8] __attribute__((aligned(8)));
 static volatile unsigned int id_word __attribute__((aligned(8)));
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
-
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
 
 static void put64(unsigned off, u64 v)
 {
@@ -104,7 +93,7 @@ int main(void)
 
     for (i = 0; i < NCLASSES; i++) {
         fill(buf8, 8);
-        put64(OFF_CLASSES + i * 16, sc(SYS_PROCESS_GET_NUM_OBJECT, i, EA(buf8), 0, 0));
+        put64(OFF_CLASSES + i * 16, sc(SYS_PROCESS_GET_NUMBER_OF_OBJECT, i, EA(buf8), 0, 0));
         put64(OFF_CLASSES + i * 16 + 8, raw8(buf8));
     }
 
@@ -112,7 +101,7 @@ int main(void)
     shm(OFF_SHM + 24, UNUSED_KEY);
 
     fill(buf8, 8);
-    put64(OFF_MEM, sc(SYS_PROCESS_GET_NUM_OBJECT, MEM_CLASS, EA(buf8), 0, 0));
+    put64(OFF_MEM, sc(SYS_PROCESS_GET_NUMBER_OF_OBJECT, MEM_CLASS, EA(buf8), 0, 0));
     put64(OFF_MEM + 8, raw8(buf8));
 
     cgov_write_frame(out, PAYLOAD);

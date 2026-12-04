@@ -9,11 +9,20 @@
  * in one of them across the call; the console's kernel then overwrites
  * it, where an emulator that preserves them does not.
  *
- * Include it after the PSL1GHT headers that define s32 and u64.
+ * The header also holds the shared LV2 helpers:
+ *   sc(num, a, b, c, d)        a system call with four arguments
+ *   struct elfv1_opd           the toolchain's 24-byte function descriptor
+ *   struct cg_thread_param     the 16-byte thread-init block of syscall 52
+ *   make_thread_param(p, fn)   fills that block for fn and the caller's r13
+ *
+ * Include it after the PSL1GHT headers that define s32 and u64. It
+ * includes cgov_lv2_syscalls.h, the system call numbers.
  */
 
 #ifndef CGOV_LV2_H
 #define CGOV_LV2_H
+
+#include "cgov_lv2_syscalls.h"
 
 static inline long long cgov_sc(u64 num, u64 a, u64 b, u64 c, u64 d,
                                 u64 e, u64 f, u64 g, u64 h)
@@ -57,8 +66,40 @@ static inline long long cgov_sc(u64 num, u64 a, u64 b, u64 c, u64 d,
 #define syscall1_noreturn(num, a) \
     ((void)cgov_sc((num), (a), 0, 0, 0, 0, 0, 0, 0))
 
-#define CGOV_SYS_PPU_THREAD_CREATE 52
-#define CGOV_SYS_PPU_THREAD_START  53
+static u64 __attribute__((unused)) sc(u64 num, u64 a, u64 b, u64 c, u64 d)
+{
+    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
+}
+
+struct elfv1_opd {
+    unsigned long long code;
+    unsigned long long toc;
+    unsigned long long env;
+};
+
+/* The thread-init block that syscall 52 takes. entry_opd_ptr points at
+ * opd_code and opd_toc, an 8-byte { u32 code; u32 toc } descriptor, and
+ * the new thread starts with tls in r13. */
+struct cg_thread_param {
+    unsigned int entry_opd_ptr;
+    unsigned int tls;
+    unsigned int opd_code;
+    unsigned int opd_toc;
+};
+
+/* Fills p from fn's 24-byte descriptor and the caller's r13, and
+ * returns p's address. */
+static unsigned long __attribute__((unused)) make_thread_param(struct cg_thread_param *p, const void *fn)
+{
+    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
+    unsigned long tls_reg;
+    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
+    p->opd_code = (unsigned int)desc->code;
+    p->opd_toc = (unsigned int)desc->toc;
+    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
+    p->tls = (unsigned int)tls_reg;
+    return (unsigned long)p;
+}
 
 /* sys_ppu_thread_create as the system library performs it: syscall 52
  * creates the thread stopped, and syscall 53 starts it. A thread
@@ -70,12 +111,12 @@ static inline s32 cgov_ppu_thread_create(unsigned long long *tid, u64 param, u64
                                          u64 unk, u64 prio, u64 stacksize,
                                          u64 flags, u64 name)
 {
-    s32 ret = syscall8_s32(CGOV_SYS_PPU_THREAD_CREATE,
+    s32 ret = syscall8_s32(SYS_PPU_THREAD_CREATE,
                            (u64)(unsigned long)tid, param, arg, unk, prio,
                            stacksize, flags, name);
     if (ret != 0)
         return ret;
-    return syscall2_s32(CGOV_SYS_PPU_THREAD_START, *tid, 0);
+    return syscall2_s32(SYS_PPU_THREAD_START, *tid, 0);
 }
 
 #endif /* CGOV_LV2_H */

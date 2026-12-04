@@ -13,11 +13,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_UART_GET_PARAMS 370
 
 #define WORDS   4
 #define PAYLOAD (WORDS * 8)
@@ -27,12 +26,7 @@ static volatile unsigned char params[16] __attribute__((aligned(16)));
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 static u64 be8(const volatile unsigned char *p)
 {

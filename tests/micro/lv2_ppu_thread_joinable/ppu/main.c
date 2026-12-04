@@ -35,14 +35,11 @@
 
 #include "cgov_out.h"
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define RESULT_BYTES 64
-
-#define SYS_PPU_THREAD_EXIT         41
-#define SYS_PPU_THREAD_JOIN         44
-#define SYS_PPU_THREAD_GET_PRIORITY 48
 
 #define THREAD_JOINABLE 1
 
@@ -66,25 +63,12 @@ static int __attribute__((noinline)) fail(unsigned int step, int rc)
 
 /* The toolchain's &fn is a 24-byte ELFv1 descriptor; syscall 52's
  * thread-init block names an 8-byte { u32 code; u32 toc } one. */
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
 struct thread_param {
     unsigned int entry_opd_ptr;
     unsigned int tls;
     unsigned int opd_code;
     unsigned int opd_toc;
 };
-
-static unsigned int self_tls(void)
-{
-    unsigned long r13;
-    __asm__ volatile ("mr %0, 13" : "=r"(r13));
-    return (unsigned int)r13;
-}
 
 static u64 make_param(struct thread_param *p, const void *fn)
 {
@@ -94,13 +78,6 @@ static u64 make_param(struct thread_param *p, const void *fn)
     p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
     p->tls = self_tls();
     return (u64)(unsigned long)p;
-}
-
-static inline unsigned long long timebase(void)
-{
-    unsigned long long tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
 }
 
 static volatile unsigned int e_reached;
@@ -148,13 +125,13 @@ static int g_prio;
 
 static unsigned int create(u64 tid_ptr, u64 param, u64 flags)
 {
-    return (unsigned int)syscall8_s32(CGOV_SYS_PPU_THREAD_CREATE, tid_ptr, param, 0, 0,
+    return (unsigned int)syscall8_s32(SYS_PPU_THREAD_CREATE, tid_ptr, param, 0, 0,
                                       CHILD_PRIO, STACK_SIZE, flags, 0);
 }
 
 static unsigned int start(unsigned long long tid)
 {
-    return (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, tid, 0);
+    return (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, tid, 0);
 }
 
 /* Spin for WAIT_TICKS, long enough for an exiting thread to finish its

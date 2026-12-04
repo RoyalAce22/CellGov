@@ -46,10 +46,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
  * only. */
 #define IMAGE_PAD 0
 
-#define SYS_MEMORY_ALLOCATE       348
-#define SYS_MEMORY_FREE           349
-#define SYS_MEMORY_GET_PAGE_ATTR  351
-
 #define PAGE_64K 0x200
 #define PAGE_1M  0x400
 
@@ -94,7 +90,7 @@ static volatile unsigned char image_pad[IMAGE_PAD] __attribute__((aligned(0x1000
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static u64 sc(u64 num, u64 a, u64 b, u64 c)
+static u64 sc3(u64 num, u64 a, u64 b, u64 c)
 {
     return (u64)cgov_sc(num, a, b, c, 0, 0, 0, 0, 0);
 }
@@ -123,7 +119,7 @@ static void sweep(unsigned off)
         if (addr < SWEEP_TO) {
             for (i = 0; i < 32; i++)
                 scratch[i] = 0;
-            rc = sc(SYS_MEMORY_GET_PAGE_ATTR, addr, EA(scratch), 0);
+            rc = sc3(SYS_MEMORY_GET_PAGE_ATTRIBUTE, addr, EA(scratch), 0);
             attr = *(volatile u64 *)scratch;
             page = *(volatile u32 *)(scratch + 16);
         }
@@ -220,22 +216,22 @@ int main(void)
     sweep(OFF_MAP1);
 
     addr_word = 0;
-    rc = sc(SYS_MEMORY_ALLOCATE, 0x10000, PAGE_64K, EA(&addr_word));
+    rc = sc3(SYS_MEMORY_ALLOCATE, 0x10000, PAGE_64K, EA(&addr_word));
     put64(OFF_CALLS + CALL_ALLOC64K * 8, rc);
     put64(OFF_CALLS + CALL_ADDR64K * 8, rc == 0 ? addr_word : 0);
     {
         u64 a64 = rc == 0 ? addr_word : 0;
         u64 a1m;
         addr_word = 0;
-        rc = sc(SYS_MEMORY_ALLOCATE, 0x100000, PAGE_1M, EA(&addr_word));
+        rc = sc3(SYS_MEMORY_ALLOCATE, 0x100000, PAGE_1M, EA(&addr_word));
         a1m = rc == 0 ? addr_word : 0;
         put64(OFF_CALLS + CALL_ALLOC1M * 8, rc);
         put64(OFF_CALLS + CALL_ADDR1M * 8, a1m);
         sweep(OFF_MAP2);
         if (a64)
-            put64(OFF_CALLS + CALL_FREE64K * 8, sc(SYS_MEMORY_FREE, a64, 0, 0));
+            put64(OFF_CALLS + CALL_FREE64K * 8, sc3(SYS_MEMORY_FREE, a64, 0, 0));
         if (a1m)
-            put64(OFF_CALLS + CALL_FREE1M * 8, sc(SYS_MEMORY_FREE, a1m, 0, 0));
+            put64(OFF_CALLS + CALL_FREE1M * 8, sc3(SYS_MEMORY_FREE, a1m, 0, 0));
     }
 
     put64(OFF_CALLS + CALL_UNLOAD * 8, (u64)(s64)sysModuleUnload(SYSMODULE_FS));

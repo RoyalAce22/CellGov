@@ -41,25 +41,6 @@
 
 /* No SYS_PROCESS_PARAM: the kernel's own defaults apply. */
 
-#define SYS_PROCESS_GETPID          1
-#define SYS_PROCESS_GET_STATUS      4
-#define SYS_PROCESS_GET_NUM_OBJECT  12
-#define SYS_PROCESS_GETPPID         18
-#define SYS_PROCESS_GET_PPU_GUID    31
-#define SYS_PPU_THREAD_GET_STACK    49
-#define SYS_EVENT_FLAG_CREATE       82
-#define SYS_EVENT_FLAG_DESTROY      83
-#define SYS_SEMAPHORE_CREATE        90
-#define SYS_SEMAPHORE_DESTROY       91
-#define SYS_MUTEX_CREATE            100
-#define SYS_MUTEX_DESTROY           101
-#define SYS_EVENT_QUEUE_CREATE      128
-#define SYS_EVENT_QUEUE_DESTROY     129
-#define SYS_SPU_INITIALIZE          169
-#define SYS_SPU_THREAD_GROUP_CREATE 170
-#define SYS_SPU_THREAD_GROUP_DESTROY 171
-#define SYS_SS_ACCESS_CONTROL       871
-
 /* Every defined object class, then two undefined ones. */
 static const unsigned int CLASSES[] = {
     0x08, 0x0A, 0x0B, 0x0E, 0x11, 0x21, 0x22, 0x23, 0x24, 0x25, 0x60,
@@ -102,11 +83,6 @@ static volatile unsigned int id_word __attribute__((aligned(8)));
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
-
 static void put64(unsigned off, u64 v)
 {
     unsigned i;
@@ -137,7 +113,7 @@ static void counts(unsigned word)
         unsigned off = OFF_COUNT + (i * COUNT_WORDS + word) * 8;
         fill(buf8, 8);
         put64(OFF_COUNT + i * COUNT_WORDS * 8, CLASSES[i]);
-        put64(off, sc(SYS_PROCESS_GET_NUM_OBJECT, CLASSES[i], EA(buf8), 0, 0));
+        put64(off, sc(SYS_PROCESS_GET_NUMBER_OF_OBJECT, CLASSES[i], EA(buf8), 0, 0));
         put64(off + 8, raw8(buf8));
     }
 }

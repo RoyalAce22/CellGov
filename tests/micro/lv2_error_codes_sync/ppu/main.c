@@ -36,18 +36,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_SEMAPHORE_CREATE   90
-#define SYS_SEMAPHORE_DESTROY  91
-#define SYS_SEMAPHORE_WAIT     92
-#define SYS_SEMAPHORE_TRYWAIT  93
-#define SYS_SEMAPHORE_POST     94
-#define SYS_MUTEX_CREATE       100
-#define SYS_MUTEX_DESTROY      101
-#define SYS_MUTEX_LOCK         102
-#define SYS_MUTEX_TRYLOCK      103
-#define SYS_MUTEX_UNLOCK       104
-#define SYS_MEMORY_ALLOCATE    348
-
 #define FIFO               0x1
 #define NOT_RECURSIVE      0x20
 #define NOT_PROCESS_SHARED 0x200
@@ -66,11 +54,6 @@ static volatile unsigned int id_word __attribute__((aligned(8)));
 static volatile unsigned int addr_word __attribute__((aligned(8)));
 
 #define EA(p) ((unsigned long)(const void *)(p))
-
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
 
 static void mutex_block(volatile unsigned int *p, unsigned int protocol)
 {

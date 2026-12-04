@@ -45,32 +45,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_PPU_THREAD_YIELD             43
-#define SYS_EVENT_FLAG_CREATE            82
-#define SYS_EVENT_FLAG_DESTROY           83
-#define SYS_EVENT_FLAG_SET               87
-#define SYS_SEMAPHORE_CREATE             90
-#define SYS_SEMAPHORE_DESTROY            91
-#define SYS_SEMAPHORE_TRYWAIT            93
-#define SYS_SEMAPHORE_POST               94
-#define SYS_MUTEX_CREATE                 100
-#define SYS_MUTEX_DESTROY                101
-#define SYS_MUTEX_LOCK                   102
-#define SYS_MUTEX_TRYLOCK                103
-#define SYS_MUTEX_UNLOCK                 104
-#define SYS_SEMAPHORE_GET_VALUE          114
-#define SYS_EVENT_FLAG_CLEAR             118
-#define SYS_EVENT_QUEUE_CREATE           128
-#define SYS_EVENT_QUEUE_DESTROY          129
-#define SYS_EVENT_QUEUE_TRYRECEIVE       131
-#define SYS_EVENT_FLAG_GET               139
-#define SYS_TIME_GET_CURRENT_TIME        145
-#define SYS_TIME_GET_TIMEBASE_FREQUENCY  147
-#define SYS_MEMORY_GET_USER_MEMORY_SIZE  352
 
 #define FIFO               0x1
 #define RECURSIVE          0x10
@@ -108,19 +86,7 @@ static u64 first_rc[LOOPS];
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static inline u64 timebase(void)
-{
-    u64 tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 /* CALLS calls of syscall `num`; returns the time-base ticks they took.
  * Keeps the first nonzero return code in first_rc[loop]. */

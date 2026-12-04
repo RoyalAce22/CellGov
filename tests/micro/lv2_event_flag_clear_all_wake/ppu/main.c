@@ -35,15 +35,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_PPU_THREAD_EXIT      41
-#define SYS_PPU_THREAD_JOIN      44
-#define SYS_EVENT_FLAG_CREATE    82
-#define SYS_EVENT_FLAG_DESTROY   83
-#define SYS_EVENT_FLAG_WAIT      85
-#define SYS_EVENT_FLAG_SET       87
-#define SYS_EVENT_FLAG_GET       139
-#define SYS_TIMER_USLEEP         141
-
 #define MODE_OR         0x02
 #define MODE_CLEAR_ALL  0x20
 
@@ -54,33 +45,7 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 static const unsigned int flag_attr[8] __attribute__((aligned(8))) =
     { 1, 0x200, 0, 0, 0, 0x20000, 0, 0 };
 
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr;
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
-/* Repack the 24-byte ELFv1 descriptor into the kernel's 8-byte form,
- * as ppu_event_flag_wakeall does. */
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
-}
-
+/* The thread-init blocks that make_thread_param fills for syscall 52. */
 static struct cg_thread_param param_a __attribute__((aligned(8)));
 static struct cg_thread_param param_b __attribute__((aligned(8)));
 

@@ -29,8 +29,6 @@
 
 #include "cgov_out.h"
 
-#define CGOV_SPU_SYS_FS_READ 802
-
 /* Room for any SPU program: the local store is 256 KiB, and the ELF
  * adds headers to that. */
 #define CGOV_SPU_ELF_MAX (512 * 1024)
@@ -59,14 +57,14 @@ static int cgov_spu_image_open(sysSpuImage *image, const char *path)
     full[at] = '\0';
 
     /* CELL_FS_O_RDONLY is 0. */
-    rc = cgov_out_sc6(CGOV_OUT_SYS_FS_OPEN, CGOV_OUT_EA(full), 0,
+    rc = cgov_out_sc6(SYS_FS_OPEN, CGOV_OUT_EA(full), 0,
                       CGOV_OUT_EA(&fd), 0, 0, 0);
     if (rc != 0)
         return (int)rc;
-    rc = cgov_out_sc4(CGOV_SPU_SYS_FS_READ, (unsigned long long)fd,
+    rc = cgov_out_sc4(SYS_FS_READ, (unsigned long long)fd,
                       CGOV_OUT_EA(cgov_spu_elf), sizeof(cgov_spu_elf),
                       CGOV_OUT_EA(&nread));
-    cgov_out_sc1(CGOV_OUT_SYS_FS_CLOSE, (unsigned long long)fd);
+    cgov_out_sc1(SYS_FS_CLOSE, (unsigned long long)fd);
     if (rc != 0)
         return (int)rc;
     if (nread == 0 || nread >= sizeof(cgov_spu_elf))

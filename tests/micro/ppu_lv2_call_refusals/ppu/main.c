@@ -27,15 +27,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_SEMAPHORE_TRYWAIT            93
-#define SYS_SEMAPHORE_POST               94
-#define SYS_MUTEX_TRYLOCK                103
-#define SYS_EVENT_FLAG_CLEAR             118
-#define SYS_TIME_GET_TIMEBASE_FREQUENCY  147
 
 /* An ID no kernel object of this process carries. */
 #define BAD_ID      0x7FFFFFF0u
@@ -51,19 +46,7 @@ static volatile unsigned char out[PAYLOAD] __attribute__((aligned(128)));
 
 static u64 first_rc[LOOPS];
 
-static inline u64 timebase(void)
-{
-    u64 tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 /* CALLS calls of syscall `num`; returns the time-base ticks they took.
  * Keeps the first nonzero return code of the loop. */

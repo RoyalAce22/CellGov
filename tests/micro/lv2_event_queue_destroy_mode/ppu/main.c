@@ -28,9 +28,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_EVENT_QUEUE_CREATE   128
-#define SYS_EVENT_QUEUE_DESTROY  129
-
 /* sys_event_queue_attribute_t: protocol@0 (FIFO), type@4 (PPU queue),
  * name@8. */
 static const unsigned int queue_attr[4] __attribute__((aligned(8))) = { 1, 1, 0, 0 };

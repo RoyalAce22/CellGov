@@ -40,13 +40,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_MUTEX_CREATE   100
-#define SYS_MUTEX_DESTROY  101
-#define SYS_MUTEX_TRYLOCK  103
-#define SYS_MUTEX_UNLOCK   104
-#define SYS_COND_CREATE    105
-#define SYS_COND_DESTROY   106
-
 #define FIFO               0x1
 #define NOT_RECURSIVE      0x20
 #define PROCESS_SHARED     0x100

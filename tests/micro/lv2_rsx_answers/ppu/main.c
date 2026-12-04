@@ -64,15 +64,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define PAYLOAD     (0x1100 + DRIVER_INFO)
 #define CONTEXT_ID  0x55555555ULL
 
-#define SYS_RSX_MEMORY_ALLOCATE   668
-#define SYS_RSX_MEMORY_FREE       669
-#define SYS_RSX_CONTEXT_FREE      671
-#define SYS_RSX_CONTEXT_IOMAP     672
-#define SYS_RSX_CONTEXT_ATTRIBUTE 674
-#define SYS_FS_OPEN   801
-#define SYS_FS_WRITE  803
-#define SYS_FS_CLOSE  804
-#define SYS_FS_UNLINK 814
 #define O_WRONLY  0x1
 #define O_CREAT   0x40
 #define O_TRUNC   0x200
@@ -103,7 +94,7 @@ static void put_u64(unsigned int off, u64 v)
         result[off + i] = (unsigned char)(v >> (56 - 8 * i));
 }
 
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d, u64 e, u64 f, u64 g)
+static u64 sc7(u64 num, u64 a, u64 b, u64 c, u64 d, u64 e, u64 f, u64 g)
 {
     return (u64)cgov_sc(num, a, b, c, d, e, f, g, 0);
 }
@@ -114,15 +105,15 @@ static u32 readable(u32 at, u32 len)
 {
     u64 rc;
 
-    rc = sc(SYS_FS_OPEN, EA(SCRATCH), O_WRONLY | O_CREAT | O_TRUNC, EA(&fd_word),
+    rc = sc7(SYS_FS_OPEN, EA(SCRATCH), O_WRONLY | O_CREAT | O_TRUNC, EA(&fd_word),
             MODE_FILE, 0, 0, 0);
     if (rc != 0)
         return (u32)rc;
     nwrite_word = 0;
-    rc = sc(SYS_FS_WRITE, fd_word, at, len, EA(&nwrite_word), 0, 0, 0);
+    rc = sc7(SYS_FS_WRITE, fd_word, at, len, EA(&nwrite_word), 0, 0, 0);
     put_u32(0x038, (u32)nwrite_word);
-    (void)sc(SYS_FS_CLOSE, fd_word, 0, 0, 0, 0, 0, 0);
-    (void)sc(SYS_FS_UNLINK, EA(SCRATCH), 0, 0, 0, 0, 0, 0);
+    (void)sc7(SYS_FS_CLOSE, fd_word, 0, 0, 0, 0, 0, 0);
+    (void)sc7(SYS_FS_UNLINK, EA(SCRATCH), 0, 0, 0, 0, 0, 0);
     return (u32)rc;
 }
 
@@ -171,21 +162,21 @@ int main(void)
     if (ok == 0)
         memcpy(&result[0x1100], (const void *)(unsigned long)guess, DRIVER_INFO);
 
-    put_u64(0x040, sc(SYS_RSX_MEMORY_FREE, 0xDEAD, 0, 0, 0, 0, 0, 0));
-    put_u64(0x048, sc(SYS_RSX_CONTEXT_FREE, 0xDEAD, 0, 0, 0, 0, 0, 0));
+    put_u64(0x040, sc7(SYS_RSX_MEMORY_FREE, 0xDEAD, 0, 0, 0, 0, 0, 0));
+    put_u64(0x048, sc7(SYS_RSX_CONTEXT_FREE, 0xDEAD, 0, 0, 0, 0, 0, 0));
     handle_word = 0xCCCCCCCCu;
     addr_word = 0xCCCCCCCCCCCCCCCCULL;
-    put_u64(0x050, sc(SYS_RSX_MEMORY_ALLOCATE, EA(&handle_word), EA(&addr_word), 0, 0,
+    put_u64(0x050, sc7(SYS_RSX_MEMORY_ALLOCATE, EA(&handle_word), EA(&addr_word), 0, 0,
                       0, 0, 0));
     put_u32(0x058, handle_word);
     put_u64(0x060, addr_word);
-    put_u64(0x068, sc(SYS_RSX_CONTEXT_IOMAP, CONTEXT_ID, 0x100000, host2, HOST_SIZE, 0,
+    put_u64(0x068, sc7(SYS_RSX_CONTEXT_IOMAP, CONTEXT_ID, 0x100000, host2, HOST_SIZE, 0,
                       0, 0));
-    put_u64(0x070, sc(SYS_RSX_CONTEXT_IOMAP, CONTEXT_ID, 0x200000, 0xC0000000ULL,
+    put_u64(0x070, sc7(SYS_RSX_CONTEXT_IOMAP, CONTEXT_ID, 0x200000, 0xC0000000ULL,
                       HOST_SIZE, 0, 0, 0));
-    put_u64(0x078, sc(SYS_RSX_CONTEXT_IOMAP, CONTEXT_ID, 0x10000000ULL, host2,
+    put_u64(0x078, sc7(SYS_RSX_CONTEXT_IOMAP, CONTEXT_ID, 0x10000000ULL, host2,
                       HOST_SIZE, 0, 0, 0));
-    put_u64(0x080, sc(SYS_RSX_CONTEXT_ATTRIBUTE, CONTEXT_ID, 0x102, 0, 0x8000000FULL, 0,
+    put_u64(0x080, sc7(SYS_RSX_CONTEXT_ATTRIBUTE, CONTEXT_ID, 0x102, 0, 0x8000000FULL, 0,
                       0, 0));
 
     cgov_write_frame(result, sizeof(result));

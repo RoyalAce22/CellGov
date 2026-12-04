@@ -25,18 +25,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_TIMER_CREATE                70
-#define SYS_TIMER_DESTROY               71
-#define SYS_TIMER_USLEEP                141
-#define SYS_TIMER_SLEEP                 142
-#define SYS_TIME_GET_TIMEZONE           144
-#define SYS_TIME_GET_CURRENT_TIME       145
-#define SYS_TIME_GET_TIMEBASE_FREQUENCY 147
-#define SYS_TTY_WRITE                   403
 
 #define WORDS   32
 #define PAYLOAD (WORDS * 8)
@@ -50,24 +42,7 @@ static const char TTY_TEXT[4] = { 'p', 'r', 'b', '\n' };
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
-
-static u64 timebase(void)
-{
-    u64 tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 static u64 raw8(const volatile unsigned char *p)
 {

@@ -28,9 +28,7 @@
 
 #include <sys/tty.h>
 
-#define CGOV_OUT_SYS_FS_OPEN  801
-#define CGOV_OUT_SYS_FS_WRITE 803
-#define CGOV_OUT_SYS_FS_CLOSE 804
+#include "cgov_lv2_syscalls.h"
 
 /* CELL_FS_O_WRONLY (0o1) | CELL_FS_O_CREAT (0o100) | CELL_FS_O_TRUNC
  * (0o1000); the values cellgov_ps3_abi::lv2::fs carries. */
@@ -113,17 +111,17 @@ static inline long long cgov_out_file_frame(const char *path, unsigned int mode,
     long long rc;
 
     cgov_out_len_be(len_be, len);
-    rc = cgov_out_sc6(CGOV_OUT_SYS_FS_OPEN, CGOV_OUT_EA(path),
+    rc = cgov_out_sc6(SYS_FS_OPEN, CGOV_OUT_EA(path),
                       CGOV_OUT_OPEN_FLAGS, CGOV_OUT_EA(&fd), mode, 0, 0);
     if (rc != 0)
         return rc;
-    cgov_out_sc4(CGOV_OUT_SYS_FS_WRITE, (unsigned long long)fd,
+    cgov_out_sc4(SYS_FS_WRITE, (unsigned long long)fd,
                  CGOV_OUT_EA(cgov_out_magic), 4, CGOV_OUT_EA(&nwrite));
-    cgov_out_sc4(CGOV_OUT_SYS_FS_WRITE, (unsigned long long)fd,
+    cgov_out_sc4(SYS_FS_WRITE, (unsigned long long)fd,
                  CGOV_OUT_EA(len_be), 4, CGOV_OUT_EA(&nwrite));
-    cgov_out_sc4(CGOV_OUT_SYS_FS_WRITE, (unsigned long long)fd,
+    cgov_out_sc4(SYS_FS_WRITE, (unsigned long long)fd,
                  CGOV_OUT_EA(payload), len, CGOV_OUT_EA(&nwrite));
-    cgov_out_sc1(CGOV_OUT_SYS_FS_CLOSE, (unsigned long long)fd);
+    cgov_out_sc1(SYS_FS_CLOSE, (unsigned long long)fd);
     return 0;
 }
 

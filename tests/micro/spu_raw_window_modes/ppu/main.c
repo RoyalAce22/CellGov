@@ -45,14 +45,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define RESULT_BYTES 128
 
-#define SYS_RAW_SPU_GET_INT_STAT         154
-#define SYS_RAW_SPU_CREATE               160
-#define SYS_RAW_SPU_DESTROY              161
-#define SYS_RAW_SPU_READ_PUINT_MB        163
-#define SYS_SPU_INITIALIZE               169
-#define SYS_RAW_SPU_SET_SPU_CFG          196
-#define SYS_RAW_SPU_GET_SPU_CFG          197
-
 #define RAW_BASE(id) (0xE0000000ull + (u64)(id) * 0x100000ull)
 #define LS_WORD(id, off) \
     (*(volatile unsigned int *)(unsigned long)(RAW_BASE(id) + (off)))

@@ -35,14 +35,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_PPU_THREAD_EXIT    41
-#define SYS_PPU_THREAD_JOIN    44
-#define SYS_EVENT_QUEUE_CREATE       128
-#define SYS_EVENT_QUEUE_RECV         130
-#define SYS_EVENT_PORT_CREATE        134
-#define SYS_EVENT_PORT_CONNECT_LOCAL 136
-#define SYS_EVENT_PORT_SEND          138
-
 /* sys_event_port_create's port_type: LOCAL(1) connects by queue
  * id, IPC(3) by key. Sends go through a port connected to the
  * queue, never through the queue id directly. */
@@ -68,31 +60,6 @@ static const struct {
  * kernel's 8-byte { u32 code; u32 toc } form. The toolchain's
  * `&fn` resolves to the function's ELFv1 .opd descriptor -- 24
  * bytes of u64 fields -- so repack it before the syscall. */
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr; /* -> opd_code below */
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
-}
-
 static struct cg_thread_param receiver_param __attribute__((aligned(8)));
 
 #define MESSAGES 16
@@ -134,7 +101,7 @@ static inline s32 event_queue_receive(unsigned int equeue_id,
     register u64 r8 __asm__("8") = 0;
     register u64 r9 __asm__("9") = 0;
     register u64 r10 __asm__("10") = 0;
-    register u64 r11 __asm__("11") = SYS_EVENT_QUEUE_RECV;
+    register u64 r11 __asm__("11") = SYS_EVENT_QUEUE_RECEIVE;
     __asm__ volatile (
         "sc\n"
         : "+r"(r3), "+r"(r4), "+r"(r5), "+r"(r6), "+r"(r7), "+r"(r8),

@@ -48,17 +48,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_PPU_THREAD_EXIT     41
-#define SYS_PPU_THREAD_JOIN     44
-#define SYS_LWMUTEX_CREATE      95
-#define SYS_LWMUTEX_LOCK        97
-#define SYS_LWMUTEX_UNLOCK      98
-#define SYS_LWCOND_CREATE      111
-#define SYS_LWCOND_DESTROY     112
-#define SYS_LWCOND_QUEUE_WAIT  113
-#define SYS_LWCOND_SIGNAL      115
-#define SYS_LWCOND_SIGNAL_ALL  116
-
 #define SYS_SYNC_FIFO 1
 #define ANY_THREAD 0xFFFFFFFFu
 #define NO_SUCH_ID 0x7777u
@@ -71,32 +60,7 @@ static unsigned char lwmutex_control[32] __attribute__((aligned(8)));
 static unsigned char lwcond_control[2][8] __attribute__((aligned(8)));
 
 /* Syscall 52 takes (thread_id*, param*, arg, unk, prio, stacksize,
- * flags, threadname*); see ppu_cond_prodcons for the param block. */
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr;
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
-}
-
+ * flags, threadname*); make_thread_param fills the param block. */
 static struct cg_thread_param consumer_param __attribute__((aligned(8)));
 
 #define MESSAGES 32

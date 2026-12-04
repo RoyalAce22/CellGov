@@ -33,6 +33,7 @@
 #include <lv2/thread.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
@@ -41,8 +42,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define CGOV_PS3_USRDIR "/app_home"
 #endif
 
-#define SYS_MEMORY_CONTAINER_CREATE     341
-#define SYS_MEMORY_GET_USER_MEMORY_SIZE 352
 #define CHILD_PRIO        1500
 #define STACK_SIZE_128K   0x40ULL
 #define MIB               0x100000ULL
@@ -60,7 +59,6 @@ static const char SELF_PATH[] = CGOV_PS3_USRDIR "/EBOOT.BIN";
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
 #ifdef CGOV_OUT_FILE
-#define SYS_FS_UNLINK 814
 #define CELL_FS_O_RDONLY 0
 static const char MARKER[] = "/dev_hdd0/tmp/cgov_lv2_exitspawn_parent";
 
@@ -68,19 +66,19 @@ static const char MARKER[] = "/dev_hdd0/tmp/cgov_lv2_exitspawn_parent";
 static void leave_marker(void)
 {
     int fd = -1;
-    if (cgov_out_sc6(CGOV_OUT_SYS_FS_OPEN, CGOV_OUT_EA(MARKER), CGOV_OUT_OPEN_FLAGS,
+    if (cgov_out_sc6(SYS_FS_OPEN, CGOV_OUT_EA(MARKER), CGOV_OUT_OPEN_FLAGS,
                      CGOV_OUT_EA(&fd), CGOV_OUT_OPEN_MODE, 0, 0) == 0)
-        cgov_out_sc1(CGOV_OUT_SYS_FS_CLOSE, (unsigned long long)fd);
+        cgov_out_sc1(SYS_FS_CLOSE, (unsigned long long)fd);
 }
 
 /* Whether the parent left the marker; a found marker is removed. */
 static int take_marker(void)
 {
     int fd = -1;
-    if (cgov_out_sc6(CGOV_OUT_SYS_FS_OPEN, CGOV_OUT_EA(MARKER), CELL_FS_O_RDONLY,
+    if (cgov_out_sc6(SYS_FS_OPEN, CGOV_OUT_EA(MARKER), CELL_FS_O_RDONLY,
                      CGOV_OUT_EA(&fd), 0, 0, 0) != 0)
         return 0;
-    cgov_out_sc1(CGOV_OUT_SYS_FS_CLOSE, (unsigned long long)fd);
+    cgov_out_sc1(SYS_FS_CLOSE, (unsigned long long)fd);
     cgov_out_sc1(SYS_FS_UNLINK, CGOV_OUT_EA(MARKER));
     return 1;
 }
@@ -89,12 +87,7 @@ static void leave_marker(void) {}
 static int take_marker(void) { return 0; }
 #endif
 
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 static void child(u64 sp)
 {

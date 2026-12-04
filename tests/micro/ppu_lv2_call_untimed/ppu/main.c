@@ -37,28 +37,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_PROCESS_GETPID               1
-#define SYS_PROCESS_GETPPID              18
-#define SYS_PROCESS_GET_SDK_VERSION      25
-#define SYS_EVENT_FLAG_CREATE            82
-#define SYS_EVENT_FLAG_DESTROY           83
-#define SYS_EVENT_FLAG_WAIT              85
-#define SYS_EVENT_FLAG_TRYWAIT           86
-#define SYS_SEMAPHORE_CREATE             90
-#define SYS_SEMAPHORE_DESTROY            91
-#define SYS_SEMAPHORE_WAIT               92
-#define SYS_MUTEX_CREATE                 100
-#define SYS_MUTEX_DESTROY                101
-#define SYS_COND_CREATE                  105
-#define SYS_COND_DESTROY                 106
-#define SYS_COND_SIGNAL                  108
-#define SYS_COND_SIGNAL_ALL              109
-#define SYS_TIME_GET_TIMEZONE            144
-#define SYS_TIME_GET_TIMEBASE_FREQUENCY  147
 
 #define FIFO               0x1
 #define NOT_RECURSIVE      0x20
@@ -94,19 +76,7 @@ static u64 first_rc[LOOPS];
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static inline u64 timebase(void)
-{
-    u64 tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 /* CALLS calls of syscall `num`; returns the time-base ticks they took.
  * Keeps the first nonzero return code in first_rc[loop]. */

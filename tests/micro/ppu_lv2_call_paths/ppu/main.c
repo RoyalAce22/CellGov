@@ -34,23 +34,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_PROCESS_GETPID               1
-#define SYS_EVENT_FLAG_TRYWAIT           86
-#define SYS_EVENT_FLAG_SET               87
-#define SYS_SEMAPHORE_POST               94
-#define SYS_MUTEX_LOCK                   102
-#define SYS_MUTEX_UNLOCK                 104
-#define SYS_COND_SIGNAL                  108
-#define SYS_SEMAPHORE_GET_VALUE          114
-#define SYS_EVENT_QUEUE_TRYRECEIVE       131
-#define SYS_EVENT_PORT_SEND              138
-#define SYS_EVENT_FLAG_GET               139
-#define SYS_TIME_GET_TIMEBASE_FREQUENCY  147
-#define SYS_MEMORY_GET_PAGE_ATTRIBUTE    351
 
 /* An ID no kernel object of this process carries. */
 #define BAD_ID      0x7FFFFFF0u
@@ -78,19 +65,7 @@ static u64 last_rc[LOOPS];
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static inline u64 timebase(void)
-{
-    u64 tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 /* CALLS calls of syscall `num`; returns the time-base ticks they took.
  * Keeps the first nonzero and the last return code of the loop. */

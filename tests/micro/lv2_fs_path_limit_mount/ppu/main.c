@@ -19,7 +19,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_FS_STAT 808
 #define FIRST 1033
 #define NLENS 8
 

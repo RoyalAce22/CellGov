@@ -44,9 +44,6 @@
 SYS_PROCESS_PARAM(1001, 0x10000)
 #endif
 
-#define SYS_PROCESS_GETPID          1
-#define SYS_PROCESS_GET_SDK_VERSION 25
-
 #define WORDS 32
 
 extern const unsigned int _start[4];

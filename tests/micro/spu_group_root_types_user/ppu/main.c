@@ -32,9 +32,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define RESULT_BYTES 64
 
-#define SYS_SPU_THREAD_GROUP_CREATE     170
-#define SYS_SPU_THREAD_GROUP_DESTROY    171
-
 #define MAX_LIVE 8
 
 static volatile unsigned int result_buf[RESULT_BYTES / 4] __attribute__((aligned(128)));

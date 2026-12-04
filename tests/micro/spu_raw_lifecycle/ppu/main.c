@@ -76,19 +76,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
  * which maps its own trampolines in the low page. */
 #define UNMAPPED_PTR 0xB0000000ull
 
-#define SYS_RAW_SPU_CREATE_INTERRUPT_TAG 150
-#define SYS_RAW_SPU_SET_INT_MASK         151
-#define SYS_RAW_SPU_GET_INT_MASK         152
-#define SYS_RAW_SPU_SET_INT_STAT         153
-#define SYS_RAW_SPU_GET_INT_STAT         154
-#define SYS_RAW_SPU_CREATE               160
-#define SYS_RAW_SPU_DESTROY              161
-#define SYS_RAW_SPU_READ_PUINT_MB        163
-#define SYS_SPU_INITIALIZE               169
-#define SYS_RAW_SPU_SET_SPU_CFG          196
-#define SYS_RAW_SPU_GET_SPU_CFG          197
-#define SYS_RAW_SPU_RECOVER_PAGE_FAULT   199
-
 #define NO_SUCH_RAW 63u
 
 #define RAW_BASE(id) (0xE0000000ull + (u64)(id) * 0x100000ull)

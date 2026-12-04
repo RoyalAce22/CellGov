@@ -24,10 +24,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_FS_OPEN   801
-#define SYS_FS_CLOSE  804
-#define SYS_FS_UNLINK 814
-
 #define O_WRONLY 0x1
 #define O_CREAT  0x40
 #define O_TRUNC  0x200

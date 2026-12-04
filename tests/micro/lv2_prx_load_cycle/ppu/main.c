@@ -51,8 +51,6 @@ s32 sysPrxStopModule(sysPrxId id, size_t args, void *argp, s32 *modres,
                      u64 flags, void *opt);
 s32 sysPrxUnloadModule(sysPrxId id, u64 flags, void *opt);
 
-#define SYS_PRX_LOAD_MODULE 480
-#define SYS_PRX_STOP_MODULE 482
 #define STEPS 24
 #define SKIPPED 0xFFFFFFFFFFFFFFFFULL
 

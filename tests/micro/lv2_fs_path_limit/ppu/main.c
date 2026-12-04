@@ -17,8 +17,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_FS_STAT 808
-
 static const unsigned int LENS[16] = {
     1024, 1025, 1026, 1027, 1028, 1032, 1040, 1056,
     1088, 1152, 1280, 1536, 2047, 2048, 4095, 4096,

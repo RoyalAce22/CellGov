@@ -37,7 +37,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_PPU_THREAD_JOIN 44
 #define SAVE_BYTES 1088
 #define PAYLOAD_BYTES (16 + 2 * SAVE_BYTES)
 #define DONE 0x454E5452u
@@ -89,15 +88,8 @@ __asm__(
 
 extern char cgov_child_stub[];
 
-/* The thread-init block of ppu_two_threads_disjoint_writes, its entry
- * descriptor pointing at the stub and this program's TOC. */
-struct cg_thread_param {
-    unsigned int entry_opd_ptr;
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
+/* The thread-init block for syscall 52. Its entry descriptor points at
+ * the stub and this program's TOC. */
 static struct cg_thread_param child_param __attribute__((aligned(8)));
 
 static volatile unsigned int result[PAYLOAD_BYTES / 4] __attribute__((aligned(128)));

@@ -37,21 +37,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_EVENT_FLAG_CREATE            82
-#define SYS_EVENT_FLAG_DESTROY           83
-#define SYS_SEMAPHORE_CREATE             90
-#define SYS_SEMAPHORE_DESTROY            91
-#define SYS_LWMUTEX_CREATE               95
-#define SYS_LWMUTEX_DESTROY              96
-#define SYS_MUTEX_CREATE                 100
-#define SYS_MUTEX_DESTROY                101
-#define SYS_COND_CREATE                  105
-#define SYS_COND_DESTROY                 106
-#define SYS_TIME_GET_TIMEBASE_FREQUENCY  147
 
 #define FIFO 0x1
 
@@ -86,19 +75,7 @@ static u64 lo[LOOPS], hi[LOOPS];
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static inline u64 timebase(void)
-{
-    u64 tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 static void keep(unsigned loop, u64 t, u64 bad)
 {

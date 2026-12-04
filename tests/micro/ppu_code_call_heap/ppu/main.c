@@ -32,8 +32,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define DONE     0x43414C44u /* "CALD" */
 #define PROGRESS 0x50524F47u /* "PROG" */
 
-#define SYS_MEMORY_ALLOCATE 348
-#define SYS_MEMORY_FREE     349
 #define PAGE_SIZE_64K       0x200
 #define PAGE_BYTES          0x10000
 

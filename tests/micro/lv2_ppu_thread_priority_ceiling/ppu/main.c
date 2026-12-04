@@ -28,15 +28,11 @@
 
 #include "cgov_out.h"
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define RESULT_BYTES 192
-
-#define SYS_PPU_THREAD_EXIT         41
-#define SYS_PPU_THREAD_JOIN         44
-#define SYS_PPU_THREAD_SET_PRIORITY 47
-#define SYS_PPU_THREAD_GET_PRIORITY 48
 
 #define THREAD_JOINABLE 1
 #define SKIP            0x5C1F5C1Fu
@@ -61,25 +57,12 @@ static int __attribute__((noinline)) fail(unsigned int step, int rc)
     return (int)step;
 }
 
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
 struct thread_param {
     unsigned int entry_opd_ptr;
     unsigned int tls;
     unsigned int opd_code;
     unsigned int opd_toc;
 };
-
-static unsigned int self_tls(void)
-{
-    unsigned long r13;
-    __asm__ volatile ("mr %0, 13" : "=r"(r13));
-    return (unsigned int)r13;
-}
 
 static void quitter(u64 arg)
 {
@@ -125,7 +108,7 @@ int main(void)
         volatile unsigned int *w = &result_buf[16 + 5 * i];
         unsigned long long tid = 0;
         unsigned int rc = (unsigned int)syscall8_s32(
-            CGOV_SYS_PPU_THREAD_CREATE, (u64)(unsigned long)&tid,
+            SYS_PPU_THREAD_CREATE, (u64)(unsigned long)&tid,
             (u64)(unsigned long)&param_quit, 0, 0, (u64)(long long)CREATE_VALUES[i],
             STACK_SIZE, THREAD_JOINABLE, 0);
         w[0] = rc;
@@ -143,7 +126,7 @@ int main(void)
         w[3] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_SET_PRIORITY, tid, CHILD_PRIO);
         if (w[3] != 0)
             return fail(3, (int)w[3]);
-        if (syscall2_s32(CGOV_SYS_PPU_THREAD_START, tid, 0) != 0)
+        if (syscall2_s32(SYS_PPU_THREAD_START, tid, 0) != 0)
             return fail(4, (int)i);
         w[4] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_JOIN, tid, (u64)(unsigned long)&g_value);
     }

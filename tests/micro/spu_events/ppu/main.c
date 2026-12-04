@@ -28,6 +28,7 @@
 
 #include "cgov_out.h"
 #include "cgov_spu_load.h"
+#include "cgov_ppu.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
@@ -51,13 +52,6 @@ static void put_u32(unsigned int at, unsigned int value)
     int i;
     for (i = 0; i < 4; i++)
         results[at + i] = (unsigned char)(value >> (24 - 8 * i));
-}
-
-static unsigned long long timebase(void)
-{
-    unsigned long long tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
 }
 
 static int __attribute__((noinline)) fail(unsigned int step, int rc)

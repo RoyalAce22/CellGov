@@ -58,9 +58,6 @@ s32 sysPrxStartModule(sysPrxId id, size_t args, void *argp, s32 *modres,
 s32 sysPrxStopModule(sysPrxId id, size_t args, void *argp, s32 *modres,
                      u64 flags, void *opt);
 
-#define SYS_PRX_START_MODULE 481
-#define SYS_PRX_STOP_MODULE 482
-#define SYS_PRX_UNLOAD_MODULE 483
 #define STEPS 71
 #define SKIPPED 0xFFFFFFFFFFFFFFFFULL
 #define ENTRY_SEED 0x1111111111111111ULL

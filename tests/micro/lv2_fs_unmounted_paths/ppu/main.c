@@ -35,11 +35,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_FS_OPEN     801
-#define SYS_FS_CLOSE    804
-#define SYS_FS_OPENDIR  805
-#define SYS_FS_CLOSEDIR 807
-
 #define O_RDONLY 0x0
 
 #define WORDS 14

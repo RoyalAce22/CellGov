@@ -48,7 +48,7 @@ static volatile unsigned int result[WORDS] __attribute__((aligned(128)));
 static volatile unsigned int buf[64] __attribute__((aligned(128)));
 static volatile unsigned long sink;
 
-static inline unsigned long long timebase(void)
+static inline unsigned long long sync_timebase(void)
 {
     unsigned long long tb;
     __asm__ volatile ("sync\n\tmftb %0" : "=r"(tb) : : "memory");
@@ -65,7 +65,7 @@ static unsigned int __attribute__((noinline))                           \
 name(unsigned long f, unsigned long x, unsigned long v)                 \
 {                                                                       \
     unsigned long t = 0;                                                \
-    unsigned long long t0 = timebase();                                 \
+    unsigned long long t0 = sync_timebase();                                 \
     __asm__ volatile ("mtctr %4\n"                                      \
                       ".p2align 5\n"                                    \
                       "1:\n\t"                                          \
@@ -80,7 +80,7 @@ name(unsigned long f, unsigned long x, unsigned long v)                 \
                       : "+b"(t)                                         \
                       : "r"(f), "b"(x), "r"(v), "r"((unsigned long)ITER) \
                       : "ctr", "memory");                               \
-    t0 = timebase() - t0;                                               \
+    t0 = sync_timebase() - t0;                                               \
     sink += t;                                                          \
     return (unsigned int)t0;                                            \
 }

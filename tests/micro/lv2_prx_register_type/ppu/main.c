@@ -23,7 +23,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_PRX_REGISTER_MODULE 484
 #define OPT_BYTES 0x40
 
 static const u64 TYPES[] = { 0, 1, 2, 3, 3 };

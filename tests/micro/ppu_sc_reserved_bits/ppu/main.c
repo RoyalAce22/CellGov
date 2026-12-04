@@ -29,9 +29,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_PROCESS_GETPID  1
-#define SYS_PROCESS_GETPPID 18
-
 #define W_PLAIN    0x44000002 /* sc */
 #define W_BIT31    0x44000003 /* bit 31 set */
 #define W_LEV2     0x44000042 /* LEV field 2: bit 25 set */

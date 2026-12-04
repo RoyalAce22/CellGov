@@ -17,9 +17,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define MAGIC_ADDR 0x100
 #define MAGIC      0x600DF00Du
 
-#define SYS_PPU_THREAD_EXIT   41
-#define SYS_PPU_THREAD_JOIN   44
-
 /* The thread is joined below, so it is created joinable: a join of a
  * thread created without it answers EINVAL while the thread runs. */
 #define THREAD_JOINABLE 1
@@ -28,31 +25,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
  * u32 tls }, and the OPD it names is the kernel's 8-byte
  * { u32 code; u32 toc } form; `&fn` resolves to the ELFv1 24-byte
  * descriptor, so repack it before the syscall. */
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr; /* -> opd_code below */
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
-}
-
 static struct cg_thread_param thread_param __attribute__((aligned(8)));
 
 /* TOC-referenced globals so the linker emits .got (the common

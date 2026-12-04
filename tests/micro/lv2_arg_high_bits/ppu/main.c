@@ -20,12 +20,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_PPU_THREAD_SET_PRIORITY 47
-#define SYS_PPU_THREAD_GET_PRIORITY 48
 
 #define WORDS   16
 #define PAYLOAD (WORDS * 8)
@@ -35,22 +33,17 @@ static volatile int prio_word __attribute__((aligned(8)));
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static u64 sc(u64 num, u64 a, u64 b)
+static u64 sc2(u64 num, u64 a, u64 b)
 {
     return (u64)cgov_sc(num, a, b, 0, 0, 0, 0, 0, 0);
 }
 
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 static u64 read_prio(u64 tid)
 {
     prio_word = (int)0xEEEEEEEE;
-    sc(SYS_PPU_THREAD_GET_PRIORITY, tid, EA(&prio_word));
+    sc2(SYS_PPU_THREAD_GET_PRIORITY, tid, EA(&prio_word));
     return (u64)(unsigned int)prio_word;
 }
 
@@ -67,25 +60,25 @@ int main(void)
     put(1, tid);
 
     prio_word = (int)0xEEEEEEEE;
-    put(2, sc(SYS_PPU_THREAD_GET_PRIORITY, tid, EA(&prio_word)));
+    put(2, sc2(SYS_PPU_THREAD_GET_PRIORITY, tid, EA(&prio_word)));
     original = (u64)(unsigned int)prio_word;
     put(3, original);
 
     prio_word = (int)0xEEEEEEEE;
-    put(4, sc(SYS_PPU_THREAD_GET_PRIORITY, tid, EA(&prio_word) | (1ull << 32)));
+    put(4, sc2(SYS_PPU_THREAD_GET_PRIORITY, tid, EA(&prio_word) | (1ull << 32)));
     put(5, (u64)(unsigned int)prio_word);
 
-    put(6, sc(SYS_PPU_THREAD_SET_PRIORITY, tid, 0x100000BB8ull));
+    put(6, sc2(SYS_PPU_THREAD_SET_PRIORITY, tid, 0x100000BB8ull));
     put(7, read_prio(tid));
-    put(8, sc(SYS_PPU_THREAD_SET_PRIORITY, tid, original));
+    put(8, sc2(SYS_PPU_THREAD_SET_PRIORITY, tid, original));
 
-    put(9, sc(SYS_PPU_THREAD_SET_PRIORITY, tid, 0xFFFFFFFF00000BB8ull));
+    put(9, sc2(SYS_PPU_THREAD_SET_PRIORITY, tid, 0xFFFFFFFF00000BB8ull));
     put(10, read_prio(tid));
-    put(11, sc(SYS_PPU_THREAD_SET_PRIORITY, tid, original));
+    put(11, sc2(SYS_PPU_THREAD_SET_PRIORITY, tid, original));
 
-    put(12, sc(SYS_PPU_THREAD_SET_PRIORITY, tid, 0xBBB));
+    put(12, sc2(SYS_PPU_THREAD_SET_PRIORITY, tid, 0xBBB));
     put(13, read_prio(tid));
-    put(14, sc(SYS_PPU_THREAD_SET_PRIORITY, tid, original));
+    put(14, sc2(SYS_PPU_THREAD_SET_PRIORITY, tid, original));
     put(15, read_prio(tid));
 
     cgov_write_frame(out, PAYLOAD);

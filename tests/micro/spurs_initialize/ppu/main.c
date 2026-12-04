@@ -37,8 +37,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define RESULT_BYTES 128
 
-#define SYS_SPU_INITIALIZE 169
-
 static volatile unsigned int result_buf[RESULT_BYTES / 4] __attribute__((aligned(128)));
 
 static Spurs g_spurs;

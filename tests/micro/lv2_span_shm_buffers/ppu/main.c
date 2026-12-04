@@ -59,21 +59,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_MUTEX_CREATE             100
-#define SYS_MUTEX_DESTROY            101
-#define SYS_RAW_SPU_GET_INT_MASK     152
-#define SYS_SPU_IMAGE_OPEN           156
-#define SYS_SPU_IMAGE_CLOSE          158
-#define SYS_RAW_SPU_CREATE           160
-#define SYS_RAW_SPU_DESTROY          161
-#define SYS_SPU_INITIALIZE           169
-#define SYS_MMAPPER_FREE_SHM         329
-#define SYS_MMAPPER_ALLOCATE_ADDRESS 330
-#define SYS_MMAPPER_FREE_ADDRESS     331
-#define SYS_MMAPPER_ALLOCATE_SHM     332
-#define SYS_MMAPPER_MAP_SHM          334
-#define SYS_MMAPPER_UNMAP_SHM        335
-
 #define KEYLESS   0xFFFF000000000000ULL
 #define FLAG_64K  0x200
 #define PROT_RW   0x40000
@@ -104,11 +89,6 @@ static unsigned char image[16] __attribute__((aligned(16)));
 static char path_here[sizeof(ABSENT)] __attribute__((aligned(16)));
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
-
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
 
 static void progress(unsigned int step)
 {

@@ -20,8 +20,6 @@
 
 SYS_PROCESS_PARAM(PRIO, 0x10000)
 
-#define SYS_PPU_THREAD_GET_PRIORITY 48
-
 static volatile unsigned int result[4] __attribute__((aligned(128)));
 static volatile int g_prio __attribute__((aligned(8)));
 

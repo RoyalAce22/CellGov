@@ -57,17 +57,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_MEMORY_CONTAINER_CREATE_OLD 324
-#define SYS_MEMORY_CONTAINER_CREATE     341
-#define SYS_MEMORY_CONTAINER_DESTROY    342
-#define SYS_MEMORY_ALLOCATE             348
-#define SYS_MEMORY_FREE                 349
-#define SYS_MEMORY_ALLOCATE_FROM_CONT   350
-#define SYS_MEMORY_GET_USER_MEMORY_SIZE 352
 
 #define PAGE_1M 0x400
 #define MIB     0x100000
@@ -82,17 +75,7 @@ static volatile unsigned int info[2] __attribute__((aligned(8)));
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 static u64 avail(void)
 {
@@ -189,15 +172,15 @@ int main(void)
     /* E. */
     c = create(SYS_MEMORY_CONTAINER_CREATE, MIB, 41, 42);
     w32 = 0xFFFFFFFFu;
-    put(43, sc(SYS_MEMORY_ALLOCATE_FROM_CONT, 0, c, PAGE_1M, EA(&w32)));
-    put(44, sc(SYS_MEMORY_ALLOCATE_FROM_CONT, 0x1000, c, 0x999, EA(&w32)));
-    put(45, sc(SYS_MEMORY_ALLOCATE_FROM_CONT, MIB, 0xDEADBEEFu, 0x999, EA(&w32)));
-    put(46, sc(SYS_MEMORY_ALLOCATE_FROM_CONT, MIB + 1, 0xDEADBEEFu, PAGE_1M, EA(&w32)));
-    put(47, sc(SYS_MEMORY_ALLOCATE_FROM_CONT, 2 * MIB, c, PAGE_1M, EA(&w32)));
-    put(48, sc(SYS_MEMORY_ALLOCATE_FROM_CONT, 2 * MIB, c, PAGE_1M, 0));
-    put(49, sc(SYS_MEMORY_ALLOCATE_FROM_CONT, MIB, c, PAGE_1M, 0));
+    put(43, sc(SYS_MEMORY_ALLOCATE_FROM_CONTAINER, 0, c, PAGE_1M, EA(&w32)));
+    put(44, sc(SYS_MEMORY_ALLOCATE_FROM_CONTAINER, 0x1000, c, 0x999, EA(&w32)));
+    put(45, sc(SYS_MEMORY_ALLOCATE_FROM_CONTAINER, MIB, 0xDEADBEEFu, 0x999, EA(&w32)));
+    put(46, sc(SYS_MEMORY_ALLOCATE_FROM_CONTAINER, MIB + 1, 0xDEADBEEFu, PAGE_1M, EA(&w32)));
+    put(47, sc(SYS_MEMORY_ALLOCATE_FROM_CONTAINER, 2 * MIB, c, PAGE_1M, EA(&w32)));
+    put(48, sc(SYS_MEMORY_ALLOCATE_FROM_CONTAINER, 2 * MIB, c, PAGE_1M, 0));
+    put(49, sc(SYS_MEMORY_ALLOCATE_FROM_CONTAINER, MIB, c, PAGE_1M, 0));
     w32 = 0xFFFFFFFFu;
-    put(50, sc(SYS_MEMORY_ALLOCATE_FROM_CONT, MIB, c, PAGE_1M, EA(&w32)));
+    put(50, sc(SYS_MEMORY_ALLOCATE_FROM_CONTAINER, MIB, c, PAGE_1M, EA(&w32)));
     a3 = w32;
     put(51, a3);
     put(52, sc(SYS_MEMORY_CONTAINER_DESTROY, c, 0, 0, 0));

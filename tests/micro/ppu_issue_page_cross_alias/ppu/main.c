@@ -50,13 +50,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_MMAPPER_ALLOCATE_ADDRESS 330
-#define SYS_MMAPPER_FREE_ADDRESS     331
-#define SYS_MMAPPER_ALLOCATE_SHM     332
-#define SYS_MMAPPER_FREE_SHM         329
-#define SYS_MMAPPER_UNMAP_SHM        335
-#define SYS_MMAPPER_SEARCH_AND_MAP   337
-
 #define KEYLESS   0xFFFF000000000000ULL
 #define FLAG_1M   0x400
 #define PROT_RW   0x40000
@@ -76,18 +69,13 @@ static volatile unsigned long sink;
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
-
 static unsigned int unmap(u64 addr)
 {
     w32 = 0xFFFFFFFFu;
     return (unsigned int)sc(SYS_MMAPPER_UNMAP_SHM, addr, EA(&w32), 0, 0);
 }
 
-static inline unsigned long long timebase(void)
+static inline unsigned long long sync_timebase(void)
 {
     unsigned long long tb;
     __asm__ volatile ("sync\n\tmftb %0" : "=r"(tb) : : "memory");
@@ -99,7 +87,7 @@ static unsigned int __attribute__((noinline))
 flush_load(unsigned long f, unsigned long *p)
 {
     unsigned long q = *p;
-    unsigned long long t0 = timebase();
+    unsigned long long t0 = sync_timebase();
     __asm__ volatile ("mtctr %2\n"
                       ".p2align 5\n"
                       "1:\n\t"
@@ -109,7 +97,7 @@ flush_load(unsigned long f, unsigned long *p)
                       "bdnz 1b"
                       : "+b"(q) : "r"(f), "r"((unsigned long)ITER)
                       : "ctr", "memory");
-    t0 = timebase() - t0;
+    t0 = sync_timebase() - t0;
     *p = q;
     return (unsigned int)t0;
 }
@@ -118,7 +106,7 @@ flush_load(unsigned long f, unsigned long *p)
 static unsigned int __attribute__((noinline)) sync_load(unsigned long *p)
 {
     unsigned long q = *p;
-    unsigned long long t0 = timebase();
+    unsigned long long t0 = sync_timebase();
     __asm__ volatile ("mtctr %1\n"
                       ".p2align 5\n"
                       "1:\n\t"
@@ -127,7 +115,7 @@ static unsigned int __attribute__((noinline)) sync_load(unsigned long *p)
                       "bdnz 1b"
                       : "+b"(q) : "r"((unsigned long)ITER)
                       : "ctr", "memory");
-    t0 = timebase() - t0;
+    t0 = sync_timebase() - t0;
     *p = q;
     return (unsigned int)t0;
 }
@@ -138,7 +126,7 @@ static unsigned int __attribute__((noinline))
 flush_store(unsigned long f, unsigned long s)
 {
     unsigned long t;
-    unsigned long long t0 = timebase();
+    unsigned long long t0 = sync_timebase();
     __asm__ volatile ("mtctr %3\n"
                       ".p2align 5\n"
                       "1:\n\t"
@@ -150,7 +138,7 @@ flush_store(unsigned long f, unsigned long s)
                       "bdnz 1b"
                       : "=&r"(t) : "r"(f), "b"(s), "r"((unsigned long)ITER)
                       : "ctr", "memory");
-    t0 = timebase() - t0;
+    t0 = sync_timebase() - t0;
     sink += t;
     return (unsigned int)t0;
 }

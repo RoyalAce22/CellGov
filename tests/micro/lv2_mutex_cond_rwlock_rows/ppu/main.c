@@ -52,25 +52,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_PPU_THREAD_EXIT      41
-#define SYS_PPU_THREAD_JOIN      44
-#define SYS_LWMUTEX_CREATE       95
-#define SYS_LWMUTEX_DESTROY      96
-#define SYS_MUTEX_CREATE         100
-#define SYS_MUTEX_DESTROY        101
-#define SYS_MUTEX_LOCK           102
-#define SYS_MUTEX_TRYLOCK        103
-#define SYS_MUTEX_UNLOCK         104
-#define SYS_COND_CREATE          105
-#define SYS_COND_DESTROY         106
-#define SYS_COND_WAIT            107
-#define SYS_COND_SIGNAL          108
-#define SYS_COND_SIGNAL_ALL      109
-#define SYS_COND_SIGNAL_TO       110
-#define SYS_RWLOCK_CREATE        120
-#define SYS_RWLOCK_DESTROY       121
-#define SYS_TIMER_USLEEP         141
-
 #define TIMEOUT_US 1000000u
 #define SETTLE_US  20000u
 
@@ -88,33 +69,7 @@ static const unsigned int rwlock_attr[8] __attribute__((aligned(8))) =
 
 static unsigned char lw_control[3][32] __attribute__((aligned(8)));
 
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr;
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
-/* Repack the 24-byte ELFv1 descriptor into the kernel's 8-byte form,
- * as ppu_event_flag_wakeall does. */
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
-}
-
+/* The thread-init blocks that make_thread_param fills for syscall 52. */
 static struct cg_thread_param params[2] __attribute__((aligned(8)));
 
 static unsigned int result[40] __attribute__((aligned(128)));

@@ -52,20 +52,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_FS_OPEN     801
-#define SYS_FS_READ     802
-#define SYS_FS_WRITE    803
-#define SYS_FS_CLOSE    804
-#define SYS_FS_OPENDIR  805
-#define SYS_FS_READDIR  806
-#define SYS_FS_CLOSEDIR 807
-#define SYS_FS_STAT     808
-#define SYS_FS_FSTAT    809
-#define SYS_FS_MKDIR    811
-#define SYS_FS_RMDIR    813
-#define SYS_FS_UNLINK   814
-#define SYS_FS_LSEEK    818
-
 #define O_RDONLY 0x0
 #define O_WRONLY 0x1
 #define O_RDWR   0x2
@@ -99,11 +85,6 @@ static char path[1100] __attribute__((aligned(16)));
 static const unsigned char WXYZ[4] = { 'W', 'X', 'Y', 'Z' };
 
 #define EA(p) ((unsigned long)(const void *)(p))
-
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
 
 /* Open `p`; the fd, or -1 when the open refused. */
 static int fs_open(const char *p, u64 flags, u64 mode, u64 *rc)

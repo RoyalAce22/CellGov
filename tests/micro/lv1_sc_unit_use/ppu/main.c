@@ -44,7 +44,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define STR(x) STR_(x)
 
 #define NUM_LPAR_ID 74
-#define SYS_TIMER_USLEEP 141
 
 enum { K_SC = 0, K_FP = 1, K_FP_VX = 2, K_SLEEP = 3 };
 

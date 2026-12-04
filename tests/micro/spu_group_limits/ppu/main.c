@@ -58,10 +58,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define RESULT_BYTES 128
 
-#define SYS_SPU_INITIALIZE              169
-#define SYS_SPU_THREAD_GROUP_CREATE     170
-#define SYS_SPU_THREAD_GROUP_DESTROY    171
-
 #define CONTEXT   0x00u
 #define EXCLUSIVE 0x18u
 #define COOP      0x20u

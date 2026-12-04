@@ -53,18 +53,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_PPU_THREAD_EXIT              41
-#define SYS_PPU_THREAD_YIELD             43
-#define SYS_PPU_THREAD_JOIN              44
-#define SYS_SEMAPHORE_CREATE             90
-#define SYS_SEMAPHORE_DESTROY            91
-#define SYS_SEMAPHORE_WAIT               92
-#define SYS_SEMAPHORE_POST               94
-#define SYS_TIME_GET_TIMEBASE_FREQUENCY  147
 
 /* A handoff wait, in us: far over a handoff, so only a lost post ends a
  * loop. */
@@ -86,33 +78,7 @@ static volatile unsigned char out[PAYLOAD] __attribute__((aligned(128)));
 static const unsigned int sem_attr[8] __attribute__((aligned(8))) =
     { 1, 0x200, 0, 0, 0, 0, 0, 0 };                    /* FIFO, private */
 
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr;
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
-/* Repack the toolchain's 24-byte ELFv1 descriptor into the kernel's
- * { u32 code; u32 toc } form, as lv2_destroy_parked does. */
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
-}
-
+/* The thread-init blocks that make_thread_param fills for syscall 52. */
 static struct cg_thread_param yield_param[2] __attribute__((aligned(8)));
 static struct cg_thread_param handoff_param __attribute__((aligned(8)));
 
@@ -129,19 +95,7 @@ static u64 first_failed;
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static inline u64 timebase(void)
-{
-    u64 tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 /* Record a setup or teardown step's rc at `slot`; keep the first that
  * failed. */

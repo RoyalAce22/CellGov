@@ -42,16 +42,13 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 #define MAIN_PRIORITY  1001
 #define LOWER_PRIORITY 2000
 
 SYS_PROCESS_PARAM(MAIN_PRIORITY, 0x10000)
-
-#define SYS_PPU_THREAD_EXIT 41
-#define SYS_PPU_THREAD_JOIN 44
-#define SYS_TIMER_USLEEP    141
 
 #define LOOPS    9
 #define WORDS    640
@@ -89,46 +86,9 @@ static u64 alone_rounds, alone_ticks;
 #define A12 A8 A4
 #define A16 A8 A8
 
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr;
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
 static struct cg_thread_param sibling_param __attribute__((aligned(8)));
 
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
-}
-
-static inline u64 timebase(void)
-{
-    u64 tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 /* The sibling: four passes of 8 dependent fdiv to a bdnz, then stop when
  * the stop flag is set, else count the round. */

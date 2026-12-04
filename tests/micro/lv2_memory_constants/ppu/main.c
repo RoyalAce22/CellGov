@@ -40,23 +40,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_MMAPPER_FREE_SHM         329
-#define SYS_MMAPPER_ALLOCATE_ADDRESS 330
-#define SYS_MMAPPER_FREE_ADDRESS     331
-#define SYS_MMAPPER_ALLOCATE_SHM     332
-#define SYS_MMAPPER_MAP_SHM          334
-#define SYS_MMAPPER_UNMAP_SHM        335
-#define SYS_MMAPPER_ALLOCATE_SHM_EXT 339
-#define SYS_MEMORY_CONTAINER_CREATE  341
-#define SYS_MEMORY_CONTAINER_DESTROY 342
-#define SYS_MEMORY_ALLOCATE          348
-#define SYS_MEMORY_FREE              349
-#define SYS_MEMORY_GET_PAGE_ATTR     351
-#define SYS_MEMORY_GET_USER_MEMORY   352
 
 #define KEYLESS   0xFFFF000000000000ULL
 #define FLAG_64K  0x200
@@ -86,22 +73,12 @@ static volatile unsigned char attr[24] __attribute__((aligned(8)));
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
-
 static u64 sc6(u64 num, u64 a, u64 b, u64 c, u64 d, u64 e, u64 f)
 {
     return (u64)cgov_sc(num, a, b, c, d, e, f, 0, 0);
 }
 
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 static u64 raw8(const volatile unsigned char *p)
 {
@@ -115,7 +92,7 @@ static u64 raw8(const volatile unsigned char *p)
 static u64 avail(void)
 {
     info[0] = info[1] = 0xFFFFFFFFu;
-    (void)sc(SYS_MEMORY_GET_USER_MEMORY, EA(info), 0, 0, 0);
+    (void)sc(SYS_MEMORY_GET_USER_MEMORY_SIZE, EA(info), 0, 0, 0);
     return info[1];
 }
 
@@ -231,7 +208,7 @@ int main(void)
             continue;
         for (j = 0; j < 24; j++)
             attr[j] = 0xEE;
-        put(s + 2, sc(SYS_MEMORY_GET_PAGE_ATTR, w32, EA(attr), 0, 0));
+        put(s + 2, sc(SYS_MEMORY_GET_PAGE_ATTRIBUTE, w32, EA(attr), 0, 0));
         put(s + 3, raw8(attr));
         put(s + 4, raw8(attr + 8));
         put(s + 5, raw8(attr + 16));

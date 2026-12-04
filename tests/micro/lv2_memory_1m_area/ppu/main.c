@@ -27,11 +27,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_MEMORY_ALLOCATE          348
-#define SYS_MEMORY_FREE              349
-#define SYS_MMAPPER_ALLOCATE_ADDRESS 330
-#define SYS_MMAPPER_FREE_ADDRESS     331
-
 #define PAGE_64K  0x200
 #define PAGE_1M   0x400
 #define FLAG_1M   0x400
@@ -47,11 +42,6 @@ static volatile unsigned char out[PAYLOAD] __attribute__((aligned(128)));
 static volatile unsigned int w32 __attribute__((aligned(8)));
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
-
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
 
 static void put64(unsigned off, u64 v)
 {

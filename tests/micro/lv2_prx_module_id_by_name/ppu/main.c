@@ -27,7 +27,6 @@
 SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define CASES 7
-#define SYS_PRX_GET_MODULE_ID_BY_NAME 496
 
 static const char LIBLV2[] = "liblv2";
 static const char TUNER[] = "cellSpursTuner";

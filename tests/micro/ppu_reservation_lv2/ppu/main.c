@@ -32,10 +32,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define WORDS (3 + 3 * CASES)
 #define TRIALS 32
 
-#define SYS_PPU_THREAD_EXIT 41
-#define SYS_PPU_THREAD_YIELD 43
-#define SYS_PPU_THREAD_JOIN 44
-#define SYS_TIME_GET_CURRENT_TIME 145
 #define THREAD_JOINABLE 1
 #define PRIO 1001
 #define STACK_SIZE 0x4000
@@ -80,12 +76,6 @@ static void spinner(u64 arg)
     syscall1_noreturn(SYS_PPU_THREAD_EXIT, 0);
     for (;;) { }
 }
-
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
 
 static struct {
     unsigned int entry_opd_ptr;

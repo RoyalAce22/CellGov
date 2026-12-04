@@ -21,6 +21,7 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 #ifndef STACK_SIZE
@@ -31,10 +32,6 @@
 #endif
 
 SYS_PROCESS_PARAM(1001, STACK_SIZE)
-
-#define SYS_MEMORY_CONTAINER_CREATE     341
-#define SYS_MEMORY_CONTAINER_DESTROY    342
-#define SYS_MEMORY_GET_USER_MEMORY_SIZE 352
 
 #define MIB     0x100000
 #define SKIP    0xDEADD00DULL
@@ -49,17 +46,7 @@ static volatile unsigned char pad[PAD_BYTES] __attribute__((aligned(128)));
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 /* sc 352 into the three words from `slot`. */
 static void sizes(unsigned slot)

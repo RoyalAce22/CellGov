@@ -56,27 +56,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_PROCESS_GETPID          1
-#define SYS_PPU_THREAD_EXIT         41
-#define SYS_EVENT_QUEUE_CREATE      128
-#define SYS_EVENT_QUEUE_DESTROY     129
-#define SYS_EVENT_QUEUE_TRYRECEIVE  131
-#define SYS_TIMER_USLEEP            141
-#define SYS_HID_IS_ROOT             512
-#define SYS_CONFIG_OPEN             516
-#define SYS_CONFIG_CLOSE            517
-#define SYS_CONFIG_GET_EVENT        518
-#define SYS_CONFIG_ADD_LISTENER     519
-#define SYS_CONFIG_REMOVE_LISTENER  520
-#define SYS_USBD_INITIALIZE         530
-#define SYS_USBD_FINALIZE           531
-#define SYS_USBD_GET_DEVICE_LIST    532
-#define SYS_USBD_UNREGISTER_LDD     536
-#define SYS_USBD_DETECT_EVENT       541
 
 #define PADMANAGER         0x11
 #define LISTENER_REPEATING 1
@@ -97,19 +80,6 @@ struct SysEvent {
     unsigned long long data3;
 };
 
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr;
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
 static volatile unsigned char out[PAYLOAD] __attribute__((aligned(128)));
 static volatile unsigned char buf[BUF] __attribute__((aligned(128)));
 static volatile unsigned char list[64] __attribute__((aligned(128)));
@@ -125,17 +95,7 @@ static volatile unsigned int detect_done;
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
-
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 static u64 be8(const volatile unsigned char *p)
 {
@@ -169,18 +129,6 @@ static void detect_entry(void *arg)
     detect_done = 1;
     syscall1_noreturn(SYS_PPU_THREAD_EXIT, 0);
     for (;;) { }
-}
-
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
 }
 
 /* Run sc 541 on a side thread and poll for up to 500 ms. */

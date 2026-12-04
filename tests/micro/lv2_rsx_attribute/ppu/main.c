@@ -24,7 +24,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define HOST_SIZE (1024 * 1024)
 #define CMD_SIZE  0x10000
-#define SYS_RSX_ATTRIBUTE 677
 
 static volatile u64 result[3] __attribute__((aligned(128)));
 static gcmContextData *context;

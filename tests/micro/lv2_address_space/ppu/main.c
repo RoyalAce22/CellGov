@@ -34,15 +34,11 @@
 
 #include "cgov_out.h"
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define WORDS 99
-
-#define SYS_PPU_THREAD_EXIT         41
-#define SYS_PPU_THREAD_JOIN         44
-#define SYS_PPU_THREAD_GET_STACK    49
-#define SYS_MEMORY_GET_PAGE_ATTR    351
 
 #define THREAD_JOINABLE 1
 #define CHILD_PRIO  1000
@@ -76,25 +72,12 @@ static int __attribute__((noinline)) fail(unsigned int step, int rc)
 
 /* The toolchain's &fn is a 24-byte ELFv1 descriptor; syscall 52's
  * thread-init block names an 8-byte { u32 code; u32 toc } one. */
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
 struct thread_param {
     unsigned int entry_opd_ptr;
     unsigned int tls;
     unsigned int opd_code;
     unsigned int opd_toc;
 };
-
-static unsigned int self_tls(void)
-{
-    unsigned long r13;
-    __asm__ volatile ("mr %0, 13" : "=r"(r13));
-    return (unsigned int)r13;
-}
 
 static unsigned int self_r1(void)
 {
@@ -130,7 +113,7 @@ static void page_attr(unsigned int at, unsigned long long addr)
     unsigned int i;
     for (i = 0; i < sizeof(scratch); i++)
         scratch[i] = 0;
-    result[at] = (unsigned int)syscall2_s32(SYS_MEMORY_GET_PAGE_ATTR, addr,
+    result[at] = (unsigned int)syscall2_s32(SYS_MEMORY_GET_PAGE_ATTRIBUTE, addr,
                                             (u64)(unsigned long)scratch);
     result[at + 1] = *(volatile unsigned int *)(scratch + 4);
     result[at + 2] = *(volatile unsigned int *)(scratch + 16);
@@ -149,7 +132,7 @@ static void sweep(unsigned long long from, unsigned long long to)
         if (addr < to) {
             for (i = 0; i < sizeof(scratch); i++)
                 scratch[i] = 0;
-            rc = (unsigned int)syscall2_s32(SYS_MEMORY_GET_PAGE_ATTR, addr,
+            rc = (unsigned int)syscall2_s32(SYS_MEMORY_GET_PAGE_ATTRIBUTE, addr,
                                             (u64)(unsigned long)scratch);
             attr = *(volatile unsigned int *)(scratch + 4);
             page = *(volatile unsigned int *)(scratch + 16);
@@ -199,14 +182,14 @@ int main(void)
 
     /* Child stacks. */
     for (n = 0; n < CHILDREN; n++) {
-        rc = (unsigned int)syscall8_s32(CGOV_SYS_PPU_THREAD_CREATE,
+        rc = (unsigned int)syscall8_s32(SYS_PPU_THREAD_CREATE,
                                         (u64)(unsigned long)&tid[n],
                                         make_param(&params[n], (const void *)&child), n, 0,
                                         CHILD_PRIO, child_stack[n], THREAD_JOINABLE, 0);
         result[21 + 5 * n] = rc;
         if (rc != 0)
             return fail(1 + n, (int)rc);
-        rc = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, tid[n], 0);
+        rc = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, tid[n], 0);
         if (rc != 0)
             return fail(5 + n, (int)rc);
         rc = (unsigned int)syscall2_s32(SYS_PPU_THREAD_JOIN, tid[n], (u64)(unsigned long)&value);

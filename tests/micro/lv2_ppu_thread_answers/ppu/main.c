@@ -53,16 +53,11 @@
 
 #include "cgov_out.h"
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define RESULT_BYTES 192
-
-#define SYS_PPU_THREAD_EXIT         41
-#define SYS_PPU_THREAD_JOIN         44
-#define SYS_PPU_THREAD_SET_PRIORITY 47
-#define SYS_PPU_THREAD_GET_PRIORITY 48
-#define SYS_TIMER_USLEEP            141
 
 #define THREAD_JOINABLE  1
 #define THREAD_INTERRUPT 2
@@ -89,25 +84,12 @@ static int __attribute__((noinline)) fail(unsigned int step, int rc)
 
 /* The toolchain's &fn is a 24-byte ELFv1 descriptor; syscall 52's
  * thread-init block names an 8-byte { u32 code; u32 toc } one. */
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
 struct thread_param {
     unsigned int entry_opd_ptr;
     unsigned int tls;
     unsigned int opd_code;
     unsigned int opd_toc;
 };
-
-static unsigned int self_tls(void)
-{
-    unsigned long r13;
-    __asm__ volatile ("mr %0, 13" : "=r"(r13));
-    return (unsigned int)r13;
-}
 
 static u64 make_param(struct thread_param *p, const void *fn, unsigned int tls)
 {
@@ -117,13 +99,6 @@ static u64 make_param(struct thread_param *p, const void *fn, unsigned int tls)
     p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
     p->tls = tls;
     return (u64)(unsigned long)p;
-}
-
-static inline unsigned long long timebase(void)
-{
-    unsigned long long tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
 }
 
 static volatile unsigned int b_reached;
@@ -167,7 +142,7 @@ static unsigned int extra_threads;
 
 static unsigned int create(u64 tid_ptr, u64 param, u64 prio, u64 flags)
 {
-    return (unsigned int)syscall8_s32(CGOV_SYS_PPU_THREAD_CREATE, tid_ptr, param, 0, 0,
+    return (unsigned int)syscall8_s32(SYS_PPU_THREAD_CREATE, tid_ptr, param, 0, 0,
                                       prio, STACK_SIZE, flags, 0);
 }
 
@@ -189,7 +164,7 @@ static unsigned int refused_create(u64 tid_ptr, u64 prio, u64 flags, unsigned in
         if (fix_word != 0)
             result_buf[fix_word] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_SET_PRIORITY, tid,
                                                               CHILD_PRIO);
-        (void)syscall2_s32(CGOV_SYS_PPU_THREAD_START, tid, 0);
+        (void)syscall2_s32(SYS_PPU_THREAD_START, tid, 0);
     }
     return rc;
 }
@@ -252,9 +227,9 @@ int main(void)
                             make_param(&param_a, (const void *)&sleeper, self_tls()),
                             CHILD_PRIO, THREAD_JOINABLE);
     if (result_buf[24] != 0) return fail(3, (int)result_buf[24]);
-    result_buf[25] = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, a, 0);
+    result_buf[25] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, a, 0);
     if (result_buf[25] != 0) return fail(4, (int)result_buf[25]);
-    result_buf[26] = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, a, 0);
+    result_buf[26] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, a, 0);
     t0 = timebase();
     result_buf[27] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_JOIN, a, 0);
     result_buf[28] = (unsigned int)(timebase() - t0);
@@ -275,11 +250,11 @@ int main(void)
                             CHILD_PRIO, THREAD_JOINABLE);
     if (result_buf[31] != 0) return fail(5, (int)result_buf[31]);
     result_buf[32] = (unsigned int)wait_reached(WAIT_TICKS);
-    result_buf[33] = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, b, 0);
+    result_buf[33] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, b, 0);
     result_buf[34] = (unsigned int)wait_reached(WAIT_TICKS);
     result_buf[35] = b_r13;
     result_buf[36] = param_b.tls;
-    result_buf[37] = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, b, 0);
+    result_buf[37] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, b, 0);
     g_value = 0xFFFFFFFFFFFFFFFFull;
     if (result_buf[34] == 1) {
         result_buf[38] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_JOIN, b, value_ptr);

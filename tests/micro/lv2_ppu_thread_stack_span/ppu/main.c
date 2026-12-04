@@ -24,14 +24,11 @@
 
 #include "cgov_out.h"
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define WORDS 105
-
-#define SYS_PPU_THREAD_EXIT         41
-#define SYS_PPU_THREAD_JOIN         44
-#define SYS_PPU_THREAD_GET_STACK    49
 
 #define THREAD_JOINABLE 1
 #define CHILD_PRIO  1000
@@ -53,25 +50,12 @@ static int __attribute__((noinline)) fail(unsigned int step, int rc)
 
 /* The toolchain's &fn is a 24-byte ELFv1 descriptor; syscall 52's
  * thread-init block names an 8-byte { u32 code; u32 toc } one. */
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
 struct thread_param {
     unsigned int entry_opd_ptr;
     unsigned int tls;
     unsigned int opd_code;
     unsigned int opd_toc;
 };
-
-static unsigned int self_tls(void)
-{
-    unsigned long r13;
-    __asm__ volatile ("mr %0, 13" : "=r"(r13));
-    return (unsigned int)r13;
-}
 
 static u64 make_param(struct thread_param *p, const void *fn)
 {
@@ -97,7 +81,7 @@ static struct thread_param params[CHILDREN + 1] __attribute__((aligned(8)));
 
 static unsigned int create(unsigned long long *tid, unsigned int n)
 {
-    return (unsigned int)syscall8_s32(CGOV_SYS_PPU_THREAD_CREATE,
+    return (unsigned int)syscall8_s32(SYS_PPU_THREAD_CREATE,
                                       (u64)(unsigned long)tid,
                                       make_param(&params[n], (const void *)&child), n, 0,
                                       CHILD_PRIO, STACK, THREAD_JOINABLE, 0);
@@ -118,7 +102,7 @@ int main(void)
             return fail(1 + n, (int)rc);
     }
     for (n = 0; n < CHILDREN; n++) {
-        rc = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, tid[n], 0);
+        rc = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, tid[n], 0);
         result[3 + 5 * n] = rc;
         if (rc != 0)
             return fail(21 + n, (int)rc);
@@ -139,7 +123,7 @@ int main(void)
     result[102] = rc;
     if (rc != 0)
         return fail(81, (int)rc);
-    rc = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, tid[LAST], 0);
+    rc = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, tid[LAST], 0);
     if (rc != 0)
         return fail(82, (int)rc);
     rc = (unsigned int)syscall2_s32(SYS_PPU_THREAD_JOIN, tid[LAST], (u64)(unsigned long)&value);

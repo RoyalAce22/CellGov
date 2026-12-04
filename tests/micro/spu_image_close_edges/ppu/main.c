@@ -56,8 +56,6 @@ extern const unsigned char spu_blob_end[] __asm__("spu_blob_end");
 #define WORDS 12
 #define SKIP  0xDEADD00Du
 
-#define SYS_SPU_IMAGE_IMPORT 157
-#define SYS_SPU_IMAGE_CLOSE  158
 #define IMAGE_TYPE_USER 0
 #define SEG_COPY 1
 
@@ -73,11 +71,6 @@ static sysSpuThreadArgument g_args;
 static unsigned int first_destroy_failure;
 
 #define EA(p) ((u64)(unsigned long)(const volatile void *)(p))
-
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
 
 static unsigned int init_answer(volatile unsigned int *rec)
 {

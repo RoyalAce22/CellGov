@@ -24,14 +24,12 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 #define MAIN_PRIORITY 1001
 
 SYS_PROCESS_PARAM(MAIN_PRIORITY, 0x10000)
-
-#define SYS_PPU_THREAD_EXIT  41
-#define SYS_PPU_THREAD_JOIN  44
 
 #define READERS  3
 #define DISTINCT 4
@@ -51,40 +49,8 @@ struct reader {
 static volatile unsigned char out[PAYLOAD] __attribute__((aligned(128)));
 static volatile struct reader rd[READERS];
 
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
-struct cg_thread_param {
-    unsigned int entry_opd_ptr;
-    unsigned int tls;
-    unsigned int opd_code;
-    unsigned int opd_toc;
-};
-
 static struct cg_thread_param params[READERS] __attribute__((aligned(8)));
 static unsigned long long tids[READERS];
-
-static unsigned long make_thread_param(struct cg_thread_param *p, const void *fn)
-{
-    const struct elfv1_opd *desc = (const struct elfv1_opd *)fn;
-    unsigned long tls_reg;
-    __asm__ volatile ("mr %0, 13" : "=r"(tls_reg));
-    p->opd_code = (unsigned int)desc->code;
-    p->opd_toc = (unsigned int)desc->toc;
-    p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
-    p->tls = (unsigned int)tls_reg;
-    return (unsigned long)p;
-}
-
-static inline u64 timebase(void)
-{
-    u64 tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
-}
 
 static inline u64 read_ctrl(void)
 {
@@ -93,12 +59,7 @@ static inline u64 read_ctrl(void)
     return v;
 }
 
-static void put(unsigned slot, u64 v)
-{
-    unsigned i;
-    for (i = 0; i < 8; i++)
-        out[slot * 8 + i] = (unsigned char)(v >> (56 - 8 * i));
-}
+CGOV_DEFINE_PUT(out)
 
 /* Read CTRL for WINDOW_TB and tally the distinct values into rd[k]. */
 static void read_window(unsigned k)

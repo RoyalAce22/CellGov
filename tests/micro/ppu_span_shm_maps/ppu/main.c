@@ -40,19 +40,10 @@
 #include <sys/tty.h>
 
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 #include "cgov_out.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
-
-#define SYS_PPU_THREAD_EXIT          41
-#define SYS_PPU_THREAD_JOIN          44
-#define SYS_PPU_THREAD_GET_PRIORITY  48
-#define SYS_MMAPPER_FREE_SHM         329
-#define SYS_MMAPPER_ALLOCATE_ADDRESS 330
-#define SYS_MMAPPER_FREE_ADDRESS     331
-#define SYS_MMAPPER_ALLOCATE_SHM     332
-#define SYS_MMAPPER_MAP_SHM          334
-#define SYS_MMAPPER_UNMAP_SHM        335
 
 #define KEYLESS   0xFFFF000000000000ULL
 #define FLAG_64K  0x200
@@ -81,11 +72,6 @@ static volatile unsigned long access_ea;
 
 #define EA(p) ((u64)(unsigned long)(const void *)(p))
 
-static u64 sc(u64 num, u64 a, u64 b, u64 c, u64 d)
-{
-    return (u64)cgov_sc(num, a, b, c, d, 0, 0, 0, 0);
-}
-
 static void progress(unsigned int step)
 {
     result[0] = PROGRESS;
@@ -95,25 +81,12 @@ static void progress(unsigned int step)
 
 /* The toolchain's &fn is a 24-byte ELFv1 descriptor; syscall 52's
  * thread-init block names an 8-byte { u32 code; u32 toc } one. */
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
 struct thread_param {
     unsigned int entry_opd_ptr;
     unsigned int tls;
     unsigned int opd_code;
     unsigned int opd_toc;
 };
-
-static unsigned int self_tls(void)
-{
-    unsigned long r13;
-    __asm__ volatile ("mr %0, 13" : "=r"(r13));
-    return (unsigned int)r13;
-}
 
 static u64 make_param(struct thread_param *p, const void *fn)
 {
@@ -123,13 +96,6 @@ static u64 make_param(struct thread_param *p, const void *fn)
     p->entry_opd_ptr = (unsigned int)(unsigned long)&p->opd_code;
     p->tls = self_tls();
     return (u64)(unsigned long)p;
-}
-
-static inline unsigned long long timebase(void)
-{
-    unsigned long long tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
 }
 
 static unsigned int wait_flag(volatile unsigned int *flag, unsigned long long ticks)
@@ -216,12 +182,12 @@ int main(void)
         access_ea = (unsigned long)(a + K64 - 4);
 
         progress(2);
-        result[8] = (unsigned int)syscall8_s32(CGOV_SYS_PPU_THREAD_CREATE, EA(&tid),
+        result[8] = (unsigned int)syscall8_s32(SYS_PPU_THREAD_CREATE, EA(&tid),
                                                make_param(&param, (const void *)&child), 0, 0,
                                                CHILD_PRIO, STACK_SIZE, THREAD_JOINABLE, 0);
         if (result[8] == 0) {
             progress(3);
-            result[9] = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, tid, 0);
+            result[9] = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, tid, 0);
         }
         if (result[8] == 0 && result[9] == 0) {
             progress(4);

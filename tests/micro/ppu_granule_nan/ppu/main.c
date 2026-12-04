@@ -42,6 +42,7 @@
 
 #include "cgov_out.h"
 #include "cgov_lv2.h"
+#include "cgov_ppu.h"
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
@@ -49,8 +50,6 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 #define TRIALS 32
 #define SPIN_TICKS 800000ull
 
-#define SYS_PPU_THREAD_EXIT 41
-#define SYS_PPU_THREAD_JOIN 44
 #define THREAD_JOINABLE 1
 #define CHILD_PRIO 1000
 #define STACK_SIZE 0x4000
@@ -79,13 +78,6 @@ static int __attribute__((noinline)) fail(unsigned int step, int rc)
     result[1] = (unsigned int)rc;
     cgov_write_frame(result, sizeof(result));
     return (int)step;
-}
-
-static inline unsigned long long timebase(void)
-{
-    unsigned long long tb;
-    __asm__ volatile ("mftb %0" : "=r"(tb));
-    return tb;
 }
 
 static unsigned int fpscr_low(void)
@@ -182,25 +174,12 @@ static void dcbz_case(void)
 
 /* The toolchain's &fn is a 24-byte ELFv1 descriptor; syscall 52's
  * thread-init block names an 8-byte { u32 code; u32 toc } one. */
-struct elfv1_opd {
-    unsigned long long code;
-    unsigned long long toc;
-    unsigned long long env;
-};
-
 struct thread_param {
     unsigned int entry_opd_ptr;
     unsigned int tls;
     unsigned int opd_code;
     unsigned int opd_toc;
 };
-
-static unsigned int self_tls(void)
-{
-    unsigned long r13;
-    __asm__ volatile ("mr %0, 13" : "=r"(r13));
-    return (unsigned int)r13;
-}
 
 static u64 make_param(struct thread_param *p, const void *fn)
 {
@@ -272,12 +251,12 @@ int main(void)
     b_stop = 0;
     b_offset = offsets[0];
     __sync_synchronize();
-    rc = (unsigned int)syscall8_s32(CGOV_SYS_PPU_THREAD_CREATE, (u64)(unsigned long)&tid,
+    rc = (unsigned int)syscall8_s32(SYS_PPU_THREAD_CREATE, (u64)(unsigned long)&tid,
                                     make_param(&param_b, (const void *)&storer), 0, 0,
                                     CHILD_PRIO, STACK_SIZE, THREAD_JOINABLE, 0);
     if (rc != 0)
         return fail(1, (int)rc);
-    rc = (unsigned int)syscall2_s32(CGOV_SYS_PPU_THREAD_START, tid, 0);
+    rc = (unsigned int)syscall2_s32(SYS_PPU_THREAD_START, tid, 0);
     if (rc != 0)
         return fail(2, (int)rc);
 

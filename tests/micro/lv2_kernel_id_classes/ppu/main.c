@@ -31,17 +31,6 @@
 
 SYS_PROCESS_PARAM(1001, 0x10000)
 
-#define SYS_LWMUTEX_CREATE       95
-#define SYS_LWMUTEX_DESTROY      96
-#define SYS_MUTEX_CREATE         100
-#define SYS_MUTEX_DESTROY        101
-#define SYS_COND_CREATE          105
-#define SYS_COND_DESTROY         106
-#define SYS_LWCOND_CREATE        111
-#define SYS_LWCOND_DESTROY       112
-#define SYS_EVENT_PORT_CREATE    134
-#define SYS_EVENT_PORT_DESTROY   135
-
 #define SYS_EVENT_PORT_LOCAL     1
 
 static const unsigned int mutex_attr[10] __attribute__((aligned(8))) =
