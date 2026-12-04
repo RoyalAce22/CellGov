@@ -44,23 +44,7 @@ impl UnitRegistry {
     {
         let id = UnitId::new(self.next_id);
         let unit = factory(id);
-        assert_eq!(
-            ExecutionUnit::unit_id(&unit),
-            id,
-            "registered unit reported {} but registry assigned {}",
-            ExecutionUnit::unit_id(&unit).raw(),
-            id.raw(),
-        );
-        self.next_id += 1;
-        let prev = self.units.insert(id, Box::new(unit));
-        self.mark_status(id);
-        debug_assert!(
-            prev.is_none(),
-            "UnitRegistry: next_id {id:?} already had a unit -- monotonic counter wrapped or a \
-             future refactor started recycling ids; duplicate insert would silently drop the \
-             old unit"
-        );
-        id
+        self.admit(id, Box::new(unit))
     }
 
     /// Register a unit produced by a boxed factory. Same id-allocation
@@ -71,23 +55,7 @@ impl UnitRegistry {
     ) -> UnitId {
         let id = UnitId::new(self.next_id);
         let unit = factory(id);
-        assert_eq!(
-            unit.unit_id(),
-            id,
-            "registered unit reported {} but registry assigned {}",
-            unit.unit_id().raw(),
-            id.raw(),
-        );
-        self.next_id += 1;
-        let prev = self.units.insert(id, unit);
-        self.mark_status(id);
-        debug_assert!(
-            prev.is_none(),
-            "UnitRegistry: next_id {id:?} already had a unit -- monotonic counter wrapped or a \
-             future refactor started recycling ids; duplicate insert would silently drop the \
-             old unit"
-        );
-        id
+        self.admit(id, unit)
     }
 
     /// Register a boxed unit from a fallible factory.
@@ -100,6 +68,18 @@ impl UnitRegistry {
     ) -> Result<UnitId, E> {
         let id = UnitId::new(self.next_id);
         let unit = factory(id)?;
+        Ok(self.admit(id, unit))
+    }
+
+    /// Insert a constructed `unit` under `id` and advance `next_id`.
+    ///
+    /// The registration entry points call this only after the factory
+    /// returns, so a factory panic or error leaves `next_id` untouched.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `unit.unit_id()` disagrees with `id`.
+    fn admit(&mut self, id: UnitId, unit: Box<dyn RegisteredUnit>) -> UnitId {
         assert_eq!(
             unit.unit_id(),
             id,
@@ -116,7 +96,7 @@ impl UnitRegistry {
              future refactor started recycling ids; duplicate insert would silently drop the \
              old unit"
         );
-        Ok(id)
+        id
     }
 }
 

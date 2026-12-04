@@ -304,8 +304,7 @@ impl Runtime {
         let (lsa, len) = (c.source().start().raw() as u32, c.length() as u32);
         let read = self
             .registry
-            .get(c.issuer())
-            .ok_or(cellgov_exec::ProblemStateError::UnknownUnit)
+            .unit(c.issuer())
             .and_then(|unit| unit.read_local_store(lsa, len));
         match read {
             Ok(bytes) => Some(Cow::Owned(bytes)),
@@ -339,13 +338,11 @@ impl Runtime {
                 let into = c.destination().start().raw() as u32;
                 let len = c.length() as u32;
                 self.registry
-                    .get(unit)
-                    .ok_or(cellgov_exec::ProblemStateError::UnknownUnit)
+                    .unit(unit)
                     .and_then(|source| source.read_local_store(lsa, len))
                     .and_then(|bytes| {
                         self.registry
-                            .get_mut(c.issuer())
-                            .ok_or(cellgov_exec::ProblemStateError::UnknownUnit)?
+                            .unit_mut(c.issuer())?
                             .land_local_store(into, &bytes)
                     })
             }
@@ -362,8 +359,7 @@ impl Runtime {
                 match target {
                     WindowTarget::LocalStore { unit, lsa } => self
                         .registry
-                        .get_mut(unit)
-                        .ok_or(cellgov_exec::ProblemStateError::UnknownUnit)
+                        .unit_mut(unit)
                         .and_then(|unit| unit.land_local_store(lsa, bytes)),
                     WindowTarget::Signal { unit, register } => {
                         self.write_unit_signal(unit, register, word())
@@ -434,10 +430,10 @@ impl Runtime {
         };
         // The destination is a local-store offset, below 2^32.
         let lsa = c.destination().start().raw() as u32;
-        let landed = match self.registry.get_mut(c.issuer()) {
-            Some(unit) => unit.land_local_store(lsa, &bytes),
-            None => Err(cellgov_exec::ProblemStateError::UnknownUnit),
-        };
+        let landed = self
+            .registry
+            .unit_mut(c.issuer())
+            .and_then(|unit| unit.land_local_store(lsa, &bytes));
         if let Err(err) = landed {
             self.lv2_host.log_invariant_break(
                 "runtime.dma_get_unlanded",
@@ -526,11 +522,8 @@ impl Runtime {
             // multisource synchronization tracks, so its completion ends
             // that park as the issuer's own transfers do.
             for (owner, _) in self.dma_local_store_ends(c) {
-                if owner != c.issuer()
-                    && self.stall_ends(owner, cellgov_exec::StallWake::MultisourceSync, false)
-                {
-                    self.registry
-                        .set_status_override(owner, UnitStatus::Runnable);
+                if owner != c.issuer() {
+                    self.wake_if_stall_ends(owner, cellgov_exec::StallWake::MultisourceSync, false);
                 }
             }
             // The transfer still commits, so the terminal memory

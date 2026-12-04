@@ -52,10 +52,7 @@ impl Runtime {
             return Ok(());
         }
         let waiting = status == Some(UnitStatus::Blocked);
-        self.registry
-            .get_mut(unit)
-            .ok_or(ProblemStateError::UnknownUnit)?
-            .request_stop(waiting)?;
+        self.registry.unit_mut(unit)?.request_stop(waiting)?;
         self.registry.clear_status_override(unit);
         Ok(())
     }
@@ -76,10 +73,7 @@ impl Runtime {
         if self.registry.effective_status(unit) == Some(UnitStatus::Faulted) {
             return Err(ProblemStateError::Refused);
         }
-        self.registry
-            .get_mut(unit)
-            .ok_or(ProblemStateError::UnknownUnit)?
-            .write_npc(npc)
+        self.registry.unit_mut(unit)?.write_npc(npc)
     }
 
     /// Write one signal-notification register of `unit`. A unit parked
@@ -103,10 +97,7 @@ impl Runtime {
     ) -> Result<(), ProblemStateError> {
         self.refuse_retired(unit)?;
         let config = self.lv2_host.signal_config_of_spu(unit);
-        let target = self
-            .registry
-            .get_mut(unit)
-            .ok_or(ProblemStateError::UnknownUnit)?;
+        let target = self.registry.unit_mut(unit)?;
         if let Some(config) = config {
             let bit = match register {
                 SignalNotifier::One => 0,
@@ -115,10 +106,7 @@ impl Runtime {
             target.set_signal_logical_or(register, config >> bit & 1 == 1)?;
         }
         target.write_signal(register, value)?;
-        if self.stall_ends(unit, StallWake::SignalWrite(register), false) {
-            self.registry
-                .set_status_override(unit, UnitStatus::Runnable);
-        }
+        self.wake_if_stall_ends(unit, StallWake::SignalWrite(register), false);
         Ok(())
     }
 
@@ -134,17 +122,7 @@ impl Runtime {
     /// and [`ProblemStateError::NoProblemState`] as for
     /// [`Runtime::request_unit_stop`].
     pub fn read_unit_out_mbox(&mut self, unit: UnitId) -> Result<Option<u32>, ProblemStateError> {
-        self.refuse_retired(unit)?;
-        let message = self
-            .registry
-            .get_mut(unit)
-            .ok_or(ProblemStateError::UnknownUnit)?
-            .read_out_mbox()?;
-        if message.is_some() && self.stall_ends(unit, StallWake::OutboundMailboxRead, false) {
-            self.registry
-                .set_status_override(unit, UnitStatus::Runnable);
-        }
-        Ok(message)
+        self.read_unit_outbound(unit, |spu| spu.read_out_mbox())
     }
 
     /// Read `SPU_Out_Intr_Mbox` of `unit`: the message it wrote, or
@@ -162,15 +140,23 @@ impl Runtime {
         &mut self,
         unit: UnitId,
     ) -> Result<Option<u32>, ProblemStateError> {
+        self.read_unit_outbound(unit, |spu| spu.read_out_intr_mbox())
+    }
+
+    /// Read one outbound mailbox of `unit` through `read`. A read that
+    /// takes a message wakes a unit parked writing the mailbox.
+    #[inline]
+    fn read_unit_outbound(
+        &mut self,
+        unit: UnitId,
+        read: fn(
+            &mut dyn crate::registry::RegisteredUnit,
+        ) -> Result<Option<u32>, ProblemStateError>,
+    ) -> Result<Option<u32>, ProblemStateError> {
         self.refuse_retired(unit)?;
-        let message = self
-            .registry
-            .get_mut(unit)
-            .ok_or(ProblemStateError::UnknownUnit)?
-            .read_out_intr_mbox()?;
-        if message.is_some() && self.stall_ends(unit, StallWake::OutboundMailboxRead, false) {
-            self.registry
-                .set_status_override(unit, UnitStatus::Runnable);
+        let message = read(self.registry.unit_mut(unit)?)?;
+        if message.is_some() {
+            self.wake_if_stall_ends(unit, StallWake::OutboundMailboxRead, false);
         }
         Ok(message)
     }
@@ -195,10 +181,7 @@ impl Runtime {
         message: u32,
     ) -> Result<(), ProblemStateError> {
         self.refuse_retired(unit)?;
-        let spu = self
-            .registry
-            .get(unit)
-            .ok_or(ProblemStateError::UnknownUnit)?;
+        let spu = self.registry.unit(unit)?;
         if spu.spu_status().is_none()
             || !self.deliver_mailbox_message(MailboxId::new(unit.raw()), message)
         {
@@ -219,11 +202,18 @@ impl Runtime {
             queue.force_send(message);
         }
         let target = UnitId::new(mailbox.raw());
-        if self.stall_ends(target, StallWake::MailboxDelivery, true) {
-            self.registry
-                .set_status_override(target, UnitStatus::Runnable);
-        }
+        self.wake_if_stall_ends(target, StallWake::MailboxDelivery, true);
         true
+    }
+
+    /// Make `unit` runnable when `wake` ends its park, by the rule of
+    /// [`Self::stall_ends`].
+    #[inline]
+    pub(super) fn wake_if_stall_ends(&mut self, unit: UnitId, wake: StallWake, unstalled: bool) {
+        if self.stall_ends(unit, wake, unstalled) {
+            self.registry
+                .set_status_override(unit, UnitStatus::Runnable);
+        }
     }
 
     /// Whether `wake` ends the park of `unit`: the unit is blocked and

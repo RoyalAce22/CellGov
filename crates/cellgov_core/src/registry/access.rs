@@ -2,7 +2,7 @@
 //! the runnable-set predicates the scheduler consults.
 
 use cellgov_event::UnitId;
-use cellgov_exec::UnitStatus;
+use cellgov_exec::{ProblemStateError, UnitStatus};
 
 use super::{RegisteredUnit, UnitRegistry};
 
@@ -23,6 +23,30 @@ impl UnitRegistry {
         self.status_lanes.get_mut().mark(id);
         super::clocks::watch_clock(&mut self.clock_watch, id);
         Some(unit.as_mut())
+    }
+
+    /// Borrow a unit by id for a problem-state operation.
+    ///
+    /// # Errors
+    ///
+    /// [`ProblemStateError::UnknownUnit`] when no unit has the id.
+    #[inline]
+    pub(crate) fn unit(&self, id: UnitId) -> Result<&dyn RegisteredUnit, ProblemStateError> {
+        self.get(id).ok_or(ProblemStateError::UnknownUnit)
+    }
+
+    /// Mutably borrow a unit by id for a problem-state operation, with
+    /// the stale-lane effect of [`Self::get_mut`].
+    ///
+    /// # Errors
+    ///
+    /// [`ProblemStateError::UnknownUnit`] when no unit has the id.
+    #[inline]
+    pub(crate) fn unit_mut(
+        &mut self,
+        id: UnitId,
+    ) -> Result<&mut dyn RegisteredUnit, ProblemStateError> {
+        self.get_mut(id).ok_or(ProblemStateError::UnknownUnit)
     }
 
     /// Iterate registered units in id order.

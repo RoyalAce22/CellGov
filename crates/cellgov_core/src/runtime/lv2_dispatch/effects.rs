@@ -219,8 +219,7 @@ impl Runtime {
                 } => {
                     let landed = self
                         .registry
-                        .get_mut(*target)
-                        .ok_or(cellgov_exec::ProblemStateError::UnknownUnit)
+                        .unit_mut(*target)
                         .and_then(|unit| unit.land_local_store(*lsa, bytes));
                     if let Err(refusal) = landed {
                         // The handler resolved `target` from a running
