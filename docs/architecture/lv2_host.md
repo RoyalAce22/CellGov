@@ -570,7 +570,7 @@ files = [
 ```
 
 The boot-time content provider in
-`apps/cellgov_cli/src/game/content.rs` resolves each entry
+`crates/cellgov_boot/src/content.rs` resolves each entry
 against the first of two base sets that is present:
 
 1. `override_base_env`'s value, when the env var is set to a
@@ -581,6 +581,11 @@ against the first of two base sets that is present:
 **Override base.** Any missing file is a hard failure, with a
 diagnostic naming the env var.
 *Why:* the developer who set the override knows which knob to fix.
+
+The override value keeps the same host-shape rule as a mount's
+`host`, checked before any file is read. A Windows-shaped value such
+as `C:\mods` is refused, naming the env var. A leading `/` makes the
+value absolute; any other value is relative to the workspace root.
 
 **EBOOT directories.** A selected update's USRDIR comes ahead of the
 base's -- the same shadowing the composed game mount applies. The

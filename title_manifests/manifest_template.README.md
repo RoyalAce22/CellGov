@@ -125,7 +125,7 @@ content of its own.
 
 | Field               | Type                          | Required                 | Notes                                                                                                                                                          |
 | ------------------- | ----------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `override_base_env` | string                        | no                       | Env-var name that, when set non-empty at run time, names the one base directory in place of the EBOOT directories. Use it to point a boot at a stripped or modded tree. |
+| `override_base_env` | string                        | no                       | Env-var name that, when set non-empty at run time, names the one base directory in place of the EBOOT directories. Use it to point a boot at a stripped or modded tree. The value is POSIX-shaped, as a mount's `host` is: a Windows-shaped value such as `C:\mods` is refused, and a leading `/` makes it absolute. |
 | `files`             | `{ guest_path, host_path }[]` | yes (when block present) | Each entry registers one blob. `host_path` is POSIX-shaped, as a mount's `host` is. It is read under each selected base in turn, except that a leading `/` makes it absolute, probed once. |
 
 ### `[[fs.mounts]]` (optional, array-of-tables)
