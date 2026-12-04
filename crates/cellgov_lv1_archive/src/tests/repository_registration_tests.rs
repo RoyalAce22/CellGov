@@ -106,29 +106,28 @@ fn an_answered_read_of_a_placeholder_node_gets_the_placeholder_values() {
 }
 
 #[test]
-fn an_answered_read_of_a_bus_4_key_that_no_registration_writes_is_a_stale_read() {
-    let key = device_key(0, b"color");
-    assert_eq!(
-        repository_rows(&[], &[], &[read_row(1, key, true)], &[pup_row(1, "4.93")]),
-        Err(RepositoryTableError::StaleRead {
-            pup_sha256: pup(1),
-            key,
-            answered: true,
-        })
-    );
-}
-
-#[test]
-fn an_answered_read_of_a_registration_node_at_a_firmware_with_no_registration_is_a_stale_read() {
-    let key = device_key(0, b"blk_size");
-    assert_eq!(
-        repository_rows(&[], &[], &[read_row(1, key, true)], &[pup_row(1, "3.70")]),
-        Err(RepositoryTableError::StaleRead {
-            pup_sha256: pup(1),
-            key,
-            answered: true,
-        })
-    );
+fn an_answered_read_of_a_bus_4_key_with_no_registration_value_is_a_stale_read() {
+    // (case, device 0 key name, firmware of the reading boot)
+    let stale_reads: &[(&str, &[u8], &str)] = &[
+        ("a key that no registration writes", b"color", "4.93"),
+        (
+            "a registration node at a firmware with no registration",
+            b"blk_size",
+            "3.70",
+        ),
+    ];
+    for &(case, name, fw) in stale_reads {
+        let key = device_key(0, name);
+        assert_eq!(
+            repository_rows(&[], &[], &[read_row(1, key, true)], &[pup_row(1, fw)]),
+            Err(RepositoryTableError::StaleRead {
+                pup_sha256: pup(1),
+                key,
+                answered: true,
+            }),
+            "{case}: {key}, fw {fw}"
+        );
+    }
 }
 
 #[test]

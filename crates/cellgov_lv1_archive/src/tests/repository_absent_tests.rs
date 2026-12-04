@@ -57,37 +57,28 @@ fn an_answered_read_of_an_absent_key_needs_no_node_row() {
 }
 
 #[test]
-fn an_answered_read_of_a_key_absent_only_at_another_firmware_is_a_stale_read() {
-    assert_eq!(
-        repository_rows(
-            &[],
-            &[absent_at(&["4.93"])],
-            &[read_row(1, true)],
-            &[pup_row(1, "3.70")],
-        ),
-        Err(RepositoryTableError::StaleRead {
-            pup_sha256: pup(1),
-            key: region_2(),
-            answered: true,
-        })
-    );
-}
-
-#[test]
-fn a_refused_read_of_an_absent_key_is_a_stale_read() {
-    assert_eq!(
-        repository_rows(
-            &[],
-            &[absent_at(&["4.93"])],
-            &[read_row(1, false)],
-            &[pup_row(1, "4.93")],
-        ),
-        Err(RepositoryTableError::StaleRead {
-            pup_sha256: pup(1),
-            key: region_2(),
-            answered: false,
-        })
-    );
+fn a_read_of_a_key_absent_at_4_93_is_a_stale_read_unless_answered_at_4_93() {
+    // (case, answered, firmware of the reading boot)
+    let stale_reads: &[(&str, bool, &str)] = &[
+        ("an answered read at another firmware", true, "3.70"),
+        ("a refused read at the absent firmware", false, "4.93"),
+    ];
+    for &(case, answered, fw) in stale_reads {
+        assert_eq!(
+            repository_rows(
+                &[],
+                &[absent_at(&["4.93"])],
+                &[read_row(1, answered)],
+                &[pup_row(1, fw)],
+            ),
+            Err(RepositoryTableError::StaleRead {
+                pup_sha256: pup(1),
+                key: region_2(),
+                answered,
+            }),
+            "{case}: answered {answered}, fw {fw}"
+        );
+    }
 }
 
 #[test]
