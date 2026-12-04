@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "capture_id": "micro:ppu_may_trap_bcctr_bo2_ctr#61fc53f977e2",
-  "captured_at": "2026-10-31T16:40:02Z",
+  "capture_id": "micro:ppu_may_trap_bcctr_bo2_ctr#329c7f9a85fc",
+  "captured_at": "2026-12-01T07:15:53Z",
   "console": {
     "profile": "cech20-cex-493",
     "model": "CECH-2001A",
@@ -12,8 +12,8 @@
     "webman": "1.47.48t",
     "debugger_attached": false,
     "load_at_start": {
-      "cpu_c": 67,
-      "rsx_c": 61,
+      "cpu_c": 68,
+      "rsx_c": 65,
       "fan_percent": 43
     }
   },
@@ -22,42 +22,44 @@
   },
   "harness": {
     "runner": "runner_ps3",
-    "revision": "7ce1b66cfbc23be628884b94a29128d58dba8930",
-    "link": "https://github.com/RoyalAce22/CellGov/commit/7ce1b66cfbc23be628884b94a29128d58dba8930"
+    "revision": "fc320885fdf53f273e6e92bf82cdd49a12e64ddd",
+    "link": "https://github.com/RoyalAce22/CellGov/commit/fc320885fdf53f273e6e92bf82cdd49a12e64ddd"
   },
   "microtest": {
     "name": "ppu_may_trap_bcctr_bo2_ctr",
-    "manifest_sha256": "c4b39f4cdf8ced14b78f22320b06334750cee04baab9b8fe75a728057e7253e4",
+    "manifest_sha256": "ed3ab5bf3c593224c2cf5939b5a82bb9a4a3820bfb3b6202a5deaf8d726bdd73",
     "sources": {
-      "../common/cgov_cases.h": "2cc9df4e06e27071ec36fd32a33acdec781c8ed863f2871ccc1b31e8b30b3f78",
+      "../common/build_microtest.sh": "cfff01709b81f58f190148d60005ed2011ae31d6247d0df5eb9f6bf7dc95a05c",
+      "../common/cases/main.c": "4141c665722aeadbd39fca7a4c32254d73543eed9b5acf137399b4bd503684a3",
+      "../common/cgov_cases.h": "981069886434be4b80aeedb130d8c1e45efa4405433cf3df9bac3c5818e0b15a",
       "../common/cgov_lv2.h": "18efe6e4e763676e4b215a12af9d37a68f82a01f93e6ee816a882abee5132c0e",
-      "../common/cgov_out.h": "dcd53f330ba62b8aba0acd9cff2a580b5bfdcdc4f18c9e4d5ac64caee4efab9a",
+      "../common/cgov_out.h": "1e5eb05102d86673e5d8698d5ccf365f896b372a71406198d402b2f3baa31790",
       "../common/cgov_spu_load.h": "999392b83cb8965f4cd5612632a73b8021861a6a588d9e3ebb2c405cfdf726c3",
       "../common/crt0.S": "a0e5c9e27431ef06df31507e0320d001b10098b154b59c3a6639b7916d76b8d9",
-      "../common/package_ps3.sh": "78e6be20e91352ffd7afa3e89e06d7ce57bc9842181c3c59e0b86670ecbd8abf",
+      "../common/package_ps3.sh": "46d199b185ac51b008243f0ffa128f192ea9ca271eaa0853204cfdc334ebd286",
       "../common/param_sfo.xml": "0fe1608eeeb92cc1e033cd012a07991997cc91c7c8eac3bc8c31b212ef892c97",
       "../common/patch_ctrl_flags.py": "86a0ec46658144b0a50e9179ac3e2323b96532a89227612e6a640a469ea4bf4d",
       "../common/patch_toc.py": "6218bae28d718aeb19ab94b5fc464e526dbb46270e2614ed10922a8773edd229",
       "../common/test_patch_toc.py": "9bb95d499c2e7c9da88bcaf56ee34fb724edfb17a8fc566189b79fad48d4f5b6",
-      "build.sh": "c5b48590c2935364df2e5050a0f3db2ca40afdd5f08ebe19a87360563715f662",
-      "cases.tsv": "f9c6328c7a38d197607a7ae1d44c957daca3aee8dd925654ca184de247880ec6",
-      "ppu/cases.h": "700d0faf2f1f2da9025aede18c6b9034f24946372312a47e82d4b5d1a93b5bce",
-      "ppu/main.c": "b798cfc6308b5ebcbc952bbf9bd05b671497627efd2d3672fd6dec13076a81c4"
+      "build.sh": "46218c40a472994cf77f4de30d5773c080c6d532395bb626fad98d007985b2ad",
+      "cases.tsv": "b91b65d690bc7a352d9ab74be20f1b3fd2344d20d2e8026934d8037d00837c8e",
+      "ppu/cases.h": "94181b7378996e985fcecbceb1bca1fad8e28505293101e4d43a85e1500175e5",
+      "ppu/main.c": "1d5bd2d3021f9f35053c549a2cb88b454974423441431345b0d0c5f2fb4f1aee"
     }
   },
   "artifacts": {
-    "eboot_sha256": "d6cf19b5f8d2644306ae5dd6238503726c7ba3ee2c5e08f1a90d0f904a013db4",
-    "ps3_elf_sha256": "619135f3aad5477dde586cf85b94394b29221cc141e580572ceb50e47a688bac",
-    "reference_elf_sha256": "6b2578cbccc0c3670a05863b3d7e8ebc1fc0eee72730a2a96e9187ccceeb73a1",
+    "eboot_sha256": "375e8920dda70f63459429e8c32d72e9dbdbf2d91c54c5ae3ef0b83ee9ab6513",
+    "ps3_elf_sha256": "b4c7c872f54e2064e67fbd388c2280c1c73f3ebd87506bffded0c4bdc54421e2",
+    "reference_elf_sha256": "96c502c5ffe6bd2b41b2cf95988354e5f497e4606df66eaaa365ff04e72ab52a",
     "siblings": {},
     "param_sfo_sha256": "ac5f59266e22982560acf15074e9fca0ea8c5f450432860d518ff4047b13a52a"
   },
   "frame": {
     "file": "cgov_frame.bin",
-    "sha256": "61fc53f977e220e2f3ce661e3604192532bd9eb0022b9ad8dccd04fe23f24a85",
+    "sha256": "329c7f9a85fc3bba44c449d6952d835854bdab15f7ffe747f00bd94967abea7e",
     "bytes": 152,
     "result_path": "/dev_hdd0/tmp/cgov_ppu_may_trap_bcctr_bo2_ctr.bin"
   },
-  "digest": "61fc53f977e220e2f3ce661e3604192532bd9eb0022b9ad8dccd04fe23f24a85  micro:ppu_may_trap_bcctr_bo2_ctr  152",
-  "recapture_reason": "the case driver's frame-header comment now says word 3 holds the memory buffer address, which changes the cgov_cases.h source hash"
+  "digest": "329c7f9a85fc3bba44c449d6952d835854bdab15f7ffe747f00bd94967abea7e  micro:ppu_may_trap_bcctr_bo2_ctr  152",
+  "recapture_reason": "the probe now writes its frame through the shared cgov_write_frame in cgov_out.h, which moved the reference ELF and its console relink"
 }

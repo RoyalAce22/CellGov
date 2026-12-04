@@ -897,7 +897,7 @@
         "capture_id": "ppu_may_trap_bcctr_bo2_taken/cech20-cex-493",
         "device": "CECH-2001A",
         "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "b2ff08466400f7517e63076d60e529ec93817c6439e9ddce8e04c0088d8ac598"
+        "source_sha256": "bc177aeb27df86e85df6f8b5f152a697b8338d21789c00b8d020f25ed6f28bfb"
       },
       "words": [1291977760],
       "initial_state": {
@@ -973,7 +973,7 @@
         "capture_id": "ppu_may_trap_bcctr_bo2_ctr/cech20-cex-493",
         "device": "CECH-2001A",
         "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "61fc53f977e220e2f3ce661e3604192532bd9eb0022b9ad8dccd04fe23f24a85"
+        "source_sha256": "329c7f9a85fc3bba44c449d6952d835854bdab15f7ffe747f00bd94967abea7e"
       },
       "words": [1296172064],
       "initial_state": {
