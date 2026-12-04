@@ -413,82 +413,92 @@ fn no_runtime_dependency_turns_the_scratch_feature_on() {
     );
 }
 
-#[test]
-fn a_runtime_dependency_on_the_scratch_feature_is_an_enabler() {
-    let manifest =
-        "[dependencies]\ncellgov_testkit = { path = \"..\", features = [\"scratch\"] }\n";
-    assert_eq!(runtime_scratch_enablers(manifest), vec![2]);
-}
+/// Each row is (case, manifest, expected enabler lines).
+const ENABLER_CASES: &[(&str, &str, &[usize])] = &[
+    (
+        "a runtime dependency on the scratch feature is an enabler",
+        "[dependencies]\ncellgov_testkit = { path = \"..\", features = [\"scratch\"] }\n",
+        &[2],
+    ),
+    (
+        "a runtime dependency in a table of its own is an enabler",
+        "[dependencies.cellgov_testkit]\npath = \"..\"\nfeatures = [\"scratch\"]\n",
+        &[3],
+    ),
+    (
+        "a dev-dependency on the scratch feature is not an enabler",
+        "[dev-dependencies]\ncellgov_testkit = { path = \"..\", features = [\"scratch\"] }\n",
+        &[],
+    ),
+    (
+        "a runtime dependency without the feature is not an enabler",
+        "[dependencies]\ncellgov_testkit = { path = \"..\" }\n",
+        &[],
+    ),
+    (
+        "the feature named only in a manifest comment is not an enabler",
+        "[dependencies]\n# scratch stays a dev-dependency\ncellgov_testkit = { path = \"..\" }\n",
+        &[],
+    ),
+];
 
 #[test]
-fn a_runtime_dependency_in_a_table_of_its_own_is_an_enabler() {
-    let manifest = "[dependencies.cellgov_testkit]\npath = \"..\"\nfeatures = [\"scratch\"]\n";
-    assert_eq!(runtime_scratch_enablers(manifest), vec![3]);
+fn runtime_scratch_enablers_reports_exactly_the_runtime_feature_lines() {
+    assert_eq!(ENABLER_CASES.len(), 5);
+    for &(case, manifest, expected) in ENABLER_CASES {
+        assert_eq!(
+            runtime_scratch_enablers(manifest),
+            expected,
+            "{case}: manifest {manifest:?}"
+        );
+    }
 }
 
-#[test]
-fn a_dev_dependency_on_the_scratch_feature_is_not_an_enabler() {
-    let manifest =
-        "[dev-dependencies]\ncellgov_testkit = { path = \"..\", features = [\"scratch\"] }\n";
-    assert!(runtime_scratch_enablers(manifest).is_empty());
-}
+/// Each row is (case, source, expected call-site lines).
+const CALL_SITE_CASES: &[(&str, &str, &[usize])] = &[
+    (
+        "a scratch path outside the helper is a call site",
+        "fn f() {\n    let d = std::env::temp_dir().join(\"cellgov_fixed\");\n}\n",
+        &[2],
+    ),
+    (
+        "a tail-expression scratch path is a call site",
+        "fn base() -> PathBuf {\n    std::env::temp_dir().join(\"cellgov_fixed\")\n}\n",
+        &[2],
+    ),
+    (
+        "temp_dir named only in prose is not a call site",
+        "/// A temp directory under `std::env::temp_dir()`.\npub struct TempDir;\n",
+        &[],
+    ),
+    (
+        "temp_dir named only in a string is not a call site",
+        "fn f() {\n    let s = \"std::env::temp_dir()\";\n}\n",
+        &[],
+    ),
+    (
+        "a helper fn named after temp_dir is skipped, but the std call in its body counts",
+        "fn fresh_temp_dir() -> PathBuf {\n    std::env::temp_dir().join(\"x\")\n}\n",
+        &[2],
+    ),
+    (
+        "a lifetime does not swallow the following code",
+        "fn f<'a>(x: &'a str) -> Cow<'a, str> {\n    let d = std::env::temp_dir().join(\"cellgov_fixed\");\n    let _ = (x, d);\n    Cow::Borrowed(x)\n}\n",
+        &[2],
+    ),
+    (
+        "a raw string with an unbalanced quote does not swallow the following code",
+        "fn f() {\n    let s = r#\"a \" b\"#;\n    let d = std::env::temp_dir().join(s);\n}\n",
+        &[3],
+    ),
+];
 
 #[test]
-fn a_runtime_dependency_without_the_feature_is_not_an_enabler() {
-    let manifest = "[dependencies]\ncellgov_testkit = { path = \"..\" }\n";
-    assert!(runtime_scratch_enablers(manifest).is_empty());
-}
-
-#[test]
-fn the_feature_named_only_in_a_manifest_comment_is_not_an_enabler() {
-    let manifest =
-        "[dependencies]\n# scratch stays a dev-dependency\ncellgov_testkit = { path = \"..\" }\n";
-    assert!(runtime_scratch_enablers(manifest).is_empty());
-}
-
-#[test]
-fn a_scratch_path_outside_the_helper_is_a_call_site() {
-    let source = "fn f() {\n    let d = std::env::temp_dir().join(\"cellgov_fixed\");\n}\n";
-    assert_eq!(call_sites(source), vec![2]);
-}
-
-#[test]
-fn a_tail_expression_scratch_path_is_a_call_site() {
-    let source = "fn base() -> PathBuf {\n    std::env::temp_dir().join(\"cellgov_fixed\")\n}\n";
-    assert_eq!(call_sites(source), vec![2]);
-}
-
-#[test]
-fn temp_dir_named_only_in_prose_is_not_a_call_site() {
-    let source = "/// A temp directory under `std::env::temp_dir()`.\npub struct TempDir;\n";
-    assert!(call_sites(source).is_empty());
-}
-
-#[test]
-fn temp_dir_named_only_in_a_string_is_not_a_call_site() {
-    let source = "fn f() {\n    let s = \"std::env::temp_dir()\";\n}\n";
-    assert!(call_sites(source).is_empty());
-}
-
-#[test]
-fn a_helper_named_after_temp_dir_is_not_the_std_call() {
-    let source = "fn fresh_temp_dir() -> PathBuf {\n    std::env::temp_dir().join(\"x\")\n}\n";
-    // The `fn` name is skipped; the std call on line 2 is still counted.
-    assert_eq!(call_sites(source), vec![2]);
-}
-
-#[test]
-fn a_lifetime_does_not_swallow_the_following_code() {
-    let source = "fn f<'a>(x: &'a str) -> Cow<'a, str> {\n    let d = std::env::temp_dir().join(\"cellgov_fixed\");\n    let _ = (x, d);\n    Cow::Borrowed(x)\n}\n";
-    assert_eq!(call_sites(source), vec![2]);
-}
-
-/// A raw string may hold an unbalanced quote.
-#[test]
-fn a_raw_string_does_not_swallow_the_following_code() {
-    let source =
-        "fn f() {\n    let s = r#\"a \" b\"#;\n    let d = std::env::temp_dir().join(s);\n}\n";
-    assert_eq!(call_sites(source), vec![3]);
+fn call_sites_reports_exactly_the_code_lines_that_call_temp_dir() {
+    assert_eq!(CALL_SITE_CASES.len(), 7);
+    for &(case, source, expected) in CALL_SITE_CASES {
+        assert_eq!(call_sites(source), expected, "{case}: source {source:?}");
+    }
 }
 
 #[test]

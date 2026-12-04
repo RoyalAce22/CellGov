@@ -571,20 +571,25 @@ fn runtime_sources() -> Vec<PathBuf> {
     files
 }
 
-#[test]
-fn no_runtime_source_keeps_a_mutable_static() {
-    let files = runtime_sources();
+/// Runs `find` over every runtime source and returns one report line per hit.
+fn scan_runtime(find: fn(TokenStream, &mut Vec<String>)) -> String {
     let mut report = String::new();
-    for file in &files {
+    for file in &runtime_sources() {
         let stream: TokenStream = read(file)
             .parse()
             .unwrap_or_else(|e| panic!("cannot tokenize {}: {e}", file.display()));
         let mut found = Vec::new();
-        mutable_statics(stream, &mut found);
-        for decl in found {
-            report.push_str(&format!("  {}: {decl}\n", file.display()));
+        find(stream, &mut found);
+        for hit in found {
+            report.push_str(&format!("  {}: {hit}\n", file.display()));
         }
     }
+    report
+}
+
+#[test]
+fn no_runtime_source_keeps_a_mutable_static() {
+    let report = scan_runtime(mutable_statics);
     assert!(
         report.is_empty(),
         "runtime sources keep process-global state in a static; hold it in a value the \
@@ -594,18 +599,7 @@ fn no_runtime_source_keeps_a_mutable_static() {
 
 #[test]
 fn no_runtime_source_reads_the_build_machine_with_include() {
-    let files = runtime_sources();
-    let mut report = String::new();
-    for file in &files {
-        let stream: TokenStream = read(file)
-            .parse()
-            .unwrap_or_else(|e| panic!("cannot tokenize {}: {e}", file.display()));
-        let mut found = Vec::new();
-        include_calls(stream, &mut found);
-        for call in found {
-            report.push_str(&format!("  {}: {call}\n", file.display()));
-        }
-    }
+    let report = scan_runtime(include_calls);
     assert!(
         report.is_empty(),
         "runtime sources read the build machine's file system; take the bytes from a \
