@@ -2,142 +2,18 @@
 //! deviations, in all four rounding modes, with host `f64` as a second
 //! vote in round to nearest.
 
+use super::double_oracle::{
+    decode, fpscr_of, round, rounding_fields, DFlags, Mode, Val, DEFAULT_NAN, MODES, U256,
+};
 use super::*;
 use crate::exec::lanes::{doublewords, from_doublewords};
 use crate::state::SpuState;
 use crate::test_asm::rr;
-use cellgov_ps3_abi::hw::spu_fpscr::{fpscr_field, FPSCR_DOUBLE_FIRST, FPSCR_RN_FIRST};
+use cellgov_ps3_abi::hw::spu_fpscr::{fpscr_field, FPSCR_DOUBLE_FIRST};
 
 const DFA: u32 = 0x2CC;
 const DFS: u32 = 0x2CD;
 const DFM: u32 = 0x2CE;
-
-const DEFAULT_NAN: u64 = 0x7FF8_0000_0000_0000;
-
-/// A rounding mode by its FPSCR code.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Mode {
-    Nearest = 0,
-    Zero = 1,
-    Up = 2,
-    Down = 3,
-}
-const MODES: [Mode; 4] = [Mode::Nearest, Mode::Zero, Mode::Up, Mode::Down];
-
-/// The oracle's six flags for one slice.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct DFlags {
-    overflow: bool,
-    underflow: bool,
-    inexact: bool,
-    invalid: bool,
-    nan: bool,
-    denormal: bool,
-}
-
-/// A decoded double, a denormal already read as a zero of its sign.
-#[derive(Debug, Clone, Copy)]
-enum Val {
-    Zero(bool),
-    Fin { neg: bool, mag: u128, exp: i32 },
-    Inf(bool),
-    NaN { quiet: bool },
-}
-
-/// [SPU-ISA p:199 s:9.2.2] a denormal operand reads as zero and sets DENORM; a NaN operand sets NaN.
-fn decode(bits: u64, flags: &mut DFlags) -> Val {
-    let neg = bits >> 63 == 1;
-    let e = (bits >> 52 & 0x7FF) as i32;
-    let f = bits & ((1 << 52) - 1);
-    match e {
-        0 => {
-            flags.denormal |= f != 0;
-            Val::Zero(neg)
-        }
-        0x7FF if f == 0 => Val::Inf(neg),
-        0x7FF => {
-            flags.nan = true;
-            Val::NaN {
-                quiet: f >> 51 == 1,
-            }
-        }
-        _ => Val::Fin {
-            neg,
-            mag: u128::from(f | 1 << 52),
-            exp: e - 1075,
-        },
-    }
-}
-
-/// Rounds `(-1)^neg * (mag + s) * 2^exp`, where `s` is in (0, 1) when
-/// `sticky`, to a double in `mode`.
-///
-/// [SPU-ISA p:199 s:9.2.2] UNF is a tiny result before rounding that is also inexact.
-fn round(neg: bool, mag: u128, exp: i32, sticky: bool, mode: Mode) -> (u64, DFlags) {
-    let sign = u64::from(neg) << 63;
-    let top = 127 - mag.leading_zeros() as i32;
-    let binade = exp + top;
-    let tiny = binade < -1022;
-    let lsb = binade.max(-1022) - 52;
-    let (mut kept, rem, half) = if exp >= lsb {
-        (mag << (exp - lsb), 0u128, 1u128)
-    } else {
-        let d = (lsb - exp) as u32;
-        if d >= 127 {
-            (0, mag, u128::MAX)
-        } else {
-            (mag >> d, mag & ((1 << d) - 1), 1 << (d - 1))
-        }
-    };
-    let inexact = rem != 0 || sticky;
-    let above = rem > half || (rem == half && sticky);
-    let tie = rem == half && !sticky;
-    let up = match mode {
-        Mode::Nearest => above || (tie && kept & 1 == 1),
-        Mode::Zero => false,
-        Mode::Up => inexact && !neg,
-        Mode::Down => inexact && neg,
-    };
-    kept += u128::from(up);
-    let mut biased = binade + 1023;
-    if !tiny && kept >> 53 != 0 {
-        kept >>= 1;
-        biased += 1;
-    }
-    let flags = DFlags {
-        inexact,
-        underflow: tiny && inexact,
-        ..DFlags::default()
-    };
-    if !tiny && biased >= 0x7FF {
-        let to_max = match mode {
-            Mode::Nearest => false,
-            Mode::Zero => true,
-            Mode::Up => neg,
-            Mode::Down => !neg,
-        };
-        let bits = if to_max {
-            0x7FEF_FFFF_FFFF_FFFF
-        } else {
-            0x7FF0_0000_0000_0000
-        };
-        return (
-            sign | bits,
-            DFlags {
-                overflow: true,
-                inexact: true,
-                ..flags
-            },
-        );
-    }
-    let field = if tiny {
-        // A carry into bit 52 is the smallest normal, which this encodes.
-        kept as u64
-    } else {
-        (biased as u64) << 52 | (kept as u64 & ((1 << 52) - 1))
-    };
-    (sign | field, flags)
-}
 
 /// The oracle's result for one slot.
 fn oracle(op: u32, a: u64, b: u64, mode: Mode) -> (u64, DFlags) {
@@ -175,30 +51,13 @@ fn compute(op: u32, x: Val, y: Val, mode: Mode) -> (u64, DFlags) {
             },
         );
     }
-    let neg_of = |v: Val| match v {
-        Val::Zero(n) | Val::Inf(n) => n,
-        Val::Fin { neg, .. } => neg,
-        Val::NaN { .. } => false,
-    };
     let inf = |n: bool| u64::from(n) << 63 | 0x7FF0_0000_0000_0000;
-    let y = if op == DFS {
-        match y {
-            Val::Zero(n) => Val::Zero(!n),
-            Val::Inf(n) => Val::Inf(!n),
-            Val::Fin { neg, mag, exp } => Val::Fin {
-                neg: !neg,
-                mag,
-                exp,
-            },
-            nan => nan,
-        }
-    } else {
-        y
-    };
+    let y = if op == DFS { y.negated() } else { y };
     if op == DFM {
+        let neg = x.neg() != y.neg();
         return match (x, y) {
             (Val::Inf(_), Val::Zero(_)) | (Val::Zero(_), Val::Inf(_)) => (DEFAULT_NAN, invalid),
-            (Val::Inf(_), _) | (_, Val::Inf(_)) => (inf(neg_of(x) != neg_of(y)), none),
+            (Val::Inf(_), _) | (_, Val::Inf(_)) => (inf(neg), none),
             (
                 Val::Fin {
                     mag: m1, exp: e1, ..
@@ -206,8 +65,8 @@ fn compute(op: u32, x: Val, y: Val, mode: Mode) -> (u64, DFlags) {
                 Val::Fin {
                     mag: m2, exp: e2, ..
                 },
-            ) => round(neg_of(x) != neg_of(y), m1 * m2, e1 + e2, false, mode),
-            _ => (u64::from(neg_of(x) != neg_of(y)) << 63, none),
+            ) => round(neg, U256::from(m1 * m2), e1 + e2, false, mode),
+            _ => (u64::from(neg) << 63, none),
         };
     }
     match (x, y) {
@@ -216,7 +75,7 @@ fn compute(op: u32, x: Val, y: Val, mode: Mode) -> (u64, DFlags) {
         (Val::Zero(p), Val::Zero(q)) if p == q => (u64::from(p) << 63, none),
         (Val::Zero(_), Val::Zero(_)) => (u64::from(mode == Mode::Down) << 63, none),
         (Val::Zero(_), Val::Fin { neg, mag, exp }) | (Val::Fin { neg, mag, exp }, Val::Zero(_)) => {
-            round(neg, mag, exp, false, mode)
+            round(neg, U256::from(mag), exp, false, mode)
         }
         (
             Val::Fin {
@@ -257,43 +116,16 @@ fn compute(op: u32, x: Val, y: Val, mode: Mode) -> (u64, DFlags) {
                 // An exact zero sum is +0, or -0 under round toward -inf.
                 return (u64::from(mode == Mode::Down) << 63, none);
             }
-            round(value < 0, value.unsigned_abs(), exp, sticky, mode)
+            round(
+                value < 0,
+                U256::from(value.unsigned_abs()),
+                exp,
+                sticky,
+                mode,
+            )
         }
         _ => unreachable!("NaN handled above"),
     }
-}
-
-/// The FPSCR bits two slices of oracle flags set.
-fn fpscr_of(flags: [DFlags; 2]) -> u128 {
-    FPSCR_DOUBLE_FIRST
-        .into_iter()
-        .zip(flags)
-        .fold(0, |fpscr, (first, f)| {
-            [
-                f.overflow,
-                f.underflow,
-                f.inexact,
-                f.invalid,
-                f.nan,
-                f.denormal,
-            ]
-            .into_iter()
-            .enumerate()
-            .filter(|(_, set)| *set)
-            .fold(fpscr, |fpscr, (offset, _)| {
-                fpscr | fpscr_field(first + offset as u32, 1)
-            })
-        })
-}
-
-/// The FPSCR holding `modes` in RN0 and RN1.
-fn rounding_fields(modes: [Mode; 2]) -> u128 {
-    FPSCR_RN_FIRST
-        .into_iter()
-        .zip(modes)
-        .fold(0, |fpscr, (first, mode)| {
-            fpscr | (mode as u128) << (128 - first - 2)
-        })
 }
 
 /// Runs `op` with `modes` in RN0 / RN1; returns RT's doublewords and the

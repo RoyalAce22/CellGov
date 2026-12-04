@@ -1,36 +1,17 @@
 //! frds and fesd against an integer IEEE 754 oracle, with the CBE's
 //! flushed denormal inputs and default NaN, in all four rounding modes.
 
+use super::double_oracle::{fpscr_of, rounding_fields, DFlags, Mode, DEFAULT_NAN, MODES};
 use super::*;
 use crate::exec::lanes::{doublewords, from_doublewords};
 use crate::state::SpuState;
 use crate::test_asm::rr;
-use cellgov_ps3_abi::hw::spu_fpscr::{fpscr_field, FPSCR_DOUBLE_FIRST, FPSCR_RN_FIRST};
+use cellgov_ps3_abi::hw::spu_fpscr::{fpscr_field, FPSCR_DOUBLE_FIRST};
 
 const FESD: u32 = 0x3B8;
 const FRDS: u32 = 0x3B9;
 
 const SINGLE_NAN: u64 = 0x7FC0_0000;
-const DOUBLE_NAN: u64 = 0x7FF8_0000_0000_0000;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Mode {
-    Nearest = 0,
-    Zero = 1,
-    Up = 2,
-    Down = 3,
-}
-const MODES: [Mode; 4] = [Mode::Nearest, Mode::Zero, Mode::Up, Mode::Down];
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct DFlags {
-    overflow: bool,
-    underflow: bool,
-    inexact: bool,
-    invalid: bool,
-    nan: bool,
-    denormal: bool,
-}
 
 /// Rounds `(-1)^neg * mag * 2^exp` into a format with `frac` fraction
 /// bits and exponent `bias`, in `mode`.
@@ -144,7 +125,7 @@ fn fesd_oracle(word: u32) -> (u64, DFlags) {
     match (e, f) {
         (0xFF, 0) => (sign | 0x7FF0_0000_0000_0000, none),
         (0xFF, _) => (
-            DOUBLE_NAN,
+            DEFAULT_NAN,
             DFlags {
                 nan: true,
                 invalid: f >> 22 == 0,
@@ -161,37 +142,6 @@ fn fesd_oracle(word: u32) -> (u64, DFlags) {
         ),
         _ => (sign | (e + 1023 - 127) << 52 | f << 29, none),
     }
-}
-
-fn fpscr_of(flags: [DFlags; 2]) -> u128 {
-    FPSCR_DOUBLE_FIRST
-        .into_iter()
-        .zip(flags)
-        .fold(0, |fpscr, (first, f)| {
-            [
-                f.overflow,
-                f.underflow,
-                f.inexact,
-                f.invalid,
-                f.nan,
-                f.denormal,
-            ]
-            .into_iter()
-            .enumerate()
-            .filter(|(_, set)| *set)
-            .fold(fpscr, |fpscr, (offset, _)| {
-                fpscr | fpscr_field(first + offset as u32, 1)
-            })
-        })
-}
-
-fn rounding_fields(modes: [Mode; 2]) -> u128 {
-    FPSCR_RN_FIRST
-        .into_iter()
-        .zip(modes)
-        .fold(0, |fpscr, (first, mode)| {
-            fpscr | (mode as u128) << (128 - first - 2)
-        })
 }
 
 fn run(op: u32, a: [u64; 2], modes: [Mode; 2]) -> ([u64; 2], u128) {

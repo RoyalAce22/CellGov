@@ -392,6 +392,10 @@ mod conversion_tests;
 mod float_compare_tests;
 
 #[cfg(test)]
+#[path = "tests/double_oracle.rs"]
+mod double_oracle;
+
+#[cfg(test)]
 #[path = "tests/double_float_tests.rs"]
 mod double_float_tests;
 

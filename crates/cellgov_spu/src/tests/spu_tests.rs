@@ -2,6 +2,10 @@
 
 use super::*;
 use crate::fault_codes::{FAULT_DETAIL_MASK, FAULT_LS_OUT_OF_RANGE};
+use crate::reference_support::{
+    microtest_spu, one_spu, register_spu_group_pair, register_spu_with_inbound_mail,
+    run_spu_microtest, RESULT_EA,
+};
 use cellgov_effects::FaultKind;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionUnit, UnitStatus, YieldReason};
@@ -448,59 +452,16 @@ fn run_spu_fixed_value_binary() {
     ignore = "needs the built microtests (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn mailbox_roundtrip_matches_its_reference() {
-    let probe = "mailbox_roundtrip";
-
-    let elf_data = microtest_elf(probe);
-    let result_ea: u64 = 0x1_0000;
-    // SPU XORs inbound 0x42 with 0xFFFFFFFF -> 0xFFFFFFBD.
-    let mailbox_value: u32 = 0x42;
-
-    let factory = || {
-        let elf = elf_data.clone();
-        cellgov_testkit::fixtures::ScenarioFixture::builder()
-            .memory_size(0x2_0000)
-            .budget(Budget::new(10_000))
-            .max_steps(1_000)
-            .register(move |rt| {
-                // Mailbox must be registered before the unit so both
-                // receive ID 0: the SPU rdch handler looks up
-                // MailboxId(unit_id) and they must match.
-                // SPU Read Inbound Mailbox depth = 4
-                // [CBE-Handbook p:533 s:19.6 Table 19-15].
-                let mbox_id = rt.mailbox_registry_mut().register(4);
-                rt.mailbox_registry_mut()
-                    .get_mut(mbox_id)
-                    .unwrap()
-                    .force_send(mailbox_value);
-
-                let data = elf;
-                rt.register_unit_with(|id| {
-                    assert_eq!(id.raw(), mbox_id.raw(), "mailbox/unit ID mismatch");
-                    let mut unit = SpuExecutionUnit::new(id);
-                    loader::load_spu_elf(&data, unit.state_mut()).unwrap();
-                    unit.state_mut().pc = 0x80;
-                    unit.state_mut().set_reg_word_splat(1, 0x3FFF0);
-                    unit.state_mut().set_reg_word_splat(4, result_ea as u32);
-                    unit
-                });
-            })
-            .build()
-    };
-
-    let regions = vec![cellgov_compare::RegionDescriptor {
-        name: "result".into(),
-        space: cellgov_compare::AddressSpaceId::BOOT,
-        addr: result_ea,
-        size: 8,
-    }];
-
-    let cellgov_obs = cellgov_compare::observe_with_determinism_check(factory, &regions).unwrap();
-    assert_eq!(
-        cellgov_obs.outcome,
-        cellgov_compare::ObservedOutcome::Completed
+    // The SPU XORs the inbound 0x42 with 0xFFFFFFFF -> 0xFFFFFFBD.
+    run_spu_microtest(
+        "mailbox_roundtrip",
+        10_000,
+        1_000,
+        &[("result", 0, 8)],
+        |builder, elf| {
+            builder.register(move |rt| register_spu_with_inbound_mail(rt, &elf, &[0x42], &[]))
+        },
     );
-
-    crate::reference_support::assert_matches_reference("mailbox_roundtrip", &cellgov_obs);
 }
 
 #[test]
@@ -594,53 +555,13 @@ fn spu_atomic_cross_spu_counter_is_exactly_2n() {
     ignore = "needs the built microtests (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn atomic_reservation_matches_its_reference() {
-    let probe = "atomic_reservation";
-
-    let elf_data = microtest_elf(probe);
-    let result_ea: u64 = 0x1_0000;
-
-    let factory = || {
-        let elf = elf_data.clone();
-        cellgov_testkit::fixtures::ScenarioFixture::builder()
-            .memory_size(0x2_0000)
-            .budget(Budget::new(100_000))
-            .max_steps(1_000)
-            .register(move |rt| {
-                let data = elf;
-                rt.register_unit_with(|id| {
-                    let mut unit = SpuExecutionUnit::new(id);
-                    loader::load_spu_elf(&data, unit.state_mut()).unwrap();
-                    unit.state_mut().pc = 0x80;
-                    unit.state_mut().set_reg_word_splat(1, 0x3FFF0);
-                    unit.state_mut().set_reg_word_splat(4, result_ea as u32);
-                    unit
-                });
-            })
-            .build()
-    };
-
-    let regions = vec![
-        cellgov_compare::RegionDescriptor {
-            name: "header".into(),
-            space: cellgov_compare::AddressSpaceId::BOOT,
-            addr: result_ea,
-            size: 8,
-        },
-        cellgov_compare::RegionDescriptor {
-            name: "data".into(),
-            space: cellgov_compare::AddressSpaceId::BOOT,
-            addr: result_ea + 16,
-            size: 128,
-        },
-    ];
-
-    let cellgov_obs = cellgov_compare::observe_with_determinism_check(factory, &regions).unwrap();
-    assert_eq!(
-        cellgov_obs.outcome,
-        cellgov_compare::ObservedOutcome::Completed
+    run_spu_microtest(
+        "atomic_reservation",
+        100_000,
+        1_000,
+        &[("header", 0, 8), ("data", 16, 128)],
+        one_spu,
     );
-
-    crate::reference_support::assert_matches_reference("atomic_reservation", &cellgov_obs);
 }
 
 #[test]
@@ -649,64 +570,22 @@ fn atomic_reservation_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn barrier_wakeup_matches_its_reference() {
-    let probe = "barrier_wakeup";
-
-    let elf_data = microtest_elf(probe);
-    // 256-byte aligned; low byte of argp encodes thread index.
-    let base_ea: u64 = 0x1_0000;
-
-    let factory = || {
-        let elf = elf_data.clone();
-        cellgov_testkit::fixtures::ScenarioFixture::builder()
-            .memory_size(0x2_0000)
-            .budget(Budget::new(10_000))
-            .max_steps(100_000)
-            .register(move |rt| {
-                let elf0 = elf.clone();
-                rt.register_unit_with(|id| {
-                    let mut unit = SpuExecutionUnit::new(id);
-                    loader::load_spu_elf(&elf0, unit.state_mut()).unwrap();
-                    unit.state_mut().pc = 0x80;
-                    unit.state_mut().set_reg_word_splat(1, 0x3FFF0);
-                    unit.state_mut().set_reg_word_splat(4, base_ea as u32);
-                    unit
-                });
-
-                let elf1 = elf;
-                rt.register_unit_with(|id| {
-                    let mut unit = SpuExecutionUnit::new(id);
-                    loader::load_spu_elf(&elf1, unit.state_mut()).unwrap();
-                    unit.state_mut().pc = 0x80;
-                    unit.state_mut().set_reg_word_splat(1, 0x3FFF0);
-                    unit.state_mut().set_reg_word_splat(4, (base_ea | 1) as u32);
-                    unit
-                });
+    run_spu_microtest(
+        "barrier_wakeup",
+        10_000,
+        100_000,
+        &[("spu0_result", 0, 8), ("spu1_result", 16, 8)],
+        |builder, elf| {
+            builder.register(move |rt| {
+                // The block is 256-byte aligned, and the low byte of $4
+                // is the thread index.
+                for index in [0, 1] {
+                    let argp = RESULT_EA as u32 | index;
+                    rt.register_unit_with(|id| microtest_spu(id, &elf, &[(4, argp)]));
+                }
             })
-            .build()
-    };
-
-    let regions = vec![
-        cellgov_compare::RegionDescriptor {
-            name: "spu0_result".into(),
-            space: cellgov_compare::AddressSpaceId::BOOT,
-            addr: base_ea,
-            size: 8,
         },
-        cellgov_compare::RegionDescriptor {
-            name: "spu1_result".into(),
-            space: cellgov_compare::AddressSpaceId::BOOT,
-            addr: base_ea + 16,
-            size: 8,
-        },
-    ];
-
-    let cellgov_obs = cellgov_compare::observe_with_determinism_check(factory, &regions).unwrap();
-    assert_eq!(
-        cellgov_obs.outcome,
-        cellgov_compare::ObservedOutcome::Completed
     );
-
-    crate::reference_support::assert_matches_reference("barrier_wakeup", &cellgov_obs);
 }
 
 #[test]
@@ -715,53 +594,13 @@ fn barrier_wakeup_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn ls_to_shared_matches_its_reference() {
-    let probe = "ls_to_shared";
-
-    let elf_data = microtest_elf(probe);
-    let result_ea: u64 = 0x1_0000;
-
-    let factory = || {
-        let elf = elf_data.clone();
-        cellgov_testkit::fixtures::ScenarioFixture::builder()
-            .memory_size(0x2_0000)
-            .budget(Budget::new(100_000))
-            .max_steps(1_000)
-            .register(move |rt| {
-                let data = elf;
-                rt.register_unit_with(|id| {
-                    let mut unit = SpuExecutionUnit::new(id);
-                    loader::load_spu_elf(&data, unit.state_mut()).unwrap();
-                    unit.state_mut().pc = 0x80;
-                    unit.state_mut().set_reg_word_splat(1, 0x3FFF0);
-                    unit.state_mut().set_reg_word_splat(4, result_ea as u32);
-                    unit
-                });
-            })
-            .build()
-    };
-
-    let regions = vec![
-        cellgov_compare::RegionDescriptor {
-            name: "header".into(),
-            space: cellgov_compare::AddressSpaceId::BOOT,
-            addr: result_ea,
-            size: 8,
-        },
-        cellgov_compare::RegionDescriptor {
-            name: "data".into(),
-            space: cellgov_compare::AddressSpaceId::BOOT,
-            addr: result_ea + 16,
-            size: 128,
-        },
-    ];
-
-    let cellgov_obs = cellgov_compare::observe_with_determinism_check(factory, &regions).unwrap();
-    assert_eq!(
-        cellgov_obs.outcome,
-        cellgov_compare::ObservedOutcome::Completed
+    run_spu_microtest(
+        "ls_to_shared",
+        100_000,
+        1_000,
+        &[("header", 0, 8), ("data", 16, 128)],
+        one_spu,
     );
-
-    crate::reference_support::assert_matches_reference("ls_to_shared", &cellgov_obs);
 }
 
 /// The bytes a put from local store writes when it completes. A direct
@@ -850,53 +689,13 @@ fn dma_completion_payloads_are_correct() {
     ignore = "needs the built microtests (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn dma_completion_matches_its_reference() {
-    let probe = "dma_completion";
-
-    let elf_data = microtest_elf(probe);
-    let result_ea: u64 = 0x1_0000;
-
-    let factory = || {
-        let elf = elf_data.clone();
-        cellgov_testkit::fixtures::ScenarioFixture::builder()
-            .memory_size(0x2_0000)
-            .budget(Budget::new(100_000))
-            .max_steps(1_000)
-            .register(move |rt| {
-                let data = elf;
-                rt.register_unit_with(|id| {
-                    let mut unit = SpuExecutionUnit::new(id);
-                    loader::load_spu_elf(&data, unit.state_mut()).unwrap();
-                    unit.state_mut().pc = 0x80;
-                    unit.state_mut().set_reg_word_splat(1, 0x3FFF0);
-                    unit.state_mut().set_reg_word_splat(4, result_ea as u32);
-                    unit
-                });
-            })
-            .build()
-    };
-
-    let regions = vec![
-        cellgov_compare::RegionDescriptor {
-            name: "header".into(),
-            space: cellgov_compare::AddressSpaceId::BOOT,
-            addr: result_ea,
-            size: 8,
-        },
-        cellgov_compare::RegionDescriptor {
-            name: "pattern".into(),
-            space: cellgov_compare::AddressSpaceId::BOOT,
-            addr: result_ea + 16,
-            size: 128,
-        },
-    ];
-
-    let cellgov_obs = cellgov_compare::observe_with_determinism_check(factory, &regions).unwrap();
-    assert_eq!(
-        cellgov_obs.outcome,
-        cellgov_compare::ObservedOutcome::Completed
+    run_spu_microtest(
+        "dma_completion",
+        100_000,
+        1_000,
+        &[("header", 0, 8), ("pattern", 16, 128)],
+        one_spu,
     );
-
-    crate::reference_support::assert_matches_reference("dma_completion", &cellgov_obs);
 }
 
 /// [CBEA p:129 s:9.3.7] a list stalls after its stall-and-notify element completes, and software may rewrite later elements before it acknowledges the stall.
@@ -906,44 +705,13 @@ fn dma_completion_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_dma_list_matches_its_reference() {
-    let probe = "spu_dma_list";
-    let elf_data = microtest_elf(probe);
-    let result_ea: u64 = 0x1_0000;
-
-    let factory = || {
-        let elf = elf_data.clone();
-        cellgov_testkit::fixtures::ScenarioFixture::builder()
-            .memory_size(0x2_0000)
-            .budget(Budget::new(100_000))
-            .max_steps(1_000)
-            .register(move |rt| {
-                let data = elf;
-                rt.register_unit_with(|id| {
-                    let mut unit = SpuExecutionUnit::new(id);
-                    loader::load_spu_elf(&data, unit.state_mut()).unwrap();
-                    unit.state_mut().pc = 0x80;
-                    unit.state_mut().set_reg_word_splat(1, 0x3FFF0);
-                    unit.state_mut().set_reg_word_splat(4, result_ea as u32);
-                    unit
-                });
-            })
-            .build()
-    };
-
-    let region = |name: &str, offset: u64, size: u64| cellgov_compare::RegionDescriptor {
-        name: name.into(),
-        space: cellgov_compare::AddressSpaceId::BOOT,
-        addr: result_ea + offset,
-        size,
-    };
-    let regions = vec![region("header", 0, 8), region("gathered", 16, 48)];
-    let cellgov_obs = cellgov_compare::observe_with_determinism_check(factory, &regions).unwrap();
-    assert_eq!(
-        cellgov_obs.outcome,
-        cellgov_compare::ObservedOutcome::Completed
+    run_spu_microtest(
+        "spu_dma_list",
+        100_000,
+        1_000,
+        &[("header", 0, 8), ("gathered", 16, 48)],
+        one_spu,
     );
-
-    crate::reference_support::assert_matches_reference("spu_dma_list", &cellgov_obs);
 }
 
 /// [CBEA p:38 s:3.2.1] an MFC effective address can name another SPU's aliased local store.
@@ -954,54 +722,13 @@ fn spu_dma_list_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_ls_alias_matches_its_reference() {
-    let probe = "spu_ls_alias";
-    let elf_data = microtest_elf(probe);
-    let result_ea: u64 = 0x1_0000;
-
-    let factory = || {
-        let elf = elf_data.clone();
-        cellgov_testkit::fixtures::ScenarioFixture::builder()
-            .memory_size(0x2_0000)
-            .budget(Budget::new(100_000))
-            .max_steps(1_000)
-            .register(move |rt| {
-                // The two threads of one group, in slots 0 and 1, as the
-                // reference run's PPU driver creates them.
-                let units = [0u32, 1].map(|slot| {
-                    let data = elf.clone();
-                    rt.register_unit_with(|id| {
-                        let mut unit = SpuExecutionUnit::new(id);
-                        loader::load_spu_elf(&data, unit.state_mut()).unwrap();
-                        unit.state_mut().pc = 0x80;
-                        unit.state_mut().set_reg_word_splat(1, 0x3FFF0);
-                        unit.state_mut().set_reg_word_splat(3, slot);
-                        unit.state_mut().set_reg_word_splat(4, result_ea as u32);
-                        unit
-                    })
-                });
-                let groups = rt.lv2_host_mut().thread_groups_mut();
-                let group = groups.create(2).unwrap();
-                for (slot, unit) in units.into_iter().enumerate() {
-                    groups.record_spu(unit, group, slot as u32).unwrap();
-                }
-            })
-            .build()
-    };
-
-    let region = |name: &str, offset: u64, size: u64| cellgov_compare::RegionDescriptor {
-        name: name.into(),
-        space: cellgov_compare::AddressSpaceId::BOOT,
-        addr: result_ea + offset,
-        size,
-    };
-    let regions = vec![region("header", 0, 16), region("received", 16, 16)];
-    let cellgov_obs = cellgov_compare::observe_with_determinism_check(factory, &regions).unwrap();
-    assert_eq!(
-        cellgov_obs.outcome,
-        cellgov_compare::ObservedOutcome::Completed
+    run_spu_microtest(
+        "spu_ls_alias",
+        100_000,
+        1_000,
+        &[("header", 0, 16), ("received", 16, 16)],
+        |builder, elf| builder.register(move |rt| register_spu_group_pair(rt, &elf, &[])),
     );
-
-    crate::reference_support::assert_matches_reference("spu_ls_alias", &cellgov_obs);
 }
 
 /// [CBEA p:67 s:7.8.3] putlluc stores whether or not a reservation exists.
@@ -1013,58 +740,16 @@ fn spu_ls_alias_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_lluc_publish_matches_its_reference() {
-    let probe = "spu_lluc_publish";
-    let elf_data = microtest_elf(probe);
-    let result_ea: u64 = 0x1_0000;
     let line_ea: u32 = 0x1_8000;
-
-    let factory = || {
-        let elf = elf_data.clone();
-        cellgov_testkit::fixtures::ScenarioFixture::builder()
-            .memory_size(0x2_0000)
-            .budget(Budget::new(100_000))
-            .max_steps(1_000)
-            .register(move |rt| {
-                let units = [0u32, 1].map(|slot| {
-                    let data = elf.clone();
-                    rt.register_unit_with(|id| {
-                        let mut unit = SpuExecutionUnit::new(id);
-                        loader::load_spu_elf(&data, unit.state_mut()).unwrap();
-                        unit.state_mut().pc = 0x80;
-                        unit.state_mut().set_reg_word_splat(1, 0x3FFF0);
-                        unit.state_mut().set_reg_word_splat(3, slot);
-                        unit.state_mut().set_reg_word_splat(4, result_ea as u32);
-                        unit.state_mut().set_reg_word_splat(5, line_ea);
-                        unit
-                    })
-                });
-                let groups = rt.lv2_host_mut().thread_groups_mut();
-                let group = groups.create(2).unwrap();
-                for (slot, unit) in units.into_iter().enumerate() {
-                    groups.record_spu(unit, group, slot as u32).unwrap();
-                }
-            })
-            .build()
-    };
-
-    let region = |name: &str, offset: u64| cellgov_compare::RegionDescriptor {
-        name: name.into(),
-        space: cellgov_compare::AddressSpaceId::BOOT,
-        addr: result_ea + offset,
-        size: 16,
-    };
-    let regions = vec![
-        region("holder", 0),
-        region("line", 16),
-        region("publisher", 32),
-    ];
-    let cellgov_obs = cellgov_compare::observe_with_determinism_check(factory, &regions).unwrap();
-    assert_eq!(
-        cellgov_obs.outcome,
-        cellgov_compare::ObservedOutcome::Completed
+    run_spu_microtest(
+        "spu_lluc_publish",
+        100_000,
+        1_000,
+        &[("holder", 0, 16), ("line", 16, 16), ("publisher", 32, 16)],
+        |builder, elf| {
+            builder.register(move |rt| register_spu_group_pair(rt, &elf, &[(5, line_ea)]))
+        },
     );
-
-    crate::reference_support::assert_matches_reference("spu_lluc_publish", &cellgov_obs);
 }
 
 /// [CBE-Handbook p:535 s:19.6.2] a write to a full inbound mailbox overwrites the last value written to it.
@@ -1075,62 +760,30 @@ fn spu_lluc_publish_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_in_mbox_overrun_matches_its_reference() {
-    let probe = "spu_in_mbox_overrun";
-    let elf_data = microtest_elf(probe);
-    let result_ea: u64 = 0x1_0000;
     let flag_ea: u32 = 0x1_8000;
-
-    let factory = || {
-        let elf = elf_data.clone();
-        cellgov_testkit::fixtures::ScenarioFixture::builder()
-            .memory_size(0x2_0000)
-            .budget(Budget::new(10_000))
-            .max_steps(1_000)
-            .seed_memory(move |mem| {
-                let range =
-                    cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(u64::from(flag_ea)), 4)
-                        .unwrap();
-                mem.apply_commit(range, &1u32.to_be_bytes()).unwrap();
-            })
-            .register(move |rt| {
-                // The PPU's five writes, as sys_spu_thread_write_spu_mb
-                // deposits them.
-                let mbox_id = rt.mailbox_registry_mut().register(4);
-                for i in 1..=5 {
-                    rt.mailbox_registry_mut()
-                        .get_mut(mbox_id)
-                        .unwrap()
-                        .force_send(i * 0x11);
-                }
-                let data = elf;
-                rt.register_unit_with(|id| {
-                    assert_eq!(id.raw(), mbox_id.raw(), "mailbox/unit ID mismatch");
-                    let mut unit = SpuExecutionUnit::new(id);
-                    loader::load_spu_elf(&data, unit.state_mut()).unwrap();
-                    unit.state_mut().pc = 0x80;
-                    unit.state_mut().set_reg_word_splat(1, 0x3FFF0);
-                    unit.state_mut().set_reg_word_splat(4, result_ea as u32);
-                    unit.state_mut().set_reg_word_splat(5, flag_ea);
-                    unit
-                });
-            })
-            .build()
-    };
-
-    let region = |name: &str, offset: u64| cellgov_compare::RegionDescriptor {
-        name: name.into(),
-        space: cellgov_compare::AddressSpaceId::BOOT,
-        addr: result_ea + offset,
-        size: 16,
-    };
-    let regions = vec![region("counts", 0), region("messages", 16)];
-    let cellgov_obs = cellgov_compare::observe_with_determinism_check(factory, &regions).unwrap();
-    assert_eq!(
-        cellgov_obs.outcome,
-        cellgov_compare::ObservedOutcome::Completed
+    run_spu_microtest(
+        "spu_in_mbox_overrun",
+        10_000,
+        1_000,
+        &[("counts", 0, 16), ("messages", 16, 16)],
+        |builder, elf| {
+            builder
+                .seed_memory(move |mem| {
+                    let range = cellgov_mem::ByteRange::new(
+                        cellgov_mem::GuestAddr::new(u64::from(flag_ea)),
+                        4,
+                    )
+                    .unwrap();
+                    mem.apply_commit(range, &1u32.to_be_bytes()).unwrap();
+                })
+                .register(move |rt| {
+                    // The PPU's five writes, as sys_spu_thread_write_spu_mb
+                    // deposits them.
+                    let mail = [0x11, 0x22, 0x33, 0x44, 0x55];
+                    register_spu_with_inbound_mail(rt, &elf, &mail, &[(5, flag_ea)]);
+                })
+        },
     );
-
-    crate::reference_support::assert_matches_reference("spu_in_mbox_overrun", &cellgov_obs);
 }
 
 /// [CBEA p:57 s:7.2] alignment is not checked for the atomic commands.
@@ -1142,60 +795,33 @@ fn spu_in_mbox_overrun_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_atomic_misaligned_lsa_matches_its_reference() {
-    let probe = "spu_atomic_misaligned_lsa";
-    let elf_data = microtest_elf(probe);
-    let result_ea: u64 = 0x1_0000;
     let lines_ea: u32 = 0x1_8000;
-
-    let factory = || {
-        let elf = elf_data.clone();
-        cellgov_testkit::fixtures::ScenarioFixture::builder()
-            .memory_size(0x2_0000)
-            .budget(Budget::new(100_000))
-            .max_steps(1_000)
-            .seed_memory(move |mem| {
-                let first: Vec<u8> = (0..128u8).map(|i| 0x80 + i).collect();
-                let range = cellgov_mem::ByteRange::new(
-                    cellgov_mem::GuestAddr::new(u64::from(lines_ea)),
-                    128,
-                )
-                .unwrap();
-                mem.apply_commit(range, &first).unwrap();
-            })
-            .register(move |rt| {
-                let data = elf.clone();
-                rt.register_unit_with(|id| {
-                    let mut unit = SpuExecutionUnit::new(id);
-                    loader::load_spu_elf(&data, unit.state_mut()).unwrap();
-                    unit.state_mut().pc = 0x80;
-                    unit.state_mut().set_reg_word_splat(1, 0x3FFF0);
-                    unit.state_mut().set_reg_word_splat(4, result_ea as u32);
-                    unit.state_mut().set_reg_word_splat(5, lines_ea);
-                    unit
-                });
-            })
-            .build()
-    };
-
-    let region = |name: &str, offset: u64, size: u64| cellgov_compare::RegionDescriptor {
-        name: name.into(),
-        space: cellgov_compare::AddressSpaceId::BOOT,
-        addr: result_ea + offset,
-        size,
-    };
-    let regions = vec![
-        region("status", 0, 16),
-        region("buffer", 16, 256),
-        region("line1", 272, 128),
-        region("line2", 400, 128),
-    ];
-    let cellgov_obs = cellgov_compare::observe_with_determinism_check(factory, &regions).unwrap();
-    assert_eq!(
-        cellgov_obs.outcome,
-        cellgov_compare::ObservedOutcome::Completed
+    run_spu_microtest(
+        "spu_atomic_misaligned_lsa",
+        100_000,
+        1_000,
+        &[
+            ("status", 0, 16),
+            ("buffer", 16, 256),
+            ("line1", 272, 128),
+            ("line2", 400, 128),
+        ],
+        |builder, elf| {
+            builder
+                .seed_memory(move |mem| {
+                    let first: Vec<u8> = (0..128u8).map(|i| 0x80 + i).collect();
+                    let range = cellgov_mem::ByteRange::new(
+                        cellgov_mem::GuestAddr::new(u64::from(lines_ea)),
+                        128,
+                    )
+                    .unwrap();
+                    mem.apply_commit(range, &first).unwrap();
+                })
+                .register(move |rt| {
+                    rt.register_unit_with(|id| microtest_spu(id, &elf, &[(5, lines_ea)]));
+                })
+        },
     );
-
-    crate::reference_support::assert_matches_reference("spu_atomic_misaligned_lsa", &cellgov_obs);
 }
 
 #[test]
@@ -1204,45 +830,13 @@ fn spu_atomic_misaligned_lsa_matches_its_reference() {
     ignore = "needs the built microtests (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_fixed_value_matches_its_reference() {
-    let probe = "spu_fixed_value";
-
-    let elf_data = microtest_elf(probe);
-    let result_ea: u64 = 0x1_0000;
-
-    let factory = || {
-        let elf = elf_data.clone();
-        cellgov_testkit::fixtures::ScenarioFixture::builder()
-            .memory_size(0x2_0000)
-            .budget(Budget::new(10_000))
-            .max_steps(1_000)
-            .register(move |rt| {
-                let data = elf;
-                rt.register_unit_with(|id| {
-                    let mut unit = SpuExecutionUnit::new(id);
-                    loader::load_spu_elf(&data, unit.state_mut()).unwrap();
-                    unit.state_mut().pc = 0x80;
-                    unit.state_mut().set_reg_word_splat(1, 0x3FFF0);
-                    unit.state_mut().set_reg_word_splat(4, result_ea as u32);
-                    unit
-                });
-            })
-            .build()
-    };
-
-    let regions = vec![cellgov_compare::RegionDescriptor {
-        name: "result".into(),
-        space: cellgov_compare::AddressSpaceId::BOOT,
-        addr: result_ea,
-        size: 8,
-    }];
-
-    let cellgov_obs = cellgov_compare::observe_with_determinism_check(factory, &regions).unwrap();
-    assert_eq!(
-        cellgov_obs.outcome,
-        cellgov_compare::ObservedOutcome::Completed
+    run_spu_microtest(
+        "spu_fixed_value",
+        10_000,
+        1_000,
+        &[("result", 0, 8)],
+        one_spu,
     );
-
-    crate::reference_support::assert_matches_reference("spu_fixed_value", &cellgov_obs);
 }
 
 /// The PPU of the spu_lr_event microtest: polls the ready flag, then
@@ -1312,51 +906,25 @@ impl ExecutionUnit for LineStorer {
     ignore = "needs the built microtests (tests/micro/*/*/build.sh); CI's microtests job runs it with --features spu-microtests"
 )]
 fn spu_lr_event_matches_its_reference() {
-    let probe = "spu_lr_event";
-    let elf_data = microtest_elf(probe);
-    // The PPU's block: result, lock line A, lock line B, ready flag.
-    let block: u64 = 0x1_0000;
-    let range = move |offset: u64| {
-        cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(block + offset), 4).unwrap()
+    // The PPU's block at RESULT_EA: result, lock line A, lock line B, ready flag.
+    let word = |offset: u64| {
+        cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(RESULT_EA + offset), 4).unwrap()
     };
-
-    let factory = || {
-        let elf = elf_data.clone();
-        cellgov_testkit::fixtures::ScenarioFixture::builder()
-            .memory_size(0x2_0000)
-            .budget(Budget::new(10_000))
-            .max_steps(10_000)
-            .register(move |rt| {
-                rt.register_unit_with(|id| {
-                    let mut unit = SpuExecutionUnit::new(id);
-                    loader::load_spu_elf(&elf, unit.state_mut()).unwrap();
-                    unit.state_mut().pc = 0x80;
-                    unit.state_mut().set_reg_word_splat(1, 0x3FFF0);
-                    unit.state_mut().set_reg_word_splat(4, block as u32);
-                    unit
-                });
+    run_spu_microtest(
+        "spu_lr_event",
+        10_000,
+        10_000,
+        &[("local", 0, 16), ("remote", 16, 16)],
+        |builder, elf| {
+            builder.register(move |rt| {
+                rt.register_unit_with(|id| microtest_spu(id, &elf, &[]));
                 rt.register_unit_with(|id| LineStorer {
                     id,
-                    ready: range(384),
-                    line: range(128),
+                    ready: word(384),
+                    line: word(128),
                     done: false,
                 });
             })
-            .build()
-    };
-
-    let region = |name: &str, offset: u64| cellgov_compare::RegionDescriptor {
-        name: name.into(),
-        space: cellgov_compare::AddressSpaceId::BOOT,
-        addr: block + offset,
-        size: 16,
-    };
-    let regions = vec![region("local", 0), region("remote", 16)];
-    let cellgov_obs = cellgov_compare::observe_with_determinism_check(factory, &regions).unwrap();
-    assert_eq!(
-        cellgov_obs.outcome,
-        cellgov_compare::ObservedOutcome::Completed
+        },
     );
-
-    crate::reference_support::assert_matches_reference("spu_lr_event", &cellgov_obs);
 }
