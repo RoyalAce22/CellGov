@@ -76,100 +76,116 @@ fn uninstall_on_a_store_root_reaches_the_record_read() {
 
 #[cfg(feature = "decrypt")]
 mod installers {
+    use std::path::Path;
+
     use super::{pre_store_root, store_root};
     use crate::firmware_install::{install_pup, FirmwareInstallError};
     use crate::game_install::{
         install_iso, install_pkg, install_update_pkg, GameInstallError, InstallOptions,
     };
+    use crate::store::StoreError;
     use crate::test_support::{synthetic_vault, RecordingReporter};
 
-    #[test]
-    fn firmware_install_refuses_a_pre_store_root_before_it_parses_the_pup() {
-        let dir = pre_store_root();
-        let reporter = RecordingReporter::default();
-        let err = install_pup(&[], &synthetic_vault(), &dir, false, &reporter)
-            .expect_err("a pre-store root is refused");
-        assert!(
-            matches!(
-                err,
-                FirmwareInstallError::Store(crate::store::StoreError::PreStore(_))
-            ),
-            "got {err:?}"
-        );
-        assert!(
-            reporter.phases().is_empty(),
-            "the refusal precedes the first phase, so no progress is reported"
-        );
+    /// The point an entry point reached before it returned its error.
+    #[derive(Debug, PartialEq, Eq)]
+    enum Reached {
+        /// The layout gate refused the root.
+        PreStore,
+        /// The entry point passed the gate and its container parse refused the empty input.
+        Parse,
+        /// Any other result, with its debug text.
+        Other(String),
     }
 
-    #[test]
-    fn firmware_install_on_a_store_root_reaches_the_pup_parse() {
-        let dir = store_root();
+    /// One store-mutating entry point, called on empty container bytes.
+    type EntryPoint = (&'static str, fn(&Path) -> Reached);
+
+    /// The firmware refusal also requires that no progress phase precedes it.
+    fn firmware(root: &Path) -> Reached {
         let reporter = RecordingReporter::default();
-        let err = install_pup(&[], &synthetic_vault(), &dir, false, &reporter)
-            .expect_err("an empty PUP is refused");
-        assert!(matches!(err, FirmwareInstallError::Pup(_)), "got {err:?}");
+        match install_pup(&[], &synthetic_vault(), root, false, &reporter) {
+            Err(FirmwareInstallError::Store(StoreError::PreStore(_))) => {
+                let phases = reporter.phases();
+                if phases.is_empty() {
+                    Reached::PreStore
+                } else {
+                    Reached::Other(format!("PreStore after progress phases {phases:?}"))
+                }
+            }
+            Err(FirmwareInstallError::Pup(_)) => Reached::Parse,
+            other => Reached::Other(format!("{other:?}")),
+        }
     }
 
-    #[test]
-    fn title_install_refuses_a_pre_store_root_before_it_parses_the_pkg() {
-        let dir = pre_store_root();
-        let err = install_pkg(
+    fn game(result: Result<impl std::fmt::Debug, GameInstallError>) -> Reached {
+        match result {
+            Err(GameInstallError::Store(StoreError::PreStore(_))) => Reached::PreStore,
+            Err(GameInstallError::Pkg(_)) => Reached::Parse,
+            other => Reached::Other(format!("{other:?}")),
+        }
+    }
+
+    fn title(root: &Path) -> Reached {
+        game(install_pkg(
             &[],
             None,
             &synthetic_vault(),
-            &dir,
+            root,
             InstallOptions::default(),
-        )
-        .expect_err("a pre-store root is refused");
-        assert!(
-            matches!(
-                err,
-                GameInstallError::Store(crate::store::StoreError::PreStore(_))
-            ),
-            "got {err:?}"
-        );
+        ))
     }
 
-    #[test]
-    fn disc_install_refuses_a_pre_store_root_before_it_reads_the_image() {
-        let dir = pre_store_root();
-        let err = install_iso(&[], &synthetic_vault(), &dir, InstallOptions::default())
-            .expect_err("a pre-store root is refused");
-        assert!(
-            matches!(
-                err,
-                GameInstallError::Store(crate::store::StoreError::PreStore(_))
-            ),
-            "got {err:?}"
-        );
-    }
-
-    #[test]
-    fn update_install_refuses_a_pre_store_root_before_it_parses_the_pkg() {
-        let dir = pre_store_root();
-        let err = install_update_pkg(&[], &synthetic_vault(), &dir, InstallOptions::default())
-            .expect_err("a pre-store root is refused");
-        assert!(
-            matches!(
-                err,
-                GameInstallError::Store(crate::store::StoreError::PreStore(_))
-            ),
-            "got {err:?}"
-        );
-    }
-
-    #[test]
-    fn title_install_on_a_store_root_reaches_the_pkg_parse() {
-        let dir = store_root();
-        let err = install_pkg(
+    fn disc(root: &Path) -> Reached {
+        game(install_iso(
             &[],
-            None,
             &synthetic_vault(),
-            &dir,
+            root,
             InstallOptions::default(),
-        )
-        .expect_err("an empty PKG is refused");
-        assert!(matches!(err, GameInstallError::Pkg(_)), "got {err:?}");
+        ))
+    }
+
+    fn update(root: &Path) -> Reached {
+        game(install_update_pkg(
+            &[],
+            &synthetic_vault(),
+            root,
+            InstallOptions::default(),
+        ))
+    }
+
+    /// Every installer. Each one refuses a pre-store root before it reads its container.
+    const PRE_STORE_REFUSED: &[EntryPoint] = &[
+        ("firmware install", firmware),
+        ("title install", title),
+        ("disc install", disc),
+        ("update install", update),
+    ];
+
+    /// The installers that pass the gate and reach their container parse.
+    const STORE_ROOT_REACHES_PARSE: &[EntryPoint] =
+        &[("firmware install", firmware), ("title install", title)];
+
+    #[test]
+    fn every_installer_refuses_a_pre_store_root_before_it_reads_its_container() {
+        for (name, run) in PRE_STORE_REFUSED {
+            let dir = pre_store_root();
+            assert_eq!(
+                run(&dir),
+                Reached::PreStore,
+                "{name} on a pre-store root (dev_flash present, empty container bytes)"
+            );
+        }
+    }
+
+    #[test]
+    fn installers_on_a_store_root_reach_the_container_parse() {
+        for (name, run) in STORE_ROOT_REACHES_PARSE {
+            let dir = store_root();
+            assert_eq!(
+                run(&dir),
+                Reached::Parse,
+                "{name} on a store root (records directory present, empty container bytes)"
+            );
+        }
     }
 }
