@@ -1,6 +1,6 @@
 //! The runner's one error type and the exit code each class maps to.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use cellgov_observation::console_profile::ConsoleProfileError;
 use cellgov_observation::hardware_capture::HardwareCaptureError;
@@ -307,6 +307,18 @@ impl RunnerPs3Error {
     }
 }
 
+/// Write `bytes` to the local file at `path`.
+///
+/// # Errors
+///
+/// [`RunnerPs3Error::LocalWrite`] when the write fails.
+pub(crate) fn write_local(path: &Path, bytes: &[u8]) -> Result<(), RunnerPs3Error> {
+    std::fs::write(path, bytes).map_err(|source| RunnerPs3Error::LocalWrite {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
 /// What a game directory holds, as [`RunnerPs3Error::TestNotDeployed`]
 /// names it.
 fn deployed_text(deployed: Option<&str>) -> String {
@@ -319,3 +331,7 @@ fn deployed_text(deployed: Option<&str>) -> String {
 #[cfg(test)]
 #[path = "tests/error_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/write_local_tests.rs"]
+mod write_local_tests;

@@ -18,12 +18,6 @@ use std::path::Path;
 use std::process::ExitCode as ProcessExit;
 
 use runner_ps3::cli;
-use runner_ps3::env;
-use runner_ps3::load;
-use runner_ps3::provenance;
-use runner_ps3::queue::Queue;
-use runner_ps3::run::WebmanConsole;
-use runner_ps3::transport::Endpoint;
 use runner_ps3::verbs::{self, Context, Failure};
 use runner_ps3::ExitCode;
 
@@ -32,34 +26,18 @@ const INVOCATION: &str = "runner_ps3";
 
 fn main() -> ProcessExit {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    let mut sleep = std::thread::sleep;
     let mut json = false;
     let outcome = cli::parse(&args)
         .map_err(Box::<Failure>::from)
         .and_then(|command| {
             json = command.json;
-            let context = Context {
-                host_env: var(env::HOST),
-                profile_env: var(env::PROFILE),
-                marker_dir: load::default_marker_dir(),
-                who: env::who(var),
-                workspace_root: Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
-                invocation: INVOCATION.to_string(),
-                queue: Queue::host_wide(),
-                command_line: std::env::args_os()
-                    .map(|arg| arg.to_string_lossy().into_owned())
-                    .collect(),
-            };
-            verbs::execute(
-                &command,
-                &context,
-                |host| WebmanConsole::new(Endpoint::new(host)),
-                &mut sleep,
-                &mut provenance::now_rfc3339,
-                // The standalone runner serves scripts: --reclaim is the
-                // operator's answer, and nothing prompts.
-                &mut |_| Ok(true),
-            )
+            let context = Context::from_env(
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+                INVOCATION,
+            );
+            // The standalone runner serves scripts: --reclaim is the
+            // operator's answer, and nothing prompts.
+            verbs::execute_live(&command, &context, &mut |_| Ok(true))
         });
     match outcome {
         Ok(report) => match report.render(json) {
@@ -86,10 +64,6 @@ fn main() -> ProcessExit {
             ProcessExit::from(failure.error.exit_code().code() as u8)
         }
     }
-}
-
-fn var(name: &str) -> Option<String> {
-    std::env::var_os(name).and_then(|value| value.into_string().ok())
 }
 
 fn print(lines: &[String]) {

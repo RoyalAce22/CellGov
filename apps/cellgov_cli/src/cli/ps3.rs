@@ -12,8 +12,7 @@ use runner_ps3::lease::LeaseError;
 use runner_ps3::ledger::LedgerError;
 use runner_ps3::load::LoadError;
 use runner_ps3::queue::QueueError;
-use runner_ps3::run::{Reclaim, WebmanConsole};
-use runner_ps3::transport::Endpoint;
+use runner_ps3::run::Reclaim;
 use runner_ps3::verbs::{self, Context};
 use runner_ps3::RunnerPs3Error;
 
@@ -50,25 +49,10 @@ pub(crate) fn run(
     answers: Answers,
 ) -> Result<CommandExitCode, CommandError> {
     let json = format == OutputFormat::Json;
-    let context = Context {
-        host_env: var(runner_ps3::env::HOST),
-        profile_env: var(runner_ps3::env::PROFILE),
-        marker_dir: runner_ps3::load::default_marker_dir(),
-        who: runner_ps3::env::who(var),
-        workspace_root: crate::paths::workspace_root(),
-        invocation: INVOCATION.to_string(),
-        queue: runner_ps3::queue::Queue::host_wide(),
-        command_line: std::env::args_os()
-            .map(|arg| arg.to_string_lossy().into_owned())
-            .collect(),
-    };
-    let mut sleep = std::thread::sleep;
-    let outcome = verbs::execute(
+    let context = Context::from_env(crate::paths::workspace_root(), INVOCATION);
+    let outcome = verbs::execute_live(
         &runner_command(command, json),
         &context,
-        |host| WebmanConsole::new(Endpoint::new(host)),
-        &mut sleep,
-        &mut runner_ps3::provenance::now_rfc3339,
         &mut may_reclaim(answers),
     );
     match outcome {
@@ -126,10 +110,6 @@ pub(crate) fn may_reclaim(
         confirm::decide(&reclaim_question(reclaim), answers, WITHOUT_RECLAIM)
             .map_err(|cannot| RunnerPs3Error::Usage(cannot.to_string()))
     }
-}
-
-fn var(name: &str) -> Option<String> {
-    std::env::var_os(name).and_then(|value| value.into_string().ok())
 }
 
 fn print(lines: &[String]) {

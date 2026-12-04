@@ -21,15 +21,15 @@ use crate::captured::CapturedLv1Pages;
 use crate::cli::{Command, Verb};
 use crate::console::{self, StatusReport};
 use crate::deploy::{self, Package};
-use crate::error::RunnerPs3Error;
+use crate::error::{write_local, RunnerPs3Error};
 use crate::lease::{self, Lease, LeaseError};
 use crate::ledger::{self, LedgerError, Lv1RamBound, StopList};
 use crate::load::{self, Interlock};
 use crate::peek::{self, Space, PAGE};
 use crate::queue::{self, Queue, Turn};
-use crate::run::{self, ConsoleOps, Reclaim, Target};
+use crate::run::{self, ConsoleOps, Reclaim, Target, WebmanConsole};
 use crate::transcript::Transcript;
-use crate::transport::TransportError;
+use crate::transport::{Endpoint, TransportError};
 
 /// The reads of the status page before the runner marks the console
 /// down.
@@ -63,6 +63,49 @@ pub struct Context {
     /// The process's command line. The queue shows it, with the console's
     /// host masked, to every runner that waits behind this one.
     pub command_line: Vec<String>,
+}
+
+impl Context {
+    /// The context of a front end that runs on this machine:
+    /// - the two variables and the lease holder from the environment;
+    /// - the host-wide marker directory and queue;
+    /// - the process's own command line.
+    ///
+    /// A variable that is not valid UTF-8 reads as unset.
+    pub fn from_env(workspace_root: PathBuf, invocation: &str) -> Self {
+        Self::from_vars(
+            workspace_root,
+            invocation,
+            env_var,
+            std::env::args_os()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect(),
+        )
+    }
+
+    /// [`Context::from_env`] with the variables `var` reads and the
+    /// command line given.
+    fn from_vars(
+        workspace_root: PathBuf,
+        invocation: &str,
+        var: impl Fn(&str) -> Option<String>,
+        command_line: Vec<String>,
+    ) -> Self {
+        Self {
+            host_env: var(crate::env::HOST),
+            profile_env: var(crate::env::PROFILE),
+            marker_dir: load::default_marker_dir(),
+            who: crate::env::who(&var),
+            workspace_root,
+            invocation: invocation.to_string(),
+            queue: Queue::host_wide(),
+            command_line,
+        }
+    }
+}
+
+fn env_var(name: &str) -> Option<String> {
+    std::env::var_os(name).and_then(|value| value.into_string().ok())
 }
 
 /// A capture the runner wrote.
@@ -228,6 +271,27 @@ pub fn execute<C: ConsoleOps>(
     }
 }
 
+/// [`execute`] against the real console over webMAN, the host's sleep and
+/// the host clock.
+///
+/// # Errors
+///
+/// The [`Failure`] that [`execute`] returns.
+pub fn execute_live(
+    command: &Command,
+    context: &Context,
+    may_reclaim: &mut dyn FnMut(&Reclaim) -> Result<bool, RunnerPs3Error>,
+) -> Result<Report, Box<Failure>> {
+    execute(
+        command,
+        context,
+        |host| WebmanConsole::new(Endpoint::new(host)),
+        &mut std::thread::sleep,
+        &mut crate::provenance::now_rfc3339,
+        may_reclaim,
+    )
+}
+
 /// Wait for this runner's turn in the host-wide queue, then read the
 /// console's status page. When the page does not answer
 /// [`HEALTH_TRIES`] reads, the runner marks the console down, so every
@@ -344,7 +408,7 @@ fn peek<C: ConsoleOps>(
     drop(turn);
     let tsv = peek::render_tsv(plan.width(), &rows?);
     if let Some(out) = &command.out {
-        write(out, tsv.as_bytes())?;
+        write_local(out, tsv.as_bytes())?;
     }
     Ok(Report::Peek {
         tsv,
@@ -386,18 +450,11 @@ fn convert(command: &Command, context: &Context) -> Result<Report, RunnerPs3Erro
     )?;
     let json = capture::observation_json(&observation)?;
     if let Some(path) = &command.out {
-        write(path, json.as_bytes())?;
+        write_local(path, json.as_bytes())?;
     }
     Ok(Report::Convert {
         json,
         out: command.out.clone(),
-    })
-}
-
-fn write(path: &Path, bytes: &[u8]) -> Result<(), RunnerPs3Error> {
-    std::fs::write(path, bytes).map_err(|source| RunnerPs3Error::LocalWrite {
-        path: path.to_path_buf(),
-        source,
     })
 }
 
@@ -873,7 +930,7 @@ fn dispatch<C: ConsoleOps>(
                 transcript,
             )?;
             let bytes = run::fetch_result(webman, target, timeout_ms, transcript)?;
-            write(&out, &bytes)?;
+            write_local(&out, &bytes)?;
             Ok(None)
         }
         Action::Cleanup => {
@@ -954,3 +1011,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/report_json_tests.rs"]
 mod report_json_tests;
+
+#[cfg(test)]
+#[path = "tests/context_from_env_tests.rs"]
+mod context_from_env_tests;

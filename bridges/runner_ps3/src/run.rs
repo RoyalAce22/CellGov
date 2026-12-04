@@ -438,6 +438,21 @@ pub fn start<C: ConsoleOps>(
     Ok(())
 }
 
+/// The polls a wait of `timeout_ms` makes at one poll per `poll_ms`:
+/// the timeout divided by the interval, rounded up, and at least one.
+///
+/// # Errors
+///
+/// [`RunnerPs3Error::Usage`] for a zero `poll_ms`.
+fn poll_budget(timeout_ms: u64, poll_ms: u64) -> Result<u64, RunnerPs3Error> {
+    if poll_ms == 0 {
+        return Err(RunnerPs3Error::Usage(
+            "--poll-ms must be greater than zero".to_string(),
+        ));
+    }
+    Ok(timeout_ms.div_ceil(poll_ms).max(1))
+}
+
 /// Poll until the start has visibly taken: the status page says the
 /// console left the XMB, or the test's result is already there (a test
 /// that ran and exited between two polls). At most `timeout_ms / poll_ms`
@@ -458,12 +473,7 @@ pub fn wait_for_launch<C: ConsoleOps>(
     sleep: &mut dyn FnMut(Duration),
     transcript: &mut Transcript,
 ) -> Result<(), RunnerPs3Error> {
-    if poll_ms == 0 {
-        return Err(RunnerPs3Error::Usage(
-            "--poll-ms must be greater than zero".to_string(),
-        ));
-    }
-    let polls = timeout_ms.div_ceil(poll_ms).max(1);
+    let polls = poll_budget(timeout_ms, poll_ms)?;
     let resend_at = RESEND_START_AFTER_MS.div_ceil(poll_ms).max(1);
     for poll in 1..=polls {
         sleep(Duration::from_millis(poll_ms));
@@ -514,12 +524,7 @@ pub fn wait_for_xmb<C: ConsoleOps>(
     sleep: &mut dyn FnMut(Duration),
     transcript: &mut Transcript,
 ) -> Result<(), RunnerPs3Error> {
-    if poll_ms == 0 {
-        return Err(RunnerPs3Error::Usage(
-            "--poll-ms must be greater than zero".to_string(),
-        ));
-    }
-    let polls = timeout_ms.div_ceil(poll_ms).max(1);
+    let polls = poll_budget(timeout_ms, poll_ms)?;
     for poll in 1..=polls {
         sleep(Duration::from_millis(poll_ms));
         match console.fetch(STATUS_PATH, transcript) {
@@ -554,12 +559,7 @@ pub fn wait_for_result<C: ConsoleOps>(
     sleep: &mut dyn FnMut(Duration),
     transcript: &mut Transcript,
 ) -> Result<(), RunnerPs3Error> {
-    if poll_ms == 0 {
-        return Err(RunnerPs3Error::Usage(
-            "--poll-ms must be greater than zero".to_string(),
-        ));
-    }
-    let polls = timeout_ms.div_ceil(poll_ms).max(1);
+    let polls = poll_budget(timeout_ms, poll_ms)?;
     for poll in 1..=polls {
         sleep(Duration::from_millis(poll_ms));
         if result_written(console, &target.result_path, transcript)? {
@@ -978,3 +978,7 @@ mod run_session_tests;
 #[cfg(test)]
 #[path = "tests/webman_session_tests.rs"]
 mod webman_session_tests;
+
+#[cfg(test)]
+#[path = "tests/poll_budget_tests.rs"]
+mod poll_budget_tests;

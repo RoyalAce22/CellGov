@@ -20,7 +20,7 @@ use cellgov_observation::micro_suite::{SuiteEntry, COMMON_FROM_TEST};
 use cellgov_observation::observation::{Observation, ObservationMetadata, ObservedOutcome};
 
 use crate::deploy::{self, Package};
-use crate::error::RunnerPs3Error;
+use crate::error::{write_local, RunnerPs3Error};
 use crate::provenance::{self, CaptureInputs};
 use crate::run::{self, ConsoleOps, Target};
 use crate::transcript::Transcript;
@@ -276,13 +276,6 @@ fn staging_dir(out: &Path) -> PathBuf {
     out.with_file_name(name)
 }
 
-fn write(path: &Path, bytes: &[u8]) -> Result<(), RunnerPs3Error> {
-    std::fs::write(path, bytes).map_err(|source| RunnerPs3Error::LocalWrite {
-        path: path.to_path_buf(),
-        source,
-    })
-}
-
 /// Every file under `dir` except `build/` and the capture directories,
 /// by path relative to `dir` with `/` separators, the manifest aside.
 fn source_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, RunnerPs3Error> {
@@ -393,7 +386,7 @@ fn stage(
         source,
     })?;
     let staged = staging.join(FRAME_FILE);
-    write(&staged, &frame)?;
+    write_local(&staged, &frame)?;
     let observation = frame_to_observation(&staged, &plan.manifest, &facts.firmware)?;
     let record = provenance::build(inputs, &frame, captured_at)?;
     let record_json = serde_json::to_string_pretty(&record)?;
@@ -444,12 +437,12 @@ fn commit_capture(
         path: plan.out.clone(),
         source,
     })?;
-    write(&plan.out.join(FRAME_FILE), &staged.frame)?;
-    write(
+    write_local(&plan.out.join(FRAME_FILE), &staged.frame)?;
+    write_local(
         &plan.out.join(OBSERVATION_FILE),
         staged.observation.as_bytes(),
     )?;
-    write(
+    write_local(
         &plan.out.join(PROVENANCE_FILE),
         staged.record_json.as_bytes(),
     )?;
