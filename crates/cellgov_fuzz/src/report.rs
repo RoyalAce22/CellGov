@@ -447,40 +447,27 @@ impl FuzzReport {
     /// retains no finding for it.
     pub(crate) fn stored_replayed(&mut self, replay: StoredReplay) -> Result<(), InvariantError> {
         if replay.divergence.is_some() {
-            let count = self
-                .finding_counts
-                .entry(FindingKind::MetamorphicViolation)
-                .or_insert(0);
-            *count = count
-                .checked_add(1)
-                .ok_or(InvariantError::CounterOverflow {
-                    counter: "finding count",
-                })?;
+            tally(
+                &mut self.finding_counts,
+                FindingKind::MetamorphicViolation,
+                "finding count",
+            )?;
         }
         self.stored_replays.push(replay);
         Ok(())
     }
 
     pub(crate) fn considered(&mut self) -> Result<(), InvariantError> {
-        self.cases = self
-            .cases
-            .checked_add(1)
-            .ok_or(InvariantError::CounterOverflow { counter: "cases" })?;
-        self.distribution.attempted =
-            self.distribution
-                .attempted
-                .checked_add(1)
-                .ok_or(InvariantError::CounterOverflow {
-                    counter: "attempted distribution",
-                })?;
-        Ok(())
+        add(&mut self.cases, 1, "cases")?;
+        add(
+            &mut self.distribution.attempted,
+            1,
+            "attempted distribution",
+        )
     }
 
     pub(crate) fn reached(&mut self, kind: InstructionIdentity) -> Result<(), InvariantError> {
-        self.decoded = self
-            .decoded
-            .checked_add(1)
-            .ok_or(InvariantError::CounterOverflow { counter: "decoded" })?;
+        add(&mut self.decoded, 1, "decoded")?;
         self.instruction_kinds.insert(kind);
         Ok(())
     }
@@ -490,10 +477,7 @@ impl FuzzReport {
         count: u64,
         kinds: impl IntoIterator<Item = InstructionIdentity>,
     ) -> Result<(), InvariantError> {
-        self.decoded = self
-            .decoded
-            .checked_add(count)
-            .ok_or(InvariantError::CounterOverflow { counter: "decoded" })?;
+        add(&mut self.decoded, count, "decoded")?;
         self.instruction_kinds.extend(kinds);
         Ok(())
     }
@@ -508,56 +492,29 @@ impl FuzzReport {
             CaseEligibility::Unsupported => &mut self.unsupported_cases,
             CaseEligibility::Undefined => &mut self.undefined_cases,
         };
-        *counter = counter
-            .checked_add(1)
-            .ok_or(InvariantError::CounterOverflow {
-                counter: "case eligibility",
-            })?;
-        let eligibility_count = self
-            .distribution
-            .eligibility
-            .entry(assessment.eligibility)
-            .or_insert(0);
-        *eligibility_count =
-            eligibility_count
-                .checked_add(1)
-                .ok_or(InvariantError::CounterOverflow {
-                    counter: "eligibility distribution",
-                })?;
+        add(counter, 1, "case eligibility")?;
+        tally(
+            &mut self.distribution.eligibility,
+            assessment.eligibility,
+            "eligibility distribution",
+        )?;
         for reason in &assessment.reasons {
-            let count = self.eligibility_reasons.entry(*reason).or_insert(0);
-            *count = count
-                .checked_add(1)
-                .ok_or(InvariantError::CounterOverflow {
-                    counter: "eligibility reason",
-                })?;
+            tally(&mut self.eligibility_reasons, *reason, "eligibility reason")?;
         }
         for feature in &assessment.features {
-            let count = self.case_features.entry(*feature).or_insert(0);
-            *count = count
-                .checked_add(1)
-                .ok_or(InvariantError::CounterOverflow {
-                    counter: "case feature",
-                })?;
+            tally(&mut self.case_features, *feature, "case feature")?;
         }
         Ok(())
     }
 
     pub(crate) fn executed(&mut self, depth: u64) -> Result<(), InvariantError> {
-        self.executed_steps =
-            self.executed_steps
-                .checked_add(depth)
-                .ok_or(InvariantError::CounterOverflow {
-                    counter: "executed steps",
-                })?;
+        add(&mut self.executed_steps, depth, "executed steps")?;
         self.max_executed_depth = self.max_executed_depth.max(depth);
-        let depth_count = self.distribution.executed_depths.entry(depth).or_insert(0);
-        *depth_count = depth_count
-            .checked_add(1)
-            .ok_or(InvariantError::CounterOverflow {
-                counter: "executed-depth distribution",
-            })?;
-        Ok(())
+        tally(
+            &mut self.distribution.executed_depths,
+            depth,
+            "executed-depth distribution",
+        )
     }
 
     pub(crate) fn observe_case(
@@ -571,16 +528,11 @@ impl FuzzReport {
             }
         }
         let decision = self.retained_cases.consider(case_index, observation);
-        let count = self
-            .distribution
-            .retention
-            .entry(RetentionClass::from(decision))
-            .or_insert(0);
-        *count = count
-            .checked_add(1)
-            .ok_or(InvariantError::CounterOverflow {
-                counter: "retention distribution",
-            })?;
+        tally(
+            &mut self.distribution.retention,
+            RetentionClass::from(decision),
+            "retention distribution",
+        )?;
         Ok(decision)
     }
 
@@ -589,12 +541,7 @@ impl FuzzReport {
         effects: impl IntoIterator<Item = EffectKind>,
     ) -> Result<(), InvariantError> {
         for effect in effects {
-            let count = self.effect_classes.entry(effect).or_insert(0);
-            *count = count
-                .checked_add(1)
-                .ok_or(InvariantError::CounterOverflow {
-                    counter: "effect class",
-                })?;
+            tally(&mut self.effect_classes, effect, "effect class")?;
         }
         Ok(())
     }
@@ -603,26 +550,22 @@ impl FuzzReport {
         &mut self,
         relation: CheckIdentity,
     ) -> Result<(), InvariantError> {
-        let count = self.metamorphic_executions.entry(relation).or_insert(0);
-        *count = count
-            .checked_add(1)
-            .ok_or(InvariantError::CounterOverflow {
-                counter: "metamorphic executions",
-            })?;
-        Ok(())
+        tally(
+            &mut self.metamorphic_executions,
+            relation,
+            "metamorphic executions",
+        )
     }
 
     pub(crate) fn metamorphic_skipped(
         &mut self,
         relation: CheckIdentity,
     ) -> Result<(), InvariantError> {
-        let count = self.metamorphic_inapplicable.entry(relation).or_insert(0);
-        *count = count
-            .checked_add(1)
-            .ok_or(InvariantError::CounterOverflow {
-                counter: "inapplicable metamorphic relations",
-            })?;
-        Ok(())
+        tally(
+            &mut self.metamorphic_inapplicable,
+            relation,
+            "inapplicable metamorphic relations",
+        )
     }
 
     /// Reports the exact eligible-case ratio without floating-point rounding.
@@ -646,12 +589,7 @@ impl FuzzReport {
     }
 
     pub(crate) fn finding(&mut self, finding: Finding) -> Result<(), InvariantError> {
-        let count = self.finding_counts.entry(finding.kind).or_insert(0);
-        *count = count
-            .checked_add(1)
-            .ok_or(InvariantError::CounterOverflow {
-                counter: "finding count",
-            })?;
+        tally(&mut self.finding_counts, finding.kind, "finding count")?;
         if self.findings.len() < self.max_findings {
             self.findings.push(finding);
         }
@@ -814,9 +752,32 @@ impl FuzzRun {
     }
 }
 
+/// Adds `by` to `total`, or reports an overflow of `counter`.
+#[inline]
+fn add(total: &mut u64, by: u64, counter: &'static str) -> Result<(), InvariantError> {
+    *total = total
+        .checked_add(by)
+        .ok_or(InvariantError::CounterOverflow { counter })?;
+    Ok(())
+}
+
+/// Adds one to the count of `key` in `map`, or reports an overflow of `counter`.
+#[inline]
+fn tally<K: Ord>(
+    map: &mut BTreeMap<K, u64>,
+    key: K,
+    counter: &'static str,
+) -> Result<(), InvariantError> {
+    add(map.entry(key).or_insert(0), 1, counter)
+}
+
 #[cfg(test)]
 #[path = "tests/report_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/report_counter_tests.rs"]
+mod counter_tests;
 
 #[cfg(test)]
 #[path = "tests/report_record_tests.rs"]

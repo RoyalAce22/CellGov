@@ -2,7 +2,7 @@
 
 use crate::reduce::evaluate_case;
 use crate::report::{Finding, FuzzRun, RunOutcome};
-use crate::{CampaignSchedule, CampaignShard, CaseRange, FuzzConfig};
+use crate::{CampaignSchedule, FuzzConfig};
 
 use super::finding::{ArtifactReplayError, FuzzFindingArtifact};
 use super::schema::{ArtifactFingerprint, ArtifactObservation, ArtifactReduction};
@@ -29,14 +29,7 @@ impl FuzzFindingArtifact {
         self.validate()?;
         self.check_independent_reference()?;
         let mut config = self.campaign;
-        config.schedule = CampaignSchedule {
-            cases: CaseRange {
-                first: self.original.replay.case_index,
-                count: 1,
-            },
-            shard: CampaignShard::ALL,
-            cancellation: None,
-        };
+        config.schedule = CampaignSchedule::range(self.original.replay.case_index, 1);
         let replay = run(config);
         if let RunOutcome::HarnessFailure(source) = replay.outcome {
             return Err(ArtifactReplayError::HarnessFailure { source });

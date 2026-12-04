@@ -10,8 +10,7 @@
 use crate::report::FuzzRun;
 use crate::smoke::{registry_kinds, SmokeCampaign, SMOKE_CAMPAIGNS};
 use crate::{
-    CampaignSchedule, CampaignShard, CaseRange, FuzzConfig, FuzzTarget, GenerationStrategy,
-    RetentionConfig, CAMPAIGN_VERSION,
+    CampaignSchedule, FuzzConfig, FuzzTarget, GenerationStrategy, RetentionConfig, CAMPAIGN_VERSION,
 };
 
 /// Findings one sweep campaign retains in memory.
@@ -88,14 +87,7 @@ impl SweepCampaign {
             campaign_version: CAMPAIGN_VERSION,
             seed: self.seed,
             strategy: self.strategy,
-            schedule: CampaignSchedule {
-                cases: CaseRange {
-                    first: 0,
-                    count: self.cases(),
-                },
-                shard: CampaignShard::ALL,
-                cancellation: None,
-            },
+            schedule: CampaignSchedule::range(0, self.cases()),
             retention: RetentionConfig::default(),
             max_findings: SWEEP_MAX_FINDINGS,
             sequence_words: self.sequence_words,

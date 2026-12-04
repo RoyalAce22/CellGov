@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::boundary::call_target;
 use crate::report::{Finding, FuzzRun, FuzzTarget, ReductionOutcome, RunOutcome};
-use crate::{ppu, spu, CampaignSchedule, CampaignShard, CaseRange, FuzzConfig, ReductionError};
+use crate::{ppu, spu, CampaignSchedule, FuzzConfig, ReductionError};
 
 /// Default number of candidate evaluations one reduction may spend.
 pub const DEFAULT_REDUCTION_BUDGET: u64 = 4_096;
@@ -457,14 +457,7 @@ pub fn evaluate_case(
 }
 
 fn single_case(mut config: FuzzConfig, case_index: u64) -> FuzzConfig {
-    config.schedule = CampaignSchedule {
-        cases: CaseRange {
-            first: case_index,
-            count: 1,
-        },
-        shard: CampaignShard::ALL,
-        cancellation: None,
-    };
+    config.schedule = CampaignSchedule::range(case_index, 1);
     config
 }
 

@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::reduce::ReductionRequest;
 use crate::{
-    CampaignSchedule, CampaignShard, CampaignVersion, CaseRange, ConfigurationError, FuzzConfig,
-    FuzzTarget, GenerationStrategy, RetentionConfig, CAMPAIGN_VERSION,
+    CampaignSchedule, CampaignVersion, ConfigurationError, FuzzConfig, FuzzTarget,
+    GenerationStrategy, RetentionConfig, CAMPAIGN_VERSION,
 };
 
 /// Fewest trials an evaluation runs; one trial gives no distribution.
@@ -107,14 +107,7 @@ impl EvaluationPlan {
             campaign_version: self.campaign_version,
             seed,
             strategy: self.strategy,
-            schedule: CampaignSchedule {
-                cases: CaseRange {
-                    first: 0,
-                    count: self.budget.cases,
-                },
-                shard: CampaignShard::ALL,
-                cancellation: None,
-            },
+            schedule: CampaignSchedule::range(0, self.budget.cases),
             retention: self.retention,
             max_findings: self.max_findings,
             sequence_words: self.sequence_words,

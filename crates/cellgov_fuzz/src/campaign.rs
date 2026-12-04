@@ -126,18 +126,21 @@ pub struct CampaignSchedule {
 
 impl Default for CampaignSchedule {
     fn default() -> Self {
-        Self {
-            cases: CaseRange {
-                first: 0,
-                count: 1_000_000,
-            },
-            shard: CampaignShard::ALL,
-            cancellation: None,
-        }
+        Self::range(0, 1_000_000)
     }
 }
 
 impl CampaignSchedule {
+    /// A whole-shard schedule with no cancellation over `count` cases from `first`.
+    #[must_use]
+    pub const fn range(first: u64, count: u64) -> Self {
+        Self {
+            cases: CaseRange { first, count },
+            shard: CampaignShard::ALL,
+            cancellation: None,
+        }
+    }
+
     pub(crate) fn validate(self) -> Result<(), ConfigurationError> {
         if self.cases.count == 0 {
             return Err(ConfigurationError::ZeroIterations);
@@ -330,3 +333,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/generator_revision_tests.rs"]
 mod revision_tests;
+
+#[cfg(test)]
+#[path = "tests/schedule_range_tests.rs"]
+mod schedule_range_tests;

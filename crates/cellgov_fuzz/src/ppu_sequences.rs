@@ -357,11 +357,7 @@ fn increment<K: Ord>(
     key: K,
     counter: &'static str,
 ) -> Result<(), PpuSequenceCampaignError> {
-    let value = counts.entry(key).or_insert(0);
-    *value = value
-        .checked_add(1)
-        .ok_or(PpuSequenceCampaignError::CounterOverflow { counter })?;
-    Ok(())
+    add(counts.entry(key).or_insert(0), 1, counter)
 }
 
 fn merge_counts<K: Ord + Copy>(
@@ -370,11 +366,15 @@ fn merge_counts<K: Ord + Copy>(
     counter: &'static str,
 ) -> Result<(), PpuSequenceCampaignError> {
     for (&key, &amount) in source {
-        let value = target.entry(key).or_insert(0);
-        *value = value
-            .checked_add(amount)
-            .ok_or(PpuSequenceCampaignError::CounterOverflow { counter })?;
+        add(target.entry(key).or_insert(0), amount, counter)?;
     }
+    Ok(())
+}
+
+fn add(total: &mut u64, by: u64, counter: &'static str) -> Result<(), PpuSequenceCampaignError> {
+    *total = total
+        .checked_add(by)
+        .ok_or(PpuSequenceCampaignError::CounterOverflow { counter })?;
     Ok(())
 }
 

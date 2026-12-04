@@ -47,8 +47,7 @@ use crate::spu_reference::{
     all_units, run_reference_directory, SpuReferenceCampaign, SpuReferenceCampaignError,
 };
 use crate::{
-    CampaignSchedule, CampaignShard, CaseRange, FuzzConfig, FuzzTarget, GenerationStrategy,
-    RetentionConfig, CAMPAIGN_VERSION,
+    CampaignSchedule, FuzzConfig, FuzzTarget, GenerationStrategy, RetentionConfig, CAMPAIGN_VERSION,
 };
 
 /// Findings one smoke campaign retains in memory, enough to keep every class
@@ -328,14 +327,7 @@ impl SmokeCampaign {
             campaign_version: CAMPAIGN_VERSION,
             seed: self.seed,
             strategy: self.strategy,
-            schedule: CampaignSchedule {
-                cases: CaseRange {
-                    first: 0,
-                    count: self.cases,
-                },
-                shard: CampaignShard::ALL,
-                cancellation: None,
-            },
+            schedule: CampaignSchedule::range(0, self.cases),
             retention: RetentionConfig::default(),
             max_findings: SMOKE_MAX_FINDINGS,
             sequence_words: self.sequence_words,
