@@ -282,6 +282,37 @@ impl ProgressBar {
         }
     }
 
+    /// Run `work` under a bar that is down before this returns.
+    ///
+    /// The bar finishes when `work` returns `Ok` and aborts when it
+    /// returns `Err`. The render thread owns stderr while it runs, so
+    /// the caller prints a report or an error only after this returns.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of `work`, unchanged.
+    pub fn run<T, E>(
+        caps: TermCaps,
+        task: &'static Task,
+        label: &str,
+        work: impl FnOnce(&ProgressState) -> Result<T, E>,
+    ) -> Result<T, E> {
+        Self::start(caps, task, label).run_work(work)
+    }
+
+    /// Run `work` against this bar's sink, then finish the bar on `Ok`
+    /// or abort it on `Err`. A test holds the sink across this call to
+    /// see which teardown ran.
+    fn run_work<T, E>(self, work: impl FnOnce(&ProgressState) -> Result<T, E>) -> Result<T, E> {
+        let sink = self.sink();
+        let result = work(&sink);
+        match result {
+            Ok(_) => self.finish(),
+            Err(_) => self.abort(),
+        }
+        result
+    }
+
     /// The sink to hand to the instrumented code.
     #[must_use]
     pub fn sink(&self) -> Arc<ProgressState> {
@@ -617,3 +648,7 @@ mod interrupt_tests;
 #[cfg(test)]
 #[path = "tests/eta_tests.rs"]
 mod eta_tests;
+
+#[cfg(test)]
+#[path = "tests/run_tests.rs"]
+mod run_tests;

@@ -82,32 +82,27 @@ pub(crate) fn install(
         megabytes(data.len()),
     );
 
-    let bar = ProgressBar::start(
+    let outcome = ProgressBar::run(
         install_caps(render),
         &INSTALL_TASK,
         &container_label(&args.path),
+        |reporter| {
+            let options = InstallOptions {
+                force: args.force,
+                shipped_firmware: !args.no_firmware,
+                progress: reporter,
+            };
+            match kind {
+                Container::Pkg => {
+                    game_install::install_pkg(&data, rap_data.as_deref(), &keys, store, options)
+                }
+                Container::Iso => game_install::install_iso(&data, &keys, store, options),
+            }
+        },
     );
-    let reporter = bar.sink();
-    let options = InstallOptions {
-        force: args.force,
-        shipped_firmware: !args.no_firmware,
-        progress: &*reporter,
-    };
-    let outcome = match kind {
-        Container::Pkg => {
-            game_install::install_pkg(&data, rap_data.as_deref(), &keys, store, options)
-        }
-        Container::Iso => game_install::install_iso(&data, &keys, store, options),
-    };
-    // Bar down first: the render thread owns stderr while it runs, and
-    // its next frame would cursor-up over the lines below.
     let outcome = match outcome {
-        Ok(o) => {
-            bar.finish();
-            o
-        }
+        Ok(o) => o,
         Err(e) => {
-            bar.abort();
             eprintln!("title install failed: {e}");
             return Ok(CommandExitCode::new(crate::cli::exit_codes::FAILED));
         }
@@ -224,29 +219,26 @@ pub(crate) fn install_update(
         megabytes(pkg_data.len()),
     );
 
-    let bar = ProgressBar::start(
+    let outcome = ProgressBar::run(
         install_caps(render),
         &INSTALL_TASK,
         &container_label(&args.path),
-    );
-    let reporter = bar.sink();
-    let outcome = game_install::install_update_pkg(
-        &pkg_data,
-        &keys,
-        store,
-        InstallOptions {
-            force: args.force,
-            progress: &*reporter,
-            ..Default::default()
+        |reporter| {
+            game_install::install_update_pkg(
+                &pkg_data,
+                &keys,
+                store,
+                InstallOptions {
+                    force: args.force,
+                    progress: reporter,
+                    ..Default::default()
+                },
+            )
         },
     );
     let outcome = match outcome {
-        Ok(o) => {
-            bar.finish();
-            o
-        }
+        Ok(o) => o,
         Err(e) => {
-            bar.abort();
             eprintln!("title install-update failed: {e}");
             return Ok(CommandExitCode::new(crate::cli::exit_codes::FAILED));
         }

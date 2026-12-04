@@ -86,27 +86,17 @@ pub(crate) fn install(
         megabytes(pup_data.len()),
     );
 
-    let bar = ProgressBar::start(
+    let outcome = ProgressBar::run(
         install_caps(render),
         &FIRMWARE_TASK,
         &container_label(&args.path),
-    );
-    let reporter = bar.sink();
-    let outcome = cellgov_install::firmware_install::install_pup(
-        &pup_data, &keys, store, args.force, &*reporter,
-    );
-    // Bar down first: the render thread owns stderr while it runs, and
-    // its next frame would cursor-up over the lines below.
-    let outcome = match outcome {
-        Ok(o) => {
-            bar.finish();
-            o
-        }
-        Err(e) => {
-            bar.abort();
-            return Err(CommandError::failed(install_failure_message(&e)));
-        }
-    };
+        |reporter| {
+            cellgov_install::firmware_install::install_pup(
+                &pup_data, &keys, store, args.force, reporter,
+            )
+        },
+    )
+    .map_err(|e| CommandError::failed(install_failure_message(&e)))?;
 
     println!(
         "  firmware {}: {} files -> {}",

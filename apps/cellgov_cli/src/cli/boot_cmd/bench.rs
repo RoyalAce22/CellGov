@@ -112,8 +112,6 @@ pub(crate) fn bench_boot_once(
     let max_steps = resolve_max_steps(args, &plan, &inputs)?;
     let firmware_dir = firmware_module_dir(&inputs.composition)?;
     let selection = selection_args(&args.selection, vfs_flag)?;
-    let bar = ProgressBar::start(render.caps(), &BENCH_TASK, inputs.title.name());
-    let sink = bar.sink();
     let options = bench_options(
         args,
         &inputs,
@@ -128,24 +126,20 @@ pub(crate) fn bench_boot_once(
             run_index: args.run_index.unwrap_or(0),
         },
     );
-    let result = game::bench_boot_one_run(
-        options,
-        elf_data,
-        inputs.authority_id,
-        inputs.control_flags1,
-        game::BenchOutputs {
-            state_trace: args.save_state_trace.as_deref(),
-            load_profile: args.save_load_profile.as_deref(),
-        },
-        &*sink,
-    );
-    match result {
-        Ok(_) => bar.finish(),
-        Err(error) => {
-            bar.abort();
-            return Err(CommandError::failed(error.to_string()));
-        }
-    }
+    ProgressBar::run(render.caps(), &BENCH_TASK, inputs.title.name(), |sink| {
+        game::bench_boot_one_run(
+            options,
+            elf_data,
+            inputs.authority_id,
+            inputs.control_flags1,
+            game::BenchOutputs {
+                state_trace: args.save_state_trace.as_deref(),
+                load_profile: args.save_load_profile.as_deref(),
+            },
+            sink,
+        )
+    })
+    .map_err(|error| CommandError::failed(error.to_string()))?;
     Ok(CommandExitCode::SUCCESS)
 }
 
@@ -254,33 +248,33 @@ pub(in crate::cli) fn run_bench_set(
     let max_steps = resolve_max_steps(args, plan, inputs)?;
     let firmware_dir = firmware_module_dir(&inputs.composition)?;
     let owned = selection_args(selection, vfs_flag)?;
-    let bar = ProgressBar::start(render.caps(), &BENCH_PAIR_TASK, inputs.title.name());
-    let sink = bar.sink();
-    let outcome = game::bench_boot_runs(
-        bench_options(
-            args,
-            inputs,
-            plan,
-            max_steps,
-            firmware_dir.as_deref(),
-            owned.as_args(),
-            RunRole {
-                check_anchor: !gate_args.no_anchor_check,
-                // The set overwrites this with each child's own index.
-                run_index: 0,
-            },
-        ),
-        game::ThroughputPolicy {
-            runs: gate_args.runs,
-            strict: gate_args.strict_perf,
+    Ok(ProgressBar::run(
+        render.caps(),
+        &BENCH_PAIR_TASK,
+        inputs.title.name(),
+        |sink| {
+            game::bench_boot_runs(
+                bench_options(
+                    args,
+                    inputs,
+                    plan,
+                    max_steps,
+                    firmware_dir.as_deref(),
+                    owned.as_args(),
+                    RunRole {
+                        check_anchor: !gate_args.no_anchor_check,
+                        // The set overwrites this with each child's own index.
+                        run_index: 0,
+                    },
+                ),
+                game::ThroughputPolicy {
+                    runs: gate_args.runs,
+                    strict: gate_args.strict_perf,
+                },
+                sink,
+            )
         },
-        &*sink,
-    );
-    match outcome {
-        Ok(_) => bar.finish(),
-        Err(_) => bar.abort(),
-    }
-    Ok(outcome)
+    ))
 }
 
 /// Print a run set's subprocess failure with what the child wrote; a
