@@ -29,6 +29,17 @@ pub enum ContentRegisterError {
         /// Which shape rule it broke.
         reason: String,
     },
+    /// The override base value breaks the host-shape rule that a
+    /// mount's override value keeps.
+    #[error("content: override base {value:?} from {env} is invalid: {reason}")]
+    InvalidOverrideBase {
+        /// The env var that holds the value.
+        env: String,
+        /// The value of the env var.
+        value: String,
+        /// Which shape rule it broke.
+        reason: String,
+    },
     /// Reading the host file failed (NotFound, permission-denied, IO).
     #[error(
         "content: failed to read host file {} for guest path {:?}: {source}{}{}",
@@ -154,21 +165,24 @@ pub enum ContentBaseSource {
 ///
 /// The base directories come from the first of these that is present:
 ///
-/// 1. `override_base`, joined onto `workspace_root` when relative
+/// 1. `override_base`, resolved against `workspace_root` as a mount's
+///    override value is
 /// 2. `usrdir_bases`, taken as given, in order
 ///
 /// A `host_path` without a leading `/` resolves against each base in
 /// turn, and the first base that holds the file supplies it.
 ///
-/// Every `host_path` passes the mount `host` shape rule before the
-/// provider selects a base or reads a file. Both name a host path in a
-/// manifest that every host reads, so the provider refuses a
-/// Windows-shape path for both.
+/// Every `host_path` and the `override_base` pass the mount `host`
+/// shape rule before the provider selects a base or reads a file. A
+/// mount's `host` and its override value pass the same rule, so one
+/// value gets one answer from both providers.
 ///
 /// # Errors
 ///
 /// - [`ContentRegisterError::InvalidHostPath`]: an entry's `host_path`
 ///   breaks the host-shape rule.
+/// - [`ContentRegisterError::InvalidOverrideBase`]: the value of
+///   `override_base` breaks the host-shape rule.
 /// - [`ContentRegisterError::NoBase`]: no override and no EBOOT
 ///   directory.
 /// - [`ContentRegisterError::HostFileRead`]: every base lacks a file,
@@ -184,7 +198,7 @@ pub enum ContentBaseSource {
 pub fn register_content_blobs(
     manifest: &ContentManifest,
     workspace_root: &Path,
-    override_base: Option<&Path>,
+    override_base: Option<&str>,
     usrdir_bases: &[PathBuf],
     host: &mut Lv2Host,
 ) -> Result<ContentBaseSource, ContentRegisterError> {
@@ -197,19 +211,28 @@ pub fn register_content_blobs(
             });
         }
     }
+    let override_env = || {
+        manifest
+            .override_base_env
+            .clone()
+            .unwrap_or_else(|| "<no override_base_env declared>".to_string())
+    };
     let (bases, source) = match override_base {
-        // `Path::join` keeps a rooted `p` as is, so a relative override
-        // resolves against `workspace_root` and an absolute one passes
-        // through.
-        Some(p) => (
-            vec![workspace_root.join(p)],
-            ContentBaseSource::Override {
-                env: manifest
-                    .override_base_env
-                    .clone()
-                    .unwrap_or_else(|| "<no override_base_env declared>".to_string()),
-            },
-        ),
+        Some(value) => {
+            if let Some(reason) = host_shape_refusal(value) {
+                return Err(ContentRegisterError::InvalidOverrideBase {
+                    env: override_env(),
+                    value: value.to_string(),
+                    reason,
+                });
+            }
+            (
+                vec![resolve_host_path(workspace_root, value)],
+                ContentBaseSource::Override {
+                    env: override_env(),
+                },
+            )
+        }
         None if !usrdir_bases.is_empty() => (
             usrdir_bases.to_vec(),
             ContentBaseSource::Usrdir {
@@ -342,12 +365,12 @@ fn is_absent_under_base(err: &std::io::Error) -> bool {
 /// Look up the override base directory selected by a manifest's
 /// `override_base_env`.
 ///
-/// Returns `Some(path)` when the env var holds more than whitespace,
+/// Returns `Some(value)` when the env var holds more than whitespace,
 /// else `None`. The mount provider applies the same rule to a var a
 /// manifest shares between the two.
 ///
 /// Takes a `getter` so tests can run without mutating process env.
-pub fn override_base_from_env<F>(manifest: &ContentManifest, mut getter: F) -> Option<PathBuf>
+pub fn override_base_from_env<F>(manifest: &ContentManifest, mut getter: F) -> Option<String>
 where
     F: FnMut(&str) -> Option<String>,
 {
@@ -356,7 +379,7 @@ where
     if value.trim().is_empty() {
         return None;
     }
-    Some(PathBuf::from(value))
+    Some(value)
 }
 
 #[cfg(test)]
@@ -374,3 +397,7 @@ mod bases_tests;
 #[cfg(test)]
 #[path = "tests/content_host_shape_tests.rs"]
 mod host_shape_tests;
+
+#[cfg(test)]
+#[path = "tests/content_override_shape_tests.rs"]
+mod override_shape_tests;

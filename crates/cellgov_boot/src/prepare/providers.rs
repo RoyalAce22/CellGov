@@ -323,10 +323,7 @@ fn register_composed_mounts(
     Ok(())
 }
 
-fn content_source_label(
-    source: &ContentBaseSource,
-    override_base: Option<&std::path::Path>,
-) -> String {
+fn content_source_label(source: &ContentBaseSource, override_base: Option<&str>) -> String {
     match source {
         ContentBaseSource::Usrdir { paths } => format!(
             "EBOOT directories ({})",
@@ -336,12 +333,9 @@ fn content_source_label(
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
-        ContentBaseSource::Override { env } => format!(
-            "override env {env}={}",
-            override_base
-                .map(|p| p.display().to_string())
-                .unwrap_or_default(),
-        ),
+        ContentBaseSource::Override { env } => {
+            format!("override env {env}={}", override_base.unwrap_or_default(),)
+        }
     }
 }
 

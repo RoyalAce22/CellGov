@@ -116,9 +116,7 @@ fn relative_override_base_is_resolved_against_workspace_root() {
         }],
     };
     let mut host = Lv2Host::new();
-    let source =
-        register_content_blobs(&manifest, workspace, Some(Path::new("fx")), &[], &mut host)
-            .unwrap();
+    let source = register_content_blobs(&manifest, workspace, Some("fx"), &[], &mut host).unwrap();
     assert!(matches!(source, ContentBaseSource::Override { .. }));
     assert_eq!(
         host.fs_store().lookup_blob("/p/first.xml"),
@@ -216,14 +214,7 @@ fn override_base_alone_is_sufficient() {
         }],
     };
     let mut host = Lv2Host::new();
-    let source = register_content_blobs(
-        &manifest,
-        Path::new("/unused"),
-        Some(real.path()),
-        &[],
-        &mut host,
-    )
-    .unwrap();
+    let source = register_content_blobs(&manifest, real.path(), Some("."), &[], &mut host).unwrap();
     assert!(matches!(source, ContentBaseSource::Override { .. }));
     assert_eq!(
         host.fs_store().lookup_blob("/first.xml"),
@@ -243,14 +234,8 @@ fn override_base_missing_file_error_carries_env_name() {
         }],
     };
     let mut host = Lv2Host::new();
-    let err = register_content_blobs(
-        &manifest,
-        Path::new("/unused"),
-        Some(real.path()),
-        &[],
-        &mut host,
-    )
-    .expect_err("missing override file must surface");
+    let err = register_content_blobs(&manifest, real.path(), Some("."), &[], &mut host)
+        .expect_err("missing override file must surface");
     let msg = format!("{}", err);
     match err {
         ContentRegisterError::HostFileRead {
@@ -313,7 +298,7 @@ fn override_base_lookup_returns_path_when_env_set() {
         assert_eq!(name, "SET_TO_PATH");
         Some("/tmp/local-flow".to_string())
     });
-    assert_eq!(result, Some(PathBuf::from("/tmp/local-flow")));
+    assert_eq!(result.as_deref(), Some("/tmp/local-flow"));
 }
 
 #[test]
@@ -424,8 +409,8 @@ fn override_takes_priority_over_usrdir() {
     let mut host = Lv2Host::new();
     let source = register_content_blobs(
         &manifest,
-        Path::new("/unused"),
-        Some(override_dir.path()),
+        override_dir.path(),
+        Some("."),
         &[usrdir.path().to_path_buf()],
         &mut host,
     )
