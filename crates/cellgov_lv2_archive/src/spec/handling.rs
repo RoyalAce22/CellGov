@@ -1,6 +1,8 @@
 //! The handling tables: `arm.tsv`, `route.tsv` and the curated `behavior.tsv`, with their label sets.
 
-use super::schema::{Column, ColumnKind, OwnerClass, TableSpec, GATE, REGENERATE};
+use super::schema::{
+    Column, ColumnKind, OwnerClass, TableSpec, GATE, ORDINAL_ROUTE_FK, REGENERATE,
+};
 
 /// Labels of `route.route`; [`Route::label`](crate::Route::label) pins the order.
 pub const ROUTE_LABELS: &[&str] = &["typed", "routed", "null_backend", "runtime_fast_path"];
@@ -28,24 +30,9 @@ pub const ARM: TableSpec = TableSpec {
     name: "arm",
     owner: OwnerClass::Generated,
     columns: &[
-        Column {
-            name: "arm",
-            kind: ColumnKind::Ident,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "fidelity",
-            kind: ColumnKind::Enum(FIDELITY_LABELS),
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "ordinals",
-            kind: ColumnKind::IntegerList,
-            nullable: true,
-            references: None,
-        },
+        Column::req("arm", ColumnKind::Ident),
+        Column::req("fidelity", ColumnKind::Enum(FIDELITY_LABELS)),
+        Column::opt("ordinals", ColumnKind::IntegerList),
     ],
     key: &["arm"],
     regenerate: Some(REGENERATE),
@@ -57,24 +44,9 @@ pub const ROUTE: TableSpec = TableSpec {
     name: "route",
     owner: OwnerClass::Generated,
     columns: &[
-        Column {
-            name: "ordinal",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "route",
-            kind: ColumnKind::Enum(ROUTE_LABELS),
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "arm",
-            kind: ColumnKind::Ident,
-            nullable: true,
-            references: Some(("arm", "arm")),
-        },
+        Column::req("ordinal", ColumnKind::Integer),
+        Column::req("route", ColumnKind::Enum(ROUTE_LABELS)),
+        Column::opt("arm", ColumnKind::Ident).refs("arm", "arm"),
     ],
     key: &["ordinal"],
     regenerate: Some(REGENERATE),
@@ -89,60 +61,15 @@ pub const BEHAVIOR: TableSpec = TableSpec {
     name: "behavior",
     owner: OwnerClass::Curated,
     columns: &[
-        Column {
-            name: "ordinal",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: Some(("route", "ordinal")),
-        },
-        Column {
-            name: "packet",
-            kind: ColumnKind::Ident,
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "same_as",
-            kind: ColumnKind::Integer,
-            nullable: true,
-            references: Some(("route", "ordinal")),
-        },
-        Column {
-            name: "selector_slot",
-            kind: ColumnKind::Enum(SELECTOR_SLOTS),
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "provenance_kind",
-            kind: ColumnKind::Enum(PROVENANCE_KINDS),
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "provenance_ref",
-            kind: ColumnKind::Locator,
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "witness",
-            kind: ColumnKind::Locator,
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "exception",
-            kind: ColumnKind::Enum(EXCEPTIONS),
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "arm_source",
-            kind: ColumnKind::Locator,
-            nullable: false,
-            references: None,
-        },
+        ORDINAL_ROUTE_FK,
+        Column::opt("packet", ColumnKind::Ident),
+        Column::opt("same_as", ColumnKind::Integer).refs("route", "ordinal"),
+        Column::opt("selector_slot", ColumnKind::Enum(SELECTOR_SLOTS)),
+        Column::req("provenance_kind", ColumnKind::Enum(PROVENANCE_KINDS)),
+        Column::opt("provenance_ref", ColumnKind::Locator),
+        Column::opt("witness", ColumnKind::Locator),
+        Column::opt("exception", ColumnKind::Enum(EXCEPTIONS)),
+        Column::req("arm_source", ColumnKind::Locator),
     ],
     key: &["ordinal"],
     regenerate: None,

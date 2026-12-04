@@ -144,6 +144,44 @@ pub struct Column {
     pub references: Option<(&'static str, &'static str)>,
 }
 
+impl Column {
+    /// A column that takes no null and references no table.
+    pub const fn req(name: &'static str, kind: ColumnKind) -> Self {
+        Self {
+            name,
+            kind,
+            nullable: false,
+            references: None,
+        }
+    }
+
+    /// A column that takes the null and references no table.
+    pub const fn opt(name: &'static str, kind: ColumnKind) -> Self {
+        Self {
+            name,
+            kind,
+            nullable: true,
+            references: None,
+        }
+    }
+
+    /// This column, with every non-null value required to exist in `table.column`.
+    pub const fn refs(self, table: &'static str, column: &'static str) -> Self {
+        Self {
+            references: Some((table, column)),
+            ..self
+        }
+    }
+}
+
+/// The `pup_sha256` column that references the `pup` table.
+pub const PUP_SHA256_FK: Column =
+    Column::req("pup_sha256", ColumnKind::Sha256).refs("pup", "pup_sha256");
+
+/// The `ordinal` column that references the `route` table.
+pub const ORDINAL_ROUTE_FK: Column =
+    Column::req("ordinal", ColumnKind::Integer).refs("route", "ordinal");
+
 /// One table of the archive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TableSpec {
@@ -192,3 +230,7 @@ pub struct View {
     /// The `SELECT` body, a join over the tables and nothing else.
     pub select: &'static str,
 }
+
+#[cfg(test)]
+#[path = "tests/column_constructor_tests.rs"]
+mod column_constructor_tests;

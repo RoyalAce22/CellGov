@@ -1,7 +1,7 @@
 //! The LV1 repository tables: `repository_read.tsv` and
 //! `repository.tsv`.
 
-use cellgov_lv2_archive::{Column, ColumnKind, OwnerClass, TableSpec};
+use cellgov_lv2_archive::{Column, ColumnKind, OwnerClass, TableSpec, PUP_SHA256_FK};
 
 use super::schema::{GATE, REGENERATE};
 
@@ -27,27 +27,12 @@ pub const REPOSITORY_SOURCES: &[&str] = &["cellgov", "console", "linux", "psdevw
 pub const REPOSITORY_UNOBSERVED: &str = "unobserved";
 
 const fn key_word(name: &'static str) -> Column {
-    Column {
-        name,
-        kind: ColumnKind::Hex64,
-        nullable: false,
-        references: None,
-    }
+    Column::req(name, ColumnKind::Hex64)
 }
 
-const LPAR: Column = Column {
-    name: "lpar",
-    kind: ColumnKind::Integer,
-    nullable: false,
-    references: None,
-};
+const LPAR: Column = Column::req("lpar", ColumnKind::Integer);
 
-const NODE: Column = Column {
-    name: "node",
-    kind: ColumnKind::Locator,
-    nullable: false,
-    references: None,
-};
+const NODE: Column = Column::req("node", ColumnKind::Locator);
 
 /// Defines `repository_read.tsv`: each logged kernel boot's repository
 /// reads, one row per key.
@@ -55,30 +40,15 @@ pub const REPOSITORY_READ: TableSpec = TableSpec {
     name: "repository_read",
     owner: OwnerClass::Extracted,
     columns: &[
-        Column {
-            name: "pup_sha256",
-            kind: ColumnKind::Sha256,
-            nullable: false,
-            references: Some(("pup", "pup_sha256")),
-        },
+        PUP_SHA256_FK,
         LPAR,
         key_word("n1"),
         key_word("n2"),
         key_word("n3"),
         key_word("n4"),
         NODE,
-        Column {
-            name: "first",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "state",
-            kind: ColumnKind::Enum(REPOSITORY_READ_STATES),
-            nullable: false,
-            references: None,
-        },
+        Column::req("first", ColumnKind::Integer),
+        Column::req("state", ColumnKind::Enum(REPOSITORY_READ_STATES)),
     ],
     key: &["pup_sha256", "lpar", "n1", "n2", "n3", "n4"],
     regenerate: Some(REPOSITORY_REGENERATE),
@@ -98,36 +68,11 @@ pub const REPOSITORY: TableSpec = TableSpec {
         key_word("n4"),
         NODE,
         key_word("v1"),
-        Column {
-            name: "v2",
-            kind: ColumnKind::Hex64OrLabel(REPOSITORY_UNOBSERVED),
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "fw",
-            kind: ColumnKind::VersionList,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "source",
-            kind: ColumnKind::Enum(REPOSITORY_SOURCES),
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "citation",
-            kind: ColumnKind::Locator,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "section",
-            kind: ColumnKind::Locator,
-            nullable: true,
-            references: None,
-        },
+        Column::req("v2", ColumnKind::Hex64OrLabel(REPOSITORY_UNOBSERVED)),
+        Column::req("fw", ColumnKind::VersionList),
+        Column::req("source", ColumnKind::Enum(REPOSITORY_SOURCES)),
+        Column::req("citation", ColumnKind::Locator),
+        Column::opt("section", ColumnKind::Locator),
     ],
     key: &["lpar", "n1", "n2", "n3", "n4", "fw"],
     regenerate: Some(REGENERATE),

@@ -1,7 +1,7 @@
 //! The LV1 hypercall tables: `hypercall_site.tsv`,
 //! `hypercall_unresolved.tsv` and `hypercall.tsv`.
 
-use cellgov_lv2_archive::{Column, ColumnKind, OwnerClass, TableSpec};
+use cellgov_lv2_archive::{Column, ColumnKind, OwnerClass, TableSpec, PUP_SHA256_FK};
 
 use super::schema::{GATE, REGENERATE};
 
@@ -51,24 +51,9 @@ pub const HYPERCALL_SITE: TableSpec = TableSpec {
     name: "hypercall_site",
     owner: OwnerClass::Extracted,
     columns: &[
-        Column {
-            name: "pup_sha256",
-            kind: ColumnKind::Sha256,
-            nullable: false,
-            references: Some(("pup", "pup_sha256")),
-        },
-        Column {
-            name: "number",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "sites",
-            kind: ColumnKind::IntegerList,
-            nullable: false,
-            references: None,
-        },
+        PUP_SHA256_FK,
+        Column::req("number", ColumnKind::Integer),
+        Column::req("sites", ColumnKind::IntegerList),
     ],
     key: &["pup_sha256", "number"],
     regenerate: Some(HYPERCALL_REGENERATE),
@@ -80,20 +65,7 @@ pub const HYPERCALL_SITE: TableSpec = TableSpec {
 pub const HYPERCALL_UNRESOLVED: TableSpec = TableSpec {
     name: "hypercall_unresolved",
     owner: OwnerClass::Extracted,
-    columns: &[
-        Column {
-            name: "pup_sha256",
-            kind: ColumnKind::Sha256,
-            nullable: false,
-            references: Some(("pup", "pup_sha256")),
-        },
-        Column {
-            name: "sites",
-            kind: ColumnKind::IntegerList,
-            nullable: true,
-            references: None,
-        },
-    ],
+    columns: &[PUP_SHA256_FK, Column::opt("sites", ColumnKind::IntegerList)],
     key: &["pup_sha256"],
     regenerate: Some(HYPERCALL_REGENERATE),
     gate: HYPERCALL_GATE,
@@ -105,72 +77,17 @@ pub const HYPERCALL: TableSpec = TableSpec {
     name: "hypercall",
     owner: OwnerClass::Generated,
     columns: &[
-        Column {
-            name: "number",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "name",
-            kind: ColumnKind::Ident,
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "name_source",
-            kind: ColumnKind::Enum(HYPERCALL_NAME_SOURCES),
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "inputs",
-            kind: ColumnKind::Integer,
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "outputs",
-            kind: ColumnKind::Integer,
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "family",
-            kind: ColumnKind::Enum(HYPERCALL_FAMILIES),
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "leaf",
-            kind: ColumnKind::Enum(HYPERCALL_LEAVES),
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "fw",
-            kind: ColumnKind::VersionList,
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "sites",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "lv1_493",
-            kind: ColumnKind::Enum(HYPERCALL_LV1_ENTRIES),
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "state",
-            kind: ColumnKind::Enum(HYPERCALL_STATES),
-            nullable: false,
-            references: None,
-        },
+        Column::req("number", ColumnKind::Integer),
+        Column::opt("name", ColumnKind::Ident),
+        Column::opt("name_source", ColumnKind::Enum(HYPERCALL_NAME_SOURCES)),
+        Column::opt("inputs", ColumnKind::Integer),
+        Column::opt("outputs", ColumnKind::Integer),
+        Column::req("family", ColumnKind::Enum(HYPERCALL_FAMILIES)),
+        Column::req("leaf", ColumnKind::Enum(HYPERCALL_LEAVES)),
+        Column::opt("fw", ColumnKind::VersionList),
+        Column::req("sites", ColumnKind::Integer),
+        Column::req("lv1_493", ColumnKind::Enum(HYPERCALL_LV1_ENTRIES)),
+        Column::req("state", ColumnKind::Enum(HYPERCALL_STATES)),
     ],
     key: &["number"],
     regenerate: Some(REGENERATE),

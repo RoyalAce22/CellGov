@@ -1,6 +1,8 @@
 //! The naming tables: `name.tsv`, `conflicts.tsv` and `priority.tsv`.
 
-use super::schema::{Column, ColumnKind, OwnerClass, TableSpec, GATE, REGENERATE};
+use super::schema::{
+    Column, ColumnKind, OwnerClass, TableSpec, GATE, ORDINAL_ROUTE_FK, REGENERATE,
+};
 
 /// Labels of `name.source`; `NameSource::label` pins the order.
 pub const NAME_SOURCES: &[&str] = &["psdevwiki", "psl1ght", "cellgov", "non_public"];
@@ -22,48 +24,13 @@ pub const NAME: TableSpec = TableSpec {
     name: "name",
     owner: OwnerClass::Attributed,
     columns: &[
-        Column {
-            name: "ordinal",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: Some(("route", "ordinal")),
-        },
-        Column {
-            name: "packet",
-            kind: ColumnKind::Ident,
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "name",
-            kind: ColumnKind::Ident,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "source",
-            kind: ColumnKind::Enum(NAME_SOURCES),
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "ref",
-            kind: ColumnKind::Locator,
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "fw_from",
-            kind: ColumnKind::Locator,
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "fw_to",
-            kind: ColumnKind::Locator,
-            nullable: true,
-            references: None,
-        },
+        ORDINAL_ROUTE_FK,
+        Column::opt("packet", ColumnKind::Ident),
+        Column::req("name", ColumnKind::Ident),
+        Column::req("source", ColumnKind::Enum(NAME_SOURCES)),
+        Column::opt("ref", ColumnKind::Locator),
+        Column::opt("fw_from", ColumnKind::Locator),
+        Column::opt("fw_to", ColumnKind::Locator),
     ],
     key: &["ordinal", "packet", "source", "name"],
     regenerate: Some(NAME_REGENERATE),
@@ -77,36 +44,11 @@ pub const CONFLICTS: TableSpec = TableSpec {
     name: "conflicts",
     owner: OwnerClass::Generated,
     columns: &[
-        Column {
-            name: "ordinal",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: Some(("route", "ordinal")),
-        },
-        Column {
-            name: "packet",
-            kind: ColumnKind::Ident,
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "name",
-            kind: ColumnKind::Ident,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "source",
-            kind: ColumnKind::Enum(NAME_SOURCES),
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "disagreement",
-            kind: ColumnKind::Enum(DISAGREEMENTS),
-            nullable: false,
-            references: None,
-        },
+        ORDINAL_ROUTE_FK,
+        Column::opt("packet", ColumnKind::Ident),
+        Column::req("name", ColumnKind::Ident),
+        Column::req("source", ColumnKind::Enum(NAME_SOURCES)),
+        Column::req("disagreement", ColumnKind::Enum(DISAGREEMENTS)),
     ],
     key: &["ordinal", "packet", "source", "name"],
     regenerate: Some(REGENERATE),
@@ -118,42 +60,15 @@ pub const PRIORITY: TableSpec = TableSpec {
     name: "priority",
     owner: OwnerClass::Generated,
     columns: &[
-        Column {
-            name: "ranking",
-            kind: ColumnKind::Enum(&["title_count", "earliness", "caller_modules", "census_gap"]),
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "rank",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "ordinal",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: Some(("route", "ordinal")),
-        },
-        Column {
-            name: "title_count",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "first_tick",
-            kind: ColumnKind::Integer,
-            nullable: true,
-            references: None,
-        },
-        Column {
-            name: "caller_modules",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: None,
-        },
+        Column::req(
+            "ranking",
+            ColumnKind::Enum(&["title_count", "earliness", "caller_modules", "census_gap"]),
+        ),
+        Column::req("rank", ColumnKind::Integer),
+        ORDINAL_ROUTE_FK,
+        Column::req("title_count", ColumnKind::Integer),
+        Column::opt("first_tick", ColumnKind::Integer),
+        Column::req("caller_modules", ColumnKind::Integer),
     ],
     key: &["ranking", "rank"],
     regenerate: Some(REGENERATE),

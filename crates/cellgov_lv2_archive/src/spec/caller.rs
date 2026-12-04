@@ -1,6 +1,6 @@
 //! The firmware caller tables: `caller.tsv`, `caller_unresolved.tsv` and `reach.tsv`.
 
-use super::schema::{Column, ColumnKind, OwnerClass, TableSpec};
+use super::schema::{Column, ColumnKind, OwnerClass, TableSpec, ORDINAL_ROUTE_FK, PUP_SHA256_FK};
 
 /// Refreshes the firmware caller tables from installed modules.
 pub const CALLER_REGENERATE: &str =
@@ -14,30 +14,10 @@ pub const CALLER: TableSpec = TableSpec {
     name: "caller",
     owner: OwnerClass::Extracted,
     columns: &[
-        Column {
-            name: "pup_sha256",
-            kind: ColumnKind::Sha256,
-            nullable: false,
-            references: Some(("pup", "pup_sha256")),
-        },
-        Column {
-            name: "module",
-            kind: ColumnKind::Locator,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "ordinal",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: Some(("route", "ordinal")),
-        },
-        Column {
-            name: "sites",
-            kind: ColumnKind::IntegerList,
-            nullable: false,
-            references: None,
-        },
+        PUP_SHA256_FK,
+        Column::req("module", ColumnKind::Locator),
+        ORDINAL_ROUTE_FK,
+        Column::req("sites", ColumnKind::IntegerList),
     ],
     key: &["pup_sha256", "module", "ordinal"],
     regenerate: Some(CALLER_REGENERATE),
@@ -49,24 +29,9 @@ pub const CALLER_UNRESOLVED: TableSpec = TableSpec {
     name: "caller_unresolved",
     owner: OwnerClass::Extracted,
     columns: &[
-        Column {
-            name: "pup_sha256",
-            kind: ColumnKind::Sha256,
-            nullable: false,
-            references: Some(("pup", "pup_sha256")),
-        },
-        Column {
-            name: "module",
-            kind: ColumnKind::Locator,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "sites",
-            kind: ColumnKind::IntegerList,
-            nullable: true,
-            references: None,
-        },
+        PUP_SHA256_FK,
+        Column::req("module", ColumnKind::Locator),
+        Column::opt("sites", ColumnKind::IntegerList),
     ],
     key: &["pup_sha256", "module"],
     regenerate: Some(CALLER_REGENERATE),
@@ -78,30 +43,10 @@ pub const REACH: TableSpec = TableSpec {
     name: "reach",
     owner: OwnerClass::Extracted,
     columns: &[
-        Column {
-            name: "pup_sha256",
-            kind: ColumnKind::Sha256,
-            nullable: false,
-            references: Some(("pup", "pup_sha256")),
-        },
-        Column {
-            name: "module",
-            kind: ColumnKind::Locator,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "export_nid",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: None,
-        },
-        Column {
-            name: "ordinal",
-            kind: ColumnKind::Integer,
-            nullable: false,
-            references: Some(("route", "ordinal")),
-        },
+        PUP_SHA256_FK,
+        Column::req("module", ColumnKind::Locator),
+        Column::req("export_nid", ColumnKind::Integer),
+        ORDINAL_ROUTE_FK,
     ],
     key: &["pup_sha256", "module", "export_nid", "ordinal"],
     regenerate: Some(CALLER_REGENERATE),
