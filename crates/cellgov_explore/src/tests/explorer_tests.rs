@@ -108,16 +108,85 @@ fn the_break_line_reaches_the_result_through_a_run_that_replays() {
     );
 }
 
-#[test]
-fn explore_disjoint_writes_is_stable() {
-    let result = explore(
-        || writers_runtime(&[(0xAA, 0), (0xBB, 8)]),
-        &ExplorationConfig::default(),
-    );
+/// One writer workload and the exploration result it must produce.
+struct WriterCase {
+    name: &'static str,
+    /// One store-then-end unit for each `(imm, addr)` pair.
+    writers: &'static [(u32, u64)],
+    outcome: OutcomeClass,
+    /// True when the search must run at least one alternate schedule.
+    runs_alternates: bool,
+    classes_explored: Option<usize>,
+    schedules_pruned: usize,
+}
 
-    let r = result.expect("should have branching points");
-    assert_eq!(r.outcome, OutcomeClass::ScheduleStable);
-    assert!(!r.bounds_hit);
+const WRITER_CASES: &[WriterCase] = &[
+    WriterCase {
+        name: "two disjoint writers",
+        writers: &[(0xAA, 0), (0xBB, 8)],
+        outcome: OutcomeClass::ScheduleStable,
+        runs_alternates: false,
+        classes_explored: Some(1),
+        schedules_pruned: 0,
+    },
+    WriterCase {
+        name: "two overlapping writers",
+        writers: &[(0xAA, 0), (0xBB, 0)],
+        outcome: OutcomeClass::ScheduleSensitive,
+        runs_alternates: true,
+        classes_explored: Some(2),
+        schedules_pruned: 0,
+    },
+    WriterCase {
+        name: "three disjoint writers",
+        writers: &[(0xAA, 0), (0xBB, 8), (0xCC, 16)],
+        outcome: OutcomeClass::ScheduleStable,
+        runs_alternates: false,
+        classes_explored: Some(1),
+        schedules_pruned: 0,
+    },
+    WriterCase {
+        name: "three overlapping writers",
+        writers: &[(0xAA, 0), (0xBB, 0), (0xCC, 0)],
+        outcome: OutcomeClass::ScheduleSensitive,
+        runs_alternates: true,
+        classes_explored: Some(6),
+        schedules_pruned: 0,
+    },
+];
+
+#[test]
+fn explore_writer_workloads_classify_as_recorded() {
+    for case in WRITER_CASES {
+        let ctx = format!("{} {:x?}", case.name, case.writers);
+        let r = explore(
+            || writers_runtime(case.writers),
+            &ExplorationConfig::default(),
+        )
+        .unwrap_or_else(|| panic!("{ctx}: the workload must branch"));
+        assert_eq!(r.outcome, case.outcome, "{ctx}: outcome");
+        assert!(!r.bounds_hit, "{ctx}: no bound may stop the search");
+        assert_ne!(r.baseline_hash, 0, "{ctx}: baseline hash");
+        assert!(
+            r.total_branching_points >= case.writers.len() - 1,
+            "{ctx}: each writer past the first adds a choice, got {}",
+            r.total_branching_points
+        );
+        assert_eq!(
+            !r.schedules.is_empty(),
+            case.runs_alternates,
+            "{ctx}: alternates run ({} schedules)",
+            r.schedules.len()
+        );
+        assert_eq!(
+            r.classes_explored, case.classes_explored,
+            "{ctx}: classes explored"
+        );
+        assert_eq!(
+            r.schedules_pruned, case.schedules_pruned,
+            "{ctx}: schedules pruned"
+        );
+    }
 }
 
 #[test]
@@ -195,17 +264,6 @@ fn explore_two_unit_atomic_same_value_is_stable() {
         OutcomeClass::ScheduleStable,
         "matching conditional-store values across both units must collapse to one class",
     );
-}
-
-#[test]
-fn explore_overlapping_writes_is_sensitive() {
-    let result = explore(
-        || writers_runtime(&[(0xAA, 0), (0xBB, 0)]),
-        &ExplorationConfig::default(),
-    );
-
-    let r = result.expect("should have branching points");
-    assert_eq!(r.outcome, OutcomeClass::ScheduleSensitive);
 }
 
 #[test]
@@ -342,35 +400,6 @@ fn a_window_with_no_branching_point_that_stopped_short_is_inconclusive() {
         "the cap the caller set is what ended the window",
     );
     assert_eq!(r.outcome, OutcomeClass::Inconclusive);
-}
-
-#[test]
-fn three_unit_disjoint_is_stable() {
-    let result = explore(
-        || writers_runtime(&[(0xAA, 0), (0xBB, 8), (0xCC, 16)]),
-        &ExplorationConfig::default(),
-    );
-
-    let r = result.expect("should have branching points");
-    assert_eq!(r.outcome, OutcomeClass::ScheduleStable);
-    assert!(r.total_branching_points >= 2);
-    assert!(r.schedules.is_empty());
-    assert_eq!(
-        r.classes_explored,
-        Some(1),
-        "units that never conflict put every schedule in one class",
-    );
-}
-
-#[test]
-fn three_unit_overlapping_is_sensitive() {
-    let result = explore(
-        || writers_runtime(&[(0xAA, 0), (0xBB, 0), (0xCC, 0)]),
-        &ExplorationConfig::default(),
-    );
-
-    let r = result.expect("should have branching points");
-    assert_eq!(r.outcome, OutcomeClass::ScheduleSensitive);
 }
 
 #[test]
@@ -547,35 +576,4 @@ fn a_truncated_baseline_withdraws_a_divergence_that_was_already_found() {
         OutcomeClass::Inconclusive,
         "a prefix baseline cannot support a ScheduleSensitive verdict",
     );
-}
-
-#[test]
-fn result_fields_are_populated() {
-    let result = explore(
-        || writers_runtime(&[(0xAA, 0), (0xBB, 0)]),
-        &ExplorationConfig::default(),
-    );
-
-    let r = result.expect("should have branching points");
-    assert!(r.baseline_hash != 0, "baseline hash should be non-zero");
-    assert!(!r.schedules.is_empty());
-    assert!(r.total_branching_points >= 1);
-    assert_eq!(r.outcome, OutcomeClass::ScheduleSensitive);
-}
-
-#[test]
-fn disjoint_writers_cost_one_execution() {
-    let result = explore(
-        || writers_runtime(&[(0xAA, 0), (0xBB, 8)]),
-        &ExplorationConfig::default(),
-    );
-
-    let r = result.expect("should have branching points");
-    assert_eq!(r.outcome, OutcomeClass::ScheduleStable);
-    assert!(r.total_branching_points > 0, "the run held a choice");
-    assert!(
-        r.schedules.is_empty(),
-        "the two writers race over nothing, so no second execution is owed",
-    );
-    assert_eq!(r.classes_explored, Some(1));
 }
