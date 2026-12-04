@@ -4,7 +4,7 @@
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
-use cellgov_exec::{ExecutionStepResult, LocalDiagnostics, YieldReason};
+use cellgov_exec::{ExecutionStepResult, YieldReason};
 use cellgov_mem::{
     ByteRange, DmaView, FaultContext, GuestAddr, GuestMemory, MemError, PageSize, Region,
     RegisterStore, RegisterWord,
@@ -94,13 +94,7 @@ fn a_guest_store_to_a_register_word_runs_the_device_rule_through_the_commit() {
         UnitId::new(0),
         GuestTicks::ZERO,
     )];
-    let result = ExecutionStepResult {
-        yield_reason: YieldReason::Finished,
-        consumed_cost: InstructionCost::new(1),
-        local_diagnostics: LocalDiagnostics::empty(),
-        fault: None,
-        syscall_args: None,
-    };
+    let result = ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(1));
     let mut rsx_label_writes = 0u64;
     let mut ctx = CommitContext {
         space: 0,

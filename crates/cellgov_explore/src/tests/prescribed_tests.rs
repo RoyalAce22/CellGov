@@ -4,10 +4,8 @@ use super::*;
 
 use cellgov_core::UnitRegistry;
 use cellgov_effects::Effect;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, YieldReason,
-};
-use cellgov_time::{Budget, InstructionCost};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, YieldReason};
+use cellgov_time::Budget;
 use std::cell::Cell;
 
 #[derive(Clone)]
@@ -41,13 +39,7 @@ impl ExecutionUnit for StubUnit {
             marker: 0,
             source: self.id,
         });
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(b.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, b)
     }
     fn snapshot(&self) {}
 }

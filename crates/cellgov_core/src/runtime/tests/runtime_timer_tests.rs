@@ -64,13 +64,7 @@ impl ExecutionUnit for SleepingUnit {
             }
         } else {
             self.observed_r3.set(ctx.syscall_return());
-            ExecutionStepResult {
-                yield_reason: YieldReason::Finished,
-                consumed_cost: InstructionCost::new(1),
-                local_diagnostics: LocalDiagnostics::empty(),
-                fault: None,
-                syscall_args: None,
-            }
+            ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(1))
         }
     }
 
@@ -299,13 +293,7 @@ impl ExecutionUnit for RecordingUnit {
         if let Some(code) = ctx.syscall_return() {
             self.observed_r3.set(Some(code));
         }
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
 
     fn snapshot(&self) {}

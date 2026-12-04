@@ -33,15 +33,9 @@ impl ExecutionUnit for InterruptingUnit {
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
         self.done = true;
-        let mut local_diagnostics = LocalDiagnostics::empty();
-        local_diagnostics.interrupt = self.interrupt;
-        ExecutionStepResult {
-            yield_reason: self.yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics,
-            fault: None,
-            syscall_args: None,
-        }
+        let mut result = ExecutionStepResult::spent(self.yield_reason, budget);
+        result.local_diagnostics.interrupt = self.interrupt;
+        result
     }
     fn snapshot(&self) {}
 }

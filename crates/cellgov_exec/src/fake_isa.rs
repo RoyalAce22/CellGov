@@ -225,13 +225,7 @@ impl ExecutionUnit for FakeIsaUnit {
 
         if self.pc >= self.program.len() {
             self.finished = true;
-            return ExecutionStepResult {
-                yield_reason: YieldReason::Finished,
-                consumed_cost: InstructionCost::new(budget.raw()),
-                local_diagnostics: LocalDiagnostics::empty(),
-                fault: None,
-                syscall_args: None,
-            };
+            return ExecutionStepResult::spent(YieldReason::Finished, budget);
         }
 
         let op = self.program[self.pc].clone();
@@ -408,13 +402,7 @@ impl ExecutionUnit for FakeIsaUnit {
             }
         };
 
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(yield_reason, budget)
     }
 
     fn snapshot(&self) -> (usize, u32) {
@@ -425,3 +413,7 @@ impl ExecutionUnit for FakeIsaUnit {
 #[cfg(test)]
 #[path = "tests/fake_isa_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/fake_isa_cost_tests.rs"]
+mod cost_tests;

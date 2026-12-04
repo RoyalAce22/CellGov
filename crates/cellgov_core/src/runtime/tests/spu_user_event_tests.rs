@@ -7,8 +7,8 @@
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, FakeIsaUnit, LocalDiagnostics,
-    OutMailboxes, ProblemStateError, StopRegisters, UnitStatus, YieldReason,
+    ExecutionContext, ExecutionStepResult, ExecutionUnit, FakeIsaUnit, OutMailboxes,
+    ProblemStateError, StopRegisters, UnitStatus, YieldReason,
 };
 use cellgov_lv2::{Lv2Request, SpuThreadError};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -302,13 +302,7 @@ fn a_fault_driven_step_that_ends_after_a_throw_serves_it() {
     assert!(rt.dma_queue.is_empty());
     assert_eq!(rt.timer_wakes_pending(), 0);
     rt.last_scheduled_unit = Some(spu);
-    let result = ExecutionStepResult {
-        yield_reason: YieldReason::BudgetExhausted,
-        consumed_cost: InstructionCost::ONE,
-        local_diagnostics: LocalDiagnostics::empty(),
-        fault: None,
-        syscall_args: None,
-    };
+    let result = ExecutionStepResult::yielded(YieldReason::BudgetExhausted, InstructionCost::ONE);
     rt.commit_unchecked(&result, &[]).expect("the commit");
     let queued = rt
         .lv2_host()

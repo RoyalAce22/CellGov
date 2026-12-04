@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::yield_reason::YieldReason;
-use crate::LocalDiagnostics;
 use cellgov_mem::GuestMemory;
 use cellgov_time::InstructionCost;
 use strum::VariantArray;
@@ -53,13 +52,7 @@ impl ExecutionUnit for CountingUnit {
             marker: self.steps as u32,
             source: self.id,
         });
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(yield_reason, budget)
     }
 
     fn snapshot(&self) -> u64 {

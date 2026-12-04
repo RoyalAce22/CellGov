@@ -88,13 +88,7 @@ impl ExecutionUnit for Caller {
             ctx.register_writes().to_vec(),
             ctx.compare_fields(),
         ));
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(1),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(1))
     }
     fn snapshot(&self) {}
 }

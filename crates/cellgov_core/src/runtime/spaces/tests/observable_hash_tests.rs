@@ -3,11 +3,9 @@
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::GuestMemory;
-use cellgov_time::{Budget, InstructionCost};
+use cellgov_time::Budget;
 
 use crate::runtime::state::Runtime;
 
@@ -36,13 +34,7 @@ impl ExecutionUnit for PrivateMemoryUnit {
         _ctx: &ExecutionContext<'_>,
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
 
     fn local_memory_hash(&self) -> Option<u64> {

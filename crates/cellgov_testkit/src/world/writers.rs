@@ -6,7 +6,7 @@ use cellgov_exec::{
     ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
 };
 use cellgov_mem::{ByteRange, GuestAddr};
-use cellgov_time::{Budget, GuestTicks};
+use cellgov_time::{Budget, GuestTicks, InstructionCost};
 use std::cell::Cell;
 
 use super::step::step;
@@ -210,8 +210,7 @@ impl ExecutionUnit for SleepingWriter {
             args[1] = self.usec;
             return ExecutionStepResult {
                 local_diagnostics: LocalDiagnostics::with_pc(0x1000),
-                syscall_args: Some(args),
-                ..step(YieldReason::Syscall, budget)
+                ..ExecutionStepResult::syscall(InstructionCost::new(budget.raw()), args)
             };
         }
         let bytes = vec![self.value; self.range.length() as usize];

@@ -4,7 +4,7 @@
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
-use cellgov_exec::{ExecutionStepResult, LocalDiagnostics, UnitStatus, YieldReason};
+use cellgov_exec::{ExecutionStepResult, UnitStatus, YieldReason};
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_time::{GuestTicks, InstructionCost};
 
@@ -25,13 +25,7 @@ const THREAD_EXIT: u32 = 0x102;
 /// write at `to`.
 fn commit_exit(rt: &mut Runtime, spu: UnitId, to: u64) -> Result<(), CommitError> {
     rt.last_scheduled_unit = Some(spu);
-    let result = ExecutionStepResult {
-        yield_reason: YieldReason::Finished,
-        consumed_cost: InstructionCost::ONE,
-        local_diagnostics: LocalDiagnostics::empty(),
-        fault: None,
-        syscall_args: None,
-    };
+    let result = ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::ONE);
     let write = Effect::shared_write(
         ByteRange::new(GuestAddr::new(to), 4).expect("a test range"),
         WritePayload::new(vec![7; 4]),

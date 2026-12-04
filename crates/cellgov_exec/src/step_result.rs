@@ -6,7 +6,7 @@
 
 use crate::yield_reason::YieldReason;
 use cellgov_effects::FaultKind;
-use cellgov_time::InstructionCost;
+use cellgov_time::{Budget, InstructionCost};
 
 /// Per-step local diagnostics surfaced by an execution unit.
 ///
@@ -241,6 +241,49 @@ pub struct ExecutionStepResult {
 }
 
 impl ExecutionStepResult {
+    /// A step that yields for `reason` after it retires `cost`, with no
+    /// diagnostics, fault or syscall arguments.
+    ///
+    /// `reason` must not be `YieldReason::Fault` or
+    /// `YieldReason::Syscall`. A debug build panics on either.
+    #[inline]
+    pub fn yielded(reason: YieldReason, cost: InstructionCost) -> Self {
+        let result = Self {
+            yield_reason: reason,
+            consumed_cost: cost,
+            local_diagnostics: LocalDiagnostics::empty(),
+            fault: None,
+            syscall_args: None,
+        };
+        debug_assert!(result.is_well_formed(), "{reason:?} needs a payload");
+        result
+    }
+
+    /// A step that yields for `reason` after it spends the whole
+    /// `budget`, with no diagnostics, fault or syscall arguments.
+    ///
+    /// `reason` must not be `YieldReason::Fault` or
+    /// `YieldReason::Syscall`. A debug build panics on either.
+    #[inline]
+    pub fn spent(reason: YieldReason, budget: Budget) -> Self {
+        Self::yielded(reason, InstructionCost::new(budget.raw()))
+    }
+
+    /// A `YieldReason::Syscall` step that retires `cost` and carries
+    /// `args`, with no diagnostics.
+    #[inline]
+    pub fn syscall(cost: InstructionCost, args: [u64; 9]) -> Self {
+        let result = Self {
+            yield_reason: YieldReason::Syscall,
+            consumed_cost: cost,
+            local_diagnostics: LocalDiagnostics::empty(),
+            fault: None,
+            syscall_args: Some(args),
+        };
+        debug_assert!(result.is_well_formed());
+        result
+    }
+
     /// Whether both struct-level invariants hold.
     #[inline]
     pub fn is_well_formed(&self) -> bool {
@@ -263,3 +306,7 @@ impl ExecutionStepResult {
 #[cfg(test)]
 #[path = "tests/step_result_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/step_result_constructor_tests.rs"]
+mod constructor_tests;

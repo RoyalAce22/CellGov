@@ -5,9 +5,7 @@ use std::rc::Rc;
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_lv1::{HypercallRefusal, RunningThreads};
 use cellgov_ps3_abi::lv1::call::{
     CONFIGURE_IRQ_STATE_BITMAP, CONNECT_IRQ_PLUG_EXT, CONSTRUCT_EVENT_RECEIVE_PORT,
@@ -74,13 +72,7 @@ impl ExecutionUnit for Reader {
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
         self.stepped = true;
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(1),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(1))
     }
     fn snapshot(&self) {}
 }

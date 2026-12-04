@@ -2,7 +2,7 @@
 //! thread's interrupt mailbox.
 
 use cellgov_effects::{Effect, WritePayload};
-use cellgov_exec::{ExecutionStepResult, LocalDiagnostics, YieldReason};
+use cellgov_exec::{ExecutionStepResult, YieldReason};
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::lv2::spu::user_event;
 use cellgov_time::{GuestTicks, InstructionCost};
@@ -27,13 +27,7 @@ fn commit_spu_write(
     to: u64,
 ) -> Result<(), CommitError> {
     rt.last_scheduled_unit = Some(spu);
-    let result = ExecutionStepResult {
-        yield_reason: YieldReason::BudgetExhausted,
-        consumed_cost: InstructionCost::ONE,
-        local_diagnostics: LocalDiagnostics::empty(),
-        fault: None,
-        syscall_args: None,
-    };
+    let result = ExecutionStepResult::yielded(YieldReason::BudgetExhausted, InstructionCost::ONE);
     let write = Effect::shared_write(
         ByteRange::new(GuestAddr::new(to), 4).expect("a test range"),
         WritePayload::new(vec![7; 4]),

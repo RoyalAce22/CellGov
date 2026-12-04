@@ -3,7 +3,7 @@
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
-use cellgov_exec::{ExecutionStepResult, LocalDiagnostics, YieldReason};
+use cellgov_exec::{ExecutionStepResult, YieldReason};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize, Region, RegionAccess};
 use cellgov_sync::ReservedLine;
 use cellgov_time::{Budget, GuestTicks, InstructionCost};
@@ -51,13 +51,7 @@ fn unit_write_error(rt: &mut Runtime, target: ByteRange) -> CommitError {
         UnitId::new(0),
         GuestTicks::ZERO,
     )];
-    let result = ExecutionStepResult {
-        yield_reason: YieldReason::Finished,
-        consumed_cost: InstructionCost::new(1),
-        local_diagnostics: LocalDiagnostics::empty(),
-        fault: None,
-        syscall_args: None,
-    };
+    let result = ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(1));
     // The pipeline's own pre-validation passes a reserved region (it
     // checks containment alone), so the refusal comes from the staged
     // drain -- the same `validate_write` `apply_commit` runs.

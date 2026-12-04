@@ -131,13 +131,7 @@ impl ExecutionUnit for InvalidationRecorder {
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
         self.done = true;
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
 
     fn invalidate_code(&mut self, addr: u64, len: u64) {

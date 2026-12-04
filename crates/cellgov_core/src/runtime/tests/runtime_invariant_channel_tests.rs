@@ -270,13 +270,7 @@ fn a_timer_park_over_a_live_park_records_the_displaced_response_and_deadline() {
     args[0] = cellgov_ps3_abi::lv2::syscall::TIMER_USLEEP;
     args[1] = 50;
     rt.dispatch_syscall(
-        &cellgov_exec::ExecutionStepResult {
-            yield_reason: cellgov_exec::YieldReason::Syscall,
-            consumed_cost: cellgov_time::InstructionCost::new(1),
-            local_diagnostics: cellgov_exec::LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: Some(args),
-        },
+        &cellgov_exec::ExecutionStepResult::syscall(cellgov_time::InstructionCost::new(1), args),
         sleeper,
     );
 

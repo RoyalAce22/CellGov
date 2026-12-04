@@ -6,12 +6,10 @@
 use cellgov_dma::{DmaDirection, DmaRequest, MfcCommandError};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize};
 use cellgov_ps3_abi::hw::ppu::CELL_EA_LIMIT;
-use cellgov_time::{Budget, InstructionCost};
+use cellgov_time::Budget;
 
 use crate::runtime::state::Runtime;
 
@@ -69,13 +67,7 @@ impl ExecutionUnit for Putter {
             None => YieldReason::Finished,
         };
         self.steps += 1;
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(yield_reason, budget)
     }
 
     fn snapshot(&self) {}

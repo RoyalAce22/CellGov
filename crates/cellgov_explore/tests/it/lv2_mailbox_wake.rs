@@ -94,21 +94,9 @@ impl ExecutionUnit for Waiter {
                 mailbox: self.wait_on,
                 source: self.id,
             });
-            return ExecutionStepResult {
-                yield_reason: YieldReason::MailboxAccess,
-                consumed_cost: InstructionCost::new(budget.raw()),
-                local_diagnostics: LocalDiagnostics::empty(),
-                fault: None,
-                syscall_args: None,
-            };
+            return ExecutionStepResult::spent(YieldReason::MailboxAccess, budget);
         }
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
 
     fn snapshot(&self) -> u8 {

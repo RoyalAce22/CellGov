@@ -876,17 +876,12 @@ impl ExecutionUnit for LineStorer {
             ));
             self.done = true;
         }
-        cellgov_exec::ExecutionStepResult {
-            yield_reason: if self.done {
-                YieldReason::Finished
-            } else {
-                YieldReason::BudgetExhausted
-            },
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: cellgov_exec::LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        let reason = if self.done {
+            YieldReason::Finished
+        } else {
+            YieldReason::BudgetExhausted
+        };
+        cellgov_exec::ExecutionStepResult::spent(reason, budget)
     }
     fn snapshot(&self) -> bool {
         self.done

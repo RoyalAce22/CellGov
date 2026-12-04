@@ -79,13 +79,7 @@ impl ExecutionUnit for Caller {
         let outputs = ctx.register_writes().iter().copied();
         let outputs = outputs.filter(|(reg, _)| (4..=10).contains(reg)).collect();
         *self.received.borrow_mut() = Some((ctx.syscall_return(), outputs));
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(1),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(1))
     }
     fn snapshot(&self) {}
 }

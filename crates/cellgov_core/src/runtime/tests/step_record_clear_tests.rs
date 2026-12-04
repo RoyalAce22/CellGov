@@ -4,11 +4,9 @@
 use cellgov_dma::{DmaCompletion, DmaDirection, DmaRequest};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
-use cellgov_time::{Budget, GuestTicks, InstructionCost};
+use cellgov_time::{Budget, GuestTicks};
 use cellgov_trace::HostWriter;
 use strum::VariantArray;
 
@@ -48,13 +46,7 @@ impl ExecutionUnit for Counter {
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
         self.runs += 1;
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
 
     fn snapshot(&self) -> u64 {

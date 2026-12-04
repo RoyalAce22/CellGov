@@ -2,11 +2,9 @@
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::GuestMemory;
-use cellgov_time::{Budget, GuestTicks, InstructionCost};
+use cellgov_time::{Budget, GuestTicks};
 
 use crate::runtime::{Runtime, StepError};
 
@@ -39,13 +37,7 @@ impl ExecutionUnit for TwoRunUnit {
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
         self.runs += 1;
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
 
     fn snapshot(&self) -> u64 {

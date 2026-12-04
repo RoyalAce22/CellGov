@@ -14,13 +14,11 @@ use cellgov_core::Runtime;
 use cellgov_dma::{DmaDirection, DmaRequest};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::shadow::PredecodedShadow;
 use cellgov_ppu::PpuExecutionUnit;
-use cellgov_time::{Budget, InstructionCost};
+use cellgov_time::Budget;
 
 /// Where the PPU loops.
 const TEXT: u64 = 0x100;
@@ -82,13 +80,7 @@ impl ExecutionUnit for Overlayer {
         } else {
             YieldReason::Finished
         };
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(yield_reason, budget)
     }
 
     fn snapshot(&self) {}

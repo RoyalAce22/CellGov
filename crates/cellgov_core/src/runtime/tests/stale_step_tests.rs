@@ -39,13 +39,7 @@ impl ExecutionUnit for Marker {
             marker: 1,
             source: self.id,
         });
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
 
     fn snapshot(&self) {}

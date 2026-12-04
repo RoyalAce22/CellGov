@@ -87,13 +87,7 @@ impl ExecutionUnit for ParkedUnit {
         _ctx: &ExecutionContext<'_>,
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
 
     fn snapshot(&self) {}

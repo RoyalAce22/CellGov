@@ -4,9 +4,7 @@ use super::*;
 use cellgov_core::Runtime;
 use cellgov_effects::{Effect, MailboxMessage};
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_sync::MailboxId;
 use cellgov_time::{Budget, InstructionCost};
 
@@ -43,13 +41,7 @@ impl ExecutionUnit for UnregisteredSender {
             message: MailboxMessage::new(1),
             source: self.id,
         });
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(1),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::yielded(YieldReason::BudgetExhausted, InstructionCost::new(1))
     }
     fn snapshot(&self) -> u32 {
         self.steps

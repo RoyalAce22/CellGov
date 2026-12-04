@@ -10,9 +10,7 @@ use cellgov_dma::{InvalidMfcCommand, MfcCommandError, MfcParameters};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::fake_isa::{FakeIsaUnit, FakeOp};
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::GuestMemory;
 use cellgov_time::{Budget, InstructionCost};
 
@@ -66,13 +64,7 @@ impl ExecutionUnit for RefusedCommandUnit {
             });
             YieldReason::Finished
         };
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(1),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::yielded(yield_reason, InstructionCost::new(1))
     }
     fn snapshot(&self) -> bool {
         self.done

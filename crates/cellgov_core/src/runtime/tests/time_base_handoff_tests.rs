@@ -6,9 +6,7 @@ use std::rc::Rc;
 
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::GuestMemory;
 use cellgov_time::{Budget, InstructionCost};
 
@@ -42,13 +40,7 @@ impl ExecutionUnit for Reader {
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
         self.seen.borrow_mut().push(ctx.time_base());
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(10),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::yielded(YieldReason::BudgetExhausted, InstructionCost::new(10))
     }
 
     fn time_base_read(&self) -> Option<u64> {

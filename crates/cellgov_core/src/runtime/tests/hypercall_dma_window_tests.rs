@@ -1,12 +1,11 @@
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, SaveRestore,
-    UnitStatus, YieldReason,
+    ExecutionContext, ExecutionStepResult, ExecutionUnit, SaveRestore, UnitStatus, YieldReason,
 };
 use cellgov_lv1::{HypercallAnswer, HypercallRequest};
 use cellgov_mem::{DmaWindow, DmaWindowChange, GuestMemory, PageSize, Region};
-use cellgov_time::{Budget, GuestTicks, InstructionCost};
+use cellgov_time::{Budget, GuestTicks};
 
 use crate::runtime::Runtime;
 
@@ -36,13 +35,7 @@ impl ExecutionUnit for Idle {
         _ctx: &ExecutionContext<'_>,
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
 
     fn snapshot(&self) {}

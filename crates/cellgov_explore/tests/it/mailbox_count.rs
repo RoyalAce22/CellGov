@@ -16,9 +16,7 @@ use std::cell::Cell;
 use cellgov_core::Runtime;
 use cellgov_effects::{Effect, MailboxMessage, WritePayload};
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_explore::config::ExplorationConfig;
 use cellgov_explore::execution::Execution;
 use cellgov_explore::explorer::explore_window;
@@ -26,7 +24,7 @@ use cellgov_explore::observer::observe_decisions;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_sync::MailboxId;
 use cellgov_testkit::world::WritingUnit;
-use cellgov_time::{Budget, GuestTicks, InstructionCost};
+use cellgov_time::{Budget, GuestTicks};
 
 const STEP_CAP: usize = 200;
 const BUDGET: u64 = 16;
@@ -83,13 +81,7 @@ impl ExecutionUnit for Counter {
             self.id,
             GuestTicks::ZERO,
         ));
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
 
     fn snapshot(&self) -> u8 {
@@ -131,13 +123,7 @@ impl ExecutionUnit for Sender {
             message: MailboxMessage::new(7),
             source: self.id,
         });
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
 
     fn snapshot(&self) -> u8 {

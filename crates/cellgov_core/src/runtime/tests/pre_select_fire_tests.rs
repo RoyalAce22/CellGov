@@ -3,11 +3,9 @@
 use cellgov_dma::{DmaDirection, DmaRequest};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
-use cellgov_time::{Budget, InstructionCost};
+use cellgov_time::Budget;
 use cellgov_trace::HostWriter;
 
 use crate::runtime::{AddressSpaceId, HostWrite, Runtime};
@@ -58,13 +56,7 @@ impl ExecutionUnit for DmaIssuer {
                 payload: None,
             });
         }
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
 
     fn snapshot(&self) -> u64 {
@@ -95,13 +87,7 @@ impl ExecutionUnit for Idle {
         _ctx: &ExecutionContext<'_>,
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
 
     fn snapshot(&self) {}

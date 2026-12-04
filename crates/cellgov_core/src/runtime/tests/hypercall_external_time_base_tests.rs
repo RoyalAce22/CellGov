@@ -52,13 +52,10 @@ impl ExecutionUnit for Sibling {
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
         self.stepped = true;
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(SIBLING_TIME_BASE * TICKS_PER_TB_TICK),
-            local_diagnostics: cellgov_exec::LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::yielded(
+            YieldReason::Finished,
+            InstructionCost::new(SIBLING_TIME_BASE * TICKS_PER_TB_TICK),
+        )
     }
     fn snapshot(&self) {}
 }

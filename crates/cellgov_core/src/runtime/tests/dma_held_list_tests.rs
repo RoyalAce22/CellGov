@@ -5,8 +5,7 @@ use cellgov_dma::{DmaCompletion, DmaDirection, DmaRequest};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, MfcOrderingView,
-    UnitStatus, YieldReason,
+    ExecutionContext, ExecutionStepResult, ExecutionUnit, MfcOrderingView, UnitStatus, YieldReason,
 };
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::hw::spu::MfcTagId;
@@ -50,13 +49,7 @@ impl ExecutionUnit for HoldsList {
         _ctx: &ExecutionContext<'_>,
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(1),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(1))
     }
     fn start_held_lists(&mut self, view: MfcOrderingView) -> Vec<Effect> {
         let bit = MfcTagId::new(TAG).expect("in range").status_bit();

@@ -89,13 +89,7 @@ impl ExecutionUnit for Selector {
             };
         }
         self.seen.borrow_mut().r3 = Some(ctx.syscall_return());
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(1),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(1))
     }
     fn snapshot(&self) {}
 }

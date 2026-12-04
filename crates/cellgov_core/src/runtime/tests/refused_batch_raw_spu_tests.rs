@@ -5,8 +5,8 @@
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
 use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, FakeIsaUnit, LocalDiagnostics,
-    ProblemStateError, StopRegisters, UnitStatus, YieldReason,
+    ExecutionContext, ExecutionStepResult, ExecutionUnit, FakeIsaUnit, ProblemStateError,
+    StopRegisters, UnitStatus, YieldReason,
 };
 use cellgov_lv1::HypercallRequest;
 use cellgov_lv2::Lv2Request;
@@ -124,13 +124,7 @@ fn created() -> (Runtime, UnitId, u32, UnitId) {
 /// The Raw SPU's commit of one 4-byte write at `to`.
 fn commit_spu_write(rt: &mut Runtime, spu: UnitId, to: u64) -> Result<(), CommitError> {
     rt.last_scheduled_unit = Some(spu);
-    let result = ExecutionStepResult {
-        yield_reason: YieldReason::BudgetExhausted,
-        consumed_cost: InstructionCost::ONE,
-        local_diagnostics: LocalDiagnostics::empty(),
-        fault: None,
-        syscall_args: None,
-    };
+    let result = ExecutionStepResult::yielded(YieldReason::BudgetExhausted, InstructionCost::ONE);
     let write = Effect::shared_write(
         ByteRange::new(GuestAddr::new(to), 4).expect("a test range"),
         WritePayload::new(vec![7; 4]),

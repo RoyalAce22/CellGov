@@ -3,7 +3,7 @@
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
-use cellgov_exec::{ExecutionStepResult, LocalDiagnostics, YieldReason};
+use cellgov_exec::{ExecutionStepResult, YieldReason};
 use cellgov_lv2::request::classify;
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::lv2::ipc::SYSTEM_IPC_KEY_NAMESPACE;
@@ -39,13 +39,8 @@ fn call(rt: &mut Runtime, unit: UnitId, number: u64, args: [u64; 4]) -> u32 {
 /// Commit one 4-byte store at `addr` as `unit`'s batch.
 fn commit_store(rt: &mut Runtime, unit: UnitId, addr: u64) {
     rt.last_scheduled_unit = Some(unit);
-    let result = ExecutionStepResult {
-        yield_reason: YieldReason::BudgetExhausted,
-        consumed_cost: InstructionCost::new(1),
-        local_diagnostics: LocalDiagnostics::empty(),
-        fault: None,
-        syscall_args: None,
-    };
+    let result =
+        ExecutionStepResult::yielded(YieldReason::BudgetExhausted, InstructionCost::new(1));
     let store = Effect::shared_write(
         ByteRange::new(GuestAddr::new(addr), 4).unwrap(),
         WritePayload::from_slice(&[1, 2, 3, 4]),

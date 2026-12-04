@@ -44,13 +44,7 @@ fn with_fault_populates_pc_ea_and_regs() {
 
 #[test]
 fn empty_step_constructs() {
-    let r = ExecutionStepResult {
-        yield_reason: YieldReason::BudgetExhausted,
-        consumed_cost: InstructionCost::ZERO,
-        local_diagnostics: LocalDiagnostics::empty(),
-        fault: None,
-        syscall_args: None,
-    };
+    let r = ExecutionStepResult::yielded(YieldReason::BudgetExhausted, InstructionCost::ZERO);
     assert_eq!(r.yield_reason, YieldReason::BudgetExhausted);
     assert_eq!(r.consumed_cost, InstructionCost::ZERO);
     assert!(r.fault.is_none());
@@ -96,13 +90,7 @@ fn non_fault_with_fault_data_is_malformed() {
 
 #[test]
 fn finished_step_is_well_formed() {
-    let r = ExecutionStepResult {
-        yield_reason: YieldReason::Finished,
-        consumed_cost: InstructionCost::new(100),
-        local_diagnostics: LocalDiagnostics::empty(),
-        fault: None,
-        syscall_args: None,
-    };
+    let r = ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(100));
     assert!(r.is_well_formed());
 }
 

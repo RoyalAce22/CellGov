@@ -622,13 +622,7 @@ impl ExecutionUnit for RsxLabelWriteEmitterUnit {
             offset: self.offset,
             value: self.value,
         });
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
 
     fn snapshot(&self) -> u64 {

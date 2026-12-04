@@ -1,13 +1,11 @@
 use std::cell::Cell;
 
 use cellgov_effects::Effect;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_lv2::request::classify;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize};
 use cellgov_ps3_abi::lv2::errno;
-use cellgov_time::{Budget, InstructionCost};
+use cellgov_time::Budget;
 
 use super::super::spaces::AddressSpaceId;
 use super::super::Runtime;
@@ -50,13 +48,7 @@ impl ExecutionUnit for Idle {
         _ctx: &ExecutionContext<'_>,
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
 
     fn snapshot(&self) {}

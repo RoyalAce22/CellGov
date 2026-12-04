@@ -19,3 +19,7 @@ pub use writers::*;
 #[cfg(test)]
 #[path = "tests/world_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/sleeping_writer_tests.rs"]
+mod sleeping_writer_tests;

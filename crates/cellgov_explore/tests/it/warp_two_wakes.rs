@@ -102,13 +102,7 @@ impl ExecutionUnit for Waker {
             self.id,
             GuestTicks::ZERO,
         ));
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
 
     fn snapshot(&self) -> u64 {

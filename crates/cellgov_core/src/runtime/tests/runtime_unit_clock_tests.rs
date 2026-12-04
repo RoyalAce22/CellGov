@@ -40,17 +40,12 @@ impl ExecutionUnit for TimedUnit {
     ) -> ExecutionStepResult {
         self.seen.borrow_mut().push(ctx.current_tick().raw());
         let done = self.seen.borrow().len() as u64 >= self.steps;
-        ExecutionStepResult {
-            yield_reason: if done {
-                YieldReason::Finished
-            } else {
-                YieldReason::BudgetExhausted
-            },
-            consumed_cost: InstructionCost::new(self.cost),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        let reason = if done {
+            YieldReason::Finished
+        } else {
+            YieldReason::BudgetExhausted
+        };
+        ExecutionStepResult::yielded(reason, InstructionCost::new(self.cost))
     }
 
     fn snapshot(&self) -> usize {
@@ -153,13 +148,7 @@ impl ExecutionUnit for Sleeper {
             };
         }
         self.resumed_at.set(Some(ctx.current_tick().raw()));
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(1),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(1))
     }
 
     fn snapshot(&self) -> u64 {
@@ -238,22 +227,13 @@ impl ExecutionUnit for ReservationWaiter {
                 line_addr: LINE,
                 source: self.id,
             });
-            return ExecutionStepResult {
-                yield_reason: YieldReason::ChannelStall,
-                consumed_cost: InstructionCost::new(10),
-                local_diagnostics: LocalDiagnostics::empty(),
-                fault: None,
-                syscall_args: None,
-            };
+            return ExecutionStepResult::yielded(
+                YieldReason::ChannelStall,
+                InstructionCost::new(10),
+            );
         }
         self.resumed_at.set(Some(ctx.current_tick().raw()));
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(1),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(1))
     }
 
     fn snapshot(&self) -> u64 {
@@ -307,21 +287,9 @@ impl ExecutionUnit for LinePutter {
                 request,
                 payload: None,
             });
-            return ExecutionStepResult {
-                yield_reason: YieldReason::DmaWait,
-                consumed_cost: InstructionCost::new(10),
-                local_diagnostics: LocalDiagnostics::empty(),
-                fault: None,
-                syscall_args: None,
-            };
+            return ExecutionStepResult::yielded(YieldReason::DmaWait, InstructionCost::new(10));
         }
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(1),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(1))
     }
 
     fn snapshot(&self) -> u64 {
@@ -364,17 +332,12 @@ impl ExecutionUnit for LineReader {
             .borrow_mut()
             .push((ctx.current_tick().raw(), byte));
         let done = self.seen.borrow().len() >= 4;
-        ExecutionStepResult {
-            yield_reason: if done {
-                YieldReason::Finished
-            } else {
-                YieldReason::BudgetExhausted
-            },
-            consumed_cost: InstructionCost::new(20),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        let reason = if done {
+            YieldReason::Finished
+        } else {
+            YieldReason::BudgetExhausted
+        };
+        ExecutionStepResult::yielded(reason, InstructionCost::new(20))
     }
 
     fn snapshot(&self) -> usize {

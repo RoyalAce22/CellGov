@@ -6,14 +6,12 @@
 use cellgov_dma::{DmaDirection, DmaRequest};
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::{
     ByteRange, DmaView, DmaWindow, DmaWindowChange, GuestAddr, GuestMemory, MemError, PageSize,
     Region, RegisterExpiry, RegisterStore, RegisterWord, StagedWrite, StagingMemory,
 };
-use cellgov_time::{Budget, GuestTicks, InstructionCost};
+use cellgov_time::{Budget, GuestTicks};
 use cellgov_trace::{HostWriter, TraceReader, TraceRecord, TracedWakeReason};
 
 use super::*;
@@ -149,13 +147,7 @@ impl ExecutionUnit for Idle {
         _ctx: &ExecutionContext<'_>,
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
 
     fn snapshot(&self) {}
@@ -195,13 +187,7 @@ impl ExecutionUnit for PutWaiter {
             request,
             payload: None,
         });
-        ExecutionStepResult {
-            yield_reason: YieldReason::DmaWait,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::DmaWait, budget)
     }
 
     fn snapshot(&self) {}

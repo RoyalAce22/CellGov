@@ -30,11 +30,8 @@ fn make_write_effect(addr: u64, data: &[u8]) -> Effect {
 fn make_step_result(effects: Vec<Effect>) -> (ExecutionStepResult, Vec<Effect>) {
     (
         ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::ONE,
             local_diagnostics: LocalDiagnostics::with_pc(0x1000),
-            fault: None,
-            syscall_args: None,
+            ..ExecutionStepResult::yielded(YieldReason::BudgetExhausted, InstructionCost::ONE)
         },
         effects,
     )

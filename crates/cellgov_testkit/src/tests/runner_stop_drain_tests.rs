@@ -121,13 +121,7 @@ impl ExecutionUnit for LateCaller {
         self.steps += 1;
         let consumed_cost = InstructionCost::new(budget.raw());
         if self.steps == 1 {
-            return ExecutionStepResult {
-                yield_reason: YieldReason::BudgetExhausted,
-                consumed_cost,
-                local_diagnostics: LocalDiagnostics::empty(),
-                fault: None,
-                syscall_args: None,
-            };
+            return ExecutionStepResult::yielded(YieldReason::BudgetExhausted, consumed_cost);
         }
         if self.refused {
             effects.push(Effect::MailboxSend {

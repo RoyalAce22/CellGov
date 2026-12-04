@@ -68,13 +68,7 @@ impl ExecutionUnit for SpawningUnit {
         let n = self.steps.get() + 1;
         self.steps.set(n);
         if n == 1 {
-            return ExecutionStepResult {
-                yield_reason: YieldReason::BudgetExhausted,
-                consumed_cost: InstructionCost::new(budget.raw()),
-                local_diagnostics: LocalDiagnostics::empty(),
-                fault: None,
-                syscall_args: None,
-            };
+            return ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget);
         }
         let mut args = [0u64; 9];
         args[0] = cellgov_ps3_abi::lv2::syscall::PROCESS_SPAWN;
@@ -125,13 +119,7 @@ impl ExecutionUnit for Idle {
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
         self.steps.set(self.steps.get() + 1);
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
 
     fn snapshot(&self) -> u64 {

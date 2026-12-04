@@ -21,13 +21,10 @@ fn other_commit_err() -> Result<CommitOutcome, CommitError> {
 }
 
 fn ok_step() -> ExecutionStepResult {
-    ExecutionStepResult {
-        yield_reason: cellgov_exec::YieldReason::BudgetExhausted,
-        consumed_cost: cellgov_time::InstructionCost::ZERO,
-        local_diagnostics: cellgov_exec::LocalDiagnostics::empty(),
-        fault: None,
-        syscall_args: None,
-    }
+    ExecutionStepResult::yielded(
+        cellgov_exec::YieldReason::BudgetExhausted,
+        cellgov_time::InstructionCost::ZERO,
+    )
 }
 
 fn faulted_step() -> ExecutionStepResult {

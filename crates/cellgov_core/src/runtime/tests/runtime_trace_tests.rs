@@ -220,13 +220,7 @@ fn step_emits_one_effect_record_per_effect_in_emission_order() {
                 marker: 2,
                 source: self.id,
             });
-            ExecutionStepResult {
-                yield_reason: YieldReason::Finished,
-                consumed_cost: InstructionCost::new(budget.raw()),
-                local_diagnostics: LocalDiagnostics::empty(),
-                fault: None,
-                syscall_args: None,
-            }
+            ExecutionStepResult::spent(YieldReason::Finished, budget)
         }
         fn snapshot(&self) {}
     }
@@ -308,13 +302,7 @@ fn commit_validation_failure_traces_as_fault_discarded() {
                 self.id,
                 GuestTicks::ZERO,
             ));
-            ExecutionStepResult {
-                yield_reason: YieldReason::Finished,
-                consumed_cost: InstructionCost::new(budget.raw()),
-                local_diagnostics: LocalDiagnostics::empty(),
-                fault: None,
-                syscall_args: None,
-            }
+            ExecutionStepResult::spent(YieldReason::Finished, budget)
         }
         fn snapshot(&self) {}
     }
@@ -394,13 +382,7 @@ fn commit_reserved_write_traces_as_fault_discarded() {
                 self.id,
                 GuestTicks::ZERO,
             ));
-            ExecutionStepResult {
-                yield_reason: YieldReason::Finished,
-                consumed_cost: InstructionCost::new(budget.raw()),
-                local_diagnostics: LocalDiagnostics::empty(),
-                fault: None,
-                syscall_args: None,
-            }
+            ExecutionStepResult::spent(YieldReason::Finished, budget)
         }
         fn snapshot(&self) {}
     }
@@ -692,17 +674,12 @@ impl ExecutionUnit for ReservedReadingUnit {
                 syscall_args: None,
             };
         }
-        ExecutionStepResult {
-            yield_reason: if n >= self.max {
-                YieldReason::Finished
-            } else {
-                YieldReason::BudgetExhausted
-            },
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        let reason = if n >= self.max {
+            YieldReason::Finished
+        } else {
+            YieldReason::BudgetExhausted
+        };
+        ExecutionStepResult::spent(reason, budget)
     }
 
     fn snapshot(&self) -> u64 {
@@ -966,13 +943,7 @@ impl ExecutionUnit for ParkingUnit {
                 syscall_args: Some(args),
             }
         } else {
-            ExecutionStepResult {
-                yield_reason: YieldReason::Finished,
-                consumed_cost: InstructionCost::new(1),
-                local_diagnostics: LocalDiagnostics::empty(),
-                fault: None,
-                syscall_args: None,
-            }
+            ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(1))
         }
     }
 
@@ -1064,13 +1035,7 @@ impl ExecutionUnit for BarrierUnit {
             pc: 0x40,
             kind: cellgov_exec::BarrierKind::Lwsync,
         });
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
     fn drain_barriers(&mut self) -> Vec<cellgov_exec::RetiredBarrier> {
         std::mem::take(&mut self.pending)

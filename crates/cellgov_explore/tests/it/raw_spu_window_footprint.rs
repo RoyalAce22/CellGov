@@ -21,7 +21,7 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region, RegionAcc
 use cellgov_ps3_abi::hw::spu::SPU_IN_MBOX_OFFSET;
 use cellgov_ps3_abi::lv2::spu::raw_window;
 use cellgov_ps3_abi::lv2::syscall::{RAW_SPU_CREATE, SPU_INITIALIZE};
-use cellgov_time::{Budget, GuestTicks, InstructionCost};
+use cellgov_time::{Budget, GuestTicks};
 
 /// A syscall, or a word store.
 #[derive(Clone, Copy)]
@@ -61,11 +61,8 @@ impl ExecutionUnit for Ppu {
         let op = self.ops[self.steps.get()];
         self.steps.set(self.steps.get() + 1);
         let mut result = ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
             local_diagnostics: LocalDiagnostics::with_pc(0x1000),
-            fault: None,
-            syscall_args: None,
+            ..ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
         };
         match op {
             Op::Call(call) => {

@@ -116,13 +116,7 @@ impl ExecutionUnit for CountingUnit {
             marker: n as u32,
             source: self.id,
         });
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(yield_reason, budget)
     }
 
     fn snapshot(&self) -> u64 {
@@ -184,13 +178,7 @@ impl ExecutionUnit for WritingUnit {
             self.id,
             GuestTicks::ZERO,
         ));
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(yield_reason, budget)
     }
 
     fn snapshot(&self) -> u64 {
@@ -229,13 +217,7 @@ impl ExecutionUnit for StateHashEmittingUnit {
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
         self.step_idx.set(self.step_idx.get() + 1);
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
     fn snapshot(&self) -> Self::Snapshot {}
     fn drain_retired_state_hashes(&mut self) -> Vec<(u64, u64)> {
@@ -290,13 +272,7 @@ impl ExecutionUnit for SilentUnit {
         } else {
             YieldReason::BudgetExhausted
         };
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(yield_reason, budget)
     }
 
     fn snapshot(&self) -> u64 {
@@ -360,13 +336,7 @@ impl ExecutionUnit for ReservationDriverUnit {
         } else {
             YieldReason::BudgetExhausted
         };
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(yield_reason, budget)
     }
 
     fn snapshot(&self) -> u64 {
@@ -425,13 +395,7 @@ impl ExecutionUnit for RsxFlipCommandEmitterUnit {
             self.id,
             GuestTicks::ZERO,
         ));
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
 
     fn snapshot(&self) -> u64 {
@@ -472,13 +436,7 @@ impl ExecutionUnit for RsxFlipRequestEmitterUnit {
         effects.push(Effect::RsxFlipRequest {
             buffer_index: self.buffer_index,
         });
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
 
     fn snapshot(&self) -> u64 {
@@ -526,13 +484,7 @@ impl ExecutionUnit for RsxControlWriterUnit {
             self.id,
             GuestTicks::ZERO,
         ));
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
 
     fn snapshot(&self) -> u64 {
@@ -640,13 +592,7 @@ impl ExecutionUnit for RsxOffsetReleaseDriverUnit {
             2 => {}
             _ => {}
         }
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(yield_reason, budget)
     }
 
     fn snapshot(&self) -> u64 {
@@ -777,33 +723,15 @@ impl ExecutionUnit for TagPollUnit {
                     request,
                     payload: Some(vec![0xAB; 4]),
                 });
-                ExecutionStepResult {
-                    yield_reason: YieldReason::DmaSubmitted,
-                    consumed_cost: InstructionCost::new(1),
-                    local_diagnostics: LocalDiagnostics::empty(),
-                    fault: None,
-                    syscall_args: None,
-                }
+                ExecutionStepResult::yielded(YieldReason::DmaSubmitted, InstructionCost::new(1))
             }
             _ => {
                 if ctx.outstanding_dma_tags() & 1 == 0 {
                     self.seen_tag_bits.set(self.seen_tag_bits.get() | 1);
                     self.step.set(3);
-                    ExecutionStepResult {
-                        yield_reason: YieldReason::Finished,
-                        consumed_cost: InstructionCost::new(1),
-                        local_diagnostics: LocalDiagnostics::empty(),
-                        fault: None,
-                        syscall_args: None,
-                    }
+                    ExecutionStepResult::yielded(YieldReason::Finished, InstructionCost::new(1))
                 } else {
-                    ExecutionStepResult {
-                        yield_reason: YieldReason::DmaWait,
-                        consumed_cost: InstructionCost::new(budget.raw()),
-                        local_diagnostics: LocalDiagnostics::empty(),
-                        fault: None,
-                        syscall_args: None,
-                    }
+                    ExecutionStepResult::spent(YieldReason::DmaWait, budget)
                 }
             }
         }
@@ -853,13 +781,7 @@ impl ExecutionUnit for RsxFlipSpinnerUnit {
         effects.push(Effect::RsxFlipRequest {
             buffer_index: (n & 0x7) as u8,
         });
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(yield_reason, budget)
     }
 
     fn snapshot(&self) -> u64 {

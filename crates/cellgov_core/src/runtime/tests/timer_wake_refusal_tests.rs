@@ -5,15 +5,13 @@
 use cellgov_dma::{DmaDirection, DmaRequest};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_lv1::HypercallRequest;
 use cellgov_mem::{
     ByteRange, DmaView, DmaWindow, DmaWindowChange, GuestAddr, GuestMemory, PageSize, Region,
     RegisterExpiry, RegisterStore, RegisterWord, StagedWrite, StagingMemory,
 };
-use cellgov_time::{Budget, GuestTicks, InstructionCost};
+use cellgov_time::{Budget, GuestTicks};
 
 use crate::runtime::types::RuntimeMode;
 use crate::runtime::{Runtime, StepError};
@@ -129,13 +127,7 @@ impl ExecutionUnit for PutWaiter {
             request,
             payload: None,
         });
-        ExecutionStepResult {
-            yield_reason: YieldReason::DmaWait,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::DmaWait, budget)
     }
 
     fn snapshot(&self) {}

@@ -298,13 +298,7 @@ impl ExecutionUnit for DmaWaiter {
         } else {
             YieldReason::Finished
         };
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(yield_reason, budget)
     }
 
     fn snapshot(&self) -> u64 {

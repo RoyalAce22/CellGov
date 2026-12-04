@@ -82,13 +82,7 @@ impl ExecutionUnit for PutWaiter {
             request,
             payload: None,
         });
-        ExecutionStepResult {
-            yield_reason: YieldReason::DmaWait,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::DmaWait, budget)
     }
 
     fn snapshot(&self) {}

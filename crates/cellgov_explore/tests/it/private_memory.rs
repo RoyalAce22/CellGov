@@ -13,12 +13,10 @@
 use cellgov_core::Runtime;
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_explore::{explore_window, ExplorationConfig, OutcomeClass};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
-use cellgov_time::{Budget, GuestTicks, InstructionCost};
+use cellgov_time::{Budget, GuestTicks};
 
 /// The word the writer stores and the reader copies.
 const WORD: u64 = 0x40;
@@ -62,13 +60,7 @@ impl ExecutionUnit for Writer {
             self.id,
             GuestTicks::ZERO,
         ));
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
 
     fn snapshot(&self) {}
@@ -113,13 +105,7 @@ impl ExecutionUnit for Reader {
             range: word(),
             source: self.id,
         });
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
 
     fn local_memory_hash(&self) -> Option<u64> {

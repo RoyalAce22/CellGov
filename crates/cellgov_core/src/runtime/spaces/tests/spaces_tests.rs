@@ -1,11 +1,9 @@
 use std::cell::Cell;
 
 use cellgov_effects::{Effect, WritePayload};
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_sync::ReservedLine;
-use cellgov_time::{Budget, GuestTicks, InstructionCost};
+use cellgov_time::{Budget, GuestTicks};
 
 use super::*;
 use crate::runtime::state::Runtime;
@@ -60,13 +58,7 @@ impl ExecutionUnit for AddrWriter {
             self.id,
             GuestTicks::ZERO,
         ));
-        ExecutionStepResult {
-            yield_reason: YieldReason::Finished,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
 
     fn snapshot(&self) {}
@@ -130,13 +122,7 @@ impl ExecutionUnit for AtomicWriter {
             });
             YieldReason::Finished
         };
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(yield_reason, budget)
     }
 
     fn snapshot(&self) {}
@@ -181,17 +167,12 @@ impl ExecutionUnit for Spinner {
     ) -> ExecutionStepResult {
         let left = self.remaining.get() - 1;
         self.remaining.set(left);
-        ExecutionStepResult {
-            yield_reason: if left == 0 {
-                YieldReason::Finished
-            } else {
-                YieldReason::BudgetExhausted
-            },
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        let reason = if left == 0 {
+            YieldReason::Finished
+        } else {
+            YieldReason::BudgetExhausted
+        };
+        ExecutionStepResult::spent(reason, budget)
     }
 
     fn snapshot(&self) {}

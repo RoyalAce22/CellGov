@@ -1,7 +1,7 @@
 //! The host switch over the trivial-step commit fast path.
 
 use cellgov_event::UnitId;
-use cellgov_exec::{ExecutionStepResult, LocalDiagnostics, YieldReason};
+use cellgov_exec::{ExecutionStepResult, YieldReason};
 use cellgov_mem::GuestMemory;
 use cellgov_time::{Budget, InstructionCost};
 
@@ -10,13 +10,7 @@ use crate::runtime::types::RuntimeMode;
 
 /// A step that retired its budget and left nothing to commit.
 fn trivial_step() -> ExecutionStepResult {
-    ExecutionStepResult {
-        yield_reason: YieldReason::BudgetExhausted,
-        consumed_cost: InstructionCost::new(1),
-        local_diagnostics: LocalDiagnostics::empty(),
-        fault: None,
-        syscall_args: None,
-    }
+    ExecutionStepResult::yielded(YieldReason::BudgetExhausted, InstructionCost::new(1))
 }
 
 fn fault_driven() -> Runtime {

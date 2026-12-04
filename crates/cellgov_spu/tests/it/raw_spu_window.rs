@@ -31,7 +31,7 @@ use cellgov_ps3_abi::lv2::syscall::{
     RAW_SPU_SET_SPU_CFG, SPU_INITIALIZE,
 };
 use cellgov_spu::SpuExecutionUnit;
-use cellgov_time::{Budget, GuestTicks, InstructionCost};
+use cellgov_time::{Budget, GuestTicks};
 
 use crate::asm::{il, rdch, wrch};
 
@@ -92,11 +92,8 @@ impl ExecutionUnit for Ppu {
             self.steps.set(self.steps.get() + 1);
         }
         let mut result = ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
             local_diagnostics: LocalDiagnostics::with_pc(0x1000),
-            fault: None,
-            syscall_args: None,
+            ..ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
         };
         match op {
             Op::Call(call) => {

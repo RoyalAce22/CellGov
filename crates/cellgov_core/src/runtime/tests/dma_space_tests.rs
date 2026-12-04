@@ -11,11 +11,9 @@
 use cellgov_dma::{DmaDirection, DmaRequest};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize};
-use cellgov_time::{Budget, InstructionCost};
+use cellgov_time::Budget;
 
 use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::state::Runtime;
@@ -89,13 +87,7 @@ impl ExecutionUnit for DmaEmitter {
         } else {
             YieldReason::Finished
         };
-        ExecutionStepResult {
-            yield_reason,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(yield_reason, budget)
     }
 
     fn snapshot(&self) {}

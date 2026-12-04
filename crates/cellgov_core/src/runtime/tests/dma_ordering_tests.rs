@@ -4,9 +4,7 @@
 use cellgov_dma::{DmaDirection, DmaLatencyModel, DmaQueue, DmaRequest, MfcOrdering};
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, UnitStatus, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::hw::spu::MfcTagId;
 use cellgov_time::{Budget, GuestTicks, InstructionCost};
@@ -67,13 +65,7 @@ impl ExecutionUnit for Issuer {
                 .with_ordering(ordering);
             effects.push(Effect::DmaEnqueue { request, payload });
         }
-        ExecutionStepResult {
-            yield_reason: YieldReason::DmaSubmitted,
-            consumed_cost: InstructionCost::new(1),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::yielded(YieldReason::DmaSubmitted, InstructionCost::new(1))
     }
     fn snapshot(&self) -> bool {
         self.done

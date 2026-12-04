@@ -1,11 +1,9 @@
 use super::*;
 use cellgov_effects::Effect;
-use cellgov_exec::{
-    ExecutionContext, ExecutionStepResult, ExecutionUnit, LocalDiagnostics, YieldReason,
-};
+use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, YieldReason};
 use cellgov_lv2::EventPayload;
 use cellgov_mem::GuestMemory;
-use cellgov_time::{Budget, InstructionCost};
+use cellgov_time::Budget;
 
 #[derive(Clone)]
 struct IdleUnit(UnitId);
@@ -27,13 +25,7 @@ impl ExecutionUnit for IdleUnit {
         _ctx: &ExecutionContext<'_>,
         _effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
-        ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(budget.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        ExecutionStepResult::spent(YieldReason::BudgetExhausted, budget)
     }
 
     fn snapshot(&self) {}

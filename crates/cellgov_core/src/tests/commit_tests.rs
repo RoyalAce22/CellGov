@@ -120,13 +120,7 @@ impl cellgov_exec::ExecutionUnit for DummyUnit {
         _: &cellgov_exec::ExecutionContext<'_>,
         _effects: &mut Vec<Effect>,
     ) -> cellgov_exec::ExecutionStepResult {
-        cellgov_exec::ExecutionStepResult {
-            yield_reason: YieldReason::BudgetExhausted,
-            consumed_cost: InstructionCost::new(b.raw()),
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: None,
-            syscall_args: None,
-        }
+        cellgov_exec::ExecutionStepResult::spent(YieldReason::BudgetExhausted, b)
     }
 
     fn snapshot(&self) {}
