@@ -141,27 +141,11 @@ pub(crate) fn run_zoom(
             b_pc,
             diffs,
         } => {
-            if !diffs.is_empty() {
-                println!(
-                    "ZOOM step={step} a_pc=0x{a_pc:x} b_pc=0x{b_pc:x}  {} field(s) differ:",
-                    diffs.len()
-                );
-                for d in &diffs {
-                    println!("  {:<5}  a=0x{:016x}  b=0x{:016x}", d.field, d.a, d.b);
-                }
-                return Ok(CommandExitCode::new(exit_codes::FAILED));
-            }
-            // PC is outside the fingerprint, so `diff diverge` can name
-            // a Pc divergence whose zoom diff is empty. That is a real
-            // control-flow divergence in the guest.
-            if a_pc != b_pc {
-                println!(
-                    "PC_DIFF step={step} a_pc=0x{a_pc:x} b_pc=0x{b_pc:x}  registers agree but control flow diverged; the PC split is the divergence"
-                );
-                return Ok(CommandExitCode::new(exit_codes::FAILED));
-            }
-            println!("NO_FIELD_DIFF step={step} pc=0x{a_pc:x}  snapshots agree on every fingerprint field and PC; if the hash stream diverged at this step, the harness is skewing snapshots against hashes -- investigate, do not resume the scan");
-            Ok(CommandExitCode::SUCCESS)
+            let rows: Vec<String> = diffs
+                .iter()
+                .map(|d| format!("{:<5}  a=0x{:016x}  b=0x{:016x}", d.field, d.a, d.b))
+                .collect();
+            Ok(print_zoom_found("", step, a_pc, b_pc, &rows))
         }
         ZoomLookup::MissingStep {
             step,
@@ -170,6 +154,39 @@ pub(crate) fn run_zoom(
         } => Ok(print_missing_step("", step, a_missing, b_missing)),
         ZoomLookup::CorruptTrace { a_error, b_error } => Ok(print_corrupt_zoom(a_error, b_error)),
     }
+}
+
+/// The zoom report for a step both windows hold; `label` names the SPU
+/// unit, or is empty for the PPU.
+///
+/// `rows` are the differing fields, each already formatted at its
+/// unit's register width. The PC is outside the fingerprint, so an
+/// empty `rows` with two PCs still reports the control-flow split.
+fn print_zoom_found(
+    label: &str,
+    step: u64,
+    a_pc: u64,
+    b_pc: u64,
+    rows: &[String],
+) -> CommandExitCode {
+    if !rows.is_empty() {
+        println!(
+            "ZOOM {label}step={step} a_pc=0x{a_pc:x} b_pc=0x{b_pc:x}  {} field(s) differ:",
+            rows.len()
+        );
+        for row in rows {
+            println!("  {row}");
+        }
+        return CommandExitCode::new(exit_codes::FAILED);
+    }
+    if a_pc != b_pc {
+        println!(
+            "PC_DIFF {label}step={step} a_pc=0x{a_pc:x} b_pc=0x{b_pc:x}  registers agree but control flow diverged; the PC split is the divergence"
+        );
+        return CommandExitCode::new(exit_codes::FAILED);
+    }
+    println!("NO_FIELD_DIFF {label}step={step} pc=0x{a_pc:x}  snapshots agree on every fingerprint field and PC; if the hash stream diverged at this step, the harness is skewing snapshots against hashes -- investigate, do not resume the scan");
+    CommandExitCode::SUCCESS
 }
 
 /// The MISSING_STEP line; `prefix` names the SPU unit, or is empty for
@@ -212,30 +229,18 @@ fn spu_zoom(
         SpuZoomLookup::Found {
             a_pc, b_pc, diffs, ..
         } => {
-            if !diffs.is_empty() {
-                println!(
-                    "ZOOM unit={name} step={step} a_pc=0x{a_pc:x} b_pc=0x{b_pc:x}  {} field(s) differ:",
-                    diffs.len()
-                );
-                for d in &diffs {
-                    println!(
-                        "  {:<9}  a=0x{:032x}  b=0x{:032x}",
+            let rows: Vec<String> = diffs
+                .iter()
+                .map(|d| {
+                    format!(
+                        "{:<9}  a=0x{:032x}  b=0x{:032x}",
                         d.field.to_string(),
                         d.a,
                         d.b
-                    );
-                }
-                return CommandExitCode::new(exit_codes::FAILED);
-            }
-            // The PC is outside the fingerprint, as on the PPU.
-            if a_pc != b_pc {
-                println!(
-                    "PC_DIFF unit={name} step={step} a_pc=0x{a_pc:x} b_pc=0x{b_pc:x}  registers agree but control flow diverged; the PC split is the divergence"
-                );
-                return CommandExitCode::new(exit_codes::FAILED);
-            }
-            println!("NO_FIELD_DIFF unit={name} step={step} pc=0x{a_pc:x}  snapshots agree on every fingerprint field and PC; if the hash stream diverged at this step, the harness is skewing snapshots against hashes -- investigate, do not resume the scan");
-            CommandExitCode::SUCCESS
+                    )
+                })
+                .collect();
+            print_zoom_found(&format!("unit={name} "), step, a_pc, b_pc, &rows)
         }
         SpuZoomLookup::MissingStep {
             a_missing,

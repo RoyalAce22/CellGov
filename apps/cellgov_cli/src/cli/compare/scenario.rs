@@ -113,23 +113,40 @@ pub(super) fn compare_against_baseline(
     format: OutputFormat,
 ) -> Result<CommandExitCode, CommandError> {
     let obs = require_determinism(factory, name, &[])?;
+    report_against_baseline(&[("scenario", name)], name, path, &obs, mode, format)
+}
+
+/// Compare `obs` against the baseline file at `path` and print the report.
+///
+/// The human report opens with the `header` lines in order, then the
+/// `baseline:` line. The identity report names `obs` as `label`.
+pub(super) fn report_against_baseline(
+    header: &[(&str, &str)],
+    label: &str,
+    path: &str,
+    obs: &Observation,
+    mode: CompareMode,
+    format: OutputFormat,
+) -> Result<CommandExitCode, CommandError> {
     let baseline =
         cellgov_compare::baseline::load(std::path::Path::new(path)).map_err(|error| {
             CommandError::failed(format!("failed to load baseline from {path}: {error:?}"))
         })?;
 
-    report_identity(&baseline, path, &obs, name);
-    let result = compare(&baseline, &obs, mode);
+    report_identity(&baseline, path, obs, label);
+    let result = compare(&baseline, obs, mode);
     match format {
         OutputFormat::Human => {
-            println!("scenario: {name}");
+            for (key, value) in header {
+                println!("{key}: {value}");
+            }
             println!("baseline: {path}");
             print!("{}", format_human(&result));
         }
         OutputFormat::Json => {
             println!(
                 "{}",
-                format_json(&result, &baseline, &obs).map_err(|error| {
+                format_json(&result, &baseline, obs).map_err(|error| {
                     CommandError::failed(format!("compare: encode JSON: {error}"))
                 })?
             );
@@ -138,6 +155,15 @@ pub(super) fn compare_against_baseline(
     Ok(CommandExitCode::new(classification_exit(
         result.classification,
     )))
+}
+
+/// Print the three state-hash lines of `obs`, when it carries hashes.
+pub(super) fn print_hash_lines(obs: &Observation) {
+    if let Some(hashes) = &obs.state_hashes {
+        println!("memory_hash: 0x{:016x}", hashes.memory.raw());
+        println!("status_hash: 0x{:016x}", hashes.unit_status.raw());
+        println!("sync_hash: 0x{:016x}", hashes.sync.raw());
+    }
 }
 
 pub(super) fn report_identity(a: &Observation, a_label: &str, b: &Observation, b_label: &str) {
@@ -165,11 +191,7 @@ pub(super) fn run_compare(
                     event.sequence, event.kind, event.unit
                 );
             }
-            if let Some(hashes) = &obs.state_hashes {
-                println!("memory_hash: 0x{:016x}", hashes.memory.raw());
-                println!("status_hash: 0x{:016x}", hashes.unit_status.raw());
-                println!("sync_hash: 0x{:016x}", hashes.sync.raw());
-            }
+            print_hash_lines(&obs);
             println!("mode: {mode:?}");
             println!("steps: {}", obs.metadata.steps.unwrap_or(0));
         }

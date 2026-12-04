@@ -58,39 +58,26 @@ pub(crate) fn run_compare_observations(
                 "{}",
                 cellgov_compare::format_observation_compare_human(&result)
             );
-            if result.is_vacuous() {
-                eprintln!(
-                    "WARN: both observations carry zero memory regions; nothing was compared"
-                );
-            }
-            if let Some((sa, sb)) = result.cross_runner_step_note() {
-                eprintln!(
-                    "NOTE: step counts differ ({sa} vs {sb}); cross-runner comparison between '{}' and '{}' does not require matching step counts",
-                    result.a_runner, result.b_runner,
-                );
-            }
         }
         OutputFormat::Json => {
-            // WARN / NOTE stay stderr-only; stdout must remain a
-            // machine-parseable JSON payload.
             println!(
                 "{}",
                 cellgov_compare::format_observation_compare_json(&result).map_err(|error| {
                     CommandError::failed(format!("compare: encode cross-runner JSON: {error}"))
                 })?
             );
-            if result.is_vacuous() {
-                eprintln!(
-                    "WARN: both observations carry zero memory regions; nothing was compared"
-                );
-            }
-            if let Some((sa, sb)) = result.cross_runner_step_note() {
-                eprintln!(
-                    "NOTE: step counts differ ({sa} vs {sb}); cross-runner comparison between '{}' and '{}' does not require matching step counts",
-                    result.a_runner, result.b_runner,
-                );
-            }
         }
+    }
+    // WARN and NOTE go to stderr after the report, in both formats, so
+    // the JSON stdout stays one parseable payload.
+    if result.is_vacuous() {
+        eprintln!("WARN: both observations carry zero memory regions; nothing was compared");
+    }
+    if let Some((sa, sb)) = result.cross_runner_step_note() {
+        eprintln!(
+            "NOTE: step counts differ ({sa} vs {sb}); cross-runner comparison between '{}' and '{}' does not require matching step counts",
+            result.a_runner, result.b_runner,
+        );
     }
     Ok(CommandExitCode::new(if result.has_divergence() {
         exit_codes::FAILED

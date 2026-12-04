@@ -1,8 +1,8 @@
 //! Manifest compare, against one baseline or every observation in a directory.
 
 use cellgov_compare::{
-    compare, compare_multi, format_human, format_json, format_multi_human, format_multi_json,
-    region_descriptors, Classification, CompareMode, Observation, RegionDescriptor,
+    compare_multi, format_multi_human, format_multi_json, region_descriptors, CompareMode,
+    Observation, RegionDescriptor,
 };
 
 use crate::cli::exit::{CommandError, CommandExitCode};
@@ -10,7 +10,10 @@ use crate::cli::parse::OutputFormat;
 use crate::cli::scenarios::scenario_factory;
 
 use super::observations::load_observations_with_paths;
-use super::scenario::{classification_exit, report_identity, require_determinism, save_baseline};
+use super::scenario::{
+    classification_exit, print_hash_lines, report_against_baseline, report_identity,
+    require_determinism, save_baseline,
+};
 
 /// Report, or refuse, a manifest that names no scenario this runner has.
 ///
@@ -107,7 +110,14 @@ pub(super) fn run_manifest_compare(
     if let Some(dir) = observations_dir {
         compare_observations_dir(&shown, &dir, &obs, mode)
     } else if let Some(path) = against_path {
-        compare_against_file(&shown, &path, &obs, mode)
+        report_against_baseline(
+            &[("test", test_name), ("manifest", manifest_path)],
+            test_name,
+            &path,
+            &obs,
+            mode,
+            format,
+        )
     } else {
         print_determinism_observation(&shown, &obs)?;
         Ok(CommandExitCode::SUCCESS)
@@ -155,40 +165,9 @@ fn compare_observations_dir(
             );
         }
     }
-    Ok(classification_exit_code(result.classification))
-}
-
-/// Compare `obs` against the baseline file at `path`.
-fn compare_against_file(
-    shown: &Shown<'_>,
-    path: &str,
-    obs: &Observation,
-    mode: CompareMode,
-) -> Result<CommandExitCode, CommandError> {
-    let baseline =
-        cellgov_compare::baseline::load(std::path::Path::new(path)).map_err(|error| {
-            CommandError::failed(format!("failed to load baseline from {path}: {error:?}"))
-        })?;
-
-    report_identity(&baseline, path, obs, shown.test_name);
-    let result = compare(&baseline, obs, mode);
-    match shown.format {
-        OutputFormat::Human => {
-            println!("test: {}", shown.test_name);
-            println!("manifest: {}", shown.manifest_path);
-            println!("baseline: {path}");
-            print!("{}", format_human(&result));
-        }
-        OutputFormat::Json => {
-            println!(
-                "{}",
-                format_json(&result, &baseline, obs).map_err(|error| {
-                    CommandError::failed(format!("compare: encode JSON: {error}"))
-                })?
-            );
-        }
-    }
-    Ok(classification_exit_code(result.classification))
+    Ok(CommandExitCode::new(classification_exit(
+        result.classification,
+    )))
 }
 
 /// Print the deterministic observation itself, with no baseline.
@@ -209,11 +188,7 @@ fn print_determinism_observation(shown: &Shown<'_>, obs: &Observation) -> Result
                     region.data.len()
                 );
             }
-            if let Some(hashes) = &obs.state_hashes {
-                println!("memory_hash: 0x{:016x}", hashes.memory.raw());
-                println!("status_hash: 0x{:016x}", hashes.unit_status.raw());
-                println!("sync_hash: 0x{:016x}", hashes.sync.raw());
-            }
+            print_hash_lines(obs);
             println!("steps: {}", obs.metadata.steps.unwrap_or(0));
         }
         OutputFormat::Json => {
@@ -226,14 +201,4 @@ fn print_determinism_observation(shown: &Shown<'_>, obs: &Observation) -> Result
         }
     }
     Ok(())
-}
-
-/// The exit a comparison classification gives: success unless the
-/// classification exits as a failure.
-fn classification_exit_code(classification: Classification) -> CommandExitCode {
-    if classification.exits_failure() {
-        CommandExitCode::new(classification_exit(classification))
-    } else {
-        CommandExitCode::SUCCESS
-    }
 }
