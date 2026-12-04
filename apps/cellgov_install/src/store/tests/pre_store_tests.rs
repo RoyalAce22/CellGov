@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_support::write_file;
 
 use crate::scratch_dir::{scratch, ScratchDir};
 
@@ -6,18 +7,10 @@ use crate::scratch_dir::{scratch, ScratchDir};
 /// no installed content.
 const SYNTHETIC_TITLE_ID: &str = "TEST00000";
 
-fn write(path: &Path, text: &str) {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .unwrap_or_else(|e| panic!("create {}: {e}", parent.display()));
-    }
-    std::fs::write(path, text).unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
-}
-
 /// A root that holds the pre-store firmware mount and nothing else.
 fn pre_store_firmware_root() -> ScratchDir {
     let dir = scratch();
-    write(
+    write_file(
         &dir.join("dev_flash").join("firmware.toml"),
         "format_version = 1\n",
     );
@@ -28,7 +21,7 @@ fn pre_store_firmware_root() -> ScratchDir {
 /// none.
 fn pre_store_record_root() -> ScratchDir {
     let dir = scratch();
-    write(
+    write_file(
         &StoreLayout::new(&*dir)
             .installs_dir()
             .join(format!("{SYNTHETIC_TITLE_ID}.install.toml")),
@@ -64,8 +57,8 @@ fn an_empty_root_is_not_the_pre_store_layout() {
 fn a_store_root_with_records_filed_by_kind_is_not_the_pre_store_layout() {
     let dir = scratch();
     let installs = StoreLayout::new(&*dir).installs_dir();
-    write(&installs.join("firmware").join("4.91.install.toml"), "");
-    write(
+    write_file(&installs.join("firmware").join("4.91.install.toml"), "");
+    write_file(
         &installs
             .join("titles")
             .join(SYNTHETIC_TITLE_ID)
@@ -78,7 +71,7 @@ fn a_store_root_with_records_filed_by_kind_is_not_the_pre_store_layout() {
 #[test]
 fn a_guest_visible_title_tree_is_not_pre_store_residue() {
     let dir = scratch();
-    write(
+    write_file(
         &dir.join("dev_hdd0")
             .join("game")
             .join(SYNTHETIC_TITLE_ID)
@@ -86,7 +79,7 @@ fn a_guest_visible_title_tree_is_not_pre_store_residue() {
             .join("EBOOT.BIN"),
         "",
     );
-    write(&dir.join("dev_bdvd").join(SYNTHETIC_TITLE_ID).join("x"), "");
+    write_file(&dir.join("dev_bdvd").join(SYNTHETIC_TITLE_ID).join("x"), "");
     assert!(preflight(&dir).is_ok());
 }
 
@@ -142,8 +135,8 @@ fn a_flat_install_record_is_named_with_the_command_that_rebuilds_it() {
 #[test]
 fn one_refusal_names_every_residue_and_both_rebuild_commands() {
     let dir = scratch();
-    write(&dir.join("dev_flash").join("firmware.toml"), "");
-    write(
+    write_file(&dir.join("dev_flash").join("firmware.toml"), "");
+    write_file(
         &StoreLayout::new(&*dir)
             .installs_dir()
             .join(format!("{SYNTHETIC_TITLE_ID}.install.toml")),
@@ -173,15 +166,15 @@ fn one_refusal_names_every_residue_and_both_rebuild_commands() {
 fn a_flat_record_beside_records_the_store_filed_by_kind_is_still_refused() {
     let dir = scratch();
     let installs = StoreLayout::new(&*dir).installs_dir();
-    write(&installs.join("firmware").join("4.91.install.toml"), "");
-    write(
+    write_file(&installs.join("firmware").join("4.91.install.toml"), "");
+    write_file(
         &installs
             .join("titles")
             .join(SYNTHETIC_TITLE_ID)
             .join("base.install.toml"),
         "",
     );
-    write(
+    write_file(
         &installs.join(format!("{SYNTHETIC_TITLE_ID}.install.toml")),
         "format_version = 2\n",
     );
@@ -194,7 +187,7 @@ fn the_rebuild_commands_are_listed_once_however_many_files_call_for_them() {
     let dir = scratch();
     let installs = StoreLayout::new(&*dir).installs_dir();
     for id in ["TEST00000", "TEST00001"] {
-        write(&installs.join(format!("{id}.install.toml")), "");
+        write_file(&installs.join(format!("{id}.install.toml")), "");
     }
     let e = refusal(&dir);
     assert_eq!(residue_of(&e).len(), 2);
@@ -216,7 +209,7 @@ fn the_residue_list_does_not_inherit_the_host_enumeration_order() {
     let dir = scratch();
     let installs = StoreLayout::new(&*dir).installs_dir();
     for id in ["TEST00002", "TEST00000", "TEST00001"] {
-        write(&installs.join(format!("{id}.install.toml")), "");
+        write_file(&installs.join(format!("{id}.install.toml")), "");
     }
     let e = refusal(&dir);
     let paths: Vec<&PathBuf> = residue_of(&e).iter().map(|r| &r.path).collect();

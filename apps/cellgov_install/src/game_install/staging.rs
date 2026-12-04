@@ -559,6 +559,10 @@ pub(super) fn build_record(
 mod tests;
 
 #[cfg(test)]
+#[path = "tests/record_support.rs"]
+mod record_support;
+
+#[cfg(test)]
 #[path = "tests/commit_discipline_tests.rs"]
 mod commit_discipline_tests;
 

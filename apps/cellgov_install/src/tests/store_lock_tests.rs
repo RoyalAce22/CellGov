@@ -4,6 +4,7 @@
 
 #![cfg_attr(not(feature = "decrypt"), allow(unused_imports, dead_code))]
 
+use crate::test_support::write_file;
 use std::path::{Path, PathBuf};
 
 use crate::game_install::sha256_of;
@@ -64,14 +65,6 @@ fn firmware_artifact(version: &str) -> Artifact {
     }
 }
 
-fn write(path: &Path, bytes: &[u8]) {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .unwrap_or_else(|e| panic!("create {}: {e}", parent.display()));
-    }
-    std::fs::write(path, bytes).unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
-}
-
 /// Write the record for `artifact`, each of `files` at the hash the
 /// staging helpers below write, so a verifying removal matches.
 fn write_record(vfs: &Path, artifact: &Artifact, tree: &Path, files: &[&str]) {
@@ -108,7 +101,7 @@ fn write_record(vfs: &Path, artifact: &Artifact, tree: &Path, files: &[&str]) {
         rap: None,
         core_os: None,
     };
-    write(
+    write_file(
         &layout.record_path(artifact),
         record.to_toml().expect("serialize the record").as_bytes(),
     );
@@ -117,7 +110,7 @@ fn write_record(vfs: &Path, artifact: &Artifact, tree: &Path, files: &[&str]) {
 /// A base tree and its record, as an install would leave them.
 fn stage_base(vfs: &Path) -> PathBuf {
     let tree = vfs.join("dev_hdd0").join("game").join(TITLE_ID);
-    write(&tree.join("USRDIR/EBOOT.BIN"), b"file");
+    write_file(&tree.join("USRDIR/EBOOT.BIN"), b"file");
     write_record(vfs, &base_artifact(TITLE_ID), &tree, &["USRDIR/EBOOT.BIN"]);
     tree
 }
@@ -127,7 +120,7 @@ fn stage_update(vfs: &Path, version: &str) -> PathBuf {
     let artifact = update_artifact(TITLE_ID, version);
     let tree = StoreLayout::new(vfs).entry_dir(&artifact);
     let rel = format!("{}/USRDIR/EBOOT.BIN", TitleTree::Game.dir_name());
-    write(&tree.join(&rel), b"file");
+    write_file(&tree.join(&rel), b"file");
     write_record(vfs, &artifact, &tree, &[rel.as_str()]);
     tree
 }
@@ -135,7 +128,7 @@ fn stage_update(vfs: &Path, version: &str) -> PathBuf {
 fn stage_firmware(vfs: &Path, version: &str) -> PathBuf {
     let artifact = firmware_artifact(version);
     let tree = StoreLayout::new(vfs).entry_dir(&artifact);
-    write(&tree.join("dev_flash/vsh/etc/version.txt"), b"file");
+    write_file(&tree.join("dev_flash/vsh/etc/version.txt"), b"file");
     write_record(vfs, &artifact, &tree, &[]);
     tree
 }
@@ -533,7 +526,7 @@ fn a_base_record_that_moved_between_the_plan_and_the_claim_is_refused() {
     // A concurrent install lands the same title on the disc mount and
     // rewrites the record; the plan still names the HDD tree.
     let moved_tree = vfs.join("dev_bdvd").join(TITLE_ID);
-    write(&moved_tree.join("USRDIR/EBOOT.BIN"), b"file");
+    write_file(&moved_tree.join("USRDIR/EBOOT.BIN"), b"file");
     write_record(&vfs, &artifact, &moved_tree, &["USRDIR/EBOOT.BIN"]);
 
     let err = game_uninstall::execute(&plan, NO_VERIFY).expect_err("the record moved");

@@ -1,18 +1,11 @@
 use super::*;
+use crate::test_support::write_file;
 
 use crate::game_install::sha256_of;
 use crate::scratch_dir::{scratch, ScratchDir};
 use crate::store::layout::INSTALL_RECORD_SUFFIX;
 use crate::store::record::{ArtifactRecord, SourceRecord};
 use crate::store::INSTALL_RECORD_FORMAT_VERSION;
-
-fn write(path: &Path, text: &str) {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .unwrap_or_else(|e| panic!("create {}: {e}", parent.display()));
-    }
-    std::fs::write(path, text).unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
-}
 
 fn firmware_record(version: &str, store_path: &str) -> InstallRecord {
     InstallRecord {
@@ -39,13 +32,13 @@ fn store_with(versions: &[&str]) -> ScratchDir {
             version: VersionKey::new(version).expect("synthetic version"),
         };
         let entry_dir = layout.entry_dir(&artifact);
-        write(&entry_dir.join("dev_flash/vsh/etc/version.txt"), version);
+        write_file(&entry_dir.join("dev_flash/vsh/etc/version.txt"), version);
         let store_path = layout
             .store_path_of(&entry_dir)
             .expect("the entry is under the root");
-        write(
+        write_file(
             &layout.record_path(&artifact),
-            &firmware_record(version, &store_path)
+            firmware_record(version, &store_path)
                 .to_toml()
                 .expect("serialize the record"),
         );
@@ -75,8 +68,8 @@ fn a_record_filename_that_is_no_version_key_is_not_listed_as_installed() {
     let records = StoreLayout::new(&*root)
         .installs_dir()
         .join(ArtifactKind::Firmware.as_str());
-    write(&records.join(INSTALL_RECORD_SUFFIX), "");
-    write(&records.join(format!(".{INSTALL_RECORD_SUFFIX}")), "");
+    write_file(&records.join(INSTALL_RECORD_SUFFIX), "");
+    write_file(&records.join(format!(".{INSTALL_RECORD_SUFFIX}")), "");
 
     assert_eq!(
         installed_versions(&root).expect("enumerate the records"),
@@ -137,7 +130,7 @@ fn a_version_that_is_not_installed_names_the_ones_that_are() {
 fn a_stale_tombstone_is_swept_before_the_rename() {
     let root = store_with(&["4.91"]);
     let stale = tombstone_sibling(&entry_dir(&root, "4.91")).expect("an entry dir names an entry");
-    write(&stale.join("residue"), "from an interrupted run");
+    write_file(&stale.join("residue"), "from an interrupted run");
 
     uninstall("4.91", &root).expect("uninstall over the stale tombstone");
     assert!(!stale.exists());
@@ -175,9 +168,9 @@ fn a_record_declaring_another_kind_is_refused() {
         system_ver: None,
         shipped_firmware: None,
     });
-    write(
+    write_file(
         &layout.record_path(&artifact),
-        &record.to_toml().expect("serialize"),
+        record.to_toml().expect("serialize"),
     );
 
     let err = plan("4.91", &root).expect_err("the record declares the wrong kind");
@@ -202,9 +195,9 @@ fn a_record_naming_another_versions_tree_is_refused() {
     let other = layout
         .store_path_of(&entry_dir(&root, "3.55"))
         .expect("the entry is under the root");
-    write(
+    write_file(
         &layout.record_path(&artifact),
-        &firmware_record("4.91", &other)
+        firmware_record("4.91", &other)
             .to_toml()
             .expect("serialize"),
     );

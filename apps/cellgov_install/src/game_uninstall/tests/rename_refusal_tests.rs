@@ -2,6 +2,7 @@
 //! what is gone, what stands, and what the refusal names.
 
 use super::*;
+use crate::test_support::write_file;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -28,14 +29,6 @@ const NO_VERIFY: UninstallOptions = UninstallOptions {
     keep_rap: false,
     force: false,
 };
-
-fn write(path: &Path, bytes: &[u8]) {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .unwrap_or_else(|e| panic!("create {}: {e}", parent.display()));
-    }
-    std::fs::write(path, bytes).unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
-}
 
 fn title_id() -> TitleId {
     TitleId::new(TITLE_ID).expect("synthetic title id")
@@ -102,7 +95,7 @@ fn store_with_one_update() -> ScratchDir {
     let layout = StoreLayout::new(&vfs);
 
     let base = base_tree(&vfs);
-    write(&base.join("USRDIR/EBOOT.BIN"), b"eboot");
+    write_file(&base.join("USRDIR/EBOOT.BIN"), b"eboot");
     let base_record = record(
         ArtifactKind::TitleBase,
         "01.00",
@@ -110,14 +103,14 @@ fn store_with_one_update() -> ScratchDir {
         "USRDIR/EBOOT.BIN",
         b"eboot",
     );
-    write(
+    write_file(
         &layout.record_path(&base_artifact()),
         base_record.to_toml().expect("serialize").as_bytes(),
     );
 
     let update = update_tree(&vfs);
     let rel = format!("{}/USRDIR/EBOOT.BIN", TitleTree::Game.dir_name());
-    write(&update.join(&rel), b"patched");
+    write_file(&update.join(&rel), b"patched");
     let update_record = record(
         ArtifactKind::TitleUpdate,
         UPDATE,
@@ -125,7 +118,7 @@ fn store_with_one_update() -> ScratchDir {
         &rel,
         b"patched",
     );
-    write(
+    write_file(
         &layout.record_path(&update_artifact()),
         update_record.to_toml().expect("serialize").as_bytes(),
     );

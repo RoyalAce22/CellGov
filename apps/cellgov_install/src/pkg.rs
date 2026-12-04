@@ -30,11 +30,11 @@ use crate::field::{read_be_u16, read_be_u32, read_be_u64, usize_from_header};
 use crate::keys::KeyVault;
 
 /// Retail release type (`pkg_type == 0x8000`).
-const PKG_TYPE_RELEASE: u16 = 0x8000;
+pub(crate) const PKG_TYPE_RELEASE: u16 = 0x8000;
 /// Debug release type (`pkg_type == 0x0000`), rejected.
 const PKG_TYPE_DEBUG: u16 = 0x0000;
 /// PS3 platform tag (`pkg_platform == 0x0001`).
-const PKG_PLATFORM_PS3: u16 = 0x0001;
+pub(crate) const PKG_PLATFORM_PS3: u16 = 0x0001;
 /// Minimum header bytes that must be present to read every field
 /// through the 16-byte `klicensee` at 0x70.
 const PKG_HEADER_MIN: usize = 0x80;

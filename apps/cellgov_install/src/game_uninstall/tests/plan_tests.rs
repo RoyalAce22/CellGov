@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_support::write_file;
 
 use std::collections::BTreeMap;
 
@@ -10,14 +11,6 @@ use crate::store::{ArtifactKind, TitleTree, INSTALL_RECORD_FORMAT_VERSION};
 /// Placeholder identity: these cases build every tree by hand and name
 /// no installed content.
 const SYNTHETIC_TITLE_ID: &str = "TEST00000";
-
-fn write(path: &Path, text: &str) {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .unwrap_or_else(|e| panic!("create {}: {e}", parent.display()));
-    }
-    std::fs::write(path, text).unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
-}
 
 fn record(kind: ArtifactKind, version: &str, store_path: &str, files: &[&str]) -> InstallRecord {
     let mut recorded = BTreeMap::new();
@@ -60,12 +53,12 @@ fn store_with(updates: &[&str]) -> ScratchDir {
         &base_path,
         &["USRDIR/EBOOT.BIN"],
     );
-    write(&root.join(&base_path).join("USRDIR/EBOOT.BIN"), "eboot");
-    write(
+    write_file(&root.join(&base_path).join("USRDIR/EBOOT.BIN"), "eboot");
+    write_file(
         &layout.record_path(&Artifact::TitleBase {
             title_id: key.clone(),
         }),
-        &base.to_toml().expect("serialize the base record"),
+        base.to_toml().expect("serialize the base record"),
     );
 
     for version in updates {
@@ -78,10 +71,10 @@ fn store_with(updates: &[&str]) -> ScratchDir {
             .store_path_of(&entry_dir)
             .expect("the entry is under the root");
         let tree = format!("{}/USRDIR/EBOOT.BIN", TitleTree::Game.dir_name());
-        write(&entry_dir.join(&tree), "patched eboot");
-        write(
+        write_file(&entry_dir.join(&tree), "patched eboot");
+        write_file(
             &layout.record_path(&artifact),
-            &record(ArtifactKind::TitleUpdate, version, &store_path, &[&tree])
+            record(ArtifactKind::TitleUpdate, version, &store_path, &[&tree])
                 .to_toml()
                 .expect("serialize the update record"),
         );
@@ -188,11 +181,11 @@ fn the_updates_scope_over_an_id_that_names_no_entry_is_a_miss() {
 fn the_updates_scope_over_a_title_whose_base_record_names_another_tree_is_refused() {
     let root = store_with(&[]);
     let layout = StoreLayout::new(&*root);
-    write(
+    write_file(
         &layout.record_path(&Artifact::TitleBase {
             title_id: TitleId::new(SYNTHETIC_TITLE_ID).expect("synthetic title id"),
         }),
-        &record(ArtifactKind::TitleBase, "01.00", "dev_hdd0/game", &[])
+        record(ArtifactKind::TitleBase, "01.00", "dev_hdd0/game", &[])
             .to_toml()
             .expect("serialize"),
     );
@@ -217,12 +210,12 @@ fn an_update_record_naming_another_versions_tree_is_refused() {
     let named = layout
         .store_path_of(&victim)
         .expect("the entry is under the root");
-    write(
+    write_file(
         &layout.record_path(&Artifact::TitleUpdate {
             title_id: key,
             version: VersionKey::new("02.10").expect("synthetic version"),
         }),
-        &record(ArtifactKind::TitleUpdate, "02.10", &named, &[])
+        record(ArtifactKind::TitleUpdate, "02.10", &named, &[])
             .to_toml()
             .expect("serialize"),
     );
@@ -326,9 +319,9 @@ fn an_update_record_filed_under_a_base_kind_is_refused() {
     let store_path = layout
         .store_path_of(&layout.entry_dir(&artifact))
         .expect("the entry is under the root");
-    write(
+    write_file(
         &layout.record_path(&artifact),
-        &record(ArtifactKind::TitleBase, "02.10", &store_path, &[])
+        record(ArtifactKind::TitleBase, "02.10", &store_path, &[])
             .to_toml()
             .expect("serialize"),
     );

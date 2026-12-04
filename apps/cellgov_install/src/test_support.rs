@@ -111,8 +111,19 @@ pub fn pkg_file(name: &str, raw_type: u32, data: &[u8]) -> PkgItem {
     }
 }
 
+/// A directory item.
 #[cfg(feature = "decrypt")]
-fn align16(n: usize) -> usize {
+pub fn pkg_dir(name: &str) -> PkgItem {
+    PkgItem {
+        name: name.to_string(),
+        raw_type: 4,
+        data: Vec::new(),
+    }
+}
+
+/// `n` rounded up to the PKG data region's 16-byte alignment.
+#[cfg(feature = "decrypt")]
+pub fn align16(n: usize) -> usize {
     n.div_ceil(16) * 16
 }
 
@@ -154,7 +165,23 @@ pub fn build_pkg(keys: &KeyVault, klic: &[u8; 16], title_id: &str, items: &[PkgI
     }
     region.extend_from_slice(&blob);
 
+    wrap_region(keys, klic, title_id, n as u32, &region)
+}
+
+/// Wrap an already laid-out plaintext data region into a full retail
+/// PKG: build the header, CTR-encrypt the region under `keys`' PKG
+/// key, and append it at `data_offset` (0x80). The header's
+/// `pkg_size` and `data_size` match the region.
+#[cfg(feature = "decrypt")]
+pub fn wrap_region(
+    keys: &KeyVault,
+    klic: &[u8; 16],
+    title_id: &str,
+    file_count: u32,
+    plaintext: &[u8],
+) -> Vec<u8> {
     let data_offset: u64 = 0x80;
+    let mut region = plaintext.to_vec();
     crate::pkg::ctr_decrypt(
         keys.pkg_aes().expect("the synthetic vault holds a PKG key"),
         klic,
@@ -165,9 +192,9 @@ pub fn build_pkg(keys: &KeyVault, klic: &[u8; 16], title_id: &str, items: &[PkgI
 
     let mut buf = vec![0u8; data_offset as usize];
     buf[0..4].copy_from_slice(&[0x7F, b'P', b'K', b'G']);
-    buf[0x04..0x06].copy_from_slice(&0x8000u16.to_be_bytes());
-    buf[0x06..0x08].copy_from_slice(&0x0001u16.to_be_bytes());
-    buf[0x14..0x18].copy_from_slice(&(n as u32).to_be_bytes());
+    buf[0x04..0x06].copy_from_slice(&crate::pkg::PKG_TYPE_RELEASE.to_be_bytes());
+    buf[0x06..0x08].copy_from_slice(&crate::pkg::PKG_PLATFORM_PS3.to_be_bytes());
+    buf[0x14..0x18].copy_from_slice(&file_count.to_be_bytes());
     buf[0x18..0x20].copy_from_slice(&pkg_size.to_be_bytes());
     buf[0x20..0x28].copy_from_slice(&data_offset.to_be_bytes());
     buf[0x28..0x30].copy_from_slice(&data_size.to_be_bytes());
@@ -492,4 +519,13 @@ pub fn build_iso(roots: Vec<IsoNode>) -> Vec<u8> {
         image[off..off + bytes.len()].copy_from_slice(bytes);
     }
     image
+}
+
+/// Write `contents` to `path`, creating its parent directories first.
+pub fn write_file(path: &Path, contents: impl AsRef<[u8]>) {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .unwrap_or_else(|e| panic!("create {}: {e}", parent.display()));
+    }
+    std::fs::write(path, contents).unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
 }

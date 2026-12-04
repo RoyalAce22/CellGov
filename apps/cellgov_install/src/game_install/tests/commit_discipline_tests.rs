@@ -3,37 +3,11 @@
 
 #![cfg_attr(not(feature = "decrypt"), allow(unused_imports, dead_code))]
 
+use super::record_support::{synthetic_record, SYNTHETIC_TITLE_ID};
 use super::*;
 use crate::scratch_dir::scratch;
 use crate::store::staging::dir_non_empty;
-use crate::store::{Artifact, ArtifactKind, StoreLayout, TitleId};
-
-/// Placeholder identity: these cases build every tree by hand and name
-/// no installed content.
-const SYNTHETIC_TITLE_ID: &str = "TEST00001";
-
-fn synthetic_record() -> InstallRecord {
-    build_record(
-        "pkg",
-        b"src-bytes",
-        ArtifactRecord {
-            kind: ArtifactKind::TitleBase,
-            version: "01.00".to_string(),
-            store_path: format!("dev_hdd0/game/{SYNTHETIC_TITLE_ID}"),
-        },
-        BTreeMap::new(),
-        TitleRecord {
-            title_id: SYNTHETIC_TITLE_ID.to_string(),
-            content_id: SYNTHETIC_TITLE_ID.to_string(),
-            category: "HG".to_string(),
-            title: "T".to_string(),
-            distribution: "psn-hdd".to_string(),
-            system_ver: None,
-            shipped_firmware: None,
-        },
-        None,
-    )
-}
+use crate::store::{Artifact, StoreLayout, TitleId};
 
 #[test]
 fn a_replace_whose_rename_fails_leaves_no_record_over_the_cleared_tree() {
@@ -42,7 +16,7 @@ fn a_replace_whose_rename_fails_leaves_no_record_over_the_cleared_tree() {
     let artifact = Artifact::TitleBase {
         title_id: TitleId::new(SYNTHETIC_TITLE_ID).expect("synthetic title id"),
     };
-    let record = synthetic_record();
+    let record = synthetic_record(None);
     let record_path = layout.record_path(&artifact);
     std::fs::create_dir_all(record_path.parent().unwrap()).unwrap();
     std::fs::write(&record_path, record.to_toml().unwrap()).unwrap();
@@ -115,7 +89,7 @@ fn a_commit_over_an_unrecorded_tree_clears_it_and_lands_the_record() {
         &final_dir,
         None,
         &record_path,
-        &synthetic_record(),
+        &synthetic_record(None),
         &(),
     )
     .expect("commit");
@@ -146,7 +120,7 @@ fn a_first_install_commits_with_no_record_to_drop() {
         &out.join("dev_hdd0").join("game").join(SYNTHETIC_TITLE_ID),
         None,
         &record_path,
-        &synthetic_record(),
+        &synthetic_record(None),
         &(),
     )
     .expect("commit");

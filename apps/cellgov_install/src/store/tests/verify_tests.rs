@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_support::write_file;
 
 use std::collections::BTreeMap;
 
@@ -10,21 +11,13 @@ use crate::store::{ArtifactKind, INSTALL_RECORD_FORMAT_VERSION};
 /// no installed content.
 const SYNTHETIC_TITLE_ID: &str = "TEST00000";
 
-fn write(path: &Path, bytes: &[u8]) {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .unwrap_or_else(|e| panic!("create {}: {e}", parent.display()));
-    }
-    std::fs::write(path, bytes).unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
-}
-
 /// A tree that holds `files`, and a record that lists them under the
 /// hashes they were written with.
 fn tree_and_record(files: &[(&str, &[u8])]) -> (ScratchDir, InstallRecord) {
     let dir = scratch();
     let mut recorded = BTreeMap::new();
     for (rel, bytes) in files {
-        write(&dir.join(rel), bytes);
+        write_file(&dir.join(rel), bytes);
         recorded.insert((*rel).to_string(), sha256_of(bytes));
     }
     let record = InstallRecord {
@@ -63,7 +56,7 @@ fn an_intact_tree_is_clean() {
 #[test]
 fn a_rewritten_file_reports_both_hashes() {
     let (dir, record) = tree_and_record(&[("USRDIR/EBOOT.BIN", b"eboot")]);
-    write(&dir.join("USRDIR/EBOOT.BIN"), b"tampered");
+    write_file(&dir.join("USRDIR/EBOOT.BIN"), b"tampered");
     let report = verify_record_tree(&dir, None, &record).expect("read the tree");
     let [only] = report.divergences.as_slice() else {
         panic!("expected one divergence, got {:?}", report.divergences);
@@ -129,7 +122,7 @@ fn an_absent_tree_names_every_recorded_file_as_missing() {
 fn an_absent_tree_still_holds_the_rap_against_the_record() {
     let (dir, mut record) = tree_and_record(&[("PARAM.SFO", b"sfo")]);
     let rap = dir.join("exdata").join("license.rap");
-    write(&rap, b"a different rap!");
+    write_file(&rap, b"a different rap!");
     record.rap = Some(RapRecord {
         filename: "license.rap".to_string(),
         sha256: sha256_of(b"sixteen-bytes!!!"),
@@ -180,7 +173,7 @@ fn an_unreadable_rap_is_reported_rather_than_read_as_absent() {
 fn a_recorded_rap_is_checked_when_it_is_on_disk() {
     let (dir, mut record) = tree_and_record(&[("PARAM.SFO", b"sfo")]);
     let rap = dir.join("exdata").join("license.rap");
-    write(&rap, b"sixteen-bytes!!!");
+    write_file(&rap, b"sixteen-bytes!!!");
     record.rap = Some(RapRecord {
         filename: "license.rap".to_string(),
         sha256: sha256_of(b"sixteen-bytes!!!"),
@@ -189,7 +182,7 @@ fn a_recorded_rap_is_checked_when_it_is_on_disk() {
     let report = verify_record_tree(&dir, Some(&rap), &record).expect("read the tree");
     assert_eq!(report.matched, 2, "the RAP counts as a checked artefact");
 
-    write(&rap, b"a different rap!");
+    write_file(&rap, b"a different rap!");
     let report = verify_record_tree(&dir, Some(&rap), &record).expect("read the tree");
     assert_eq!(report.divergences.len(), 1);
     assert_eq!(report.divergences[0].path, rap);

@@ -2,6 +2,7 @@
 //! base-plus-updates cases the single-entry teardown never sees.
 
 use super::*;
+use crate::test_support::write_file;
 
 use std::collections::BTreeMap;
 
@@ -29,14 +30,6 @@ const VERIFY: UninstallOptions = UninstallOptions {
     keep_rap: false,
     force: false,
 };
-
-fn write(path: &Path, bytes: &[u8]) {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)
-            .unwrap_or_else(|e| panic!("create {}: {e}", parent.display()));
-    }
-    std::fs::write(path, bytes).unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
-}
 
 fn base_record_path(vfs: &Path) -> PathBuf {
     StoreLayout::new(vfs).record_path(&Artifact::TitleBase {
@@ -68,9 +61,9 @@ fn rap_path(vfs: &Path) -> PathBuf {
 /// A base tree plus its RAP and record.
 fn stage_base(vfs: &Path) {
     let tree = base_tree(vfs);
-    write(&tree.join("USRDIR/EBOOT.BIN"), b"eboot");
+    write_file(&tree.join("USRDIR/EBOOT.BIN"), b"eboot");
     let rap = rap_path(vfs);
-    write(&rap, &[7u8; 16]);
+    write_file(&rap, [7u8; 16]);
 
     let layout = StoreLayout::new(vfs);
     let mut files = BTreeMap::new();
@@ -99,7 +92,7 @@ fn stage_base(vfs: &Path) {
         }),
         core_os: None,
     };
-    write(
+    write_file(
         &base_record_path(vfs),
         record
             .to_toml()
@@ -115,7 +108,7 @@ fn stage_update(vfs: &Path, version: &str) {
     let entry_dir = layout.entry_dir(&artifact);
     let rel = format!("{}/USRDIR/EBOOT.BIN", TitleTree::Game.dir_name());
     let bytes = format!("patched by {version}").into_bytes();
-    write(&entry_dir.join(&rel), &bytes);
+    write_file(&entry_dir.join(&rel), &bytes);
 
     let mut files = BTreeMap::new();
     files.insert(rel, sha256_of(&bytes));
@@ -142,7 +135,7 @@ fn stage_update(vfs: &Path, version: &str) {
         rap: None,
         core_os: None,
     };
-    write(
+    write_file(
         &layout.record_path(&artifact),
         record
             .to_toml()
@@ -235,7 +228,7 @@ fn the_bare_scope_removes_nothing_while_updates_are_installed() {
 fn a_divergence_in_the_last_entry_stops_the_whole_removal() {
     let out = store_with_two_updates();
     let vfs = out.join("vfs");
-    write(&base_tree(&vfs).join("USRDIR/EBOOT.BIN"), b"tampered");
+    write_file(&base_tree(&vfs).join("USRDIR/EBOOT.BIN"), b"tampered");
 
     let err = uninstall(TITLE_ID, &vfs, &UninstallScope::All, VERIFY)
         .expect_err("the base tree was modified");
