@@ -25,156 +25,130 @@ fn keys() -> KeyVault {
     crate::test_support::synthetic_vault()
 }
 
+/// One refusal the installer must return before the EBOOT NPD parse.
 #[cfg(feature = "decrypt")]
-#[test]
-fn rejects_missing_param_sfo() {
-    let pkg = build_pkg(
-        &keys(),
-        &KLIC,
-        "NPUA80001",
-        &[pkg_file("README.TXT", 3, b"hi")],
+struct Refusal {
+    name: &'static str,
+    /// The PARAM.SFO entries; `None` leaves PARAM.SFO out of the image.
+    sfo: Option<&'static [(&'static str, &'static str)]>,
+    expect: fn(&GameInstallError) -> bool,
+    /// A path under `vfs` that the refused install must not create.
+    absent: Option<&'static str>,
+}
+
+#[cfg(feature = "decrypt")]
+const PKG_REFUSALS: &[Refusal] = &[
+    Refusal {
+        name: "missing PARAM.SFO",
+        sfo: None,
+        expect: |e| matches!(e, GameInstallError::NoParamSfo),
+        absent: None,
+    },
+    Refusal {
+        name: "non-HDD category",
+        sfo: Some(&[("TITLE_ID", "NPUA80001"), ("CATEGORY", "GD")]),
+        expect: |e| matches!(e, GameInstallError::NotHddGame { category } if category == "GD"),
+        absent: None,
+    },
+    Refusal {
+        // The header title-id is NPUA80001; PARAM.SFO claims NPUA80068.
+        name: "title-id mismatch",
+        sfo: Some(&[("TITLE_ID", "NPUA80068"), ("CATEGORY", "HG")]),
+        expect: |e| matches!(e, GameInstallError::TitleIdMismatch { .. }),
+        absent: None,
+    },
+    Refusal {
+        name: "missing TITLE_ID",
+        sfo: Some(&[("CATEGORY", "HG"), ("TITLE", "flOw")]),
+        expect: |e| matches!(e, GameInstallError::MissingTitleId),
+        absent: None,
+    },
+    Refusal {
+        name: "missing EBOOT",
+        sfo: Some(&[("TITLE_ID", "NPUA80001"), ("CATEGORY", "HG")]),
+        expect: |e| matches!(e, GameInstallError::NoEboot),
+        absent: Some("dev_hdd0/game/NPUA80001"),
+    },
+];
+
+#[cfg(feature = "decrypt")]
+const ISO_REFUSALS: &[Refusal] = &[
+    Refusal {
+        name: "missing disc PARAM.SFO",
+        sfo: None,
+        expect: |e| matches!(e, GameInstallError::NoDiscParamSfo),
+        absent: None,
+    },
+    Refusal {
+        name: "non-disc category",
+        sfo: Some(&[("TITLE_ID", "BCES00664"), ("CATEGORY", "HG")]),
+        expect: |e| matches!(e, GameInstallError::NotDiscGame { category } if category == "HG"),
+        absent: None,
+    },
+    Refusal {
+        name: "missing disc EBOOT",
+        sfo: Some(&[("TITLE_ID", "BCES00664"), ("CATEGORY", "DG")]),
+        expect: |e| matches!(e, GameInstallError::NoDiscEboot),
+        absent: Some("dev_bdvd/BCES00664"),
+    },
+];
+
+/// Checks the refusal `err` and the absent path of one `case` row.
+#[cfg(feature = "decrypt")]
+fn assert_refused(path: &str, case: &Refusal, err: &GameInstallError, vfs: &Path) {
+    assert!(
+        (case.expect)(err),
+        "{path} {}: sfo {:?} gave the wrong refusal {err:?}",
+        case.name,
+        case.sfo
     );
-    let out = scratch();
-    let err = install_pkg(
-        &pkg,
-        None,
-        &keys(),
-        &out.join("vfs"),
-        InstallOptions::default(),
-    )
-    .unwrap_err();
-    assert!(matches!(err, GameInstallError::NoParamSfo));
+    if let Some(rel) = case.absent {
+        assert!(
+            !vfs.join(rel).exists(),
+            "{path} {}: sfo {:?} left {rel} behind",
+            case.name,
+            case.sfo
+        );
+    }
 }
 
 #[cfg(feature = "decrypt")]
 #[test]
-fn rejects_non_hdd_category() {
-    let pkg = build_pkg(
-        &keys(),
-        &KLIC,
-        "NPUA80001",
-        &[sfo_item(&[("TITLE_ID", "NPUA80001"), ("CATEGORY", "GD")])],
-    );
-    let out = scratch();
-    let err = install_pkg(
-        &pkg,
-        None,
-        &keys(),
-        &out.join("vfs"),
-        InstallOptions::default(),
-    )
-    .unwrap_err();
-    assert!(matches!(err, GameInstallError::NotHddGame { category } if category == "GD"));
+fn pkg_install_refuses_each_bad_base_image() {
+    assert_eq!(PKG_REFUSALS.len(), 5);
+    for case in PKG_REFUSALS {
+        let item = match case.sfo {
+            Some(entries) => sfo_item(entries),
+            None => pkg_file("README.TXT", 3, b"hi"),
+        };
+        let pkg = build_pkg(&keys(), &KLIC, "NPUA80001", &[item]);
+        let out = scratch();
+        let vfs = out.join("vfs");
+        let err =
+            install_pkg(&pkg, None, &keys(), &vfs, InstallOptions::default()).expect_err(case.name);
+        assert_refused("pkg", case, &err, &vfs);
+    }
 }
 
 #[cfg(feature = "decrypt")]
 #[test]
-fn rejects_title_id_mismatch() {
-    // Header title-id NPUA80001, but PARAM.SFO claims NPUA80068.
-    let pkg = build_pkg(
-        &keys(),
-        &KLIC,
-        "NPUA80001",
-        &[sfo_item(&[("TITLE_ID", "NPUA80068"), ("CATEGORY", "HG")])],
-    );
-    let out = scratch();
-    let err = install_pkg(
-        &pkg,
-        None,
-        &keys(),
-        &out.join("vfs"),
-        InstallOptions::default(),
-    )
-    .unwrap_err();
-    assert!(matches!(err, GameInstallError::TitleIdMismatch { .. }));
-}
-
-#[cfg(feature = "decrypt")]
-#[test]
-fn rejects_missing_title_id() {
-    let pkg = build_pkg(
-        &keys(),
-        &KLIC,
-        "NPUA80001",
-        &[sfo_item(&[("CATEGORY", "HG"), ("TITLE", "flOw")])],
-    );
-    let out = scratch();
-    let err = install_pkg(
-        &pkg,
-        None,
-        &keys(),
-        &out.join("vfs"),
-        InstallOptions::default(),
-    )
-    .unwrap_err();
-    assert!(matches!(err, GameInstallError::MissingTitleId));
-}
-
-#[cfg(feature = "decrypt")]
-#[test]
-fn rejects_missing_eboot() {
-    let pkg = build_pkg(
-        &keys(),
-        &KLIC,
-        "NPUA80001",
-        &[sfo_item(&[("TITLE_ID", "NPUA80001"), ("CATEGORY", "HG")])],
-    );
-    let out = scratch();
-    let err = install_pkg(
-        &pkg,
-        None,
-        &keys(),
-        &out.join("vfs"),
-        InstallOptions::default(),
-    )
-    .unwrap_err();
-    assert!(matches!(err, GameInstallError::NoEboot));
-    assert!(!out.join("vfs/dev_hdd0/game/NPUA80001").exists());
-}
-
-// --- Disc (ISO) install rejection paths -------------------------------
-
-#[cfg(feature = "decrypt")]
-#[test]
-fn iso_rejects_missing_param_sfo() {
-    let image = build_iso(vec![IsoNode::File("PS3_DISC.SFB", b"sfb".to_vec())]);
-    let out = scratch();
-    let err =
-        install_iso(&image, &keys(), &out.join("vfs"), InstallOptions::default()).unwrap_err();
-    assert!(matches!(err, GameInstallError::NoDiscParamSfo));
-}
-
-#[cfg(feature = "decrypt")]
-#[test]
-fn iso_rejects_non_disc_category() {
-    let image = build_iso(vec![IsoNode::Dir(
-        "PS3_GAME",
-        vec![IsoNode::File(
-            "PARAM.SFO",
-            build_param_sfo(&[("TITLE_ID", "BCES00664"), ("CATEGORY", "HG")]),
-        )],
-    )]);
-    let out = scratch();
-    let err =
-        install_iso(&image, &keys(), &out.join("vfs"), InstallOptions::default()).unwrap_err();
-    assert!(matches!(err, GameInstallError::NotDiscGame { category } if category == "HG"));
-}
-
-#[cfg(feature = "decrypt")]
-#[test]
-fn iso_rejects_missing_eboot() {
-    let image = build_iso(vec![IsoNode::Dir(
-        "PS3_GAME",
-        vec![IsoNode::File(
-            "PARAM.SFO",
-            build_param_sfo(&[("TITLE_ID", "BCES00664"), ("CATEGORY", "DG")]),
-        )],
-    )]);
-    let out = scratch();
-    let err =
-        install_iso(&image, &keys(), &out.join("vfs"), InstallOptions::default()).unwrap_err();
-    assert!(matches!(err, GameInstallError::NoDiscEboot));
-    assert!(!out.join("vfs/dev_bdvd/BCES00664").exists());
+fn iso_install_refuses_each_bad_disc_image() {
+    assert_eq!(ISO_REFUSALS.len(), 3);
+    for case in ISO_REFUSALS {
+        let node = match case.sfo {
+            Some(entries) => IsoNode::Dir(
+                "PS3_GAME",
+                vec![IsoNode::File("PARAM.SFO", build_param_sfo(entries))],
+            ),
+            None => IsoNode::File("PS3_DISC.SFB", b"sfb".to_vec()),
+        };
+        let image = build_iso(vec![node]);
+        let out = scratch();
+        let vfs = out.join("vfs");
+        let err =
+            install_iso(&image, &keys(), &vfs, InstallOptions::default()).expect_err(case.name);
+        assert_refused("iso", case, &err, &vfs);
+    }
 }
 
 #[cfg(feature = "decrypt")]
