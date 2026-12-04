@@ -92,8 +92,7 @@ impl Runtime {
         let image = match image {
             Ok(image) => image,
             Err(reason) => {
-                self.spaces.extra.remove(&space);
-                self.spaces.extra_reservations.remove(&space);
+                self.spaces.remove_space(space);
                 self.lv2_host.log_invariant_break(
                     "runtime.process_spawn_image_load_failed",
                     format_args!(
@@ -165,8 +164,7 @@ impl Runtime {
             self.registry
                 .set_status_override(child_unit, UnitStatus::Finished);
             self.spaces.unit_spaces.remove(child_unit);
-            self.spaces.extra.remove(&space);
-            self.spaces.extra_reservations.remove(&space);
+            self.spaces.remove_space(space);
             self.lv2_host.log_invariant_break(
                 "runtime.process_spawn_thread_ids_exhausted",
                 format_args!(

@@ -112,6 +112,16 @@ impl Default for SpaceTable {
 }
 
 impl SpaceTable {
+    /// Remove child `space`'s memory and its reservation table.
+    ///
+    /// This is the pair of `Runtime::create_address_space_with`, which
+    /// inserts both, so `extra` and `extra_reservations` keep the same
+    /// keys.
+    pub(in crate::runtime) fn remove_space(&mut self, space: AddressSpaceId) {
+        self.extra.remove(&space);
+        self.extra_reservations.remove(&space);
+    }
+
     /// The space `unit` belongs to.
     pub(in crate::runtime) fn space_of(&self, unit: UnitId) -> AddressSpaceId {
         self.unit_spaces
@@ -245,3 +255,7 @@ pub(in crate::runtime) fn resolve_commit_targets<'a>(
         ),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/remove_space_tests.rs"]
+mod remove_space_tests;
