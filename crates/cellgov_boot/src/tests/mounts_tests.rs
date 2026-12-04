@@ -43,66 +43,410 @@ fn mount_roots(host: &Lv2Host) -> Vec<PathBuf> {
         .to_vec()
 }
 
-#[test]
-fn validate_host_shape_rejects_empty() {
-    let err = validate_host_shape("/p", "").unwrap_err();
-    assert!(matches!(err, MountRegisterError::InvalidHost { .. }));
-}
+/// The prefix every [`OVERRIDES`] row registers.
+const PREFIX: &str = "/app_home";
 
-#[test]
-fn validate_host_shape_rejects_dotdot_segment() {
-    let err = validate_host_shape("/p", "assets/../escape").unwrap_err();
-    match err {
-        MountRegisterError::InvalidHost { reason, .. } => {
-            assert!(reason.contains(".."), "reason names the rule");
-        }
-        other => panic!("expected InvalidHost, got {other}"),
+const EMPTY_PREFIX: &str = "prefix is empty";
+const UNROOTED_PREFIX: &str = "prefix must start with '/'";
+const DOTDOT_PREFIX: &str = "prefix must not contain '..' segments";
+const EMPTY_HOST: &str = "host string is empty";
+const BACKSLASH: &str =
+    "host must not contain '\\' (backslash); use POSIX-shape forward slashes only";
+const DOTDOT_HOST: &str = "host must not contain '..' segments";
+const NON_POSIX: &str = "host must use POSIX shape; rewrite with forward slashes and a leading \
+                         '/' for an absolute path";
+const EMPTY_ENV_NAME: &str =
+    "override_env name is empty; either remove the field or set it to a real env-var name";
+
+/// Make `make_dirs` and `make_files` under `workspace`, then register
+/// the one entry `(prefix, host, env_name)` with a getter that answers
+/// `env_value` for `env_name` and `None` for every other name. A
+/// success returns the roots the host table holds for the entry.
+fn register_one(
+    workspace: &Path,
+    prefix: &str,
+    host: &str,
+    env_name: Option<&str>,
+    env_value: Option<&str>,
+    make_dirs: &[&str],
+    make_files: &[&str],
+) -> Result<Vec<PathBuf>, MountRegisterError> {
+    for dir in make_dirs {
+        std::fs::create_dir_all(workspace.join(dir)).unwrap();
     }
-    assert!(validate_host_shape("/p", "../foo").is_err());
-    assert!(validate_host_shape("/p", "/abs/../escape").is_err());
+    for file in make_files {
+        std::fs::write(workspace.join(file), b"x").unwrap();
+    }
+    let getter = |name: &str| match env_name {
+        Some(wanted) if wanted == name => env_value.map(str::to_string),
+        _ => None,
+    };
+    let mut lv2 = Lv2Host::new();
+    let n = register_mounts(
+        &[entry(prefix, host, env_name)],
+        workspace,
+        &[],
+        getter,
+        &mut lv2,
+    )?;
+    assert_eq!(n, 1, "one entry registers one mount");
+    Ok(mount_roots(&lv2))
 }
 
+/// What registering one [`OVERRIDES`] row yields.
+#[derive(Debug)]
+enum Want {
+    /// Success, with these roots relative to the workspace.
+    Roots(&'static [&'static str]),
+    /// [`MountRegisterError::HostRootMissing`] naming this override
+    /// env var, or none.
+    Missing(Option<&'static str>),
+    /// [`MountRegisterError::HostRootNotDirectory`].
+    NotDirectory,
+    /// [`MountRegisterError::HostRootIo`] with a non-empty source.
+    Io,
+    /// [`MountRegisterError::InvalidHost`] with exactly this reason.
+    InvalidHost(&'static str),
+}
+
+/// One entry at [`PREFIX`]: its host, its override env var, the getter
+/// value for that var, what exists under the workspace, and the result.
+/// The rows with no env var are the manifest-host baseline an override
+/// replaces.
+struct Override {
+    case: &'static str,
+    host: &'static str,
+    env_name: Option<&'static str>,
+    env_value: Option<&'static str>,
+    make_dirs: &'static [&'static str],
+    make_files: &'static [&'static str],
+    want: Want,
+}
+
+const OVERRIDES: &[Override] = &[
+    Override {
+        case: "relative host resolves under the workspace",
+        host: "assets",
+        env_name: None,
+        env_value: None,
+        make_dirs: &["assets"],
+        make_files: &[],
+        want: Want::Roots(&["assets"]),
+    },
+    Override {
+        case: "missing host root names no env var",
+        host: "does/not/exist",
+        env_name: None,
+        env_value: None,
+        make_dirs: &[],
+        make_files: &[],
+        want: Want::Missing(None),
+    },
+    Override {
+        case: "host root that is a file",
+        host: "not_a_dir",
+        env_name: None,
+        env_value: None,
+        make_dirs: &[],
+        make_files: &["not_a_dir"],
+        want: Want::NotDirectory,
+    },
+    Override {
+        // NUL passes shape validation but metadata() rejects it with
+        // InvalidInput, which reaches the HostRootIo arm portably.
+        case: "NUL byte in the host",
+        host: "foo\0bar",
+        env_name: None,
+        env_value: None,
+        make_dirs: &[],
+        make_files: &[],
+        want: Want::Io,
+    },
+    Override {
+        case: "override value replaces the manifest host",
+        host: "manifest_dir",
+        env_name: Some("CELLGOV_TEST_OVERRIDE"),
+        env_value: Some("real_dir"),
+        make_dirs: &["manifest_dir", "real_dir"],
+        make_files: &[],
+        want: Want::Roots(&["real_dir"]),
+    },
+    Override {
+        case: "empty override value falls through to the manifest host",
+        host: "fallback",
+        env_name: Some("CELLGOV_EMPTY_OVERRIDE"),
+        env_value: Some(""),
+        make_dirs: &["fallback"],
+        make_files: &[],
+        want: Want::Roots(&["fallback"]),
+    },
+    Override {
+        case: "whitespace-only override value falls through to the manifest host",
+        host: "fallback",
+        env_name: Some("CELLGOV_WS_OVERRIDE"),
+        env_value: Some(" \n\t "),
+        make_dirs: &["fallback"],
+        make_files: &[],
+        want: Want::Roots(&["fallback"]),
+    },
+    Override {
+        case: "override value naming a missing dir carries the env var",
+        host: "manifest_dir",
+        env_name: Some("CELLGOV_MISSING_OVERRIDE"),
+        env_value: Some("nope/does/not/exist"),
+        make_dirs: &["manifest_dir"],
+        make_files: &[],
+        want: Want::Missing(Some("CELLGOV_MISSING_OVERRIDE")),
+    },
+    Override {
+        case: "override value obeys the host shape rules",
+        host: "manifest_dir",
+        env_name: Some("CELLGOV_BAD_OVERRIDE"),
+        env_value: Some("../escape"),
+        make_dirs: &["manifest_dir"],
+        make_files: &[],
+        want: Want::InvalidHost(DOTDOT_HOST),
+    },
+    Override {
+        case: "empty override env name",
+        host: "manifest_dir",
+        env_name: Some(""),
+        env_value: None,
+        make_dirs: &["manifest_dir"],
+        make_files: &[],
+        want: Want::InvalidHost(EMPTY_ENV_NAME),
+    },
+];
+
 #[test]
-fn validate_host_shape_rejects_windows_drive_letter() {
-    for shape in ["C:\\foo", "C:/foo", "C:", "Z:\\Users\\me"] {
-        let err = validate_host_shape("/p", shape).expect_err(shape);
-        assert!(
-            matches!(err, MountRegisterError::InvalidHost { .. }),
-            "{shape:?} -> {err:?}",
+fn one_entry_registers_or_refuses_as_each_override_row_says() {
+    assert_eq!(OVERRIDES.len(), 10);
+    for (i, row) in OVERRIDES.iter().enumerate() {
+        let workspace = TmpDir::new(&format!("override_row_{i}"));
+        let inputs = format!(
+            "case {:?}: host {:?}, env {:?} = {:?}, dirs {:?}, files {:?}",
+            row.case, row.host, row.env_name, row.env_value, row.make_dirs, row.make_files,
         );
-    }
-}
-
-#[test]
-fn validate_host_shape_rejects_unc_and_backslash_root() {
-    for shape in ["\\\\server\\share", "\\foo"] {
-        let err = validate_host_shape("/p", shape).expect_err(shape);
-        assert!(matches!(err, MountRegisterError::InvalidHost { .. }));
-    }
-}
-
-#[test]
-fn validate_host_shape_rejects_mid_string_backslash() {
-    let inputs = ["foo\\..\\bar", "assets\\sub", "a/b\\c"];
-    for shape in inputs {
-        let err = validate_host_shape("/p", shape).expect_err(shape);
-        match err {
-            MountRegisterError::InvalidHost { reason, .. } => {
-                assert!(
-                    reason.contains("backslash"),
-                    "{shape:?} reason should name backslash: {reason}",
-                );
+        let got = register_one(
+            workspace.path(),
+            PREFIX,
+            row.host,
+            row.env_name,
+            row.env_value,
+            row.make_dirs,
+            row.make_files,
+        );
+        match (&row.want, got) {
+            (Want::Roots(dirs), Ok(roots)) => {
+                let expected: Vec<PathBuf> = dirs
+                    .iter()
+                    .map(|dir| canon(&workspace.path().join(dir)))
+                    .collect();
+                assert_eq!(roots, expected, "{inputs}");
             }
-            other => panic!("{shape:?} -> {other:?}"),
+            (
+                Want::Missing(env),
+                Err(MountRegisterError::HostRootMissing {
+                    prefix,
+                    override_env,
+                    ..
+                }),
+            ) => {
+                assert_eq!(prefix, PREFIX, "{inputs}");
+                assert_eq!(override_env.as_deref(), *env, "{inputs}");
+            }
+            (Want::NotDirectory, Err(MountRegisterError::HostRootNotDirectory { prefix, .. })) => {
+                assert_eq!(prefix, PREFIX, "{inputs}");
+            }
+            (Want::Io, Err(MountRegisterError::HostRootIo { prefix, source, .. })) => {
+                assert_eq!(prefix, PREFIX, "{inputs}");
+                assert!(!source.to_string().is_empty(), "{inputs}");
+            }
+            (
+                Want::InvalidHost(want),
+                Err(MountRegisterError::InvalidHost { prefix, reason, .. }),
+            ) => {
+                assert_eq!(prefix, PREFIX, "{inputs}");
+                assert_eq!(reason, *want, "{inputs}");
+            }
+            (want, got) => panic!("{inputs}: expected {want:?}, got {got:?}"),
         }
     }
 }
 
+/// The rule a [`SHAPES`] row breaks, or that it breaks none.
+#[derive(Debug)]
+enum Shape {
+    /// `register_mounts` refuses the prefix with exactly this reason.
+    Prefix(&'static str),
+    /// `validate_host_shape` and `register_mounts` both refuse the host
+    /// with exactly this reason.
+    Host(&'static str),
+    /// `validate_host_shape` accepts the host.
+    Accepted,
+}
+
+/// `(case, prefix, host, rule)`. Every refused row names a host the
+/// workspace does not hold, so a refusal comes before any I/O.
+const SHAPES: &[(&str, &str, &str, Shape)] = &[
+    (
+        "empty prefix",
+        "",
+        "missing/dir",
+        Shape::Prefix(EMPTY_PREFIX),
+    ),
+    (
+        "unrooted prefix",
+        "app_home",
+        "missing/dir",
+        Shape::Prefix(UNROOTED_PREFIX),
+    ),
+    (
+        "dotdot segment in the prefix",
+        "/app_home/../etc",
+        "missing/dir",
+        Shape::Prefix(DOTDOT_PREFIX),
+    ),
+    (
+        "invalid prefix takes precedence over a missing host",
+        "not_rooted",
+        "path/does/not/exist",
+        Shape::Prefix(UNROOTED_PREFIX),
+    ),
+    ("empty host", PREFIX, "", Shape::Host(EMPTY_HOST)),
+    (
+        "leading dotdot",
+        PREFIX,
+        "../escape",
+        Shape::Host(DOTDOT_HOST),
+    ),
+    (
+        "leading dotdot, short",
+        PREFIX,
+        "../foo",
+        Shape::Host(DOTDOT_HOST),
+    ),
+    (
+        "dotdot mid-path",
+        PREFIX,
+        "assets/../escape",
+        Shape::Host(DOTDOT_HOST),
+    ),
+    (
+        "dotdot under an absolute path",
+        PREFIX,
+        "/abs/../escape",
+        Shape::Host(DOTDOT_HOST),
+    ),
+    (
+        "windows path with a drive letter",
+        PREFIX,
+        "C:\\Users\\me\\flow",
+        Shape::Host(BACKSLASH),
+    ),
+    (
+        "drive letter, backslash",
+        PREFIX,
+        "C:\\foo",
+        Shape::Host(BACKSLASH),
+    ),
+    (
+        "drive letter, forward slash",
+        PREFIX,
+        "C:/foo",
+        Shape::Host(NON_POSIX),
+    ),
+    ("bare drive letter", PREFIX, "C:", Shape::Host(NON_POSIX)),
+    (
+        "other drive letter, backslashes",
+        PREFIX,
+        "Z:\\Users\\me",
+        Shape::Host(BACKSLASH),
+    ),
+    (
+        "unc share",
+        PREFIX,
+        "\\\\server\\share",
+        Shape::Host(BACKSLASH),
+    ),
+    ("backslash root", PREFIX, "\\foo", Shape::Host(BACKSLASH)),
+    (
+        "backslash dotdot mid-string",
+        PREFIX,
+        "foo\\..\\bar",
+        Shape::Host(BACKSLASH),
+    ),
+    (
+        "backslash separator",
+        PREFIX,
+        "assets\\sub",
+        Shape::Host(BACKSLASH),
+    ),
+    (
+        "backslash after a forward slash",
+        PREFIX,
+        "a/b\\c",
+        Shape::Host(BACKSLASH),
+    ),
+    (
+        "relative posix path",
+        PREFIX,
+        "tests/fixtures/foo",
+        Shape::Accepted,
+    ),
+    ("absolute posix path", PREFIX, "/abs/path", Shape::Accepted),
+    (
+        "dot-relative posix path",
+        PREFIX,
+        "./relative",
+        Shape::Accepted,
+    ),
+];
+
 #[test]
-fn validate_host_shape_accepts_posix_shapes() {
-    validate_host_shape("/p", "tests/fixtures/foo").unwrap();
-    validate_host_shape("/p", "/abs/path").unwrap();
-    validate_host_shape("/p", "./relative").unwrap();
+fn each_prefix_and_host_shape_is_refused_by_its_rule_or_accepted() {
+    assert_eq!(SHAPES.len(), 22);
+    let workspace = TmpDir::new("shape_rows");
+    for (case, prefix, host, shape) in SHAPES {
+        let inputs = format!("case {case:?}: prefix {prefix:?}, host {host:?}");
+        match shape {
+            Shape::Prefix(want) => {
+                match register_one(workspace.path(), prefix, host, None, None, &[], &[]) {
+                    Err(MountRegisterError::InvalidPrefix {
+                        prefix: got_prefix,
+                        reason,
+                    }) => {
+                        assert_eq!(got_prefix, *prefix, "{inputs}");
+                        assert_eq!(reason, *want, "{inputs}");
+                    }
+                    other => panic!("{inputs}: expected InvalidPrefix, got {other:?}"),
+                }
+            }
+            Shape::Host(want) => {
+                let validated = validate_host_shape(prefix, host);
+                let registered =
+                    register_one(workspace.path(), prefix, host, None, None, &[], &[]).map(drop);
+                for (path, got) in [("validate", validated), ("register", registered)] {
+                    match got {
+                        Err(MountRegisterError::InvalidHost {
+                            prefix: got_prefix,
+                            host: got_host,
+                            reason,
+                        }) => {
+                            assert_eq!(got_prefix, *prefix, "{inputs} via {path}");
+                            assert_eq!(got_host, *host, "{inputs} via {path}");
+                            assert_eq!(reason, *want, "{inputs} via {path}");
+                        }
+                        other => panic!("{inputs} via {path}: expected InvalidHost, got {other:?}"),
+                    }
+                }
+            }
+            Shape::Accepted => {
+                let got = validate_host_shape(prefix, host);
+                assert!(got.is_ok(), "{inputs}: expected accepted, got {got:?}");
+            }
+        }
+    }
 }
 
 #[test]
@@ -112,291 +456,6 @@ fn register_zero_entries_succeeds_with_count_zero() {
     let n = register_mounts(&[], Path::new("/unused"), &[], |_| None, &mut host).unwrap();
     assert_eq!(n, 0);
     assert_eq!(host.fs_mounts().mounts().count(), baseline);
-}
-
-#[test]
-fn relative_host_resolves_under_workspace_and_canonicalizes() {
-    let workspace = TmpDir::new("rel_host");
-    std::fs::create_dir_all(workspace.path().join("assets")).unwrap();
-    let mut host = Lv2Host::new();
-    let entries = vec![entry("/app_home", "assets", None)];
-    let n = register_mounts(&entries, workspace.path(), &[], |_| None, &mut host).unwrap();
-    assert_eq!(n, 1);
-    let roots = mount_roots(&host);
-    assert_eq!(roots, vec![canon(&workspace.path().join("assets"))]);
-}
-
-#[test]
-fn missing_host_root_returns_typed_missing_error() {
-    let workspace = TmpDir::new("missing_root");
-    let mut host = Lv2Host::new();
-    let entries = vec![entry("/app_home", "does/not/exist", None)];
-    let err = register_mounts(&entries, workspace.path(), &[], |_| None, &mut host)
-        .expect_err("missing host root must surface");
-    match err {
-        MountRegisterError::HostRootMissing {
-            prefix,
-            override_env,
-            ..
-        } => {
-            assert_eq!(prefix, "/app_home");
-            assert!(override_env.is_none());
-        }
-        other => panic!("expected HostRootMissing, got {other}"),
-    }
-}
-
-#[test]
-fn host_root_pointing_to_a_file_returns_not_directory_error() {
-    let workspace = TmpDir::new("file_root");
-    std::fs::write(workspace.path().join("not_a_dir"), b"x").unwrap();
-    let mut host = Lv2Host::new();
-    let entries = vec![entry("/app_home", "not_a_dir", None)];
-    let err = register_mounts(&entries, workspace.path(), &[], |_| None, &mut host)
-        .expect_err("file-as-mount must surface");
-    match err {
-        MountRegisterError::HostRootNotDirectory { prefix, .. } => {
-            assert_eq!(prefix, "/app_home");
-        }
-        other => panic!("expected HostRootNotDirectory, got {other}"),
-    }
-}
-
-#[test]
-fn host_path_with_nul_byte_returns_host_root_io() {
-    // NUL passes shape validation but metadata() rejects with
-    // InvalidInput, exercising the HostRootIo arm portably.
-    let workspace = TmpDir::new("nul_host");
-    let mut host = Lv2Host::new();
-    let entries = vec![entry("/app_home", "foo\0bar", None)];
-    let err = register_mounts(&entries, workspace.path(), &[], |_| None, &mut host)
-        .expect_err("NUL-byte host must surface");
-    match err {
-        MountRegisterError::HostRootIo { prefix, source, .. } => {
-            assert_eq!(prefix, "/app_home");
-            assert!(!source.to_string().is_empty());
-        }
-        other => panic!("expected HostRootIo, got {other}"),
-    }
-}
-
-#[test]
-fn override_env_replaces_manifest_host() {
-    let workspace = TmpDir::new("override_workspace");
-    std::fs::create_dir_all(workspace.path().join("manifest_dir")).unwrap();
-    std::fs::create_dir_all(workspace.path().join("real_dir")).unwrap();
-    let mut host = Lv2Host::new();
-    let entries = vec![entry(
-        "/app_home",
-        "manifest_dir",
-        Some("CELLGOV_TEST_OVERRIDE"),
-    )];
-    let getter = |name: &str| {
-        if name == "CELLGOV_TEST_OVERRIDE" {
-            Some("real_dir".to_string())
-        } else {
-            None
-        }
-    };
-    register_mounts(&entries, workspace.path(), &[], getter, &mut host).unwrap();
-    let roots = mount_roots(&host);
-    assert_eq!(roots, vec![canon(&workspace.path().join("real_dir"))]);
-}
-
-#[test]
-fn empty_override_env_value_falls_through_to_manifest_host() {
-    let workspace = TmpDir::new("empty_override");
-    std::fs::create_dir_all(workspace.path().join("fallback")).unwrap();
-    let mut host = Lv2Host::new();
-    let entries = vec![entry(
-        "/app_home",
-        "fallback",
-        Some("CELLGOV_EMPTY_OVERRIDE"),
-    )];
-    let getter = |name: &str| {
-        if name == "CELLGOV_EMPTY_OVERRIDE" {
-            Some(String::new())
-        } else {
-            None
-        }
-    };
-    register_mounts(&entries, workspace.path(), &[], getter, &mut host).unwrap();
-    let roots = mount_roots(&host);
-    assert_eq!(roots, vec![canon(&workspace.path().join("fallback"))]);
-}
-
-#[test]
-fn whitespace_only_override_env_value_falls_through_to_manifest_host() {
-    let workspace = TmpDir::new("ws_override");
-    std::fs::create_dir_all(workspace.path().join("fallback")).unwrap();
-    let mut host = Lv2Host::new();
-    let entries = vec![entry("/app_home", "fallback", Some("CELLGOV_WS_OVERRIDE"))];
-    let getter = |name: &str| {
-        if name == "CELLGOV_WS_OVERRIDE" {
-            Some(" \n\t ".to_string())
-        } else {
-            None
-        }
-    };
-    register_mounts(&entries, workspace.path(), &[], getter, &mut host).unwrap();
-    let roots = mount_roots(&host);
-    assert_eq!(roots, vec![canon(&workspace.path().join("fallback"))]);
-}
-
-#[test]
-fn override_env_pointing_to_missing_dir_carries_env_name_in_error() {
-    let workspace = TmpDir::new("env_missing_workspace");
-    std::fs::create_dir_all(workspace.path().join("manifest_dir")).unwrap();
-    let mut host = Lv2Host::new();
-    let entries = vec![entry(
-        "/app_home",
-        "manifest_dir",
-        Some("CELLGOV_MISSING_OVERRIDE"),
-    )];
-    let getter = |name: &str| {
-        if name == "CELLGOV_MISSING_OVERRIDE" {
-            Some("nope/does/not/exist".to_string())
-        } else {
-            None
-        }
-    };
-    let err = register_mounts(&entries, workspace.path(), &[], getter, &mut host)
-        .expect_err("env-pointed missing dir must surface");
-    match err {
-        MountRegisterError::HostRootMissing { override_env, .. } => {
-            assert_eq!(override_env.as_deref(), Some("CELLGOV_MISSING_OVERRIDE"));
-        }
-        other => panic!("expected HostRootMissing with env name, got {other}"),
-    }
-}
-
-#[test]
-fn override_env_value_must_obey_host_shape_rules() {
-    let workspace = TmpDir::new("env_shape");
-    std::fs::create_dir_all(workspace.path().join("manifest_dir")).unwrap();
-    let mut host = Lv2Host::new();
-    let entries = vec![entry(
-        "/app_home",
-        "manifest_dir",
-        Some("CELLGOV_BAD_OVERRIDE"),
-    )];
-    let getter = |name: &str| {
-        if name == "CELLGOV_BAD_OVERRIDE" {
-            Some("../escape".to_string())
-        } else {
-            None
-        }
-    };
-    let err = register_mounts(&entries, workspace.path(), &[], getter, &mut host)
-        .expect_err("env-supplied dotdot must surface");
-    assert!(matches!(err, MountRegisterError::InvalidHost { .. }));
-}
-
-#[test]
-fn empty_override_env_name_is_rejected() {
-    let workspace = TmpDir::new("empty_env_name");
-    std::fs::create_dir_all(workspace.path().join("manifest_dir")).unwrap();
-    let mut host = Lv2Host::new();
-    let entries = vec![entry("/app_home", "manifest_dir", Some(""))];
-    let err = register_mounts(&entries, workspace.path(), &[], |_| None, &mut host)
-        .expect_err("empty env name must surface");
-    match err {
-        MountRegisterError::InvalidHost { reason, .. } => {
-            assert!(reason.contains("override_env"), "reason names the field");
-        }
-        other => panic!("expected InvalidHost, got {other}"),
-    }
-}
-
-#[test]
-fn empty_prefix_is_rejected_before_io() {
-    let workspace = TmpDir::new("empty_prefix");
-    let mut host = Lv2Host::new();
-    let entries = vec![entry("", "missing/dir", None)];
-    let err = register_mounts(&entries, workspace.path(), &[], |_| None, &mut host)
-        .expect_err("empty prefix must surface");
-    assert!(matches!(err, MountRegisterError::InvalidPrefix { .. }));
-}
-
-#[test]
-fn unrooted_prefix_is_rejected_before_io() {
-    let workspace = TmpDir::new("unrooted_prefix");
-    let mut host = Lv2Host::new();
-    let entries = vec![entry("app_home", "missing/dir", None)];
-    let err = register_mounts(&entries, workspace.path(), &[], |_| None, &mut host)
-        .expect_err("non-rooted prefix must surface");
-    match err {
-        MountRegisterError::InvalidPrefix { prefix, reason } => {
-            assert_eq!(prefix, "app_home");
-            assert!(reason.contains("/"), "reason should mention rooting");
-        }
-        other => panic!("expected InvalidPrefix, got {other}"),
-    }
-}
-
-#[test]
-fn dotdot_in_prefix_is_rejected_before_io() {
-    let workspace = TmpDir::new("dotdot_prefix");
-    std::fs::create_dir_all(workspace.path().join("ok_dir")).unwrap();
-    let mut host = Lv2Host::new();
-    let entries = vec![entry("/app_home/../etc", "ok_dir", None)];
-    let err = register_mounts(&entries, workspace.path(), &[], |_| None, &mut host)
-        .expect_err("invalid prefix must surface");
-    assert!(matches!(err, MountRegisterError::InvalidPrefix { .. }));
-}
-
-#[test]
-fn empty_host_string_is_rejected_before_io() {
-    let workspace = TmpDir::new("empty_host_workspace");
-    let mut host = Lv2Host::new();
-    let entries = vec![entry("/app_home", "", None)];
-    let err = register_mounts(&entries, workspace.path(), &[], |_| None, &mut host)
-        .expect_err("empty host must surface");
-    match err {
-        MountRegisterError::InvalidHost { prefix, host, .. } => {
-            assert_eq!(prefix, "/app_home");
-            assert_eq!(host, "");
-        }
-        other => panic!("expected InvalidHost, got {other}"),
-    }
-}
-
-#[test]
-fn dotdot_in_host_is_rejected() {
-    let workspace = TmpDir::new("dotdot_host");
-    let mut host = Lv2Host::new();
-    let entries = vec![entry("/app_home", "../escape", None)];
-    let err = register_mounts(&entries, workspace.path(), &[], |_| None, &mut host)
-        .expect_err("dotdot host must surface");
-    match err {
-        MountRegisterError::InvalidHost { reason, .. } => {
-            assert!(reason.contains(".."), "reason names the rule");
-        }
-        other => panic!("expected InvalidHost, got {other}"),
-    }
-}
-
-#[test]
-fn windows_shape_host_is_rejected_for_determinism() {
-    let workspace = TmpDir::new("win_host");
-    let mut host = Lv2Host::new();
-    let entries = vec![entry("/app_home", "C:\\Users\\me\\flow", None)];
-    let err = register_mounts(&entries, workspace.path(), &[], |_| None, &mut host)
-        .expect_err("windows-shape host must surface");
-    assert!(matches!(err, MountRegisterError::InvalidHost { .. }));
-}
-
-#[test]
-fn invalid_prefix_takes_precedence_over_missing_host() {
-    let workspace = TmpDir::new("precedence");
-    let mut host = Lv2Host::new();
-    let entries = vec![entry("not_rooted", "path/does/not/exist", None)];
-    let err = register_mounts(&entries, workspace.path(), &[], |_| None, &mut host)
-        .expect_err("must surface");
-    assert!(
-        matches!(err, MountRegisterError::InvalidPrefix { .. }),
-        "expected InvalidPrefix, got {err:?}",
-    );
 }
 
 #[test]
