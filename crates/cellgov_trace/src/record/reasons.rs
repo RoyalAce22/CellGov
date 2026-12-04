@@ -13,7 +13,7 @@ use super::error::DecodeError;
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
 #[repr(u8)]
-#[num_enum(error_type(name = DecodeError, constructor = DecodeError::unknown_yield_reason))]
+#[num_enum(error_type(name = DecodeError, constructor = DecodeError::UnknownYieldReason))]
 pub enum TracedYieldReason {
     /// Unit consumed its full granted budget.
     BudgetExhausted = 0,
@@ -47,7 +47,7 @@ pub enum TracedYieldReason {
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
 #[repr(u8)]
-#[num_enum(error_type(name = DecodeError, constructor = DecodeError::unknown_hash_kind))]
+#[num_enum(error_type(name = DecodeError, constructor = DecodeError::UnknownHashKind))]
 pub enum HashCheckpointKind {
     /// Hash covers committed shared memory.
     CommittedMemory = 0,
@@ -64,7 +64,7 @@ pub enum HashCheckpointKind {
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
 #[repr(u8)]
-#[num_enum(error_type(name = DecodeError, constructor = DecodeError::unknown_block_reason))]
+#[num_enum(error_type(name = DecodeError, constructor = DecodeError::UnknownBlockReason))]
 pub enum TracedBlockReason {
     /// Unit blocked waiting on a sync event.
     WaitOnEvent = 0,
@@ -90,7 +90,7 @@ pub enum TracedBlockReason {
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
 #[repr(u8)]
-#[num_enum(error_type(name = DecodeError, constructor = DecodeError::unknown_wake_reason))]
+#[num_enum(error_type(name = DecodeError, constructor = DecodeError::UnknownWakeReason))]
 pub enum TracedWakeReason {
     /// Unit woken by a wake effect.
     WakeEffect = 0,
@@ -111,7 +111,7 @@ pub enum TracedWakeReason {
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
 #[repr(u8)]
-#[num_enum(error_type(name = DecodeError, constructor = DecodeError::unknown_effect_kind))]
+#[num_enum(error_type(name = DecodeError, constructor = DecodeError::UnknownEffectKind))]
 pub enum TracedEffectKind {
     /// Shared-memory write intent.
     SharedWriteIntent = 0,
@@ -162,7 +162,7 @@ pub enum TracedEffectKind {
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
 #[repr(u8)]
-#[num_enum(error_type(name = DecodeError, constructor = DecodeError::unknown_invariant_break_reason))]
+#[num_enum(error_type(name = DecodeError, constructor = DecodeError::UnknownInvariantBreakReason))]
 pub enum TracedInvariantBreakReason {
     /// Catch-all placeholder emitted for every host invariant break
     /// observed during dispatch.
@@ -179,7 +179,7 @@ pub enum TracedInvariantBreakReason {
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
 #[repr(u8)]
-#[num_enum(error_type(name = DecodeError, constructor = DecodeError::unknown_host_writer))]
+#[num_enum(error_type(name = DecodeError, constructor = DecodeError::UnknownHostWriter))]
 pub enum HostWriter {
     /// An LV2 handler's `SharedWriteIntent`, which lands at dispatch
     /// time instead of through the commit pipeline.
@@ -222,7 +222,7 @@ pub enum HostWriter {
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
 #[repr(u8)]
-#[num_enum(error_type(name = DecodeError, constructor = DecodeError::unknown_barrier_kind))]
+#[num_enum(error_type(name = DecodeError, constructor = DecodeError::UnknownBarrierKind))]
 pub enum TracedBarrierKind {
     /// PPU `sync` (L=0).
     Sync = 0,
@@ -261,7 +261,7 @@ pub enum TracedBarrierKind {
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
 #[repr(u8)]
-#[num_enum(error_type(name = DecodeError, constructor = DecodeError::unknown_syscall_disposition))]
+#[num_enum(error_type(name = DecodeError, constructor = DecodeError::UnknownSyscallDisposition))]
 pub enum TracedSyscallDisposition {
     /// Typed `Lv2Request::*` variant other than the catch-alls; a
     /// modeled syscall.
@@ -293,7 +293,7 @@ pub enum TracedSyscallDisposition {
     Debug, Clone, Copy, PartialEq, Eq, Hash, IntoPrimitive, TryFromPrimitive, strum::VariantArray,
 )]
 #[repr(u8)]
-#[num_enum(error_type(name = DecodeError, constructor = DecodeError::unknown_hypercall_disposition))]
+#[num_enum(error_type(name = DecodeError, constructor = DecodeError::UnknownHypercallDisposition))]
 pub enum TracedHypercallDisposition {
     /// A handler answered it.
     Answered = 0,
