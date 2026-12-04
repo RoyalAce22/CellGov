@@ -10,12 +10,25 @@ use std::path::{Path, PathBuf};
 
 use cellgov_lv2::{FsError, Lv2Host};
 
+use super::host_path::resolve_host_path;
 use super::manifest::ContentManifest;
+use super::mounts::host_shape_refusal;
 
 /// Why `register_content_blobs` could not register a manifest's
 /// content.
 #[derive(Debug, thiserror::Error)]
 pub enum ContentRegisterError {
+    /// The entry's `host_path` breaks the host-shape rule that a
+    /// mount's `host` keeps.
+    #[error("content: host path {host_path:?} for guest path {guest_path:?} is invalid: {reason}")]
+    InvalidHostPath {
+        /// The guest path the entry declares.
+        guest_path: String,
+        /// The host path the entry declares.
+        host_path: String,
+        /// Which shape rule it broke.
+        reason: String,
+    },
     /// Reading the host file failed (NotFound, permission-denied, IO).
     #[error(
         "content: failed to read host file {} for guest path {:?}: {source}{}{}",
@@ -120,17 +133,6 @@ fn render_no_override(override_env: &Option<String>) -> String {
     }
 }
 
-/// Resolve `path` against `base` if relative; absolute passes through.
-/// Pure path arithmetic, no I/O.
-fn resolve(base: &Path, path: &str) -> PathBuf {
-    let p = Path::new(path);
-    if p.is_absolute() {
-        p.to_path_buf()
-    } else {
-        base.join(p)
-    }
-}
-
 /// Source of the resolved content base directories.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ContentBaseSource {
@@ -155,11 +157,18 @@ pub enum ContentBaseSource {
 /// 1. `override_base`, joined onto `workspace_root` when relative
 /// 2. `usrdir_bases`, taken as given, in order
 ///
-/// A relative `host_path` resolves against each base in turn, and the
-/// first base that holds the file supplies it.
+/// A `host_path` without a leading `/` resolves against each base in
+/// turn, and the first base that holds the file supplies it.
+///
+/// Every `host_path` passes the mount `host` shape rule before the
+/// provider selects a base or reads a file. Both name a host path in a
+/// manifest that every host reads, so the provider refuses a
+/// Windows-shape path for both.
 ///
 /// # Errors
 ///
+/// - [`ContentRegisterError::InvalidHostPath`]: an entry's `host_path`
+///   breaks the host-shape rule.
 /// - [`ContentRegisterError::NoBase`]: no override and no EBOOT
 ///   directory.
 /// - [`ContentRegisterError::HostFileRead`]: every base lacks a file,
@@ -179,6 +188,15 @@ pub fn register_content_blobs(
     usrdir_bases: &[PathBuf],
     host: &mut Lv2Host,
 ) -> Result<ContentBaseSource, ContentRegisterError> {
+    for entry in &manifest.files {
+        if let Some(reason) = host_shape_refusal(&entry.host_path) {
+            return Err(ContentRegisterError::InvalidHostPath {
+                guest_path: entry.guest_path.clone(),
+                host_path: entry.host_path.clone(),
+                reason,
+            });
+        }
+    }
     let (bases, source) = match override_base {
         // `Path::join` keeps a rooted `p` as is, so a relative override
         // resolves against `workspace_root` and an absolute one passes
@@ -266,11 +284,11 @@ fn read_under_first(
     bases: &[PathBuf],
     host_path: &str,
 ) -> Result<(PathBuf, Vec<u8>), ProbeRefusal> {
-    // An absolute `host_path` resolves the same under every base, so
-    // the probe reads it once.
+    // A `host_path` with a leading `/` resolves the same under every
+    // base, so the probe reads it once.
     let mut candidates: Vec<PathBuf> = Vec::with_capacity(bases.len());
     for base in bases {
-        let candidate = resolve(base, host_path);
+        let candidate = resolve_host_path(base, host_path);
         if !candidates.contains(&candidate) {
             candidates.push(candidate);
         }
@@ -352,3 +370,7 @@ mod collision_tests;
 #[cfg(test)]
 #[path = "tests/content_bases_tests.rs"]
 mod bases_tests;
+
+#[cfg(test)]
+#[path = "tests/content_host_shape_tests.rs"]
+mod host_shape_tests;

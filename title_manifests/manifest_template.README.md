@@ -126,7 +126,7 @@ content of its own.
 | Field               | Type                          | Required                 | Notes                                                                                                                                                          |
 | ------------------- | ----------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `override_base_env` | string                        | no                       | Env-var name that, when set non-empty at run time, names the one base directory in place of the EBOOT directories. Use it to point a boot at a stripped or modded tree. |
-| `files`             | `{ guest_path, host_path }[]` | yes (when block present) | Each entry registers one blob. `host_path` is read under each selected base in turn when relative; absolute paths pass through and are probed once.             |
+| `files`             | `{ guest_path, host_path }[]` | yes (when block present) | Each entry registers one blob. `host_path` is POSIX-shaped, as a mount's `host` is. It is read under each selected base in turn, except that a leading `/` makes it absolute, probed once. |
 
 ### `[[fs.mounts]]` (optional, array-of-tables)
 

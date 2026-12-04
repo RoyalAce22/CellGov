@@ -126,16 +126,30 @@ fn relative_override_base_is_resolved_against_workspace_root() {
     );
 }
 
+/// The crate's `Cargo.toml` as a leading-`/` path with no drive. The
+/// test process runs in the crate directory, so on Windows this path
+/// names a file on the current drive.
+fn crate_manifest_posix_path() -> String {
+    let native = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    let mut posix = String::new();
+    for c in native.components() {
+        if let std::path::Component::Normal(seg) = c {
+            posix.push('/');
+            posix.push_str(seg.to_str().unwrap());
+        }
+    }
+    posix
+}
+
 #[test]
 fn absolute_host_path_overrides_base() {
-    let tmp = TmpDir::new("abs_host");
     let unrelated = TmpDir::new("abs_host_unrelated_base");
-    write_file(&tmp.path().join("abs.xml"), b"<a/>");
+    let expected = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).unwrap();
     let manifest = ContentManifest {
         override_base_env: None,
         files: vec![ContentEntry {
             guest_path: "/p/abs.xml".to_string(),
-            host_path: tmp.path().join("abs.xml").to_string_lossy().into_owned(),
+            host_path: crate_manifest_posix_path(),
         }],
     };
     let mut host = Lv2Host::new();
@@ -149,7 +163,7 @@ fn absolute_host_path_overrides_base() {
     .unwrap();
     assert_eq!(
         host.fs_store().lookup_blob("/p/abs.xml"),
-        Some(b"<a/>".as_slice())
+        Some(expected.as_slice())
     );
 }
 

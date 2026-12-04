@@ -56,8 +56,7 @@ pub enum RecordLoadError {
     Parse {
         /// The record file.
         path: PathBuf,
-        /// Why the record was refused. Boxed: the TOML parse error
-        /// it wraps is far larger than the other variant.
+        /// Why the record was refused.
         #[source]
         source: Box<InstallRecordParseError>,
     },

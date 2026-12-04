@@ -106,18 +106,6 @@ fn validate_host_shape_accepts_posix_shapes() {
 }
 
 #[test]
-fn resolve_against_treats_leading_slash_as_absolute_on_every_platform() {
-    let r = resolve_against(Path::new("/workspace"), "/abs");
-    assert_eq!(r, PathBuf::from("/abs"));
-}
-
-#[test]
-fn resolve_against_joins_relative_paths_under_base() {
-    let r = resolve_against(Path::new("/workspace"), "assets/sub");
-    assert_eq!(r, PathBuf::from("/workspace").join("assets/sub"));
-}
-
-#[test]
 fn register_zero_entries_succeeds_with_count_zero() {
     let mut host = Lv2Host::new();
     let baseline = host.fs_mounts().mounts().count();

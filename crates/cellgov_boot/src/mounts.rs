@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 
 use cellgov_lv2::{FsMount, HostDirEntry, HostEntryKind, Lv2Host, MountFiles};
 
+use super::host_path::resolve_host_path;
 use super::manifest::MountEntry;
 
 /// The host file system, as a boot supplies it to the LV2 mount table.
@@ -179,20 +180,6 @@ fn render_no_override(override_env: &Option<String>) -> String {
     }
 }
 
-/// POSIX-shape resolution: leading `/` is absolute on every host;
-/// otherwise relative to `base`. Pure path arithmetic.
-///
-/// `Path::is_absolute` is not used: on Windows `/abs/path` is
-/// drive-relative. `validate_host_shape` pre-rejects Windows-shape
-/// inputs so they never reach this resolver.
-fn resolve_against(base: &Path, path: &str) -> PathBuf {
-    if path.starts_with('/') {
-        PathBuf::from(path)
-    } else {
-        base.join(path)
-    }
-}
-
 /// Canonicalize an already-verified directory so symlink-divergent
 /// checkouts produce the same `host_root` (byte-identical replay).
 fn canonicalize_existing(
@@ -279,7 +266,7 @@ fn validate_host_shape(prefix: &str, host: &str) -> Result<(), MountRegisterErro
 }
 
 /// Detect non-POSIX absolute path shapes (UNC, backslash root,
-/// drive letter) that `resolve_against` would otherwise treat as
+/// drive letter) that `resolve_host_path` would otherwise treat as
 /// relative.
 fn looks_non_posix_absolute(host: &str) -> bool {
     if host.starts_with('\\') {
@@ -311,6 +298,16 @@ fn validate_override_env_name(
         });
     }
     Ok(())
+}
+
+/// Return the rule of [`validate_host_shape`] that `host` breaks, or
+/// `None` when `host` keeps every rule.
+pub(crate) fn host_shape_refusal(host: &str) -> Option<String> {
+    match validate_host_shape("", host) {
+        Ok(()) => None,
+        Err(MountRegisterError::InvalidHost { reason, .. }) => Some(reason),
+        Err(other) => Some(other.to_string()),
+    }
 }
 
 /// Returns the env value when set non-empty after trimming; `None`
@@ -436,12 +433,12 @@ where
                 // rules as the committed manifest path.
                 validate_host_shape(&entry.prefix, &v)?;
                 (
-                    vec![resolve_against(workspace_root, &v)],
+                    vec![resolve_host_path(workspace_root, &v)],
                     entry.override_env.clone(),
                 )
             }
             None => match (&entry.host, usrdir_bases.is_empty()) {
-                (Some(declared), _) => (vec![resolve_against(workspace_root, declared)], None),
+                (Some(declared), _) => (vec![resolve_host_path(workspace_root, declared)], None),
                 (None, false) => (usrdir_bases.iter().map(|p| p.to_path_buf()).collect(), None),
                 (None, true) => {
                     return Err(MountRegisterError::NoHost {

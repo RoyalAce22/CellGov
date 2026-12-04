@@ -19,6 +19,7 @@ mod content;
 mod env;
 mod error;
 mod guest_args;
+mod host_path;
 mod keys;
 mod mounts;
 mod prescan_format;

@@ -53,7 +53,7 @@ pub fn files_under(dir: &Path, want: &dyn Fn(&Path) -> bool, out: &mut Vec<PathB
 /// It skips a directory whose name starts with `.`, and a `target`
 /// directory beside a `Cargo.toml`, which is where cargo writes build
 /// output. Any other `target` directory, such as a `src/target/` module,
-/// is source and is walked.
+/// is source, and the walk enters it.
 pub fn is_skipped_dir(path: &Path) -> bool {
     let Some(name) = path.file_name() else {
         return false;

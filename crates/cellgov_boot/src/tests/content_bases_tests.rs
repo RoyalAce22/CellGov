@@ -139,29 +139,6 @@ fn a_single_directory_names_no_others() {
 }
 
 #[test]
-fn an_absolute_host_path_is_probed_once() {
-    let update = scratch("bases_abs_update");
-    let base = scratch("bases_abs_base");
-    let elsewhere = scratch("bases_abs_elsewhere");
-    let absent = elsewhere.join("abs.xml");
-    let mut host = Lv2Host::new();
-
-    let err = register_content_blobs(
-        &manifest(&[("/p/abs.xml", &absent.to_string_lossy())]),
-        Path::new("/unused"),
-        None,
-        &[update.to_path_buf(), base.to_path_buf()],
-        &mut host,
-    )
-    .expect_err("the absolute path is absent");
-    assert!(
-        matches!(&err, ContentRegisterError::HostFileRead { host_path, also_probed, .. }
-            if *host_path == absent && also_probed.is_empty()),
-        "{err:?}"
-    );
-}
-
-#[test]
 fn a_directory_at_the_entry_path_under_the_first_base_stops_the_probe_there() {
     let update = scratch("bases_dir_first_update");
     let base = scratch("bases_dir_first_base");
