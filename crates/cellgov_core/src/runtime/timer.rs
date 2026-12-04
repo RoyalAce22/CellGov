@@ -72,13 +72,9 @@ impl Runtime {
                             &expired.response_updates,
                         );
                     }
-                    for (waiter, response) in expired.response_updates {
-                        // The expiring unit's own entry is already
-                        // popped; this covers hypothetical peers.
-                        self.timer_wakes.cancel(waiter);
-                        let _ = self.syscall_responses.try_take(waiter);
-                        let _ = self.syscall_responses.insert(waiter, response);
-                    }
+                    // The expiring unit's own entry is already popped;
+                    // this covers hypothetical peers.
+                    self.restage_responses(expired.response_updates);
                     self.resolve_sync_wakes(&expired.woken_unit_ids);
                 }
             }
@@ -104,18 +100,13 @@ impl Runtime {
             return;
         }
         let deadline = self.deadline_after_usec(usec);
-        let displaced = self
-            .timer_wakes
-            .insert(deadline, source, TimerWakeKind::SyncWait(reason));
-        if let Some(prior) = displaced {
-            self.lv2_host.log_invariant_break(
-                "runtime.register_wait_deadline_timer_wake_displaced",
-                format_args!(
-                    "{source:?} parked with {prior:?} still live, so the wake path that \
-                     resolved its previous wait failed to cancel the deadline"
-                ),
-            );
-        }
+        self.arm_timer_wake(
+            deadline,
+            source,
+            TimerWakeKind::SyncWait(reason),
+            "runtime.register_wait_deadline_timer_wake_displaced",
+            "parked",
+        );
     }
 
     /// Absolute wake deadline for a wait of `usec` microseconds from

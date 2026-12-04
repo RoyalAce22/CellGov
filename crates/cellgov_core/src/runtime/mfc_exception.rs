@@ -138,9 +138,7 @@ impl Runtime {
             return false;
         };
         if let Some((woken, response)) = exception.wake {
-            self.timer_wakes.cancel(woken);
-            let _ = self.syscall_responses.try_take(woken);
-            let _ = self.syscall_responses.insert(woken, response);
+            self.restage_response(woken, response);
             self.resolve_sync_wakes(&[woken]);
             self.step_woke_others = true;
         }

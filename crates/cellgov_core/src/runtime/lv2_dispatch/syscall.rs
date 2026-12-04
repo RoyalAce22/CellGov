@@ -1,7 +1,7 @@
 //! The syscall entry: classify a yield, dispatch the request, deliver the return, and drain invariant breaks.
 
 use cellgov_event::UnitId;
-use cellgov_exec::{ExecutionStepResult, UnitStatus};
+use cellgov_exec::ExecutionStepResult;
 use cellgov_lv2::{Lv2Dispatch, PendingResponse};
 use cellgov_trace::{TraceRecord, TracedSyscallDisposition};
 
@@ -165,36 +165,20 @@ impl Runtime {
             return;
         }
         let deadline = self.deadline_after_usec(usec);
-        let displaced = self
-            .syscall_responses
-            .insert(source, PendingResponse::ReturnCode { code: 0 });
-        if let Some(prev) = &displaced {
-            self.lv2_host.log_invariant_break(
-                "runtime.dispatch_syscall_timer_park_pending_response_displaced",
-                format_args!(
-                    "{source:?} parked on a timer sleep with {prev:?} still pending, so the \
-                     earlier response is overwritten and its wake never reaches the guest"
-                ),
-            );
-        }
-        debug_assert!(
-            displaced.is_none(),
-            "timer park: source {source:?} already had a pending response: {displaced:?}"
+        self.park_pending(
+            source,
+            PendingResponse::ReturnCode { code: 0 },
+            "runtime.dispatch_syscall_timer_park_pending_response_displaced",
+            "parked on a timer sleep",
+            "timer park",
         );
-        let displaced_wake =
-            self.timer_wakes
-                .insert(deadline, source, crate::timer_queue::TimerWakeKind::Sleep);
-        if let Some(prior) = displaced_wake {
-            self.lv2_host.log_invariant_break(
-                "runtime.dispatch_syscall_timer_park_timer_wake_displaced",
-                format_args!(
-                    "{source:?} parked on a timer sleep with {prior:?} still live, so the wake \
-                     path that resolved its previous wait failed to cancel the deadline"
-                ),
-            );
-        }
-        self.registry
-            .set_status_override(source, UnitStatus::Blocked);
+        self.arm_timer_wake(
+            deadline,
+            source,
+            crate::timer_queue::TimerWakeKind::Sleep,
+            "runtime.dispatch_syscall_timer_park_timer_wake_displaced",
+            "parked on a timer sleep",
+        );
     }
 
     /// Store a syscall's return value for `unit`'s next step and trace

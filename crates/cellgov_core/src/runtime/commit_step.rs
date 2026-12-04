@@ -5,7 +5,7 @@
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionStepResult, StallWake, UnitStatus, YieldReason};
-use cellgov_mem::ByteRange;
+use cellgov_mem::{ByteRange, MemError};
 use cellgov_trace::HostWriter;
 
 use crate::commit::{
@@ -535,19 +535,13 @@ impl Runtime {
         else {
             return;
         };
-        let displaced = self
-            .timer_wakes
-            .insert(deadline, source, crate::TimerWakeKind::UnitEvent);
-        if let Some(prior) = displaced {
-            self.lv2_host.log_invariant_break(
-                "runtime.commit_step_unit_event_timer_wake_displaced",
-                format_args!(
-                    "{source:?} parked on its own clock's event with {prior:?} still \
-                     live, so the wake path that resolved its previous wait failed to \
-                     cancel the deadline"
-                ),
-            );
-        }
+        self.arm_timer_wake(
+            deadline,
+            source,
+            crate::TimerWakeKind::UnitEvent,
+            "runtime.commit_step_unit_event_timer_wake_displaced",
+            "parked on its own clock's event",
+        );
     }
 
     /// Advance the RSX FIFO after unit effects commit and DMA completions
@@ -612,15 +606,7 @@ impl Runtime {
             return;
         }
         let addr = crate::rsx::RSX_FLIP_STATUS_MIRROR_ADDR;
-        let range = cellgov_mem::ByteRange::contiguous_u32(addr, 4);
-        let value = flip_status_now as u32;
-        if let Err(err) = self.host_write(
-            HostWriter::RsxMirror,
-            AddressSpaceId::BOOT,
-            range,
-            &value.to_be_bytes(),
-            None,
-        ) {
+        if let Err(err) = self.write_rsx_mirror_u32(addr, flip_status_now as u32) {
             self.lv2_host.log_invariant_break(
                 "dispatch.rsx_flip_status_mirror_failed",
                 format_args!(
@@ -646,12 +632,7 @@ impl Runtime {
         let addr = ctx.driver_info_addr
             + (driver_info::HEAD_FLIP_FLAGS_OFFSET
                 + driver_info::FLIP_HEAD * driver_info::HEAD_STRIDE) as u32;
-        let range = cellgov_mem::ByteRange::contiguous_u32(addr, 4);
-        let Some(bytes) = self
-            .memory
-            .read(range)
-            .and_then(|b| <[u8; 4]>::try_from(&*b).ok())
-        else {
+        let Some(word) = self.read_boot_u32(addr) else {
             self.lv2_host.log_invariant_break(
                 "dispatch.rsx_flip_done_driver_info_unmapped",
                 format_args!(
@@ -661,14 +642,7 @@ impl Runtime {
             );
             return;
         };
-        let next = u32::from_be_bytes(bytes) | driver_info::FLIP_DONE;
-        if let Err(err) = self.host_write(
-            HostWriter::RsxMirror,
-            AddressSpaceId::BOOT,
-            range,
-            &next.to_be_bytes(),
-            None,
-        ) {
+        if let Err(err) = self.write_rsx_mirror_u32(addr, word | driver_info::FLIP_DONE) {
             self.lv2_host.log_invariant_break(
                 "dispatch.rsx_flip_done_driver_info_write_failed",
                 format_args!(
@@ -712,11 +686,9 @@ impl Runtime {
         else {
             return;
         };
-        let range = cellgov_mem::ByteRange::contiguous_u32(get_addr, 4);
-        let Some(bytes) = self.memory.read(range) else {
+        let Some(mmio_get) = self.read_boot_u32(get_addr) else {
             return;
         };
-        let mmio_get = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
         if mmio_get > self.rsx_cursor.get() {
             self.rsx_cursor.set_get(mmio_get);
         }
@@ -734,8 +706,7 @@ impl Runtime {
             return;
         };
         let expected = self.rsx_cursor.current_reference();
-        let range = cellgov_mem::ByteRange::contiguous_u32(ref_addr, 4);
-        let Some(bytes) = self.memory.read(range) else {
+        let Some(observed) = self.read_boot_u32(ref_addr) else {
             self.lv2_host.log_invariant_break(
                 "dispatch.rsx_ref_addr_post_writeback_unmapped",
                 format_args!(
@@ -745,7 +716,6 @@ impl Runtime {
             );
             return;
         };
-        let observed = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
         debug_assert!(
             observed == expected,
             "mem[REF_ADDR] = 0x{observed:08x} but cursor.current_reference() = 0x{expected:08x} \
@@ -782,14 +752,7 @@ impl Runtime {
             (get_addr, self.rsx_cursor.get()),
         ];
         for (addr, value) in writes {
-            let range = cellgov_mem::ByteRange::contiguous_u32(addr, 4);
-            if let Err(err) = self.host_write(
-                HostWriter::RsxMirror,
-                AddressSpaceId::BOOT,
-                range,
-                &value.to_be_bytes(),
-                None,
-            ) {
+            if let Err(err) = self.write_rsx_mirror_u32(addr, value) {
                 self.lv2_host.log_invariant_break(
                     "dispatch.rsx_cursor_mmio_writeback_failed",
                     format_args!(
@@ -852,17 +815,37 @@ impl Runtime {
                 if !covers {
                     continue;
                 }
-                let slot_range = ByteRange::contiguous_u32(*slot_addr, 4);
-                let Some(bytes) = self.memory.read(slot_range) else {
+                let Some(value) = self.read_boot_u32(*slot_addr) else {
                     continue;
                 };
-                let value = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
                 match slot {
                     Slot::Put => self.rsx_cursor.set_put(value),
                     Slot::Ref => self.rsx_cursor.set_reference(value),
                 }
             }
         }
+    }
+
+    /// Write `value` big-endian to the boot-space word at `addr` as the
+    /// RSX mirror writer.
+    #[inline]
+    fn write_rsx_mirror_u32(&mut self, addr: u32, value: u32) -> Result<usize, MemError> {
+        self.host_write(
+            HostWriter::RsxMirror,
+            AddressSpaceId::BOOT,
+            ByteRange::contiguous_u32(addr, 4),
+            &value.to_be_bytes(),
+            None,
+        )
+    }
+
+    /// Read the big-endian boot-space word at `addr`, or `None` when the
+    /// memory refuses the read: a byte is unmapped, strictly reserved or
+    /// owned by a device.
+    #[inline]
+    fn read_boot_u32(&self, addr: u32) -> Option<u32> {
+        let bytes = self.memory.read(ByteRange::contiguous_u32(addr, 4))?;
+        <[u8; 4]>::try_from(&*bytes).ok().map(u32::from_be_bytes)
     }
 
     #[cfg(all(test, debug_assertions))]

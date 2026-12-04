@@ -357,22 +357,13 @@ impl Runtime {
     ) {
         let caller_space = self.spaces.space_of(source);
         self.apply_lv2_effects(&effects, caller_space);
-        let displaced = self.syscall_responses.insert(source, pending);
-        if let Some(prev) = &displaced {
-            self.lv2_host.log_invariant_break(
-                "runtime.handle_block_pending_response_displaced",
-                format_args!(
-                    "{source:?} blocked again with {prev:?} still pending, so the earlier \
-                     response is overwritten and its wake never reaches the guest"
-                ),
-            );
-        }
-        debug_assert!(
-            displaced.is_none(),
-            "handle_block: source {source:?} already had a pending response: {displaced:?}"
+        self.park_pending(
+            source,
+            pending,
+            "runtime.handle_block_pending_response_displaced",
+            "blocked again",
+            "handle_block",
         );
-        self.registry
-            .set_status_override(source, UnitStatus::Blocked);
     }
 
     /// Waiters without a matching `PpuThreadJoin` response wake with
@@ -461,17 +452,9 @@ impl Runtime {
             &woken_unit_ids,
             &response_updates,
         );
-        for (waiter, response) in response_updates {
-            // Partial-fill refinement (e.g. EventQueueReceive
-            // None -> Some): drain before re-insert so the insert
-            // contract holds. Variant-tag check above guards shape.
-            // A restage supersedes any timer deadline on the original
-            // wait -- the cond two-hop converts a timed cond wait into
-            // an untimed mutex wait.
-            self.timer_wakes.cancel(waiter);
-            let _ = self.syscall_responses.try_take(waiter);
-            let _ = self.syscall_responses.insert(waiter, response);
-        }
+        // A partial-fill refinement (e.g. EventQueueReceive None -> Some)
+        // restages the entry. The variant-tag check above guards the shape.
+        self.restage_responses(response_updates);
         self.resolve_sync_wakes(&woken_unit_ids);
         if self.lv2_host.is_ppu_thread_finished_for_unit(source) {
             self.registry
@@ -496,28 +479,14 @@ impl Runtime {
             &woken_unit_ids,
             &response_updates,
         );
-        for (waiter, response) in response_updates {
-            self.timer_wakes.cancel(waiter);
-            let _ = self.syscall_responses.try_take(waiter);
-            let _ = self.syscall_responses.insert(waiter, response);
-        }
+        self.restage_responses(response_updates);
         self.resolve_sync_wakes(&woken_unit_ids);
-        let displaced = self.syscall_responses.insert(source, pending);
-        if let Some(prev) = &displaced {
-            self.lv2_host.log_invariant_break(
-                "runtime.handle_block_and_wake_pending_response_displaced",
-                format_args!(
-                    "{source:?} blocked again with {prev:?} still pending, so the earlier \
-                     response is overwritten and its wake never reaches the guest"
-                ),
-            );
-        }
-        debug_assert!(
-            displaced.is_none(),
-            "handle_block_and_wake: source {source:?} already had a pending response: \
-             {displaced:?}"
+        self.park_pending(
+            source,
+            pending,
+            "runtime.handle_block_and_wake_pending_response_displaced",
+            "blocked again",
+            "handle_block_and_wake",
         );
-        self.registry
-            .set_status_override(source, UnitStatus::Blocked);
     }
 }
