@@ -103,82 +103,104 @@ fn npd(license: NpdLicense, content_id: &str) -> NpdHeaderInfo {
     }
 }
 
+/// What `resolve_npdrm_klicensee` answers for one row.
 #[cfg(feature = "decrypt")]
-#[test]
-fn resolve_klicensee_license_network_with_rap_derives_the_klic() {
-    let keys = synthetic_vault();
-    let rap = [0xABu8; 16];
-    let got = resolve_npdrm_klicensee(&keys, &npd(NpdLicense::Network, "NPUA80001"), |_| {
-        Ok(Some(Rap(rap)))
-    })
-    .unwrap();
-    assert_eq!(got, rap_to_klic(&keys, &rap).unwrap());
+#[derive(Debug, Clone, Copy)]
+enum Want {
+    /// The klic `rap_to_klic` derives from the row's RAP.
+    DerivesFromRap,
+    /// `NoRapForNpdrmTitle` naming the row's content id.
+    NoRap,
+    /// The vault's free klicensee.
+    FreeKlic,
 }
 
 #[cfg(feature = "decrypt")]
-#[test]
-fn resolve_klicensee_license_local_with_rap_derives_the_klic() {
-    let keys = synthetic_vault();
-    let rap = [0xCDu8; 16];
-    let got = resolve_npdrm_klicensee(&keys, &npd(NpdLicense::Local, "NPUA80068"), |_| {
-        Ok(Some(Rap(rap)))
-    })
-    .unwrap();
-    assert_eq!(got, rap_to_klic(&keys, &rap).unwrap());
-}
+type ResolveCase = (
+    &'static str,
+    NpdLicense,
+    &'static str,
+    Option<[u8; 16]>,
+    Want,
+);
+
+/// Each row: label, license, content id, the RAP the lookup supplies,
+/// the answer.
+#[cfg(feature = "decrypt")]
+const RESOLVE_CASES: &[ResolveCase] = &[
+    (
+        "resolve_klicensee_license_network_with_rap_derives_the_klic",
+        NpdLicense::Network,
+        "NPUA80001",
+        Some([0xAB; 16]),
+        Want::DerivesFromRap,
+    ),
+    (
+        "resolve_klicensee_license_local_with_rap_derives_the_klic",
+        NpdLicense::Local,
+        "NPUA80068",
+        Some([0xCD; 16]),
+        Want::DerivesFromRap,
+    ),
+    (
+        "resolve_klicensee_license_network_without_rap_errors_with_content_id",
+        NpdLicense::Network,
+        "NPUA80001",
+        None,
+        Want::NoRap,
+    ),
+    (
+        "resolve_klicensee_license_local_without_rap_errors_with_content_id",
+        NpdLicense::Local,
+        "NPUA80068",
+        None,
+        Want::NoRap,
+    ),
+    (
+        "resolve_klicensee_license_free_without_rap_returns_the_vaults_free_klicensee",
+        NpdLicense::Free,
+        "NPEA00000",
+        None,
+        Want::FreeKlic,
+    ),
+    // A supplied RAP wins over the free key.
+    (
+        "resolve_klicensee_license_free_with_rap_derives_the_supplied_rap",
+        NpdLicense::Free,
+        "NPEA00000",
+        Some([0x77; 16]),
+        Want::DerivesFromRap,
+    ),
+];
 
 #[cfg(feature = "decrypt")]
 #[test]
-fn resolve_klicensee_license_network_without_rap_errors_with_content_id() {
+fn resolve_klicensee_answers_every_license_and_rap_case() {
+    assert_eq!(RESOLVE_CASES.len(), 6);
     let keys = synthetic_vault();
-    let err = resolve_npdrm_klicensee(&keys, &npd(NpdLicense::Network, "NPUA80001"), |_| Ok(None))
-        .unwrap_err();
-    match err {
-        SceError::NoRapForNpdrmTitle { content_id } => {
-            assert_eq!(content_id, "NPUA80001");
+    let free = *keys.np_klic_free().unwrap();
+    for &(label, license, content_id, rap, want) in RESOLVE_CASES {
+        let ctx = format!("{label}: {license:?} {content_id} rap {rap:?}");
+        let got = resolve_npdrm_klicensee(&keys, &npd(license, content_id), |_| Ok(rap.map(Rap)));
+        match (want, rap) {
+            (Want::DerivesFromRap, Some(rap)) => {
+                let got = got.unwrap_or_else(|e| panic!("{ctx}: refused with {e:?}"));
+                assert_eq!(got, rap_to_klic(&keys, &rap).unwrap(), "{ctx}");
+                assert_ne!(got, free, "{ctx}: the derived klic is the free key");
+            }
+            (Want::NoRap, None) => match got {
+                Err(SceError::NoRapForNpdrmTitle { content_id: named }) => {
+                    assert_eq!(named, content_id, "{ctx}");
+                }
+                other => panic!("{ctx}: expected NoRapForNpdrmTitle, got {other:?}"),
+            },
+            (Want::FreeKlic, None) => {
+                let got = got.unwrap_or_else(|e| panic!("{ctx}: refused with {e:?}"));
+                assert_eq!(got, free, "{ctx}");
+            }
+            _ => panic!("{ctx}: the row pairs {want:?} with the wrong RAP shape"),
         }
-        other => panic!("expected NoRapForNpdrmTitle, got {other:?}"),
     }
-}
-
-#[cfg(feature = "decrypt")]
-#[test]
-fn resolve_klicensee_license_local_without_rap_errors_with_content_id() {
-    let keys = synthetic_vault();
-    let err = resolve_npdrm_klicensee(&keys, &npd(NpdLicense::Local, "NPUA80068"), |_| Ok(None))
-        .unwrap_err();
-    match err {
-        SceError::NoRapForNpdrmTitle { content_id } => {
-            assert_eq!(content_id, "NPUA80068");
-        }
-        other => panic!("expected NoRapForNpdrmTitle, got {other:?}"),
-    }
-}
-
-#[cfg(feature = "decrypt")]
-#[test]
-fn resolve_klicensee_license_free_without_rap_returns_the_vaults_free_klicensee() {
-    let keys = synthetic_vault();
-    let got =
-        resolve_npdrm_klicensee(&keys, &npd(NpdLicense::Free, "NPEA00000"), |_| Ok(None)).unwrap();
-    assert_eq!(got, *keys.np_klic_free().unwrap());
-}
-
-#[cfg(feature = "decrypt")]
-#[test]
-fn resolve_klicensee_license_free_with_rap_derives_the_supplied_rap() {
-    let keys = synthetic_vault();
-    let rap = [0x77u8; 16];
-    let got = resolve_npdrm_klicensee(&keys, &npd(NpdLicense::Free, "NPEA00000"), |_| {
-        Ok(Some(Rap(rap)))
-    })
-    .unwrap();
-    assert_eq!(got, rap_to_klic(&keys, &rap).unwrap());
-    assert_ne!(
-        got,
-        *keys.np_klic_free().unwrap(),
-        "a supplied RAP wins over the free key"
-    );
 }
 
 #[cfg(feature = "decrypt")]
@@ -402,23 +424,25 @@ fn find_npd_valid_license_values_parse_to_enum_variants() {
     }
 }
 
-#[test]
-fn find_npd_license_zero_returns_npdrm_bad_license() {
-    let data = build_synthetic_npdrm_record(0, 0);
-    let err = find_npd_header_info(&data).unwrap_err();
-    assert!(matches!(err, SceError::NpdrmBadLicense { got: 0 }));
-}
+/// Each row: label, a license wire value outside the three variants.
+const BAD_LICENSES: &[(&str, u32)] = &[
+    ("find_npd_license_zero_returns_npdrm_bad_license", 0),
+    ("find_npd_license_four_returns_npdrm_bad_license", 4),
+    (
+        "find_npd_license_u32_max_returns_npdrm_bad_license",
+        u32::MAX,
+    ),
+];
 
 #[test]
-fn find_npd_license_four_returns_npdrm_bad_license() {
-    let data = build_synthetic_npdrm_record(4, 0);
-    let err = find_npd_header_info(&data).unwrap_err();
-    assert!(matches!(err, SceError::NpdrmBadLicense { got: 4 }));
-}
-
-#[test]
-fn find_npd_license_u32_max_returns_npdrm_bad_license() {
-    let data = build_synthetic_npdrm_record(u32::MAX, 0);
-    let err = find_npd_header_info(&data).unwrap_err();
-    assert!(matches!(err, SceError::NpdrmBadLicense { got: u32::MAX }));
+fn find_npd_refuses_every_bad_license_naming_its_wire_value() {
+    assert_eq!(BAD_LICENSES.len(), 3);
+    for &(label, wire) in BAD_LICENSES {
+        let data = build_synthetic_npdrm_record(wire, 0);
+        let res = find_npd_header_info(&data);
+        assert!(
+            matches!(res, Err(SceError::NpdrmBadLicense { got }) if got == wire),
+            "{label}: wire value {wire:#x}, got {res:?}"
+        );
+    }
 }

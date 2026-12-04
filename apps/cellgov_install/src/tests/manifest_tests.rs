@@ -33,19 +33,13 @@ fn sample_manifest() -> FirmwareManifest {
 }
 
 #[test]
-fn round_trip_preserves_every_field() {
+fn round_trip_preserves_every_field_and_serialises_deterministically() {
     let m = sample_manifest();
-    let text = serialize_manifest(&m).expect("ser");
+    let text = serialize_manifest(&m).expect("ser1");
+    let again = serialize_manifest(&m).expect("ser2");
+    assert_eq!(text, again, "two serialisations of one manifest differ");
     let parsed = parse_manifest(&text).expect("parse");
     assert_eq!(parsed, m);
-}
-
-#[test]
-fn serialise_is_deterministic_across_two_calls() {
-    let m = sample_manifest();
-    let t1 = serialize_manifest(&m).expect("ser1");
-    let t2 = serialize_manifest(&m).expect("ser2");
-    assert_eq!(t1, t2);
 }
 
 #[test]
@@ -155,17 +149,50 @@ fn a_version_that_is_not_a_store_directory_name_is_refused() {
     }
 }
 
-#[test]
-fn malformed_toml_surfaces_as_toml_error() {
-    let err = parse_manifest("not [valid").unwrap_err();
-    assert!(matches!(err, ManifestError::Toml(_)));
+/// A v2 manifest with no files and the given `pup_sha256` text.
+fn manifest_with_pup_sha256(pup_sha256: &str) -> String {
+    format!(
+        "format_version = 2\n[firmware]\nimage_version = \"x\"\nversion = \"4.85\"\npup_sha256 = \"{pup_sha256}\"\n"
+    )
+}
+
+/// Each row: label, a manifest text that TOML decoding refuses.
+fn toml_refusals() -> Vec<(&'static str, String)> {
+    vec![
+        (
+            "malformed_toml_surfaces_as_toml_error",
+            "not [valid".to_string(),
+        ),
+        (
+            "missing_required_field_surfaces_as_toml_error",
+            "format_version = 2\n".to_string(),
+        ),
+        (
+            "uppercase_hex_is_rejected_at_parse_time",
+            manifest_with_pup_sha256(&"AA".repeat(32)),
+        ),
+        (
+            "short_hex_is_rejected_at_parse_time",
+            manifest_with_pup_sha256("deadbeef"),
+        ),
+        (
+            "non_hex_chars_are_rejected_at_parse_time",
+            manifest_with_pup_sha256(&"g0".repeat(32)),
+        ),
+    ]
 }
 
 #[test]
-fn missing_required_field_surfaces_as_toml_error() {
-    let text = "format_version = 2\n";
-    let err = parse_manifest(text).unwrap_err();
-    assert!(matches!(err, ManifestError::Toml(_)));
+fn every_undecodable_manifest_surfaces_as_a_toml_error() {
+    let rows = toml_refusals();
+    assert_eq!(rows.len(), 5);
+    for (label, text) in rows {
+        let got = parse_manifest(&text);
+        assert!(
+            matches!(got, Err(ManifestError::Toml(_))),
+            "{label}: text {text:?}, got {got:?}"
+        );
+    }
 }
 
 #[test]
@@ -199,58 +226,44 @@ revision = 0
     );
 }
 
-#[test]
-fn uppercase_hex_is_rejected_at_parse_time() {
-    let text = format!(
-        "format_version = 2\n[firmware]\nimage_version = \"x\"\nversion = \"4.85\"\npup_sha256 = \"{}\"\n",
-        "AA".repeat(32),
-    );
-    let err = parse_manifest(&text).unwrap_err();
-    assert!(matches!(err, ManifestError::Toml(_)));
-}
-
-#[test]
-fn short_hex_is_rejected_at_parse_time() {
-    let text = "format_version = 2\n[firmware]\nimage_version = \"x\"\nversion = \"4.85\"\npup_sha256 = \"deadbeef\"\n";
-    let err = parse_manifest(text).unwrap_err();
-    assert!(matches!(err, ManifestError::Toml(_)));
-}
-
-#[test]
-fn non_hex_chars_are_rejected_at_parse_time() {
-    let text = format!(
-        "format_version = 2\n[firmware]\nimage_version = \"x\"\nversion = \"4.85\"\npup_sha256 = \"{}\"\n",
-        "g0".repeat(32),
-    );
-    let err = parse_manifest(&text).unwrap_err();
-    assert!(matches!(err, ManifestError::Toml(_)));
-}
-
-#[test]
-fn verify_post_decrypt_match_returns_match() {
-    let m = sample_manifest();
-    let r = verify_post_decrypt(&m, "sys/external/libfs.sprx", &[0xAA; 32]);
-    assert_eq!(r, VerifyOutcome::Match);
-}
-
-#[test]
-fn verify_post_decrypt_unknown_path_returns_not_in_manifest() {
-    let m = sample_manifest();
-    let r = verify_post_decrypt(&m, "sys/external/nope.sprx", &[0u8; 32]);
-    assert_eq!(r, VerifyOutcome::NotInManifest);
-}
-
-#[test]
-fn verify_post_decrypt_wrong_digest_returns_mismatch() {
-    let m = sample_manifest();
-    let r = verify_post_decrypt(&m, "sys/external/libfs.sprx", &[0xFF; 32]);
-    assert_eq!(
-        r,
+/// Each row: label, path, post-decrypt digest, outcome against
+/// `sample_manifest`.
+const VERIFY_CASES: &[(&str, &str, [u8; 32], VerifyOutcome)] = &[
+    (
+        "verify_post_decrypt_match_returns_match",
+        "sys/external/libfs.sprx",
+        [0xAA; 32],
+        VerifyOutcome::Match,
+    ),
+    (
+        "verify_post_decrypt_unknown_path_returns_not_in_manifest",
+        "sys/external/nope.sprx",
+        [0u8; 32],
+        VerifyOutcome::NotInManifest,
+    ),
+    (
+        "verify_post_decrypt_wrong_digest_returns_mismatch",
+        "sys/external/libfs.sprx",
+        [0xFF; 32],
         VerifyOutcome::Mismatch {
             expected: [0xAA; 32],
             actual: [0xFF; 32],
-        }
-    );
+        },
+    ),
+];
+
+#[test]
+fn verify_post_decrypt_answers_every_path_and_digest_case() {
+    assert_eq!(VERIFY_CASES.len(), 3);
+    let m = sample_manifest();
+    for (label, path, digest, want) in VERIFY_CASES {
+        let got = verify_post_decrypt(&m, path, digest);
+        assert_eq!(
+            &got, want,
+            "{label}: path {path}, digest {:#04x}..",
+            digest[0]
+        );
+    }
 }
 
 #[test]
