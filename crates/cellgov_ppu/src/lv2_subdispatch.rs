@@ -7,8 +7,8 @@ use cellgov_ps3_abi::lv2::syscall;
 use crate::instruction::PpuInstruction;
 use crate::loader::{pt_load_segments, LoadError, LoadSegment};
 use crate::local_cfg::{
-    add_signed, decode_function, falls_through, function_extent, is_unconditional,
-    local_branch_index, read_i32_at, read_u64_at,
+    add_signed, decode_function, function_extent, is_unconditional, reachable, read_i32_at,
+    read_u64_at,
 };
 use crate::lv2_stub::{self, Lv2StubClassification, Lv2StubClassificationError};
 
@@ -122,7 +122,7 @@ fn scan_target(
     target: u64,
 ) -> Option<Lv2Subdispatch> {
     let decoded = decode_function(elf, segments, target)?;
-    let reachable = reachable_indices(&decoded, target);
+    let reachable = reachable(&decoded, target);
     let extent = function_extent(&decoded);
     let mut linear = [None; 32];
     for slot in 0..8usize {
@@ -202,7 +202,7 @@ fn jump_table_after(
     segments: &[LoadSegment],
     toc: u64,
     decoded: &[Option<PpuInstruction>],
-    reachable: &BTreeSet<usize>,
+    reachable: &[bool],
     compare_index: usize,
     index_register: u8,
     selector: Linear,
@@ -210,7 +210,12 @@ fn jump_table_after(
 ) -> Option<Lv2Subdispatch> {
     let end = (compare_index + 64).min(decoded.len());
     for start in compare_index + 1..end.saturating_sub(6) {
-        if !(start..start + 7).all(|index| reachable.contains(&index)) {
+        // A word with no reachability flag reads as unreachable rather
+        // than panicking: `reachable` is a separate slice from `decoded`.
+        if !reachable
+            .get(start..start + 7)
+            .is_some_and(|window| window.iter().all(|value| *value))
+        {
             continue;
         }
         let window = &decoded[start..start + 7];
@@ -299,61 +304,6 @@ fn jump_table_after(
     None
 }
 
-fn reachable_indices(decoded: &[Option<PpuInstruction>], base: u64) -> BTreeSet<usize> {
-    let mut reachable = BTreeSet::new();
-    let mut pending = vec![0usize];
-    while let Some(start) = pending.pop() {
-        let mut index = start;
-        while index < decoded.len() && reachable.insert(index) {
-            match decoded[index] {
-                Some(PpuInstruction::B { offset, aa, link }) => {
-                    if link {
-                        index += 1;
-                        continue;
-                    }
-                    if let Some(target) =
-                        local_branch_index(base, index, i64::from(offset), aa, decoded.len())
-                    {
-                        pending.push(target);
-                    }
-                    break;
-                }
-                Some(PpuInstruction::Bc {
-                    bo,
-                    offset,
-                    aa,
-                    link,
-                    ..
-                }) => {
-                    if falls_through(bo, link) {
-                        pending.push(index + 1);
-                    }
-                    if !link {
-                        if let Some(target) =
-                            local_branch_index(base, index, i64::from(offset), aa, decoded.len())
-                        {
-                            pending.push(target);
-                        }
-                    }
-                    break;
-                }
-                Some(
-                    PpuInstruction::Bclr { bo, link, .. } | PpuInstruction::Bcctr { bo, link, .. },
-                ) => {
-                    // [PPC-Book1 p:25 s:2.4] A conditional indirect branch falls through when its BO/BI condition is false; LK also records its return site.
-                    if falls_through(bo, link) {
-                        index += 1;
-                    } else {
-                        break;
-                    }
-                }
-                _ => index += 1,
-            }
-        }
-    }
-    reachable
-}
-
 fn shift_by_two(instruction: Option<PpuInstruction>) -> Option<(u8, u8)> {
     match instruction? {
         PpuInstruction::Rldicr {
@@ -414,3 +364,7 @@ fn update_linear(linear: &mut [Option<Linear>; 32], instruction: &PpuInstruction
 #[cfg(test)]
 #[path = "tests/lv2_subdispatch_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/lv2_subdispatch_reachable_tests.rs"]
+mod reachable_tests;

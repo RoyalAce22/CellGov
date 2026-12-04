@@ -17,12 +17,62 @@ pub(crate) fn decode_function(
     target: u64,
 ) -> Option<Vec<Option<PpuInstruction>>> {
     let words = words_at(elf, segments, target, MAX_FUNCTION_WORDS)?;
-    Some(
-        words
-            .iter()
-            .map(|word| crate::decode::decode(*word).ok())
-            .collect(),
-    )
+    Some(decode_words(&words))
+}
+
+/// Decodes each word; a word that does not decode is `None`.
+pub(crate) fn decode_words(words: &[u32]) -> Vec<Option<PpuInstruction>> {
+    words
+        .iter()
+        .map(|word| crate::decode::decode(*word).ok())
+        .collect()
+}
+
+/// Marks each word that control reaches from word 0 by local branches.
+///
+/// `base` is the address of word 0. A branch target outside the word
+/// range ends that path. A word that does not decode falls through.
+pub(crate) fn reachable(decoded: &[Option<PpuInstruction>], base: u64) -> Vec<bool> {
+    let word_count = decoded.len();
+    let mut reachable = vec![false; word_count];
+    let mut pending = vec![0usize];
+    while let Some(index) = pending.pop() {
+        if index >= word_count || reachable[index] {
+            continue;
+        }
+        reachable[index] = true;
+        let (falls, target) = match decoded[index] {
+            Some(PpuInstruction::B { offset, aa, link }) => {
+                (link, (!link).then_some((i64::from(offset), aa)))
+            }
+            Some(PpuInstruction::Bc {
+                bo,
+                offset,
+                aa,
+                link,
+                ..
+            }) => (
+                falls_through(bo, link),
+                (!link).then_some((i64::from(offset), aa)),
+            ),
+            // [PPC-Book1 p:25 s:2.4] A conditional indirect branch falls through when its BO/BI condition is false; LK also records its return site.
+            Some(
+                PpuInstruction::Bclr { bo, link, .. } | PpuInstruction::Bcctr { bo, link, .. },
+            ) => (falls_through(bo, link), None),
+            _ => (true, None),
+        };
+        if falls {
+            pending.push(index + 1);
+        }
+        if let Some((displacement, absolute)) = target {
+            if let Some(target) =
+                local_branch_index(base, index, displacement, absolute, word_count)
+            {
+                pending.push(target);
+            }
+        }
+    }
+    reachable
 }
 
 /// Up to `maximum` big-endian words from the executable segment that
@@ -158,3 +208,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/local_cfg_reader_tests.rs"]
 mod reader_tests;
+
+#[cfg(test)]
+#[path = "tests/local_cfg_reachable_tests.rs"]
+mod reachable_tests;

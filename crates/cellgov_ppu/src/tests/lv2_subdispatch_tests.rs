@@ -91,7 +91,7 @@ fn relative_jump_table_yields_packet_targets_and_stub_class() {
             link: false,
         }),
     ];
-    let reachable = (0..decoded.len()).collect();
+    let reachable = vec![true; decoded.len()];
     let found = jump_table_after(
         &elf,
         &segments,
@@ -155,25 +155,7 @@ fn second_stack_prologue_bounds_linear_chain_scan() {
 }
 
 #[test]
-fn conditional_indirect_branch_reaches_fallthrough_and_link_clobbers_linears() {
-    let decoded = vec![
-        Some(PpuInstruction::Bcctr {
-            bo: 12,
-            bi: 2,
-            link: false,
-        }),
-        Some(PpuInstruction::Or {
-            ra: 29,
-            rs: 3,
-            rb: 3,
-            rc: false,
-        }),
-    ];
-    assert_eq!(
-        reachable_indices(&decoded, 0x1000),
-        [0, 1].into_iter().collect()
-    );
-
+fn linking_indirect_branch_clobbers_volatile_linears() {
     let mut linear = [None; 32];
     for slot in 0..8usize {
         linear[3 + slot] = Some(Linear { slot, delta: 0 });

@@ -2,7 +2,7 @@
 
 use crate::instruction::PpuInstruction;
 use crate::loader::LoadSegment;
-use crate::local_cfg::{falls_through, is_unconditional, local_branch_index};
+use crate::local_cfg::{decode_words, is_unconditional, reachable};
 
 use super::discover::MAX_DISCOVERED_SLOTS;
 use crate::local_cfg::words_at;
@@ -76,7 +76,7 @@ pub(super) fn materialized_addresses(words: &[u32]) -> Vec<u64> {
 
 pub(super) fn index_shapes(words: &[u32], base: u64) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
-    let reachable = reachable_instructions(words, base);
+    let reachable = reachable(&decode_words(words), base);
     for (start, window) in words.windows(10).enumerate() {
         if !reachable[start..start + 10].iter().all(|value| *value) {
             continue;
@@ -176,66 +176,6 @@ pub(super) fn index_shapes(words: &[u32], base: u64) -> Vec<(usize, usize)> {
     out.sort_unstable();
     out.dedup();
     out
-}
-
-fn reachable_instructions(words: &[u32], base: u64) -> Vec<bool> {
-    let mut reachable = vec![false; words.len()];
-    if words.is_empty() {
-        return reachable;
-    }
-    let mut pending = vec![0usize];
-    while let Some(index) = pending.pop() {
-        if index >= words.len() || reachable[index] {
-            continue;
-        }
-        reachable[index] = true;
-        let decoded = crate::decode::decode(words[index]);
-        match decoded {
-            Ok(PpuInstruction::B {
-                offset, aa, link, ..
-            }) => {
-                if link {
-                    push_fallthrough(&mut pending, index, words.len());
-                } else if let Some(target) =
-                    local_branch_index(base, index, i64::from(offset), aa, words.len())
-                {
-                    pending.push(target);
-                }
-            }
-            Ok(PpuInstruction::Bc {
-                bo,
-                offset,
-                aa,
-                link,
-                ..
-            }) => {
-                if falls_through(bo, link) {
-                    push_fallthrough(&mut pending, index, words.len());
-                }
-                if !link {
-                    if let Some(target) =
-                        local_branch_index(base, index, i64::from(offset), aa, words.len())
-                    {
-                        pending.push(target);
-                    }
-                }
-            }
-            Ok(PpuInstruction::Bclr { bo, link, .. })
-            | Ok(PpuInstruction::Bcctr { bo, link, .. }) => {
-                if falls_through(bo, link) {
-                    push_fallthrough(&mut pending, index, words.len());
-                }
-            }
-            _ => push_fallthrough(&mut pending, index, words.len()),
-        }
-    }
-    reachable
-}
-
-fn push_fallthrough(pending: &mut Vec<usize>, index: usize, word_count: usize) {
-    if index + 1 < word_count {
-        pending.push(index + 1);
-    }
 }
 
 pub(crate) fn constant_return(elf: &[u8], segments: &[LoadSegment], address: u64) -> Option<u32> {
