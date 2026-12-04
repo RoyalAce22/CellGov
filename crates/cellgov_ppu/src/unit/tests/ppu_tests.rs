@@ -1346,82 +1346,71 @@ fn read_mem_u32(rt: &cellgov_core::Runtime, addr: usize) -> u32 {
     u32::from_be_bytes([m[addr], m[addr + 1], m[addr + 2], m[addr + 3]])
 }
 
-#[test]
-fn shadow_inv_crt0_reloc_replay() {
-    use insn_encode::*;
-    let mut mem = GuestMemory::new(256);
-    place_insn(&mut mem, 0x00, li(3, 10));
-    place_insn(&mut mem, 0x04, stw(3, 0, 0x80));
-    place_insn(&mut mem, 0x08, b(-8));
-
-    let mut rt = cellgov_core::Runtime::new(mem, Budget::new(1), 100);
-    rt.set_mode(cellgov_core::RuntimeMode::FaultDriven);
-    rt.register_unit_with(PpuExecutionUnit::new);
-
-    step_n(&mut rt, 3);
-    assert_eq!(read_mem_u32(&rt, 0x80), 10);
-
-    rt.place_bytes(
-        AddressSpaceId::BOOT,
-        ByteRange::new(GuestAddr::new(0), 4).unwrap(),
-        &li(3, 20).to_be_bytes(),
-    )
-    .unwrap();
-
-    step_n(&mut rt, 3);
-    assert_eq!(read_mem_u32(&rt, 0x80), 20);
+/// One rewrite of an executed `li` word: the immediate before and after,
+/// and the runtime's step limit.
+struct ShadowRewriteCase {
+    name: &'static str,
+    first: i16,
+    second: i16,
+    max_steps: usize,
 }
 
-#[test]
-fn shadow_inv_hle_trampoline_replant() {
-    use insn_encode::*;
-    let mut mem = GuestMemory::new(256);
-    place_insn(&mut mem, 0x00, li(3, 111));
-    place_insn(&mut mem, 0x04, stw(3, 0, 0x80));
-    place_insn(&mut mem, 0x08, b(-8));
-
-    let mut rt = cellgov_core::Runtime::new(mem, Budget::new(1), 100);
-    rt.set_mode(cellgov_core::RuntimeMode::FaultDriven);
-    rt.register_unit_with(PpuExecutionUnit::new);
-
-    step_n(&mut rt, 3);
-    assert_eq!(read_mem_u32(&rt, 0x80), 111);
-
-    rt.place_bytes(
-        AddressSpaceId::BOOT,
-        ByteRange::new(GuestAddr::new(0), 4).unwrap(),
-        &li(3, 222).to_be_bytes(),
-    )
-    .unwrap();
-
-    step_n(&mut rt, 3);
-    assert_eq!(read_mem_u32(&rt, 0x80), 222);
-}
+const SHADOW_REWRITE_CASES: [ShadowRewriteCase; 3] = [
+    ShadowRewriteCase {
+        name: "10_to_20",
+        first: 10,
+        second: 20,
+        max_steps: 100,
+    },
+    ShadowRewriteCase {
+        name: "100_to_999",
+        first: 100,
+        second: 999,
+        max_steps: 200,
+    },
+    ShadowRewriteCase {
+        name: "111_to_222",
+        first: 111,
+        second: 222,
+        max_steps: 100,
+    },
+];
 
 #[test]
-fn shadow_inv_write_exec_rewrite_exec() {
+fn a_host_write_over_an_executed_word_replays_the_new_word() {
     use insn_encode::*;
-    let mut mem = GuestMemory::new(256);
-    place_insn(&mut mem, 0x00, li(3, 100));
-    place_insn(&mut mem, 0x04, stw(3, 0, 0x80));
-    place_insn(&mut mem, 0x08, b(-8));
+    assert!(SHADOW_REWRITE_CASES.is_sorted_by_key(|case| case.first));
+    for case in &SHADOW_REWRITE_CASES {
+        let row = format!(
+            "row {} (li r3 {} -> {}, max_steps {})",
+            case.name, case.first, case.second, case.max_steps
+        );
+        let mut mem = GuestMemory::new(256);
+        place_insn(&mut mem, 0x00, li(3, case.first));
+        place_insn(&mut mem, 0x04, stw(3, 0, 0x80));
+        place_insn(&mut mem, 0x08, b(-8));
 
-    let mut rt = cellgov_core::Runtime::new(mem, Budget::new(1), 200);
-    rt.set_mode(cellgov_core::RuntimeMode::FaultDriven);
-    rt.register_unit_with(PpuExecutionUnit::new);
+        let mut rt = cellgov_core::Runtime::new(mem, Budget::new(1), case.max_steps);
+        rt.set_mode(cellgov_core::RuntimeMode::FaultDriven);
+        rt.register_unit_with(PpuExecutionUnit::new);
 
-    step_n(&mut rt, 3);
-    assert_eq!(read_mem_u32(&rt, 0x80), 100);
+        step_n(&mut rt, 3);
+        assert_eq!(
+            read_mem_u32(&rt, 0x80),
+            case.first as u32,
+            "{row}: first pass"
+        );
 
-    rt.place_bytes(
-        AddressSpaceId::BOOT,
-        ByteRange::new(GuestAddr::new(0x00), 4).unwrap(),
-        &li(3, 999).to_be_bytes(),
-    )
-    .unwrap();
+        rt.place_bytes(
+            AddressSpaceId::BOOT,
+            ByteRange::new(GuestAddr::new(0), 4).unwrap(),
+            &li(3, case.second).to_be_bytes(),
+        )
+        .unwrap();
 
-    step_n(&mut rt, 3);
-    assert_eq!(read_mem_u32(&rt, 0x80), 999);
+        step_n(&mut rt, 3);
+        assert_eq!(read_mem_u32(&rt, 0x80), case.second as u32, "{row}: replay");
+    }
 }
 
 #[test]
