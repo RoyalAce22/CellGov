@@ -20,7 +20,7 @@ use cellgov_ps3_abi::format::sce::SCE_SECTION_KIND_PHDR;
 #[cfg(feature = "decrypt")]
 use super::error::SceError;
 #[cfg(feature = "decrypt")]
-use super::raw::{checked_add_oob, checked_mul_oob, EncryptedSectionDescriptor};
+use super::raw::{checked_add_oob, checked_mul_oob, need, EncryptedSectionDescriptor};
 #[cfg(feature = "decrypt")]
 use crate::field::{read_be_u16, read_be_u32, read_be_u64, usize_from_header, usize_from_u32};
 
@@ -40,13 +40,7 @@ struct InnerElf {
 
 #[cfg(feature = "decrypt")]
 fn parse_inner_elf(data: &[u8]) -> Result<InnerElf, SceError> {
-    if data.len() < 0x68 {
-        return Err(SceError::TooSmall {
-            what: "SELF extended header",
-            got: data.len(),
-            need: 0x68,
-        });
-    }
+    need(data, 0x68, "SELF extended header")?;
     let ehdr_out_of_range = SceError::HeaderOffsetOutOfRange {
         what: "SELF ELF header",
     };

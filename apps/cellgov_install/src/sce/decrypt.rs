@@ -22,7 +22,7 @@ use crate::keys::{KeyVault, SelfClass, SelfKey};
 use super::elf::{assemble_elf_from_sections, inner_elf_segment_file_sizes};
 use super::error::SceError;
 use super::raw::{
-    checked_add_oob, checked_mul_oob, parse_program_identification, parse_sce_header,
+    checked_add_oob, checked_mul_oob, need, parse_program_identification, parse_sce_header,
     retail_revision, EncryptedSectionDescriptor, SceContainerHeader,
 };
 
@@ -356,13 +356,7 @@ pub(crate) fn decrypt_sections_from_envelope(
             what: "SCE metadata headers",
         });
     };
-    if directory_end > data.len() {
-        return Err(SceError::TooSmall {
-            what: "SCE metadata headers",
-            got: data.len(),
-            need: directory_end,
-        });
-    }
+    need(data, directory_end, "SCE metadata headers")?;
     // `header_size` is where the metadata directory ends. A value at or
     // below where it starts describes no directory at all -- a
     // malformed header, not a short file, and reporting it as `TooSmall`

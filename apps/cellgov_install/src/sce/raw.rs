@@ -103,6 +103,26 @@ pub struct EncryptedSectionDescriptor {
     pub compression_kind: u32,
 }
 
+/// Refuse `data` shorter than `need` bytes as [`SceError::TooSmall`]
+/// naming `what`.
+pub(super) fn need(data: &[u8], need: usize, what: &'static str) -> Result<(), SceError> {
+    if data.len() < need {
+        return Err(SceError::TooSmall {
+            what,
+            got: data.len(),
+            need,
+        });
+    }
+    Ok(())
+}
+
+/// Check the SCE header of `data` and that the SELF extended header
+/// reaches the program identification offset word.
+fn check_extended_header_prefix(data: &[u8]) -> Result<(), SceError> {
+    parse_sce_header(data)?;
+    need(data, 0x30, "SELF extended header")
+}
+
 /// Checked addition routed to [`SceError::HeaderOffsetOutOfRange`].
 /// Used on file-derived offsets / sizes where overflow would
 /// wrap the bounds check and let downstream indexing panic.
@@ -122,13 +142,7 @@ pub(super) fn checked_mul_oob(a: usize, b: usize, what: &'static str) -> Result<
 
 /// Parse the 0x20-byte outer SCE header from the start of `data`, validating the magic.
 pub fn parse_sce_header(data: &[u8]) -> Result<SceContainerHeader, SceError> {
-    if data.len() < 0x20 {
-        return Err(SceError::TooSmall {
-            what: "SCE header",
-            got: data.len(),
-            need: 0x20,
-        });
-    }
+    need(data, 0x20, "SCE header")?;
     let magic = read_be_u32(data, 0);
     if magic != SCE_MAGIC_U32 {
         return Err(SceError::BadMagic { got: magic });
@@ -183,14 +197,7 @@ pub(crate) fn retail_revision(data: &[u8]) -> Result<(SceContainerHeader, u16), 
 /// id"), [`SceError::HeaderOffsetOutOfRange`] when the recorded
 /// offset escapes the buffer.
 pub fn parse_program_authority_id(data: &[u8]) -> Result<u64, SceError> {
-    parse_sce_header(data)?;
-    if data.len() < 0x30 {
-        return Err(SceError::TooSmall {
-            what: "SELF extended header",
-            got: data.len(),
-            need: 0x30,
-        });
-    }
+    check_extended_header_prefix(data)?;
     let Some(pid_off) = usize_from_header(read_be_u64(data, 0x28)) else {
         return Err(SceError::HeaderOffsetOutOfRange {
             what: "program identification header",
@@ -233,14 +240,7 @@ pub struct ProgramIdentification {
 /// [`SceError::HeaderOffsetOutOfRange`] when the header's offset or
 /// its 0x20 bytes escape the buffer.
 pub fn parse_program_identification(data: &[u8]) -> Result<ProgramIdentification, SceError> {
-    parse_sce_header(data)?;
-    if data.len() < 0x30 {
-        return Err(SceError::TooSmall {
-            what: "SELF extended header",
-            got: data.len(),
-            need: 0x30,
-        });
-    }
+    check_extended_header_prefix(data)?;
     let out_of_range = || SceError::HeaderOffsetOutOfRange {
         what: "program identification header",
     };
@@ -302,13 +302,7 @@ pub fn parse_control_flags1(data: &[u8]) -> Result<Option<u32>, SceError> {
 /// Returns `Ok(None)` when the chain is absent or carries no record
 /// of `kind`.
 pub(crate) fn find_supplemental_body(data: &[u8], kind: u32) -> Result<Option<&[u8]>, SceError> {
-    if data.len() < 0x68 {
-        return Err(SceError::TooSmall {
-            what: "SELF extended header",
-            got: data.len(),
-            need: 0x68,
-        });
-    }
+    need(data, 0x68, "SELF extended header")?;
     let chain_out_of_range = SceError::HeaderOffsetOutOfRange {
         what: "SELF supplemental headers",
     };
@@ -345,3 +339,7 @@ pub(crate) fn find_supplemental_body(data: &[u8], kind: u32) -> Result<Option<&[
     }
     Ok(None)
 }
+
+#[cfg(test)]
+#[path = "tests/need_tests.rs"]
+mod need_tests;
