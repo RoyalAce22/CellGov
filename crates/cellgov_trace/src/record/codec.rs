@@ -386,12 +386,7 @@ impl TraceRecord {
                 let unit = UnitId::new(read_u64(bytes, &mut pos)?);
                 let writes_committed = read_u32(bytes, &mut pos)?;
                 let effects_deferred = read_u32(bytes, &mut pos)?;
-                let flag = read_u8(bytes, &mut pos)?;
-                let fault_discarded = match flag {
-                    0 => false,
-                    1 => true,
-                    other => return Err(DecodeError::InvalidBool(other)),
-                };
+                let fault_discarded = read_bool(bytes, &mut pos)?;
                 let epoch_after = Epoch::new(read_u64(bytes, &mut pos)?);
                 TraceRecord::CommitApplied {
                     unit,
@@ -449,11 +444,9 @@ impl TraceRecord {
                 let cr = read_u32(bytes, &mut pos)?;
                 let resv_tag = read_u8(bytes, &mut pos)?;
                 let resv_addr = read_u64(bytes, &mut pos)?;
-                let reservation_line = match resv_tag {
-                    0 => None,
-                    1 => Some(resv_addr),
-                    other => return Err(DecodeError::InvalidBool(other)),
-                };
+                // The tag precedes the address on the wire, and the tag is
+                // judged only after both reads.
+                let reservation_line = bool_from_byte(resv_tag)?.then_some(resv_addr);
                 let fpscr = read_u32(bytes, &mut pos)?;
                 let vrsave = read_u32(bytes, &mut pos)?;
                 let mut fpr = [0u64; 32];
@@ -669,39 +662,37 @@ pub(super) fn read_u8(bytes: &[u8], pos: &mut usize) -> Result<u8, DecodeError> 
 }
 
 pub(super) fn read_bool(bytes: &[u8], pos: &mut usize) -> Result<bool, DecodeError> {
-    match read_u8(bytes, pos)? {
+    bool_from_byte(read_u8(bytes, pos)?)
+}
+
+/// Decode a flag byte: 0 is `false` and 1 is `true`.
+fn bool_from_byte(byte: u8) -> Result<bool, DecodeError> {
+    match byte {
         0 => Ok(false),
         1 => Ok(true),
         other => Err(DecodeError::InvalidBool(other)),
     }
 }
 
-fn read_u32(bytes: &[u8], pos: &mut usize) -> Result<u32, DecodeError> {
-    let slice: [u8; 4] = bytes
-        .get(*pos..*pos + 4)
+/// Read the next `N` bytes and advance `pos` past them.
+fn read_array<const N: usize>(bytes: &[u8], pos: &mut usize) -> Result<[u8; N], DecodeError> {
+    let array: [u8; N] = bytes
+        .get(*pos..*pos + N)
         .ok_or(DecodeError::Truncated)?
         .try_into()
         .map_err(|_| DecodeError::Truncated)?;
-    *pos += 4;
-    Ok(u32::from_le_bytes(slice))
+    *pos += N;
+    Ok(array)
+}
+
+fn read_u32(bytes: &[u8], pos: &mut usize) -> Result<u32, DecodeError> {
+    read_array(bytes, pos).map(u32::from_le_bytes)
 }
 
 pub(super) fn read_u64(bytes: &[u8], pos: &mut usize) -> Result<u64, DecodeError> {
-    let slice: [u8; 8] = bytes
-        .get(*pos..*pos + 8)
-        .ok_or(DecodeError::Truncated)?
-        .try_into()
-        .map_err(|_| DecodeError::Truncated)?;
-    *pos += 8;
-    Ok(u64::from_le_bytes(slice))
+    read_array(bytes, pos).map(u64::from_le_bytes)
 }
 
 fn read_u128(bytes: &[u8], pos: &mut usize) -> Result<u128, DecodeError> {
-    let slice: [u8; 16] = bytes
-        .get(*pos..*pos + 16)
-        .ok_or(DecodeError::Truncated)?
-        .try_into()
-        .map_err(|_| DecodeError::Truncated)?;
-    *pos += 16;
-    Ok(u128::from_le_bytes(slice))
+    read_array(bytes, pos).map(u128::from_le_bytes)
 }

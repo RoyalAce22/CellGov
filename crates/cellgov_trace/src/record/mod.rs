@@ -59,3 +59,7 @@ mod interrupt_delivered_tests;
 #[cfg(test)]
 #[path = "tests/record_hypercall_tests.rs"]
 mod hypercall_tests;
+
+#[cfg(test)]
+#[path = "tests/record_ppu_state_flag_tests.rs"]
+mod ppu_state_flag_tests;
