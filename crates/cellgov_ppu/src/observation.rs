@@ -12,63 +12,12 @@ use crate::state::PpuState;
 use crate::store_buffer::{PendingStore, StoreBuffer};
 use crate::supervisor::SupervisorState;
 
-/// Architecturally visible PPU state.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PpuArchitecturalState {
-    /// General-purpose registers.
-    pub gpr: [u64; 32],
-    /// Floating-point registers as raw bit patterns.
-    pub fpr: [u64; 32],
-    /// Vector registers.
-    pub vr: [u128; 32],
-    /// Program counter.
-    pub pc: u64,
-    /// Condition register.
-    pub cr: u32,
-    /// Link register.
-    pub lr: u64,
-    /// Count register.
-    pub ctr: u64,
-    /// Fixed-point exception register.
-    pub xer: u64,
-    /// Floating-point status and control register.
-    pub fpscr: u32,
-    /// AltiVec usage mask.
-    pub vrsave: u32,
-    /// Vector status and control register.
-    pub vscr: u32,
-    /// Time-base register.
-    pub tb: u64,
-    /// Local reservation register.
-    pub reservation: Option<ReservedLine>,
-    /// The supervisor registers; `None` for a title process.
-    pub supervisor: Option<SupervisorState>,
-    /// The MSR bits FP and VXU that a thread with no supervisor registers
-    /// set by use.
-    pub units_used: u64,
-}
+pub use crate::state::PpuArchitecturalState;
 
 impl PpuArchitecturalState {
     /// Capture every architecturally visible field in [`PpuState`].
     pub fn capture(state: &PpuState) -> Self {
-        let fields = state.observation_fields();
-        Self {
-            gpr: fields.gpr,
-            fpr: fields.fpr,
-            vr: fields.vr,
-            pc: fields.pc,
-            cr: fields.cr,
-            lr: fields.lr,
-            ctr: fields.ctr,
-            xer: fields.xer,
-            fpscr: fields.fpscr,
-            vrsave: fields.vrsave,
-            vscr: fields.vscr,
-            tb: fields.tb,
-            reservation: fields.reservation,
-            supervisor: fields.supervisor,
-            units_used: fields.units_used,
-        }
+        state.observation_fields()
     }
 
     /// Write every field into `state`.
