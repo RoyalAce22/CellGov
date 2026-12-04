@@ -6,8 +6,7 @@
 //! value, and CellGov does the same, so `divw` and `divwo` replay bit
 //! for bit with the other rows.
 
-use crate::console_cases::{capture, replay, table, varies, Capture, Case, Run};
-use cellgov_ppu::differential::CaseOutcome;
+use crate::console_cases::{assert_probe_matches, capture, table, Capture, Case, Run};
 
 const PROBE: &str = "ppu_int_edges";
 
@@ -41,47 +40,16 @@ fn is_divw(case: &Case) -> bool {
 }
 
 #[test]
-fn the_two_console_runs_of_every_case_agree() {
-    let Some(rows) = rows() else {
-        return;
-    };
-    let varying: Vec<String> = rows
-        .iter()
-        .filter_map(|(_, c, r)| {
-            let v = varies(c, r);
-            (!v.is_empty()).then(|| format!("{}: {v:?}", c.id))
-        })
-        .collect();
-    assert!(varying.is_empty(), "{}", varying.join("\n"));
-}
-
-#[test]
 fn every_integer_edge_case_matches_the_console() {
-    let Some(rows) = rows() else {
-        return;
-    };
-    let mut compared = 0;
-    let mut addc = 0;
-    let mut divw = 0;
-    let mut wrong = Vec::new();
-    for (index, case, runs) in rows {
-        compared += 1;
-        addc += u32::from(matches!(mnemonic(&case), "addc" | "addco"));
-        divw += u32::from(is_divw(&case));
-        match replay(PROBE, &case, index, &runs[0]) {
-            CaseOutcome::Pass => {}
-            other => wrong.push(format!("{} [{}]: {other:?}", case.id, case.asm)),
-        }
-    }
-    assert_eq!(compared, 1917);
+    assert_probe_matches(PROBE, 1917);
+    let cases = table(PROBE);
+    let addc = cases
+        .iter()
+        .filter(|c| matches!(mnemonic(c), "addc" | "addco"))
+        .count();
+    let divw = cases.iter().filter(|c| is_divw(c)).count();
     assert_eq!(addc, 98, "the addc and addco rows");
     assert_eq!(divw, 41, "the divw and divwo rows");
-    assert!(
-        wrong.is_empty(),
-        "{} case(s):\n{}",
-        wrong.len(),
-        wrong.join("\n")
-    );
 }
 
 #[test]

@@ -26,7 +26,7 @@ pub use cellgov_testkit::console_cases::{
     capture, parse_table, probe_dir, table, Capture, Case, Run,
 };
 pub use render::{render, render_family};
-pub use replay::{cellgov_after, replay, run_with_branches, varies, RUN_BASE};
+pub use replay::{assert_probe_matches, cellgov_after, replay, run_with_branches, RUN_BASE};
 
 /// Every family in the suite, by directory, with its cases in table
 /// order.

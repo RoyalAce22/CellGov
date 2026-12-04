@@ -2,9 +2,8 @@
 //! moves against their console captures, and the PPE's left and right
 //! vector load and store opcodes.
 
-use crate::console_cases::{capture, replay, table, varies, Capture};
+use crate::console_cases::{assert_probe_matches, capture, table, Capture};
 use cellgov_ppu::decode::decode;
-use cellgov_ppu::differential::CaseOutcome;
 use cellgov_ppu::instruction::{PpuDecodeError, PpuInstruction as I};
 
 /// The primary opcode and 10-bit extended opcode of an X-form word.
@@ -27,36 +26,6 @@ fn every_vector_memory_permute_pack_stream_and_vscr_case_matches_the_console_on_
     for (probe, count) in PROBES {
         assert_probe_matches(probe, count);
     }
-}
-
-/// Asserts that the capture of `probe` holds `count` cases, that its two
-/// runs agree, and that CellGov gives each case's console values.
-pub(crate) fn assert_probe_matches(probe: &str, count: usize) {
-    let cases = table(probe);
-    let Some(console) = capture(probe, cases.len()) else {
-        return;
-    };
-    let Capture::Done(runs) = console else {
-        panic!("{probe}: the run ended inside a case");
-    };
-    assert_eq!(runs.len(), count, "{probe}");
-    let mut wrong = Vec::new();
-    for (index, (case, runs)) in cases.iter().zip(&runs).enumerate() {
-        let v = varies(case, runs);
-        if !v.is_empty() {
-            wrong.push(format!("{}: the runs differ in {v:?}", case.id));
-        }
-        match replay(probe, case, index, &runs[0]) {
-            CaseOutcome::Pass => {}
-            other => wrong.push(format!("{} [{}]: {other:?}", case.id, case.asm)),
-        }
-    }
-    assert!(
-        wrong.is_empty(),
-        "{probe}: {} case(s):\n{}",
-        wrong.len(),
-        wrong.join("\n")
-    );
 }
 
 /// Whether `insn` is the left or right load or store the console runs for `xo`.
@@ -85,19 +54,7 @@ fn each_left_and_right_vector_opcode_decodes_and_runs_as_on_the_console() {
         assert_eq!(primary_and_xo(cases[0].words[0]), (31, xo), "{probe}");
         let insn = decode(cases[0].words[0]).unwrap_or_else(|e| panic!("{probe}: {e}"));
         assert!(is_console_form(xo, &insn), "{probe}: {insn:?}");
-        let Some(console) = capture(&probe, 1) else {
-            continue;
-        };
-        let Capture::Done(runs) = console else {
-            panic!("{probe}: the console ended the run");
-        };
-        let v = varies(&cases[0], &runs[0]);
-        assert!(v.is_empty(), "{probe}: the runs differ in {v:?}");
-        assert_eq!(
-            replay(&probe, &cases[0], 0, &runs[0][0]),
-            CaseOutcome::Pass,
-            "{probe}"
-        );
+        assert_probe_matches(&probe, 1);
     }
 }
 

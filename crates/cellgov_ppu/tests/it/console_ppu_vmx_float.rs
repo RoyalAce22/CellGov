@@ -2,7 +2,7 @@
 //! rounds and estimates against the `ppu_vmx_float_arith` capture, and its
 //! record compares against the `ppu_vmx_float_cr6` capture.
 
-use crate::console_ppu_vmx::assert_probe_matches;
+use crate::console_cases::assert_probe_matches;
 
 #[test]
 fn every_vector_float_case_matches_the_console_on_both_runs() {

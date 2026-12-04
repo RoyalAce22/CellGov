@@ -2,35 +2,13 @@
 //! conditions do not hold runs on, and one whose condition holds ends
 //! the process.
 
-use crate::console_cases::{capture, cellgov_after, replay, table, varies, Capture};
+use crate::console_cases::{assert_probe_matches, capture, cellgov_after, table, Capture};
 use cellgov_ppu::differential::CaseOutcome;
 use cellgov_ppu::exec::{ExecuteVerdict, PpuFault};
 
 #[test]
 fn a_trap_immediate_whose_conditions_do_not_hold_runs_on_on_the_console_and_in_cellgov() {
-    let probe = "ppu_trap_immediate";
-    let cases = table(probe);
-    let Some(console) = capture(probe, cases.len()) else {
-        return;
-    };
-    let Capture::Done(runs) = console else {
-        panic!("{probe}: the run ended inside a case");
-    };
-    assert_eq!(runs.len(), 5);
-    for (index, (case, runs)) in cases.iter().zip(&runs).enumerate() {
-        assert!(
-            varies(case, runs).is_empty(),
-            "{}: the runs differ",
-            case.id
-        );
-        assert_eq!(
-            replay(probe, case, index, &runs[0]),
-            CaseOutcome::Pass,
-            "{} [{}]",
-            case.id,
-            case.asm
-        );
-    }
+    assert_probe_matches("ppu_trap_immediate", 5);
 }
 
 #[test]

@@ -11,7 +11,7 @@ use cellgov_ppu::decode::decode;
 use cellgov_ppu::exec::{execute, ExecuteVerdict};
 use cellgov_ppu::state::PpuState;
 use cellgov_ppu::store_buffer::StoreBuffer;
-use cellgov_testkit::console_cases::{reference_profile, Case, Reg, Run};
+use cellgov_testkit::console_cases::{capture, reference_profile, table, Capture, Case, Reg, Run};
 
 /// `<probe>/<profile>`, the capture id the differential report prints.
 fn capture_id(probe: &str) -> &'static str {
@@ -146,4 +146,37 @@ pub fn varies(case: &Case, runs: &[Run; 2]) -> Vec<String> {
         }
     }
     out
+}
+
+/// Asserts that the capture of `probe` holds `count` cases, that its two
+/// runs agree, and that CellGov gives each case's console values.
+///
+/// The panic message lists every case that fails. A probe with no
+/// capture under the reference profile passes.
+pub fn assert_probe_matches(probe: &str, count: usize) {
+    let cases = table(probe);
+    let Some(console) = capture(probe, cases.len()) else {
+        return;
+    };
+    let Capture::Done(runs) = console else {
+        panic!("{probe}: the run ended inside a case");
+    };
+    assert_eq!(runs.len(), count, "{probe}");
+    let mut wrong = Vec::new();
+    for (index, (case, runs)) in cases.iter().zip(&runs).enumerate() {
+        let v = varies(case, runs);
+        if !v.is_empty() {
+            wrong.push(format!("{}: the runs differ in {v:?}", case.id));
+        }
+        match replay(probe, case, index, &runs[0]) {
+            CaseOutcome::Pass => {}
+            other => wrong.push(format!("{} [{}]: {other:?}", case.id, case.asm)),
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{probe}: {} case(s):\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
 }
