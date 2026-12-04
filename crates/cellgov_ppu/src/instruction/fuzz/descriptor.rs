@@ -17,12 +17,18 @@ impl PpuGenerationDescriptor {
     /// - If the operands are invalid, the method returns [`PpuGenerationError::InvalidOperands`].
     pub fn encode(&self, values: &[u32]) -> Result<u32, PpuGenerationError> {
         let word = self.pack_operands(values)?;
-        let instruction =
-            crate::decode::decode(word).map_err(|_| PpuGenerationError::InvalidOperands)?;
-        (instruction.fuzz_descriptor(word).kind == self.kind
-            && generation_operands_are_valid(instruction))
-        .then_some(word)
-        .ok_or(PpuGenerationError::InvalidOperands)
+        self.is_generation_word(word)
+            .then_some(word)
+            .ok_or(PpuGenerationError::InvalidOperands)
+    }
+
+    /// Whether generation can produce `word`: it decodes to this kind and
+    /// its operands are ones generation emits.
+    fn is_generation_word(&self, word: u32) -> bool {
+        crate::decode::decode(word).is_ok_and(|decoded| {
+            decoded.fuzz_descriptor(word).kind == self.kind
+                && generation_operands_are_valid(decoded)
+        })
     }
 
     /// Packs in-range descriptor operands without consulting the decoder.
@@ -126,12 +132,7 @@ impl PpuGenerationDescriptor {
     pub fn shrink(&self, raw: u32) -> Vec<u32> {
         operand::operand_bit_clears(raw, &self.operands)
             .into_iter()
-            .filter(|&candidate| {
-                crate::decode::decode(candidate).is_ok_and(|decoded| {
-                    decoded.fuzz_descriptor(candidate).kind == self.kind
-                        && generation_operands_are_valid(decoded)
-                })
-            })
+            .filter(|&candidate| self.is_generation_word(candidate))
             .collect()
     }
 }

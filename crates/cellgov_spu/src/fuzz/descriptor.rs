@@ -15,13 +15,15 @@ impl SpuGenerationDescriptor {
     /// - If the operands are invalid, the method returns [`SpuGenerationError::InvalidOperands`].
     pub fn encode(&self, values: &[u32]) -> Result<u32, SpuGenerationError> {
         let word = self.pack_operands(values)?;
-        if !operand_combination_is_valid(self.kind, word) {
-            return Err(SpuGenerationError::InvalidOperands);
-        }
-        exact_kind(word)
-            .filter(|kind| *kind == self.kind)
-            .map(|_| word)
+        self.is_generation_word(word)
+            .then_some(word)
             .ok_or(SpuGenerationError::InvalidOperands)
+    }
+
+    /// Whether generation can produce `word`: its operands are defined
+    /// and it decodes to this kind.
+    fn is_generation_word(&self, word: u32) -> bool {
+        operand_combination_is_valid(self.kind, word) && exact_kind(word) == Some(self.kind)
     }
 
     /// Packs in-range descriptor operands without consulting the decoder.
@@ -80,7 +82,7 @@ impl SpuGenerationDescriptor {
     pub fn shrink(&self, raw: u32) -> Vec<u32> {
         operand::operand_bit_clears(raw, &self.operands)
             .into_iter()
-            .filter(|&candidate| exact_kind(candidate) == Some(self.kind))
+            .filter(|&candidate| self.is_generation_word(candidate))
             .collect()
     }
 }

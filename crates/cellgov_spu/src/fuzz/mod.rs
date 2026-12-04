@@ -34,3 +34,7 @@ mod relation_catalog_tests;
 #[cfg(test)]
 #[path = "tests/form_agreement_tests.rs"]
 mod form_agreement_tests;
+
+#[cfg(test)]
+#[path = "tests/shrink_validity_tests.rs"]
+mod shrink_validity_tests;
