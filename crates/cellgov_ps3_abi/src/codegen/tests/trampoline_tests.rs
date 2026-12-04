@@ -3,82 +3,70 @@
 use super::*;
 
 #[test]
-fn encode_li_sc_for_process_exit_byte_pattern() {
-    assert_eq!(
-        encode_li_sc(22),
-        [
-            0x39, 0x60, 0x00, 0x16, // li r11, 22  (addi r11, 0, 22)
-            0x44, 0x00, 0x00, 0x02, // sc 0
-        ],
-    );
+fn encode_li_sc_byte_patterns() {
+    let cases: &[(&str, u16, [u8; 8])] = &[
+        (
+            "process exit: li r11, 22 (addi r11, 0, 22); sc 0",
+            22,
+            [0x39, 0x60, 0x00, 0x16, 0x44, 0x00, 0x00, 0x02],
+        ),
+        (
+            "sign-safe boundary: li r11, 0x7FFF; sc 0",
+            0x7FFF,
+            [0x39, 0x60, 0x7F, 0xFF, 0x44, 0x00, 0x00, 0x02],
+        ),
+    ];
+    for (case, value, expected) in cases {
+        assert_eq!(encode_li_sc(*value), *expected, "{case}: value {value:#x}");
+    }
 }
 
 #[test]
-fn encode_li_sc_at_sign_safe_boundary_byte_pattern() {
-    assert_eq!(encode_li_sc(0x7FFF)[..4], [0x39, 0x60, 0x7F, 0xFF]);
-}
-
-#[test]
-fn encode_lis_ori_sc_for_callback_return_syscall_byte_pattern() {
-    assert_eq!(
-        encode_lis_ori_sc(0x80000),
-        [
-            0x3D, 0x60, 0x00, 0x08, // lis r11, 8       (hi = 8)
-            0x61, 0x6B, 0x00, 0x00, // ori r11, r11, 0  (lo = 0)
-            0x44, 0x00, 0x00, 0x02, // sc 0
-        ],
-    );
-}
-
-#[test]
-fn encode_lis_ori_sc_for_hle_import_syscall_byte_pattern() {
-    // 0x10005 -> hi = 1, lo = 5
-    assert_eq!(
-        encode_lis_ori_sc(0x10005),
-        [
-            0x3D, 0x60, 0x00, 0x01, // lis r11, 1
-            0x61, 0x6B, 0x00, 0x05, // ori r11, r11, 5
-            0x44, 0x00, 0x00, 0x02, // sc 0
-        ],
-    );
-}
-
-#[test]
-fn encode_lis_ori_sc_low_half_only_byte_pattern() {
-    // 0xFFFF -> hi = 0, lo = 0xFFFF
-    assert_eq!(
-        encode_lis_ori_sc(0xFFFF),
-        [
-            0x3D, 0x60, 0x00, 0x00, // lis r11, 0
-            0x61, 0x6B, 0xFF, 0xFF, // ori r11, r11, 0xFFFF
-            0x44, 0x00, 0x00, 0x02, // sc 0
-        ],
-    );
-}
-
-#[test]
-fn encode_lis_ori_sc_high_half_only_byte_pattern() {
-    // 0x1234_0000 -> hi = 0x1234, lo = 0
-    assert_eq!(
-        encode_lis_ori_sc(0x1234_0000),
-        [
-            0x3D, 0x60, 0x12, 0x34, // lis r11, 0x1234
-            0x61, 0x6B, 0x00, 0x00, // ori r11, r11, 0
-            0x44, 0x00, 0x00, 0x02, // sc 0
-        ],
-    );
-}
-
-#[test]
-fn encode_lis_ori_sc_at_sign_safe_boundary_byte_pattern() {
-    assert_eq!(
-        encode_lis_ori_sc(0x7FFF_FFFF),
-        [
-            0x3D, 0x60, 0x7F, 0xFF, // lis r11, 0x7FFF
-            0x61, 0x6B, 0xFF, 0xFF, // ori r11, r11, 0xFFFF
-            0x44, 0x00, 0x00, 0x02, // sc 0
-        ],
-    );
+fn encode_lis_ori_sc_byte_patterns() {
+    let cases: &[(&str, u32, [u8; 12])] = &[
+        (
+            "callback return: lis r11, 8 (hi = 8); ori r11, r11, 0 (lo = 0); sc 0",
+            0x80000,
+            [
+                0x3D, 0x60, 0x00, 0x08, 0x61, 0x6B, 0x00, 0x00, 0x44, 0x00, 0x00, 0x02,
+            ],
+        ),
+        (
+            "HLE import: lis r11, 1 (hi = 1); ori r11, r11, 5 (lo = 5); sc 0",
+            0x10005,
+            [
+                0x3D, 0x60, 0x00, 0x01, 0x61, 0x6B, 0x00, 0x05, 0x44, 0x00, 0x00, 0x02,
+            ],
+        ),
+        (
+            "low half only: lis r11, 0 (hi = 0); ori r11, r11, 0xFFFF (lo = 0xFFFF); sc 0",
+            0xFFFF,
+            [
+                0x3D, 0x60, 0x00, 0x00, 0x61, 0x6B, 0xFF, 0xFF, 0x44, 0x00, 0x00, 0x02,
+            ],
+        ),
+        (
+            "high half only: lis r11, 0x1234 (hi = 0x1234); ori r11, r11, 0 (lo = 0); sc 0",
+            0x1234_0000,
+            [
+                0x3D, 0x60, 0x12, 0x34, 0x61, 0x6B, 0x00, 0x00, 0x44, 0x00, 0x00, 0x02,
+            ],
+        ),
+        (
+            "sign-safe boundary: lis r11, 0x7FFF; ori r11, r11, 0xFFFF; sc 0",
+            0x7FFF_FFFF,
+            [
+                0x3D, 0x60, 0x7F, 0xFF, 0x61, 0x6B, 0xFF, 0xFF, 0x44, 0x00, 0x00, 0x02,
+            ],
+        ),
+    ];
+    for (case, value, expected) in cases {
+        assert_eq!(
+            encode_lis_ori_sc(*value),
+            *expected,
+            "{case}: value {value:#x}"
+        );
+    }
 }
 
 #[test]
