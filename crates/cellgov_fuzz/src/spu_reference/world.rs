@@ -531,6 +531,21 @@ impl World {
             .clear_covering(range.start().raw(), range.length(), Some(source));
     }
 
+    /// Writes a completed put's `bytes` to main storage and clears every
+    /// reservation over them, the issuer's included.
+    ///
+    /// [CBE-Handbook p:479 s:18.6.4] the atomic unit's snoop hardware resets a lock-line reservation when an outside entity modifies the line, and a local SPE action raises no lost event.
+    /// The `spu_own_put_reservation` console capture: the issuer's own
+    /// MFC put acts as an outside entity and resets its reservation.
+    fn land_dma(&mut self, range: ByteRange, bytes: &[u8]) {
+        if self.memory.apply_commit(range, bytes).is_err() {
+            self.refused = true;
+            return;
+        }
+        self.reservations
+            .clear_covering(range.start().raw(), range.length(), None);
+    }
+
     /// Completes every queued command, then every command that a released
     /// held list queues.
     ///
@@ -664,7 +679,7 @@ impl World {
             }
             Some(Err(_)) => Ok(()),
             None => {
-                self.commit(c.destination(), &bytes, c.issuer());
+                self.land_dma(c.destination(), &bytes);
                 Ok(())
             }
         }

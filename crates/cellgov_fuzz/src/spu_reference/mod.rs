@@ -33,6 +33,10 @@ mod tag_tests;
 mod set_tests;
 
 #[cfg(test)]
+#[path = "../tests/spu_reference_own_put_tests.rs"]
+mod own_put_tests;
+
+#[cfg(test)]
 #[path = "../tests/spu_reference_campaign_tests.rs"]
 mod campaign_tests;
 

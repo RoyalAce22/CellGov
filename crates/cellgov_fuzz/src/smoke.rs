@@ -269,7 +269,7 @@ pub const SMOKE_CAMPAIGNS: [SmokeCampaign; 8] = [
             facilities: FacilityFloor {
                 channels: 16,
                 mfc_opcodes: 5,
-                event_sources: 5,
+                event_sources: 6,
             },
         },
     },

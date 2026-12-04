@@ -13,7 +13,7 @@ const EXISTING: &str = include_str!(concat!(
 ));
 
 /// [SPU-ISA p:238 s:10. Control Instructions] stop: opcode 0x000 with a zero stop-and-signal type.
-const STOP: u32 = 0;
+pub(super) const STOP: u32 = 0;
 /// `br 0`: a branch to itself.
 const BR_SELF: u32 = 0x3200_0000;
 
@@ -33,17 +33,17 @@ fn iohl(rt: u32, imm: u16) -> u32 {
 }
 
 /// `wrch channel, rt`.
-fn wrch(channel: u8, rt: u32) -> u32 {
+pub(super) fn wrch(channel: u8, rt: u32) -> u32 {
     (0x10D << 21) | (u32::from(channel) << 7) | rt
 }
 
 /// `rdch rt, channel`.
-fn rdch(rt: u32, channel: u8) -> u32 {
+pub(super) fn rdch(rt: u32, channel: u8) -> u32 {
     (0x00D << 21) | (u32::from(channel) << 7) | rt
 }
 
 /// Loads a 32-bit value into `rt`.
-fn load(rt: u32, value: u32) -> [u32; 2] {
+pub(super) fn load(rt: u32, value: u32) -> [u32; 2] {
     [ilhu(rt, (value >> 16) as u16), iohl(rt, value as u16)]
 }
 
@@ -99,7 +99,7 @@ fn all_unsupported() -> Value {
     )
 }
 
-fn vector(words: &[u32]) -> Value {
+pub(super) fn vector(words: &[u32]) -> Value {
     json!({
         "name": "v",
         "provenance": {
@@ -126,7 +126,7 @@ fn parse(json: &Value) -> Result<SpuReferenceSet, SpuReferenceError> {
     parse_reference_set_json(&json.to_string())
 }
 
-fn replay_one(vector: Value) -> SpuVectorReplay {
+pub(super) fn replay_one(vector: Value) -> SpuVectorReplay {
     let set = parse(&set_of(vec![vector])).expect("vector parses");
     let mut replays = replay_reference_set(&set).expect("vector replays");
     assert_eq!(replays.len(), 1);
