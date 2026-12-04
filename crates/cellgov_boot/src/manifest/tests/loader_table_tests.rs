@@ -4,8 +4,8 @@
 use super::*;
 
 /// The smallest manifest the loader takes: a complete `[title]` and a
-/// `[checkpoint]`. Every row starts from it, so a row is refused by its
-/// own change and not by a field it forgot.
+/// `[checkpoint]`. Every row starts from it, so the row's own change
+/// causes the refusal and no missing field does.
 const MINIMAL: &str = r#"[title]
 content_id = "NPAA00000"
 short_name = "minimal"

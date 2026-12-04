@@ -16,24 +16,70 @@ fn registry_scans_directory_in_sorted_order() {
     assert!(reg.by_short_name("unknown").is_none());
 }
 
-#[test]
-fn registry_rejects_duplicate_short_names() {
-    let tmp = TmpDir::new("manifest_dupe_name");
-    std::fs::write(tmp.path().join("a.toml"), PROCESS_EXIT_TOML).unwrap();
-    let collide = PROCESS_EXIT_TOML.replace("NPAA00001", "NPAA99999");
-    std::fs::write(tmp.path().join("b.toml"), &collide).unwrap();
-    let err = TitleRegistry::scan_dir(tmp.path()).expect_err("duplicate short name");
-    assert!(matches!(err, ManifestError::DuplicateShortName { .. }));
+/// The key two manifests in one directory share.
+#[derive(Debug)]
+enum Collision {
+    ShortName,
+    ContentId,
 }
 
+impl Collision {
+    fn matches(&self, err: &ManifestError) -> bool {
+        matches!(
+            (self, err),
+            (
+                Collision::ShortName,
+                ManifestError::DuplicateShortName { .. }
+            ) | (
+                Collision::ContentId,
+                ManifestError::DuplicateContentId { .. }
+            )
+        )
+    }
+}
+
+/// A collision row: the case, the scratch label, the `b.toml` written
+/// beside [`PROCESS_EXIT_TOML`] as `a.toml`, and the key they share.
+type CollisionRow = (&'static str, &'static str, fn() -> String, Collision);
+
+const COLLISIONS: &[CollisionRow] = &[
+    (
+        "a second manifest with another content id and the same short name",
+        "manifest_dupe_name",
+        || PROCESS_EXIT_TOML.replace("NPAA00001", "NPAA99999"),
+        Collision::ShortName,
+    ),
+    (
+        "a second manifest with another short name and the same content id",
+        "manifest_dupe_cid",
+        || PROCESS_EXIT_TOML.replace(r#""proc-exit-fixture""#, r#""proc-exit-fixture-2""#),
+        Collision::ContentId,
+    ),
+];
+
 #[test]
-fn registry_rejects_duplicate_content_ids() {
-    let tmp = TmpDir::new("manifest_dupe_cid");
-    std::fs::write(tmp.path().join("a.toml"), PROCESS_EXIT_TOML).unwrap();
-    let collide = PROCESS_EXIT_TOML.replace(r#""proc-exit-fixture""#, r#""proc-exit-fixture-2""#);
-    std::fs::write(tmp.path().join("b.toml"), &collide).unwrap();
-    let err = TitleRegistry::scan_dir(tmp.path()).expect_err("duplicate content id");
-    assert!(matches!(err, ManifestError::DuplicateContentId { .. }));
+fn a_registry_refuses_two_manifests_sharing_a_unique_key() {
+    assert_eq!(COLLISIONS.len(), 2, "a collision row was added or lost");
+    for (case, label, second, want) in COLLISIONS {
+        let second = second();
+        assert_ne!(
+            second, PROCESS_EXIT_TOML,
+            "{case}: the edit changed nothing"
+        );
+        let tmp = TmpDir::new(label);
+        std::fs::write(tmp.path().join("a.toml"), PROCESS_EXIT_TOML).unwrap();
+        std::fs::write(tmp.path().join("b.toml"), &second).unwrap();
+        match TitleRegistry::scan_dir(tmp.path()) {
+            Ok(reg) => panic!(
+                "{case}: scanned {} manifests, want {want:?}\n{second}",
+                reg.iter().count()
+            ),
+            Err(err) => assert!(
+                want.matches(&err),
+                "{case}: want {want:?}, got {err:?}\n{second}"
+            ),
+        }
+    }
 }
 
 #[test]

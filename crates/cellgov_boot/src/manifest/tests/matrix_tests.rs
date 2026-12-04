@@ -280,86 +280,188 @@ fn an_explicitly_written_frontier_expectation_is_accepted_on_a_row() {
     assert_eq!(m.matrix[1].expect, CellExpectation::Frontier);
 }
 
-#[test]
-fn an_unknown_key_in_a_row_is_refused() {
-    let err = refusal(&hdd_with(
-        "\n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \"base\"\nbudget = 512\n",
-    ));
-    assert!(err.contains("unknown field"), "{err}");
-    assert!(err.contains("budget"), "{err}");
-}
+mod row_refusal_tests {
+    use super::*;
 
-#[test]
-fn the_reference_flag_is_no_longer_a_key() {
-    let err = refusal(&hdd_with(
-        "\n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \"base\"\nreference = true\n",
-    ));
-    assert!(err.contains("unknown field"), "{err}");
-    assert!(err.contains("reference"), "{err}");
-}
-
-#[test]
-fn a_repeated_row_is_refused() {
-    let err = refusal(&hdd_with(
-        r#"
-[[bench.matrix]]
-fw = "3.55"
-game_ver = "base"
-
-[[bench.matrix]]
-fw = "3.55"
-game_ver = "base"
-"#,
-    ));
-    assert!(err.contains("fw 3.55 x base"), "{err}");
-    assert!(err.contains("twice"), "{err}");
-}
-
-#[test]
-fn a_row_with_no_game_ver_is_refused_for_a_title_with_a_version_axis() {
-    let err = refusal(&hdd_with("\n[[bench.matrix]]\nfw = \"3.55\"\n"));
-    assert!(err.contains("states no game_ver"), "{err}");
-    assert!(err.contains("3.55"), "{err}");
-}
-
-#[test]
-fn a_fw_that_cannot_name_a_store_directory_is_refused() {
-    for bad in ["", ".4.91", "4.91.", "4 91", "../escape"] {
-        let err = refusal(&hdd_with(&format!(
-            "\n[[bench.matrix]]\nfw = \"{bad}\"\ngame_ver = \"base\"\n"
-        )));
-        assert!(
-            err.contains("fw:") && err.contains(&format!("{bad:?}")),
-            "{bad:?} refused without naming fw and quoting the key: {err}"
-        );
+    /// The manifest that a row refusal appends its rows to.
+    #[derive(Debug, Clone, Copy)]
+    enum Fixture {
+        /// [`hdd_with`]: a psn-hdd title with a game-version axis.
+        Hdd,
+        /// [`firmware_exec_with`] with nothing added to `[title]`: a
+        /// firmware-shipped title, one cell per firmware.
+        FirmwareExec,
     }
-}
 
-#[test]
-fn a_game_ver_that_cannot_name_a_store_directory_is_refused() {
-    for bad in ["", ".02.51", "02.51.", "02 51", "../escape"] {
-        let err = refusal(&hdd_with(&format!(
-            "\n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \"{bad}\"\n"
-        )));
-        assert!(
-            err.contains("game_ver") && err.contains(&format!("{bad:?}")),
-            "{bad:?} refused without naming game_ver and quoting the key: {err}"
-        );
+    impl Fixture {
+        fn render(self, rows: &str) -> String {
+            match self {
+                Fixture::Hdd => hdd_with(rows),
+                Fixture::FirmwareExec => firmware_exec_with("", rows),
+            }
+        }
     }
-}
 
-#[test]
-fn a_row_that_states_no_fw_is_refused_naming_the_missing_key() {
-    let err = refusal(&hdd_with("\n[[bench.matrix]]\ngame_ver = \"base\"\n"));
-    assert!(err.contains("missing field `fw`"), "{err}");
-}
+    /// The refusal a row expects.
+    #[derive(Debug)]
+    enum Want {
+        /// A refusal whose message names every one of these.
+        Names(&'static [&'static str]),
+        /// [`ManifestError::Parse`], whatever the message.
+        Parse,
+    }
 
-#[test]
-fn a_negative_per_cell_cap_is_refused() {
-    let err = refusal_err(&hdd_with(
-        "\n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \"base\"\nbench_max_steps = -1\n",
-    ));
-    assert!(matches!(&err, ManifestError::Parse { .. }), "{err:?}");
+    /// A row refusal: the case, the fixture, the `[[bench.matrix]]`
+    /// rows appended to it, and the refusal they draw.
+    type RowRefusal = (&'static str, Fixture, &'static str, Want);
+
+    const ROW_REFUSALS: &[RowRefusal] = &[
+        (
+            "an unknown key in a row",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \"base\"\nbudget = 512\n",
+            Want::Names(&["unknown field", "budget"]),
+        ),
+        (
+            "the retired reference flag",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \"base\"\nreference = true\n",
+            Want::Names(&["unknown field", "reference"]),
+        ),
+        (
+            "a repeated row",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \"base\"\n\
+             \n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \"base\"\n",
+            Want::Names(&["fw 3.55 x base", "twice"]),
+        ),
+        (
+            "a row with no game_ver on a title with a version axis",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"3.55\"\n",
+            Want::Names(&["states no game_ver", "3.55"]),
+        ),
+        (
+            "an empty fw",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"\"\ngame_ver = \"base\"\n",
+            Want::Names(&["fw:", "\"\""]),
+        ),
+        (
+            "a fw with a leading dot",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \".4.91\"\ngame_ver = \"base\"\n",
+            Want::Names(&["fw:", "\".4.91\""]),
+        ),
+        (
+            "a fw with a trailing dot",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"4.91.\"\ngame_ver = \"base\"\n",
+            Want::Names(&["fw:", "\"4.91.\""]),
+        ),
+        (
+            "a fw with a space",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"4 91\"\ngame_ver = \"base\"\n",
+            Want::Names(&["fw:", "\"4 91\""]),
+        ),
+        (
+            "a fw that escapes its directory",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"../escape\"\ngame_ver = \"base\"\n",
+            Want::Names(&["fw:", "\"../escape\""]),
+        ),
+        (
+            "an empty game_ver",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \"\"\n",
+            Want::Names(&["game_ver", "\"\""]),
+        ),
+        (
+            "a game_ver with a leading dot",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \".02.51\"\n",
+            Want::Names(&["game_ver", "\".02.51\""]),
+        ),
+        (
+            "a game_ver with a trailing dot",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \"02.51.\"\n",
+            Want::Names(&["game_ver", "\"02.51.\""]),
+        ),
+        (
+            "a game_ver with a space",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \"02 51\"\n",
+            Want::Names(&["game_ver", "\"02 51\""]),
+        ),
+        (
+            "a game_ver that escapes its directory",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \"../escape\"\n",
+            Want::Names(&["game_ver", "\"../escape\""]),
+        ),
+        (
+            "a row that states no fw",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\ngame_ver = \"base\"\n",
+            Want::Names(&["missing field `fw`"]),
+        ),
+        (
+            "a negative per-cell cap",
+            Fixture::Hdd,
+            "\n[[bench.matrix]]\nfw = \"3.55\"\ngame_ver = \"base\"\nbench_max_steps = -1\n",
+            Want::Parse,
+        ),
+        (
+            // A firmware-shipped title has no game-version axis.
+            "a game_ver on a firmware-exec title",
+            Fixture::FirmwareExec,
+            "\n[[bench.matrix]]\nfw = \"4.91\"\ngame_ver = \"base\"\n",
+            Want::Names(&["does not apply", "game_ver", "\"base\""]),
+        ),
+        (
+            // One firmware is one cell.
+            "two firmware-exec rows naming one firmware",
+            Fixture::FirmwareExec,
+            "\n[[bench.matrix]]\nfw = \"4.91\"\n\n[[bench.matrix]]\nfw = \"4.91\"\n",
+            Want::Names(&["twice", "fw 4.91"]),
+        ),
+    ];
+
+    #[test]
+    fn a_malformed_matrix_row_is_refused_naming_its_fault() {
+        for fixture in [Fixture::Hdd, Fixture::FirmwareExec] {
+            TitleManifest::load_from_text(&fixture.render(""), origin()).unwrap_or_else(|e| {
+                panic!(
+                    "{fixture:?} with no rows must load, so each row is refused by its rows: {e}"
+                )
+            });
+        }
+        assert_eq!(ROW_REFUSALS.len(), 18, "a row refusal was added or lost");
+        for (case, fixture, rows, want) in ROW_REFUSALS {
+            let text = fixture.render(rows);
+            let err = match TitleManifest::load_from_text(&text, origin()) {
+                Ok(m) => panic!("{case}: loaded, want {want:?}\n{text}\n-> {m:?}"),
+                Err(err) => err,
+            };
+            match want {
+                Want::Names(needles) => {
+                    let message = err.to_string();
+                    for needle in *needles {
+                        assert!(
+                            message.contains(needle),
+                            "{case}: refusal does not name {needle:?}: {message}\n{rows}"
+                        );
+                    }
+                }
+                Want::Parse => assert!(
+                    matches!(&err, ManifestError::Parse { .. }),
+                    "{case}: want a parse refusal, got {err:?}\n{rows}"
+                ),
+            }
+        }
+    }
 }
 
 #[test]
@@ -549,37 +651,6 @@ fn a_firmware_exec_title_with_no_rows_declares_no_cells() {
     let m = TitleManifest::load_from_text(&firmware_exec_with("", ""), origin())
         .expect("manifest loads");
     assert!(m.matrix.is_empty());
-}
-
-#[test]
-fn a_game_ver_on_a_firmware_exec_title_is_refused() {
-    let err = TitleManifest::load_from_text(
-        &firmware_exec_with(
-            "",
-            "\n[[bench.matrix]]\nfw = \"4.91\"\ngame_ver = \"base\"\n",
-        ),
-        origin(),
-    )
-    .expect_err("a firmware-shipped title has no game-version axis")
-    .to_string();
-    assert!(err.contains("does not apply"), "{err}");
-    assert!(err.contains("game_ver"), "{err}");
-    assert!(err.contains("\"base\""), "{err}");
-}
-
-#[test]
-fn two_firmware_exec_rows_naming_one_firmware_are_refused() {
-    let err = TitleManifest::load_from_text(
-        &firmware_exec_with(
-            "",
-            "\n[[bench.matrix]]\nfw = \"4.91\"\n\n[[bench.matrix]]\nfw = \"4.91\"\n",
-        ),
-        origin(),
-    )
-    .expect_err("one firmware is one cell")
-    .to_string();
-    assert!(err.contains("twice"), "{err}");
-    assert!(err.contains("fw 4.91"), "{err}");
 }
 
 // -- the nested layout --

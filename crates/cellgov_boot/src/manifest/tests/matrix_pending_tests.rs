@@ -68,31 +68,32 @@ fn a_row_beside_the_reference_cell_carries_its_own_reason() {
     assert_eq!(m.matrix[1].pending.as_deref(), Some(REASON));
 }
 
-#[test]
-fn an_empty_reason_is_refused() {
-    let err = TitleManifest::load_from_text(&manifest_with(&pending_row("   ")), origin())
-        .expect_err("an empty reason names nothing")
-        .to_string();
-    assert!(err.contains("pending"), "{err}");
-    assert!(err.contains("empty"), "{err}");
-}
+/// The words a refusal of a reason that breaks its table cell names.
+const TABLE_BREAK: &[&str] = &["pending", "markdown table"];
 
-#[test]
-fn a_reason_carrying_a_table_separator_is_refused() {
-    let err = TitleManifest::load_from_text(
-        &manifest_with(&pending_row("the loader fails | the boot ends early")),
-        origin(),
-    )
-    .expect_err("a pipe ends the table cell the reason renders in")
-    .to_string();
-    assert!(err.contains("pending"), "{err}");
-    assert!(err.contains("markdown table"), "{err}");
-}
+/// A reason refusal row: the case, the `[[bench.matrix]]` rows it
+/// appends to the fixture, and the words the refusal names.
+type ReasonRefusal = (&'static str, fn() -> String, &'static [&'static str]);
 
-#[test]
-fn a_reason_carrying_a_newline_is_refused() {
-    let text = manifest_with(&format!(
-        "
+const REASON_REFUSALS: &[ReasonRefusal] = &[
+    (
+        // An empty reason names nothing.
+        "a reason of whitespace only",
+        || pending_row("   "),
+        &["pending", "empty"],
+    ),
+    (
+        // A pipe ends the table cell the reason renders in.
+        "a reason carrying a table separator",
+        || pending_row("the loader fails | the boot ends early"),
+        TABLE_BREAK,
+    ),
+    (
+        // A newline ends the table row the reason renders in.
+        "a reason carrying a newline in a multi-line string",
+        || {
+            format!(
+                "
 [[bench.matrix]]
 fw = \"{FLOOR}\"
 game_ver = \"base\"
@@ -100,22 +101,33 @@ pending = \"\"\"
 the loader fails
 the boot ends early\"\"\"
 "
-    ));
-    let err = TitleManifest::load_from_text(&text, origin())
-        .expect_err("a newline ends the table row the reason renders in")
-        .to_string();
-    assert!(err.contains("pending"), "{err}");
-    assert!(err.contains("markdown table"), "{err}");
-}
+            )
+        },
+        TABLE_BREAK,
+    ),
+    (
+        // A bare carriage return ends the table row the reason renders
+        // in.
+        "a reason carrying a bare carriage return",
+        || pending_row("the loader fails\\rthe boot ends early"),
+        TABLE_BREAK,
+    ),
+];
 
 #[test]
-fn a_reason_carrying_a_bare_carriage_return_is_refused() {
-    let err = TitleManifest::load_from_text(
-        &manifest_with(&pending_row("the loader fails\\rthe boot ends early")),
-        origin(),
-    )
-    .expect_err("a bare carriage return ends the table row the reason renders in")
-    .to_string();
-    assert!(err.contains("pending"), "{err}");
-    assert!(err.contains("markdown table"), "{err}");
+fn a_reason_that_cannot_render_in_a_table_cell_is_refused_naming_its_fault() {
+    assert_eq!(REASON_REFUSALS.len(), 4, "a reason row was added or lost");
+    for (case, rows, needles) in REASON_REFUSALS {
+        let text = manifest_with(&rows());
+        let err = match TitleManifest::load_from_text(&text, origin()) {
+            Ok(m) => panic!("{case}: loaded, want a refusal naming {needles:?}\n{text}\n-> {m:?}"),
+            Err(err) => err.to_string(),
+        };
+        for needle in *needles {
+            assert!(
+                err.contains(needle),
+                "{case}: refusal does not name {needle:?}: {err}\n{text}"
+            );
+        }
+    }
 }
