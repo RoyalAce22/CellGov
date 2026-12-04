@@ -76,6 +76,32 @@ pub(super) enum Fp {
     S(Fp59Op),
 }
 
+/// Runs every case of `probe`'s capture with the operation that `op_of`
+/// gives for its number, and fails with one line for each case whose FRT
+/// or FPSCR differs from the console.
+///
+/// It returns without a check when the probe has no capture under the
+/// reference profile.
+pub(super) fn check_fp_probe(probe: &str, count: usize, op_of: fn(u32) -> Fp) {
+    let Some(all) = cases(probe, count) else {
+        return;
+    };
+    let mut differ = Vec::new();
+    for (k, case) in all.iter().enumerate() {
+        let op = op_of(case.op);
+        let (frt, fpscr) = run(op, case.word1, case.a, case.b, case.c);
+        if (frt, fpscr) != (case.frt, case.fpscr) {
+            differ.push(format!(
+                "{probe} case {k}: {op:?} from {:#010x} on {:#018x} {:#018x} {:#018x}: \
+                 CellGov {frt:#018x} {fpscr:#010x}, console {:#018x} {:#010x}",
+                case.word1, case.a, case.b, case.c, case.frt, case.fpscr
+            ));
+        }
+    }
+    assert_eq!(all.len(), count, "{probe} cases compared");
+    assert!(differ.is_empty(), "{}", differ.join("\n"));
+}
+
 /// The `ppu_fp_scalar_rules` operation numbers.
 fn scalar_rules_op(op: u32) -> Fp {
     match op {
@@ -118,48 +144,10 @@ fn status_writeback_op(op: u32) -> Fp {
 
 #[test]
 fn every_status_writeback_case_matches_the_console() {
-    let mut compared = 0;
-    let Some(cases) = cases("ppu_fp_status_writeback", 57) else {
-        return;
-    };
-    for (k, case) in cases.iter().enumerate() {
-        let op = status_writeback_op(case.op);
-        let (frt, fpscr) = run(op, case.word1, case.a, case.b, case.c);
-        let tag = format!(
-            "case {k}: {op:?} from {:#010x} on {:#018x} {:#018x} {:#018x}",
-            case.word1, case.a, case.b, case.c
-        );
-        assert_eq!(frt, case.frt, "{tag}: FRT");
-        assert_eq!(
-            fpscr, case.fpscr,
-            "{tag}: CellGov FPSCR {fpscr:#010x}, console {:#010x}",
-            case.fpscr
-        );
-        compared += 1;
-    }
-    assert_eq!(compared, 57);
+    check_fp_probe("ppu_fp_status_writeback", 57, status_writeback_op);
 }
 
 #[test]
 fn every_scalar_rules_case_matches_the_console() {
-    let mut compared = 0;
-    let Some(cases) = cases("ppu_fp_scalar_rules", 51) else {
-        return;
-    };
-    for (k, case) in cases.iter().enumerate() {
-        let op = scalar_rules_op(case.op);
-        let (frt, fpscr) = run(op, case.word1, case.a, case.b, case.c);
-        let tag = format!(
-            "case {k}: {op:?} RN {} on {:#018x} {:#018x} {:#018x}",
-            case.word1, case.a, case.b, case.c
-        );
-        assert_eq!(frt, case.frt, "{tag}: FRT");
-        assert_eq!(
-            fpscr, case.fpscr,
-            "{tag}: CellGov FPSCR {fpscr:#010x}, console {:#010x}",
-            case.fpscr
-        );
-        compared += 1;
-    }
-    assert_eq!(compared, 51);
+    check_fp_probe("ppu_fp_scalar_rules", 51, scalar_rules_op);
 }
