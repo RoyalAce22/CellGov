@@ -84,7 +84,8 @@ pub enum MountRegisterError {
         reason: String,
     },
     /// Host string failed shape validation (empty, `..` segment,
-    /// non-POSIX absolute shape, or empty `override_env` name).
+    /// non-POSIX shape, a shape Windows reads differently, or empty
+    /// `override_env` name).
     #[error("mounts: host {host:?} for prefix {prefix:?} is invalid: {reason}")]
     InvalidHost {
         /// The guest prefix the entry declares.
@@ -220,8 +221,14 @@ fn validate_prefix(prefix: &str) -> Result<(), MountRegisterError> {
 
 /// Pure-shape host-string validation. Runs before any I/O.
 ///
-/// Rejects: empty, any `..` segment, and non-POSIX absolute shapes
-/// (`C:\foo`, `C:/foo`, `\\server\share`).
+/// Rejects:
+///
+/// - an empty string;
+/// - any `\`;
+/// - any `..` segment;
+/// - a drive-letter shape (`C:x`, `C:/foo`);
+/// - a shape that Windows reads as another file or a device
+///   ([`windows_reads_differently`]).
 fn validate_host_shape(prefix: &str, host: &str) -> Result<(), MountRegisterError> {
     if host.is_empty() {
         return Err(MountRegisterError::InvalidHost {
@@ -262,7 +269,107 @@ fn validate_host_shape(prefix: &str, host: &str) -> Result<(), MountRegisterErro
                 .to_string(),
         });
     }
+    if let Some(reason) = windows_reads_differently(host) {
+        return Err(MountRegisterError::InvalidHost {
+            prefix: prefix.to_string(),
+            host: host.to_string(),
+            reason: reason.to_string(),
+        });
+    }
     Ok(())
+}
+
+/// Return the rule that `host` breaks when Windows path normalization
+/// reads it as a different file or a device, else `None`.
+///
+/// Windows turns `/` into `\` before it reads a path. The rules:
+///
+/// - A leading `//` names a UNC share or a device namespace.
+/// - A `:` names a drive or an NTFS alternate data stream.
+/// - A segment that ends in `.` or a space loses that tail.
+/// - A reserved device name names a device, with or without an
+///   extension.
+fn windows_reads_differently(host: &str) -> Option<&'static str> {
+    if host.starts_with("//") {
+        return Some(
+            "host must not start with '//'; Windows reads it as a UNC share \
+             or a device path",
+        );
+    }
+    if host.contains(':') {
+        return Some(
+            "host must not contain ':'; Windows reads it as a drive or an \
+             NTFS stream name",
+        );
+    }
+    let segments = host.split('/').filter(|seg| !seg.is_empty() && *seg != ".");
+    for seg in segments {
+        if seg.ends_with(['.', ' ']) {
+            return Some(
+                "host segments must not end in '.' or ' '; Windows drops \
+                 that tail",
+            );
+        }
+        if is_windows_device_name(seg) {
+            return Some(
+                "host must not name a Windows device (CON, PRN, AUX, NUL, \
+                 CONIN$, CONOUT$, or a COM or LPT port) in any segment",
+            );
+        }
+    }
+    None
+}
+
+/// The DOS device names that Windows reserves in every directory.
+const WINDOWS_DEVICE_NAMES: &[&str] = &[
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
+    "CONIN$",
+    "CONOUT$",
+    "COM0",
+    "COM1",
+    "COM2",
+    "COM3",
+    "COM4",
+    "COM5",
+    "COM6",
+    "COM7",
+    "COM8",
+    "COM9",
+    "COM\u{b9}",
+    "COM\u{b2}",
+    "COM\u{b3}",
+    "LPT0",
+    "LPT1",
+    "LPT2",
+    "LPT3",
+    "LPT4",
+    "LPT5",
+    "LPT6",
+    "LPT7",
+    "LPT8",
+    "LPT9",
+    "LPT\u{b9}",
+    "LPT\u{b2}",
+    "LPT\u{b3}",
+];
+
+/// True when `segment` names a reserved Windows device.
+///
+/// Windows compares the part before the first `.`, without its
+/// trailing spaces, and ignores case, so `nul.txt` and `Con ` are
+/// devices too.
+fn is_windows_device_name(segment: &str) -> bool {
+    let stem = segment
+        .split('.')
+        .next()
+        .unwrap_or(segment)
+        .trim_end_matches(' ');
+    WINDOWS_DEVICE_NAMES
+        .iter()
+        .any(|name| stem.eq_ignore_ascii_case(name))
 }
 
 /// Detect non-POSIX absolute path shapes (UNC, backslash root,
@@ -501,3 +608,7 @@ mod roots_tests;
 #[cfg(test)]
 #[path = "tests/mount_files_tests.rs"]
 mod files_tests;
+
+#[cfg(test)]
+#[path = "tests/windows_host_shape_tests.rs"]
+mod windows_host_shape_tests;
