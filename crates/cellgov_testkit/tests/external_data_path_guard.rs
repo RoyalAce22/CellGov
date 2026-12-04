@@ -17,6 +17,9 @@
 //! tree nobody else has. It reads the tree list from `.gitignore`, so
 //! it covers a new ignored tree the day someone adds it.
 
+mod common;
+
+use common::{is_test_file, rs_files_under, workspace_root};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -187,23 +190,6 @@ fn ignored_trees(root: &Path) -> Vec<IgnoredTree> {
     trees
 }
 
-/// Whether `path` is test code: a `.rs` file under a `tests/`
-/// directory, or one named `*_tests.rs`.
-///
-/// `path` must be repo-relative. An absolute path reads the
-/// checkout's own parent directories as workspace structure, so a
-/// clone under a `tests` directory classifies every source file as
-/// test code.
-fn is_test_file(path: &Path) -> bool {
-    let under_tests = path
-        .components()
-        .any(|c| c.as_os_str().to_string_lossy() == "tests");
-    let named_tests = path
-        .file_name()
-        .is_some_and(|n| n.to_string_lossy().ends_with("_tests.rs"));
-    under_tests || named_tests
-}
-
 /// The guards whose own subject is the tree boundary.
 ///
 /// Each guard names the trees it polices, so the rule it defines does
@@ -309,33 +295,6 @@ fn manifest_gates(root: &Path, file: &Path, features: &[String]) -> bool {
         .any(|t| t == target)
 }
 
-fn rs_files_under(dir: &Path, out: &mut Vec<PathBuf>) {
-    let entries =
-        fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()));
-    for entry in entries {
-        let entry =
-            entry.unwrap_or_else(|e| panic!("cannot read entry under {}: {e}", dir.display()));
-        let kind = entry
-            .file_type()
-            .unwrap_or_else(|e| panic!("cannot stat {}: {e}", entry.path().display()));
-        if kind.is_symlink() {
-            continue;
-        }
-        let path = entry.path();
-        if kind.is_dir() {
-            if path
-                .file_name()
-                .is_some_and(|n| n == "target" || n.to_string_lossy().starts_with('.'))
-            {
-                continue;
-            }
-            rs_files_under(&path, out);
-        } else if path.extension().is_some_and(|ext| ext == "rs") {
-            out.push(path);
-        }
-    }
-}
-
 /// Spellings are assembled, never written literally: a literal would
 /// make this file a violation of the guard it defines.
 #[test]
@@ -386,14 +345,6 @@ fn matcher_leaves_siblings_that_merely_share_the_prefix_alone() {
             "{spelling:?} is not the install tree but was flagged"
         );
     }
-}
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
 }
 
 /// Every `.rs` file the guard is responsible for.

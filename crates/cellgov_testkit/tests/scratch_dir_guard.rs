@@ -13,6 +13,9 @@
 //! This guard names `std::env::temp_dir()` only inside comments and
 //! string literals, both of which the scan masks.
 
+mod common;
+
+use common::{rs_files_under, workspace_root};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -35,35 +38,6 @@ const ALLOWED: [(&str, &str); 3] = [
          under either front end, sees it",
     ),
 ];
-
-fn rs_files_under(dir: &Path, out: &mut Vec<PathBuf>) {
-    let entries =
-        fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()));
-    for entry in entries {
-        let entry =
-            entry.unwrap_or_else(|e| panic!("cannot read entry under {}: {e}", dir.display()));
-        let kind = entry
-            .file_type()
-            .unwrap_or_else(|e| panic!("cannot stat {}: {e}", entry.path().display()));
-        // `file_type` does not follow links, so a symlinked directory
-        // cannot walk the scan out of the workspace or into a cycle.
-        if kind.is_symlink() {
-            continue;
-        }
-        let path = entry.path();
-        if kind.is_dir() {
-            if path
-                .file_name()
-                .is_some_and(|n| n == "target" || n.to_string_lossy().starts_with('.'))
-            {
-                continue;
-            }
-            rs_files_under(&path, out);
-        } else if path.extension().is_some_and(|ext| ext == "rs") {
-            out.push(path);
-        }
-    }
-}
 
 /// Line number (1-indexed) of byte offset `at` in `source`.
 fn line_of(source: &str, at: usize) -> usize {
@@ -198,14 +172,6 @@ fn call_sites(source: &str) -> Vec<usize> {
         .filter(|(at, _)| *at == 0 || !is_ident_byte(masked.as_bytes()[*at - 1]))
         .map(|(at, _)| line_of(source, at))
         .collect()
-}
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
 }
 
 fn scanned_rs_files(root: &Path) -> Vec<PathBuf> {

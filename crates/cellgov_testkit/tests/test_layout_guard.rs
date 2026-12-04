@@ -15,23 +15,12 @@
 //! The third mark stops at the external test bodies. A file in a
 //! `tests` directory is already where the rule asked the tests to go.
 
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
-fn rs_files_under(dir: &Path, out: &mut Vec<PathBuf>) {
-    let entries =
-        fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()));
-    for entry in entries {
-        let path = entry
-            .unwrap_or_else(|e| panic!("cannot read entry under {}: {e}", dir.display()))
-            .path();
-        if path.is_dir() {
-            rs_files_under(&path, out);
-        } else if path.extension().is_some_and(|ext| ext == "rs") {
-            out.push(path);
-        }
-    }
-}
+use common::{rs_files_under, workspace_root};
 
 /// Whether the attribute is a `#[cfg(...)]` whose predicate names `test`.
 fn is_cfg_test(attr: &syn::Attribute) -> bool {
@@ -354,11 +343,7 @@ fn check_files(files: &[PathBuf]) -> (Vec<(PathBuf, usize, String)>, usize, usiz
 
 #[test]
 fn unit_test_modules_are_external_files() {
-    let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf();
+    let workspace_root = workspace_root();
 
     let mut files = Vec::new();
     for group in ["crates", "apps", "bridges"] {

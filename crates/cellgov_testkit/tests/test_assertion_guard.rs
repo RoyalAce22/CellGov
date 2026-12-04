@@ -14,9 +14,12 @@
 //!   that must exist takes a named duration whose doc says what it is
 //!   sized against.
 
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use common::{rs_files_under, workspace_root};
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
 /// Floor on the tests the guard inspects. The workspace carries a few
@@ -200,41 +203,6 @@ fn check_items(source: &str, items: &[syn::Item], out: &mut Vec<(String, Vec<Fau
         }
     }
     seen
-}
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
-
-fn rs_files_under(dir: &Path, out: &mut Vec<PathBuf>) {
-    let entries =
-        fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()));
-    for entry in entries {
-        let entry =
-            entry.unwrap_or_else(|e| panic!("cannot read entry under {}: {e}", dir.display()));
-        let path = entry.path();
-        let kind = entry
-            .file_type()
-            .unwrap_or_else(|e| panic!("cannot stat {}: {e}", path.display()));
-        if kind.is_symlink() {
-            continue;
-        }
-        if kind.is_dir() {
-            if path
-                .file_name()
-                .is_some_and(|n| n == "target" || n.to_string_lossy().starts_with('.'))
-            {
-                continue;
-            }
-            rs_files_under(&path, out);
-        } else if path.extension().is_some_and(|ext| ext == "rs") {
-            out.push(path);
-        }
-    }
 }
 
 /// The guards whose own subject is a rule over source text.

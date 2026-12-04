@@ -8,26 +8,17 @@
 //!   workspace members: a new crate gets a row, and a removed one loses
 //!   its row.
 
+mod common;
+
+use common::{read, workspace_root};
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Floor on the links the resolver checks. Both documents carry a map
 /// of the tree; a collapse to a handful means the parser stopped
 /// recognising the link form.
 const MIN_LINKS: usize = 15;
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
-
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
-}
 
 /// Targets of every `[text](target)` markdown link in `text`, with the
 /// 1-based line each sits on. A target with a scheme or a bare

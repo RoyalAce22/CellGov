@@ -14,9 +14,12 @@
 //! - A runtime source calls `include!`. The macro list does not reach
 //!   it: an entry for it denies nothing.
 
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use common::{read, workspace_root};
 use proc_macro2::{TokenStream, TokenTree};
 
 /// The members below the host line. Outside their test builds, they use
@@ -118,18 +121,6 @@ const INTERIOR_MUTABLE: &[&str] = &[
     "Mutex", "RwLock", "Condvar", "Once", "OnceLock", "LazyLock", "Cell", "RefCell", "OnceCell",
     "LazyCell",
 ];
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
-
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
-}
 
 /// `text` with each `#` comment cut; a `#` inside a quoted string stays.
 fn without_toml_comments(text: &str) -> String {

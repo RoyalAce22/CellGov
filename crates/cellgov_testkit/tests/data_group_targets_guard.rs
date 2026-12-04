@@ -12,9 +12,11 @@
 //! profile. The live-console suite of `runner_ps3` stays out of the data
 //! group, because it drives the PS3.
 
+mod common;
+
+use common::{read, workspace_root};
 use std::collections::BTreeSet;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Each workspace member that the data group runs, with the `ci.sh`
 /// variable that lists its gated test targets.
@@ -25,18 +27,6 @@ const DATA_GROUP_LISTS: &[(&str, &str)] = &[
 
 /// The member whose gated targets drive the live console.
 const LIVE_CONSOLE_MEMBER: &str = "bridges/runner_ps3";
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
-
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
-}
 
 /// The member paths in the root manifest's `[workspace]` list.
 fn workspace_members(root: &Path) -> Vec<String> {

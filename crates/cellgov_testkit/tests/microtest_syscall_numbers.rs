@@ -12,14 +12,16 @@
 //! - a cited slot at the 4.93 table base plus eight bytes per number;
 //! - a number that the 4.93 census does not classify as absent.
 
+mod common;
+
 use std::collections::BTreeSet;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use cellgov_ps3_abi::lv2::census::{lookup, PupCensusClass};
 use cellgov_ps3_abi::lv2::syscall::{
     Lv2Syscall, ALL_LV2_SYSCALLS, ALL_LV2_UNSUPPORTED_ROUTED_SYSCALLS,
 };
+use common::{read, workspace_root};
 
 /// The header of system call numbers, relative to the suite directory.
 const SYSCALL_HEADER: &str = "support/common/cgov_lv2_syscalls.h";
@@ -113,18 +115,6 @@ fn parse_header(src: &str) -> Result<Vec<Entry>, String> {
         });
     }
     Ok(entries)
-}
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
-
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
 }
 
 /// The rows of a TSV table after its header, split into fields.

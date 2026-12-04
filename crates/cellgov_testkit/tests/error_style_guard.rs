@@ -11,9 +11,12 @@
 //!   and result types without a lossy path.
 //! - The PPU computes every guest-visible float on the soft-float engine.
 
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use common::{is_test_file, rs_files_under, workspace_root};
 use proc_macro2::TokenTree;
 
 /// First words a message may start with in upper case.
@@ -344,51 +347,6 @@ fn mentions_float(source: &str) -> bool {
     }
     let stream: proc_macro2::TokenStream = source.parse().expect("source tokenizes");
     walk(stream)
-}
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
-
-fn rs_files_under(dir: &Path, out: &mut Vec<PathBuf>) {
-    let entries =
-        fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()));
-    for entry in entries {
-        let entry =
-            entry.unwrap_or_else(|e| panic!("cannot read entry under {}: {e}", dir.display()));
-        let path = entry.path();
-        let kind = entry
-            .file_type()
-            .unwrap_or_else(|e| panic!("cannot stat {}: {e}", path.display()));
-        if kind.is_symlink() {
-            continue;
-        }
-        if kind.is_dir() {
-            if path
-                .file_name()
-                .is_some_and(|n| n == "target" || n.to_string_lossy().starts_with('.'))
-            {
-                continue;
-            }
-            rs_files_under(&path, out);
-        } else if path.extension().is_some_and(|ext| ext == "rs") {
-            out.push(path);
-        }
-    }
-}
-
-/// Whether `path` is test code: under a `tests/` directory or named
-/// `*_tests.rs`. `path` must be repo-relative.
-fn is_test_file(path: &Path) -> bool {
-    path.components()
-        .any(|c| c.as_os_str().to_string_lossy() == "tests")
-        || path
-            .file_name()
-            .is_some_and(|n| n.to_string_lossy().ends_with("_tests.rs"))
 }
 
 /// Shipped, non-test Rust under the three crate groups.

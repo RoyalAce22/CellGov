@@ -15,6 +15,9 @@
 //! - A backticked `cellgov_<name>` in a doc comment names a workspace
 //!   crate, so no doc still names a crate after its rename or removal.
 
+mod common;
+
+use common::{files_under, read, workspace_root};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -43,45 +46,6 @@ const MIN_CRATE_MENTIONS: usize = 100;
 /// Identifiers that carry the crate prefix and name something else: the
 /// multi-baseline comparison's field and the JSON key that mirrors it.
 const NON_CRATE_NAMES: &[&str] = &["cellgov_result"];
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
-
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
-}
-
-fn files_under(dir: &Path, want: &dyn Fn(&Path) -> bool, out: &mut Vec<PathBuf>) {
-    let entries =
-        fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()));
-    for entry in entries {
-        let entry =
-            entry.unwrap_or_else(|e| panic!("cannot read entry under {}: {e}", dir.display()));
-        let path = entry.path();
-        let kind = entry
-            .file_type()
-            .unwrap_or_else(|e| panic!("cannot stat {}: {e}", path.display()));
-        if kind.is_symlink() {
-            continue;
-        }
-        if kind.is_dir() {
-            if path
-                .file_name()
-                .is_some_and(|n| n == "target" || n.to_string_lossy().starts_with('.'))
-            {
-                continue;
-            }
-            files_under(&path, want, out);
-        } else if want(&path) {
-            out.push(path);
-        }
-    }
-}
 
 fn has_extension(path: &Path, ext: &str) -> bool {
     path.extension().is_some_and(|e| e == ext)

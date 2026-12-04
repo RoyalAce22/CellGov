@@ -10,9 +10,12 @@
 //! `Cargo.lock` lists dev-dependencies beside normal ones, so the walk
 //! reads each member's `[dependencies]` table instead.
 
+mod common;
+
+use common::workspace_root;
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Crates the runner's normal closure must not reach.
 const FORBIDDEN: &[&str] = &[
@@ -25,14 +28,6 @@ const FORBIDDEN: &[&str] = &[
 
 /// Where the walk starts, relative to the workspace root.
 const RUNNER: &str = "bridges/runner_ps3";
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
 
 /// The `name = { path = "..." }` entries of a manifest's `[dependencies]`
 /// table, as `(name, path)`.

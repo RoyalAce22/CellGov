@@ -8,9 +8,12 @@
 //! copy in the crate that first needed one is where a second copy
 //! starts.
 
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use common::{is_test_file, rs_files_under, workspace_root};
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
 /// The crate that owns the ABI vocabulary.
@@ -33,51 +36,6 @@ const SYSCALL_NUMBER_NAMES: &[&str] = &["syscall_num", "number", "num", "r11"];
 /// Floors on the populations the guard polices.
 const MIN_SOURCES: usize = 200;
 const MIN_SYSCALL_ARMS: usize = 80;
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
-
-fn rs_files_under(dir: &Path, out: &mut Vec<PathBuf>) {
-    let entries =
-        fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()));
-    for entry in entries {
-        let entry =
-            entry.unwrap_or_else(|e| panic!("cannot read entry under {}: {e}", dir.display()));
-        let path = entry.path();
-        let kind = entry
-            .file_type()
-            .unwrap_or_else(|e| panic!("cannot stat {}: {e}", path.display()));
-        if kind.is_symlink() {
-            continue;
-        }
-        if kind.is_dir() {
-            if path
-                .file_name()
-                .is_some_and(|n| n == "target" || n.to_string_lossy().starts_with('.'))
-            {
-                continue;
-            }
-            rs_files_under(&path, out);
-        } else if path.extension().is_some_and(|ext| ext == "rs") {
-            out.push(path);
-        }
-    }
-}
-
-/// Whether `path` is test code: under a `tests/` directory or named
-/// `*_tests.rs`. `path` must be repo-relative.
-fn is_test_file(path: &Path) -> bool {
-    path.components()
-        .any(|c| c.as_os_str().to_string_lossy() == "tests")
-        || path
-            .file_name()
-            .is_some_and(|n| n.to_string_lossy().ends_with("_tests.rs"))
-}
 
 /// Shipped, non-test Rust outside the ABI crate.
 fn sources_outside_abi(root: &Path) -> Vec<PathBuf> {

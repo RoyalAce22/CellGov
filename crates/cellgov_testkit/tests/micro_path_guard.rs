@@ -18,10 +18,13 @@
 //! `tests/micro/x/...`, names no real entry and stays. Comments are not
 //! literals, so a doc comment that cites a capture keeps its path.
 
+mod common;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use cellgov_micro_suite::{MicroSuite, MICRO_DIR, SUPPORT_DIR};
+use common::{rs_files_under, workspace_root};
 use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
 
 /// The files that may write the layout: the resolver and its tests.
@@ -36,41 +39,6 @@ const THIS_GUARD: &str = "crates/cellgov_testkit/tests/micro_path_guard.rs";
 /// Floors on the populations the guard reads.
 const MIN_SOURCES: usize = 500;
 const MIN_ENTRIES: usize = 100;
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
-
-fn rs_files_under(dir: &Path, out: &mut Vec<PathBuf>) {
-    let entries =
-        fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()));
-    for entry in entries {
-        let entry =
-            entry.unwrap_or_else(|e| panic!("cannot read entry under {}: {e}", dir.display()));
-        let path = entry.path();
-        let kind = entry
-            .file_type()
-            .unwrap_or_else(|e| panic!("cannot stat {}: {e}", path.display()));
-        if kind.is_symlink() {
-            continue;
-        }
-        if kind.is_dir() {
-            if path
-                .file_name()
-                .is_some_and(|n| n == "target" || n.to_string_lossy().starts_with('.'))
-            {
-                continue;
-            }
-            rs_files_under(&path, out);
-        } else if path.extension().is_some_and(|ext| ext == "rs") {
-            out.push(path);
-        }
-    }
-}
 
 /// Every Rust file under `crates/`, `apps/` and `bridges/`, tests
 /// included, except the resolver's.

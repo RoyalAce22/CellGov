@@ -10,7 +10,9 @@
 //! `build.rs`, or an `include!` macro pulling the subtree's bytes into
 //! a compiled artifact. Prose that merely names the directory passes.
 
-use std::fs;
+mod common;
+
+use common::{files_under, read, workspace_root};
 use std::path::{Path, PathBuf};
 
 /// Assembled at run time so this file does not itself contain the
@@ -29,14 +31,6 @@ const INCLUDE_MACROS: [&str; 3] = ["include_str!", "include_bytes!", "include!"]
 /// otherwise report the same empty violation list as a clean tree.
 const MIN_MANIFESTS: usize = 10;
 const MIN_SOURCES: usize = 100;
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
 
 /// Fold to one spelling: ASCII-lowercase, backslashes to forward
 /// slashes. Without it a Windows-style or capitalised path slips past
@@ -71,40 +65,6 @@ fn include_reaches(source: &str, needle: &str) -> Vec<usize> {
     hits.sort_unstable();
     hits.dedup();
     hits
-}
-
-/// Every IO error panics with its path: a swallowed one shrinks the
-/// set the guard inspects, and a scan that walked nothing reports the
-/// same empty violation list as a clean tree.
-fn files_under(dir: &Path, want: &dyn Fn(&Path) -> bool, out: &mut Vec<PathBuf>) {
-    let entries =
-        fs::read_dir(dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()));
-    for entry in entries {
-        let entry =
-            entry.unwrap_or_else(|e| panic!("cannot read entry under {}: {e}", dir.display()));
-        let path = entry.path();
-        let kind = entry
-            .file_type()
-            .unwrap_or_else(|e| panic!("cannot stat {}: {e}", path.display()));
-        if kind.is_symlink() {
-            continue;
-        }
-        if kind.is_dir() {
-            if path
-                .file_name()
-                .is_some_and(|n| n == "target" || n.to_string_lossy().starts_with('.'))
-            {
-                continue;
-            }
-            files_under(&path, want, out);
-        } else if want(&path) {
-            out.push(path);
-        }
-    }
-}
-
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
 }
 
 fn is_manifest_or_build_script(path: &Path) -> bool {

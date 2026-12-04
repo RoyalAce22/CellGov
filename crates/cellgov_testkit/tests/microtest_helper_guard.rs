@@ -12,6 +12,9 @@
 //! - a definition of `struct elfv1_opd` or `struct cg_thread_param`;
 //! - a `#define` of a name that `support/common/cgov_lv2_syscalls.h` defines.
 
+mod common;
+
+use common::read;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -166,10 +169,6 @@ fn probe_sources(suite: &cellgov_micro_suite::MicroSuite) -> Vec<PathBuf> {
     }
     sources.sort();
     sources
-}
-
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
 }
 
 #[test]

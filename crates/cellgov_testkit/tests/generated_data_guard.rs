@@ -18,10 +18,13 @@
 //! The attribute is git's to resolve, so the guard runs git. Without git
 //! on the path it fails, naming the command.
 
+mod common;
+
+use common::workspace_root;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// A tracked text file longer than this needs a decision in
@@ -37,14 +40,6 @@ const ATTRIBUTE: &str = "linguist-generated";
 /// Each archive directory, whose `README.md` file table classes every
 /// file in it, with the fewest rows that table can have.
 const ARCHIVES: &[(&str, usize)] = &[("docs/lv2", 101), ("docs/lv1", 8)];
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
 
 /// Run git in the workspace root, feeding `stdin`, and return stdout.
 fn git(root: &Path, args: &[&str], stdin: &[u8]) -> Vec<u8> {

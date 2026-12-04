@@ -7,8 +7,10 @@
 //! per-crate contract rules out. The lock file is the whole graph, so
 //! a transitive pull-in fails here the same as a direct one.
 
+mod common;
+
+use common::workspace_root;
 use std::fs;
-use std::path::{Path, PathBuf};
 
 /// Crates the graph may not contain, at any depth.
 const DENIED: &[&str] = &[
@@ -28,14 +30,6 @@ const EXPECTED: &str = "thiserror";
 /// Floor on the packages parsed. The graph is well past this; a
 /// collapse below it means the parser stopped recognising entries.
 const MIN_PACKAGES: usize = 50;
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
 
 /// Package names in a `Cargo.lock`: the `name = "..."` line of each
 /// `[[package]]` entry.
