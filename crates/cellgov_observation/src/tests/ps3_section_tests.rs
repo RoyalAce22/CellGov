@@ -24,27 +24,25 @@ outcome = "completed"
     ))
 }
 
-fn assert_defaults(m: &Manifest) {
-    assert_eq!(m.ps3.appid, "CGOV00001");
-    assert_eq!(m.ps3.timeout_ms, 30_000);
-    assert_eq!(m.ps3.result_file, None);
-    assert_eq!(m.result_file_name(), "cgov_widget.bin");
-    assert!(m.ps3.portable);
-    assert_eq!(m.ps3.not_portable_reason, None);
-    assert!(m.ps3.files.is_empty());
-    assert!(m.ps3.volatile.is_empty());
+fn assert_defaults(m: &Manifest, case: &str) {
+    assert_eq!(m.ps3.appid, "CGOV00001", "{case}");
+    assert_eq!(m.ps3.timeout_ms, 30_000, "{case}");
+    assert_eq!(m.ps3.result_file, None, "{case}");
+    assert_eq!(m.result_file_name(), "cgov_widget.bin", "{case}");
+    assert!(m.ps3.portable, "{case}");
+    assert_eq!(m.ps3.not_portable_reason, None, "{case}");
+    assert!(m.ps3.files.is_empty(), "{case}");
+    assert!(m.ps3.volatile.is_empty(), "{case}");
 }
 
 #[test]
-fn a_manifest_without_the_table_takes_every_default() {
-    let m = manifest_with("").expect("parse");
-    assert_defaults(&m);
-}
-
-#[test]
-fn an_empty_table_takes_the_same_defaults() {
-    let m = manifest_with("[ps3]").expect("parse");
-    assert_defaults(&m);
+fn no_table_and_an_empty_table_take_every_default() {
+    const CASES: &[(&str, &str)] = &[("no [ps3] table", ""), ("an empty [ps3] table", "[ps3]")];
+    assert_eq!(CASES.len(), 2);
+    for &(case, ps3) in CASES {
+        let m = manifest_with(ps3).unwrap_or_else(|e| panic!("{case}: {ps3:?}: {e:?}"));
+        assert_defaults(&m, case);
+    }
 }
 
 #[test]

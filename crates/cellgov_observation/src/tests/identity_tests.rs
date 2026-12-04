@@ -53,26 +53,20 @@ fn two_firmware_versions_fingerprint_apart() {
     );
 }
 
-#[test]
-fn field_boundaries_are_hashed() {
-    let split = |title_id: &str, version: &str| {
-        RunIdentity {
-            firmware: None,
-            game: Some(GameIdentity {
-                title_id: title_id.into(),
-                version: version.into(),
-                app_version: None,
-            }),
-            overrides: Default::default(),
-        }
-        .game_fingerprint()
-    };
-    assert_ne!(split("NPAA0", "0001"), split("NPAA", "00001"));
-}
+/// A game half as (title id, version).
+type GameFields = (&'static str, &'static str);
 
 #[test]
-fn a_field_that_embeds_the_separator_still_fingerprints_apart() {
-    let split = |title_id: &str, version: &str| {
+fn fingerprints_stay_apart_across_field_boundaries() {
+    const CASES: &[(&str, GameFields, GameFields)] = &[
+        (
+            "the boundary between the fields moves",
+            ("NPAA0", "0001"),
+            ("NPAA", "00001"),
+        ),
+        ("a field embeds the separator", ("a\0b", "c"), ("a", "b\0c")),
+    ];
+    let split = |(title_id, version): (&str, &str)| {
         RunIdentity {
             firmware: None,
             game: Some(GameIdentity {
@@ -84,7 +78,10 @@ fn a_field_that_embeds_the_separator_still_fingerprints_apart() {
         }
         .game_fingerprint()
     };
-    assert_ne!(split("a\0b", "c"), split("a", "b\0c"));
+    assert_eq!(CASES.len(), 2);
+    for &(case, a, b) in CASES {
+        assert_ne!(split(a), split(b), "{case}: {a:?} vs {b:?}");
+    }
 }
 
 #[test]
@@ -207,33 +204,38 @@ fn matching_triples_produce_no_warning() {
 }
 
 #[test]
-fn a_firmware_difference_warns() {
+fn a_difference_warns_only_for_its_own_half() {
+    // (half that moves, identity b as (firmware, game version), present, absent);
+    // identity a is ("4.91", "base") in every row.
+    const CASES: &[(&str, (&str, &str), &str, &str)] = &[
+        (
+            "firmware",
+            ("4.93", "base"),
+            "cross-firmware",
+            "cross-version",
+        ),
+        (
+            "game version",
+            ("4.91", "update:02.51"),
+            "cross-version",
+            "cross-firmware",
+        ),
+    ];
+    assert_eq!(CASES.len(), 2);
     let a = identity("4.91", "NPAA00001", "base");
-    let b = identity("4.93", "NPAA00001", "base");
-    let lines = cross_identity_warning(&a, "a.json", &b, "b.json");
-    assert!(
-        lines.iter().any(|l| l.contains("cross-firmware")),
-        "{lines:?}"
-    );
-    assert!(
-        !lines.iter().any(|l| l.contains("cross-version")),
-        "the game half agrees: {lines:?}"
-    );
-}
-
-#[test]
-fn a_game_version_difference_warns() {
-    let a = identity("4.91", "NPAA00001", "base");
-    let b = identity("4.91", "NPAA00001", "update:02.51");
-    let lines = cross_identity_warning(&a, "a.json", &b, "b.json");
-    assert!(
-        lines.iter().any(|l| l.contains("cross-version")),
-        "{lines:?}"
-    );
-    assert!(
-        !lines.iter().any(|l| l.contains("cross-firmware")),
-        "the firmware half agrees: {lines:?}"
-    );
+    for &(half, (firmware, version), present, absent) in CASES {
+        let b = identity(firmware, "NPAA00001", version);
+        let lines = cross_identity_warning(&a, "a.json", &b, "b.json");
+        assert!(
+            lines.iter().any(|l| l.contains(present)),
+            "{half} moved to {firmware}/{version}: no {present:?} line in {lines:?}"
+        );
+        assert!(
+            !lines.iter().any(|l| l.contains(absent)),
+            "{half} moved to {firmware}/{version}: the other half agrees, \
+             yet {absent:?} is in {lines:?}"
+        );
+    }
 }
 
 #[test]

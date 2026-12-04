@@ -16,17 +16,30 @@ fn wire(id: &GameIdentity) -> serde_json::Value {
 }
 
 #[test]
-fn an_app_ver_writes_the_app_ver_key_alone() {
-    let json = wire(&game(Some(AppVersion::AppVer("01.00".into()))));
-    assert_eq!(json["app_ver"], "01.00");
-    assert!(json.get("sfo_version").is_none(), "{json}");
-}
-
-#[test]
-fn a_version_standing_in_writes_the_sfo_version_key_alone() {
-    let json = wire(&game(Some(AppVersion::SfoVersion("01.02".into()))));
-    assert_eq!(json["sfo_version"], "01.02");
-    assert!(json.get("app_ver").is_none(), "{json}");
+fn each_version_key_is_written_alone() {
+    // (app version, key it writes, value under that key, key that stays absent)
+    let cases = [
+        (
+            AppVersion::AppVer("01.00".into()),
+            "app_ver",
+            "01.00",
+            "sfo_version",
+        ),
+        (
+            AppVersion::SfoVersion("01.02".into()),
+            "sfo_version",
+            "01.02",
+            "app_ver",
+        ),
+    ];
+    for (version, key, value, absent) in cases {
+        let json = wire(&game(Some(version.clone())));
+        assert_eq!(json[key], value, "{version:?}: {json}");
+        assert!(
+            json.get(absent).is_none(),
+            "{version:?}: {absent} in {json}"
+        );
+    }
 }
 
 #[test]

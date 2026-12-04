@@ -156,15 +156,22 @@ outcome = "{text}"
 }
 
 #[test]
-fn invalid_toml_returns_error() {
-    let result = parse("not valid toml {{{}}}");
-    assert!(matches!(result, Err(ManifestError::Parse(_))), "{result:?}");
-}
-
-#[test]
-fn missing_required_field_returns_error() {
-    let result = parse("[test]\n[observe]\n[expect]\noutcome = \"completed\"");
-    assert!(matches!(result, Err(ManifestError::Parse(_))), "{result:?}");
+fn a_malformed_manifest_is_a_parse_error() {
+    const CASES: &[(&str, &str)] = &[
+        ("invalid toml", "not valid toml {{{}}}"),
+        (
+            "missing required field",
+            "[test]\n[observe]\n[expect]\noutcome = \"completed\"",
+        ),
+    ];
+    assert_eq!(CASES.len(), 2);
+    for &(case, text) in CASES {
+        let result = parse(text);
+        assert!(
+            matches!(result, Err(ManifestError::Parse(_))),
+            "{case}: {text:?} -> {result:?}"
+        );
+    }
 }
 
 #[test]
@@ -204,73 +211,50 @@ fn process_exit_accepts_all_three_spellings() {
     assert_eq!(kebab, OutcomeField::ProcessExit);
 }
 
-#[test]
-fn load_spu_mailbox_write_manifest() {
-    let path = cellgov_micro_suite::microtest_dir!("spu_mailbox_write").join("manifest.toml");
-    let m = load(&path).expect("load manifest");
-    assert_eq!(m.test.name, "spu_mailbox_write");
-    assert!(m.cellgov.is_some());
-    assert!(m.rpcs3.is_none());
-}
+/// Memory regions as (name, size).
+type Regions = &'static [(&'static str, u64)];
+
+/// (microtest name, `has_cellgov`, `has_rpcs3`, memory regions).
+/// A row with `has_rpcs3` set also expects the interpreter decoder.
+const MICROTEST_MANIFESTS: &[(&str, bool, bool, Regions)] = &[
+    ("spu_mailbox_write", true, false, &[]),
+    ("spu_fixed_value", false, true, &[("result", 8)]),
+    (
+        "atomic_reservation",
+        false,
+        true,
+        &[("header", 8), ("data", 128)],
+    ),
+    ("ls_to_shared", false, true, &[("header", 8), ("data", 128)]),
+    (
+        "barrier_wakeup",
+        false,
+        true,
+        &[("spu0_result", 8), ("spu1_result", 8)],
+    ),
+];
 
 #[test]
-fn load_spu_fixed_value_manifest() {
-    let path = cellgov_micro_suite::microtest_dir!("spu_fixed_value").join("manifest.toml");
-    let m = load(&path).expect("load manifest");
-    assert_eq!(m.test.name, "spu_fixed_value");
-    assert!(m.cellgov.is_none());
-    assert!(m.rpcs3.is_some());
-    let rpcs3 = m.rpcs3.unwrap();
-    assert!(matches!(rpcs3.decoder, DecoderField::Interpreter));
-    assert_eq!(m.observe.memory_regions.len(), 1);
-    assert_eq!(m.observe.memory_regions[0].name, "result");
-    assert_eq!(m.observe.memory_regions[0].size, 8);
-}
-
-#[test]
-fn load_atomic_reservation_manifest() {
-    let path = cellgov_micro_suite::microtest_dir!("atomic_reservation").join("manifest.toml");
-    let m = load(&path).expect("load manifest");
-    assert_eq!(m.test.name, "atomic_reservation");
-    assert!(m.cellgov.is_none());
-    assert!(m.rpcs3.is_some());
-    let rpcs3 = m.rpcs3.unwrap();
-    assert!(matches!(rpcs3.decoder, DecoderField::Interpreter));
-    assert_eq!(m.observe.memory_regions.len(), 2);
-    assert_eq!(m.observe.memory_regions[0].name, "header");
-    assert_eq!(m.observe.memory_regions[0].size, 8);
-    assert_eq!(m.observe.memory_regions[1].name, "data");
-    assert_eq!(m.observe.memory_regions[1].size, 128);
-}
-
-#[test]
-fn load_ls_to_shared_manifest() {
-    let path = cellgov_micro_suite::microtest_dir!("ls_to_shared").join("manifest.toml");
-    let m = load(&path).expect("load manifest");
-    assert_eq!(m.test.name, "ls_to_shared");
-    assert!(m.cellgov.is_none());
-    assert!(m.rpcs3.is_some());
-    let rpcs3 = m.rpcs3.unwrap();
-    assert!(matches!(rpcs3.decoder, DecoderField::Interpreter));
-    assert_eq!(m.observe.memory_regions.len(), 2);
-    assert_eq!(m.observe.memory_regions[0].name, "header");
-    assert_eq!(m.observe.memory_regions[0].size, 8);
-    assert_eq!(m.observe.memory_regions[1].name, "data");
-    assert_eq!(m.observe.memory_regions[1].size, 128);
-}
-
-#[test]
-fn load_barrier_wakeup_manifest() {
-    let path = cellgov_micro_suite::microtest_dir!("barrier_wakeup").join("manifest.toml");
-    let m = load(&path).expect("load manifest");
-    assert_eq!(m.test.name, "barrier_wakeup");
-    assert!(m.cellgov.is_none());
-    assert!(m.rpcs3.is_some());
-    let rpcs3 = m.rpcs3.unwrap();
-    assert!(matches!(rpcs3.decoder, DecoderField::Interpreter));
-    assert_eq!(m.observe.memory_regions.len(), 2);
-    assert_eq!(m.observe.memory_regions[0].name, "spu0_result");
-    assert_eq!(m.observe.memory_regions[0].size, 8);
-    assert_eq!(m.observe.memory_regions[1].name, "spu1_result");
-    assert_eq!(m.observe.memory_regions[1].size, 8);
+fn committed_microtest_manifests_load_as_recorded() {
+    assert_eq!(MICROTEST_MANIFESTS.len(), 5);
+    for &(name, has_cellgov, has_rpcs3, regions) in MICROTEST_MANIFESTS {
+        let path = cellgov_micro_suite::microtest_dir!(name).join("manifest.toml");
+        let m = load(&path).unwrap_or_else(|e| panic!("{name}: load {path:?}: {e:?}"));
+        assert_eq!(m.test.name, name, "{name}: [test] name");
+        assert_eq!(m.cellgov.is_some(), has_cellgov, "{name}: has_cellgov");
+        assert_eq!(m.rpcs3.is_some(), has_rpcs3, "{name}: has_rpcs3");
+        if let Some(side) = &m.rpcs3 {
+            assert!(
+                matches!(side.decoder, DecoderField::Interpreter),
+                "{name}: decoder"
+            );
+        }
+        let got: Vec<(&str, u64)> = m
+            .observe
+            .memory_regions
+            .iter()
+            .map(|r| (r.name.as_str(), r.size))
+            .collect();
+        assert_eq!(got, regions, "{name}: memory regions as (name, size)");
+    }
 }
