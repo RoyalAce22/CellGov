@@ -6,7 +6,7 @@
 //! reads f20 = 1.0, f21 = 3.0 and f22 = 2.0, and every vector register it
 //! reads starts zero, so `mtvscr v0` writes a zero VSCR.
 
-use crate::console_ppu_issue_timing::{replay, Replay, Seed};
+use crate::console_ppu_issue_timing::{assert_known_differences, replay, Replay, Seed, Side};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -140,12 +140,6 @@ fn one_fdiv_or_fsqrt_after_an_mtvscr_is_a_known_difference() {
     let Some(w) = console_words() else {
         return;
     };
-    for k in FENCED_DIVIDE_DIFFERENCES {
-        let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k));
-        assert!(
-            cellgov > (1.0 + BAND) * console,
-            "loop {k}: CellGov {cellgov:.2} cycles an iteration now lies near the console's \
-             {console:.2}; move the loop into the held set",
-        );
-    }
+    let rows = FENCED_DIVIDE_DIFFERENCES.map(|k| (k, Side::Over));
+    assert_known_differences(rows, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }

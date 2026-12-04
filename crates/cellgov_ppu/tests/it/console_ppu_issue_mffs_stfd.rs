@@ -5,7 +5,9 @@
 //! The probe times 20 loops with `mftb`, five runs each. A loop starts on
 //! a 32-byte boundary or 4 bytes past one.
 
-use crate::console_ppu_issue_timing::{replay_at, Replay, Seed, ONE_LINE};
+use crate::console_ppu_issue_timing::{
+    assert_known_differences, assert_loops_within_band, replay_at, Replay, Seed, Side, ONE_LINE,
+};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -107,13 +109,6 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// side of it.
 const BAND: f64 = 0.06;
 
-/// The side of the console's fastest run a known difference lies on.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Side {
-    Under,
-    Over,
-}
-
 /// The loops the model does not hold, each with the side of the console
 /// it lies on:
 ///
@@ -136,18 +131,7 @@ fn each_held_loop_lies_within_the_band() {
         .filter(|k| DIFFERENT.iter().all(|&(d, _)| d != *k))
         .collect();
     assert_eq!(held.len(), LOOPS - DIFFERENT.len());
-    let misses: Vec<String> = held
-        .into_iter()
-        .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k)))
-        .filter(|&(_, cellgov, console)| (cellgov - console).abs() / console > BAND)
-        .map(|(k, cellgov, console)| {
-            format!(
-                "loop {k}: CellGov {cellgov:.2} cycles an iteration, the console's fastest \
-                 {console:.2}"
-            )
-        })
-        .collect();
-    assert!(misses.is_empty(), "{}", misses.join("\n"));
+    assert_loops_within_band(held, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }
 
 #[test]
@@ -187,20 +171,5 @@ fn each_other_loop_is_a_known_difference() {
     let Some(w) = console_words() else {
         return;
     };
-    for (k, side) in DIFFERENT {
-        let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k));
-        let lies = if cellgov < (1.0 - BAND) * console {
-            Some(Side::Under)
-        } else if cellgov > (1.0 + BAND) * console {
-            Some(Side::Over)
-        } else {
-            None
-        };
-        assert_eq!(
-            lies,
-            Some(side),
-            "loop {k}: CellGov {cellgov:.2} cycles an iteration, the console's fastest \
-             {console:.2}",
-        );
-    }
+    assert_known_differences(DIFFERENT, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }

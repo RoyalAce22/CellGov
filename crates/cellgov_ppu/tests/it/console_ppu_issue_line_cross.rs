@@ -2,6 +2,7 @@
 //! capture: loads and load and store multiples whose bytes cross from one
 //! 128-byte line into the next.
 
+use crate::console_ppu_issue_timing::{assert_within_spread_or_residual, SpreadRow};
 use cellgov_core::Runtime;
 use cellgov_exec::UnitStatus;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -297,31 +298,12 @@ fn the_issue_model_times_each_line_cross_loop_within_the_console_s_spread() {
     let Some(rows) = rows() else {
         return;
     };
-    for (l, (cellgov, c)) in rows.iter().enumerate() {
-        let apart = (cellgov - c.fastest).abs();
-        let within = apart <= c.slowest - c.fastest;
-        match RESIDUALS.iter().find(|r| r.0 == l) {
-            Some(&(_, bound)) => {
-                assert!(
-                    !within,
-                    "loop {l} now lands within the console's spread; drop it from the \
-                     residuals: {rows:?}",
-                );
-                assert!(
-                    apart < bound,
-                    "loop {l}: CellGov {cellgov:.2} cycles an iteration, the console's \
-                     fastest {:.2}, more than {bound} apart: {rows:?}",
-                    c.fastest,
-                );
-            }
-            None => assert!(
-                within,
-                "loop {l}: CellGov {cellgov:.2} cycles an iteration, the console's {:.2} \
-                 to {:.2}: {rows:?}",
-                c.fastest, c.slowest,
-            ),
-        }
-    }
+    let spread: Vec<SpreadRow> = rows
+        .iter()
+        .enumerate()
+        .map(|(l, (cellgov, c))| (l, *cellgov, c.fastest, c.slowest - c.fastest))
+        .collect();
+    assert_within_spread_or_residual(&spread, &RESIDUALS);
 }
 
 /// The loop that chases nodes whose lines are both flushed, one line an

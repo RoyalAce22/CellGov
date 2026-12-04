@@ -4,7 +4,7 @@
 //! loops with `mftb`, five runs each. A loop starts on a 32-byte boundary
 //! or 4 bytes past one.
 
-use crate::console_ppu_issue_timing::{replay_at, Replay};
+use crate::console_ppu_issue_timing::{assert_loops_within_band, replay_at, Replay};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -110,17 +110,7 @@ fn each_loop_lies_within_the_band() {
     let Some(w) = console_words() else {
         return;
     };
-    let misses: Vec<String> = (0..LOOPS)
-        .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k)))
-        .filter(|&(_, cellgov, console)| (cellgov - console).abs() / console > BAND)
-        .map(|(k, cellgov, console)| {
-            format!(
-                "loop {k}: CellGov {cellgov:.2} cycles an iteration, the console's fastest \
-                 {console:.2}"
-            )
-        })
-        .collect();
-    assert!(misses.is_empty(), "{}", misses.join("\n"));
+    assert_loops_within_band(0..LOOPS, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }
 
 #[test]

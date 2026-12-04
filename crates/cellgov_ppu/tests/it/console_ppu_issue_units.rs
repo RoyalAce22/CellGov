@@ -7,7 +7,9 @@
 //! sibling's loop.
 
 use crate::console_ppu_issue_shared::{c_round, eight, round_seeds};
-use crate::console_ppu_issue_timing::{replay_beside, Replay, Seed, Sibling, BDNZ_8};
+use crate::console_ppu_issue_timing::{
+    assert_chains_near_console, replay_beside, Replay, Seed, Sibling, BDNZ_8,
+};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -294,31 +296,11 @@ fn the_issue_model_times_each_chain_beside_each_sibling_near_the_console() {
         return;
     };
     assert_eq!(rows.len(), PHASES * CHAINS);
-    let mut residuals = 0;
-    for &(sibling, chain, cellgov, fastest, slowest, mean) in &rows {
-        let off = (cellgov - mean).abs() / mean;
-        let near = (fastest..=slowest).contains(&cellgov) || off <= TOLERANCE;
-        if RESIDUALS.contains(&(sibling, chain)) {
-            residuals += 1;
-            assert!(
-                !near,
-                "{chain} beside {sibling} now lands near the console; drop it from the \
-                 residuals: {rows:?}",
-            );
-            assert!(
-                off <= RESIDUAL_LIMIT,
-                "{chain} beside {sibling}: CellGov {cellgov:.2} cycles an iteration, the \
-                 console's mean {mean:.2}: {rows:?}",
-            );
-        } else {
-            assert!(
-                near,
-                "{chain} beside {sibling}: CellGov {cellgov:.2} cycles an iteration, the \
-                 console {fastest:.2} to {slowest:.2}, mean {mean:.2}: {rows:?}",
-            );
-        }
-    }
-    assert_eq!(residuals, RESIDUALS.len(), "every residual was timed");
+    assert_chains_near_console(&rows, TOLERANCE, RESIDUALS.len(), |sibling, chain| {
+        RESIDUALS
+            .contains(&(sibling, chain))
+            .then_some(RESIDUAL_LIMIT)
+    });
 }
 
 #[test]

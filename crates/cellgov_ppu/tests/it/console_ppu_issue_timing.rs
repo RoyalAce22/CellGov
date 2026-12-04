@@ -918,6 +918,306 @@ fn replay_window(
     })
 }
 
+/// Asserts that a check found no miss. Each entry of `misses` names one
+/// row that missed, with its inputs.
+fn assert_no_misses(checked: usize, misses: &[String]) {
+    assert!(checked > 0, "the check has no rows");
+    assert!(misses.is_empty(), "{}", misses.join("\n"));
+}
+
+/// Asserts that CellGov's cycles an iteration of each loop in `loops` lie
+/// within `band` of the console's fastest run. `band` is a share of that
+/// run.
+pub(crate) fn assert_loops_within_band(
+    loops: impl IntoIterator<Item = usize>,
+    band: f64,
+    cellgov: impl Fn(usize) -> f64,
+    console: impl Fn(usize) -> f64,
+) {
+    let mut checked = 0;
+    let mut misses = Vec::new();
+    for k in loops {
+        checked += 1;
+        let (model, fastest) = (cellgov(k), console(k));
+        // A NaN row compares false to the band, so it counts as a miss.
+        let within = (model - fastest).abs() / fastest <= band;
+        if !within {
+            misses.push(format!(
+                "loop {k}: CellGov {model:.2} cycles an iteration, the console's fastest \
+                 {fastest:.2}"
+            ));
+        }
+    }
+    assert_no_misses(checked, &misses);
+}
+
+/// Asserts that CellGov's cycles an iteration of each case lie within
+/// `band` of the console's cycles for the same case. `band` is a share of
+/// the console's cycles.
+pub(crate) fn assert_cases_within_band(cellgov: &[f64], console: &[f64], band: f64) {
+    assert_eq!(
+        cellgov.len(),
+        console.len(),
+        "one CellGov time for each case"
+    );
+    let misses: Vec<String> = cellgov
+        .iter()
+        .zip(console)
+        .enumerate()
+        // A NaN case compares false to the band, so it counts as a miss.
+        .filter(|&(_, (model, run))| {
+            let within = (model - run).abs() <= band * run;
+            !within
+        })
+        .map(|(c, (model, run))| {
+            format!("case {c}: CellGov {model:.2} cycles an iteration, the console {run:.2}")
+        })
+        .collect();
+    assert_no_misses(console.len(), &misses);
+}
+
+#[cfg(test)]
+mod band_check_tests {
+    use super::{assert_cases_within_band, assert_loops_within_band};
+
+    /// The panic message of `check`, or `None` when it does not panic.
+    fn panic_message(check: impl FnOnce() + std::panic::UnwindSafe) -> Option<String> {
+        let payload = std::panic::catch_unwind(check).err()?;
+        payload
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| payload.downcast_ref::<&str>().map(|s| s.to_string()))
+    }
+
+    #[test]
+    fn a_loop_whose_times_are_both_zero_is_a_miss_of_the_band() {
+        let message = panic_message(|| assert_loops_within_band([3], 0.06, |_| 0.0, |_| 0.0));
+        assert!(
+            message.as_deref().is_some_and(|m| m.contains("loop 3")),
+            "{message:?}"
+        );
+    }
+
+    #[test]
+    fn a_case_with_a_nan_console_time_is_a_miss_of_the_band() {
+        let message =
+            panic_message(|| assert_cases_within_band(&[1.0, 2.0], &[1.0, f64::NAN], 0.1));
+        assert!(
+            message.as_deref().is_some_and(|m| m.contains("case 1")),
+            "{message:?}"
+        );
+    }
+}
+
+/// The side of the console's run that a known difference lies on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Side {
+    Under,
+    Over,
+}
+
+/// Asserts that CellGov's cycles an iteration of each loop in `rows` lie
+/// outside `band` of the console's fastest run, on the side the row
+/// names.
+///
+/// The check fails when the model comes within the band, or crosses to
+/// the other side. Then move the loop into the held set.
+pub(crate) fn assert_known_differences(
+    rows: impl IntoIterator<Item = (usize, Side)>,
+    band: f64,
+    cellgov: impl Fn(usize) -> f64,
+    console: impl Fn(usize) -> f64,
+) {
+    let mut checked = 0;
+    for (k, side) in rows {
+        checked += 1;
+        let (model, fastest) = (cellgov(k), console(k));
+        let lies = if model < (1.0 - band) * fastest {
+            Some(Side::Under)
+        } else if model > (1.0 + band) * fastest {
+            Some(Side::Over)
+        } else {
+            None
+        };
+        assert_eq!(
+            lies,
+            Some(side),
+            "loop {k}: CellGov {model:.2} cycles an iteration, the console's fastest \
+             {fastest:.2}; when the model holds the loop, move it into the held set",
+        );
+    }
+    assert!(checked > 0, "the check has no rows");
+}
+
+/// One loop of a spread check: the loop, CellGov's cycles an iteration,
+/// the console's fastest run and the console's spread over its runs.
+pub(crate) type SpreadRow = (usize, f64, f64, f64);
+
+/// Asserts that each loop of `rows` lies within the console's spread of
+/// its fastest run, or lies outside it by less than the bound its
+/// `residuals` entry names.
+pub(crate) fn assert_within_spread_or_residual(rows: &[SpreadRow], residuals: &[(usize, f64)]) {
+    assert_within_spread_or_residual_labelled(rows, residuals, |k| format!("loop {k}"));
+}
+
+/// [`assert_within_spread_or_residual`], with each loop named by `label`.
+pub(crate) fn assert_within_spread_or_residual_labelled(
+    rows: &[SpreadRow],
+    residuals: &[(usize, f64)],
+    label: impl Fn(usize) -> String,
+) {
+    assert!(!rows.is_empty(), "the check has no rows");
+    for &(k, model, fastest, spread) in rows {
+        let name = label(k);
+        let apart = (model - fastest).abs();
+        let within = apart <= spread;
+        match residuals.iter().find(|r| r.0 == k) {
+            Some(&(_, bound)) => {
+                assert!(
+                    !within,
+                    "{name} now lands within the console's spread; drop it from the \
+                     residuals: {rows:?}",
+                );
+                assert!(
+                    apart < bound,
+                    "{name}: CellGov {model:.3} cycles an iteration, the console's fastest \
+                     {fastest:.3}, more than {bound} apart: {rows:?}",
+                );
+            }
+            None => assert!(
+                within,
+                "{name}: CellGov {model:.3} cycles an iteration, the console's fastest \
+                 {fastest:.3} with a spread of {spread:.3}: {rows:?}",
+            ),
+        }
+    }
+}
+
+/// One named loop of a tolerance check: its name, CellGov's cycles an
+/// iteration, and the console's fastest and slowest runs.
+pub(crate) type ToleranceRow = (&'static str, f64, f64, f64);
+
+/// Asserts that each loop of `rows` lies between the console's fastest
+/// and slowest runs, or within `tolerance` of the fastest run as a share
+/// of it.
+///
+/// A loop whose index has a `residuals` entry must lie outside both, and
+/// less than the entry's bound in cycles from the fastest run.
+pub(crate) fn assert_within_tolerance_or_residual(
+    rows: &[ToleranceRow],
+    tolerance: f64,
+    residuals: &[(usize, f64)],
+) {
+    assert!(!rows.is_empty(), "the check has no rows");
+    for (l, &(name, model, fastest, slowest)) in rows.iter().enumerate() {
+        let apart = (model - fastest).abs();
+        let within = (fastest..=slowest).contains(&model) || apart / fastest <= tolerance;
+        match residuals.iter().find(|r| r.0 == l) {
+            Some(&(_, bound)) => {
+                assert!(
+                    !within,
+                    "{name} now lands within the console's tolerance; drop it from the \
+                     residuals",
+                );
+                assert!(
+                    apart < bound,
+                    "{name}: CellGov {model:.2} cycles an iteration, the console's fastest \
+                     {fastest:.2}, more than {bound} apart",
+                );
+            }
+            None => assert!(
+                within,
+                "{name}: CellGov {model:.2} cycles an iteration, the console {fastest:.2} \
+                 to {slowest:.2}",
+            ),
+        }
+    }
+}
+
+/// Asserts that each loop of `rows` lies within `band` of the console's
+/// fastest run, or on the side of it that its `residuals` entry names.
+///
+/// - `rows` holds the loop, CellGov's cycles an iteration and the
+///   console's fastest run.
+/// - A residual's bound is a signed share of the fastest run. Its sign
+///   names the side, and the model must lie less than its size away.
+pub(crate) fn assert_within_band_or_signed_residual(
+    rows: &[(usize, f64, f64)],
+    band: f64,
+    residuals: &[(usize, f64)],
+) {
+    assert!(!rows.is_empty(), "the check has no rows");
+    for &(k, model, fastest) in rows {
+        let signed = (model - fastest) / fastest;
+        let apart = signed.abs();
+        match residuals.iter().find(|r| r.0 == k) {
+            Some(&(_, bound)) => {
+                assert!(
+                    apart > band,
+                    "loop {k} now lies within the band; drop it from the residuals: {rows:?}",
+                );
+                assert!(
+                    signed * bound > 0.0 && apart < bound.abs(),
+                    "loop {k}: CellGov {model:.2} cycles an iteration, the console's fastest \
+                     {fastest:.2}, not on the side of it {bound} names or more than {bound} \
+                     of it apart",
+                );
+            }
+            None => assert!(
+                apart <= band,
+                "loop {k}: CellGov {model:.2} cycles an iteration, the console's fastest \
+                 {fastest:.2}: {rows:?}",
+            ),
+        }
+    }
+}
+
+/// One chain timed beside one sibling: the sibling, the chain, CellGov's
+/// cycles an iteration, and the console's fastest, slowest and mean runs.
+pub(crate) type ChainRow = (&'static str, &'static str, f64, f64, f64, f64);
+
+/// Asserts that each chain of `rows` lies near the console beside its
+/// sibling, or is a residual within its limit.
+///
+/// - A chain is near when it lies between the console's fastest and
+///   slowest runs, or within `tolerance` of the mean as a share of it.
+/// - `limit_of(sibling, chain)` gives a residual's limit: the share of the
+///   mean it may lie from the mean. A residual must not lie near.
+/// - `residuals` is the count of residuals that `rows` must time.
+pub(crate) fn assert_chains_near_console(
+    rows: &[ChainRow],
+    tolerance: f64,
+    residuals: usize,
+    limit_of: impl Fn(&str, &str) -> Option<f64>,
+) {
+    assert!(!rows.is_empty(), "the check has no rows");
+    let mut timed = 0;
+    for &(sibling, chain, model, fastest, slowest, mean) in rows {
+        let off = (model - mean).abs() / mean;
+        let near = (fastest..=slowest).contains(&model) || off <= tolerance;
+        if let Some(limit) = limit_of(sibling, chain) {
+            timed += 1;
+            assert!(
+                !near,
+                "{chain} beside {sibling} now lands near the console; drop it from the \
+                 residuals: {rows:?}",
+            );
+            assert!(
+                off <= limit,
+                "{chain} beside {sibling}: CellGov {model:.2} cycles an iteration, the \
+                 console's mean {mean:.2}: {rows:?}",
+            );
+        } else {
+            assert!(
+                near,
+                "{chain} beside {sibling}: CellGov {model:.2} cycles an iteration, the \
+                 console {fastest:.2} to {slowest:.2}, mean {mean:.2}: {rows:?}",
+            );
+        }
+    }
+    assert_eq!(timed, residuals, "every residual was timed");
+}
+
 #[test]
 fn the_issue_model_times_each_table_loop_within_the_console_s_spread() {
     let Some(w) = table_words() else {
@@ -981,8 +1281,9 @@ const TABLE_RESIDUALS: [(usize, f64); 3] = [(1, 2.0), (2, 3.0), (17, 21.0)];
 /// latency eight times; the console's fastest run takes 16.28 and its
 /// slowest 16.41. The excess is an accepted gap from the
 /// `ppu_issue_chain` capture, where the same loop's fastest run takes
-/// 16.51.
-const RESIDUAL_LOOP: usize = 2;
+/// 16.51. A move farther than a cycle from the console's fastest run is a
+/// regression.
+const RESIDUALS: [(usize, f64); 1] = [(2, 1.0)];
 
 #[test]
 fn the_issue_model_times_each_loop_within_the_console_s_spread() {
@@ -999,29 +1300,7 @@ fn the_issue_model_times_each_loop_within_the_console_s_spread() {
         rows.push((r.loop_index, cellgov, fastest, spread));
     }
     assert_eq!(rows.len(), 20, "every loop replays");
-    for &(k, cellgov, fastest, spread) in &rows {
-        let within = (cellgov - fastest).abs() <= spread;
-        if k == RESIDUAL_LOOP {
-            assert!(
-                !within,
-                "loop {k} now lands within the console's spread; drop it from the \
-                 residual: {rows:?}",
-            );
-            // A loop that moves farther than a cycle from the console's
-            // fastest run is a regression.
-            assert!(
-                (cellgov - fastest).abs() < 1.0,
-                "loop {k}: CellGov {cellgov:.3} cycles an iteration, the console's \
-                 fastest {fastest:.3}: {rows:?}",
-            );
-        } else {
-            assert!(
-                within,
-                "loop {k}: CellGov {cellgov:.3} cycles an iteration, the console's \
-                 fastest {fastest:.3} with a spread of {spread:.3}: {rows:?}",
-            );
-        }
-    }
+    assert_within_spread_or_residual(&rows, &RESIDUALS);
 }
 
 /// The loops the probe times beside its busy sibling, each with the loop
@@ -1054,11 +1333,5 @@ fn the_issue_model_times_each_loop_beside_a_busy_sibling_within_the_console_s_sp
         let spread = console_slowest(&w, k) - fastest;
         rows.push((k, cellgov, fastest, spread));
     }
-    for &(k, cellgov, fastest, spread) in &rows {
-        assert!(
-            (cellgov - fastest).abs() <= spread,
-            "loop {k}: CellGov {cellgov:.3} cycles an iteration, the console's \
-             fastest {fastest:.3} with a spread of {spread:.3}: {rows:?}",
-        );
-    }
+    assert_within_spread_or_residual(&rows, &[]);
 }

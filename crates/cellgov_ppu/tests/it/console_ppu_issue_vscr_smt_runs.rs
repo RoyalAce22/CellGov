@@ -200,6 +200,13 @@ fn every_sibling_ran_and_shared_enough_runs_of_each_chain() {
     let Some(w) = console_words() else {
         return;
     };
+    assert_every_sibling_ran(&w);
+}
+
+/// Asserts that the sibling of each phase in the payload `w` ran and
+/// exited as the probe expects. Each sibling must also share
+/// [`SHARED_FLOOR`] runs or more of each chain.
+pub(crate) fn assert_every_sibling_ran(w: &[u64]) {
     for p in 1..PHASES {
         let m = META + 8 * p;
         assert_eq!(
@@ -208,7 +215,7 @@ fn every_sibling_ran_and_shared_enough_runs_of_each_chain() {
             "phase {p}: the sibling's create rc, join rc, exit value, start and sleep rc",
         );
         for c in 0..CHAINS {
-            let shared = shared_runs(&w, p, c).len();
+            let shared = shared_runs(w, p, c).len();
             assert!(
                 shared >= SHARED_FLOOR,
                 "phase {p} chain {c}: {shared} shared runs"
@@ -254,11 +261,15 @@ const BAND: f64 = 0.25;
 /// held set.
 const DIFFERENCES: [(usize, usize); 3] = [(1, 3), (1, 8), (1, 9)];
 
+/// One cell beside a sibling: the phase, the chain, CellGov's cycles an
+/// iteration and the console's median shared run.
+pub(crate) type Cell = (usize, usize, f64, f64);
+
 /// Each cell beside a sibling, with CellGov's cycles and the console's
 /// median shared run.
 ///
 /// It is `None` when the probe has no capture under the reference profile.
-fn cells() -> Option<Vec<(usize, usize, f64, f64)>> {
+fn cells() -> Option<Vec<Cell>> {
     let w = console_words()?;
     let cells = (1..PHASES)
         .flat_map(|p| (0..CHAINS).map(move |c| (p, c)))
@@ -272,18 +283,7 @@ fn each_held_chain_beside_a_fenced_sibling_lies_within_the_band_of_the_median_sh
     let Some(rows) = cells() else {
         return;
     };
-    let held: Vec<_> = rows
-        .iter()
-        .filter(|(p, c, ..)| !DIFFERENCES.contains(&(*p, *c)))
-        .collect();
-    assert_eq!(held.len(), (PHASES - 1) * CHAINS - DIFFERENCES.len());
-    for &&(p, c, cellgov, console) in &held {
-        assert!(
-            (cellgov - console).abs() / console <= BAND,
-            "phase {p} chain {c}: CellGov {cellgov:.2} cycles an iteration, the console's \
-             median {console:.2}, more than {BAND} of it apart: {rows:?}",
-        );
-    }
+    assert_held_cells_within_band(&rows, &DIFFERENCES, BAND);
 }
 
 #[test]
@@ -291,13 +291,48 @@ fn each_other_chain_beside_a_fenced_sibling_is_a_known_difference() {
     let Some(rows) = cells() else {
         return;
     };
-    for (p, c) in DIFFERENCES {
+    assert_cells_are_known_differences(&rows, &DIFFERENCES, BAND);
+}
+
+/// Asserts that each cell of `rows` that `differences` does not name lies
+/// within `band` of the console's median shared run. `band` is a share of
+/// that run.
+pub(crate) fn assert_held_cells_within_band(
+    rows: &[Cell],
+    differences: &[(usize, usize)],
+    band: f64,
+) {
+    let held: Vec<_> = rows
+        .iter()
+        .filter(|(p, c, ..)| !differences.contains(&(*p, *c)))
+        .collect();
+    assert_eq!(held.len(), (PHASES - 1) * CHAINS - differences.len());
+    for &&(p, c, cellgov, console) in &held {
+        assert!(
+            (cellgov - console).abs() / console <= band,
+            "phase {p} chain {c}: CellGov {cellgov:.2} cycles an iteration, the console's \
+             median {console:.2}, more than {band} of it apart: {rows:?}",
+        );
+    }
+}
+
+/// Asserts that each cell `differences` names lies more than `band` under
+/// the console's median shared run.
+///
+/// The check fails when a difference closes. Then move the cell into the
+/// held set.
+pub(crate) fn assert_cells_are_known_differences(
+    rows: &[Cell],
+    differences: &[(usize, usize)],
+    band: f64,
+) {
+    for &(p, c) in differences {
         let &(_, _, cellgov, console) = rows
             .iter()
             .find(|row| (row.0, row.1) == (p, c))
             .expect("the cell");
         assert!(
-            cellgov < (1.0 - BAND) * console,
+            cellgov < (1.0 - band) * console,
             "phase {p} chain {c}: CellGov {cellgov:.2} cycles an iteration now lies near the \
              console's median {console:.2}; move the cell into the held set",
         );

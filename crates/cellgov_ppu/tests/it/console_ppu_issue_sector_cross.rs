@@ -2,6 +2,7 @@
 //! capture: integer loads whose bytes cross from one 32-byte L1 sector
 //! into the next inside one line.
 
+use crate::console_ppu_issue_timing::{assert_within_spread_or_residual_labelled, SpreadRow};
 use cellgov_core::Runtime;
 use cellgov_exec::UnitStatus;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -230,31 +231,14 @@ fn the_issue_model_times_each_sector_cross_loop_within_the_console_s_spread() {
     let Some(rows) = rows() else {
         return;
     };
-    for (l, (cellgov, c)) in rows.iter().enumerate() {
-        let apart = (cellgov - c.fastest).abs();
-        let within = apart <= c.slowest - c.fastest;
-        match RESIDUALS.iter().find(|r| r.0 == l) {
-            Some(&(_, bound)) => {
-                assert!(
-                    !within,
-                    "loop {l} now lands within the console's spread; drop it from the \
-                     residuals: {rows:?}",
-                );
-                assert!(
-                    apart < bound,
-                    "loop {l}: CellGov {cellgov:.2} cycles an iteration, the console's \
-                     fastest {:.2}, more than {bound} apart: {rows:?}",
-                    c.fastest,
-                );
-            }
-            None => assert!(
-                within,
-                "loop {l} ({:?} at {}): CellGov {cellgov:.2} cycles an iteration, the \
-                 console's {:.2} to {:.2}: {rows:?}",
-                PROBE[l].0, PROBE[l].1, c.fastest, c.slowest,
-            ),
-        }
-    }
+    let spread: Vec<SpreadRow> = rows
+        .iter()
+        .enumerate()
+        .map(|(l, (cellgov, c))| (l, *cellgov, c.fastest, c.slowest - c.fastest))
+        .collect();
+    assert_within_spread_or_residual_labelled(&spread, &RESIDUALS, |l| {
+        format!("loop {l} ({:?} at {})", PROBE[l].0, PROBE[l].1)
+    });
 }
 
 /// Each loop whose load crosses a sector, with the loop of the same load

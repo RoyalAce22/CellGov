@@ -4,7 +4,9 @@
 //!
 //! The probe times 16 loops with `mftb`, five runs each.
 
-use crate::console_ppu_issue_timing::{replay_at, Replay, Seed, ONE_LINE};
+use crate::console_ppu_issue_timing::{
+    assert_known_differences, assert_loops_within_band, replay_at, Replay, Seed, Side, ONE_LINE,
+};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -130,18 +132,7 @@ fn each_held_loop_lies_within_the_band() {
     };
     let held: Vec<usize> = (0..LOOPS).filter(|k| !UNDER.contains(k)).collect();
     assert_eq!(held.len(), LOOPS - UNDER.len());
-    let misses: Vec<String> = held
-        .into_iter()
-        .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k)))
-        .filter(|&(_, cellgov, console)| (cellgov - console).abs() / console > BAND)
-        .map(|(k, cellgov, console)| {
-            format!(
-                "loop {k}: CellGov {cellgov:.2} cycles an iteration, the console's fastest \
-                 {console:.2}"
-            )
-        })
-        .collect();
-    assert!(misses.is_empty(), "{}", misses.join("\n"));
+    assert_loops_within_band(held, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }
 
 #[test]
@@ -179,12 +170,6 @@ fn each_48_li_loop_is_a_known_difference() {
     let Some(w) = console_words() else {
         return;
     };
-    for k in UNDER {
-        let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k));
-        assert!(
-            cellgov < (1.0 - BAND) * console,
-            "loop {k}: CellGov {cellgov:.2} cycles an iteration, the console's fastest \
-             {console:.2}",
-        );
-    }
+    let rows = UNDER.map(|k| (k, Side::Under));
+    assert_known_differences(rows, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }

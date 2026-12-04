@@ -8,7 +8,9 @@
 //! 0x8000_0000 by a low word -1 with zero and with arbitrary high words.
 
 use crate::console_ppu_issue_shared::eight;
-use crate::console_ppu_issue_timing::{replay, Replay, Seed};
+use crate::console_ppu_issue_timing::{
+    assert_within_tolerance_or_residual, replay, Replay, Seed, ToleranceRow,
+};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -177,16 +179,16 @@ fn every_divide_form_loop_costs_what_it_costs_on_the_console() {
     let Some(w) = console_words() else {
         return;
     };
-    for (l, (name, r)) in PROBE_LOOPS.iter().enumerate() {
-        let cellgov = replay(r, 0).expect("the loop replays");
-        let (fastest, slowest) = console_cycles(&w, l);
-        assert!(
-            (fastest..=slowest).contains(&cellgov)
-                || (cellgov - fastest).abs() / fastest <= TOLERANCE,
-            "{name}: CellGov {cellgov:.2} cycles an iteration, the console {fastest:.2} to \
-             {slowest:.2}",
-        );
-    }
+    let rows: Vec<ToleranceRow> = PROBE_LOOPS
+        .iter()
+        .enumerate()
+        .map(|(l, (name, r))| {
+            let cellgov = replay(r, 0).expect("the loop replays");
+            let (fastest, slowest) = console_cycles(&w, l);
+            (*name, cellgov, fastest, slowest)
+        })
+        .collect();
+    assert_within_tolerance_or_residual(&rows, TOLERANCE, &[]);
 }
 
 #[test]

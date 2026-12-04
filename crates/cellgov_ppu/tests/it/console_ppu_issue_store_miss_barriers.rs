@@ -7,7 +7,9 @@
 //! for the line adds the trip to the loop; a barrier that does not wait
 //! hides the trip under the chain.
 
-use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling};
+use crate::console_ppu_issue_timing::{
+    assert_cases_within_band, replay_beside_for, Replay, Seed, Sibling,
+};
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_STORE_MISS_FETCH_CYCLES};
 
 /// The probe whose console capture this file replays.
@@ -137,13 +139,5 @@ fn each_case_comes_within_the_band_of_the_console() {
     let Some(console) = console() else {
         return;
     };
-    let cellgov = cellgov();
-    for c in 0..CASES.len() {
-        assert!(
-            (cellgov[c] - console[c]).abs() <= BAND * console[c],
-            "case {c}: CellGov {:.2} cycles an iteration, the console {:.2}",
-            cellgov[c],
-            console[c],
-        );
-    }
+    assert_cases_within_band(&cellgov(), &console, BAND);
 }

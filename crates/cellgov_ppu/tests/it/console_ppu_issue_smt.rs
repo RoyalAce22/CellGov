@@ -14,7 +14,9 @@
 //! cycles an iteration in three captures of three builds, so it does
 //! not answer the same way twice.
 
-use crate::console_ppu_issue_timing::{replay, replay_of, Replay, Seed, BDNZ_8, ONE_LINE};
+use crate::console_ppu_issue_timing::{
+    assert_within_spread_or_residual, replay, replay_of, Replay, Seed, BDNZ_8, ONE_LINE,
+};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -112,27 +114,7 @@ fn the_issue_model_times_each_smt_loop_within_the_console_s_spread() {
         let (fastest, slowest) = console_cycles(&w, k);
         rows.push((k, cellgov, fastest, slowest - fastest));
     }
-    for &(k, cellgov, fastest, spread) in &rows {
-        let within = (cellgov - fastest).abs() <= spread;
-        if k == RESIDUAL_LOOP {
-            assert!(
-                !within,
-                "loop {k} now lands within the console's spread; drop it from the \
-                 residual: {rows:?}",
-            );
-            assert!(
-                (cellgov - fastest).abs() < 1.0,
-                "loop {k}: CellGov {cellgov:.3} cycles an iteration, the console's \
-                 fastest {fastest:.3}: {rows:?}",
-            );
-        } else {
-            assert!(
-                within,
-                "loop {k}: CellGov {cellgov:.3} cycles an iteration, the console's \
-                 fastest {fastest:.3} with a spread of {spread:.3}: {rows:?}",
-            );
-        }
-    }
+    assert_within_spread_or_residual(&rows, &RESIDUALS);
 }
 
 #[test]
@@ -161,5 +143,6 @@ fn a_busy_sibling_holds_issue_after_the_instruction_after_each_microcoded_lha() 
 /// run takes 23.93 cycles an iteration, 0.6 more than the same body
 /// beside two lower-priority siblings, which the model times at 23 like
 /// the two-thread loop. CellGov does not model what LV2 does among
-/// threads of one priority.
-const RESIDUAL_LOOP: usize = 7;
+/// threads of one priority. The model may lie less than a cycle from the
+/// fastest run.
+const RESIDUALS: [(usize, f64); 1] = [(7, 1.0)];

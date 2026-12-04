@@ -7,7 +7,9 @@
 //! store addresses one data line, which r29 holds. f14 holds 0.0, f15
 //! holds 1.5 and r14 holds 0.
 
-use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
+use crate::console_ppu_issue_timing::{
+    assert_within_band_or_signed_residual, replay, Replay, Seed, ONE_LINE,
+};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -150,27 +152,7 @@ fn each_fp_store_barrier_loop_lies_within_the_band_or_its_named_residual() {
     let rows: Vec<(usize, f64, f64)> = (0..LOOPS)
         .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k).0))
         .collect();
-    for &(k, cellgov, console) in &rows {
-        let over = (cellgov - console) / console;
-        match RESIDUALS.iter().find(|r| r.0 == k) {
-            Some(&(_, bound)) => {
-                assert!(
-                    over > BAND,
-                    "loop {k} now lies within the band; drop it from the residuals: {rows:?}",
-                );
-                assert!(
-                    over < bound,
-                    "loop {k}: CellGov {cellgov:.2} cycles an iteration, the console's \
-                     fastest {console:.2}, more than {bound} of it over",
-                );
-            }
-            None => assert!(
-                over.abs() <= BAND,
-                "loop {k}: CellGov {cellgov:.2} cycles an iteration, the console's fastest \
-                 {console:.2}: {rows:?}",
-            ),
-        }
-    }
+    assert_within_band_or_signed_residual(&rows, BAND, &RESIDUALS);
 }
 
 /// The loops of an `stfd`, an `stfs`, an `stfiwx` and an `stfs` of 1.5

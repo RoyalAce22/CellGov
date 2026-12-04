@@ -10,7 +10,9 @@
 //! register starts zero, so `mtvscr v0` writes a zero VSCR. Every load
 //! and store addresses one data line, which r8 holds.
 
-use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
+use crate::console_ppu_issue_timing::{
+    assert_known_differences, replay, Replay, Seed, Side, ONE_LINE,
+};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -138,12 +140,6 @@ fn an_fp_load_that_hits_a_fixed_point_store_is_a_known_difference() {
     let Some(w) = console_words() else {
         return;
     };
-    for k in LOAD_HIT_STORE {
-        let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k));
-        assert!(
-            cellgov < (1.0 - BAND) * console,
-            "loop {k}: CellGov {cellgov:.2} cycles an iteration now lies near the console's \
-             {console:.2}; move the loop into the held set",
-        );
-    }
+    let rows = LOAD_HIT_STORE.map(|k| (k, Side::Under));
+    assert_known_differences(rows, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }

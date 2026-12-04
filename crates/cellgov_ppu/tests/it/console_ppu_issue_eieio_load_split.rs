@@ -9,6 +9,7 @@
 use crate::console_ppu_issue_store_miss_eieio::{
     cellgov_cycles, console_cycles, EIEIO, LWSYNC, LWZ, STW, X,
 };
+use crate::console_ppu_issue_timing::assert_cases_within_band;
 use cellgov_ps3_abi::hw::ppu_issue::PPU_STORE_MISS_FETCH_CYCLES;
 
 /// The probe whose console capture this file replays.
@@ -78,13 +79,5 @@ fn each_case_comes_within_the_band_of_the_console() {
     let Some(console) = console() else {
         return;
     };
-    let cellgov = cellgov();
-    for c in 0..CASES.len() {
-        assert!(
-            (cellgov[c] - console[c]).abs() <= BAND * console[c],
-            "case {c}: CellGov {:.2} cycles an iteration, the console {:.2}",
-            cellgov[c],
-            console[c],
-        );
-    }
+    assert_cases_within_band(&cellgov(), &console, BAND);
 }

@@ -13,7 +13,9 @@
 //! first leaves alone. The replays run each loop through the execution
 //! unit and its issue model.
 
-use crate::console_ppu_issue_timing::{replay, Replay, Seed, BDNZ_8, ONE_LINE};
+use crate::console_ppu_issue_timing::{
+    assert_within_tolerance_or_residual, replay, Replay, Seed, ToleranceRow, BDNZ_8, ONE_LINE,
+};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -126,31 +128,16 @@ fn each_loop_lands_within_the_console_s_tolerance_or_its_named_residual() {
     let Some(w) = console_words() else {
         return;
     };
-    for (l, (name, r)) in PROBE_LOOPS.iter().enumerate() {
-        let cellgov = replay(r, 0).expect("the loop replays");
-        let (fastest, slowest) = console_cycles(&w, l);
-        let apart = (cellgov - fastest).abs();
-        let within = (fastest..=slowest).contains(&cellgov) || apart / fastest <= TOLERANCE;
-        match RESIDUALS.iter().find(|r| r.0 == l) {
-            Some(&(_, bound)) => {
-                assert!(
-                    !within,
-                    "{name} now lands within the console's tolerance; drop it from the \
-                     residuals",
-                );
-                assert!(
-                    apart < bound,
-                    "{name}: CellGov {cellgov:.2} cycles an iteration, the console's fastest \
-                     {fastest:.2}, more than {bound} apart",
-                );
-            }
-            None => assert!(
-                within,
-                "{name}: CellGov {cellgov:.2} cycles an iteration, the console {fastest:.2} \
-                 to {slowest:.2}",
-            ),
-        }
-    }
+    let rows: Vec<ToleranceRow> = PROBE_LOOPS
+        .iter()
+        .enumerate()
+        .map(|(l, (name, r))| {
+            let cellgov = replay(r, 0).expect("the loop replays");
+            let (fastest, slowest) = console_cycles(&w, l);
+            (*name, cellgov, fastest, slowest)
+        })
+        .collect();
+    assert_within_tolerance_or_residual(&rows, TOLERANCE, &RESIDUALS);
 }
 
 #[test]

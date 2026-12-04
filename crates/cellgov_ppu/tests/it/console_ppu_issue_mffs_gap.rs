@@ -4,7 +4,9 @@
 //!
 //! The probe times sixteen loops with `mftb`, five runs each.
 
-use crate::console_ppu_issue_timing::{replay, Replay};
+use crate::console_ppu_issue_timing::{
+    assert_known_differences, assert_loops_within_band, replay, Replay, Side,
+};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -122,18 +124,7 @@ fn each_held_loop_lies_within_the_band() {
     let Some(w) = console_words() else {
         return;
     };
-    let misses: Vec<String> = HELD
-        .into_iter()
-        .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k)))
-        .filter(|&(_, cellgov, console)| (cellgov - console).abs() / console > BAND)
-        .map(|(k, cellgov, console)| {
-            format!(
-                "loop {k}: CellGov {cellgov:.2} cycles an iteration, the console's fastest \
-                 {console:.2}"
-            )
-        })
-        .collect();
-    assert!(misses.is_empty(), "{}", misses.join("\n"));
+    assert_loops_within_band(HELD, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }
 
 #[test]
@@ -161,13 +152,6 @@ fn only_the_op_right_after_an_mffs_waits_for_its_result() {
     }
 }
 
-/// The side of the console's fastest run a known difference lies on.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Side {
-    Under,
-    Over,
-}
-
 /// The loops the model does not hold, each with the side of the console
 /// it lies on:
 ///
@@ -189,20 +173,5 @@ fn each_other_loop_is_a_known_difference() {
     let Some(w) = console_words() else {
         return;
     };
-    for (k, side) in DIFFERENT {
-        let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k));
-        let lies = if cellgov < (1.0 - BAND) * console {
-            Some(Side::Under)
-        } else if cellgov > (1.0 + BAND) * console {
-            Some(Side::Over)
-        } else {
-            None
-        };
-        assert_eq!(
-            lies,
-            Some(side),
-            "loop {k}: CellGov {cellgov:.2} cycles an iteration, the console's fastest \
-             {console:.2}",
-        );
-    }
+    assert_known_differences(DIFFERENT, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }

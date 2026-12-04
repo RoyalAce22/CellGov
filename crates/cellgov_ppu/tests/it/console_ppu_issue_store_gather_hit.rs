@@ -14,7 +14,9 @@
 //! The replay holds each loop's cycles an iteration no farther from the
 //! fastest run than the slowest run is.
 
-use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
+use crate::console_ppu_issue_timing::{
+    assert_within_spread_or_residual, replay, Replay, Seed, ONE_LINE,
+};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -159,13 +161,7 @@ fn the_issue_model_times_each_store_gather_hit_loop_within_the_console_s_spread(
             (k, cellgov, fastest, slowest - fastest)
         })
         .collect();
-    for &(k, cellgov, fastest, spread) in &rows {
-        assert!(
-            (cellgov - fastest).abs() <= spread,
-            "loop {k}: CellGov {cellgov:.3} cycles an iteration, the console's \
-             fastest {fastest:.3} with a spread of {spread:.3}: {rows:?}",
-        );
-    }
+    assert_within_spread_or_residual(&rows, &[]);
 }
 
 #[test]

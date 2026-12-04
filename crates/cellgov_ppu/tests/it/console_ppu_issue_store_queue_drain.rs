@@ -12,7 +12,9 @@
 //! an iteration no farther from the fastest run than the slowest run is,
 //! except the loops `RESIDUALS` names.
 
-use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling, ONE_LINE};
+use crate::console_ppu_issue_timing::{
+    assert_within_spread_or_residual, replay_beside_for, Replay, Seed, Sibling, ONE_LINE,
+};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -220,28 +222,7 @@ fn the_issue_model_times_each_store_queue_drain_loop_within_the_console_s_spread
             (k, cellgov, fastest, slowest - fastest)
         })
         .collect();
-    for &(k, cellgov, fastest, spread) in &rows {
-        let within = (cellgov - fastest).abs() <= spread;
-        match RESIDUALS.iter().find(|r| r.0 == k) {
-            Some(&(_, apart)) => {
-                assert!(
-                    !within,
-                    "loop {k} now lands within the console's spread; drop it from \
-                     the residuals: {rows:?}",
-                );
-                assert!(
-                    (cellgov - fastest).abs() < apart,
-                    "loop {k}: CellGov {cellgov:.3} cycles an iteration, the console's \
-                     fastest {fastest:.3}, more than {apart} apart: {rows:?}",
-                );
-            }
-            None => assert!(
-                within,
-                "loop {k}: CellGov {cellgov:.3} cycles an iteration, the console's \
-                 fastest {fastest:.3} with a spread of {spread:.3}: {rows:?}",
-            ),
-        }
-    }
+    assert_within_spread_or_residual(&rows, &RESIDUALS);
 }
 
 #[test]

@@ -6,7 +6,9 @@
 //! The probe times thirteen loops with `mftb`, five runs each. Every
 //! store addresses one data line, which r29 holds.
 
-use crate::console_ppu_issue_timing::{replay, Replay, Seed, ONE_LINE};
+use crate::console_ppu_issue_timing::{
+    assert_within_band_or_signed_residual, replay, Replay, Seed, ONE_LINE,
+};
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_STORE_MULTIPLE_EXTRA_CYCLES};
 
 /// The probe whose console capture this file replays.
@@ -147,29 +149,7 @@ fn each_barrier_loop_lies_within_the_band_or_its_named_residual() {
     let rows: Vec<(usize, f64, f64)> = (0..LOOPS)
         .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k).0))
         .collect();
-    for &(k, cellgov, console) in &rows {
-        let signed = (cellgov - console) / console;
-        let apart = signed.abs();
-        match RESIDUALS.iter().find(|r| r.0 == k) {
-            Some(&(_, bound)) => {
-                assert!(
-                    apart > BAND,
-                    "loop {k} now lies within the band; drop it from the residuals: {rows:?}",
-                );
-                assert!(
-                    signed * bound > 0.0 && apart < bound.abs(),
-                    "loop {k}: CellGov {cellgov:.2} cycles an iteration, the console's \
-                     fastest {console:.2}, not on the side of it {bound} names or more \
-                     than {bound} of it apart",
-                );
-            }
-            None => assert!(
-                apart <= BAND,
-                "loop {k}: CellGov {cellgov:.2} cycles an iteration, the console's fastest \
-                 {console:.2}: {rows:?}",
-            ),
-        }
-    }
+    assert_within_band_or_signed_residual(&rows, BAND, &RESIDUALS);
 }
 
 /// The probe whose capture has a loop 9 that is this probe's loop 1.
