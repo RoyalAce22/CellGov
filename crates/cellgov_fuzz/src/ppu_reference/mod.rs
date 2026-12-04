@@ -99,3 +99,7 @@ mod vmx_float;
 #[cfg(test)]
 #[path = "../tests/ppu_reference_vmx_float_tests.rs"]
 mod vmx_float_tests;
+
+#[cfg(test)]
+#[path = "../tests/ppu_reference_support.rs"]
+mod support;

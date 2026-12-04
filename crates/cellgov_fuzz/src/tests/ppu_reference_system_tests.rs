@@ -1,29 +1,13 @@
-use std::path::{Path, PathBuf};
-
 use cellgov_ps3_abi::hw::ppc_mnemonics::{
     PPE_BOOK_III_INSTRUCTIONS, PPE_UNIMPLEMENTED_INSTRUCTIONS,
 };
 
-use super::capture::{file_name, render};
+use super::capture::file_name;
+use super::support::{assert_changes_fail, assert_files_current, committed};
 use super::system::*;
 use crate::ppu_reference::{
-    parse_reference_file, replay_reference, word_unit, PpuReferenceFile, PpuReferenceSet,
-    PpuReferenceVector, PpuReferenceYieldReason, ReferenceField,
+    word_unit, PpuReferenceSet, PpuReferenceVector, PpuReferenceYieldReason, ReferenceField,
 };
-use cellgov_testkit::regenerate::write_if_asked;
-
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ppu_reference")
-}
-
-fn committed(file: &str) -> PpuReferenceSet {
-    let path = fixtures().join(file);
-    let json = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    match parse_reference_file(&json).unwrap_or_else(|e| panic!("{}: {e}", path.display())) {
-        PpuReferenceFile::Set(set) => set,
-        PpuReferenceFile::Single(_) => panic!("{}: a single-vector file", path.display()),
-    }
-}
 
 /// Every set the system model writes, with its file name.
 fn all_sets() -> Vec<(String, PpuReferenceSet)> {
@@ -37,26 +21,7 @@ fn all_sets() -> Vec<(String, PpuReferenceSet)> {
 
 #[test]
 fn each_system_file_is_its_model_rendered() {
-    if !super::capture::reference_has_captures() {
-        return;
-    }
-    let mut stale = Vec::new();
-    for (file, set) in all_sets() {
-        let want = render(&set);
-        let path = fixtures().join(&file);
-        if write_if_asked(&path, &want) {
-            continue;
-        }
-        let have = std::fs::read_to_string(&path).unwrap_or_default();
-        if have.replace("\r\n", "\n") != want {
-            stale.push(path.display().to_string());
-        }
-    }
-    assert!(
-        stale.is_empty(),
-        "stale; rerun with CELLGOV_REGENERATE=1:\n{}",
-        stale.join("\n")
-    );
+    assert_files_current(all_sets);
 }
 
 fn vector<'a>(set: &'a PpuReferenceSet, name: &str) -> &'a PpuReferenceVector {
@@ -386,33 +351,29 @@ fn a_one_bit_change_to_expected_data_or_cr_fails_each_system_file() {
     }
     let mut broken = 0;
     for (file, _) in all_sets() {
-        let mut set = committed(&file);
-        let Some(index) = set.vectors.iter().position(|v| {
+        let set = committed(&file);
+        let Some(vector) = set.vectors.iter().find(|v| {
             matches!(v.expected.memory, ReferenceField::Value { .. })
                 && matches!(v.expected.state.cr, ReferenceField::Value { .. })
         }) else {
             continue;
         };
-        let vector = &mut set.vectors[index];
-        assert!(
-            replay_reference(&vector.to_artifact())
-                .expect("replays")
-                .is_match(),
-            "{file}: the committed vector does not match"
+        assert_changes_fail(
+            &file,
+            vector,
+            &[
+                ("data", |v| {
+                    if let ReferenceField::Value { value } = &mut v.expected.memory {
+                        value[0] ^= 1;
+                    }
+                }),
+                ("CR", |v| {
+                    if let ReferenceField::Value { value } = &mut v.expected.state.cr {
+                        *value ^= 1;
+                    }
+                }),
+            ],
         );
-        if let ReferenceField::Value { value } = &mut vector.expected.memory {
-            value[0] ^= 1;
-        }
-        let replay = replay_reference(&vector.to_artifact()).expect("replays");
-        assert!(!replay.is_match(), "{file}: the changed data still matches");
-        if let ReferenceField::Value { value } = &mut vector.expected.memory {
-            value[0] ^= 1;
-        }
-        if let ReferenceField::Value { value } = &mut vector.expected.state.cr {
-            *value ^= 1;
-        }
-        let replay = replay_reference(&vector.to_artifact()).expect("replays");
-        assert!(!replay.is_match(), "{file}: the changed CR still matches");
         broken += 1;
     }
     assert_eq!(broken, 19);

@@ -1,49 +1,19 @@
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
 
-use super::capture::{file_name, render};
+use super::capture::file_name;
 use super::multiple::*;
-use crate::ppu_reference::{
-    parse_reference_file, replay_reference, PpuReferenceFile, PpuReferenceSet, PpuReferenceVector,
-    PpuReferenceYieldReason, ReferenceField,
+use super::support::{
+    assert_files_current, assert_floor, assert_one_bit_change_fails, committed_set, missing,
 };
-use cellgov_testkit::regenerate::write_if_asked;
-
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ppu_reference")
-}
-
-fn committed_set(unit: &str) -> PpuReferenceSet {
-    let path = fixtures().join(file_name(unit));
-    let json = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    match parse_reference_file(&json).unwrap_or_else(|e| panic!("{}: {e}", path.display())) {
-        PpuReferenceFile::Set(set) => set,
-        PpuReferenceFile::Single(_) => panic!("{}: a single-vector file", path.display()),
-    }
-}
+use crate::ppu_reference::{PpuReferenceVector, PpuReferenceYieldReason, ReferenceField};
 
 #[test]
 fn each_multiple_and_string_file_is_its_model_rendered() {
-    if !super::capture::reference_has_captures() {
-        return;
-    }
-    let mut stale = Vec::new();
-    for unit in MULTIPLE_UNITS {
-        let want = render(&multiple_set(unit));
-        let path = fixtures().join(file_name(unit));
-        if write_if_asked(&path, &want) {
-            continue;
-        }
-        let have = std::fs::read_to_string(&path).unwrap_or_default();
-        if have.replace("\r\n", "\n") != want {
-            stale.push(path.display().to_string());
-        }
-    }
-    assert!(
-        stale.is_empty(),
-        "stale; rerun with CELLGOV_REGENERATE=1:\n{}",
-        stale.join("\n")
-    );
+    assert_files_current(|| {
+        MULTIPLE_UNITS
+            .into_iter()
+            .map(|unit| (file_name(unit), multiple_set(unit)))
+    });
 }
 
 fn expected_gprs(v: &PpuReferenceVector) -> Vec<u64> {
@@ -190,45 +160,34 @@ fn floor(unit: &str) -> BTreeSet<String> {
 
 #[test]
 fn each_multiple_and_string_set_meets_the_floor_of_its_unit() {
-    for unit in MULTIPLE_UNITS {
-        let have: BTreeSet<String> = committed_set(unit)
-            .vectors
-            .iter()
-            .flat_map(|v| shown(unit, v))
-            .collect();
-        let missing: Vec<_> = floor(unit).difference(&have).cloned().collect();
-        assert!(missing.is_empty(), "{unit}: {missing:?}");
-    }
+    assert_floor(MULTIPLE_UNITS, |unit| {
+        missing(floor(unit), &committed_set(unit), |v| shown(unit, v))
+    });
 }
 
 #[test]
 fn a_one_bit_change_to_an_expected_value_fails_each_multiple_and_string_file() {
-    for unit in MULTIPLE_UNITS {
-        let mut set = committed_set(unit);
-        let vector = &mut set.vectors[0];
-        assert!(
-            replay_reference(&vector.to_artifact())
-                .expect("replays")
-                .is_match(),
-            "{unit}: the committed vector does not match"
-        );
-        let store = unit.starts_with("st");
-        if store {
-            let ReferenceField::Value { value } = &mut vector.expected.memory else {
-                panic!("{unit}: the expected data is a value");
+    let (stores, loads): (Vec<&str>, Vec<&str>) = MULTIPLE_UNITS
+        .into_iter()
+        .partition(|unit| unit.starts_with("st"));
+    assert_eq!((stores.len(), loads.len()), (3, 3));
+    assert_one_bit_change_fails(
+        stores.into_iter().map(file_name),
+        &[("value", |v| {
+            let ReferenceField::Value { value } = &mut v.expected.memory else {
+                panic!("the expected data is a value");
             };
             value[0] ^= 1;
-        } else {
-            let ReferenceField::Value { value } = &mut vector.expected.state.gpr else {
-                panic!("{unit}: the expected GPRs are a value");
+        })],
+    );
+    assert_one_bit_change_fails(
+        loads.into_iter().map(file_name),
+        &[("value", |v| {
+            let rt = ((v.words[0] >> 21) & 31) as usize;
+            let ReferenceField::Value { value } = &mut v.expected.state.gpr else {
+                panic!("the expected GPRs are a value");
             };
-            let rt = ((vector.words[0] >> 21) & 31) as usize;
             value[rt] ^= 1;
-        }
-        let replay = replay_reference(&vector.to_artifact()).expect("replays");
-        assert!(
-            !replay.is_match(),
-            "{unit}: the changed value still matches"
-        );
-    }
+        })],
+    );
 }

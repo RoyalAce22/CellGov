@@ -1,49 +1,19 @@
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
 
-use super::capture::{file_name, render};
+use super::capture::file_name;
 use super::documented::*;
-use crate::ppu_reference::{
-    parse_reference_file, replay_reference, PpuReferenceFile, PpuReferenceSet, PpuReferenceVector,
-    ReferenceField,
+use super::support::{
+    assert_files_current, assert_floor, assert_one_bit_change_fails, committed_set, missing,
 };
-use cellgov_testkit::regenerate::write_if_asked;
-
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ppu_reference")
-}
-
-fn committed_set(unit: &str) -> PpuReferenceSet {
-    let path = fixtures().join(file_name(unit));
-    let json = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    match parse_reference_file(&json).unwrap_or_else(|e| panic!("{}: {e}", path.display())) {
-        PpuReferenceFile::Set(set) => set,
-        PpuReferenceFile::Single(_) => panic!("{}: a single-vector file", path.display()),
-    }
-}
+use crate::ppu_reference::{PpuReferenceVector, ReferenceField};
 
 #[test]
 fn each_documented_file_is_its_model_rendered() {
-    if !super::capture::reference_has_captures() {
-        return;
-    }
-    let mut stale = Vec::new();
-    for unit in DOCUMENTED_UNITS {
-        let want = render(&documented_set(unit));
-        let path = fixtures().join(file_name(unit));
-        if write_if_asked(&path, &want) {
-            continue;
-        }
-        let have = std::fs::read_to_string(&path).unwrap_or_default();
-        if have.replace("\r\n", "\n") != want {
-            stale.push(path.display().to_string());
-        }
-    }
-    assert!(
-        stale.is_empty(),
-        "stale; rerun with CELLGOV_REGENERATE=1:\n{}",
-        stale.join("\n")
-    );
+    assert_files_current(|| {
+        DOCUMENTED_UNITS
+            .into_iter()
+            .map(|unit| (file_name(unit), documented_set(unit)))
+    });
 }
 
 #[test]
@@ -145,35 +115,22 @@ fn branch_floor(unit: &str) -> BTreeSet<String> {
 
 #[test]
 fn each_branch_set_meets_the_floor_of_its_unit() {
-    for unit in ["b", "bc", "bclr", "bcctr"] {
-        let shown: BTreeSet<String> = committed_set(unit)
-            .vectors
-            .iter()
-            .flat_map(branch_features)
-            .collect();
-        let missing: Vec<_> = branch_floor(unit).difference(&shown).cloned().collect();
-        assert!(missing.is_empty(), "{unit}: {missing:?}");
-    }
+    assert_floor(["b", "bc", "bclr", "bcctr"], |unit| {
+        missing(branch_floor(unit), &committed_set(unit), branch_features)
+    });
 }
 
 #[test]
 fn a_one_bit_change_to_an_expected_lr_fails_each_documented_file() {
-    for unit in DOCUMENTED_UNITS {
-        let mut set = committed_set(unit);
-        let vector = &mut set.vectors[0];
-        assert!(
-            replay_reference(&vector.to_artifact())
-                .expect("replays")
-                .is_match(),
-            "{unit}: the committed vector does not match"
-        );
-        let ReferenceField::Value { value } = &mut vector.expected.state.lr else {
-            panic!("{unit}: the expected LR is a value");
-        };
-        *value ^= 1;
-        let replay = replay_reference(&vector.to_artifact()).expect("replays");
-        assert!(!replay.is_match(), "{unit}: the changed LR still matches");
-    }
+    assert_one_bit_change_fails(
+        DOCUMENTED_UNITS.into_iter().map(file_name),
+        &[("LR", |v| {
+            let ReferenceField::Value { value } = &mut v.expected.state.lr else {
+                panic!("the expected LR is a value");
+            };
+            *value ^= 1;
+        })],
+    );
 }
 
 #[test]

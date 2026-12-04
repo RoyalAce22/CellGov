@@ -1,51 +1,21 @@
-use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
-
 use super::capture::*;
 use super::floor::{features, floor, required};
-use crate::ppu_reference::{
-    parse_reference_file, replay_reference, PpuReferenceFile, PpuReferenceSet, ReferenceField,
+use super::support::{
+    assert_files_current, assert_floor, assert_one_bit_change_fails, assert_pending_lacks,
+    committed_set, missing,
 };
-use cellgov_testkit::regenerate::write_if_asked;
-
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ppu_reference")
-}
-
-fn committed_set(unit: &str) -> PpuReferenceSet {
-    let path = fixtures().join(file_name(unit));
-    let json = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    match parse_reference_file(&json).unwrap_or_else(|e| panic!("{}: {e}", path.display())) {
-        PpuReferenceFile::Set(set) => set,
-        PpuReferenceFile::Single(_) => panic!("{}: a single-vector file", path.display()),
-    }
-}
+use crate::ppu_reference::{replay_reference, ReferenceField};
 
 #[test]
 fn each_converted_file_is_its_captures_converted() {
-    if !reference_has_captures() {
-        return;
-    }
-    let conversion = convert(&captured_probes());
-    let mut stale = Vec::new();
-    for unit in units() {
-        let candidates = conversion.candidates.get(unit).cloned().unwrap_or_default();
-        assert!(!candidates.is_empty(), "{unit}: no captured case");
-        let want = render(&unit_set(unit, &candidates));
-        let path = fixtures().join(file_name(unit));
-        if write_if_asked(&path, &want) {
-            continue;
-        }
-        let have = std::fs::read_to_string(&path).unwrap_or_default();
-        if have.replace("\r\n", "\n") != want {
-            stale.push(path.display().to_string());
-        }
-    }
-    assert!(
-        stale.is_empty(),
-        "stale; rerun with CELLGOV_REGENERATE=1:\n{}",
-        stale.join("\n")
-    );
+    assert_files_current(|| {
+        let conversion = convert(&captured_probes());
+        units().map(move |unit| {
+            let candidates = conversion.candidates.get(unit).cloned().unwrap_or_default();
+            assert!(!candidates.is_empty(), "{unit}: no captured case");
+            (file_name(unit), unit_set(unit, &candidates))
+        })
+    });
 }
 
 #[test]
@@ -162,39 +132,25 @@ fn a_case_that_leaves_a_changed_fpr_or_data_unrecorded_or_records_past_the_data_
 
 #[test]
 fn each_converted_set_meets_the_floor_of_its_unit() {
-    let mut short = Vec::new();
-    for unit in units() {
+    assert_floor(units(), |unit| {
         let f = floor(unit);
-        let set = committed_set(unit);
-        let shown: BTreeSet<String> = set
-            .vectors
-            .iter()
-            .flat_map(|v| features(&f, unit, v))
-            .collect();
-        let missing: Vec<String> = required(&f).difference(&shown).cloned().collect();
-        if !missing.is_empty() {
-            short.push(format!("{unit}: {missing:?}"));
-        }
-    }
-    assert!(short.is_empty(), "{}", short.join("\n"));
+        missing(required(&f), &committed_set(unit), |v| {
+            features(&f, unit, v)
+        })
+    });
 }
 
 #[test]
 fn a_one_bit_change_to_an_expected_gpr_fails_each_converted_file() {
-    for unit in units() {
-        let mut set = committed_set(unit);
-        let clean = replay_reference(&set.vectors[0].to_artifact()).expect("replays");
-        assert!(
-            clean.is_match(),
-            "{unit}: the unchanged vector does not match"
-        );
-        let ReferenceField::Value { value } = &mut set.vectors[0].expected.state.gpr else {
-            panic!("{unit}: the expected GPRs are a value");
-        };
-        value[3] ^= 1;
-        let replay = replay_reference(&set.vectors[0].to_artifact()).expect("replays");
-        assert!(!replay.is_match(), "{unit}: the changed GPR still matches");
-    }
+    assert_one_bit_change_fails(
+        units().map(file_name),
+        &[("GPR", |v| {
+            let ReferenceField::Value { value } = &mut v.expected.state.gpr else {
+                panic!("the expected GPRs are a value");
+            };
+            value[3] ^= 1;
+        })],
+    );
 }
 
 #[test]
@@ -239,13 +195,5 @@ fn a_stored_byte_expected_at_its_start_value_fails_each_converted_store_file() {
 
 #[test]
 fn no_converted_unit_is_pending() {
-    let pending =
-        std::fs::read_to_string(fixtures().join("pending.txt")).expect("pending.txt reads");
-    let listed: BTreeSet<&str> = pending.lines().map(str::trim).collect();
-    for unit in units() {
-        assert!(
-            !listed.contains(format!("instruction:{unit}").as_str()),
-            "{unit} is still pending"
-        );
-    }
+    assert_pending_lacks(units());
 }

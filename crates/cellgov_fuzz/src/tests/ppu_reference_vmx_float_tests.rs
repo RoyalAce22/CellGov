@@ -1,81 +1,37 @@
-use super::capture::{captured_probes, convert, file_name, render};
+use super::capture::{captured_probes, convert, file_name};
+use super::support::{
+    assert_files_current, assert_floor, assert_one_bit_change_fails, captured, committed_set,
+    fixtures, VR, VSCR,
+};
 use super::vmx::{mnemonic, vscr_before};
 use super::vmx_float::*;
-use super::vmx_tests::{committed, fails, fixtures};
-use crate::ppu_reference::{replay_reference, ReferenceField};
-use cellgov_testkit::regenerate::write_if_asked;
+use crate::ppu_reference::ReferenceField;
 
 #[test]
 fn each_vector_float_file_is_its_captures_converted() {
-    if !super::capture::reference_has_captures() {
-        return;
-    }
-    let conversion = convert(&captured_probes());
-    let mut stale = Vec::new();
-    for unit in VMX_FLOAT_UNITS {
-        let set = vmx_float_set(unit, &conversion);
-        assert!(!set.vectors.is_empty(), "{unit}: no captured case");
-        let want = render(&set);
-        let path = fixtures().join(file_name(unit));
-        if write_if_asked(&path, &want) {
-            continue;
-        }
-        let have = std::fs::read_to_string(&path).unwrap_or_default();
-        if have.replace("\r\n", "\n") != want {
-            stale.push(path.display().to_string());
-        }
-    }
-    assert!(
-        stale.is_empty(),
-        "stale; rerun with CELLGOV_REGENERATE=1:\n{}",
-        stale.join("\n")
-    );
+    assert_files_current(|| {
+        let conversion = convert(&captured_probes());
+        VMX_FLOAT_UNITS
+            .into_iter()
+            .map(move |unit| captured(file_name(unit), vmx_float_set(unit, &conversion)))
+    });
 }
 
 #[test]
 fn each_vector_float_set_meets_the_floor_of_its_unit() {
-    let short: Vec<String> = VMX_FLOAT_UNITS
-        .into_iter()
-        .filter_map(|unit| {
-            let missing = float_missing(unit, &committed(&file_name(unit)));
-            (!missing.is_empty()).then(|| format!("{unit}: {missing:?}"))
-        })
-        .collect();
-    assert!(short.is_empty(), "{}", short.join("\n"));
+    assert_floor(VMX_FLOAT_UNITS, |unit| {
+        float_missing(unit, &committed_set(unit))
+    });
 }
 
 #[test]
 fn a_one_bit_change_to_an_expected_vr_or_vscr_fails_each_vector_float_file() {
-    for unit in VMX_FLOAT_UNITS {
-        let name = file_name(unit);
-        let set = committed(&name);
-        let vector = &set.vectors[0];
-        assert!(
-            replay_reference(&vector.to_artifact())
-                .expect("replays")
-                .is_match(),
-            "{name}: the unchanged vector does not match"
-        );
-        fails(vector, &name, "VR", |s| {
-            let ReferenceField::Value { value } = &mut s.vr_hex else {
-                panic!("the expected VRs are a value");
-            };
-            let v = &mut value[3];
-            let last = v.pop().expect("a hex digit");
-            v.push(if last == '0' { '1' } else { '0' });
-        });
-        fails(vector, &name, "VSCR", |s| {
-            let ReferenceField::Value { value } = &mut s.vscr else {
-                panic!("the expected VSCR is a value");
-            };
-            *value ^= 1;
-        });
-    }
+    assert_one_bit_change_fails(VMX_FLOAT_UNITS.into_iter().map(file_name), &[VR, VSCR]);
 }
 
 #[test]
 fn the_vscr_an_mtvscr_loads_is_the_splat_an_earlier_vspltisw_wrote() {
-    let set = committed(&file_name("vnmsubfp"));
+    let set = committed_set("vnmsubfp");
     let v = set
         .vectors
         .iter()
@@ -97,7 +53,7 @@ fn the_vscr_an_mtvscr_loads_is_the_splat_an_earlier_vspltisw_wrote() {
 
 #[test]
 fn a_record_compare_that_leaves_the_seeded_cr6_shows_no_cr6_outcome() {
-    let mut set = committed(&file_name("vcmpeqfp"));
+    let mut set = committed_set("vcmpeqfp");
     assert!(
         !float_missing("vcmpeqfp", &set).contains(&"cr6:mixed".to_owned()),
         "vcmpeqfp: the committed set shows no mixed outcome"
