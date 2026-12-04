@@ -165,6 +165,10 @@ mod reader_tests;
 mod debug_support_tests;
 
 #[cfg(test)]
+#[path = "tests/capture_support.rs"]
+mod capture_support;
+
+#[cfg(test)]
 #[path = "tests/console_repository_debug_support_tests.rs"]
 mod console_tests;
 

@@ -1,7 +1,7 @@
 use super::*;
 use crate::group::interrupt::object_table::support::boot_table_before_uart;
 use cellgov_event::UnitId;
-use cellgov_ps3_abi::lv1::uart::{GAME_OS_VIRTUAL_UART_IRQ_CALLS, VIRTUAL_UART_IRQ_HANDLERS};
+use cellgov_ps3_abi::lv1::uart::GAME_OS_VIRTUAL_UART_IRQ_CALLS;
 use cellgov_time::GuestTicks;
 
 /// A bitmap address in the real mode region, at the start of a 4 KB page.
@@ -44,25 +44,6 @@ fn configure_from(
         },
         real_mode_size,
     )
-}
-
-/// While this holds, the virtual UART interrupt handler does not reach
-/// its refusal of a firmware whose real mode size no source gives.
-#[test]
-fn every_firmware_with_a_virtual_uart_irq_handler_row_has_a_real_mode_size() {
-    let firmwares: Vec<&str> = VIRTUAL_UART_IRQ_HANDLERS
-        .iter()
-        .map(|row| row.firmware)
-        .collect();
-    assert!(
-        !firmwares.is_empty(),
-        "no virtual UART interrupt handler row"
-    );
-    let unsourced: Vec<&str> = firmwares
-        .into_iter()
-        .filter(|fw| memory::real_mode_size(fw).is_none())
-        .collect();
-    assert_eq!(unsourced, Vec::<&str>::new());
 }
 
 #[test]

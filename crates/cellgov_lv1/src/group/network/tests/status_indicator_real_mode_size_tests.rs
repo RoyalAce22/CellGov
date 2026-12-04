@@ -2,7 +2,6 @@ use super::*;
 use crate::answer::HypercallRefusal;
 use crate::group::device_bus::DeviceBusChange;
 use cellgov_event::UnitId;
-use cellgov_ps3_abi::lv1::network::STATUS_INDICATOR_HANDLERS;
 use cellgov_time::GuestTicks;
 
 /// An indicator address in the real mode region, at a multiple of
@@ -39,22 +38,6 @@ fn set_from(r: &HypercallRequest, real_mode_size: fn(&str) -> Option<u64>) -> Hy
         &NetworkState::default(),
         real_mode_size,
     )
-}
-
-/// While this holds, the status indicator handler does not reach its
-/// refusal of a firmware whose real mode size no source gives.
-#[test]
-fn every_firmware_with_a_status_indicator_handler_row_has_a_real_mode_size() {
-    let firmwares: Vec<&str> = STATUS_INDICATOR_HANDLERS
-        .iter()
-        .map(|row| row.firmware)
-        .collect();
-    assert!(!firmwares.is_empty(), "no status indicator handler row");
-    let unsourced: Vec<&str> = firmwares
-        .into_iter()
-        .filter(|fw| real_mode_size(fw).is_none())
-        .collect();
-    assert_eq!(unsourced, Vec::<&str>::new());
 }
 
 #[test]

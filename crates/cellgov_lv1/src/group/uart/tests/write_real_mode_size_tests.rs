@@ -1,6 +1,6 @@
 use super::*;
 use cellgov_event::UnitId;
-use cellgov_ps3_abi::lv1::uart::{GAME_OS_SERVICE_PORTS, VIRTUAL_UART_WRITE_HANDLERS};
+use cellgov_ps3_abi::lv1::uart::GAME_OS_SERVICE_PORTS;
 use cellgov_time::GuestTicks;
 
 /// A buffer address in the real mode region, away from its end.
@@ -49,22 +49,6 @@ fn write_from(
         },
         real_mode_size,
     )
-}
-
-/// While this holds, the write handler does not reach its refusal of a
-/// firmware whose real mode size no source gives.
-#[test]
-fn every_firmware_with_a_write_handler_row_has_a_real_mode_size() {
-    let firmwares: Vec<&str> = VIRTUAL_UART_WRITE_HANDLERS
-        .iter()
-        .map(|row| row.firmware)
-        .collect();
-    assert!(!firmwares.is_empty(), "no write handler row");
-    let unsourced: Vec<&str> = firmwares
-        .into_iter()
-        .filter(|fw| memory::real_mode_size(fw).is_none())
-        .collect();
-    assert_eq!(unsourced, Vec::<&str>::new());
 }
 
 #[test]

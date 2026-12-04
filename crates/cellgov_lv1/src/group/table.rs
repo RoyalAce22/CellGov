@@ -82,3 +82,7 @@ mod lane_tests;
 #[cfg(test)]
 #[path = "tests/hashed_surface_tests.rs"]
 mod hashed_surface_tests;
+
+#[cfg(test)]
+#[path = "tests/real_mode_size_tests.rs"]
+mod real_mode_size_tests;

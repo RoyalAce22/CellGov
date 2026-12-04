@@ -1,6 +1,5 @@
 use super::*;
 use cellgov_event::UnitId;
-use cellgov_ps3_abi::lv1::interrupt::IRQ_STATE_BITMAP_HANDLERS;
 use cellgov_time::GuestTicks;
 
 /// The bitmap of the 4.93 kernel's thread 0: +0x1C0 of its record, which
@@ -22,22 +21,6 @@ fn request() -> HypercallRequest {
         problem_state: false,
         tick: GuestTicks::new(52_117),
     }
-}
-
-/// While this holds, the bitmap handler does not reach its refusal of a
-/// firmware whose real mode size no source gives.
-#[test]
-fn every_firmware_with_a_bitmap_handler_row_has_a_real_mode_size() {
-    let firmwares: Vec<&str> = IRQ_STATE_BITMAP_HANDLERS
-        .iter()
-        .map(|row| row.firmware)
-        .collect();
-    assert!(!firmwares.is_empty(), "no bitmap handler row");
-    let unsourced: Vec<&str> = firmwares
-        .into_iter()
-        .filter(|fw| memory::real_mode_size(fw).is_none())
-        .collect();
-    assert_eq!(unsourced, Vec::<&str>::new());
 }
 
 #[test]

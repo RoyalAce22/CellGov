@@ -1,7 +1,6 @@
 use super::*;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::address_space::game_os_boot_vas_id;
-use cellgov_ps3_abi::lv1::page_table::PAGE_TABLE_HANDLERS;
 use cellgov_time::GuestTicks;
 
 /// The bytes of real mode memory the test storage holds.
@@ -74,19 +73,6 @@ fn write_from(real_mode_size: fn(&str) -> Option<u64>) -> HypercallDisposition {
         },
         &storage(),
     )
-}
-
-/// While this holds, the page table handlers do not reach their refusal
-/// of a firmware whose real mode size no source gives.
-#[test]
-fn every_firmware_with_a_page_table_handler_row_has_a_real_mode_size() {
-    let firmwares: Vec<&str> = PAGE_TABLE_HANDLERS.iter().map(|row| row.firmware).collect();
-    assert!(!firmwares.is_empty(), "no page table handler row");
-    let unsourced: Vec<&str> = firmwares
-        .into_iter()
-        .filter(|fw| memory::real_mode_size(fw).is_none())
-        .collect();
-    assert_eq!(unsourced, Vec::<&str>::new());
 }
 
 #[test]
