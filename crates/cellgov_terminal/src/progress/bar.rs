@@ -220,6 +220,9 @@ pub struct ProgressBar {
     /// [`Self::finish`] or [`Self::abort`] already ran, so [`Drop`]
     /// has nothing left to do.
     torn_down: bool,
+    /// The stream that receives the restore sequence: the process
+    /// stderr, except in a test that captures it.
+    restore_out: Box<dyn Write + Send + Sync>,
 }
 
 impl ProgressBar {
@@ -279,6 +282,7 @@ impl ProgressBar {
             handle,
             caps,
             torn_down: false,
+            restore_out: Box::new(std::io::stderr()),
         }
     }
 
@@ -349,9 +353,8 @@ impl ProgressBar {
 
     fn restore_terminal(&mut self, error: bool) {
         if let Some(seq) = self.restore_sequence(error) {
-            let mut err = std::io::stderr();
-            let _ = err.write_all(seq.as_bytes());
-            let _ = err.flush();
+            let _ = self.restore_out.write_all(seq.as_bytes());
+            let _ = self.restore_out.flush();
         }
     }
 

@@ -1,9 +1,11 @@
-//! Every bar here renders in `Plain` with no totals emitted, or in
-//! `Off`, so no render thread writes to the harness's stderr.
+//! Every bar here starts in `Plain` with no totals emitted, or in
+//! `Off`, so no render thread writes to the harness's stderr. A bar
+//! that stands in for `Ansi` writes its restore to a captured buffer.
 
 use super::*;
 use crate::progress::serial::serial;
 use crate::progress::task::Unit;
+use std::sync::PoisonError;
 
 const QUIET: Task = Task {
     verb: "Verifying",
@@ -76,5 +78,45 @@ fn an_err_result_aborts_the_bar_instead_of_finishing_it() {
     assert!(
         !state.finished.load(Ordering::Relaxed),
         "an Err result must take the abort teardown, not draw a finished bar"
+    );
+}
+
+/// A restore stream whose bytes the test reads after the bar is gone.
+struct Captured(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Captured {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn an_err_result_flashes_the_error_taskbar_state_before_the_clear() {
+    let _s = serial();
+    let mut bar = ProgressBar::start(off(), &QUIET, "x.pkg");
+    // Stand in for a live `Ansi` bar without spawning a render thread
+    // that would write escape sequences past the harness.
+    bar.caps.mode = RenderMode::Ansi;
+    BAR_ACTIVE.store(true, Ordering::Relaxed);
+    let out = Arc::new(Mutex::new(Vec::new()));
+    bar.restore_out = Box::new(Captured(Arc::clone(&out)));
+
+    let result: Result<(), ()> = bar.run_work(|_| Err(()));
+
+    assert_eq!(result, Err(()));
+    let written = out.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    assert_eq!(
+        String::from_utf8_lossy(&written),
+        "\x1b[?25h\x1b]9;4;2\x07\x1b]9;4;0\x07",
+        "an Err result must take the abort teardown: cursor back, error \
+         state, then clear; a dropped bar writes no error state"
     );
 }
