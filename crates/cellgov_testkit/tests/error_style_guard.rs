@@ -502,13 +502,13 @@ fn the_float_check_reads_tokens_not_comments_or_strings() {
 #[test]
 fn shipped_error_types_and_signatures_follow_the_style() {
     let root = workspace_root();
-    let files = shipped_sources(&root);
+    let files = shipped_sources(root);
     let mut tally = Tally::default();
     let mut report = Vec::new();
     for file in &files {
         let mut faults = Vec::new();
         check_items(&parse(file).items, &mut tally, &mut faults);
-        let shown = file.strip_prefix(&root).unwrap_or(file);
+        let shown = file.strip_prefix(root).unwrap_or(file);
         for fault in faults {
             report.push(format!("  {}  {fault:?}\n", shown.display()));
         }
@@ -538,7 +538,7 @@ fn the_float_free_crates_carry_no_float() {
     for krate in FLOAT_FREE_CRATES {
         rs_files_under(&root.join("crates").join(krate).join("src"), &mut files);
     }
-    files.retain(|f| !is_test_file(f.strip_prefix(&root).unwrap_or(f)));
+    files.retain(|f| !is_test_file(f.strip_prefix(root).unwrap_or(f)));
     assert!(
         files.len() >= MIN_FLOAT_FREE_FILES,
         "gate went vacuous: only {} source file(s) under the float-free crates",
@@ -549,7 +549,7 @@ fn the_float_free_crates_carry_no_float() {
         let source = fs::read_to_string(file)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", file.display()));
         if mentions_float(&source) {
-            let shown = file.strip_prefix(&root).unwrap_or(file);
+            let shown = file.strip_prefix(root).unwrap_or(file);
             violations.push(Fault::Float {
                 item: shown.display().to_string(),
             });

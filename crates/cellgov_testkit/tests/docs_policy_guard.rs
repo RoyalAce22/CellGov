@@ -618,13 +618,13 @@ fn every_untracked_tree_is_still_ignored() {
 #[test]
 fn mechanism_documents_name_no_title() {
     let root = workspace_root();
-    let identities = title_identities(&root);
+    let identities = title_identities(root);
     assert!(
         identities.len() >= MIN_IDENTITIES,
         "gate went vacuous: only {} title identit(ies) read from title_manifests/",
         identities.len()
     );
-    let docs = mechanism_docs(&root);
+    let docs = mechanism_docs(root);
     assert!(
         docs.len() >= MIN_MECHANISM_DOCS,
         "gate went vacuous: only {} document(s) under docs/architecture and docs/concepts",
@@ -635,7 +635,7 @@ fn mechanism_documents_name_no_title() {
         for (n, line) in read(doc).lines().enumerate() {
             for identity in &identities {
                 if names_identity(line, identity) {
-                    let shown = doc.strip_prefix(&root).unwrap_or(doc);
+                    let shown = doc.strip_prefix(root).unwrap_or(doc);
                     violations.push(format!(
                         "  {}:{}  names {identity}\n",
                         shown.display(),
@@ -658,7 +658,7 @@ fn mechanism_documents_name_no_title() {
 #[test]
 fn shipped_comments_carry_no_issue_reference() {
     let root = workspace_root();
-    let files = shipped_rust(&root);
+    let files = shipped_rust(root);
     let mut comment_lines = 0usize;
     let mut violations = Vec::new();
     for file in &files {
@@ -671,7 +671,7 @@ fn shipped_comments_carry_no_issue_reference() {
             };
             comment_lines += 1;
             if has_issue_reference(body) {
-                let shown = file.strip_prefix(&root).unwrap_or(file);
+                let shown = file.strip_prefix(root).unwrap_or(file);
                 violations.push(format!("  {}:{}\n", shown.display(), n + 1));
             }
         }
@@ -693,7 +693,7 @@ fn shipped_comments_carry_no_issue_reference() {
 #[test]
 fn ignore_reasons_carry_no_issue_reference() {
     let root = workspace_root();
-    let files = shipped_rust(&root);
+    let files = shipped_rust(root);
     let mut reasons = 0usize;
     let mut violations = Vec::new();
     for file in &files {
@@ -703,7 +703,7 @@ fn ignore_reasons_carry_no_issue_reference() {
         for (line, reason) in ignore_reasons(&read(file)) {
             reasons += 1;
             if has_issue_reference(&reason) {
-                let shown = file.strip_prefix(&root).unwrap_or(file);
+                let shown = file.strip_prefix(root).unwrap_or(file);
                 violations.push(format!("  {}:{line}\n", shown.display()));
             }
         }
@@ -748,7 +748,7 @@ fn the_ignore_reason_reader_spans_continuations_and_skips_comments() {
 #[test]
 fn doc_comments_name_only_workspace_crates() {
     let root = workspace_root();
-    let crates = workspace_crates(&root);
+    let crates = workspace_crates(root);
     assert!(
         crates.len() >= 10,
         "only {} workspace crate(s) parsed",
@@ -762,12 +762,12 @@ fn doc_comments_name_only_workspace_crates() {
     }
     let mut mentions = 0usize;
     let mut violations = Vec::new();
-    for file in &shipped_rust(&root) {
+    for file in &shipped_rust(root) {
         let text = read(file);
         for (line, name) in doc_crate_mentions(&text) {
             mentions += 1;
             if !crates.contains(name) {
-                let shown = file.strip_prefix(&root).unwrap_or(file);
+                let shown = file.strip_prefix(root).unwrap_or(file);
                 violations.push(format!("  {}:{line}  {name}\n", shown.display()));
             }
         }
@@ -788,7 +788,7 @@ fn doc_comments_name_only_workspace_crates() {
 #[test]
 fn no_tracked_text_cites_a_path_git_does_not_track() {
     let root = workspace_root();
-    let files = tracked_text_files(&root);
+    let files = tracked_text_files(root);
     assert!(
         files.contains(&root.join(".github/ci.sh")),
         "the shared CI shell script must be included in the private-path scan"
@@ -798,7 +798,7 @@ fn no_tracked_text_cites_a_path_git_does_not_track() {
         "gate went vacuous: only {} text file(s) walked",
         files.len()
     );
-    let violations = flagged_lines(&root, &files, |line| {
+    let violations = flagged_lines(root, &files, |line| {
         cites_untracked_tree(line).map(|tree| format!("cites {tree}"))
     });
     assert!(
@@ -813,13 +813,13 @@ fn no_tracked_text_cites_a_path_git_does_not_track() {
 #[test]
 fn no_tracked_text_names_a_decision_record_by_number() {
     let root = workspace_root();
-    let files = tracked_text_files(&root);
+    let files = tracked_text_files(root);
     assert!(
         files.len() >= MIN_TEXT_FILES,
         "gate went vacuous: only {} text file(s) walked",
         files.len()
     );
-    let violations = flagged_lines(&root, &files, |line| {
+    let violations = flagged_lines(root, &files, |line| {
         names_a_decision_record(line).then(|| "names a decision record by number".to_string())
     });
     assert!(

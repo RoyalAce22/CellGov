@@ -265,8 +265,8 @@ fn the_matcher_refuses_a_real_id_below_any_subsystem_name() {
 #[test]
 fn the_matcher_refuses_the_nested_path_of_every_real_entry() {
     let root = workspace_root();
-    let layout = Layout::of_workspace(&root);
-    let entries = MicroSuite::at(&root)
+    let layout = Layout::of_workspace(root);
+    let entries = MicroSuite::at(root)
         .entries()
         .unwrap_or_else(|e| panic!("{e}"));
     assert!(
@@ -277,7 +277,7 @@ fn the_matcher_refuses_the_nested_path_of_every_real_entry() {
     for entry in &entries {
         let dir = entry
             .dir
-            .strip_prefix(&root)
+            .strip_prefix(root)
             .expect("an entry lies under the workspace root")
             .to_string_lossy()
             .replace('\\', "/");
@@ -340,14 +340,14 @@ fn the_literal_reader_skips_comments_and_reads_raw_and_byte_strings() {
 #[test]
 fn no_literal_outside_the_resolver_writes_the_microtest_layout() {
     let root = workspace_root();
-    let layout = Layout::of_workspace(&root);
+    let layout = Layout::of_workspace(root);
     assert!(
         layout.ids.len() >= MIN_ENTRIES,
         "gate went vacuous: only {} suite entries",
         layout.ids.len()
     );
     assert!(!layout.profiles.is_empty(), "gate went vacuous: no profile");
-    let files = scanned_files(&root);
+    let files = scanned_files(root);
     assert!(
         files.len() >= MIN_SOURCES,
         "gate went vacuous: only {} source files",
@@ -359,7 +359,7 @@ fn no_literal_outside_the_resolver_writes_the_microtest_layout() {
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", file.display()));
         for (line, text) in string_literals(&source) {
             if let Some(reason) = layout.refusal(&text) {
-                let shown = file.strip_prefix(&root).unwrap_or(file);
+                let shown = file.strip_prefix(root).unwrap_or(file);
                 violations.push(format!("  {}:{line}: {reason}\n", shown.display()));
             }
         }

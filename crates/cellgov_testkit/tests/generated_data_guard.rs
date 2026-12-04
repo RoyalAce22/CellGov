@@ -197,7 +197,7 @@ fn the_readme_reader_takes_the_file_rows_and_their_classes_under_the_named_archi
 
 #[test]
 fn every_capture_and_table_is_collapsed_or_exempted_by_name() {
-    let attrs = tracked_attributes(&workspace_root());
+    let attrs = tracked_attributes(workspace_root());
     let data: Vec<(&String, &String)> = attrs
         .iter()
         .filter(|(path, _)| is_capture(path) || is_table(path))
@@ -223,7 +223,7 @@ fn every_capture_and_table_is_collapsed_or_exempted_by_name() {
 #[test]
 fn every_archive_file_follows_its_owner_class() {
     let root = workspace_root();
-    let attrs = tracked_attributes(&root);
+    let attrs = tracked_attributes(root);
     let mut wrong = Vec::new();
     for &(dir, fewest) in ARCHIVES {
         let path = format!("{dir}/README.md");
@@ -256,7 +256,7 @@ fn every_archive_file_follows_its_owner_class() {
 #[test]
 fn every_large_text_file_carries_a_decision() {
     let root = workspace_root();
-    let attrs = tracked_attributes(&root);
+    let attrs = tracked_attributes(root);
     let mut large = 0;
     let mut undecided = Vec::new();
     for (path, value) in &attrs {

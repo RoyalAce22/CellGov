@@ -2,7 +2,7 @@
 //! the store, the firmware entry and the title are synthetic, and the
 //! boot dies after the banner on an executable that is no ELF.
 
-use std::path::PathBuf;
+use cellgov_testkit::paths::workspace_root;
 use std::process::Command;
 
 use cellgov_testkit::param_sfo::build_param_sfo;
@@ -149,12 +149,6 @@ impl Store {
             String::from_utf8_lossy(&out.stderr).into_owned(),
         )
     }
-}
-
-fn workspace_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
 }
 
 /// The stderr lines up to and including the three-line banner, and the

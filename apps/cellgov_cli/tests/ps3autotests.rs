@@ -25,6 +25,7 @@
     reason = "integration test: .unwrap() panics on unexpected failure are the right behavior"
 )]
 
+use cellgov_testkit::paths::workspace_root;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
@@ -76,25 +77,6 @@ fn subprocess_permit() -> Permit<'static> {
 }
 
 const PS3AUTOTESTS_RELPATH: &str = "tests/ps3autotests";
-
-/// Walk up from `CARGO_MANIFEST_DIR` to the `[workspace]` Cargo.toml.
-fn workspace_root() -> PathBuf {
-    let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    loop {
-        let cargo_toml = p.join("Cargo.toml");
-        if let Ok(text) = std::fs::read_to_string(&cargo_toml) {
-            if text.contains("[workspace]") {
-                return p;
-            }
-        }
-        if !p.pop() {
-            panic!(
-                "could not find workspace root walking up from CARGO_MANIFEST_DIR ({})",
-                env!("CARGO_MANIFEST_DIR")
-            );
-        }
-    }
-}
 
 /// Why `dir` cannot serve as the firmware set, or `None` when it can.
 ///

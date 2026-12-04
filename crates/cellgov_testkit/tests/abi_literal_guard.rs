@@ -273,7 +273,7 @@ fn the_syscall_matcher_counts_arms_and_flags_bare_numbers() {
 #[test]
 fn cell_error_codes_are_named_in_the_abi_crate() {
     let root = workspace_root();
-    let files = sources_outside_abi(&root);
+    let files = sources_outside_abi(root);
     assert!(
         files.len() >= MIN_SOURCES,
         "gate went vacuous: only {} source file(s) outside {ABI_CRATE}",
@@ -284,7 +284,7 @@ fn cell_error_codes_are_named_in_the_abi_crate() {
         let source = fs::read_to_string(file)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", file.display()));
         for line in cell_error_literals(&source) {
-            let shown = file.strip_prefix(&root).unwrap_or(file);
+            let shown = file.strip_prefix(root).unwrap_or(file);
             violations.push(format!("  {}:{line}\n", shown.display()));
         }
     }

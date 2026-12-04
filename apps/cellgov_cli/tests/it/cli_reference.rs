@@ -1,8 +1,8 @@
 //! The help an operator reads, and the two generators that publish it.
 //! Self-contained.
 
+use cellgov_testkit::paths::workspace_root;
 use cellgov_testkit::scratch::scratch_labeled;
-use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn cellgov(args: &[&str]) -> std::process::Output {
@@ -20,14 +20,6 @@ fn help(path: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
-fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("apps/cellgov_cli has a workspace root two levels up")
-        .to_path_buf()
-}
-
 fn marked_region<'a>(document: &'a str, start: &str, end: &str) -> &'a str {
     let after_start = document.split_once(start).expect("region start").1;
     after_start.split_once(end).expect("region end").0
@@ -35,7 +27,7 @@ fn marked_region<'a>(document: &'a str, start: &str, end: &str) -> &'a str {
 
 #[test]
 fn committed_workspace_regions_match_the_generator() {
-    let source = repo_root().join("docs/architecture/workspace.md");
+    let source = workspace_root().join("docs/architecture/workspace.md");
     let scratch = scratch_labeled("workspace-gen");
     let output = scratch.join("workspace.md");
     std::fs::copy(&source, &output).expect("copy workspace document");
@@ -131,7 +123,8 @@ fn nouns() -> Vec<(Vec<String>, String)> {
 /// Every command path the committed reference gives a section, as the
 /// path an operator types.
 fn documented_paths() -> Vec<Vec<String>> {
-    let doc = std::fs::read_to_string(repo_root().join("docs/cli.md")).expect("read docs/cli.md");
+    let doc =
+        std::fs::read_to_string(workspace_root().join("docs/cli.md")).expect("read docs/cli.md");
     doc.lines()
         .filter(|l| l.starts_with('#'))
         .filter_map(|l| l.split('`').nth(1).map(str::to_string))
@@ -279,7 +272,8 @@ fn cli_gen_writes_the_committed_reference() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let committed = std::fs::read_to_string(repo_root().join("docs/cli.md")).expect("read docs");
+    let committed =
+        std::fs::read_to_string(workspace_root().join("docs/cli.md")).expect("read docs");
     let written = std::fs::read_to_string(&generated).expect("read generated");
     assert_eq!(
         normalize(&committed),
@@ -356,7 +350,8 @@ fn normalize(text: &str) -> String {
 
 #[test]
 fn the_feature_dependent_regions_are_found_in_the_committed_document() {
-    let committed = std::fs::read_to_string(repo_root().join("docs/cli.md")).expect("read docs");
+    let committed =
+        std::fs::read_to_string(workspace_root().join("docs/cli.md")).expect("read docs");
     assert!(committed.contains(SCE_NOTE_HEADING));
     assert!(committed.contains(VFS_ROOT_ROW));
     assert!(normalize(&committed).matches(FEATURE_DEPENDENT).count() >= 5);

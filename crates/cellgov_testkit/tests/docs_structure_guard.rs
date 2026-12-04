@@ -195,7 +195,7 @@ fn the_per_crate_table_names_exactly_the_workspace_members() {
         .into_iter()
         .filter_map(|name| name.rsplit('/').next().map(ToString::to_string))
         .collect();
-    let members = workspace_members(&root);
+    let members = workspace_members(root);
     assert!(
         members.len() >= 10,
         "only {} workspace member(s) parsed",

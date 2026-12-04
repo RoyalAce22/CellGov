@@ -19,19 +19,12 @@
     reason = "each integration-test binary compiles this module separately and uses a subset"
 )]
 
+pub use cellgov_testkit::paths::workspace_root;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
 /// Env var naming an alternate dump root.
 pub const ENV_DUMPS_DIR: &str = "CELLGOV_DUMPS_DIR";
-
-/// Workspace root, resolved from this crate's manifest dir.
-pub fn workspace_root() -> PathBuf {
-    let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    p.pop();
-    p.pop();
-    p
-}
 
 /// Root holding per-title dump directories and `firmware/`.
 ///

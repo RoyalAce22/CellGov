@@ -3,6 +3,7 @@
 //! every tree and record here is hand-written.
 
 use cellgov_testkit::param_sfo::build_param_sfo;
+use cellgov_testkit::paths::workspace_root;
 use cellgov_testkit::scratch::scratch_labeled;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -115,12 +116,6 @@ fn base_record() -> String {
         sha256_hex(b"eboot"),
         sha256_hex(&base_param_sfo()),
     )
-}
-
-fn workspace_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
 }
 
 #[test]

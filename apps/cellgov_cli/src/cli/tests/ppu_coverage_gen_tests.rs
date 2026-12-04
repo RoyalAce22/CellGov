@@ -1,20 +1,14 @@
+use cellgov_testkit::paths::workspace_root;
 use std::path::Path;
 
 use super::*;
-
-fn repo_root() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("apps/cellgov_cli has a workspace root two levels up")
-}
 
 const REGENERATE: &str =
     "regenerate with:\n  cargo run --release -p cellgov_cli -- dev ppu-coverage-gen";
 
 #[test]
 fn committed_ppu_coverage_doc_matches_generator() {
-    let root = repo_root();
+    let root = workspace_root();
     let rendered = render(root, Path::new("docs/ppu_census.json")).expect("render the table");
     let path = root.join("docs/ppu_coverage.md");
     let committed = std::fs::read_to_string(&path)
@@ -29,7 +23,7 @@ fn committed_ppu_coverage_doc_matches_generator() {
 
 #[test]
 fn a_root_with_no_microtest_suite_is_a_read_error_not_an_empty_table() {
-    let root = repo_root().join("apps/cellgov_cli/src/cli/tests/no_such_root");
+    let root = workspace_root().join("apps/cellgov_cli/src/cli/tests/no_such_root");
     let suite = MicroSuite::at(&root);
     match captured_case_words(&suite) {
         Err(PpuCoverageGenError::Suite(SuiteError::Io { path, .. })) => {
@@ -61,6 +55,6 @@ fn a_file_where_a_family_case_capture_directory_belongs_is_an_error_not_no_captu
 
 #[test]
 fn the_captured_probe_tables_are_read() {
-    let words = captured_case_words(&MicroSuite::at(repo_root())).expect("read the probes");
+    let words = captured_case_words(&MicroSuite::at(workspace_root())).expect("read the probes");
     assert!(words.len() > 1000, "{} captured cases", words.len());
 }

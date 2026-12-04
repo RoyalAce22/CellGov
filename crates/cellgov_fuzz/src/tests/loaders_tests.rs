@@ -1,7 +1,8 @@
 use super::*;
+use cellgov_testkit::paths::workspace_root;
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use cellgov_spu::loader::LoadError as SpuLoadError;
 
@@ -17,14 +18,6 @@ fn sweep_cases() -> u64 {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(SWEEP_CASES)
-}
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("crate manifest dir is two levels under the workspace root")
-        .to_path_buf()
 }
 
 fn seed_bytes() -> Vec<Vec<u8>> {

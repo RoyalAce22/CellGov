@@ -793,14 +793,14 @@ fn a_citation_block_on_an_item_is_found_past_docs_and_attributes() {
 fn no_citation_on_an_item_is_a_line_comment() {
     let root = workspace_root();
     let mut violations = Vec::new();
-    for file in scanned_files(&root) {
+    for file in scanned_files(root) {
         if file.extension().is_none_or(|e| e != "rs") {
             continue;
         }
         let source = fs::read_to_string(&file)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", file.display()));
         for line in line_comment_citations_on_items(&source) {
-            let shown = file.strip_prefix(&root).unwrap_or(&file);
+            let shown = file.strip_prefix(root).unwrap_or(&file);
             violations.push(format!("  {}:{line}\n", shown.display()));
         }
     }
@@ -1310,7 +1310,7 @@ fn the_retired_prose_forms_match_in_either_case_and_past_the_first_mention() {
 #[test]
 fn every_citation_names_a_known_document_and_a_page_in_its_grammar() {
     let root = workspace_root();
-    let files = scanned_files(&root);
+    let files = scanned_files(root);
     let mut valid = 0usize;
     let mut violations = Vec::new();
     for file in &files {
@@ -1320,7 +1320,7 @@ fn every_citation_names_a_known_document_and_a_page_in_its_grammar() {
             let (ok, faults) = scan_line(line);
             valid += ok;
             for fault in faults {
-                let shown = file.strip_prefix(&root).unwrap_or(file);
+                let shown = file.strip_prefix(root).unwrap_or(file);
                 violations.push(format!("  {}:{}  {fault:?}\n", shown.display(), n + 1));
             }
         }

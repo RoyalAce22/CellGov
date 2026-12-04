@@ -19,7 +19,7 @@
 
 mod common;
 
-use common::{is_test_file, rs_files_under, workspace_root};
+use common::{assert_scan_contains_guard, is_test_file, workspace_root, workspace_rs_files};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -347,39 +347,18 @@ fn matcher_leaves_siblings_that_merely_share_the_prefix_alone() {
     }
 }
 
-/// Every `.rs` file the guard is responsible for.
-fn scanned_rs_files(root: &Path) -> Vec<PathBuf> {
-    let mut files = Vec::new();
-    for group in ["crates", "apps", "bridges"] {
-        rs_files_under(&root.join(group), &mut files);
-    }
-    files
-}
-
-/// The scan reaches nested `tests/` directories, so an empty result is
-/// a broken walk rather than a clean workspace.
 #[test]
 fn the_scan_set_contains_this_guard() {
     let root = workspace_root();
-    let files = scanned_rs_files(&root);
-    let me = root
-        .join("crates")
-        .join("cellgov_testkit")
-        .join("tests")
-        .join("external_data_path_guard.rs");
-    assert!(
-        files.contains(&me),
-        "the scan did not reach {}; {} files were collected",
-        me.display(),
-        files.len()
-    );
+    let files = workspace_rs_files(root);
+    assert_scan_contains_guard(root, &files, "external_data_path_guard.rs");
 }
 
 #[test]
 fn no_source_reads_an_rpcs3_install_tree() {
     let needle = banned_prefix();
 
-    let files = scanned_rs_files(&workspace_root());
+    let files = workspace_rs_files(workspace_root());
     assert!(
         !files.is_empty(),
         "no .rs files found under crates/apps/bridges"
@@ -414,7 +393,7 @@ fn no_source_reads_an_rpcs3_install_tree() {
 
 #[test]
 fn gitignore_yields_the_trees_and_not_the_file_rules() {
-    let trees = ignored_trees(&workspace_root());
+    let trees = ignored_trees(workspace_root());
     let names: Vec<&str> = trees.iter().map(|t| t.name.as_str()).collect();
     for expected in ["tools", "vfs", "scripts", "vendor", "docs/dev"] {
         assert!(
@@ -525,7 +504,7 @@ fn a_crate_relative_walk_to_the_root_still_names_an_anchored_tree() {
 
 #[test]
 fn ci_yields_the_external_data_features_the_exemption_reads() {
-    let features = external_data_features(&workspace_root());
+    let features = external_data_features(workspace_root());
     for expected in [
         "installed-firmware-tests",
         "installed-title-tests",
@@ -551,31 +530,31 @@ fn ci_yields_the_external_data_features_the_exemption_reads() {
 #[test]
 fn no_test_names_a_tree_git_does_not_track() {
     let root = workspace_root();
-    let trees = ignored_trees(&root);
+    let trees = ignored_trees(root);
 
-    let files: Vec<PathBuf> = scanned_rs_files(&root)
+    let files: Vec<PathBuf> = workspace_rs_files(root)
         .into_iter()
-        .filter(|f| is_test_file(f.strip_prefix(&root).unwrap_or(f)) && !defines_the_boundary(f))
+        .filter(|f| is_test_file(f.strip_prefix(root).unwrap_or(f)) && !defines_the_boundary(f))
         .collect();
     assert!(
         !files.is_empty(),
         "no test files found under crates/apps/bridges"
     );
 
-    let features = external_data_features(&root);
+    let features = external_data_features(root);
     let mut violations = Vec::new();
     for file in &files {
         let source = fs::read_to_string(file)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", file.display()));
         if declares_an_external_data_feature(&source, &features)
-            || manifest_gates(&root, file, &features)
+            || manifest_gates(root, file, &features)
         {
             continue;
         }
         for (n, line) in source.lines().enumerate() {
             for tree in &trees {
                 if names_tree(line, tree) {
-                    let shown = file.strip_prefix(&root).unwrap_or(file);
+                    let shown = file.strip_prefix(root).unwrap_or(file);
                     violations.push((shown.display().to_string(), n + 1, tree.name.clone()));
                     break;
                 }

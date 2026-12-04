@@ -1,15 +1,8 @@
 //! The committed `docs/cli.md` against the generator.
 
-use std::path::Path;
+use cellgov_testkit::paths::workspace_root;
 
 use super::*;
-
-fn repo_root() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("apps/cellgov_cli has a workspace root two levels up")
-}
 
 /// Stands in for a region that switches on the `decrypt` feature.
 ///
@@ -103,7 +96,7 @@ fn normalization_removes_the_feature_only_command() {
 }
 
 fn committed_doc() -> String {
-    let path = repo_root().join("docs/cli.md");
+    let path = workspace_root().join("docs/cli.md");
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
 }
 

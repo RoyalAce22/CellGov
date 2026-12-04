@@ -314,7 +314,7 @@ fn every_test_can_fail_for_the_reason_its_name_gives() {
     let (seen, mut report) = std::thread::scope(|scope| {
         let workers: Vec<_> = files
             .chunks(files.len().div_ceil(threads).max(1))
-            .map(|chunk| scope.spawn(|| check_files(&root, chunk)))
+            .map(|chunk| scope.spawn(|| check_files(root, chunk)))
             .collect();
         workers
             .into_iter()

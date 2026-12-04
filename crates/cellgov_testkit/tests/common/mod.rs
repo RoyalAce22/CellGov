@@ -8,13 +8,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("testkit manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
+#[allow(
+    unused_imports,
+    reason = "a guard that never reads the root still declares `mod common;`"
+)]
+pub use cellgov_testkit::paths::workspace_root;
 
 /// Appends to `out` every file under `dir` that `want` accepts.
 ///
@@ -90,4 +88,32 @@ pub fn is_test_file(path: &Path) -> bool {
 
 pub fn read(path: &Path) -> String {
     fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+}
+
+/// Every `.rs` file under the `crates`, `apps` and `bridges` groups of `root`.
+pub fn workspace_rs_files(root: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for group in ["crates", "apps", "bridges"] {
+        rs_files_under(&root.join(group), &mut files);
+    }
+    files
+}
+
+/// Asserts that `files` holds the guard binary `guard_file` of this
+/// crate's `tests` directory.
+///
+/// The walk reaches nested `tests/` directories, so a missing guard
+/// means a broken walk rather than a clean workspace.
+pub fn assert_scan_contains_guard(root: &Path, files: &[PathBuf], guard_file: &str) {
+    let me = root
+        .join("crates")
+        .join("cellgov_testkit")
+        .join("tests")
+        .join(guard_file);
+    assert!(
+        files.contains(&me),
+        "the scan did not reach {}; {} files were collected",
+        me.display(),
+        files.len()
+    );
 }

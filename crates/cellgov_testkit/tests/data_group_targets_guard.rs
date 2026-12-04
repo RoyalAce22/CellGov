@@ -82,7 +82,7 @@ fn every_gated_test_target_is_in_its_data_group_list() {
     let ci = read(&root.join(".github/ci.sh"));
     let mut missing = Vec::new();
     let mut checked = 0;
-    for member in workspace_members(&root) {
+    for member in workspace_members(root) {
         let gated = gated_test_targets(&read(&root.join(&member).join("Cargo.toml")));
         if gated.is_empty() || member == LIVE_CONSOLE_MEMBER {
             continue;

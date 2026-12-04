@@ -3,15 +3,11 @@
 //! census reference, and every firmware a declared cell composes has a
 //! row.
 
+use cellgov_testkit::paths::workspace_root;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
 
 use cellgov_boot::manifest::{TitleRegistry, REFERENCE_FIRMWARE};
 use cellgov_lv2_archive::{self as archive, FirmwareRole, FIRMWARE};
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
 
 /// The priority-1 rows that are neither the reference firmware nor the
 /// census reference.

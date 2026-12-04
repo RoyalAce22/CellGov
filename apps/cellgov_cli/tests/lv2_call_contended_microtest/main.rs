@@ -33,7 +33,8 @@
 mod preempted_forms;
 mod wait_ends;
 
-use std::path::{Path, PathBuf};
+use cellgov_testkit::paths::workspace_root;
+use std::path::Path;
 use std::process::Command;
 
 use cellgov_compare::Observation;
@@ -60,10 +61,6 @@ const FREQUENCY_LOOP: usize = 0;
 
 /// Retired instructions the run may take: each yield ends a step.
 const MAX_STEPS: u64 = 2_560_000_000;
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
 
 /// The probe's payload as big-endian `u64` words, from the `CGOV` frame
 /// in `tty`.
@@ -123,7 +120,7 @@ fn cellgov_words(probe: &str) -> Vec<u64> {
         .arg("--save-observation")
         .arg(&observation)
         .env("CELLGOV_NO_FIRMWARE_DIR", "1")
-        .current_dir(&root)
+        .current_dir(root)
         .output()
         .expect("spawn cellgov boot run");
     assert!(

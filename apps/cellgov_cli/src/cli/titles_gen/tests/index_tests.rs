@@ -1,6 +1,7 @@
 //! The headline row, the coverage line, and the committed-doc drift
 //! gate.
 
+use cellgov_testkit::paths::workspace_root;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -321,13 +322,6 @@ fn the_index_carries_the_coverage_line() {
 
 // -- committed-doc drift gate --
 
-fn repo_root() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("apps/cellgov_cli has a workspace root two levels up")
-}
-
 /// Collapse table-cell padding so a markdown formatter's column
 /// alignment does not read as drift. A content change still does.
 /// Mirrors the same helper in `cellgov_lv2`'s `fidelity_doc` gate.
@@ -362,7 +356,7 @@ fn normalize(text: &str) -> String {
 }
 
 fn render_committed_docs() -> Vec<GeneratedDoc> {
-    let root = repo_root();
+    let root = workspace_root();
     let registry =
         TitleRegistry::scan_dir(&root.join(DEFAULT_TITLE_REGISTRY_DIR)).expect("scan titles");
     let docs =
@@ -378,7 +372,7 @@ const REGENERATE: &str = "regenerate with:\n  cargo run --release -p cellgov_cli
 
 #[test]
 fn committed_titles_doc_matches_generator() {
-    let root = repo_root().join("docs");
+    let root = workspace_root().join("docs");
     for doc in render_committed_docs() {
         let path = root.join(&doc.path);
         let committed = std::fs::read_to_string(&path)
@@ -394,7 +388,7 @@ fn committed_titles_doc_matches_generator() {
 
 #[test]
 fn the_committed_detail_pages_are_exactly_the_generated_set() {
-    let root = repo_root().join("docs");
+    let root = workspace_root().join("docs");
     let generated: BTreeSet<PathBuf> = render_committed_docs()
         .iter()
         .map(|d| root.join(&d.path))

@@ -1,12 +1,5 @@
-use std::path::{Path, PathBuf};
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("the CLI manifest dir is two levels under the workspace root")
-        .to_path_buf()
-}
+use cellgov_testkit::paths::workspace_root;
+use std::path::Path;
 
 fn read(path: &Path) -> String {
     std::fs::read_to_string(path)

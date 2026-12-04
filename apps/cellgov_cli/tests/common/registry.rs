@@ -8,7 +8,8 @@
 //! firmware alone for a title shipped inside it. Every other declared
 //! cell is a drift study no suite gates.
 
-use std::path::{Path, PathBuf};
+pub use cellgov_testkit::paths::workspace_root;
+use std::path::PathBuf;
 
 use cellgov_boot::manifest::{
     boot_anchor_path_in, CellKey, MatrixCell, TitleManifest, TitleRegistry,
@@ -20,14 +21,6 @@ pub use cellgov_boot::manifest::DEFAULT_BENCH_MAX_STEPS;
 
 #[allow(unused_imports, reason = "not every suite names a game version")]
 pub use cellgov_boot::manifest::BASE_GAME_VER;
-
-pub fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("workspace root is two levels above apps/cellgov_cli")
-        .to_path_buf()
-}
 
 /// One title at the cell a suite boots and holds against its anchor.
 ///

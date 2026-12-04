@@ -102,7 +102,7 @@ e = { path = "../e" }
 
 #[test]
 fn the_runner_reaches_no_runtime_crate() {
-    let reached = closure(&workspace_root(), RUNNER);
+    let reached = closure(workspace_root(), RUNNER);
     assert!(
         reached.contains("cellgov_observation"),
         "the walk did not reach the schema crate, so it reads nothing: {reached:?}"

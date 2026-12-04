@@ -1,6 +1,7 @@
 //! Reproduces the committed LV2 census and the committed hypercall site
 //! tables of the LV1 archive from the operator-owned installed firmware.
 
+use cellgov_testkit::paths::workspace_root;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -9,10 +10,6 @@ use cellgov_install::store::{ArtifactKind, InstallRecord, StoreLayout, DEFAULT_V
 use cellgov_lv1_archive::{HYPERCALL_REGENERATE, HYPERCALL_SITE, HYPERCALL_UNRESOLVED};
 use cellgov_lv2_archive::{self as archive, KernelRow, KERNEL, PUP};
 use cellgov_testkit::scratch::scratch_labeled;
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
 
 fn read(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
@@ -109,7 +106,7 @@ fn firmware_reextracts_byte_identical_census_rows() {
     let kernel_table = archive::parse(&KERNEL, &read(&committed.join(KERNEL.file())))
         .expect("parse committed kernel table");
     let kernels = archive::kernel_rows(&kernel_table).expect("read committed kernel rows");
-    let stored = stored_kernels(&root);
+    let stored = stored_kernels(root);
     let output = scratch_labeled("lv2_census_firmware");
 
     for kernel in &kernels {
@@ -123,7 +120,7 @@ fn firmware_reextracts_byte_identical_census_rows() {
             .args(["--fw", fw, "--pup-sha256", &kernel.pup_sha256])
             .arg("--output-dir")
             .arg(output.as_ref())
-            .current_dir(&root)
+            .current_dir(root)
             .output()
             .expect("run lv2-census");
         assert!(
@@ -199,7 +196,7 @@ fn firmware_reextracts_byte_identical_hypercall_rows() {
         .collect();
     let kernel_table = archive::parse(&KERNEL, &read(&lv2.join(KERNEL.file())))
         .expect("parse committed kernel table");
-    let stored = stored_kernels(&root);
+    let stored = stored_kernels(root);
     let output = scratch_labeled("hypercall_census_firmware");
 
     for kernel in &archive::kernel_rows(&kernel_table).expect("read committed kernel rows") {
@@ -211,7 +208,7 @@ fn firmware_reextracts_byte_identical_hypercall_rows() {
             .args(["--fw", fw, "--pup-sha256", &kernel.pup_sha256])
             .arg("--output-dir")
             .arg(output.as_ref())
-            .current_dir(&root)
+            .current_dir(root)
             .output()
             .expect("run hypercall-census");
         assert!(

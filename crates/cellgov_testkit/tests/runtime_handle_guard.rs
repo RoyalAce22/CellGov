@@ -312,7 +312,7 @@ fn every_accessor_is_declared_inside_the_crate() {
 #[test]
 fn no_source_outside_the_crate_calls_them() {
     let root = workspace_root();
-    let files = rust_sources(&root);
+    let files = rust_sources(root);
     assert!(
         files.len() >= MIN_SOURCES,
         "gate went vacuous: only {} source file(s) found, expected at least {MIN_SOURCES}",
@@ -323,7 +323,7 @@ fn no_source_outside_the_crate_calls_them() {
     let mut violations = Vec::new();
     for file in &files {
         let rel = file
-            .strip_prefix(&root)
+            .strip_prefix(root)
             .unwrap_or(file)
             .to_string_lossy()
             .replace('\\', "/");

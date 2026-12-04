@@ -24,6 +24,7 @@
     reason = "integration test: .unwrap() panics on unexpected failure are the right behavior"
 )]
 
+use cellgov_testkit::paths::workspace_root;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -133,23 +134,6 @@ fn boot_runs(cases: &[&'static Case], runs: &[Run<'_>]) -> Vec<Vec<Boot>> {
         .iter()
         .map(|_| boots.by_ref().take(runs.len()).collect())
         .collect()
-}
-
-/// Walk up from `CARGO_MANIFEST_DIR` to the `[workspace]` Cargo.toml.
-fn workspace_root() -> PathBuf {
-    let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    loop {
-        if let Ok(text) = std::fs::read_to_string(p.join("Cargo.toml")) {
-            if text.contains("[workspace]") {
-                return p;
-            }
-        }
-        assert!(
-            p.pop(),
-            "could not find workspace root walking up from {}",
-            env!("CARGO_MANIFEST_DIR")
-        );
-    }
 }
 
 /// Microtests that import firmware libraries (libgcm, for the RSX ones),

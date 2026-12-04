@@ -15,7 +15,7 @@
 
 mod common;
 
-use common::{rs_files_under, workspace_root};
+use common::{assert_scan_contains_guard, workspace_root, workspace_rs_files};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -174,14 +174,6 @@ fn call_sites(source: &str) -> Vec<usize> {
         .collect()
 }
 
-fn scanned_rs_files(root: &Path) -> Vec<PathBuf> {
-    let mut files = Vec::new();
-    for group in ["crates", "apps", "bridges"] {
-        rs_files_under(&root.join(group), &mut files);
-    }
-    files
-}
-
 /// `file` relative to `root`, `/`-separated so [`ALLOWED`] reads the
 /// same on either host.
 fn rel(root: &Path, file: &Path) -> String {
@@ -191,23 +183,11 @@ fn rel(root: &Path, file: &Path) -> String {
         .replace('\\', "/")
 }
 
-/// The scan reaches nested `tests/` directories, so an empty result is
-/// a broken walk rather than a clean workspace.
 #[test]
 fn the_scan_set_contains_this_guard() {
     let root = workspace_root();
-    let files = scanned_rs_files(&root);
-    let me = root
-        .join("crates")
-        .join("cellgov_testkit")
-        .join("tests")
-        .join("scratch_dir_guard.rs");
-    assert!(
-        files.contains(&me),
-        "the scan did not reach {}; {} files were collected",
-        me.display(),
-        files.len()
-    );
+    let files = workspace_rs_files(root);
+    assert_scan_contains_guard(root, &files, "scratch_dir_guard.rs");
 }
 
 /// Floor on the population the rule polices.
@@ -226,8 +206,8 @@ fn helper_calls(source: &str) -> usize {
 fn the_helper_has_callers_across_the_workspace() {
     let root = workspace_root();
     let mut calls = 0usize;
-    for file in scanned_rs_files(&root) {
-        if rel(&root, &file).starts_with("crates/cellgov_testkit/") {
+    for file in workspace_rs_files(root) {
+        if rel(root, &file).starts_with("crates/cellgov_testkit/") {
             continue;
         }
         let source = fs::read_to_string(&file)
@@ -247,9 +227,9 @@ fn the_helper_has_callers_across_the_workspace() {
 #[test]
 fn every_crate_that_declares_the_feature_still_calls_the_helper() {
     let root = workspace_root();
-    let files = scanned_rs_files(&root);
+    let files = workspace_rs_files(root);
     let mut checked = 0usize;
-    for manifest in scanned_manifests(&root) {
+    for manifest in scanned_manifests(root) {
         let text = fs::read_to_string(&manifest)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", manifest.display()));
         if !declares_scratch_feature(&text) {
@@ -258,10 +238,10 @@ fn every_crate_that_declares_the_feature_still_calls_the_helper() {
         let Some(dir) = manifest.parent() else {
             continue;
         };
-        let prefix = rel(&root, dir) + "/";
+        let prefix = rel(root, dir) + "/";
         let calls: usize = files
             .iter()
-            .filter(|f| rel(&root, f).starts_with(&prefix))
+            .filter(|f| rel(root, f).starts_with(&prefix))
             .map(|f| {
                 let source = fs::read_to_string(f)
                     .unwrap_or_else(|e| panic!("cannot read {}: {e}", f.display()));
@@ -293,7 +273,7 @@ fn declares_scratch_feature(manifest: &str) -> bool {
 #[test]
 fn no_file_outside_the_helper_reaches_for_the_temp_directory() {
     let root = workspace_root();
-    let files = scanned_rs_files(&root);
+    let files = workspace_rs_files(root);
     assert!(
         !files.is_empty(),
         "no .rs files found under crates/apps/bridges"
@@ -301,7 +281,7 @@ fn no_file_outside_the_helper_reaches_for_the_temp_directory() {
 
     let mut violations = Vec::new();
     for file in &files {
-        let name = rel(&root, file);
+        let name = rel(root, file);
         if ALLOWED.iter().any(|(allowed, _)| *allowed == name) {
             continue;
         }
@@ -407,7 +387,7 @@ const MIN_MANIFESTS: usize = 15;
 #[test]
 fn no_runtime_dependency_turns_the_scratch_feature_on() {
     let root = workspace_root();
-    let manifests = scanned_manifests(&root);
+    let manifests = scanned_manifests(root);
     assert!(
         manifests.len() >= MIN_MANIFESTS,
         "manifest scan went vacuous: {} found, expected at least {MIN_MANIFESTS}",
@@ -419,7 +399,7 @@ fn no_runtime_dependency_turns_the_scratch_feature_on() {
         let text = fs::read_to_string(manifest)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", manifest.display()));
         for line in runtime_scratch_enablers(&text) {
-            hits.push(format!("  {}:{line}\n", rel(&root, manifest)));
+            hits.push(format!("  {}:{line}\n", rel(root, manifest)));
         }
     }
     hits.sort();

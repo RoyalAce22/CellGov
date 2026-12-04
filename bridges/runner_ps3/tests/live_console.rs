@@ -8,9 +8,10 @@
 //! takes as flags: [`MODEL`], [`CFW`] and [`DEBUGGER`]. Every test takes
 //! the console's lease, so they run one at a time.
 
+use cellgov_testkit::paths::workspace_root;
 use std::ffi::OsString;
 use std::net::{TcpStream, ToSocketAddrs};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -49,10 +50,6 @@ fn console() -> Endpoint {
     Endpoint::new(required(env::HOST))
 }
 
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
 fn manifest() -> PathBuf {
     let dir = cellgov_micro_suite::microtest_dir!(TEST);
     let eboot = dir.join("build/ps3/EBOOT.BIN");
@@ -85,7 +82,7 @@ fn run(verb: &str, extra: &[&str]) -> Result<Report, Box<Failure>> {
         profile_env: Some(required(env::PROFILE)),
         marker_dir: load::default_marker_dir(),
         who: env::who(|name| std::env::var(name).ok()),
-        workspace_root: workspace_root(),
+        workspace_root: workspace_root().to_path_buf(),
         invocation: "runner_ps3".to_string(),
         queue: runner_ps3::queue::Queue::host_wide(),
         command_line: words.iter().map(|word| word.to_string()).collect(),

@@ -250,7 +250,7 @@ fn every_shared_syscall_number_matches_the_lv2_tables() {
         "only {} defines found in {SYSCALL_HEADER}",
         entries.len()
     );
-    let problems = entry_problems(&entries, &load_tables(&workspace_root()));
+    let problems = entry_problems(&entries, &load_tables(workspace_root()));
     assert!(
         problems.is_empty(),
         "{SYSCALL_HEADER} disagrees with the LV2 tables:\n  {}",
@@ -271,7 +271,7 @@ fn usleep_entry() -> Entry {
 
 #[test]
 fn entry_problems_passes_a_define_that_agrees_with_the_tables() {
-    let tables = load_tables(&workspace_root());
+    let tables = load_tables(workspace_root());
     assert_eq!(
         entry_problems(&[usleep_entry()], &tables),
         Vec::<String>::new()
@@ -280,7 +280,7 @@ fn entry_problems_passes_a_define_that_agrees_with_the_tables() {
 
 #[test]
 fn entry_problems_reports_a_repeated_name_and_a_repeated_number() {
-    let tables = load_tables(&workspace_root());
+    let tables = load_tables(workspace_root());
     assert_eq!(
         entry_problems(&[usleep_entry(), usleep_entry()], &tables),
         [
@@ -292,7 +292,7 @@ fn entry_problems_reports_a_repeated_name_and_a_repeated_number() {
 
 #[test]
 fn entry_problems_reports_a_name_the_tables_do_not_give_the_number() {
-    let tables = load_tables(&workspace_root());
+    let tables = load_tables(workspace_root());
     let wrong = Entry {
         lv2_name: "sys_timer_sleep".to_string(),
         ..usleep_entry()
@@ -317,7 +317,7 @@ fn entry_problems_reports_a_name_the_tables_do_not_give_the_number() {
 
 #[test]
 fn entry_problems_reports_a_slot_one_entry_off() {
-    let tables = load_tables(&workspace_root());
+    let tables = load_tables(workspace_root());
     let off = Entry {
         slot: 0x8000_0000_0036_4050,
         ..usleep_entry()
@@ -330,7 +330,7 @@ fn entry_problems_reports_a_slot_one_entry_off() {
 
 #[test]
 fn entry_problems_reports_a_number_the_census_does_not_call_implemented_or_stub() {
-    let tables = load_tables(&workspace_root());
+    let tables = load_tables(workspace_root());
     let (number, class) = (0..4096u64)
         .map(|n| {
             let at = usize::try_from(n).expect("number fits usize");

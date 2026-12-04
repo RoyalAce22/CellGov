@@ -1,6 +1,7 @@
 //! The self-contained command contract of `firmware verify-pups`.
 
-use std::path::{Path, PathBuf};
+use cellgov_testkit::paths::workspace_root;
+use std::path::PathBuf;
 use std::process::{Command, Output};
 
 use cellgov_testkit::scratch::{scratch_labeled, ScratchDir};
@@ -89,13 +90,6 @@ fn first_archive_row() -> cellgov_lv2_archive::PupRow {
         .into_iter()
         .next()
         .expect("the committed PUP archive has a row")
-}
-
-fn workspace_root() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .expect("apps/cellgov_cli has a workspace root two levels up")
 }
 
 fn json(output: &Output) -> serde_json::Value {

@@ -1,14 +1,11 @@
 //! Guards committed boot anchors against the LV2 archive's PUP table.
 
+use cellgov_testkit::paths::workspace_root;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use cellgov_compare::BootSummary;
 use cellgov_lv2_archive::{self as archive, PUP};
-
-fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
 
 fn find_anchor_summaries(dir: &Path, out: &mut Vec<PathBuf>) {
     let entries =

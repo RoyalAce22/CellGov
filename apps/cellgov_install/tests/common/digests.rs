@@ -8,8 +8,9 @@
 // uses a different subset of it.
 #![allow(dead_code)]
 
+pub use cellgov_testkit::paths::workspace_root;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Firmware module stems the table pins as `decrypted_masked/<stem>`
 /// and `sprx/<version>/<stem>`.
@@ -27,14 +28,6 @@ pub const FIRMWARE_MODULES: &[&str] = &[
     "libsysutil",
     "libsysutil_np",
 ];
-
-/// Workspace root, resolved from this crate's manifest dir.
-pub fn workspace_root() -> PathBuf {
-    let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    p.pop();
-    p.pop();
-    p
-}
 
 /// One committed row: what RPCS3 produced for that key.
 #[derive(Debug, Clone, PartialEq, Eq)]

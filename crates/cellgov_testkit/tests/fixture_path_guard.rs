@@ -235,8 +235,8 @@ const MIN_CHECKED_FIXTURES: usize = 6;
 #[test]
 fn the_scan_reaches_the_file_it_excludes_from_itself() {
     let root = workspace_root();
-    let me = guard_source_path(&root);
-    let files = scanned_rs_files(&root);
+    let me = guard_source_path(root);
+    let files = scanned_rs_files(root);
     assert!(
         files.contains(&me),
         "the scan did not reach {}; {} files were collected",
@@ -254,7 +254,7 @@ fn the_scan_reaches_the_file_it_excludes_from_itself() {
 /// a broken walk instead of a clean workspace.
 #[test]
 fn the_scan_finds_fixture_literals() {
-    let found = fixture_literals(&workspace_root());
+    let found = fixture_literals(workspace_root());
     assert!(
         found.len() >= MIN_FIXTURE_LITERALS,
         "gate went vacuous: only {} fixture literals found",
@@ -307,7 +307,7 @@ fn the_line_scanner_separates_anchored_literals_from_bare_ones() {
 #[test]
 fn no_test_names_a_capture_intermediate() {
     let mut violations = Vec::new();
-    for lit in fixture_literals(&workspace_root()) {
+    for lit in fixture_literals(workspace_root()) {
         if is_capture_intermediate(&lit.repo_path) {
             violations.push(format!(
                 "  {}:{} -> {}",
@@ -332,7 +332,7 @@ fn every_committed_fixture_a_test_names_exists() {
     let root = workspace_root();
     let mut missing = Vec::new();
     let mut checked = 0usize;
-    for lit in fixture_literals(&root) {
+    for lit in fixture_literals(root) {
         // A bare literal is joined onto a base the scan cannot see, so
         // the workspace root is not where it resolves.
         if !lit.anchored || is_external_data(&lit.repo_path) {

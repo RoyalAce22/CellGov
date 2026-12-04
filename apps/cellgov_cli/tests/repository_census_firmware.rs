@@ -57,7 +57,7 @@ fn stored_kernels(root: &Path) -> BTreeMap<String, (String, PathBuf)> {
 fn firmware_boots_reextract_byte_identical_repository_reads() {
     let root = installed_firmware::workspace_root();
     let committed = root.join("docs/lv1").join(REPOSITORY_READ.file());
-    let stored = stored_kernels(&root);
+    let stored = stored_kernels(root);
     let output = scratch_labeled("repository_census_firmware");
 
     assert_eq!(REPOSITORY_LOGGED_FIRMWARE.len(), 4);
@@ -71,7 +71,7 @@ fn firmware_boots_reextract_byte_identical_repository_reads() {
             .args(["--fw", fw, "--pup-sha256", pup_sha256])
             .arg("--output-dir")
             .arg(output.as_ref())
-            .current_dir(&root)
+            .current_dir(root)
             .output()
             .expect("run repository-census");
         assert!(

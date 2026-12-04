@@ -136,7 +136,7 @@ fn the_matcher_reports_the_line_the_macro_starts_on() {
 
 #[test]
 fn the_gpl_subtree_carries_no_crate() {
-    let subtree = gpl_subtree(&workspace_root());
+    let subtree = gpl_subtree(workspace_root());
     assert!(
         subtree.is_dir(),
         "expected the GPL subtree at {}",
@@ -155,7 +155,7 @@ fn the_gpl_subtree_carries_no_crate() {
 
 #[test]
 fn the_gpl_subtree_carries_its_own_license() {
-    let copying = gpl_subtree(&workspace_root()).join("COPYING");
+    let copying = gpl_subtree(workspace_root()).join("COPYING");
     assert!(
         copying.is_file(),
         "the GPL subtree must ship its license text at {}",
@@ -172,7 +172,7 @@ fn the_gpl_subtree_carries_its_own_license() {
 #[test]
 fn no_manifest_or_build_script_references_the_gpl_subtree() {
     let needle = subtree_needle();
-    let files = manifests_and_build_scripts(&workspace_root());
+    let files = manifests_and_build_scripts(workspace_root());
     assert!(
         files.len() >= MIN_MANIFESTS,
         "gate went vacuous: only {} manifest(s) / build script(s) found, \
@@ -201,7 +201,7 @@ fn no_manifest_or_build_script_references_the_gpl_subtree() {
 #[test]
 fn no_source_includes_a_file_from_the_gpl_subtree() {
     let needle = subtree_needle();
-    let files = rust_sources(&workspace_root());
+    let files = rust_sources(workspace_root());
     assert!(
         files.len() >= MIN_SOURCES,
         "gate went vacuous: only {} source file(s) found, expected at \

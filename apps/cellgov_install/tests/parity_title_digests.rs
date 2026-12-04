@@ -20,6 +20,7 @@
     reason = "integration test: unwrap on unexpected failure is correct"
 )]
 
+use cellgov_testkit::paths::workspace_root;
 use std::path::PathBuf;
 
 use cellgov_install::keys::KeyVault;
@@ -45,10 +46,6 @@ const DISC_USRDIR: [&str; 2] = ["PS3_GAME", "USRDIR"];
 
 /// Where an HDD game tree holds its executable.
 const GAME_USRDIR: &str = "USRDIR";
-
-fn workspace_root() -> PathBuf {
-    digests::workspace_root()
-}
 
 fn layout() -> StoreLayout {
     StoreLayout::new(workspace_root().join(DEFAULT_VFS_ROOT))

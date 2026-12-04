@@ -14,28 +14,12 @@
     reason = "each integration-test binary compiles this module separately and uses a subset"
 )]
 
+pub use cellgov_testkit::paths::workspace_root;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use cellgov_install::store::{ArtifactKind, InstallRecord, StoreLayout, DEFAULT_VFS_ROOT};
 use cellgov_ps3_abi::format::dev_flash::FLASH_MOUNT;
-
-/// Workspace root, found by walking up to the manifest carrying
-/// `[workspace]`. Integration tests run with the crate directory as
-/// CWD, so relative store paths must anchor here.
-pub fn workspace_root() -> PathBuf {
-    let mut p = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    loop {
-        if std::fs::read_to_string(p.join("Cargo.toml")).is_ok_and(|t| t.contains("[workspace]")) {
-            return p;
-        }
-        assert!(
-            p.pop(),
-            "workspace root not found above {}",
-            env!("CARGO_MANIFEST_DIR")
-        );
-    }
-}
 
 /// The firmware version the installed-firmware suites hold their assertions
 /// against.

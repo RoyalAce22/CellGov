@@ -3,17 +3,11 @@
 //! rather than the run it would have saved. Needs no installed title:
 //! every case must die before the boot-started sentinel.
 
-use std::path::PathBuf;
+use cellgov_testkit::paths::workspace_root;
 use std::process::Command;
 
 use cellgov_compare::witnesses::{BOOT_STARTED_SENTINEL, TITLE_NOT_INSTALLED_SENTINEL};
 use cellgov_testkit::scratch::scratch_labeled;
-
-fn workspace_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("..")
-}
 
 struct Scratch(cellgov_testkit::scratch::ScratchDir);
 
