@@ -122,49 +122,33 @@ fn contains_returns_false_after_take() {
 }
 
 #[test]
-fn sync_partial_is_deterministic() {
-    let mut a = SyscallResponseTable::new();
-    let mut b = SyscallResponseTable::new();
-    ins(
-        &mut a,
-        UnitId::new(1),
-        PendingResponse::ReturnCode { code: 42 },
-    );
-    ins(
-        &mut b,
-        UnitId::new(1),
-        PendingResponse::ReturnCode { code: 42 },
-    );
-    assert_eq!(a.sync_partial(), b.sync_partial());
-}
-
-#[test]
-fn sync_partial_differs_on_content() {
-    let mut a = SyscallResponseTable::new();
-    let mut b = SyscallResponseTable::new();
-    ins(
-        &mut a,
-        UnitId::new(1),
-        PendingResponse::ReturnCode { code: 1 },
-    );
-    ins(
-        &mut b,
-        UnitId::new(1),
-        PendingResponse::ReturnCode { code: 2 },
-    );
-    assert_ne!(a.sync_partial(), b.sync_partial());
-}
-
-#[test]
-fn sync_partial_empty_vs_populated_differ() {
-    let empty = SyscallResponseTable::new();
-    let mut populated = SyscallResponseTable::new();
-    ins(
-        &mut populated,
-        UnitId::new(0),
-        PendingResponse::ReturnCode { code: 0 },
-    );
-    assert_ne!(empty.sync_partial(), populated.sync_partial());
+fn sync_partial_equality_follows_content() {
+    type Rows = Vec<(u64, u64)>;
+    fn table(rows: &Rows) -> SyscallResponseTable {
+        let mut t = SyscallResponseTable::new();
+        for &(unit, code) in rows {
+            ins(
+                &mut t,
+                UnitId::new(unit),
+                PendingResponse::ReturnCode { code },
+            );
+        }
+        t
+    }
+    let cases: &[(&str, Rows, Rows, bool)] = &[
+        ("same content", vec![(1, 42)], vec![(1, 42)], true),
+        ("different code", vec![(1, 1)], vec![(1, 2)], false),
+        ("empty vs populated", vec![], vec![(0, 0)], false),
+    ];
+    assert_eq!(cases.len(), 3);
+    for (name, a, b, equal) in cases {
+        let (ha, hb) = (table(a).sync_partial(), table(b).sync_partial());
+        assert_eq!(
+            ha == hb,
+            *equal,
+            "{name}: a={a:?} b={b:?} hashes {ha:#x} vs {hb:#x}"
+        );
+    }
 }
 
 #[test]

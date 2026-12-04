@@ -249,13 +249,22 @@ fn sync_state_hash_deterministic_across_identical_runs() {
 }
 
 #[test]
-fn sync_state_hash_shifts_on_rsx_cursor_put_advance() {
-    let rt_a = build(4096, 1, 100);
-    let mut rt_b = build(4096, 1, 100);
-    let h_a = rt_a.sync_state_hash();
-    rt_b.rsx_cursor_mut().set_put(0x20);
-    let h_b = rt_b.sync_state_hash();
-    assert_ne!(h_a, h_b, "rsx_cursor.put change must shift sync_state_hash");
+fn sync_state_hash_shifts_on_rsx_mutation() {
+    type Mutator = fn(&mut Runtime);
+    let cases: &[(&str, Mutator)] = &[
+        ("rsx cursor put advance", |rt| {
+            rt.rsx_cursor_mut().set_put(0x20)
+        }),
+        ("rsx flip request", |rt| rt.rsx_flip_mut().request_flip(0)),
+    ];
+    assert_eq!(cases.len(), 2);
+    for (name, mutate) in cases {
+        let h_a = build(4096, 1, 100).sync_state_hash();
+        let mut rt_b = build(4096, 1, 100);
+        mutate(&mut rt_b);
+        let h_b = rt_b.sync_state_hash();
+        assert_ne!(h_a, h_b, "{name}: must shift sync_state_hash ({h_a:#x})");
+    }
 }
 
 #[test]
@@ -278,31 +287,44 @@ fn sync_state_hash_distinguishes_cursor_fields() {
 }
 
 #[test]
-fn sync_state_hash_deterministic_across_rsx_mutation_sequence() {
-    fn run() -> Vec<u64> {
+fn sync_state_hash_deterministic_across_rsx_sequences() {
+    type Step = fn(&mut Runtime);
+    let cases: &[(&str, &[Step])] = &[
+        (
+            "rsx cursor sequence",
+            &[
+                |rt| rt.rsx_cursor_mut().set_put(0x20),
+                |rt| rt.rsx_cursor_mut().set_get(0x10),
+                |rt| rt.rsx_cursor_mut().set_reference(0x1234_5678),
+                |rt| rt.rsx_cursor_mut().set_put(0x40),
+            ],
+        ),
+        (
+            "rsx flip sequence",
+            &[
+                |rt| rt.rsx_flip_mut().set_handler(0x1000),
+                |rt| rt.rsx_flip_mut().request_flip(1),
+                |rt| {
+                    rt.rsx_flip_mut().complete_pending_flip();
+                },
+                |rt| rt.rsx_flip_mut().request_flip(2),
+            ],
+        ),
+    ];
+    fn run(steps: &[Step]) -> Vec<u64> {
         let mut rt = build(4096, 1, 100);
         let mut hashes = vec![rt.sync_state_hash()];
-        rt.rsx_cursor_mut().set_put(0x20);
-        hashes.push(rt.sync_state_hash());
-        rt.rsx_cursor_mut().set_get(0x10);
-        hashes.push(rt.sync_state_hash());
-        rt.rsx_cursor_mut().set_reference(0x1234_5678);
-        hashes.push(rt.sync_state_hash());
-        rt.rsx_cursor_mut().set_put(0x40);
-        hashes.push(rt.sync_state_hash());
+        for step in steps {
+            step(&mut rt);
+            hashes.push(rt.sync_state_hash());
+        }
         hashes
     }
-    assert_eq!(run(), run());
-}
-
-#[test]
-fn sync_state_hash_shifts_on_rsx_flip_request() {
-    let rt_a = build(4096, 1, 100);
-    let mut rt_b = build(4096, 1, 100);
-    let h_a = rt_a.sync_state_hash();
-    rt_b.rsx_flip_mut().request_flip(0);
-    let h_b = rt_b.sync_state_hash();
-    assert_ne!(h_a, h_b, "flip request must shift sync_state_hash");
+    assert_eq!(cases.len(), 2);
+    for (name, steps) in cases {
+        assert_eq!(steps.len(), 4, "{name}: step count");
+        assert_eq!(run(steps), run(steps), "{name}: hashes must repeat");
+    }
 }
 
 #[test]
@@ -336,24 +358,6 @@ fn sync_state_hash_returns_to_empty_after_flip_completes() {
         rt.sync_state_hash(),
         "DONE + pending=false + buffer_index=0 must equal the initial hash"
     );
-}
-
-#[test]
-fn sync_state_hash_deterministic_across_rsx_flip_sequence() {
-    fn run() -> Vec<u64> {
-        let mut rt = build(4096, 1, 100);
-        let mut hashes = vec![rt.sync_state_hash()];
-        rt.rsx_flip_mut().set_handler(0x1000);
-        hashes.push(rt.sync_state_hash());
-        rt.rsx_flip_mut().request_flip(1);
-        hashes.push(rt.sync_state_hash());
-        rt.rsx_flip_mut().complete_pending_flip();
-        hashes.push(rt.sync_state_hash());
-        rt.rsx_flip_mut().request_flip(2);
-        hashes.push(rt.sync_state_hash());
-        hashes
-    }
-    assert_eq!(run(), run());
 }
 
 #[test]
