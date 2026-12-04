@@ -4,8 +4,8 @@ use std::io::Write;
 use std::time::Instant;
 
 use cellgov_fuzz::raw_decode::{
-    scan_raw_decoder_with, RawDecodeDomain, RawDecoder, RawScanHost, MAX_RAW_DECODE_CHUNK,
-    MAX_RAW_DECODE_PANIC_SAMPLES,
+    scan_raw_decoder_with, RawDecodeDomain, RawDecodeError, RawDecoder, RawScanHost,
+    MAX_RAW_DECODE_CHUNK, MAX_RAW_DECODE_PANIC_SAMPLES,
 };
 use cellgov_fuzz::semantic_sweep::{sweep_ppu, sweep_spu, SemanticSweepReport};
 
@@ -17,8 +17,38 @@ use super::outcome::{
 use crate::cli::exit::CommandExitCode;
 use crate::cli::exit_codes;
 use crate::cli::parse::{
-    FuzzRawArgs, FuzzRawDecoder, FuzzReduction, FuzzSemanticArgs, FuzzSemanticTarget,
+    FuzzRawArgs, FuzzRawDecoder, FuzzReduction, FuzzSemanticArgs, FuzzSemanticTarget, WordScopeArgs,
 };
+
+impl WordScopeArgs {
+    /// The selected word range: one shard of the whole space when `full` is
+    /// set, else the bounded interval.
+    ///
+    /// The outer result refuses a flag the scope does not take. The inner
+    /// result is the domain's own refusal, which each caller reports in
+    /// its own terms.
+    pub(super) fn domain(
+        &self,
+        full: bool,
+    ) -> Result<Result<RawDecodeDomain, RawDecodeError>, FuzzCliError> {
+        if full {
+            if self.start.is_some() {
+                return Err(FuzzCliError::Invalid("start is bounded-only"));
+            }
+            return Ok(RawDecodeDomain::full_shard(
+                self.shard.unwrap_or(0),
+                self.shards.unwrap_or(1),
+            ));
+        }
+        if self.shard.is_some() || self.shards.is_some() {
+            return Err(FuzzCliError::Invalid("shard is full-only"));
+        }
+        let count = self
+            .count
+            .ok_or(FuzzCliError::Invalid("count is required"))?;
+        Ok(RawDecodeDomain::new(self.start.unwrap_or(0), count))
+    }
+}
 
 pub(super) fn run_semantic(
     args: &FuzzSemanticArgs,
@@ -106,21 +136,7 @@ pub(super) fn run_raw(args: &FuzzRawArgs, quiet: bool) -> Result<CommandExitCode
         FuzzRawDecoder::Ppu => RawDecoder::Ppu,
         FuzzRawDecoder::Spu => RawDecoder::Spu,
     };
-    let domain = if args.full {
-        if args.start.is_some() {
-            return Err(FuzzCliError::Invalid("start is bounded-only"));
-        }
-        RawDecodeDomain::full_shard(args.shard.unwrap_or(0), args.shards.unwrap_or(1))?
-    } else {
-        if args.shard.is_some() || args.shards.is_some() {
-            return Err(FuzzCliError::Invalid("shard is full-only"));
-        }
-        RawDecodeDomain::new(
-            args.start.unwrap_or(0),
-            args.count
-                .ok_or(FuzzCliError::Invalid("count is required"))?,
-        )?
-    };
+    let domain = args.scope.domain(args.full)??;
     let limit = args.cancel_after.unwrap_or(domain.count);
     if limit > domain.count {
         return Err(FuzzCliError::Invalid(
@@ -168,3 +184,7 @@ pub(super) fn run_raw(args: &FuzzRawArgs, quiet: bool) -> Result<CommandExitCode
     }
     Ok(summary.exit_code())
 }
+
+#[cfg(test)]
+#[path = "tests/word_scope_tests.rs"]
+mod word_scope_tests;

@@ -362,6 +362,22 @@ pub struct ArtifactRecord {
     pub stored: bool,
 }
 
+impl ArtifactRecord {
+    /// The record of `finding`'s artifact at `path`, before any write reaches it.
+    pub fn unstored(path: PathBuf, finding: &Finding) -> Self {
+        Self {
+            path,
+            campaign_version: finding.replay.campaign_version.0,
+            seed: finding.replay.seed,
+            case_index: finding.replay.case_index,
+            finding_kind: finding.kind,
+            fingerprint: ArtifactFingerprint::from(&finding.fingerprint),
+            reduction: ArtifactReduction::from(&finding.reduction),
+            stored: false,
+        }
+    }
+}
+
 /// One retained sequence-relation counterexample, as the summary names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CounterexampleRecord {
@@ -680,16 +696,7 @@ fn store_finding(
             });
         }
     }
-    let mut record = ArtifactRecord {
-        path: path.clone(),
-        campaign_version: finding.replay.campaign_version.0,
-        seed: finding.replay.seed,
-        case_index: finding.replay.case_index,
-        finding_kind: finding.kind,
-        fingerprint: ArtifactFingerprint::from(&finding.fingerprint),
-        reduction: ArtifactReduction::from(&finding.reduction),
-        stored: false,
-    };
+    let mut record = ArtifactRecord::unstored(path.clone(), &finding);
     let built = FuzzFindingArtifact::from_finding(
         plan.config,
         ArtifactExecutionPolicy {

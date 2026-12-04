@@ -26,23 +26,10 @@ pub(super) fn run_census(
     // A refused interval is the census's own domain error, not a raw scan's:
     // the bare `?` would convert it through the `Raw` arm and report it as
     // "raw decoder scan".
-    let domain = if args.full {
-        if args.start.is_some() {
-            return Err(FuzzCliError::Invalid("start is bounded-only"));
-        }
-        RawDecodeDomain::full_shard(args.shard.unwrap_or(0), args.shards.unwrap_or(1))
-            .map_err(DecodeCensusError::Domain)?
-    } else {
-        if args.shard.is_some() || args.shards.is_some() {
-            return Err(FuzzCliError::Invalid("shard is full-only"));
-        }
-        RawDecodeDomain::new(
-            args.start.unwrap_or(0),
-            args.count
-                .ok_or(FuzzCliError::Invalid("count is required"))?,
-        )
-        .map_err(DecodeCensusError::Domain)?
-    };
+    let domain = args
+        .scope
+        .domain(args.full)?
+        .map_err(DecodeCensusError::Domain)?;
     let started = Instant::now();
     let progress = reports_progress(args.progress, quiet);
     let parts = classify_in_parallel(domain, workers, progress)?;

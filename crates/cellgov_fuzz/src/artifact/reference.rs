@@ -83,13 +83,7 @@ impl ArtifactReference {
             Self::Ppu(json) => {
                 let source = parse_ppu_reference(json)?;
                 let replay = crate::ppu_reference::replay_reference(&source)?;
-                if replay.internal_divergence.is_some()
-                    || replay.comparisons.is_empty()
-                    || replay
-                        .comparisons
-                        .iter()
-                        .any(|comparison| !comparison.is_match())
-                {
+                if replay.comparisons.is_empty() || !replay.is_match() {
                     return Err(ArtifactReplayError::ReferenceMismatch);
                 }
                 Ok(())

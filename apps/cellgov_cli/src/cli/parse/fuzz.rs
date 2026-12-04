@@ -332,17 +332,11 @@ pub(crate) enum FuzzRawDecoder {
     Spu,
 }
 
-/// Settings for a bounded or explicitly sharded raw decoder scan.
+/// The bounds of the 32-bit word range a raw scan or a census covers.
+///
+/// Each command declares its own `--full` flag beside it, in its own words.
 #[derive(Debug, Args)]
-#[command(after_help = RAW_EXIT_CODES)]
-#[command(group = clap::ArgGroup::new("scan-scope").required(true).args(["full", "count"]))]
-pub(crate) struct FuzzRawArgs {
-    /// Decoder whose outcomes to classify.
-    #[arg(value_enum)]
-    pub decoder: FuzzRawDecoder,
-    /// Scan one shard of the full 32-bit word space.
-    #[arg(long, conflicts_with = "count")]
-    pub full: bool,
+pub(crate) struct WordScopeArgs {
     /// First bounded word, in hexadecimal.
     #[arg(long, conflicts_with = "full", value_parser = value::hex_u32)]
     pub start: Option<u32>,
@@ -355,6 +349,21 @@ pub(crate) struct FuzzRawArgs {
     /// Number of full-domain shards.
     #[arg(long, conflicts_with = "count")]
     pub shards: Option<u32>,
+}
+
+/// Settings for a bounded or explicitly sharded raw decoder scan.
+#[derive(Debug, Args)]
+#[command(after_help = RAW_EXIT_CODES)]
+#[command(group = clap::ArgGroup::new("scan-scope").required(true).args(["full", "count"]))]
+pub(crate) struct FuzzRawArgs {
+    /// Decoder whose outcomes to classify.
+    #[arg(value_enum)]
+    pub decoder: FuzzRawDecoder,
+    /// Scan one shard of the full 32-bit word space.
+    #[arg(long, conflicts_with = "count")]
+    pub full: bool,
+    #[command(flatten)]
+    pub scope: WordScopeArgs,
     /// Maximum words per finite-domain batch.
     #[arg(long, default_value_t = cellgov_fuzz::raw_decode::MAX_RAW_DECODE_CHUNK)]
     pub chunk_size: usize,
@@ -394,18 +403,8 @@ pub(crate) struct FuzzCensusArgs {
     /// Cover one shard of the full 32-bit word space.
     #[arg(long, conflicts_with = "count")]
     pub full: bool,
-    /// First bounded word, in hexadecimal.
-    #[arg(long, conflicts_with = "full", value_parser = value::hex_u32)]
-    pub start: Option<u32>,
-    /// Bounded word count.
-    #[arg(long)]
-    pub count: Option<u64>,
-    /// Zero-based full-domain shard index.
-    #[arg(long, conflicts_with = "count")]
-    pub shard: Option<u32>,
-    /// Number of full-domain shards.
-    #[arg(long, conflicts_with = "count")]
-    pub shards: Option<u32>,
+    #[command(flatten)]
+    pub scope: WordScopeArgs,
     /// Host worker count; defaults to available parallelism.
     #[arg(long)]
     pub workers: Option<usize>,

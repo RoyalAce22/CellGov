@@ -41,12 +41,15 @@ fn census_and_merge_parse_their_scope_flags() {
         panic!("census mode")
     };
     assert!(args.full);
-    assert_eq!((args.shard, args.shards), (Some(3), Some(16)));
+    assert_eq!((args.scope.shard, args.scope.shards), (Some(3), Some(16)));
     let bounded = parse(&["census", "--start", "0x60000000", "--count", "5"]).expect("bounded");
     let FuzzCommand::Census(args) = bounded.command else {
         panic!("census mode")
     };
-    assert_eq!((args.start, args.count), (Some(0x6000_0000), Some(5)));
+    assert_eq!(
+        (args.scope.start, args.scope.count),
+        (Some(0x6000_0000), Some(5))
+    );
     assert!(parse(&["census"]).is_err(), "a scope is required");
     assert!(parse(&["census", "--full", "--count", "1"]).is_err());
     let merged = parse(&["census-merge", "a.json", "b.json", "--output", "c.json"]).expect("merge");
@@ -190,7 +193,7 @@ fn invalid_census_settings_and_write_failures_have_typed_status() {
     let FuzzCommand::Census(ref mut args) = mixed.command else {
         panic!("census mode")
     };
-    args.start = Some(1);
+    args.scope.start = Some(1);
     let usage = run(&mixed).expect_err("start is bounded-only");
     assert_eq!(
         usage.code().expect("status").value(),
@@ -200,7 +203,7 @@ fn invalid_census_settings_and_write_failures_have_typed_status() {
     let FuzzCommand::Census(ref mut args) = sharded.command else {
         panic!("census mode")
     };
-    args.shard = Some(0);
+    args.scope.shard = Some(0);
     assert!(matches!(
         run_inner(&sharded),
         Err(FuzzCliError::Invalid("shard is full-only"))

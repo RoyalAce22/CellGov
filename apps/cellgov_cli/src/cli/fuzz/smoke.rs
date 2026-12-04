@@ -4,8 +4,8 @@
 //! reference tier.
 
 use cellgov_fuzz::artifact::{
-    artifact_path, ArtifactCheckSelection, ArtifactExecutionPolicy, ArtifactFingerprint,
-    ArtifactReduction, ArtifactReductionRequest, ArtifactReference, FuzzFindingArtifact,
+    artifact_path, ArtifactCheckSelection, ArtifactExecutionPolicy, ArtifactReductionRequest,
+    ArtifactReference, FuzzFindingArtifact,
 };
 use cellgov_fuzz::reduce::{ReductionPolicy, ReductionRequest};
 use cellgov_fuzz::regression::{self, Regression, RegressionProfile};
@@ -191,16 +191,7 @@ impl FindingStore<'_> {
             finding.replay.case_index,
             index as u64,
         );
-        let mut record = ArtifactRecord {
-            path: path.clone(),
-            campaign_version: finding.replay.campaign_version.0,
-            seed: finding.replay.seed,
-            case_index: finding.replay.case_index,
-            finding_kind: finding.kind,
-            fingerprint: ArtifactFingerprint::from(&finding.fingerprint),
-            reduction: ArtifactReduction::from(&finding.reduction),
-            stored: false,
-        };
+        let mut record = ArtifactRecord::unstored(path.clone(), &finding);
         let stored = FuzzFindingArtifact::from_finding(
             config,
             ArtifactExecutionPolicy {
