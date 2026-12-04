@@ -81,3 +81,7 @@ mod retention_tests;
 #[cfg(test)]
 #[path = "tests/module_coverage_tests.rs"]
 mod module_coverage_tests;
+
+#[cfg(test)]
+#[path = "tests/mirror_checks.rs"]
+mod mirror_checks;

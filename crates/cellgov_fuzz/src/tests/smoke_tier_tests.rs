@@ -6,16 +6,10 @@ use super::*;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
+use crate::mirror_checks::{assert_structured_floor, smoke_campaign as smoke};
 use crate::report::FindingKind;
 use crate::seeded::{seed, SeededDefect};
 use crate::spu_reference::SpuReferenceFileOutcome;
-
-fn smoke(name: &str) -> SmokeCampaign {
-    *SMOKE_CAMPAIGNS
-        .iter()
-        .find(|campaign| campaign.name == name)
-        .unwrap_or_else(|| panic!("the smoke set has {name}"))
-}
 
 fn reference_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spu_reference")
@@ -64,8 +58,9 @@ fn a_registry_the_floor_was_not_measured_against_fails_the_set() {
 
 #[test]
 fn the_structured_instruction_campaign_needs_every_kind_and_every_declared_relation() {
+    let declared = crate::spu::declared_relation_checks();
     assert_eq!(
-        crate::spu::declared_relation_checks(),
+        declared,
         BTreeSet::from([
             CheckIdentity::SpuIgnoredField,
             CheckIdentity::SpuCountMasking,
@@ -76,46 +71,13 @@ fn the_structured_instruction_campaign_needs_every_kind_and_every_declared_relat
             CheckIdentity::SpuCompareBranch,
         ])
     );
-    let campaign = smoke("spu-instruction-structured");
-    let mut report = campaign.run().report;
-    campaign
-        .check_coverage(&report)
-        .unwrap_or_else(|error| panic!("{error}"));
-    let kind = *report.instruction_kinds.first().expect("a kind ran");
-    report.instruction_kinds.remove(&kind);
-    assert!(matches!(
-        campaign.check_coverage(&report),
-        Err(SmokeError::Vacuous {
-            metric: "instruction_kinds",
-            found,
-            floor,
-            ..
-        }) if found + 1 == floor && floor == SPU_REGISTRY_KINDS
-    ));
-    // A kind outside the registry does not count toward the registry's kinds.
-    report
-        .instruction_kinds
-        .insert(InstructionIdentity::Ppu(ppu_descriptors()[0].kind));
-    assert!(matches!(
-        campaign.check_coverage(&report),
-        Err(SmokeError::Vacuous {
-            metric: "instruction_kinds",
-            ..
-        })
-    ));
-    report.instruction_kinds.insert(kind);
-    report
-        .metamorphic_executions
-        .remove(&CheckIdentity::SpuShufbControlClass);
-    assert!(matches!(
-        campaign.check_coverage(&report),
-        Err(SmokeError::Vacuous {
-            metric: "instruction_relations",
-            found: 6,
-            floor: 7,
-            ..
-        })
-    ));
+    assert_structured_floor(
+        "spu-instruction-structured",
+        &declared,
+        SPU_REGISTRY_KINDS,
+        InstructionIdentity::Ppu(ppu_descriptors()[0].kind),
+        CheckIdentity::SpuShufbControlClass,
+    );
 }
 
 #[test]
