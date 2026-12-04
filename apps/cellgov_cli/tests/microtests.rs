@@ -106,33 +106,75 @@ struct Boot {
 /// When a boot does: [`run_observation`]'s panic prints from the worker,
 /// and the walk then fails.
 fn boot_runs(cases: &[&'static Case], runs: &[Run<'_>]) -> Vec<Vec<Boot>> {
+    boot_runs_then(cases, runs, |_, row| row)
+}
+
+/// Boot each case once per run as [`boot_runs`] does, and pass each
+/// case's row to `finish` once its last boot ends.
+///
+/// - The boots start in descending order of the case's step cap, so
+///   the long runs that the table gives a larger cap do not end the
+///   walk alone.
+/// - The worker that ends a case's last boot frees its slot and then
+///   runs `finish`, so `finish` overlaps the other cases' boots.
+///
+/// The result holds one `finish` value per case, in the order of
+/// `cases`.
+///
+/// # Panics
+///
+/// When a boot or `finish` does: the panic prints from the worker, and
+/// the walk then fails.
+fn boot_runs_then<T: Send>(
+    cases: &[&'static Case],
+    runs: &[Run<'_>],
+    finish: impl Fn(&'static Case, Vec<Boot>) -> T + Sync,
+) -> Vec<T> {
     let jobs: Vec<(usize, usize)> = (0..cases.len())
         .flat_map(|c| (0..runs.len()).map(move |r| (c, r)))
         .collect();
-    let results: Vec<Mutex<Option<Boot>>> = jobs.iter().map(|_| Mutex::new(None)).collect();
+    let mut order: Vec<usize> = (0..jobs.len()).collect();
+    order.sort_by_key(|&i| std::cmp::Reverse(cases[jobs[i].0].max_steps));
+    let boots: Vec<Mutex<Option<Boot>>> = jobs.iter().map(|_| Mutex::new(None)).collect();
+    let pending: Vec<AtomicUsize> = cases.iter().map(|_| AtomicUsize::new(runs.len())).collect();
+    let finished: Vec<Mutex<Option<T>>> = cases.iter().map(|_| Mutex::new(None)).collect();
     let next = AtomicUsize::new(0);
     let workers = boot_slots().limit().min(jobs.len()).max(1);
     std::thread::scope(|scope| {
         for _ in 0..workers {
-            scope.spawn(|| loop {
-                let i = next.fetch_add(1, Ordering::Relaxed);
-                let Some(&(c, r)) = jobs.get(i) else {
-                    break;
-                };
-                let _slot = boot_slots().acquire();
-                let boot = run_observation(cases[c], runs[r]);
-                *results[i].lock().expect("result slot poisoned") = Some(boot);
+            scope.spawn(|| {
+                while let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let (c, r) = jobs[i];
+                    let boot = {
+                        let _slot = boot_slots().acquire();
+                        run_observation(cases[c], runs[r])
+                    };
+                    *boots[i].lock().expect("boot slot poisoned") = Some(boot);
+                    if pending[c].fetch_sub(1, Ordering::AcqRel) != 1 {
+                        continue;
+                    }
+                    let row: Vec<Boot> = boots[c * runs.len()..(c + 1) * runs.len()]
+                        .iter()
+                        .map(|slot| {
+                            slot.lock()
+                                .expect("boot slot poisoned")
+                                .take()
+                                .expect("every boot of the case ran")
+                        })
+                        .collect();
+                    let value = finish(cases[c], row);
+                    *finished[c].lock().expect("finish slot poisoned") = Some(value);
+                }
             });
         }
     });
-    let mut boots = results.into_iter().map(|slot| {
-        slot.into_inner()
-            .expect("result slot poisoned")
-            .expect("every job ran")
-    });
-    cases
-        .iter()
-        .map(|_| boots.by_ref().take(runs.len()).collect())
+    finished
+        .into_iter()
+        .map(|slot| {
+            slot.into_inner()
+                .expect("finish slot poisoned")
+                .expect("every case finished")
+        })
         .collect()
 }
 

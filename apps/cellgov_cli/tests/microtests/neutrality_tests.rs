@@ -68,10 +68,11 @@ const BUDGET_1: Run<'static> = Run {
     state_trace: false,
 };
 
-/// Where `other`'s per-step state hashes leave `base`'s, or `None` when
-/// every stream matches record for record and holds at least one.
-fn trace_divergence(base: &Boot, other: &Boot) -> Option<String> {
-    match diverge(&read_trace(base), &read_trace(other)) {
+/// Where `other`'s per-step state hashes leave the `base` trace, or
+/// `None` when every stream matches record for record and holds at
+/// least one.
+fn trace_divergence(base: &[u8], other: &Boot) -> Option<String> {
+    match diverge(base, &read_trace(other)) {
         DivergeReport::Identical { count } if count > 0 => None,
         report => Some(format!("{report:?}")),
     }
@@ -135,14 +136,39 @@ fn assert_no_divergence(failures: &[String]) {
     );
 }
 
+// The traced and untraced runs share no baseline, so each half is a
+// test of its own: either half alone fits the per-test budget.
+
+/// Where each traced shadow run of `case` leaves its traced default
+/// run, one entry per divergence in [`TRACED_SHADOWS`] order.
+fn trace_failures(case: &Case, row: &[Boot]) -> Vec<String> {
+    let (traced, shadows) = row.split_first().expect("the traced default run");
+    let base = read_trace(traced);
+    TRACED_SHADOWS
+        .iter()
+        .zip(shadows)
+        .filter_map(|(run, boot)| {
+            let report = trace_divergence(&base, boot)?;
+            Some(format!("{} {}: {report}", case.name, run.id))
+        })
+        .collect()
+}
+
+#[test]
+fn every_shadow_path_hashes_each_step_of_each_microtest_the_same() {
+    let cases: Vec<&Case> = booted_cases().collect();
+    assert!(!cases.is_empty(), "this build boots no microtest");
+    let runs = [TRACED_DEFAULT, TRACED_SHADOWS[0], TRACED_SHADOWS[1]];
+    let failures: Vec<String> =
+        boot_runs_then(&cases, &runs, |case, row| trace_failures(case, &row)).concat();
+    assert_no_divergence(&failures);
+}
+
 #[test]
 fn every_shadow_and_commit_path_runs_each_microtest_the_same() {
     let cases: Vec<&Case> = booted_cases().collect();
     assert!(!cases.is_empty(), "this build boots no microtest");
     let runs = [
-        TRACED_DEFAULT,
-        TRACED_SHADOWS[0],
-        TRACED_SHADOWS[1],
         UNTRACED_DEFAULT,
         UNTRACED_PATHS[0],
         UNTRACED_PATHS[1],
@@ -151,12 +177,6 @@ fn every_shadow_and_commit_path_runs_each_microtest_the_same() {
     let mut failures: Vec<String> = Vec::new();
     for (case, boots) in cases.iter().copied().zip(boot_runs(&cases, &runs)) {
         let mut boots = boots.into_iter();
-        let traced = boots.next().expect("the traced default run");
-        for (run, boot) in TRACED_SHADOWS.iter().zip(boots.by_ref()) {
-            if let Some(report) = trace_divergence(&traced, &boot) {
-                failures.push(format!("{} {}: {report}", case.name, run.id));
-            }
-        }
         let untraced = boots.next().expect("the untraced default run");
         if let Some(vacuous) = vacuity(case, &untraced.observation) {
             failures.push(format!("{} {}: {vacuous}", case.name, UNTRACED_DEFAULT.id));

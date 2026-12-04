@@ -82,16 +82,17 @@ path = "junit.xml"
 # takes every test thread and runs with no other test beside it. The
 # suite's other tests take under a second each.
 #
-# A walk's time grows with its boots and with the microtest count, so the
-# walks get a budget of their own: SLOW at 40 s, killed at 120 s. Run
-# alone, the walk that boots each microtest seven times took 48 s in a
-# 4-CPU Linux container, and the two-boot walk 12 s there against 7.5 s
-# on the GitHub runner.
+# No walk boots each microtest more than four times. On the GitHub
+# runner each walk fits the 10 s budget. The pre-push gate runs the
+# suite in a 4-CPU container that reads the ELFs and writes the state
+# traces through a bind mount to the Windows checkout. There, the ELF
+# check took 19 s and the traced walk 16 s. The suite therefore gets
+# SLOW at 20 s and a kill at 60 s.
 
 [[profile.ci-microtests.overrides]]
 filter = 'binary_id(cellgov_cli::microtests)'
 threads-required = "num-test-threads"
-slow-timeout = { period = "40s", terminate-after = 3 }
+slow-timeout = { period = "20s", terminate-after = 3 }
 
 # Each test of the contended-call suite boots one probe in a `cellgov`
 # process of its own. The wait-ends test boots its probe once. The boot

@@ -83,6 +83,13 @@ impl<'a> From<UnmodelledSyscall<'a>> for ReportRow<'a> {
 /// It reads only observability state after the run; this report
 /// cannot affect dispatch or a state hash.
 pub(super) fn print(rt: &Runtime) {
+    let unsupported = &rt.lv2_host().observability().unsupported_syscalls;
+    // A run with no unsupported syscall has no row to report. The gate
+    // table is several megabytes, and parsing it would cost each such
+    // run more than its whole step loop.
+    if unsupported.is_empty() {
+        return;
+    }
     let pup = rt
         .lv2_host()
         .firmware_identity()
@@ -101,10 +108,7 @@ pub(super) fn print(rt: &Runtime) {
         return;
     };
     let names = name_rows(&names);
-    let unsupported = rt
-        .lv2_host()
-        .observability()
-        .unsupported_syscalls
+    let unsupported = unsupported
         .iter()
         .map(|(&ordinal, witness)| (ordinal, witness.hits));
     let rows: Vec<ReportRow<'_>> = unmodelled_syscalls(unsupported, pup, &names, &gates, &callers)
