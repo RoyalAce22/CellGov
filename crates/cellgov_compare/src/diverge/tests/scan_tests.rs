@@ -89,35 +89,26 @@ fn pc_check_runs_before_hash_check() {
 }
 
 #[test]
-fn shorter_a_reports_length_mismatch() {
-    let a = encode(&[h(0, 0x100, 0xaa)]);
-    let b = encode(&[h(0, 0x100, 0xaa), h(1, 0x104, 0xbb)]);
-    let r = diverge(&a, &b);
-    assert_eq!(
-        r,
-        DivergeReport::LengthDiffers {
-            stream: StateStream::Ppu,
-            common_count: 1,
-            a_count: 1,
-            b_count: 2,
-        }
-    );
-}
-
-#[test]
-fn shorter_b_reports_length_mismatch() {
-    let a = encode(&[h(0, 0x100, 0xaa), h(1, 0x104, 0xbb)]);
-    let b = encode(&[h(0, 0x100, 0xaa)]);
-    let r = diverge(&a, &b);
-    assert_eq!(
-        r,
-        DivergeReport::LengthDiffers {
-            stream: StateStream::Ppu,
-            common_count: 1,
-            a_count: 2,
-            b_count: 1,
-        }
-    );
+fn a_length_mismatch_is_reported_either_way() {
+    let short = [h(0, 0x100, 0xaa)];
+    let long = [h(0, 0x100, 0xaa), h(1, 0x104, 0xbb)];
+    type Records<'a> = &'a [TraceRecord];
+    let cases: [(&str, Records, Records, u64, u64); 2] = [
+        ("shorter a", &short, &long, 1, 2),
+        ("shorter b", &long, &short, 2, 1),
+    ];
+    for (row, a, b, a_count, b_count) in cases {
+        assert_eq!(
+            diverge(&encode(a), &encode(b)),
+            DivergeReport::LengthDiffers {
+                stream: StateStream::Ppu,
+                common_count: 1,
+                a_count,
+                b_count,
+            },
+            "row {row:?} (a_count={a_count} b_count={b_count})"
+        );
+    }
 }
 
 #[test]

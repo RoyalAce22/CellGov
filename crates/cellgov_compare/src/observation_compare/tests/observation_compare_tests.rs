@@ -152,94 +152,69 @@ fn identity_mismatch_diverges_with_prior_format() {
     );
 }
 
-#[test]
-fn length_mismatch_diverges_with_prior_format() {
-    let a = obs(
-        ObservedOutcome::Completed,
-        vec![region("code", 0x10000, vec![0; 4])],
-        "cellgov",
-        Some(1),
-    );
-    let b = obs(
-        ObservedOutcome::Completed,
-        vec![region("code", 0x10000, vec![0; 8])],
-        "rpcs3",
-        Some(1),
-    );
-    let r = compare_observations(&a, &b);
-    let out = format_observation_compare_human(&r);
-    assert_eq!(out, "DIVERGE region code: length 4 vs 8 bytes\n");
-}
+/// One `code@0x10000` region pair: (row, a length, b length, flipped b byte, expected output).
+/// Both regions start zero-filled; the flip writes one b byte as `(offset, value)`.
+type Flip = Option<(usize, u8)>;
+const RENDERS: &[(&str, usize, usize, Flip, &str)] = &[
+    (
+        "length-mismatch format: 4 vs 8 bytes",
+        4,
+        8,
+        None,
+        "DIVERGE region code: length 4 vs 8 bytes\n",
+    ),
+    (
+        "single-byte format: mid-region offset 0x17",
+        0x40,
+        0x40,
+        Some((0x17, 0x01)),
+        "DIVERGE region code: byte at offset 0x17 (guest 0x10017) -- 00 vs 01\n",
+    ),
+    (
+        "single-byte format: first byte, offset 0x0",
+        4,
+        4,
+        Some((0, 0xFF)),
+        "DIVERGE region code: byte at offset 0x0 (guest 0x10000) -- 00 vs ff\n",
+    ),
+    (
+        "single-byte format: last byte, offset 0x3",
+        4,
+        4,
+        Some((3, 0x55)),
+        "DIVERGE region code: byte at offset 0x3 (guest 0x10003) -- 00 vs 55\n",
+    ),
+];
 
 #[test]
-fn single_byte_divergence_renders_byte_format() {
-    let a = obs(
-        ObservedOutcome::Completed,
-        vec![region("code", 0x10000, vec![0x00; 0x40])],
-        "cellgov",
-        Some(1),
-    );
-    let mut b_data = vec![0x00u8; 0x40];
-    b_data[0x17] = 0x01;
-    let b = obs(
-        ObservedOutcome::Completed,
-        vec![region("code", 0x10000, b_data)],
-        "rpcs3",
-        Some(1),
-    );
-    let r = compare_observations(&a, &b);
-    assert!(r.has_divergence());
-    let out = format_observation_compare_human(&r);
-    assert_eq!(
-        out,
-        "DIVERGE region code: byte at offset 0x17 (guest 0x10017) -- 00 vs 01\n"
-    );
-}
-
-#[test]
-fn divergence_at_offset_zero_renders() {
-    let a = obs(
-        ObservedOutcome::Completed,
-        vec![region("code", 0x10000, vec![0x00; 4])],
-        "cellgov",
-        Some(1),
-    );
-    let mut b_data = vec![0x00u8; 4];
-    b_data[0] = 0xFF;
-    let b = obs(
-        ObservedOutcome::Completed,
-        vec![region("code", 0x10000, b_data)],
-        "rpcs3",
-        Some(1),
-    );
-    let out = format_observation_compare_human(&compare_observations(&a, &b));
-    assert_eq!(
-        out,
-        "DIVERGE region code: byte at offset 0x0 (guest 0x10000) -- 00 vs ff\n"
-    );
-}
-
-#[test]
-fn divergence_at_last_byte_renders() {
-    let a = obs(
-        ObservedOutcome::Completed,
-        vec![region("code", 0x10000, vec![0x00; 4])],
-        "cellgov",
-        Some(1),
-    );
-    let mut b_data = vec![0x00u8; 4];
-    b_data[3] = 0x55;
-    let b = obs(
-        ObservedOutcome::Completed,
-        vec![region("code", 0x10000, b_data)],
-        "rpcs3",
-        Some(1),
-    );
-    let out = format_observation_compare_human(&compare_observations(&a, &b));
-    assert_eq!(
-        out,
-        "DIVERGE region code: byte at offset 0x3 (guest 0x10003) -- 00 vs 55\n"
-    );
+fn divergence_lines_render_as_recorded() {
+    assert_eq!(RENDERS.len(), 4);
+    for &(row, a_len, b_len, flip, expected) in RENDERS {
+        let a = obs(
+            ObservedOutcome::Completed,
+            vec![region("code", 0x10000, vec![0x00; a_len])],
+            "cellgov",
+            Some(1),
+        );
+        let mut b_data = vec![0x00u8; b_len];
+        if let Some((offset, value)) = flip {
+            b_data[offset] = value;
+        }
+        let b = obs(
+            ObservedOutcome::Completed,
+            vec![region("code", 0x10000, b_data)],
+            "rpcs3",
+            Some(1),
+        );
+        let r = compare_observations(&a, &b);
+        let inputs = format!("a_len={a_len} b_len={b_len} flip={flip:?}");
+        assert!(r.has_divergence(), "row {row:?} ({inputs}): no divergence");
+        assert_eq!(
+            format_observation_compare_human(&r),
+            expected,
+            "row {row:?} ({inputs})"
+        );
+    }
 }
 
 #[test]
@@ -422,68 +397,64 @@ fn multi_region_divergences_are_all_walked() {
     assert!(!out.contains("MATCH"));
 }
 
-#[test]
-fn length_mismatch_in_one_region_does_not_block_subsequent_regions() {
-    let a = obs(
-        ObservedOutcome::Completed,
-        vec![
-            region("first", 0x10000, vec![0u8; 4]),
-            region("second", 0x20000, vec![0xAA; 4]),
-        ],
-        "cellgov",
-        Some(1),
-    );
-    let b = obs(
-        ObservedOutcome::Completed,
-        vec![
-            region("first", 0x10000, vec![0u8; 8]),
-            region("second", 0x20000, vec![0xBB; 4]),
-        ],
-        "rpcs3",
-        Some(1),
-    );
-    let r = compare_observations(&a, &b);
-    assert_eq!(r.region_compare.pairs.len(), 2);
-    assert!(matches!(
-        r.region_compare.pairs[0],
-        RegionPairOutcome::LengthMismatch { .. }
-    ));
-    assert!(matches!(
-        r.region_compare.pairs[1],
-        RegionPairOutcome::ByteDivergence { .. }
-    ));
-}
+/// A `first@0x10000` then `second@0x20000` region list, each region given as
+/// `(fill, length)`: (row, a first, b first, a second, b second, expected first outcome).
+/// The second regions always differ, so the walk must reach them and record a byte divergence.
+type RegionSpec = (u8, usize);
+const WALKS: &[(&str, RegionSpec, RegionSpec, RegionSpec, RegionSpec, &str)] = &[
+    (
+        "length mismatch in the first region does not block the second",
+        (0x00, 4),
+        (0x00, 8),
+        (0xAA, 4),
+        (0xBB, 4),
+        "length_mismatch",
+    ),
+    (
+        "matching first region is recorded before the diverging second",
+        (0xAA, 4),
+        (0xAA, 4),
+        (0xBB, 4),
+        (0xCC, 4),
+        "match",
+    ),
+];
 
 #[test]
-fn matching_regions_before_diverging_region_are_recorded() {
-    let a = obs(
-        ObservedOutcome::Completed,
-        vec![
-            region("first", 0x10000, vec![0xAA; 4]),
-            region("second", 0x20000, vec![0xBB; 4]),
-        ],
-        "cellgov",
-        Some(1),
-    );
-    let b = obs(
-        ObservedOutcome::Completed,
-        vec![
-            region("first", 0x10000, vec![0xAA; 4]),
-            region("second", 0x20000, vec![0xCC; 4]),
-        ],
-        "rpcs3",
-        Some(1),
-    );
-    let r = compare_observations(&a, &b);
-    assert_eq!(r.region_compare.pairs.len(), 2);
-    assert!(matches!(
-        r.region_compare.pairs[0],
-        RegionPairOutcome::Match { .. }
-    ));
-    assert!(matches!(
-        r.region_compare.pairs[1],
-        RegionPairOutcome::ByteDivergence { .. }
-    ));
+fn region_walk_records_every_pair_in_order() {
+    assert_eq!(WALKS.len(), 2);
+    for &(row, a_first, b_first, a_second, b_second, first_kind) in WALKS {
+        let list = |first: RegionSpec, second: RegionSpec| {
+            vec![
+                region("first", 0x10000, vec![first.0; first.1]),
+                region("second", 0x20000, vec![second.0; second.1]),
+            ]
+        };
+        let a = obs(
+            ObservedOutcome::Completed,
+            list(a_first, a_second),
+            "cellgov",
+            Some(1),
+        );
+        let b = obs(
+            ObservedOutcome::Completed,
+            list(b_first, b_second),
+            "rpcs3",
+            Some(1),
+        );
+        let r = compare_observations(&a, &b);
+        let kinds: Vec<&str> = r
+            .region_compare
+            .pairs
+            .iter()
+            .map(region_pair_kind)
+            .collect();
+        assert_eq!(
+            kinds,
+            [first_kind, "byte_divergence"],
+            "row {row:?} (a={a_first:?},{a_second:?} b={b_first:?},{b_second:?})"
+        );
+    }
 }
 
 #[test]
