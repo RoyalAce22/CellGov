@@ -69,74 +69,19 @@ fn bench_decode_mixed_batch(c: &mut Criterion) {
     });
 }
 
-fn bench_execute_addi(c: &mut Criterion) {
-    let insn = PpuInstruction::Addi {
-        rt: 3,
-        ra: 0,
-        imm: 42,
-    };
+// Keep the measured closure unchanged so that results stay comparable
+// with earlier runs.
+fn bench_execute_insn<const N: usize>(
+    c: &mut Criterion,
+    id: &str,
+    insn: PpuInstruction,
+    views: [cellgov_mem::RegionView<'_>; N],
+    setup: impl Fn(&mut PpuState),
+) {
     let uid = UnitId::new(0);
-    c.bench_function("execute/addi", |b| {
+    c.bench_function(id, |b| {
         let mut state = PpuState::new();
-        let mut effects = Vec::new();
-        let mut store_buf = StoreBuffer::new();
-        b.iter(|| {
-            effects.clear();
-            store_buf.clear();
-            execute(
-                black_box(&insn),
-                &mut state,
-                uid,
-                &[],
-                &mut effects,
-                &mut store_buf,
-            );
-        })
-    });
-}
-
-fn bench_execute_add(c: &mut Criterion) {
-    let insn = PpuInstruction::Add {
-        rt: 3,
-        ra: 4,
-        rb: 5,
-        oe: false,
-        rc: false,
-    };
-    let uid = UnitId::new(0);
-    c.bench_function("execute/add", |b| {
-        let mut state = PpuState::new();
-        state.set_gpr(4, 100);
-        state.set_gpr(5, 200);
-        let mut effects = Vec::new();
-        let mut store_buf = StoreBuffer::new();
-        b.iter(|| {
-            effects.clear();
-            store_buf.clear();
-            execute(
-                black_box(&insn),
-                &mut state,
-                uid,
-                &[],
-                &mut effects,
-                &mut store_buf,
-            );
-        })
-    });
-}
-
-fn bench_execute_lwz(c: &mut Criterion) {
-    let insn = PpuInstruction::Lwz {
-        rt: 3,
-        ra: 1,
-        imm: 0,
-    };
-    let uid = UnitId::new(0);
-    let mem = vec![0u8; 0x2000];
-    c.bench_function("execute/lwz", |b| {
-        let mut state = PpuState::new();
-        state.set_gpr(1, 0x1000);
-        let views = [cellgov_mem::RegionView::plain(0, &mem)];
+        setup(&mut state);
         let mut effects = Vec::new();
         let mut store_buf = StoreBuffer::new();
         b.iter(|| {
@@ -154,31 +99,51 @@ fn bench_execute_lwz(c: &mut Criterion) {
     });
 }
 
+fn bench_execute_addi(c: &mut Criterion) {
+    let insn = PpuInstruction::Addi {
+        rt: 3,
+        ra: 0,
+        imm: 42,
+    };
+    bench_execute_insn(c, "execute/addi", insn, [], |_| {});
+}
+
+fn bench_execute_add(c: &mut Criterion) {
+    let insn = PpuInstruction::Add {
+        rt: 3,
+        ra: 4,
+        rb: 5,
+        oe: false,
+        rc: false,
+    };
+    bench_execute_insn(c, "execute/add", insn, [], |state| {
+        state.set_gpr(4, 100);
+        state.set_gpr(5, 200);
+    });
+}
+
+fn bench_execute_lwz(c: &mut Criterion) {
+    let insn = PpuInstruction::Lwz {
+        rt: 3,
+        ra: 1,
+        imm: 0,
+    };
+    let mem = vec![0u8; 0x2000];
+    let views = [cellgov_mem::RegionView::plain(0, &mem)];
+    bench_execute_insn(c, "execute/lwz", insn, views, |state| {
+        state.set_gpr(1, 0x1000);
+    });
+}
+
 fn bench_execute_stw(c: &mut Criterion) {
     let insn = PpuInstruction::Stw {
         rs: 3,
         ra: 1,
         imm: 0,
     };
-    let uid = UnitId::new(0);
-    c.bench_function("execute/stw", |b| {
-        let mut state = PpuState::new();
+    bench_execute_insn(c, "execute/stw", insn, [], |state| {
         state.set_gpr(1, 0x1000);
         state.set_gpr(3, 0xDEAD);
-        let mut effects = Vec::new();
-        let mut store_buf = StoreBuffer::new();
-        b.iter(|| {
-            effects.clear();
-            store_buf.clear();
-            execute(
-                black_box(&insn),
-                &mut state,
-                uid,
-                &[],
-                &mut effects,
-                &mut store_buf,
-            );
-        })
     });
 }
 
@@ -188,24 +153,8 @@ fn bench_execute_cmpwi(c: &mut Criterion) {
         ra: 3,
         imm: 0,
     };
-    let uid = UnitId::new(0);
-    c.bench_function("execute/cmpwi", |b| {
-        let mut state = PpuState::new();
+    bench_execute_insn(c, "execute/cmpwi", insn, [], |state| {
         state.set_gpr(3, 42);
-        let mut effects = Vec::new();
-        let mut store_buf = StoreBuffer::new();
-        b.iter(|| {
-            effects.clear();
-            store_buf.clear();
-            execute(
-                black_box(&insn),
-                &mut state,
-                uid,
-                &[],
-                &mut effects,
-                &mut store_buf,
-            );
-        })
     });
 }
 
@@ -246,24 +195,8 @@ fn bench_execute_rlwinm(c: &mut Criterion) {
         me: 23,
         rc: false,
     };
-    let uid = UnitId::new(0);
-    c.bench_function("execute/rlwinm", |b| {
-        let mut state = PpuState::new();
+    bench_execute_insn(c, "execute/rlwinm", insn, [], |state| {
         state.set_gpr(4, 0x12345678);
-        let mut effects = Vec::new();
-        let mut store_buf = StoreBuffer::new();
-        b.iter(|| {
-            effects.clear();
-            store_buf.clear();
-            execute(
-                black_box(&insn),
-                &mut state,
-                uid,
-                &[],
-                &mut effects,
-                &mut store_buf,
-            );
-        })
     });
 }
 
