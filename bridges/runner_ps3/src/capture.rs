@@ -318,11 +318,20 @@ fn source_files(dir: &Path) -> Result<Vec<(String, PathBuf)>, RunnerPs3Error> {
 
 /// The shared build inputs every microtest build reads, the common
 /// directory at [`COMMON_FROM_TEST`], each keyed by its path relative to
-/// the test directory; none when the directory is absent.
+/// the test directory.
+///
+/// # Errors
+///
+/// [`RunnerPs3Error::NoSharedInputs`] when the common directory is
+/// absent. The build read the shared inputs, so a record without them
+/// would be false.
 fn common_files(test_dir: &Path) -> Result<Vec<(String, PathBuf)>, RunnerPs3Error> {
     let common = test_dir.join(COMMON_FROM_TEST);
     if !common.is_dir() {
-        return Ok(Vec::new());
+        return Err(RunnerPs3Error::NoSharedInputs {
+            test_dir: test_dir.to_path_buf(),
+            common,
+        });
     }
     Ok(source_files(&common)?
         .into_iter()
@@ -540,3 +549,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/capture_layout_tests.rs"]
 mod capture_layout_tests;
+
+#[cfg(test)]
+#[path = "tests/capture_shared_inputs_tests.rs"]
+mod capture_shared_inputs_tests;

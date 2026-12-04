@@ -70,11 +70,11 @@ fn a_relative_manifest_gives_the_entry_its_absolute_directory_under_the_base() {
     let scratch = cellgov_testkit::scratch::scratch();
     let manifest_path = package_on_disk(&scratch);
     let manifest = manifest::load_console(&manifest_path).expect("manifest");
-    let relative = Path::new("spu_fixed_value").join(MANIFEST_FILE);
+    let relative = Path::new("spu").join("spu_fixed_value").join(MANIFEST_FILE);
     let entry = manifest_entry_from(&relative, &scratch, &manifest).expect("entry");
     assert_eq!(
         entry.dir,
-        std::path::absolute(scratch.join("spu_fixed_value")).expect("absolute")
+        std::path::absolute(scratch.join("spu").join("spu_fixed_value")).expect("absolute")
     );
     assert!(entry.dir.is_absolute(), "{}", entry.dir.display());
     assert_eq!(entry.id, "spu_fixed_value");

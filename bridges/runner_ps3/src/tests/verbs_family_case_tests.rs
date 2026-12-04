@@ -16,10 +16,13 @@ const FAMILY: &str = "fam_probe";
 /// deployed.
 pub(super) const CASE: &str = "fam_probe_two";
 
-/// A family of two cases under the bench's suite, each case's package
-/// built in its own directory with an EBOOT that names the case;
-/// returns the family's directory.
+/// A family of two cases under the bench's suite, beside one shared build
+/// input. Each case's package is built in its own directory, with an
+/// EBOOT that names the case. Returns the family's directory.
 pub(super) fn family_on_disk(root: &Path) -> PathBuf {
+    let common = MicroSuite::at(root).common_dir();
+    std::fs::create_dir_all(&common).expect("common dir");
+    std::fs::write(common.join("cgov_out.h"), "#pragma once").expect("shared input");
     let dir = root.join(MICRO_DIR).join("ppu").join(FAMILY);
     std::fs::create_dir_all(dir.join("ppu")).expect("family dir");
     std::fs::write(
@@ -86,6 +89,10 @@ fn a_family_case_captures_by_its_id_into_its_own_directory() {
     let text = std::fs::read_to_string(out.join(PROVENANCE_FILE)).expect("provenance");
     let record: CaptureProvenance = serde_json::from_str(&text).expect("provenance json");
     assert_eq!(record.microtest.name, CASE);
+    assert_eq!(
+        record.microtest.sources.keys().collect::<Vec<_>>(),
+        ["../../support/common/cgov_out.h", "cases.tsv", "ppu/main.c"]
+    );
     assert_eq!(record.frame.result_path, result);
     let suite = MicroSuite::at(&bench.scratch);
     assert_eq!(

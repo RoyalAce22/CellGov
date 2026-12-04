@@ -87,6 +87,4 @@ fn the_shared_build_inputs_are_named_relative_to_the_test() {
             "../../support/common/sub/crt0.S"
         ]
     );
-    std::fs::remove_dir_all(&common).expect("remove");
-    assert!(common_files(&test_dir).expect("absent").is_empty());
 }

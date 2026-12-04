@@ -203,8 +203,8 @@ fn a_capture_writes_four_files_that_replay_and_leaves_the_console_restored() {
     );
     assert_eq!(
         record.microtest.sources.keys().collect::<Vec<_>>(),
-        ["ppu/main.c"],
-        "the build and capture trees are not sources"
+        ["../../support/common/cgov_out.h", "ppu/main.c"],
+        "the build and capture trees are not sources; the shared inputs are"
     );
     for file in [
         FRAME_FILE,

@@ -235,6 +235,7 @@ pub(crate) fn exit_code(error: &RunnerPs3Error) -> i32 {
         RunnerPs3Error::Usage(_)
         | RunnerPs3Error::Console(ConsoleError::OperatorMissing { .. }) => exit_codes::USAGE,
         RunnerPs3Error::LocalRead { .. }
+        | RunnerPs3Error::NoSharedInputs { .. }
         | RunnerPs3Error::Manifest(_)
         | RunnerPs3Error::Suite(_)
         | RunnerPs3Error::Capture(_)

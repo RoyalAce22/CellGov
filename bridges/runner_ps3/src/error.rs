@@ -89,6 +89,18 @@ pub enum RunnerPs3Error {
     /// timestamp.
     #[error("the host clock reads before 1970; set it before capturing")]
     HostClock,
+    /// The microtest directory is not two levels under a suite, so the
+    /// shared build inputs that its provenance record names are absent.
+    #[error(
+        "microtest {test_dir}: no shared build inputs at {common}; a microtest sits at \
+         <suite>/<subsystem>/<ID>/ beside <suite>/support/common"
+    )]
+    NoSharedInputs {
+        /// The microtest directory.
+        test_dir: PathBuf,
+        /// Where the common directory should be.
+        common: PathBuf,
+    },
     /// The manifest a verb names does not load.
     #[error("manifest: {0}")]
     Manifest(#[from] ManifestError),
@@ -239,6 +251,7 @@ impl RunnerPs3Error {
         match self {
             Self::Usage(_)
             | Self::LocalRead { .. }
+            | Self::NoSharedInputs { .. }
             | Self::Manifest(_)
             | Self::Suite(_)
             | Self::Capture(_)

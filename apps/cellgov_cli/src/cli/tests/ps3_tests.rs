@@ -352,6 +352,13 @@ fn each_runner_failure_maps_to_its_status() {
         ),
         (RunnerPs3Error::HostClock, 1),
         (
+            RunnerPs3Error::NoSharedInputs {
+                test_dir: PathBuf::from("tests/micro/probe"),
+                common: PathBuf::from("tests/micro/probe/../../support/common"),
+            },
+            1,
+        ),
+        (
             RunnerPs3Error::from(serde_json::from_str::<u8>("x").expect_err("not json")),
             1,
         ),
@@ -536,7 +543,7 @@ fn each_runner_failure_maps_to_its_status() {
             51,
         ),
     ];
-    assert_eq!(cases.len(), 41);
+    assert_eq!(cases.len(), 42);
     for (error, code) in &cases {
         assert_eq!(exit_code(error), *code, "{error}");
     }

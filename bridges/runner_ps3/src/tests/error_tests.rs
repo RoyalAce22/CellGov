@@ -50,6 +50,13 @@ fn each_error_maps_to_the_class_its_message_names() {
         ),
         (RunnerPs3Error::HostClock, ExitCode::Local),
         (
+            RunnerPs3Error::NoSharedInputs {
+                test_dir: PathBuf::from("tests/micro/probe"),
+                common: PathBuf::from("tests/micro/probe/../../support/common"),
+            },
+            ExitCode::Usage,
+        ),
+        (
             RunnerPs3Error::from(
                 cellgov_observation::manifest::parse_console("[test]").expect_err("no observe"),
             ),

@@ -100,11 +100,15 @@ pub(crate) fn ppu_elf(words: &[u32]) -> Vec<u8> {
     elf
 }
 
-/// A packaged `spu_fixed_value` under `root`, each build file holding
-/// its own name except the PPU relink, an [`EXIT_ONLY`] ELF; returns the
-/// manifest path.
+/// A packaged `spu_fixed_value` at `root/spu/spu_fixed_value/`, with one
+/// shared build input under `root/support/common/`. Each build file holds
+/// its own name, except the PPU relink, which is an [`EXIT_ONLY`] ELF.
+/// Returns the manifest path.
 pub(crate) fn package_on_disk(root: &std::path::Path) -> std::path::PathBuf {
-    let dir = root.join("spu_fixed_value");
+    let common = root.join("support").join("common");
+    std::fs::create_dir_all(&common).expect("common dir");
+    std::fs::write(common.join("cgov_out.h"), "#pragma once").expect("shared input");
+    let dir = root.join("spu").join("spu_fixed_value");
     let ps3 = dir.join("build").join("ps3");
     std::fs::create_dir_all(&ps3).expect("package dirs");
     std::fs::create_dir_all(dir.join("ppu")).expect("source dir");
