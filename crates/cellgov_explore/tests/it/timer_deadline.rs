@@ -91,7 +91,7 @@ fn run_prefix_of(build: fn() -> Runtime, prefix: &[UnitId]) -> u64 {
 /// # Panics
 ///
 /// Panics when a replay of `prefix` refuses a step or its commit.
-fn runnable_after_of(build: fn() -> Runtime, prefix: &[UnitId]) -> Vec<UnitId> {
+pub(crate) fn runnable_after_of(build: fn() -> Runtime, prefix: &[UnitId]) -> Vec<UnitId> {
     let mut rt = build();
     rt.set_scheduler(PrescribedScheduler::new(
         prefix.iter().copied().map(Some).collect(),

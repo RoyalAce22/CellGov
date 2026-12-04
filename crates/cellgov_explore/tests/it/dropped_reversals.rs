@@ -39,7 +39,7 @@ const DMA_DST: u64 = 128;
 /// races with the wait that parked that writer. The last of those waits
 /// took its depth's only runnable unit, with the other two parked on
 /// their own barriers. The reversal its race asks for names one of them.
-fn warp_then_contend() -> Runtime {
+pub(crate) fn warp_then_contend() -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(1), 400);
     rt.register_unit_with(|id| {
         FakeIsaUnit::new(

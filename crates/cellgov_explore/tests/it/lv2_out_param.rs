@@ -18,6 +18,7 @@
 
 use std::cell::Cell;
 
+use crate::timer_deadline::runnable_after_of;
 use cellgov_core::Runtime;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
@@ -192,30 +193,10 @@ fn run_prefix(prefix: &[UnitId]) -> u64 {
     rt.committed_memory_hash()
 }
 
-/// Units runnable once `prefix` runs.
-///
-/// # Panics
-///
-/// Panics when replaying `prefix` refuses a step or its commit.
-fn runnable_after(prefix: &[UnitId]) -> Vec<UnitId> {
-    let mut rt = workload();
-    rt.set_scheduler(PrescribedScheduler::new(
-        prefix.iter().copied().map(Some).collect(),
-    ));
-    for _ in 0..prefix.len() {
-        let mut step = rt
-            .step()
-            .expect("the walk built this prefix from runnable units");
-        rt.commit_step(&mut step)
-            .expect("no step of this workload refuses its commit");
-    }
-    rt.registry().runnable_ids().collect()
-}
-
 /// Every committed memory the choice tree reaches.
 fn every_reachable_memory() -> BTreeSet<u64> {
     fn walk(prefix: &mut Vec<UnitId>, seen: &mut BTreeSet<u64>) {
-        let runnable = runnable_after(prefix);
+        let runnable = runnable_after_of(workload, prefix);
         if runnable.is_empty() {
             seen.insert(run_prefix(prefix));
             return;

@@ -13,68 +13,8 @@
     reason = "integration test: a panic on unexpected failure is the right behavior"
 )]
 
-use cellgov_core::Runtime;
-use cellgov_exec::fake_isa::{FakeIsaUnit, FakeOp};
+use crate::dropped_reversals::warp_then_contend;
 use cellgov_explore::{explore_backtrack, explore_optimal, ExplorationConfig};
-use cellgov_mem::GuestMemory;
-use cellgov_time::Budget;
-
-/// The word every unit writes, so each pair of writes conflicts.
-const SHARED: u64 = 0;
-
-/// The transfer's two ends, both clear of [`SHARED`].
-const DMA_SRC: u64 = 64;
-const DMA_DST: u64 = 128;
-
-/// One unit parks until a transfer completes, then writes the shared
-/// word and releases two writers that write it too.
-///
-/// Nothing is runnable while the transfer is outstanding, so the
-/// runtime warps to it, and the step that warp schedules is the parked
-/// unit's write. The wake that follows that write releases each writer,
-/// so it races with the wait that parked it. A replay that parks the
-/// first unit before either writer leaves a step where one writer is
-/// the only runnable unit. That wait's race asks for its reversal there.
-fn warp_then_contend() -> Runtime {
-    let mut rt = Runtime::new(GuestMemory::new(256), Budget::new(1), 400);
-    rt.register_unit_with(|id| {
-        FakeIsaUnit::new(
-            id,
-            vec![
-                FakeOp::DmaPut {
-                    src: DMA_SRC,
-                    dst: DMA_DST,
-                    len: 4,
-                },
-                FakeOp::Barrier { barrier: 0 },
-                FakeOp::SharedStore {
-                    addr: SHARED,
-                    len: 4,
-                },
-                FakeOp::Wake { unit: 1 },
-                FakeOp::Wake { unit: 2 },
-                FakeOp::End,
-            ],
-        )
-    });
-    for index in 1..=2u64 {
-        rt.register_unit_with(|id| {
-            FakeIsaUnit::new(
-                id,
-                vec![
-                    FakeOp::Barrier { barrier: index },
-                    FakeOp::LoadImm(0xC0 + index as u32),
-                    FakeOp::SharedStore {
-                        addr: SHARED,
-                        len: 4,
-                    },
-                    FakeOp::End,
-                ],
-            )
-        });
-    }
-    rt
-}
 
 fn run(config_cap: usize) -> cellgov_explore::ExplorationResult {
     explore_backtrack(
