@@ -711,3 +711,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/timing_runout_tests.rs"]
 mod runout_tests;
+
+#[cfg(test)]
+#[path = "tests/destination_agreement_tests.rs"]
+mod destination_agreement_tests;
