@@ -49,7 +49,7 @@ pub(super) fn issue_transfer(
 
 /// Queues `request` with `payload` in one command-queue slot.
 ///
-/// The caller has checked that a slot is free.
+/// The caller checks for a free slot before it calls.
 #[inline]
 pub(super) fn enqueue(
     state: &mut SpuState,

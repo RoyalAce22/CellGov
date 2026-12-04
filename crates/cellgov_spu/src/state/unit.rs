@@ -292,7 +292,6 @@ impl SpuState {
         self.reservation = r;
     }
 
-    /// Clear the local reservation when it holds `line`.
     #[inline]
     pub(crate) fn drop_reservation_on(&mut self, line: ReservedLine) {
         if self

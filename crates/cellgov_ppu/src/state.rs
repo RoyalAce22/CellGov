@@ -849,10 +849,6 @@ mod tests;
 mod fingerprint_tests;
 
 #[cfg(test)]
-#[path = "tests/vrsave_hash_tests.rs"]
-mod vrsave_hash_tests;
-
-#[cfg(test)]
 #[path = "tests/scheme_tests.rs"]
 mod scheme_tests;
 

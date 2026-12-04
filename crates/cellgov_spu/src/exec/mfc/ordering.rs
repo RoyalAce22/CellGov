@@ -121,8 +121,6 @@ pub(super) fn issue_storage_control(
 
 /// The request for a queued command `cmd` of no length under `tag`: it
 /// holds a slot and its tag group until the queue completes it.
-///
-/// The command queues with an empty payload.
 pub(super) fn ordered_empty_command(
     cmd: u32,
     tag: MfcTagId,

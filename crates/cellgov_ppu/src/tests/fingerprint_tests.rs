@@ -44,8 +44,9 @@ fn zoom_bytes(state: &PpuState) -> Vec<u8> {
 }
 
 /// Two states differing in one hash-covered field must both move the
-/// hash and name exactly that field in the zoom diff.
-fn assert_hash_and_diff_agree(a: &PpuState, b: &PpuState, expected: &str) {
+/// hash and name exactly that field in the zoom diff. The return is the
+/// field's value on side `a` and on side `b`.
+fn assert_hash_and_diff_agree(a: &PpuState, b: &PpuState, expected: &str) -> (u128, u128) {
     assert_ne!(
         a.state_hash(),
         b.state_hash(),
@@ -59,6 +60,7 @@ fn assert_hash_and_diff_agree(a: &PpuState, b: &PpuState, expected: &str) {
                 vec![expected],
                 "hash-covered field must be nameable in the zoom diff"
             );
+            (diffs[0].a, diffs[0].b)
         }
         other => panic!("expected Found, got {other:?}"),
     }
@@ -133,6 +135,17 @@ fn fpscr_divergence_is_hash_visible_and_diff_nameable() {
     let mut b = PpuState::new();
     b.set_fpscr(1 << 31);
     assert_hash_and_diff_agree(&a, &b, "fpscr");
+}
+
+#[test]
+fn vrsave_divergence_is_hash_visible_and_diff_nameable() {
+    let a = PpuState::new();
+    for v in [1u32, 1 << 31, 0xffff_ffff] {
+        let mut b = PpuState::new();
+        b.set_vrsave(v);
+        let values = assert_hash_and_diff_agree(&a, &b, "vrsave");
+        assert_eq!(values, (0, u128::from(v)), "vrsave 0x{v:08x}");
+    }
 }
 
 #[test]

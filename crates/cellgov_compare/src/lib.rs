@@ -22,6 +22,7 @@ pub mod compare;
 pub mod diverge;
 pub mod format;
 pub mod observation_compare;
+pub mod reference_check;
 pub mod report;
 pub mod runner_cellgov;
 #[cfg(feature = "rpcs3-runner")]
