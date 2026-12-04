@@ -1,8 +1,9 @@
 //! The single-precision families: the estimates, interpolate, and the
 //! arithmetic forms.
 
-use super::builder::{single_insn, Builder, SplitMix, RA, RB, RT};
+use super::builder::{single_insn, Builder, Draw, RA, RB, RT};
 use super::classes::{signed, single_cell, SingleClass, SINGLE_CLASSES};
+use crate::rng::Rng;
 use crate::spu_documented::model::{extended_operand, extended_result, Insn, Known, Op};
 use crate::spu_documented::question::VectorClass;
 
@@ -18,7 +19,7 @@ pub(super) fn estimate(b: &mut Builder) {
                     let low_bits = match low {
                         0 => 0,
                         1 => 0x3_FFFF,
-                        _ => b.rng.below(1 << 18) as u32,
+                        _ => b.rng.below_nonzero(1 << 18) as u32,
                     };
                     let sign = u32::from(b.rng.bit()) << 31;
                     let word = sign | (exponent as u32) << 23 | index << 18 | low_bits;
@@ -51,7 +52,7 @@ pub(super) fn interpolate(b: &mut Builder) {
             for step in [0u32, 0x3FF] {
                 for y in [0u32, 0x7_FFFF] {
                     let rb = u32::from(b.rng.bit()) << 31 | exponent << 23 | base << 10 | step;
-                    let ra = 127 << 23 | (b.rng.below(16) as u32) << 19 | y;
+                    let ra = 127 << 23 | (b.rng.below_nonzero(16) as u32) << 19 | y;
                     edge.push((format!("fi:edge-e{exponent:03}"), [ra, rb, 0]));
                 }
             }
@@ -60,13 +61,14 @@ pub(super) fn interpolate(b: &mut Builder) {
     b.single_vectors("edge", VectorClass::Interpolate, insn, edge);
     let mut random = Vec::new();
     for _ in 0..448 {
-        let rb_exponent = if b.rng.below(32) == 0 {
+        let rb_exponent = if b.rng.below_nonzero(32) == 0 {
             0
         } else {
             b.rng.range(1, 255) as u32
         };
-        let rb = u32::from(b.rng.bit()) << 31 | rb_exponent << 23 | b.rng.below(1 << 23) as u32;
-        let (cell, ra_exponent) = match b.rng.below(16) {
+        let rb =
+            u32::from(b.rng.bit()) << 31 | rb_exponent << 23 | b.rng.below_nonzero(1 << 23) as u32;
+        let (cell, ra_exponent) = match b.rng.below_nonzero(16) {
             0 => ("fi:ra-exponent-zero", 0),
             1 => ("fi:ra-exponent-255", 255),
             _ => ("fi:random", b.rng.range(1, 254) as u32),
@@ -80,7 +82,7 @@ pub(super) fn interpolate(b: &mut Builder) {
 
 /// A pair of extended-range operands whose exact product lies in
 /// (Smax, 2^129).
-fn band_product(rng: &mut SplitMix) -> (u32, u32) {
+fn band_product(rng: &mut Rng) -> (u32, u32) {
     // A 47-bit significand product above (2^24 - 1) x 2^23: its top 24
     // bits are all ones and a lower bit is set. With a just above 2^23
     // and c = floor((2^47 - 1) / a), the product is 2^47 - 1 less the
@@ -168,9 +170,10 @@ fn overflow_band_sweep(b: &mut Builder, op: Op) {
         let negative = b.rng.bit();
         let sign = u32::from(negative) << 31;
         // Below 2^104, half the spacing of the numbers next to Smax.
-        let small = sign | (b.rng.range(200, 230) as u32) << 23 | b.rng.below(1 << 23) as u32;
+        let small =
+            sign | (b.rng.range(200, 230) as u32) << 23 | b.rng.below_nonzero(1 << 23) as u32;
         // A product near 2^46, far below 2^104.
-        let tiny = 150 << 23 | b.rng.below(1 << 23) as u32;
+        let tiny = 150 << 23 | b.rng.below_nonzero(1 << 23) as u32;
         let (p, q) = band_product(&mut b.rng);
         let smax = sign | 0x7FFF_FFFF;
         let words = match (op, n % 2) {
@@ -201,8 +204,8 @@ fn overflow_band_sweep(b: &mut Builder, op: Op) {
 fn exponent_difference_sweep(b: &mut Builder, op: Op) {
     let mut slots = Vec::new();
     for difference in -60i64..=60 {
-        let operand = |exponent: i64, rng: &mut SplitMix| {
-            u32::from(rng.bit()) << 31 | (exponent as u32) << 23 | rng.below(1 << 23) as u32
+        let operand = |exponent: i64, rng: &mut Rng| {
+            u32::from(rng.bit()) << 31 | (exponent as u32) << 23 | rng.below_nonzero(1 << 23) as u32
         };
         let words = [
             operand(127, &mut b.rng),
@@ -227,10 +230,10 @@ fn exact_zero_sweep(b: &mut Builder, op: Op) {
     let mut slots = Vec::new();
     for _ in 0..8 {
         // Twelve-bit significands keep the product exact in 24 bits.
-        let short = |rng: &mut SplitMix| {
+        let short = |rng: &mut Rng| {
             u32::from(rng.bit()) << 31
                 | (rng.range(100, 154) as u32) << 23
-                | (rng.below(1 << 11) as u32) << 12
+                | (rng.below_nonzero(1 << 11) as u32) << 12
         };
         let (x, y) = (short(&mut b.rng), short(&mut b.rng));
         let product =
@@ -259,9 +262,9 @@ fn random_sweep(b: &mut Builder, op: Op) {
     let slots = (0..100)
         .map(|_| {
             let words = [
-                b.rng.next() as u32,
-                b.rng.next() as u32,
-                b.rng.next() as u32,
+                b.rng.next_u64() as u32,
+                b.rng.next_u64() as u32,
+                b.rng.next_u64() as u32,
             ];
             (format!("{}:random", op.mnemonic()), words)
         })

@@ -5,13 +5,14 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 
 use cellgov_effects::Effect;
+use cellgov_spu::exec::SpuStepOutcome;
 use cellgov_spu::fuzz::{SpuGenerationDescriptor, SpuOutcomeClass};
 use cellgov_spu::state::{SpuState, SPU_LS_SIZE};
 
 use super::assess::assess_sequence_case;
 use super::execute::{
-    outcome_effects, outcome_identity, run_generated_sequence_in, spu_observation,
-    spu_sequence_replay_asymmetry, ObservedSequenceRun, SequenceWorld, SpuTerminalObservation,
+    outcome_identity, run_generated_sequence_in, spu_observation, spu_sequence_replay_asymmetry,
+    ObservedSequenceRun, SequenceWorld, SpuTerminalObservation,
 };
 use super::generate::{
     case_descriptors, random_state_in, sequence_world, state_aware_state_in, structured_sequence,
@@ -209,7 +210,7 @@ fn run_sequences_inner(
                 .observed
                 .terminal_outcome
                 .as_ref()
-                .map_or(&[][..], outcome_effects)
+                .map_or(&[][..], SpuStepOutcome::effects)
         } else {
             first.observed.effects.as_slice()
         };

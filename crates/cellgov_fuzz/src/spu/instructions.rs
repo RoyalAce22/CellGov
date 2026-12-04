@@ -14,8 +14,8 @@ use cellgov_spu::state::SpuState;
 
 use super::assess::assess_instruction_case;
 use super::execute::{
-    outcome_effects, outcome_identity, requests_replay, run_once_in, spu_observation,
-    spu_outcome_class_asymmetry, spu_step_replay_asymmetry, ObservedStep, SpuTerminalObservation,
+    outcome_identity, requests_replay, run_once_in, spu_observation, spu_outcome_class_asymmetry,
+    spu_step_replay_asymmetry, ObservedStep, SpuTerminalObservation,
 };
 use super::generate::{
     case_descriptors, random_state_in, state_aware_state_in, structured_generated_word,
@@ -169,7 +169,7 @@ fn run_instructions_inner(
         );
         report.assessed(&assessment)?;
         report.executed(1)?;
-        report.observed_effects(outcome_effects(&first.outcome).iter().map(Effect::kind))?;
+        report.observed_effects(first.outcome.effects().iter().map(Effect::kind))?;
         let case = InstructionCase {
             iteration,
             raw,
@@ -333,7 +333,10 @@ impl InstructionCase<'_> {
         &self,
         report: &mut FuzzReport,
     ) -> Result<CrossReferenceAsymmetry, InvariantError> {
-        let Some(effect) = outcome_effects(&self.first.outcome)
+        let Some(effect) = self
+            .first
+            .outcome
+            .effects()
             .iter()
             .map(Effect::kind)
             .chain(seeded::extra_effect(self.descriptor.effects))

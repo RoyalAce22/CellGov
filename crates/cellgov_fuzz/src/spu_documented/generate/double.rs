@@ -1,17 +1,18 @@
 //! The double-precision families: the arithmetic forms, and frds and
 //! fesd.
 
-use super::builder::{Builder, SplitMix, RA, RB, RT};
+use super::builder::{Builder, Draw, RA, RB, RT};
 use super::classes::{
     double_cell, mode_name, signed, signed_name, DoubleClass, DOUBLE_CLASSES, FUSED_CLASSES,
 };
+use crate::rng::Rng;
 use crate::spu_documented::dyadic::{self, Mode};
 use crate::spu_documented::model::{self, Insn, Op};
 use crate::spu_documented::question::VectorClass;
 
 /// A double operand with its exponent field in `[low, high]`.
-fn double_in(rng: &mut SplitMix, negative: bool, low: u64, high: u64) -> u64 {
-    u64::from(negative) << 63 | rng.range(low, high) << 52 | rng.below(1 << 52)
+fn double_in(rng: &mut Rng, negative: bool, low: u64, high: u64) -> u64 {
+    u64::from(negative) << 63 | rng.range(low, high) << 52 | rng.below_nonzero(1 << 52)
 }
 
 /// [SPU-ISA p:197 s:9.2] normal IEEE semantics in four rounding modes; [SPU-ISA p:199 s:9.2.2] UNF is tiny before rounding and inexact.
@@ -126,8 +127,10 @@ fn exact_zero_sweep(b: &mut Builder, op: Op) {
     for mode in Mode::ALL {
         for _ in 0..4 {
             // 26-bit significands keep the product exact in 53 bits.
-            let short = |rng: &mut SplitMix| {
-                u64::from(rng.bit()) << 63 | rng.range(990, 1060) << 52 | rng.below(1 << 25) << 27
+            let short = |rng: &mut Rng| {
+                u64::from(rng.bit()) << 63
+                    | rng.range(990, 1060) << 52
+                    | rng.below_nonzero(1 << 25) << 27
             };
             let (x, y) = (short(&mut b.rng), short(&mut b.rng));
             let product = exact_double_product(x, y);
@@ -203,8 +206,8 @@ pub(super) fn round_extend(b: &mut Builder) {
                 let r = &mut b.rng;
                 let word = u32::from(negative) << 31 | fesd_magnitude(class, r);
                 // fesd ignores the right word, so it carries noise.
-                let bits = u64::from(word) << 32 | r.next() >> 32;
-                let mode = Mode::ALL[r.below(4) as usize];
+                let bits = u64::from(word) << 32 | r.next_u64() >> 32;
+                let mode = Mode::ALL[r.below_nonzero(4) as usize];
                 slots.push((
                     format!("fesd:{}", signed_name(class, negative)),
                     [bits, 0, 0],
@@ -223,19 +226,14 @@ pub(super) fn round_extend(b: &mut Builder) {
 
 /// One frds vector: a double of `class` with the sign `negative`, in
 /// `mode`.
-fn frds_slot(
-    class: &str,
-    negative: bool,
-    mode: Mode,
-    r: &mut SplitMix,
-) -> (String, [u64; 3], Mode) {
+fn frds_slot(class: &str, negative: bool, mode: Mode, r: &mut Rng) -> (String, [u64; 3], Mode) {
     let bits = u64::from(negative) << 63 | frds_magnitude(class, r);
     let cell = format!("frds:{}@{}", signed_name(class, negative), mode_name(mode));
     (cell, [bits, 0, 0], mode)
 }
 
 /// A double magnitude of the frds `class`.
-fn frds_magnitude(class: &str, r: &mut SplitMix) -> u64 {
+fn frds_magnitude(class: &str, r: &mut Rng) -> u64 {
     match class {
         "zero" => 0,
         "denormal" => r.range(1, (1 << 52) - 1),
@@ -244,22 +242,24 @@ fn frds_magnitude(class: &str, r: &mut SplitMix) -> u64 {
         "subnormal" => double_in(r, false, 1023 - 149, 1023 - 127),
         "deep" => double_in(r, false, 1023 - 300, 1023 - 151),
         // Exactly half way between two singles.
-        "halfway" => r.range(1023 - 126, 1023 + 127) << 52 | r.below(1 << 23) << 29 | 1 << 28,
+        "halfway" => {
+            r.range(1023 - 126, 1023 + 127) << 52 | r.below_nonzero(1 << 23) << 29 | 1 << 28
+        }
         "inf" => 0x7FF0_0000_0000_0000,
-        "qnan" => 0x7FF8_0000_0000_0000 | r.below(1 << 51),
+        "qnan" => 0x7FF8_0000_0000_0000 | r.below_nonzero(1 << 51),
         _ => 0x7FF0_0000_0000_0000 | r.range(1, (1 << 51) - 1),
     }
 }
 
 /// A single magnitude of the fesd `class`.
-fn fesd_magnitude(class: &str, r: &mut SplitMix) -> u32 {
+fn fesd_magnitude(class: &str, r: &mut Rng) -> u32 {
     match class {
         "zero" => 0,
         "denormal" => r.range(1, (1 << 23) - 1) as u32,
-        "normal" => (r.range(1, 253) as u32) << 23 | r.below(1 << 23) as u32,
-        "exp254" => 254 << 23 | r.below(1 << 23) as u32,
+        "normal" => (r.range(1, 253) as u32) << 23 | r.below_nonzero(1 << 23) as u32,
+        "exp254" => 254 << 23 | r.below_nonzero(1 << 23) as u32,
         "inf" => 0x7F80_0000,
-        "qnan" => 0x7FC0_0000 | r.below(1 << 22) as u32,
+        "qnan" => 0x7FC0_0000 | r.below_nonzero(1 << 22) as u32,
         _ => 0x7F80_0000 | r.range(1, (1 << 22) - 1) as u32,
     }
 }

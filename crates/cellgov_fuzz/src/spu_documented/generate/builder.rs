@@ -9,35 +9,35 @@ use super::conversion::conversion;
 use super::double::{double_arithmetic, round_extend};
 use super::sequences::sequences;
 use super::single::{estimate, interpolate, single_arithmetic};
+use crate::rng::Rng;
 use crate::spu_documented::dyadic::Mode;
 use crate::spu_documented::model::{with_mode, Insn, Op};
 use crate::spu_documented::question::VectorClass;
 use crate::spu_documented::vector::{build, DocumentedVector};
 
-/// SplitMix64: every host draws the same sequence.
-pub(super) struct SplitMix(pub(super) u64);
-
-impl SplitMix {
-    pub(super) fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    }
-
-    /// A value in `[0, n)`; `n` is nonzero.
-    pub(super) fn below(&mut self, n: u64) -> u64 {
-        ((u128::from(self.next()) * u128::from(n)) >> 64) as u64
-    }
+/// The draws the documented list takes from [`Rng`], beyond its own.
+pub(super) trait Draw {
+    /// A value in `[0, n)`. The caller gives a nonzero `n`.
+    fn below_nonzero(&mut self, n: u64) -> u64;
 
     /// A value in `[low, high]`.
-    pub(super) fn range(&mut self, low: u64, high: u64) -> u64 {
-        low + self.below(high - low + 1)
+    fn range(&mut self, low: u64, high: u64) -> u64;
+
+    fn bit(&mut self) -> bool;
+}
+
+impl Draw for Rng {
+    fn below_nonzero(&mut self, n: u64) -> u64 {
+        self.below(n)
+            .expect("invariant: every bound the documented list draws below is nonzero")
     }
 
-    pub(super) fn bit(&mut self) -> bool {
-        self.next() >> 63 == 1
+    fn range(&mut self, low: u64, high: u64) -> u64 {
+        low + self.below_nonzero(high - low + 1)
+    }
+
+    fn bit(&mut self) -> bool {
+        self.next_u64() >> 63 == 1
     }
 }
 
@@ -67,7 +67,7 @@ type SingleSlot = (String, [u32; 3]);
 type DoubleSlot = (String, [u64; 3], Mode);
 
 pub(super) struct Builder {
-    pub(super) rng: SplitMix,
+    pub(super) rng: Rng,
     vectors: Vec<DocumentedVector>,
 }
 
@@ -78,7 +78,8 @@ impl Builder {
     /// flags also test that no instruction clears one.
     pub(super) fn start_fpscr(&mut self) -> u128 {
         if self.vectors.len() % 8 == 7 {
-            (u128::from(self.rng.next()) << 64 | u128::from(self.rng.next())) & FPSCR_DEFINED
+            (u128::from(self.rng.next_u64()) << 64 | u128::from(self.rng.next_u64()))
+                & FPSCR_DEFINED
         } else {
             0
         }
@@ -163,7 +164,7 @@ impl Builder {
 /// The documented floating-point list, in a fixed order.
 pub fn documented_vectors() -> Vec<DocumentedVector> {
     let mut b = Builder {
-        rng: SplitMix(SEED),
+        rng: Rng::from_state(SEED),
         vectors: Vec::new(),
     };
     estimate(&mut b);

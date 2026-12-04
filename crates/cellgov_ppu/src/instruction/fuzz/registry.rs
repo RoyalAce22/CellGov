@@ -134,20 +134,8 @@ fn build_generation_descriptors() -> Vec<PpuGenerationDescriptor> {
     }
 
     words
-        .into_iter()
-        .filter_map(|(kind, canonical_word)| {
-            let instruction = crate::decode::decode(canonical_word).ok()?;
-            let contract = instruction.fuzz_descriptor(canonical_word);
-            Some(PpuGenerationDescriptor {
-                kind,
-                form: contract.form,
-                sequence_class: sequence_class(kind),
-                sequence_flow: sequence_flow(contract.outcomes),
-                sequence_dependency: sequence_dependency(kind),
-                canonical_word,
-                operands: operand_fields(canonical_word, instruction, contract),
-            })
-        })
+        .into_values()
+        .filter_map(generation_descriptor)
         .collect()
 }
 

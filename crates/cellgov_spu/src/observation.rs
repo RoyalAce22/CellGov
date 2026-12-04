@@ -165,14 +165,7 @@ impl SpuObservation {
 
     /// Combines a complete architectural snapshot with its typed executor outcome.
     pub fn from_parts(state: SpuObservableSnapshot, outcome: SpuStepOutcome) -> Self {
-        let effects = match outcome {
-            SpuStepOutcome::Yield { ref effects, .. } => effects.clone(),
-            SpuStepOutcome::Continue
-            | SpuStepOutcome::Branch
-            | SpuStepOutcome::MemoryRead { .. }
-            | SpuStepOutcome::Fault(_)
-            | SpuStepOutcome::Stop { .. } => Vec::new(),
-        };
+        let effects = outcome.effects().to_vec();
         Self {
             state,
             fault_discarded: matches!(outcome, SpuStepOutcome::Fault(_)),
@@ -211,25 +204,13 @@ impl SpuObservation {
         if a_outcome != b_outcome {
             differences.insert(SpuObservationComponent::Outcome);
         }
-        if outcome_effects(a_outcome) != outcome_effects(b_outcome) {
+        if a_outcome.effects() != b_outcome.effects() {
             differences.insert(SpuObservationComponent::Effects);
         }
         if is_fault(a_outcome) != is_fault(b_outcome) {
             differences.insert(SpuObservationComponent::FaultDiscard);
         }
         SpuObservationComparison { differences }
-    }
-}
-
-/// The effects [`SpuObservation::from_parts`] records for `outcome`.
-fn outcome_effects(outcome: &SpuStepOutcome) -> &[Effect] {
-    match outcome {
-        SpuStepOutcome::Yield { effects, .. } => effects,
-        SpuStepOutcome::Continue
-        | SpuStepOutcome::Branch
-        | SpuStepOutcome::MemoryRead { .. }
-        | SpuStepOutcome::Fault(_)
-        | SpuStepOutcome::Stop { .. } => &[],
     }
 }
 
@@ -710,7 +691,7 @@ impl SpuAllowedFootprint {
             initial,
             state,
             outcome,
-            outcome_effects(outcome),
+            outcome.effects(),
             is_fault(outcome),
             initial.ls != state.ls,
         )
@@ -728,7 +709,7 @@ impl SpuAllowedFootprint {
             initial,
             &SpuObservableSnapshot::capture_without_local_store(after),
             outcome,
-            outcome_effects(outcome),
+            outcome.effects(),
             is_fault(outcome),
             initial.ls != after.ls,
         )

@@ -45,19 +45,8 @@ fn build_generation_descriptors() -> Vec<SpuGenerationDescriptor> {
             .or_insert(row.canonical_word() | canonical_immediate(kind));
     }
     words
-        .into_iter()
-        .filter_map(|(kind, canonical_word)| {
-            let instruction = crate::decode::decode(canonical_word).ok()?;
-            let contract = instruction.fuzz_descriptor();
-            Some(SpuGenerationDescriptor {
-                kind,
-                form: contract.form,
-                sequence_flow: sequence_flow(contract.outcomes),
-                channel_values: channel_values(kind),
-                canonical_word,
-                operands: operand_fields(canonical_word, instruction, contract),
-            })
-        })
+        .into_values()
+        .filter_map(generation_descriptor)
         .collect()
 }
 

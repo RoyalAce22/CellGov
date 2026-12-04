@@ -1,7 +1,8 @@
 //! The operand classes the generator crosses, and the names of their
 //! cells.
 
-use super::builder::SplitMix;
+use super::builder::Draw;
+use crate::rng::Rng;
 use crate::spu_documented::dyadic::Mode;
 use crate::spu_documented::model::Op;
 
@@ -52,9 +53,9 @@ impl SingleClass {
         }
     }
 
-    pub(super) fn draw(self, rng: &mut SplitMix) -> u32 {
-        let fraction = |rng: &mut SplitMix| rng.below(1 << 23) as u32;
-        let with = |exponent: u64, rng: &mut SplitMix| (exponent as u32) << 23 | fraction(rng);
+    pub(super) fn draw(self, rng: &mut Rng) -> u32 {
+        let fraction = |rng: &mut Rng| rng.below_nonzero(1 << 23) as u32;
+        let with = |exponent: u64, rng: &mut Rng| (exponent as u32) << 23 | fraction(rng);
         match self {
             Self::Zero => 0,
             Self::Denormal => rng.range(1, (1 << 23) - 1) as u32,
@@ -136,9 +137,9 @@ impl DoubleClass {
         }
     }
 
-    pub(super) fn draw(self, rng: &mut SplitMix) -> u64 {
-        let fraction = |rng: &mut SplitMix| rng.below(1 << 52);
-        let with = |exponent: u64, rng: &mut SplitMix| exponent << 52 | fraction(rng);
+    pub(super) fn draw(self, rng: &mut Rng) -> u64 {
+        let fraction = |rng: &mut Rng| rng.below_nonzero(1 << 52);
+        let with = |exponent: u64, rng: &mut Rng| exponent << 52 | fraction(rng);
         match self {
             Self::Zero => 0,
             Self::Denormal => rng.range(1, (1 << 52) - 1),
@@ -157,7 +158,7 @@ impl DoubleClass {
             }
             Self::Max => 0x7FEF_FFFF_FFFF_FFFF,
             Self::Infinity => 0x7FF0_0000_0000_0000,
-            Self::Quiet => 0x7FF8_0000_0000_0000 | rng.below(1 << 51),
+            Self::Quiet => 0x7FF8_0000_0000_0000 | rng.below_nonzero(1 << 51),
             Self::Signaling => 0x7FF0_0000_0000_0000 | rng.range(1, (1 << 51) - 1),
         }
     }

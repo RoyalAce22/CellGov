@@ -157,7 +157,7 @@ pub(super) fn spu_observation(
     let outcome_class = outcome.map(SpuOutcomeClass::from_outcome);
     let effects = outcome
         .into_iter()
-        .flat_map(outcome_effects)
+        .flat_map(SpuStepOutcome::effects)
         .collect::<Vec<_>>();
     let state_changed = !state.matches(initial_state);
     let state_transition = match outcome_class {
@@ -264,7 +264,7 @@ pub(super) fn spu_outcome_class_asymmetry(outcome: SpuOutcomeClass) -> CrossRefe
 }
 
 fn optional_outcome_effects(outcome: Option<&SpuStepOutcome>) -> &[Effect] {
-    outcome.map_or(&[], outcome_effects)
+    outcome.map_or(&[], SpuStepOutcome::effects)
 }
 
 #[cfg(test)]
@@ -644,17 +644,6 @@ pub(super) fn outcome_identity(outcome: SpuOutcomeClass) -> OutcomeIdentity {
         SpuOutcomeClass::MemoryRead => OutcomeIdentity::SpuMemoryRead,
         SpuOutcomeClass::Fault => OutcomeIdentity::SpuFault,
         SpuOutcomeClass::Stop => OutcomeIdentity::SpuStop,
-    }
-}
-
-pub(super) fn outcome_effects(outcome: &SpuStepOutcome) -> &[Effect] {
-    match outcome {
-        SpuStepOutcome::Yield { effects, .. } => effects,
-        SpuStepOutcome::Continue
-        | SpuStepOutcome::Branch
-        | SpuStepOutcome::MemoryRead { .. }
-        | SpuStepOutcome::Fault(_)
-        | SpuStepOutcome::Stop { .. } => &[],
     }
 }
 

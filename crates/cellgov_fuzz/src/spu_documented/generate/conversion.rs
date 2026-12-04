@@ -33,7 +33,7 @@ pub(super) fn conversion(b: &mut Builder) {
             0x8000_0001,
             0xFFFF_FF00,
         ];
-        integers.extend((0..4).map(|_| b.rng.next() as u32));
+        integers.extend((0..4).map(|_| b.rng.next_u64() as u32));
         for &scale in &TO_FLOAT_SCALES {
             let insn = Insn::scaled(op, RT, RA, bias - scale);
             let slots = integers
@@ -72,7 +72,7 @@ pub(super) fn conversion(b: &mut Builder) {
             0xFFFF_FFFF,
             0x7F80_0001,
         ];
-        floats.extend((0..3).map(|_| b.rng.next() as u32));
+        floats.extend((0..3).map(|_| b.rng.next_u64() as u32));
         for &scale in &TO_INTEGER_SCALES {
             let insn = Insn::scaled(op, RT, RA, bias - scale);
             let slots = floats

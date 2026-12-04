@@ -50,6 +50,21 @@ pub enum SpuStepOutcome {
     },
 }
 
+impl SpuStepOutcome {
+    /// The effects this step carries. Only a yield carries effects.
+    #[inline]
+    pub fn effects(&self) -> &[Effect] {
+        match self {
+            Self::Yield { effects, .. } => effects,
+            Self::Continue
+            | Self::Branch
+            | Self::MemoryRead { .. }
+            | Self::Fault(_)
+            | Self::Stop { .. } => &[],
+        }
+    }
+}
+
 /// SPU-specific fault categories.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SpuFault {
