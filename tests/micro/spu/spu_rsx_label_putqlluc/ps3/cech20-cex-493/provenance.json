@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "capture_id": "micro:spu_rsx_label_putqlluc#88f077d88016",
-  "captured_at": "2026-12-09T13:37:13Z",
+  "capture_id": "micro:spu_rsx_label_putqlluc#e3ecadb5c1b5",
+  "captured_at": "2026-12-09T16:16:23Z",
   "console": {
     "profile": "cech20-cex-493",
     "model": "CECH-2001A",
@@ -14,7 +14,7 @@
     "load_at_start": {
       "cpu_c": 67,
       "rsx_c": 64,
-      "fan_percent": 38
+      "fan_percent": 36
     }
   },
   "transport": {
@@ -22,12 +22,12 @@
   },
   "harness": {
     "runner": "runner_ps3",
-    "revision": "3e9bfe77e7a506d3025cffbf0cf87b33039581d4",
-    "link": "https://github.com/RoyalAce22/CellGov/commit/3e9bfe77e7a506d3025cffbf0cf87b33039581d4"
+    "revision": "9a4a8fee1e3b1c0fec9a3a71998f35cd847ecba9",
+    "link": "https://github.com/RoyalAce22/CellGov/commit/9a4a8fee1e3b1c0fec9a3a71998f35cd847ecba9"
   },
   "microtest": {
     "name": "spu_rsx_label_putqlluc",
-    "manifest_sha256": "facdbde74d13900fb9025df9ac8933241f600769769c2fa2b332dda368e8901a",
+    "manifest_sha256": "e50326a980e98848f453ce2ef38dfe3475935b8ddffceb91406780d45f79a2d5",
     "sources": {
       "../../support/common/build_microtest.sh": "c9fc18349466c716089518034d9c68a5530f9a82b7aa077a2ac8b8ff62e42139",
       "../../support/common/cases/main.c": "e21527dac637bce332322f31a9c09b9fe87163e43f6fc85de7b72e9fda17259c",
@@ -44,14 +44,14 @@
       "../../support/common/patch_toc.py": "6218bae28d718aeb19ab94b5fc464e526dbb46270e2614ed10922a8773edd229",
       "../../support/common/test_patch_toc.py": "a3d0a7fbc4a930ec1ab2639100c2d7cb0900e37a20826c1cb4745accf5d10fcd",
       "build.sh": "3a4a113bec20f8900da3a9b72def43b3a79fe1526d0e0f24f0d3bf6d94f6d10a",
-      "ppu/main.c": "c844bd917c91f04991a7948108e031d9cee12e9ade47f3e1a2912e2506a0ad56",
+      "ppu/main.c": "d76ccac5e5f65b1a7e8580f10f531f7909d2eab6aad09e013fb43ad7d9c253cc",
       "spu/main.c": "d39ded919a3b17f728ca4cb2e5cb0f4f2db4c5fd16118b12648419023f4dc47a"
     }
   },
   "artifacts": {
-    "eboot_sha256": "bb1ac35c6827167752f1eba8496e7062f91c77a71fcdf32457bca3b6e276007b",
-    "ps3_elf_sha256": "b5a9ff7268fa53b3e6acc4052b5d135197ac974b976d6b67463493aab2bbb491",
-    "reference_elf_sha256": "ef369773d3eaf54d441ad4549bf1d4445489fb836e6e4090e0a847aaeb43bfc9",
+    "eboot_sha256": "c145adb25c731f3bb603ea31fda4f2db9f5fc82bf853d37cf2bf3f2c10bb7969",
+    "ps3_elf_sha256": "dd9fd98fa1ad8341648f6f9ca3b0931bdf51330d0a68153ae434d444ab3e02df",
+    "reference_elf_sha256": "8413cab07306546e6bf54b0b244759e0a73168c9f021cb556375fa6f295f8611",
     "siblings": {
       "spu_main.elf": "080abe4d302fe1b98d6bababcc474f6b18259c56340b5f0f93482e62aa5efafc"
     },
@@ -59,10 +59,10 @@
   },
   "frame": {
     "file": "cgov_frame.bin",
-    "sha256": "88f077d88016662c933d4fe046f8e68a9514e0382e60e738873a9965dba0c3c1",
-    "bytes": 216,
+    "sha256": "e3ecadb5c1b5396edfce1fc97fff007d2a485ef5b055a1ac7ebb86b1595d6686",
+    "bytes": 276,
     "result_path": "/dev_hdd0/tmp/cgov_spu_rsx_label_putqlluc.bin"
   },
-  "digest": "88f077d88016662c933d4fe046f8e68a9514e0382e60e738873a9965dba0c3c1  micro:spu_rsx_label_putqlluc  216",
-  "recapture_reason": null
+  "digest": "e3ecadb5c1b5396edfce1fc97fff007d2a485ef5b055a1ac7ebb86b1595d6686  micro:spu_rsx_label_putqlluc  276",
+  "recapture_reason": "the probe now records the event source high word, data1, and the group and thread ids"
 }
