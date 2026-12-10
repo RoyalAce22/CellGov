@@ -71,7 +71,7 @@ The census read 4 title(s), 7820066 PPU word(s).
 | `instruction:divw` | executes | yes | `divw.json` | 279 | muldiv-undef | 619 |
 | `instruction:divwu` | executes | yes | `divwu.json` | 266 | muldiv-undef | 775 |
 | `instruction:eieio` | executes | yes | `eieio.json` | 0 | - | 1 |
-| `instruction:eqv` | executes | yes | `eqv.json` | 176 | - | 0 |
+| `instruction:eqv` | executes | yes | `eqv.json` | 216 | - | 0 |
 | `instruction:extsb` | executes | yes | `extsb.json` | 56 | - | 12428 |
 | `instruction:extsh` | executes | yes | `extsh.json` | 56 | - | 3373 |
 | `instruction:extsw` | executes | yes | `extsw.json` | 57 | - | 52084 |
@@ -173,7 +173,7 @@ The census read 4 title(s), 7820066 PPU word(s).
 | `instruction:neg` | executes | yes | `neg.json` | 88 | - | 2016 |
 | `instruction:nor` | executes | yes | `nor.json` | 176 | - | 2541 |
 | `instruction:or` | executes | yes | `or.json` | 183 | - | 462005 |
-| `instruction:orc` | executes | yes | `orc.json` | 176 | - | 100 |
+| `instruction:orc` | executes | yes | `orc.json` | 200 | - | 100 |
 | `instruction:ori` | executes | yes | `ori.json` | 117 | - | 332238 |
 | `instruction:oris` | executes | yes | `oris.json` | 117 | - | 5444 |
 | `instruction:rldcl` | executes | yes | `rldcl.json` | 576 | - | 8 |
