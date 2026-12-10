@@ -11,12 +11,15 @@ fn primary_and_xo(word: u32) -> (u32, u32) {
     (word >> 26, (word >> 1) & 0x3FF)
 }
 
-const PROBES: [(&str, usize); 7] = [
-    ("ppu_vmx_loads", 180),
-    ("ppu_vmx_stores", 144),
-    ("ppu_vmx_permute", 148),
-    ("ppu_vmx_pack", 62),
+/// Each probe and its case count, sorted by probe name.
+const PROBES: [(&str, usize); 9] = [
+    ("ppu_vec_load_store_sweep", 320),
+    ("ppu_vec_permute_sweep", 1536),
     ("ppu_vmx_dst", 23),
+    ("ppu_vmx_loads", 180),
+    ("ppu_vmx_pack", 62),
+    ("ppu_vmx_permute", 148),
+    ("ppu_vmx_stores", 144),
     ("ppu_vscr_moves", 9),
     ("ppu_vscr_rules", 10),
 ];

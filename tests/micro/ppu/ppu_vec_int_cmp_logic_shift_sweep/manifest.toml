@@ -1,0 +1,27 @@
+[test]
+name = "ppu_vec_int_cmp_logic_shift_sweep"
+# clean-room brief sha256 3ee49f2420664b3d08606010dc16e1b58b2b1968ca5df2a9bd4810998894c7c4
+
+# A hardware probe of the VMX integer compares without the record
+# bit, the logical instructions and the per-element rotates and
+# shifts, each over 45 operand pairs.
+# cases.tsv lists the 1170 cases. The console capture is the answer;
+# no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: word 0 "CASE", word 1 the case count, word 2
+# the case of a progress record, word 3 the memory buffer's address;
+# then, per case in table order, two 64-byte runs, each four 8-byte
+# record slots, then XER, CR and the mffs result whose low word is
+# FPSCR. The four slots of a case hold
+# the 16 bytes of the result VR v3, then the 16 bytes of the VR that
+# mfvscr wrote, whose low word is VSCR.
+memory_regions = [
+  { name = "result", addr = 0, size = 149776 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

@@ -39,6 +39,11 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
     //   one word is a branch, the 1153 b and bc cases of the condition
     //   bit probe, whose first word is a branch, and the 95 addi cases of
     //   the add and subtract sweep, since addi is not one of its units.
+    // - Memory: the 144 store cases of the vector load and store sweep,
+    //   which record the doublewords around a block past the data region.
+    // - Refused: the 142 load cases of that sweep whose address lies past
+    //   the data region; its lvsl and lvsr cases and its two aligned right
+    //   loads touch no storage and convert.
     // - Flow: the two bcctr probes that move SPRs around a branch, the six
     //   cases of the branch probe that move LR or CTR around a branch, and
     //   the bl case of the condition bit probe, which moves LR around it.
@@ -46,6 +51,8 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
         skipped,
         [
             (Skip::OtherUnit, 1289),
+            (Skip::Memory, 144),
+            (Skip::Refused, 142),
             (Skip::WritesUnrecorded, 234),
             (Skip::Ended, 11),
             (Skip::Flow, 9)
