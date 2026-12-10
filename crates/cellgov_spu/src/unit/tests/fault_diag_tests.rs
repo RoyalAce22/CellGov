@@ -63,7 +63,11 @@ fn run_collecting(unit: &mut SpuExecutionUnit, mem: &GuestMemory) -> Vec<Effect>
 }
 
 /// The command error carries the whole line address, which the 16-bit
-/// detail half cannot hold.
+/// detail half cannot hold. The line lies on a page that no region holds,
+/// in a segment that holds one, so the fault is the data-storage fault of
+/// the `spu_mfc_getllar_unmapped` console capture.
+///
+/// [CBEA p:120 s:9.1.7] a mapping fault raises the MFC data-storage interrupt.
 #[test]
 fn a_refused_getllar_carries_the_line_address_whole() {
     let mem = GuestMemory::new(MEM_BYTES);

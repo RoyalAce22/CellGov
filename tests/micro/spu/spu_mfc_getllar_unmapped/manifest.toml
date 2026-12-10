@@ -1,0 +1,27 @@
+[test]
+name = "spu_mfc_getllar_unmapped"
+
+# A hardware probe: an SPU thread runs one command, each in a fresh
+# group whose exception event goes to a PPU event queue. The commands
+# are a get of a line at 0x10F00000, a page that the program does not
+# map in the 256 MB effective segment of the read-only and uninitialized
+# data, a getllar at that line and one at a byte inside it, a 16-byte
+# get at a byte inside it, a getllar at the last line of that effective
+# segment, and a getllar on a line of the uninitialized data. The
+# capture holds the four program headers, the event the kernel sends
+# for each case, how the group ends, what the SPU reports, and the
+# address the command names.
+
+[observe]
+# The failed step, its return code, the case count and a zero word, the
+# four program headers, then six 72-byte case records: 512 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 512 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]
+timeout_ms = 30000

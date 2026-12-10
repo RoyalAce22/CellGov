@@ -51,7 +51,9 @@ pub fn translation_fault(
 /// - `spu_mfc_segment_access`: a data-segment fault for a put or a get on
 ///   a program segment with no SPU flag, which the PPU can write;
 /// - `spu_mfc_segment_edges`: a data-storage fault for a get on a page
-///   that nothing maps, in the effective segment of the SPU segments.
+///   that nothing maps, in the effective segment of the SPU segments;
+/// - `spu_mfc_getllar_unmapped`: a data-storage fault for a getllar on
+///   such a page.
 ///
 /// The probe read of the range does not enter the read log.
 ///

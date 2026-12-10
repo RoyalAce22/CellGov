@@ -20,6 +20,7 @@ mod console_event_edges;
 mod console_events;
 mod console_float_forms;
 mod console_get_shm_seam;
+mod console_getllar_unmapped;
 mod console_ie_branch_forms;
 mod console_int_forms;
 mod console_invalid_channel;

@@ -238,6 +238,9 @@ pub fn complete_memory_read(
         // committed table that the earlier acquire reaches.
         // The `spu_ea_bound` console capture: a getllar at an address
         // in a segment that nothing maps raises the data-segment cause.
+        // The `spu_mfc_getllar_unmapped` capture: a getllar on an
+        // unmapped page of a translated segment raises the data-storage
+        // cause, and MFC_DAR names the line.
         // [CBEA p:120 s:9.1.7] the fault class follows the translation step that fails, whatever the command.
         // A source that the copy refuses and the rule passes, such as a
         // device byte, takes the data-segment fault.

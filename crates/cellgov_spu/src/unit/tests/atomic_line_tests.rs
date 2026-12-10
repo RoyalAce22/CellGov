@@ -161,6 +161,12 @@ fn a_misaligned_getllar_near_the_region_end_reads_its_line_whole() {
     );
 }
 
+/// A page that no region holds, in a segment that holds regions, raises
+/// the data-storage fault, as the `spu_mfc_getllar_unmapped` console
+/// capture shows. A segment that holds no region raises the data-segment
+/// fault, as the `spu_ea_bound` capture shows.
+///
+/// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt; a mapping fault raises the MFC data-storage interrupt.
 #[test]
 fn a_refused_getllar_names_the_line_with_the_fault_of_the_failing_translation_step() {
     use cellgov_dma::MfcCommandError::{DataSegment, DataStorage};
