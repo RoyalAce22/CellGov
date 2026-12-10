@@ -233,15 +233,12 @@ const KNOWN_DEFECTS: &[KnownDefect] = &[
     },
     KnownDefect {
         case: "lv2_event_flag_wake_order",
-        words: &[
-            (
-                3888,
-                &[
-                    1, 2, 3, 21, 22, 23, 24, 26, 122, 123, 134, 285, 290, 291, 292, 293,
-                ],
-            ),
-            (3889, &[175, 177, 179]),
-        ],
+        words: &[(
+            3888,
+            &[
+                1, 2, 3, 21, 22, 23, 24, 26, 122, 123, 134, 285, 290, 291, 292, 293,
+            ],
+        )],
     },
     KnownDefect {
         case: "lv2_process_object_counts",

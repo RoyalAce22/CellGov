@@ -20,7 +20,18 @@ pub struct EventFlagWaiter {
     pub result_ptr: u32,
 }
 
-/// One woken waiter's continuation, emitted in FIFO order by
+/// The order in which a set walks the waiters of a flag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EventFlagWakeOrder {
+    /// Park order: the `SYS_SYNC_FIFO` protocol.
+    #[default]
+    Fifo,
+    /// Thread priority, highest first, and park order among equal
+    /// priorities: the `SYS_SYNC_PRIORITY` protocol.
+    Priority,
+}
+
+/// One woken waiter's continuation, emitted in wake order by
 /// `set_and_wake`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EventFlagWake {
@@ -72,16 +83,23 @@ pub enum EventFlagEnqueueError {
 pub struct EventFlagEntry {
     bits: u64,
     init: u64,
+    order: EventFlagWakeOrder,
     waiters: Vec<EventFlagWaiter>,
 }
 
 impl EventFlagEntry {
-    fn new(init: u64) -> Self {
+    fn new(init: u64, order: EventFlagWakeOrder) -> Self {
         Self {
             bits: init,
             init,
+            order,
             waiters: Vec::new(),
         }
+    }
+
+    /// The order in which a set walks the waiters.
+    pub fn wake_order(&self) -> EventFlagWakeOrder {
+        self.order
     }
 
     /// Current bit state.
@@ -146,6 +164,7 @@ impl LaneValue for EventFlagEntry {
             lanes.lane(6, slot, u64::from(w.mode.stable_tag()) + 1);
             lanes.lane(7, slot, u64::from(w.result_ptr));
         }
+        lanes.lane(8, 0, u64::from(self.order == EventFlagWakeOrder::Priority));
     }
 }
 
@@ -155,8 +174,20 @@ impl EventFlagTable {
         Self::default()
     }
 
-    /// Insert a fresh entry. See [`EventFlagCreateError`].
+    /// Insert a fresh entry that wakes its waiters in park order. See
+    /// [`EventFlagCreateError`].
     pub fn create_with_id(&mut self, id: u32, init: u64) -> Result<(), EventFlagCreateError> {
+        self.create_with_order(id, init, EventFlagWakeOrder::Fifo)
+    }
+
+    /// Insert a fresh entry that wakes its waiters in `order`. See
+    /// [`EventFlagCreateError`].
+    pub fn create_with_order(
+        &mut self,
+        id: u32,
+        init: u64,
+        order: EventFlagWakeOrder,
+    ) -> Result<(), EventFlagCreateError> {
         if let Some(existing) = self.entries.get(id) {
             debug_assert!(
                 false,
@@ -169,7 +200,7 @@ impl EventFlagTable {
             );
             return Err(EventFlagCreateError::IdCollision(super::IdCollision { id }));
         }
-        self.entries.insert(id, EventFlagEntry::new(init));
+        self.entries.insert(id, EventFlagEntry::new(init, order));
         Ok(())
     }
 
@@ -267,29 +298,47 @@ impl EventFlagTable {
         Ok(())
     }
 
-    /// OR `bits_to_set` into the flag and wake every matching
-    /// waiter in FIFO order; `None` if `id` is unknown.
-    pub fn set_and_wake(&mut self, id: u32, bits_to_set: u64) -> Option<Vec<EventFlagWake>> {
+    /// OR `bits_to_set` into the flag and wake every matching waiter in
+    /// the flag's wake order; `None` if `id` is unknown.
+    ///
+    /// `priority_of` gives a waiter's signed thread priority, where a
+    /// lower number is a higher priority and a root process's negative
+    /// priority outranks every other. Only a
+    /// [`EventFlagWakeOrder::Priority`] flag calls it.
+    pub fn set_and_wake(
+        &mut self,
+        id: u32,
+        bits_to_set: u64,
+        priority_of: impl Fn(PpuThreadId) -> i32,
+    ) -> Option<Vec<EventFlagWake>> {
         let mut entry = self.entries.get_mut(id)?;
         entry.bits |= bits_to_set;
+        let mut walk: Vec<usize> = (0..entry.waiters.len()).collect();
+        if entry.order == EventFlagWakeOrder::Priority {
+            // A stable sort keeps park order among equal priorities.
+            walk.sort_by_key(|&i| priority_of(entry.waiters[i].thread));
+        }
+        let mut woken_at = vec![false; walk.len()];
         let mut woken: Vec<EventFlagWake> = Vec::new();
-        let mut i = 0;
-        while i < entry.waiters.len() {
+        for i in walk {
             let w = entry.waiters[i];
             if mask_matches(entry.bits, w.mask, w.mode) {
                 let observed = entry.bits;
                 entry.bits &= !cleared_bits(w.mask, w.mode);
-                entry.waiters.remove(i);
+                woken_at[i] = true;
                 woken.push(EventFlagWake {
                     thread: w.thread,
                     observed,
                     result_ptr: w.result_ptr,
                 });
-                // remove(i) shifted the next waiter into slot i.
-                continue;
             }
-            i += 1;
         }
+        let mut at = 0;
+        entry.waiters.retain(|_| {
+            let keep = !woken_at[at];
+            at += 1;
+            keep
+        });
         Some(woken)
     }
 
@@ -368,3 +417,7 @@ impl EventFlagTable {
 #[cfg(test)]
 #[path = "tests/event_flag_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/event_flag_wake_order_tests.rs"]
+mod wake_order_tests;

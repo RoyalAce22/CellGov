@@ -1,0 +1,14 @@
+[test]
+name = "lv2_event_flag_wake_ties"
+
+# A hardware probe: the order in which a SYS_SYNC_PRIORITY event flag wakes waiters of equal priority, and whether it ranks a parked waiter by the priority the thread has when the set runs.
+# The console capture is the answer; no emulator runs it.
+
+[observe]
+# 48 big-endian u32 words, in the order ppu/main.c lists: 192 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 192 },
+]
+
+[expect]
+outcome = "completed"

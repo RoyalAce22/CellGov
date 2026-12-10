@@ -1,4 +1,4 @@
-//! Event-flag table tests -- AND/OR wait modes, clear semantics, and FIFO wake order.
+//! Event-flag table tests -- AND/OR wait modes, clear semantics, and both wake orders.
 
 use super::*;
 
@@ -58,7 +58,7 @@ fn a_purged_waiters_mask_no_longer_clears_bits_on_a_later_set() {
     let set: std::collections::BTreeSet<_> = [dead].into_iter().collect();
     assert_eq!(t.purge_waiters_of(&set), vec![(1, dead)]);
     assert_eq!(
-        t.set_and_wake(1, 0b0011),
+        t.set_and_wake(1, 0b0011, |_| 0),
         Some(vec![EventFlagWake {
             thread: alive,
             observed: 0b0011,
@@ -128,7 +128,7 @@ fn try_wait_clear_mode_clears_matched_bits() {
 fn set_with_no_waiters_just_ors_bits() {
     let mut t = EventFlagTable::new();
     t.create_with_id(1, 0b0001).unwrap();
-    let woken = t.set_and_wake(1, 0b1010).unwrap();
+    let woken = t.set_and_wake(1, 0b1010, |_| 0).unwrap();
     assert!(woken.is_empty());
     assert_eq!(t.lookup(1).unwrap().bits(), 0b1011);
 }
@@ -161,7 +161,7 @@ fn set_wakes_matching_waiter_in_fifo_order() {
         0x2040,
     )
     .unwrap();
-    let woken = t.set_and_wake(1, 0b0011).unwrap();
+    let woken = t.set_and_wake(1, 0b0011, |_| 0).unwrap();
     assert_eq!(
         woken,
         vec![
@@ -201,7 +201,7 @@ fn set_with_clear_waiter_clears_bits_before_next_waiter_check() {
         0x2020,
     )
     .unwrap();
-    let woken = t.set_and_wake(1, 0b0001).unwrap();
+    let woken = t.set_and_wake(1, 0b0001, |_| 0).unwrap();
     assert_eq!(
         woken,
         vec![EventFlagWake {
@@ -234,7 +234,7 @@ fn set_and_wake_clear_then_noclear_shows_different_observed() {
         0x2020,
     )
     .unwrap();
-    let woken = t.set_and_wake(1, 0b0011).unwrap();
+    let woken = t.set_and_wake(1, 0b0011, |_| 0).unwrap();
     assert_eq!(
         woken,
         vec![
@@ -310,7 +310,7 @@ fn remove_waiter_unknown_id_or_unparked_thread_is_none() {
 fn unknown_id_returns_none() {
     let mut t = EventFlagTable::new();
     assert!(t.try_wait(99, 0b1, EventFlagWaitMode::AndNoClear).is_none());
-    assert!(t.set_and_wake(99, 0b1).is_none());
+    assert!(t.set_and_wake(99, 0b1, |_| 0).is_none());
     assert!(!t.clear_bits(99, 0b1));
     assert_eq!(
         t.enqueue_waiter(99, tid(1), 0b1, EventFlagWaitMode::AndNoClear, 0x100),
@@ -346,7 +346,7 @@ fn set_wakes_each_waiter_with_its_own_result_ptr() {
         0x3000,
     )
     .unwrap();
-    let woken = t.set_and_wake(1, 0b0111).unwrap();
+    let woken = t.set_and_wake(1, 0b0111, |_| 0).unwrap();
     assert_eq!(
         woken,
         vec![
@@ -512,6 +512,6 @@ fn enqueue_on_already_matching_bits_still_parks_in_release() {
     )
     .unwrap();
     assert_eq!(t.lookup(1).unwrap().waiters().len(), 1);
-    let woken = t.set_and_wake(1, 0).unwrap();
+    let woken = t.set_and_wake(1, 0, |_| 0).unwrap();
     assert_eq!(woken.len(), 1);
 }

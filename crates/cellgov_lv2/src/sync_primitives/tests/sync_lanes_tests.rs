@@ -154,7 +154,7 @@ fn event_flag_changes_move_the_partial() {
         "enqueue",
         t.enqueue_waiter(0x60, A, 1, EventFlagWaitMode::AndClear, 0x200)
     );
-    step!(t, h, "set without waking", t.set_and_wake(0x60, 2));
+    step!(t, h, "set without waking", t.set_and_wake(0x60, 2, |_| 0));
     step!(t, h, "cancel", t.cancel_waiters(0x60));
     step!(t, h, "clear", t.clear_bits(0x60, 0));
     step!(t, h, "destroy", t.destroy(0x60));
@@ -217,17 +217,24 @@ fn every_cond_port_queue_and_flag_field_moves_the_partial() {
         t.sync_partial()
     };
     assert_all_distinct(&[queue(4, 0x100), queue(5, 0x100), queue(4, 0x108)]);
-    let flag = |mask, mode, result_ptr| {
+    let flag = |mask, mode, result_ptr, order| {
         let mut t = EventFlagTable::new();
-        t.create_with_id(0x60, 0).unwrap();
+        t.create_with_order(0x60, 0, order).unwrap();
         t.enqueue_waiter(0x60, A, mask, mode, result_ptr).unwrap();
         t.sync_partial()
     };
+    let fifo = EventFlagWakeOrder::Fifo;
     assert_all_distinct(&[
-        flag(1, EventFlagWaitMode::AndClear, 0x200),
-        flag(2, EventFlagWaitMode::AndClear, 0x200),
-        flag(1, EventFlagWaitMode::OrClear, 0x200),
-        flag(1, EventFlagWaitMode::AndClear, 0x208),
+        flag(1, EventFlagWaitMode::AndClear, 0x200, fifo),
+        flag(2, EventFlagWaitMode::AndClear, 0x200, fifo),
+        flag(1, EventFlagWaitMode::OrClear, 0x200, fifo),
+        flag(1, EventFlagWaitMode::AndClear, 0x208, fifo),
+        flag(
+            1,
+            EventFlagWaitMode::AndClear,
+            0x200,
+            EventFlagWakeOrder::Priority,
+        ),
     ]);
 }
 

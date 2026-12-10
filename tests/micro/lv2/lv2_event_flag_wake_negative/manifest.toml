@@ -1,0 +1,14 @@
+[test]
+name = "lv2_event_flag_wake_negative"
+
+# A hardware probe: where a SYS_SYNC_PRIORITY event flag ranks a parked waiter whose thread priority is negative, against waiters at positive priorities.
+# The console capture is the answer; no emulator runs it.
+
+[observe]
+# 26 big-endian u32 words, in the order ppu/main.c lists: 104 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 104 },
+]
+
+[expect]
+outcome = "completed"

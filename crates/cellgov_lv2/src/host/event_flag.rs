@@ -1,20 +1,26 @@
 //! LV2 dispatch for event flags.
 //!
-//! Waiters are FIFO. A waiter names a bit pattern, an AND or OR match
-//! rule, and whether a match clears its pattern. `set` delivers the
-//! observed bit pattern through each woken waiter's recorded
+//! A FIFO flag wakes its waiters in park order; a priority flag wakes
+//! them by thread priority, and in park order among equal priorities.
+//! A waiter names a bit pattern, an AND or OR match rule, and whether
+//! a match clears its pattern. `set` delivers the observed bit pattern
+//! through each woken waiter's recorded
 //! `result_ptr`; a missing thread-table entry discards its wake.
 //!
 //! The console captures of `tests/micro/lv2/lv2_event_flag_answers` and
 //! `tests/micro/lv2/lv2_event_flag_wake_order` pin the refusal codes
 //! for a null pointer, an all-zero attribute block, a bad mode, an
 //! unmet trywait and a dead id on every call but wait and trywait, the
-//! set / clear arithmetic, the FIFO wake order and the count cancel
+//! set / clear arithmetic, both wake orders and the count cancel
 //! reports. Neither presents two faults at once.
 //! The console capture of `tests/micro/lv2/lv2_event_flag_check_order`
 //! does: wait and trywait check the id before the mode. The console
 //! capture of `tests/micro/lv2/lv2_destroy_parked` settles destroy's
 //! `CELL_EBUSY` with a parked waiter, who stays parked.
+//! The console captures of `tests/micro/lv2/lv2_event_flag_wake_ties`
+//! and `tests/micro/lv2/lv2_event_flag_wake_negative` pin the park-order
+//! tie-break, the rank by the priority at the time of the set, and a
+//! negative priority as the most urgent.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -26,6 +32,7 @@ use crate::dispatch::{Lv2Dispatch, PendingResponse};
 use crate::host::diagnostics::{wake_and_return, wake_or_ok};
 use crate::host::guest_struct::GuestStruct;
 use crate::host::{Lv2Host, Lv2Runtime};
+use crate::sync_primitives::EventFlagWakeOrder;
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
@@ -100,7 +107,17 @@ impl Lv2Host {
         let Some(id) = self.alloc_id(requester, SYS_EVENT_FLAG_OBJECT) else {
             return Lv2Dispatch::immediate(errno::CELL_EAGAIN.into());
         };
-        if self.state.event_flags.create_with_id(id, init).is_err() {
+        let order = if protocol == SYS_SYNC_PRIORITY {
+            EventFlagWakeOrder::Priority
+        } else {
+            EventFlagWakeOrder::Fifo
+        };
+        if self
+            .state
+            .event_flags
+            .create_with_order(id, init, order)
+            .is_err()
+        {
             self.release_id(id);
             return Lv2Dispatch::immediate(errno::CELL_ENOMEM.into());
         }
@@ -215,7 +232,17 @@ impl Lv2Host {
     }
 
     pub(super) fn dispatch_event_flag_set(&mut self, id: u32, bits: u64) -> Lv2Dispatch {
-        let Some(woken) = self.state.event_flags.set_and_wake(id, bits) else {
+        let threads = &self.state.ppu_threads;
+        // `attrs.priority` holds the signed priority bit for bit: a root
+        // process may set -512..-1, the most urgent. Read it back signed,
+        // as the PPE placement ranks it. A waiter with no thread-table
+        // entry sorts last; its wake is discarded below.
+        let priority_of = |t| {
+            threads
+                .get(t)
+                .map_or(i32::MAX, |th| th.attrs.priority as i32)
+        };
+        let Some(woken) = self.state.event_flags.set_and_wake(id, bits, priority_of) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };
         if woken.is_empty() {
@@ -415,3 +442,7 @@ mod console_tests;
 #[cfg(test)]
 #[path = "tests/event_flag_mode_high_word_console_tests.rs"]
 mod mode_high_word_console_tests;
+
+#[cfg(test)]
+#[path = "tests/event_flag_priority_wake_tests.rs"]
+mod priority_wake_tests;

@@ -20,9 +20,10 @@ guest-visible id:
 - `LwCondTable`
 
 Every table composes the shared `WaiterList`, a strict FIFO queue
-of `PpuThreadId`. Every table keeps its objects in a lane map whose
-partial enters `sync_state_hash`; an empty table contributes
-nothing.
+of `PpuThreadId`; an event flag created with the priority protocol
+wakes its waiters by thread priority instead. Every table keeps its
+objects in a lane map whose partial enters `sync_state_hash`; an
+empty table contributes nothing.
 
 ### Block / wake protocol
 
