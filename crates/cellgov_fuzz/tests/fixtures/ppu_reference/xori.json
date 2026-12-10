@@ -213,76 +213,6 @@
       }
     },
     {
-      "name": "ppu_fixed_point_logic-xori_i0_v3",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
-      },
-      "words": [1751449600],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {"3": 2147483647, "5": 6510516211317624069},
-        "fpr": {},
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 2596069104,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 3758096384,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 2147483647, 0, 2147483647, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
-          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 2596069104},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 3758096384},
-          "fpscr": {"status": "value", "value": 0},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
       "name": "ppu_fixed_point_logic-xori_i0_v4",
       "provenance": {
         "kind": "hardware_capture",
@@ -633,76 +563,6 @@
       }
     },
     {
-      "name": "ppu_fixed_point_logic-xori_i1_v9",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
-      },
-      "words": [1751449601],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {"5": 6510516211317625605},
-        "fpr": {},
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 2596069104,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 3758096384,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
-          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 2596069104},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 3758096384},
-          "fpscr": {"status": "value", "value": 0},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
       "name": "ppu_fixed_point_logic-xori_i1_v10",
       "provenance": {
         "kind": "hardware_capture",
@@ -913,76 +773,6 @@
       }
     },
     {
-      "name": "ppu_fixed_point_logic-xori_i1_v13",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
-      },
-      "words": [1751449601],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {"3": 2147483648, "5": 6510516211317626629},
-        "fpr": {},
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 2596069104,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 3758096384,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 2147483648, 0, 2147483649, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
-          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 2596069104},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 3758096384},
-          "fpscr": {"status": "value", "value": 0},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
       "name": "ppu_fixed_point_logic-xori_i1_v14",
       "provenance": {
         "kind": "hardware_capture",
@@ -1053,76 +843,6 @@
       }
     },
     {
-      "name": "ppu_fixed_point_logic-xori_i1_v15",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
-      },
-      "words": [1751449601],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {"3": 9223372036854775808, "5": 6510516211317627141},
-        "fpr": {},
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 2596069104,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 3758096384,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 9223372036854775808, 0, 9223372036854775809, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
-          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 2596069104},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 3758096384},
-          "fpscr": {"status": "value", "value": 0},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
       "name": "ppu_fixed_point_logic-xori_i1_v16",
       "provenance": {
         "kind": "hardware_capture",
@@ -1163,76 +883,6 @@
           "lr": {"status": "value", "value": 0},
           "ctr": {"status": "value", "value": 0},
           "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 0},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
-      "name": "ppu_fixed_point_logic-xori_i1_v17",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
-      },
-      "words": [1751449601],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {"3": 18446744071562067968, "5": 6510516211317627653},
-        "fpr": {},
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 2596069104,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 3758096384,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 18446744071562067968, 0, 18446744071562067969, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
-          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 2596069104},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 3758096384},
           "fpscr": {"status": "value", "value": 0},
           "vrsave": {"status": "value", "value": 0},
           "vscr": {"status": "value", "value": 65536},
@@ -1473,76 +1123,6 @@
       }
     },
     {
-      "name": "ppu_fixed_point_logic-xori_i7fff_v21",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
-      },
-      "words": [1751482367],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {"3": 2147483647, "5": 6510516211317628677},
-        "fpr": {},
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 2596069104,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 3758096384,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 2147483647, 0, 2147450880, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
-          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 2596069104},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 3758096384},
-          "fpscr": {"status": "value", "value": 0},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
       "name": "ppu_fixed_point_logic-xori_i7fff_v22",
       "provenance": {
         "kind": "hardware_capture",
@@ -1653,76 +1233,6 @@
           "lr": {"status": "value", "value": 0},
           "ctr": {"status": "value", "value": 0},
           "xer": {"status": "value", "value": 3758096384},
-          "fpscr": {"status": "value", "value": 0},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
-      "name": "ppu_fixed_point_logic-xori_i7fff_v24",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
-      },
-      "words": [1751482367],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {"3": 9223372036854775808, "5": 6510516211317629445},
-        "fpr": {},
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 0,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 0,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 9223372036854775808, 0, 9223372036854808575, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
-          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 0},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
           "fpscr": {"status": "value", "value": 0},
           "vrsave": {"status": "value", "value": 0},
           "vscr": {"status": "value", "value": 65536},
@@ -1893,76 +1403,6 @@
       }
     },
     {
-      "name": "ppu_fixed_point_logic-xori_i8000_v27",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
-      },
-      "words": [1751482368],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {"5": 6510516211317630213},
-        "fpr": {},
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 2596069104,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 3758096384,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 0, 0, 32768, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
-          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 2596069104},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 3758096384},
-          "fpscr": {"status": "value", "value": 0},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
       "name": "ppu_fixed_point_logic-xori_i8000_v28",
       "provenance": {
         "kind": "hardware_capture",
@@ -2003,76 +1443,6 @@
           "lr": {"status": "value", "value": 0},
           "ctr": {"status": "value", "value": 0},
           "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 0},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
-      "name": "ppu_fixed_point_logic-xori_i8000_v29",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
-      },
-      "words": [1751482368],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {"3": 18446744073709551615, "5": 6510516211317630725},
-        "fpr": {},
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 2596069104,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 3758096384,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 18446744073709551615, 0, 18446744073709518847, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
-          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 2596069104},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 3758096384},
           "fpscr": {"status": "value", "value": 0},
           "vrsave": {"status": "value", "value": 0},
           "vscr": {"status": "value", "value": 65536},
@@ -2243,76 +1613,6 @@
       }
     },
     {
-      "name": "ppu_fixed_point_logic-xori_i8000_v32",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
-      },
-      "words": [1751482368],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {"3": 9223372036854775807, "5": 6510516211317631493},
-        "fpr": {},
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 0,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 0,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 9223372036854775807, 0, 9223372036854743039, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
-          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 0},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 0},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
       "name": "ppu_fixed_point_logic-xori_i8000_v33",
       "provenance": {
         "kind": "hardware_capture",
@@ -2453,76 +1753,6 @@
       }
     },
     {
-      "name": "ppu_fixed_point_logic-xori_i8000_v35",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
-      },
-      "words": [1751482368],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {"3": 18446744071562067968, "5": 6510516211317632261},
-        "fpr": {},
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 2596069104,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 3758096384,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 18446744071562067968, 0, 18446744071562100736, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
-          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 2596069104},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 3758096384},
-          "fpscr": {"status": "value", "value": 0},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
       "name": "ppu_fixed_point_logic-xori_iffff_v36",
       "provenance": {
         "kind": "hardware_capture",
@@ -2633,76 +1863,6 @@
           "lr": {"status": "value", "value": 0},
           "ctr": {"status": "value", "value": 0},
           "xer": {"status": "value", "value": 3758096384},
-          "fpscr": {"status": "value", "value": 0},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
-      "name": "ppu_fixed_point_logic-xori_iffff_v38",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
-      },
-      "words": [1751515135],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {"3": 18446744073709551615, "5": 6510516211317633029},
-        "fpr": {},
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 0,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 0,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 18446744073709551615, 0, 18446744073709486080, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
-          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 0},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
           "fpscr": {"status": "value", "value": 0},
           "vrsave": {"status": "value", "value": 0},
           "vscr": {"status": "value", "value": 65536},
@@ -2943,76 +2103,6 @@
       }
     },
     {
-      "name": "ppu_fixed_point_logic-xori_iffff_v42",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
-      },
-      "words": [1751515135],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {"3": 9223372036854775808, "5": 6510516211317634053},
-        "fpr": {},
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 0,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 0,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 9223372036854775808, 0, 9223372036854841343, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
-          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 0},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 0},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
       "name": "ppu_fixed_point_logic-xori_iffff_v43",
       "provenance": {
         "kind": "hardware_capture",
@@ -3083,25 +2173,25 @@
       }
     },
     {
-      "name": "ppu_fixed_point_logic-xori_iffff_v44",
+      "name": "ppu_logical_extend_sweep-xori_z_u0",
       "provenance": {
         "kind": "hardware_capture",
-        "capture_id": "ppu_fixed_point_logic/cech20-cex-493",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
         "device": "CECH-2001A",
         "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "59ff3011e182716b02928c25d591d5c337a648f8e37b4fcd0d54aafadd950f38"
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
       },
-      "words": [1751515135],
+      "words": [1751449600],
       "initial_state": {
         "base": "zeroed",
-        "gpr": {"3": 18446744071562067968, "5": 6510516211317634565},
+        "gpr": {"5": 6510516211317510149},
         "fpr": {},
         "vr_hex": {},
         "pc": 0,
-        "cr": 0,
+        "cr": 305419896,
         "lr": 0,
         "ctr": 0,
-        "xer": 0,
+        "xer": 3758096384,
         "fpscr": 0,
         "vrsave": 0,
         "vscr": 65536,
@@ -3114,15 +2204,2255 @@
         "state": {
           "gpr": {
             "status": "value",
-            "value": [0, 0, 0, 18446744071562067968, 0, 18446744071562133503, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
           "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 0},
+          "cr": {"status": "value", "value": 305419896},
           "lr": {"status": "value", "value": 0},
           "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_z_ulo",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449601],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"5": 6510516211317510661},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_z_uhi",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751482368],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"5": 6510516211317510917},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 0, 0, 32768, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_p1_uff",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751515135],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 1, "5": 6510516211317511429},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 1, 0, 65534, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_p1_uhi",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751482368],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 1, "5": 6510516211317511941},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 1, 0, 32769, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_p7_u0",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449600],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 7, "5": 6510516211317512197},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 7, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_p7_ulo",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449601],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 7, "5": 6510516211317512709},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 7, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_p7_uhi",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751482368],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 7, "5": 6510516211317512965},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 7, 0, 32775, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_m1_uff",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751515135],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 18446744073709551615, "5": 6510516211317513477},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 18446744073709551615, 0, 18446744073709486080, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_m1_uhi",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751482368],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 18446744073709551615, "5": 6510516211317513989},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 18446744073709551615, 0, 18446744073709518847, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_m7_uff",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751515135],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 18446744073709551609, "5": 6510516211317514501},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 18446744073709551609, 0, 18446744073709486086, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_m7_ulo",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449601],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 18446744073709551609, "5": 6510516211317514757},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 18446744073709551609, 0, 18446744073709551608, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_dmax_u0",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449600],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 9223372036854775807, "5": 6510516211317515269},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 9223372036854775807, 0, 9223372036854775807, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_dmax_uff",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751515135],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 9223372036854775807, "5": 6510516211317515525},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 9223372036854775807, 0, 9223372036854710272, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_dmax_uhi",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751482368],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 9223372036854775807, "5": 6510516211317516037},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 9223372036854775807, 0, 9223372036854743039, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_dmin_u0",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449600],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 9223372036854775808, "5": 6510516211317516293},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 9223372036854775808, 0, 9223372036854775808, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_dmin_ulo",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449601],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 9223372036854775808, "5": 6510516211317516805},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 9223372036854775808, 0, 9223372036854775809, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_dmin1_u0",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449600],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 9223372036854775809, "5": 6510516211317517317},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 9223372036854775809, 0, 9223372036854775809, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_dmin1_ulo",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449601],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 9223372036854775809, "5": 6510516211317517829},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 9223372036854775809, 0, 9223372036854775808, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_dmin1_uhi",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751482368],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 9223372036854775809, "5": 6510516211317518085},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 9223372036854775809, 0, 9223372036854808577, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_wmax_uff",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751515135],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 2147483647, "5": 6510516211317518597},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 2147483647, 0, 2147418112, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_wmax_uhi",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751482368],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 2147483647, "5": 6510516211317519109},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 2147483647, 0, 2147450879, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_wmin_uff",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751515135],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 2147483648, "5": 6510516211317519621},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 2147483648, 0, 2147549183, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_wones_u0",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449600],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 4294967295, "5": 6510516211317520389},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 4294967295, 0, 4294967295, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_hizlo_u0",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449600],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 1311768464867721216, "5": 6510516211317521413},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 1311768464867721216, 0, 1311768464867721216, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_hizlo_uhi",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751482368],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 1311768464867721216, "5": 6510516211317522181},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 1311768464867721216, 0, 1311768464867753984, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_hiplo_ulo",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449601],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 6442450944, "5": 6510516211317522949},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 6442450944, 0, 6442450945, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_b80_uff",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751515135],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 128, "5": 6510516211317523717},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 128, 0, 65407, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_h8000_uff",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751515135],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 32768, "5": 6510516211317524741},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 32768, 0, 32767, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_b7f_u0",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449600],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 18446744073709551487, "5": 6510516211317525509},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 18446744073709551487, 0, 18446744073709551487, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_mix1_u0",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751449600],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 1311768467463790320, "5": 6510516211317526533},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 1311768467463790320, 0, 1311768467463790320, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_mix1_uhi",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751482368],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 1311768467463790320, "5": 6510516211317527301},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 1311768467463790320, 0, 1311768467463757552, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
+          "fpscr": {"status": "value", "value": 0},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_logical_extend_sweep-xori_mix2_uhi",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_logical_extend_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "2399ddc8338fb3ba34c0be3778b4b9faf5441565d0360a2d01ccd2b8cccbd52f"
+      },
+      "words": [1751482368],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {"3": 11936128517019425370, "5": 6510516211317528325},
+        "fpr": {},
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419896,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 3758096384,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 11936128517019425370, 0, 11936128517019458138, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {"status": "unsupported", "reason": "the fixed-point case records no floating-point register"},
+          "vr_hex": {"status": "unsupported", "reason": "the fixed-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419896},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 3758096384},
           "fpscr": {"status": "value", "value": 0},
           "vrsave": {"status": "value", "value": 0},
           "vscr": {"status": "value", "value": 65536},
