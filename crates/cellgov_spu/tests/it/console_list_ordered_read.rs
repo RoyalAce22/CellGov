@@ -31,10 +31,9 @@ const TAG: u32 = 1;
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_list_ordered_read";
 
-/// The capture's first words of the getlb and the getl, or `None` when the
-/// probe has no capture under the reference profile.
-fn console() -> Option<(u32, u32)> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The capture's first words of the getlb and the getl.
+fn console() -> (u32, u32) {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -42,7 +41,7 @@ fn console() -> Option<(u32, u32)> {
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!(word(0), 0, "no step of the probe failed");
     assert_eq!(word(20), 0, "the SPU exited cleanly");
-    Some((word(32), word(36)))
+    (word(32), word(36))
 }
 
 /// Where [`run`]'s put, when it has one, writes the list's bytes back.
@@ -167,9 +166,7 @@ fn run_with_put(
 /// [CBEA p:69 s:7.9] a barrier orders the command and every later command of its tag group after the preceding commands of the group.
 #[test]
 fn a_barrier_list_reads_the_list_its_tag_group_brought_in_as_on_the_console() {
-    let Some((barrier, _)) = console() else {
-        return;
-    };
+    let (barrier, _) = console();
     assert_eq!(barrier, 0xF1F1_F1F1, "the console read the new list");
     assert_eq!(run(MFC_GETLB, 0x00, 0x80, 0xC0), (barrier, true));
 }
@@ -177,9 +174,7 @@ fn a_barrier_list_reads_the_list_its_tag_group_brought_in_as_on_the_console() {
 /// [CBEA p:53 s:7.1.1] unless a form says otherwise, data-transfer commands execute in any order.
 #[test]
 fn a_plain_list_reads_the_list_local_store_held_at_issue_as_on_the_console() {
-    let Some((_, plain)) = console() else {
-        return;
-    };
+    let (_, plain) = console();
     // The capture leaves this word volatile: the old list (0x4B) and the
     // new one (0xE2) are both legal reads.
     assert!(

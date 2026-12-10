@@ -512,20 +512,14 @@ const NOP: u32 = 0x6000_0000;
 ///
 /// # Panics
 ///
-/// Panics if the capture reports a failed step. The set holds no vector
-/// when the probe has no capture under the reference profile.
+/// Panics if the probe has no capture under the reference profile, or if
+/// the capture reports a failed step.
 pub(super) fn vrsave_facility_set() -> PpuReferenceSet {
     const PROBE: &str = "ppu_vrsave_entry";
     let unit = PpuReferenceUnit::Facility {
         name: PpuReferenceFacility::Vrsave,
     };
-    let Some(path) = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin") else {
-        return PpuReferenceSet {
-            schema_version: PPU_REFERENCE_SET_SCHEMA_VERSION,
-            unit,
-            vectors: Vec::new(),
-        };
-    };
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let p = cellgov_micro_suite::frame_payload(&path);
     assert_eq!(p.len(), 28, "{PROBE}: payload size");
     let word = |k: usize| u32::from_be_bytes(p[4 * k..4 * k + 4].try_into().expect("4 bytes"));

@@ -15,9 +15,7 @@ fn sync_l3_runs_on_the_console_and_cellgov_matches_each_run() {
     let cases = table(name);
     assert_eq!(cases.len(), 1, "{name}: one case");
     assert!(cases[0].may_end_process, "{name}: a may-trap case");
-    let Some(console) = capture(name, 1) else {
-        return;
-    };
+    let console = capture(name, 1);
     let Capture::Done(runs) = console else {
         panic!("{name}: the console ended the run");
     };

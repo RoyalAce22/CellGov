@@ -33,10 +33,9 @@ const LIST: usize = 0x200;
 const DATA: u32 = 0x400;
 
 /// Phase `phase`'s four words: the status read, the poll count, the
-/// event count after the acknowledgment, and the phase word, or `None` when
-/// the probe has no capture under the reference profile.
-fn console_record(phase: usize) -> Option<[u32; 4]> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// event count after the acknowledgment, and the phase word.
+fn console_record(phase: usize) -> [u32; 4] {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let payload = &observation.memory_regions[0].data;
@@ -47,7 +46,7 @@ fn console_record(phase: usize) -> Option<[u32; 4]> {
         (0, 0),
         "no step of the probe failed"
     );
-    Some([0, 4, 8, 12].map(|at| word(16 * phase + at)))
+    [0, 4, 8, 12].map(|at| word(16 * phase + at))
 }
 
 /// The probe's `quiet()`: the mask cleared (r3 = 0) and every event
@@ -122,9 +121,7 @@ fn finish(rt: &mut Runtime, unit: UnitId) {
 /// [CBEA p:149 s:9.11.1] the MFC SPU command queue going from full to not full triggers Qv.
 #[test]
 fn cellgov_raises_qv_as_the_queue_drains_as_the_console_does() {
-    let Some(console) = console_record(3) else {
-        return;
-    };
+    let console = console_record(3);
     let mut program = quiet_then_enable().to_vec();
     program.extend([wrch(MFC_CMD, 2); MFC_SPU_QUEUE_DEPTH as usize]);
     program.push(rchcnt(7, MFC_CMD));
@@ -153,9 +150,7 @@ fn cellgov_raises_qv_as_the_queue_drains_as_the_console_does() {
 /// [CBEA p:149 s:9.11.1] Sn occurs when the MFC meets a list element with the stall-and-notify flag set; [CBEA p:129 s:9.3.7] MFC_RdListStallStat names the stalled list's tag group.
 #[test]
 fn cellgov_raises_sn_at_a_stall_and_notify_element_as_the_console_does() {
-    let Some(console) = console_record(4) else {
-        return;
-    };
+    let console = console_record(4);
     let mut program = quiet_then_enable().to_vec();
     program.push(wrch(MFC_CMD, 2));
     program.extend(wait_event());

@@ -2,19 +2,10 @@ use super::*;
 use crate::lv1::capture_support::hex;
 use crate::lv1::partition::LPAR_ID_PME;
 
-/// Whether the probes that this file reads have captures under the reference
-/// profile. A test that reads them returns early when they have none.
-fn has_capture() -> bool {
-    [STORAGE_BUS_CAPTURE, BUS_CAPTURE, LIST_CAPTURE]
-        .into_iter()
-        .all(|id| cellgov_micro_suite::reference_peek_dir!(id).is_some())
-}
-
 /// The data rows of the capture file `file` under `capture`, each split
 /// into its cells, after a check of the header.
 fn capture_rows(capture: &str, file: &str, header: &str) -> Vec<Vec<String>> {
-    let path =
-        cellgov_micro_suite::reference_peek!(capture, file).expect("the probe has a capture");
+    let path = cellgov_micro_suite::required_peek!(capture, file);
     let shown = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{shown}: {e}"));
     let mut lines = text.lines();
@@ -71,9 +62,6 @@ fn lv1_address(node: &RepositoryNode) -> u64 {
 
 #[test]
 fn each_bus_4_node_answers_its_capture_row_and_cites_it() {
-    if !has_capture() {
-        return;
-    }
     let rows = bus_4_rows();
     assert_eq!(rows.len(), 2);
     for key in bus_4_keys() {
@@ -102,9 +90,6 @@ fn each_bus_4_node_answers_its_capture_row_and_cites_it() {
 
 #[test]
 fn the_served_nodes_that_cite_the_storage_bus_capture_are_its_two_rows() {
-    if !has_capture() {
-        return;
-    }
     let served: Vec<[u64; 4]> = NODES
         .iter()
         .filter(|node| node.source.citation() == STORAGE_BUS_CAPTURE)
@@ -119,9 +104,6 @@ fn the_served_nodes_that_cite_the_storage_bus_capture_are_its_two_rows() {
 /// [OFW-4.93 lv2_kernel a:0x8000000000287218-0x800000000028725c].
 #[test]
 fn bus_4_is_the_first_bus_of_type_5_in_the_captures_and_answers_its_captured_id() {
-    if !has_capture() {
-        return;
-    }
     const HEADER: &str = "fw\tlpar\tn1\tn2\tn3\tn4\taddress\treads\tagree\tv1\tv2";
     let rows: Vec<Vec<String>> = capture_rows(BUS_CAPTURE, "node.tsv", HEADER)
         .into_iter()
@@ -163,9 +145,6 @@ fn bus_4_is_the_first_bus_of_type_5_in_the_captures_and_answers_its_captured_id(
 /// `tests/micro/lv1/lv1_repository_debug_support` gives the layout.
 #[test]
 fn each_bus_4_v1_address_is_its_list_node_address_plus_104() {
-    if !has_capture() {
-        return;
-    }
     let list = capture_rows(
         LIST_CAPTURE,
         "list.tsv",

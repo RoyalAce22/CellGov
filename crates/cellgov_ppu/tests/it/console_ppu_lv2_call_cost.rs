@@ -61,10 +61,9 @@ const OBJECT_LOOPS: usize = 4;
 /// The second loop of `sys_mutex_unlock`, a repeat of loop 11.
 const REPEAT_LOOP: usize = 13;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -98,7 +97,7 @@ fn console_words() -> Option<Vec<u64>> {
     }
     assert_eq!(w[57], 0, "the semaphore value before the posts");
     assert_eq!(w[58], 0, "the empty queue's event count");
-    Some(w)
+    w
 }
 
 /// Loop `l`'s fastest and slowest runs, in core cycles a call.
@@ -161,9 +160,7 @@ pub(crate) fn call_replay(l: usize) -> Replay {
 
 #[test]
 fn each_timed_call_s_round_trip_is_its_fastest_run_less_the_loop_s_other_cycles() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     // The rest of the loop beside the cheapest call's round trip.
     let rest = console_cycles(&w, FREQUENCY_LOOP).0.round() as u64 - PPU_SYSCALL_ROUND_TRIP_CYCLES;
     assert_eq!(rest, 13, "the loop's own cycles");
@@ -226,9 +223,7 @@ fn a_call_that_writes_a_result_costs_more_than_one_that_writes_none() {
 
 #[test]
 fn the_issue_model_times_each_call_loop_within_the_console_s_spread() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     // An accepted gap: the model's own cycles for the loop around the
     // cheapest call are 26 against the console's 13, so the model times
     // that loop 13 cycles slow. The `ppu_issue_timing` loop of the same

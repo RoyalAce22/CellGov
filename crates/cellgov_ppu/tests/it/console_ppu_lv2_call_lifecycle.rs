@@ -42,10 +42,9 @@ pub(crate) const LOOPS: [u64; 10] = [
 /// The time-base frequency the cheapest call returns.
 const TIMEBASE_HZ: u64 = 79_800_000;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -65,7 +64,7 @@ fn console_words() -> Option<Vec<u64>> {
     for l in 2..2 + LOOPS.len() {
         assert_eq!(w[32 + l], 0, "every call of loop {l} returned 0");
     }
-    Some(w)
+    w
 }
 
 /// Loop `l`'s fastest run, in core cycles a call, to the nearest cycle.
@@ -75,9 +74,7 @@ fn console_fastest(w: &[u64], l: usize) -> u64 {
 
 #[test]
 fn each_create_and_destroy_round_trip_is_its_fastest_run_less_its_loop_s_other_cycles() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rest = BASELINES.map(|l| console_fastest(&w, l) - PPU_SYSCALL_ROUND_TRIP_CYCLES);
     assert_eq!(rest, [18, 15], "the create and destroy loops' own cycles");
     for (i, &number) in LOOPS.iter().enumerate() {

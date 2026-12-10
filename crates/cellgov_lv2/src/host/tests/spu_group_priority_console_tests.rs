@@ -119,9 +119,7 @@ fn group_priority_answers_a_process_without_root_as_the_console_does() {
 /// Make the probe's calls, in its order, from a process whose SELF
 /// carries `control_flags1`, and hold each answer to `probe`'s capture.
 fn answers_as_the_console_does(probe: &str, control_flags1: u32) {
-    let Some(payload) = console_payload(probe) else {
-        return;
-    };
+    let payload = console_payload(probe);
     let word = |w: usize| payload_u32(&payload, 4 * w);
     assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
 

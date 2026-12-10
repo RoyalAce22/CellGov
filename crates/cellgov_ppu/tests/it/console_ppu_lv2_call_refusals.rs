@@ -60,10 +60,9 @@ pub(crate) const REFUSED: [u64; 3] = [
     sc::MUTEX_TRYLOCK,
 ];
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -81,7 +80,7 @@ fn console_words() -> Option<Vec<u64>> {
             "loop {l} returns ESRCH",
         );
     }
-    Some(w)
+    w
 }
 
 /// Loop `l`'s fastest and slowest runs, in core cycles a call.
@@ -141,9 +140,7 @@ fn call_replay(l: usize) -> Replay {
 
 #[test]
 fn each_refusal_round_trip_is_its_fastest_run_less_the_loop_s_other_cycles() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rest = loop_rest(&w);
     assert_eq!(rest, 13, "the loop's own cycles");
     let esrch = u64::from(CELL_ESRCH.code);
@@ -163,9 +160,7 @@ fn the_error_table_s_post_trip_lies_within_this_capture_s_post_spread() {
     // capture. That capture's fastest run sets the error table's entry.
     // This capture's runs of the same loop bound how far apart the two
     // captures sit.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let (fastest, slowest) = console_cycles(&w, POST_LOOP);
     let here = fastest.round() as u64 - loop_rest(&w);
     let tabled =
@@ -179,9 +174,7 @@ fn the_error_table_s_post_trip_lies_within_this_capture_s_post_spread() {
 
 #[test]
 fn the_issue_model_times_each_refusal_loop_within_the_console_s_spread() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for (l, &number) in LOOPS.iter().enumerate() {
         let (fastest, slowest) = console_cycles(&w, l);
         let cellgov = replay(&call_replay(l), 0).expect("the loop replays");
@@ -195,9 +188,7 @@ fn the_issue_model_times_each_refusal_loop_within_the_console_s_spread() {
 
 #[test]
 fn cellgov_answers_each_refused_call_with_the_console_s_return_code() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for (l, &number) in LOOPS.iter().enumerate().skip(POST_LOOP) {
         let r3 = replay_r3(&call_replay(l)).expect("the loop replays");
         assert_eq!(

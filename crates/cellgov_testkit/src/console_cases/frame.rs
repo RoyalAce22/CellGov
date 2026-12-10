@@ -40,11 +40,14 @@ pub enum Capture {
     },
 }
 
-/// The payload of the probe's frame, or `None` when the probe has no
-/// capture under the reference profile.
-fn payload(probe: &str) -> Option<Vec<u8>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
-    Some(cellgov_micro_suite::frame_payload(&path))
+/// The payload of the probe's frame.
+///
+/// # Panics
+///
+/// Panics when the probe has no capture under the reference profile.
+fn payload(probe: &str) -> Vec<u8> {
+    let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
+    cellgov_micro_suite::frame_payload(&path)
 }
 
 fn word(p: &[u8], at: usize) -> u32 {
@@ -55,18 +58,18 @@ fn dword(p: &[u8], at: usize) -> u64 {
     u64::from_be_bytes(p[at..at + 8].try_into().expect("8 bytes"))
 }
 
-/// Reads the probe's committed capture, or `None` when the probe has no
-/// capture under the reference profile.
+/// Reads the probe's committed capture.
 ///
 /// # Panics
 ///
 /// Panics when one of these holds:
 ///
+/// - the probe has no capture under the reference profile;
 /// - the frame does not read;
 /// - the frame magic is wrong, or the header length differs from the payload length;
 /// - the size, case count or status disagrees with a capture of `cases` cases.
-pub fn capture(probe: &str, cases: usize) -> Option<Capture> {
-    let p = payload(probe)?;
+pub fn capture(probe: &str, cases: usize) -> Capture {
+    let p = payload(probe);
     assert_eq!(
         p.len(),
         HEADER_BYTES + 2 * RUN_BYTES * cases,
@@ -76,9 +79,9 @@ pub fn capture(probe: &str, cases: usize) -> Option<Capture> {
     match word(&p, 0) {
         DONE => {}
         PROGRESS => {
-            return Some(Capture::Ended {
+            return Capture::Ended {
                 case: word(&p, 8) as usize,
-            })
+            }
         }
         other => panic!("{probe}: frame status {other:#010x}"),
     }
@@ -95,5 +98,5 @@ pub fn capture(probe: &str, cases: usize) -> Option<Capture> {
             })
         })
         .collect();
-    Some(Capture::Done(runs))
+    Capture::Done(runs)
 }

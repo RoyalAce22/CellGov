@@ -3,7 +3,7 @@
 //! README of the capture cites each place the kernel stores an id.
 
 use super::*;
-use crate::lv1::boot_record_capture::{captured_doubleword_in, has_capture};
+use crate::lv1::boot_record_capture::captured_doubleword_in;
 
 /// The probe whose console capture this file replays.
 const CAPTURE: &str = "lv2_event_port_ids";
@@ -44,9 +44,6 @@ fn captured_id(thread: u8, sc: u64) -> u64 {
 
 #[test]
 fn each_4_93_per_thread_call_gets_the_port_id_the_capture_reads_for_it() {
-    if !has_capture(CAPTURE) {
-        return;
-    }
     for thread in 0..2 {
         assert_eq!(read(RECORDS + RECORD_SIZE * thread), thread, "record");
         assert_eq!(entry(TABLE_B, thread, 32), thread, "table B +32");

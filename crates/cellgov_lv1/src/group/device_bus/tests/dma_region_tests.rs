@@ -23,10 +23,9 @@ const KERNEL_PAGE_SHIFT: u64 = 20;
 const CAPTURED_REGIONS: usize = 2;
 
 /// The value of each row of the capture's `dma_region.tsv`, as (field,
-/// value), or `None` when the capture is absent under the reference
-/// profile. Both reads of each doubleword must agree.
-fn captured_rows() -> Option<Vec<(String, u64)>> {
-    let path = cellgov_micro_suite::reference_peek!(DMA_REGION_CAPTURE, "dma_region.tsv")?;
+/// value). Both reads of each doubleword must agree.
+fn captured_rows() -> Vec<(String, u64)> {
+    let path = cellgov_micro_suite::required_peek!(DMA_REGION_CAPTURE, "dma_region.tsv");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -48,15 +47,14 @@ fn captured_rows() -> Option<Vec<(String, u64)>> {
             (row[1].to_string(), value)
         })
         .collect();
-    Some(rows)
+    rows
 }
 
 /// The bus address that the console capture `lv1_device_dma_region`
 /// reads for the one region of the game OS partition with the size and
-/// the page shift of the kernel's call, or `None` when the capture is
-/// absent under the reference profile.
-fn kernel_address() -> Option<u64> {
-    let rows = captured_rows()?;
+/// the page shift of the kernel's call.
+fn kernel_address() -> u64 {
+    let rows = captured_rows();
     let field = |n: usize, suffix: &str| {
         let name = format!("region_{n}_{suffix}");
         rows.iter()
@@ -78,7 +76,7 @@ fn kernel_address() -> Option<u64> {
         .map(|n| field(n, "address"))
         .collect();
     assert_eq!(matching.len(), 1, "game OS regions of the kernel's shape");
-    Some(matching[0])
+    matching[0]
 }
 
 fn request(bus: u64, device: u64, size: u64, page_shift: u64, flags: u64) -> HypercallRequest {
@@ -101,16 +99,15 @@ fn kernel_call() -> HypercallRequest {
     request(1, 0, KERNEL_SIZE, KERNEL_PAGE_SHIFT, 0)
 }
 
-/// The region that the kernel's call gets, or `None` when the capture is
-/// absent under the reference profile.
-fn kernel_region() -> Option<DmaRegion> {
-    Some(DmaRegion {
+/// The region that the kernel's call gets.
+fn kernel_region() -> DmaRegion {
+    DmaRegion {
         bus: 1,
         device: 0,
-        address: kernel_address()?,
+        address: kernel_address(),
         size: KERNEL_SIZE,
         page_shift: KERNEL_PAGE_SHIFT,
-    })
+    }
 }
 
 /// The state with the network device open.
@@ -120,12 +117,11 @@ fn opened() -> DeviceBusState {
     state
 }
 
-/// The state after the kernel's call, or `None` when the capture is absent
-/// under the reference profile.
-fn allocated() -> Option<DeviceBusState> {
+/// The state after the kernel's call.
+fn allocated() -> DeviceBusState {
     let mut state = opened();
-    state.apply(DeviceBusChange::DmaRegionAllocated(kernel_region()?));
-    Some(state)
+    state.apply(DeviceBusChange::DmaRegionAllocated(kernel_region()));
+    state
 }
 
 fn allocate(state: &DeviceBusState, request: &HypercallRequest) -> HypercallDisposition {
@@ -156,9 +152,7 @@ fn r3_of(disposition: &HypercallDisposition) -> Option<u64> {
 /// r4 and returns 0.
 #[test]
 fn the_kernel_call_gets_the_captured_address_in_r4_and_carries_its_region() {
-    let (Some(address), Some(region)) = (kernel_address(), kernel_region()) else {
-        return;
-    };
+    let (address, region) = (kernel_address(), kernel_region());
     let mut expected = HypercallAnswer::lv1_status(0, [address, 0, 0, 0, 0, 0, 0]);
     expected.push_change(DeviceBusChange::DmaRegionAllocated(region));
     assert_eq!(
@@ -215,9 +209,7 @@ fn each_size_and_page_shift_check_gets_its_status_and_no_change() {
         (request(1, 0, 0x2_0000_0000, 24, 0), DMA_REGION_TOO_LARGE_R3),
     ];
     assert_eq!(cases.len(), 4);
-    let Some(allocated) = allocated() else {
-        return;
-    };
+    let allocated = allocated();
     for state in [opened(), allocated] {
         for (call, r3) in &cases {
             assert_eq!(allocate(&state, call), answered(*r3), "{:?}", call.inputs);
@@ -227,9 +219,7 @@ fn each_size_and_page_shift_check_gets_its_status_and_no_change() {
 
 #[test]
 fn a_second_region_of_the_device_is_a_refusal() {
-    let Some(allocated) = allocated() else {
-        return;
-    };
+    let allocated = allocated();
     let call = kernel_call();
     assert_eq!(
         allocate(&allocated, &call),
@@ -295,9 +285,7 @@ fn the_hypervisor_answers_174_after_the_open_and_holds_the_region() {
         number: OPEN_DEVICE,
         ..request(1, 0, 0, 0, 0)
     };
-    let (Some(address), Some(region)) = (kernel_address(), kernel_region()) else {
-        return;
-    };
+    let (address, region) = (kernel_address(), kernel_region());
     assert_eq!(r3_of(&hv.dispatch(&open)), Some(0));
     let before = hv.sync_term();
     let disposition = hv.dispatch(&kernel_call());

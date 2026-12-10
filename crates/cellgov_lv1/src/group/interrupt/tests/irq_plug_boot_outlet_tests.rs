@@ -161,9 +161,7 @@ fn thread_0() -> IrqStateBitmapKey {
 
 #[test]
 fn the_hypervisor_answers_the_four_steps_on_the_captured_plugs_and_keeps_and_hashes_each() {
-    let Some(path) = cellgov_micro_suite::reference_peek!(PROBE, "plug_connects.tsv") else {
-        return;
-    };
+    let path = cellgov_micro_suite::required_peek!(PROBE, "plug_connects.tsv");
     let mut hv = booted();
     let ids = boot_loop_ids(&path);
     let plugs = captured_plugs(&path);
@@ -209,9 +207,7 @@ fn the_hypervisor_answers_the_four_steps_on_the_captured_plugs_and_keeps_and_has
 
 #[test]
 fn a_second_connect_of_an_outlet_gets_wrong_state_and_changes_nothing() {
-    let Some(path) = cellgov_micro_suite::reference_peek!(PROBE, "plug_connects.tsv") else {
-        return;
-    };
+    let path = cellgov_micro_suite::required_peek!(PROBE, "plug_connects.tsv");
     let mut hv = booted();
     let outlet = boot_loop_ids(&path)[0];
     let first = call(CONNECT_IRQ_PLUG_EXT, 0, &[1, 0, 0, outlet, 0]);

@@ -63,9 +63,7 @@ const CASES: usize = 4;
 
 #[test]
 fn bgx_with_equal_operands_ends_each_reserved_bit_case_as_on_the_console() {
-    let Some(console) = console_end(PROBE, CASES * 4) else {
-        return;
-    };
+    let console = console_end(PROBE, CASES * 4);
     assert_console_stop(&console);
 
     let (stop, cellgov) = run_probe_program(&PROGRAM, &INPUTS, CASES * 4);

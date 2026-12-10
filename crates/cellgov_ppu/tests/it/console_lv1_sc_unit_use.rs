@@ -44,27 +44,24 @@ struct ConsoleCase {
     r12: u64,
 }
 
-/// The console's cases, or `None` when the probe has no capture under the
-/// reference profile.
-fn console_cases() -> Option<Vec<ConsoleCase>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+/// The console's cases.
+fn console_cases() -> Vec<ConsoleCase> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let word = |at: usize| u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"));
     let count = word(0) as usize;
     assert_eq!(count, 7, "case count");
     assert_eq!(payload.len(), 8 + count * CASE_BYTES);
-    Some(
-        (0..count)
-            .map(|case| {
-                let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
-                ConsoleCase {
-                    kind: w(0),
-                    r3: w(1),
-                    r12: w(3),
-                }
-            })
-            .collect(),
-    )
+    (0..count)
+        .map(|case| {
+            let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
+            ConsoleCase {
+                kind: w(0),
+                r3: w(1),
+                r12: w(3),
+            }
+        })
+        .collect()
 }
 
 /// The first GPR that keeps a case's r12; the case's r3 goes 7 GPRs
@@ -128,9 +125,7 @@ fn ppu(rt: &cellgov_core::Runtime, id: cellgov_event::UnitId) -> &PpuExecutionUn
 
 #[test]
 fn r12_of_each_4_93_hypercall_holds_the_units_the_title_thread_used_as_the_console_does() {
-    let Some(cases) = console_cases() else {
-        return;
-    };
+    let cases = console_cases();
     let (words, end) = program(&cases);
     let (mut rt, id) = runtime(&words);
     for _ in 0..64 {

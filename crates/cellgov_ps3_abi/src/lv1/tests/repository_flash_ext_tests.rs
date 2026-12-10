@@ -37,9 +37,7 @@ fn the_served_flash_ext_key_is_the_words_the_4_93_kernel_builds() {
 
 #[test]
 fn the_4_93_flash_ext_node_answers_the_values_of_the_lv1_capture_and_cites_it() {
-    let Some(row) = captured_node(FLASH_EXT_CAPTURE) else {
-        return;
-    };
+    let row = captured_node(FLASH_EXT_CAPTURE);
     assert_node_answers_capture(&row, &flash(b"ext"), FLASH_EXT_CAPTURE);
 }
 

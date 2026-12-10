@@ -14,18 +14,10 @@ fn hex(cell: &str) -> u64 {
     u64::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{cell}: {e}"))
 }
 
-/// Whether the probes that this file reads have captures under the reference
-/// profile. A test that reads them returns early when they have none.
-fn has_capture() -> bool {
-    [REGISTRATION_CAPTURE, LIST_CAPTURE]
-        .into_iter()
-        .all(|id| cellgov_micro_suite::reference_peek_dir!(id).is_some())
-}
-
 /// The rows of the file `name` of the capture `dir`, after the header
 /// `header`, each split into its `columns` cells.
 fn rows(dir: &str, name: &str, header: &str, columns: usize) -> Vec<Vec<String>> {
-    let path = cellgov_micro_suite::reference_peek!(dir, name).expect("the probe has a capture");
+    let path = cellgov_micro_suite::required_peek!(dir, name);
     let shown = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{shown}: {e}"));
     let mut lines = text.lines();
@@ -78,9 +70,6 @@ fn registration_4_93() -> &'static StorageRegistration {
 /// [OFW-4.93 lv1 a:0x353818-0x35381C].
 #[test]
 fn the_registration_gets_the_storage_bus_object_itself() {
-    if !has_capture() {
-        return;
-    }
     let words = peek("bus.tsv");
     assert_eq!(words.len(), 3);
     let (bus_global, bus) = words[0];
@@ -90,9 +79,6 @@ fn the_registration_gets_the_storage_bus_object_itself() {
 
 #[test]
 fn the_captured_bus_table_is_each_devices_notify_entry() {
-    if !has_capture() {
-        return;
-    }
     let words: Vec<u64> = peek("table.tsv").iter().map(|&(_, w)| w).collect();
     let entries: Vec<u64> = registration_4_93()
         .devices
@@ -105,9 +91,6 @@ fn the_captured_bus_table_is_each_devices_notify_entry() {
 
 #[test]
 fn the_captured_counts_give_five_devices_and_the_num_dev_word() {
-    if !has_capture() {
-        return;
-    }
     let words: Vec<u64> = peek("counts.tsv").iter().map(|&(_, w)| w).collect();
     let devices = u64::try_from(registration_4_93().devices.len()).expect("a count");
     assert_eq!(words, [devices, devices, registration_4_93().num_dev]);
@@ -118,9 +101,6 @@ fn the_captured_counts_give_five_devices_and_the_num_dev_word() {
 /// +3464 and +3472 [OFW-4.93 lv1 a:0x252558-0x25266C].
 #[test]
 fn each_device_object_holds_its_id_as_the_node_index_and_its_block_words() {
-    if !has_capture() {
-        return;
-    }
     let words = peek("device_fields.tsv");
     let devices = registration_4_93().devices;
     assert_eq!(words.len(), 4 * devices.len());
@@ -143,9 +123,6 @@ fn each_device_object_holds_its_id_as_the_node_index_and_its_block_words() {
 
 #[test]
 fn each_captured_node_holds_the_value_the_model_gives_after_five_registrations() {
-    if !has_capture() {
-        return;
-    }
     let reg = registration_4_93();
     let captured: Vec<(RepositoryKey, u64, u64)> = nodes("node.tsv")
         .into_iter()
@@ -159,9 +136,6 @@ fn each_captured_node_holds_the_value_the_model_gives_after_five_registrations()
 
 #[test]
 fn the_placeholder_keys_are_the_bus_4_keys_of_the_repository_walk() {
-    if !has_capture() {
-        return;
-    }
     let walk: BTreeSet<RepositoryKey> = rows(LIST_CAPTURE, "list.tsv", LIST_HEADER, 10)
         .iter()
         .map(|row| RepositoryKey {

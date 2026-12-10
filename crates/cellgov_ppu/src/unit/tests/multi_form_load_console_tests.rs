@@ -37,17 +37,14 @@ const C: u64 = 0x0000_0000_CAFE_F00D;
 const CR0_PRESET: u8 = 0xF;
 
 /// The probe's payload, as big-endian u32 words.
-/// It returns `None` when the probe has no capture under the reference profile.
-fn console_words() -> Option<Vec<u32>> {
+fn console_words() -> Vec<u32> {
     let path =
-        cellgov_micro_suite::reference_capture!("ppu_multi_form_load_pairs", "cgov_frame.bin")?;
+        cellgov_micro_suite::required_capture!("ppu_multi_form_load_pairs", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 /// The 64-bit register the console recorded at payload word `at`.
@@ -163,9 +160,7 @@ fn run(
 
 #[test]
 fn ld_from_r1_then_addi_leaves_the_registers_the_console_left() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_eq!(w.len(), 56, "payload words");
     assert_eq!(w[0], 0, "the probe ran to its end");
 
@@ -223,9 +218,7 @@ fn ld_from_r1_then_addi_leaves_the_registers_the_console_left() {
 
 #[test]
 fn lwz_then_or_leaves_the_registers_and_cr0_the_console_left() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
 
     let u = run(
         &[lwz(5, 7, 0), or(6, 5, 4, true)],
@@ -288,9 +281,7 @@ fn lwz_then_or_leaves_the_registers_and_cr0_the_console_left() {
 
 #[test]
 fn or_then_lwz_loads_from_the_address_the_console_loaded() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
 
     let u = run(
         &[or(5, 8, 9, false), lwz(6, 5, 4)],

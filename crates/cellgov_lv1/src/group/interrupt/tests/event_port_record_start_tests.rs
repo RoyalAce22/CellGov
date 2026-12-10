@@ -32,11 +32,10 @@ const PER_THREAD: [(u8, u64); 8] = [
     (0, 0x8000_0000_0026_5840),
 ];
 
-/// The doubleword `field` in the committed capture, or `None` when the
-/// capture is absent under the reference profile. Both reads of the
+/// The doubleword `field` in the committed capture. Both reads of the
 /// doubleword must agree.
-fn captured(field: &str) -> Option<u64> {
-    let path = cellgov_micro_suite::reference_peek!(RECORD_PORT_CAPTURE, "record_ports.tsv")?;
+fn captured(field: &str) -> u64 {
+    let path = cellgov_micro_suite::required_peek!(RECORD_PORT_CAPTURE, "record_ports.tsv");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -55,18 +54,15 @@ fn captured(field: &str) -> Option<u64> {
         ("8", "2", "yes"),
         "{name}: {field}"
     );
-    Some(
-        u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-            .unwrap_or_else(|e| panic!("{name}: {field}: {e}")),
-    )
+    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+        .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
 }
 
 /// The port id at +0x38 of the record of hardware thread `thread` in the
-/// committed capture, or `None` when the capture is absent under the
-/// reference profile. The record's +0x10 must name that thread.
-fn record_port_id(thread: u8) -> Option<u64> {
+/// committed capture. The record's +0x10 must name that thread.
+fn record_port_id(thread: u8) -> u64 {
     assert_eq!(
-        captured(&format!("ctrl_{thread}"))?,
+        captured(&format!("ctrl_{thread}")),
         u64::from(thread),
         "the hardware thread of record {thread}"
     );
@@ -128,9 +124,7 @@ fn after_boot_spe_call() -> Hypervisor {
 #[test]
 fn thread_0_s_record_call_after_the_boot_spe_call_gets_the_id_at_0x38_of_its_record() {
     let mut hv = after_boot_spe_call();
-    let Some(id) = record_port_id(0) else {
-        return;
-    };
+    let id = record_port_id(0);
     assert_eq!(hv.dispatch(&construct(0, RECORD_START)), constructed(id));
     let expected: Vec<u64> = PER_THREAD
         .into_iter()
@@ -145,9 +139,7 @@ fn thread_0_s_record_call_after_the_boot_spe_call_gets_the_id_at_0x38_of_its_rec
 
 #[test]
 fn thread_1_s_record_call_gets_the_id_at_0x38_of_its_record() {
-    let Some(id) = record_port_id(1) else {
-        return;
-    };
+    let id = record_port_id(1);
     let mut hv = after_per_thread_calls_holding_below(id);
     assert_eq!(hv.dispatch(&construct(1, RECORD_START)), constructed(id));
     assert_eq!(hv.refusal(), None);

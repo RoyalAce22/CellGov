@@ -50,10 +50,9 @@ const TIMEZONE_LOOP: usize = 8;
 /// The time-base frequency the cheapest call returns.
 const TIMEBASE_HZ: u64 = 79_800_000;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -92,7 +91,7 @@ fn console_words() -> Option<Vec<u64>> {
         assert_eq!(w[32 + l], 0, "every call of loop {l} returned 0");
     }
     assert_eq!(w[56], 1, "the event flag's bits the waits read");
-    Some(w)
+    w
 }
 
 /// Loop `l`'s fastest and slowest runs, in core cycles a call.
@@ -127,9 +126,7 @@ fn call_replay(l: usize) -> Replay {
 
 #[test]
 fn each_call_s_round_trip_is_its_fastest_run_less_the_loop_s_other_cycles() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rest = console_cycles(&w, FREQUENCY_LOOP).0.round() as u64 - PPU_SYSCALL_ROUND_TRIP_CYCLES;
     assert_eq!(rest, 41, "the loop's own cycles");
     for (l, &number) in LOOPS.iter().enumerate() {
@@ -145,9 +142,7 @@ fn each_call_s_round_trip_is_its_fastest_run_less_the_loop_s_other_cycles() {
 fn the_issue_model_times_each_query_loop_as_far_from_the_console_as_the_cheapest_call_s() {
     // Only the queries replay on the console's path: the object calls'
     // r26 names no object, so CellGov refuses them.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let gap = replay(&call_replay(FREQUENCY_LOOP), 0).expect("the loop replays")
         - console_cycles(&w, FREQUENCY_LOOP).0;
     for l in [GETPPID_LOOP, TIMEZONE_LOOP] {

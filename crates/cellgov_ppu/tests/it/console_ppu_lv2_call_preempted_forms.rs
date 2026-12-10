@@ -24,10 +24,9 @@ const REPS: usize = 5;
 /// Handoffs a run of loops 3 and 4 makes.
 const HANDOFFS: u64 = 1 << 12;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -41,14 +40,12 @@ fn console_words() -> Option<Vec<u64>> {
     for word in (44..49).chain(52..59).chain(60..70) {
         assert_eq!(w[word], 0, "word {word}");
     }
-    Some(w)
+    w
 }
 
 #[test]
 fn each_wake_of_a_higher_priority_thread_costs_the_loop_21321_to_24514_cycles() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let quiet = w[8..8 + REPS].iter().copied().min().expect("five runs");
     let lost: Vec<u64> = (0..REPS)
         .map(|r| {
@@ -63,9 +60,7 @@ fn each_wake_of_a_higher_priority_thread_costs_the_loop_21321_to_24514_cycles() 
 
 #[test]
 fn a_handoff_answered_by_a_cancel_takes_4725_cycles_over_one_answered_by_a_set() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let round =
         |at: usize| ((w[at] * PPU_CYCLES_PER_TB_TICK) as f64 / HANDOFFS as f64).round() as u64;
     assert_eq!(round(40), 61129, "the set handoff's fastest round");

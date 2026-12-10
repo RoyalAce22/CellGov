@@ -87,16 +87,10 @@ pub(crate) fn flush_store_loop(index: usize, body: &[u32], flushed: u64) -> Repl
 }
 
 /// The smallest cycles an iteration of each of `cases` loops in the
-/// capture of `probe`, or `None` when the probe has no capture under the
-/// reference profile. Its payload holds `words` big-endian u32 words and
+/// capture of `probe`. Its payload holds `words` big-endian u32 words and
 /// ends with the held-word flag and `done`.
-pub(crate) fn console_cycles(
-    probe: &str,
-    words: usize,
-    done: u64,
-    cases: usize,
-) -> Option<Vec<f64>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+pub(crate) fn console_cycles(probe: &str, words: usize, done: u64, cases: usize) -> Vec<f64> {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -111,16 +105,13 @@ pub(crate) fn console_cycles(
     assert_eq!(word(words - 2), 1, "the stored word held");
     assert_eq!(word(words - 1), done, "the probe wrote every word");
     let iterations = word(1);
-    Some(
-        (0..cases)
-            .map(|c| (word(4 + 2 * c) * PPU_CYCLES_PER_TB_TICK) as f64 / iterations as f64)
-            .collect(),
-    )
+    (0..cases)
+        .map(|c| (word(4 + 2 * c) * PPU_CYCLES_PER_TB_TICK) as f64 / iterations as f64)
+        .collect()
 }
 
-/// The console's cycles an iteration for each case, or `None` when the probe
-/// has no capture under the reference profile.
-fn console() -> Option<Vec<f64>> {
+/// The console's cycles an iteration for each case.
+fn console() -> Vec<f64> {
     console_cycles(PROBE, WORDS, DONE, CASES.len())
 }
 
@@ -159,9 +150,7 @@ fn wait(cycles: &[f64], c: usize) -> f64 {
 #[test]
 fn a_sync_after_a_store_miss_waits_for_the_line_and_an_eieio_does_not() {
     let fetch = PPU_STORE_MISS_FETCH_CYCLES as f64;
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     for (who, cycles) in [("console", console), ("CellGov", cellgov())] {
         let (eieio, sync) = (wait(&cycles, 0), wait(&cycles, 6));
         assert!(
@@ -174,9 +163,7 @@ fn a_sync_after_a_store_miss_waits_for_the_line_and_an_eieio_does_not() {
 #[test]
 fn an_eieio_does_not_hold_a_younger_load_for_a_store_missed_line() {
     let fetch = PPU_STORE_MISS_FETCH_CYCLES as f64;
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     for (who, cycles) in [("console", console), ("CellGov", cellgov())] {
         let load = wait(&cycles, 2);
         assert!(
@@ -192,9 +179,7 @@ const EIEIO_ADDS: f64 = 8.0;
 
 #[test]
 fn an_eieio_after_a_store_to_a_held_line_or_alone_adds_under_eight_cycles() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     for (who, cycles) in [("console", console), ("CellGov", cellgov())] {
         let (after_store, alone) = (cycles[1] - cycles[8], cycles[9] - cycles[10]);
         assert!(
@@ -209,8 +194,6 @@ const BAND: f64 = 0.20;
 
 #[test]
 fn each_case_comes_within_the_band_of_the_console() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     assert_cases_within_band(&cellgov(), &console, BAND);
 }

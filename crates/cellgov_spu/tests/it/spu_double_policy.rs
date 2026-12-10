@@ -30,12 +30,9 @@ fn step(state: &mut SpuState, raw: u32) {
 }
 
 /// Every case where CellGov's result quadword or FPSCR differs from the
-/// console's. It is empty when the probe has no capture under the
-/// reference profile.
+/// console's.
 fn differences() -> Vec<String> {
-    let Some(w) = words(CAPTURE) else {
-        return Vec::new();
-    };
+    let w = words(CAPTURE);
     let mut state = SpuState::new();
     let mut out = Vec::new();
     for n in 0..CASES {

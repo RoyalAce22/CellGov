@@ -18,38 +18,20 @@ use cellgov_ppu::store_buffer::StoreBuffer;
 /// The done marker, "DONE".
 const DONE: u64 = 0x444F_4E45;
 
-/// The text of the suite's `ps3_gaps.tsv`, which lists the probes the
-/// console could not capture.
-fn gaps() -> String {
-    let path = cellgov_micro_suite::micro_suite!()
-        .dir()
-        .join("ps3_gaps.tsv");
-    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-}
-
-/// Returns a probe's `words` captured big-endian u64 payload words, or `None`
-/// when the probe has no capture under the reference profile and
-/// `ps3_gaps.tsv` names it as a gap. A probe with neither is a failure.
-fn payload(probe: &str, words: usize) -> Option<Vec<u64>> {
-    let Some(path) = cellgov_micro_suite::reference_capture!(probe, "observation.json") else {
-        assert!(
-            gaps()
-                .lines()
-                .skip(1)
-                .any(|row| row.split('\t').next() == Some(probe)),
-            "{probe}: no capture under the reference profile and no row in ps3_gaps.tsv"
-        );
-        return None;
-    };
+/// Returns a probe's `words` captured big-endian u64 payload words.
+///
+/// # Panics
+///
+/// Panics when the probe has no capture under the reference profile.
+fn payload(probe: &str, words: usize) -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 8 * words, "{probe}");
-    Some(
-        p.chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().expect("8")))
-            .collect(),
-    )
+    p.chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().expect("8")))
+        .collect()
 }
 
 /// The probes' first 256 bytes of local memory: u64 `i` holds
@@ -90,9 +72,7 @@ fn run(word: u32, s: &mut PpuState, views: &[RegionView<'_>], store_buf: &mut St
 
 #[test]
 fn aligned_accesses_in_rsx_local_memory_read_back_the_console_words() {
-    let Some(console) = payload("ppu_rsx_aligned_access", 11) else {
-        return;
-    };
+    let console = payload("ppu_rsx_aligned_access", 11);
     assert_eq!(console[..3], [DONE, 0, 0], "every access ran after rsxInit");
     let local = console[3];
     let mem = fill();
@@ -130,9 +110,7 @@ fn aligned_accesses_in_rsx_local_memory_read_back_the_console_words() {
 
 #[test]
 fn forms_that_name_no_byte_run_in_rsx_local_memory_as_on_the_console() {
-    let Some(console) = payload("ppu_rsx_zero_length_access", 9) else {
-        return;
-    };
+    let console = payload("ppu_rsx_zero_length_access", 9);
     assert_eq!(console[..3], [DONE, 0, 0], "every access ran after rsxInit");
     let local = console[3];
     let mem = fill();
@@ -173,11 +151,8 @@ fn forms_that_name_no_byte_run_in_rsx_local_memory_as_on_the_console() {
 fn each_access_that_stops_the_console_process_in_rsx_local_memory_takes_the_alignment_interrupt_in_cellgov(
 ) {
     // The local memory address the reference console reports.
-    let Some(aligned) = payload("ppu_rsx_aligned_access", 11) else {
-        return;
-    };
+    let aligned = payload("ppu_rsx_aligned_access", 11);
     let local = aligned[3];
-    let gaps = gaps();
     // (probe, word with the EA in r4, the EA's offset into local memory, a store)
     let probes = [
         ("ppu_may_trap_rsx_lwz", 0x80A4_0000u32, 0x81u64, false), // lwz r5,0(r4)
@@ -195,9 +170,9 @@ fn each_access_that_stops_the_console_process_in_rsx_local_memory_takes_the_alig
         ("ppu_may_trap_rsx_stvlx", 0x7C20_250E, 0x44, true),      // stvlx v1,0,r4
     ];
     for (name, word, offset, store) in probes {
-        assert!(
-            gaps.lines()
-                .any(|row| row.starts_with(&format!("{name}\tnot-portable\t"))),
+        assert_eq!(
+            cellgov_micro_suite::capture_gap!(name),
+            "not-portable",
             "{name}: the console stopped the process at the access"
         );
         let mem = fill();
@@ -226,10 +201,7 @@ fn an_access_that_runs_from_cacheable_memory_into_rsx_local_memory_takes_the_ali
     // Each probe maps a cacheable 1 MiB segment at 0xBFF00000, just below
     // local memory, and stops at its one access.
     const SEGMENT: u64 = 0xBFF0_0000;
-    let gaps = gaps();
-    let Some(aligned) = payload("ppu_rsx_aligned_access", 11) else {
-        return;
-    };
+    let aligned = payload("ppu_rsx_aligned_access", 11);
     let local = aligned[3];
     // (probe, word with the EA in r4, the EA's distance below local memory, a store)
     let probes = [
@@ -239,9 +211,9 @@ fn an_access_that_runs_from_cacheable_memory_into_rsx_local_memory_takes_the_ali
         ("ppu_may_trap_rsx_straddle_stswi", 0x7FA4_65AA, 8, true),  // stswi r29,r4,12
     ];
     for (name, word, below_local, store) in probes {
-        assert!(
-            gaps.lines()
-                .any(|row| row.starts_with(&format!("{name}\tnot-portable\t"))),
+        assert_eq!(
+            cellgov_micro_suite::capture_gap!(name),
+            "not-portable",
             "{name}: the console stopped the process at the access"
         );
         let below = vec![0x10u8; 0x10_0000];

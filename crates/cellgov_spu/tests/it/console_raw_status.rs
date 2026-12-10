@@ -23,17 +23,16 @@ const PROGRAM: [u32; 4] = [0x4080_2a83, 0x4020_007f, 0x0000_1234, 0x0000_2222];
 const CLASSES: [u32; 3] = [raw_spu::CLASS_ERROR, 1, raw_spu::CLASS_APPLICATION];
 
 /// What the console reported: `SPU_Status`, `SPU_NPC`, and the status
-/// word of each class in [`CLASSES`], or `None` when the probe has no capture
-/// under the reference profile.
-fn console() -> Option<(u32, u32, [u64; 3])> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// word of each class in [`CLASSES`].
+fn console() -> (u32, u32, [u64; 3]) {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     let dword = |at: usize| u64::from(word(at)) << 32 | u64::from(word(at + 4));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
-    Some((word(8), word(12), [dword(40), dword(48), dword(56)]))
+    (word(8), word(12), [dword(40), dword(48), dword(56)])
 }
 
 /// The class 2 status holds the stop-and-signal S beside the mailbox
@@ -41,9 +40,7 @@ fn console() -> Option<(u32, u32, [u64; 3])> {
 /// leaves its zeroed word alone.
 #[test]
 fn a_stopped_raw_spu_reports_the_consoles_status_and_interrupts() {
-    let Some((status, npc, stats)) = console() else {
-        return;
-    };
+    let (status, npc, stats) = console();
     let mut ops = create_ops();
     ops.extend(program_stores(&PROGRAM));
     ops.extend([

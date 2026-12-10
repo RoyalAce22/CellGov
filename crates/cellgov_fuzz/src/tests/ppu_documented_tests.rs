@@ -192,12 +192,11 @@ fn a_one_bit_change_to_a_documented_value_is_a_difference() {
     );
 }
 
-/// The `ppu_reference_vectors` capture, or `None` when the probe has no
-/// capture under the reference profile.
-fn capture() -> Option<ConsoleCapture> {
-    let path = cellgov_micro_suite::reference_capture!("ppu_reference_vectors", "cgov_frame.bin")?;
+/// The `ppu_reference_vectors` capture.
+fn capture() -> ConsoleCapture {
+    let path = cellgov_micro_suite::required_capture!("ppu_reference_vectors", "cgov_frame.bin");
     let frame = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    Some(read_frame(&frame, list()).unwrap_or_else(|e| panic!("{}: {e}", path.display())))
+    read_frame(&frame, list()).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
 /// Undefined components the console gives one way and CellGov another,
@@ -207,9 +206,7 @@ const KNOWN_CONTRADICTED: &[(&str, &str, &str)] = &[];
 
 #[test]
 fn the_capture_agrees_with_the_documents_and_contradicts_cellgov_only_where_known() {
-    let Some(capture) = capture() else {
-        return;
-    };
+    let capture = capture();
     let report = compare_capture(list(), &capture);
     assert!(report.documented > 0 && report.undefined > 0);
     assert!(

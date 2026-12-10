@@ -56,10 +56,9 @@ pub(crate) const ADDI8: [u32; 8] = [
 /// `add r17, r17, r15`.
 const ADD: u32 = 0x7e31_7a14;
 
-/// The console's payload of `probe` as big-endian words, `len` bytes, or
-/// `None` when the probe has no capture under the reference profile.
-pub(crate) fn words(probe: &str, len: usize) -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+/// The console's payload of `probe` as big-endian words, `len` bytes.
+pub(crate) fn words(probe: &str, len: usize) -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation
@@ -68,18 +67,14 @@ pub(crate) fn words(probe: &str, len: usize) -> Option<Vec<u64>> {
         .unwrap_or_else(|| panic!("{}: no memory region", path.display()))
         .data;
     assert_eq!(p.len(), len, "{}: the payload's bytes", path.display());
-    Some(
-        p.chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-            .collect(),
-    )
+    p.chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .collect()
 }
 
 /// The `ppu_issue_fdiv_window` payload, checked whole.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn window_words() -> Option<Vec<u64>> {
-    let w = words(WINDOW, 5120)?;
+fn window_words() -> Vec<u64> {
+    let w = words(WINDOW, 5120);
     assert_eq!(w[639], 0x5050_4657, "the probe wrote every word");
     assert_eq!((w[631], w[632]), (REPS, ITERATIONS));
     for s in 0..2 {
@@ -94,14 +89,12 @@ fn window_words() -> Option<Vec<u64>> {
             assert_eq!(w[576 + 9 * s + l], REPS, "phase {} loop {l}", s + 1);
         }
     }
-    Some(w)
+    w
 }
 
 /// The `ppu_issue_fdiv_chain` payload, checked whole.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn chain_words() -> Option<Vec<u64>> {
-    let w = words(CHAIN, 2560)?;
+fn chain_words() -> Vec<u64> {
+    let w = words(CHAIN, 2560);
     assert_eq!(w[319], 0x5050_4643, "the probe wrote every word");
     assert_eq!((w[311], w[312]), (REPS, ITERATIONS));
     for s in 0..2 {
@@ -116,7 +109,7 @@ fn chain_words() -> Option<Vec<u64>> {
             assert_eq!(w[290 + 4 * s + l], REPS, "phase {} loop {l}", s + 1);
         }
     }
-    Some(w)
+    w
 }
 
 /// The median of the counted runs whose ticks sit at `first`, every
@@ -189,9 +182,7 @@ pub(crate) const TOLERANCE: f64 = 0.11;
 fn beside_back_to_back_divides_each_addi_loop_runs_near_the_console_s_median() {
     // On the console each pair of `addi` costs about 1.34 divide periods.
     // A loop of one `bdnz`, or of one `addi` and a `bdnz`, costs 1.47.
-    let Some(w) = window_words() else {
-        return;
-    };
+    let w = window_words();
     for (l, &k) in K.iter().enumerate() {
         let body: Vec<u32> = (0..k).map(|i| ADDI8[i % 8]).collect();
         let console = median(&w, 16 + 30 * l);
@@ -207,9 +198,7 @@ fn beside_back_to_back_divides_each_addi_loop_runs_near_the_console_s_median() {
 fn beside_back_to_back_divides_a_dependent_chain_costs_what_independent_pairs_cost() {
     // On the console 8 dependent `add` take 500 cycles an iteration, and 8
     // independent `addi` take 477. Each dispatch group waits once.
-    let Some(w) = chain_words() else {
-        return;
-    };
+    let w = chain_words();
     for (l, (name, body)) in chain_bodies().iter().enumerate() {
         let console = median(&w, 8 + 30 * l);
         let cellgov = cellgov(body, CHAIN_SEEDS, asm_sibling());
@@ -226,9 +215,7 @@ fn a_sibling_that_runs_the_divides_in_a_c_loop_costs_each_loop_less() {
     // not stall the shared issue point back to back. On the console each
     // loop then takes from 0.16 to 0.34 of its time beside the assembly
     // loop. The model gives each loop 0.11 to 0.21.
-    let Some(w) = chain_words() else {
-        return;
-    };
+    let w = chain_words();
     for (l, (name, body)) in chain_bodies().iter().enumerate() {
         let (asm, c) = (median(&w, 8 + 30 * l), median(&w, 128 + 30 * l));
         assert!(

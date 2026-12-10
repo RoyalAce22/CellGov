@@ -31,10 +31,9 @@ pub(crate) const CHAINS: usize = 5;
 /// The siblings, phases 1 to 6.
 pub(crate) const PHASES: usize = 6;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u64> = payload
         .chunks_exact(8)
@@ -49,7 +48,7 @@ fn console_words() -> Option<Vec<u64>> {
         assert_eq!(words[168 + p], SIBLING_EXIT, "phase {p}'s sibling exited");
         assert_eq!(words[175 + p], 1, "phase {p}'s sibling ran");
     }
-    Some(words)
+    words
 }
 
 /// The share of its alone rate the sibling of `phase` keeps beside
@@ -336,9 +335,7 @@ const RESIDUAL_LIMIT: f64 = 0.35;
 
 #[test]
 fn each_sibling_s_loop_alone_runs_near_the_console() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for (p, (sibling, s)) in SIBLINGS.iter().enumerate() {
         let at = 140 + 2 * (p + 1);
         let console = (PPU_CYCLES_PER_TB_TICK * w[at + 1]) as f64 / w[at] as f64;
@@ -352,9 +349,7 @@ fn each_sibling_s_loop_alone_runs_near_the_console() {
 
 #[test]
 fn each_sibling_keeps_its_console_share_of_its_rate_beside_each_chain() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     // Each sibling's replays on a thread of their own, joined in order.
     let rows: Vec<_> = std::thread::scope(|scope| {
         let threads: Vec<_> = SIBLINGS
@@ -414,9 +409,7 @@ fn the_addi_sibling_keeps_less_beside_a_chain_that_issues_less_often() {
     // On the console the `addi` sibling keeps 0.54 of its rate beside
     // dependent `add`, 0.29 beside dependent `ld` and 0.14 beside
     // dependent `fadd`: about one issue to each of the chain's.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let (_, addi) = &SIBLINGS[0];
     let [(_, add), _, _, (_, fadd), (_, ld)] = &CHAINS_TIMED;
     let console = |c: usize| console_kept(&w, 1, c);

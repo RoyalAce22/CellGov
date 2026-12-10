@@ -37,17 +37,16 @@ const STATUS_AT: u32 = 0x104;
 /// word of each 16 KB of the buffer as the join returns).
 type Answers = (u32, u32, Vec<u32>, Vec<u32>);
 
-/// The capture of `probe`, or `None` when it has no capture under the
-/// reference profile.
-fn console(probe: &str) -> Option<Answers> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+/// The capture of `probe`.
+fn console(probe: &str) -> Answers {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
     let words = |at: usize| (0..CHUNKS as usize).map(|i| word(at + i * 4)).collect();
-    Some((word(8), word(12), words(16), words(80)))
+    (word(8), word(12), words(16), words(80))
 }
 
 #[derive(Default)]
@@ -158,9 +157,7 @@ fn run(exit_code: u32) -> Answers {
 }
 
 fn holds_to_the_console(probe: &str, exit_code: u32) {
-    let Some(console) = console(probe) else {
-        return;
-    };
+    let console = console(probe);
     let (_, _, first, last) = &console;
     assert!(
         first.iter().chain(last).all(|&w| w == DATA_WORD),

@@ -99,9 +99,7 @@ fn entries(state: &mut SpuState) -> Vec<u32> {
 /// Checks fi against the model for every entry at each Y base `ys`
 /// yields, with the probe's RA scramble and slot signs.
 fn check_entries(ys: impl Iterator<Item = u32> + Clone) {
-    let Some(w) = words(DATAPATH) else {
-        return;
-    };
+    let w = words(DATAPATH);
     let mut state = SpuState::new();
     let entries = entries(&mut state);
     assert_eq!(entries.len(), 100);
@@ -156,9 +154,7 @@ fn random_pairs() -> impl Iterator<Item = (u32, u32)> {
 }
 
 fn check_random_pairs(limit: usize) {
-    let Some(w) = words(DATAPATH) else {
-        return;
-    };
+    let w = words(DATAPATH);
     let console = &w[B..B + 3];
     assert_eq!(console[0], 0, "the console found mismatches");
     let compared: Vec<(u32, u32)> = random_pairs()
@@ -215,17 +211,13 @@ fn check_cases(cases: &[u32]) {
 
 #[test]
 fn fi_results_and_flags_at_the_exponent_edges_match_the_console() {
-    let Some(w) = words(DATAPATH) else {
-        return;
-    };
+    let w = words(DATAPATH);
     check_cases(&w[C..D]);
 }
 
 #[test]
 fn fi_with_a_zero_exponent_rb_or_an_underflow_matches_the_console() {
-    let Some(w) = words(ZERO_OPERAND) else {
-        return;
-    };
+    let w = words(ZERO_OPERAND);
     check_cases(&w[..16 * 8]);
 }
 
@@ -260,9 +252,7 @@ fn sequence(state: &mut SpuState, sqrt: bool, exponent: u32, f: u32) -> [u32; 4]
 
 #[test]
 fn both_sequences_match_the_console_at_the_sampled_fractions() {
-    let Some(w) = words(DATAPATH) else {
-        return;
-    };
+    let w = words(DATAPATH);
     let mut state = SpuState::new();
     for (s, (sqrt, exponent)) in SWEEPS.into_iter().enumerate() {
         let samples = &w[D + s * D_SWEEP_WORDS + 8..D + (s + 1) * D_SWEEP_WORDS];
@@ -285,9 +275,7 @@ fn both_sequences_match_the_console_at_the_sampled_fractions() {
 #[test]
 #[ignore = "both sequences over all 2^23 fractions at both parities; the scheduled sweeps workflow runs it"]
 fn both_sequences_match_the_console_digest_over_every_fraction() {
-    let Some(w) = words(DATAPATH) else {
-        return;
-    };
+    let w = words(DATAPATH);
     let mut state = SpuState::new();
     for (s, (sqrt, exponent)) in SWEEPS.into_iter().enumerate() {
         let console = &w[D + s * D_SWEEP_WORDS..D + s * D_SWEEP_WORDS + 8];

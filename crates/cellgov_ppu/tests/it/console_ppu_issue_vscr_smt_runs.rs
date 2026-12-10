@@ -37,12 +37,11 @@ pub(crate) const META: usize = 540;
 /// log2 of each chain's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The payload of the capture of `probe` as big-endian words, or `None`
-/// when the probe has no capture under the reference profile.
+/// The payload of the capture of `probe` as big-endian words.
 ///
 /// Word 566 holds `done` when the probe wrote every word.
-pub(crate) fn words_at(probe: &str, done: u64) -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+pub(crate) fn words_at(probe: &str, done: u64) -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let words: Vec<u64> = observation.memory_regions[0]
@@ -56,12 +55,11 @@ pub(crate) fn words_at(probe: &str, done: u64) -> Option<Vec<u64>> {
         (words[564], words[565]),
         (REPS as u64, u64::from(ITERATIONS_LOG2))
     );
-    Some(words)
+    words
 }
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
     words_at(PROBE, DONE)
 }
 
@@ -197,9 +195,7 @@ const SHARED_FLOOR: usize = 5;
 
 #[test]
 fn every_sibling_ran_and_shared_enough_runs_of_each_chain() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_every_sibling_ran(&w);
 }
 
@@ -228,9 +224,7 @@ pub(crate) fn assert_every_sibling_ran(w: &[u64]) {
 fn beside_a_fenced_sibling_eight_li_cost_the_console_about_what_eight_vaddubm_do() {
     // Alone, the 8 `li` loop and the 8 `vaddubm` loop each take 12.0
     // cycles an iteration.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for p in 1..PHASES {
         let (li, vadd) = (
             median(&shared_runs(&w, p, 9)),
@@ -267,30 +261,24 @@ pub(crate) type Cell = (usize, usize, f64, f64);
 
 /// Each cell beside a sibling, with CellGov's cycles and the console's
 /// median shared run.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn cells() -> Option<Vec<Cell>> {
-    let w = console_words()?;
-    let cells = (1..PHASES)
+fn cells() -> Vec<Cell> {
+    let w = console_words();
+
+    (1..PHASES)
         .flat_map(|p| (0..CHAINS).map(move |c| (p, c)))
         .map(|(p, c)| (p, c, cellgov_beside(p, c), median(&shared_runs(&w, p, c))))
-        .collect();
-    Some(cells)
+        .collect()
 }
 
 #[test]
 fn each_held_chain_beside_a_fenced_sibling_lies_within_the_band_of_the_median_shared_run() {
-    let Some(rows) = cells() else {
-        return;
-    };
+    let rows = cells();
     assert_held_cells_within_band(&rows, &DIFFERENCES, BAND);
 }
 
 #[test]
 fn each_other_chain_beside_a_fenced_sibling_is_a_known_difference() {
-    let Some(rows) = cells() else {
-        return;
-    };
+    let rows = cells();
     assert_cells_are_known_differences(&rows, &DIFFERENCES, BAND);
 }
 

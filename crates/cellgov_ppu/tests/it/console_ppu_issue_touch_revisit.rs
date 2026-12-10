@@ -17,9 +17,7 @@ const REVISIT: usize = 3;
 #[test]
 fn eight_touches_that_revisit_the_same_lines_of_the_loads_l1_set_delay_it_within_the_chase_spread()
 {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_within(
         REVISIT,
         cellgov_cycles(REVISIT),

@@ -18,8 +18,8 @@
 //!   title that sets the fields other than `TITLE_ID`.
 //!
 //! A probe's layout header names every payload word a test reads. A test
-//! returns early when its probe has no capture under the reference
-//! profile. A probe's preset in an output word means that the console
+//! fails when its probe has no capture under the reference profile. A
+//! probe's preset in an output word means that the console
 //! left the word alone, so CellGov must emit no store there.
 
 use cellgov_effects::Effect;
@@ -159,8 +159,7 @@ const R_D_BASE: usize = R_C_BASE + 17;
 ///
 /// Panics when the probe has no capture under the reference profile.
 fn sem_words() -> Vec<u32> {
-    let payload = console_payload(SEM_PROBE)
-        .unwrap_or_else(|| panic!("{SEM_PROBE}: no capture under the reference profile"));
+    let payload = console_payload(SEM_PROBE);
     (0..payload.len() / 4)
         .map(|i| payload_u32(&payload, 4 * i))
         .collect()
@@ -466,7 +465,6 @@ const MODE_CLEAR_REQ: u64 = 0x10;
 /// Panics when the probe has no capture under the reference profile.
 fn flag_slots(probe: &str) -> Vec<u64> {
     console_payload(probe)
-        .unwrap_or_else(|| panic!("{probe}: no capture under the reference profile"))
         .chunks_exact(8)
         .map(|s| u64::from_be_bytes(s.try_into().expect("8 bytes")))
         .collect()
@@ -1170,9 +1168,7 @@ fn process_get_paramsfo_writes_the_console_record_for_the_title() {
     // The console writes 64 bytes and leaves the rest of the 256-byte
     // buffer at the probe's 0xA5 preset.
     for case in &PARAMSFO_PROBES {
-        let Some(payload) = console_payload(case.probe) else {
-            continue;
-        };
+        let payload = console_payload(case.probe);
         let console = &payload[case.buf..case.buf + LPO_PSFO_BYTES];
         let written = console
             .iter()
@@ -1205,9 +1201,7 @@ fn process_get_paramsfo_writes_the_console_record_for_the_title() {
 
 #[test]
 fn process_get_paramsfo_refuses_a_null_buffer_with_nothing_written() {
-    let Some(payload) = console_payload(COUNTS_PROBE) else {
-        return;
-    };
+    let payload = console_payload(COUNTS_PROBE);
     let console_rc = u64::from(payload_u32(&payload, LPO_OFF_PSFO_RC + 8)) << 32
         | u64::from(payload_u32(&payload, LPO_OFF_PSFO_RC + 12));
     let (mut host, rt, src) = fresh_host();
@@ -1224,9 +1218,7 @@ fn process_object_counts_rise_on_create_and_fall_on_destroy() {
     // Snapshots 17 to 21 bracket one semaphore create and destroy, then
     // one event flag create and destroy. The semaphore class is index
     // 21 and the event flag class index 23 of `lpo_class_ids`.
-    let Some(payload) = console_payload(COUNTS_PROBE) else {
-        return;
-    };
+    let payload = console_payload(COUNTS_PROBE);
     use cellgov_ps3_abi::lv2::process::{SYS_EVENT_FLAG_OBJECT, SYS_SEMAPHORE_OBJECT};
     let (mut host, rt, src) = fresh_host();
     let count = |host: &mut Lv2Host, rt: &FakeRuntime, class_id: u32| -> u32 {

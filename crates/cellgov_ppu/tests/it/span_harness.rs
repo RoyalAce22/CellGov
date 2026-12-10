@@ -143,17 +143,14 @@ pub(crate) fn run(regions: Vec<Region>, program: &[u32]) -> Ran {
     }
 }
 
-/// A capture's payload as big-endian u32 words, or `None` when the probe has
-/// no capture under the reference profile.
-pub(crate) fn payload(probe: &str, words: usize) -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+/// A capture's payload as big-endian u32 words.
+pub(crate) fn payload(probe: &str, words: usize) -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 4 * words, "{probe}");
-    Some(
-        p.chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4")))
-            .collect(),
-    )
+    p.chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4")))
+        .collect()
 }

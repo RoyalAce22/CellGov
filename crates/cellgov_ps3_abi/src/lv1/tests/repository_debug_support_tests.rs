@@ -40,9 +40,7 @@ fn the_served_debug_support_key_is_the_words_the_4_93_kernel_builds() {
 /// the reference console is a retail unit.
 #[test]
 fn the_4_93_debug_support_node_answers_all_ones_in_both_values_cited_to_the_lv1_capture() {
-    let Some(row) = captured_node(DEBUG_SUPPORT_CAPTURE) else {
-        return;
-    };
+    let row = captured_node(DEBUG_SUPPORT_CAPTURE);
     let node = assert_node_answers_capture(&row, &debug_support(), DEBUG_SUPPORT_CAPTURE);
     assert_eq!(node.v1, 0xffff_ffff_ffff_ffff);
     assert_eq!(node.v2, SecondValue::Given(0xffff_ffff_ffff_ffff));

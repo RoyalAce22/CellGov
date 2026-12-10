@@ -292,17 +292,14 @@ fn cellgov_words() -> (Vec<u64>, u64) {
     (w, rdwr_rc)
 }
 
-/// The probe's payload words, or `None` when the probe has no capture under the
-/// reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let payload = console_payload("lv2_fs_answers")?;
+/// The probe's payload words.
+fn console_words() -> Vec<u64> {
+    let payload = console_payload("lv2_fs_answers");
     assert_eq!(payload.len(), WORDS * 8, "payload size");
-    Some(
-        payload
-            .chunks_exact(8)
-            .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
-            .collect(),
-    )
+    payload
+        .chunks_exact(8)
+        .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
+        .collect()
 }
 
 /// The payload slots CellGov answers like the console.
@@ -314,9 +311,7 @@ const AGREE: [usize; 50] = [
 
 #[test]
 fn cellgov_answers_the_file_system_probe_as_the_console_does() {
-    let Some(console) = console_words() else {
-        return;
-    };
+    let console = console_words();
     let (cellgov, _) = cellgov_words();
     for slot in AGREE.into_iter().chain([63]) {
         assert_eq!(
@@ -329,9 +324,7 @@ fn cellgov_answers_the_file_system_probe_as_the_console_does() {
 
 #[test]
 fn a_read_write_open_is_the_read_only_models_one_refusal() {
-    let Some(console) = console_words() else {
-        return;
-    };
+    let console = console_words();
     let (_, rdwr_rc) = cellgov_words();
     assert_eq!(console[3], 0, "the console opens O_RDWR | O_CREAT");
     assert_eq!(console[5], 0, "and writes 4 bytes");
@@ -341,9 +334,7 @@ fn a_read_write_open_is_the_read_only_models_one_refusal() {
 
 #[test]
 fn st_mode_is_the_created_bits_on_the_console_and_read_only_in_cellgov() {
-    let Some(console) = console_words() else {
-        return;
-    };
+    let console = console_words();
     let (cellgov, _) = cellgov_words();
     assert_eq!(console[12], 0x8180, "S_IFREG | 0o600 on the console");
     assert_eq!(console[16], 0x8180);
@@ -355,9 +346,7 @@ fn st_mode_is_the_created_bits_on_the_console_and_read_only_in_cellgov() {
 
 #[test]
 fn readdir_lists_dot_entries_first_and_the_same_names_after() {
-    let Some(console) = console_words() else {
-        return;
-    };
+    let console = console_words();
     let (cellgov, _) = cellgov_words();
     let names = |w: &[u64]| -> Vec<u64> { (0..7).map(|i| w[44 + 2 * i]).collect() };
     let (c, g) = (names(&console), names(&cellgov));

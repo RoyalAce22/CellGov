@@ -46,19 +46,16 @@ pub(crate) fn run_to_stop(rt: &mut Runtime, unit: UnitId, steps: u32) {
     panic!("the SPU never stopped");
 }
 
-/// The big-endian words of the capture of `probe`, or `None` when it has no
-/// capture under the reference profile.
-pub(crate) fn words(probe: &str) -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+/// The big-endian words of the capture of `probe`.
+pub(crate) fn words(probe: &str) -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    Some(
-        observation.memory_regions[0]
-            .data
-            .chunks(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+    observation.memory_regions[0]
+        .data
+        .chunks(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 /// The end of a probe program as the console records it.
@@ -74,23 +71,23 @@ pub(crate) struct ConsoleEnd {
 }
 
 /// The console end of `probe`, whose capture holds an eight-word header and
-/// then `results` result words, or `None` when it has no capture under the
-/// reference profile.
+/// then `results` result words.
 ///
 /// # Panics
 ///
-/// Panics when the capture has a different length, or when the probe did
-/// not run every step.
-pub(crate) fn console_end(probe: &str, results: usize) -> Option<ConsoleEnd> {
-    let p = words(probe)?;
+/// Panics when the probe has no capture under the reference profile, when
+/// the capture has a different length, or when the probe did not run every
+/// step.
+pub(crate) fn console_end(probe: &str, results: usize) -> ConsoleEnd {
+    let p = words(probe);
     assert_eq!(p.len(), 8 + results, "{probe}: the capture's words");
     assert_eq!((p[0], p[1]), (0, 0), "{probe}: the probe ran every step");
-    Some(ConsoleEnd {
+    ConsoleEnd {
         status: p[4],
         npc: p[5],
         class0: u64::from(p[6]) << 32 | u64::from(p[7]),
         results: p[8..].to_vec(),
-    })
+    }
 }
 
 /// Asserts that the console stopped at `stop 0x2000` and latched no SPU

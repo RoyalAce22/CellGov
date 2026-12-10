@@ -7,10 +7,8 @@ use cellgov_ps3_abi::lv1::repository::{NodeSource, SecondValue, DEBUG_SUPPORT_CA
 
 /// The data rows of the file `name` of the probe `capture`, after a header
 /// equal to `header`. Each row has exactly one cell for each header column.
-/// The result is `None` when the probe has no capture under the reference
-/// profile.
-fn capture_rows(capture: &str, name: &str, header: &str) -> Option<Vec<Vec<String>>> {
-    let path = cellgov_micro_suite::reference_peek!(capture, name)?;
+fn capture_rows(capture: &str, name: &str, header: &str) -> Vec<Vec<String>> {
+    let path = cellgov_micro_suite::required_peek!(capture, name);
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut lines = text.lines();
     assert_eq!(lines.next(), Some(header), "{}", path.display());
@@ -22,7 +20,7 @@ fn capture_rows(capture: &str, name: &str, header: &str) -> Option<Vec<Vec<Strin
             row
         })
         .collect();
-    Some(rows)
+    rows
 }
 
 /// The node rows of `capture`: the rows of its `node.tsv`, and then the
@@ -30,16 +28,14 @@ fn capture_rows(capture: &str, name: &str, header: &str) -> Option<Vec<Vec<Strin
 ///
 /// A capture's files stay as the capture wrote them. So a node that a
 /// later boot came to read can keep its row in `unread_node.tsv`. The
-/// result is `None` when the probe has no capture under the reference
-/// profile.
-fn node_rows(capture: &str) -> Option<Vec<Vec<String>>> {
+fn node_rows(capture: &str) -> Vec<Vec<String>> {
     const HEADER: &str = "fw\tlpar\tn1\tn2\tn3\tn4\taddress\treads\tagree\tv1\tv2";
-    let mut rows = capture_rows(capture, "node.tsv", HEADER)?;
-    let dir = cellgov_micro_suite::reference_peek_dir!(capture)?;
+    let mut rows = capture_rows(capture, "node.tsv", HEADER);
+    let dir = cellgov_micro_suite::required_peek_dir!(capture);
     if dir.join("unread_node.tsv").is_file() {
-        rows.extend(capture_rows(capture, "unread_node.tsv", HEADER)?);
+        rows.extend(capture_rows(capture, "unread_node.tsv", HEADER));
     }
-    Some(rows)
+    rows
 }
 
 fn hex(cell: &str) -> u64 {
@@ -60,9 +56,7 @@ fn every_lv1_node_row_is_the_node_its_capture_read_twice_alike() {
         .collect();
     assert_eq!(rows.len(), 37);
     for (node, capture, address) in rows {
-        let Some(captured) = node_rows(capture) else {
-            continue;
-        };
+        let captured = node_rows(capture);
         let key = [node.key.n1, node.key.n2, node.key.n3, node.key.n4];
         let matching: Vec<&Vec<String>> = captured
             .iter()
@@ -116,10 +110,7 @@ fn the_kernel_copy_of_debug_support_holds_the_lv1_node_values() {
     let SecondValue::Given(v2) = node.v2 else {
         panic!("{} has no second value", node.key);
     };
-    let Some(rows) = capture_rows(capture, "kernel.tsv", "address\treads\tagree\tdoubleword")
-    else {
-        return;
-    };
+    let rows = capture_rows(capture, "kernel.tsv", "address\treads\tagree\tdoubleword");
     let words: Vec<(u64, &str, &str, u64)> = rows
         .iter()
         .map(|row| (hex(&row[0]), row[1].as_str(), row[2].as_str(), hex(&row[3])))

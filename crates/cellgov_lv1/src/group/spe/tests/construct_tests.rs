@@ -31,9 +31,8 @@ pub(super) fn after_boot_ports(spes: &LogicalSpeState) -> ObjectTable<'_> {
 /// [OFW-4.93 lv2_kernel a:0x800000000004f188].
 const BOOT_SC: u64 = 0x8000_0000_0004_f188;
 
-/// The spe id of the boot call in the capture `lv2_logical_spe_object`, or
-/// `None` when the probe has no capture under the reference profile.
-fn boot_spe_id() -> Option<u64> {
+/// The spe id of the boot call in the capture `lv2_logical_spe_object`.
+fn boot_spe_id() -> u64 {
     super::capture_tests::captured("spe_id")
 }
 
@@ -81,18 +80,17 @@ fn refused(r: &HypercallRequest, what: &'static str) -> HypercallDisposition {
 }
 
 /// An answer that also holds the boot SPE's three unconnected outlets of
-/// the capture `lv2_logical_spe_object`, or `None` when the probe has no
-/// capture under the reference profile.
-fn answered(outputs: [u64; 7], spe: LogicalSpe, last_counter: u64) -> Option<HypercallDisposition> {
+/// the capture `lv2_logical_spe_object`.
+fn answered(outputs: [u64; 7], spe: LogicalSpe, last_counter: u64) -> HypercallDisposition {
     let mut answer = HypercallAnswer::lv1_status(0, outputs);
     answer.push_change(SpeChange::Constructed(spe));
     answer.push_change(MemoryChange::CounterTaken(last_counter));
     for field in ["outlet_0", "outlet_1", "outlet_2"] {
         answer.push_change(InterruptChange::OutletConstructed(EventReceivePort::new(
-            super::capture_tests::captured(field)?,
+            super::capture_tests::captured(field),
         )));
     }
-    Some(HypercallDisposition::Answered(answer))
+    HypercallDisposition::Answered(answer)
 }
 
 /// The area is the 512 KB region of counter value 5 and the shadow page
@@ -104,10 +102,8 @@ fn answered(outputs: [u64; 7], spe: LogicalSpe, last_counter: u64) -> Option<Hyp
 fn the_kernels_boot_call_gets_the_area_the_shadow_page_and_the_captured_id() {
     let area = 0x0000_4c00_0028_0000;
     let shadow = 0x0000_3000_0000_6000;
-    let Some(spe_id) = boot_spe_id() else {
-        return;
-    };
-    let Some(expected) = answered(
+    let spe_id = boot_spe_id();
+    let expected = answered(
         [
             0x0000_4c00_002e_0000,
             0x0000_4c00_002c_0000,
@@ -126,9 +122,7 @@ fn the_kernels_boot_call_gets_the_area_the_shadow_page_and_the_captured_id() {
             shadow_real: SHADOW_STORAGE_BASE,
         },
         6,
-    ) else {
-        return;
-    };
+    );
     assert_eq!(
         construct(
             &request(),
@@ -146,10 +140,8 @@ fn with_no_region_yet_the_area_and_the_shadow_page_take_the_boot_counter_values(
     let boot = game_os_region_counter_at_boot("4.93").expect("the 4.93 boot counter");
     let area = region_address(0x8_0000, boot).expect("the area");
     let shadow = region_address(0x1000, boot + 1).expect("the shadow page");
-    let Some(spe_id) = boot_spe_id() else {
-        return;
-    };
-    let Some(expected) = answered(
+    let spe_id = boot_spe_id();
+    let expected = answered(
         [area + 0x6_0000, area + 0x4_0000, area, 0, shadow, spe_id, 0],
         LogicalSpe {
             id: spe_id,
@@ -160,9 +152,7 @@ fn with_no_region_yet_the_area_and_the_shadow_page_take_the_boot_counter_values(
             shadow_real: SHADOW_STORAGE_BASE,
         },
         boot + 1,
-    ) else {
-        return;
-    };
+    );
     assert_eq!(
         construct(
             &request(),
@@ -322,9 +312,7 @@ fn a_vas_id_that_the_hypervisor_did_not_construct_is_refused() {
 
 #[test]
 fn a_second_boot_call_is_refused() {
-    let Some(spe_id) = boot_spe_id() else {
-        return;
-    };
+    let spe_id = boot_spe_id();
     let r = request();
     let mut spes = LogicalSpeState::default();
     spes.construct(LogicalSpe {
@@ -369,9 +357,7 @@ fn an_area_counter_value_that_wraps_below_the_boot_value_is_refused() {
 
 #[test]
 fn the_hypervisor_keeps_the_spe_and_moves_the_counter_past_the_shadow_page() {
-    let Some(spe_id) = boot_spe_id() else {
-        return;
-    };
+    let spe_id = boot_spe_id();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let mut vas = request();

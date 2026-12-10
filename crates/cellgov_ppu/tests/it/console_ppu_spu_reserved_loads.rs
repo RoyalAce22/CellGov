@@ -87,20 +87,17 @@ fn cellgov(base: u64, d: i16) -> (Option<PpuFaultClass>, u32) {
     (class, ran.gpr()[6] as u32)
 }
 
-/// The capture's payload words, or `None` when the probe has no capture under
-/// the reference profile.
-fn capture() -> Option<Vec<u32>> {
-    let w = payload("ppu_spu_reserved_loads", 36)?;
+/// The capture's payload words.
+fn capture() -> Vec<u32> {
+    let w = payload("ppu_spu_reserved_loads", 36);
     assert_eq!(w[0..2], [DONE, 0], "the main thread finished");
     assert_eq!(w[34..36], [0, 0], "the payload's tail");
-    Some(w)
+    w
 }
 
 #[test]
 fn misaligned_loads_where_the_reserved_spu_range_maps_nothing_end_the_thread_as_on_the_console() {
-    let Some(w) = capture() else {
-        return;
-    };
+    let w = capture();
     for n in [2, 4] {
         console_ended_the_thread(&w, n);
         let (base, d) = CASES[n - 1];
@@ -115,9 +112,7 @@ fn misaligned_loads_where_the_reserved_spu_range_maps_nothing_end_the_thread_as_
 #[test]
 fn aligned_loads_where_the_reserved_spu_range_maps_nothing_end_the_thread_on_the_console_but_read_zero_in_cellgov(
 ) {
-    let Some(w) = capture() else {
-        return;
-    };
+    let w = capture();
     for n in [1, 3] {
         console_ended_the_thread(&w, n);
         let (base, d) = CASES[n - 1];

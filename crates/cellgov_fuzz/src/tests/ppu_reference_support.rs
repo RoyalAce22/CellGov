@@ -38,15 +38,16 @@ pub(super) fn committed_set(unit: &str) -> PpuReferenceSet {
 /// Asserts that each committed file equals the set that `sets` builds
 /// for it, and writes the set instead when the regenerate mode is on.
 ///
-/// The check does nothing when no probe has a capture. The failure
-/// message lists every stale path.
+/// The check fails when no probe has a capture. The failure message
+/// lists every stale path.
 pub(super) fn assert_files_current<I>(sets: impl FnOnce() -> I)
 where
     I: IntoIterator<Item = (String, PpuReferenceSet)>,
 {
-    if !reference_has_captures() {
-        return;
-    }
+    assert!(
+        reference_has_captures(),
+        "no PPU probe has a capture under the reference profile"
+    );
     let mut stale = Vec::new();
     for (name, set) in sets() {
         let want = render(&set);

@@ -128,8 +128,7 @@ fn cellgov_records() -> Vec<(u32, u32)> {
 
 #[test]
 fn a_semaphore_with_a_negative_initial_count_answers_as_the_console_does() {
-    let payload = console_payload(PROBE)
-        .unwrap_or_else(|| panic!("{PROBE}: no capture under the reference profile"));
+    let payload = console_payload(PROBE);
     assert_eq!(&payload[0..8], &[0; 8], "the probe ran every step");
     let console: Vec<(u32, u32)> = (0..=STEPS.len())
         .map(|i| {
@@ -357,8 +356,7 @@ fn cellgov_wake_slots() -> Vec<(usize, u32)> {
 
 #[test]
 fn a_post_wakes_a_waiter_parked_on_a_negative_count_as_the_console_does() {
-    let payload = console_payload(WAKE_PROBE)
-        .unwrap_or_else(|| panic!("{WAKE_PROBE}: no capture under the reference profile"));
+    let payload = console_payload(WAKE_PROBE);
     assert_eq!(payload.len(), 4 * wake_slot::WORDS, "frame size");
     let console = |slot: usize| payload_u32(&payload, 4 * slot);
     assert_eq!(

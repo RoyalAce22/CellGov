@@ -32,10 +32,9 @@ const KERNEL_LINEAR_BASE: u64 = 0x8000_0000_0000_0000;
 const POISON: u8 = 0xA5;
 
 /// The (address, doubleword) pairs of the frame the reference console
-/// wrote for [`PROBE`], or `None` when the probe has no capture under the
-/// reference profile.
-fn console_reads() -> Option<Vec<(u64, u64)>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+/// wrote for [`PROBE`].
+fn console_reads() -> Vec<(u64, u64)> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let len = payload.len();
     assert_eq!(len, READS * 16, "{READS} reads");
@@ -46,7 +45,7 @@ fn console_reads() -> Option<Vec<(u64, u64)>> {
             (word(&pair[..8]), word(&pair[8..]))
         })
         .collect();
-    Some(reads)
+    reads
 }
 
 /// The console's record `record`: the thread word, the bitmap's kernel
@@ -85,9 +84,7 @@ fn kernel_call(ppe_id: u64, thread: u64, lpar: u64) -> HypercallRequest {
 
 #[test]
 fn registering_each_kernel_bitmap_leaves_the_bytes_the_console_holds_after_boot() {
-    let Some(reads) = console_reads() else {
-        return;
-    };
+    let reads = console_reads();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let storage = GuestMemory::new(0x0037_0000);

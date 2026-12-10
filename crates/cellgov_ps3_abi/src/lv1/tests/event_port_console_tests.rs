@@ -3,7 +3,7 @@
 //! record's other fields, and [`PORT_ID`] cites the place of the port id.
 
 use super::*;
-use crate::lv1::boot_record_capture::{captured_doubleword_in, has_capture};
+use crate::lv1::boot_record_capture::captured_doubleword_in;
 use crate::lv1::ppe::LOGICAL_PPE_RECORD_CAPTURE;
 
 /// The reads of the capture's frame: three locator words, the record
@@ -32,9 +32,6 @@ fn record(index: u64, offset: u64) -> u64 {
 
 #[test]
 fn the_4_93_record_call_of_thread_0_gets_the_id_the_record_of_thread_0_kept() {
-    if !has_capture(LOGICAL_PPE_RECORD_CAPTURE) {
-        return;
-    }
     assert_eq!(record(0, INDEX), 0);
     assert_eq!(
         game_os_port_id("4.93", 0, RECORD_SC),
@@ -44,9 +41,6 @@ fn the_4_93_record_call_of_thread_0_gets_the_id_the_record_of_thread_0_kept() {
 
 #[test]
 fn the_4_93_record_call_of_thread_1_gets_the_id_the_record_of_thread_1_kept() {
-    if !has_capture(LOGICAL_PPE_RECORD_CAPTURE) {
-        return;
-    }
     assert_eq!(record(1, INDEX), 1);
     assert_eq!(
         game_os_port_id("4.93", 1, RECORD_SC),

@@ -51,8 +51,7 @@ fn console_case(payload: &[u8], index: usize) -> (u32, u64) {
 /// Replay `calls` through `classify` on a fresh host holding one flag
 /// with bit 1 set, and hold each answer to the capture of `probe`.
 fn assert_matches_console(probe: &str, calls: &[Call]) {
-    let payload = console_payload(probe)
-        .unwrap_or_else(|| panic!("{probe}: no capture under the reference profile"));
+    let payload = console_payload(probe);
     assert_eq!(&payload[0..8], &[0; 8], "{probe}: the probe ran every step");
     let mut host = Lv2Host::new();
     let rt = fake_runtime_with_valid_sync_attr(0x10000);

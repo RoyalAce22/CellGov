@@ -85,24 +85,22 @@ fn storage_captured(dir: &std::path::Path, name: &str, address: u64) -> u64 {
 }
 
 /// The id of the port that lv1 connected to the network device's
-/// interrupt on the reference console, or `None` when the capture is absent
-/// under the reference profile.
-fn network_port() -> Option<u64> {
-    let dir = cellgov_micro_suite::reference_peek_dir!(NETWORK_PORT_CAPTURE)?;
+/// interrupt on the reference console.
+fn network_port() -> u64 {
+    let dir = cellgov_micro_suite::required_peek_dir!(NETWORK_PORT_CAPTURE);
     let (_, port) = network_captured(&dir, "port");
     let (address, id) = network_captured(&dir, "port_id");
     assert_eq!(address, port + ID_OFFSET, "the network port's id field");
-    Some(id)
+    id
 }
 
 /// The id of the port that slot 1's handle of the storage bus object
-/// holds on the reference console, or `None` when the capture is absent
-/// under the reference profile.
-fn storage_port() -> Option<u64> {
-    let dir = cellgov_micro_suite::reference_peek_dir!(STORAGE_PORT_CAPTURE)?;
+/// holds on the reference console.
+fn storage_port() -> u64 {
+    let dir = cellgov_micro_suite::required_peek_dir!(STORAGE_PORT_CAPTURE);
     let bus = storage_captured(&dir, "bus.tsv", STORAGE_BUS_GLOBAL);
     let port = storage_captured(&dir, "bus_port.tsv", bus + SLOT_1_PORT_OFFSET);
-    Some(storage_captured(&dir, "port.tsv", port + ID_OFFSET))
+    storage_captured(&dir, "port.tsv", port + ID_OFFSET)
 }
 
 fn construct(thread: u8, pc: u64) -> HypercallRequest {
@@ -151,14 +149,10 @@ fn ports_from(hv: &Hypervisor, lowest: u64) -> Vec<u64> {
 
 #[test]
 fn the_storage_call_gets_the_captured_id_with_r5_to_r10_cleared_and_is_kept() {
-    let Some(network) = network_port() else {
-        return;
-    };
+    let network = network_port();
     let mut hv = after_network_call(network);
     let before = hv.sync_term();
-    let Some(storage) = storage_port() else {
-        return;
-    };
+    let storage = storage_port();
     assert_eq!(hv.dispatch(&construct(0, STORAGE_SC)), constructed(storage));
     let ids: Vec<u64> = ports_from(&hv, network);
     assert_eq!(ids, [network, storage]);
@@ -172,9 +166,7 @@ fn the_storage_call_gets_the_captured_id_with_r5_to_r10_cleared_and_is_kept() {
 
 #[test]
 fn the_storage_sc_on_thread_1_is_refused() {
-    let Some(network) = network_port() else {
-        return;
-    };
+    let network = network_port();
     let mut hv = after_network_call(network);
     let r = construct(1, STORAGE_SC);
     assert_eq!(

@@ -39,13 +39,12 @@ const KERNEL_RX_TRIGGER_SC: u64 = 0x8000_0000_0001_76a0;
 const KERNEL_MASK_SC: u64 = 0x8000_0000_0001_75d0;
 
 /// The doubleword `field` in the committed capture of the 4.93 kernel's
-/// port records, or `None` when the probe has no capture under the
-/// reference profile. Both reads of the doubleword must agree.
-fn captured(field: &str) -> Option<u64> {
-    let path = cellgov_micro_suite::reference_peek!(
+/// port records. Both reads of the doubleword must agree.
+fn captured(field: &str) -> u64 {
+    let path = cellgov_micro_suite::required_peek!(
         cellgov_ps3_abi::lv1::uart::VIRTUAL_UART_PORT_CAPTURE,
         "vuart_ports.tsv"
-    )?;
+    );
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -64,26 +63,23 @@ fn captured(field: &str) -> Option<u64> {
         ("8", "2", "yes"),
         "{name}: {field}"
     );
-    Some(
-        u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-            .unwrap_or_else(|e| panic!("{name}: {field}: {e}")),
-    )
+    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+        .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
 }
 
 /// The three ports that the 4.93 kernel opened on the console, as
 /// (port, receive buffer size, transmit buffer size), read from the
-/// capture's port records, or `None` when the probe has no capture under
-/// the reference profile.
-fn kernel_ports() -> Option<[(u64, u64, u64); 3]> {
+/// capture's port records.
+fn kernel_ports() -> [(u64, u64, u64); 3] {
     let mut ports = [(0, 0, 0); 3];
     for (slot, port) in ports.iter_mut().enumerate() {
         *port = (
-            captured(&format!("record{slot}_port"))?,
-            captured(&format!("record{slot}_rx"))?,
-            captured(&format!("record{slot}_tx"))?,
+            captured(&format!("record{slot}_port")),
+            captured(&format!("record{slot}_rx")),
+            captured(&format!("record{slot}_tx")),
         );
     }
-    Some(ports)
+    ports
 }
 
 /// A thread 0 call of hypercall 164 at the `sc` address `pc`.
@@ -176,9 +172,7 @@ fn the_hypervisor_answers_the_kernel_s_open_of_each_port_and_keeps_its_triggers(
     hv.set_firmware("4.93");
     let storage = GuestMemory::new(0x1000);
     let cleared = HypercallAnswer::lv1_status(0, [0; 7]).path;
-    let Some(ports) = kernel_ports() else {
-        return;
-    };
+    let ports = kernel_ports();
     for (port, rx, tx) in ports {
         let calls = [(0, tx - 1), (1, rx - 1), (2, 0)];
         let answers = calls.map(|(param, value)| {
@@ -232,9 +226,7 @@ fn a_port_above_255_gets_lv1_s_no_port_r3_whatever_the_parameter() {
 #[test]
 fn a_parameter_above_2_of_a_kernel_port_gets_lv1_s_no_param_r3() {
     let uart = UartState::default();
-    let Some(ports) = kernel_ports() else {
-        return;
-    };
+    let ports = kernel_ports();
     for (port, ..) in ports {
         for param in [3, 7, 0x1_0000_0002, u64::MAX] {
             assert_eq!(

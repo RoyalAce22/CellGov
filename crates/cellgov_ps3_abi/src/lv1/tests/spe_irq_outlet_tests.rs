@@ -1,11 +1,8 @@
-use super::tests::{captured, has_capture};
+use super::tests::captured;
 use super::*;
 
 #[test]
 fn the_kernels_boot_spe_has_the_captured_outlet_ids() {
-    if !has_capture() {
-        return;
-    }
     let call = game_os_spe_call("4.93", 0x8000_0000_0004_f188).expect("the boot call");
     assert_eq!(
         call.outlets,

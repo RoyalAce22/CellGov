@@ -39,9 +39,7 @@ fn the_served_hw_config_key_is_the_words_the_4_93_kernel_reads() {
 
 #[test]
 fn the_4_93_hw_config_node_answers_the_values_of_the_lv1_capture_and_cites_it() {
-    let Some(row) = captured_node(HW_CONFIG_CAPTURE) else {
-        return;
-    };
+    let row = captured_node(HW_CONFIG_CAPTURE);
     assert_node_answers_capture(&row, &hw_config(), HW_CONFIG_CAPTURE);
 }
 

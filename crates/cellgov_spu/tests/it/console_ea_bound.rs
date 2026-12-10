@@ -29,10 +29,9 @@ struct Case {
     join_cause: u32,
 }
 
-/// The capture, or `None` when the probe has no capture under the reference
-/// profile.
-fn console() -> Option<Vec<Case>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The capture.
+fn console() -> Vec<Case> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -41,24 +40,22 @@ fn console() -> Option<Vec<Case>> {
     let count = word(8) as usize;
     assert_eq!(count, ACCESS.len());
     assert_eq!(p.len(), 16 + 48 * count);
-    Some(
-        (0..count)
-            .map(|k| {
-                let at = 16 + 48 * k;
-                assert_eq!(word(at), 0, "case {k}: the event came");
-                assert_eq!(
-                    0xFFFF_FFFF_0000_0000 | u64::from(word(at + 4)),
-                    event::GROUP_EXCEPTION_KEY,
-                    "case {k}"
-                );
-                Case {
-                    cause: word(at + 12),
-                    dar: u64::from(word(at + 16)) << 32 | u64::from(word(at + 20)),
-                    join_cause: word(at + 32),
-                }
-            })
-            .collect(),
-    )
+    (0..count)
+        .map(|k| {
+            let at = 16 + 48 * k;
+            assert_eq!(word(at), 0, "case {k}: the event came");
+            assert_eq!(
+                0xFFFF_FFFF_0000_0000 | u64::from(word(at + 4)),
+                event::GROUP_EXCEPTION_KEY,
+                "case {k}"
+            );
+            Case {
+                cause: word(at + 12),
+                dar: u64::from(word(at + 16)) << 32 | u64::from(word(at + 20)),
+                join_cause: word(at + 32),
+            }
+        })
+        .collect()
 }
 
 /// Runs one access at `ea` on one SPU: a get waits for its tag, a
@@ -105,9 +102,7 @@ fn run(access: u32, ea: u64) -> Option<MfcCommandError> {
 /// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
 #[test]
 fn an_access_to_an_unmapped_address_is_a_data_segment_fault_as_on_the_console() {
-    let Some(cases) = console() else {
-        return;
-    };
+    let cases = console();
     for (k, (case, &access)) in cases.iter().zip(&ACCESS).enumerate() {
         assert_eq!(case.cause, event::EXCEPTION_MFC_SEGMENT, "case {k}");
         assert_eq!(case.join_cause, group_join_cause::TERMINATED, "case {k}");

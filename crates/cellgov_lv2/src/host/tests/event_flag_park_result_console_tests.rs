@@ -144,8 +144,7 @@ fn cellgov_record() -> [u32; 8] {
 
 #[test]
 fn a_parked_wait_leaves_its_result_word_as_the_console_does() {
-    let payload = console_payload(PROBE)
-        .unwrap_or_else(|| panic!("{PROBE}: no capture under the reference profile"));
+    let payload = console_payload(PROBE);
     assert_eq!(
         (payload_u32(&payload, 0), payload_u32(&payload, 4)),
         (0, 0),

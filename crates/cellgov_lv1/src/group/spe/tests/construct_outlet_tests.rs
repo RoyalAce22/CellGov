@@ -52,22 +52,14 @@ fn constructed() -> Hypervisor {
     hv
 }
 
-/// The ids of the boot SPE's three outlets in the capture, or `None` when
-/// the probe has no capture under the reference profile.
-fn captured_outlets() -> Option<[u64; 3]> {
-    let [Some(a), Some(b), Some(c)] =
-        ["outlet_0", "outlet_1", "outlet_2"].map(super::capture_tests::captured)
-    else {
-        return None;
-    };
-    Some([a, b, c])
+/// The ids of the boot SPE's three outlets in the capture.
+fn captured_outlets() -> [u64; 3] {
+    ["outlet_0", "outlet_1", "outlet_2"].map(super::capture_tests::captured)
 }
 
 #[test]
 fn the_hypervisor_keeps_the_boot_spe_s_three_outlets_unconnected_and_adds_no_port() {
-    let Some(outlets) = captured_outlets() else {
-        return;
-    };
+    let outlets = captured_outlets();
     let hv = constructed();
     let held: Vec<EventReceivePort> = hv
         .event_receive_ports()
@@ -91,10 +83,7 @@ fn the_hypervisor_keeps_the_boot_spe_s_three_outlets_unconnected_and_adds_no_por
 /// [OFW-4.93 lv1 a:0x2FCD78-0x2FCD88].
 #[test]
 fn the_transition_notifier_call_answers_no_entry_for_an_outlet_as_its_port() {
-    let (Some(spe), Some(outlets)) = (super::capture_tests::captured("spe_id"), captured_outlets())
-    else {
-        return;
-    };
+    let (spe, outlets) = (super::capture_tests::captured("spe_id"), captured_outlets());
     let mut hv = constructed();
     for outlet in outlets {
         let r = call(

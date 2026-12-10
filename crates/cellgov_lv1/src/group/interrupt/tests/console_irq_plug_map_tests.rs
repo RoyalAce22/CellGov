@@ -56,10 +56,9 @@ struct ConsoleRecord {
 }
 
 /// The (address, doubleword) pairs of the frame the reference console
-/// wrote for [`PROBE`], or `None` when the probe has no capture under the
-/// reference profile.
-fn console_reads() -> Option<Vec<(u64, u64)>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+/// wrote for [`PROBE`].
+fn console_reads() -> Vec<(u64, u64)> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let len = payload.len();
     assert_eq!(len, READS * 16, "{READS} reads");
@@ -70,7 +69,7 @@ fn console_reads() -> Option<Vec<(u64, u64)>> {
             (word(&pair[..8]), word(&pair[8..]))
         })
         .collect();
-    Some(reads)
+    reads
 }
 
 /// The doublewords `words`, after a check that their addresses follow
@@ -139,9 +138,7 @@ const FIRST_PORT_ID: u64 = 3;
 
 #[test]
 fn the_kernels_connections_leave_the_maps_and_bitmaps_the_console_holds_after_boot() {
-    let Some(reads) = console_reads() else {
-        return;
-    };
+    let reads = console_reads();
     let records: Vec<ConsoleRecord> = (0..THREADS_PER_LOGICAL_PPE as usize)
         .map(|record| console_record(&reads, record))
         .collect();

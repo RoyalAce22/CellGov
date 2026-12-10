@@ -19,10 +19,9 @@ const DONE: u64 = 0x5050_4d59;
 /// log2 of each loop's iterations on the console: the probe's `ITER`.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -33,7 +32,7 @@ fn console_words() -> Option<Vec<u64>> {
         .collect();
     assert_eq!(words[30], DONE, "the probe wrote every word");
     assert_eq!((words[28], words[29]), (5, u64::from(ITERATIONS_LOG2)));
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -138,9 +137,7 @@ const HELD: [usize; 9] = [0, 1, 2, 3, 4, 5, 6, 7, 13];
 
 #[test]
 fn each_held_loop_lies_within_the_band() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_loops_within_band(HELD, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }
 
@@ -171,9 +168,7 @@ const DIFFERENT: [usize; 5] = [8, 9, 10, 11, 12];
 /// Then move the loop into `HELD`.
 #[test]
 fn each_other_loop_is_a_known_difference() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rows = DIFFERENT.map(|k| (k, Side::Under));
     assert_known_differences(rows, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }

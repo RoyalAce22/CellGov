@@ -9,16 +9,15 @@ use crate::state::PpuState;
 use crate::store_buffer::StoreBuffer;
 
 /// The payload of `tests/micro/<subsystem>/<probe>`'s capture, as big-endian u32 words.
-/// It returns `None` when the probe has no capture under the reference profile.
-pub(super) fn captured(probe: &str) -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
+pub(super) fn captured(probe: &str) -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u32> = payload
         .chunks_exact(4)
         .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
         .collect();
     assert_eq!(words[0], 0, "{probe} ran to its end");
-    Some(words)
+    words
 }
 
 /// A probe's sequence, replayed on one PPU state.
@@ -317,9 +316,7 @@ fn probes() -> [(&'static str, Vec<u32>); 4] {
 fn every_word_matches_the_console() {
     let mut compared = 0;
     for (probe, cellgov) in probes() {
-        let Some(console) = captured(probe) else {
-            return;
-        };
+        let console = captured(probe);
         assert_eq!(console.len(), cellgov.len(), "{probe} payload length");
         for w in 2..console.len() {
             assert_eq!(

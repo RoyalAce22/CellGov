@@ -40,10 +40,9 @@ const LINE: u32 = 0x80;
 /// Where the buffer sits in CellGov's guest memory.
 const BUFFER_EA: u32 = 0x1000;
 
-/// The probe's payload as big-endian words, or `None` when the probe has no
-/// capture under the reference profile.
-fn words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The probe's payload as big-endian words.
+fn words() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -52,7 +51,7 @@ fn words() -> Option<Vec<u32>> {
         .map(|b| u32::from_be_bytes(b.try_into().expect("4 bytes")))
         .collect();
     assert_eq!((w[0], w[1]), (0, 0), "the probe ran every step");
-    Some(w)
+    w
 }
 
 /// Case `n`'s words, as `spu/main.S` places them at `0x20 n`.
@@ -97,9 +96,7 @@ fn run_case(n: usize) -> (u32, u32, u32) {
 /// channels the console counts as 1 and 0 on the rest.
 #[test]
 fn a_reserved_channel_access_runs_on_as_on_the_console() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     for n in 0..CASES {
         let [status, npc, slot, class0, _] = std::array::from_fn(|i| w[4 + 5 * n + i]);
         let channel = CHANNELS[n % 8];
@@ -228,9 +225,7 @@ fn run_sl1() -> Sl1Run {
 /// zeroes its line and the other four leave theirs as they were.
 #[test]
 fn the_storage_control_commands_complete_and_zero_as_on_the_console() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     let tags: [u32; 5] = std::array::from_fn(|k| w[88 + k]);
     let lines: [[u32; 2]; LINES] = std::array::from_fn(|k| [w[93 + 2 * k], w[94 + 2 * k]]);
     let console = (w[84], w[85], tags, lines);

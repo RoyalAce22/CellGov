@@ -35,21 +35,20 @@ const LOADS: &str = "ppu_vmx_loads";
 /// buffer.
 const STORES: &str = "ppu_vmx_stores";
 
-/// Each case of `probe`, with its index and its two console runs, or
-/// `None` when the probe has no capture under the reference profile.
-fn ran(probe: &str) -> Option<Vec<(usize, Case, [Run; 2])>> {
+/// Each case of `probe`, with its index and its two console runs.
+fn ran(probe: &str) -> Vec<(usize, Case, [Run; 2])> {
     let cases = table(probe);
-    let console = capture(probe, cases.len())?;
+    let console = capture(probe, cases.len());
     let Capture::Done(runs) = console else {
         panic!("{probe}: the console ran each case");
     };
-    let ran = cases
+
+    cases
         .into_iter()
         .zip(runs)
         .enumerate()
         .map(|(index, (case, runs))| (index, case, runs))
-        .collect();
-    Some(ran)
+        .collect()
 }
 
 fn decoded(word: u32) -> PpuInstruction {
@@ -121,9 +120,7 @@ fn each_cr_field_that_a_floating_point_or_vector_word_changed_on_the_console_is_
 ) {
     let mut seen = BTreeMap::<Setter, usize>::new();
     for probe in CR_PROBES {
-        let Some(cases) = ran(probe) else {
-            return;
-        };
+        let cases = ran(probe);
         for (_, case, runs) in cases {
             for run in &runs {
                 let changed = changed(case.cr, run.cr);
@@ -195,9 +192,7 @@ fn vr_written(case: &Case, index: usize, run: &Run) -> Vec<Option<u8>> {
 fn a_vector_load_whose_vr_moves_with_ea_on_the_console_is_one_the_census_takes_bits_of_ea_from() {
     type Group = (usize, BTreeSet<Vec<Option<u8>>>);
     let mut groups = BTreeMap::<(Vec<u32>, Option<Vec<u8>>), Group>::new();
-    let Some(cases) = ran(LOADS) else {
-        return;
-    };
+    let cases = ran(LOADS);
     for (index, case, runs) in cases {
         let group = groups
             .entry((case.words.clone(), case.mem.clone()))
@@ -240,9 +235,7 @@ fn a_vector_load_whose_vr_moves_with_ea_on_the_console_is_one_the_census_takes_b
 fn each_byte_that_a_vector_store_wrote_on_the_console_lies_in_the_census_span_of_its_ea() {
     let (first, width) = VECTOR_SPAN;
     let (mut written, mut below) = (0, 0);
-    let Some(cases) = ran(STORES) else {
-        return;
-    };
+    let cases = ran(STORES);
     for (index, case, runs) in cases {
         assert!(
             case.asm.ends_with(", r10, r4"),

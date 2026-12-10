@@ -66,10 +66,8 @@ fn line(c: usize) -> u16 {
 }
 
 /// The capture's trial count and each case's two counts.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn console() -> Option<(u64, [[u64; 2]; CASES])> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+fn console() -> (u64, [[u64; 2]; CASES]) {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -84,10 +82,10 @@ fn console() -> Option<(u64, [[u64; 2]; CASES])> {
     for w in 16..20 {
         assert_eq!(word(w), 0, "teardown word {w} returned 0");
     }
-    Some((
+    (
         word(2),
         std::array::from_fn(|c| [word(6 + 2 * c), word(7 + 2 * c)]),
-    ))
+    )
 }
 
 fn d_form(op: u32, rt: u32, ra: u32, d: u16) -> u32 {
@@ -251,9 +249,7 @@ fn run(trials: u64) -> [[u64; 2]; CASES] {
 #[test]
 fn two_effective_addresses_of_one_real_page_share_its_bytes_and_its_reservation_as_on_the_console()
 {
-    let Some((trials, console)) = console() else {
-        return;
-    };
+    let (trials, console) = console();
     assert_eq!(
         console, [[trials; 2]; CASES],
         "the console's answer in every trial"

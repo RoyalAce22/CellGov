@@ -11,38 +11,6 @@ const READS: usize = 27;
 /// One read: the big-endian address and the big-endian doubleword.
 const PAIR: usize = 16;
 
-/// Whether the probe `capture` has a capture under the reference profile.
-/// A test returns early when it has none.
-///
-/// # Panics
-///
-/// Panics when the probe has no capture and the suite's `ps3_gaps.tsv`
-/// does not name it, since a missing capture with no named gap fails
-/// the test.
-pub(crate) fn has_capture(capture: &str) -> bool {
-    if cellgov_micro_suite::reference_capture_dir!(capture).is_some() {
-        return true;
-    }
-    let gaps = cellgov_micro_suite::micro_suite!()
-        .dir()
-        .join("ps3_gaps.tsv");
-    let text = std::fs::read_to_string(&gaps).unwrap_or_else(|e| panic!("{}: {e}", gaps.display()));
-    assert!(
-        text.lines()
-            .skip(1)
-            .any(|row| row.split('\t').next() == Some(capture)),
-        "{capture}: no capture under the reference profile and no row in ps3_gaps.tsv"
-    );
-    false
-}
-
-/// Whether the boot repository record probe has a capture under the
-/// reference profile. A test of [`captured_doubleword`] returns early
-/// when it has none.
-pub(crate) fn has_boot_record() -> bool {
-    has_capture(BOOT_RECORD_CAPTURE)
-}
-
 /// The doubleword that the boot repository record capture read at
 /// `address`.
 ///
@@ -54,19 +22,20 @@ pub(crate) fn captured_doubleword(address: u64) -> u64 {
 }
 
 /// The doubleword at `address` in the capture of the probe `capture`,
-/// which holds `reads` reads. A test calls it only when [`has_capture`]
-/// holds.
+/// which holds `reads` reads.
 ///
 /// # Panics
 ///
-/// Panics, with the path of the frame, in these cases:
-/// - the probe has no capture under the reference profile;
-/// - the frame is missing or malformed;
-/// - the frame does not hold `reads` reads;
-/// - the capture does not read `address` exactly once.
+/// Panics in these cases:
+///
+/// - the probe has no capture under the reference profile, with the
+///   probe's name;
+/// - the frame is missing or malformed, with the path of the frame;
+/// - the frame does not hold `reads` reads, with the path of the frame;
+/// - the capture does not read `address` exactly once, with the path of
+///   the frame.
 pub(crate) fn captured_doubleword_in(capture: &str, reads: usize, address: u64) -> u64 {
-    let path = cellgov_micro_suite::reference_capture!(capture, "cgov_frame.bin")
-        .expect("the probe has a capture");
+    let path = cellgov_micro_suite::required_capture!(capture, "cgov_frame.bin");
     let name = path.display().to_string();
     let payload = cellgov_micro_suite::frame_payload(&path);
     let hits: Vec<u64> = frame_pairs(&name, &payload, reads)

@@ -209,9 +209,7 @@ fn regions() -> Vec<Region> {
 #[test]
 fn a_mutex_attribute_a_path_and_an_out_word_across_two_maps_end_to_end_read_and_write_as_on_the_console(
 ) {
-    let Some(w) = payload("lv2_span_shm_buffers", 32) else {
-        return;
-    };
+    let w = payload("lv2_span_shm_buffers", 32);
     assert_eq!(w[0..2], [DONE, 0], "the main thread finished");
     assert_eq!(w[8..10], [0, 0], "the attribute across the edge is read");
     assert_eq!(

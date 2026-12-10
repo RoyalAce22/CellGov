@@ -17,10 +17,9 @@ const DONE: u64 = 0x5050_5357;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u64 = 18;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -31,7 +30,7 @@ fn console_words() -> Option<Vec<u64>> {
         .collect();
     assert_eq!(w[26], DONE, "the probe wrote every word");
     assert_eq!((w[24], w[25]), (5, ITERATIONS_LOG2));
-    Some(w)
+    w
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -110,9 +109,7 @@ const WIDE_SPREAD: [(usize, f64); 1] = [(8, 17.0)];
 
 #[test]
 fn each_store_multiple_loop_lies_within_the_console_s_spread_or_its_named_residual() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rows: Vec<(usize, f64, f64, f64)> = (0..bodies().len())
         .map(|k| {
             let (fastest, slowest) = console_cycles(&w, k);
@@ -163,9 +160,7 @@ const SHORT: [usize; 4] = [0, 1, 2, 3];
 
 #[test]
 fn a_short_store_multiple_costs_about_a_cycle_a_word_over_its_fixed_cost() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for (who, cycles) in [
         ("CellGov", SHORT.map(cellgov_cycles)),
         ("console", SHORT.map(|k| console_cycles(&w, k).0)),

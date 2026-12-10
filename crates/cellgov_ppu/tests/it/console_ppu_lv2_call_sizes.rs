@@ -44,10 +44,8 @@ const ALLOCATIONS: [(u64, u64); 6] = [
 
 /// Each call's lower median sample, in core cycles, less the cycles the
 /// bracket adds beside the cheapest call's round trip.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn console_trips() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+fn console_trips() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -82,14 +80,12 @@ fn console_trips() -> Option<Vec<u64>> {
         .collect();
     let rest = medians[0] - PPU_SYSCALL_ROUND_TRIP_CYCLES;
     assert_eq!(rest, 2431, "the bracket's own cycles");
-    Some(medians.iter().map(|m| m - rest).collect())
+    medians.iter().map(|m| m - rest).collect()
 }
 
 #[test]
 fn each_allocation_takes_within_four_percent_of_its_size_s_round_trip() {
-    let Some(trips) = console_trips() else {
-        return;
-    };
+    let trips = console_trips();
     for (a, &(size, flags)) in ALLOCATIONS.iter().enumerate() {
         let console = trips[ALLOCATION_CALL + 2 * a] as f64;
         let model = ppu_syscall_success_round_trip_cycles(sc::MEMORY_ALLOCATE, size, flags) as f64;
@@ -102,9 +98,7 @@ fn each_allocation_takes_within_four_percent_of_its_size_s_round_trip() {
 
 #[test]
 fn a_module_call_does_not_follow_the_module_s_size() {
-    let Some(trips) = console_trips() else {
-        return;
-    };
+    let trips = console_trips();
     let phase = |p: usize| -> Vec<u64> { (0..MODULES).map(|m| trips[1 + 6 * m + p]).collect() };
     let span = |v: &[u64]| {
         (
@@ -131,9 +125,7 @@ fn a_module_call_does_not_follow_the_module_s_size() {
 
 #[test]
 fn a_free_grows_with_its_pages_and_the_table_keeps_the_1_mib_block_s_trip() {
-    let Some(trips) = console_trips() else {
-        return;
-    };
+    let trips = console_trips();
     let frees: Vec<u64> = (0..ALLOCATIONS.len())
         .map(|a| trips[ALLOCATION_CALL + 2 * a + 1])
         .collect();

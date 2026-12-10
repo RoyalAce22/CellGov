@@ -21,9 +21,10 @@ fn each_converted_file_is_its_captures_converted() {
 
 #[test]
 fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
-    if !reference_has_captures() {
-        return;
-    }
+    assert!(
+        reference_has_captures(),
+        "no PPU probe has a capture under the reference profile"
+    );
     let skipped: Vec<(Skip, usize)> = skips(&captured_probes()).into_iter().collect();
     // - WritesUnrecorded: the lswx case that copies the buffer's address
     //   into a register it does not record, and the 14 stfs cases of the
@@ -66,9 +67,10 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
 
 #[test]
 fn an_ended_floating_point_access_starts_from_the_fprs_its_case_loads() {
-    if !reference_has_captures() {
-        return;
-    }
+    assert!(
+        reference_has_captures(),
+        "no PPU probe has a capture under the reference profile"
+    );
     use cellgov_testkit::console_cases::{table, Reg};
     let probes: Vec<String> = captured_probes()
         .into_iter()

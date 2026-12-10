@@ -2,7 +2,7 @@
 //! capture of the kernel's system manager object.
 
 use super::system_manager_reply_console_tests::{
-    capture_rows, has_capture, word, KERNEL_TOC, MANAGER, MANAGER_SLOT,
+    capture_rows, word, KERNEL_TOC, MANAGER, MANAGER_SLOT,
 };
 use super::*;
 
@@ -30,9 +30,6 @@ fn first_boot_reply() -> ([u8; 8], Vec<u8>) {
 
 #[test]
 fn the_service_0x0a_reply_is_the_first_boot_reply_that_the_captured_word_gives() {
-    if !has_capture() {
-        return;
-    }
     let reply = game_os_system_manager_reply("4.93", GAME_OS_FIRST_SYSTEM_MANAGER_SERVICE, 1)
         .expect("a source gives the reply");
     let (payload, trailing) = first_boot_reply();
@@ -44,9 +41,6 @@ fn the_service_0x0a_reply_is_the_first_boot_reply_that_the_captured_word_gives()
 /// object [OFW-4.93 lv2_kernel a:0x8000000000261ae4-0x8000000000261b04].
 #[test]
 fn the_console_kept_count_is_the_1536_of_a_store_above_the_init_s_largest_count() {
-    if !has_capture() {
-        return;
-    }
     let rows = capture_rows("stored.tsv");
     assert_eq!(rows.len(), 7);
     assert_eq!(word(&rows, "toc", 0x8000_0000_0000_3000), KERNEL_TOC);

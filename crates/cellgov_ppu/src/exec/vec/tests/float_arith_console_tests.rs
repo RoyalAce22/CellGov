@@ -19,9 +19,7 @@ const CASES: [(usize, u32, u32); 3] = [
 
 #[test]
 fn vaddfp_gives_each_word_the_console_wrote_in_both_modes() {
-    let Some(console) = console_words("ppu_vscr_mode", 19) else {
-        return;
-    };
+    let console = console_words("ppu_vscr_mode", 19);
     for (base, nj) in [(5, false), (10, true)] {
         for (offset, a, b) in CASES {
             let mut s = PpuState::new();

@@ -21,10 +21,8 @@ const HALF: u64 = 2048;
 const DONE: u64 = 0x5050_4654;
 
 /// The payload of the capture of `probe` as big-endian words.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn words_at(probe: &str) -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+fn words_at(probe: &str) -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let words: Vec<u64> = observation.memory_regions[0]
@@ -35,7 +33,7 @@ fn words_at(probe: &str) -> Option<Vec<u64>> {
     assert_eq!(words.len(), 364);
     assert_eq!(words[363], DONE, "the probe wrote every word");
     assert_eq!((words[361], words[362]), (REPS as u64, HALF));
-    Some(words)
+    words
 }
 
 /// Phase `p`'s counted runs, in core cycles an iteration of the timed
@@ -83,9 +81,7 @@ fn range(xs: &[f64]) -> (f64, f64) {
 
 #[test]
 fn every_sibling_ran_and_every_phase_kept_its_runs() {
-    let Some(w) = words_at(PROBE) else {
-        return;
-    };
+    let w = words_at(PROBE);
     assert_eq!(runs(&w, 0).len(), REPS);
     for p in SIBLING_PHASES {
         let b = 310 + 10 * p;
@@ -105,9 +101,7 @@ fn beside_a_steady_fdiv_sibling_every_form_times_the_loop_from_under_250_to_over
     // The `ppu_issue_shared` capture times this loop at about 195 and
     // the `ppu_issue_mix_switch` capture at about 720: each probe caught
     // parts of one end of the spread more often.
-    let Some(w) = words_at(PROBE) else {
-        return;
-    };
+    let w = words_at(PROBE);
     for p in SIBLING_PHASES {
         let (lo, hi) = range(&parts(&w, p));
         assert!(
@@ -126,9 +120,7 @@ fn the_model_times_each_half_beside_a_steady_fdiv_sibling_within_that_form_s_con
     // halves.
     use crate::console_ppu_issue_mix_switch::{replay, STEADY_FDIV};
     use crate::console_ppu_issue_stall_kinds::SPAN_BAND;
-    let Some(w) = words_at(PROBE) else {
-        return;
-    };
+    let w = words_at(PROBE);
     let (lo, hi) = range(&parts(&w, STEADY_FDIV));
     let cellgov = replay(STEADY_FDIV, HALF, cellgov_time::Budget::new(1));
     for (h, cellgov) in cellgov.iter().enumerate() {

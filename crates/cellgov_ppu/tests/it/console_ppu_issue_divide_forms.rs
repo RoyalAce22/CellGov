@@ -22,10 +22,9 @@ const DONE: u64 = 0x5050_4446;
 /// The loops the probe times.
 const LOOPS: usize = 12;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u64> = payload
         .chunks_exact(8)
@@ -33,7 +32,7 @@ fn console_words() -> Option<Vec<u64>> {
         .collect();
     assert_eq!(words.len(), 28);
     assert_eq!(words[27], DONE, "the probe wrote every word");
-    Some(words)
+    words
 }
 
 /// Loop `l`'s cycles an iteration on the console: the fastest run and the
@@ -175,9 +174,7 @@ const TOLERANCE: f64 = 0.20;
 
 #[test]
 fn every_divide_form_loop_costs_what_it_costs_on_the_console() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rows: Vec<ToleranceRow> = PROBE_LOOPS
         .iter()
         .enumerate()
@@ -192,9 +189,7 @@ fn every_divide_form_loop_costs_what_it_costs_on_the_console() {
 
 #[test]
 fn every_form_of_the_most_negative_value_by_minus_one_saves_what_it_saves_on_the_console() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for (by_minus_one, by_one) in [(1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 2)] {
         let console = |l: usize| console_cycles(&w, l).0;
         let cellgov = |l: usize| replay(&PROBE_LOOPS[l].1, 0).expect("the loop replays");

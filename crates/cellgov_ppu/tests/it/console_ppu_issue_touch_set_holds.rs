@@ -86,9 +86,7 @@ fn cellgov_cycles(k: usize) -> f64 {
 
 #[test]
 fn a_load_or_an_ldarx_in_the_chases_set_delays_the_chase_by_its_own_trip() {
-    let Some(w) = console_words(PROBE, LOOPS, DONE) else {
-        return;
-    };
+    let w = console_words(PROBE, LOOPS, DONE);
     let loops = [0, 1, 4, 6, 7];
     let cellgov = loops.map(cellgov_cycles);
     let console = loops.map(|k| console_cycles(&w, k));
@@ -116,9 +114,7 @@ fn a_load_or_an_ldarx_in_the_chases_set_delays_the_chase_by_its_own_trip() {
 
 #[test]
 fn a_load_from_memory_in_a_free_set_delays_the_chase_on_the_console_and_not_in_cellgov() {
-    let Some(w) = console_words(PROBE, LOOPS, DONE) else {
-        return;
-    };
+    let w = console_words(PROBE, LOOPS, DONE);
     let [none, same, other] = [0, 4, 5].map(|k| console_cycles(&w, k));
     assert!(
         other - none > 0.75 * (same - none),

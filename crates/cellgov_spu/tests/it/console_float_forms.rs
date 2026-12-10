@@ -50,8 +50,7 @@ fn fields(raw: u32) -> (usize, usize, usize, usize) {
 /// when the capture records a failed PPU step, or when it does not hold
 /// `cases` complete records of the expected size.
 fn differences(probe: &str, cases: usize) -> Vec<String> {
-    let w =
-        words(probe).unwrap_or_else(|| panic!("{probe}: no capture under the reference profile"));
+    let w = words(probe);
     assert_eq!(
         w[0], 0,
         "{probe}: PPU step {} failed with {:#x}",

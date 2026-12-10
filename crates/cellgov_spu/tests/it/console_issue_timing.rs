@@ -784,10 +784,9 @@ const SLOTS_LS: usize = 0x8000;
 const PROBE: &str = "spu_issue_timing";
 
 /// The console's decrementer delta for each loop: the payload's slots
-/// from offset 32, or `None` when the probe has no capture under the
-/// reference profile.
-fn console_deltas() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// from offset 32.
+fn console_deltas() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -795,7 +794,7 @@ fn console_deltas() -> Option<Vec<u32>> {
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
     assert_eq!(word(16), 0x2000_0002, "the SPU stopped with 0x2000");
-    Some((0..CASES).map(|k| word(32 + 4 * k)).collect())
+    (0..CASES).map(|k| word(32 + 4 * k)).collect()
 }
 
 /// Converts a decrementer delta over a loop of `iterations` to cycles an
@@ -854,22 +853,17 @@ fn cellgov_cycles(iterations: Option<u16>) -> Vec<u64> {
         .collect()
 }
 
-/// The console's cycles an iteration, or `None` when the probe has no capture
-/// under the reference profile.
-fn console_cycles() -> Option<Vec<u64>> {
-    Some(
-        console_deltas()?
-            .into_iter()
-            .map(|delta| cycles_per_iteration(delta, ITERATIONS))
-            .collect(),
-    )
+/// The console's cycles an iteration.
+fn console_cycles() -> Vec<u64> {
+    console_deltas()
+        .into_iter()
+        .map(|delta| cycles_per_iteration(delta, ITERATIONS))
+        .collect()
 }
 
 #[test]
 fn every_loop_takes_the_consoles_cycles_an_iteration() {
-    let Some(console) = console_cycles() else {
-        return;
-    };
+    let console = console_cycles();
     assert_eq!(
         cellgov_cycles(Some(SHORT_ITERATIONS)),
         console,
@@ -891,8 +885,6 @@ fn the_full_length_run_gives_the_short_runs_cycles_an_iteration() {
         cellgov_cycles(Some(SHORT_ITERATIONS)),
         "full and short runs, loop by loop"
     );
-    let Some(console) = console_cycles() else {
-        return;
-    };
+    let console = console_cycles();
     assert_eq!(full, console, "cycles an iteration, loop by loop");
 }

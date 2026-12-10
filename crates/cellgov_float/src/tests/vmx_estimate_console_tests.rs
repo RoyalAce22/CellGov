@@ -17,17 +17,14 @@ const OPS: [Estimate; 4] = [
 ];
 const MODES: [VmxMode; 2] = [VmxMode::Java, VmxMode::NonJava];
 
-/// The result words of `probe`'s capture, or `None` when the probe has no
-/// capture under the reference profile.
-fn results(probe: &str) -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
+/// The result words of `probe`'s capture.
+fn results(probe: &str) -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes([w[0], w[1], w[2], w[3]]))
-            .collect(),
-    )
+    payload
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes([w[0], w[1], w[2], w[3]]))
+        .collect()
 }
 
 /// The probe's LCG.
@@ -111,9 +108,7 @@ fn edges_inputs() -> Vec<(usize, u32)> {
 /// NJ = 1 inputs with biased exponent 0 or 250 to 255.
 #[test]
 fn the_console_sweep_finds_no_input_the_model_misses() {
-    let Some(words) = results("ppu_vmx_estimate_sweep") else {
-        return;
-    };
+    let words = results("ppu_vmx_estimate_sweep");
     assert_eq!(words.len(), 9 * 8);
     let count = |sweep: usize, at: usize| {
         u64::from(words[8 * sweep + at]) << 32 | u64::from(words[8 * sweep + at + 1])
@@ -210,9 +205,7 @@ fn the_swept_model_has_these_tables() {
 
 #[test]
 fn every_readout_word_matches_the_console() {
-    let Some(got) = results("ppu_vmx_estimate_readout") else {
-        return;
-    };
+    let got = results("ppu_vmx_estimate_readout");
     let inputs = readout_inputs();
     assert_eq!(got.len(), inputs.len());
     assert_eq!(inputs.len(), 45_056);
@@ -237,9 +230,7 @@ fn every_readout_word_matches_the_console() {
 
 #[test]
 fn every_edges_word_matches_the_console_in_both_modes() {
-    let Some(got) = results("ppu_vmx_estimate_edges") else {
-        return;
-    };
+    let got = results("ppu_vmx_estimate_edges");
     let inputs = edges_inputs();
     assert_eq!(got.len(), 2 * inputs.len());
     assert_eq!(inputs.len(), 18_432);

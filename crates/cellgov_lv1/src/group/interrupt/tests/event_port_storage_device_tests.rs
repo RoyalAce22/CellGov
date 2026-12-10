@@ -78,21 +78,19 @@ fn captured(dir: &Path, name: &str, address: u64) -> u64 {
 }
 
 /// The id of the port that slot 1's handle of the storage bus object
-/// holds on the reference console, or `None` when the capture is absent
-/// under the reference profile.
-fn bus_port_id() -> Option<u64> {
-    let dir = cellgov_micro_suite::reference_peek_dir!(STORAGE_PORT_CAPTURE)?;
+/// holds on the reference console.
+fn bus_port_id() -> u64 {
+    let dir = cellgov_micro_suite::required_peek_dir!(STORAGE_PORT_CAPTURE);
     let bus = captured(&dir, "bus.tsv", STORAGE_BUS_GLOBAL);
     let port = captured(&dir, "bus_port.tsv", bus + BUS_PORT_OFFSET);
-    Some(captured(&dir, "port.tsv", port + ID_OFFSET))
+    captured(&dir, "port.tsv", port + ID_OFFSET)
 }
 
 /// The ids of the ports that lv1 connects to the storage devices for the
 /// game OS partition on the reference console, in ascending order: the
-/// order in which lv1 gives the ids, or `None` when the capture is absent
-/// under the reference profile.
-fn device_port_ids() -> Option<Vec<u64>> {
-    let dir = cellgov_micro_suite::reference_peek_dir!(STORAGE_DEVICE_PORT_CAPTURE)?;
+/// order in which lv1 gives the ids.
+fn device_port_ids() -> Vec<u64> {
+    let dir = cellgov_micro_suite::required_peek_dir!(STORAGE_DEVICE_PORT_CAPTURE);
     let read = |name: &str, address: u64| captured(&dir, name, address);
     let bus = read("bus.tsv", STORAGE_BUS_GLOBAL);
     let mut ids: Vec<u64> = (0..5)
@@ -109,7 +107,7 @@ fn device_port_ids() -> Option<Vec<u64>> {
         })
         .collect();
     ids.sort_unstable();
-    Some(ids)
+    ids
 }
 
 fn construct(thread: u8, pc: u64) -> HypercallRequest {
@@ -132,9 +130,8 @@ fn constructed(id: u64) -> HypercallDisposition {
 }
 
 /// A 4.93 hypervisor after the network device's call and the storage
-/// bus's call, or `None` when the capture is absent under the reference
-/// profile.
-fn after_storage_bus_call() -> Option<Hypervisor> {
+/// bus's call.
+fn after_storage_bus_call() -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let network = game_os_port_id("4.93", 0, NETWORK_SC).expect("the network call's port id");
@@ -142,19 +139,15 @@ fn after_storage_bus_call() -> Option<Hypervisor> {
     assert_eq!(hv.dispatch(&construct(0, NETWORK_SC)), constructed(network));
     assert_eq!(
         hv.dispatch(&construct(0, STORAGE_SC)),
-        constructed(bus_port_id()?)
+        constructed(bus_port_id())
     );
-    Some(hv)
+    hv
 }
 
 #[test]
 fn the_five_storage_device_calls_get_the_captured_ids_in_ascending_order_and_are_kept() {
-    let Some(mut hv) = after_storage_bus_call() else {
-        return;
-    };
-    let Some(ids) = device_port_ids() else {
-        return;
-    };
+    let mut hv = after_storage_bus_call();
+    let ids = device_port_ids();
     assert_eq!(ids.len(), 5);
     for &id in &ids {
         let before = hv.sync_term();
@@ -175,12 +168,8 @@ fn the_five_storage_device_calls_get_the_captured_ids_in_ascending_order_and_are
 
 #[test]
 fn a_call_at_the_storage_sc_after_the_six_storage_ports_is_refused_and_keeps_them() {
-    let Some(mut hv) = after_storage_bus_call() else {
-        return;
-    };
-    let Some(ids) = device_port_ids() else {
-        return;
-    };
+    let mut hv = after_storage_bus_call();
+    let ids = device_port_ids();
     assert_eq!(ids.len(), 5);
     for &id in &ids {
         assert_eq!(hv.dispatch(&construct(0, STORAGE_SC)), constructed(id));

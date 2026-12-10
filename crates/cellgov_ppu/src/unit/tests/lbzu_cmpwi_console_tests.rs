@@ -18,16 +18,13 @@ const HI: u64 = 0x900;
 const XER_SO: u64 = 0x8000_0000;
 
 /// The probe's payload, as big-endian u32 words.
-/// It returns `None` when the probe has no capture under the reference profile.
-fn console_words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!("ppu_lbzu_cmpwi_pair", "cgov_frame.bin")?;
+fn console_words() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!("ppu_lbzu_cmpwi_pair", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 /// The 64-bit value the console recorded at payload word `at`.
@@ -105,9 +102,7 @@ fn run(words: &[u32], second: u64, steps: u64, regs: &[(usize, u64)], xer: u64) 
 
 #[test]
 fn every_lbzu_cmpwi_case_leaves_what_the_console_left() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_eq!(w.len(), 21, "payload words");
     assert_eq!(w[0], 0, "the probe ran to its end");
 

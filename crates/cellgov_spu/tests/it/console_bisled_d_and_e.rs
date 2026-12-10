@@ -104,29 +104,26 @@ const IN_MBOX_WORD: u32 = 0x2075_B15D;
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_bisled_d_and_e";
 
-/// (SPU_Status, SPU_NPC, class 0 status, result words) from the capture, or
-/// `None` when the probe has no capture under the reference profile.
-fn console() -> Option<(u32, u32, u64, Vec<u32>)> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// (SPU_Status, SPU_NPC, class 0 status, result words) from the capture.
+fn console() -> (u32, u32, u64, Vec<u32>) {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 296);
     let word = |at: usize| u32::from_be_bytes(p[4 * at..4 * at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
-    Some((
+    (
         word(4),
         word(5),
         u64::from(word(6)) << 32 | u64::from(word(7)),
         (0..SLOT_WORDS).map(|k| word(10 + k)).collect(),
-    ))
+    )
 }
 
 #[test]
 fn bisled_with_d_and_e_ends_each_case_as_on_the_console() {
-    let Some((status, npc, class0, console_words)) = console() else {
-        return;
-    };
+    let (status, npc, class0, console_words) = console();
     assert_eq!(class0, 0, "the console latched no SPU error");
     // Case 1 runs from the enabled state, the branch is not taken, and
     // the console reads the state as still enabled.

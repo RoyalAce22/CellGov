@@ -24,10 +24,8 @@ const REPS: u64 = 11;
 const ITERATIONS_LOG2: u32 = 17;
 
 /// The payload of the capture of `probe` as big-endian words.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn words_at(probe: &str) -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+fn words_at(probe: &str) -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -41,7 +39,7 @@ fn words_at(probe: &str) -> Option<Vec<u64>> {
         (words[2 * LOOPS], words[2 * LOOPS + 1]),
         (REPS, u64::from(ITERATIONS_LOG2))
     );
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -102,9 +100,7 @@ const NO_LOAD: [usize; 2] = [8, 10];
 
 #[test]
 fn an_stmw_with_no_lmw_lies_within_the_band() {
-    let Some(w) = words_at(PROBE) else {
-        return;
-    };
+    let w = words_at(PROBE);
     for k in NO_LOAD {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k).0);
         assert!(
@@ -120,9 +116,7 @@ fn addi_after_the_lmw_cost_what_the_same_addi_before_the_stmw_do() {
     // The loop runs the same instructions in the same order either way,
     // so the console times both within 1%. The first and the last loop
     // of the probe run the pair alone and agree to the same 1%.
-    let Some(w) = words_at(PROBE) else {
-        return;
-    };
+    let w = words_at(PROBE);
     for (a, b) in [(4, 6), (0, 11)] {
         let (x, y) = (console_cycles(&w, a).0, console_cycles(&w, b).0);
         assert!(
@@ -155,9 +149,7 @@ const PAIR_IN_BAND: [usize; 2] = [3, 5];
 
 #[test]
 fn the_pair_with_4_or_16_addi_after_it_lies_within_the_band() {
-    let Some(w) = words_at(PROBE) else {
-        return;
-    };
+    let w = words_at(PROBE);
     for k in PAIR_IN_BAND {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k).0);
         assert!(
@@ -170,9 +162,7 @@ fn the_pair_with_4_or_16_addi_after_it_lies_within_the_band() {
 
 #[test]
 fn the_pair_with_addi_around_it_is_a_known_difference() {
-    let Some(w) = words_at(PROBE) else {
-        return;
-    };
+    let w = words_at(PROBE);
     for k in KNOWN {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k).0);
         assert!(

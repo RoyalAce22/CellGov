@@ -24,10 +24,9 @@ const ITERATIONS_LOG2: [u32; 11] = [20, 20, 19, 20, 20, 19, 18, 18, 18, 17, 18];
 /// The payload's word 24 when the probe wrote every word.
 const DONE: u64 = 0x5050_534d;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -38,7 +37,7 @@ fn console_words() -> Option<Vec<u64>> {
         .collect();
     assert_eq!(words[24], DONE, "the probe wrote every word");
     assert_eq!(words[23], 5, "five runs a loop");
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -90,9 +89,7 @@ const RESIDUALS: [(usize, f64); 8] = [
 
 #[test]
 fn the_issue_model_times_each_multiple_loop_within_the_console_s_spread() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let seeds: &'static [Seed] = &[Seed::Gpr(8, ONE_LINE)];
     let mut rows = Vec::new();
     for (k, words) in LOOPS.iter().enumerate() {

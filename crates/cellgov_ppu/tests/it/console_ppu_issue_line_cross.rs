@@ -82,10 +82,9 @@ struct Console {
     slot: u64,
 }
 
-/// The console's loops, or `None` when the probe has no capture under the
-/// reference profile.
-fn console() -> Option<Vec<Console>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE_NAME, "observation.json")?;
+/// The console's loops.
+fn console() -> Vec<Console> {
+    let path = cellgov_micro_suite::required_capture!(PROBE_NAME, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -95,19 +94,17 @@ fn console() -> Option<Vec<Console>> {
         .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
         .collect();
     assert_eq!(w[58], DONE, "the probe wrote every word");
-    Some(
-        (0..LOOPS)
-            .map(|l| {
-                let n = w[42 + l] as f64;
-                let per = |ticks: u64| (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / n;
-                Console {
-                    fastest: per(w[2 * l]),
-                    slowest: per(w[2 * l + 1]),
-                    slot: w[28 + l],
-                }
-            })
-            .collect(),
-    )
+    (0..LOOPS)
+        .map(|l| {
+            let n = w[42 + l] as f64;
+            let per = |ticks: u64| (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / n;
+            Console {
+                fastest: per(w[2 * l]),
+                slowest: per(w[2 * l + 1]),
+                slot: w[28 + l],
+            }
+        })
+        .collect()
 }
 
 /// Where the replay places its code.
@@ -257,16 +254,13 @@ fn cellgov(l: usize, slot: u64) -> f64 {
     (rt.registry().clock(unit).raw() - start) as f64 / timed as f64
 }
 
-/// Each loop's (CellGov, console) cycles an iteration, or `None` when the probe
-/// has no capture under the reference profile.
-fn rows() -> Option<Vec<(f64, Console)>> {
-    Some(
-        console()?
-            .into_iter()
-            .enumerate()
-            .map(|(l, c)| (cellgov(l, slot_at(c.slot)), c))
-            .collect(),
-    )
+/// Each loop's (CellGov, console) cycles an iteration.
+fn rows() -> Vec<(f64, Console)> {
+    console()
+        .into_iter()
+        .enumerate()
+        .map(|(l, c)| (cellgov(l, slot_at(c.slot)), c))
+        .collect()
 }
 
 /// The loops the model times outside the console's spread, each with the
@@ -295,9 +289,7 @@ const RESIDUALS: [(usize, f64); 6] = [
 
 #[test]
 fn the_issue_model_times_each_line_cross_loop_within_the_console_s_spread() {
-    let Some(rows) = rows() else {
-        return;
-    };
+    let rows = rows();
     let spread: Vec<SpreadRow> = rows
         .iter()
         .enumerate()
@@ -316,9 +308,7 @@ const SECOND_COLD: [(usize, usize); 2] = [(5, 4), (11, 10)];
 
 #[test]
 fn an_access_into_a_flushed_second_line_waits_for_a_trip_to_memory() {
-    let Some(rows) = rows() else {
-        return;
-    };
+    let rows = rows();
     for (who, cycles) in [
         ("CellGov", rows.iter().map(|r| r.0).collect::<Vec<_>>()),
         ("console", rows.iter().map(|r| r.1.fastest).collect()),
@@ -347,9 +337,7 @@ const WARM_PAIRS: [(usize, usize); 3] = [(3, 2), (9, 8), (13, 12)];
 
 #[test]
 fn an_access_into_a_second_line_in_the_l1_costs_what_it_costs_on_one_line() {
-    let Some(rows) = rows() else {
-        return;
-    };
+    let rows = rows();
     for (across, one_line) in WARM_PAIRS {
         let (c_across, c_one) = (rows[across].1, rows[one_line].1);
         let spread = c_one.slowest - c_one.fastest;

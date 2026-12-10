@@ -25,10 +25,9 @@ const MAPPING_88: u64 = 88;
 const KERNEL_FLAGS: u64 = 0xE000_0000_0000_0000;
 
 /// The (field, address, value) rows of `file` in the peek capture
-/// `capture`, or `None` when the capture is absent under the reference
-/// profile. Panics unless each row holds two reads that agree.
-fn rows(capture: &str, file: &str) -> Option<Vec<(String, u64, u64)>> {
-    let path = cellgov_micro_suite::reference_peek!(capture, file)?;
+/// `capture`. Panics unless each row holds two reads that agree.
+fn rows(capture: &str, file: &str) -> Vec<(String, u64, u64)> {
+    let path = cellgov_micro_suite::required_peek!(capture, file);
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut lines = text.lines();
     assert_eq!(
@@ -37,15 +36,13 @@ fn rows(capture: &str, file: &str) -> Option<Vec<(String, u64, u64)>> {
         "{}",
         path.display()
     );
-    Some(
-        lines
-            .map(|line| {
-                let cells: Vec<&str> = line.split('\t').collect();
-                assert_eq!(cells[3..5], ["2", "yes"], "{file}: {line}");
-                (cells[1].to_owned(), hex(cells[0]), hex(cells[5]))
-            })
-            .collect(),
-    )
+    lines
+        .map(|line| {
+            let cells: Vec<&str> = line.split('\t').collect();
+            assert_eq!(cells[3..5], ["2", "yes"], "{file}: {line}");
+            (cells[1].to_owned(), hex(cells[0]), hex(cells[5]))
+        })
+        .collect()
 }
 
 fn hex(cell: &str) -> u64 {
@@ -102,12 +99,10 @@ fn r3_of(disposition: &HypercallDisposition) -> u64 {
 /// - its word at +88 is 0.
 #[test]
 fn the_close_removes_the_captured_mapping_and_region_as_lv1_does() {
-    let (Some(regions), Some(maps)) = (
+    let (regions, maps) = (
         rows(DMA_REGION_CAPTURE, "dma_region.tsv"),
         rows(DMA_MAP_CAPTURE, "dma_map.tsv"),
-    ) else {
-        return;
-    };
+    );
     let (_, game_os) = value(&regions, "device_partition");
     let (_, region) = value(&regions, "region_1_next");
     assert_eq!(at(&regions, "region_2_partition", region + 8), game_os);

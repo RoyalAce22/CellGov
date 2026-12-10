@@ -13,9 +13,7 @@ const PROBE: &str = "lv2_event_queue_destroy_mode";
 
 #[test]
 fn unlisted_destroy_modes_answer_as_the_console_does() {
-    let Some(payload) = console_payload(PROBE) else {
-        return;
-    };
+    let payload = console_payload(PROBE);
     assert_eq!(
         (payload_u32(&payload, 0), payload_u32(&payload, 4)),
         (0, 0),

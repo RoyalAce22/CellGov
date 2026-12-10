@@ -16,9 +16,8 @@ const DONE: u64 = 0x5050_5657;
 /// The number of `vaddubm` after the `mtvscr` in the sibling of phases 1 and 2.
 const SIBLINGS: [u32; 2] = [3, 15];
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
     words_at(PROBE, DONE)
 }
 
@@ -28,17 +27,13 @@ const INSTRUCTIONS: [f64; CHAINS] = [2.0, 3.0, 4.0, 5.0, 7.0, 9.0, 13.0, 17.0, 1
 
 #[test]
 fn every_sibling_ran_and_shared_enough_runs_of_each_chain() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_every_sibling_ran(&w);
 }
 
 #[test]
 fn beside_the_fifteen_vaddubm_sibling_each_instruction_costs_the_console_about_the_same() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let mut per: Vec<f64> = (0..CHAINS)
         .map(|c| median(&shared_runs(&w, 2, c)) / INSTRUCTIONS[c])
         .collect();
@@ -80,32 +75,26 @@ const DIFFERENCES: [(usize, usize); 8] = [
 
 /// Each cell beside a sibling, with CellGov's cycles and the console's
 /// median shared run.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn cells() -> Option<Vec<Cell>> {
-    let w = console_words()?;
-    let cells = (1..PHASES)
+fn cells() -> Vec<Cell> {
+    let w = console_words();
+
+    (1..PHASES)
         .flat_map(|p| (0..CHAINS).map(move |c| (p, c)))
         .map(|(p, c)| {
             let cellgov = cellgov_beside_sibling(SIBLINGS[p - 1], c);
             (p, c, cellgov, median(&shared_runs(&w, p, c)))
         })
-        .collect();
-    Some(cells)
+        .collect()
 }
 
 #[test]
 fn each_held_chain_beside_a_wide_fenced_sibling_lies_within_the_band_of_the_median_shared_run() {
-    let Some(rows) = cells() else {
-        return;
-    };
+    let rows = cells();
     assert_held_cells_within_band(&rows, &DIFFERENCES, BAND);
 }
 
 #[test]
 fn each_other_chain_beside_a_wide_fenced_sibling_is_a_known_difference() {
-    let Some(rows) = cells() else {
-        return;
-    };
+    let rows = cells();
     assert_cells_are_known_differences(&rows, &DIFFERENCES, BAND);
 }

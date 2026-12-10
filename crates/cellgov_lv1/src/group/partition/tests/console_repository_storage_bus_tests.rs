@@ -15,10 +15,9 @@ const PROBE: &str = "lv1_repository_bus";
 /// [OFW-4.93 lv2_kernel a:0x80000000000922fc].
 const WRAPPER_SC: u64 = 0x8000_0000_0009_22fc;
 
-/// The data rows of the capture's `unread_node.tsv`, or `None` when the
-/// probe has no capture under the reference profile.
-fn unread_rows() -> Option<Vec<Vec<String>>> {
-    let path = cellgov_micro_suite::reference_peek!(PROBE, "unread_node.tsv")?;
+/// The data rows of the capture's `unread_node.tsv`.
+fn unread_rows() -> Vec<Vec<String>> {
+    let path = cellgov_micro_suite::required_peek!(PROBE, "unread_node.tsv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut lines = text.lines();
     assert_eq!(
@@ -27,11 +26,9 @@ fn unread_rows() -> Option<Vec<Vec<String>>> {
         "{}",
         path.display()
     );
-    Some(
-        lines
-            .map(|line| line.split('\t').map(str::to_string).collect())
-            .collect(),
-    )
+    lines
+        .map(|line| line.split('\t').map(str::to_string).collect())
+        .collect()
 }
 
 fn hex(cell: &str) -> u64 {
@@ -81,9 +78,7 @@ fn the_storage_search_reads_answer_status_0_and_the_unread_node_values() {
         (bus_field(3, b"type"), 0x8000_0000_0009_61e4),
     ];
     assert_eq!(reads.len(), 5);
-    let Some(rows) = unread_rows() else {
-        return;
-    };
+    let rows = unread_rows();
     for (n, lr) in reads {
         let matching: Vec<&Vec<String>> = rows
             .iter()

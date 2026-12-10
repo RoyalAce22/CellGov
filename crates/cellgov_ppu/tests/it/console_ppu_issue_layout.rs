@@ -42,10 +42,9 @@ const OFFSETS: usize = 8;
 /// The siblings, phases 1 to 6.
 const PHASES: usize = 6;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u64> = payload
         .chunks_exact(8)
@@ -60,7 +59,7 @@ fn console_words() -> Option<Vec<u64>> {
         assert_eq!(words[252 + p], SIBLING_EXIT, "phase {p}'s sibling exited");
         assert_eq!(words[259 + p], 1, "phase {p}'s sibling ran");
     }
-    Some(words)
+    words
 }
 
 /// One cell of the capture.
@@ -195,9 +194,7 @@ const SIBLINGS: [(&str, Sibling); PHASES] = [
 
 #[test]
 fn beside_a_sibling_that_holds_its_thread_the_issue_model_times_every_offset_near_the_console() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let (mut checked, mut residuals) = (0, 0);
     for (p, (name, sibling)) in SIBLINGS.iter().enumerate() {
         let cellgov = replay_beside(&CHAIN, 1, sibling).expect("the chain replays");
@@ -236,9 +233,7 @@ fn a_sibling_off_its_thread_costs_the_chain_less_than_one_that_holds_it() {
     // than every cell it held its thread through, and the model, whose
     // sibling holds its thread, times each such cell slower than the
     // console.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let alone: Vec<f64> = (0..OFFSETS).map(|o| cell(&w, 0, o).mean).collect();
     let mut off_cells = 0;
     for (p, (name, sibling)) in SIBLINGS.iter().enumerate() {
@@ -277,9 +272,7 @@ fn a_sibling_off_its_thread_costs_the_chain_less_than_one_that_holds_it() {
 
 #[test]
 fn the_chain_alone_times_as_the_model_at_every_offset() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let cellgov = replay(&CHAIN, 0).expect("the chain replays");
     for offset in 0..OFFSETS {
         let c = cell(&w, 0, offset);

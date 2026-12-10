@@ -30,10 +30,9 @@ const DONE: u64 = 0x504c_4853;
 /// The runs the probe takes of each loop.
 const REPS: u64 = 11;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -44,7 +43,7 @@ fn console_words() -> Option<Vec<u64>> {
         .collect();
     assert_eq!(words[26], DONE, "the probe wrote every word");
     assert_eq!(words[25], REPS, "the runs a loop");
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -139,9 +138,7 @@ const RESIDUALS: [(usize, f64); 2] = [(6, 17.0), (7, 15.0)];
 
 #[test]
 fn the_issue_model_times_each_load_hit_store_loop_within_the_console_s_spread() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let cycles = cellgov_cycles();
     assert_eq!(cycles.len(), LOOPS.len());
     let rows: Vec<_> = cycles
@@ -157,9 +154,7 @@ fn the_issue_model_times_each_load_hit_store_loop_within_the_console_s_spread() 
 
 #[test]
 fn independent_addi_after_a_load_that_hits_a_store_wait_for_its_recycle() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let cycles = cellgov_cycles();
     // Loop 10 is loop 0 with the 32 `addi` of loop 11 after its load.
     let added = |c: &dyn Fn(usize) -> f64| c(10) - c(0).max(c(11));

@@ -21,9 +21,7 @@ const DEVICE_2: ControllerPath = ControllerPath {
 /// [OFW-4.93 lv2_kernel a:0x8000000000095704-0x8000000000095718].
 #[test]
 fn the_kernel_open_leaves_bus_1_device_2_open_for_its_partition_as_lv1_does() {
-    let Some((flag, partition, state)) = controller_capture(&DEVICE_2) else {
-        return;
-    };
+    let (flag, partition, state) = controller_capture(&DEVICE_2);
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     for device in [0, 1] {

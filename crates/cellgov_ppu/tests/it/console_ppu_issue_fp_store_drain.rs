@@ -22,10 +22,9 @@ const SC_ITERATIONS_LOG2: u32 = 12;
 /// The first loop of calls.
 const FIRST_CALL_LOOP: usize = 17;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -44,7 +43,7 @@ fn console_words() -> Option<Vec<u64>> {
         [cellgov_ps3_abi::hw::ppu::CELL_PPU_TIMEBASE_HZ; 3],
         "words 43 to 45: each loop of calls returns the time-base frequency"
     );
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -148,9 +147,7 @@ const EXTRA_GAP: f64 = 4.5;
 
 #[test]
 fn an_fp_store_costs_an_lwsync_isync_or_sc_the_console_s_extra_within_the_gap() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for (fixed, fp) in FP_STORE_EXTRA {
         let cellgov = cellgov_cycles(fp) - cellgov_cycles(fixed);
         let console = console_cycles(&w, fp) - console_cycles(&w, fixed);
@@ -168,9 +165,7 @@ const CALL_BAND: f64 = 0.01;
 
 #[test]
 fn each_loop_of_calls_lies_within_the_band() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for k in FIRST_CALL_LOOP..bodies().len() {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k));
         assert!(
@@ -190,9 +185,7 @@ const BAND: f64 = 0.06;
 
 #[test]
 fn each_mffs_loop_and_each_mfvscr_loop_lies_within_the_band() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_loops_within_band(HELD, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }
 
@@ -202,9 +195,7 @@ const BARRIERS: [usize; 10] = [0, 1, 2, 4, 5, 6, 7, 8, 9, 10];
 
 #[test]
 fn each_sync_lwsync_and_isync_loop_lies_within_the_band() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for k in BARRIERS {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k));
         assert!(
@@ -242,9 +233,7 @@ const STFD_SYNC: usize = 2;
 /// time the two stores within 2 cycles of each other.
 #[test]
 fn an_stfs_before_a_sync_is_a_known_difference() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let (stfs, stfd) = (cellgov_cycles(STFS_SYNC), cellgov_cycles(STFD_SYNC));
     assert_eq!(stfs, stfd, "the model times the two stores alike");
     let console = console_cycles(&w, STFS_SYNC);

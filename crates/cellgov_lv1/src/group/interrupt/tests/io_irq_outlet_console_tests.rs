@@ -52,12 +52,12 @@ fn captured(dir: &std::path::Path, name: &str, address: u64) -> u64 {
 }
 
 /// Each interrupt id whose console table entry holds an outlet, with that
-/// outlet's id, in interrupt id order, or `None` when the capture is absent
-/// under the reference profile.
-fn console_outlet_ids() -> Option<Vec<(u64, u64)>> {
-    let dir = cellgov_micro_suite::reference_peek_dir!(IO_IRQ_OUTLET_CAPTURE)?;
+/// outlet's id, in interrupt id order.
+fn console_outlet_ids() -> Vec<(u64, u64)> {
+    let dir = cellgov_micro_suite::required_peek_dir!(IO_IRQ_OUTLET_CAPTURE);
     let table = captured(&dir, "table.tsv", TABLE_GLOBAL);
-    let outlets = (0..=IO_IRQ_INTERRUPT_ID_MAX)
+
+    (0..=IO_IRQ_INTERRUPT_ID_MAX)
         .map(|id| {
             (
                 id,
@@ -66,8 +66,7 @@ fn console_outlet_ids() -> Option<Vec<(u64, u64)>> {
         })
         .filter(|&(_, outlet)| outlet != 0)
         .map(|(id, outlet)| (id, captured(&dir, "outlets.tsv", outlet + ID_OFFSET)))
-        .collect();
-    Some(outlets)
+        .collect()
 }
 
 fn kernel_call(interrupt: u64) -> HypercallRequest {
@@ -87,9 +86,7 @@ fn kernel_call(interrupt: u64) -> HypercallRequest {
 
 #[test]
 fn the_kernels_calls_for_the_console_bound_interrupt_ids_get_the_console_outlet_ids() {
-    let Some(console) = console_outlet_ids() else {
-        return;
-    };
+    let console = console_outlet_ids();
     assert_eq!(console.len(), 4);
     let mut ports = boot_ports();
     let spes = boot_spes();
@@ -112,9 +109,7 @@ fn the_kernels_calls_for_the_console_bound_interrupt_ids_get_the_console_outlet_
 #[test]
 fn the_kernels_calls_sent_through_the_hypervisor_bind_each_console_interrupt_id_to_its_console_outlet(
 ) {
-    let Some(console) = console_outlet_ids() else {
-        return;
-    };
+    let console = console_outlet_ids();
     assert_eq!(console.len(), 4);
     let mut hv = Hypervisor::new();
     hv.hold_boot_address_space();

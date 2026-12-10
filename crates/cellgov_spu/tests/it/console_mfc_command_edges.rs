@@ -30,22 +30,21 @@ const BUFFER_EA: u32 = 0x1000;
 /// and +0x10).
 type Answers = (u32, u32, Vec<u32>, [u32; 2]);
 
-/// The probe's answers, or `None` when it has no capture under the reference
-/// profile.
-fn console() -> Option<Answers> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The probe's answers.
+fn console() -> Answers {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
     assert_eq!((word(24), word(28)), (0, 0), "no class 0 status");
-    Some((
+    (
         word(16),
         word(20),
         (0..SLOTS).map(|i| word(40 + i * 4)).collect(),
         [word(72), word(76)],
-    ))
+    )
 }
 
 #[derive(Default)]
@@ -195,9 +194,7 @@ fn run() -> Answers {
 /// MFC_RdTagStat count stays 0 and a later wait still completes.
 #[test]
 fn mfc_command_edges_answer_as_on_the_console() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     let (_, _, slots, buffer) = &console;
     assert_eq!(buffer[0], 0x2222, "the second put reused the parameters");
     assert_eq!(slots[2], 0, "no stalled list after the ack");

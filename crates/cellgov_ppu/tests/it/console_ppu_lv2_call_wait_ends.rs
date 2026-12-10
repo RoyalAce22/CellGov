@@ -44,10 +44,8 @@ const CYCLES_PER_US: u64 = 79_800_000 * PPU_CYCLES_PER_TB_TICK / 1_000_000;
 
 /// The payload's header words, and its timed calls' lower median samples
 /// in core cycles.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn console() -> Option<(Vec<u64>, Vec<u64>)> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+fn console() -> (Vec<u64>, Vec<u64>) {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -72,7 +70,7 @@ fn console() -> Option<(Vec<u64>, Vec<u64>)> {
             s[(s.len() - 1) / 2] * PPU_CYCLES_PER_TB_TICK
         })
         .collect();
-    Some((w, medians))
+    (w, medians)
 }
 
 /// The cycles the bracket adds beside the cheapest call's round trip.
@@ -88,9 +86,7 @@ fn over(medians: &[u64], k: usize, t: usize) -> u64 {
 
 #[test]
 fn each_timed_out_trip_is_the_middle_of_its_wait_s_6_10_and_100_us_samples() {
-    let Some((_, medians)) = console() else {
-        return;
-    };
+    let (_, medians) = console();
     assert_eq!(rest(&medians), 351, "the bracket's own cycles");
     for (k, &number) in WAITS.iter().enumerate() {
         let mut middle = [3, 4, 5].map(|t| over(&medians, k, t));
@@ -107,9 +103,7 @@ fn each_timed_out_trip_is_the_middle_of_its_wait_s_6_10_and_100_us_samples() {
 
 #[test]
 fn a_timeout_of_6_us_or_more_takes_within_four_percent_of_its_timeout_trip_and_bracket() {
-    let Some((_, medians)) = console() else {
-        return;
-    };
+    let (_, medians) = console();
     for (k, &(number, trip)) in PPU_SYSCALL_TIMED_OUT_ROUND_TRIPS.iter().enumerate() {
         assert_eq!(number, WAITS[k]);
         for t in 3..TIMEOUTS_US.len() {
@@ -126,9 +120,7 @@ fn a_timeout_of_6_us_or_more_takes_within_four_percent_of_its_timeout_trip_and_b
 
 #[test]
 fn a_timeout_of_2_us_or_less_returns_before_its_timeout_and_trip() {
-    let Some((_, medians)) = console() else {
-        return;
-    };
+    let (_, medians) = console();
     assert_eq!(medians[1], 14240, "a 1 us semaphore wait");
     for (k, &(number, trip)) in PPU_SYSCALL_TIMED_OUT_ROUND_TRIPS.iter().enumerate() {
         for t in 0..2 {
@@ -144,9 +136,7 @@ fn a_timeout_of_2_us_or_less_returns_before_its_timeout_and_trip() {
 
 #[test]
 fn a_4_us_timeout_returns_after_its_timeout_trip_and_bracket() {
-    let Some((_, medians)) = console() else {
-        return;
-    };
+    let (_, medians) = console();
     for (k, &(number, trip)) in PPU_SYSCALL_TIMED_OUT_ROUND_TRIPS.iter().enumerate() {
         let console = medians[1 + k * TIMEOUTS_US.len() + 2];
         let model = TIMEOUTS_US[2] * CYCLES_PER_US + trip + rest(&medians);
@@ -159,9 +149,7 @@ fn a_4_us_timeout_returns_after_its_timeout_trip_and_bracket() {
 
 #[test]
 fn a_receive_a_forced_destroy_ends_returns_29199_cycles_after_the_destroy_on_average() {
-    let Some((w, _)) = console() else {
-        return;
-    };
+    let (w, _) = console();
     let ended = HANDOFF_ROUNDS - w[78];
     let mean = ((w[92] * PPU_CYCLES_PER_TB_TICK) as f64 / ended as f64).round() as u64;
     assert_eq!(mean, 29199);

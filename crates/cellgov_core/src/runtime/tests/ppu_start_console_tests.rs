@@ -6,18 +6,13 @@
 use super::*;
 
 /// The captured payload as big-endian words.
-///
-/// The result is `None` when the probe has no capture under the reference
-/// profile.
-fn console_words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!("lv2_ppu_thread_answers", "cgov_frame.bin")?;
+fn console_words() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!("lv2_ppu_thread_answers", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 const PARAM: u64 = 0x100;
@@ -43,9 +38,7 @@ fn step(rt: &mut Runtime) -> UnitId {
 
 #[test]
 fn a_created_thread_runs_only_after_its_start_as_on_the_console() {
-    let Some(console) = console_words() else {
-        return;
-    };
+    let console = console_words();
     assert_eq!((console[0], console[1]), (0, 0), "the probe ran every step");
 
     let mut rt = build(0x1000, 1, 1000);

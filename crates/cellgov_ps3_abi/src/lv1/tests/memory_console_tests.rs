@@ -2,7 +2,7 @@
 //! repository record. The README of the capture gives the offsets.
 
 use super::*;
-use crate::lv1::boot_record_capture::{captured_doubleword, has_boot_record};
+use crate::lv1::boot_record_capture::captured_doubleword;
 use crate::lv1::repository::BOOT_RECORD_4_93;
 
 /// The size of the first allocation: `bi.rgntotal` less `rm_size` less
@@ -31,9 +31,6 @@ fn passed_size(offset: u64) -> u64 {
 
 #[test]
 fn the_4_93_boot_allocations_take_the_boot_counter_and_the_next_value() {
-    if !has_boot_record() {
-        return;
-    }
     let counter = game_os_region_counter_at_boot("4.93").expect("4.93 counter");
     assert_eq!(
         region_address(passed_size(FIRST_SIZE), counter),
@@ -47,9 +44,6 @@ fn the_4_93_boot_allocations_take_the_boot_counter_and_the_next_value() {
 
 #[test]
 fn the_4_93_boot_allocation_addresses_hold_rounded_up_size_exponents() {
-    if !has_boot_record() {
-        return;
-    }
     for (size, address) in [(FIRST_SIZE, FIRST_ADDRESS), (SECOND_SIZE, SECOND_ADDRESS)] {
         let (size, address) = (passed_size(size), record(address));
         assert!(!size.is_power_of_two(), "{size:#x}");

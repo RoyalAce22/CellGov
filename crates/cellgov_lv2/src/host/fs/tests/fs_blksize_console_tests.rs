@@ -60,23 +60,21 @@ struct Stat {
 /// at byte 44. The probe never read bytes 36 to 39, the high half of
 /// `st_size`, which is zero for every file it stats (each under 4 GiB);
 /// `st_blksize` spans two of its words.
-fn console() -> Option<Vec<Stat>> {
-    let payload = console_payload("lv2_fs_blksize")?;
+fn console() -> Vec<Stat> {
+    let payload = console_payload("lv2_fs_blksize");
     assert_eq!(payload.len(), PROBE_PATHS.len() * 32, "payload size");
-    Some(
-        payload
-            .chunks_exact(32)
-            .map(|r| {
-                let word = |k: usize| u64::from_be_bytes(r[k * 8..k * 8 + 8].try_into().unwrap());
-                Stat {
-                    rc: word(0),
-                    mode: word(1),
-                    size: word(2) >> 32,
-                    blksize: (word(2) << 32) | (word(3) >> 32),
-                }
-            })
-            .collect(),
-    )
+    payload
+        .chunks_exact(32)
+        .map(|r| {
+            let word = |k: usize| u64::from_be_bytes(r[k * 8..k * 8 + 8].try_into().unwrap());
+            Stat {
+                rc: word(0),
+                mode: word(1),
+                size: word(2) >> 32,
+                blksize: (word(2) << 32) | (word(3) >> 32),
+            }
+        })
+        .collect()
 }
 
 /// CellGov's answer for `path` with the probe's devices mounted.
@@ -131,9 +129,7 @@ fn cellgov(path: &str) -> Stat {
 
 #[test]
 fn stat_answers_the_console_s_block_size_on_each_mounted_device() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     for i in MOUNTED {
         assert_eq!(console[i].rc, 0, "{}: the console's stat", PROBE_PATHS[i]);
         let ours = cellgov(PROBE_PATHS[i]);
@@ -150,9 +146,7 @@ fn stat_answers_the_console_s_block_size_on_each_mounted_device() {
 /// console's refusal and writes no record.
 #[test]
 fn stat_under_an_unmounted_app_home_answers_the_console_s_refusal() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     for i in APP_HOME {
         assert_ne!(console[i].rc, 0, "{}: the console refuses", PROBE_PATHS[i]);
         // The probe fills a refused record with its sentinel; the
@@ -177,9 +171,7 @@ fn stat_under_an_unmounted_app_home_answers_the_console_s_refusal() {
 /// size is one disc block.
 #[test]
 fn stat_on_the_disc_answers_the_console_s_whole_record() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     for i in DISC {
         assert_eq!(cellgov(PROBE_PATHS[i]), console[i], "{}", PROBE_PATHS[i]);
     }
@@ -237,9 +229,7 @@ fn fstat_of_a_disc_file_answers_the_disc_s_block() {
         [u64::from(fd), u64::from(STAT_BUF), 0, 0],
     );
     assert_eq!(rc, 0);
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     let at = STAT_BUF as usize + 44;
     assert_eq!(
         u64::from_be_bytes(mem.bytes[at..at + 8].try_into().unwrap()),

@@ -53,9 +53,7 @@ fn take(word: u32) -> Taken {
 
 #[test]
 fn each_sc_word_the_console_runs_as_a_plain_sc_takes_the_system_call_vector() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     assert_eq!(console[0].word, 0x4400_0002, "the first word is a plain sc");
     let taken = console.map(|a| take(a.word));
     let plain = taken[0];

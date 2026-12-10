@@ -35,10 +35,9 @@ const DONE: u64 = 0x5053_4748;
 /// The runs the probe takes of each loop.
 const REPS: u64 = 11;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -53,7 +52,7 @@ fn console_words() -> Option<Vec<u64>> {
         "the probe wrote every word"
     );
     assert_eq!(words[2 * LOOP_COUNT + 1], REPS, "the runs a loop");
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -148,9 +147,7 @@ fn cellgov_cycles() -> Vec<f64> {
 
 #[test]
 fn the_issue_model_times_each_store_gather_hit_loop_within_the_console_s_spread() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let cycles = cellgov_cycles();
     assert_eq!(cycles.len(), LOOPS.len());
     let rows: Vec<_> = cycles
@@ -166,9 +163,7 @@ fn the_issue_model_times_each_store_gather_hit_loop_within_the_console_s_spread(
 
 #[test]
 fn a_load_of_bytes_no_pending_store_wrote_waits_for_no_store() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let cycles = cellgov_cycles();
     // Loop 4 loads a line no store writes; loops 1 to 3 and 5 to 8 load
     // bytes in or beside a stored block that no store wrote.
@@ -196,9 +191,7 @@ fn a_load_of_bytes_no_pending_store_wrote_waits_for_no_store() {
 
 #[test]
 fn a_store_to_the_block_of_a_written_store_holds_no_load_of_the_written_bytes() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let cycles = cellgov_cycles();
     // Loop 9 puts its second store in the first store's block, loop 10 in
     // line B; both load the first store's word after that store writes its

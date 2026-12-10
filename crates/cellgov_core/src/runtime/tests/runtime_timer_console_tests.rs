@@ -17,24 +17,19 @@ const SLEEPS: [(u64, u64, u64, usize); 4] = [
     (TIMER_SLEEP, 0, 0, 6),
 ];
 
-/// The probe's payload as big-endian u64 words, or `None` when the probe has
-/// no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!("lv2_timer_time_tty", "cgov_frame.bin")?;
+/// The probe's payload as big-endian u64 words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!("lv2_timer_time_tty", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .collect()
 }
 
 #[test]
 fn each_sleep_returns_and_parks_as_on_the_console() {
-    let Some(console) = console_words() else {
-        return;
-    };
+    let console = console_words();
     let tb_hz = cellgov_ps3_abi::hw::ppu::CELL_PPU_TIMEBASE_HZ;
     for (num, arg, usec, slot) in SLEEPS {
         let console_rc = console[slot];

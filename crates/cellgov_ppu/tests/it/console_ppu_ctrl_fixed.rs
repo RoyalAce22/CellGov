@@ -21,10 +21,8 @@ const DONE: u64 = 0x4354_5254;
 const TE: u64 = 0x00C0_0000;
 
 /// Every distinct CTRL value that the three console threads read.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn console_values() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+fn console_values() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -43,7 +41,7 @@ fn console_values() -> Option<Vec<u64>> {
             }
         }
     }
-    Some(values)
+    values
 }
 
 /// The CTRL that a thread with the fixed CTRL `fixed` reads beside
@@ -66,9 +64,7 @@ fn fixed_read(fixed: u32, siblings: u32) -> u64 {
 
 #[test]
 fn a_fixed_thread_reads_both_te_bits_beside_a_sibling_and_its_own_alone() {
-    let Some(console) = console_values() else {
-        return;
-    };
+    let console = console_values();
     for ct in [CTRL_CT_THREAD0, CTRL_CT_THREAD1] {
         let fixed = ct | CTRL_TE_THREAD0 | CTRL_TE_THREAD1;
         let beside = fixed_read(fixed, 1);

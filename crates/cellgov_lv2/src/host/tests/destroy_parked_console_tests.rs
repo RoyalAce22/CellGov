@@ -250,9 +250,7 @@ fn cellgov_case(case: Case) -> [u32; 4] {
 
 #[test]
 fn destroying_an_object_with_a_parked_waiter_answers_as_the_console_does() {
-    let Some(payload) = console_payload(PROBE) else {
-        return;
-    };
+    let payload = console_payload(PROBE);
     assert_eq!(
         (payload_u32(&payload, 0), payload_u32(&payload, 4)),
         (0, 0),

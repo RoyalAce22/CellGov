@@ -28,10 +28,9 @@ const MAX_POLLS: u32 = 1_000_000;
 struct Capture(Vec<u8>);
 
 impl Capture {
-    /// The probe's payload, or `None` when the probe has no capture under the
-    /// reference profile.
-    fn load() -> Option<Self> {
-        let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    /// The probe's payload.
+    fn load() -> Self {
+        let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
         let observation = cellgov_compare::baseline::load(&path)
             .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let payload = observation.memory_regions[0].data.clone();
@@ -42,7 +41,7 @@ impl Capture {
             (0, 0),
             "every flag came and no step failed"
         );
-        Some(capture)
+        capture
     }
 
     fn word(&self, at: usize) -> u32 {
@@ -61,9 +60,7 @@ impl Capture {
 
 #[test]
 fn every_probed_event_fires_on_the_console_once_its_condition_holds() {
-    let Some(capture) = Capture::load() else {
-        return;
-    };
+    let capture = Capture::load();
     for (phase, event) in [
         (1, spu::event::MS),
         (2, spu::event::TG),
@@ -92,9 +89,7 @@ fn every_probed_event_fires_on_the_console_once_its_condition_holds() {
 
 #[test]
 fn the_decrementer_runs_at_the_time_base_and_stops_on_a_masked_tm_acknowledgment() {
-    let Some(capture) = Capture::load() else {
-        return;
-    };
+    let capture = Capture::load();
     let [dec_a, dec_b, spin, _] = capture.record(11);
     assert_eq!(spin, 1 << 28);
     let dec_ticks = u64::from(dec_a.wrapping_sub(dec_b));
@@ -156,9 +151,7 @@ fn quiet(s: &mut SpuState) {
 
 #[test]
 fn cellgov_raises_ms_as_the_console_does() {
-    let Some(capture) = Capture::load() else {
-        return;
-    };
+    let capture = Capture::load();
     let console = capture.record(1);
     let mut s = SpuState::new();
     quiet(&mut s);
@@ -176,9 +169,7 @@ fn cellgov_raises_ms_as_the_console_does() {
 
 #[test]
 fn cellgov_latches_a_masked_event_as_the_console_does() {
-    let Some(capture) = Capture::load() else {
-        return;
-    };
+    let capture = Capture::load();
     let console = capture.record(9);
     let mut s = SpuState::new();
     quiet(&mut s);
@@ -292,9 +283,7 @@ const RECORD: usize = 0x2000;
 /// once acknowledged. The decrementer then reads just below zero.
 #[test]
 fn cellgov_raises_tm_after_the_consoles_poll_count() {
-    let Some(capture) = Capture::load() else {
-        return;
-    };
+    let capture = Capture::load();
     let console = capture.record(5);
     let mut rt = cellgov_core::Runtime::new(
         cellgov_mem::GuestMemory::new(0x1000),
@@ -346,9 +335,7 @@ fn cellgov_raises_tm_after_the_consoles_poll_count() {
 /// back at once and then counts down.
 #[test]
 fn cellgov_stops_the_decrementer_on_a_masked_tm_acknowledgment_as_the_console_does() {
-    let Some(capture) = Capture::load() else {
-        return;
-    };
+    let capture = Capture::load();
     let console = capture.record(10);
     let mut s = SpuState::new();
     s.set_clock(at_tb(1_000));

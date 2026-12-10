@@ -35,10 +35,9 @@ const POOL_INDEX_OFFSET: u64 = 128;
 const POOL_BACKEND_OFFSET: u64 = 136;
 
 /// The rows of the capture, as (field, address, value). Both reads of
-/// each doubleword must agree. The result is `None` when the probe has no
-/// capture under the reference profile.
-fn rows() -> Option<Vec<(String, u64, u64)>> {
-    let path = cellgov_micro_suite::reference_peek!(DMA_REGION_CAPTURE, "dma_region.tsv")?;
+/// each doubleword must agree.
+fn rows() -> Vec<(String, u64, u64)> {
+    let path = cellgov_micro_suite::required_peek!(DMA_REGION_CAPTURE, "dma_region.tsv");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -63,7 +62,7 @@ fn rows() -> Option<Vec<(String, u64, u64)>> {
             (row[1].to_string(), hex(row[0]), hex(row[5]))
         })
         .collect();
-    Some(rows)
+    rows
 }
 
 /// The address and the value of the field `field`.
@@ -97,9 +96,7 @@ fn region(rows: &[(String, u64, u64)], n: u32, region: u64) -> (u64, u64, u64, u
 /// doubleword at +128.
 #[test]
 fn the_captured_device_allocates_from_slot_0_of_the_system_bus_object() {
-    let Some(rows) = rows() else {
-        return;
-    };
+    let rows = rows();
     let (_, bus) = captured(&rows, "system_bus");
     let (_, device) = captured(&rows, "device");
     let (address, refuse) = captured(&rows, "device_120");
@@ -117,9 +114,7 @@ fn the_captured_device_allocates_from_slot_0_of_the_system_bus_object() {
 
 #[test]
 fn the_kernel_call_gets_the_address_of_the_game_os_region_of_the_network_device() {
-    let Some(rows) = rows() else {
-        return;
-    };
+    let rows = rows();
     let (address, bus) = captured(&rows, "system_bus");
     assert_eq!(address, SYSTEM_BUS_GLOBAL, "the system bus global");
     let (address, device) = captured(&rows, "device");

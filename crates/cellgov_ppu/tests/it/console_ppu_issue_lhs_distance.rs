@@ -24,10 +24,8 @@ const REPS: u64 = 11;
 const ITERATIONS_LOG2: u32 = 16;
 
 /// The payload of the capture of `probe` as big-endian words.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn words_at(probe: &str) -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+fn words_at(probe: &str) -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -41,7 +39,7 @@ fn words_at(probe: &str) -> Option<Vec<u64>> {
         (words[2 * LOOPS], words[2 * LOOPS + 1]),
         (REPS, u64::from(ITERATIONS_LOG2))
     );
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -106,9 +104,7 @@ const LMW_DOES_NOT_WAIT: std::ops::Range<usize> = 12..16;
 
 #[test]
 fn a_store_and_its_li_with_no_load_lie_within_the_band() {
-    let Some(w) = words_at(PROBE) else {
-        return;
-    };
+    let w = words_at(PROBE);
     for k in STORE_ONLY {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k).0);
         assert!(
@@ -124,9 +120,7 @@ fn an_lmw_six_li_or_more_after_an_stmw_does_not_wait_for_it_on_the_console() {
     // With 0 to 4 `li` between, the `lmw` waits for the `stmw`'s entries
     // and each loop takes over 95 cycles an iteration. With 6 to 16 it
     // costs about what an `lmw` alone does, and no loop takes 70.
-    let Some(w) = words_at(PROBE) else {
-        return;
-    };
+    let w = words_at(PROBE);
     for k in LMW_WAITS {
         let console = console_cycles(&w, k).0;
         assert!(
@@ -151,9 +145,7 @@ fn an_lmw_six_li_or_more_after_an_stmw_does_not_wait_for_it_on_the_console() {
 /// - the `lmw` loops with 6 or more `li` lie about twice over it.
 #[test]
 fn every_load_after_a_store_of_its_bytes_is_a_known_difference() {
-    let Some(w) = words_at(PROBE) else {
-        return;
-    };
+    let w = words_at(PROBE);
     for k in 0..LOOPS - STORE_ONLY.len() {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k).0);
         assert!(

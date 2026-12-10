@@ -83,9 +83,7 @@ fn mutex(host: &mut Lv2Host, pshared: u32, key_lo: u32) -> u64 {
 
 #[test]
 fn sys_cond_create_answers_each_process_shared_case_as_the_console_does() {
-    let Some(payload) = console_payload(PROBE) else {
-        return;
-    };
+    let payload = console_payload(PROBE);
     assert_eq!(payload.len(), 16 + 16 * 6);
     assert_eq!(payload_u32(&payload, 0), 0, "no step of the probe failed");
 

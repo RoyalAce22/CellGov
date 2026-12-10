@@ -89,6 +89,11 @@ pub const COMMON_DIR: &str = "common";
 /// The common directory, relative to a microtest directory.
 pub const COMMON_FROM_TEST: &str = "../../support/common";
 
+/// The ledger of the microtests that have no capture under the
+/// reference profile, in the suite directory. Each row after the header
+/// holds a name, a class, a reason and an issue, separated by tabs.
+pub const GAPS_FILE: &str = "ps3_gaps.tsv";
+
 /// What a suite entry holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum EntryKind {
@@ -606,6 +611,24 @@ impl MicroSuite {
         Ok(self.reference_peek_dir(id)?.map(|dir| dir.join(file)))
     }
 
+    /// The class that the [`GAPS_FILE`] row of `id` gives, or `None` when
+    /// no row names `id`.
+    ///
+    /// # Errors
+    ///
+    /// [`SuiteError::Io`] when the ledger does not read.
+    pub fn gap_class(&self, id: &str) -> Result<Option<String>, SuiteError> {
+        let path = self.dir.join(GAPS_FILE);
+        let text = std::fs::read_to_string(&path).map_err(|source| SuiteError::Io {
+            path: path.clone(),
+            source,
+        })?;
+        Ok(text.lines().skip(1).find_map(|row| {
+            let mut fields = row.split('\t');
+            (fields.next() == Some(id)).then(|| fields.next().unwrap_or_default().to_string())
+        }))
+    }
+
     /// The capture directory of `id` under the reference profile, when
     /// each directory on the way to it is present.
     fn reference_dir(&self, id: &str, kind: &str) -> Result<Option<PathBuf>, SuiteError> {
@@ -872,6 +895,59 @@ macro_rules! reference_capture {
     };
 }
 
+/// [`reference_capture!`] for a microtest that must have a capture: the
+/// path to the file of its reference capture. It is for tests.
+///
+/// # Panics
+///
+/// Panics in these cases:
+///
+/// - [`reference_capture!`] panics;
+/// - the microtest has no capture under the reference profile.
+#[macro_export]
+macro_rules! required_capture {
+    ($id:expr, $file:expr) => {{
+        let id: &str = &$id;
+        $crate::reference_capture!(id, $file)
+            .unwrap_or_else(|| panic!("{id}: no capture under the reference profile"))
+    }};
+}
+
+/// The [`GAPS_FILE`] class of the microtest `id`, for a microtest that
+/// the ledger names as one the console cannot capture. It is for tests.
+///
+/// # Panics
+///
+/// Panics in these cases:
+///
+/// - the ID is unknown, two entries share it, or the suite does not read;
+/// - the microtest has a capture under the reference profile;
+/// - no [`GAPS_FILE`] row names the microtest.
+#[macro_export]
+macro_rules! capture_gap {
+    ($id:expr) => {{
+        let id: &str = &$id;
+        let suite = $crate::micro_suite!();
+        let captured = suite
+            .reference_capture_dir(id)
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert!(
+            captured.is_none(),
+            "{id}: {} names a gap, but the reference profile holds a capture",
+            $crate::GAPS_FILE
+        );
+        suite
+            .gap_class(id)
+            .unwrap_or_else(|e| panic!("{e}"))
+            .unwrap_or_else(|| {
+                panic!(
+                    "{id}: no capture under the reference profile and no row in {}",
+                    $crate::GAPS_FILE
+                )
+            })
+    }};
+}
+
 /// [`MicroSuite::reference_peek`] in the suite of [`micro_suite!`]:
 /// `Some(path)` to the file of the reference peek capture, or `None`
 /// when the entry has no peek capture under the reference profile. It is
@@ -888,6 +964,24 @@ macro_rules! reference_peek {
             .reference_peek($id, $file)
             .unwrap_or_else(|e| panic!("{e}"))
     };
+}
+
+/// [`reference_peek!`] for an entry that must have a peek capture: the
+/// path to the file of its reference peek capture. It is for tests.
+///
+/// # Panics
+///
+/// Panics in these cases:
+///
+/// - [`reference_peek!`] panics;
+/// - the entry has no peek capture under the reference profile.
+#[macro_export]
+macro_rules! required_peek {
+    ($id:expr, $file:expr) => {{
+        let id: &str = &$id;
+        $crate::reference_peek!(id, $file)
+            .unwrap_or_else(|| panic!("{id}: no peek capture under the reference profile"))
+    }};
 }
 
 /// [`MicroSuite::reference_capture_dir`] in the suite of
@@ -920,6 +1014,24 @@ macro_rules! reference_peek_dir {
             .reference_peek_dir($id)
             .unwrap_or_else(|e| panic!("{e}"))
     };
+}
+
+/// [`reference_peek_dir!`] for an entry that must have a peek capture:
+/// the directory of its reference peek capture. It is for tests.
+///
+/// # Panics
+///
+/// Panics in these cases:
+///
+/// - [`reference_peek_dir!`] panics;
+/// - the entry has no peek capture under the reference profile.
+#[macro_export]
+macro_rules! required_peek_dir {
+    ($id:expr) => {{
+        let id: &str = &$id;
+        $crate::reference_peek_dir!(id)
+            .unwrap_or_else(|| panic!("{id}: no peek capture under the reference profile"))
+    }};
 }
 
 /// [`MicroSuite::test_dir`] in the suite of [`micro_suite!`]. It is for
@@ -975,3 +1087,7 @@ mod lookup_tests;
 #[cfg(test)]
 #[path = "tests/frame_tests.rs"]
 mod frame_tests;
+
+#[cfg(test)]
+#[path = "tests/gap_tests.rs"]
+mod gap_tests;

@@ -25,10 +25,9 @@ pub(super) const PARTITION: u64 = 112;
 pub(super) const DEVICE_METHOD_TABLE: u64 = 0x35_C878;
 
 /// The address and value of each row of the capture's file `name`, whose
-/// value column is `column`, or `None` when the probe has no capture under
-/// the reference profile. Each row must hold two reads that agree.
-pub(super) fn captured(name: &str, column: &str) -> Option<Vec<(u64, u64)>> {
-    let path = cellgov_micro_suite::reference_peek!(PROBE, name)?;
+/// value column is `column`. Each row must hold two reads that agree.
+pub(super) fn captured(name: &str, column: &str) -> Vec<(u64, u64)> {
+    let path = cellgov_micro_suite::required_peek!(PROBE, name);
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut lines = text.lines();
     assert_eq!(
@@ -44,7 +43,7 @@ pub(super) fn captured(name: &str, column: &str) -> Option<Vec<(u64, u64)>> {
             (hex(cells[0]), hex(cells[3]))
         })
         .collect();
-    Some(rows)
+    rows
 }
 
 fn hex(cell: &str) -> u64 {
@@ -72,11 +71,9 @@ pub(super) fn kernel_request(number: u64, inputs: [u64; 8]) -> HypercallRequest 
     }
 }
 
-/// The captured open flag and partition, or `None` when the probe has no
-/// capture under the reference profile, after a check that the capture
-/// read them from the device in slot 0.
-fn device_capture() -> Option<(u64, u64)> {
-    let walk = captured("walk.tsv", "doubleword")?;
+/// The captured open flag and partition.
+fn device_capture() -> (u64, u64) {
+    let walk = captured("walk.tsv", "doubleword");
     let [(_, bus_object), (slot, device), (device_at, method_table)] = walk[..] else {
         panic!("walk.tsv holds 3 rows: {walk:?}");
     };
@@ -86,20 +83,18 @@ fn device_capture() -> Option<(u64, u64)> {
         method_table, DEVICE_METHOD_TABLE,
         "the device's method table"
     );
-    let (flag_at, flag) = one(captured("open_flag.tsv", "byte")?);
-    let (partition_at, partition) = one(captured("partition.tsv", "doubleword")?);
+    let (flag_at, flag) = one(captured("open_flag.tsv", "byte"));
+    let (partition_at, partition) = one(captured("partition.tsv", "doubleword"));
     assert_eq!(flag_at, device + OPEN_FLAG, "the open flag's address");
     assert_eq!(partition_at, device + PARTITION, "the partition's address");
-    Some((flag, partition))
+    (flag, partition)
 }
 
 /// The kernel opens device 0 of bus 1 with r5 = 0
 /// [OFW-4.93 lv2_kernel a:0x8000000000095704-0x8000000000095718].
 #[test]
 fn the_kernel_open_leaves_bus_1_device_0_open_for_its_partition_as_lv1_does() {
-    let Some((flag, partition)) = device_capture() else {
-        return;
-    };
+    let (flag, partition) = device_capture();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let HypercallDisposition::Answered(answer) =

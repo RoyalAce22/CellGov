@@ -28,10 +28,9 @@ const REPS: usize = 15;
 /// The phases: none, then the five siblings.
 const PHASES: usize = 6;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -58,7 +57,7 @@ fn console_words() -> Option<Vec<u64>> {
         assert_eq!(words[s + 8], 0, "phase {p}'s first sleep returned");
         assert_eq!(words[s + 9], 0, "phase {p}'s second sleep returned");
     }
-    Some(words)
+    words
 }
 
 /// The iterations of each half.
@@ -345,9 +344,7 @@ fn on_the_console_each_half_costs_what_the_sibling_s_class_in_it_costs() {
     // The sibling switches class within its round of the flag: the half
     // of `addi` costs what a steady `addi` sibling costs, and the half of
     // `fdiv` many times more.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let addi = |h: usize| mean(&console_runs(&w, STEADY_ADDI, h));
     for (p, h) in [(FDIV_TO_ADDI, 1), (ADDI_TO_FDIV, 0)] {
         let switched = mean(&console_runs(&w, p, h));
@@ -373,9 +370,7 @@ fn on_the_console_each_half_costs_what_the_sibling_s_class_in_it_costs() {
 fn at_the_runtime_s_step_a_sibling_s_change_of_class_lags_within_the_console_s_spread() {
     // The runtime gives a PPE thread its sibling's pressure once a step,
     // and the sibling sees the flag at its next step.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let n = half_iterations(&w);
     for p in [FDIV_TO_ADDI, ADDI_TO_FDIV] {
         let (one, step) = both_steps(p, n);
@@ -404,9 +399,7 @@ fn beside_a_steady_fdiv_sibling_the_model_times_the_loop_near_this_console_captu
     // divide window past the one before. The `ppu_issue_shared` capture's sibling
     // runs the same divides in a C loop, and there the same loop takes
     // about 195.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let n = half_iterations(&w);
     let cellgov = replay(STEADY_FDIV, n, Budget::new(1));
     for (h, cellgov) in cellgov.iter().enumerate() {
@@ -432,9 +425,7 @@ fn beside_a_sibling_of_fdiv_then_addi_the_model_times_the_loop_near_the_console(
     // console. The VSU issue queue holds the divides while the sibling's
     // `addi` issue, and only the divide past the queue's room stalls the
     // loop.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let n = half_iterations(&w);
     let (one, step) = both_steps(FDIV_THEN_ADDI, n);
     for h in 0..2 {

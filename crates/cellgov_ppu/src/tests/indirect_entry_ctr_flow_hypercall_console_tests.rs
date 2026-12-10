@@ -22,23 +22,19 @@ fn sent_ctr(case: usize) -> u64 {
 }
 
 /// Each call's number and the CTR it returned, in payload order.
-/// It returns `None` when the probe has no capture under the reference profile.
-fn console_ctr_by_number() -> Option<Vec<(u64, u64)>> {
-    let path =
-        cellgov_micro_suite::reference_capture!("lv1_sc_return_registers", "cgov_frame.bin")?;
+fn console_ctr_by_number() -> Vec<(u64, u64)> {
+    let path = cellgov_micro_suite::required_capture!("lv1_sc_return_registers", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let word = |at: usize| u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"));
     let count = word(0) as usize;
     assert_eq!(count, 10, "case count");
     assert_eq!(payload.len(), 8 + count * CASE_BYTES);
-    Some(
-        (0..count)
-            .map(|case| {
-                let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
-                (w(0), w(10))
-            })
-            .collect(),
-    )
+    (0..count)
+        .map(|case| {
+            let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
+            (w(0), w(10))
+        })
+        .collect()
 }
 
 /// The CTR that the flow brings to the word after a `mtctr` of
@@ -76,9 +72,7 @@ fn the_census_ctr_after_a_hypercall_holds_each_ctr_the_console_left() {
         .any(|value| value.constants() == [CALLER_CTR]);
     let mut kept = 0;
     let mut written = Vec::new();
-    let Some(console) = console_ctr_by_number() else {
-        return;
-    };
+    let console = console_ctr_by_number();
     for (case, (number, ctr)) in console.into_iter().enumerate() {
         if number >= HYPERCALL_TABLE_ENTRIES {
             assert_eq!(ctr, sent_ctr(case), "case {case}: past the table");

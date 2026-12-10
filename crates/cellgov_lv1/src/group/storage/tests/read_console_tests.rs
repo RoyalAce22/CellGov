@@ -176,12 +176,10 @@ fn kernel_memory() -> GuestMemory {
 /// [OFW-4.93 lv2_kernel a:0x80000000000AE100-0x80000000000AE408].
 #[test]
 fn the_kernel_reads_get_the_captured_reports_and_wait_under_the_captured_tag() {
-    let (Some(registration), Some(request)) = (
-        cellgov_micro_suite::reference_peek_dir!(REGISTRATION_CAPTURE),
-        cellgov_micro_suite::reference_peek_dir!(NOTIFY_REQUEST_CAPTURE),
-    ) else {
-        return;
-    };
+    let (registration, request) = (
+        cellgov_micro_suite::required_peek_dir!(REGISTRATION_CAPTURE),
+        cellgov_micro_suite::required_peek_dir!(NOTIFY_REQUEST_CAPTURE),
+    );
     let (registration, request) = (registration.as_path(), request.as_path());
     let record = console_game_os_record(registration, request);
     let bus = captured(registration, "bus.tsv", STORAGE_BUS_GLOBAL);

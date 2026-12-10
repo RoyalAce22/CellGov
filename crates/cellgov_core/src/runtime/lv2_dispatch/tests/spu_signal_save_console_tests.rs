@@ -18,18 +18,13 @@ use cellgov_time::Budget;
 use crate::runtime::Runtime;
 
 /// The captured payload of `probe` as big-endian words.
-///
-/// The result is `None` when the probe has no capture under the reference
-/// profile.
-fn console_words(probe: &str) -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
+fn console_words(probe: &str) -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 /// One signal-notification register of the stand-in: its mode, whether
@@ -233,9 +228,7 @@ impl Probe {
 /// gives each register.
 #[test]
 fn signal_writes_outside_a_run_reach_the_next_start_as_on_the_console() {
-    let Some(console) = console_words("spu_snr_outside_run") else {
-        return;
-    };
+    let console = console_words("spu_snr_outside_run");
     assert_eq!((console[0], console[1]), (0, 0), "the probe ran every step");
 
     let mut p = Probe::new();
@@ -261,9 +254,7 @@ fn signal_writes_outside_a_run_reach_the_next_start_as_on_the_console() {
 /// during a run reaches that run's SPU but not the next start.
 #[test]
 fn a_start_loads_no_unwritten_register_and_no_write_from_a_run_as_on_the_console() {
-    let Some(console) = console_words("spu_snr_run_save") else {
-        return;
-    };
+    let console = console_words("spu_snr_run_save");
     assert_eq!((console[0], console[1]), (0, 0), "the probe ran every step");
 
     let mut p = Probe::new();

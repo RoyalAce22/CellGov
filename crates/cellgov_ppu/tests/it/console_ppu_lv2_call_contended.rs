@@ -39,10 +39,9 @@ const SIBLING_LOOP: usize = 2;
 const SWITCH_LOOP: usize = 3;
 const HANDOFF_LOOP: usize = 4;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -57,7 +56,7 @@ fn console_words() -> Option<Vec<u64>> {
     for (word, &rc) in (32..).zip(&w[32..44]) {
         assert_eq!(rc, 0, "step word {word}");
     }
-    Some(w)
+    w
 }
 
 /// Loop `l`'s fastest and slowest runs, in core cycles a call.
@@ -73,9 +72,7 @@ fn rest(w: &[u64]) -> f64 {
 
 #[test]
 fn every_helper_ran_and_every_handoff_completed() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert!(w[48] > 0, "the first yielding helper yielded");
     assert!(w[49] > 0, "the second yielding helper yielded");
     assert_eq!(
@@ -92,9 +89,7 @@ fn a_yield_with_no_thread_waiting_leaves_1_in_r3() {
     // With one helper the two threads hold both hardware threads, so no
     // yield finds a thread waiting. With two helpers some yields switch
     // threads, and the loop's last yield left 0.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for l in [ALONE_LOOP, SIBLING_LOOP] {
         assert_eq!(w[16 + l], 1, "loop {l}: the first nonzero r3");
         assert_eq!(w[24 + l], 1, "loop {l}: the last r3");
@@ -110,9 +105,7 @@ fn a_yield_with_no_thread_waiting_leaves_1_in_r3() {
 #[test]
 fn cellgov_leaves_0_in_r3_where_the_console_s_uncontended_yield_leaves_1() {
     // The `ppu_lv2_call_cost` capture's yield loop, replayed alone.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_eq!(w[24 + ALONE_LOOP], 1, "the console's last uncontended r3");
     let r3 = replay_r3(&call_replay(YIELD_LOOP)).expect("the loop replays");
     assert_eq!(
@@ -123,9 +116,7 @@ fn cellgov_leaves_0_in_r3_where_the_console_s_uncontended_yield_leaves_1() {
 
 #[test]
 fn the_uncontended_yield_lies_within_its_loop_s_spread_of_the_table() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let (fastest, slowest) = console_cycles(&w, ALONE_LOOP);
     let table = ppu_syscall_round_trip_cycles(sc::PPU_THREAD_YIELD) as f64;
     assert!(
@@ -142,9 +133,7 @@ fn contended_calls_cost_the_console_more_than_the_uncontended_trips() {
     // (`console_ppu_lv2_call_sibling`). A yield that switches
     // threads and a woken wait take the resumed trips, which CellGov's
     // run of the probe fits (`lv2_call_contended_microtest` in the CLI).
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert!(
         ppu_syscall_resumed_round_trip_cycles(sc::PPU_THREAD_YIELD, Some(0), true)
             > ppu_syscall_round_trip_cycles(sc::PPU_THREAD_YIELD),

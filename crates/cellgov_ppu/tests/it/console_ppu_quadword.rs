@@ -21,9 +21,7 @@ fn lq_and_stq_end_the_process_on_the_console_and_refuse_in_cellgov() {
             Err(CaseOutcome::UnexpectedVerdict(ExecuteVerdict::Fault(fault))),
             "{name}"
         );
-        let Some(console) = capture(name, 1) else {
-            continue;
-        };
+        let console = capture(name, 1);
         assert!(
             matches!(console, Capture::Ended { case: 0 }),
             "{name}: the console ran it"

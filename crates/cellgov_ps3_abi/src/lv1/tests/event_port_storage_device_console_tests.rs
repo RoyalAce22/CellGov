@@ -49,8 +49,7 @@ const TABLE_OFFSET: u64 = 88;
 /// The value of the doubleword at `address` in the capture's file
 /// `name`. Both reads of the doubleword must agree.
 fn captured(name: &str, address: u64) -> u64 {
-    let path = cellgov_micro_suite::reference_peek!(STORAGE_DEVICE_PORT_CAPTURE, name)
-        .expect("the probe has a capture");
+    let path = cellgov_micro_suite::required_peek!(STORAGE_DEVICE_PORT_CAPTURE, name);
     let file = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
     let mut lines = text.lines();
@@ -108,16 +107,8 @@ fn game_os_ports() -> Vec<u64> {
     ports
 }
 
-/// Whether the probe has a capture under the reference profile.
-fn has_capture() -> bool {
-    cellgov_micro_suite::reference_peek_dir!(STORAGE_DEVICE_PORT_CAPTURE).is_some()
-}
-
 #[test]
 fn the_storage_calls_after_the_bus_call_get_the_ids_of_the_ports_lv1_connects_to_devices_0_to_4() {
-    if !has_capture() {
-        return;
-    }
     let ports = game_os_ports();
     assert_eq!(ports.len(), 5);
     let ids: Vec<u64> = ports
@@ -143,9 +134,6 @@ fn the_storage_calls_after_the_bus_call_get_the_ids_of_the_ports_lv1_connects_to
 
 #[test]
 fn the_table_slots_of_the_storage_device_ids_hold_their_captured_ports_and_are_in_use() {
-    if !has_capture() {
-        return;
-    }
     let ports = game_os_ports();
     let partition = captured("port.tsv", ports[0] + 56);
     let table = partition + TABLE_OFFSET;
@@ -169,8 +157,7 @@ fn the_table_slots_of_the_storage_device_ids_hold_their_captured_ports_and_are_i
 /// The address of doubleword 0 of segment 0's free bitmap, the one row of
 /// `bitmap.tsv`.
 fn captured_bitmap_address() -> u64 {
-    let path = cellgov_micro_suite::reference_peek!(STORAGE_DEVICE_PORT_CAPTURE, "bitmap.tsv")
-        .expect("the probe has a capture");
+    let path = cellgov_micro_suite::required_peek!(STORAGE_DEVICE_PORT_CAPTURE, "bitmap.tsv");
     let file = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
     let rows: Vec<&str> = text.lines().skip(1).collect();

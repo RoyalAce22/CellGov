@@ -52,9 +52,7 @@ fn bc_word(bi: u32) -> u32 {
 #[test]
 fn fused_compare_and_branch_matches_the_console_for_every_compare_case() {
     let cases = table(PROBE);
-    let Some(console) = capture(PROBE, cases.len()) else {
-        return;
-    };
+    let console = capture(PROBE, cases.len());
     let Capture::Done(runs) = console else {
         panic!("{PROBE}: the run ended inside a case");
     };

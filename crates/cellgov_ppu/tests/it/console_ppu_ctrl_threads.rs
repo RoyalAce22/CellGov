@@ -22,10 +22,8 @@ const DONE: u64 = 0x4354_5254;
 const TE: u64 = 0x00C0_0000;
 
 /// Every distinct CTRL value the three console threads read.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn console_values() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+fn console_values() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -46,7 +44,7 @@ fn console_values() -> Option<Vec<u64>> {
             }
         }
     }
-    Some(values)
+    values
 }
 
 /// The CTRL a thread reads with `siblings` PPE threads beside it, one of
@@ -70,9 +68,7 @@ fn cellgov_ctrl(siblings: u32, older: bool) -> u64 {
 
 #[test]
 fn each_placement_reads_a_ctrl_value_the_console_read() {
-    let Some(console) = console_values() else {
-        return;
-    };
+    let console = console_values();
     let alone = cellgov_ctrl(0, false);
     let first = cellgov_ctrl(1, false);
     let second = cellgov_ctrl(1, true);
@@ -129,9 +125,7 @@ fn runtime_ctrl_pair() -> [u64; 2] {
 
 #[test]
 fn two_ppu_threads_in_one_runtime_read_console_ctrl_values_with_distinct_ct() {
-    let Some(console) = console_values() else {
-        return;
-    };
+    let console = console_values();
     let [first, second] = runtime_ctrl_pair();
     for (placement, v) in [("first", first), ("second", second)] {
         assert!(

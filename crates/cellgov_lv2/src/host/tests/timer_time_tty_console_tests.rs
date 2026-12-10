@@ -20,15 +20,12 @@ const SLOT_B: u32 = 0x108;
 /// The unmapped buffer the probe passes to `sys_tty_write`.
 const UNMAPPED: u32 = 0xDEAD_0000;
 
-/// The probe's payload words, or `None` when the probe has no capture under the
-/// reference profile.
-fn console() -> Option<Vec<u64>> {
-    Some(
-        console_payload("lv2_timer_time_tty")?
-            .chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-            .collect(),
-    )
+/// The probe's payload words.
+fn console() -> Vec<u64> {
+    console_payload("lv2_timer_time_tty")
+        .chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .collect()
 }
 
 fn dispatch(host: &mut Lv2Host, rt: &FakeRuntime, request: Lv2Request) -> (u64, Vec<Effect>) {
@@ -70,9 +67,7 @@ fn width_of(word: u64) -> u64 {
 
 #[test]
 fn get_timezone_writes_four_bytes_each_and_faults_on_a_null_pointer_as_the_console_does() {
-    let Some(words) = console() else {
-        return;
-    };
+    let words = console();
     let rt = FakeRuntime::new(0x1000);
     let mut host = Lv2Host::new();
     let tz = |timezone_ptr, summer_time_ptr| Lv2Request::TimeGetTimezone {
@@ -108,9 +103,7 @@ fn get_timezone_writes_four_bytes_each_and_faults_on_a_null_pointer_as_the_conso
 
 #[test]
 fn get_current_time_writes_two_words_and_faults_on_a_null_pointer_as_the_console_does() {
-    let Some(words) = console() else {
-        return;
-    };
+    let words = console();
     let rt = FakeRuntime::new(0x1000);
     let mut host = Lv2Host::new();
     let (code, effects) = dispatch(
@@ -140,9 +133,7 @@ fn get_current_time_writes_two_words_and_faults_on_a_null_pointer_as_the_console
 
 #[test]
 fn the_timebase_frequency_is_the_consoles() {
-    let Some(words) = console() else {
-        return;
-    };
+    let words = console();
     let rt = FakeRuntime::new(0x1000);
     let mut host = Lv2Host::new();
     assert_eq!(
@@ -153,9 +144,7 @@ fn the_timebase_frequency_is_the_consoles() {
 
 #[test]
 fn timer_destroy_refuses_an_id_it_never_created_or_already_destroyed() {
-    let Some(words) = console() else {
-        return;
-    };
+    let words = console();
     let rt = FakeRuntime::new(0x1000);
     let mut host = Lv2Host::new();
     let destroy = |id| Lv2Request::TimerDestroy { id };
@@ -194,9 +183,7 @@ fn timer_destroy_refuses_an_id_it_never_created_or_already_destroyed() {
 
 #[test]
 fn tty_write_answers_as_the_console_does() {
-    let Some(words) = console() else {
-        return;
-    };
+    let words = console();
     let rt = FakeRuntime::new(0x1000);
     let mut host = Lv2Host::new();
     let write = |buf_ptr, len, nwritten_ptr| Lv2Request::TtyWrite {

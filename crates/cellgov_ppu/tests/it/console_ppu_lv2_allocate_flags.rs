@@ -46,10 +46,8 @@ const WIDE: usize = 4;
 /// The console refuses the wide allocation in every round, and its first
 /// refusal is `CELL_ENOMEM`. Every other allocation and every free
 /// returns 0 in every round.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn console_allocation_trips() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+fn console_allocation_trips() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -85,18 +83,14 @@ fn console_allocation_trips() -> Option<Vec<u64>> {
         })
         .collect();
     let rest = medians[0] - PPU_SYSCALL_ROUND_TRIP_CYCLES;
-    Some(
-        (0..ALLOCATIONS.len())
-            .map(|a| medians[1 + 2 * a] - rest)
-            .collect(),
-    )
+    (0..ALLOCATIONS.len())
+        .map(|a| medians[1 + 2 * a] - rest)
+        .collect()
 }
 
 #[test]
 fn an_allocation_whose_flags_name_no_page_size_takes_the_1m_page_round_trip() {
-    let Some(trips) = console_allocation_trips() else {
-        return;
-    };
+    let trips = console_allocation_trips();
     for (default, flagged) in [(2, 0), (3, 1)] {
         let (size, flags) = ALLOCATIONS[default];
         assert_eq!(flags, 0);

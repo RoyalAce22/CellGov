@@ -21,10 +21,7 @@ const OPERANDS: [u64; 12] = [
 
 #[test]
 fn every_operand_stores_the_word_the_console_stored() {
-    let Some(path) = cellgov_micro_suite::reference_capture!("ppu_stfs_select", "cgov_frame.bin")
-    else {
-        return;
-    };
+    let path = cellgov_micro_suite::required_capture!("ppu_stfs_select", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u32> = payload
         .chunks_exact(4)

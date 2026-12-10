@@ -13,22 +13,19 @@ use crate::request::Lv2Request;
 const MIB: u64 = 0x10_0000;
 const AREA: u64 = 0x1000_0000;
 
-/// A probe's `count` records, as `(r3, address)`, or `None` when the probe has
-/// no capture under the reference profile.
-fn records_of(probe: &str, count: usize) -> Option<Vec<(u64, u64)>> {
-    let payload = console_payload(probe)?;
+/// A probe's `count` records, as `(r3, address)`.
+fn records_of(probe: &str, count: usize) -> Vec<(u64, u64)> {
+    let payload = console_payload(probe);
     assert_eq!(payload.len(), count * 16);
-    Some(
-        payload
-            .chunks_exact(16)
-            .map(|r| {
-                (
-                    u64::from_be_bytes(r[..8].try_into().expect("r3")),
-                    u64::from_be_bytes(r[8..].try_into().expect("address")),
-                )
-            })
-            .collect(),
-    )
+    payload
+        .chunks_exact(16)
+        .map(|r| {
+            (
+                u64::from_be_bytes(r[..8].try_into().expect("r3")),
+                u64::from_be_bytes(r[8..].try_into().expect("address")),
+            )
+        })
+        .collect()
 }
 
 fn answer(d: Lv2Dispatch) -> (u64, u64) {
@@ -81,9 +78,7 @@ fn free(host: &mut Lv2Host, rt: &FakeRuntime, addr: u64) -> u64 {
 /// region and is not compared.
 #[test]
 fn the_1m_page_area_answers_as_the_console_does() {
-    let Some(console) = records_of("lv2_memory_1m_area", 16) else {
-        return;
-    };
+    let console = records_of("lv2_memory_1m_area", 16);
     let rt = FakeRuntime::new(0x1000);
     let mut host = Lv2Host::new();
     let a = alloc(&mut host, &rt, MIB, page_size::FLAG_1M);
@@ -112,9 +107,7 @@ fn the_1m_page_area_answers_as_the_console_does() {
 /// the 1 MiB-page area, beside a block that names 1 MiB pages.
 #[test]
 fn a_block_naming_no_page_size_lands_in_the_1m_page_area() {
-    let Some(console) = records_of("lv2_memory_default_page", 4) else {
-        return;
-    };
+    let console = records_of("lv2_memory_default_page", 4);
     let rt = FakeRuntime::new(0x1000);
     let mut host = Lv2Host::new();
     let n = alloc(&mut host, &rt, MIB, 0);

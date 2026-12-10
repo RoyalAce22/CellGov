@@ -28,10 +28,9 @@ const SIBLING_EXIT: u64 = 0x5157;
 /// The calls each phase times, in the probe's order.
 const CALLS_TIMED: [u64; 2] = [sc::TIME_GET_TIMEBASE_FREQUENCY, sc::PPU_THREAD_YIELD];
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -50,7 +49,7 @@ fn console_words() -> Option<Vec<u64>> {
             "phase {p}: the sibling's create rc, join rc, start and exit value",
         );
     }
-    Some(w)
+    w
 }
 
 /// Loop `call` of phase `phase`: its fastest run, in core cycles a call.
@@ -182,9 +181,7 @@ const BAND: f64 = 0.05;
 
 #[test]
 fn each_loop_lies_within_the_band() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let misses: Vec<String> = (0..PHASES)
         .flat_map(|p| (0..2).map(move |c| (p, c)))
         .map(|(p, c)| (p, c, cellgov_cycles(p, c), console_cycles(&w, p, c)))
@@ -203,9 +200,7 @@ fn each_loop_lies_within_the_band() {
 fn a_sibling_in_lv2_calls_slows_a_call_far_more_than_a_busy_sibling_in_user_mode() {
     // The console's ratios to the call alone: 1.18 and 1.25 beside the
     // `addi` sibling, 1.75 and 1.86 beside the sibling of cheap calls.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for (who, cycles) in [
         (
             "the console",

@@ -6,16 +6,13 @@ use super::*;
 use crate::instruction::ops::{Fp59Op, Fp63Op};
 
 /// The probe's payload, as big-endian u32 words.
-/// It returns `None` when the probe has no capture under the reference profile.
-fn words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!("ppu_estimate_specials", "cgov_frame.bin")?;
+fn words() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!("ppu_estimate_specials", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 /// The FRT the console stored for case `c`.
@@ -71,9 +68,7 @@ const CASES: [(Op, u64, bool); 24] = [
 
 #[test]
 fn every_special_operand_gives_the_frt_the_console_stored() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     assert_eq!(w[0], 0, "the probe ran to its end");
     let mut special = 0;
     for (c, (op, frb, fixed)) in CASES.iter().enumerate() {
@@ -117,24 +112,18 @@ const READOUT_SPECIALS: [u64; 16] = [
 ];
 
 /// The readout capture as big-endian doublewords.
-/// It returns `None` when the probe has no capture under the reference profile.
-fn readout() -> Option<Vec<u64>> {
-    let path =
-        cellgov_micro_suite::reference_capture!("ppu_fp_estimate_readout", "cgov_frame.bin")?;
+fn readout() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!("ppu_fp_estimate_readout", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .collect()
 }
 
 #[test]
 fn every_special_operand_leaves_the_fpscr_the_console_read() {
-    let Some(d) = readout() else {
-        return;
-    };
+    let d = readout();
     assert_eq!(d.len(), 36_928);
     let specials = &d[d.len() - 4 * READOUT_SPECIALS.len()..];
     let mut compared = 0;
@@ -163,9 +152,7 @@ fn every_special_operand_leaves_the_fpscr_the_console_read() {
 
 #[test]
 fn every_ordinary_operand_gives_the_frt_the_console_stored() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     let mut ordinary = 0;
     for (c, (op, frb, fixed)) in CASES.iter().enumerate() {
         if *fixed {

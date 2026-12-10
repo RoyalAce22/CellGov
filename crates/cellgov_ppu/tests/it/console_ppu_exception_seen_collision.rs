@@ -23,7 +23,7 @@ const LSWI_R28_R30_16: u32 = 0x7F9E_84AA;
 /// A nonzero address holds the probe's 64-byte window of 0x10, 0x11, ...;
 /// address 0 holds no byte.
 fn cellgov(probe: &str, word: u32) -> Result<(), Box<CaseOutcome>> {
-    let ea = u64::from(payload(probe).expect("the capture exists, as `seen` found it")[11]);
+    let ea = u64::from(payload(probe)[11]);
     let mut s = PpuStateSnapshot::zero();
     s.gpr[30] = ea;
     let window = if ea == 0 {
@@ -37,13 +37,9 @@ fn cellgov(probe: &str, word: u32) -> Result<(), Box<CaseOutcome>> {
 #[test]
 fn an_invalid_lmw_over_mapped_words_removes_the_child_and_cellgov_takes_the_illegal_fault() {
     let probe = "ppu_exception_seen_lmw_ra";
-    let Some(seen) = seen(probe) else {
-        return;
-    };
+    let seen = seen(probe);
     assert_eq!(seen, Seen::ThreadRemoved, "{probe}");
-    let Some(w) = payload(probe) else {
-        return;
-    };
+    let w = payload(probe);
     assert_ne!(w[11], 0, "{probe}: the access address");
     assert_eq!(
         cellgov(probe, LMW_R28_R30),
@@ -61,13 +57,9 @@ fn an_invalid_lmw_or_lswi_over_unmapped_words_removes_the_child_and_cellgov_take
         ("ppu_exception_seen_lmw_ra_null", LMW_R28_R30),
         ("ppu_exception_seen_lswi_ra_null", LSWI_R28_R30_16),
     ] {
-        let Some(seen) = seen(probe) else {
-            continue;
-        };
+        let seen = seen(probe);
         assert_eq!(seen, Seen::ThreadRemoved, "{probe}");
-        let Some(w) = payload(probe) else {
-            continue;
-        };
+        let w = payload(probe);
         assert_eq!(w[11], 0, "{probe}: the access address");
         assert_eq!(
             cellgov(probe, word),

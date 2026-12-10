@@ -27,10 +27,9 @@ const DONE: u64 = 0x5050_5344;
 /// The loops the probe times.
 const LOOPS: usize = 8;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -40,7 +39,7 @@ fn console_words() -> Option<Vec<u64>> {
         .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
         .collect();
     assert_eq!(words[19], DONE, "the probe wrote every word");
-    Some(words)
+    words
 }
 
 /// Loop `l`'s cycles an iteration on the console: the fastest run and the
@@ -117,9 +116,7 @@ const RESIDUALS: [(usize, f64); 3] = [(0, 14.0), (4, 30.0), (5, 30.0)];
 
 #[test]
 fn each_loop_lands_within_the_console_s_tolerance_or_its_named_residual() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rows: Vec<ToleranceRow> = PROBE_LOOPS
         .iter()
         .enumerate()
@@ -134,9 +131,7 @@ fn each_loop_lands_within_the_console_s_tolerance_or_its_named_residual() {
 
 #[test]
 fn a_store_string_and_a_store_multiple_wait_for_no_load_into_their_first_source() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let console = |l: usize| console_cycles(&w, l).0;
     let cellgov = |l: usize| replay(&PROBE_LOOPS[l].1, 0).expect("the loop replays");
     for (first, none) in [(4, 5), (6, 7)] {

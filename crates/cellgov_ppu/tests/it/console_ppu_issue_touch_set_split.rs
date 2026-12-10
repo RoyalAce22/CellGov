@@ -92,9 +92,7 @@ fn cellgov_cycles(k: usize) -> f64 {
 
 #[test]
 fn a_sector_crossing_load_that_waits_for_its_set_holds_the_instructions_after_it_for_the_wait() {
-    let Some(w) = console_words(PROBE, LOOPS, DONE) else {
-        return;
-    };
+    let w = console_words(PROBE, LOOPS, DONE);
     let [cellgov, console] = [
         [0, 1, 2, 3].map(cellgov_cycles),
         [0, 1, 2, 3].map(|k| console_cycles(&w, k)),
@@ -111,9 +109,7 @@ fn a_sector_crossing_load_that_waits_for_its_set_holds_the_instructions_after_it
 
 #[test]
 fn a_sector_crossing_load_that_misses_the_l1_costs_the_console_more_than_cellgov_charges() {
-    let Some(w) = console_words(PROBE, LOOPS, DONE) else {
-        return;
-    };
+    let w = console_words(PROBE, LOOPS, DONE);
     let sector = PPU_SECTOR_CROSS_LOAD_CYCLES as f64;
     let console = console_cycles(&w, 2) - console_cycles(&w, 3);
     assert!(

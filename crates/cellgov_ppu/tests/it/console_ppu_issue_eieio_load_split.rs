@@ -40,9 +40,8 @@ const CASES: [(&[u32], u64); 14] = [
     (&[STW, LWZ, EIEIO], X + 0x80),
 ];
 
-/// The console's cycles an iteration for each case, or `None` when the probe
-/// has no capture under the reference profile.
-fn console() -> Option<Vec<f64>> {
+/// The console's cycles an iteration for each case.
+fn console() -> Vec<f64> {
     console_cycles(PROBE, WORDS, DONE, CASES.len())
 }
 
@@ -57,9 +56,7 @@ fn an_eieio_after_a_store_miss_adds_less_than_half_the_lines_trip() {
         (6, 4, "before the load"),
         (12, 4, "after the load"),
     ];
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     for (who, cycles) in [("console", console), ("CellGov", cellgov())] {
         for (with, without, place) in pairs {
             let adds = cycles[with] - cycles[without];
@@ -76,8 +73,6 @@ const BAND: f64 = 0.20;
 
 #[test]
 fn each_case_comes_within_the_band_of_the_console() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     assert_cases_within_band(&cellgov(), &console, BAND);
 }

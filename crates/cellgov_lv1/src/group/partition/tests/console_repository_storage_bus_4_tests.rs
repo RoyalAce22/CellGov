@@ -15,10 +15,9 @@ const PROBE: &str = "lv1_repository_storage_bus";
 /// [OFW-4.93 lv2_kernel a:0x80000000000922fc].
 const WRAPPER_SC: u64 = 0x8000_0000_0009_22fc;
 
-/// The data rows of the capture's `node.tsv`, or `None` when the probe has
-/// no capture under the reference profile.
-fn node_rows() -> Option<Vec<Vec<String>>> {
-    let path = cellgov_micro_suite::reference_peek!(PROBE, "node.tsv")?;
+/// The data rows of the capture's `node.tsv`.
+fn node_rows() -> Vec<Vec<String>> {
+    let path = cellgov_micro_suite::required_peek!(PROBE, "node.tsv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut lines = text.lines();
     assert_eq!(
@@ -27,11 +26,9 @@ fn node_rows() -> Option<Vec<Vec<String>>> {
         "{}",
         path.display()
     );
-    Some(
-        lines
-            .map(|line| line.split('\t').map(str::to_string).collect())
-            .collect(),
-    )
+    lines
+        .map(|line| line.split('\t').map(str::to_string).collect())
+        .collect()
 }
 
 fn hex(cell: &str) -> u64 {
@@ -63,9 +60,7 @@ fn read_bus_4(word: &[u8], lr: u64) -> HypercallRequest {
 /// [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
 #[test]
 fn the_bus_4_id_and_type_reads_answer_status_0_and_the_captured_values() {
-    let Some(rows) = node_rows() else {
-        return;
-    };
+    let rows = node_rows();
     assert_eq!(rows.len(), 2);
     let reads: [(&[u8], u64); 2] = [
         (b"id", 0x8000_0000_0009_62bc),

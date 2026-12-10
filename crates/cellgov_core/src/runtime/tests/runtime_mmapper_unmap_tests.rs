@@ -151,18 +151,13 @@ fn a_detached_keyed_view_leaves_the_mapping_and_the_last_one_drops_it() {
 }
 
 /// The `lv2_mmapper_remap` capture's payload words.
-///
-/// The result is `None` when the probe has no capture under the reference
-/// profile.
-fn remap_console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!("lv2_mmapper_remap", "cgov_frame.bin")?;
+fn remap_console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!("lv2_mmapper_remap", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .collect()
 }
 
 /// The `lv2_mmapper_remap` probe through the runtime, its guest store a
@@ -172,9 +167,7 @@ fn remap_console_words() -> Option<Vec<u64>> {
 fn a_segment_keeps_its_contents_across_an_unmap_as_on_the_console() {
     const MARK: u32 = 0x1234_5678;
     const SKIP: u64 = 0xDEAD_D00D;
-    let Some(console) = remap_console_words() else {
-        return;
-    };
+    let console = remap_console_words();
     let boot = AddressSpaceId::BOOT;
     let mut rt = build(0x10000, 1, 100);
     let unit = rt

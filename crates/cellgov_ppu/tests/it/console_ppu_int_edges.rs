@@ -13,22 +13,21 @@ const PROBE: &str = "ppu_int_edges";
 /// CR field 0's LT, GT and EQ bits.
 const CR0_LT_GT_EQ: u32 = 0xE000_0000;
 
-/// Each case with its index and its two console runs, or `None` when
-/// the probe has no capture under the reference profile.
-fn rows() -> Option<Vec<(usize, Case, [Run; 2])>> {
+/// Each case with its index and its two console runs.
+fn rows() -> Vec<(usize, Case, [Run; 2])> {
     let cases = table(PROBE);
-    let console = capture(PROBE, cases.len())?;
+    let console = capture(PROBE, cases.len());
     let Capture::Done(runs) = console else {
         panic!("{PROBE}: the run ended inside a case");
     };
     assert_eq!(runs.len(), 1917);
-    let rows = cases
+
+    cases
         .into_iter()
         .zip(runs)
         .enumerate()
         .map(|(i, (c, r))| (i, c, r))
-        .collect();
-    Some(rows)
+        .collect()
 }
 
 fn mnemonic(case: &Case) -> &str {
@@ -54,9 +53,7 @@ fn every_integer_edge_case_matches_the_console() {
 
 #[test]
 fn the_console_leaves_the_high_word_of_a_divw_quotient_zero() {
-    let Some(rows) = rows() else {
-        return;
-    };
+    let rows = rows();
     let mut negative = 0;
     for (_, case, runs) in rows {
         if !is_divw(&case) {

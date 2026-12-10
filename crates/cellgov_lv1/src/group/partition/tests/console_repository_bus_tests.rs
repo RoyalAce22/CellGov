@@ -15,10 +15,9 @@ const PROBE: &str = "lv1_repository_bus";
 /// [OFW-4.93 lv2_kernel a:0x80000000000922fc].
 const WRAPPER_SC: u64 = 0x8000_0000_0009_22fc;
 
-/// The data rows of the capture's `node.tsv`, each split into its cells,
-/// or `None` when the probe has no capture under the reference profile.
-fn captured_nodes() -> Option<Vec<Vec<String>>> {
-    let path = cellgov_micro_suite::reference_peek!(PROBE, "node.tsv")?;
+/// The data rows of the capture's `node.tsv`, each split into its cells.
+fn captured_nodes() -> Vec<Vec<String>> {
+    let path = cellgov_micro_suite::required_peek!(PROBE, "node.tsv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut lines = text.lines();
     assert_eq!(
@@ -27,11 +26,9 @@ fn captured_nodes() -> Option<Vec<Vec<String>>> {
         "{}",
         path.display()
     );
-    Some(
-        lines
-            .map(|line| line.split('\t').map(str::to_string).collect())
-            .collect(),
-    )
+    lines
+        .map(|line| line.split('\t').map(str::to_string).collect())
+        .collect()
 }
 
 fn hex(cell: &str) -> u64 {
@@ -69,9 +66,7 @@ fn dispatch_4_93(request: &HypercallRequest) -> HypercallDisposition {
 #[test]
 fn the_bus_0_type_read_answers_status_0_and_the_captured_node_values() {
     let n = [first_field(b"bus", 0), field(b"type", 0), 0, 0];
-    let Some(rows) = captured_nodes() else {
-        return;
-    };
+    let rows = captured_nodes();
     let row = rows
         .iter()
         .find(|row| [hex(&row[2]), hex(&row[3]), hex(&row[4]), hex(&row[5])] == n)
@@ -88,9 +83,7 @@ fn the_bus_0_type_read_answers_status_0_and_the_captured_node_values() {
 
 #[test]
 fn every_captured_bus_node_answers_its_captured_values_at_4_93() {
-    let Some(rows) = captured_nodes() else {
-        return;
-    };
+    let rows = captured_nodes();
     assert!(!rows.is_empty());
     for row in &rows {
         let n = [hex(&row[2]), hex(&row[3]), hex(&row[4]), hex(&row[5])];

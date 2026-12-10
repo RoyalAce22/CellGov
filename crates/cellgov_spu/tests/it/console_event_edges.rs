@@ -42,17 +42,16 @@ const POLLS: u32 = 300;
 const ALL_BUT_TM_LE_ME_A: u32 =
     event::MS | event::LR | event::S1 | event::S2 | event::MB | event::QV | event::SN | event::TG;
 
-/// Phase `phase`'s four words, or `None` when the probe has no capture under
-/// the reference profile.
-fn console_record(phase: usize) -> Option<[u32; 4]> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// Phase `phase`'s four words.
+fn console_record(phase: usize) -> [u32; 4] {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let payload = &observation.memory_regions[0].data;
     assert_eq!(payload.len(), 80);
     let word = |at: usize| u32::from_be_bytes(payload[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!(word(64), 0, "no step of the probe failed");
-    Some([0, 4, 8, 12].map(|at| word(16 * phase + at)))
+    [0, 4, 8, 12].map(|at| word(16 * phase + at))
 }
 
 /// An SPU program, word by word from address 0.
@@ -198,9 +197,7 @@ fn run(program: &Program, opcode: u32) -> Vec<u32> {
 
 #[test]
 fn a_new_spu_has_no_event_pending_as_on_the_console() {
-    let Some(console) = console_record(0) else {
-        return;
-    };
+    let console = console_record(0);
     let mut p = Program::default();
     p.rdch(7, SPU_RD_EVENT_MASK);
     p.il(10, event::QV);
@@ -240,9 +237,7 @@ fn second_stall(read_between: bool) -> (u32, u32, u32) {
 
 #[test]
 fn a_second_stall_raises_no_sn_while_the_first_is_unread_as_on_the_console() {
-    let Some(console) = console_record(1) else {
-        return;
-    };
+    let console = console_record(1);
     assert_eq!(
         second_stall(false),
         (console[0], console[1], console[3]),
@@ -252,9 +247,7 @@ fn a_second_stall_raises_no_sn_while_the_first_is_unread_as_on_the_console() {
 
 #[test]
 fn a_second_stall_raises_sn_once_the_first_was_read_as_on_the_console() {
-    let Some(console) = console_record(2) else {
-        return;
-    };
+    let console = console_record(2);
     assert_eq!(
         second_stall(true),
         (console[0], console[1], console[3]),
@@ -264,9 +257,7 @@ fn a_second_stall_raises_sn_once_the_first_was_read_as_on_the_console() {
 
 #[test]
 fn a_get_that_never_fills_the_queue_raises_no_qv_as_on_the_console() {
-    let Some(console) = console_record(3) else {
-        return;
-    };
+    let console = console_record(3);
     let mut p = Program::default();
     p.quiet_then_enable(event::QV);
     p.command(DATA_A, SOURCE_EA, 16, TAG_GET);

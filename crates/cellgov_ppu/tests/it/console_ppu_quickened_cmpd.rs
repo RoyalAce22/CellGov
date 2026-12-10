@@ -21,9 +21,7 @@ const BASE: u64 = 0x1_0000;
 #[test]
 fn quickened_cmpdi_zero_matches_the_console_for_every_zero_immediate_case() {
     let cases = table(PROBE);
-    let Some(console) = capture(PROBE, cases.len()) else {
-        return;
-    };
+    let console = capture(PROBE, cases.len());
     let Capture::Done(runs) = console else {
         panic!("{PROBE}: the run ended inside a case");
     };

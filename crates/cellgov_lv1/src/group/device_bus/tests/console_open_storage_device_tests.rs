@@ -41,11 +41,10 @@ const SLOTS: [u64; 2] = [2544, 2608];
 const KERNEL_R5: u64 = 0x8000_0000_0000_0000;
 
 /// The address and value of each row of the file `name` of the peek
-/// capture `probe`, whose value column is `column`, or `None` when the
-/// probe has no capture under the reference profile. Each row must hold
+/// capture `probe`, whose value column is `column`. Each row must hold
 /// two reads that agree.
-fn captured_in(probe: &str, name: &str, column: &str) -> Option<Vec<(u64, u64)>> {
-    let path = cellgov_micro_suite::reference_peek!(probe, name)?;
+fn captured_in(probe: &str, name: &str, column: &str) -> Vec<(u64, u64)> {
+    let path = cellgov_micro_suite::required_peek!(probe, name);
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut lines = text.lines();
     assert_eq!(
@@ -62,10 +61,10 @@ fn captured_in(probe: &str, name: &str, column: &str) -> Option<Vec<(u64, u64)>>
             (hex(cells[0]), hex(cells[3]))
         })
         .collect();
-    Some(rows)
+    rows
 }
 
-fn captured(name: &str, column: &str) -> Option<Vec<(u64, u64)>> {
+fn captured(name: &str, column: &str) -> Vec<(u64, u64)> {
     captured_in(STORAGE_DEVICE_OPEN_CAPTURE, name, column)
 }
 
@@ -77,13 +76,12 @@ fn hex(cell: &str) -> u64 {
 }
 
 /// The device objects of ids 0 to 4, from the registration capture's
-/// device table, after a check that the capture read their method tables,
-/// or `None` when a capture is absent under the reference profile.
-fn device_objects() -> Option<Vec<u64>> {
-    let table = captured_in(REGISTRATION_CAPTURE, "devices.tsv", "doubleword")?;
+/// device table, after a check that the capture read their method tables.
+fn device_objects() -> Vec<u64> {
+    let table = captured_in(REGISTRATION_CAPTURE, "devices.tsv", "doubleword");
     assert_eq!(table.len(), 7, "{table:?}");
     let objects: Vec<u64> = table[..5].iter().map(|&(_, object)| object).collect();
-    let walk = captured("walk.tsv", "doubleword")?;
+    let walk = captured("walk.tsv", "doubleword");
     assert_eq!(walk.len(), 10, "{walk:?}");
     for (index, &object) in objects.iter().enumerate() {
         assert_eq!(
@@ -93,15 +91,14 @@ fn device_objects() -> Option<Vec<u64>> {
         );
         assert_eq!(walk[5 + index].0, object + SUB_OBJECT, "device {index}");
     }
-    Some(objects)
+    objects
 }
 
 /// One device's two slots as (partition, r5, used), after a check of the
-/// slot addresses, or `None` when the capture is absent under the reference
-/// profile.
-fn slots_of(objects: &[u64]) -> Option<Vec<[(u64, u64, u64); 2]>> {
-    let slots = captured("slots.tsv", "doubleword")?;
-    let used = captured("slot_used.tsv", "byte")?;
+/// slot addresses.
+fn slots_of(objects: &[u64]) -> Vec<[(u64, u64, u64); 2]> {
+    let slots = captured("slots.tsv", "doubleword");
+    let used = captured("slot_used.tsv", "byte");
     assert_eq!(slots.len(), 4 * objects.len(), "{slots:?}");
     assert_eq!(used.len(), 2 * objects.len(), "{used:?}");
     let mut devices = Vec::new();
@@ -118,14 +115,12 @@ fn slots_of(objects: &[u64]) -> Option<Vec<[(u64, u64, u64); 2]>> {
         }
         devices.push(pair);
     }
-    Some(devices)
+    devices
 }
 
 #[test]
 fn the_capture_shows_the_check_passed_for_each_game_os_open() {
-    let Some(objects) = device_objects() else {
-        return;
-    };
+    let objects = device_objects();
     let kinds: Vec<u64> = registration("4.93")
         .expect("the 4.93 registration")
         .devices
@@ -133,21 +128,11 @@ fn the_capture_shows_the_check_passed_for_each_game_os_open() {
         .map(|device| device.kind)
         .collect();
     assert_eq!(kinds.len(), objects.len());
-    let Some(gate) = captured("gate.tsv", "byte") else {
-        return;
-    };
-    let Some(sub) = captured("sub.tsv", "doubleword") else {
-        return;
-    };
-    let Some(flag) = captured("open_flag.tsv", "byte") else {
-        return;
-    };
-    let Some(owner) = captured("owner.tsv", "doubleword") else {
-        return;
-    };
-    let Some(walk) = captured("walk.tsv", "doubleword") else {
-        return;
-    };
+    let gate = captured("gate.tsv", "byte");
+    let sub = captured("sub.tsv", "doubleword");
+    let flag = captured("open_flag.tsv", "byte");
+    let owner = captured("owner.tsv", "doubleword");
+    let walk = captured("walk.tsv", "doubleword");
     for (index, &object) in objects.iter().enumerate() {
         assert_eq!(gate[index], (object + GATE, 1), "device {index} gate");
         let sub_object = walk[5 + index].1;
@@ -164,9 +149,7 @@ fn the_capture_shows_the_check_passed_for_each_game_os_open() {
             "device {index}"
         );
     }
-    let Some(slots) = slots_of(&objects) else {
-        return;
-    };
+    let slots = slots_of(&objects);
     for (index, pair) in slots.into_iter().enumerate() {
         let game_os: Vec<u64> = pair
             .iter()
@@ -179,12 +162,8 @@ fn the_capture_shows_the_check_passed_for_each_game_os_open() {
 
 #[test]
 fn a_second_game_os_open_meets_its_own_slot_first() {
-    let Some(objects) = device_objects() else {
-        return;
-    };
-    let Some(slots) = slots_of(&objects) else {
-        return;
-    };
+    let objects = device_objects();
+    let slots = slots_of(&objects);
     for (index, pair) in slots.into_iter().enumerate() {
         let first_stop = pair
             .iter()
@@ -220,12 +199,8 @@ fn the_kernel_opens_leave_each_device_open_with_the_captured_r5() {
             tick: GuestTicks::ZERO,
         }
     };
-    let Some(objects) = device_objects() else {
-        return;
-    };
-    let Some(slots) = slots_of(&objects) else {
-        return;
-    };
+    let objects = device_objects();
+    let slots = slots_of(&objects);
     for (device, pair) in (0u64..).zip(slots) {
         let HypercallDisposition::Answered(first) = hv.dispatch(&call(device)) else {
             panic!("the kernel's open of device {device} is refused");

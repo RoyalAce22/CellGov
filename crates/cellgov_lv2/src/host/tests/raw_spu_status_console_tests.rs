@@ -33,9 +33,7 @@ fn call(host: &mut Lv2Host, rt: &FakeRuntime, number: u64, args: [u64; 4]) -> u6
 
 #[test]
 fn the_interrupt_status_reads_answer_as_the_console_does() {
-    let Some(payload) = console_payload("spu_raw_status") else {
-        return;
-    };
+    let payload = console_payload("spu_raw_status");
     let word = |w: usize| payload_u32(&payload, 4 * w);
     assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
     let mut host = Lv2Host::new();

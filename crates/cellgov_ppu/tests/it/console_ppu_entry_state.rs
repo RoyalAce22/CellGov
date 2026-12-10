@@ -47,10 +47,8 @@ fn parse(save: &[u8]) -> Entry {
 }
 
 /// The main thread's and the child thread's entry registers.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn console() -> Option<[Entry; 2]> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+fn console() -> [Entry; 2] {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let p = &payload;
     assert_eq!(p.len(), 16 + 2 * SAVE);
@@ -58,7 +56,7 @@ fn console() -> Option<[Entry; 2]> {
     assert_eq!(word(0), 0, "no step failed");
     assert_eq!(word(8), CHILD_EXIT, "the child ran its stub");
     assert_eq!(word(12), DONE, "the probe wrote every word");
-    Some([parse(&p[16..16 + SAVE]), parse(&p[16 + SAVE..])])
+    [parse(&p[16..16 + SAVE]), parse(&p[16 + SAVE..])]
 }
 
 /// The state a new unit starts with, as the main thread and as a
@@ -72,9 +70,7 @@ fn cellgov() -> [PpuState; 2] {
 
 #[test]
 fn a_new_thread_starts_with_the_console_xer_vrsave_fpscr_vrs_and_vscr() {
-    let Some(entries) = console() else {
-        return;
-    };
+    let entries = console();
     for ((thread, console), s) in ["main", "child"].iter().zip(entries).zip(cellgov()) {
         assert_eq!(s.xer(), console.xer, "{thread} XER");
         assert_eq!(s.vrsave(), console.vrsave, "{thread} VRSAVE");
@@ -86,26 +82,20 @@ fn a_new_thread_starts_with_the_console_xer_vrsave_fpscr_vrs_and_vscr() {
 
 #[test]
 fn a_created_thread_starts_with_the_console_cr() {
-    let Some([_, child]) = console() else {
-        return;
-    };
+    let [_, child] = console();
     assert_eq!(cellgov()[1].cr(), child.cr);
 }
 
 #[test]
 fn the_main_thread_starts_at_the_primary_entry_cr_and_a_new_unit_at_cr_0() {
-    let Some([main, _]) = console() else {
-        return;
-    };
+    let [main, _] = console();
     assert_eq!(main.cr, cellgov_ps3_abi::lv2::process::PRIMARY_ENTRY_CR);
     assert_eq!(cellgov()[0].cr(), 0);
 }
 
 #[test]
 fn the_fprs_hold_an_unspecified_leftover_on_the_console_and_the_declared_value_in_cellgov() {
-    let Some([main, child]) = console() else {
-        return;
-    };
+    let [main, child] = console();
     for (thread, e) in [("main", &main), ("child", &child)] {
         assert!(
             e.fpr.iter().all(|&f| f == e.fpr[0] && f != 0),

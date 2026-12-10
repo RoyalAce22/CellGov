@@ -19,17 +19,14 @@ fn read_text(relative: &str) -> String {
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-/// The probe's payload as big-endian u64 words, or `None` when the probe has no
-/// capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!("lv2_syscall_table_live", "cgov_frame.bin")?;
+/// The probe's payload as big-endian u64 words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!("lv2_syscall_table_live", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .collect()
 }
 
 fn hex(cell: &str) -> u64 {
@@ -89,9 +86,7 @@ fn the_running_4_93_table_is_the_census_on_every_slot_the_cfw_leaves() {
         probe_define("TABLE_BASE")
     );
 
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     assert_eq!(words.len(), 2 + 2 * census.len());
     assert_eq!(words[1], 0, "every entry lies inside the kernel image");
     let differing: Vec<usize> = (0..census.len())

@@ -85,9 +85,7 @@ fn every_enabled_fres_case_matches_the_console() {
 /// with the words the console stored.
 fn assert_matches_the_console(probe: &str, count: usize) {
     let mut compared = 0;
-    let Some(all) = cases(probe, count) else {
-        return;
-    };
+    let all = cases(probe, count);
     for (k, case) in all.iter().enumerate() {
         let op = enabled_results_op(case.op);
         let (frt, fpscr) = run(op, case.word1, case.a, case.b, case.c);

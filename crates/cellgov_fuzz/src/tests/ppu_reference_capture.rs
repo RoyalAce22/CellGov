@@ -873,9 +873,7 @@ fn convert_probe(probe: &str, scope: Scope, out: &mut Conversion) {
     if !units.iter().any(|u| scope.takes(u)) {
         return;
     }
-    let Some(console) = capture(probe, cases.len()) else {
-        return;
-    };
+    let console = capture(probe, cases.len());
     let runs = match console {
         Capture::Done(runs) => runs,
         Capture::Ended { .. } => {
@@ -970,16 +968,12 @@ fn loaded_fpscr(raw: u32) -> u32 {
 ///
 /// Panics if:
 ///
+/// - the probe has no capture under the reference profile;
 /// - the console run ended;
 /// - a vector cannot represent a case.
-///
-/// The list is empty when the probe has no capture under the reference
-/// profile.
 pub(super) fn facility_vectors(probe: &str) -> Vec<PpuReferenceVector> {
     let cases = table(probe);
-    let Some(console) = capture(probe, cases.len()) else {
-        return Vec::new();
-    };
+    let console = capture(probe, cases.len());
     let Capture::Done(runs) = console else {
         panic!("{probe}: the console run ended inside a case");
     };

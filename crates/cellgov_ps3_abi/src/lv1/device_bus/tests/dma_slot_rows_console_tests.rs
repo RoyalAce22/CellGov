@@ -1,7 +1,7 @@
 //! The five DMA regions of device 1 of bus 1, held in their order to the
 //! console capture of the device's slot object and region list in lv1.
 
-use super::dma_slots_console_tests::{captured, listed_regions, slot_object, slots};
+use super::dma_slots_console_tests::{listed_regions, slot_object, slots};
 use super::*;
 use crate::lv1::partition::LPAR_ID_GAME_OS;
 
@@ -11,9 +11,6 @@ fn device_1_rows() -> Vec<GameOsDmaRegion> {
 
 #[test]
 fn the_device_1_rows_are_the_devices_listed_regions_in_list_order() {
-    if !captured() {
-        return;
-    }
     let rows = device_1_rows();
     let listed = listed_regions();
     assert_eq!(rows.len(), 5);
@@ -34,9 +31,6 @@ fn the_device_1_rows_are_the_devices_listed_regions_in_list_order() {
 /// [OFW-4.93 lv1 a:0x23D5D0-0x23D5FC].
 #[test]
 fn each_device_1_row_holds_the_slot_of_its_place_and_the_next_slot_is_free() {
-    if !captured() {
-        return;
-    }
     let rows = device_1_rows();
     let object = slot_object();
     let (valid, low, partitions) = (

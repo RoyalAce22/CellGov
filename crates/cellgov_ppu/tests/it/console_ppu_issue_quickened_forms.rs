@@ -32,10 +32,9 @@ const DONE: u64 = 0x5050_5146;
 /// run by up to 16%.
 const TOLERANCE: f64 = 0.20;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -46,7 +45,7 @@ fn console_words() -> Option<Vec<u64>> {
         .collect();
     assert_eq!(words[12], DONE, "the probe wrote every word");
     assert_eq!(words[11], 5, "five runs a loop");
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest and slowest console runs, in core cycles an
@@ -112,9 +111,7 @@ const REPLAYS: [Replay; 5] = [
 /// Hold each of `loops` within the console's spread, run from raw words
 /// and from a predecoded shadow.
 fn assert_within_spread(loops: &[usize]) {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let mut rows = Vec::new();
     for &k in loops {
         let raw = replay(&REPLAYS[k], 0).expect("the loop replays");

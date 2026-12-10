@@ -152,18 +152,15 @@ fn ppe_placement_sync_term_wire_format_golden() {
 }
 
 /// The `ppu_sched_third` capture's payload as big-endian u64 words.
-///
-/// The result is `None` when the probe has no capture under the reference
-/// profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!("ppu_sched_third", "cgov_frame.bin")?;
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!("ppu_sched_third", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u64> = payload
         .chunks_exact(8)
         .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
         .collect();
     assert_eq!(words[151], 0x5050_5354, "the probe wrote every word");
-    Some(words)
+    words
 }
 
 /// Spinner `k` of phase `p`'s round count on the console.
@@ -179,9 +176,7 @@ fn console_rounds(words: &[u64], p: usize, k: usize) -> u64 {
 
 #[test]
 fn the_threads_that_wait_are_the_ones_that_wait_on_the_console() {
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     // Phases 0 and 1: three spinners while the main thread sleeps.
     // Phases 4 and 5: the busy main thread at 1001 beside two spinners.
     let phases: [(usize, &[Option<i32>], usize); 4] = [
@@ -209,9 +204,7 @@ fn the_threads_that_wait_are_the_ones_that_wait_on_the_console() {
 
 #[test]
 fn a_thread_that_yields_waits_behind_the_one_that_was_waiting() {
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     assert!(
         console_rounds(&words, 2, 0) * 1000 < console_rounds(&words, 2, 1),
         "phase 2: the yielding spinner all but stops on the console"

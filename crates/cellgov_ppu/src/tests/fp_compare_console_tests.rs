@@ -9,16 +9,15 @@ use crate::store_buffer::StoreBuffer;
 const PROBE: &str = "ppu_fcmp_status";
 
 /// The payload of the probe's capture, as big-endian u32 words.
-/// It returns `None` when the probe has no capture under the reference profile.
-fn captured() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+fn captured() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u32> = payload
         .chunks_exact(4)
         .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
         .collect();
     assert_eq!(words[0], 0, "{PROBE} ran to its end");
-    Some(words)
+    words
 }
 
 const ONE: u64 = 0x3FF0_0000_0000_0000;
@@ -135,9 +134,7 @@ fn replay() -> Vec<u32> {
 
 #[test]
 fn every_compare_cr_and_fpscr_word_matches_the_console() {
-    let Some(console) = captured() else {
-        return;
-    };
+    let console = captured();
     let cellgov = replay();
     assert_eq!(console.len(), cellgov.len(), "{PROBE} payload length");
     let mut compared = 0;

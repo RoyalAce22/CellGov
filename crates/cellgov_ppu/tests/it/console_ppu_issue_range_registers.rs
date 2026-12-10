@@ -27,10 +27,9 @@ const DONE: u64 = 0x5050_5752;
 /// The loops the probe times.
 const LOOPS: usize = 8;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u64> = payload
         .chunks_exact(8)
@@ -38,7 +37,7 @@ fn console_words() -> Option<Vec<u64>> {
         .collect();
     assert_eq!(words.len(), 20);
     assert_eq!(words[19], DONE, "the probe wrote every word");
-    Some(words)
+    words
 }
 
 /// Loop `l`'s cycles an iteration on the console: the fastest run and the
@@ -124,9 +123,7 @@ const RESIDUALS: [(usize, f64); 0] = [];
 
 #[test]
 fn each_loop_lands_within_the_console_s_tolerance_or_its_named_residual() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rows: Vec<ToleranceRow> = PROBE_LOOPS
         .iter()
         .enumerate()
@@ -141,9 +138,7 @@ fn each_loop_lands_within_the_console_s_tolerance_or_its_named_residual() {
 
 #[test]
 fn an_add_of_the_target_lswi_wraps_into_waits_as_for_its_first_target() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let console = |l: usize| console_cycles(&w, l).0;
     let cellgov = |l: usize| replay(&PROBE_LOOPS[l].1, 0).expect("the loop replays");
     assert!(

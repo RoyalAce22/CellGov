@@ -91,9 +91,7 @@ fn transitions(mnemonic: &str, exponent: u32) -> Vec<(u32, u32)> {
 
 #[test]
 fn every_result_change_across_the_fractions_matches_the_console() {
-    let Some(w) = words(READOUT) else {
-        return;
-    };
+    let w = words(READOUT);
     for (scan, (mnemonic, exponent)) in SCANS.into_iter().enumerate() {
         let block = &w[scan * SCAN_WORDS..(scan + 1) * SCAN_WORDS];
         let (count, past) = (block[0] as usize, block[1]);
@@ -111,9 +109,7 @@ fn every_result_change_across_the_fractions_matches_the_console() {
 
 #[test]
 fn the_exponent_map_matches_the_console() {
-    let Some(w) = words(READOUT) else {
-        return;
-    };
+    let w = words(READOUT);
     let map = &w[3 * SCAN_WORDS..3 * SCAN_WORDS + 2 * 2 * 256 * FRACTIONS.len()];
     let mut state = SpuState::new();
     for (est, mnemonic) in ["frest", "frsqest"].into_iter().enumerate() {
@@ -132,9 +128,7 @@ fn the_exponent_map_matches_the_console() {
 
 #[test]
 fn zero_and_denormal_inputs_match_the_console_result_and_fpscr() {
-    let Some(w) = words(READOUT) else {
-        return;
-    };
+    let w = words(READOUT);
     let cases = &w[3 * SCAN_WORDS + 2 * 2 * 256 * FRACTIONS.len()..];
     let mut state = SpuState::new();
     for (est, mnemonic) in ["frest", "frsqest"].into_iter().enumerate() {
@@ -158,9 +152,7 @@ fn zero_and_denormal_inputs_match_the_console_result_and_fpscr() {
 /// that entry's 2^18 inputs.
 #[test]
 fn the_console_sweep_proves_the_model_over_every_input() {
-    let Some(w) = words(SWEEP) else {
-        return;
-    };
+    let w = words(SWEEP);
     let sweep = |k: usize| {
         let d = &w[k * 8..k * 8 + 8];
         (

@@ -95,9 +95,7 @@ impl Probe {
 
 #[test]
 fn the_pool_split_and_group_create_answer_as_the_console_does() {
-    let Some(payload) = console_payload(PROBE) else {
-        return;
-    };
+    let payload = console_payload(PROBE);
     let word = |w: usize| payload_u32(&payload, 4 * w);
     assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
 

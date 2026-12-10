@@ -30,11 +30,10 @@ const VXSQRT: u32 = 1 << (31 - 22);
 const SIGN: u64 = 1 << 63;
 
 /// The payload of `probe`'s committed console capture, after the 8-byte
-/// CGOV prefix, or `None` when the probe has no capture under the reference
-/// profile.
-fn payload(probe: &str) -> Option<Vec<u8>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
-    Some(cellgov_micro_suite::frame_payload(&path))
+/// CGOV prefix.
+fn payload(probe: &str) -> Vec<u8> {
+    let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
+    cellgov_micro_suite::frame_payload(&path)
 }
 
 fn words(bytes: &[u8]) -> Vec<u32> {
@@ -192,9 +191,7 @@ fn predict(case: &Case) -> Predicted {
 
 #[test]
 fn the_rules_match_the_ppu_fp_scalar_rules_capture() {
-    let Some(frame) = payload("ppu_fp_scalar_rules") else {
-        return;
-    };
+    let frame = payload("ppu_fp_scalar_rules");
     let w = words(&frame);
     assert_eq!((w[0], w[1]), (0, 0), "the probe stopped at a step");
     let cases = w[2] as usize;
@@ -240,9 +237,7 @@ fn a_disabled_overflow_matches_the_ppu_reference_vectors_capture() {
     let table = cellgov_micro_suite::microtest_dir!("ppu_reference_vectors").join("cases.tsv");
     let table =
         std::fs::read_to_string(&table).unwrap_or_else(|e| panic!("{}: {e}", table.display()));
-    let Some(frame) = payload("ppu_reference_vectors") else {
-        return;
-    };
+    let frame = payload("ppu_reference_vectors");
     let mut checked = 0;
     for (index, row) in table.lines().skip(1).enumerate() {
         let fields: Vec<&str> = row.split('\t').collect();
@@ -288,9 +283,7 @@ fn nan_results_match_the_ppu_granule_nan_capture() {
     const QNAN_A: u64 = 0x7FF8_0000_0000_0AAA;
     const QNAN_C: u64 = 0xFFF8_0000_0000_0BBB;
     const SNAN_B: u64 = 0x7FF0_0000_0000_0123;
-    let Some(frame) = payload("ppu_granule_nan") else {
-        return;
-    };
+    let frame = payload("ppu_granule_nan");
     let w = words(&frame);
     assert_eq!((w[0], w[1]), (0, 0), "the probe stopped at a step");
     let result = |c: usize| pair(&w, 2 + 2 * c);

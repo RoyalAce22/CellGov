@@ -26,11 +26,9 @@ const B: usize = 7;
 /// The r0 that each case starts with.
 const R0: u64 = 0x8000_0000_0000_8000;
 
-/// The probe's payload, as big-endian u64 words, or `None` when the probe has
-/// no capture under the reference profile.
-fn console() -> Option<Vec<u64>> {
-    let path =
-        cellgov_micro_suite::reference_capture!("ppu_string_word_slots", "observation.json")?;
+/// The probe's payload, as big-endian u64 words.
+fn console() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!("ppu_string_word_slots", "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -40,7 +38,7 @@ fn console() -> Option<Vec<u64>> {
         .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
         .collect();
     assert_eq!(words[23], DONE, "the probe wrote every word");
-    Some(words)
+    words
 }
 
 /// CellGov's GPRs and buffer after `words`, from r0 = [`R0`], the
@@ -68,9 +66,7 @@ fn dword(mem: &[u8], n: usize) -> u64 {
 /// [PPC-Book1 p:49 s:3.3.6] `stswi` stores n bytes from the low-order words of RS onward, left to right, to EA = (RA|0).
 #[test]
 fn a_string_store_writes_the_bytes_and_the_load_back_the_console_records() {
-    let Some(w) = console() else {
-        return;
-    };
+    let w = console();
     // stswi r0,r7,4
     let (_, mem) = run(&[0x7C07_25AA], &[]);
     assert_eq!(dword(&mem, 0), w[0], "A: the buffer");
@@ -106,9 +102,7 @@ fn a_string_store_writes_the_bytes_and_the_load_back_the_console_records() {
 /// [PPC-Book1 p:48 s:3.3.6] `lswi` loads n bytes from EA = (RA|0) into the low-order words of RT onward, left to right, with GPR 0 after GPR 31, and sets the high-order word and the unfilled bytes to 0.
 #[test]
 fn a_string_load_fills_the_registers_the_console_records() {
-    let Some(w) = console() else {
-        return;
-    };
+    let w = console();
     // std r0,0(r7); lswi r31,r7,8
     let s = run(&[0xF807_0000, 0x7FE7_44AA], &[]).0;
     assert_eq!([s.gpr[31], s.gpr[0]], w[4..6], "C");

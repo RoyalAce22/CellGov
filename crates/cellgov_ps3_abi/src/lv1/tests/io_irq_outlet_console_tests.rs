@@ -38,8 +38,7 @@ const OBJECT_SLOTS: u64 = 0x12_DB80;
 /// capture `capture`, or `None` when the file holds no row for it. Both
 /// reads of the doubleword must agree.
 fn captured_in(capture: &str, name: &str, address: u64) -> Option<u64> {
-    let path =
-        cellgov_micro_suite::reference_peek!(capture, name).expect("the probe has a capture");
+    let path = cellgov_micro_suite::required_peek!(capture, name);
     let file = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
     let mut lines = text.lines();
@@ -78,18 +77,8 @@ fn bound_outlets() -> Vec<(u64, u64)> {
         .collect()
 }
 
-/// Whether the probes this file reads have captures under the reference
-/// profile.
-fn has_capture() -> bool {
-    cellgov_micro_suite::reference_peek_dir!(IO_IRQ_OUTLET_CAPTURE).is_some()
-        && cellgov_micro_suite::reference_peek_dir!(STORAGE_DEVICE_PORT_CAPTURE).is_some()
-}
-
 #[test]
 fn the_4_93_rows_are_the_interrupt_ids_and_outlet_ids_that_the_console_table_binds() {
-    if !has_capture() {
-        return;
-    }
     let console: Vec<(u64, u64, u64)> = bound_outlets()
         .into_iter()
         .map(|(interrupt, outlet)| {
@@ -114,9 +103,6 @@ fn the_4_93_rows_are_the_interrupt_ids_and_outlet_ids_that_the_console_table_bin
 
 #[test]
 fn each_bound_outlet_is_the_game_os_partitions_object_with_its_id_and_has_no_claim() {
-    if !has_capture() {
-        return;
-    }
     let table = captured("table.tsv", TABLE_GLOBAL);
     let outlets = bound_outlets();
     assert_eq!(outlets.len(), 4);

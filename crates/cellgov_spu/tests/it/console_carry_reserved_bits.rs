@@ -129,9 +129,7 @@ const INSTRUCTIONS: [&str; 4] = ["addx", "sfx", "cgx", "bgx"];
 
 #[test]
 fn the_carry_instructions_end_each_reserved_bit_case_as_on_the_console() {
-    let Some(console) = console_end(PROBE, CASES * 4) else {
-        return;
-    };
+    let console = console_end(PROBE, CASES * 4);
     assert_console_stop(&console);
     // addx on input set 0: the RT words 0xFFFFFFFE and 0x00000002 carry
     // nothing, 0xFFFFFFFF and 0x80000001 carry one.

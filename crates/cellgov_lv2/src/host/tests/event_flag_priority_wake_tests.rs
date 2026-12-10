@@ -198,8 +198,7 @@ fn a_negative_priority_waiter_wakes_first_on_a_priority_flag() {
 /// The console's words `from..from + n` of probe `name`, after a check
 /// that the probe ran every step.
 fn console_words(name: &str, from: usize, n: usize) -> Vec<u32> {
-    let payload = console_payload(name)
-        .unwrap_or_else(|| panic!("{name}: no capture under the reference profile"));
+    let payload = console_payload(name);
     assert_eq!(
         (payload_u32(&payload, 0), payload_u32(&payload, 4)),
         (0, 0),

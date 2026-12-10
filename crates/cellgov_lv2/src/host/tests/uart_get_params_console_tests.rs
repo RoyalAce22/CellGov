@@ -14,22 +14,17 @@ use cellgov_effects::Effect;
 
 const PARAMS_PTR: u32 = 0x100;
 
-/// The probe's payload words, or `None` when the probe has no capture under the
-/// reference profile.
-fn console() -> Option<Vec<u64>> {
-    Some(
-        console_payload("lv2_uart_get_params")?
-            .chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-            .collect(),
-    )
+/// The probe's payload words.
+fn console() -> Vec<u64> {
+    console_payload("lv2_uart_get_params")
+        .chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .collect()
 }
 
 #[test]
 fn a_game_process_reads_both_ring_sizes_and_faults_on_a_null_block_as_on_the_console() {
-    let Some(words) = console() else {
-        return;
-    };
+    let words = console();
     let rt = FakeRuntime::new(0x1000);
     let mut host = Lv2Host::new();
     let get = |params_ptr| Lv2Request::UartGetParams { params_ptr };

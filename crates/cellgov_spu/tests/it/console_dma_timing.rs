@@ -28,17 +28,16 @@ const RISING_FROM: usize = 5;
 struct Capture(Vec<u8>);
 
 impl Capture {
-    /// The probe's payload, or `None` when the probe has no capture under the
-    /// reference profile.
-    fn load() -> Option<Self> {
-        let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+    /// The probe's payload.
+    fn load() -> Self {
+        let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
         let observation = cellgov_compare::baseline::load(&path)
             .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let capture = Self(observation.memory_regions[0].data.clone());
         assert_eq!(capture.0.len(), 240);
         assert_eq!((capture.word(0), capture.word(4)), (0, 0), "no step failed");
         assert_eq!(capture.word(24), 0, "every putllc succeeded");
-        Some(capture)
+        capture
     }
 
     fn word(&self, at: usize) -> u32 {
@@ -59,9 +58,7 @@ impl Capture {
 
 #[test]
 fn dma_time_on_the_console_grows_with_size_and_a_get_outlasts_a_put() {
-    let Some(capture) = Capture::load() else {
-        return;
-    };
+    let capture = Capture::load();
     assert_eq!(capture.reps(), 32);
     let [get, get_unaligned, put, put_unaligned] = [32, 76, 120, 164].map(|at| capture.table(at));
     for table in [&get, &get_unaligned, &put, &put_unaligned] {
@@ -92,9 +89,7 @@ fn dma_time_on_the_console_grows_with_size_and_a_get_outlasts_a_put() {
 /// The tables CellGov's model reads are the capture's words.
 #[test]
 fn the_measured_tables_are_the_captures() {
-    let Some(capture) = Capture::load() else {
-        return;
-    };
+    let capture = Capture::load();
     assert_eq!(capture.reps(), mfc_timing::MFC_TIMING_RUNS);
     assert_eq!(capture.word(20), mfc_timing::MFC_TAG_WAIT_TB_SUM);
     for (at, table) in [
@@ -130,9 +125,7 @@ fn request(direction: DmaDirection, main: u64, ls: u64, size: u64) -> DmaRequest
 /// nanosecond each.
 #[test]
 fn cellgov_charges_each_transfer_the_time_the_console_measures() {
-    let Some(capture) = Capture::load() else {
-        return;
-    };
+    let capture = Capture::load();
     let wait = capture.word(20);
     let runs = u64::from(capture.reps());
     let model = MeasuredMfcLatency::new(DEFAULT_DMA_LATENCY_TICKS.raw());
@@ -169,9 +162,7 @@ fn an_atomic_store_takes_the_round_trip_the_console_measures() {
     use cellgov_spu::SpuExecutionUnit;
     use cellgov_time::{spu_cycles_to_ticks, Budget};
 
-    let Some(capture) = Capture::load() else {
-        return;
-    };
+    let capture = Capture::load();
     for (cycles, at) in [(SPU_PUTLLC_CYCLES, 224), (SPU_PUTLLUC_CYCLES, 228)] {
         assert_eq!(
             cycles,
@@ -271,9 +262,7 @@ fn a_getllar_takes_the_round_trip_the_console_measures() {
     use cellgov_spu::SpuExecutionUnit;
     use cellgov_time::{spu_cycles_to_ticks, Budget};
 
-    let Some(capture) = Capture::load() else {
-        return;
-    };
+    let capture = Capture::load();
     assert_eq!(
         SPU_GETLLAR_CYCLES * u64::from(capture.reps()),
         u64::from(capture.word(220)) * SPU_CYCLES_PER_TB_TICK,

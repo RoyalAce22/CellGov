@@ -21,17 +21,14 @@ const STORED_REPLY: [u8; 24] = [
 ];
 
 /// The bytes of the 0x0B reply that stay queued after the kernel reads
-/// its 16-byte header, or `None` when the probe has no capture under the
-/// reference profile.
-fn rest_of_first_reply() -> Option<Vec<u8>> {
-    Some(kernel_reply()?[16..].to_vec())
+/// its 16-byte header.
+fn rest_of_first_reply() -> Vec<u8> {
+    kernel_reply()[16..].to_vec()
 }
 
 #[test]
 fn the_kernel_s_second_request_queues_the_24_byte_reply_after_the_rest_of_the_first_reply() {
-    let Some(rest) = rest_of_first_reply() else {
-        return;
-    };
+    let rest = rest_of_first_reply();
     assert_eq!(
         write_with(&rest, &kernel_request(1, 0)),
         queued(24, [&rest[..], &STORED_REPLY].concat())
@@ -114,9 +111,7 @@ fn read(hv: &mut Hypervisor, size: u64) -> Vec<u8> {
 
 #[test]
 fn the_hypervisor_answers_both_boot_requests_and_the_kernel_s_reads_take_both_replies_in_order() {
-    let Some(first_reply) = kernel_reply() else {
-        return;
-    };
+    let first_reply = kernel_reply();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     let write = request(WRITE_VIRTUAL_UART, KERNEL_SC, 24);

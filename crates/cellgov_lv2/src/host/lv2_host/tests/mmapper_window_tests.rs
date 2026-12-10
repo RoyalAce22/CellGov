@@ -15,17 +15,14 @@ const BEFORE_RCS: usize = 10;
 const AFTER_BASES: usize = 18;
 const TRIES: usize = 8;
 
-/// The `lv2_mmapper_rsx_window` payload words, or `None` when the probe has no
-/// capture under the reference profile.
-fn words() -> Option<Vec<u64>> {
-    let payload = console_payload("lv2_mmapper_rsx_window")?;
+/// The `lv2_mmapper_rsx_window` payload words.
+fn words() -> Vec<u64> {
+    let payload = console_payload("lv2_mmapper_rsx_window");
     assert_eq!(payload.len(), 34 * 8);
-    Some(
-        payload
-            .chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .collect()
 }
 
 /// Every base `mmapper_alloc` grants until it refuses.
@@ -42,9 +39,7 @@ fn grants(host: &mut Lv2Host) -> Vec<u64> {
 /// open in included.
 #[test]
 fn without_a_context_the_grants_are_the_console_s() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     let console: Vec<u64> = w[BEFORE_BASES..BEFORE_BASES + TRIES]
         .iter()
         .copied()
@@ -63,9 +58,7 @@ fn without_a_context_the_grants_are_the_console_s() {
 /// holds.
 #[test]
 fn with_a_context_the_window_s_granule_is_skipped_as_on_the_console() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     assert_eq!(w[0], 0, "rsxInit succeeded on the console");
     let console: Vec<u64> = w[AFTER_BASES..AFTER_BASES + TRIES]
         .iter()
@@ -101,9 +94,7 @@ fn with_a_context_the_window_s_granule_is_skipped_as_on_the_console() {
 /// it.
 #[test]
 fn the_window_opens_in_the_lowest_free_granule_as_on_the_console() {
-    let Some(payload) = console_payload("lv2_rsx_window_held") else {
-        return;
-    };
+    let payload = console_payload("lv2_rsx_window_held");
     let w: Vec<u64> = payload
         .chunks_exact(8)
         .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))

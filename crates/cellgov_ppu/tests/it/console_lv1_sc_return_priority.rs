@@ -50,28 +50,25 @@ fn priority_form(form: u64) -> u32 {
     0x7C00_0378 | r << 21 | r << 16 | r << 11
 }
 
-/// The console's cases, or `None` when the probe has no capture under the
-/// reference profile.
-fn console_cases() -> Option<Vec<ConsoleCase>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+/// The console's cases.
+fn console_cases() -> Vec<ConsoleCase> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let word = |at: usize| u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"));
     let count = word(0) as usize;
     assert_eq!(count, 8, "case count");
     assert_eq!(payload.len(), 8 + count * CASE_BYTES);
-    Some(
-        (0..count)
-            .map(|case| {
-                let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
-                ConsoleCase {
-                    number: w(0),
-                    form: w(1),
-                    r0: w(2),
-                    r3: w(3),
-                }
-            })
-            .collect(),
-    )
+    (0..count)
+        .map(|case| {
+            let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
+            ConsoleCase {
+                number: w(0),
+                form: w(1),
+                r0: w(2),
+                r3: w(3),
+            }
+        })
+        .collect()
 }
 
 /// r0 and r3 after the thread runs priority form `form`, hypercall
@@ -123,9 +120,7 @@ fn cellgov_after(number: u64, form: u64) -> [u64; 2] {
 
 #[test]
 fn each_hypercall_leaves_r0_and_r3_as_the_console_does_after_each_priority_form() {
-    let Some(cases) = console_cases() else {
-        return;
-    };
+    let cases = console_cases();
     for (i, case) in cases.iter().enumerate() {
         assert_eq!(
             cellgov_after(case.number, case.form),

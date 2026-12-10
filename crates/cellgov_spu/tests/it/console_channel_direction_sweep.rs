@@ -35,10 +35,9 @@ const STOP_CODE: u32 = 0x2222;
 /// (SPU_Status, SPU_NPC, slot words).
 type Run = (u32, u32, [u32; SLOTS]);
 
-/// The probe's answers, or `None` when it has no capture under the reference
-/// profile.
-fn console() -> Option<Run> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The probe's answers.
+fn console() -> Run {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -46,11 +45,11 @@ fn console() -> Option<Run> {
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
     let dword = |at: usize| u64::from(word(at)) << 32 | u64::from(word(at + 4));
     assert_eq!(dword(24), 0, "no class 0 status");
-    Some((
+    (
         word(16),
         word(20),
         std::array::from_fn(|i| word(40 + i * 4)),
-    ))
+    )
 }
 
 /// `stqr rt` at `pc`, naming slot `n`.
@@ -111,9 +110,7 @@ fn run() -> Run {
 
 #[test]
 fn every_wrong_direction_channel_instruction_runs_on_as_on_the_console() {
-    let Some((status, npc, slots)) = console() else {
-        return;
-    };
+    let (status, npc, slots) = console();
     assert_eq!(status, STOP_CODE << 16 | SPU_STATUS_P, "the closing stop");
     assert_eq!(npc, program().len() as u32 * 4, "past the closing stop");
     assert_eq!(slots[..16], [0; 16], "each write channel reads zero");

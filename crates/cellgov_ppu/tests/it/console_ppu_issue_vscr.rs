@@ -16,10 +16,9 @@ const DONE: u64 = 0x5050_5653;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 18;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -30,7 +29,7 @@ fn console_words() -> Option<Vec<u64>> {
         .collect();
     assert_eq!(words[18], DONE, "the probe wrote every word");
     assert_eq!((words[16], words[17]), (5, u64::from(ITERATIONS_LOG2)));
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -97,9 +96,7 @@ const LOOP_6_GAP: f64 = 0.07;
 
 #[test]
 fn the_issue_model_times_each_vscr_loop_at_most_its_gap_below_the_console() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let mut rows = Vec::new();
     for (k, body) in bodies().iter().enumerate() {
         let gap = if k == 6 { LOOP_6_GAP } else { GAP };
@@ -118,9 +115,7 @@ fn the_issue_model_times_each_vscr_loop_at_most_its_gap_below_the_console() {
 fn a_vaddubm_that_reads_the_mfvscr_result_adds_four_cycles_to_the_mfvscr_loop() {
     // Loop 1 is an `mfvscr` alone and loop 2 adds a `vaddubm` that reads
     // its result. The console's step is 4.06 cycles.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let bodies = bodies();
     for (who, alone, dependent) in [
         ("the console", console_cycles(&w, 1), console_cycles(&w, 2)),

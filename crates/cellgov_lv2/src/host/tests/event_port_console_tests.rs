@@ -171,9 +171,7 @@ fn cellgov_words() -> Vec<u32> {
 
 #[test]
 fn the_event_port_calls_answer_as_the_console_does() {
-    let Some(payload) = console_payload(PROBE) else {
-        return;
-    };
+    let payload = console_payload(PROBE);
     let console: Vec<u32> = (0..40).map(|i| payload_u32(&payload, 4 * i)).collect();
     let cellgov = cellgov_words();
     for (i, (got, want)) in cellgov.iter().zip(&console).enumerate() {

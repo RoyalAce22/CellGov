@@ -23,9 +23,8 @@ pub(super) struct Case {
 }
 
 /// The cases of `probe`'s capture: 3 header words, then 11 words for each case.
-/// It returns `None` when the probe has no capture under the reference profile.
-pub(super) fn cases(probe: &str, count: usize) -> Option<Vec<Case>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
+pub(super) fn cases(probe: &str, count: usize) -> Vec<Case> {
+    let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let w: Vec<u32> = payload
         .chunks_exact(4)
@@ -35,22 +34,20 @@ pub(super) fn cases(probe: &str, count: usize) -> Option<Vec<Case>> {
     assert_eq!(w[2] as usize, count, "{probe} case count");
     assert_eq!(w.len(), 3 + 11 * count, "{probe} payload length");
     let pair = |at: usize| u64::from(w[at]) << 32 | u64::from(w[at + 1]);
-    Some(
-        (0..count)
-            .map(|k| {
-                let at = 3 + 11 * k;
-                Case {
-                    op: w[at],
-                    word1: w[at + 1],
-                    a: pair(at + 2),
-                    b: pair(at + 4),
-                    c: pair(at + 6),
-                    frt: pair(at + 8),
-                    fpscr: w[at + 10],
-                }
-            })
-            .collect(),
-    )
+    (0..count)
+        .map(|k| {
+            let at = 3 + 11 * k;
+            Case {
+                op: w[at],
+                word1: w[at + 1],
+                a: pair(at + 2),
+                b: pair(at + 4),
+                c: pair(at + 6),
+                frt: pair(at + 8),
+                fpscr: w[at + 10],
+            }
+        })
+        .collect()
 }
 
 /// FRT and the FPSCR after `op` on FRA = f1, FRB = f2, FRC = f3 from
@@ -78,13 +75,8 @@ pub(super) enum Fp {
 /// Runs every case of `probe`'s capture with the operation that `op_of`
 /// gives for its number, and fails with one line for each case whose FRT
 /// or FPSCR differs from the console.
-///
-/// It returns without a check when the probe has no capture under the
-/// reference profile.
 pub(super) fn check_fp_probe(probe: &str, count: usize, op_of: fn(u32) -> Fp) {
-    let Some(all) = cases(probe, count) else {
-        return;
-    };
+    let all = cases(probe, count);
     let mut differ = Vec::new();
     for (k, case) in all.iter().enumerate() {
         let op = op_of(case.op);

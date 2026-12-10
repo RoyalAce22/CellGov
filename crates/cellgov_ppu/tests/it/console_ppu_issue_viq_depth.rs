@@ -26,10 +26,9 @@ const DIVIDES: [usize; 12] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16];
 /// The thread exit value each sibling passes.
 const SIBLING_EXIT: u64 = 0x5157;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -51,7 +50,7 @@ fn console_words() -> Option<Vec<u64>> {
             assert_eq!(w[base + 8], 0, "phase {p}'s sleep returned");
         }
     }
-    Some(w)
+    w
 }
 
 /// The timed loop's iterations a run.
@@ -319,9 +318,7 @@ fn console_alone(w: &[u64], n: usize) -> f64 {
 #[test]
 fn alone_the_sibling_of_each_n_divides_a_round_runs_near_the_console() {
     use super::console_ppu_issue_sibling_rate::TOLERANCE;
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for &n in &DIVIDES {
         let console = console_alone(&w, n);
         let cellgov = replay_alone(n);
@@ -340,9 +337,7 @@ const QUEUE_FULL: usize = PPU_VIQ_HELD_OPS + 1;
 fn alone_the_divides_past_a_full_queue_add_to_the_round_what_they_add_on_the_console() {
     // The round's `addi` issue while the divides wait in the queue, so the
     // divides add to the round only what outlasts the `addi`.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let (console_none, cellgov_none) = (console_alone(&w, 0), replay_alone(0));
     let full: Vec<usize> = DIVIDES.into_iter().filter(|&n| n >= QUEUE_FULL).collect();
     assert_eq!(full, [7, 8, 10, 12, 16]);
@@ -365,9 +360,7 @@ fn console_median(w: &[u64], n: usize) -> f64 {
 #[test]
 fn on_the_console_the_loop_slows_only_past_seven_divides_a_round() {
     // One divide runs and six wait in the VSU issue queue.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let one = console_median(&w, 1);
     for n in 2..=QUEUE_FULL {
         let held = console_median(&w, n);
@@ -392,9 +385,7 @@ fn beside_a_sibling_of_one_to_sixteen_divides_a_round_the_model_times_the_loop_n
     // This capture's run beside no divides did not repeat: two later runs
     // time that loop at the one-divide rate. The `ppu_issue_viq_layout`
     // capture holds the model to it.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let iterations = iterations(&w);
     for &n in DIVIDES.iter().filter(|&&n| n > 0) {
         let console = console_median(&w, n);

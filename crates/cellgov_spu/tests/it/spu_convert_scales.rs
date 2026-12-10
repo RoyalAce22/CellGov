@@ -82,12 +82,9 @@ fn far_past_saturation(op: &str, i8: u32, x: u32) -> bool {
 
 /// Every (opcode, I8, input) of the scales capture where CellGov's
 /// result or flags differ from the console's, each input run on its
-/// own; a refused input must lie far past saturation. It is empty when
-/// the probe has no capture under the reference profile.
+/// own; a refused input must lie far past saturation.
 fn scales_differences() -> Vec<String> {
-    let Some(w) = words(SCALES) else {
-        return Vec::new();
-    };
+    let w = words(SCALES);
     let mut state = SpuState::new();
     let mut out = Vec::new();
     for (op_index, op) in OPS.into_iter().enumerate() {
@@ -168,9 +165,7 @@ fn digest(state: &mut SpuState, op: &str, i8: u32, inputs: &[u32]) -> Option<u32
 /// I8 0..15, which the next test checks on the 1024 structured inputs.
 #[test]
 fn every_never_refusing_conversion_matches_the_console_digest() {
-    let Some(w) = words(SWEEP) else {
-        return;
-    };
+    let w = words(SWEEP);
     let inputs = sweep_inputs();
     let mut state = SpuState::new();
     let mut refusing = Vec::new();
@@ -198,9 +193,7 @@ fn every_never_refusing_conversion_matches_the_console_digest() {
 /// CellGov refuses exactly the inputs far past saturation.
 #[test]
 fn the_low_i8_float_to_integer_conversions_match_the_console_input_by_input() {
-    let Some(w) = words(SWEEP) else {
-        return;
-    };
+    let w = words(SWEEP);
     let inputs = sweep_inputs();
     let mut state = SpuState::new();
     let mut refused = 0;
@@ -229,12 +222,8 @@ fn the_low_i8_float_to_integer_conversions_match_the_console_input_by_input() {
 /// result depends on more than the slot's input and the scale.
 #[test]
 fn far_past_saturation_the_two_probes_disagree() {
-    let Some(scales) = words(SCALES) else {
-        return;
-    };
-    let Some(sweep) = words(SWEEP) else {
-        return;
-    };
+    let scales = words(SCALES);
+    let sweep = words(SWEEP);
     let structured = &sweep_inputs()[..1024];
     let mut compared = 0;
     let mut disagree = 0;

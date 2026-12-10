@@ -110,9 +110,7 @@ fn answer(hv: &mut Hypervisor, request: &HypercallRequest) -> HypercallAnswer {
 /// [OFW-4.93 lv2_kernel a:0x8000000000096490-0x80000000000964CC].
 #[test]
 fn the_kernel_call_connects_the_port_that_the_console_storage_bus_slot_holds() {
-    let Some(dir) = cellgov_micro_suite::reference_peek_dir!(STORAGE_PORT_CAPTURE) else {
-        return;
-    };
+    let dir = cellgov_micro_suite::required_peek_dir!(STORAGE_PORT_CAPTURE);
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     hv.hold_boot_objects_below(
@@ -146,9 +144,7 @@ fn the_kernel_call_connects_the_port_that_the_console_storage_bus_slot_holds() {
 /// [OFW-4.93 lv1 a:0x255348-0x255370].
 #[test]
 fn the_segment_0_limit_is_the_captured_shape_of_the_partition_table() {
-    let Some(dir) = cellgov_micro_suite::reference_peek_dir!(STORAGE_PORT_CAPTURE) else {
-        return;
-    };
+    let dir = cellgov_micro_suite::required_peek_dir!(STORAGE_PORT_CAPTURE);
     let port = console_slot_1_port(&dir);
     let table = captured(&dir, "port.tsv", port + PARTITION_OFFSET) + TABLE_OFFSET;
     let shape = captured(&dir, "table.tsv", table + 32);

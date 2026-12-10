@@ -1,5 +1,5 @@
 use super::*;
-use crate::lv1::boot_record_capture::{captured_doubleword, has_boot_record};
+use crate::lv1::boot_record_capture::captured_doubleword;
 use crate::lv1::repository::BOOT_RECORD_4_93;
 
 /// The offset of `bi.pu` in the 4.93 boot record. The README of the
@@ -24,9 +24,6 @@ fn the_game_os_logical_ppe_id_is_bi_pu_where_a_source_gives_it() {
     assert_eq!(game_os_logical_ppe_id("3.70"), Some(1));
     assert_eq!(game_os_logical_ppe_id("4.92"), None);
     assert_eq!(game_os_logical_ppe_id(""), None);
-    if !has_boot_record() {
-        return;
-    }
     assert_eq!(
         game_os_logical_ppe_id("4.93"),
         Some(captured_doubleword(BOOT_RECORD_4_93 + BOOT_RECORD_PU))
@@ -37,9 +34,6 @@ fn the_game_os_logical_ppe_id_is_bi_pu_where_a_source_gives_it() {
 /// the logical PPE id, so the repository holds that node for the id.
 #[test]
 fn the_repository_holds_the_real_mode_size_of_the_4_93_logical_ppe() {
-    if !has_boot_record() {
-        return;
-    }
     let id = game_os_logical_ppe_id("4.93").expect("the 4.93 id");
     let rm_size = RepositoryKey {
         n3: id,

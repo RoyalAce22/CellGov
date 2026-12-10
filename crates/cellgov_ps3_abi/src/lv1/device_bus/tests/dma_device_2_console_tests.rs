@@ -3,9 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use super::dma_slots_console_tests::{
-    captured as slots_captured, slot_object as device_1_slot_object, slots,
-};
+use super::dma_slots_console_tests::{slot_object as device_1_slot_object, slots};
 use super::*;
 use crate::lv1::partition::LPAR_ID_GAME_OS;
 
@@ -24,20 +22,12 @@ const POOL_SLOTS: u64 = 32;
 /// The number of region files of the capture.
 const REGION_FILES: usize = 5;
 
-/// Whether every capture that this file reads exists under the reference
-/// profile. A test returns early when it does not.
-fn captured() -> bool {
-    slots_captured() && cellgov_micro_suite::reference_peek_dir!(MMIO_DEVICE_2_CAPTURE).is_some()
-}
-
 /// The words of the capture file `file`, by address.
 ///
 /// The column `address` holds each address and the last column the
-/// word. Both reads of each word must agree. A test calls it only when
-/// [`captured`] holds.
+/// word. Both reads of each word must agree.
 fn words(file: &str) -> BTreeMap<u64, u64> {
-    let path = cellgov_micro_suite::reference_peek!(MMIO_DEVICE_2_CAPTURE, file)
-        .expect("a capture under the reference profile");
+    let path = cellgov_micro_suite::required_peek!(MMIO_DEVICE_2_CAPTURE, file);
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -109,9 +99,6 @@ fn device_2_rows() -> Vec<GameOsDmaRegion> {
 
 #[test]
 fn the_device_2_rows_are_the_devices_listed_regions_in_list_order() {
-    if !captured() {
-        return;
-    }
     let rows = device_2_rows();
     let listed = listed_regions(&device_words());
     assert_eq!(rows.len(), 5);
@@ -130,9 +117,6 @@ fn the_device_2_rows_are_the_devices_listed_regions_in_list_order() {
 /// low word of the address [OFW-4.93 lv1 a:0x23D5D0-0x23D5FC].
 #[test]
 fn each_device_2_row_holds_the_slot_of_its_place_and_the_next_slot_is_free() {
-    if !captured() {
-        return;
-    }
     let rows = device_2_rows();
     let object = device_words()[&DEVICE_2_SLOT_ENTRY];
     let (valid, low, partitions) = (
@@ -161,9 +145,6 @@ fn each_device_2_row_holds_the_slot_of_its_place_and_the_next_slot_is_free() {
 /// backend at +136 [OFW-4.93 lv1 a:0x22D9B4-0x22D9BC].
 #[test]
 fn the_pool_of_devices_1_and_2_is_each_device_itself() {
-    if !captured() {
-        return;
-    }
     let words = device_words();
     let bus_object = words[&SYSTEM_BUS_GLOBAL];
     let device = device_2(&words);

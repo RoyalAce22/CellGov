@@ -62,10 +62,9 @@ const SEEDS: &[Seed] = &[
     Seed::Gpr(20, CONFLICT),
 ];
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-pub(crate) fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+pub(crate) fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -79,7 +78,7 @@ pub(crate) fn console_words() -> Option<Vec<u64>> {
         (words[2 * LOOPS + 1], words[2 * LOOPS + 2]),
         (5, u64::from(ITERATIONS_LOG2))
     );
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest run, in core cycles a load.
@@ -145,9 +144,7 @@ pub(crate) fn assert_within(words: &[u64], k: usize) -> (f64, f64) {
 
 #[test]
 fn touches_in_the_loads_l1_set_delay_the_load_within_the_chase_spread() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for k in 0..=5 {
         assert_within(&w, k);
     }
@@ -155,9 +152,7 @@ fn touches_in_the_loads_l1_set_delay_the_load_within_the_chase_spread() {
 
 #[test]
 fn touches_spread_over_the_sets_delay_the_load_far_less_than_touches_in_its_set() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let (cellgov_none, console_none) = assert_within(&w, 0);
     let (cellgov_same, console_same) = assert_within(&w, 5);
     let (cellgov_spread, console_spread) = assert_within(&w, 6);
@@ -177,9 +172,7 @@ fn touches_spread_over_the_sets_delay_the_load_far_less_than_touches_in_its_set(
 
 #[test]
 fn a_load_after_a_touch_of_its_line_and_seven_or_eight_later_touches_waits_for_the_line() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for k in 9..=11 {
         assert_within(&w, k);
     }
@@ -187,8 +180,6 @@ fn a_load_after_a_touch_of_its_line_and_seven_or_eight_later_touches_waits_for_t
 
 #[test]
 fn a_touch_of_the_loads_line_after_eight_touches_in_its_set_waits_for_their_reloads() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_within(&w, 12);
 }

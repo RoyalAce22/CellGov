@@ -7,10 +7,9 @@ use crate::state::PpuState;
 use crate::unit::PpuExecutionUnit;
 use cellgov_event::UnitId;
 
-/// The probe's console payload, or `None` when the probe has no capture
-/// under the reference profile.
-pub(super) fn console_words(probe: &str, count: usize) -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
+/// The probe's console payload.
+pub(super) fn console_words(probe: &str, count: usize) -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u32> = payload
         .chunks_exact(4)
@@ -18,7 +17,7 @@ pub(super) fn console_words(probe: &str, count: usize) -> Option<Vec<u32>> {
         .collect();
     assert_eq!(words.len(), count);
     assert_eq!(words[0], 0, "the probe ran to its end");
-    Some(words)
+    words
 }
 
 fn splat(word: u32) -> u128 {
@@ -49,9 +48,7 @@ fn vx(s: &mut PpuState, op: VxOp, a: u128, b: u128) -> u32 {
 /// thread's unit starts from a fresh state either way.
 #[test]
 fn a_new_thread_starts_with_the_vscr_the_console_thread_saw() {
-    let Some(console) = console_words("ppu_vscr_mode", 19) else {
-        return;
-    };
+    let console = console_words("ppu_vscr_mode", 19);
     assert_eq!(PpuState::new().vscr(), console[2], "main");
     let unit = PpuExecutionUnit::new(UnitId::new(1));
     assert_eq!(unit.state().vscr(), console[15], "child entry");
@@ -59,9 +56,7 @@ fn a_new_thread_starts_with_the_vscr_the_console_thread_saw() {
 
 #[test]
 fn mfvscr_after_mtvscr_gives_the_vector_the_console_read() {
-    let Some(console) = console_words("ppu_vscr_sat", 15) else {
-        return;
-    };
+    let console = console_words("ppu_vscr_sat", 15);
     let mut s = PpuState::new();
     mtvscr(&mut s, (u128::MAX << 32) | 0x0001_0001);
     s.set_vr(4, u128::MAX);
@@ -75,9 +70,7 @@ fn mfvscr_after_mtvscr_gives_the_vector_the_console_read() {
 
 #[test]
 fn the_reserved_bits_read_back_as_the_console_read_them() {
-    let Some(console) = console_words("ppu_vscr_sat", 15) else {
-        return;
-    };
+    let console = console_words("ppu_vscr_sat", 15);
     let mut s = PpuState::new();
     mtvscr(&mut s, splat(0xFFFF_FFFF));
     assert_eq!(s.vscr(), console[6], "all ones");
@@ -87,9 +80,7 @@ fn the_reserved_bits_read_back_as_the_console_read_them() {
 
 #[test]
 fn sat_follows_the_console_through_the_vsububs_and_vaddubm_steps() {
-    let Some(console) = console_words("ppu_vscr_sat", 15) else {
-        return;
-    };
+    let console = console_words("ppu_vscr_sat", 15);
     let fives = splat(0x0505_0505);
     let mut s = PpuState::new();
 

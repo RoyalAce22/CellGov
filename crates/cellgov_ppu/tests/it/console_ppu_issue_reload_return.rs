@@ -73,10 +73,9 @@ const SEEDS: &[Seed] = &[
 /// The other touches of loops 0 to 6.
 pub(crate) const OTHER_TOUCHES: [u64; 7] = [0, 6, 7, 8, 12, 16, 32];
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-pub(crate) fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+pub(crate) fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -88,7 +87,7 @@ pub(crate) fn console_words() -> Option<Vec<u64>> {
     assert_eq!(words[23], DONE, "the probe wrote every word");
     assert_eq!((words[21], words[22]), (5, u64::from(ITERATIONS_LOG2)));
     assert_eq!(words[20], 0, "every buffer is 64 KB aligned");
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -164,9 +163,7 @@ const HIT_BEFORE_RETURN: usize = 8;
 
 #[test]
 fn a_hit_on_the_victim_before_the_touch_reload_returns_makes_no_later_load_faster() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let (after, hit) = (
         cellgov_cycles(AFTER_RETURN),
         cellgov_cycles(HIT_BEFORE_RETURN),

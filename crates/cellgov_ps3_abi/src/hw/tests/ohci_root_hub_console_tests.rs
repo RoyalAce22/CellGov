@@ -27,9 +27,8 @@ const HUB_DESCRIPTOR_TYPE: u64 = 0x29;
 
 /// The doublewords of the files of each capture, by address. Both reads
 /// of each doubleword agree, and a doubleword that two files hold has the
-/// same value in each. It is `None` when a probe has no capture under the
-/// reference profile.
-fn words() -> Option<BTreeMap<u64, u64>> {
+/// same value in each.
+fn words() -> BTreeMap<u64, u64> {
     let files = [
         (OHCI_ROOT_HUB_CAPTURE, "manager.tsv", 2),
         (OHCI_ROOT_HUB_CAPTURE, "object.tsv", 5),
@@ -40,8 +39,8 @@ fn words() -> Option<BTreeMap<u64, u64>> {
     let mut words = BTreeMap::new();
     let paths = files
         .iter()
-        .map(|&(capture, file, _)| cellgov_micro_suite::reference_peek!(capture, file))
-        .collect::<Option<Vec<_>>>()?;
+        .map(|&(capture, file, _)| cellgov_micro_suite::required_peek!(capture, file))
+        .collect::<Vec<_>>();
     for (path, (_, _, rows)) in paths.into_iter().zip(files) {
         let name = path.display().to_string();
         let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -65,14 +64,12 @@ fn words() -> Option<BTreeMap<u64, u64>> {
         }
         assert_eq!(count, rows, "{name}");
     }
-    Some(words)
+    words
 }
 
 #[test]
 fn the_device_1_root_hub_object_holds_the_port_count_in_both_copies() {
-    let Some(words) = words() else {
-        return;
-    };
+    let words = words();
     let at = |addr: u64| words[&addr];
     let manager = at(at(at(TOC_WORD) + MANAGER_SLOT));
     let object = at(manager + 16);

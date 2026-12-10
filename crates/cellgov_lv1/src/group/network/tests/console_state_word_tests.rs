@@ -17,10 +17,9 @@ use cellgov_time::GuestTicks;
 const PASSING_STATE: u32 = 2;
 
 /// The state word at +8 of the network device's object that the capture
-/// read after the boot to the XMB, or `None` when the probe has no capture
-/// under the reference profile. Panics unless both reads of the word agree.
-fn captured_state_word() -> Option<u32> {
-    let path = cellgov_micro_suite::reference_peek!(NET_CONTROL_CAPTURE, "net_control.tsv")?;
+/// read after the boot to the XMB. Panics unless both reads of the word agree.
+fn captured_state_word() -> u32 {
+    let path = cellgov_micro_suite::required_peek!(NET_CONTROL_CAPTURE, "net_control.tsv");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let rows: Vec<Vec<&str>> = text
@@ -36,10 +35,8 @@ fn captured_state_word() -> Option<u32> {
         ("4", "2", "yes"),
         "{name}: {row:?}"
     );
-    Some(
-        u32::from_str_radix(row[5].trim_start_matches("0x"), 16)
-            .unwrap_or_else(|e| panic!("{name}: {row:?}: {e}")),
-    )
+    u32::from_str_radix(row[5].trim_start_matches("0x"), 16)
+        .unwrap_or_else(|e| panic!("{name}: {row:?}: {e}"))
 }
 
 /// The call `number` with `registers` as r3 onward.
@@ -97,9 +94,7 @@ fn assert_holds(hv: &mut Hypervisor, captured: u32, after: &str) {
 /// setup again [OFW-4.93 lv1 a:0x23E1C8-0x23E1D4].
 #[test]
 fn an_open_network_device_holds_the_captured_state_word_after_an_open_and_after_a_reopen() {
-    let Some(captured) = captured_state_word() else {
-        return;
-    };
+    let captured = captured_state_word();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     assert_eq!(r3(&mut hv, OPEN_DEVICE, &[1, 0, 0]), 0, "open_device");

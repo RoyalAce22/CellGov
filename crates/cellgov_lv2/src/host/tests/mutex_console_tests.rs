@@ -161,9 +161,7 @@ fn cellgov_case(attr: Option<Attr>) -> [u32; 3] {
 
 #[test]
 fn mutex_create_answers_each_attribute_block_as_the_console_does() {
-    let Some(payload) = console_payload(PROBE) else {
-        return;
-    };
+    let payload = console_payload(PROBE);
     let cases = cases();
     assert_eq!(payload.len(), 16 * cases.len(), "one record per case");
     for (i, attr) in cases.into_iter().enumerate() {

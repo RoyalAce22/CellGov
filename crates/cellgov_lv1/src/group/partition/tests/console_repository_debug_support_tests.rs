@@ -18,9 +18,7 @@ const PROBE: &str = "lv1_repository_debug_support";
 /// [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
 #[test]
 fn the_debug_support_read_answers_status_0_and_the_captured_node_values() {
-    let Some(row) = captured_node(PROBE) else {
-        return;
-    };
+    let row = captured_node(PROBE);
     let inputs = [
         1,
         first_field(b"ss", 0),

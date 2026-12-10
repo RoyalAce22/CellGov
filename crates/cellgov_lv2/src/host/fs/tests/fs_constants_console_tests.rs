@@ -218,17 +218,14 @@ fn cellgov_words() -> Vec<u64> {
     w
 }
 
-/// The probe's payload words, or `None` when the probe has no capture under the
-/// reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let payload = console_payload("lv2_fs_constants")?;
+/// The probe's payload words.
+fn console_words() -> Vec<u64> {
+    let payload = console_payload("lv2_fs_constants");
     assert_eq!(payload.len(), WORDS * 8, "payload size");
-    Some(
-        payload
-            .chunks_exact(8)
-            .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
-            .collect(),
-    )
+    payload
+        .chunks_exact(8)
+        .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
+        .collect()
 }
 
 /// The read-side slots, compared word for word. Slot 24, the
@@ -243,13 +240,11 @@ const COMPARED: [usize; 41] = [
 /// it, at each length they send.
 #[test]
 fn a_long_path_is_taken_or_too_long_as_on_the_console() {
-    let words = |probe: &str| -> Option<Vec<u64>> {
-        Some(
-            console_payload(probe)?
-                .chunks_exact(8)
-                .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
-                .collect(),
-        )
+    let words = |probe: &str| -> Vec<u64> {
+        console_payload(probe)
+            .chunks_exact(8)
+            .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
+            .collect()
     };
     let path_of = |base: &str, len: usize| {
         let mut p = base.to_string();
@@ -269,24 +264,20 @@ fn a_long_path_is_taken_or_too_long_as_on_the_console() {
         1024, 1025, 1026, 1027, 1028, 1032, 1040, 1056, 1088, 1152, 1280, 1536, 2047, 2048, 4095,
         4096,
     ];
-    // Each probe's cases join when its capture exists under the reference
-    // profile; a missing one drops only its own cases.
-    if let Some(wide) = words("lv2_fs_path_limit") {
-        for (i, len) in lens.into_iter().enumerate() {
-            cases.push(("/dev_hdd0/tmp/cgov_fspl_missing", len, wide[i]));
-        }
+    let wide = words("lv2_fs_path_limit");
+    for (i, len) in lens.into_iter().enumerate() {
+        cases.push(("/dev_hdd0/tmp/cgov_fspl_missing", len, wide[i]));
     }
-    if let Some(mount) = words("lv2_fs_path_limit_mount") {
-        for (b, base) in [
-            "/dev_hdd0/tmp/cgov_fspl_missing",
-            "/dev_flash/cgov_fspl_missing",
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            for i in 0..8 {
-                cases.push((base, 1033 + i, mount[b * 8 + i]));
-            }
+    let mount = words("lv2_fs_path_limit_mount");
+    for (b, base) in [
+        "/dev_hdd0/tmp/cgov_fspl_missing",
+        "/dev_flash/cgov_fspl_missing",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        for i in 0..8 {
+            cases.push((base, 1033 + i, mount[b * 8 + i]));
         }
     }
     let mut g = Guest::new();
@@ -306,9 +297,7 @@ fn a_long_path_is_taken_or_too_long_as_on_the_console() {
 #[test]
 fn an_mself_open_of_a_plain_file_is_refused_on_the_console_and_opens_in_cellgov() {
     use cellgov_ps3_abi::lv2::{errno, fs::CELL_FS_O_MSELF};
-    let Some(console) = console_words() else {
-        return;
-    };
+    let console = console_words();
     let cellgov = cellgov_words();
     assert_eq!(EXTRA_BITS[24 - 18], u64::from(CELL_FS_O_MSELF));
     assert_eq!(console[24], u64::from(errno::CELL_ENOTMSELF));
@@ -317,9 +306,7 @@ fn an_mself_open_of_a_plain_file_is_refused_on_the_console_and_opens_in_cellgov(
 
 #[test]
 fn cellgov_answers_the_read_side_of_the_constants_probe_as_the_console_does() {
-    let Some(console) = console_words() else {
-        return;
-    };
+    let console = console_words();
     let cellgov = cellgov_words();
     let differing: Vec<String> = COMPARED
         .into_iter()

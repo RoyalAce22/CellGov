@@ -29,15 +29,12 @@ const SEARCH: u64 = syscall::MMAPPER_SEARCH_AND_MAP;
 const FREE_SHM: u64 = syscall::MMAPPER_FREE_SHARED_MEMORY;
 const FREE_ADDR: u64 = syscall::MMAPPER_FREE_ADDRESS;
 
-/// The probe's payload words, or `None` when the probe has no capture under the
-/// reference profile.
-fn console(name: &str) -> Option<Vec<u64>> {
-    Some(
-        console_payload(name)?
-            .chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-            .collect(),
-    )
+/// The probe's payload words.
+fn console(name: &str) -> Vec<u64> {
+    console_payload(name)
+        .chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .collect()
 }
 
 /// The probe's `sc`: the return code and the u32 of the first write.
@@ -123,9 +120,7 @@ impl Setup {
 /// at a non-base address and twice, and an area reserved after a free.
 #[test]
 fn mmapper_edges_answer_as_on_the_console() {
-    let Some(words) = console("lv2_mmapper_map_edges") else {
-        return;
-    };
+    let words = console("lv2_mmapper_map_edges");
     let rt = FakeRuntime::new(0x1000);
     let fresh = || setup(&words, &rt, FLAG_64K);
 
@@ -171,9 +166,7 @@ fn mmapper_edges_answer_as_on_the_console() {
 
 #[test]
 fn the_area_lookup_stops_at_the_area_end() {
-    let Some(words) = console("lv2_mmapper_map_64k") else {
-        return;
-    };
+    let words = console("lv2_mmapper_map_64k");
     let rt = FakeRuntime::new(0x1000);
     let s = setup(&words, &rt, FLAG_64K);
     assert_eq!(
@@ -201,9 +194,7 @@ fn the_area_lookup_stops_at_the_area_end() {
 /// the area it starts at and answers CELL_ENOMEM when that area is full.
 #[test]
 fn a_search_stays_inside_its_area() {
-    let Some(words) = console("lv2_mmapper_map_64k") else {
-        return;
-    };
+    let words = console("lv2_mmapper_map_64k");
     let rt = FakeRuntime::new(0x1000);
     let mut s = setup(&words, &rt, FLAG_64K);
     let a = s.a;

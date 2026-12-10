@@ -76,33 +76,30 @@ struct Record {
     result: [u32; 4],
 }
 
-/// The capture, or `None` when the probe has no capture under the reference
-/// profile.
-fn console() -> Option<Vec<Record>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The capture.
+fn console() -> Vec<Record> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
-    Some(
-        (0..6)
-            .map(|k| {
-                let at = 48 + k * 48;
-                assert_eq!(
-                    word(at + 12),
-                    0,
-                    "entry {k}: the class 0 status read succeeded"
-                );
-                Record {
-                    status: word(at),
-                    npc: word(at + 4),
-                    class0: u64::from(word(at + 16)) << 32 | u64::from(word(at + 20)),
-                    result: std::array::from_fn(|i| word(at + 32 + i * 4)),
-                }
-            })
-            .collect(),
-    )
+    (0..6)
+        .map(|k| {
+            let at = 48 + k * 48;
+            assert_eq!(
+                word(at + 12),
+                0,
+                "entry {k}: the class 0 status read succeeded"
+            );
+            Record {
+                status: word(at),
+                npc: word(at + 4),
+                class0: u64::from(word(at + 16)) << 32 | u64::from(word(at + 20)),
+                result: std::array::from_fn(|i| word(at + 32 + i * 4)),
+            }
+        })
+        .collect()
 }
 
 fn put(spu: &mut SpuExecutionUnit, at: usize, words: &[u32]) {
@@ -136,9 +133,7 @@ fn run(k: usize) -> (u32, u32, [u32; 4]) {
 
 #[test]
 fn each_optional_compare_stops_the_spu_as_an_invalid_instruction_before_its_store() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     for (k, record) in console.iter().enumerate() {
         let (status, _, result) = run(k);
         assert_eq!(
@@ -162,9 +157,7 @@ fn each_optional_compare_stops_the_spu_as_an_invalid_instruction_before_its_stor
 /// latches the class 0 SPU error status.
 #[test]
 fn the_resume_address_after_an_invalid_word_matches_the_console_unless_it_pairs() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     for (k, record) in console.iter().enumerate() {
         let word_at = (k * 0x40 + 8) as u32;
         let (_, npc, _) = run(k);

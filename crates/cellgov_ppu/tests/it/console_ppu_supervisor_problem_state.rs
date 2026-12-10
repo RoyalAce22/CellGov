@@ -56,9 +56,7 @@ fn a_thread_with_supervisor_registers_in_problem_state_refuses_what_the_console_
             "{name}"
         );
         assert!(unchanged, "{name}: the refused form wrote state");
-        let Some(console) = capture(name, 1) else {
-            continue;
-        };
+        let console = capture(name, 1);
         assert!(
             matches!(console, Capture::Ended { case: 0 }),
             "{name}: the console ran it: {console:?}"
@@ -73,8 +71,6 @@ fn a_thread_with_supervisor_registers_in_problem_state_refuses_what_the_console_
         "{probe}"
     );
     assert!(unchanged, "{probe}: the refused form wrote state");
-    let Some(seen) = seen(probe) else {
-        return;
-    };
+    let seen = seen(probe);
     assert_eq!(seen, Seen::ThreadRemoved, "{probe}");
 }

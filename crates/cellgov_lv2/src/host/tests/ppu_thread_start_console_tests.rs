@@ -66,12 +66,8 @@ impl Probe {
 
 #[test]
 fn a_start_answers_as_on_the_console() {
-    let Some(answers) = console_payload("lv2_ppu_thread_answers") else {
-        return;
-    };
-    let Some(edges) = console_payload("lv2_ppu_thread_start_edges") else {
-        return;
-    };
+    let answers = console_payload("lv2_ppu_thread_answers");
+    let edges = console_payload("lv2_ppu_thread_start_edges");
     let edge = |w: usize| payload_u32(&edges, 4 * w);
     assert_eq!((edge(0), edge(1)), (0, 0), "the probe ran every step");
 
@@ -110,9 +106,7 @@ fn a_start_answers_as_on_the_console() {
 
 #[test]
 fn a_thread_waiting_for_its_start_answers_priority_calls_as_on_the_console() {
-    let Some(edges) = console_payload("lv2_ppu_thread_start_edges") else {
-        return;
-    };
+    let edges = console_payload("lv2_ppu_thread_start_edges");
     let edge = |w: usize| payload_u32(&edges, 4 * w);
     let mut p = Probe::new();
     let d = p.created_thread();

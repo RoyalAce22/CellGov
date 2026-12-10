@@ -16,9 +16,8 @@ const VARIANTS: usize = 2;
 const RUNS: usize = 2;
 
 /// The probe's payload: 16 header bytes, then one vD per run.
-/// It returns `None` when the probe has no capture under the reference profile.
-fn payload() -> Option<Vec<u8>> {
-    let path = cellgov_micro_suite::reference_capture!("ppu_lve_lanes", "cgov_frame.bin")?;
+fn payload() -> Vec<u8> {
+    let path = cellgov_micro_suite::required_capture!("ppu_lve_lanes", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let cases = OPS * OFFSETS * VARIANTS * RUNS;
     assert_eq!(payload.len(), 16 + 16 * cases, "payload length");
@@ -26,7 +25,7 @@ fn payload() -> Option<Vec<u8>> {
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!(word(0), 0x4C56_4531, "every case ran");
     assert_eq!(word(4) as usize, cases, "the case count");
-    Some(p)
+    p
 }
 
 /// vD after instruction `op` at `offset` in variant `variant`, run `run`.
@@ -65,9 +64,7 @@ fn cellgov_vd(op: usize, offset: usize) -> u128 {
 
 #[test]
 fn each_element_load_leaves_vd_as_on_the_console() {
-    let Some(p) = payload() else {
-        return;
-    };
+    let p = payload();
     for op in 0..OPS {
         for offset in 0..OFFSETS {
             let cellgov = cellgov_vd(op, offset);

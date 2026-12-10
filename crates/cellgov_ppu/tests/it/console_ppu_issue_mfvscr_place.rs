@@ -21,10 +21,9 @@ const DONE: u64 = 0x5050_4d50;
 /// log2 of each loop's iterations on the console: the probe's `ITER`.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let words: Vec<u64> = observation.memory_regions[0]
@@ -38,7 +37,7 @@ fn console_words() -> Option<Vec<u64>> {
         (words[2 * LOOPS], words[2 * LOOPS + 1]),
         (5, u64::from(ITERATIONS_LOG2))
     );
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -127,9 +126,7 @@ const UNDER: [usize; 4] = [12, 13, 14, 15];
 
 #[test]
 fn each_held_loop_lies_within_the_band() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let held: Vec<usize> = (0..LOOPS).filter(|k| !UNDER.contains(k)).collect();
     assert_eq!(held.len(), LOOPS - UNDER.len());
     assert_loops_within_band(held, BAND, cellgov_cycles, |k| console_cycles(&w, k));
@@ -139,9 +136,7 @@ fn each_held_loop_lies_within_the_band() {
 fn a_short_loop_costs_the_same_at_each_place_in_its_line() {
     // Loops 0 to 3 put the `stfd` loop, and loops 4 to 7 the `std` loop,
     // 0, 32, 64 and 96 bytes past a 128-byte boundary.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for (who, cycles) in [
         (
             "the console",
@@ -167,9 +162,7 @@ fn a_short_loop_costs_the_same_at_each_place_in_its_line() {
 /// Then remove the loop from `UNDER`.
 #[test]
 fn each_48_li_loop_is_a_known_difference() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rows = UNDER.map(|k| (k, Side::Under));
     assert_known_differences(rows, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }

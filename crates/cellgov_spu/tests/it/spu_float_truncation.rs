@@ -67,12 +67,9 @@ fn instruction(n: usize) -> u32 {
 
 /// Every case where CellGov's result or slot-0 flags differ from the
 /// console's: (case, A, B, C, console result, CellGov result, console
-/// FPSCR word 0, CellGov's). It is empty when the probe has no capture
-/// under the reference profile.
+/// FPSCR word 0, CellGov's).
 fn differences() -> Vec<String> {
-    let Some(w) = words(CAPTURE) else {
-        return Vec::new();
-    };
+    let w = words(CAPTURE);
     let mut state = SpuState::new();
     let mut out = Vec::new();
     for n in 0..CASES {
@@ -102,9 +99,7 @@ fn every_arithmetic_case_matches_the_console() {
 
 #[test]
 fn fpscr_cases_match_the_console() {
-    let Some(w) = words(CAPTURE) else {
-        return;
-    };
+    let w = words(CAPTURE);
     let console = &w[FPSCR_AT..FPSCR_AT + 28];
     let mut state = SpuState::new();
     let quad = |b: [u8; 16]| -> [u32; 4] {

@@ -71,9 +71,7 @@ fn input(inputs: &str, name: &str) -> u32 {
 fn every_policy_case_matches_the_console() {
     let cases = cellgov_micro_suite::microtest_dir!(PROBE).join("cases.tsv");
     let table = std::fs::read_to_string(cases).unwrap();
-    let Some(capture) = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin") else {
-        return;
-    };
+    let capture = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&capture);
     let rows: Vec<&str> = table.lines().skip(1).collect();
     assert_eq!(rows.len(), 36);

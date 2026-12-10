@@ -37,10 +37,9 @@ const DONE: u64 = 0x504c_5353;
 /// The thread exit value each sibling passes.
 const SIBLING_EXIT: u64 = 0x5157;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -63,7 +62,7 @@ fn console_words() -> Option<Vec<u64>> {
             );
         }
     }
-    Some(words)
+    words
 }
 
 /// Loop `4 * phase + chain`'s cycles an iteration on the console: the
@@ -162,9 +161,7 @@ const TOLERANCE: f64 = 0.20;
 
 #[test]
 fn each_chain_alone_runs_near_the_console() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let mut rows = Vec::new();
     for (c, chain) in CHAINS.iter().enumerate() {
         let cellgov = replay_measured(chain, 0, sib_addi())
@@ -192,9 +189,7 @@ const CHEAPER_BESIDE_LHS: [usize; 3] = [0, 1, 3];
 
 #[test]
 fn a_store_queue_sibling_costs_less_than_an_addi_sibling_on_the_console_and_more_in_the_model() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let mut rows = Vec::new();
     for &c in &CHEAPER_BESIDE_LHS {
         let chain = &CHAINS[c];

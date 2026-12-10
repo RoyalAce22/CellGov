@@ -30,9 +30,10 @@ fn each_floating_point_set_meets_the_floor_of_its_unit() {
 
 #[test]
 fn a_status_bit_another_word_sets_is_not_credited_to_the_unit() {
-    if !super::capture::reference_has_captures() {
-        return;
-    }
+    assert!(
+        super::capture::reference_has_captures(),
+        "no PPU probe has a capture under the reference profile"
+    );
     let conversion = convert_units(&captured_probes(), &["fadd"]);
     let name = "ppu_mcrfs_ox-overflow-vxsnan-then-mcrfs0";
     let vector = conversion.candidates["fadd"]

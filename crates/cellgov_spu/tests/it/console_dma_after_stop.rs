@@ -28,17 +28,16 @@ const TAG: u32 = 1;
 /// settled, the last and the first word of each 16 KB of the buffer).
 type Answers = (u32, u32, u32, Vec<u32>, Vec<u32>);
 
-/// The capture, or `None` when the probe has no capture under the reference
-/// profile.
-fn console() -> Option<Answers> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The capture.
+fn console() -> Answers {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
     let words = |at: usize| (0..CHUNKS as usize).map(|i| word(at + i * 4)).collect();
-    Some((word(16), word(20), word(52), words(56), words(72)))
+    (word(16), word(20), word(52), words(56), words(72))
 }
 
 #[derive(Default)]
@@ -154,9 +153,7 @@ fn run() -> Answers {
 /// group completes and every 16 KB lands in main storage.
 #[test]
 fn transfers_queued_before_a_stop_complete_as_on_the_console() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     let (_, _, tag, last, first) = &console;
     assert_eq!(*tag, 1 << TAG, "tag 1 completes after the stop");
     assert!(

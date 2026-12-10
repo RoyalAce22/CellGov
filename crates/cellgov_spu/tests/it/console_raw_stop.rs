@@ -17,26 +17,23 @@ const PROGRAM: [u32; 4] = [0x4080_2a83, 0x4020_007f, 0x0000_1234, 0x0000_2222];
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_raw_status";
 
-/// The console's stop registers, or `None` when the probe has no capture under
-/// the reference profile.
-fn console_stop() -> Option<StopRegisters> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's stop registers.
+fn console_stop() -> StopRegisters {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
-    Some(StopRegisters {
+    StopRegisters {
         status: word(8),
         npc: word(12),
-    })
+    }
 }
 
 #[test]
 fn the_probe_program_stops_with_the_consoles_status_and_next_pc() {
-    let Some(console) = console_stop() else {
-        return;
-    };
+    let console = console_stop();
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(100), 100);
     let unit = rt.register_unit_with(|id| {
         let mut spu = SpuExecutionUnit::new(id);

@@ -11,16 +11,13 @@ use crate::instruction::PpuInstruction;
 use crate::state::PpuState;
 
 /// The probe's payload, as big-endian u32 words.
-/// It returns `None` when the probe has no capture under the reference profile.
-fn console_words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!("ppu_or_add_pair", "cgov_frame.bin")?;
+fn console_words() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!("ppu_or_add_pair", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 /// The 64-bit register the console recorded at payload word `at`.
@@ -77,9 +74,7 @@ const LOW_ONES: u64 = 0x0000_0000_FFFF_FFFF;
 
 #[test]
 fn every_or_add_case_leaves_the_registers_the_console_left() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_eq!(w.len(), 18, "payload words");
     assert_eq!(w[0], 0, "the probe ran to its end");
 

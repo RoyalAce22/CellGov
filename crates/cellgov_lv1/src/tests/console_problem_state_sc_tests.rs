@@ -22,35 +22,31 @@ fn mark(reg: u64, case: u64) -> u64 {
 }
 
 /// The payload of the frame the reference console wrote for [`PROBE`]:
-/// the bytes after the `CGOV` magic and the big-endian length, or `None` when
-/// the probe has no capture under the reference profile.
+/// the bytes after the `CGOV` magic and the big-endian length.
 ///
 /// The `ps3_captures` guard in `cellgov_compare` holds each committed
 /// frame to its observation and provenance.
-fn console_payload() -> Option<Vec<u8>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
-    Some(cellgov_micro_suite::frame_payload(&path))
+fn console_payload() -> Vec<u8> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
+    cellgov_micro_suite::frame_payload(&path)
 }
 
 fn word(payload: &[u8], at: usize) -> u64 {
     u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"))
 }
 
-/// The console's r11 and its r3 to r10 after the call, for each case, or
-/// `None` when the probe has no capture under the reference profile.
-fn console_cases() -> Option<Vec<(u64, [u64; 8])>> {
-    let payload = console_payload()?;
+/// The console's r11 and its r3 to r10 after the call, for each case.
+fn console_cases() -> Vec<(u64, [u64; 8])> {
+    let payload = console_payload();
     assert_eq!(payload.len(), 8 + NUMBERS.len() * CASE_BYTES);
     assert_eq!(word(&payload, 0), NUMBERS.len() as u64, "case count");
-    Some(
-        (0..NUMBERS.len())
-            .map(|case| {
-                let at = 8 + case * CASE_BYTES;
-                let regs = std::array::from_fn(|r| word(&payload, at + 8 + r * 8));
-                (word(&payload, at), regs)
-            })
-            .collect(),
-    )
+    (0..NUMBERS.len())
+        .map(|case| {
+            let at = 8 + case * CASE_BYTES;
+            let regs = std::array::from_fn(|r| word(&payload, at + 8 + r * 8));
+            (word(&payload, at), regs)
+        })
+        .collect()
 }
 
 /// CellGov's r3 to r10 after a 4.93 hypervisor answers case `case`, as
@@ -85,9 +81,7 @@ fn cellgov_registers(case: usize) -> [u64; 8] {
 }
 
 fn assert_cases_match(cases: std::ops::Range<usize>) {
-    let Some(console) = console_cases() else {
-        return;
-    };
+    let console = console_cases();
     for case in cases {
         let (number, regs) = console[case];
         assert_eq!(number, NUMBERS[case], "case {case}: r11");

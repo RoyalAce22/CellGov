@@ -24,17 +24,13 @@ const PROGRESS: u32 = 0x5052_4F47;
 const ACCESS_STEP: u32 = 2;
 
 /// Returns a hand-written probe's sixteen payload words.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn payload(probe: &str) -> Option<[u32; 16]> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+fn payload(probe: &str) -> [u32; 16] {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 64, "{probe}");
-    Some(std::array::from_fn(|i| {
-        u32::from_be_bytes(p[4 * i..4 * i + 4].try_into().expect("4"))
-    }))
+    std::array::from_fn(|i| u32::from_be_bytes(p[4 * i..4 * i + 4].try_into().expect("4")))
 }
 
 /// The probe's 32-byte window as it was before the access: 0x10, 0x11, ...
@@ -86,9 +82,7 @@ fn misaligned_floating_point_accesses_end_the_process_on_the_console_and_take_th
                 ))),
                 "{name}"
             );
-            let Some(console) = capture(&name, 1) else {
-                continue;
-            };
+            let console = capture(&name, 1);
             assert!(
                 matches!(console, Capture::Ended { case: 0 }),
                 "{name}: the console ran it"
@@ -125,9 +119,7 @@ fn misaligned_indexed_and_update_floating_point_accesses_end_the_process_on_the_
             ))),
             "{name}"
         );
-        let Some(console) = capture(name, 1) else {
-            continue;
-        };
+        let console = capture(name, 1);
         assert!(
             matches!(console, Capture::Ended { case: 0 }),
             "{name}: the console ran it"
@@ -142,9 +134,7 @@ fn misaligned_lmw_and_stmw_end_the_process_on_the_console_and_take_the_alignment
     for (op, word, store) in [("lmw", 0xBB86_0000, false), ("stmw", 0xBF86_0000, true)] {
         for k in 1..=3u64 {
             let name = format!("ppu_may_trap_{op}_m{k}");
-            let Some(console) = payload(&name) else {
-                continue;
-            };
+            let console = payload(&name);
             assert_eq!(
                 console[..2],
                 [PROGRESS, ACCESS_STEP],
@@ -178,9 +168,7 @@ fn word_aligned_accesses_across_a_64k_page_complete_on_the_console_and_in_cellgo
         ("ppu_may_trap_stfd_page", 0xD826_0000, 4),
         ("ppu_may_trap_lwz_page", 0x80A6_0000, 2),
     ] {
-        let Some(console) = payload(name) else {
-            continue;
-        };
+        let console = payload(name);
         assert_eq!(console[0], DONE, "{name}: the console completed the access");
         assert_eq!(console[3], 0, "{name}: the allocate succeeded");
         let ea = u64::from(console[2]);

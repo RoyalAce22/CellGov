@@ -78,9 +78,7 @@ impl Probe {
 
 #[test]
 fn the_joinable_flag_answers_as_on_the_console() {
-    let Some(payload) = console_payload("lv2_ppu_thread_joinable") else {
-        return;
-    };
+    let payload = console_payload("lv2_ppu_thread_joinable");
     let word = |w: usize| payload_u32(&payload, 4 * w);
     assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
     assert_eq!((word(4), word(7), word(8)), (1, 0, 1), "E ran, then exited");

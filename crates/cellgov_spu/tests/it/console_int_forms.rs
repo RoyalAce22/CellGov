@@ -37,8 +37,7 @@ fn quad(w: &[u32]) -> [u8; 16] {
 /// when the capture records a failed PPU step, or when it does not hold
 /// `cases` records of the expected size.
 fn differences(probe: &str, cases: usize) -> Vec<String> {
-    let w =
-        words(probe).unwrap_or_else(|| panic!("{probe}: no capture under the reference profile"));
+    let w = words(probe);
     assert_eq!(
         w[0], 0,
         "{probe}: PPU step {} failed with {:#x}",

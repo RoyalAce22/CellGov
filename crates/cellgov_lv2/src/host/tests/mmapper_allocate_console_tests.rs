@@ -27,15 +27,12 @@ const OUT: u64 = 0x100;
 const ENTRIES: u64 = 0x200;
 const SKIP: u64 = 0xDEAD_D00D;
 
-/// The probe's payload words, or `None` when the probe has no capture under the
-/// reference profile.
-fn console() -> Option<Vec<u64>> {
-    Some(
-        console_payload("lv2_mmapper_allocate")?
-            .chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-            .collect(),
-    )
+/// The probe's payload words.
+fn console() -> Vec<u64> {
+    console_payload("lv2_mmapper_allocate")
+        .chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .collect()
 }
 
 /// A runtime whose 17 ext entries at `ENTRIES` all carry `entry_type`.
@@ -114,9 +111,7 @@ impl Probe {
 #[test]
 fn mmapper_allocate_answers_as_on_the_console_for_a_game_process() {
     let rt = FakeRuntime::new(0x1000);
-    let Some(words) = console() else {
-        return;
-    };
+    let words = console();
     let mut p = Probe {
         host: Lv2Host::new(),
         words,

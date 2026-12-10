@@ -63,10 +63,8 @@ fn case(c: usize) -> Replay {
 }
 
 /// Each case's smallest cycles an iteration on the console.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn console() -> Option<Vec<f64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+fn console() -> Vec<f64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -80,11 +78,9 @@ fn console() -> Option<Vec<f64>> {
     assert_eq!(word(16), 1, "the stored word held");
     assert_eq!(word(WORDS - 1), DONE, "the probe wrote every word");
     let iterations = word(1);
-    Some(
-        (0..CASES.len())
-            .map(|c| (word(4 + 2 * c) * PPU_CYCLES_PER_TB_TICK) as f64 / iterations as f64)
-            .collect(),
-    )
+    (0..CASES.len())
+        .map(|c| (word(4 + 2 * c) * PPU_CYCLES_PER_TB_TICK) as f64 / iterations as f64)
+        .collect()
 }
 
 /// No sibling: each loop replays alone.
@@ -116,9 +112,7 @@ fn wait(cycles: &[f64], c: usize) -> f64 {
 #[test]
 fn only_a_sync_after_a_store_miss_waits_for_the_line() {
     let fetch = PPU_STORE_MISS_FETCH_CYCLES as f64;
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     for (who, cycles) in [("console", console), ("CellGov", cellgov())] {
         let sync = wait(&cycles, 4);
         for (name, c) in [("lwsync", 0), ("isync", 2)] {
@@ -136,8 +130,6 @@ const BAND: f64 = 0.20;
 
 #[test]
 fn each_case_comes_within_the_band_of_the_console() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     assert_cases_within_band(&cellgov(), &console, BAND);
 }

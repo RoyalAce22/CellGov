@@ -22,18 +22,13 @@ const LABEL_A: u32 = 65;
 const LABEL_B: u32 = 66;
 
 /// The probe's payload, as big-endian u32 words.
-///
-/// The result is `None` when the probe has no capture under the reference
-/// profile.
-fn console_words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!("rsx_fifo_forms", "cgov_frame.bin")?;
+fn console_words() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!("rsx_fifo_forms", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 fn hdr(method: u16, count: u32) -> u32 {
@@ -193,9 +188,7 @@ fn drain_steps(stream: &Stream) -> Vec<StepResult> {
 
 #[test]
 fn every_step_the_console_reached_drains_to_put() {
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     assert_eq!(words[0], 0, "rsxInit");
     assert_eq!(words[2], 8, "the console reached all eight steps");
     let results = drain_steps(&probe_stream());
@@ -209,9 +202,7 @@ fn every_step_the_console_reached_drains_to_put() {
 #[test]
 fn the_reference_after_each_step_is_the_word_the_console_polled() {
     // Steps 0-6 poll the reference register; step 7 polls label 66.
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     let results = drain_steps(&probe_stream());
     for (k, r) in results.iter().enumerate().take(7) {
         assert_eq!(r.reference, words[4 + 3 * k], "step {k}");
@@ -220,17 +211,13 @@ fn the_reference_after_each_step_is_the_word_the_console_polled() {
 
 #[test]
 fn the_label_stride_is_the_one_libgcm_spaces_labels_by() {
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     assert_eq!(LABEL_STRIDE, words[1]);
 }
 
 #[test]
 fn the_called_release_writes_label_65_as_on_the_console() {
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     let results = drain_steps(&probe_stream());
     assert_eq!(
         results[4].label_writes,
@@ -242,9 +229,7 @@ fn the_called_release_writes_label_65_as_on_the_console() {
 fn the_back_end_release_lands_byte_swapped_in_label_66_as_on_the_console() {
     // The console read 0x11223344 back from label 66 with bytes 0 and 2
     // exchanged.
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     let results = drain_steps(&probe_stream());
     assert_eq!(words[24], 0, "label 66 changed on the console");
     assert_eq!(

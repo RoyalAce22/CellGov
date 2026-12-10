@@ -173,10 +173,9 @@ const WAITS: Probe = Probe {
 /// The iterations of a case's replay in each half.
 const ITERATIONS: u64 = 64;
 
-/// Each case's smallest cycles an iteration on the console, or `None` when
-/// the probe has no capture under the reference profile.
-fn console(probe: &Probe) -> Option<Vec<f64>> {
-    let path = cellgov_micro_suite::reference_capture!(probe.capture, "observation.json")?;
+/// Each case's smallest cycles an iteration on the console.
+fn console(probe: &Probe) -> Vec<f64> {
+    let path = cellgov_micro_suite::required_capture!(probe.capture, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -198,11 +197,9 @@ fn console(probe: &Probe) -> Option<Vec<f64>> {
         "the probe reached its teardown"
     );
     let iterations = word(3);
-    Some(
-        (0..probe.cases.len())
-            .map(|c| (word(6 + 2 * c) * PPU_CYCLES_PER_TB_TICK) as f64 / iterations as f64)
-            .collect(),
-    )
+    (0..probe.cases.len())
+        .map(|c| (word(6 + 2 * c) * PPU_CYCLES_PER_TB_TICK) as f64 / iterations as f64)
+        .collect()
 }
 
 fn put(mem: &mut GuestMemory, at: u64, bytes: &[u8]) {
@@ -327,9 +324,7 @@ const DIFFERENT: [(&Probe, &[usize]); 2] = [(&ALIAS, &[2]), (&STORE, &[1])];
 #[test]
 fn each_held_case_comes_within_the_band_of_the_console() {
     for (probe, cases) in HELD {
-        let Some(console) = console(probe) else {
-            continue;
-        };
+        let console = console(probe);
         let cellgov = cellgov(probe);
         for &c in cases {
             assert!(
@@ -348,9 +343,7 @@ fn each_held_case_comes_within_the_band_of_the_console() {
 #[test]
 fn each_other_case_is_a_known_difference_under_the_console() {
     for (probe, cases) in DIFFERENT {
-        let Some(console) = console(probe) else {
-            continue;
-        };
+        let console = console(probe);
         let cellgov = cellgov(probe);
         for &c in cases {
             assert!(
@@ -366,9 +359,7 @@ fn each_other_case_is_a_known_difference_under_the_console() {
 
 #[test]
 fn a_crossing_load_waits_for_its_next_pages_real_line_flushed_through_either_address() {
-    let Some(console) = console(&ALIAS) else {
-        return;
-    };
+    let console = console(&ALIAS);
     for (who, c) in [("console", console), ("CellGov", cellgov(&ALIAS))] {
         assert!(
             (c[0] - c[1]).abs() < c[0] / 20.0,
@@ -397,9 +388,7 @@ fn a_crossing_load_waits_for_its_next_pages_real_line_flushed_through_either_add
 /// `ppu_issue_page_cross_store`, which run the same loop without it.
 #[test]
 fn a_load_after_a_crossing_store_finds_the_stores_second_line_near() {
-    let (Some(alias), Some(store)) = (console(&ALIAS), console(&STORE)) else {
-        return;
-    };
+    let (alias, store) = (console(&ALIAS), console(&STORE));
     for (who, alias, store) in [
         ("console", alias, store),
         ("CellGov", cellgov(&ALIAS), cellgov(&STORE)),

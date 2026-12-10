@@ -123,18 +123,13 @@ fn a_completed_flip_marks_the_flip_head_done() {
 /// The words the `rsx_flip_status_set` probe read on the reference
 /// console: rsxInit's code, then the flip status after reset, set,
 /// reset and set.
-///
-/// The result is `None` when the probe has no capture under the reference
-/// profile.
-fn console_flip_status_set() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!("rsx_flip_status_set", "cgov_frame.bin")?;
+fn console_flip_status_set() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!("rsx_flip_status_set", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 /// The status libgcm_sys.sprx's getter derives from a head word: DONE
@@ -145,9 +140,7 @@ fn libgcm_flip_status(word: u32) -> u32 {
 
 #[test]
 fn the_reset_and_set_calls_read_back_as_the_console_s() {
-    let Some(console) = console_flip_status_set() else {
-        return;
-    };
+    let console = console_flip_status_set();
     assert_eq!(console.len(), 5);
     assert_eq!(console[0], 0, "rsxInit succeeded on the console");
     let mut rt = allocated();

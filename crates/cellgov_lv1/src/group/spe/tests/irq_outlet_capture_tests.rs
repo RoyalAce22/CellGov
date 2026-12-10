@@ -8,11 +8,10 @@ use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_OBJECT_CAPTURE;
 use cellgov_time::GuestTicks;
 
-/// The value of the field `field` in the capture, or `None` when the probe
-/// has no capture under the reference profile. Both reads of the word
+/// The value of the field `field` in the capture. Both reads of the word
 /// must agree.
-fn captured(field: &str) -> Option<u64> {
-    let path = cellgov_micro_suite::reference_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv")?;
+fn captured(field: &str) -> u64 {
+    let path = cellgov_micro_suite::required_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -26,10 +25,8 @@ fn captured(field: &str) -> Option<u64> {
         .find(|row| row.get(1) == Some(&field))
         .unwrap_or_else(|| panic!("{name}: no row for {field}"));
     assert_eq!((row[3], row[4]), ("2", "yes"), "{name}: {field} reads");
-    Some(
-        u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-            .unwrap_or_else(|e| panic!("{name}: {field}: {e}")),
-    )
+    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+        .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
 }
 
 /// The kernel's call for the class `class`
@@ -51,9 +48,7 @@ fn boot_call(spe_id: u64, class: u64) -> HypercallRequest {
 
 #[test]
 fn the_kernels_boot_calls_get_the_captured_outlet_ids() {
-    let (Some(spe_id), Some(shadow)) = (captured("spe_id"), captured("shadow")) else {
-        return;
-    };
+    let (spe_id, shadow) = (captured("spe_id"), captured("shadow"));
     let mut spes = LogicalSpeState::default();
     spes.construct(LogicalSpe {
         id: spe_id,
@@ -71,7 +66,7 @@ fn the_kernels_boot_calls_get_the_captured_outlet_ids() {
         assert_eq!(answer.r3, 0, "{field}: r3");
         assert_eq!(
             answer.outputs().map(|o| o[0]),
-            captured(field),
+            Some(captured(field)),
             "{field}: r4"
         );
     }

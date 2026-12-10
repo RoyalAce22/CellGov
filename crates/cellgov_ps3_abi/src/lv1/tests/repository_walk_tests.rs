@@ -1,4 +1,4 @@
-use super::device_1_tests::{capture_keys, has_capture};
+use super::device_1_tests::capture_keys;
 use super::*;
 
 /// The key `bus.<bus>.type` of the partition `lpar`.
@@ -44,9 +44,6 @@ fn a_walk_covers_only_the_bus_keys_of_its_partition_from_its_first_to_its_last_b
 /// buses with a captured `type` node are the buses that the walk covers.
 #[test]
 fn the_bus_walk_covers_every_captured_node_and_each_bus_whose_type_the_capture_holds() {
-    if !has_capture() {
-        return;
-    }
     let mut walked = capture_keys("node.tsv");
     walked.extend(capture_keys("unread_node.tsv"));
     assert!(walked.len() > 30, "{} walked rows", walked.len());

@@ -42,10 +42,9 @@ struct Console {
     landed: [u32; 4],
 }
 
-/// The capture of `probe`, or `None` when it has no capture under the
-/// reference profile.
-fn console(probe: &str) -> Option<Console> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+/// The capture of `probe`.
+fn console(probe: &str) -> Console {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -53,12 +52,12 @@ fn console(probe: &str) -> Option<Console> {
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!(word(0), 0, "no step of the probe failed");
     assert_eq!(word(8), 0, "the event came");
-    Some(Console {
+    Console {
         event_source: u64::from(word(16)) << 32 | u64::from(word(20)),
         cause: word(36),
         join_cause: word(56),
         landed: [96, 100, 104, 108].map(word),
-    })
+    }
 }
 
 /// Runs the probe's list on one SPU: element 1 of 16 bytes to buffer +
@@ -123,9 +122,7 @@ fn run(src: u32, bad_size: u32, bad_offset: u32) -> (Vec<YieldReason>, Option<u6
 }
 
 fn check(probe: &str, bad_size: u32, bad_offset: u32) {
-    let Some(console) = console(probe) else {
-        return;
-    };
+    let console = console(probe);
     assert_eq!(console.event_source, event::GROUP_EXCEPTION_KEY);
     assert_eq!(console.cause, event::EXCEPTION_DMA_ALIGNMENT);
     assert_eq!(

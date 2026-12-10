@@ -173,21 +173,18 @@ fn cellgov_cycles(short: u16) -> Vec<u64> {
 }
 
 /// CellGov's cycles an iteration of each case in the CI run, and the
-/// console's, or `None` when the probe has no capture under the reference
-/// profile.
-fn cycles() -> Option<(Vec<u64>, Vec<u64>)> {
-    let console = console_slots(PROBE, 96, CASES)?
+/// console's.
+fn cycles() -> (Vec<u64>, Vec<u64>) {
+    let console = console_slots(PROBE, 96, CASES)
         .into_iter()
         .map(|delta| cycles_per_iteration(delta, ITERATIONS))
         .collect();
-    Some((cellgov_cycles(SHORT_ITERATIONS), console))
+    (cellgov_cycles(SHORT_ITERATIONS), console)
 }
 
 #[test]
 fn every_aligned_fetch_loop_takes_the_consoles_cycles_an_iteration() {
-    let Some((mut cellgov, mut console)) = cycles() else {
-        return;
-    };
+    let (mut cellgov, mut console) = cycles();
     cellgov.remove(MID_LINE);
     console.remove(MID_LINE);
     assert_eq!(cellgov, console, "cycles an iteration, loop by loop");
@@ -199,9 +196,7 @@ fn every_aligned_fetch_loop_takes_the_consoles_cycles_an_iteration() {
 /// to tell by, so the model keeps whole lines.
 #[test]
 fn a_runout_after_a_mid_line_target_takes_one_cycle_more_on_the_console() {
-    let Some((cellgov, console)) = cycles() else {
-        return;
-    };
+    let (cellgov, console) = cycles();
     assert_eq!(console[MID_LINE], cellgov[MID_LINE] + 1);
 }
 

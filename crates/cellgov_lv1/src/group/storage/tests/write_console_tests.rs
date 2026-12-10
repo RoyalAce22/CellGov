@@ -198,9 +198,7 @@ fn kernel_memory() -> GuestMemory {
 /// [OFW-4.93 lv2_kernel a:0x80000000000AE100-0x80000000000AE250].
 #[test]
 fn the_kernel_notify_write_gets_the_console_tag_and_sends_an_event_on_the_storage_port() {
-    let Some(dir) = cellgov_micro_suite::reference_peek_dir!(NOTIFY_REQUEST_CAPTURE) else {
-        return;
-    };
+    let dir = cellgov_micro_suite::required_peek_dir!(NOTIFY_REQUEST_CAPTURE);
     assert_ne!(
         console_slot_1_port_references(&dir),
         0,

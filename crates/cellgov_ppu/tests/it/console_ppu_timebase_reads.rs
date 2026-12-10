@@ -23,10 +23,9 @@ const PROBE: &str = "ppu_timebase_reads";
 /// The payload's word 89 when the probe wrote every word.
 const DONE: u64 = 0x5050_5442;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -43,7 +42,7 @@ fn console_words() -> Option<Vec<u64>> {
         words[86], 0x5442,
         "the second thread exited through its own path"
     );
-    Some(words)
+    words
 }
 
 /// `mftb rt`.
@@ -118,9 +117,7 @@ fn back_to_back_deltas(lead: usize) -> Vec<u64> {
 
 #[test]
 fn back_to_back_reads_step_as_the_console_s_do() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     // The probe's last run: delta j lies between reads j and j + 1, and a
     // group's stores sit between reads 8g + 7 and 8g + 8.
     let console: Vec<u64> = (0..63).filter(|j| j % 8 != 7).map(|j| w[j]).collect();
@@ -251,9 +248,7 @@ fn triples_across_a_carry(tick: u64) -> (u64, u64, u64) {
 
 #[test]
 fn mftbu_mftb_mftbu_triples_across_a_low_word_carry_stay_consistent_as_the_console_s_do() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_eq!(w[74], 1, "the console's low word carried");
     // Whether the console's own carry falls inside a triple changes from
     // run to run; at most one of its triples can straddle it.
@@ -374,9 +369,7 @@ fn reads_below_published(lead: usize, budget: u64) -> u64 {
 
 #[test]
 fn a_read_after_another_thread_s_published_read_is_never_below_it() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_eq!((w[79], w[82]), (1000, 1000), "every console round ran");
     assert_eq!((w[80], w[83]), (0, 0), "no console read fell below");
     for budget in [1, 7, 64, 256] {

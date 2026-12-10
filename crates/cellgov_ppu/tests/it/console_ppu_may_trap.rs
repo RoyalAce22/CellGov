@@ -8,10 +8,9 @@ use cellgov_ppu::differential::CaseOutcome;
 use cellgov_ppu::exec::{ExecuteVerdict, PpuFault};
 use cellgov_ppu::instruction::PpuInstruction;
 
-/// The probe's one case: CellGov's answer for it, the capture or `None`
-/// when the probe has no capture under the reference profile, and the
-/// case's first word.
-fn probe(name: &str) -> (Result<(), CaseOutcome>, Option<Capture>, u32) {
+/// The probe's one case: CellGov's answer for it, the console's capture and
+/// the case's first word.
+fn probe(name: &str) -> (Result<(), CaseOutcome>, Capture, u32) {
     let cases = table(name);
     assert_eq!(cases.len(), 1, "{name}: one case");
     let case = &cases[0];
@@ -31,9 +30,6 @@ fn popcntb_and_mcrxr_end_the_process_on_the_console_and_refuse_in_cellgov() {
             ),
             "{name}: CellGov runs it: {cellgov:?}"
         );
-        let Some(console) = console else {
-            continue;
-        };
         assert!(
             matches!(console, Capture::Ended { case: 0 }),
             "{name}: the console ran it: {console:?}"
@@ -53,9 +49,7 @@ fn bcctr_with_bo_2_clear_decrements_ctr_and_branches_to_the_old_ctr_on_both() {
     ] {
         let cases = table(name);
         let r3 = r3.unwrap_or(cases[0].initial(0, 0).gpr[3]);
-        let Some(console) = capture(name, 1) else {
-            continue;
-        };
+        let console = capture(name, 1);
         let Capture::Done(runs) = console else {
             panic!("{name}: the console ended the run");
         };
@@ -92,9 +86,6 @@ fn a_load_string_with_an_address_register_in_range_ends_the_process_on_the_conso
             ))),
             "{name}"
         );
-        let Some(console) = console else {
-            continue;
-        };
         assert!(
             matches!(console, Capture::Ended { case: 0 }),
             "{name}: the console ran it: {console:?}"
@@ -124,9 +115,6 @@ fn privileged_and_reserved_reads_end_the_process_on_the_console_and_refuse_in_ce
             Err(CaseOutcome::UnexpectedVerdict(ExecuteVerdict::Fault(fault))),
             "{name}"
         );
-        let Some(console) = console else {
-            continue;
-        };
         assert!(
             matches!(console, Capture::Ended { case: 0 }),
             "{name}: the console ran it: {console:?}"
@@ -137,9 +125,7 @@ fn privileged_and_reserved_reads_end_the_process_on_the_console_and_refuse_in_ce
 #[test]
 fn lswx_with_ra_0_outside_the_range_loads_on_the_console_and_in_cellgov() {
     let name = "ppu_may_trap_lswx_ra0";
-    let (_, Some(console), _) = probe(name) else {
-        return;
-    };
+    let (_, console, _) = probe(name);
     let Capture::Done(runs) = console else {
         panic!("{name}: the console ended the run");
     };
@@ -165,9 +151,6 @@ fn mfspr_268_and_269_run_on_the_console_and_read_the_time_base_in_cellgov() {
             matches!(insn, PpuInstruction::Mftb { rt: 5 })
         };
         assert!(read_time_base, "{name}: {insn:?}");
-        let Some(console) = console else {
-            continue;
-        };
         let Capture::Done(runs) = console else {
             panic!("{name}: the console ended the run");
         };
@@ -188,9 +171,6 @@ fn ctrl_and_sprg3_reads_match_the_console() {
     ] {
         let (_, console, word) = probe(name);
         assert_eq!(decode(word), Ok(read), "{name}");
-        let Some(console) = console else {
-            continue;
-        };
         let Capture::Done(runs) = console else {
             panic!("{name}: the console ended the run");
         };

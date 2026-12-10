@@ -33,10 +33,9 @@ const REPS: u64 = 5;
 /// log2 of each chain's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u64> = payload
         .chunks_exact(8)
@@ -49,7 +48,7 @@ fn console_words() -> Option<Vec<u64>> {
     assert_eq!(words[55 + PHASE], 0, "the sibling joined");
     assert_eq!(words[60 + PHASE], SIBLING_EXIT, "the sibling exited");
     assert_eq!(words[65 + PHASE], 1, "the sibling ran");
-    Some(words)
+    words
 }
 
 /// Chain `chain`'s mean run in `phase`, in core cycles an iteration.
@@ -120,9 +119,7 @@ const ALONE_BAND: f64 = 0.06;
 
 #[test]
 fn each_barrier_chain_alone_lies_within_the_band() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rows: Vec<(usize, f64, f64)> = chains()
         .iter()
         .enumerate()
@@ -147,9 +144,7 @@ const BAND: f64 = 0.25;
 
 #[test]
 fn each_barrier_chain_beside_an_addi_sibling_lies_within_the_band_of_the_mean_run() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rows: Vec<(usize, f64, f64)> = chains()
         .iter()
         .enumerate()
@@ -182,9 +177,7 @@ const ISYNC_CHAIN: usize = 2;
 /// `lwsync`, and little beside an `isync`.
 #[test]
 fn the_sibling_s_share_beside_each_barrier_chain_is_a_known_difference() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rows: Vec<(usize, f64, f64)> = chains()
         .iter()
         .enumerate()

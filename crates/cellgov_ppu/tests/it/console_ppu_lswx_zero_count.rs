@@ -12,9 +12,7 @@ const PROBE: &str = "ppu_may_trap_lswx_n0_null";
 fn a_zero_count_lswx_at_an_unmapped_address_ends_the_process_and_faults_in_cellgov() {
     let cases = table(PROBE);
     assert_eq!(cases.len(), 1, "{PROBE}: one case");
-    let Some(console) = capture(PROBE, 1) else {
-        return;
-    };
+    let console = capture(PROBE, 1);
     assert!(
         matches!(console, Capture::Ended { case: 0 }),
         "{PROBE}: the console ran it: {console:?}"

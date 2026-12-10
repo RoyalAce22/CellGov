@@ -11,10 +11,9 @@ pub(crate) fn hex(cell: &str) -> u64 {
     u64::from_str_radix(digits, 16).unwrap_or_else(|e| panic!("{cell}: {e}"))
 }
 
-/// The one data row of the `node.tsv` of `capture`, split into its cells, or
-/// `None` when the probe has no capture under the reference profile.
-pub(crate) fn captured_node(capture: &str) -> Option<Vec<String>> {
-    let path = cellgov_micro_suite::reference_peek!(capture, "node.tsv")?;
+/// The one data row of the `node.tsv` of `capture`, split into its cells.
+pub(crate) fn captured_node(capture: &str) -> Vec<String> {
+    let path = cellgov_micro_suite::required_peek!(capture, "node.tsv");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -36,7 +35,7 @@ pub(crate) fn captured_node(capture: &str) -> Option<Vec<String>> {
         ("2", "yes"),
         "{name}: two reads that agree"
     );
-    Some(row)
+    row
 }
 
 /// Asserts that the 4.93 node at `key` answers the values of the captured

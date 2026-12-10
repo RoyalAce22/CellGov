@@ -183,9 +183,7 @@ fn cellgov_event(ev: &EventPayload) -> [u32; 7] {
 
 #[test]
 fn the_probe_sequence_answers_and_delivers_as_the_console_does() {
-    let Some(console) = console_payload("spu_intr_mbox_to_event_queue") else {
-        return;
-    };
+    let console = console_payload("spu_intr_mbox_to_event_queue");
     assert_eq!(payload_u32(&console, 0), 0, "the probe ran every step");
     assert_eq!(payload_u32(&console, 8), GROUP_PORT, "the group port");
 

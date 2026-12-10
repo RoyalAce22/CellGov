@@ -21,10 +21,9 @@ const PROBE: &str = "spu_dma_contention";
 /// The transfer counts each queue and list row times.
 const COUNTS: [u64; 5] = [1, 2, 4, 8, 16];
 
-/// The probe's 384-byte payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The probe's 384-byte payload as big-endian words.
+fn console_words() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -40,7 +39,7 @@ fn console_words() -> Option<Vec<u32>> {
         assert_ne!(w[75 + 4 * k], u32::MAX, "group {k}'s streamers started");
     }
     assert_eq!((w[16], w[17]), (32, 8), "the run counts");
-    Some(w)
+    w
 }
 
 /// Word `at`, a sum over `runs` runs, as guest ticks a run.
@@ -104,9 +103,7 @@ fn near(cellgov: u64, console: u64, share: f64) -> bool {
 
 #[test]
 fn queued_transfers_take_one_latency_and_each_transfer_s_bytes_in_turn() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let wait = tag_wait(&w);
     for (row, direction, size) in [
         (20, DmaDirection::Get, 1024),
@@ -140,9 +137,7 @@ fn queued_transfers_take_one_latency_and_each_transfer_s_bytes_in_turn() {
 
 #[test]
 fn a_list_takes_the_time_of_its_elements_queued_back_to_back() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let wait = tag_wait(&w);
     for (row, direction, size) in [
         (40, DmaDirection::Get, 128),
@@ -163,9 +158,7 @@ fn a_list_takes_the_time_of_its_elements_queued_back_to_back() {
 
 #[test]
 fn beside_streaming_spus_a_large_transfer_takes_its_share_of_the_bus() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let wait = tag_wait(&w);
     for k in 0..6u64 {
         let block = 72 + 4 * k as usize;
@@ -190,9 +183,7 @@ fn beside_five_streaming_spus_a_small_transfer_waits_longer_than_its_share() {
     // three times its time alone on the console, behind the other SPUs'
     // 16 KB transfers. The model charges it a get's latency and its share
     // of the bus, about 30 ticks against the console's 52.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let wait = tag_wait(&w);
     let alone = ticks(&w, 72 + 2, w[16]);
     let console = ticks(&w, 72 + 4 * 5 + 2, w[16]);
@@ -210,9 +201,7 @@ fn on_the_console_loads_and_stores_beside_queued_transfers_lose_a_few_percent() 
     // slow by under 5% while sixteen transfers move through the local
     // store. The issue model times them as alone, which
     // `console_issue_runout` holds.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let alone_loads = f64::from(w[60]);
     for (loop_at, wait_at, alone) in [
         (61, 62, alone_loads),

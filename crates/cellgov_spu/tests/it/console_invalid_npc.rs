@@ -66,37 +66,34 @@ struct Record {
     npc2: u32,
 }
 
-/// The capture, or `None` when the probe has no capture under the reference
-/// profile.
-fn console() -> Option<Vec<Record>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The capture.
+fn console() -> Vec<Record> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
-    Some(
-        (0..WORDS.len() * ARRANGEMENTS)
-            .map(|k| {
-                let at = 16 + k * 32;
-                let record = Record {
-                    status: word(at),
-                    npc: word(at + 4),
-                    class0: u64::from(word(at + 8)) << 32 | u64::from(word(at + 12)),
-                    mark: word(at + 16),
-                    r6: word(at + 20),
-                    status2: word(at + 24),
-                    npc2: word(at + 28),
-                };
-                assert_eq!(
-                    (record.status2, record.npc2),
-                    (record.status, record.npc),
-                    "case {k}: the second run agrees"
-                );
-                record
-            })
-            .collect(),
-    )
+    (0..WORDS.len() * ARRANGEMENTS)
+        .map(|k| {
+            let at = 16 + k * 32;
+            let record = Record {
+                status: word(at),
+                npc: word(at + 4),
+                class0: u64::from(word(at + 8)) << 32 | u64::from(word(at + 12)),
+                mark: word(at + 16),
+                r6: word(at + 20),
+                status2: word(at + 24),
+                npc2: word(at + 28),
+            };
+            assert_eq!(
+                (record.status2, record.npc2),
+                (record.status, record.npc),
+                "case {k}: the second run agrees"
+            );
+            record
+        })
+        .collect()
 }
 
 /// An RI16 instruction word: opcode, 16-bit immediate, RT.
@@ -179,9 +176,7 @@ fn invalid_cases() -> impl Iterator<Item = usize> {
 
 #[test]
 fn a_word_that_issues_alone_resumes_past_it_with_the_consoles_neighbours() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     let mut held = 0;
     for k in invalid_cases() {
         let record = console[k];
@@ -214,9 +209,7 @@ fn a_word_that_issues_alone_resumes_past_it_with_the_consoles_neighbours() {
 /// CellGov models no issue pairs: it resumes past the invalid word alone.
 #[test]
 fn a_word_issued_with_the_next_one_resumes_past_both_on_the_console_only() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     let paired: Vec<usize> = invalid_cases()
         .filter(|&k| console[k].npc == word_at(k) + 8)
         .collect();
@@ -239,9 +232,7 @@ fn a_word_issued_with_the_next_one_resumes_past_both_on_the_console_only() {
 /// CellGov stops on it.
 #[test]
 fn the_console_runs_one_unassigned_word_that_cellgov_stops_on() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     let w = WORDS
         .iter()
         .position(|&w| w == RUNS_ON_THE_CONSOLE)
@@ -266,9 +257,7 @@ fn the_console_runs_one_unassigned_word_that_cellgov_stops_on() {
 #[test]
 fn a_raw_spu_stopped_on_an_invalid_word_latches_class_0_se() {
     let k = 5 * ARRANGEMENTS;
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     let record = console[k];
     let base = k as u32 * CASE_STRIDE;
     let mut ops = create_ops();

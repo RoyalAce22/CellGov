@@ -215,9 +215,7 @@ fn steps_a_b() -> Vec<u32> {
 
 #[test]
 fn the_semaphore_gates_answer_as_the_console_does() {
-    let Some(payload) = console_payload(PROBE) else {
-        return;
-    };
+    let payload = console_payload(PROBE);
     let word = |i: usize| payload_u32(&payload, 4 * i);
     assert_eq!((word(0), word(1)), (0, 0), "the probe ran every step");
     let console: Vec<u32> = (2..=12).map(word).collect();
@@ -226,9 +224,7 @@ fn the_semaphore_gates_answer_as_the_console_does() {
 
 #[test]
 fn the_sync_creates_gate_the_whole_attribute_block_as_the_console_does() {
-    let Some(payload) = console_payload(PROBE) else {
-        return;
-    };
+    let payload = console_payload(PROBE);
     let word = |i: usize| payload_u32(&payload, 4 * i);
     assert_ne!(word(15), 0, "the page past the allocation is unmapped");
     let across: Vec<u32> = (16..=19).map(word).collect();

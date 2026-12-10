@@ -15,11 +15,10 @@ const RGNTOTAL_READER: u64 = 0x8000_0000_0000_c94c;
 const RGNTOTAL_RECORD_OFFSET: u64 = 0x68;
 
 /// The doubleword that the capture [`BOOT_RECORD_CAPTURE`] read at
-/// `address`, or `None` when the probe has no capture under the reference
-/// profile. Its `cgov_frame.bin` is the magic `CGOV`, a big-endian payload
+/// `address`. Its `cgov_frame.bin` is the magic `CGOV`, a big-endian payload
 /// length, and 16-byte (address, doubleword) pairs.
-fn captured_doubleword(address: u64) -> Option<u64> {
-    let path = cellgov_micro_suite::reference_capture!(BOOT_RECORD_CAPTURE, "cgov_frame.bin")?;
+fn captured_doubleword(address: u64) -> u64 {
+    let path = cellgov_micro_suite::required_capture!(BOOT_RECORD_CAPTURE, "cgov_frame.bin");
     let name = path.display().to_string();
     let body = cellgov_micro_suite::frame_payload(&path);
     assert_eq!(body.len() % 16, 0, "{name}: whole pairs");
@@ -34,7 +33,7 @@ fn captured_doubleword(address: u64) -> Option<u64> {
         1,
         "{name}: the capture reads {address:#018x} once"
     );
-    Some(hits[0])
+    hits[0]
 }
 
 /// `lis r5, 0x7267`, `ori r5, r5, 0x6e74`, `sldi r5, r5, 32`,
@@ -90,9 +89,7 @@ fn rgntotal_key() -> RepositoryKey {
 
 #[test]
 fn a_4_93_kernel_read_from_the_discarding_accessor_answers_the_captured_first_value() {
-    let Some(captured) = captured_doubleword(BOOT_RECORD_4_93 + RGNTOTAL_RECORD_OFFSET) else {
-        return;
-    };
+    let captured = captured_doubleword(BOOT_RECORD_4_93 + RGNTOTAL_RECORD_OFFSET);
     let run = run_kernel_from_entry(&rgntotal_kernel(RGNTOTAL_READER - 4), "4.93", 200).unwrap();
     assert_eq!(run.stop, KernelRunStop::StepCap);
     let reads: Vec<_> = run

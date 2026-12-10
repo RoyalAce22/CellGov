@@ -26,10 +26,9 @@ const PHASES: usize = 2;
 /// log2 of each chain's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u64> = payload
         .chunks_exact(8)
@@ -44,7 +43,7 @@ fn console_words() -> Option<Vec<u64>> {
         assert_eq!(words[60 + p], SIBLING_EXIT, "phase {p}'s sibling exited");
         assert_eq!(words[65 + p], 1, "phase {p}'s sibling ran");
     }
-    Some(words)
+    words
 }
 
 /// Chain `chain`'s mean run in `phase`, in core cycles an iteration.
@@ -152,9 +151,7 @@ const HELD: [(usize, usize); 6] = [(1, 0), (1, 1), (1, 2), (2, 0), (2, 1), (2, 2
 
 #[test]
 fn each_load_and_store_chain_beside_each_sibling_lies_within_the_band_of_the_mean_run() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rows: Vec<(usize, usize, f64, f64)> = HELD
         .iter()
         .map(|&(p, c)| (p, c, cellgov_beside(p, c), console_mean(&w, p, c)))

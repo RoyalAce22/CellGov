@@ -85,9 +85,7 @@ fn rc(host: &mut Lv2Host, unit: UnitId, number: u64, args: [u64; 4]) -> u64 {
 
 #[test]
 fn a_child_reserves_its_first_area_at_the_base_a_game_process_gets() {
-    let Some(console) = console_payload("lv2_mmapper_map") else {
-        return;
-    };
+    let console = console_payload("lv2_mmapper_map");
     let console_base = u64::from_be_bytes(console[8..16].try_into().expect("slot 1"));
     let mut host = host_with_child();
     assert_eq!(reserve(&mut host, PARENT_UNIT), console_base);

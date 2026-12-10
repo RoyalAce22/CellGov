@@ -30,18 +30,14 @@ const FRACTION: u64 = (1 << 52) - 1;
 type Estimate = fn(u64) -> u64;
 const OPS: [Estimate; 2] = [fres_estimate, frsqrte_estimate];
 
-/// The probe's result doublewords, or `None` when the probe has no capture
-/// under the reference profile.
-fn results() -> Option<Vec<u64>> {
-    let path =
-        cellgov_micro_suite::reference_capture!("ppu_fp_estimate_readout", "cgov_frame.bin")?;
+/// The probe's result doublewords.
+fn results() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!("ppu_fp_estimate_readout", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
-            .collect(),
-    )
+    payload
+        .chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
+        .collect()
 }
 
 /// The probe's LCG, two steps per doubleword, high word first.
@@ -98,9 +94,7 @@ fn inputs() -> Vec<Option<(usize, u64)>> {
 
 #[test]
 fn every_readout_doubleword_matches_the_console() {
-    let Some(got) = results() else {
-        return;
-    };
+    let got = results();
     let inputs = inputs();
     assert_eq!(got.len(), inputs.len());
     assert_eq!(inputs.len(), 36_928);

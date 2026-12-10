@@ -17,9 +17,7 @@ use crate::{HypercallDisposition, HypercallRequest, Hypervisor};
 /// v1 and v2 when it finds the node [OFW-4.93 lv1 a:0x2E53AC-0x2E53B8].
 #[test]
 fn the_hw_config_read_answers_status_0_and_the_captured_node_values() {
-    let Some(row) = captured_node(HW_CONFIG_CAPTURE) else {
-        return;
-    };
+    let row = captured_node(HW_CONFIG_CAPTURE);
     let inputs = [
         1,
         first_field(b"sys", 0),

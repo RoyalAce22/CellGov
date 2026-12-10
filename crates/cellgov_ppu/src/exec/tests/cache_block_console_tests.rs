@@ -28,10 +28,9 @@ const HINTS: [u32; 8] = [
     0x7e00_066c,
 ];
 
-/// The probe's console payload, or `None` when the probe has no capture
-/// under the reference profile.
-fn console_words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!("ppu_cache_block", "cgov_frame.bin")?;
+/// The probe's console payload.
+fn console_words() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!("ppu_cache_block", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u32> = payload
         .chunks_exact(4)
@@ -39,14 +38,12 @@ fn console_words() -> Option<Vec<u32>> {
         .collect();
     assert_eq!(words.len(), 2 + READ_BACK.len() + HINTS.len());
     assert_eq!(words[0], 0, "the probe ran to its end");
-    Some(words)
+    words
 }
 
 #[test]
 fn the_cache_block_probes_leave_the_lines_the_console_read_back() {
-    let Some(console) = console_words() else {
-        return;
-    };
+    let console = console_words();
     let mut page = vec![0u8; 0x1000];
     for (i, word) in page.chunks_exact_mut(4).take(64).enumerate() {
         word.copy_from_slice(&(PATTERN ^ i as u32).to_be_bytes());
@@ -72,9 +69,7 @@ fn the_cache_block_probes_leave_the_lines_the_console_read_back() {
 
 #[test]
 fn every_hint_the_console_completed_on_page_zero_continues() {
-    let Some(console) = console_words() else {
-        return;
-    };
+    let console = console_words();
     let page = [0u8; 0x1000];
     let views = [cellgov_mem::RegionView::plain(LINES_BASE, &page)];
     for (n, raw) in HINTS.into_iter().enumerate() {

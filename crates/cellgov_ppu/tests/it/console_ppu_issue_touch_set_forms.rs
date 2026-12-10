@@ -53,11 +53,10 @@ const SEEDS: &[Seed] = &[
 ];
 
 /// The payload of the capture of `probe`, as big-endian words, after a
-/// check of its done word and its REPS and ITER words, or `None` when the
-/// probe has no capture under the reference profile. A probe of `loops`
+/// check of its done word and its REPS and ITER words. A probe of `loops`
 /// loops writes those three as its last words.
-pub(crate) fn console_words(probe: &str, loops: usize, done: u64) -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+pub(crate) fn console_words(probe: &str, loops: usize, done: u64) -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -78,7 +77,7 @@ pub(crate) fn console_words(probe: &str, loops: usize, done: u64) -> Option<Vec<
         "{}",
         path.display()
     );
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -136,9 +135,7 @@ fn assert_within<const N: usize>(words: &[u64], loops: [usize; N]) -> [[f64; N];
 
 #[test]
 fn a_load_that_misses_the_l1_holds_its_set_as_a_touch_does() {
-    let Some(w) = console_words(PROBE, LOOPS, DONE) else {
-        return;
-    };
+    let w = console_words(PROBE, LOOPS, DONE);
     let sides = assert_within(&w, [0, 1, 2, 3, 4]);
     for (who, [none, one, two, load, load_touch]) in ["CellGov", "console"].into_iter().zip(sides) {
         let (one, two) = (one - none, two - none);
@@ -157,9 +154,7 @@ fn a_load_that_misses_the_l1_holds_its_set_as_a_touch_does() {
 
 #[test]
 fn an_ldarx_waits_for_the_touch_reloads_its_set_holds() {
-    let Some(w) = console_words(PROBE, LOOPS, DONE) else {
-        return;
-    };
+    let w = console_words(PROBE, LOOPS, DONE);
     let sides = assert_within(&w, [0, 1, 5, 6]);
     for (who, [none, one, four, ldarx]) in ["CellGov", "console"].into_iter().zip(sides) {
         let (one, four) = (one - none, four - ldarx);

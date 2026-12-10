@@ -26,9 +26,7 @@ fn a_trap_immediate_whose_condition_holds_ends_the_process_on_the_console_and_tr
             ))),
             "{probe}"
         );
-        let Some(console) = capture(probe, 1) else {
-            continue;
-        };
+        let console = capture(probe, 1);
         assert!(
             matches!(console, Capture::Ended { case: 0 }),
             "{probe}: the console ran it: {console:?}"

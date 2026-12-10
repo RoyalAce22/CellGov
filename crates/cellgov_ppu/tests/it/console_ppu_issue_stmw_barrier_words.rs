@@ -24,10 +24,8 @@ const REPS: u64 = 11;
 const ITERATIONS_LOG2: u32 = 16;
 
 /// The payload of the capture of `probe` as big-endian words.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn words_at(probe: &str) -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "observation.json")?;
+fn words_at(probe: &str) -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -41,7 +39,7 @@ fn words_at(probe: &str) -> Option<Vec<u64>> {
         (words[2 * LOOPS], words[2 * LOOPS + 1]),
         (REPS, u64::from(ITERATIONS_LOG2))
     );
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -99,9 +97,7 @@ const LWSYNC_WORDS: std::ops::RangeInclusive<usize> = 1..=8;
 
 #[test]
 fn every_store_multiple_barrier_loop_lies_within_the_band() {
-    let Some(w) = words_at(PROBE) else {
-        return;
-    };
+    let w = words_at(PROBE);
     let rows: Vec<(usize, f64, f64)> = (0..LOOPS)
         .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k).0))
         .collect();
@@ -116,9 +112,7 @@ fn every_store_multiple_barrier_loop_lies_within_the_band() {
 
 #[test]
 fn each_word_of_a_store_multiple_adds_one_cycle_to_an_lwsync_loop() {
-    let Some(w) = words_at(PROBE) else {
-        return;
-    };
+    let w = words_at(PROBE);
     let apart: Vec<f64> = LWSYNC_WORDS
         .map(|k| cellgov_cycles(k) - console_cycles(&w, k).0)
         .collect();

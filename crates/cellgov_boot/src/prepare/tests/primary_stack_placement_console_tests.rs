@@ -35,18 +35,16 @@ const OFF_ENTRY_R1: usize = 1208;
 
 /// What the probes push between the entry r1 and the r1 `main` reads,
 /// from `ppu_entry_r1_queries`: a copy of `lv2_process_queries` that
-/// records its entry r1 as well. The result is `None` when that probe has
-/// no capture under the reference profile.
-fn probe_frames() -> Option<u64> {
-    let p = payload("ppu_entry_r1_queries")?;
-    Some(word(&p, OFF_ENTRY_R1) - word(&p, OFF_R1_AT_MAIN))
+/// records its entry r1 as well.
+fn probe_frames() -> u64 {
+    let p = payload("ppu_entry_r1_queries");
+    word(&p, OFF_ENTRY_R1) - word(&p, OFF_R1_AT_MAIN)
 }
 
-/// The probe's payload, or `None` when the probe has no capture under the
-/// reference profile.
-fn payload(probe: &str) -> Option<Vec<u8>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
-    Some(cellgov_micro_suite::frame_payload(&path))
+/// The probe's payload.
+fn payload(probe: &str) -> Vec<u8> {
+    let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
+    cellgov_micro_suite::frame_payload(&path)
 }
 
 fn word(payload: &[u8], at: usize) -> u64 {
@@ -55,14 +53,10 @@ fn word(payload: &[u8], at: usize) -> u64 {
 
 #[test]
 fn the_primary_stack_sits_at_the_console_base_with_the_console_entry_r1() {
-    let Some(probe_frames) = probe_frames() else {
-        return;
-    };
+    let probe_frames = probe_frames();
     let mut wrong = Vec::new();
     for (probe, declares) in PROBES {
-        let Some(p) = payload(probe) else {
-            continue;
-        };
+        let p = payload(probe);
         let info = word(&p, OFF_STACK_INFO);
         let console_base = info >> 32;
         let console_r1 = word(&p, OFF_R1_AT_MAIN);

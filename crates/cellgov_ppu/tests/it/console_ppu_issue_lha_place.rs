@@ -41,10 +41,9 @@ const CHAINS: [usize; 2] = [0, 4];
 const HELD: f64 = 0.8;
 const NARROW: f64 = 0.7;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u64> = payload
         .chunks_exact(8)
@@ -60,7 +59,7 @@ fn console_words() -> Option<Vec<u64>> {
         assert_eq!(words[130 + p], 1, "phase {p}'s sibling ran");
         assert_eq!(words[140 + p], 0, "phase {p}'s sleep returned");
     }
-    Some(words)
+    words
 }
 
 /// One cell of the capture.
@@ -103,9 +102,7 @@ fn where_the_sibling_holds_its_thread_its_loop_offset_and_load_line_set_no_level
     // chain at +0x40 to +0x60, and both with the loads on the main
     // thread's line. The other `add` cells ran partly with the sibling off
     // its thread.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let cells = held_cells(&w);
     let held: Vec<(usize, usize)> = cells.iter().map(|c| (c.phase, c.chain)).collect();
     let mut named: Vec<(usize, usize)> = [1, 2, 3, 5, 6, 7, 8, 9].map(|p| (p, 1)).to_vec();
@@ -125,9 +122,7 @@ fn beside_a_held_microcoded_sibling_the_model_waits_short_of_this_capture() {
     // `ppu_issue_units` and `ppu_issue_layout`, 12.5 to 14.4 in
     // `ppu_issue_shared`, 13 to 15 here. The model's microcode stall of
     // 10 sits at the top of the lower range.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let (_, lha) = &SIBLINGS[5];
     for cell in held_cells(&w) {
         let (name, replay) = &CHAINS_TIMED[CHAINS[cell.chain]];

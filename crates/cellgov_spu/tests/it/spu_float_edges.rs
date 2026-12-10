@@ -403,29 +403,14 @@ fn case_results(payload: &[u8]) -> Vec<(u128, u128)> {
 
 /// Per case, the console's `$3` and FPSCR from the capture of the built
 /// program, a retail PS3's own answer for every case: one entry per row of
-/// `cases`. It is `None` when the probe has no capture under the reference
-/// profile and `ps3_gaps.tsv` names it as a gap. A probe with neither is a
-/// failure.
-fn console_results(cases: &[Case]) -> Option<Vec<(u128, u128)>> {
-    let Some(path) = cellgov_micro_suite::reference_capture!(PROBE, "observation.json") else {
-        let gaps = cellgov_micro_suite::micro_suite!()
-            .dir()
-            .join("ps3_gaps.tsv");
-        let text =
-            std::fs::read_to_string(&gaps).unwrap_or_else(|e| panic!("{}: {e}", gaps.display()));
-        assert!(
-            text.lines()
-                .skip(1)
-                .any(|row| row.split('\t').next() == Some(PROBE)),
-            "{PROBE}: no capture under the reference profile and no row in ps3_gaps.tsv"
-        );
-        return None;
-    };
+/// `cases`.
+fn console_results(cases: &[Case]) -> Vec<(u128, u128)> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let console = case_results(&observation.memory_regions[0].data);
     assert_eq!(console.len(), cases.len(), "the capture holds every case");
-    Some(console)
+    console
 }
 
 /// Every row is `measured`, now that a capture exists: it holds the
@@ -436,9 +421,7 @@ fn console_results(cases: &[Case]) -> Option<Vec<(u128, u128)>> {
 fn hardware_capture_agrees_with_every_measured_row() {
     let text = std::fs::read_to_string(microtest_file(CASES)).expect("cases.tsv");
     let cases = read_cases(&text);
-    let Some(console) = console_results(&cases) else {
-        return;
-    };
+    let console = console_results(&cases);
     if cellgov_testkit::regenerate::write_if_asked(&microtest_file(CASES), adopted(&text, &console))
     {
         return;

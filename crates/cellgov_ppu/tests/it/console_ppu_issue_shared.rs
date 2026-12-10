@@ -26,10 +26,9 @@ const DONE: u64 = 0x5050_5348;
 /// The thread exit value each sibling passes.
 const SIBLING_EXIT: u64 = 0x5157;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u64> = payload
         .chunks_exact(8)
@@ -50,7 +49,7 @@ fn console_words() -> Option<Vec<u64>> {
             );
         }
     }
-    Some(words)
+    words
 }
 
 /// Loop `5 * phase + chain`'s cycles an iteration on the console: the
@@ -338,9 +337,7 @@ const RESIDUAL_LIMIT: f64 = 0.35;
 
 #[test]
 fn the_issue_model_times_each_chain_beside_each_sibling_near_the_console() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let mut rows = Vec::new();
     for (p, (sibling, s)) in SIBLINGS.iter().enumerate() {
         for (c, chain) in CHAINS.iter().enumerate() {
@@ -361,9 +358,7 @@ fn the_issue_model_times_each_chain_beside_each_sibling_near_the_console() {
 fn a_sibling_of_long_instructions_costs_each_chain_more_than_one_of_multiplies() {
     // The console's order: a divide sibling costs every chain more than a
     // mulld sibling does, and a mulld sibling more than an addi one.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let [addi, divd, _, _, mulld, ..] = &SIBLINGS;
     for (c, chain) in CHAINS.iter().enumerate() {
         let cellgov = |s: &Sibling| replay_beside(chain, 1, s).expect("the chain replays");

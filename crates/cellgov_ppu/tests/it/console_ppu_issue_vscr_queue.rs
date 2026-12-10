@@ -17,10 +17,9 @@ const DONE: u64 = 0x5050_5651;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -31,7 +30,7 @@ fn console_words() -> Option<Vec<u64>> {
         .collect();
     assert_eq!(words[22], DONE, "the probe wrote every word");
     assert_eq!((words[20], words[21]), (5, u64::from(ITERATIONS_LOG2)));
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -104,9 +103,7 @@ const BAND: f64 = 0.06;
 
 #[test]
 fn fixed_point_work_issues_past_a_vector_instruction_the_fence_holds_within_the_band() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rows: Vec<(usize, f64, f64)> = (0..bodies().len())
         .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k)))
         .collect();

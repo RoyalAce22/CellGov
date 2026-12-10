@@ -34,15 +34,12 @@ const DATA_PTR: u32 = 0x800;
 const PRODUCT_PTR: u32 = 0xC00;
 const UNKNOWN: u32 = 0xDEAD_BEEF;
 
-/// The probe's payload words, or `None` when the probe has no capture under the
-/// reference profile.
-fn words(probe: &str) -> Option<Vec<u64>> {
-    Some(
-        console_payload(probe)?
-            .chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-            .collect(),
-    )
+/// The probe's payload words.
+fn words(probe: &str) -> Vec<u64> {
+    console_payload(probe)
+        .chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .collect()
 }
 
 fn runtime() -> FakeRuntime {
@@ -155,9 +152,7 @@ fn host_from(first_id: u64) -> Lv2Host {
 
 #[test]
 fn the_queue_handle_and_listener_ids_match_the_console() {
-    let Some(w) = words("lv2_config_listener_shapes") else {
-        return;
-    };
+    let w = words("lv2_config_listener_shapes");
     let rt = runtime();
     let mut host = host_from(w[1]);
     let (queue, handle) = open(&mut host, &rt);
@@ -185,9 +180,7 @@ fn the_queue_handle_and_listener_ids_match_the_console() {
 /// one slot lower; every other id matches.
 #[test]
 fn usbd_handles_and_the_ids_after_their_finalize_match_the_console_but_the_second_handle() {
-    let Some(w) = words("lv2_usbd_config_hid") else {
-        return;
-    };
+    let w = words("lv2_usbd_config_hid");
     let rt = runtime();
     let mut host = host_from(w[4]);
     let init = |handle_ptr| Lv2Request::UsbdInitialize { handle_ptr };
@@ -215,9 +208,7 @@ fn usbd_handles_and_the_ids_after_their_finalize_match_the_console_but_the_secon
 
 #[test]
 fn hid_permission_root_is_set_for_the_callers_own_pid_alone_as_on_the_console() {
-    let Some(w) = words("lv2_usbd_config_hid") else {
-        return;
-    };
+    let w = words("lv2_usbd_config_hid");
     let rt = runtime();
     let mut host = Lv2Host::new();
     let own = code(&mut host, &rt, Lv2Request::ProcessGetPid);
@@ -227,9 +218,7 @@ fn hid_permission_root_is_set_for_the_callers_own_pid_alone_as_on_the_console() 
 
 #[test]
 fn usbd_initialize_finalize_and_unregister_answer_as_the_console_does() {
-    let Some(w) = words("lv2_usbd_config_hid") else {
-        return;
-    };
+    let w = words("lv2_usbd_config_hid");
     let rt = runtime();
     let mut host = Lv2Host::new();
     let init = |handle_ptr| Lv2Request::UsbdInitialize { handle_ptr };
@@ -281,9 +270,7 @@ fn usbd_initialize_finalize_and_unregister_answer_as_the_console_does() {
 
 #[test]
 fn config_refusals_on_unknown_ids_answer_as_the_console_does() {
-    let Some(w) = words("lv2_usbd_config_hid") else {
-        return;
-    };
+    let w = words("lv2_usbd_config_hid");
     let rt = runtime();
     let mut host = Lv2Host::new();
     let (_, handle) = open(&mut host, &rt);
@@ -331,9 +318,7 @@ fn config_refusals_on_unknown_ids_answer_as_the_console_does() {
 
 #[test]
 fn a_pad_manager_listener_without_data_hears_the_pad_and_reads_the_record_the_console_writes() {
-    let Some(w) = words("lv2_config_listener_shapes") else {
-        return;
-    };
+    let w = words("lv2_config_listener_shapes");
     let rt = runtime();
     let mut host = Lv2Host::new();
     let (queue, handle) = open(&mut host, &rt);
@@ -382,9 +367,7 @@ fn a_pad_manager_listener_without_data_hears_the_pad_and_reads_the_record_the_co
 
 #[test]
 fn listener_shapes_without_pad_data_answer_as_the_console_does() {
-    let Some(w) = words("lv2_config_listener_shapes") else {
-        return;
-    };
+    let w = words("lv2_config_listener_shapes");
     let rt = runtime();
     let mut host = Lv2Host::new();
     let (_, handle) = open(&mut host, &rt);
@@ -424,9 +407,7 @@ fn listener_shapes_without_pad_data_answer_as_the_console_does() {
 
 #[test]
 fn a_pad_manager_listener_with_a_data_buffer_is_enomem_as_on_the_console() {
-    let Some(w) = words("lv2_config_listener_shapes") else {
-        return;
-    };
+    let w = words("lv2_config_listener_shapes");
     let rt = runtime();
     let mut host = Lv2Host::new();
     let (_, handle) = open(&mut host, &rt);
@@ -479,9 +460,7 @@ fn a_pad_manager_listener_with_a_data_buffer_is_enomem_as_on_the_console() {
 
 #[test]
 fn every_event_read_consumes_the_event_as_on_the_console() {
-    let Some(w) = words("lv2_config_event_consume") else {
-        return;
-    };
+    let w = words("lv2_config_event_consume");
     let rt = runtime();
     let mut host = Lv2Host::new();
     let (queue, handle) = open(&mut host, &rt);
@@ -539,9 +518,7 @@ fn every_event_read_consumes_the_event_as_on_the_console() {
 
 #[test]
 fn a_short_read_refuses_and_a_full_one_then_finds_nothing_as_on_the_console() {
-    let Some(w) = words("lv2_config_event_read") else {
-        return;
-    };
+    let w = words("lv2_config_event_read");
     let rt = runtime();
     let mut host = Lv2Host::new();
     let (queue, handle) = open(&mut host, &rt);

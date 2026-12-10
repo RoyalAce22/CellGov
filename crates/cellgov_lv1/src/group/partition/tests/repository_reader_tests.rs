@@ -11,10 +11,9 @@ const BOOT_RECORD_READS: usize = 27;
 
 /// The `bi.rgntotal` value that the capture [`BOOT_RECORD_CAPTURE`] read
 /// at +0x68 of the 4.93 kernel's boot repository record. The README of
-/// the capture gives the offset. The value is `None` when the probe has no
-/// capture under the reference profile.
-fn captured_rgntotal() -> Option<u64> {
-    let path = cellgov_micro_suite::reference_capture!(BOOT_RECORD_CAPTURE, "cgov_frame.bin")?;
+/// the capture gives the offset.
+fn captured_rgntotal() -> u64 {
+    let path = cellgov_micro_suite::required_capture!(BOOT_RECORD_CAPTURE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let len = payload.len();
     assert_eq!(len, BOOT_RECORD_READS * 16, "{BOOT_RECORD_READS} reads");
@@ -25,7 +24,7 @@ fn captured_rgntotal() -> Option<u64> {
         .map(|pair| word(&pair[8..]))
         .collect();
     assert_eq!(hits.len(), 1, "{}: one read of bi.rgntotal", path.display());
-    Some(hits[0])
+    hits[0]
 }
 
 /// The return address of the 4.93 kernel's `bi.rgntotal` accessor
@@ -69,9 +68,7 @@ fn unobserved_refusal(r: &HypercallRequest) -> HypercallDisposition {
 
 #[test]
 fn a_read_from_the_site_that_discards_the_unobserved_second_value_answers_the_first() {
-    let Some(rgntotal) = captured_rgntotal() else {
-        return;
-    };
+    let rgntotal = captured_rgntotal();
     let r = rgntotal_read_from(READ_WRAPPER_SC_4_93, RGNTOTAL_READER);
     assert_eq!(
         read_node(&r, Some("4.93")),

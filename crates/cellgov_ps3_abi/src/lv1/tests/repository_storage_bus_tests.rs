@@ -4,16 +4,9 @@ use crate::lv1::partition::LPAR_ID_PME;
 
 const HEADER: &str = "fw\tlpar\tn1\tn2\tn3\tn4\taddress\treads\tagree\tv1\tv2";
 
-/// Whether the bus probe has a capture under the reference profile. A test
-/// that reads it returns early when it has none.
-fn has_capture() -> bool {
-    cellgov_micro_suite::reference_peek_dir!(BUS_CAPTURE).is_some()
-}
-
 /// The data rows of the bus capture's file `name`.
 fn bus_rows(name: &str) -> Vec<Vec<String>> {
-    let path =
-        cellgov_micro_suite::reference_peek!(BUS_CAPTURE, name).expect("the probe has a capture");
+    let path = cellgov_micro_suite::required_peek!(BUS_CAPTURE, name);
     let shown = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{shown}: {e}"));
     let mut lines = text.lines();
@@ -74,9 +67,6 @@ fn the_served_bus_0_id_key_is_the_words_the_4_93_kernel_builds() {
 
 #[test]
 fn each_storage_search_node_answers_its_unread_node_row_and_cites_it() {
-    if !has_capture() {
-        return;
-    }
     let rows = bus_rows("unread_node.tsv");
     let keys = storage_search_keys();
     assert_eq!(keys.len(), 5);
@@ -119,9 +109,6 @@ fn each_storage_search_node_answers_its_unread_node_row_and_cites_it() {
 /// of 0 to 3 has that type, so the search goes on to bus 4.
 #[test]
 fn each_bus_of_0_to_3_answers_its_captured_type_and_id_and_no_captured_type_is_5() {
-    if !has_capture() {
-        return;
-    }
     let rows: Vec<Vec<String>> = bus_rows("node.tsv")
         .into_iter()
         .chain(bus_rows("unread_node.tsv"))
@@ -154,9 +141,6 @@ fn each_bus_of_0_to_3_answers_its_captured_type_and_id_and_no_captured_type_is_5
 /// `unread_node.tsv` holds.
 #[test]
 fn every_unread_node_row_outside_the_storage_search_stays_refused() {
-    if !has_capture() {
-        return;
-    }
     let searched: Vec<[u64; 4]> = storage_search_keys()
         .iter()
         .map(|key| [key.n1, key.n2, key.n3, key.n4])

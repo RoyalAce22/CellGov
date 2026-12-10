@@ -9,23 +9,18 @@ const BASE: u64 = 0x1000;
 const TARGET: u64 = 128 + 40;
 
 /// The probe's payload, as big-endian u32 words.
-/// It returns `None` when the probe has no capture under the reference profile.
-fn words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!("ppu_granule_nan", "cgov_frame.bin")?;
+fn words() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!("ppu_granule_nan", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 #[test]
 fn one_dcbz_zeroes_the_block_the_console_zeroes() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     let mut mem = vec![0xEEu8; 512];
     let mut s = PpuState::new();
     s.set_gpr(3, TARGET);

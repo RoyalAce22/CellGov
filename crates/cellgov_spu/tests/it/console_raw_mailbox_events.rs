@@ -89,10 +89,9 @@ const SPU_WORDS: usize = 11;
 /// The probe whose console capture this file replays.
 const PROBE: &str = "spu_raw_mailbox_events";
 
-/// The capture as big-endian words, or `None` when the probe has no capture
-/// under the reference profile.
-fn console_words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The capture as big-endian words.
+fn console_words() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -102,14 +101,12 @@ fn console_words() -> Option<Vec<u32>> {
         .map(|b| u32::from_be_bytes(b.try_into().expect("4 bytes")))
         .collect();
     assert_eq!((words[0], words[1]), (0, 0), "the probe ran every step");
-    Some(words)
+    words
 }
 
 #[test]
 fn the_probe_raises_the_consoles_mailbox_events() {
-    let Some(console_words) = console_words() else {
-        return;
-    };
+    let console_words = console_words();
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(100), 100);
     let unit = rt.register_unit_with(|id| {
         let mut spu = SpuExecutionUnit::new(id);

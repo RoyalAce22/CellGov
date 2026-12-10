@@ -12,7 +12,7 @@ const LV1_TOC: u64 = 0x35_A038;
 /// The rows of the capture file `file`, after its header `header`, split
 /// at tabs.
 fn rows(file: &str, header: &str) -> Vec<Vec<String>> {
-    let path = cellgov_micro_suite::reference_peek!(PROBE, file).expect("the probe has a capture");
+    let path = cellgov_micro_suite::required_peek!(PROBE, file);
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -39,19 +39,11 @@ fn word(role: &str) -> (u64, u64) {
     (hex(&row[0]), hex(&row[4]))
 }
 
-/// Whether the probe has a capture under the reference profile.
-fn has_capture() -> bool {
-    cellgov_micro_suite::reference_peek_dir!(PROBE).is_some()
-}
-
 /// The TOC slot at r2 - 5016 [OFW-4.93 lv1 a:0x358CA0] points to the
 /// table, and the table's three doublewords are the masks of classes 0 to
 /// 2.
 #[test]
 fn the_console_lv1_keeps_the_class_mask_table_that_cellgov_applies() {
-    if !has_capture() {
-        return;
-    }
     let (slot, table) = word("toc_slot_class_masks");
     assert_eq!(slot, LV1_TOC - 5016, "the TOC slot of the table");
     for (class, kept) in SPE_INTERRUPT_CLASS_MASKS.into_iter().enumerate() {
@@ -66,9 +58,6 @@ fn the_console_lv1_keeps_the_class_mask_table_that_cellgov_applies() {
 /// leads at +48 to the method that stores it [OFW-4.93 lv1 a:0x3198F4].
 #[test]
 fn the_console_lv1_reaches_the_and_and_the_store_from_the_call() {
-    if !has_capture() {
-        return;
-    }
     let (entry_slot, entry_descriptor) = word("toc_slot_mask_entry");
     assert_eq!(entry_slot, LV1_TOC - 4616, "the TOC slot of the method");
     assert_eq!(word("mask_entry_descriptor"), (entry_descriptor, 0x2F_A23C));
@@ -84,9 +73,6 @@ fn the_console_lv1_reaches_the_and_and_the_store_from_the_call() {
 
 #[test]
 fn the_console_lv1_runs_the_shipped_code_of_the_call() {
-    if !has_capture() {
-        return;
-    }
     let rows = rows("code.tsv", "first\tlast\tholds\tdoublewords\tagree\tstock");
     assert_eq!(rows.len(), 11);
     for row in &rows {

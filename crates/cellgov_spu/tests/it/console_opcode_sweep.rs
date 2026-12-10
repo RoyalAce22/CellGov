@@ -80,10 +80,9 @@ fn halts(p: u32) -> bool {
         })
 }
 
-/// (SPU_Status, SPU_NPC, class 0 status low word) per prefix, or `None` when
-/// the probe has no capture under the reference profile.
-fn console() -> Option<Vec<[u32; 3]>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// (SPU_Status, SPU_NPC, class 0 status low word) per prefix.
+fn console() -> Vec<[u32; 3]> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -92,11 +91,9 @@ fn console() -> Option<Vec<[u32; 3]>> {
         .map(|b| u32::from_be_bytes(b.try_into().expect("4 bytes")))
         .collect();
     assert_eq!((w[0], w[1]), (0, 0), "the probe ran every step");
-    Some(
-        (0..PREFIXES)
-            .map(|p| [w[4 + 3 * p], w[5 + 3 * p], w[6 + 3 * p]])
-            .collect(),
-    )
+    (0..PREFIXES)
+        .map(|p| [w[4 + 3 * p], w[5 + 3 * p], w[6 + 3 * p]])
+        .collect()
 }
 
 fn block_at(p: u32) -> u32 {
@@ -164,9 +161,7 @@ fn cellgov() -> Vec<(u32, u32)> {
 
 #[test]
 fn every_opcode_map_row_decodes_on_the_console_exactly_when_it_is_on_the_cbe() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     let mut rows_seen = 0;
     for row in SPU_OPCODE_MAP {
         let prefixes: Vec<u32> = (0..PREFIXES as u32)
@@ -188,9 +183,7 @@ fn every_opcode_map_row_decodes_on_the_console_exactly_when_it_is_on_the_cbe() {
 
 #[test]
 fn an_unassigned_prefix_stops_as_invalid_unless_the_console_runs_it() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     let unassigned: Vec<u32> = (0..PREFIXES as u32)
         .filter(|&p| !SPU_OPCODE_MAP.iter().any(|row| row.matches(p << 21)))
         .collect();
@@ -218,9 +211,7 @@ fn an_unassigned_prefix_stops_as_invalid_unless_the_console_runs_it() {
 /// odd word slot, so it cannot issue as the first of a pair.
 #[test]
 fn every_block_ends_as_on_the_console_apart_from_four_named_differences() {
-    let Some(console) = console() else {
-        return;
-    };
+    let console = console();
     let runs = cellgov();
     assert_eq!((0..PREFIXES as u32).filter(|&p| halts(p)).count(), 6);
     for p in 0..PREFIXES as u32 {

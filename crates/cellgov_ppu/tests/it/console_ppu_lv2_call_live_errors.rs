@@ -49,10 +49,9 @@ const REFUSALS: [(u64, Lv2ErrCode); 7] = [
 ];
 
 /// The console's payload as big-endian words, with every setup and
-/// teardown step checked, or `None` when the probe has no capture under the
-/// reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// teardown step checked.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -76,7 +75,7 @@ fn console_words() -> Option<Vec<u64>> {
             code.symbol,
         );
     }
-    Some(w)
+    w
 }
 
 /// Loop `l`'s fastest run, in core cycles a call.
@@ -86,9 +85,7 @@ fn console_fastest(w: &[u64], l: usize) -> u64 {
 
 #[test]
 fn each_live_error_round_trip_is_its_fastest_run_less_the_loop_s_other_cycles() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rest = console_fastest(&w, FREQUENCY_LOOP) - PPU_SYSCALL_ROUND_TRIP_CYCLES;
     assert_eq!(rest, 20, "the loop's own cycles");
     for (i, &(number, _)) in REFUSALS.iter().enumerate() {
@@ -118,9 +115,7 @@ fn the_live_error_table_holds_each_refusing_loop_once() {
 fn a_live_error_is_charged_in_r3_s_sign_extended_form_too() {
     // The kernel sign-extends the code into r3; the table matches its low
     // 32 bits.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rest = console_fastest(&w, FREQUENCY_LOOP) - PPU_SYSCALL_ROUND_TRIP_CYCLES;
     for (i, &(number, code)) in REFUSALS.iter().enumerate() {
         let l = i + 1;

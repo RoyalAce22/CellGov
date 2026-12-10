@@ -30,11 +30,10 @@ const OFF_STACK_RC: usize = 48;
 const OFF_STACK_INFO: usize = 56;
 const OFF_DECLARED: usize = 72;
 
-/// The probe's payload, or `None` when the probe has no capture under the
-/// reference profile.
-fn payload(probe: &str) -> Option<Vec<u8>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
-    Some(cellgov_micro_suite::frame_payload(&path))
+/// The probe's payload.
+fn payload(probe: &str) -> Vec<u8> {
+    let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
+    cellgov_micro_suite::frame_payload(&path)
 }
 
 fn word(payload: &[u8], at: usize) -> u64 {
@@ -45,9 +44,7 @@ fn word(payload: &[u8], at: usize) -> u64 {
 fn the_primary_stack_size_matches_the_console_for_every_declaration() {
     let mut wrong = Vec::new();
     for (probe, declares) in PROBES {
-        let Some(p) = payload(probe) else {
-            continue;
-        };
+        let p = payload(probe);
         assert_eq!(word(&p, OFF_STACK_RC), 0, "{probe}: stack information rc");
         let console = word(&p, OFF_STACK_INFO) as u32;
         let declared = word(&p, OFF_DECLARED) as u32;

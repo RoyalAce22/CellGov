@@ -170,9 +170,7 @@ fn connect_new_port(hv: &mut Hypervisor, device: u64) -> HypercallAnswer {
 
 #[test]
 fn each_storage_device_call_connects_the_port_that_the_console_game_os_slot_holds() {
-    let Some(dir) = cellgov_micro_suite::reference_peek_dir!(STORAGE_DEVICE_PORT_CAPTURE) else {
-        return;
-    };
+    let dir = cellgov_micro_suite::required_peek_dir!(STORAGE_DEVICE_PORT_CAPTURE);
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     hv.hold_boot_objects_below(

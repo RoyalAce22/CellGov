@@ -10,11 +10,10 @@ use cellgov_ps3_abi::lv1::call::{CONSTRUCT_EVENT_RECEIVE_PORT, CONSTRUCT_LOGICAL
 use cellgov_ps3_abi::lv1::spe::{GAME_OS_SPE_CALLS, LOGICAL_SPE_OBJECT_CAPTURE};
 use cellgov_time::GuestTicks;
 
-/// The value of the field `field` in the capture, or `None` when the probe
-/// has no capture under the reference profile. Both reads of the word
+/// The value of the field `field` in the capture. Both reads of the word
 /// must agree.
-fn captured(field: &str) -> Option<u64> {
-    let path = cellgov_micro_suite::reference_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv")?;
+fn captured(field: &str) -> u64 {
+    let path = cellgov_micro_suite::required_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -28,10 +27,8 @@ fn captured(field: &str) -> Option<u64> {
         .find(|row| row.get(1) == Some(&field))
         .unwrap_or_else(|| panic!("{name}: no row for {field}"));
     assert_eq!((row[3], row[4]), ("2", "yes"), "{name}: {field} reads");
-    Some(
-        u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-            .unwrap_or_else(|e| panic!("{name}: {field}: {e}")),
-    )
+    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+        .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
 }
 
 /// A thread 0 call of hypercall `number` at the `sc` address `pc`.
@@ -83,9 +80,7 @@ fn boot_call(spe_id: u64, port: u64) -> HypercallRequest {
 #[test]
 fn the_hypervisor_answers_the_boot_call_and_keeps_the_captured_notifier() {
     assert!(answered_numbers().contains(&SET_SPE_TRANSITION_NOTIFIER));
-    let (Some(spe), Some(port)) = (captured("spe_id"), captured("port")) else {
-        return;
-    };
+    let (spe, port) = (captured("spe_id"), captured("port"));
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     hv.hold_boot_objects_below(GAME_OS_SPE_CALLS[0].calls[0].id);

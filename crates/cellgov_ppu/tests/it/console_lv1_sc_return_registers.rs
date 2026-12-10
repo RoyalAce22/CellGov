@@ -49,29 +49,26 @@ fn mark(reg: u64, case: usize) -> u64 {
     0xC0DE_0000_0000_0000 | reg << 8 | case as u64
 }
 
-/// The console's cases, or `None` when the probe has no capture under the
-/// reference profile.
-fn console_cases() -> Option<Vec<ConsoleCase>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")?;
+/// The console's cases.
+fn console_cases() -> Vec<ConsoleCase> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let word = |at: usize| u64::from_be_bytes(payload[at..at + 8].try_into().expect("8 bytes"));
     let count = word(0) as usize;
     assert_eq!(count, 10, "case count");
     assert_eq!(payload.len(), 8 + count * CASE_BYTES);
-    Some(
-        (0..count)
-            .map(|case| {
-                let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
-                ConsoleCase {
-                    number: w(0),
-                    xer: w(1),
-                    sc: w(2) + 20,
-                    after: [w(3), w(4), w(5), w(6), w(7), w(8)],
-                    lr_ctr: [w(9), w(10)],
-                }
-            })
-            .collect(),
-    )
+    (0..count)
+        .map(|case| {
+            let w = |i: usize| word(8 + case * CASE_BYTES + 8 * i);
+            ConsoleCase {
+                number: w(0),
+                xer: w(1),
+                sc: w(2) + 20,
+                after: [w(3), w(4), w(5), w(6), w(7), w(8)],
+                lr_ctr: [w(9), w(10)],
+            }
+        })
+        .collect()
 }
 
 /// The registers, then LR and CTR, after the thread makes hypercall
@@ -136,9 +133,7 @@ fn cellgov_after(number: u64, xer: u64, case: usize) -> (Registers, [u64; 2]) {
 
 #[test]
 fn each_hypercall_return_leaves_r0_r3_r11_r12_cr_xer_lr_and_ctr_as_the_console_does() {
-    let Some(cases) = console_cases() else {
-        return;
-    };
+    let cases = console_cases();
     for (i, case) in cases.iter().enumerate() {
         let mut expected = case.after;
         if case.number < HYPERCALL_TABLE_ENTRIES {

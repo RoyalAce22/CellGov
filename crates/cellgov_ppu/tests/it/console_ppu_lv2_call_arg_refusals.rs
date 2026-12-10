@@ -53,10 +53,9 @@ const OBJECTLESS_LOOPS: [usize; 2] = [1, 2];
 const STEP_WORDS: std::ops::RangeInclusive<usize> = 32..=48;
 
 /// The console's payload as big-endian words, with every setup and
-/// teardown step and every loop's return code checked, or `None` when the
-/// probe has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// teardown step and every loop's return code checked.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -82,7 +81,7 @@ fn console_words() -> Option<Vec<u64>> {
             );
         }
     }
-    Some(w)
+    w
 }
 
 /// Loop `l`'s fastest and slowest runs, in core cycles a call.
@@ -143,9 +142,7 @@ fn call_replay(l: usize) -> Replay {
 
 #[test]
 fn each_refusal_round_trip_is_its_fastest_run_less_the_loop_s_other_cycles() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rest = loop_rest(&w);
     assert_eq!(rest, 17, "the loop's own cycles");
     for (i, &(number, code)) in REFUSALS.iter().enumerate() {
@@ -173,9 +170,7 @@ fn the_refusal_table_holds_each_refusing_loop_once() {
 
 #[test]
 fn cellgov_refuses_each_objectless_loop_s_null_pointer_with_the_console_s_code() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for l in OBJECTLESS_LOOPS {
         let r3 = replay_r3(&call_replay(l)).expect("the loop replays");
         assert_eq!(
@@ -189,9 +184,7 @@ fn cellgov_refuses_each_objectless_loop_s_null_pointer_with_the_console_s_code()
 
 #[test]
 fn the_issue_model_times_each_objectless_refusal_loop_at_the_console_s_fastest_run() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     // The model's cycles beside the call are the same in every loop, so
     // each loop lands as far from its fastest run as the cheapest call's
     // loop does.

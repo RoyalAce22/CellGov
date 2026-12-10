@@ -21,10 +21,9 @@ const DONE: u64 = 0x5050_465a;
 /// log2 of each loop's iterations on the console: the probe's `ITER`.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let words: Vec<u64> = observation.memory_regions[0]
@@ -38,7 +37,7 @@ fn console_words() -> Option<Vec<u64>> {
         (words[2 * LOOPS], words[2 * LOOPS + 1]),
         (5, u64::from(ITERATIONS_LOG2))
     );
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -121,9 +120,7 @@ const HELD: [usize; 14] = [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15];
 
 #[test]
 fn each_held_loop_lies_within_the_band() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_loops_within_band(HELD, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }
 
@@ -133,9 +130,7 @@ fn only_the_op_right_after_an_mffs_waits_for_its_result() {
     // issue queue in pairs. An `fadd` right after an `mffs` at an even
     // word waits for the `mffs` result; with an `li` or a `b` between
     // them it does not.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for (who, cycles) in [
         (
             "the console",
@@ -170,8 +165,6 @@ const DIFFERENT: [(usize, Side); 2] = [(3, Side::Under), (11, Side::Over)];
 /// or crosses to the other side. Then move the loop into `HELD`.
 #[test]
 fn each_other_loop_is_a_known_difference() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     assert_known_differences(DIFFERENT, BAND, cellgov_cycles, |k| console_cycles(&w, k));
 }

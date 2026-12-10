@@ -187,8 +187,7 @@ fn cellgov_record(kind: u32) -> [u32; 8] {
 }
 
 fn assert_case_matches_console(index: usize) {
-    let payload = console_payload(PROBE)
-        .unwrap_or_else(|| panic!("{PROBE}: no capture under the reference profile"));
+    let payload = console_payload(PROBE);
     assert_eq!(
         (payload_u32(&payload, 0), payload_u32(&payload, 4)),
         (0, 0),
@@ -308,8 +307,7 @@ fn cellgov_match_record() -> [u32; 12] {
 /// [OFW-4.93 lv2_kernel a:0x80000000000334C0-0x80000000000336AC].
 #[test]
 fn a_wait_on_a_taken_single_waiter_flag_answers_as_the_console_does() {
-    let payload = console_payload(MATCH_PROBE)
-        .unwrap_or_else(|| panic!("{MATCH_PROBE}: no capture under the reference profile"));
+    let payload = console_payload(MATCH_PROBE);
     assert_eq!(
         (payload_u32(&payload, 0), payload_u32(&payload, 4)),
         (0, 0),

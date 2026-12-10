@@ -14,11 +14,10 @@ use cellgov_time::GuestTicks;
 /// capture `lv2_vas_boot_record` reads.
 const VAS_ID: u64 = 2;
 
-/// The value of the field `field` in the capture, or `None` when the probe
-/// has no capture under the reference profile. Both reads of the word
+/// The value of the field `field` in the capture. Both reads of the word
 /// must agree.
-pub(super) fn captured(field: &str) -> Option<u64> {
-    let path = cellgov_micro_suite::reference_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv")?;
+pub(super) fn captured(field: &str) -> u64 {
+    let path = cellgov_micro_suite::required_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -32,10 +31,8 @@ pub(super) fn captured(field: &str) -> Option<u64> {
         .find(|row| row.get(1) == Some(&field))
         .unwrap_or_else(|| panic!("{name}: no row for {field}"));
     assert_eq!((row[3], row[4]), ("2", "yes"), "{name}: {field} reads");
-    Some(
-        u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-            .unwrap_or_else(|e| panic!("{name}: {field}: {e}")),
-    )
+    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+        .unwrap_or_else(|e| panic!("{name}: {field}: {e}"))
 }
 
 /// The memory state that the 4.93 kernel's boot leaves before the call:
@@ -90,9 +87,7 @@ fn boot_call() -> HypercallRequest {
 
 #[test]
 fn the_kernels_boot_call_gets_the_captured_spe_id_and_shadow_page() {
-    let (Some(shadow), Some(spe_id)) = (captured("shadow"), captured("spe_id")) else {
-        return;
-    };
+    let (shadow, spe_id) = (captured("shadow"), captured("spe_id"));
     let d = construct(
         &boot_call(),
         Some("4.93"),

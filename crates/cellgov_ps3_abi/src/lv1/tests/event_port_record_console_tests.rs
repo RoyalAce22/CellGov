@@ -2,7 +2,7 @@
 //! thread's record, held to the console capture of the two records.
 
 use super::*;
-use crate::lv1::boot_record_capture::{captured_doubleword_in, has_capture as has_frame};
+use crate::lv1::boot_record_capture::captured_doubleword_in;
 use crate::lv1::ppe::LOGICAL_PPE_RECORD_CAPTURE;
 
 /// The kernel's per-thread records and the size of one record.
@@ -24,8 +24,7 @@ const RECORD_FRAME_READS: usize = 30;
 /// The address and the value of the field `field` in the capture. Both
 /// reads of the doubleword must agree.
 fn captured(field: &str) -> (u64, u64) {
-    let path = cellgov_micro_suite::reference_peek!(RECORD_PORT_CAPTURE, "record_ports.tsv")
-        .expect("the probe has a capture");
+    let path = cellgov_micro_suite::required_peek!(RECORD_PORT_CAPTURE, "record_ports.tsv");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -51,18 +50,8 @@ fn captured(field: &str) -> (u64, u64) {
     (hex(row[0]), hex(row[5]))
 }
 
-/// Whether the probes this file reads have captures under the reference
-/// profile.
-fn has_capture() -> bool {
-    cellgov_micro_suite::reference_peek_dir!(RECORD_PORT_CAPTURE).is_some()
-        && has_frame(LOGICAL_PPE_RECORD_CAPTURE)
-}
-
 #[test]
 fn each_thread_s_record_call_gets_the_id_at_0x38_of_its_captured_record() {
-    if !has_capture() {
-        return;
-    }
     assert_eq!(captured("toc").1, 0x8000_0000_0034_fbb0, "the TOC word");
     assert_eq!(captured("records").1, RECORDS, "the record array");
     for thread in 0u8..2 {
@@ -86,9 +75,6 @@ fn each_thread_s_record_call_gets_the_id_at_0x38_of_its_captured_record() {
 
 #[test]
 fn the_record_probe_frame_reads_the_same_index_thread_and_port_words() {
-    if !has_capture() {
-        return;
-    }
     for n in 0..2 {
         for field in ["index", "ctrl", "port"] {
             let (address, value) = captured(&format!("{field}_{n}"));

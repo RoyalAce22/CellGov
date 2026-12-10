@@ -7,19 +7,16 @@ use crate::lv1::table::{table_entry, TableEntry, LIVE_TABLE_CAPTURE};
 const MEMORY_CALL_THUNK: u32 = 0x2C89CC;
 
 /// The rows of the peek capture file `file` of the probe `capture`, after
-/// its header `header`, split at tabs, or `None` when the probe has no
-/// capture under the reference profile.
-fn capture_rows(capture: &str, file: &str, header: &str) -> Option<Vec<Vec<String>>> {
-    let path = cellgov_micro_suite::reference_peek!(capture, file)?;
+/// its header `header`, split at tabs.
+fn capture_rows(capture: &str, file: &str, header: &str) -> Vec<Vec<String>> {
+    let path = cellgov_micro_suite::required_peek!(capture, file);
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
     assert_eq!(lines.next(), Some(header), "{name}: header");
-    Some(
-        lines
-            .map(|line| line.split('\t').map(str::to_string).collect())
-            .collect(),
-    )
+    lines
+        .map(|line| line.split('\t').map(str::to_string).collect())
+        .collect()
 }
 
 fn hex(cell: &str) -> u64 {
@@ -33,13 +30,11 @@ fn the_4_93_destruct_descriptor_is_the_captured_memory_call_entry_of_106() {
         table_entry("4.93", LOGICAL_CONSOLE_DESTRUCT),
         Some(TableEntry::Handler(MEMORY_CALL_THUNK))
     );
-    let Some(rows) = capture_rows(
+    let rows = capture_rows(
         LIVE_TABLE_CAPTURE,
         "memory_call_table.tsv",
         "number\tdescriptor",
-    ) else {
-        return;
-    };
+    );
     let row = rows
         .iter()
         .find(|row| row[0] == LOGICAL_CONSOLE_DESTRUCT.to_string())
@@ -51,13 +46,11 @@ fn the_4_93_destruct_descriptor_is_the_captured_memory_call_entry_of_106() {
 #[test]
 fn the_reference_console_holds_the_4_93_gate_off() {
     let worker = console_destruct_worker("4.93").expect("the 4.93 worker");
-    let Some(rows) = capture_rows(
+    let rows = capture_rows(
         CONSOLE_GATE_CAPTURE,
         "gate.tsv",
         "address\treads\tagree\tbyte",
-    ) else {
-        return;
-    };
+    );
     assert_eq!(rows.len(), 1);
     let row = &rows[0];
     assert_eq!(hex(&row[0]), u64::from(worker.gate));

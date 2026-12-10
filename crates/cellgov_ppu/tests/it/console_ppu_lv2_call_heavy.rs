@@ -60,10 +60,8 @@ const EXIT_VALUE: u64 = 0x5157;
 
 /// The console's payload: its 64 big-endian words, then each call's
 /// samples in time-base ticks.
-///
-/// It is `None` when the probe has no capture under the reference profile.
-fn console_payload() -> Option<(Vec<u64>, Vec<Vec<u64>>)> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+fn console_payload() -> (Vec<u64>, Vec<Vec<u64>>) {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -90,7 +88,7 @@ fn console_payload() -> Option<(Vec<u64>, Vec<Vec<u64>>)> {
                 .collect()
         })
         .collect();
-    Some((w, samples))
+    (w, samples)
 }
 
 /// Each call's lower median sample, in core cycles.
@@ -107,9 +105,7 @@ fn medians(samples: &[Vec<u64>]) -> Vec<u64> {
 
 #[test]
 fn each_call_s_round_trip_is_its_median_sample_less_the_bracket_s_other_cycles() {
-    let Some((_, samples)) = console_payload() else {
-        return;
-    };
+    let (_, samples) = console_payload();
     let median = medians(&samples);
     let rest = median[0] - PPU_SYSCALL_ROUND_TRIP_CYCLES;
     assert_eq!(rest, 2511, "the bracket's own cycles");

@@ -32,10 +32,9 @@ const DONE: u64 = 0x5050_5354;
 /// The thread exit value each sibling passes.
 const SIBLING_EXIT: u64 = 0x5157;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -65,7 +64,7 @@ fn console_words() -> Option<Vec<u64>> {
         let idle = if ran(a) { b } else { a };
         assert_eq!(words[31 + idle], 0, "sibling {idle} ran no round");
     }
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest and slowest runs, in core cycles an iteration.
@@ -96,9 +95,7 @@ const LHA_REPLAY: Replay = Replay {
 
 #[test]
 fn the_issue_model_times_each_smt_loop_within_the_console_s_spread() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     // (loop, the loop it replays, PPU units beside it)
     let loops: [(usize, &Replay, usize); 6] = [
         (0, &LHA_REPLAY, 0),
@@ -122,9 +119,7 @@ fn a_busy_sibling_holds_issue_after_the_instruction_after_each_microcoded_lha() 
     // Loop 1's runs spread over 15.9 cycles an iteration, so its own
     // spread does not separate a hold after the paired addi from none.
     // The cycles the sibling adds land within loop 0's spread.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let (alone, alone_slowest) = console_cycles(&w, 0);
     let (beside, _) = console_cycles(&w, 1);
     let added = replay(&LHA_REPLAY, 1).expect("the loop replays beside a sibling")

@@ -21,10 +21,9 @@ const DONE: u64 = 0x5050_4246;
 /// log2 of each loop's iterations on the console.
 const ITERATIONS_LOG2: u32 = 16;
 
-/// The console's payload as big-endian words, or `None` when the probe
-/// has no capture under the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The console's payload as big-endian words.
+fn console_words() -> Vec<u64> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -38,7 +37,7 @@ fn console_words() -> Option<Vec<u64>> {
         (words[2 * LOOPS], words[2 * LOOPS + 1]),
         (5, u64::from(ITERATIONS_LOG2))
     );
-    Some(words)
+    words
 }
 
 /// Loop `k`'s fastest run, in core cycles an iteration.
@@ -129,9 +128,7 @@ const SYNC_FORMS: [(usize, usize); 4] = [(1, 0), (3, 2), (16, 0), (17, 2)];
 
 #[test]
 fn every_barrier_loop_but_an_stmw_before_one_lies_within_the_band() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let rows: Vec<(usize, f64, f64)> = (0..LOOPS)
         .filter(|k| !STORE_MULTIPLE.contains(k))
         .map(|k| (k, cellgov_cycles(k), console_cycles(&w, k)))
@@ -159,9 +156,7 @@ fn a_sync_3_and_a_ptesync_cost_the_model_a_sync() {
 
 #[test]
 fn an_stmw_before_a_barrier_is_a_known_difference() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for k in STORE_MULTIPLE {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k));
         assert!(

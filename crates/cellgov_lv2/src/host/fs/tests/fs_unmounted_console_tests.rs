@@ -47,15 +47,12 @@ const NAMED_DIFFERENCES: [usize; 3] = [1, 12, 13];
 const PATH_AT: u32 = 0x1_0000;
 const FD_WORD: u32 = 0x2_0000;
 
-/// The probe's payload words, or `None` when the probe has no capture under the
-/// reference profile.
-fn words(probe: &str) -> Option<Vec<u64>> {
-    Some(
-        console_payload(probe)?
-            .chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
-            .collect(),
-    )
+/// The probe's payload words.
+fn words(probe: &str) -> Vec<u64> {
+    console_payload(probe)
+        .chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
+        .collect()
 }
 
 /// A host with `/dev_hdd0` mounted on an empty directory, the probe's
@@ -105,9 +102,7 @@ fn open(host: &mut Lv2Host, path: &str, dir: bool) -> (u64, Option<u32>) {
 
 #[test]
 fn open_and_opendir_answer_the_console_s_code_on_each_root() {
-    let Some(console) = words("lv2_fs_unmounted_paths") else {
-        return;
-    };
+    let console = words("lv2_fs_unmounted_paths");
     assert_eq!(console.len(), PATH_CASES.len(), "payload size");
     let dir = TempMountDir::new("fs_unmounted_paths");
     let mut compared = 0;
@@ -129,9 +124,7 @@ fn open_and_opendir_answer_the_console_s_code_on_each_root() {
 
 #[test]
 fn the_named_differences_still_differ() {
-    let Some(console) = words("lv2_fs_unmounted_paths") else {
-        return;
-    };
+    let console = words("lv2_fs_unmounted_paths");
     let dir = TempMountDir::new("fs_unmounted_named");
     for i in NAMED_DIFFERENCES {
         let (path, is_dir) = PATH_CASES[i];
@@ -146,9 +139,7 @@ fn the_named_differences_still_differ() {
 /// `lv2_error_codes_fs_more` cases 0 to 2: the unmounted devices.
 #[test]
 fn open_on_an_unmounted_device_answers_the_console_s_code() {
-    let Some(console) = words("lv2_error_codes_fs_more") else {
-        return;
-    };
+    let console = words("lv2_error_codes_fs_more");
     let dir = TempMountDir::new("fs_more_unmounted");
     for (i, (path, is_dir)) in [
         ("/dev_usb007/cgov_x", false),
@@ -167,9 +158,7 @@ fn open_on_an_unmounted_device_answers_the_console_s_code() {
 /// first refusal, that refusal, and the first and last fd handed out.
 #[test]
 fn the_open_file_limit_matches_the_console() {
-    let Some(console) = words("lv2_error_codes_fs_more") else {
-        return;
-    };
+    let console = words("lv2_error_codes_fs_more");
     let dir = TempMountDir::new("fs_more_limit");
     dir.write("hdd0/tmp/file", b"");
     let mut host = host(&dir);

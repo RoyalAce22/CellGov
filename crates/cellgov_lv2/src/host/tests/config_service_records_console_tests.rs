@@ -30,15 +30,12 @@ const OWN_USER: u64 = SYS_CONFIG_SERVICE_USER_BASE + 0x4347;
 const PAD_KEPT: usize =
     SYS_CONFIG_SERVICE_EVENT_HEAD_LEN + SYS_CONFIG_PADMANAGER_DS3_DESCRIPTOR_CAPTURED;
 
-/// The probe's payload words, or `None` when the probe has no capture under the
-/// reference profile.
-fn words() -> Option<Vec<u64>> {
-    Some(
-        console_payload("lv2_config_service_records")?
-            .chunks_exact(8)
-            .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
-            .collect(),
-    )
+/// The probe's payload words.
+fn words() -> Vec<u64> {
+    console_payload("lv2_config_service_records")
+        .chunks_exact(8)
+        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .collect()
 }
 
 fn dispatch(host: &mut Lv2Host, rt: &FakeRuntime, request: Lv2Request) -> (u64, Vec<Effect>) {
@@ -123,9 +120,7 @@ fn runtime() -> FakeRuntime {
 
 #[test]
 fn the_pad_manager_record_and_its_descriptor_head_match_the_console() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     let rt = runtime();
     let mut host = host_from(w[1]);
     let (queue, handle) = open(&mut host, &rt, &w);
@@ -176,9 +171,7 @@ fn the_pad_manager_record_and_its_descriptor_head_match_the_console() {
 
 #[test]
 fn removing_the_pad_listener_queues_nothing_as_on_the_console() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     let rt = runtime();
     let mut host = host_from(w[1]);
     let (queue, handle) = open(&mut host, &rt, &w);
@@ -248,9 +241,7 @@ fn run_cases(w: &[u64]) -> Vec<(u64, u64, u64)> {
 
 #[test]
 fn every_no_data_listener_registers_and_the_pad_services_and_type_two_queue_as_on_the_console() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     let cases = run_cases(&w);
     for (n, &(rc, removed, events)) in cases.iter().enumerate() {
         let slot = 37 + 4 * n;
@@ -267,9 +258,7 @@ fn every_no_data_listener_registers_and_the_pad_services_and_type_two_queue_as_o
 /// there and nothing here.
 #[test]
 fn services_0x10_and_0x01_answer_a_listener_on_the_console_and_are_absent_here() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     let cases = run_cases(&w);
     assert_eq!(w[37 + 4 * 2 + 3], 1, "the console: 0x10");
     assert_eq!(w[37 + 4 * 3 + 3], 13, "the console: 0x01");
@@ -279,9 +268,7 @@ fn services_0x10_and_0x01_answer_a_listener_on_the_console_and_are_absent_here()
 
 #[test]
 fn a_user_service_of_the_games_own_notifies_its_own_listener_here_and_not_on_the_console() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     let rt = runtime();
     let mut host = host_from(w[1]);
     let (queue, handle) = open(&mut host, &rt, &w);

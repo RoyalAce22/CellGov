@@ -12,7 +12,7 @@ const MEMORY_SOURCE: &str = include_str!("../memory.rs");
 /// The rows of the capture file `file`, after its header `header`, split
 /// at tabs.
 fn rows(file: &str, header: &str) -> Vec<Vec<String>> {
-    let path = cellgov_micro_suite::reference_peek!(PROBE, file).expect("the probe has a capture");
+    let path = cellgov_micro_suite::required_peek!(PROBE, file);
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -108,19 +108,11 @@ fn constant_cites() -> Vec<(u64, u64)> {
         .collect()
 }
 
-/// Whether the probe has a capture under the reference profile.
-fn has_capture() -> bool {
-    cellgov_micro_suite::reference_peek_dir!(PROBE).is_some()
-}
-
 /// The constant's doc cites each dispatch word of the capture, and the
 /// live words lead from the TOC slot through the class's entry at +24 to
 /// the descriptor of the translate method, whose code the capture holds.
 #[test]
 fn the_console_lv1_dispatches_an_allocated_page_to_the_cited_method() {
-    if !has_capture() {
-        return;
-    }
     let cites = constant_cites();
     let (slot, class) = word("toc_slot_allocated_region_class");
     let (entry, descriptor) = word("allocated_region_class_entry_24");
@@ -140,9 +132,6 @@ fn the_console_lv1_dispatches_an_allocated_page_to_the_cited_method() {
 
 #[test]
 fn the_console_lv1_runs_the_shipped_code_of_each_cite_of_the_allocated_page_r3() {
-    if !has_capture() {
-        return;
-    }
     let data = [
         word("toc_slot_allocated_region_class").0,
         word("allocated_region_class_entry_24").0,

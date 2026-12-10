@@ -93,20 +93,13 @@ const RING_SLOTS: u64 = 16;
 /// [OFW-4.93 lv1 a:0x272D40-0x272D44].
 const SLOT_READY: u64 = 1;
 
-/// Whether the probe has a capture under the reference profile. A test
-/// that reads it returns early when it has none.
-fn has_capture() -> bool {
-    cellgov_micro_suite::reference_peek_dir!(CONTROLLER_QUERY_CAPTURE).is_some()
-}
-
 /// The value of the word at `address` in the capture's file `name`.
 ///
 /// # Panics
 ///
 /// Panics if the two reads of the word disagree.
 fn captured(name: &str, address: u64) -> u64 {
-    let path = cellgov_micro_suite::reference_peek!(CONTROLLER_QUERY_CAPTURE, name)
-        .expect("the probe has a capture");
+    let path = cellgov_micro_suite::required_peek!(CONTROLLER_QUERY_CAPTURE, name);
     let file = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{file}: {e}"));
     let mut lines = text.lines();
@@ -228,9 +221,6 @@ fn device_2() -> u64 {
 /// [OFW-4.93 lv1 a:0x272F94-0x272FA0].
 #[test]
 fn the_captured_policy_passes_the_controller_query_of_the_game_os_partition() {
-    if !has_capture() {
-        return;
-    }
     assert_ne!(captured("table.tsv", policy_table()), 0);
     let command = u64::from(CONTROLLER_QUERY_COMMAND) << 32;
     assert_eq!(policy(LPAR_ID_GAME_OS, game_os_laid(), command), 0);
@@ -238,9 +228,6 @@ fn the_captured_policy_passes_the_controller_query_of_the_game_os_partition() {
 
 #[test]
 fn the_captured_ring_slot_and_controller_of_device_2_start_the_query_in_the_call() {
-    if !has_capture() {
-        return;
-    }
     let device = device_2();
     let controller = captured("object.tsv", device + CONTROLLER_OFFSET);
     assert_eq!(
@@ -266,9 +253,6 @@ fn the_captured_ring_slot_and_controller_of_device_2_start_the_query_in_the_call
 /// tag [OFW-4.93 lv1 a:0x2539DC-0x253A04].
 #[test]
 fn device_2_holds_no_captured_request_tag_so_the_query_gets_tag_0() {
-    if !has_capture() {
-        return;
-    }
     let bitmap = captured("object.tsv", device_2() + TAGS_OFFSET);
     assert_eq!(bitmap, 0);
     let tag = (0..SEND_COMMAND_TAGS).find(|&tag| bitmap & (1 << tag) == 0);
@@ -279,9 +263,6 @@ fn device_2_holds_no_captured_request_tag_so_the_query_gets_tag_0() {
 /// the request function [OFW-4.93 lv1 a:0x256D54-0x256D6C].
 #[test]
 fn the_captured_word_at_3464_of_device_2_is_its_registered_block_size() {
-    if !has_capture() {
-        return;
-    }
     let device = registration("4.93")
         .and_then(|table| table.device(DEVICE))
         .expect("the 4.93 registration of device 2");

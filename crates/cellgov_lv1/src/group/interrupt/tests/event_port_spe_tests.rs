@@ -13,11 +13,10 @@ use cellgov_time::GuestTicks;
 const SPE: u64 = 0x8000_0000_0004_f218;
 
 /// The port id at +88 of the boot SPE object in the committed capture
-/// `tests/micro/lv2/lv2_logical_spe_object`, or `None` when the capture is
-/// absent under the reference profile. Both reads of the doubleword
+/// `tests/micro/lv2/lv2_logical_spe_object`. Both reads of the doubleword
 /// must agree.
-fn spe_port_id() -> Option<u64> {
-    let path = cellgov_micro_suite::reference_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv")?;
+fn spe_port_id() -> u64 {
+    let path = cellgov_micro_suite::required_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -32,10 +31,8 @@ fn spe_port_id() -> Option<u64> {
         .unwrap_or_else(|| panic!("{name}: no row for port"));
     assert_eq!(row.len(), 6, "{name}: port columns");
     assert_eq!((row[3], row[4]), ("2", "yes"), "{name}: port reads");
-    Some(
-        u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-            .unwrap_or_else(|e| panic!("{name}: port: {e}")),
-    )
+    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+        .unwrap_or_else(|e| panic!("{name}: port: {e}"))
 }
 
 /// The eight per-thread calls in the order of their port ids, which the
@@ -89,9 +86,7 @@ fn after_per_thread_calls(spe_port: u64) -> Hypervisor {
 
 #[test]
 fn thread_0_s_boot_spe_call_gets_the_captured_id_and_the_hypervisor_keeps_it() {
-    let Some(id) = spe_port_id() else {
-        return;
-    };
+    let id = spe_port_id();
     let mut hv = after_per_thread_calls(id);
     let mut expected = HypercallAnswer::lv1_status(0, [id, 0, 0, 0, 0, 0, 0]);
     expected.push_change(InterruptChange::PortConstructed(EventReceivePort::new(id)));

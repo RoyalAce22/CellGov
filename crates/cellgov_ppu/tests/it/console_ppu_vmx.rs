@@ -73,9 +73,7 @@ fn the_four_other_left_and_right_opcodes_end_the_process_and_do_not_decode() {
             Err(PpuDecodeError::EncodingNotRecognized { raw: word }),
             "{probe}"
         );
-        let Some(console) = capture(&probe, 1) else {
-            continue;
-        };
+        let console = capture(&probe, 1);
         assert!(
             matches!(console, Capture::Ended { case: 0 }),
             "{probe}: the console ran it"

@@ -75,10 +75,9 @@ const SIBLINGS: [(&str, Sibling); 4] = [
     ),
 ];
 
-/// The payload, checked whole, or `None` when the probe has no capture under
-/// the reference profile.
-fn console_words() -> Option<Vec<u64>> {
-    let w = words(PROBE, 5120)?;
+/// The payload, checked whole.
+fn console_words() -> Vec<u64> {
+    let w = words(PROBE, 5120);
     assert_eq!(w[639], 0x5050_4457, "the probe wrote every word");
     assert_eq!((w[631], w[632], w[633], w[634]), (REPS, ITERATIONS, 4, 4));
     for s in 0..SIBLINGS.len() {
@@ -93,7 +92,7 @@ fn console_words() -> Option<Vec<u64>> {
             assert_eq!(w[540 + 4 * s + l], REPS, "phase {} loop {l}", s + 1);
         }
     }
-    Some(w)
+    w
 }
 
 /// The console's median and CellGov's cycles an iteration of loop `l`
@@ -144,9 +143,7 @@ const RESIDUALS: [(&str, usize); 7] = [
 
 #[test]
 fn beside_back_to_back_fsqrt_each_addi_loop_runs_near_the_console_s_median() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let s = phase("fsqrt");
     for (l, k) in K.iter().enumerate() {
         let (console, cellgov) = cell(&w, s, l);
@@ -161,9 +158,7 @@ fn beside_back_to_back_fsqrt_each_addi_loop_runs_near_the_console_s_median() {
 fn beside_back_to_back_single_precision_divides_the_loop_of_8_addi_keeps_no_window() {
     // Beside `fsqrt` the loop of 8 `addi` takes about 6.7 sibling periods;
     // beside `fdivs` and `fsqrts` it takes under two on the console.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let s = phase("fsqrt");
     let (console, _) = cell(&w, s, LOOP_8);
     assert!(
@@ -185,9 +180,7 @@ fn beside_back_to_back_single_precision_divides_the_loop_of_8_addi_keeps_no_wind
 
 #[test]
 fn beside_single_precision_divides_the_model_misses_only_the_named_cells() {
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     for name in ["fdivs", "fsqrts"] {
         let s = phase(name);
         for (l, &k) in K.iter().enumerate() {
@@ -210,9 +203,7 @@ fn beside_back_to_back_divd_the_console_keeps_the_window_and_the_model_does_not(
     // runs of `ppu_issue_loop_shape` beside the same sibling the loop keeps
     // less than the divide window, so the model opens no window beside
     // `divd`.
-    let Some(w) = console_words() else {
-        return;
-    };
+    let w = console_words();
     let s = phase("divd");
     let (console, cellgov) = cell(&w, s, LOOP_8);
     let most = NO_WINDOW_PERIODS * period(&w, s);

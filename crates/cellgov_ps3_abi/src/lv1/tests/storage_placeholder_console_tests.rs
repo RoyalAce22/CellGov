@@ -18,8 +18,7 @@ pub(super) fn hex(cell: &str) -> u64 {
 /// The key, v1 and v2 of each row of the node file `name` of the capture
 /// `capture`, after a check that both reads of each node agree.
 pub(super) fn nodes(capture: &str, name: &str) -> Vec<(RepositoryKey, u64, u64)> {
-    let path =
-        cellgov_micro_suite::reference_peek!(capture, name).expect("the probe has a capture");
+    let path = cellgov_micro_suite::required_peek!(capture, name);
     let shown = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{shown}: {e}"));
     let mut lines = text.lines();
@@ -42,18 +41,8 @@ pub(super) fn nodes(capture: &str, name: &str) -> Vec<(RepositoryKey, u64, u64)>
         .collect()
 }
 
-/// Whether the probes this file reads have captures under the reference
-/// profile.
-fn has_capture() -> bool {
-    cellgov_micro_suite::reference_peek_dir!(PLACEHOLDER_CAPTURE).is_some()
-        && cellgov_micro_suite::reference_peek_dir!(REGISTRATION_CAPTURE).is_some()
-}
-
 #[test]
 fn each_uncaptured_bus_node_holds_the_value_the_model_gives_after_five_registrations() {
-    if !has_capture() {
-        return;
-    }
     let reg = registration("4.93").expect("the 4.93 registration");
     let captured = nodes(PLACEHOLDER_CAPTURE, "node.tsv");
     assert_eq!(captured.len(), 154);
@@ -64,9 +53,6 @@ fn each_uncaptured_bus_node_holds_the_value_the_model_gives_after_five_registrat
 
 #[test]
 fn the_two_captures_hold_each_placeholder_key_once() {
-    if !has_capture() {
-        return;
-    }
     let mut keys = BTreeSet::new();
     let captured = nodes(PLACEHOLDER_CAPTURE, "node.tsv")
         .into_iter()

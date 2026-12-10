@@ -16,16 +16,13 @@ const QNAN_C: u64 = 0xFFF8_0000_0000_0BBB;
 const SNAN_B: u64 = 0x7FF0_0000_0000_0123;
 
 /// The probe's payload, as big-endian u32 words.
-/// It returns `None` when the probe has no capture under the reference profile.
-fn words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!("ppu_granule_nan", "cgov_frame.bin")?;
+fn words() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!("ppu_granule_nan", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 /// The FPR the console stored for case `c`.
@@ -90,9 +87,7 @@ fn run(c: &Case) -> u64 {
 
 #[test]
 fn every_case_leaves_the_fpr_the_console_stored() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     assert_eq!(w[0], 0, "the probe ran to its end");
     for (c, case) in CASES.iter().enumerate() {
         assert_eq!(run(case), console_fpr(&w, c), "case {c}: {}", case.what);
@@ -101,9 +96,7 @@ fn every_case_leaves_the_fpr_the_console_stored() {
 
 #[test]
 fn the_generated_qnan_and_the_quiet_bit_are_the_console_s() {
-    let Some(w) = words() else {
-        return;
-    };
+    let w = words();
     for (c, case) in CASES.iter().enumerate().take(10) {
         assert_eq!(
             console_fpr(&w, c),

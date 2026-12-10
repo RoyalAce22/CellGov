@@ -52,38 +52,35 @@ struct Record {
     npc2: u32,
 }
 
-/// The capture, or `None` when the probe has no capture under the reference
-/// profile.
-fn console() -> Option<Vec<Record>> {
-    let path = cellgov_micro_suite::reference_capture!(PROBE, "observation.json")?;
+/// The capture.
+fn console() -> Vec<Record> {
+    let path = cellgov_micro_suite::required_capture!(PROBE, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
     let dword = |at: usize| u64::from(word(at)) << 32 | u64::from(word(at + 4));
     assert_eq!((word(0), word(4)), (0, 0), "the probe ran every step");
-    Some(
-        (0..CASES)
-            .map(|k| {
-                let at = 16 + k * 40;
-                let record = Record {
-                    status: word(at),
-                    npc: word(at + 4),
-                    class0: dword(at + 8),
-                    class2: dword(at + 16),
-                    mark: word(at + 24),
-                    status2: word(at + 32),
-                    npc2: word(at + 36),
-                };
-                assert_eq!(
-                    (record.status2, record.npc2),
-                    (record.status, record.npc),
-                    "case {k}: the second run agrees"
-                );
-                record
-            })
-            .collect(),
-    )
+    (0..CASES)
+        .map(|k| {
+            let at = 16 + k * 40;
+            let record = Record {
+                status: word(at),
+                npc: word(at + 4),
+                class0: dword(at + 8),
+                class2: dword(at + 16),
+                mark: word(at + 24),
+                status2: word(at + 32),
+                npc2: word(at + 36),
+            };
+            assert_eq!(
+                (record.status2, record.npc2),
+                (record.status, record.npc),
+                "case {k}: the second run agrees"
+            );
+            record
+        })
+        .collect()
 }
 
 /// `stqr rt` at `pc` naming `target`.
@@ -134,9 +131,7 @@ fn run(k: usize) -> (u32, u32, u32) {
 /// write has no effect, and the store after the access runs.
 #[test]
 fn a_wrong_direction_channel_instruction_runs_on_as_on_the_console() {
-    let Some(records) = console() else {
-        return;
-    };
+    let records = console();
     for (k, record) in records.into_iter().enumerate() {
         let base = k as u32 * CASE_STRIDE;
         assert_eq!(
@@ -160,9 +155,7 @@ fn a_wrong_direction_channel_instruction_runs_on_as_on_the_console() {
 /// on the console.
 #[test]
 fn a_raw_spu_wrong_direction_access_latches_no_spu_error() {
-    let Some(records) = console() else {
-        return;
-    };
+    let records = console();
     for (k, record) in records.into_iter().enumerate() {
         assert_eq!(
             record.class0, 0,

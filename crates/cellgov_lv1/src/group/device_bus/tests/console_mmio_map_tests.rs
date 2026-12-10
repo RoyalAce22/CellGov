@@ -54,9 +54,7 @@ fn r3_r4(disposition: &HypercallDisposition) -> Option<(u64, u64)> {
 #[test]
 fn the_hypervisor_answers_the_census_call_with_the_captured_lpar_and_the_close_clears_it() {
     assert!(answered_numbers().contains(&MAP_DEVICE_MMIO_REGION));
-    let Some(path) = cellgov_micro_suite::reference_peek!(MMIO_MAP_CAPTURE, "mmio_map.tsv") else {
-        return;
-    };
+    let path = cellgov_micro_suite::required_peek!(MMIO_MAP_CAPTURE, "mmio_map.tsv");
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     assert_eq!(

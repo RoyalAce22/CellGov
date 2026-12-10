@@ -34,12 +34,11 @@ const BOOT_RECORD_READS: usize = 27;
 const BOOT_RECORD_RM_SIZE: u64 = 0x38;
 
 /// The outlet id of the kernel's call: the doubleword `outlet` of the
-/// capture [`VIRTUAL_UART_IRQ_OUTLET_CAPTURE`], or `None` when the probe has
-/// no capture under the reference profile. Both reads of the
+/// capture [`VIRTUAL_UART_IRQ_OUTLET_CAPTURE`]. Both reads of the
 /// doubleword must agree.
-fn kernel_outlet() -> Option<u64> {
+fn kernel_outlet() -> u64 {
     let path =
-        cellgov_micro_suite::reference_peek!(VIRTUAL_UART_IRQ_OUTLET_CAPTURE, "vuart_outlet.tsv")?;
+        cellgov_micro_suite::required_peek!(VIRTUAL_UART_IRQ_OUTLET_CAPTURE, "vuart_outlet.tsv");
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -58,18 +57,15 @@ fn kernel_outlet() -> Option<u64> {
         ("8", "2", "yes"),
         "{name}: outlet"
     );
-    Some(
-        u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
-            .unwrap_or_else(|e| panic!("{name}: outlet: {e}")),
-    )
+    u64::from_str_radix(row[5].trim_start_matches("0x"), 16)
+        .unwrap_or_else(|e| panic!("{name}: outlet: {e}"))
 }
 
 /// The 4.93 GameOS partition's real mode size, `bi.pu.1.rm_size`: the
 /// doubleword that the capture [`BOOT_RECORD_CAPTURE`] read at
-/// [`BOOT_RECORD_RM_SIZE`] of the kernel's boot repository record, or
-/// `None` when the probe has no capture under the reference profile.
-fn rm_size() -> Option<u64> {
-    let path = cellgov_micro_suite::reference_capture!(BOOT_RECORD_CAPTURE, "cgov_frame.bin")?;
+/// [`BOOT_RECORD_RM_SIZE`] of the kernel's boot repository record.
+fn rm_size() -> u64 {
+    let path = cellgov_micro_suite::required_capture!(BOOT_RECORD_CAPTURE, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let len = payload.len();
     assert_eq!(len, BOOT_RECORD_READS * 16, "{BOOT_RECORD_READS} reads");
@@ -80,7 +76,7 @@ fn rm_size() -> Option<u64> {
         .map(|pair| word(&pair[8..]))
         .collect();
     assert_eq!(hits.len(), 1, "{}: one read of rm_size", path.display());
-    Some(hits[0])
+    hits[0]
 }
 
 /// Real storage at address 0 that holds the kernel's bitmaps.
@@ -167,18 +163,14 @@ fn configured(r: &HypercallRequest, outlet: u64) -> HypercallDisposition {
 
 #[test]
 fn the_4_93_kernel_call_gets_the_captured_outlet_and_zeroes_its_bitmap() {
-    let Some(outlet) = kernel_outlet() else {
-        return;
-    };
+    let outlet = kernel_outlet();
     let r = request(KERNEL_BITMAP);
     assert_eq!(fresh(&r), configured(&r, outlet));
 }
 
 #[test]
 fn a_second_call_gets_lv1_s_wrong_state_r3() {
-    let Some(outlet) = kernel_outlet() else {
-        return;
-    };
+    let outlet = kernel_outlet();
     let mut uart = UartState::default();
     uart.apply(UartChange::IrqConfigured(VirtualUartIrq {
         outlet,
@@ -198,9 +190,7 @@ fn a_second_call_gets_lv1_s_wrong_state_r3() {
 /// [OFW-4.93 lv1 a:0x2F289C-0x2F2950] [OFW-4.93 lv1 a:0x2F1474-0x2F1480].
 #[test]
 fn a_second_call_that_fails_a_region_check_gets_that_check_s_r3() {
-    let (Some(outlet), Some(rm_size)) = (kernel_outlet(), rm_size()) else {
-        return;
-    };
+    let (outlet, rm_size) = (kernel_outlet(), rm_size());
     let mut uart = UartState::default();
     uart.apply(UartChange::IrqConfigured(VirtualUartIrq {
         outlet,
@@ -228,9 +218,7 @@ fn a_second_call_that_fails_a_region_check_gets_that_check_s_r3() {
 /// the addresses below `rm_size`.
 #[test]
 fn an_address_in_no_region_gets_lv1_s_no_region_r3() {
-    let Some(rm_size) = rm_size() else {
-        return;
-    };
+    let rm_size = rm_size();
     for address in [
         VIRTUAL_UART_IRQ_ADDRESS_MAX + 1,
         u64::MAX,
@@ -249,9 +237,7 @@ fn an_address_in_no_region_gets_lv1_s_no_region_r3() {
 /// [OFW-4.93 lv1 a:0x2F2914-0x2F2924].
 #[test]
 fn a_bitmap_past_the_real_mode_region_s_end_gets_lv1_s_region_r3() {
-    let Some(rm_size) = rm_size() else {
-        return;
-    };
+    let rm_size = rm_size();
     for address in [rm_size - 31, rm_size - 8, rm_size - 1] {
         assert_eq!(
             fresh(&request(address)),
@@ -263,9 +249,7 @@ fn a_bitmap_past_the_real_mode_region_s_end_gets_lv1_s_region_r3() {
 
 #[test]
 fn a_bitmap_across_a_4_kb_page_is_a_refusal_not_lv1_s_page_r3() {
-    let Some(rm_size) = rm_size() else {
-        return;
-    };
+    let rm_size = rm_size();
     let what = "a virtual UART bitmap across a 4 KB page, whose region page size no source gives";
     for address in [rm_size - 32, 0x0037_dfe0, 0x0037_dff8] {
         let r = request(address);
@@ -301,9 +285,7 @@ fn a_call_at_another_address_is_a_refusal() {
 
 #[test]
 fn an_outlet_id_that_a_port_or_an_outlet_holds_is_a_refusal() {
-    let Some(outlet) = kernel_outlet() else {
-        return;
-    };
+    let outlet = kernel_outlet();
     let what = "a virtual UART interrupt call whose outlet id the hypervisor already holds";
     let r = request(KERNEL_BITMAP);
     let mut with_port = EventReceivePortState::default();
@@ -361,9 +343,7 @@ fn a_bitmap_with_no_storage_is_a_refusal() {
 /// [OFW-4.93 lv2_kernel a:0x8000000000017b2c-0x8000000000017b38].
 #[test]
 fn the_kernel_s_outlet_connects_to_a_plug_of_thread_0() {
-    let Some(outlet) = kernel_outlet() else {
-        return;
-    };
+    let outlet = kernel_outlet();
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     hv.hold_boot_objects_below(outlet);

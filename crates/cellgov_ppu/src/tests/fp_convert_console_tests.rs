@@ -20,9 +20,7 @@ fn convert_op(op: u32) -> Fp {
 #[test]
 fn every_conversion_case_matches_the_console() {
     let mut differ = Vec::new();
-    let Some(all) = cases("ppu_fp_convert_modes", 153) else {
-        return;
-    };
+    let all = cases("ppu_fp_convert_modes", 153);
     for (k, case) in all.iter().enumerate() {
         let op = convert_op(case.op);
         let (frt, fpscr) = run(op, case.word1, case.a, case.b, case.c);

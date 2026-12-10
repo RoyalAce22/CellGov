@@ -37,9 +37,7 @@ fn replay_enabled_moves() -> Vec<u32> {
 /// [PPC-Book1 p:95 s:4.4] a Move To FPSCR that sets an exception bit and its enable bit together causes an enabled exception; in Ignore Exceptions mode the system handler is not invoked.
 #[test]
 fn an_fpscr_move_that_enables_its_exception_continues_like_the_console() {
-    let Some(console) = captured("ppu_fpscr_enabled_moves") else {
-        return;
-    };
+    let console = captured("ppu_fpscr_enabled_moves");
     let cellgov = replay_enabled_moves();
     assert_eq!(console.len(), cellgov.len(), "payload length");
     assert_eq!(console[1], cellgov[1], "steps that ran");
@@ -61,9 +59,7 @@ fn an_fpscr_move_that_enables_its_exception_continues_like_the_console() {
 /// The ppu_fp_enabled_results console process runs past every enabled invalid operation and zero divide to its end.
 #[test]
 fn an_enabled_zero_over_zero_continues_and_keeps_frt() {
-    let Some(results) = captured("ppu_fp_enabled_results") else {
-        return;
-    };
+    let results = captured("ppu_fp_enabled_results");
     assert_eq!(results[2], 56);
     let mut r = Replay::new(0);
     r.clear();

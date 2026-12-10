@@ -6,25 +6,18 @@
 use super::*;
 
 /// The captured payload as big-endian words.
-///
-/// The result is `None` when the probe has no capture under the reference
-/// profile.
-fn console_words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!("lv2_ppu_thread_answers", "cgov_frame.bin")?;
+fn console_words() -> Vec<u32> {
+    let path = cellgov_micro_suite::required_capture!("lv2_ppu_thread_answers", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+    payload
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 #[test]
 fn a_join_with_a_null_vptr_collects_the_thread_as_on_the_console() {
-    let Some(console) = console_words() else {
-        return;
-    };
+    let console = console_words();
     assert_eq!((console[0], console[1]), (0, 0), "the probe ran every step");
     // The console's NULL-vptr join took timebase ticks: it waited for
     // the sleeping thread.
