@@ -7,7 +7,7 @@ use cellgov_event::UnitId;
 use cellgov_exec::ExecutionContext;
 use cellgov_mem::{GuestMemory, PageSize, Region};
 use cellgov_ps3_abi::hw::spu;
-use cellgov_spu::exec::SpuStepOutcome;
+use cellgov_spu::exec::{Cacheable, SpuStepOutcome};
 use cellgov_spu::instruction::SpuInstruction;
 use cellgov_spu::observation::{SpuAllowedFootprint, SpuObservationComponent};
 use cellgov_spu::state::{SpuObservableSnapshot, SpuState};
@@ -19,7 +19,7 @@ const UNIT: UnitId = UnitId::new(0);
 /// `state` after `instruction` runs as one step runs it.
 fn executed(instruction: &SpuInstruction, state: &SpuState) -> (SpuState, SpuStepOutcome) {
     let mut after = state.clone();
-    let outcome = step::execute_instruction(instruction, &mut after, UNIT);
+    let outcome = step::execute_instruction(instruction, &mut after, UNIT, &Cacheable);
     (after, outcome)
 }
 

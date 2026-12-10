@@ -18,9 +18,10 @@ use cellgov_time::GuestTicks;
 
 use super::list::{held_list_orders, issue_list};
 use super::ordering::{issue_ordering_command, issue_queued_lock_line, issue_storage_control};
-use super::transfer::{atomic_line, atomic_segment_fault, issue_transfer, latched_parameters};
+use super::transfer::{atomic_line, atomic_refusal, issue_transfer, latched_parameters};
 use crate::exec::channel::stall;
 use crate::exec::outcome::{SpuFault, SpuStepOutcome};
+use crate::exec::storage::MainStorage;
 
 /// The effect that queues `cmd` as a command the MFC refuses with
 /// `error`. It takes a slot like any queued command.
@@ -118,80 +119,10 @@ pub(crate) fn owned_atomic_byte(
     else {
         return None;
     };
-    let line = moved_line(state.reg_word(rt), state)?;
+    let line = moved_line(state.reg_word(rt), state, memory)?;
     memory
         .owned_in(line, RESERVATION_LINE_BYTES)
         .map(|(addr, _)| addr)
-}
-
-/// The refusal of the immediate atomic command that `insn` writes when
-/// its line touches caching-inhibited storage, or `None`.
-///
-/// A refused getllar, putllc or putlluc queues as a command the MFC
-/// refuses with a data-storage fault at the first byte of its line. It
-/// moves no line, changes no reservation and reports no atomic status.
-/// The PPU answers a `lwarx` or `stwcx.` there with an alignment
-/// interrupt instead.
-/// [CBE-Handbook p:253 s:9.5.8] an lwarx, ldarx, stwcx. or stdcx. operand in caching-inhibited storage takes the PPE alignment interrupt.
-/// [CBEA p:66 s:7.8] an atomic update command on caching-inhibited storage is undefined, and it can raise a class 1 MFC interrupt.
-/// [CBE-Handbook p:284 s:9.8.3.1 Table 9-36] an atomic access to a caching-inhibited page raises the MFC data-storage interrupt and suspends the DMA controller.
-///
-/// The `spu_rsx_label_atomic` console capture: a getllar and a putllc
-/// on an RSX label word each raise the data-storage cause. MFC_DAR names
-/// the word, and the word keeps its value. The
-/// `spu_rsx_label_atomic_edges` capture adds a putlluc on a label word.
-/// A getllar at a label line's address plus 0x14 reports MFC_DAR as the
-/// line's first byte.
-pub(crate) fn inhibited_atomic(
-    insn: &crate::instruction::SpuInstruction,
-    state: &mut SpuState,
-    memory: &cellgov_mem::GuestMemory,
-    unit_id: UnitId,
-) -> Option<SpuStepOutcome> {
-    let crate::instruction::SpuInstruction::Wrch {
-        channel: spu::MFC_CMD,
-        rt,
-    } = *insn
-    else {
-        return None;
-    };
-    let cmd = state.reg_word(rt);
-    let word = MfcCmd::new(cmd);
-    if state.channels.cmd_queue_free == 0 || opcode_error(word).is_some() {
-        return None;
-    }
-    if !matches!(
-        word.opcode(),
-        spu::MFC_GETLLAR | spu::MFC_PUTLLC | spu::MFC_PUTLLUC
-    ) {
-        return None;
-    }
-    let ea = ((state.channels.mfc_eah as u64) << 32) | state.channels.mfc_eal as u64;
-    if atomic_segment_fault(ea).is_some() {
-        return None;
-    }
-    let line = cellgov_sync::ReservedLine::containing(ea).addr();
-    let end = line + RESERVATION_LINE_BYTES;
-    let inhibited = memory
-        .regions()
-        .any(|r| r.is_caching_inhibited() && r.base() < end && line < r.base() + r.size());
-    if !inhibited {
-        return None;
-    }
-    let outcome = queue_invalid(
-        cmd,
-        MfcCommandError::DataStorage { ea: line },
-        state,
-        unit_id,
-    );
-    // The refused write is still a channel write that takes a slot, so it
-    // clears MFC_EAH and updates the event sources as the channel path
-    // does. A refusal that takes the last slot drops the Qv level, and
-    // the slot that frees later raises Qv.
-    // [CBEA p:149 s:9.11.1] Qv is the MFC_Cmd count rising from 0.
-    state.channels.mfc_eah = 0;
-    state.update_events();
-    Some(outcome)
 }
 
 /// The main-storage line that the immediate atomic command `cmd` moves
@@ -201,13 +132,13 @@ pub(crate) fn inhibited_atomic(
 /// - a write that stalls on a full queue;
 /// - a command the MFC refuses;
 /// - a putllc whose reservation does not hold the line.
-fn moved_line(cmd: u32, state: &SpuState) -> Option<u64> {
+fn moved_line(cmd: u32, state: &SpuState, storage: &dyn MainStorage) -> Option<u64> {
     let word = MfcCmd::new(cmd);
     if state.channels.cmd_queue_free == 0 || opcode_error(word).is_some() {
         return None;
     }
     let ea = ((state.channels.mfc_eah as u64) << 32) | state.channels.mfc_eal as u64;
-    if atomic_segment_fault(ea).is_some() {
+    if atomic_refusal(ea, storage).is_some() {
         return None;
     }
     let line = cellgov_sync::ReservedLine::containing(ea).addr();
@@ -225,6 +156,7 @@ pub(in crate::exec) fn execute_mfc_cmd(
     cmd: u32,
     state: &mut SpuState,
     unit_id: UnitId,
+    storage: &dyn MainStorage,
 ) -> SpuStepOutcome {
     // [CBEA p:113 s:9.1.1] a write to MFC_Cmd with the command queue full stalls until a slot frees.
     // [CBEA p:65 s:7.8] the immediate atomic commands also need a free slot, though they are not queued behind other commands.
@@ -319,7 +251,7 @@ pub(in crate::exec) fn execute_mfc_cmd(
         // getllar's line in the step that issues it. A putllc yields its
         // store to the step's commit before the next instruction runs.
         spu::MFC_GETLLAR => {
-            let line = match atomic_line(cmd, ea, state, unit_id) {
+            let line = match atomic_line(cmd, ea, state, unit_id, storage) {
                 Ok(line) => line,
                 Err(queued) => return queued,
             };
@@ -332,7 +264,7 @@ pub(in crate::exec) fn execute_mfc_cmd(
         }
         // [CBEA p:66 s:7. MFC Commands sub:7.8 MFC Atomic Update Commands] putllc: conditional store that succeeds only if the local reservation is still held for this line.
         spu::MFC_PUTLLC => {
-            let line = match atomic_line(cmd, ea, state, unit_id) {
+            let line = match atomic_line(cmd, ea, state, unit_id, storage) {
                 Ok(line) => line,
                 Err(queued) => return queued,
             };
@@ -370,7 +302,7 @@ pub(in crate::exec) fn execute_mfc_cmd(
         // The store covers the line that contains the effective address,
         // as getllar's read does, and the status channel reports U.
         spu::MFC_PUTLLUC => {
-            let line = match atomic_line(cmd, ea, state, unit_id) {
+            let line = match atomic_line(cmd, ea, state, unit_id, storage) {
                 Ok(line) => line,
                 Err(queued) => return queued,
             };
@@ -391,7 +323,7 @@ pub(in crate::exec) fn execute_mfc_cmd(
                 reason: YieldReason::DmaSubmitted,
             }
         }
-        spu::MFC_PUTQLLUC => issue_queued_lock_line(cmd, ea, line_lsa, state, unit_id),
+        spu::MFC_PUTQLLUC => issue_queued_lock_line(cmd, ea, line_lsa, state, unit_id, storage),
         // Every command the SPU queue accepts has an arm above, so no
         // opcode reaches this one. The fault would mark a gap in the model.
         _ => SpuStepOutcome::Fault(SpuFault::UnsupportedMfcCommand(cmd)),

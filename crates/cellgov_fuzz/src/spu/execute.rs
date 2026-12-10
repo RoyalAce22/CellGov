@@ -25,7 +25,7 @@ use crate::error::InvariantError;
 use crate::report::{InstructionIdentity, OutcomeIdentity, SpuFacilityCoverage};
 use crate::retention::{CrossReferenceAsymmetry, SemanticObservation, StateTransitionClass};
 use crate::seeded;
-use crate::spu_reference::world::{World, OWN};
+use crate::spu_reference::world::World;
 use crate::spu_reference::{
     SpuReferenceError, SpuReferenceInvalidCommand, SpuReferencePpuAction, SpuReferencePpuResult,
 };
@@ -447,8 +447,8 @@ fn run_sequence_with_limit(
         if !first_step {
             before.clone_from(state);
         }
+        let outcome = world.execute(&instruction);
         let state = world.unit.state_mut();
-        let outcome = cellgov_spu::step::execute_instruction(&instruction, state, OWN);
         seeded::spu_observed(&instruction, SpuOutcomeClass::from_outcome(&outcome), state);
         run.footprint_violations.extend(
             SpuAllowedFootprint::for_instruction(&instruction)

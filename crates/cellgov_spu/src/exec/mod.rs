@@ -17,10 +17,10 @@ mod mfc;
 mod outcome;
 mod shift;
 mod slots;
+mod storage;
 
-pub use dispatch::execute;
+pub use dispatch::{execute, execute_in};
 pub(crate) use float::to_integer_can_refuse;
-pub(crate) use mfc::{
-    inhibited_atomic, invalid_command, mfc_barrier_kind, owned_atomic_byte, start_held_lists,
-};
+pub(crate) use mfc::{invalid_command, mfc_barrier_kind, owned_atomic_byte, start_held_lists};
 pub use outcome::{SpuFault, SpuStepOutcome};
+pub use storage::{Cacheable, MainStorage};

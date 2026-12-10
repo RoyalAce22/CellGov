@@ -15,7 +15,7 @@ use cellgov_ps3_abi::hw::spu;
 use cellgov_ps3_abi::hw::spu::MFC_ATOMIC_STAT_G;
 
 use super::transfer::{copy_into_local_store, shared_read};
-use crate::exec::{self, SpuStepOutcome};
+use crate::exec::{self, MainStorage, SpuStepOutcome};
 use crate::instruction::SpuInstruction;
 use crate::state::SpuState;
 
@@ -112,11 +112,13 @@ pub fn take_pending_interrupt(state: &mut SpuState) -> bool {
 /// Executes `insn` against `state` as the execution unit's loop does.
 ///
 /// A channel access samples the decrementer first. A channel read or
-/// write then updates the event sources.
+/// write then updates the event sources. An MFC command reads the
+/// caching attribute of its line from `storage`.
 pub fn execute_instruction(
     insn: &SpuInstruction,
     state: &mut SpuState,
     unit: UnitId,
+    storage: &dyn MainStorage,
 ) -> SpuStepOutcome {
     let channel_access = matches!(
         insn,
@@ -128,7 +130,7 @@ pub fn execute_instruction(
         note_clock_dependence(insn, state);
         state.sample_decrementer();
     }
-    let outcome = exec::execute(insn, state, unit);
+    let outcome = exec::execute_in(insn, state, unit, storage);
     // A channel access is the one instruction that moves an event
     // source's count within a step.
     if matches!(

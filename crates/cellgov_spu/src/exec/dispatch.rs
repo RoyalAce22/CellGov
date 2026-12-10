@@ -8,10 +8,23 @@ use cellgov_event::UnitId;
 
 use super::channel::{execute_rchcnt, execute_rdch, execute_wrch};
 use super::outcome::SpuStepOutcome;
+use super::storage::{Cacheable, MainStorage};
 use super::{branch, compare, constant, double, float, integer, logical, ls, shift};
 
-/// Execute a single decoded SPU instruction.
+/// Executes a single decoded SPU instruction against main storage that
+/// holds no caching-inhibited byte.
 pub fn execute(insn: &SpuInstruction, state: &mut SpuState, unit_id: UnitId) -> SpuStepOutcome {
+    execute_in(insn, state, unit_id, &Cacheable)
+}
+
+/// Executes a single decoded SPU instruction. An MFC command reads the
+/// caching attribute of its line from `storage`.
+pub fn execute_in(
+    insn: &SpuInstruction,
+    state: &mut SpuState,
+    unit_id: UnitId,
+    storage: &dyn MainStorage,
+) -> SpuStepOutcome {
     match *insn {
         SpuInstruction::Lqd { rt, ra, imm } => ls::lqd(state, rt, ra, imm),
         SpuInstruction::Lqx { rt, ra, rb } => ls::lqx(state, rt, ra, rb),
@@ -169,7 +182,7 @@ pub fn execute(insn: &SpuInstruction, state: &mut SpuState, unit_id: UnitId) -> 
         SpuInstruction::Bihnz { rt, ra, d, e } => branch::bihnz(state, rt, ra, d, e),
 
         // [SPU-ISA p:250 s:11. Channel Instructions] Write Channel: send RT to the addressed channel.
-        SpuInstruction::Wrch { channel, rt } => execute_wrch(channel, rt, state, unit_id),
+        SpuInstruction::Wrch { channel, rt } => execute_wrch(channel, rt, state, unit_id, storage),
         // [SPU-ISA p:248 s:11. Channel Instructions] Read Channel: capture channel value into RT, may stall on count.
         SpuInstruction::Rdch { rt, channel } => execute_rdch(rt, channel, state, unit_id),
         // [SPU-ISA p:249 s:11. Channel Instructions] Read Channel Count: the channel's capacity into RT's preferred slot, other slots zero.

@@ -12,6 +12,7 @@ use cellgov_sync::RESERVATION_LINE_BYTES;
 use super::command::queue_invalid;
 use super::transfer::{atomic_line, checked_transfer, enqueue, local_store_transfer, queued_tag};
 use crate::exec::outcome::SpuStepOutcome;
+use crate::exec::storage::MainStorage;
 
 /// Queues an ordering command, a command that moves no bytes.
 ///
@@ -43,21 +44,30 @@ pub(super) fn issue_ordering_command(
 ///
 /// It reads its line when it completes, as every queued put does, and it
 /// reports no atomic status: its tag group says when it is complete.
-///
 /// [CBEA p:68 s:7.8.4] putqlluc is putlluc placed in the command queue; it creates a tag-specific fence and completes through its tag group.
 /// [CBEA p:131 s:9.4] MFC_RdAtomicStat gives no status for the queued putqlluc.
+///
+/// [`atomic_line`] refuses a line that touches caching-inhibited storage
+/// after the tag check, so the refused putqlluc moves no line and changes
+/// no reservation.
+/// [CBEA p:66 s:7.8] a putqlluc on caching-inhibited storage is undefined, and it can raise a class 1 MFC interrupt.
+/// The `spu_rsx_label_putqlluc` console capture: a putqlluc on an RSX
+/// label line raises the data-storage cause, and MFC_DAR names the
+/// line's first byte, also for an address inside the line. The line
+/// keeps its bytes.
 pub(super) fn issue_queued_lock_line(
     cmd: u32,
     ea: u64,
     line_lsa: u32,
     state: &mut SpuState,
     unit_id: UnitId,
+    storage: &dyn MainStorage,
 ) -> SpuStepOutcome {
     let tag = match queued_tag(cmd, state, unit_id) {
         Ok(tag) => tag,
         Err(queued) => return queued,
     };
-    let line = match atomic_line(cmd, ea, state, unit_id) {
+    let line = match atomic_line(cmd, ea, state, unit_id, storage) {
         Ok(line) => line,
         Err(queued) => return queued,
     };
@@ -134,6 +144,10 @@ pub(super) fn ordered_empty_command(
         .with_ordering(ordering)
         .with_command_word(cmd)
 }
+
+#[cfg(test)]
+#[path = "tests/mfc_inhibited_putqlluc_tests.rs"]
+mod mfc_inhibited_putqlluc_tests;
 
 #[cfg(test)]
 #[path = "tests/mfc_ordering_form_tests.rs"]

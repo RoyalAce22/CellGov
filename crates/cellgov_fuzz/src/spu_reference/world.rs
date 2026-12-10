@@ -370,6 +370,16 @@ impl World {
         self.settle(&effects)
     }
 
+    /// Executes `instruction` on the SPU against the world's main storage,
+    /// as one step of the execution unit does.
+    pub(crate) fn execute(
+        &mut self,
+        instruction: &cellgov_spu::instruction::SpuInstruction,
+    ) -> cellgov_spu::exec::SpuStepOutcome {
+        let state = self.unit.state_mut();
+        cellgov_spu::step::execute_instruction(instruction, state, OWN, &self.memory)
+    }
+
     /// Updates the SPU's state from the world, as a step entry does.
     ///
     /// A caller that executes the next instruction itself calls this

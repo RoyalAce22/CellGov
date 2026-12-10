@@ -9,6 +9,7 @@ use cellgov_ps3_abi::hw::spu::ChannelDirection;
 
 use super::mfc::{acknowledge_list_stall, execute_mfc_cmd};
 use super::outcome::{SpuFault, SpuStepOutcome};
+use super::storage::MainStorage;
 
 /// The yield of a blocking channel access whose count is zero. The
 /// access does not retire; the unit parks on it and runs it again when
@@ -28,6 +29,7 @@ pub(super) fn execute_wrch(
     rt: u8,
     state: &mut SpuState,
     unit_id: UnitId,
+    storage: &dyn MainStorage,
 ) -> SpuStepOutcome {
     // [CBE-Handbook p:442 s:17.1] the CBE differs from the SPU ISA: a wrch to a valid read channel has no effect.
     // The `spu_invalid_channel` console capture: a wrch to SPU_RdInMbox does not stop the SPU.
@@ -64,7 +66,7 @@ pub(super) fn execute_wrch(
         }
         // [CBE-Handbook p:457 s:17. SPE Channel and Related MMIO Interface sub:17.9 MFC Command Parameter Channels] Writing the Class ID and MFC Command Opcode enqueues the command into the SPU MFC command queue.
         spu::MFC_CMD => {
-            let outcome = execute_mfc_cmd(val, state, unit_id);
+            let outcome = execute_mfc_cmd(val, state, unit_id, storage);
             // A command that did not write MFC_EAH names the high word 0,
             // so the MFC takes EAH back to 0 once a command has used it.
             // A write that stalls on a full queue used nothing, and so would

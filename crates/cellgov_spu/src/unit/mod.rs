@@ -17,6 +17,10 @@ pub use spu_unit::{SpuExecutionUnit, SpuSnapshot};
 pub(crate) mod mfc_issue_support;
 
 #[cfg(test)]
+#[path = "tests/inhibited_refusal_step_tests.rs"]
+mod inhibited_refusal_step_tests;
+
+#[cfg(test)]
 #[path = "tests/read_intent_tests.rs"]
 mod read_intent_tests;
 
