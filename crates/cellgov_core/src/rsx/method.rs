@@ -18,12 +18,13 @@ use cellgov_time::GuestTicks;
 use std::collections::BTreeMap;
 
 pub use cellgov_ps3_abi::hw::rsx::{
-    GCM_FLIP_COMMAND, GCM_FLIP_HEAD, NV406E_SEMAPHORE_ACQUIRE, NV406E_SEMAPHORE_OFFSET,
-    NV406E_SEMAPHORE_RELEASE, NV406E_SET_REFERENCE, NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE,
-    NV4097_GET_REPORT, NV4097_NO_OPERATION, NV4097_REPORT_OFFSET_MASK, NV4097_SET_SEMAPHORE_OFFSET,
-    NV_CALL_OFFSET_MASK, NV_COUNT_MASK_11, NV_COUNT_SHIFT, NV_FLAG_CALL, NV_FLAG_JUMP,
-    NV_FLAG_NEW_JUMP, NV_FLAG_NON_INCREMENT, NV_FLAG_RETURN, NV_METHOD_MASK,
-    NV_NEW_JUMP_OFFSET_MASK, NV_OLD_JUMP_OFFSET_MASK,
+    CONTEXT_DMA_SEMAPHORE_R, CONTEXT_DMA_SEMAPHORE_RW, GCM_FLIP_COMMAND, GCM_FLIP_HEAD,
+    NV406E_SEMAPHORE_ACQUIRE, NV406E_SEMAPHORE_OFFSET, NV406E_SEMAPHORE_RELEASE,
+    NV406E_SET_CONTEXT_DMA_SEMAPHORE, NV406E_SET_REFERENCE,
+    NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE, NV4097_GET_REPORT, NV4097_NO_OPERATION,
+    NV4097_REPORT_OFFSET_MASK, NV4097_SET_SEMAPHORE_OFFSET, NV_CALL_OFFSET_MASK, NV_COUNT_MASK_11,
+    NV_COUNT_SHIFT, NV_FLAG_CALL, NV_FLAG_JUMP, NV_FLAG_NEW_JUMP, NV_FLAG_NON_INCREMENT,
+    NV_FLAG_RETURN, NV_METHOD_MASK, NV_NEW_JUMP_OFFSET_MASK, NV_OLD_JUMP_OFFSET_MASK,
 };
 
 /// Catch-all for non-normal-method bits, tested after every
@@ -219,6 +220,36 @@ pub fn register_nv406e_label_handlers(
 ) -> Result<(), DuplicateRegistration> {
     table.register_unique(NV406E_SEMAPHORE_OFFSET, nv406e_semaphore_offset)?;
     table.register_unique(NV406E_SEMAPHORE_RELEASE, nv406e_semaphore_release)?;
+    Ok(())
+}
+
+/// `NV406E_SET_CONTEXT_DMA_SEMAPHORE`: a select of
+/// [`CONTEXT_DMA_SEMAPHORE_RW`] stops method execution on the channel.
+/// The reference console's `rsx_channel_semaphore_methods` capture
+/// shows this behaviour:
+///
+/// - The methods behind that select in its flush do not take effect.
+/// - `get` still reaches `put`.
+///
+/// Its `rsx_channel_semaphore_rw_select` capture shows that the methods
+/// in each later flush also do not take effect.
+///
+/// Any other handle changes nothing, as for
+/// [`CONTEXT_DMA_SEMAPHORE_R`] on the console.
+pub fn nv406e_set_context_dma_semaphore(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
+    if args.first() == Some(&CONTEXT_DMA_SEMAPHORE_RW) {
+        ctx.cursor.stop_methods();
+    }
+}
+
+/// Register the `NV406E_SET_CONTEXT_DMA_SEMAPHORE` handler.
+pub fn register_nv406e_context_dma_semaphore_handler(
+    table: &mut NvMethodTable,
+) -> Result<(), DuplicateRegistration> {
+    table.register_unique(
+        NV406E_SET_CONTEXT_DMA_SEMAPHORE,
+        nv406e_set_context_dma_semaphore,
+    )?;
     Ok(())
 }
 
@@ -446,14 +477,17 @@ impl NvMethodTable {
     }
 
     /// Table populated with the default workspace handler roster.
-    /// `register_*` calls only fail on address collision; a fresh
-    /// table cannot collide.
+    /// `register_*` calls only fail on address collision. Each
+    /// registrar binds only constant addresses, and no two registrars
+    /// share one, so no call here can collide.
     pub fn with_default_handlers() -> Self {
         let mut t = Self::new();
         register_nv406e_label_handlers(&mut t)
             .expect("fresh NvMethodTable cannot collide on NV406E label pair");
         register_nv406e_reference_handler(&mut t)
             .expect("fresh NvMethodTable cannot collide on NV406E_SET_REFERENCE");
+        register_nv406e_context_dma_semaphore_handler(&mut t)
+            .expect("fresh NvMethodTable cannot collide on NV406E_SET_CONTEXT_DMA_SEMAPHORE");
         register_nv4097_flip_handler(&mut t)
             .expect("fresh NvMethodTable cannot collide on GCM_FLIP_COMMAND");
         register_nv4097_report_handler(&mut t)

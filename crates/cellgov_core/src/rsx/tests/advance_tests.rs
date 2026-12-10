@@ -72,6 +72,7 @@ fn advance_is_noop_when_get_equals_put() {
         RsxAdvanceOutcome {
             methods_dispatched: 0,
             methods_unknown: 0,
+            methods_skipped: 0,
             set_references_dispatched: 0,
             stop: RsxAdvanceStop::Reached,
         }

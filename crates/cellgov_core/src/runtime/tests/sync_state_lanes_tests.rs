@@ -64,6 +64,9 @@ fn every_runtime_source_moves_the_hash_and_keeps_its_partial() {
     step(&mut rt, &mut h, "cursor reference", |rt| {
         rt.rsx_cursor.set_reference(7)
     });
+    step(&mut rt, &mut h, "cursor stop", |rt| {
+        rt.rsx_cursor.stop_methods()
+    });
     step(&mut rt, &mut h, "flip request", |rt| {
         rt.rsx_flip.request_flip(1)
     });

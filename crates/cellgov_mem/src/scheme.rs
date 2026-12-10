@@ -88,6 +88,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: None,
         stamp: Stamp::Version(41),
     },
+    HashedSurface {
+        name: "the RSX channel's flag that it executes no further method",
+        source: Some(crate::lanes::source::RSX_CURSOR),
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

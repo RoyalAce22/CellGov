@@ -8,6 +8,7 @@ fn new_cursor_is_empty() {
     assert_eq!(cur.put(), 0);
     assert_eq!(cur.get(), 0);
     assert_eq!(cur.current_reference(), 0);
+    assert!(!cur.methods_stopped());
 }
 
 #[test]
@@ -119,6 +120,15 @@ fn sync_term_distinguishes_each_field() {
         ref_different.sync_term(),
         base.sync_term(),
         "reference distinguishes"
+    );
+
+    let mut stop_different = RsxFifoCursor::new();
+    stop_different.set_put(1);
+    stop_different.stop_methods();
+    assert_ne!(
+        stop_different.sync_term(),
+        base.sync_term(),
+        "the stop flag distinguishes"
     );
 }
 

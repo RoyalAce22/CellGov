@@ -1,0 +1,55 @@
+[test]
+name = "rsx_channel_semaphore_rw_select"
+
+# A hardware probe: whether the RSX channel object (class 0x406E)
+# executes methods in a later flush after a select of the read-write
+# semaphore DMA object, 0x66606660, through SET_CTX_DMA_SEMAPHORE
+# (0x60). Each step is one flush and ends with a method the PPU can see
+# land. The test sends no semaphore acquire and no second select. The
+# console capture is the answer; CellGov replays the same command words
+# through its FIFO model and compares.
+#
+# Result layout: 28 big-endian u32 words, by word index:
+#
+#   w0   sysMemoryAllocate return code
+#   w1   rsxInit return code
+#   w2   the last step reached (1-4)
+#   w3   label 69 as read after the PPU marked it 0xd4d4d4d4
+#
+#   five words a step; step k (1-4) starts at w(4 + 5 * (k - 1)):
+#     +0  0 = the polled word took the step's value, 1 = the poll ran out
+#     +1  the polled word as read
+#     +2  the control register's get word after the poll
+#     +3  its put word
+#     +4  the poll count
+#   w4-w8    step 1, SET_REF 0x5e1e0001 (the polled word is ref)
+#   w9-w13   step 2, select the read-write object 0x66606660, then
+#            SET_REF 0x5e1e0002 in the same flush
+#   w14-w18  step 3, SET_REF 0x5e1e0003 alone in its own flush
+#   w19-w23  step 4, semaphore offset of label 69 (0x450), release of
+#            0x5e1e0004 (the polled word is label 69)
+#
+#   the final drain:
+#   w24  0 = get met put, 1 = the poll ran out
+#   w25  get        w26  put
+#   w27  the poll count
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 112 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# Every poll is bounded at 100000 reads; four steps and the drain.
+timeout_ms = 60000
+# Poll counts depend on when the RSX gets to each command.
+volatile = [
+  { region = "result", offset = 32, size = 4, reason = "poll count: step 1, w8" },
+  { region = "result", offset = 52, size = 4, reason = "poll count: step 2, w13" },
+  { region = "result", offset = 72, size = 4, reason = "poll count: step 3, w18" },
+  { region = "result", offset = 92, size = 4, reason = "poll count: step 4, w23" },
+  { region = "result", offset = 108, size = 4, reason = "poll count: final drain, w27" },
+]

@@ -67,6 +67,10 @@ pub struct RsxAdvanceOutcome {
     /// `count = N` and no matching handler contributes `N`, in either
     /// increment form.
     pub methods_unknown: u32,
+    /// Dispatch attempts the advance pass skipped because the channel
+    /// executes no further method
+    /// ([`RsxFifoCursor::methods_stopped`]).
+    pub methods_skipped: u32,
     /// `NV406E_SET_REFERENCE` dispatches inside this pass; the
     /// cursor's `current_reference` slot only retains the final value.
     pub set_references_dispatched: u32,
@@ -97,6 +101,10 @@ fn dispatch_method(
     ctx: &mut NvDispatchContext<'_>,
     outcome: &mut RsxAdvanceOutcome,
 ) {
+    if ctx.cursor.methods_stopped() {
+        outcome.methods_skipped = outcome.methods_skipped.saturating_add(1);
+        return;
+    }
     match table.lookup(method) {
         Some(handler) => {
             handler(ctx, args);
@@ -121,7 +129,9 @@ fn dispatch_method(
 /// against `method + 4*i`, a NonIncrement header against `method` each
 /// time, and a `count == 0` header not at all. The reference console's
 /// `rsx_fifo_forms` capture shows a non-increment SET_REFERENCE of three
-/// words leaving the third in the register.
+/// words leaving the third in the register. While the cursor's
+/// [`RsxFifoCursor::methods_stopped`] holds, `get` still moves over each
+/// method, and the pass counts the method as skipped.
 ///
 /// Control-flow headers are honored unconditionally: `Call` pushes,
 /// `Return` pops, `Jump` / `NewJump` redirect without push.
@@ -161,6 +171,7 @@ pub fn rsx_advance(
     let mut outcome = RsxAdvanceOutcome {
         methods_dispatched: 0,
         methods_unknown: 0,
+        methods_skipped: 0,
         set_references_dispatched: 0,
         stop: RsxAdvanceStop::Reached,
     };

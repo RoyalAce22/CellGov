@@ -641,6 +641,10 @@ fn a_semaphore_release_under_a_label_base_carries_the_bare_offset() {
 const HANDLERS: &[(&str, NvMethodHandler)] = &[
     ("nv406e semaphore offset", nv406e_semaphore_offset),
     ("nv406e semaphore release", nv406e_semaphore_release),
+    (
+        "nv406e set context dma semaphore",
+        nv406e_set_context_dma_semaphore,
+    ),
     ("nv406e set reference", nv406e_set_reference),
     ("nv4097 flip buffer", nv4097_flip_buffer),
     ("nv4097 get report", nv4097_get_report),
@@ -653,7 +657,7 @@ const HANDLERS: &[(&str, NvMethodHandler)] = &[
 
 #[test]
 fn handlers_ignore_empty_args() {
-    assert_eq!(HANDLERS.len(), 7);
+    assert_eq!(HANDLERS.len(), 8);
     for &(name, handler) in HANDLERS {
         let mut cursor = RsxFifoCursor::new();
         cursor.set_reference(0xDEAD_BEEF);
@@ -674,6 +678,7 @@ fn handlers_ignore_empty_args() {
             0xDEAD_BEEF,
             "{name}: reference moved"
         );
+        assert!(!cursor.methods_stopped(), "{name}: methods stopped");
         assert!(emitted.is_empty(), "{name}: emitted {emitted:?}");
     }
 }
@@ -745,6 +750,12 @@ const REGISTRARS: &[(&str, Registrar, &[u16], &[u16])] = &[
         &[],
     ),
     (
+        "nv406e context dma semaphore",
+        register_nv406e_context_dma_semaphore_handler,
+        &[NV406E_SET_CONTEXT_DMA_SEMAPHORE],
+        &[],
+    ),
+    (
         "nv406e reference",
         register_nv406e_reference_handler,
         &[NV406E_SET_REFERENCE],
@@ -776,7 +787,7 @@ const REGISTRARS: &[(&str, Registrar, &[u16], &[u16])] = &[
 
 #[test]
 fn a_registrar_inserts_each_address() {
-    assert_eq!(REGISTRARS.len(), 5);
+    assert_eq!(REGISTRARS.len(), 6);
     for &(name, register, owned, left) in REGISTRARS {
         let mut t = NvMethodTable::new();
         register(&mut t).unwrap_or_else(|e| panic!("{name}: fresh table refused: {e}"));
@@ -794,7 +805,7 @@ fn a_registrar_inserts_each_address() {
 /// collision stay registered and the addresses after it stay absent.
 #[test]
 fn a_registrar_refuses_each_preregistered_address() {
-    assert_eq!(REGISTRARS.len(), 5);
+    assert_eq!(REGISTRARS.len(), 6);
     for &(name, register, owned, _) in REGISTRARS {
         for (taken_at, &taken) in owned.iter().enumerate() {
             let mut t = NvMethodTable::new();
@@ -861,6 +872,7 @@ fn with_default_handlers_registers_exactly_the_expected_method_ids() {
         NV406E_SEMAPHORE_OFFSET,
         NV406E_SEMAPHORE_RELEASE,
         NV406E_SET_REFERENCE,
+        NV406E_SET_CONTEXT_DMA_SEMAPHORE,
         GCM_FLIP_COMMAND,
         GCM_FLIP_HEAD + 4,
         NV4097_GET_REPORT,

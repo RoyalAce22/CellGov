@@ -62,6 +62,23 @@ pub const NV_CALL_OFFSET_MASK: u32 = 0x1FFF_FFFC;
 /// `NV406E_SET_REFERENCE`: writes the FIFO reference register.
 pub const NV406E_SET_REFERENCE: u16 = 0x0050;
 
+/// `NV406E_SET_CONTEXT_DMA_SEMAPHORE`: selects the DMA object that the
+/// channel's semaphore methods address. The ps3dev image's `rsx/nv40.h`
+/// names it `NV406ETCL_SET_CTX_DMA_SEMAPHORE`.
+pub const NV406E_SET_CONTEXT_DMA_SEMAPHORE: u16 = 0x0060;
+
+/// The read-only semaphore DMA object handle
+/// (`CELL_GCM_CONTEXT_DMA_SEMAPHORE_R`). The reference console's
+/// `rsx_channel_semaphore_methods` capture shows the channel executing
+/// on after a select of it.
+pub const CONTEXT_DMA_SEMAPHORE_R: u32 = 0x6661_6661;
+
+/// The read-write semaphore DMA object handle
+/// (`CELL_GCM_CONTEXT_DMA_SEMAPHORE_RW`). The reference console's
+/// `rsx_channel_semaphore_methods` capture shows the channel executing
+/// no method after a select of it, while `get` still reaches `put`.
+pub const CONTEXT_DMA_SEMAPHORE_RW: u32 = 0x6660_6660;
+
 /// `NV406E_SEMAPHORE_OFFSET`: sets the semaphore-write target offset.
 pub const NV406E_SEMAPHORE_OFFSET: u16 = 0x0064;
 

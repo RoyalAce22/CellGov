@@ -1,11 +1,11 @@
-//! Put / get / reference triple backing the RSX FIFO.
+//! Put / get / reference triple and stop flag backing the RSX FIFO.
 //!
 //! Pure-data committed state for the cursor; ring-buffer geometry
 //! and drain conditions live in the advance pass.
 
 use cellgov_mem::lanes::{self, source, LaneValue, ObjectLanes};
 
-/// Put / get / reference triple backing the RSX FIFO.
+/// Put / get / reference triple and stop flag backing the RSX FIFO.
 ///
 /// Invariants (enforced by the advance pass, not here):
 ///
@@ -21,6 +21,7 @@ pub struct RsxFifoCursor {
     put: u32,
     get: u32,
     current_reference: u32,
+    methods_stopped: bool,
 }
 
 impl RsxFifoCursor {
@@ -31,6 +32,7 @@ impl RsxFifoCursor {
             put: 0,
             get: 0,
             current_reference: 0,
+            methods_stopped: false,
         }
     }
 
@@ -70,6 +72,20 @@ impl RsxFifoCursor {
         self.current_reference = value;
     }
 
+    /// Whether the channel executes no further method. The advance pass
+    /// still moves `get` over each method it skips.
+    #[inline]
+    pub const fn methods_stopped(self) -> bool {
+        self.methods_stopped
+    }
+
+    /// Stop method execution on the channel. Nothing in the model starts
+    /// it again.
+    #[inline]
+    pub fn stop_methods(&mut self) {
+        self.methods_stopped = true;
+    }
+
     /// The cursor's term of the sync-state sum, computed on read.
     pub fn sync_term(&self) -> u128 {
         lanes::value_term(source::RSX_CURSOR, 0, self)
@@ -81,11 +97,13 @@ impl RsxFifoCursor {
 /// 1. `put`
 /// 2. `get`
 /// 3. `current_reference`
+/// 4. `methods_stopped`
 impl LaneValue for RsxFifoCursor {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         lanes.lane(1, 0, u64::from(self.put));
         lanes.lane(2, 0, u64::from(self.get));
         lanes.lane(3, 0, u64::from(self.current_reference));
+        lanes.lane(4, 0, u64::from(self.methods_stopped));
     }
 }
 

@@ -9,24 +9,19 @@
 //! at the IO offsets the console recorded, drains each step with
 //! `rsx_advance` and the default handler table, and compares the labels
 //! and the reference with the capture.
+//!
+//! The `rsx_channel_semaphore_rw_select` probe sends a read-write select
+//! and then methods in later flushes. The same replay holds CellGov to
+//! that capture.
 
 use super::*;
 use crate::rsx::method::{
+    CONTEXT_DMA_SEMAPHORE_R as DMA_SEMAPHORE_R, CONTEXT_DMA_SEMAPHORE_RW as DMA_SEMAPHORE_RW,
     NV406E_SEMAPHORE_ACQUIRE, NV406E_SEMAPHORE_OFFSET, NV406E_SEMAPHORE_RELEASE,
-    NV406E_SET_REFERENCE, NV_COUNT_SHIFT,
+    NV406E_SET_CONTEXT_DMA_SEMAPHORE, NV406E_SET_REFERENCE, NV_COUNT_SHIFT,
 };
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::rsx::LABEL_STRIDE;
-
-/// The channel method that selects the semaphore DMA object, as the
-/// ps3dev image's `rsx/nv40.h` names it (`NV406ETCL_SET_CTX_DMA_SEMAPHORE`).
-const NV406E_SET_CTX_DMA_SEMAPHORE: u16 = 0x0060;
-
-/// The read-only and read-write semaphore DMA object handles, the words
-/// the probe selects (`DMA_SEMAPHORE_R` and `_RW` in its `ppu/main.c`).
-/// The capture shows the console runs on past the read-only select.
-const DMA_SEMAPHORE_R: u32 = 0x6661_6661;
-const DMA_SEMAPHORE_RW: u32 = 0x6660_6660;
 
 /// The IO offset of the probe's first command word. The console recorded
 /// the end of step 9 at 0x1438, and steps 1 to 9 hold 38 words.
@@ -143,7 +138,7 @@ impl Step {
     }
 
     fn select(self, handle: u32) -> Self {
-        self.method(NV406E_SET_CTX_DMA_SEMAPHORE, handle)
+        self.method(NV406E_SET_CONTEXT_DMA_SEMAPHORE, handle)
     }
 }
 
@@ -376,21 +371,19 @@ fn each_label_lies_its_index_times_the_stride_from_label_0() {
 }
 
 #[test]
-fn the_select_and_the_acquire_take_the_unknown_method_fallback() {
+fn only_the_acquire_is_unknown_and_the_read_write_select_skips_the_three_methods_behind_it() {
     // The console's acquire found its label already at the value, so the
     // capture shows only that the stream went on past it. CellGov
-    // registers no handler for the semaphore DMA select or the acquire;
-    // each counts one unknown method and the drain goes on.
+    // registers no handler for the acquire; it counts one unknown method
+    // and the drain goes on. Both semaphore DMA selects dispatch.
     let results = drain_steps(&probe_steps());
     let unknown: Vec<u32> = results.iter().map(|r| r.outcome.methods_unknown).collect();
-    assert_eq!(unknown, [0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1]);
+    assert_eq!(unknown, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]);
+    let skipped: Vec<u32> = results.iter().map(|r| r.outcome.methods_skipped).collect();
+    assert_eq!(skipped, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3]);
 }
 
 #[test]
-#[ignore = "after the read-write semaphore DMA select the console executes no further \
-            channel method (the release and the reference behind it do not land, though \
-            get reaches put); CellGov ignores the select and runs both. Settled when \
-            CellGov models the select's effect on the channel"]
 fn no_method_after_the_read_write_select_executes_as_on_the_console() {
     let Some(words) = console_words() else {
         return;
@@ -410,4 +403,60 @@ fn no_method_after_the_read_write_select_executes_as_on_the_console() {
     for (li, &value) in r.labels.iter().enumerate() {
         assert_eq!(value, words[w_snap(STEP_RW_SELECT, li)], "label {li}");
     }
+}
+
+/// The `rsx_channel_semaphore_rw_select` probe's payload, as big-endian
+/// u32 words, or `None` when the probe has no reference capture.
+fn rw_select_console_words() -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(
+        "rsx_channel_semaphore_rw_select",
+        "cgov_frame.bin"
+    )?;
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    Some(
+        payload
+            .chunks_exact(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
+}
+
+#[test]
+fn the_channel_stays_stopped_in_later_flushes_after_the_read_write_select_as_on_the_console() {
+    // The probe marks label 69 before step 1, then flushes four steps.
+    // Each step records five words from w4: 0 when its method landed,
+    // the polled word, get, put and the poll count. The final drain
+    // records get and put at w25 and w26.
+    let Some(words) = rw_select_console_words() else {
+        return;
+    };
+    assert_eq!(words.len(), 28);
+    assert_eq!(words[0], 0, "sysMemoryAllocate");
+    assert_eq!(words[1], 0, "rsxInit");
+    assert_eq!(words[2], 4, "the console reached all four steps");
+    let steps = vec![
+        Step::new(&[(LI_BELOW, words[3])]).set_ref(0x5E1E_0001),
+        Step::new(&[]).select(DMA_SEMAPHORE_RW).set_ref(0x5E1E_0002),
+        Step::new(&[]).set_ref(0x5E1E_0003),
+        Step::new(&[]).offset(LI_BELOW).release(0x5E1E_0004),
+    ];
+    let results = drain_steps(&steps);
+    let landed: Vec<u32> = (0..4).map(|k| words[4 + 5 * k]).collect();
+    assert_eq!(landed, [0, 1, 1, 1], "only step 1 landed on the console");
+    for (k, r) in results.iter().enumerate() {
+        let polled = if k == 3 {
+            r.labels[LI_BELOW]
+        } else {
+            r.reference
+        };
+        assert_eq!(polled, words[4 + 5 * k + 1], "step {k} polled word");
+        assert_eq!(r.get, words[4 + 5 * k + 2], "step {k} get");
+        assert_eq!(r.put, words[4 + 5 * k + 3], "step {k} put");
+        assert_eq!(r.outcome.stop, RsxAdvanceStop::Reached, "step {k}");
+    }
+    let skipped: Vec<u32> = results.iter().map(|r| r.outcome.methods_skipped).collect();
+    assert_eq!(skipped, [0, 1, 1, 2]);
+    assert_eq!(words[24], 0, "get met put in the final drain");
+    assert_eq!(results[3].get, words[25]);
+    assert_eq!(results[3].put, words[26]);
 }

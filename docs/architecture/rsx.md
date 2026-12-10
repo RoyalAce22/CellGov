@@ -13,13 +13,16 @@ machine at commit boundaries. The modelled values are:
 The model lives in the commit pipeline's committed state beside the
 reservation table and folds into `sync_state_hash`.
 
-**FIFO cursor.** `RsxFifoCursor` has three scalar fields:
+**FIFO cursor.** `RsxFifoCursor` has four scalar fields:
 
 - `put`: set only by guest writes to the control block's put slot
   (`+0x40` from the block's base).
 - `get`: advanced only by the method-advance pass.
 - `current_reference`: the last `NV406E_SET_REFERENCE` value,
   readable through `cellGcmGetCurrentReference`.
+- `methods_stopped`: set by a select of the read-write semaphore DMA
+  object. After it, the advance pass moves `get` over each method and
+  executes none.
 
 Invariant: `get <= put` modulo the FIFO size.
 
@@ -33,6 +36,7 @@ Registered handlers:
 - `NV406E_SEMAPHORE_OFFSET`
 - `NV406E_SEMAPHORE_RELEASE`
 - `NV406E_SET_REFERENCE`
+- `NV406E_SET_CONTEXT_DMA_SEMAPHORE`
 - `NV4097_GET_REPORT`
 - `GCM_FLIP_COMMAND` (Sony extension 0xFEAC)
 - `GCM_FLIP_HEAD + 4` (head 1's flip method, 0xE924)
@@ -153,7 +157,7 @@ stateDiagram-v2
 terms to `sync_state_hash` at every commit boundary. Each term is a
 set of Multilinear-128 lanes computed on read. The terms are:
 
-- the FIFO cursor (put / get / current_reference);
+- the FIFO cursor (put / get / current_reference / methods_stopped);
 - the flip state (status / handler / pending / buffer_index);
 - the transient `sem_offset`, which holds the offset from an
   `NV406E_SEMAPHORE_OFFSET` parse to its paired
