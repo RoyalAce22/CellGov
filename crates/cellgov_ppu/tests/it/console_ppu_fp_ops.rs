@@ -23,17 +23,21 @@
 //! The `ppu_fp_convert_cr1_tiny` capture runs the conversion record forms
 //! into each state of CR field 1 that they reach, enabled exceptions
 //! included. It also runs frsp on results in the single denormal range.
+//! The `ppu_fp_load_offsets_modes` capture runs the double loads at a
+//! word-aligned address that is not doubleword-aligned, and every load
+//! form under an FPSCR that is not clear on entry.
 
 use crate::console_cases::assert_probe_matches;
 
 /// Each probe and its case count, sorted by probe name.
-const PROBES: [(&str, usize); 18] = [
+const PROBES: [(&str, usize); 19] = [
     ("ppu_fp_arith", 266),
     ("ppu_fp_compare_specials", 168),
     ("ppu_fp_compare_sweep", 2116),
     ("ppu_fp_convert_cr1_tiny", 60),
     ("ppu_fp_double_arith_sweep", 2116),
     ("ppu_fp_fma", 360),
+    ("ppu_fp_load_offsets_modes", 88),
     ("ppu_fp_loads", 98),
     ("ppu_fp_madd_double_sweep", 2000),
     ("ppu_fp_madd_single_sweep", 2000),

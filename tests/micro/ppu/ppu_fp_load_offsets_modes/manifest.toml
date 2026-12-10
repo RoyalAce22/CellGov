@@ -1,0 +1,31 @@
+[test]
+name = "ppu_fp_load_offsets_modes"
+# clean-room brief sha256 ab4b0c3b11c90dbba865a892300ab51f812d18b739b83c562b9c448c2d545e1c
+
+# A hardware probe of the floating-point loads in the two places the
+# naturally aligned, cleared-FPSCR tests leave open: lfd, lfdu, lfdx and
+# lfdux at an address that is a multiple of 4 but not of 8, and all
+# eight load forms under an entry FPSCR that is not clear (NI=1 over
+# denormals, VE=1 over signaling NaNs, and sticky status with a rounding
+# mode other than round to nearest). cases.tsv lists the 88 cases. The
+# console capture is the answer; no emulator runs it.
+#
+# Result layout, from tests/micro/support/common/cgov_cases.h: a 16-byte
+# header (the "CASE" tag, the case count, the progress case and the
+# memory buffer's address), then two 64-byte runs per case. Each run
+# holds four 8-byte slots of recorded registers in table order (the
+# target FPR f3, and for an update form RA as its distance from the
+# buffer's start), then XER at +32, CR at +40, the mffs doubleword at
+# +48 whose low word is FPSCR, and 8 zero bytes at +56.
+# 16 + 2 * 64 * 88 = 11280 bytes.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 11280 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

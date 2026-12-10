@@ -43,7 +43,9 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
     //   which record the doublewords around a block past the data region.
     // - Refused: the 142 load cases of that sweep whose address lies past
     //   the data region; its lvsl and lvsr cases and its two aligned right
-    //   loads touch no storage and convert.
+    //   loads touch no storage and convert. Also the 22 doubleword-misaligned
+    //   floating-point load cases whose doubleword ends past the data
+    //   region.
     // - Flow: the two bcctr probes that move SPRs around a branch, the six
     //   cases of the branch probe that move LR or CTR around a branch, and
     //   the bl case of the condition bit probe, which moves LR around it.
@@ -52,7 +54,7 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
         [
             (Skip::OtherUnit, 1289),
             (Skip::Memory, 144),
-            (Skip::Refused, 142),
+            (Skip::Refused, 164),
             (Skip::WritesUnrecorded, 234),
             (Skip::Ended, 11),
             (Skip::Flow, 9)
