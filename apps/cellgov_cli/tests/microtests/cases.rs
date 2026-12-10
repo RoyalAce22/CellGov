@@ -549,7 +549,6 @@ const PO_STEPS: [(usize, i32); PO_SNAPS - 1] = [
 /// destroy of the destroy-order case, which the run does not need.
 const PO_SKIPPED_SNAP: usize = 26;
 
-/// The counts of snapshot `snap`.
 const fn po_counts(snap: usize) -> [u32; PO_CLASSES] {
     let mut counts = PO_BASELINE;
     let mut s = 1;
@@ -670,11 +669,188 @@ const fn process_object_counts_fields() -> [(&'static str, Expect); PO_WORDS] {
     }
     fields
 }
-/// The initial value of lv2_event_flag_wake_order's cancel flag.
 const EF_CANCEL_INIT: u64 = 0x20;
 /// The single bit lv2_event_flag_wake_order's two trywaiting threads
 /// race for.
 const EF_RACE_BIT: u64 = 0x40;
+
+const SR_WORDS: usize = 154;
+const SR_ESRCH: u32 = errno::CELL_ESRCH.code;
+const SR_EINVAL: u32 = errno::CELL_EINVAL.code;
+const SR_EBUSY: u32 = errno::CELL_EBUSY.code;
+/// The text "NOTC": the slot of a call the run did not need to make.
+const SR_NOT_CALLED: u32 = 0x4E4F_5443;
+/// The text "PEND": a waiter's answer slot read while it was parked.
+const SR_PARKED: u32 = 0x5045_4E44;
+/// The preset of a kernel output word that the kernel did not write.
+const SR_UNWRITTEN: u32 = 0xA5A5_A5A5;
+
+/// lv2_semaphore_refusals_wakes's payload, in the order of its
+/// manifest's layout comment. The reference console's capture shows:
+/// - a create with a negative initial count and a positive maximum
+///   succeeds;
+/// - every call on id 0 or on a destroyed id answers ESRCH, a post of a
+///   zero or negative count included;
+/// - a post wakes parked waiters in park order, and each parked waiter
+///   adds one to the room below the maximum: a post of 2 into a maximum
+///   of 1 wakes two waiters, and a post of 4 into a maximum of 2 with
+///   one waiter parked answers EBUSY and wakes nobody.
+static SEMAPHORE_REFUSALS_WAKES_FIELDS: [(&str, Expect); SR_WORDS] = [
+    ("failed_step", Exact(0)),
+    ("failed_rc", Exact(0)),
+    ("sentinel_count", Exact(0)),
+    ("nslots", Exact(SR_WORDS as u32)),
+    ("c1_create_rc", Exact(0)),
+    ("c1_id_written", Exact(1)),
+    ("c1_destroy_rc", Exact(0)),
+    ("c2_create_rc", Exact(SR_EINVAL)),
+    ("c2_id_written", Exact(0)),
+    ("c2_destroy_rc", Exact(SR_NOT_CALLED)),
+    ("c3_create_rc", Exact(SR_EINVAL)),
+    ("c3_id_written", Exact(0)),
+    ("c3_destroy_rc", Exact(SR_NOT_CALLED)),
+    ("c4_create_rc", Exact(0)),
+    ("c4_id_written", Exact(1)),
+    ("c4_destroy_rc", Exact(0)),
+    ("c5_create_rc", Exact(SR_EINVAL)),
+    ("c5_id_written", Exact(0)),
+    ("c5_destroy_rc", Exact(SR_NOT_CALLED)),
+    ("stale_setup_create_rc", Exact(0)),
+    ("stale_setup_destroy_rc", Exact(0)),
+    ("zero_post1_rc", Exact(SR_ESRCH)),
+    ("zero_post0_rc", Exact(SR_ESRCH)),
+    ("zero_postneg_rc", Exact(SR_ESRCH)),
+    ("zero_wait_timed_rc", Exact(SR_ESRCH)),
+    ("zero_wait_untimed_rc", Exact(SR_ESRCH)),
+    ("zero_get_value_rc", Exact(SR_ESRCH)),
+    ("zero_get_value_word", Exact(SR_UNWRITTEN)),
+    ("zero_trywait_rc", Exact(SR_ESRCH)),
+    ("zero_destroy_rc", Exact(SR_ESRCH)),
+    ("stale_post1_rc", Exact(SR_ESRCH)),
+    ("stale_post0_rc", Exact(SR_ESRCH)),
+    ("stale_postneg_rc", Exact(SR_ESRCH)),
+    ("stale_wait_timed_rc", Exact(SR_ESRCH)),
+    ("stale_wait_untimed_rc", Exact(SR_ESRCH)),
+    ("stale_get_value_rc", Exact(SR_ESRCH)),
+    ("stale_get_value_word", Exact(SR_UNWRITTEN)),
+    ("stale_trywait_rc", Exact(SR_ESRCH)),
+    ("stale_destroy2_rc", Exact(SR_ESRCH)),
+    ("cnt_create_rc", Exact(0)),
+    ("cnt_get_value0_rc", Exact(0)),
+    ("cnt_get_value0_word", Exact(2)),
+    ("cnt_wait_rc", Exact(0)),
+    ("cnt_get_value1_rc", Exact(0)),
+    ("cnt_get_value1_word", Exact(1)),
+    ("cnt_trywait_rc", Exact(0)),
+    ("cnt_get_value2_rc", Exact(0)),
+    ("cnt_get_value2_word", Exact(0)),
+    ("cnt_destroy_rc", Exact(0)),
+    ("a_create_rc", Exact(0)),
+    ("a_tcreate0_rc", Exact(0)),
+    ("a_tcreate1_rc", Exact(0)),
+    ("a_tcreate2_rc", Exact(0)),
+    ("a_own0_flag", Exact(1)),
+    ("a_own1_flag", Exact(1)),
+    ("a_own2_flag", Exact(1)),
+    ("a_own0_wait_rc", Exact(0)),
+    ("a_own1_wait_rc", Exact(0)),
+    ("a_own2_wait_rc", Exact(0)),
+    ("c14_pre0_flag", Exact(0)),
+    ("c14_pre1_flag", Exact(0)),
+    ("c14_pre2_flag", Exact(0)),
+    ("c14_post_rc", Exact(0)),
+    ("c14_flag0", Exact(1)),
+    ("c14_flag1", Exact(0)),
+    ("c14_flag2", Exact(0)),
+    ("c14_wait0_rc", Exact(0)),
+    ("c14_wait1_rc", Exact(SR_PARKED)),
+    ("c14_wait2_rc", Exact(SR_PARKED)),
+    ("c14_get_value_rc", Exact(0)),
+    ("c14_get_value_word", Exact(0)),
+    ("c15_pre0_flag", Exact(1)),
+    ("c15_pre1_flag", Exact(0)),
+    ("c15_pre2_flag", Exact(0)),
+    ("c15_post_rc", Exact(0)),
+    ("c15_flag0", Exact(1)),
+    ("c15_flag1", Exact(1)),
+    ("c15_flag2", Exact(1)),
+    ("c15_wait0_rc", Exact(0)),
+    ("c15_wait1_rc", Exact(0)),
+    ("c15_wait2_rc", Exact(0)),
+    ("c15_get_value_rc", Exact(0)),
+    ("c15_get_value_word", Exact(0)),
+    ("a_release0_post_rc", Exact(SR_NOT_CALLED)),
+    ("a_release1_post_rc", Exact(SR_NOT_CALLED)),
+    ("a_release2_post_rc", Exact(SR_NOT_CALLED)),
+    ("a_join0_rc", Exact(0)),
+    ("a_join1_rc", Exact(0)),
+    ("a_join2_rc", Exact(0)),
+    ("a_destroy_rc", Exact(0)),
+    ("c16_create_rc", Exact(0)),
+    ("c16_tcreate_rc", Exact(0)),
+    ("c16_own_flag", Exact(1)),
+    ("c16_own_wait_rc", Exact(0)),
+    ("c16_pre_flag", Exact(0)),
+    ("c16_post_rc", Exact(0)),
+    ("c16_flag", Exact(1)),
+    ("c16_wait_rc", Exact(0)),
+    ("c16_get_value_rc", Exact(0)),
+    ("c16_get_value_word", Exact(1)),
+    ("c16_release_post_rc", Exact(SR_NOT_CALLED)),
+    ("c16_join_rc", Exact(0)),
+    ("c16_destroy_rc", Exact(0)),
+    ("c17_create_rc", Exact(0)),
+    ("c17_tcreate_rc", Exact(0)),
+    ("c17_own_flag", Exact(1)),
+    ("c17_own_wait_rc", Exact(0)),
+    ("c17_pre_flag", Exact(0)),
+    ("c17_post_rc", Exact(SR_EBUSY)),
+    ("c17_flag", Exact(0)),
+    ("c17_wait_rc", Exact(SR_PARKED)),
+    ("c17_get_value_rc", Exact(0)),
+    ("c17_get_value_word", Exact(0)),
+    ("c17_release_post_rc", Exact(0)),
+    ("c17_release_flag", Exact(1)),
+    ("c17_release_wait_rc", Exact(0)),
+    ("c17_release_gv_rc", Exact(0)),
+    ("c17_release_gv_word", Exact(0)),
+    ("c17_join_rc", Exact(0)),
+    ("c17_destroy_rc", Exact(0)),
+    ("c18_create_rc", Exact(0)),
+    ("c18_tcreate0_rc", Exact(0)),
+    ("c18_tcreate1_rc", Exact(0)),
+    ("c18_own0_flag", Exact(1)),
+    ("c18_own1_flag", Exact(1)),
+    ("c18_own0_wait_rc", Exact(0)),
+    ("c18_own1_wait_rc", Exact(0)),
+    ("c18_pre0_flag", Exact(0)),
+    ("c18_pre1_flag", Exact(0)),
+    ("c18_post_rc", Exact(0)),
+    ("c18_flag0", Exact(1)),
+    ("c18_flag1", Exact(1)),
+    ("c18_wait0_rc", Exact(0)),
+    ("c18_wait1_rc", Exact(0)),
+    ("c18_get_value_rc", Exact(0)),
+    ("c18_get_value_word", Exact(0)),
+    ("c18_releaseA_post_rc", Exact(SR_NOT_CALLED)),
+    ("c18_releaseA_flag0", Exact(SR_NOT_CALLED)),
+    ("c18_releaseA_flag1", Exact(SR_NOT_CALLED)),
+    ("c18_releaseA_wait0_rc", Exact(SR_NOT_CALLED)),
+    ("c18_releaseA_wait1_rc", Exact(SR_NOT_CALLED)),
+    ("c18_releaseA_gv_rc", Exact(SR_NOT_CALLED)),
+    ("c18_releaseA_gv_word", Exact(SR_NOT_CALLED)),
+    ("c18_releaseB_post_rc", Exact(SR_NOT_CALLED)),
+    ("c18_releaseB_flag0", Exact(SR_NOT_CALLED)),
+    ("c18_releaseB_flag1", Exact(SR_NOT_CALLED)),
+    ("c18_releaseB_wait0_rc", Exact(SR_NOT_CALLED)),
+    ("c18_releaseB_wait1_rc", Exact(SR_NOT_CALLED)),
+    ("c18_releaseB_gv_rc", Exact(SR_NOT_CALLED)),
+    ("c18_releaseB_gv_word", Exact(SR_NOT_CALLED)),
+    ("c18_join0_rc", Exact(0)),
+    ("c18_join1_rc", Exact(0)),
+    ("c18_destroy_rc", Exact(0)),
+    ("extra_release_posts", Exact(0)),
+];
 
 pub const CASES: &[Case] = &[
     Case {
@@ -959,6 +1135,11 @@ pub const CASES: &[Case] = &[
         name: "lv2_process_object_counts",
         max_steps: 1_000_000,
         fields: &PROCESS_OBJECT_COUNTS_FIELDS,
+    },
+    Case {
+        name: "lv2_semaphore_refusals_wakes",
+        max_steps: 1_000_000,
+        fields: &SEMAPHORE_REFUSALS_WAKES_FIELDS,
     },
     Case {
         name: "lv2_tty_write_line",

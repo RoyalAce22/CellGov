@@ -220,6 +220,7 @@ const KNOWN_DEFECTS: &[(&str, u32)] = &[
     ("lv2_event_flag_answers", 3888),
     ("lv2_event_flag_wake_order", 3888),
     ("lv2_process_object_counts", 3892),
+    ("lv2_semaphore_refusals_wakes", 3896),
 ];
 
 /// The issue that owns `name`'s known defect, if it has one.
@@ -449,6 +450,9 @@ mod hardware_match_tests;
 
 #[path = "microtests/capture_gaps.rs"]
 mod capture_gaps;
+
+#[path = "microtests/expectation_authority_tests.rs"]
+mod expectation_authority_tests;
 
 #[path = "microtests/neutrality_tests.rs"]
 mod neutrality_tests;

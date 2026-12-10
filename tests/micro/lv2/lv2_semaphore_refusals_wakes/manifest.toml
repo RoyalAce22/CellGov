@@ -1,0 +1,171 @@
+[test]
+name = "lv2_semaphore_refusals_wakes"
+# clean-room brief sha256 a6410dfacef478f751a6c5afc6edc3bd93b1ee1943011113432e4451b108d4d1
+
+# A hardware probe of the LV2 counting semaphore: which initial and
+# maximum counts sys_semaphore_create (90) refuses, what post (94),
+# wait (92), trywait (93), get_value (114) and destroy (91) answer for
+# an id that names no live semaphore, and how many parked waiters a post
+# wakes. The console capture is the answer; no emulator runs it.
+#
+# The result frame is 154 big-endian u32 words, 616 bytes, the slot
+# layout of ppu/layout.h; host_check.c proves the slots tile the
+# payload and that its size is the region size below. Four values can
+# stand in a slot in place of a return code or an output word:
+#   0x5C1F5C1F  the preset of every slot: nobody wrote this slot
+#   0x4E4F5443  the call was deliberately not made this run
+#   0x50454E44  a wait answer read while that waiter was still parked
+#   0xA5A5A5A5  the preset of a kernel output word: the kernel left it
+# Every "flag" word is 1 when that waiter had returned from its wait and
+# 0 when it was still parked. The frame never carries a kernel-assigned
+# id: a create's id output is recorded only as "written or not".
+#
+# Layout, by byte offset:
+#   +0   failed step (0 = none)
+#   +4   its return code
+#   +8   count of data slots (+16 and up) still holding 0x5C1F5C1F
+#   +12  number of words in this frame (154)
+#
+#   class 1, create(initial 2, maximum 2), the accepted edge
+#   +16  create answer     +20  id output written  +24  destroy answer
+#   class 2, create(initial 3, maximum 2), initial above the maximum
+#   +28  create answer     +32  id output written  +36  destroy answer
+#   class 3, create(initial 0, maximum 0), a maximum of zero
+#   +40  create answer     +44  id output written  +48  destroy answer
+#   class 4, create(initial -1, maximum 4), a negative initial
+#   +52  create answer     +56  id output written  +60  destroy answer
+#   class 5, create(initial 0, maximum -1), a negative maximum
+#   +64  create answer     +68  id output written  +72  destroy answer
+#
+#   the semaphore behind the stale id (setup, create(1, 4))
+#   +76  create answer     +80  destroy answer
+#
+#   classes 6 to 11 on id 0
+#   +84  post(0, 1)        +88  post(0, 0)        +92  post(0, -1)
+#   +96  wait(0, 1000 us)  +100 wait(0, no timeout)
+#   +104 get_value answer  +108 its output word
+#   +112 trywait(0)        +116 destroy(0)
+#   classes 6 to 11 on the stale id
+#   +120 post(id, 1)       +124 post(id, 0)       +128 post(id, -1)
+#   +132 wait(id, 1000 us) +136 wait(id, no timeout)
+#   +140 get_value answer  +144 its output word
+#   +148 trywait(id)       +152 destroy(id), the second destroy of it
+#
+#   classes 12 and 13, on a semaphore of initial count 2 and maximum 2
+#   +156 create answer (setup)
+#   +160 class 12: get_value answer right after the create
+#   +164 class 12: its output word
+#   +168 class 13: wait with no timeout
+#   +172 class 13: get_value answer after that wait
+#   +176 class 13: its output word
+#   +180 class 13: trywait
+#   +184 class 13: get_value answer after that trywait
+#   +188 class 13: its output word
+#   +192 destroy answer
+#
+#   classes 14 and 15, on a semaphore of initial count 0 and maximum 4
+#   with waiters 0, 1 and 2 parked in that order; waiters 0 and 2 wait
+#   with no timeout, waiter 1 with a timeout of 20000000 us
+#   +196 create answer (setup)
+#   +200 waiter 0 thread create  +204 waiter 1  +208 waiter 2
+#   +212 waiter 0's own returned flag  +216 waiter 1  +220 waiter 2
+#   +224 waiter 0's own wait answer    +228 waiter 1  +232 waiter 2
+#   class 14: a post of 1 with three waiters parked
+#   +236 waiter 0 flag before the post  +240 waiter 1  +244 waiter 2
+#   +248 post(sem, 1) answer
+#   +252 waiter 0 flag after it         +256 waiter 1  +260 waiter 2
+#   +264 waiter 0 wait answer after it  +268 waiter 1  +272 waiter 2
+#   +276 get_value answer after it      +280 its output word
+#   class 15: a post of 2 with the remaining waiters parked
+#   +284 waiter 0 flag before the post  +288 waiter 1  +292 waiter 2
+#   +296 post(sem, 2) answer
+#   +300 waiter 0 flag after it         +304 waiter 1  +308 waiter 2
+#   +312 waiter 0 wait answer after it  +316 waiter 1  +320 waiter 2
+#   +324 get_value answer after it      +328 its output word
+#   +332 release post of 1 for waiter 0, if it was still parked
+#   +336 the same for waiter 1          +340 the same for waiter 2
+#   +344 join of waiter 0  +348 of waiter 1  +352 of waiter 2
+#   +356 destroy answer
+#
+#   class 16, one waiter parked on a semaphore of initial count 0 and
+#   maximum 2, then a post of 2
+#   +360 create answer (setup)          +364 thread create (setup)
+#   +368 the waiter's own returned flag +372 its own wait answer
+#   +376 its flag before the post
+#   +380 post(sem, 2) answer
+#   +384 its flag after it              +388 its wait answer after it
+#   +392 get_value answer after it      +396 its output word
+#   +400 release post of 1, if the waiter was still parked
+#   +404 join answer                    +408 destroy answer
+#
+#   class 17, one waiter parked on a semaphore of initial count 0 and
+#   maximum 2, then a post of 4: past the maximum and past the one
+#   parked waiter plus the 2 of room below the maximum
+#   +412 create answer (setup)          +416 thread create (setup)
+#   +420 the waiter's own returned flag +424 its own wait answer
+#   +428 its flag before the post
+#   +432 post(sem, 4) answer
+#   +436 its flag after it              +440 its wait answer after it
+#   +444 get_value answer after it      +448 its output word
+#   +452 release post of 1, if the waiter was still parked
+#   +456 its flag after that post       +460 its wait answer after it
+#   +464 get_value answer after it      +468 its output word
+#   +472 join answer                    +476 destroy answer
+#
+#   class 18, two waiters parked in order on a semaphore of initial
+#   count 0 and maximum 1, then a post of 2: past the maximum, but no
+#   more than the two parked waiters could take
+#   +480 create answer (setup)
+#   +484 waiter 0 thread create (setup) +488 waiter 1 thread create
+#   +492 waiter 0's own returned flag   +496 waiter 1's own flag
+#   +500 waiter 0's own wait answer     +504 waiter 1's own wait answer
+#   +508 waiter 0 flag before the post  +512 waiter 1 flag before it
+#   +516 post(sem, 2) answer
+#   +520 waiter 0 flag after it         +524 waiter 1 flag after it
+#   +528 waiter 0 wait answer after it  +532 waiter 1 wait answer
+#   +536 get_value answer after it      +540 its output word
+#   release step A: a post of 1 if waiter 0 was still parked
+#   +544 that post's answer
+#   +548 waiter 0 flag after it         +552 waiter 1 flag after it
+#   +556 waiter 0 wait answer after it  +560 waiter 1 wait answer
+#   +564 get_value answer after it      +568 its output word
+#   release step B: a post of 1 if waiter 1 was still parked
+#   +572 that post's answer
+#   +576 waiter 0 flag after it         +580 waiter 1 flag after it
+#   +584 waiter 0 wait answer after it  +588 waiter 1 wait answer
+#   +592 get_value answer after it      +596 its output word
+#   +600 join of waiter 0               +604 join of waiter 1
+#   +608 destroy answer
+#
+#   +612 safety release posts the run needed beyond the recorded ones,
+#        0 in a healthy run
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 616 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# The run makes 11 sleeps of 100000 us around the starts and the posts
+# of classes 14 to 18, under 1.5 s of sleeping in all, plus one wait of
+# 1000 us per dead id. 60 s is a wide margin over that.
+timeout_ms = 60000
+
+[cellgov.title]
+short_name = "semrefw"
+display_name = "CellGov semaphore refusals and wakes microtest"
+eboot_candidates = ["lv2_semaphore_refusals_wakes.elf"]
+year = 2026
+developer = "CellGov"
+engine = "microtest"
+distribution = "microtest"
+
+[cellgov.source]
+kind = "manifest-relative"
+path = "build"
+
+[cellgov.checkpoint]
+kind = "process-exit"
