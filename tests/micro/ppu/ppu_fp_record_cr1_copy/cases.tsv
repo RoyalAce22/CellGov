@@ -1,0 +1,61 @@
+id	asm	words	inputs	record	may_end_process
+c01_fadd_ox_pos	fadd. f4, f1, f2	0xfc81102b	f1=0x7fefffffffffffff,f2=0x7fefffffffffffff,cr=0x965a3c7e,fpscr=0x0	f4	0
+c01_fadd_ox_neg	fadd. f4, f1, f2	0xfc81102b	f1=0xffefffffffffffff,f2=0xffefffffffffffff,cr=0x965a3c7e,fpscr=0x0	f4	0
+c02_fadds_xx_pos	fadds. f4, f1, f2	0xec81102b	f1=0x3ff0000000000000,f2=0x3e10000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c02_fadds_xx_neg	fadds. f4, f1, f2	0xec81102b	f1=0xbff0000000000000,f2=0xbe10000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c03_fadds_ox_pos	fadds. f4, f1, f2	0xec81102b	f1=0x47efffffe0000000,f2=0x47efffffe0000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c03_fadds_ox_neg	fadds. f4, f1, f2	0xec81102b	f1=0xc7efffffe0000000,f2=0xc7efffffe0000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c04_fsub_xx_pos	fsub. f4, f1, f2	0xfc811029	f1=0x3ff0000000000000,f2=0x3c30000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c04_fsub_xx_neg	fsub. f4, f1, f2	0xfc811029	f1=0xbff0000000000000,f2=0x3c30000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c05_fsubs_xx_pos	fsubs. f4, f1, f2	0xec811029	f1=0x3ff0000000000000,f2=0x3e10000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c05_fsubs_xx_neg	fsubs. f4, f1, f2	0xec811029	f1=0xbff0000000000000,f2=0x3e10000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c06_fmul_xx_pos	fmul. f4, f1, f3	0xfc8100f3	f1=0x3ff0000000000001,f3=0x3ff0000000000001,cr=0x965a3c7e,fpscr=0x0	f4	0
+c06_fmul_xx_neg	fmul. f4, f1, f3	0xfc8100f3	f1=0xbff0000000000001,f3=0x3ff0000000000001,cr=0x965a3c7e,fpscr=0x0	f4	0
+c07_fmuls_xx_pos	fmuls. f4, f1, f3	0xec8100f3	f1=0x3ff0000020000000,f3=0x3ff0000020000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c07_fmuls_xx_neg	fmuls. f4, f1, f3	0xec8100f3	f1=0xbff0000020000000,f3=0x3ff0000020000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c08_fmuls_ox_pos	fmuls. f4, f1, f3	0xec8100f3	f1=0x4630000000000000,f3=0x4630000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c08_fmuls_ox_neg	fmuls. f4, f1, f3	0xec8100f3	f1=0x4630000000000000,f3=0xc630000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c09_fdiv_vxzdz	fdiv. f4, f1, f2	0xfc811025	f1=0x0,f2=0x0,cr=0x965a3c7e,fpscr=0x0	f4	0
+c09_fdiv_vxidi	fdiv. f4, f1, f2	0xfc811025	f1=0x7ff0000000000000,f2=0x7ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c10_fdiv_ox_pos	fdiv. f4, f1, f2	0xfc811025	f1=0x7fefffffffffffff,f2=0x3fe0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c10_fdiv_ox_neg	fdiv. f4, f1, f2	0xfc811025	f1=0xffefffffffffffff,f2=0x3fe0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c11_fdivs_vxzdz	fdivs. f4, f1, f2	0xec811025	f1=0x0,f2=0x0,cr=0x965a3c7e,fpscr=0x0	f4	0
+c11_fdivs_vxidi	fdivs. f4, f1, f2	0xec811025	f1=0x7ff0000000000000,f2=0x7ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c12_fdivs_ox_pos	fdivs. f4, f1, f2	0xec811025	f1=0x47efffffe0000000,f2=0x3fe0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c12_fdivs_ox_neg	fdivs. f4, f1, f2	0xec811025	f1=0xc7efffffe0000000,f2=0x3fe0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c13_fsqrt_xx_two	fsqrt. f4, f1	0xfc80082d	f1=0x4000000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c13_fsqrt_xx_three	fsqrt. f4, f1	0xfc80082d	f1=0x4008000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c14_fsqrts_xx_two	fsqrts. f4, f1	0xec80082d	f1=0x4000000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c14_fsqrts_xx_three	fsqrts. f4, f1	0xec80082d	f1=0x4008000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c15_frsqrte_zx_pos	frsqrte. f4, f1	0xfc800835	f1=0x0,cr=0x965a3c7e,fpscr=0x0	f4	0
+c15_frsqrte_zx_neg	frsqrte. f4, f1	0xfc800835	f1=0x8000000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c16_fmadd_xx_pos	fmadd. f4, f1, f3, f2	0xfc8110fb	f1=0x3ff0000000000000,f3=0x3ff0000000000000,f2=0x3c30000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c16_fmadd_xx_neg	fmadd. f4, f1, f3, f2	0xfc8110fb	f1=0xbff0000000000000,f3=0x3ff0000000000000,f2=0xbc30000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c17_fmadd_ox_pos	fmadd. f4, f1, f3, f2	0xfc8110fb	f1=0x7fefffffffffffff,f3=0x4000000000000000,f2=0x3ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c17_fmadd_ox_neg	fmadd. f4, f1, f3, f2	0xfc8110fb	f1=0xffefffffffffffff,f3=0x4000000000000000,f2=0x3ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c18_fmadds_ox_pos	fmadds. f4, f1, f3, f2	0xec8110fb	f1=0x47efffffe0000000,f3=0x4000000000000000,f2=0x3ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c18_fmadds_ox_neg	fmadds. f4, f1, f3, f2	0xec8110fb	f1=0xc7efffffe0000000,f3=0x4000000000000000,f2=0x3ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c19_fmsub_xx_pos	fmsub. f4, f1, f3, f2	0xfc8110f9	f1=0x3ff0000000000000,f3=0x3ff0000000000000,f2=0x3c30000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c19_fmsub_xx_neg	fmsub. f4, f1, f3, f2	0xfc8110f9	f1=0xbff0000000000000,f3=0x3ff0000000000000,f2=0x3c30000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c20_fmsub_ox_pos	fmsub. f4, f1, f3, f2	0xfc8110f9	f1=0x7fefffffffffffff,f3=0x4000000000000000,f2=0x3ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c20_fmsub_ox_neg	fmsub. f4, f1, f3, f2	0xfc8110f9	f1=0xffefffffffffffff,f3=0x4000000000000000,f2=0x3ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c21_fmsubs_xx_pos	fmsubs. f4, f1, f3, f2	0xec8110f9	f1=0x3ff0000000000000,f3=0x3ff0000000000000,f2=0x3e10000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c21_fmsubs_xx_neg	fmsubs. f4, f1, f3, f2	0xec8110f9	f1=0xbff0000000000000,f3=0x3ff0000000000000,f2=0x3e10000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c22_fmsubs_ox_pos	fmsubs. f4, f1, f3, f2	0xec8110f9	f1=0x47efffffe0000000,f3=0x4000000000000000,f2=0xbff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c22_fmsubs_ox_neg	fmsubs. f4, f1, f3, f2	0xec8110f9	f1=0xc7efffffe0000000,f3=0x4000000000000000,f2=0xbff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c23_fnmadd_xx_pos	fnmadd. f4, f1, f3, f2	0xfc8110ff	f1=0xbff0000000000000,f3=0x3ff0000000000000,f2=0xbc30000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c23_fnmadd_xx_neg	fnmadd. f4, f1, f3, f2	0xfc8110ff	f1=0x3ff0000000000000,f3=0x3ff0000000000000,f2=0x3c30000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c24_fnmadd_ox_pos	fnmadd. f4, f1, f3, f2	0xfc8110ff	f1=0xffefffffffffffff,f3=0x4000000000000000,f2=0x3ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c24_fnmadd_ox_neg	fnmadd. f4, f1, f3, f2	0xfc8110ff	f1=0x7fefffffffffffff,f3=0x4000000000000000,f2=0x3ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c25_fnmadds_xx_pos	fnmadds. f4, f1, f3, f2	0xec8110ff	f1=0xbff0000000000000,f3=0x3ff0000000000000,f2=0xbe10000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c25_fnmadds_xx_neg	fnmadds. f4, f1, f3, f2	0xec8110ff	f1=0x3ff0000000000000,f3=0x3ff0000000000000,f2=0x3e10000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c26_fnmadds_ox_pos	fnmadds. f4, f1, f3, f2	0xec8110ff	f1=0xc7efffffe0000000,f3=0x4000000000000000,f2=0x3ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c26_fnmadds_ox_neg	fnmadds. f4, f1, f3, f2	0xec8110ff	f1=0x47efffffe0000000,f3=0x4000000000000000,f2=0x3ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c27_fnmsub_xx_pos	fnmsub. f4, f1, f3, f2	0xfc8110fd	f1=0xbff0000000000000,f3=0x3ff0000000000000,f2=0x3c30000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c27_fnmsub_xx_neg	fnmsub. f4, f1, f3, f2	0xfc8110fd	f1=0x3ff0000000000000,f3=0x3ff0000000000000,f2=0x3c30000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c28_fnmsub_ox_pos	fnmsub. f4, f1, f3, f2	0xfc8110fd	f1=0xffefffffffffffff,f3=0x4000000000000000,f2=0x3ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c28_fnmsub_ox_neg	fnmsub. f4, f1, f3, f2	0xfc8110fd	f1=0x7fefffffffffffff,f3=0x4000000000000000,f2=0x3ff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c29_fnmsubs_xx_pos	fnmsubs. f4, f1, f3, f2	0xec8110fd	f1=0xbff0000000000000,f3=0x3ff0000000000000,f2=0x3e10000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c29_fnmsubs_xx_neg	fnmsubs. f4, f1, f3, f2	0xec8110fd	f1=0x3ff0000000000000,f3=0x3ff0000000000000,f2=0x3e10000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c30_fnmsubs_ox_pos	fnmsubs. f4, f1, f3, f2	0xec8110fd	f1=0xc7efffffe0000000,f3=0x4000000000000000,f2=0xbff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0
+c30_fnmsubs_ox_neg	fnmsubs. f4, f1, f3, f2	0xec8110fd	f1=0x47efffffe0000000,f3=0x4000000000000000,f2=0xbff0000000000000,cr=0x965a3c7e,fpscr=0x0	f4	0

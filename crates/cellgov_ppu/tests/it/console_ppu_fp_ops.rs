@@ -14,12 +14,15 @@
 //! `ppu_fpscr_rules` captures run the FPSCR moves and the FPSCR's own
 //! rules. The eight `_sweep` captures run each instruction family over
 //! every ordered pair or triple of an operand set that holds each value
-//! class, in round to nearest from a cleared FPSCR.
+//! class, in round to nearest from a cleared FPSCR. The
+//! `ppu_fp_record_cr1_copy` capture runs the arithmetic record forms
+//! into each exception state of CR field 1 that a cleared FPSCR lets
+//! them reach: FX alone, FX with OX, and FX with VX.
 
 use crate::console_cases::assert_probe_matches;
 
 /// Each probe and its case count, sorted by probe name.
-const PROBES: [(&str, usize); 15] = [
+const PROBES: [(&str, usize); 16] = [
     ("ppu_fp_arith", 266),
     ("ppu_fp_compare_sweep", 2116),
     ("ppu_fp_double_arith_sweep", 2116),
@@ -29,6 +32,7 @@ const PROBES: [(&str, usize); 15] = [
     ("ppu_fp_madd_single_sweep", 2000),
     ("ppu_fp_nmadd_double_sweep", 2000),
     ("ppu_fp_nmadd_single_sweep", 2000),
+    ("ppu_fp_record_cr1_copy", 60),
     ("ppu_fp_single_arith_sweep", 2116),
     ("ppu_fp_stores", 131),
     ("ppu_fp_unary", 334),

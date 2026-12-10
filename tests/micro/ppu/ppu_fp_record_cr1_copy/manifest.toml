@@ -1,0 +1,23 @@
+[test]
+name = "ppu_fp_record_cr1_copy"
+# clean-room brief sha256 69c4e0e756b08b481d14d5a8dd7c69bcd8323efbc4ea1e9a5af9af7a6331386d
+
+# A hardware probe of CR field 1 after a scalar floating-point
+# arithmetic record form: FPSCR FX, FEX, VX and OX copied into CR bits
+# 4:7. cases.tsv lists the 60 cases; each starts from a cleared FPSCR
+# and a CR preset whose field 1 is 0x6 and whose other fields are all
+# non-zero (cr = 0x965a3c7e). The console capture is the answer;
+# no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case (f4, then XER, CR and the mffs result).
+memory_regions = [
+  { name = "result", addr = 0, size = 7696 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
