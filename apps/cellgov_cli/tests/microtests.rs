@@ -219,6 +219,7 @@ fn booted_cases() -> impl Iterator<Item = &'static Case> {
 const KNOWN_DEFECTS: &[(&str, u32)] = &[
     ("lv2_event_flag_answers", 3888),
     ("lv2_event_flag_wake_order", 3888),
+    ("lv2_process_object_counts", 3892),
 ];
 
 /// The issue that owns `name`'s known defect, if it has one.

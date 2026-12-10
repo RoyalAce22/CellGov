@@ -1,0 +1,172 @@
+[test]
+name = "lv2_process_object_counts"
+# clean-room brief sha256 38265f1a4f807f3ff0c956fcc4f515c1d0d076451c715d3669ca320de28b2be0
+
+# A hardware probe of two LV2 process queries. With
+# sys_process_get_number_of_object (12) the program creates one kernel
+# object at a time and takes a full snapshot of the per-class counts
+# after each create and after each destroy, so the host can see which
+# class an object lands in, by how much the count moves, whether a
+# dependent object also moves the class of the object it depends on, and
+# whether each destroy gives the count back. With _sys_process_get_paramsfo
+# (30) it records the PARAM.SFO query's answer and every byte it wrote,
+# and the answer for a null output pointer. The console capture is the
+# answer; no emulator runs it.
+#
+# Result layout: 11432 bytes, big-endian 8-byte slots, one slot per
+# result, as ppu/layout.h places them and host_check.c proves. A slot a
+# run never reached holds 0x5A5A5A5A5A5A5A5A (the frame sentinel); a
+# slot a class did not take holds 0x5C1F5C1F (SKIP); a kernel output
+# word the kernel never wrote reads 0xA5A5A5A5(A5A5A5A5).
+#
+#      0  the first step that failed, 0 = none. A call's step is its
+#         rc slot index + 1 (1 to 29); 30 is the PARAM.SFO call with a
+#         valid buffer; a failed snapshot query is
+#         1000 + 100 * snapshot + class index. A refusal a class expects
+#         (offset 272, offset 416) is not a failed step.
+#      8  that step's return code
+#     16  slots that still hold the frame sentinel where a value was
+#         expected (0 on a clean run); this slot itself is excluded
+#     24  snapshots in the payload (28)
+#     32  class ids per snapshot (24)
+#     40  call slots (29)
+#     48  kernel-object output words (14)
+#     56  bytes of the PARAM.SFO buffer (256)
+#
+# The answer of every call, kept in full (creates and destroys included):
+#     64  rc[0]  sys_timer_create                    (class 2)
+#     72  rc[1]  sys_fs_open, read only              (class 3)
+#     80  rc[2]  sys_event_port_create, local        (class 4)
+#     88  rc[3]  sys_rwlock_create                   (class 5)
+#     96  rc[4]  sys_mutex_create, the cond's mutex  (class 6)
+#    104  rc[5]  sys_cond_create                     (class 6)
+#    112  rc[6]  _sys_lwmutex_create                 (class 7)
+#    120  rc[7]  _sys_lwcond_create                  (class 8)
+#    128  rc[8]  _sys_lwcond_destroy                 (class 9)
+#    136  rc[9]  _sys_lwmutex_destroy                (class 9)
+#    144  rc[10] sys_cond_destroy                    (class 9)
+#    152  rc[11] sys_mutex_destroy, the cond's mutex (class 9)
+#    160  rc[12] sys_rwlock_destroy                  (class 9)
+#    168  rc[13] sys_event_port_destroy              (class 9)
+#    176  rc[14] sys_fs_close                        (class 9)
+#    184  rc[15] sys_timer_destroy                   (class 9)
+#    192  rc[16] sys_mutex_create                    (class 10)
+#    200  rc[17] sys_mutex_destroy                   (class 10)
+#    208  rc[18] sys_semaphore_create                (class 10)
+#    216  rc[19] sys_semaphore_destroy               (class 10)
+#    224  rc[20] sys_event_flag_create               (class 10)
+#    232  rc[21] sys_event_flag_destroy              (class 10)
+#    240  rc[22] sys_event_queue_create              (class 10)
+#    248  rc[23] sys_event_queue_destroy, mode 0     (class 10)
+#    256  rc[24] _sys_lwmutex_create                 (class 11)
+#    264  rc[25] _sys_lwcond_create on it            (class 11)
+#    272  rc[26] _sys_lwmutex_destroy while that lwcond lives; this
+#                refusal is expected and is a recorded answer (class 11)
+#    280  rc[27] _sys_lwcond_destroy                 (class 11)
+#    288  rc[28] _sys_lwmutex_destroy again, SKIP when rc[26] was 0
+#                                                    (class 11)
+#
+# Every output word a call may write, zero-extended to 8 bytes; each was
+# preset to the byte sentinel, so an unwritten one reads 0xA5A5A5A5:
+#    296  id[0]  timer id                  (class 2)
+#    304  id[1]  file descriptor           (class 3)
+#    312  id[2]  event port id             (class 4)
+#    320  id[3]  rwlock id                 (class 5)
+#    328  id[4]  mutex id, the cond's      (class 6)
+#    336  id[5]  cond id                   (class 6)
+#    344  id[6]  lwmutex id                (class 7)
+#    352  id[7]  lwcond id                 (class 8)
+#    360  id[8]  mutex id                  (class 10)
+#    368  id[9]  semaphore id              (class 10)
+#    376  id[10] event flag id             (class 10)
+#    384  id[11] event queue id            (class 10)
+#    392  id[12] lwmutex id                (class 11)
+#    400  id[13] lwcond id                 (class 11)
+#
+#    408  the answer of call 30 with a valid 256-byte buffer (class 13)
+#    416  the answer of call 30 with a null pointer; a refusal here is
+#         expected and is a recorded answer                   (class 14)
+#    424  the 256 bytes of that buffer after the call, as 32 slots at
+#         424 to 679; preset in full to 0xA5, so both what the call
+#         wrote and how far it wrote are visible              (class 13)
+#
+# The snapshots, 28 of them, at 680 + 384 * s. Each holds the 24 class
+# ids in this order:
+#   c =  0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15 16 17 18 19 20 21 22 23
+#  id = 08 0A 0B 0E 11 21 22 23 24 41 42 43 44 45 65 73 85 86 88 8D 95 96 97 98
+# and for each class, two slots (the repeat rule for every snapshot):
+#   680 + 384 * s + 16 * c       the answer of
+#                                sys_process_get_number_of_object for
+#                                class id c
+#   680 + 384 * s + 16 * c + 8   the full 8-byte count it wrote; the
+#                                output was preset to 0xA5 bytes before
+#                                each call, so "not written" is visible
+# The counts are stored as the kernel wrote them, not as differences
+# from snapshot 0. The kernel names these classes by the id it gives an
+# object of that class: event port 0x0E, timer 0x11, file descriptor
+# 0x73, mutex 0x85, cond 0x86, rwlock 0x88, event queue 0x8D, lwmutex
+# 0x95, semaphore 0x96, lwcond 0x97, event flag 0x98.
+#
+# The snapshot at each s:
+#    680  s=0   before the test creates any kernel object   (class 1)
+#   1064  s=1   after the timer create                      (class 2)
+#   1448  s=2   after the read-only file open               (class 3)
+#   1832  s=3   after the local event port create           (class 4)
+#   2216  s=4   after the rwlock create                     (class 5)
+#   2600  s=5   after the cond create, its mutex alive      (class 6)
+#   2984  s=6   after the lwmutex create                    (class 7)
+#   3368  s=7   after the lwcond create on that lwmutex     (class 8)
+#   3752  s=8   after the lwcond destroy                    (class 9)
+#   4136  s=9   after the lwmutex destroy                   (class 9)
+#   4520  s=10  after the cond destroy                      (class 9)
+#   4904  s=11  after the cond's mutex destroy              (class 9)
+#   5288  s=12  after the rwlock destroy                    (class 9)
+#   5672  s=13  after the event port destroy                (class 9)
+#   6056  s=14  after the file close                        (class 9)
+#   6440  s=15  after the timer destroy                     (class 9)
+#   6824  s=16  after the mutex create                      (class 10)
+#   7208  s=17  after the mutex destroy                     (class 10)
+#   7592  s=18  after the semaphore create                  (class 10)
+#   7976  s=19  after the semaphore destroy                 (class 10)
+#   8360  s=20  after the event flag create                  (class 10)
+#   8744  s=21  after the event flag destroy                 (class 10)
+#   9128  s=22  after the event queue create                 (class 10)
+#   9512  s=23  after the event queue destroy                (class 10)
+#   9896  s=24  after the lwmutex destroy whose lwcond lives (class 11)
+#  10280  s=25  after that lwcond's destroy                  (class 11)
+#  10664  s=26  after the second lwmutex destroy; every slot holds SKIP
+#               when the first destroy answered 0            (class 11)
+#  11048  s=27  after every object the test made is gone     (class 12)
+#  11432  end of the payload
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 11432 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# About 700 system calls, no wait and no sleep; the run takes
+# milliseconds, and this leaves a wide margin.
+timeout_ms = 60000
+volatile = [
+  { region = "result", offset = 296, size = 112, reason = "the 14 kernel-object output slots hold ids and a descriptor the kernel assigns" },
+]
+
+[cellgov.title]
+short_name = "procobjc"
+display_name = "CellGov process object counts microtest"
+eboot_candidates = ["lv2_process_object_counts.elf"]
+year = 2026
+developer = "CellGov"
+engine = "microtest"
+distribution = "microtest"
+
+[cellgov.source]
+kind = "manifest-relative"
+path = "build"
+
+[cellgov.checkpoint]
+kind = "process-exit"

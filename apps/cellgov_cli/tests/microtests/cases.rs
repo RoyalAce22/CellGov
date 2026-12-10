@@ -459,6 +459,217 @@ const EF_KEEP: u64 = 0x4000_0000_0000_0000;
 /// The single bit the wake-order waiters of lv2_event_flag_wake_order
 /// wait for.
 const EF_ORDER_BIT: u64 = 0x8;
+
+/// lv2_process_object_counts's call slots, kernel-object output slots,
+/// snapshots and class ids per snapshot (its `ppu/layout.h`).
+const PO_RCS: usize = 29;
+const PO_IDS: usize = 14;
+const PO_SNAPS: usize = 28;
+const PO_CLASSES: usize = 24;
+/// Bytes of its PARAM.SFO buffer, and the bytes call 30 writes there.
+const PO_PSFO_BYTES: usize = 256;
+const PO_PSFO_WRITTEN: usize = 64;
+/// A word of a kernel output the kernel did not write: every byte is
+/// preset to 0xA5.
+const PO_OUT_SENTINEL: u32 = 0xA5A5_A5A5;
+/// The slot value of a call or snapshot a class did not need.
+const PO_SKIP: u32 = 0x5C1F_5C1F;
+/// Payload words: eight header slots, the call and output slots, the two
+/// call-30 answers, the buffer and the snapshots, at two words a slot.
+const PO_WORDS: usize =
+    2 * (8 + PO_RCS + PO_IDS + 2) + PO_PSFO_BYTES / 4 + 2 * 2 * PO_SNAPS * PO_CLASSES;
+
+/// Class indexes, in the probe's class-id order 0x08 0x0A 0x0B 0x0E 0x11
+/// 0x21 0x22 0x23 0x24 0x41 0x42 0x43 0x44 0x45 0x65 0x73 0x85 0x86 0x88
+/// 0x8D 0x95 0x96 0x97 0x98.
+const PO_PORT: usize = 3;
+const PO_TIMER: usize = 4;
+const PO_PRX: usize = 7;
+const PO_FD: usize = 15;
+const PO_MUTEX: usize = 16;
+const PO_COND: usize = 17;
+const PO_RWLOCK: usize = 18;
+const PO_QUEUE: usize = 19;
+const PO_LWMUTEX: usize = 20;
+const PO_SEM: usize = 21;
+const PO_LWCOND: usize = 22;
+const PO_FLAG: usize = 23;
+
+/// The counts a game process holds before it creates anything: the
+/// objects of the system modules the console loads into every process.
+/// The reference console's capture shows them.
+const PO_BASELINE: [u32; PO_CLASSES] = {
+    let mut counts = [0; PO_CLASSES];
+    counts[PO_PRX] = 8;
+    counts[PO_MUTEX] = 7;
+    counts[PO_COND] = 10;
+    counts[PO_QUEUE] = 1;
+    counts[PO_LWMUTEX] = 11;
+    counts
+};
+
+/// What each snapshot after the first changes: the class and the step,
+/// in snapshot order. The descriptor close (snapshot 14) changes nothing:
+/// the console's close leaves the descriptor counted. Snapshot 24 follows
+/// an lwmutex and lwcond create and the lwmutex destroy, which the console
+/// accepts with the lwcond alive, so only the lwcond is left counted.
+const PO_STEPS: [(usize, i32); PO_SNAPS - 1] = [
+    (PO_TIMER, 1),
+    (PO_FD, 1),
+    (PO_PORT, 1),
+    (PO_RWLOCK, 1),
+    (PO_COND, 1), // and the cond's mutex: see po_counts
+    (PO_LWMUTEX, 1),
+    (PO_LWCOND, 1),
+    (PO_LWCOND, -1),
+    (PO_LWMUTEX, -1),
+    (PO_COND, -1),
+    (PO_MUTEX, -1),
+    (PO_RWLOCK, -1),
+    (PO_PORT, -1),
+    (PO_FD, 0),
+    (PO_TIMER, -1),
+    (PO_MUTEX, 1),
+    (PO_MUTEX, -1),
+    (PO_SEM, 1),
+    (PO_SEM, -1),
+    (PO_FLAG, 1),
+    (PO_FLAG, -1),
+    (PO_QUEUE, 1),
+    (PO_QUEUE, -1),
+    (PO_LWCOND, 1),
+    (PO_LWCOND, -1),
+    // Snapshots 26 and 27 change nothing: 26 is the skipped retry of the
+    // lwmutex destroy, and 27 is the final one.
+    (PO_FD, 0),
+    (PO_FD, 0),
+];
+
+/// The snapshot whose slots all hold [`PO_SKIP`]: the second lwmutex
+/// destroy of the destroy-order case, which the run does not need.
+const PO_SKIPPED_SNAP: usize = 26;
+
+/// The counts of snapshot `snap`.
+const fn po_counts(snap: usize) -> [u32; PO_CLASSES] {
+    let mut counts = PO_BASELINE;
+    let mut s = 1;
+    while s <= snap {
+        let (class, step) = PO_STEPS[s - 1];
+        counts[class] = (counts[class] as i32 + step) as u32;
+        // The mutex the cond needs is created just before snapshot 5.
+        if s == 5 {
+            counts[PO_MUTEX] += 1;
+        }
+        s += 1;
+    }
+    counts
+}
+
+/// The bytes call 30 writes for the runner's title: 0x01, the title id
+/// "CGOV00001", then zeros. The reference console's capture shows them.
+const PO_PSFO: [u8; PO_PSFO_WRITTEN] = {
+    let mut bytes = [0; PO_PSFO_WRITTEN];
+    let id = *b"CGOV00001";
+    bytes[0] = 0x01;
+    let mut i = 0;
+    while i < id.len() {
+        bytes[1 + i] = id[i];
+        i += 1;
+    }
+    bytes
+};
+
+/// lv2_process_object_counts's payload, in order:
+/// - the failure record, the sentinel count and the five layout counts;
+/// - each call's return code;
+/// - the kernel-assigned ids, which vary from run to run;
+/// - the two call-30 answers and the buffer;
+/// - each snapshot: per class, the answer and the count. The count is a
+///   32-bit word in the high half of its slot, and the low half keeps
+///   the sentinel.
+static PROCESS_OBJECT_COUNTS_FIELDS: [(&str, Expect); PO_WORDS] = process_object_counts_fields();
+
+const fn process_object_counts_fields() -> [(&'static str, Expect); PO_WORDS] {
+    let mut fields = [("pad", Exact(0)); PO_WORDS];
+    let header: [(&str, u32); 8] = [
+        ("step", 0),
+        ("rc", 0),
+        ("unfilled", 0),
+        ("snapshots", PO_SNAPS as u32),
+        ("classes", PO_CLASSES as u32),
+        ("calls", PO_RCS as u32),
+        ("ids", PO_IDS as u32),
+        ("psfo_bytes", PO_PSFO_BYTES as u32),
+    ];
+    let mut w = 0;
+    let mut i = 0;
+    while i < header.len() {
+        fields[w] = (header[i].0, Exact(0));
+        fields[w + 1] = (header[i].0, Exact(header[i].1));
+        w += 2;
+        i += 1;
+    }
+    i = 0;
+    while i < PO_RCS {
+        // Every create, destroy and close answers 0; the last call slot
+        // is the retry the run does not need.
+        let rc = if i == PO_RCS - 1 { PO_SKIP } else { 0 };
+        fields[w] = ("call_rc", Exact(0));
+        fields[w + 1] = ("call_rc", Exact(rc));
+        w += 2;
+        i += 1;
+    }
+    i = 0;
+    while i < 2 * PO_IDS {
+        fields[w] = ("id", Any);
+        w += 1;
+        i += 1;
+    }
+    let efault = slot_rc(errno::CELL_EFAULT);
+    fields[w] = ("psfo_rc", Exact(0));
+    fields[w + 1] = ("psfo_rc", Exact(0));
+    fields[w + 2] = ("psfo_null_rc", Exact((efault >> 32) as u32));
+    fields[w + 3] = ("psfo_null_rc", Exact(efault as u32));
+    w += 4;
+    i = 0;
+    while i < PO_PSFO_BYTES / 4 {
+        let word = if i < PO_PSFO_WRITTEN / 4 {
+            u32::from_be_bytes([
+                PO_PSFO[4 * i],
+                PO_PSFO[4 * i + 1],
+                PO_PSFO[4 * i + 2],
+                PO_PSFO[4 * i + 3],
+            ])
+        } else {
+            PO_OUT_SENTINEL
+        };
+        fields[w] = ("psfo", Exact(word));
+        w += 1;
+        i += 1;
+    }
+    let mut snap = 0;
+    while snap < PO_SNAPS {
+        let counts = po_counts(snap);
+        let mut class = 0;
+        while class < PO_CLASSES {
+            if snap == PO_SKIPPED_SNAP {
+                fields[w] = ("snapshot_rc", Exact(0));
+                fields[w + 1] = ("snapshot_rc", Exact(PO_SKIP));
+                fields[w + 2] = ("snapshot_count", Exact(0));
+                fields[w + 3] = ("snapshot_count", Exact(PO_SKIP));
+            } else {
+                fields[w] = ("snapshot_rc", Exact(0));
+                fields[w + 1] = ("snapshot_rc", Exact(0));
+                fields[w + 2] = ("snapshot_count", Exact(counts[class]));
+                fields[w + 3] = ("snapshot_count", Exact(PO_OUT_SENTINEL));
+            }
+            w += 4;
+            class += 1;
+        }
+        snap += 1;
+    }
+    fields
+}
 /// The initial value of lv2_event_flag_wake_order's cancel flag.
 const EF_CANCEL_INIT: u64 = 0x20;
 /// The single bit lv2_event_flag_wake_order's two trywaiting threads
@@ -743,6 +954,11 @@ pub const CASES: &[Case] = &[
             "race_get" => 0,
             "race_destroy" => 0,
         ],
+    },
+    Case {
+        name: "lv2_process_object_counts",
+        max_steps: 1_000_000,
+        fields: &PROCESS_OBJECT_COUNTS_FIELDS,
     },
     Case {
         name: "lv2_tty_write_line",
