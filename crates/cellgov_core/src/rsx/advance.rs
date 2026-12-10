@@ -74,6 +74,9 @@ pub struct RsxAdvanceOutcome {
     /// `NV406E_SET_REFERENCE` dispatches inside this pass; the
     /// cursor's `current_reference` slot only retains the final value.
     pub set_references_dispatched: u32,
+    /// Label writes that a handler refused because the write falls
+    /// outside its method's block of the label area.
+    pub labels_refused: u32,
     /// Terminal condition.
     pub stop: RsxAdvanceStop,
 }
@@ -173,6 +176,7 @@ pub fn rsx_advance(
         methods_unknown: 0,
         methods_skipped: 0,
         set_references_dispatched: 0,
+        labels_refused: 0,
         stop: RsxAdvanceStop::Reached,
     };
     loop {
@@ -280,6 +284,7 @@ impl FifoWalk<'_> {
             label_base: self.label_base,
             emitted: &mut *self.emitted,
             now: self.now,
+            labels_refused: 0,
         };
         let step = if header.kind == NvCommandKind::Increment {
             4
@@ -296,6 +301,7 @@ impl FifoWalk<'_> {
                 outcome,
             );
         }
+        outcome.labels_refused = outcome.labels_refused.saturating_add(ctx.labels_refused);
         Ok(())
     }
 }

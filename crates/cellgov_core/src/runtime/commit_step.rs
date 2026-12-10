@@ -547,6 +547,16 @@ impl Runtime {
         self.rsx_set_reference_dispatches = self
             .rsx_set_reference_dispatches
             .wrapping_add(u64::from(advance_outcome.set_references_dispatched));
+        if advance_outcome.labels_refused != 0 {
+            self.lv2_host.log_invariant_break(
+                "dispatch.rsx_label_offset_refused",
+                format_args!(
+                    "the RSX advance pass refused {} label writes outside their method's \
+                     block of the label area at base {advance_label_base:#010x}",
+                    advance_outcome.labels_refused,
+                ),
+            );
+        }
         self.land_rsx_advance_effects(&queued, advance_label_base);
 
         // Gated on rsx_consume_fifo so reserved-region titles keep
@@ -653,11 +663,21 @@ impl Runtime {
     /// Write `value` big-endian to the label at `offset` from `label_base`.
     ///
     /// The write counts in `rsx_label_writes_committed` before the
-    /// address checks. When the label is outside guest memory, the pass
-    /// drops the write and logs an invariant break.
+    /// address checks. When the label is outside the label area or
+    /// guest memory, the pass drops the write and logs an invariant
+    /// break.
     fn land_rsx_label_write(&mut self, label_base: u32, offset: u32, value: u32) {
-        let addr = crate::commit::rsx_label_address(label_base, offset);
         self.rsx_label_writes_committed = self.rsx_label_writes_committed.wrapping_add(1);
+        let Some(addr) = crate::commit::rsx_label_address(label_base, offset) else {
+            self.lv2_host.log_invariant_break(
+                "dispatch.rsx_label_write_outside_area",
+                format_args!(
+                    "RSX label write at offset {offset:#x} from base {label_base:#010x} \
+                     leaves the label area; value {value:#010x} dropped",
+                ),
+            );
+            return;
+        };
         let landed = match ByteRange::new(cellgov_mem::GuestAddr::new(addr), 4) {
             Some(range) => self
                 .host_write(

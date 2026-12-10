@@ -99,6 +99,10 @@ pub mod reports {
     /// Report entries in the array at
     /// [`super::driver_info_init::REPORTS_REPORT_OFFSET`].
     pub const REPORT_COUNT: usize = 2048;
+    /// Bytes of the semaphore block, which starts the region.
+    pub const SEMAPHORE_BLOCK_SIZE: usize = super::driver_info_init::REPORTS_NOTIFY_OFFSET as usize;
+    /// Bytes of the report array.
+    pub const REPORT_BLOCK_SIZE: usize = REPORT_COUNT * ENTRY_SIZE;
     /// Bytes of an entry the leading timestamp occupies.
     pub const TIMESTAMP_SIZE: usize = 8;
     /// Offset of a report entry's trailing pad word.
@@ -116,8 +120,9 @@ pub mod reports {
             == super::driver_info_init::REPORTS_REPORT_OFFSET as usize
     );
     const _: () = assert!(
-        super::driver_info_init::REPORTS_REPORT_OFFSET as usize + REPORT_COUNT * ENTRY_SIZE == SIZE
+        super::driver_info_init::REPORTS_REPORT_OFFSET as usize + REPORT_BLOCK_SIZE == SIZE
     );
+    const _: () = assert!(super::driver_info_init::REPORTS_OFFSET_FIELD == 0);
     const _: () = assert!(REPORT_PAD_OFFSET + REPORT_PAD_SIZE == ENTRY_SIZE);
     const _: () = assert!(TIMESTAMP_SIZE <= REPORT_PAD_OFFSET);
 }

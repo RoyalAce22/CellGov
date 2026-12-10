@@ -127,10 +127,11 @@ The trace names each landed write's writer as the RSX mirror, so
 it can tell FIFO-origin writes from PPU / SPU / DMA writes.
 
 The pass resolves `offset` against the label base the LV2 RSX
-context supplies. The guard that keeps a write inside the label
-area measures from the same base. A report offset resolves against
-the report block base, so report entry 0 and semaphore slot 0 sit
-at distinct addresses.
+context supplies. A report offset resolves against the report block
+base, so report entry 0 and semaphore slot 0 sit at distinct
+addresses. Under a label base, a handler refuses a write outside its
+method's block (the semaphore block or the report block): it emits
+nothing, and the runtime logs the refusal.
 
 **Flip-status state machine.** `RsxFlipState` has three fields:
 

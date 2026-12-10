@@ -212,6 +212,7 @@ fn ctx_for<'a>(
         label_base: 0,
         emitted,
         now: GuestTicks::ZERO,
+        labels_refused: 0,
     }
 }
 
@@ -468,6 +469,7 @@ fn ctx_with_time_and_label_base<'a>(
         label_base,
         emitted,
         now,
+        labels_refused: 0,
     }
 }
 
@@ -636,6 +638,88 @@ fn a_semaphore_release_under_a_label_base_carries_the_bare_offset() {
             value: 0xAABB_CCDD,
         }]
     );
+}
+
+/// Handler, argument, `sem_offset`, and whether the handler emits
+/// under a label base. Each refused case counts one refusal.
+const LABEL_BLOCK_BOUNDS: &[(&str, NvMethodHandler, u32, u32, bool)] = &[
+    (
+        "nv406e last semaphore word",
+        nv406e_semaphore_release,
+        1,
+        0xFFC,
+        true,
+    ),
+    (
+        "nv406e word across the block end",
+        nv406e_semaphore_release,
+        1,
+        0xFFE,
+        false,
+    ),
+    (
+        "nv406e past the semaphore block",
+        nv406e_semaphore_release,
+        1,
+        0x1000,
+        false,
+    ),
+    (
+        "nv4097 back end last aligned semaphore slot",
+        nv4097_back_end_write_semaphore_release,
+        1,
+        0xFF0,
+        true,
+    ),
+    (
+        "nv4097 back end past the semaphore block",
+        nv4097_back_end_write_semaphore_release,
+        1,
+        0x1400,
+        false,
+    ),
+    (
+        "nv4097 last report record",
+        nv4097_get_report,
+        0x7FF0,
+        0,
+        true,
+    ),
+    (
+        "nv4097 timer across the block end",
+        nv4097_get_report,
+        0x7FFC,
+        0,
+        false,
+    ),
+    (
+        "nv4097 past the report block",
+        nv4097_get_report,
+        0x8000,
+        0,
+        false,
+    ),
+];
+
+#[test]
+fn a_label_outside_its_method_block_is_refused_under_a_label_base() {
+    assert_eq!(LABEL_BLOCK_BOUNDS.len(), 8);
+    for &(name, handler, arg, offset, emits) in LABEL_BLOCK_BOUNDS {
+        let mut cursor = RsxFifoCursor::new();
+        let mut sem_offset = offset;
+        let mut emitted: Vec<Effect> = Vec::new();
+        let mut ctx = ctx_with_time_and_label_base(
+            &mut cursor,
+            &mut sem_offset,
+            &mut emitted,
+            GuestTicks::new(5),
+            0x3020_0000,
+        );
+        handler(&mut ctx, &[arg]);
+        let refused = ctx.labels_refused;
+        assert_eq!(refused, u32::from(!emits), "{name}: refusals");
+        assert_eq!(!emitted.is_empty(), emits, "{name}: emitted {emitted:?}");
+    }
 }
 
 const HANDLERS: &[(&str, NvMethodHandler)] = &[

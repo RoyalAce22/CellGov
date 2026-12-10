@@ -176,6 +176,36 @@ pub struct NvDispatchContext<'a> {
     /// Frozen for the duration of one drain; advances by
     /// `consumed_cost` per commit elsewhere.
     pub now: GuestTicks,
+    /// Count of label writes that a handler refused because the write
+    /// falls outside its method's block of the label area.
+    pub labels_refused: u32,
+}
+
+/// Whether `width` bytes at `offset` fit in a block of `block_size`
+/// bytes.
+///
+/// Under a label base, a handler refuses a label write that does not
+/// fit in its method's block: it emits nothing and counts the refusal
+/// in [`NvDispatchContext::labels_refused`]. A write past its block
+/// would land in the next block of the label area, or past the area,
+/// so the handler refuses it. This includes a write that starts
+/// inside the block and ends past it.
+const fn fits_block(offset: u32, width: usize, block_size: usize) -> bool {
+    offset as u64 + width as u64 <= block_size as u64
+}
+
+impl NvDispatchContext<'_> {
+    /// Emit a semaphore release of `value` at the current `sem_offset`.
+    /// Under a label base, refuse a label outside the semaphore block.
+    fn push_semaphore_release(&mut self, value: u32) {
+        use cellgov_ps3_abi::lv2::rsx::reports::SEMAPHORE_BLOCK_SIZE;
+        let offset = *self.sem_offset;
+        if self.label_base != 0 && !fits_block(offset, 4, SEMAPHORE_BLOCK_SIZE) {
+            self.labels_refused = self.labels_refused.saturating_add(1);
+            return;
+        }
+        self.emitted.push(Effect::RsxLabelWrite { offset, value });
+    }
 }
 
 /// Handler signature for a registered NV method. Failures are
@@ -195,12 +225,11 @@ pub fn nv406e_semaphore_offset(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
 /// the current `sem_offset` with the release value. A release with
 /// no prior offset emits at offset 0; the oracle records the
 /// CPU-visible outcome of the stream including guest-side bugs.
+/// Under a label base, the handler refuses a label outside the
+/// semaphore block.
 pub fn nv406e_semaphore_release(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     if let Some(&value) = args.first() {
-        ctx.emitted.push(Effect::RsxLabelWrite {
-            offset: *ctx.sem_offset,
-            value,
-        });
+        ctx.push_semaphore_release(value);
     }
 }
 
@@ -375,29 +404,40 @@ pub(crate) const NV4097_REPORT_OFFSET_MASK_U: u32 = NV4097_REPORT_OFFSET_MASK;
 /// pipeline documents: the whole argument names the target, and the
 /// nanoseconds land there as one word.
 ///
+/// Under a label base, the handler refuses a timer that does not fit
+/// in the report block.
+///
 /// [`REPORTS_REPORT_OFFSET`]: cellgov_ps3_abi::lv2::rsx::driver_info_init::REPORTS_REPORT_OFFSET
 /// [`NV4097_REPORT_RECORD_OFFSET_MASK`]: cellgov_ps3_abi::hw::rsx::NV4097_REPORT_RECORD_OFFSET_MASK
 pub fn nv4097_get_report(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
-    if let Some(&arg) = args.first() {
-        let nsec = cellgov_time::ticks_to_nsec(ctx.now.raw()) as u32;
-        if ctx.label_base == 0 {
-            ctx.emitted.push(Effect::RsxLabelWrite {
-                offset: arg & NV4097_REPORT_OFFSET_MASK_U,
-                value: nsec,
-            });
-        } else {
-            let record = (arg & cellgov_ps3_abi::hw::rsx::NV4097_REPORT_RECORD_OFFSET_MASK)
-                .wrapping_add(REPORTS_REPORT_OFFSET);
-            ctx.emitted.push(Effect::RsxLabelWrite {
-                offset: record,
-                value: 0,
-            });
-            ctx.emitted.push(Effect::RsxLabelWrite {
-                offset: record.wrapping_add(4),
-                value: nsec,
-            });
-        }
+    use cellgov_ps3_abi::lv2::rsx::reports::{REPORT_BLOCK_SIZE, TIMESTAMP_SIZE};
+    let Some(&arg) = args.first() else {
+        return;
+    };
+    let nsec = cellgov_time::ticks_to_nsec(ctx.now.raw()) as u32;
+    if ctx.label_base == 0 {
+        ctx.emitted.push(Effect::RsxLabelWrite {
+            offset: arg & NV4097_REPORT_OFFSET_MASK_U,
+            value: nsec,
+        });
+        return;
     }
+    let in_block = arg & cellgov_ps3_abi::hw::rsx::NV4097_REPORT_RECORD_OFFSET_MASK;
+    if !fits_block(in_block, TIMESTAMP_SIZE, REPORT_BLOCK_SIZE) {
+        ctx.labels_refused = ctx.labels_refused.saturating_add(1);
+        return;
+    }
+    // The mask keeps 24 bits and the block offset is small, so the
+    // sums cannot wrap.
+    let record = in_block + REPORTS_REPORT_OFFSET;
+    ctx.emitted.push(Effect::RsxLabelWrite {
+        offset: record,
+        value: 0,
+    });
+    ctx.emitted.push(Effect::RsxLabelWrite {
+        offset: record + 4,
+        value: nsec,
+    });
 }
 
 /// Register the `NV4097_GET_REPORT` handler.
@@ -430,13 +470,11 @@ pub fn nv4097_set_semaphore_offset(ctx: &mut NvDispatchContext<'_>, args: &[u32]
 
 /// `NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE`: emit an
 /// [`Effect::RsxLabelWrite`] with the byte-swapped release value (see
-/// [`back_end_semaphore_value_swap`]).
+/// [`back_end_semaphore_value_swap`]). Under a label base, the handler
+/// refuses a label outside the semaphore block.
 pub fn nv4097_back_end_write_semaphore_release(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     if let Some(&value) = args.first() {
-        ctx.emitted.push(Effect::RsxLabelWrite {
-            offset: *ctx.sem_offset,
-            value: back_end_semaphore_value_swap(value),
-        });
+        ctx.push_semaphore_release(back_end_semaphore_value_swap(value));
     }
 }
 

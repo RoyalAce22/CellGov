@@ -46,6 +46,8 @@ mod mmapper_unmap;
 mod no_such_syscall_trace;
 #[path = "runtime_rsx_tests.rs"]
 mod rsx;
+#[path = "runtime_rsx_label_refusal_tests.rs"]
+mod rsx_label_refusal;
 #[path = "runtime_rsx_reservation_console_tests.rs"]
 mod rsx_reservation_console;
 #[path = "runtime_rsx_window_tests.rs"]

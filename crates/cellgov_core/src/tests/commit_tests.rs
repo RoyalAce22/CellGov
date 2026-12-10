@@ -1302,18 +1302,29 @@ fn rsx_label_write_past_the_label_area_commits_when_no_label_base_exists() {
     );
 }
 
-#[cfg(debug_assertions)]
 #[test]
-#[should_panic(expected = "escapes the")]
-fn rsx_label_write_past_the_label_area_trips_the_guard_under_a_label_base() {
-    let mut bed = CommitTestBed::new(0x2_0000);
-    bed.label_base = 0x2000;
-    let effect = Effect::RsxLabelWrite {
-        offset: cellgov_ps3_abi::lv2::rsx::reports::SIZE as u32,
-        value: 1,
-    };
-    let (r, e) = step_with(YieldReason::BudgetExhausted, vec![effect]);
-    let _ = bed.process(&r, &e);
+fn rsx_label_write_leaving_the_label_area_is_refused_under_a_label_base() {
+    use cellgov_ps3_abi::lv2::rsx::reports::SIZE;
+    // The last word inside the area commits; a word that starts inside
+    // it and ends past it, or starts at its end, is refused.
+    let cases: [(u32, bool); 3] = [
+        (SIZE as u32 - 4, true),
+        (SIZE as u32 - 2, false),
+        (SIZE as u32, false),
+    ];
+    for (offset, commits) in cases {
+        let mut bed = CommitTestBed::new(0x2_0000);
+        bed.label_base = 0x2000;
+        let effect = Effect::RsxLabelWrite { offset, value: 1 };
+        let (r, e) = step_with(YieldReason::BudgetExhausted, vec![effect]);
+        let result = bed.process(&r, &e).map(|outcome| outcome.writes_committed);
+        let expected = if commits {
+            Ok(1)
+        } else {
+            Err(CommitError::OutOfRange { effect_index: 0 })
+        };
+        assert_eq!(result, expected, "offset {offset:#x}");
+    }
 }
 
 #[test]

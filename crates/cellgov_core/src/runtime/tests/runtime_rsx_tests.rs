@@ -408,10 +408,6 @@ fn rsx_label_write_round_trip_same_final_state_at_two_budgets() {
 
 #[test]
 fn rsx_label_writes_committed_counter_increments_on_label_write() {
-    // Liveness witness: the rsx_label_writes_committed counter
-    // on Runtime increments per label write the advance pass lands.
-    // This proves the semaphore-region debug_assert on that path has
-    // its silence witnessed when the counter is > 0.
     const FIFO_BASE: u32 = 0x200;
     const LABEL_BASE: u32 = 0x4000;
     const SEM_OFFSET: u32 = 0x40;
