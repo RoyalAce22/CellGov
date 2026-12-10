@@ -1,8 +1,8 @@
 //! CellGov's payload against the console's: for each bootable microtest
 //! with a capture under the reference profile, the bytes CellGov emits
 //! equal the bytes the console emitted, except where the manifest
-//! declares them volatile. A microtest with a known CellGov defect must
-//! still differ.
+//! declares them volatile. A microtest with a known CellGov defect
+//! differs in its listed words and in no other word.
 
 use cellgov_compare::console_profile::ConsoleProfiles;
 use cellgov_compare::hardware_capture;
@@ -47,6 +47,14 @@ fn every_microtest_matches_its_hardware_capture() {
             })
             .collect();
         let booted = &boots[0];
+        if let Some(defect) = known_defect(case.name) {
+            let console = console_words(case, &capture);
+            for problem in held_capture_problems(case, defect, booted, &console, &m) {
+                problems.push(format!("{}: {problem}", case.name));
+            }
+            compared.push(case.name);
+            continue;
+        }
         let difference = match check_outcome(case, booted) {
             Some(problem) => Some(problem),
             None => match parse_tty_frame(&booted.tty_log, &regions) {
@@ -64,14 +72,8 @@ fn every_microtest_matches_its_hardware_capture() {
                 }
             },
         };
-        match (difference, known_defect(case.name)) {
-            (Some(problem), None) => problems.push(format!("{}: {problem}", case.name)),
-            (None, Some(issue)) => problems.push(format!(
-                "{}: matches its capture, so #{issue} no longer reproduces; drop its \
-                 KNOWN_DEFECTS entry",
-                case.name
-            )),
-            _ => {}
+        if let Some(problem) = difference {
+            problems.push(format!("{}: {problem}", case.name));
         }
         compared.push(case.name);
     }
@@ -83,4 +85,78 @@ fn every_microtest_matches_its_hardware_capture() {
         profiles.reference
     );
     assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// The capture check's problems for a case with a known defect: each
+/// word that differs from the console's and that `defect` does not
+/// list, and each listed word that no longer differs.
+fn held_capture_problems(
+    case: &Case,
+    defect: &KnownDefect,
+    booted: &Observation,
+    console: &[u32],
+    m: &manifest::ConsoleManifest,
+) -> Vec<String> {
+    if let Some(problem) = check_outcome(case, booted) {
+        return vec![problem];
+    }
+    let ours = cgov_words(case, &booted.tty_log);
+    capture_word_problems(
+        case,
+        defect.words,
+        &ours,
+        console,
+        &volatile_payload_ranges(m),
+    )
+}
+
+/// The capture check's problems for `case`'s payload `ours` once its
+/// `listed` words are allowed: the length error, or each unlisted word
+/// that differs from the `console`'s and each listed word outside the
+/// `volatile` byte ranges that no longer differs.
+pub(super) fn capture_word_problems(
+    case: &Case,
+    listed: &[(u32, &[usize])],
+    ours: &[u32],
+    console: &[u32],
+    volatile: &[std::ops::Range<u64>],
+) -> Vec<String> {
+    match words_against_console(case, ours, console, volatile) {
+        Err(problem) => vec![problem],
+        Ok(mismatches) => unlisted_and_stale(case, listed, &mismatches, |index| {
+            !word_is_volatile(index, volatile)
+        }),
+    }
+}
+
+/// Each of the boot's payload words `ours` that differs from the
+/// console's word, outside the `volatile` byte ranges.
+///
+/// The result is the error when the two payloads differ in length.
+fn words_against_console(
+    case: &Case,
+    ours: &[u32],
+    console: &[u32],
+    volatile: &[std::ops::Range<u64>],
+) -> Result<Vec<WordMismatch>, String> {
+    if ours.len() != console.len() {
+        return Err(format!(
+            "payload is {} words, the console's is {}",
+            ours.len(),
+            console.len()
+        ));
+    }
+    Ok(ours
+        .iter()
+        .zip(console)
+        .enumerate()
+        .filter(|&(index, (ours, console))| ours != console && !word_is_volatile(index, volatile))
+        .map(|(index, (ours, console))| WordMismatch {
+            index,
+            problem: format!(
+                "{}: the console emitted 0x{console:08x}, CellGov 0x{ours:08x}",
+                case.fields.get(index).map_or("?", |field| field.0)
+            ),
+        })
+        .collect())
 }

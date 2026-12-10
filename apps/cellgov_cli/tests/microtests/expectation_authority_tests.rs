@@ -3,46 +3,13 @@
 //! declares the word volatile.
 //!
 //! The payload check holds a boot to the table, and the capture check
-//! holds a boot to the console, so a case with a known defect is held
-//! to neither word by word: it only has to keep differing. This test
-//! holds the table itself to the console, so a held case's pinned
-//! words stay asserted.
+//! holds a boot to the console. Neither holds a known defect's listed
+//! words, so this test holds the table itself to the console, and the
+//! listed words' pinned values stay asserted.
 
 use cellgov_compare::manifest;
 
 use super::*;
-
-fn console_words(case: &Case, capture: &std::path::Path) -> Vec<u32> {
-    let payload = cellgov_micro_suite::frame_payload(&capture.join("cgov_frame.bin"));
-    assert!(
-        payload.len().is_multiple_of(4),
-        "{}: console payload {} bytes is not a whole number of u32 words",
-        case.name,
-        payload.len()
-    );
-    payload
-        .chunks_exact(4)
-        .map(|c| u32::from_be_bytes(c.try_into().unwrap()))
-        .collect()
-}
-
-/// The payload byte ranges the manifest declares volatile.
-fn volatile_payload_ranges(m: &manifest::ConsoleManifest) -> Vec<std::ops::Range<u64>> {
-    m.ps3
-        .volatile
-        .iter()
-        .map(|range| {
-            let region = m
-                .observe
-                .memory_regions
-                .iter()
-                .find(|r| r.name == range.region)
-                .unwrap_or_else(|| panic!("volatile range names no region: {}", range.region));
-            let start = region.payload_offset() + range.offset;
-            start..start + range.size
-        })
-        .collect()
-}
 
 /// What is wrong with `case`'s table against the console's `words`.
 fn table_problems(case: &Case, words: &[u32], volatile: &[std::ops::Range<u64>]) -> Vec<String> {
@@ -55,8 +22,7 @@ fn table_problems(case: &Case, words: &[u32], volatile: &[std::ops::Range<u64>])
     }
     let mut problems = Vec::new();
     for (index, (&word, &(field, expect))) in words.iter().zip(case.fields).enumerate() {
-        let at = 4 * index as u64;
-        if volatile.iter().any(|r| r.start < at + 4 && at < r.end) {
+        if word_is_volatile(index, volatile) {
             continue;
         }
         match expect {

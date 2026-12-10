@@ -215,9 +215,12 @@ fn every_microtest_reports_its_documented_payload_at_budget_1() {
     let mut failures: Vec<String> = Vec::new();
     for (case, boots) in cases.iter().copied().zip(boot_runs(&cases, &[BUDGET_1])) {
         let observation = &boots[0].observation;
-        let problems = match check_outcome(case, observation) {
-            Some(bad) => vec![bad],
-            None => check_payload(case, observation),
+        let problems = match check_outcome(case, observation).map_or_else(
+            || check_payload(case, &cgov_words(case, &observation.tty_log)),
+            Err,
+        ) {
+            Err(bad) => vec![bad],
+            Ok(mismatches) => mismatches.into_iter().map(|m| m.problem).collect(),
         };
         let defect = BUDGET_1_DEFECTS
             .iter()

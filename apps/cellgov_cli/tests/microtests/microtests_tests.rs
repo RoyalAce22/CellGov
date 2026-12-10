@@ -8,28 +8,15 @@ fn every_microtest_reports_its_documented_payload() {
     let cases: Vec<&Case> = booted_cases().collect();
     for (case, boots) in cases.iter().copied().zip(boot_each(&cases, &["payload"])) {
         let observation = &boots[0];
+        let listed = listed_words(case.name);
         let problems = match check_outcome(case, observation) {
             Some(bad) => vec![bad],
-            None => check_payload(case, observation),
+            None => payload_problems(case, listed, &cgov_words(case, &observation.tty_log)),
         };
-        if let Some(issue) = known_defect(case.name) {
-            if problems.is_empty() {
-                failures.push(format!(
-                    "{}: passes, so #{issue} no longer reproduces; drop its KNOWN_DEFECTS entry",
-                    case.name
-                ));
-            } else {
-                eprintln!(
-                    "microtest {}: known defect #{issue}: {}",
-                    case.name,
-                    problems.join("; ")
-                );
-            }
-            continue;
-        }
         if problems.is_empty() {
+            let held: usize = listed.iter().map(|(_, words)| words.len()).sum();
             eprintln!(
-                "microtest {}: PASS (steps={:?})",
+                "microtest {}: PASS with {held} listed words held (steps={:?})",
                 case.name, observation.metadata.steps
             );
         } else {

@@ -212,23 +212,126 @@ fn booted_cases() -> impl Iterator<Item = &'static Case> {
     CASES.iter().filter(|case| boots_here(case.name))
 }
 
-/// Microtests CellGov runs wrong, each with the open tracker issue that
-/// owns the defect. Such a case must still fail its payload check and
-/// still differ from its console capture: once it passes, the suite
-/// fails until the entry goes, so a fixed defect cannot hide here.
-const KNOWN_DEFECTS: &[(&str, u32)] = &[
-    ("lv2_event_flag_answers", 3888),
-    ("lv2_event_flag_wake_order", 3888),
-    ("lv2_process_object_counts", 3892),
-    ("lv2_semaphore_refusals_wakes", 3896),
+/// A microtest CellGov runs wrong: the payload words it may get wrong,
+/// grouped by the open tracker issue that owns each word.
+struct KnownDefect {
+    case: &'static str,
+    /// `(issue, word indices)` pairs, sorted by issue. A word index
+    /// counts `u32` words from the start of the payload.
+    words: &'static [(u32, &'static [usize])],
+}
+
+/// Microtests CellGov runs wrong, and the payload words each may get
+/// wrong. The payload check and the capture check fail on any other
+/// wrong word of the case, and on a listed word that is now right.
+/// A fix drops its words from the lists, and a case with no word left
+/// leaves the table.
+const KNOWN_DEFECTS: &[KnownDefect] = &[
+    KnownDefect {
+        case: "lv2_event_flag_answers",
+        words: &[
+            (3888, &[68, 76, 77, 78, 88, 94, 100]),
+            (3890, &[44, 45, 48, 49]),
+            (3891, &[152, 153]),
+        ],
+    },
+    KnownDefect {
+        case: "lv2_event_flag_wake_order",
+        words: &[
+            (
+                3888,
+                &[
+                    1, 2, 3, 21, 22, 23, 24, 26, 122, 123, 134, 285, 290, 291, 292, 293,
+                ],
+            ),
+            (3889, &[175, 177, 179]),
+        ],
+    },
+    KnownDefect {
+        case: "lv2_process_object_counts",
+        words: &[
+            // The counts of the five classes the system modules hold.
+            (
+                3892,
+                &[
+                    200, 236, 240, 248, 252, 296, 332, 336, 344, 348, 392, 428, 432, 440, 444, 488,
+                    524, 528, 536, 540, 584, 620, 624, 632, 636, 680, 716, 720, 728, 732, 776, 812,
+                    816, 824, 828, 872, 908, 912, 920, 924, 968, 1004, 1008, 1016, 1020, 1064,
+                    1100, 1104, 1112, 1116, 1160, 1196, 1200, 1208, 1212, 1256, 1292, 1296, 1304,
+                    1308, 1352, 1388, 1392, 1400, 1404, 1448, 1484, 1488, 1496, 1500, 1544, 1580,
+                    1584, 1592, 1596, 1640, 1676, 1680, 1688, 1692, 1736, 1772, 1776, 1784, 1788,
+                    1832, 1868, 1872, 1880, 1884, 1928, 1964, 1968, 1976, 1980, 2024, 2060, 2064,
+                    2072, 2076, 2120, 2156, 2160, 2168, 2172, 2216, 2252, 2256, 2264, 2268, 2312,
+                    2348, 2352, 2360, 2364, 2408, 2444, 2448, 2456, 2460, 2504, 2540, 2544, 2552,
+                    2556, 2600, 2636, 2640, 2648, 2652, 2792, 2828, 2832, 2840, 2844,
+                ],
+            ),
+            // The failure record, the open and close answers, and the
+            // descriptor counts.
+            (
+                3893,
+                &[
+                    1, 2, 3, 18, 19, 45, 424, 520, 616, 712, 808, 904, 1000, 1096, 1192, 1288,
+                    1384, 1480, 1576, 1672, 1768, 1864, 1960, 2056, 2152, 2248, 2344, 2440, 2536,
+                    2632, 2824,
+                ],
+            ),
+            (3894, &[106, 107, 108, 111, 113]),
+            (3895, &[104, 105]),
+        ],
+    },
+    KnownDefect {
+        case: "lv2_semaphore_refusals_wakes",
+        words: &[(3896, &[13, 14, 15])],
+    },
 ];
 
-/// The issue that owns `name`'s known defect, if it has one.
-fn known_defect(name: &str) -> Option<u32> {
-    KNOWN_DEFECTS
+/// The known defect of the case `name`, if the case has one.
+fn known_defect(name: &str) -> Option<&'static KnownDefect> {
+    KNOWN_DEFECTS.iter().find(|defect| defect.case == name)
+}
+
+/// The words of the case `name` that [`KNOWN_DEFECTS`] lists, empty
+/// for a case with no known defect.
+fn listed_words(name: &str) -> &'static [(u32, &'static [usize])] {
+    known_defect(name).map_or(&[], |defect| defect.words)
+}
+
+/// One payload word that differs from what a check holds it to.
+#[derive(Debug, PartialEq, Eq)]
+struct WordMismatch {
+    index: usize,
+    problem: String,
+}
+
+/// The problems of `case` once its `listed` words are allowed.
+///
+/// - A mismatch at a word that `listed` does not hold is a problem.
+/// - A listed word that `checks` says the check judges, and that has
+///   no mismatch, is a problem: its entry is stale.
+fn unlisted_and_stale(
+    case: &Case,
+    listed: &[(u32, &[usize])],
+    mismatches: &[WordMismatch],
+    checks: impl Fn(usize) -> bool,
+) -> Vec<String> {
+    let mut problems: Vec<String> = mismatches
         .iter()
-        .find(|(case, _)| *case == name)
-        .map(|(_, issue)| *issue)
+        .filter(|m| !listed.iter().any(|(_, words)| words.contains(&m.index)))
+        .map(|m| format!("word {}: {}", m.index, m.problem))
+        .collect();
+    for &(issue, words) in listed {
+        for &index in words {
+            if checks(index) && !mismatches.iter().any(|m| m.index == index) {
+                problems.push(format!(
+                    "word {index} ({}) is right, so #{issue} no longer reproduces there; \
+                     drop {index} from its KNOWN_DEFECTS entry",
+                    case.fields[index].0
+                ));
+            }
+        }
+    }
+    problems
 }
 
 fn manifest_path(name: &str) -> PathBuf {
@@ -288,10 +391,11 @@ fn run_observation(case: &Case, run: Run<'_>) -> Boot {
     }
     let output = boot.output().expect("spawn cellgov boot run");
 
-    // A known defect's run may end unsuccessfully (MAX_STEPS); its
-    // observation still carries the outcome the checks hold it to.
-    let tolerated = known_defect(case.name).is_some() && observation_path.is_file();
-    if !output.status.success() && !tolerated {
+    // A known defect's case is held to every word its row does not
+    // list, so its run exits as cleanly as any other case's: a non-zero
+    // status with a ProcessExit outcome (a lost syscall-wake anomaly)
+    // is a failure here too.
+    if !output.status.success() {
         eprintln!(
             "--- stdout ---\n{}",
             String::from_utf8_lossy(&output.stdout)
@@ -371,12 +475,13 @@ fn cgov_words(case: &Case, tty: &[u8]) -> Vec<u32> {
         .collect()
 }
 
-/// Check one case's payload, returning a description of each mismatch.
-fn check_payload(case: &Case, observation: &Observation) -> Vec<String> {
-    let mut problems = Vec::new();
-    let words = cgov_words(case, &observation.tty_log);
+/// Check one case's payload `words` against the table.
+///
+/// The result is each word that differs from its expectation, or the
+/// error when the payload length is not the table's.
+fn check_payload(case: &Case, words: &[u32]) -> Result<Vec<WordMismatch>, String> {
     if words.len() != case.fields.len() {
-        problems.push(format!(
+        return Err(format!(
             "payload is {} words, table expects {} ({})",
             words.len(),
             case.fields.len(),
@@ -386,20 +491,81 @@ fn check_payload(case: &Case, observation: &Observation) -> Vec<String> {
                 .collect::<Vec<_>>()
                 .join(", "),
         ));
-        return problems;
     }
-    for (&word, &(field, expect)) in words.iter().zip(case.fields) {
-        match expect {
+    let mut mismatches = Vec::new();
+    for (index, (&word, &(field, expect))) in words.iter().zip(case.fields).enumerate() {
+        let problem = match expect {
             Exact(want) if word != want => {
-                problems.push(format!("{field}: expected 0x{want:08x}, got 0x{word:08x}"))
+                format!("{field}: expected 0x{want:08x}, got 0x{word:08x}")
             }
-            NonZero if word == 0 => {
-                problems.push(format!("{field}: expected non-zero, got 0"));
-            }
-            _ => {}
+            NonZero if word == 0 => format!("{field}: expected non-zero, got 0"),
+            _ => continue,
+        };
+        mismatches.push(WordMismatch { index, problem });
+    }
+    Ok(mismatches)
+}
+
+/// Can the payload check see that `case`'s word `index` is right? Only
+/// for a word the table pins to one value: a wrong value of a
+/// `NonZero` word can be non-zero too.
+fn table_pins(case: &Case, index: usize) -> bool {
+    matches!(case.fields[index].1, Exact(_))
+}
+
+/// The payload check's problems for `case`'s payload `words` once its
+/// `listed` words are allowed: the length error, or each unlisted wrong
+/// word and each listed word that the table pins and the payload holds
+/// right.
+fn payload_problems(case: &Case, listed: &[(u32, &[usize])], words: &[u32]) -> Vec<String> {
+    match check_payload(case, words) {
+        Err(problem) => vec![problem],
+        Ok(mismatches) => {
+            unlisted_and_stale(case, listed, &mismatches, |index| table_pins(case, index))
         }
     }
-    problems
+}
+
+/// The `u32` words of the console's payload in the capture directory
+/// `capture`.
+fn console_words(case: &Case, capture: &std::path::Path) -> Vec<u32> {
+    let payload = cellgov_micro_suite::frame_payload(&capture.join("cgov_frame.bin"));
+    assert!(
+        payload.len().is_multiple_of(4),
+        "{}: console payload {} bytes is not a whole number of u32 words",
+        case.name,
+        payload.len()
+    );
+    payload
+        .chunks_exact(4)
+        .map(|c| u32::from_be_bytes(c.try_into().unwrap()))
+        .collect()
+}
+
+/// The payload byte ranges the manifest declares volatile.
+fn volatile_payload_ranges(
+    m: &cellgov_compare::manifest::ConsoleManifest,
+) -> Vec<std::ops::Range<u64>> {
+    m.ps3
+        .volatile
+        .iter()
+        .map(|range| {
+            let region = m
+                .observe
+                .memory_regions
+                .iter()
+                .find(|r| r.name == range.region)
+                .unwrap_or_else(|| panic!("volatile range names no region: {}", range.region));
+            let start = region.payload_offset() + range.offset;
+            start..start + range.size
+        })
+        .collect()
+}
+
+/// Is payload word `index` inside one of the `volatile` byte ranges?
+fn word_is_volatile(index: usize, volatile: &[std::ops::Range<u64>]) -> bool {
+    let at = 4 * index as u64;
+    volatile.iter().any(|r| r.start < at + 4 && at < r.end)
 }
 
 /// A run that did not reach `sys_process_exit` leaves a truncated or
@@ -453,6 +619,9 @@ mod capture_gaps;
 
 #[path = "microtests/expectation_authority_tests.rs"]
 mod expectation_authority_tests;
+
+#[path = "microtests/known_defects_tests.rs"]
+mod known_defects_tests;
 
 #[path = "microtests/neutrality_tests.rs"]
 mod neutrality_tests;
