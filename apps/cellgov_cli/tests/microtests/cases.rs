@@ -399,7 +399,32 @@ const FLIP_STATUS_WAITING: u32 = CELL_GCM_DISPLAY_FLIP_STATUS_WAITING as u32;
 /// `sys_ppu_thread_exit` value both thread microtests hand to `join`.
 const THREAD_EXIT_RETVAL: u32 = 0xCAFE_F00D;
 
+/// `LINE_LEN` of lv2_tty_write_line: the byte length of the line its
+/// `ppu/main.c` writes.
+const TTY_LINE_LEN: u32 = 22;
+
+/// The sentinel lv2_tty_write_line stores in both words of its count
+/// doubleword before `sys_tty_write`.
+const TTY_COUNT_SENTINEL: u32 = 0xFFFF_FFFF;
+
 pub const CASES: &[Case] = &[
+    Case {
+        name: "lv2_tty_write_line",
+        max_steps: 1_000_000,
+        fields: &[
+            ("step", Exact(0)),
+            ("rc", Exact(0)),
+            ("tty_write_rc", Exact(0)),
+            ("channel", Exact(0)),
+            ("asked", Exact(TTY_LINE_LEN)),
+            ("sentinel", Exact(TTY_COUNT_SENTINEL)),
+            // sys_tty_write stores its count as a 32-bit word, so the
+            // count fills the high word and the low word keeps the
+            // sentinel. The reference console's capture shows this.
+            ("count_high", Exact(TTY_LINE_LEN)),
+            ("count_low", Exact(TTY_COUNT_SENTINEL)),
+        ],
+    },
     Case {
         name: "ppu_atomic_spinlock",
         max_steps: 1_000_000,

@@ -1,0 +1,49 @@
+[test]
+name = "lv2_tty_write_line"
+# clean-room brief sha256 54d3a3c2d62274350569882f093fe0e72177eb1e207e8e04a3a8d2e0bfd458bd
+
+# The smallest complete life of a PPU program on the console: the
+# process starts, control reaches main, main writes one short line of
+# printable ASCII ending in a single newline to TTY channel 0 with one
+# raw sys_tty_write (403) [OFW-4.93 lv2_kernel a:0x8000000000364878],
+# and main returns zero so that the start file's sys_process_exit (22)
+# [OFW-4.93 lv2_kernel a:0x8000000000363C90] ends the process normally.
+# No kernel object is created.
+
+[observe]
+# Big-endian u32 words at the offsets ppu/main.c lists: 32 bytes.
+#   w0: the first step that failed (0 = none; 1 = the TTY write returned
+#       nonzero, 2 = it returned zero but did not report LINE_LEN)
+#   w1: that step's return code (0 when no step failed)
+#   w2: sys_tty_write(0, line, LINE_LEN, &count)'s return code
+#   w3: the TTY channel the call wrote (0, the console channel)
+#   w4: LINE_LEN, the count of bytes the call asked to write
+#   w5: the sentinel word stored at the count pointer before the call
+#   w6: the high half of the doubleword at the count pointer after the
+#       call
+#   w7: its low half
+memory_regions = [
+  { name = "result", addr = 0, size = 32 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 20000
+
+[cellgov.title]
+short_name = "ttyline"
+display_name = "CellGov TTY write line microtest"
+eboot_candidates = ["lv2_tty_write_line.elf"]
+year = 2026
+developer = "CellGov"
+engine = "microtest"
+distribution = "microtest"
+
+[cellgov.source]
+kind = "manifest-relative"
+path = "build"
+
+[cellgov.checkpoint]
+kind = "process-exit"
