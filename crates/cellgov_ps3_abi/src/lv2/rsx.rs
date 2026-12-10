@@ -13,6 +13,16 @@ pub mod region {
     /// Offset of the context window from the base of its granule.
     pub const WINDOW_OFFSET: u32 = 0x0010_0000;
     /// Bytes of the DMA control block's part of the window.
+    ///
+    /// The console maps the control block caching-inhibited. In the
+    /// `spu_rsx_control_getllar` capture, an SPU getllar on the line of
+    /// the control register raises the MFC data-storage interrupt, and
+    /// MFC_DAR names the line's first byte. A getllar on program data
+    /// completes. In the `spu_rsx_control_block_getllar` capture, a
+    /// getllar on the first byte of the line at each of the offsets 0x80,
+    /// 0x1000, 0x10000, 0x80000 and 0xFFF80 raises the same interrupt.
+    ///
+    /// [CBE-Handbook p:284 s:9.8.3.1 Table 9-36] An atomic access to a caching-inhibited page raises the MFC data-storage interrupt.
     pub const CONTROL_SIZE: u32 = 0x0010_0000;
     /// Driver-info region offset from the window base.
     pub const DRIVER_INFO_OFFSET: u32 = 0x0010_0000;

@@ -55,7 +55,32 @@ impl GuestMemory {
         label: &'static str,
         page_size: PageSize,
     ) -> Result<(), MemError> {
-        self.insert_fresh(Region::new(base, size, label, page_size).with_caching_inhibited())
+        self.install_caching_inhibited_region_with_access(
+            base,
+            size,
+            label,
+            page_size,
+            RegionAccess::ReadWrite,
+        )
+    }
+
+    /// Insert a fresh zero-filled region with access mode `access` that
+    /// is caching-inhibited storage.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::install_region`].
+    pub fn install_caching_inhibited_region_with_access(
+        &mut self,
+        base: u64,
+        size: usize,
+        label: &'static str,
+        page_size: PageSize,
+        access: RegionAccess,
+    ) -> Result<(), MemError> {
+        self.insert_fresh(
+            Region::with_access(base, size, label, page_size, access).with_caching_inhibited(),
+        )
     }
 
     /// Insert the fresh `region` at its base.

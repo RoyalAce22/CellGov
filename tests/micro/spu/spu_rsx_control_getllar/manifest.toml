@@ -1,0 +1,25 @@
+[test]
+name = "spu_rsx_control_getllar"
+
+# A hardware probe: an SPU thread runs one getllar, each in a fresh
+# group whose exception event goes to a PPU event queue. Case 0 is a
+# getllar on a line of program data, case 1 a getllar on the line of
+# the RSX context's control register at the line's first byte, and
+# case 2 a getllar at the control register's own address. A getllar
+# only reads, so the FIFO pointers do not move. The capture holds the
+# event the kernel sends for each, how the group ends, what the SPU
+# reports, and the put, get and reference words before and after.
+
+[observe]
+# The failed step, its return code, the case count and the control
+# register's address, then three 124-byte case records: 388 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 388 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]
+timeout_ms = 20000

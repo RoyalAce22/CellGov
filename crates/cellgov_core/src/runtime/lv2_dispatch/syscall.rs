@@ -19,8 +19,8 @@ impl Runtime {
     /// driver-info and reports blocks read-write. It maps each block
     /// only as far as the console backs it: see
     /// `region::DRIVER_INFO_BACKED_SIZE` and `region::REPORTS_BACKED_SIZE`.
-    /// The reports block is caching-inhibited: see
-    /// `region::REPORTS_OFFSET`.
+    /// The control block and the reports block are caching-inhibited:
+    /// see `region::CONTROL_SIZE` and `region::REPORTS_OFFSET`.
     fn install_rsx_window(&mut self, source: UnitId, base: u32) {
         use cellgov_ps3_abi::lv2::rsx::region;
         let access = self.rsx_window_access;
@@ -31,7 +31,7 @@ impl Runtime {
             caller_space,
         );
         let installed = mem
-            .install_region_with_access(
+            .install_caching_inhibited_region_with_access(
                 u64::from(base),
                 region::CONTROL_SIZE as usize,
                 crate::rsx::CONTROL_REGION,
