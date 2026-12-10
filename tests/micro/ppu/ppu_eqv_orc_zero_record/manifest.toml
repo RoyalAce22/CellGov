@@ -1,0 +1,24 @@
+[test]
+name = "ppu_eqv_orc_zero_record"
+# clean-room brief sha256 5abf7486904f9ff7cddeb98cca8575a3575c7c3a439683aa699a7a3ccd3cd545
+
+# A hardware probe of the one CR0 outcome the committed logical probes
+# miss: a zero 64-bit result of eqv. and of orc.. cases.tsv lists the 64
+# cases -- the zero-result operand relations of both forms and their
+# single-set-bit near-zero controls, each crossed with XER SO clear and
+# set and with CR cleared and CR preset. The console capture is the
+# answer; no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case. Each run holds the recorded r5 at +0, XER at +32, CR at +40 and
+# the mffs result at +48.
+memory_regions = [
+  { name = "result", addr = 0, size = 8208 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

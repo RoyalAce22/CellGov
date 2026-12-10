@@ -8,8 +8,9 @@
 use crate::console_cases::assert_probe_matches;
 
 /// Each probe and its case count, sorted by probe name.
-const PROBES: [(&str, usize); 11] = [
+const PROBES: [(&str, usize); 12] = [
     ("ppu_add_subtract_sweep", 1666),
+    ("ppu_eqv_orc_zero_record", 64),
     ("ppu_fixed_point_arith", 1426),
     ("ppu_fixed_point_logic", 920),
     ("ppu_fixed_point_rotate", 1346),

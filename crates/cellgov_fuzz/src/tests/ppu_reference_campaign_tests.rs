@@ -70,16 +70,28 @@ fn the_unit_list_names_each_unit_once() {
 
 #[test]
 fn a_change_to_each_vectors_expected_pc_lr_or_stop_reason_fails_its_replay() {
-    let campaign = run_reference_directory(&fixtures()).expect("the directory reads");
+    // The files are read here and not through `run_reference_directory`:
+    // the sibling test already replays every unchanged vector, and a second
+    // pass over all of them doubles this test's time for no new check.
+    let mut files: Vec<String> = std::fs::read_dir(fixtures())
+        .expect("the directory reads")
+        .map(|entry| entry.expect("an entry reads").file_name())
+        .map(|name| name.to_string_lossy().into_owned())
+        .filter(|name| name.ends_with(".json"))
+        .collect();
+    files.sort();
+    assert!(!files.is_empty(), "the directory holds no file");
     let mut broken = 0;
-    for run in &campaign.files {
-        let json = std::fs::read_to_string(fixtures().join(&run.file)).expect("reads");
+    for file in &files {
+        let json = std::fs::read_to_string(fixtures().join(file)).expect("reads");
         let PpuReferenceFile::Set(set) = parse_reference_file(&json).expect("parses") else {
-            panic!("{}: the directory holds vector sets", run.file);
+            panic!("{file}: the directory holds vector sets");
         };
         for index in 0..set.vectors.len() {
-            let mut mutated = set.clone();
-            let expected = &mut mutated.vectors[index].expected;
+            // Only the changed vector is copied: copying the whole set
+            // for each of its vectors costs the square of the set's size.
+            let mut mutated = set.vectors[index].clone();
+            let expected = &mut mutated.expected;
             // A vector that stops at a system call leaves its PC open;
             // its LR is a value. A vector whose console run ended the
             // process expects only the fault stop.
@@ -94,22 +106,20 @@ fn a_change_to_each_vectors_expected_pc_lr_or_stop_reason_fails_its_replay() {
                     *value = PpuReferenceYieldReason::Finished;
                 }
                 _ => panic!(
-                    "{} {}: none of the expected PC, LR and stop reason is a value",
-                    run.file, set.vectors[index].name
+                    "{file} {}: none of the expected PC, LR and stop reason is a value",
+                    set.vectors[index].name
                 ),
             }
-            let replay = replay_reference(&mutated.vectors[index].to_artifact()).expect("replays");
+            let replay = replay_reference(&mutated.to_artifact()).expect("replays");
             assert!(
                 !replay.is_match(),
-                "{} {}: the changed PC, LR or stop reason still matches",
-                run.file,
+                "{file} {}: the changed PC, LR or stop reason still matches",
                 set.vectors[index].name
             );
             broken += 1;
         }
     }
     assert!(broken > 0, "the directory holds no vector");
-    assert_eq!(broken, campaign.vectors());
 }
 
 #[test]
