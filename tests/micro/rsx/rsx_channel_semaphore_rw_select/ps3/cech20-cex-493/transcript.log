@@ -1,0 +1,130 @@
+#0001 > GET /cpursx.ps3
+#0002 < 200 (5725 bytes)
+#0003 = console: model CECH-2001A, kernel cex, firmware 4.93, cfw EvilNAT 4.93 PEX, cobra 8.5, webman 1.47.48t, debugger not attached
+#0004 = console satisfies profile cech20-cex-493
+#0005 = load: Cell 67 C, RSX 67 C, fan 39%, /dev_hdd0 97894 MiB free; cool
+#0006 < 220 webMANftpd 1.47.48t MOD [NTFS:0]
+#0007 > USER anonymous
+#0008 < 331 OK
+#0009 > PASS anonymous@
+#0010 < 230 OK
+#0011 > TYPE I
+#0012 < 200 TYPE OK
+#0013 > MKD /dev_hdd0/tmp/cellgov_lease
+#0014 < 257 "/dev_hdd0/tmp/cellgov_lease" OK
+#0015 > PASV
+#0016 < 227 Entering Passive Mode (<host>,236,212)
+#0017 > STOR /dev_hdd0/tmp/cellgov_lease/holder (88 bytes)
+#0018 < 150 OK
+#0019 < 226 OK
+#0020 > GET /dev_hdd0/tmp/cgov_rsx_channel_semaphore_rw_select.bin
+#0021 < 404 (525 bytes)
+#0022 > PASV
+#0023 < 227 Entering Passive Mode (<host>,236,171)
+#0024 > NLST /dev_hdd0/game
+#0025 < 150 OK
+#0026 < 226 [/dev_hdd0/game/] [ 95.6 GB free CPU: 68C | RSX: 66C]
+#0027 > MKD /dev_hdd0/game/CGOV00001
+#0028 < 257 "/dev_hdd0/game/CGOV00001" OK
+#0029 > MKD /dev_hdd0/game/CGOV00001/USRDIR
+#0030 < 257 "/dev_hdd0/game/CGOV00001/USRDIR" OK
+#0031 > PASV
+#0032 < 227 Entering Passive Mode (<host>,238,143)
+#0033 > STOR /dev_hdd0/game/CGOV00001/PARAM.SFO (1040 bytes)
+#0034 < 150 OK
+#0035 < 226 OK
+#0036 > PASV
+#0037 < 227 Entering Passive Mode (<host>,238,86)
+#0038 > STOR /dev_hdd0/game/CGOV00001/USRDIR/EBOOT.BIN (35072 bytes)
+#0039 < 150 OK
+#0040 < 226 OK
+#0041 > PASV
+#0042 < 227 Entering Passive Mode (<host>,240,8)
+#0043 > STOR /dev_hdd0/game/CGOV00001/CGOV_TEST.TXT (31 bytes)
+#0044 < 150 OK
+#0045 < 226 OK
+#0046 = deployed 3 file(s) under /dev_hdd0/game/CGOV00001
+#0047 > QUIT
+#0048 < 221 BYE
+#0049 > GET /play.ps3?CGOV00001
+#0050 < 200 (5725 bytes)
+#0051 = started
+#0052 > GET /cpursx.ps3
+#0053 < 200 (5725 bytes)
+#0054 > GET /dev_hdd0/tmp/cgov_rsx_channel_semaphore_rw_select.bin
+#0055 < 404 (525 bytes)
+#0056 > GET /cpursx.ps3
+#0057 < 200 (5725 bytes)
+#0058 > GET /dev_hdd0/tmp/cgov_rsx_channel_semaphore_rw_select.bin
+#0059 < 404 (525 bytes)
+#0060 > GET /cpursx.ps3
+#0061 < 200 (5725 bytes)
+#0062 > GET /dev_hdd0/tmp/cgov_rsx_channel_semaphore_rw_select.bin
+#0063 < 404 (525 bytes)
+#0064 > GET /cpursx.ps3
+#0065 < 200 (5725 bytes)
+#0066 > GET /dev_hdd0/tmp/cgov_rsx_channel_semaphore_rw_select.bin
+#0067 < 404 (525 bytes)
+#0068 > GET /cpursx.ps3
+#0069 < 200 (5725 bytes)
+#0070 > GET /dev_hdd0/tmp/cgov_rsx_channel_semaphore_rw_select.bin
+#0071 < 404 (525 bytes)
+#0072 > GET /cpursx.ps3
+#0073 < 200 (6456 bytes)
+#0074 = left the XMB after 6 poll(s)
+#0075 > GET /dev_hdd0/tmp/cgov_rsx_channel_semaphore_rw_select.bin
+#0076 < 200 (120 bytes)
+#0077 = result present after 1 poll(s)
+#0078 > GET /cpursx.ps3
+#0079 < 200 (6462 bytes)
+#0080 > GET /cpursx.ps3
+#0081 < 200 (6462 bytes)
+#0082 > GET /cpursx.ps3
+#0083 < 200 (5933 bytes)
+#0084 > GET /cpursx.ps3
+#0085 < 200 (5933 bytes)
+#0086 > GET /cpursx.ps3
+#0087 < 200 (5725 bytes)
+#0088 = back at the XMB after 5 poll(s)
+#0089 > GET /dev_hdd0/tmp/cgov_rsx_channel_semaphore_rw_select.bin
+#0090 < 200 (120 bytes)
+#0091 = captured micro:rsx_channel_semaphore_rw_select#b90ae7ecc774
+#0092 > GET /mount.ps3/unmount
+#0093 < 200 (4441 bytes)
+#0094 < 220 webMANftpd 1.47.48t MOD [NTFS:0]
+#0095 > USER anonymous
+#0096 < 331 OK
+#0097 > PASS anonymous@
+#0098 < 230 OK
+#0099 > TYPE I
+#0100 < 200 TYPE OK
+#0101 > PASV
+#0102 < 227 Entering Passive Mode (<host>,246,65)
+#0103 > NLST /dev_hdd0/game
+#0104 < 150 OK
+#0105 < 226 [/dev_hdd0/game/] [ 95.6 GB free CPU: 67C | RSX: 63C]
+#0106 > PASV
+#0107 < 227 Entering Passive Mode (<host>,246,247)
+#0108 > NLST /dev_hdd0/game/CGOV00001
+#0109 < 150 OK
+#0110 < 226 [/dev_hdd0/game/CGOV00001/] [ 95.6 GB free CPU: 67C | RSX: 63C]
+#0111 > DELE /dev_hdd0/game/CGOV00001/CGOV_TEST.TXT
+#0112 < 250 OK
+#0113 > PASV
+#0114 < 227 Entering Passive Mode (<host>,248,5)
+#0115 > NLST /dev_hdd0/game/CGOV00001/USRDIR
+#0116 < 150 OK
+#0117 < 226 [/dev_hdd0/game/CGOV00001/USRDIR/] [ 0.0 MB free CPU: 67C | RSX: 63C]
+#0118 > DELE /dev_hdd0/game/CGOV00001/USRDIR/EBOOT.BIN
+#0119 < 250 OK
+#0120 > RMD /dev_hdd0/game/CGOV00001/USRDIR
+#0121 < 250 OK
+#0122 > DELE /dev_hdd0/game/CGOV00001/PARAM.SFO
+#0123 < 250 OK
+#0124 > RMD /dev_hdd0/game/CGOV00001
+#0125 < 250 OK
+#0126 > GET /dev_hdd0/tmp/cgov_rsx_channel_semaphore_rw_select.bin
+#0127 < 200 (120 bytes)
+#0128 > DELE /dev_hdd0/tmp/cgov_rsx_channel_semaphore_rw_select.bin
+#0129 < 250 OK
+#0130 = console restored

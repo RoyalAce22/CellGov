@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "capture_id": "micro:rsx_channel_semaphore_rw_select#b90ae7ecc774",
+  "captured_at": "2026-12-08T17:16:53Z",
+  "console": {
+    "profile": "cech20-cex-493",
+    "model": "CECH-2001A",
+    "kernel": "cex",
+    "firmware": "4.93",
+    "cfw": "EvilNAT 4.93 PEX",
+    "cobra": "8.5",
+    "webman": "1.47.48t",
+    "debugger_attached": false,
+    "load_at_start": {
+      "cpu_c": 67,
+      "rsx_c": 67,
+      "fan_percent": 39
+    }
+  },
+  "transport": {
+    "kind": "webman-filedrop"
+  },
+  "harness": {
+    "runner": "runner_ps3",
+    "revision": "46ccbedacab7f8700b90396ec780039514457059",
+    "link": "https://github.com/RoyalAce22/CellGov/commit/46ccbedacab7f8700b90396ec780039514457059"
+  },
+  "microtest": {
+    "name": "rsx_channel_semaphore_rw_select",
+    "manifest_sha256": "e521374a18ca5849cc9ee58ff43f1b797a390320df35afd5fd70b1a9cb7d1942",
+    "sources": {
+      "../../support/common/build_microtest.sh": "c9fc18349466c716089518034d9c68a5530f9a82b7aa077a2ac8b8ff62e42139",
+      "../../support/common/cases/main.c": "e21527dac637bce332322f31a9c09b9fe87163e43f6fc85de7b72e9fda17259c",
+      "../../support/common/cgov_cases.h": "981069886434be4b80aeedb130d8c1e45efa4405433cf3df9bac3c5818e0b15a",
+      "../../support/common/cgov_lv2.h": "06612b9a66fc88b272a83db0d180b8ad481a326b83400634c0722b305e71dd26",
+      "../../support/common/cgov_lv2_syscalls.h": "fc5d78884a41ba6f0a1f14ea8157aa1c464b57b907c7ca0dc6d8725dda5ae8f6",
+      "../../support/common/cgov_out.h": "13950b2bc709fc7ef187edc29957ae4c6e9a56f010c835383f7fc9a6ce67afc6",
+      "../../support/common/cgov_ppu.h": "f7d38c5b534cbad7f2a250523541e5c9e1b45ec988764ac7b033a985b8b91cc6",
+      "../../support/common/cgov_spu_load.h": "41cf9440687ef3f88a6e99754db86aa767d940c7bfa3b38ba4bfd69adf8623f9",
+      "../../support/common/crt0.S": "a0e5c9e27431ef06df31507e0320d001b10098b154b59c3a6639b7916d76b8d9",
+      "../../support/common/package_ps3.sh": "9a7a5d435bd3a7cc99e735ea58484e001606fc15b7b64fa047ae3ecfcf88ef6c",
+      "../../support/common/param_sfo.xml": "0fe1608eeeb92cc1e033cd012a07991997cc91c7c8eac3bc8c31b212ef892c97",
+      "../../support/common/patch_ctrl_flags.py": "86a0ec46658144b0a50e9179ac3e2323b96532a89227612e6a640a469ea4bf4d",
+      "../../support/common/patch_toc.py": "6218bae28d718aeb19ab94b5fc464e526dbb46270e2614ed10922a8773edd229",
+      "../../support/common/test_patch_toc.py": "a3d0a7fbc4a930ec1ab2639100c2d7cb0900e37a20826c1cb4745accf5d10fcd",
+      "build.sh": "ad4aad63ddd3e4d7087eea98ee47190ff5b2757f69411587042d9954a8335aec",
+      "ppu/main.c": "15b489f3021c26023d04cc6e661051f8efc9b2348c515a042511381d20f70c1a"
+    }
+  },
+  "artifacts": {
+    "eboot_sha256": "c8434fc989885ef3899f38a676ee4b3e341c172c7604b11c52be87dd30449f4a",
+    "ps3_elf_sha256": "b0dd7ff4471d038f24b6e46ff90f9f1922dfbfd79008dbd91da4dd671ba71b47",
+    "reference_elf_sha256": "93bd5bd873b97f52047c0015317bbbfdd559b31fa8fed8546dafeb0b6cf10358",
+    "siblings": {},
+    "param_sfo_sha256": "ea4e1c0a2e85cbb23c928dce18f9da9f2f7a9c7953d39c218f0c16bba3690989"
+  },
+  "frame": {
+    "file": "cgov_frame.bin",
+    "sha256": "b90ae7ecc7749eedafc77a32a7ec1bb1a29e21cedfae2f350f0c00422df5d932",
+    "bytes": 120,
+    "result_path": "/dev_hdd0/tmp/cgov_rsx_channel_semaphore_rw_select.bin"
+  },
+  "digest": "b90ae7ecc7749eedafc77a32a7ec1bb1a29e21cedfae2f350f0c00422df5d932  micro:rsx_channel_semaphore_rw_select  120",
+  "recapture_reason": null
+}
