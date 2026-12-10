@@ -97,14 +97,18 @@ fn run_out(rt: &mut Runtime) {
     rt.drain_pending_dma();
 }
 
-/// A put past the space or to an address no region backs is a segment
-/// fault, as the `spu_ea_bound` console capture shows for an SPU thread;
-/// one to a region the put may not write is a storage fault.
+/// A put past the space or into an effective segment that holds no region
+/// is a segment fault, as the `spu_ea_bound` console capture shows for an
+/// SPU thread. A put to an unbacked page of a segment that holds a region
+/// is a storage fault (`spu_mfc_segment_edges`), and so is one to a
+/// region the put may not write.
 ///
 /// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt; a mapping fault or a protection violation raises the MFC data-storage interrupt.
 #[test]
-fn a_put_with_no_backing_region_is_a_segment_fault_and_one_to_a_read_only_region_a_storage_fault() {
+fn a_put_into_an_empty_segment_is_a_segment_fault_and_one_to_an_unbacked_or_read_only_page_a_storage_fault(
+) {
     const READ_ONLY: u64 = 0x10000;
+    const EMPTY_SEGMENT: u64 = 0x2000_0000;
     for (dst, want) in [
         (
             CELL_EA_LIMIT - 1,
@@ -112,7 +116,11 @@ fn a_put_with_no_backing_region_is_a_segment_fault_and_one_to_a_read_only_region
                 ea: CELL_EA_LIMIT - 1,
             },
         ),
-        (0x1000, MfcCommandError::DataSegment { ea: 0x1000 }),
+        (
+            EMPTY_SEGMENT,
+            MfcCommandError::DataSegment { ea: EMPTY_SEGMENT },
+        ),
+        (0x1000, MfcCommandError::DataStorage { ea: 0x1000 }),
         (READ_ONLY, MfcCommandError::DataStorage { ea: READ_ONLY }),
     ] {
         let mut rt = runtime_putting(vec![dst]);

@@ -237,9 +237,9 @@ fn a_refused_put_lands_its_front_after_the_completions_queued_before_it() {
 /// The console lands each byte in front of a page that nothing maps when
 /// a put runs into it, as it does in front of a read-only page, and
 /// raises the data-storage cause with MFC_DAR at the first byte of the
-/// page, as the `spu_mfc_put_crosses_unmapped` capture shows. CellGov has
-/// no region for the page, so it refuses the put as a data-segment fault
-/// at the put's address and lands nothing.
+/// page, as the `spu_mfc_put_crosses_unmapped` capture shows. CellGov's
+/// MFC refuses the put with the same cause and MFC_DAR, but it lands no
+/// byte in front of the page.
 #[test]
 fn a_put_that_runs_into_an_unmapped_page_differs_from_the_console_in_its_event_and_its_front() {
     let (line, cases) = records("spu_mfc_put_crosses_unmapped", 3, 96, 4);
@@ -301,18 +301,25 @@ fn a_put_that_runs_into_an_unmapped_page_differs_from_the_console_in_its_event_a
             .iter()
             .map(|&(_, data2, data3)| (data2 & 0xFFFF_FFFF, data3))
             .collect();
-        assert!(!kept, "case {k}: no exception is kept for the host");
+        let memory = GuestMemory::from_regions(regions()).expect("disjoint regions");
+        let refusal = cellgov_dma::translation_fault(&memory, &put(line + above, size), true);
         if refused {
             assert_eq!(
-                (causes, words),
-                (
-                    vec![(u64::from(event::EXCEPTION_MFC_SEGMENT), line + above)],
-                    seeded_words(&watch, &seeded),
-                ),
+                refusal,
+                Some(MfcCommandError::DataStorage { ea: console.dar }),
+                "case {k}: the MFC's refusal and MFC_DAR"
+            );
+            // The kernel's answer to a data-storage refusal at an unbacked
+            // page is not modelled, so the runtime keeps it for the host.
+            assert_eq!(
+                (causes, kept, words),
+                (vec![], true, seeded_words(&watch, &seeded)),
                 "case {k}: the known defect changed: assert the console's \
                  storage event at the page and the front's bytes"
             );
         } else {
+            assert_eq!(refusal, None, "case {k}: the MFC's refusal");
+            assert!(!kept, "case {k}: no exception is kept for the host");
             assert_eq!(causes, vec![], "case {k}: no event");
             assert_eq!(
                 words,

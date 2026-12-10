@@ -11,6 +11,7 @@
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::ExecutionContext;
+use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::hw::spu;
 use cellgov_ps3_abi::hw::spu::MFC_ATOMIC_STAT_G;
 
@@ -200,8 +201,8 @@ fn note_clock_dependence(insn: &SpuInstruction, state: &mut SpuState) {
 /// How an atomic read completed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryReadCompletion {
-    /// No region backs the line: the command moved nothing and raised
-    /// the data-segment exception.
+    /// The line does not read: the command moved nothing and raised the
+    /// translation fault of the line.
     Refused,
     /// The line landed in local store.
     Read {
@@ -230,16 +231,19 @@ pub fn complete_memory_read(
     // name an address no region backs.
     // [CBEA p:111 s:9 SPU Channel Map] MFC_EAL is a write channel carrying the low-order SPU effective-address command parameter.
     if copy_into_local_store(state, memory, ea, lsa, size).is_err() {
-        // No region backs the line: the MFC raises the
-        // data-segment exception for the getllar, which
-        // moves no line and never reports its status. The
-        // spu_ea_bound console capture shows that class
-        // for a getllar at an address nothing maps.
-        // [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
-        // The command acquires no reservation over a
-        // line it never read. One an earlier getllar took
-        // stands, in the register as in the committed
-        // table that getllar's acquire reaches.
+        // The getllar takes the fault that a get of the line takes. It
+        // moves no line and never reports its status. The command
+        // acquires no reservation over a line it never read. One that an
+        // earlier getllar took stands, in the register as in the
+        // committed table that the earlier acquire reaches.
+        // The `spu_ea_bound` console capture: a getllar at an address
+        // in a segment that nothing maps raises the data-segment cause.
+        // [CBEA p:120 s:9.1.7] the fault class follows the translation step that fails, whatever the command.
+        // A source that the copy refuses and the rule passes, such as a
+        // device byte, takes the data-segment fault.
+        let fault = ByteRange::new(GuestAddr::new(ea), u64::from(size))
+            .and_then(|line| cellgov_dma::range_fault(memory, line, false))
+            .unwrap_or(cellgov_dma::MfcCommandError::DataSegment { ea });
         // The record names the line the command moves.
         let params = cellgov_dma::MfcParameters {
             lsa,
@@ -251,7 +255,7 @@ pub fn complete_memory_read(
         effects.push(exec::invalid_command(
             spu::MFC_GETLLAR,
             params,
-            cellgov_dma::MfcCommandError::DataSegment { ea },
+            fault,
             state,
             unit,
         ));

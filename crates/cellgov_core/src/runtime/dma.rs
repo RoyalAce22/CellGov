@@ -31,17 +31,16 @@ type RefusedFronts =
 ///
 /// A main-storage range faults when:
 ///
-/// - it runs past the effective-address space, or space 0 has no region
-///   for it (a data-segment fault);
+/// - it runs past the effective-address space (a data-segment fault);
 /// - an MFC-unmapped span of space 0 holds a byte of it (a data-segment
 ///   fault);
+/// - space 0 has no region for a byte of it. The fault is a data-storage
+///   fault when the byte's effective segment holds a region byte that the
+///   MFC translates, and a data-segment fault otherwise;
 /// - space 0 has a region for it that the access may not use (a
 ///   data-storage fault).
 ///
-/// CellGov models no segment table. The `spu_ea_bound` console capture
-/// shows an SPU thread's access to an address its process maps nothing
-/// at raising the data-segment interrupt, below 4 GB as above it, so an
-/// unbacked range is one that no segment names.
+/// CellGov models no segment table ([`translation_fault`]).
 /// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt; a mapping fault or a protection violation raises the MFC data-storage interrupt.
 /// Return the refusal the queue records for transfer `c` when it reaches it: an
 /// SPU thread window's refusal for a transfer through one, else the

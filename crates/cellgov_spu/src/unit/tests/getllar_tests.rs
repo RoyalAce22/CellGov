@@ -152,12 +152,13 @@ fn queued_error(effects: &[Effect]) -> Option<cellgov_dma::MfcCommandError> {
     })
 }
 
-/// A line no region backs raises the MFC data-segment exception, as the
-/// `spu_ea_bound` console capture shows, and takes no reservation.
+/// A line on a page that no region backs, in a segment that holds
+/// regions, raises the MFC data-storage exception and takes no
+/// reservation.
 ///
-/// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
+/// [CBEA p:120 s:9.1.7] a mapping fault raises the MFC data-storage interrupt.
 #[test]
-fn getllar_from_an_unmapped_address_queues_a_data_segment_exception() {
+fn getllar_from_an_unmapped_page_of_a_translated_segment_queues_a_data_storage_exception() {
     let mem = memory_with_marked_aux();
     let mut unit = unit_getllar(UNMAPPED_EA);
     let free = unit.state().channels.cmd_queue_free;
@@ -167,7 +168,7 @@ fn getllar_from_an_unmapped_address_queues_a_data_segment_exception() {
     assert_eq!(result.yield_reason, YieldReason::DmaSubmitted);
     assert_eq!(
         queued_error(&effects),
-        Some(cellgov_dma::MfcCommandError::DataSegment { ea: UNMAPPED_EA }),
+        Some(cellgov_dma::MfcCommandError::DataStorage { ea: UNMAPPED_EA }),
         "{effects:?}"
     );
     assert_eq!(
@@ -253,7 +254,7 @@ fn a_refused_getllar_keeps_the_reservation_the_same_step_acquired() {
     );
     assert_eq!(
         queued_error(&effects),
-        Some(cellgov_dma::MfcCommandError::DataSegment {
+        Some(cellgov_dma::MfcCommandError::DataStorage {
             ea: u64::from(UNMAPPED_NEAR_EA)
         }),
         "and the second one names the address that does not translate",

@@ -1,10 +1,11 @@
 //! The SPU effective-address bound as the `spu_ea_bound` capture shows
 //! it, run through the runtime.
 //!
-//! On the console a get or a getllar at an unmapped address raises the
-//! MFC data-segment interrupt, and MFC_DAR names the address. This holds
-//! above 4 GB (EAH 0x1, 0xFF, 0x3FF, 0x400) and below it. CellGov raises
-//! the same class at the same address.
+//! On the console a get or a getllar at an unmapped address, in an
+//! effective segment that holds nothing that the MFC translates, raises
+//! the MFC data-segment interrupt, and MFC_DAR names the address. This
+//! holds above 4 GB (EAH 0x1, 0xFF, 0x3FF, 0x400) and below it. CellGov
+//! raises the same class at the same address.
 
 use cellgov_core::Runtime;
 use cellgov_dma::MfcCommandError;
@@ -60,8 +61,14 @@ fn console() -> Vec<Case> {
 
 /// Runs one access at `ea` on one SPU: a get waits for its tag, a
 /// getllar is the one command. Returns the exception the runtime raised.
+///
+/// Memory holds one page at 0 that the MFC does not translate, as the
+/// loader records the program's text, so no effective segment holds a
+/// byte that the MFC translates.
 fn run(access: u32, ea: u64) -> Option<MfcCommandError> {
-    let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(100), 400);
+    let mut memory = GuestMemory::new(0x1000);
+    memory.declare_mfc_unmapped(0, 0x1000);
+    let mut rt = Runtime::new(memory, Budget::new(100), 400);
     rt.register_unit_with(|id| {
         let mut spu = SpuExecutionUnit::new(id);
         let state = spu.state_mut();

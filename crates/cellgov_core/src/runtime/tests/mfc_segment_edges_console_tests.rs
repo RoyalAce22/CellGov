@@ -4,13 +4,15 @@
 //! The console raises the data-storage cause for a transfer on a page
 //! that the program does not map, in the 256 MB effective segment that
 //! holds its SPU segments, and the data-segment cause for a transfer on
-//! the PPU thread's stack. CellGov raises the data-segment cause for the
-//! first, because no region backs the page, and moves the bytes of the
-//! second, because a region backs the stack.
+//! the PPU thread's stack. CellGov's MFC refuses the first as the console
+//! does. It moves the bytes of the second, because a region backs the
+//! stack.
 
-use cellgov_dma::DmaDirection;
-use cellgov_mem::{PageSize, Region};
+use cellgov_dma::{translation_fault, DmaCompletion, DmaDirection, DmaRequest, MfcCommandError};
+use cellgov_event::UnitId;
+use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region};
 use cellgov_ps3_abi::lv2::spu::{event, group_join_cause};
+use cellgov_time::GuestTicks;
 
 use super::mfc_exception_console_tests::{run_on, Issue, EXIT_DONE, FILL};
 
@@ -70,13 +72,30 @@ fn console() -> Vec<Case> {
         .collect()
 }
 
-/// The data-storage cause on a page of the effective segment that holds
-/// the program's SPU segments but that nothing maps, and the data-segment
-/// cause on the PPU thread's stack, are the console's answers where
-/// CellGov differs.
+/// The cause and MFC_DAR of the refusal that CellGov's MFC raises for a
+/// 128-byte transfer at `ea` in `memory`, or `None` when it raises none.
+fn refusal(memory: &GuestMemory, direction: DmaDirection, ea: u64) -> Option<(u32, u64)> {
+    let span = |addr| ByteRange::new(GuestAddr::new(addr), 128).expect("fits");
+    let (src, dst) = match direction {
+        DmaDirection::Put => (span(0), span(ea)),
+        DmaDirection::Get => (span(ea), span(0)),
+    };
+    let request = DmaRequest::new(direction, src, dst, UnitId::new(0)).expect("equal lengths");
+    let completion = DmaCompletion::new(request, GuestTicks::ZERO);
+    match translation_fault(memory, &completion, direction == DmaDirection::Put)? {
+        MfcCommandError::DataSegment { ea } => Some((event::EXCEPTION_MFC_SEGMENT, ea)),
+        MfcCommandError::DataStorage { ea } => Some((event::EXCEPTION_MFC_STORAGE, ea)),
+        other => panic!("not a translation fault: {other:?}"),
+    }
+}
+
+/// CellGov's MFC raises the console's cause and MFC_DAR for each case
+/// but the PPU thread's stack, whose region CellGov backs. The group's
+/// exception event differs on the unmapped pages: the kernel's answer to
+/// a data-storage refusal there is not modelled, so the runtime keeps
+/// the refusal for the host.
 #[test]
-fn spu_commands_beyond_the_program_segments_answer_as_on_the_console_but_on_unmapped_pages_and_the_stack(
-) {
+fn spu_commands_beyond_the_program_segments_are_refused_as_on_the_console_but_on_the_stack() {
     let cases = console();
     let anchor = 0x3000_0000;
     let region_of =
@@ -90,20 +109,24 @@ fn spu_commands_beyond_the_program_segments_answer_as_on_the_console_but_on_unma
             region_of(cases[6].target, 0x1_0000),
         ]
     };
+    // The loader records the program's text and PPU data, which carry no
+    // SPU flag, as spans that the MFC does not translate.
+    let mfc_unmapped = [(0, 0x1_0000)];
     let storage = Some(event::EXCEPTION_MFC_STORAGE);
     let segment = Some(event::EXCEPTION_MFC_SEGMENT);
     // (case, direction, the console's cause, or None when the command
-    // completed, CellGov's cause, or None when the command completes).
-    // Sorted by case.
+    // completed, CellGov's refusal cause, the cause of CellGov's group
+    // event, whether CellGov keeps the refusal for the host). Sorted by
+    // case.
     let rows = [
-        (0, DmaDirection::Put, None, None),
-        (1, DmaDirection::Get, storage, segment),
-        (2, DmaDirection::Get, storage, segment),
-        (3, DmaDirection::Get, None, None),
-        (6, DmaDirection::Put, segment, None),
-        (7, DmaDirection::Put, None, None),
+        (0, DmaDirection::Put, None, None, None, false),
+        (1, DmaDirection::Get, storage, storage, None, true),
+        (2, DmaDirection::Get, storage, storage, None, true),
+        (3, DmaDirection::Get, None, None, None, false),
+        (6, DmaDirection::Put, segment, None, None, false),
+        (7, DmaDirection::Put, None, None, None, false),
     ];
-    for (k, direction, console_cause, cellgov_cause) in rows {
+    for (k, direction, console_cause, cellgov_cause, event_cause, kept_for_host) in rows {
         let case = &cases[k];
         match console_cause {
             Some(cause) => {
@@ -119,29 +142,35 @@ fn spu_commands_beyond_the_program_segments_answer_as_on_the_console_but_on_unma
                 assert_eq!(case.marker, EXIT_DONE, "case {k}: the command completed");
             }
         }
+        let mut memory = GuestMemory::from_regions(regions()).expect("disjoint regions");
+        for &(base, len) in &mfc_unmapped {
+            memory.declare_mfc_unmapped(base, len);
+        }
+        assert_eq!(
+            refusal(&memory, direction, case.target),
+            cellgov_cause.map(|c| (c, case.target)),
+            "case {k}: the known defect on the stack changed: CellGov's MFC \
+             refusal now differs from {cellgov_cause:?}; assert the console's"
+        );
         let (events, kept, word) = run_on(
             regions(),
             Issue::new(direction, case.target),
             anchor + 0x100,
             false,
             &[],
-            &[],
+            &mfc_unmapped,
         );
         let causes: Vec<(u32, u64)> = events
             .iter()
             .map(|&(_, data2, data3)| ((data2 & 0xFFFF_FFFF) as u32, data3))
             .collect();
-        let want: Vec<(u32, u64)> = cellgov_cause
-            .map(|c| (c, case.target))
-            .into_iter()
-            .collect();
+        let want: Vec<(u32, u64)> = event_cause.map(|c| (c, case.target)).into_iter().collect();
         assert_eq!(
-            causes, want,
-            "case {k}: the known defect changed: CellGov's answer now differs \
-             from {:?}; assert the console's",
-            cellgov_cause
+            (causes, kept),
+            (want, kept_for_host),
+            "case {k}: the known defect changed: CellGov's group event now \
+             differs from {event_cause:?}; assert the console's"
         );
-        assert!(!kept, "case {k}: no exception is kept for the host");
         if direction == DmaDirection::Put && cellgov_cause.is_none() {
             assert_eq!(word, Some(FILL), "case {k}: the put landed in CellGov");
         }

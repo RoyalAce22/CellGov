@@ -28,6 +28,8 @@ const LINE_EA: u64 = AUX_BASE + 0x80;
 const INSIDE_EA: u64 = LINE_EA + 0x30;
 /// An address no region backs.
 const UNMAPPED_EA: u64 = 0x9_0000;
+/// An effective segment that holds no region.
+const EMPTY_SEGMENT: u64 = 0x2000_0000;
 
 const LINE: usize = RESERVATION_LINE_BYTES as usize;
 const LSA: u32 = 0x200;
@@ -160,22 +162,27 @@ fn a_misaligned_getllar_near_the_region_end_reads_its_line_whole() {
 }
 
 #[test]
-fn a_refused_getllar_names_the_line_not_the_byte() {
+fn a_refused_getllar_names_the_line_with_the_fault_of_the_failing_translation_step() {
+    use cellgov_dma::MfcCommandError::{DataSegment, DataStorage};
     let mem = memory_with_counted_line();
-    let ctx = ExecutionContext::new(&mem);
-    let mut unit = unit_issuing(MFC_GETLLAR, UNMAPPED_EA + 0x2C);
-    let mut effects = Vec::new();
-    run_once(&mut unit, &ctx, &mut effects);
+    // (the line, the fault). Sorted by line.
+    let rows = [
+        // A page that no region holds, in the segment of the regions.
+        (UNMAPPED_EA, DataStorage { ea: UNMAPPED_EA }),
+        (EMPTY_SEGMENT, DataSegment { ea: EMPTY_SEGMENT }),
+    ];
+    for (line, fault) in rows {
+        let ctx = ExecutionContext::new(&mem);
+        let mut unit = unit_issuing(MFC_GETLLAR, line + 0x2C);
+        let mut effects = Vec::new();
+        run_once(&mut unit, &ctx, &mut effects);
 
-    let error = effects.iter().find_map(|e| match e {
-        Effect::MfcInvalidCommand { command, .. } => Some(command.error),
-        _ => None,
-    });
-    assert_eq!(
-        error,
-        Some(cellgov_dma::MfcCommandError::DataSegment { ea: UNMAPPED_EA }),
-        "{effects:?}"
-    );
+        let error = effects.iter().find_map(|e| match e {
+            Effect::MfcInvalidCommand { command, .. } => Some(command.error),
+            _ => None,
+        });
+        assert_eq!(error, Some(fault), "{line:#x}: {effects:?}");
+    }
 }
 
 #[test]

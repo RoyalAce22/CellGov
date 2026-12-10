@@ -20,7 +20,8 @@ use crate::support::spu;
 /// other than the one at address 0.
 const AUX_BASE: u64 = 0x10000;
 const AUX_EA: u64 = AUX_BASE + 0x40;
-const UNMAPPED_EA: u64 = 0x9_0000;
+/// An address in an effective segment that holds no region.
+const UNMAPPED_EA: u64 = 0x2000_0000;
 const TRANSFER_BYTES: u32 = 64;
 const LSA: u32 = 0x200;
 const TAG: u32 = 3;
@@ -141,13 +142,13 @@ fn a_zero_byte_get_completes_where_no_region_backs_its_address() {
     assert_eq!(spu(&rt, unit).state().reg_word(5), 1 << TAG);
 }
 
-/// The queue raises a get whose source no region backs when it reaches
-/// the get, with the data-segment class the `spu_ea_bound` console
-/// capture shows. Its bytes never land, and its tag never reads complete.
+/// The queue raises a get from an effective segment that holds no region
+/// when it reaches the get, with the data-segment class the
+/// `spu_ea_bound` console capture shows. Its bytes never land, and its tag never reads complete.
 ///
 /// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
 #[test]
-fn a_get_from_an_unmapped_address_raises_a_data_segment_exception() {
+fn a_get_from_an_empty_effective_segment_raises_a_data_segment_exception() {
     let (mut rt, unit) = runtime_with(&get_and_wait(), MFC_GET, UNMAPPED_EA, LSA, TRANSFER_BYTES);
     assert_eq!(
         run(&mut rt).last(),

@@ -160,10 +160,15 @@ pub enum MfcCommandError {
         /// The transfer's effective address.
         ea: u64,
     },
-    /// An effective address in a backed region the access may not use.
+    /// An effective address the access may not use: in a backed region it
+    /// may not write, or the first byte of the range that no region holds
+    /// in an effective segment that the MFC translates.
     #[error("effective address 0x{ea:016x} does not translate for the access")]
     DataStorage {
-        /// The transfer's effective address.
+        /// The first byte the access may not use. It is the transfer's
+        /// effective address for a refused write to a backed region, and
+        /// the first byte that no region holds for an unbacked range. A
+        /// refused put lands the bytes in front of it.
         ea: u64,
     },
 }

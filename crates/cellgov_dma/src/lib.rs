@@ -31,5 +31,5 @@ pub use measured::{measured_transfer_ticks, MeasuredMfcLatency};
 pub use queue::{DmaQueue, DueCommands, RaisedMfcCommand, TransferReach};
 pub use request::MfcOrdering;
 pub use request::{DmaDirection, DmaRequest};
-pub use translation::translation_fault;
+pub use translation::{range_fault, translation_fault};
 pub use window::{classify_window_offset, WindowSlotTarget};
