@@ -339,5 +339,9 @@ mod hardware_trace_tests;
 mod channel_semaphore_console_tests;
 
 #[cfg(test)]
+#[path = "tests/driver_queue_console_tests.rs"]
+mod driver_queue_console_tests;
+
+#[cfg(test)]
 #[path = "tests/fifo_forms_console_tests.rs"]
 mod fifo_forms_console_tests;

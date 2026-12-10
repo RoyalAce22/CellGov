@@ -1,0 +1,99 @@
+[test]
+name = "rsx_driver_queue_flags"
+# clean-room brief sha256 d3de4a12859ccd25bfdfdad353174e5d48130c11c472e7fece9167d072f7ed04
+
+# A hardware probe: the eight RSX driver-queue methods, 0xe940 + 4 * h
+# for head slot h, and the per-head flag word each changes in the
+# driver-info block -- the word libgcm's flip-status getter reads. For
+# every head slot the probe sends every argument in the bit-index range
+# into a cleared word, three arguments above that range, one argument
+# into a word holding only the completed-flip bit, and a run that covers
+# every argument with no clear between them plus one repeat; after each
+# head it reads all eight flag words and each one's neighbours. The
+# console capture is the answer; CellGov replays the same command words
+# through its FIFO model and compares.
+#
+# Result layout: 3581 big-endian u32 words, by word index, as
+# ppu/frame_layout.h defines them. host_check.c in this directory checks
+# the indices and this region's size against that header.
+#
+#    0  sysMemoryAllocate return code (step 1)
+#    1  rsxInit return code (step 2)
+#    2  gcmGetLabelAddress(0)
+#    3  the driver-info address used, label 0 - 0x100000
+#    4  driver info + 0x00, the driver version (0x211 expected)
+#    5  driver info + 0x0c, the hardware channel (1 expected)
+#    6  1 when both sanity words matched, else 0 and no method was sent
+#    7  sys_memory_get_page_attribute return code (step 4)
+#    8  its answer raw: attribute, high word
+#    9  attribute, low word
+#   10  access right, high word
+#   11  access right, low word
+#   12  page size
+#   13  the word after page size
+#   14  1 when the block may be stored into
+#   15  classes skipped: bit 0 class 1, bit 1 class 2, bit 2 class 3
+#   16  why: 0 none, 1 the page-attribute call failed, 2 not read-write
+#   17  the first step that failed, 0 when none
+#   18  the step that timed out, 0 when none
+#   19  its head slot, 0xffffffff when none
+#   20  its argument, 0xffffffff when none
+#   21  its method index, 0xffffffff when none
+#   22  how many methods reached the stream
+#   23  how many head slots finished their classes
+#   24  1 when the flag words were stored back at the end
+#   25  1 when get reached put in the final drain
+#   26  the address the page-attribute call took, head 0's flag word
+#   27  the set-reference value of method 0; method m used this plus m
+#
+#   28 .. 51  the snapshot before any method: per head slot h, at
+#             28 + 3 * h the word just below its flag word, at
+#             29 + 3 * h the flag word, at 30 + 3 * h the word just
+#             above it
+#
+#   52 .. 2811  552 method records, five words each. Method index m is
+#               69 * h + k for head slot h and k the head's own method
+#               number; the record starts at 52 + 5 * m:
+#                 +0 the head slot
+#                 +1 the argument word sent
+#                 +2 the flag word just before the method was sent
+#                 +3 the flag word as soon as the set reference behind
+#                    the method had landed
+#                 +4 the flag word after a sleep of 2000 us
+#               k 0..31   class 1, argument k into a cleared word
+#               k 32..34  class 2, arguments 32, 37 and 0xffffffff into
+#                         a cleared word
+#               k 35      class 3, argument 0 into a word holding only
+#                         0x80000000
+#               k 36..67  class 4, argument k - 36 with no clear between
+#                         the methods
+#               k 68      class 4's repeat, argument 7 a second time
+#
+#   2812 .. 3003  class 5: eight snapshots, one after each head slot's
+#                 methods; head slot h's starts at 2812 + 24 * h and
+#                 holds the same below/flag/above triples as words
+#                 28..51
+#
+#   3004 .. 3027  the snapshot after the flag words were restored
+#
+#   3028 .. 3579  the poll count of method m at 3028 + m
+#   3580          the poll count of the final get-reaches-put drain
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 14324 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# 552 methods, each with a bounded reference poll and a 2000 us sleep,
+# then the final drain: about 1.2 s of sleeping plus the polls.
+timeout_ms = 120000
+
+# The poll counts depend on when the RSX gets to each command: words
+# 3028..3580, one contiguous block.
+volatile = [
+  { region = "result", offset = 12112, size = 2212, reason = "poll counts, words 3028..3580" },
+]
