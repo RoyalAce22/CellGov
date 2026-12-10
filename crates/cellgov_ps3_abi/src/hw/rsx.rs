@@ -101,6 +101,18 @@ pub const NV406E_SEMAPHORE_ALIGN: u32 = 4;
 /// with an argument of 0 (`rsx_fifo_forms`).
 pub const NV4097_NO_OPERATION: u16 = 0x0100;
 
+/// `NV4097_SET_CONTEXT_DMA_REPORT`: selects the DMA object that
+/// `NV4097_GET_REPORT` writes its record through. The ps3dev image's
+/// `rsx/nv40.h` names it `NV40TCL_DMA_QUERY`.
+pub const NV4097_SET_CONTEXT_DMA_REPORT: u16 = 0x01A8;
+
+/// The DMA object handle of the local report block
+/// (`CELL_GCM_CONTEXT_DMA_REPORT_LOCATION_LOCAL`). The reference
+/// console's `lv2_rsx_answers` capture holds it in the driver-info
+/// block, after [`CONTEXT_DMA_SEMAPHORE_RW`] and
+/// [`CONTEXT_DMA_SEMAPHORE_R`].
+pub const CONTEXT_DMA_REPORT_LOCATION_LOCAL: u32 = 0x6662_6660;
+
 /// `NV4097_GET_REPORT`: writes a report record at `reports_base +
 /// (offset & NV4097_REPORT_OFFSET_MASK)`.
 pub const NV4097_GET_REPORT: u16 = 0x1800;

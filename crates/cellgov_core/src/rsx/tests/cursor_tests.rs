@@ -9,6 +9,7 @@ fn new_cursor_is_empty() {
     assert_eq!(cur.get(), 0);
     assert_eq!(cur.current_reference(), 0);
     assert!(!cur.methods_stopped());
+    assert_eq!(cur.report_dma(), None);
 }
 
 #[test]
@@ -129,6 +130,24 @@ fn sync_term_distinguishes_each_field() {
         stop_different.sync_term(),
         base.sync_term(),
         "the stop flag distinguishes"
+    );
+
+    let mut report_different = RsxFifoCursor::new();
+    report_different.set_put(1);
+    report_different.set_report_dma(0);
+    assert_ne!(
+        report_different.sync_term(),
+        base.sync_term(),
+        "a selected report handle of 0 distinguishes from none"
+    );
+
+    let mut report_other = RsxFifoCursor::new();
+    report_other.set_put(1);
+    report_other.set_report_dma(1);
+    assert_ne!(
+        report_other.sync_term(),
+        report_different.sync_term(),
+        "the selected report handle's value distinguishes"
     );
 }
 

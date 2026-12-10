@@ -214,6 +214,7 @@ fn ctx_for<'a>(
         now: GuestTicks::ZERO,
         labels_refused: 0,
         labels_unaligned: 0,
+        reports_unmodeled: 0,
     }
 }
 
@@ -472,6 +473,7 @@ fn ctx_with_time_and_label_base<'a>(
         now,
         labels_refused: 0,
         labels_unaligned: 0,
+        reports_unmodeled: 0,
     }
 }
 
@@ -617,6 +619,56 @@ fn report_entry_zero_does_not_alias_semaphore_slot_zero() {
     };
     assert_eq!(offset, REPORTS_REPORT_OFFSET);
     assert_ne!(offset, 0);
+}
+
+/// No other test varies the selected report DMA object, so this table
+/// cannot join one. The refusal holds in the absolute regime too.
+#[test]
+fn a_report_through_a_non_local_report_dma_is_refused_in_either_regime() {
+    // (what, label base, handle selected before the report, refused).
+    let rows: [(&str, u32, Option<u32>, bool); 6] = [
+        ("absolute, an arbitrary handle", 0, Some(0x1234_5678), true),
+        ("absolute, no select", 0, None, false),
+        (
+            "absolute, the local report block",
+            0,
+            Some(CONTEXT_DMA_REPORT_LOCATION_LOCAL),
+            false,
+        ),
+        (
+            "label base, an arbitrary handle",
+            0x3020_0000,
+            Some(0x1234_5678),
+            true,
+        ),
+        ("label base, no select", 0x3020_0000, None, false),
+        (
+            "label base, the local report block",
+            0x3020_0000,
+            Some(CONTEXT_DMA_REPORT_LOCATION_LOCAL),
+            false,
+        ),
+    ];
+    for (what, label_base, handle, refused) in rows {
+        let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
+        let mut ctx = ctx_with_time_and_label_base(
+            &mut cursor,
+            &mut sem_offset,
+            &mut emitted,
+            GuestTicks::new(5),
+            label_base,
+        );
+        if let Some(handle) = handle {
+            nv4097_set_context_dma_report(&mut ctx, &[handle]);
+        }
+        nv4097_get_report(&mut ctx, &[0x10]);
+        let unmodeled = ctx.reports_unmodeled;
+        assert_eq!(
+            (emitted.is_empty(), unmodeled),
+            (refused, u32::from(refused)),
+            "{what}: (nothing emitted, refusals)"
+        );
+    }
 }
 
 /// The semaphore families stay base-relative with no block offset --
@@ -797,6 +849,10 @@ const HANDLERS: &[(&str, NvMethodHandler)] = &[
     ("nv406e set reference", nv406e_set_reference),
     ("nv4097 flip buffer", nv4097_flip_buffer),
     ("nv4097 get report", nv4097_get_report),
+    (
+        "nv4097 set context dma report",
+        nv4097_set_context_dma_report,
+    ),
     ("nv4097 set semaphore offset", nv4097_set_semaphore_offset),
     (
         "nv4097 back-end semaphore release",
@@ -806,7 +862,7 @@ const HANDLERS: &[(&str, NvMethodHandler)] = &[
 
 #[test]
 fn handlers_ignore_empty_args() {
-    assert_eq!(HANDLERS.len(), 9);
+    assert_eq!(HANDLERS.len(), 10);
     for &(name, handler) in HANDLERS {
         let mut cursor = RsxFifoCursor::new();
         cursor.set_reference(0xDEAD_BEEF);
@@ -828,6 +884,7 @@ fn handlers_ignore_empty_args() {
             "{name}: reference moved"
         );
         assert!(!cursor.methods_stopped(), "{name}: methods stopped");
+        assert_eq!(cursor.report_dma(), None, "{name}: report dma selected");
         assert!(emitted.is_empty(), "{name}: emitted {emitted:?}");
     }
 }
@@ -936,7 +993,7 @@ const REGISTRARS: &[(&str, Registrar, &[u16], &[u16])] = &[
     (
         "nv4097 report",
         register_nv4097_report_handler,
-        &[NV4097_GET_REPORT],
+        &[NV4097_GET_REPORT, NV4097_SET_CONTEXT_DMA_REPORT],
         &[],
     ),
     (
@@ -1016,18 +1073,23 @@ fn the_head_one_flip_method_requests_a_flip_of_its_buffer() {
 /// instead. The semaphore DMA select method and its two handles, and
 /// the driver-queue method, are the values the console probes under
 /// `tests/micro/rsx` send, so the replay tests of their captures never
-/// take them from the code they hold to the console.
+/// take them from the code they hold to the console. The report DMA
+/// select method is nouveau's `NV40TCL_DMA_QUERY`, and the reference
+/// console's `lv2_rsx_answers` capture holds the local report handle in
+/// the driver-info block after the two semaphore handles.
 #[test]
 fn nv_constant_values_pin_the_pusher_encoding_and_class_method_addresses() {
     assert_eq!(NV406E_SET_REFERENCE, 0x0050);
     assert_eq!(NV406E_SET_CONTEXT_DMA_SEMAPHORE, 0x0060);
     assert_eq!(CONTEXT_DMA_SEMAPHORE_R, 0x6661_6661);
     assert_eq!(CONTEXT_DMA_SEMAPHORE_RW, 0x6660_6660);
+    assert_eq!(CONTEXT_DMA_REPORT_LOCATION_LOCAL, 0x6662_6660);
     assert_eq!(GCM_DRIVER_QUEUE, 0xE940);
     assert_eq!(NV406E_SEMAPHORE_OFFSET, 0x0064);
     assert_eq!(NV406E_SEMAPHORE_ACQUIRE, 0x0068);
     assert_eq!(NV406E_SEMAPHORE_RELEASE, 0x006C);
     assert_eq!(NV4097_NO_OPERATION, 0x0100);
+    assert_eq!(NV4097_SET_CONTEXT_DMA_REPORT, 0x01A8);
     assert_eq!(NV4097_GET_REPORT, 0x1800);
     assert_eq!(GCM_FLIP_COMMAND, 0xFEAC);
     assert_eq!(GCM_FLIP_HEAD, 0xE920);
@@ -1056,6 +1118,7 @@ fn with_default_handlers_registers_exactly_the_expected_method_ids() {
         GCM_DRIVER_QUEUE + 24,
         GCM_DRIVER_QUEUE + 28,
         NV4097_GET_REPORT,
+        NV4097_SET_CONTEXT_DMA_REPORT,
         NV4097_SET_SEMAPHORE_OFFSET,
         NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE,
     ];

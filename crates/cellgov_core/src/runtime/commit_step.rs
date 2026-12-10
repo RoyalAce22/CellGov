@@ -569,6 +569,17 @@ impl Runtime {
                 ),
             );
         }
+        if advance_outcome.reports_unmodeled != 0 {
+            self.lv2_host.log_invariant_break(
+                "dispatch.rsx_report_location_unmodeled",
+                format_args!(
+                    "the RSX advance pass refused {} reports whose report DMA object is \
+                     not the local report block, which is the only report location \
+                     CellGov models",
+                    advance_outcome.reports_unmodeled,
+                ),
+            );
+        }
         self.land_rsx_advance_effects(&queued, advance_label_base);
 
         // Gated on rsx_consume_fifo so reserved-region titles keep

@@ -49,6 +49,11 @@ pub struct HashedSurface {
 /// hypercall group declares each hypervisor surface itself.
 pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
+        name: "the report DMA object handle the RSX channel last selected",
+        source: Some(crate::lanes::source::RSX_CURSOR),
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
         name: "the waiter type of each event flag",
         source: Some(crate::lanes::source::EVENT_FLAG),
         stamp: Stamp::Version(44),

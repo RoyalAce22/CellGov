@@ -80,6 +80,9 @@ pub struct RsxAdvanceOutcome {
     /// Semaphore releases that a handler refused because the semaphore
     /// offset is not aligned for the release method.
     pub labels_unaligned: u32,
+    /// Reports that a handler refused because the selected report DMA
+    /// object is not the local report block.
+    pub reports_unmodeled: u32,
     /// Terminal condition.
     pub stop: RsxAdvanceStop,
 }
@@ -181,6 +184,7 @@ pub fn rsx_advance(
         set_references_dispatched: 0,
         labels_refused: 0,
         labels_unaligned: 0,
+        reports_unmodeled: 0,
         stop: RsxAdvanceStop::Reached,
     };
     loop {
@@ -290,6 +294,7 @@ impl FifoWalk<'_> {
             now: self.now,
             labels_refused: 0,
             labels_unaligned: 0,
+            reports_unmodeled: 0,
         };
         let step = if header.kind == NvCommandKind::Increment {
             4
@@ -310,6 +315,9 @@ impl FifoWalk<'_> {
         outcome.labels_unaligned = outcome
             .labels_unaligned
             .saturating_add(ctx.labels_unaligned);
+        outcome.reports_unmodeled = outcome
+            .reports_unmodeled
+            .saturating_add(ctx.reports_unmodeled);
         Ok(())
     }
 }

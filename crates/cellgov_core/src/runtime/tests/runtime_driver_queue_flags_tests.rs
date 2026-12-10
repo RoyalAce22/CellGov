@@ -97,7 +97,7 @@ pub(super) fn fifo_stores(rt: &Runtime, words: &[u32]) -> Vec<(u64, Vec<u8>)> {
 
 /// Store `words` as a command stream at [`FIFO_BASE`] and move put past
 /// them, in one batch.
-fn commit_fifo(rt: &mut Runtime, words: &[u32]) {
+pub(super) fn commit_fifo(rt: &mut Runtime, words: &[u32]) {
     let stores = fifo_stores(rt, words);
     commit_batch(rt, stores, &[]);
 }

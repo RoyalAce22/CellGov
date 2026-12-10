@@ -16,6 +16,7 @@
 
 use super::*;
 use crate::rsx::method::{
+    CONTEXT_DMA_REPORT_LOCATION_LOCAL as DMA_REPORT_LOCAL,
     CONTEXT_DMA_SEMAPHORE_R as DMA_SEMAPHORE_R, CONTEXT_DMA_SEMAPHORE_RW as DMA_SEMAPHORE_RW,
     GCM_DRIVER_QUEUE, NV406E_SEMAPHORE_ACQUIRE, NV406E_SEMAPHORE_OFFSET, NV406E_SEMAPHORE_RELEASE,
     NV406E_SET_CONTEXT_DMA_SEMAPHORE, NV406E_SET_REFERENCE,
@@ -588,4 +589,20 @@ fn the_channel_stays_stopped_in_later_flushes_after_the_read_write_select_as_on_
     assert_eq!(words[24], 0, "get met put in the final drain");
     assert_eq!(results[3].get, words[25]);
     assert_eq!(results[3].put, words[26]);
+}
+
+/// The three DMA object handles libgcm keeps in the driver-info block
+/// the `lv2_rsx_answers` capture read, as the values the methods that
+/// select them are held to.
+#[test]
+fn the_dma_object_handles_are_the_ones_the_console_keeps_in_the_driver_info_block() {
+    // The probe's payload holds the block from 0x1100; the semaphore
+    // read-write, semaphore read-only and local report handles sit at
+    // block offsets 0x64, 0x68 and 0x6C.
+    let words = rw_select_console_words("lv2_rsx_answers");
+    let at = (0x1100 + 0x64) / 4;
+    assert_eq!(
+        words[at..at + 3],
+        [DMA_SEMAPHORE_RW, DMA_SEMAPHORE_R, DMA_REPORT_LOCAL]
+    );
 }

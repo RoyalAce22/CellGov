@@ -18,11 +18,12 @@ use cellgov_time::GuestTicks;
 use std::collections::BTreeMap;
 
 pub use cellgov_ps3_abi::hw::rsx::{
-    CONTEXT_DMA_SEMAPHORE_R, CONTEXT_DMA_SEMAPHORE_RW, GCM_DRIVER_QUEUE, GCM_FLIP_COMMAND,
-    GCM_FLIP_HEAD, NV406E_SEMAPHORE_ACQUIRE, NV406E_SEMAPHORE_ALIGN, NV406E_SEMAPHORE_OFFSET,
-    NV406E_SEMAPHORE_RELEASE, NV406E_SET_CONTEXT_DMA_SEMAPHORE, NV406E_SET_REFERENCE,
-    NV4097_BACK_END_SEMAPHORE_ALIGN, NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE, NV4097_GET_REPORT,
-    NV4097_NO_OPERATION, NV4097_REPORT_OFFSET_MASK, NV4097_SET_SEMAPHORE_OFFSET,
+    CONTEXT_DMA_REPORT_LOCATION_LOCAL, CONTEXT_DMA_SEMAPHORE_R, CONTEXT_DMA_SEMAPHORE_RW,
+    GCM_DRIVER_QUEUE, GCM_FLIP_COMMAND, GCM_FLIP_HEAD, NV406E_SEMAPHORE_ACQUIRE,
+    NV406E_SEMAPHORE_ALIGN, NV406E_SEMAPHORE_OFFSET, NV406E_SEMAPHORE_RELEASE,
+    NV406E_SET_CONTEXT_DMA_SEMAPHORE, NV406E_SET_REFERENCE, NV4097_BACK_END_SEMAPHORE_ALIGN,
+    NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE, NV4097_GET_REPORT, NV4097_NO_OPERATION,
+    NV4097_REPORT_OFFSET_MASK, NV4097_SET_CONTEXT_DMA_REPORT, NV4097_SET_SEMAPHORE_OFFSET,
     NV_CALL_OFFSET_MASK, NV_COUNT_MASK_11, NV_COUNT_SHIFT, NV_FLAG_CALL, NV_FLAG_JUMP,
     NV_FLAG_NEW_JUMP, NV_FLAG_NON_INCREMENT, NV_FLAG_RETURN, NV_METHOD_MASK,
     NV_NEW_JUMP_OFFSET_MASK, NV_OLD_JUMP_OFFSET_MASK,
@@ -184,6 +185,9 @@ pub struct NvDispatchContext<'a> {
     /// Count of semaphore releases that a handler refused because the
     /// semaphore offset is not aligned for the release method.
     pub labels_unaligned: u32,
+    /// Count of reports that a handler refused because the selected
+    /// report DMA object is not the local report block.
+    pub reports_unmodeled: u32,
 }
 
 /// Whether `width` bytes at `offset` fit in a block of `block_size`
@@ -426,8 +430,14 @@ pub(crate) const NV4097_REPORT_OFFSET_MASK_U: u32 = NV4097_REPORT_OFFSET_MASK;
 /// pipeline documents: the whole argument names the target, and the
 /// nanoseconds land there as one word.
 ///
-/// Under a label base, the handler refuses a timer that does not fit
-/// in the report block.
+/// The handler refuses a report in two cases:
+///
+/// - The last `NV4097_SET_CONTEXT_DMA_REPORT` selected a handle other
+///   than [`CONTEXT_DMA_REPORT_LOCATION_LOCAL`], in either offset
+///   regime. CellGov models only the local report block, so it writes
+///   no guest bytes for another location. Before the first select, the
+///   report lands in the local report block.
+/// - Under a label base, the timer does not fit in the report block.
 ///
 /// [`REPORTS_REPORT_OFFSET`]: cellgov_ps3_abi::lv2::rsx::driver_info_init::REPORTS_REPORT_OFFSET
 /// [`NV4097_REPORT_RECORD_OFFSET_MASK`]: cellgov_ps3_abi::hw::rsx::NV4097_REPORT_RECORD_OFFSET_MASK
@@ -436,6 +446,14 @@ pub fn nv4097_get_report(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     let Some(&arg) = args.first() else {
         return;
     };
+    if ctx
+        .cursor
+        .report_dma()
+        .is_some_and(|handle| handle != CONTEXT_DMA_REPORT_LOCATION_LOCAL)
+    {
+        ctx.reports_unmodeled = ctx.reports_unmodeled.saturating_add(1);
+        return;
+    }
     let nsec = cellgov_time::ticks_to_nsec(ctx.now.raw()) as u32;
     if ctx.label_base == 0 {
         ctx.emitted.push(Effect::RsxReportTimerWrite {
@@ -462,11 +480,21 @@ pub fn nv4097_get_report(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     });
 }
 
-/// Register the `NV4097_GET_REPORT` handler.
+/// `NV4097_SET_CONTEXT_DMA_REPORT`: store the argument as the report
+/// DMA object handle that the next [`nv4097_get_report`] reads.
+pub fn nv4097_set_context_dma_report(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
+    if let Some(&handle) = args.first() {
+        ctx.cursor.set_report_dma(handle);
+    }
+}
+
+/// Register the `NV4097_GET_REPORT` handler and the
+/// `NV4097_SET_CONTEXT_DMA_REPORT` handler that selects its location.
 pub fn register_nv4097_report_handler(
     table: &mut NvMethodTable,
 ) -> Result<(), DuplicateRegistration> {
     table.register_unique(NV4097_GET_REPORT, nv4097_get_report)?;
+    table.register_unique(NV4097_SET_CONTEXT_DMA_REPORT, nv4097_set_context_dma_report)?;
     Ok(())
 }
 

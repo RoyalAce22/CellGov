@@ -76,6 +76,7 @@ fn advance_is_noop_when_get_equals_put() {
             set_references_dispatched: 0,
             labels_refused: 0,
             labels_unaligned: 0,
+            reports_unmodeled: 0,
             stop: RsxAdvanceStop::Reached,
         }
     );

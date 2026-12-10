@@ -1,11 +1,13 @@
-//! Put / get / reference triple and stop flag backing the RSX FIFO.
+//! Put / get / reference triple, stop flag and report DMA handle backing
+//! the RSX FIFO.
 //!
 //! Pure-data committed state for the cursor; ring-buffer geometry
 //! and drain conditions live in the advance pass.
 
 use cellgov_mem::lanes::{self, source, LaneValue, ObjectLanes};
 
-/// Put / get / reference triple and stop flag backing the RSX FIFO.
+/// Put / get / reference triple, stop flag and report DMA handle backing
+/// the RSX FIFO.
 ///
 /// Invariants (enforced by the advance pass, not here):
 ///
@@ -15,17 +17,19 @@ use cellgov_mem::lanes::{self, source, LaneValue, ObjectLanes};
 /// - `get <= put` modulo the ring size known to the advance pass.
 ///
 /// Field mutators have no cross-field side effects; the sync-state
-/// lanes carry raw stored values.
+/// lanes carry the stored values, with the report DMA handle tagged.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RsxFifoCursor {
     put: u32,
     get: u32,
     current_reference: u32,
     methods_stopped: bool,
+    report_dma: Option<u32>,
 }
 
 impl RsxFifoCursor {
-    /// Pristine cursor with all fields zero.
+    /// Pristine cursor: all words zero, methods running and no report DMA
+    /// handle selected.
     #[inline]
     pub const fn new() -> Self {
         Self {
@@ -33,6 +37,7 @@ impl RsxFifoCursor {
             get: 0,
             current_reference: 0,
             methods_stopped: false,
+            report_dma: None,
         }
     }
 
@@ -86,6 +91,19 @@ impl RsxFifoCursor {
         self.methods_stopped = true;
     }
 
+    /// The DMA object handle the last `NV4097_SET_CONTEXT_DMA_REPORT`
+    /// selected, or `None` before the first select.
+    #[inline]
+    pub const fn report_dma(self) -> Option<u32> {
+        self.report_dma
+    }
+
+    /// Store the report DMA object handle verbatim.
+    #[inline]
+    pub fn set_report_dma(&mut self, handle: u32) {
+        self.report_dma = Some(handle);
+    }
+
     /// The cursor's term of the sync-state sum, computed on read.
     pub fn sync_term(&self) -> u128 {
         lanes::value_term(source::RSX_CURSOR, 0, self)
@@ -98,12 +116,16 @@ impl RsxFifoCursor {
 /// 2. `get`
 /// 3. `current_reference`
 /// 4. `methods_stopped`
+/// 5. `report_dma`: 0 when no handle was selected, else the handle
+///    with bit 32 set
 impl LaneValue for RsxFifoCursor {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         lanes.lane(1, 0, u64::from(self.put));
         lanes.lane(2, 0, u64::from(self.get));
         lanes.lane(3, 0, u64::from(self.current_reference));
         lanes.lane(4, 0, u64::from(self.methods_stopped));
+        let report_dma = self.report_dma.map_or(0, |h| (1 << 32) | u64::from(h));
+        lanes.lane(5, 0, report_dma);
     }
 }
 
