@@ -108,7 +108,14 @@ impl Ran {
 /// Runs `program` at [`TEXT`] in a PPU over `regions`, with SPU units for
 /// any Raw SPU it creates, until no unit can step.
 pub(crate) fn run(regions: Vec<Region>, program: &[u32]) -> Ran {
-    let mut memory = GuestMemory::from_regions(regions).expect("the regions tile");
+    run_in(
+        GuestMemory::from_regions(regions).expect("the regions tile"),
+        program,
+    )
+}
+
+/// [`run`] in `memory`, which the caller has shaped.
+pub(crate) fn run_in(mut memory: GuestMemory, program: &[u32]) -> Ran {
     for (i, w) in program.iter().enumerate() {
         let range = ByteRange::new(GuestAddr::new(TEXT + 4 * i as u64), 4).expect("range");
         memory

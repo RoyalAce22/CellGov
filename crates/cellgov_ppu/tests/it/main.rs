@@ -7,6 +7,7 @@ mod console_lv1_sc_return_registers;
 mod console_lv1_sc_title_thread;
 mod console_lv1_sc_unit_use;
 mod console_lv2_span_shm_buffers;
+mod console_lv2_time_out_read_only;
 mod console_ppu_addc_xer;
 mod console_ppu_alignment;
 mod console_ppu_branch_keeps_fpr_vr;

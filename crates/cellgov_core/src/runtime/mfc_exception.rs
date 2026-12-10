@@ -13,8 +13,9 @@
 //!
 //! - a DMA alignment fault;
 //! - a data-segment fault;
-//! - a data-storage fault of a getllar, putllc, putlluc or putqlluc, or
-//!   of a get at an empty thread-window slot.
+//! - a data-storage fault of a getllar, putllc, putlluc or putqlluc, of
+//!   a get at an empty thread-window slot, or of a command that writes a
+//!   read-only page.
 //!
 //! The kernel stops the group's SPUs and sends the queue the exception
 //! event, and the process carries on (see
@@ -69,7 +70,8 @@ impl core::fmt::Display for MfcException {
 /// sends for the refused `command`, or `None` when no capture reads the
 /// cause. `slot_of` gives the issuer's thread-window slot of an address.
 /// `inhibited` tells whether the lock line at an address touches
-/// caching-inhibited storage.
+/// caching-inhibited storage. `read_only` gives the first byte of a range
+/// that a read-only page holds, if one does.
 ///
 /// The captures read the data-storage cause for these refusals only:
 ///
@@ -77,22 +79,29 @@ impl core::fmt::Display for MfcException {
 ///   (`spu_rsx_label_atomic`);
 /// - a putqlluc on caching-inhibited storage (`spu_rsx_label_putqlluc`);
 /// - a get at a thread-window slot that no thread holds
-///   (`spu_mfc_storage_exception`).
+///   (`spu_mfc_storage_exception`);
+/// - every form of put, a signal write and the lock-line writes to a
+///   read-only page of the program (`spu_mfc_storage_exception`,
+///   `spu_mfc_segment_access`, `spu_mfc_put_forms_rodata`).
+///
+/// MFC_DAR holds the command's address, except for a put that starts in
+/// a page it may write and runs into a read-only page: there it holds
+/// the first byte of the read-only page (`spu_mfc_put_crosses_rodata`).
 ///
 /// A putqlluc is queued, so the queue's translation check can also
 /// refuse it, at a cacheable page the access may not write. No capture
 /// reads that event, so the line's caching attribute decides it.
 ///
-/// CellGov keeps every other data-storage refusal for the host. That
-/// capture also reads the cause for a put to the program's read-only
-/// data, but CellGov maps that page read-write. In CellGov only the RSX
-/// regions and the SPU reserved region refuse a put in main storage. The
-/// console maps those read-write (RSX local memory, see `PS3_RSX_BASE`)
-/// or not at all, so it sends no data-storage event for such a put.
+/// CellGov keeps every other data-storage refusal for the host. Apart
+/// from the read-only pages, only the RSX regions and the SPU reserved
+/// region refuse a put in main storage in CellGov. The console maps
+/// those read-write (RSX local memory, see `PS3_RSX_BASE`) or not at
+/// all, so it sends no data-storage event for such a put.
 fn group_exception_cause(
     command: InvalidMfcCommand,
     slot_of: impl Fn(u64) -> WindowSlot,
     inhibited: impl Fn(u64) -> bool,
+    read_only: impl Fn(u64, u64) -> Option<u64>,
 ) -> Option<(u32, u64)> {
     match command.error {
         MfcCommandError::DataSegment { ea } | MfcCommandError::ListElementCrosses4Gb { ea, .. } => {
@@ -103,6 +112,14 @@ fn group_exception_cause(
                 || is_empty_slot_get(command.word, slot_of(ea)) =>
         {
             Some((event::EXCEPTION_MFC_STORAGE, ea))
+        }
+        MfcCommandError::DataStorage { ea } if writes_main_storage(command.word) => {
+            let len = if is_lock_line_command(command.word) {
+                RESERVATION_LINE_BYTES
+            } else {
+                u64::from(command.params.size)
+            };
+            read_only(ea, len).map(|byte| (event::EXCEPTION_MFC_STORAGE, byte))
         }
         error if error.class() == MfcExceptionClass::Alignment => {
             Some((event::EXCEPTION_DMA_ALIGNMENT, 0))
@@ -115,6 +132,33 @@ fn group_exception_cause(
 /// slot that no thread holds.
 fn is_empty_slot_get(word: u32, slot: WindowSlot) -> bool {
     MfcCmd::new(word).opcode() == spu::MFC_GET && slot == WindowSlot::Empty
+}
+
+/// Whether the MFC command `word` writes main storage: a put in any form,
+/// a signal write, or a lock-line write.
+/// [CBEA p:62 s:7.6.5] the CBE ignores the result hint and runs putr as put.
+fn writes_main_storage(word: u32) -> bool {
+    matches!(
+        MfcCmd::new(word).opcode(),
+        spu::MFC_PUT
+            | spu::MFC_PUTB
+            | spu::MFC_PUTF
+            | spu::MFC_PUTR
+            | spu::MFC_PUTRB
+            | spu::MFC_PUTRF
+            | spu::MFC_PUTL
+            | spu::MFC_PUTLB
+            | spu::MFC_PUTLF
+            | spu::MFC_PUTRL
+            | spu::MFC_PUTRLB
+            | spu::MFC_PUTRLF
+            | spu::MFC_SNDSIG
+            | spu::MFC_SNDSIGB
+            | spu::MFC_SNDSIGF
+            | spu::MFC_PUTLLC
+            | spu::MFC_PUTLLUC
+            | spu::MFC_PUTQLLUC
+    )
 }
 
 /// Whether the MFC command `word` is a lock-line command: a getllar, a
@@ -188,10 +232,15 @@ impl Runtime {
         // A space gone since the issue holds no line, so the refusal
         // stays with the host.
         let memory = self.space_memory(self.spaces.space_of(unit)).ok();
+        // The queue judges a main-storage range in space 0 (see the
+        // `spaces` module docs), so the read-only page that refused it is
+        // a page of space 0.
+        let judged = &self.memory;
         let Some((cause, dar)) = group_exception_cause(
             raised.command,
             |ea| window_slot(groups, unit, ea),
             |ea| memory.is_some_and(|memory| line_inhibited(memory, ea)),
+            |ea, len| judged.read_only_byte(ea, len),
         ) else {
             return false;
         };

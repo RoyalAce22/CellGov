@@ -219,18 +219,21 @@ fn image_regions(
     ]
 }
 
-/// Unmap the memory below a process's text and restrict fetch to declared code.
+/// Unmap the memory below a process's text, restrict fetch to declared
+/// code, and protect the declared read-only pages.
 ///
 /// The boot calls this for the title's space, and the spawn loader
 /// calls it for each child's space. Each caller runs it after every
-/// writer of code or of memory below the text.
+/// writer of code, of memory below the text, or of a read-only page.
 /// The console ends a process that does one of these:
 /// - loads from 0x0 or 0x8000;
 /// - calls into a page with no code: below the text, a stack, an
-///   allocated page, or a data segment.
+///   allocated page, or a data segment;
+/// - stores to a read-only segment (`ppu_store_rodata`).
 pub(super) fn fence_title_memory(mem: &mut cellgov_mem::GuestMemory) {
     mem.unmap_below(PS3_USER_TEXT_FLOOR);
     mem.restrict_fetch();
+    mem.protect_read_only();
 }
 
 /// Walk the title ELF's executable PT_LOAD segments through the

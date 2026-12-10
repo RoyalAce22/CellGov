@@ -39,17 +39,7 @@ impl GuestMemory {
     /// fetches from. A span that overlaps or touches a recorded one
     /// merges with it.
     pub fn declare_code(&mut self, base: u64, len: u64) {
-        let end = base.saturating_add(len);
-        if end <= base {
-            return;
-        }
-        let spans = &mut self.code_spans;
-        let first = spans.partition_point(|&(_, e)| e < base);
-        let last = spans.partition_point(|&(b, _)| b <= end);
-        let (lo, hi) = spans[first..last]
-            .iter()
-            .fold((base, end), |(lo, hi), &(b, e)| (lo.min(b), hi.max(e)));
-        spans.splice(first..last, [(lo, hi)]);
+        super::read_only::merge_span(&mut self.code_spans, base, len);
     }
 
     /// The recorded code spans, in address order, none touching another.

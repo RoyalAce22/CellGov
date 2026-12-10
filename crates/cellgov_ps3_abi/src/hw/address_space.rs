@@ -203,6 +203,14 @@ pub const PS3_SPU_RESERVED_SIZE: usize = 0x2000_0000;
 /// (`lv2_address_space`).
 pub const PS3_USER_TEXT_FLOOR: u64 = 0x0001_0000;
 
+/// Size in bytes of the page that holds a game's image segment.
+///
+/// The reference console refuses an SPU put at offset 0xF80 and at offset
+/// 0xFF80 of the page that holds a read-only segment of 0x1A0 bytes
+/// (`spu_mfc_segment_access`). So the protection covers the whole
+/// 64 KiB page, past the segment's end.
+pub const PS3_IMAGE_PAGE_SIZE: u64 = 0x1_0000;
+
 // The boot-composed regions must tile the address space without
 // overlapping. Each assert below checks a bound against the *end* of
 // the region beneath it. The primary-stack region starts exactly at

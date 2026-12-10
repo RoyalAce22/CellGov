@@ -193,7 +193,8 @@ pub(crate) struct BootRunArgs {
     /// Guest ranges to dump if the run faults.
     #[arg(long, value_name = "HEX[:LEN][,...]", value_delimiter = ',', value_parser = value::dump_mem_fault_range)]
     pub dump_mem_fault: Option<Vec<(u64, u64)>>,
-    /// Bytes to overwrite in the loaded image before the first step.
+    /// Bytes to overwrite in the loaded image before the first step. A
+    /// page of a read-only segment refuses them.
     #[arg(long, value_name = "ADDR=VALUE[,...]", value_delimiter = ',', value_parser = value::patch_byte_pair)]
     pub patch_byte: Option<Vec<(u64, u8)>>,
     /// Write the run's observation JSON here.

@@ -1,0 +1,15 @@
+[test]
+name = "lv2_time_out_read_only"
+
+# A hardware probe: sys_time_get_current_time with one of its two output
+# words in the process's read-only data, in each position. The console
+# capture is the answer; no emulator runs it.
+
+[observe]
+# 16 big-endian u32 words, as ppu/main.c lists: 64 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 64 },
+]
+
+[expect]
+outcome = "completed"

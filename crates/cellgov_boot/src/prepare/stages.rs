@@ -63,7 +63,7 @@ pub fn prepare(opts: PrepareOptions<'_>) -> Result<PreparedBoot, BootError> {
     install_kernel_context_opd(&mut image.mem, placement.tls)?;
     // Every code span the boot loads is now resident and declared; the
     // writes below (the argument block, debug patches) land above the
-    // floor.
+    // floor, and a read-only page refuses them.
     image::fence_title_memory(&mut image.mem);
 
     // 4. Process parameters: step budget, priority, stack, TLS.

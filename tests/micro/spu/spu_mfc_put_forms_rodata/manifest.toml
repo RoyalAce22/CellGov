@@ -1,0 +1,25 @@
+[test]
+name = "spu_mfc_put_forms_rodata"
+
+# A hardware probe: an SPU thread runs one DMA command, each in a fresh
+# group whose exception event goes to a PPU event queue. Every command
+# writes a line of the program's read-only data, which a plain put to is
+# known to raise the data-storage cause. The commands are the put forms
+# a plain put leaves out: with the result hint, a barrier, a fence, a
+# list, a signal write, and the three unconditional or conditional lock
+# line puts. The capture holds the event the kernel sends for each, how
+# the group ends, and what the SPU reports.
+
+[observe]
+# The failed step, its return code, the case count and the read-only
+# line's address, then ten 72-byte case records: 736 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 736 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]
+timeout_ms = 60000

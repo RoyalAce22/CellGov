@@ -1,4 +1,5 @@
-//! The loader declares each executable PT_LOAD as code, and no other.
+//! The loader declares each executable PT_LOAD as code, and no other,
+//! and the pages of each read-only PT_LOAD as read-only.
 
 use super::*;
 use crate::state::PpuState;
@@ -40,4 +41,68 @@ fn only_the_executable_segments_become_code() {
     let mut mem = GuestMemory::new(0x1000);
     load_ppu_elf(&data, &mut mem, &mut PpuState::new()).expect("loads");
     assert_eq!(mem.code_spans(), [(0x100, 0x140), (0x300, 0x310)]);
+}
+
+/// `PF_R`.
+const PF_R: u32 = 4;
+
+/// The PT_LOADs of a case, as address, memory size and flags.
+type Loads<'a> = &'a [(u64, u64, u32)];
+
+/// The read-only spans of a case, as start and end.
+type Spans<'a> = &'a [(u64, u64)];
+
+#[test]
+fn the_pages_of_a_read_only_segment_become_read_only_up_to_the_image_end_and_around_writable_segments(
+) {
+    // (PT_LOADs, read-only spans). Sorted by the read-only segment's
+    // layout: a page of its own, the top segment, a page shared with
+    // writable and executable segments, the same with the segments out of
+    // address order and one reaching in from the page below. The console
+    // does not start a program with a shared page, so the last two cases
+    // pin what CellGov does with a layout the console refuses. The
+    // top-segment case pins a known gap: the console protects the rest of
+    // that page too, and CellGov stops at the image end, where the boot
+    // places its own code.
+    let cases: [(Loads, Spans); 4] = [
+        (
+            &[
+                (0x1_0000, 0x2E20, PF_X | PF_R),
+                (0x4_0000, 0x1A0, PF_R),
+                (0x5_0000, 0x100, PF_RW),
+            ],
+            &[(0x4_0000, 0x5_0000)],
+        ),
+        (
+            &[(0x1_0000, 0x2E20, PF_X | PF_R), (0x4_0000, 0x1A0, PF_R)],
+            &[(0x4_0000, 0x4_01A0)],
+        ),
+        (
+            &[
+                (0x4_0000, 0x100, PF_R),
+                (0x4_0800, 0x100, PF_RW),
+                (0x4_8000, 0x10, PF_X | PF_R),
+                (0x6_0000, 0x100, PF_RW),
+            ],
+            &[
+                (0x4_0000, 0x4_0800),
+                (0x4_0900, 0x4_8000),
+                (0x4_8010, 0x5_0000),
+            ],
+        ),
+        (
+            &[
+                (0x4_8000, 0x10, PF_X | PF_R),
+                (0x4_0400, 0x100, PF_R),
+                (0x3_F000, 0x1200, PF_RW),
+                (0x6_0000, 0x100, PF_RW),
+            ],
+            &[(0x4_0200, 0x4_8000), (0x4_8010, 0x5_0000)],
+        ),
+    ];
+    for (loads, spans) in cases {
+        let mut mem = GuestMemory::new(0x8_0000);
+        load_ppu_elf(&elf(loads), &mut mem, &mut PpuState::new()).expect("loads");
+        assert_eq!(mem.read_only_spans(), spans, "{loads:x?}");
+    }
 }

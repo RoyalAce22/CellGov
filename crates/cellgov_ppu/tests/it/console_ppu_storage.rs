@@ -2,11 +2,12 @@
 //! they land, checked against the console captures.
 //!
 //! Each program runs in memory with the layout the boot gives a title:
-//! no mapping below the text at 0x1_0000, and fetch only from the text.
+//! no mapping below the text at 0x1_0000, fetch only from the text, and
+//! no store to a read-only page.
 //! The console ends the process at:
 //!
 //! - a load from 0x0 or 0x8000,
-//! - a store to 0x0,
+//! - a store to 0x0 or to the read-only data,
 //! - a call to 0x0, into a stack buffer, into a page from
 //!   `sys_memory_allocate`, or into the title's data segment.
 //!
@@ -32,6 +33,8 @@ const BUFFER_PAGE: u64 = 0x1_0000;
 const PROGRESS: u32 = 0x5052_4F47;
 /// The store-into-text probe's done marker, "STXD".
 const STORED: u32 = 0x5354_5844;
+/// The done marker of the probes that store a word back, "STRD".
+const STORED_LINE: u32 = 0x5354_5244;
 
 const LI_R3_1: u32 = 0x3860_0001;
 const BLR: u32 = 0x4E80_0020;
@@ -65,6 +68,12 @@ fn exit() -> [u32; 2] {
 /// a mapped data page holds `li r3,1; blr` at that address, as the
 /// probe's buffer does.
 fn run(words: Vec<u32>, buffer: Option<u64>) -> ScenarioResult {
+    run_with(words, buffer, None)
+}
+
+/// [`run`], with the page that holds `read_only` mapped as a page of a
+/// read-only segment.
+fn run_with(words: Vec<u32>, buffer: Option<u64>, read_only: Option<u64>) -> ScenarioResult {
     let fixture = ScenarioFixture::builder()
         .memory_size(0x4_0000)
         .budget(Budget::new(64))
@@ -78,6 +87,12 @@ fn run(words: Vec<u32>, buffer: Option<u64>) -> ScenarioResult {
                     PageSize::Page64K,
                 )
                 .expect("the buffer page");
+            }
+            if let Some(at) = read_only {
+                let page = at & !(BUFFER_PAGE - 1);
+                mem.install_region(page, BUFFER_PAGE as usize, "rodata", PageSize::Page64K)
+                    .expect("the read-only page");
+                mem.declare_read_only(page, BUFFER_PAGE);
             }
             let mut put = |at: u64, w: u32| {
                 let range = ByteRange::new(GuestAddr::new(at), 4).expect("range");
@@ -109,6 +124,7 @@ fn title_shaped(mem: &mut GuestMemory, text_len: u64) {
     mem.declare_code(TEXT, text_len);
     mem.unmap_below(PS3_USER_TEXT_FLOOR);
     mem.restrict_fetch();
+    mem.protect_read_only();
 }
 
 /// The guest fault a run ended on.
@@ -173,6 +189,57 @@ fn a_store_to_0_ends_the_process_on_the_console_and_refuses_in_cellgov() {
         fault(&run(words, None)),
         Some(FAULT_DATA_STORAGE | (irq::DSISR_NOT_FOUND | irq::DSISR_STORE) >> 16)
     );
+}
+
+#[test]
+fn a_store_to_the_read_only_data_page_ends_the_process_on_the_console_and_refuses_in_cellgov() {
+    // (probe, the step the run ends at). The line is in the segment; the
+    // other two addresses are in its 64 KiB page, past the segment's end
+    // (the near one in its first 4 KiB page, the far one in its last).
+    // Sorted by probe.
+    let probes = [
+        ("ppu_store_rodata", 1),
+        ("ppu_store_rodata_tail_far", 2),
+        ("ppu_store_rodata_tail_near", 2),
+    ];
+    for (probe, step) in probes {
+        let console = payload(probe);
+        assert_eq!(
+            console[..2],
+            [PROGRESS, step],
+            "{probe}: the run ends at the store"
+        );
+        // Word 3 is the address the probe stores to.
+        let at = console[3];
+        // lwz r5,0(r6); stw r5,0(r6); then an exit.
+        let mut words = load_imm(6, at).to_vec();
+        words.extend([32 << 26 | 5 << 21 | 6 << 16, 36 << 26 | 5 << 21 | 6 << 16]);
+        words.extend(exit());
+        assert_eq!(
+            fault(&run_with(words, None, Some(u64::from(at)))),
+            Some(FAULT_DATA_STORAGE | (irq::DSISR_PROTECTION | irq::DSISR_STORE) >> 16),
+            "{probe}: a store to 0x{at:x}"
+        );
+    }
+}
+
+#[test]
+fn a_store_to_a_read_write_segment_that_starts_mid_page_completes_on_the_console_and_in_cellgov() {
+    // The console ran a program whose read-write segment starts 0x800
+    // bytes into the page after its read-only segment's. Word 2 is the
+    // address of the line the probe stored to.
+    let console = payload("ppu_store_offset_rodata_page");
+    assert_eq!(console[0], STORED_LINE, "the console stored to the line");
+    let at = console[2];
+    assert_eq!(at & 0xFFFF, 0x800);
+    let read_only = u64::from(at - 0x1_0800);
+    // lwz r5,0(r6); stw r5,0(r6); then an exit.
+    let mut words = load_imm(6, at).to_vec();
+    words.extend([32 << 26 | 5 << 21 | 6 << 16, 36 << 26 | 5 << 21 | 6 << 16]);
+    words.extend(exit());
+    let result = run_with(words, Some(u64::from(at)), Some(read_only));
+    assert_eq!(result.first_fault, None);
+    assert_eq!(result.outcome, ScenarioOutcome::Stalled);
 }
 
 #[test]

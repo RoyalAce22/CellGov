@@ -2,15 +2,12 @@
 //! `spu_mfc_storage_exception` capture reads.
 //!
 //! On the console an SPU put to the program's read-only data raises the
-//! MFC data-storage interrupt, and the line keeps its value. CellGov
-//! backs the whole EBOOT load region with the one read-write main
-//! region, so the page takes the write. The test holds that gap exactly
-//! and fails when the page stops taking writes.
+//! MFC data-storage interrupt, and the line keeps its value.
 
-use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, RegionAccess};
+use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, RegionAccess, READ_ONLY};
 use cellgov_ps3_abi::lv2::spu::event;
 
-use super::image_regions;
+use super::{fence_title_memory, image_regions};
 
 /// The smallest main region the boot makes.
 const MAIN_FLOOR: usize = 0x4000_0000;
@@ -21,8 +18,37 @@ const READ_ONLY_VALUE: u32 = 0x5EED_0001;
 /// The bytes the probe's put moves.
 const LINE: u64 = 128;
 
+/// The p_flags of the probe's segments: `PF_X | PF_R`; `PF_R | PF_W`;
+/// `PF_R` with SPU read; `PF_R | PF_W` with SPU read and write.
+const TEXT: u32 = 0x5;
+const DATA: u32 = 0x6;
+const RODATA: u32 = 0x40_0004;
+const BSS: u32 = 0x60_0006;
+
+/// An ELF64 big-endian PPC64 image whose PT_LOADs are `(vaddr, memsz,
+/// flags)`, each with no file bytes.
+fn elf(loads: &[(u64, u64, u32)]) -> Vec<u8> {
+    let mut data = vec![0u8; 64 + 56 * loads.len()];
+    data[0..4].copy_from_slice(&[0x7F, b'E', b'L', b'F']);
+    data[4] = 2;
+    data[5] = 2;
+    data[6] = 1;
+    data[18..20].copy_from_slice(&21u16.to_be_bytes());
+    data[32..40].copy_from_slice(&64u64.to_be_bytes());
+    data[54..56].copy_from_slice(&56u16.to_be_bytes());
+    data[56..58].copy_from_slice(&(loads.len() as u16).to_be_bytes());
+    for (slot, &(vaddr, memsz, flags)) in loads.iter().enumerate() {
+        let ph = 64 + 56 * slot;
+        data[ph..ph + 4].copy_from_slice(&1u32.to_be_bytes());
+        data[ph + 4..ph + 8].copy_from_slice(&flags.to_be_bytes());
+        data[ph + 16..ph + 24].copy_from_slice(&vaddr.to_be_bytes());
+        data[ph + 40..ph + 48].copy_from_slice(&memsz.to_be_bytes());
+    }
+    data
+}
+
 #[test]
-fn the_read_only_data_page_takes_writes_in_cellgov_but_refuses_an_spu_put_on_the_console() {
+fn the_read_only_data_page_refuses_writes_in_cellgov_as_an_spu_put_on_the_console() {
     let path =
         cellgov_micro_suite::required_capture!("spu_mfc_storage_exception", "cgov_frame.bin");
     let p = cellgov_micro_suite::frame_payload(&path);
@@ -40,25 +66,35 @@ fn the_read_only_data_page_takes_writes_in_cellgov_but_refuses_an_spu_put_on_the
     );
     assert_eq!(word(case + 60), READ_ONLY_VALUE, "the line kept its value");
 
-    let memory = GuestMemory::from_regions(image_regions(
+    // The PT_LOADs of the ELF the console ran: text, data, the read-only
+    // data that holds the line, then the uninitialized data on the next
+    // page.
+    let page = read_only & !0xFFFF;
+    let image = elf(&[
+        (0x1_0000, 0x2E20, TEXT),
+        (0x2_0000, 0xDF0, DATA),
+        (page, 0x1A0, RODATA),
+        (page + 0x1_0000, 0x8_0410, BSS),
+    ]);
+    let mut memory = GuestMemory::from_regions(image_regions(
         MAIN_FLOOR,
         RegionAccess::ReservedZeroReadable,
         RegionAccess::ReservedZeroReadable,
     ))
     .expect("the boot regions tile");
+    cellgov_ppu::loader::load_ppu_elf(
+        &image,
+        &mut memory,
+        &mut cellgov_ppu::state::PpuState::new(),
+    )
+    .expect("the image loads");
+    fence_title_memory(&mut memory);
     let line = ByteRange::new(GuestAddr::new(read_only), LINE).expect("in range");
-    let region = memory
-        .regions()
-        .find(|r| r.base() <= read_only && read_only + LINE <= r.base() + r.size())
-        .expect("a region holds the line");
     assert_eq!(
-        (
-            region.label(),
-            region.access(),
-            memory.validate_write(line, LINE as usize).is_ok()
-        ),
-        ("main", RegionAccess::ReadWrite, true),
-        "the known defect changed: CellGov no longer maps the read-only data page \
-         read-write; assert that it refuses the put"
+        memory.validate_write(line, LINE as usize),
+        Err(MemError::ReservedWrite {
+            addr: read_only,
+            region: READ_ONLY
+        })
     );
 }

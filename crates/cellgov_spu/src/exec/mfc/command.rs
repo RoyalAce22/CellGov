@@ -138,7 +138,7 @@ fn moved_line(cmd: u32, state: &SpuState, storage: &dyn MainStorage) -> Option<u
         return None;
     }
     let ea = ((state.channels.mfc_eah as u64) << 32) | state.channels.mfc_eal as u64;
-    if atomic_refusal(ea, storage).is_some() {
+    if atomic_refusal(cmd, ea, storage).is_some() {
         return None;
     }
     let line = cellgov_sync::ReservedLine::containing(ea).addr();

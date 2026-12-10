@@ -9,6 +9,7 @@ use cellgov_ps3_abi::format::elf::{
     ELFCLASS64, ELFDATA2MSB, ELF_EI_CLASS, ELF_EI_DATA, ELF_EI_VERSION, ELF_E_MACHINE_OFFSET,
     ELF_HEADER_SIZE, ELF_MAGIC, ELF_PHENTSIZE, ELF_PN_XNUM, EM_PPC64, EV_CURRENT,
 };
+use cellgov_ps3_abi::hw::address_space::PS3_IMAGE_PAGE_SIZE;
 
 use super::phdr::{checked_pt_loads, read_pt_loads};
 use super::process_param::find_sys_process_param;
@@ -189,7 +190,9 @@ pub fn required_memory_size(data: &[u8]) -> Result<usize, LoadError> {
 /// by dereferencing the entry-point OPD.
 ///
 /// The loader zero-fills `.bss` (memsz > filesz) and declares each
-/// executable segment as code in `memory`. If the entry address does
+/// executable segment as code in `memory`. It also declares the pages of
+/// each read-only segment as read-only, which the caller protects after
+/// its last write to them. If the entry address does
 /// not point at a valid OPD, the loader writes the raw entry to
 /// `state.pc` unchanged.
 pub fn load_ppu_elf(
@@ -208,8 +211,8 @@ pub fn load_ppu_elf(
     // read back as a perfectly plausible descriptor naming pc 0.
     let mut loaded: Vec<Range<u64>> = Vec::new();
 
-    for seg in segments {
-        let Some(range) = commit_segment(memory, data, &seg, mem_size)? else {
+    for seg in &segments {
+        let Some(range) = commit_segment(memory, data, seg, mem_size)? else {
             continue;
         };
         if range.end > max_addr {
@@ -220,6 +223,7 @@ pub fn load_ppu_elf(
         }
         loaded.push(range);
     }
+    declare_read_only_pages(memory, &segments, max_addr);
 
     match entry_from_descriptor(memory, entry, &loaded) {
         Some((code_addr, toc)) => {
@@ -243,6 +247,65 @@ pub fn load_ppu_elf(
         min_memory_size: max_addr as usize,
         sys_proc_param_range,
     })
+}
+
+/// Record in `memory` the pages of each read-only segment: a segment with
+/// neither PF_W nor PF_X. `image_end` is the end of the highest segment.
+///
+/// A recorded span covers the whole [`PS3_IMAGE_PAGE_SIZE`] pages that
+/// hold the segment, with these bytes left out:
+/// - the bytes at or past `image_end`, where the boot places its own
+///   code;
+/// - the bytes of each segment with PF_W or PF_X.
+///
+/// The reference console takes these accesses:
+/// - it ends the process at a PPU store to a read-only segment
+///   (`ppu_store_rodata`);
+/// - it refuses an SPU put there as a data-storage fault, over the
+///   whole page (`spu_mfc_segment_access`, `spu_mfc_storage_exception`);
+/// - it completes a PPU store into the text, a segment with PF_X and no
+///   PF_W (`ppu_code_store_text`);
+/// - it ends the process at a PPU store anywhere in the page, past the
+///   segment's end too (`ppu_store_rodata_tail_near`,
+///   `ppu_store_rodata_tail_far`).
+///
+/// The console does not start a program whose read-write segment shares
+/// the page of a read-only segment (`ppu_store_shared_rodata_page`, with
+/// `ppu_store_offset_rodata_page` as its control). The bytes of a writable
+/// segment that CellGov leaves out of the spans therefore serve a layout
+/// that the console refuses.
+fn declare_read_only_pages(memory: &mut GuestMemory, segments: &[LoadSegment], image_end: u64) {
+    let page = PS3_IMAGE_PAGE_SIZE;
+    let mut writable: Vec<(u64, u64)> = segments
+        .iter()
+        .filter(|s| s.memsz != 0 && (s.writable || s.executable))
+        .map(|s| (s.vaddr, s.vaddr.saturating_add(s.memsz)))
+        .collect();
+    writable.sort_unstable();
+    let read_only = segments
+        .iter()
+        .filter(|s| s.memsz != 0 && !s.writable && !s.executable);
+    for seg in read_only {
+        let lo = seg.vaddr & !(page - 1);
+        let end = seg.vaddr.saturating_add(seg.memsz);
+        let hi = end
+            .checked_next_multiple_of(page)
+            .unwrap_or(end)
+            .min(image_end.max(end));
+        let mut at = lo;
+        for &(start, stop) in &writable {
+            if start > at {
+                memory.declare_read_only(at, start.min(hi) - at);
+            }
+            at = at.max(stop);
+            if at >= hi {
+                break;
+            }
+        }
+        if at < hi {
+            memory.declare_read_only(at, hi - at);
+        }
+    }
 }
 
 /// Copies one PT_LOAD into `memory` and zero-fills its `.bss`, returning

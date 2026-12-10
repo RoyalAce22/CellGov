@@ -36,6 +36,10 @@ pub enum PatchError {
 /// Runs after `module_start` so a patch overrides the same memory the
 /// title sees rather than a value an init routine later rewrites.
 ///
+/// The boot protects the title's read-only pages before this stage. A
+/// read-only segment's page refuses a patch, as it refuses a store of the
+/// title.
+///
 /// # Errors
 ///
 /// An address that is not writable, or a write the commit pipeline

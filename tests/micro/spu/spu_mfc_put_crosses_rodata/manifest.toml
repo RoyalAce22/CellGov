@@ -1,0 +1,25 @@
+[test]
+name = "spu_mfc_put_crosses_rodata"
+
+# A hardware probe: an SPU thread runs one DMA command, each in a fresh
+# group whose exception event goes to a PPU event queue. The program is
+# linked with its read-write segment first, filling its 64 KiB page, and
+# its read-only segment in the next page. Case 0 puts one line of the
+# read-write page's tail, case 1 puts two lines that start there and end
+# in the read-only page, and case 2 gets those two lines. The capture
+# holds the event the kernel sends for each, how the group ends, what
+# the SPU reports, and what the lines hold afterwards.
+
+[observe]
+# The failed step, its return code, the case count and the read-only
+# line's address, then three 80-byte case records: 256 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 256 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]
+timeout_ms = 30000

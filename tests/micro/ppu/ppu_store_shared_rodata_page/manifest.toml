@@ -1,0 +1,26 @@
+[test]
+name = "ppu_store_shared_rodata_page"
+
+# A hardware probe: stores into the three kinds of bytes of a 64 KiB page
+# that holds a read-only segment and a read-write segment. The program is
+# linked with its read-write segment starting 0x800 bytes into the page
+# of its read-only segment. The console capture is the answer; no
+# emulator runs it.
+
+[observe]
+# 8 big-endian u32 words, as ppu/main.c lists: 32 bytes. Word 0 is the
+# done or progress marker, word 1 the step a progress record names,
+# words 2 to 4 the three addresses.
+memory_regions = [
+  { name = "result", addr = 0, size = 32 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# Three builds of the probe wrote no result file within the default
+# timeout, and the console stayed up. The same reason is the test's row
+# in tests/micro/ps3_gaps.tsv.
+portable = false
+not_portable_reason = "a program whose read-write segment starts in the 64 KiB page of its read-only segment writes no result under the runner's /play.ps3 launch, not even the progress record that precedes its first access to that page; the console stays up and the runner's cleanup restores it"

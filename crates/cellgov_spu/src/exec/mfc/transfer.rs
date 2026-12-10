@@ -10,7 +10,7 @@ use cellgov_event::UnitId;
 use cellgov_exec::YieldReason;
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_ps3_abi::hw::ppu::CELL_EA_LIMIT;
-use cellgov_ps3_abi::hw::spu::MfcTagId;
+use cellgov_ps3_abi::hw::spu::{self, MfcCmd, MfcTagId};
 use cellgov_sync::ReservedLine;
 
 use super::command::queue_invalid;
@@ -164,6 +164,8 @@ pub(super) fn atomic_segment_fault(ea: u64) -> Option<MfcCommandError> {
 ///   exception ([`atomic_segment_fault`]).
 /// - A line that touches caching-inhibited storage raises a data-storage
 ///   fault at the first byte of the line.
+/// - A command that writes the line (every one but the getllar) raises the
+///   same fault for a line that touches a read-only page of the program.
 ///
 /// [CBE-Handbook p:253 s:9.5.8] an lwarx, ldarx, stwcx. or stdcx. operand in caching-inhibited storage takes the PPE alignment interrupt.
 /// [CBEA p:66 s:7.8] an atomic update command on caching-inhibited storage is undefined, and it can raise a class 1 MFC interrupt.
@@ -174,14 +176,23 @@ pub(super) fn atomic_segment_fault(ea: u64) -> Option<MfcCommandError> {
 /// `spu_rsx_label_atomic_edges` capture adds a putlluc on a label word.
 /// A getllar at a label line's address plus 0x14 reports MFC_DAR as the
 /// line's first byte.
-pub(super) fn atomic_refusal(ea: u64, storage: &dyn MainStorage) -> Option<MfcCommandError> {
+/// The `spu_mfc_put_forms_rodata` capture: a putllc, a putlluc and a
+/// putqlluc on a line of the program's read-only data each raise the
+/// data-storage cause, MFC_DAR names the line, and the line keeps its
+/// value.
+pub(super) fn atomic_refusal(
+    cmd: u32,
+    ea: u64,
+    storage: &dyn MainStorage,
+) -> Option<MfcCommandError> {
     if let Some(error) = atomic_segment_fault(ea) {
         return Some(error);
     }
     let line = ReservedLine::containing(ea).addr();
-    storage
-        .caching_inhibited(line, RESERVATION_LINE_BYTES)
-        .then_some(MfcCommandError::DataStorage { ea: line })
+    let writes = MfcCmd::new(cmd).opcode() != spu::MFC_GETLLAR;
+    (storage.caching_inhibited(line, RESERVATION_LINE_BYTES)
+        || (writes && storage.read_only(line, RESERVATION_LINE_BYTES)))
+    .then_some(MfcCommandError::DataStorage { ea: line })
 }
 
 /// The reservation line that contains `ea` for the atomic command `cmd`.
@@ -200,7 +211,7 @@ pub(super) fn atomic_line(
     unit_id: UnitId,
     storage: &dyn MainStorage,
 ) -> Result<ReservedLine, SpuStepOutcome> {
-    match atomic_refusal(ea, storage) {
+    match atomic_refusal(cmd, ea, storage) {
         Some(error) => Err(queue_invalid(cmd, error, state, unit_id)),
         None => Ok(ReservedLine::containing(ea)),
     }

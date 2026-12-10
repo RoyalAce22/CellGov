@@ -48,13 +48,15 @@ pub(super) fn issue_ordering_command(
 /// [CBEA p:131 s:9.4] MFC_RdAtomicStat gives no status for the queued putqlluc.
 ///
 /// [`atomic_line`] refuses a line that touches caching-inhibited storage
-/// after the tag check, so the refused putqlluc moves no line and changes
-/// no reservation.
+/// or a read-only page of the program after the tag check, so the refused
+/// putqlluc moves no line and changes no reservation.
 /// [CBEA p:66 s:7.8] a putqlluc on caching-inhibited storage is undefined, and it can raise a class 1 MFC interrupt.
 /// The `spu_rsx_label_putqlluc` console capture: a putqlluc on an RSX
 /// label line raises the data-storage cause, and MFC_DAR names the
 /// line's first byte, also for an address inside the line. The line
 /// keeps its bytes.
+/// The `spu_mfc_put_forms_rodata` capture: a putqlluc on a line of the
+/// program's read-only data raises the same cause and MFC_DAR.
 pub(super) fn issue_queued_lock_line(
     cmd: u32,
     ea: u64,

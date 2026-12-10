@@ -485,6 +485,12 @@ pub struct GuestMemory {
     /// When set, the memory refuses a fetch outside `code_spans`; see
     /// [`Self::restrict_fetch`].
     fetch_restricted: bool,
+    /// Read-only spans `[start, end)`, sorted, none touching another; see
+    /// [`Self::declare_read_only`].
+    read_only_spans: Vec<(u64, u64)>,
+    /// When set, the memory refuses a write in `read_only_spans`; see
+    /// [`Self::protect_read_only`].
+    read_only_protected: bool,
     /// Unmodelled spans `[start, end)`, sorted, none overlapping another;
     /// see [`Self::declare_unmodelled`].
     unmodelled_spans: Vec<(u64, u64)>,
@@ -819,6 +825,8 @@ impl GuestMemory {
             unmapped_below: 0,
             code_spans: Vec::new(),
             fetch_restricted: false,
+            read_only_spans: Vec::new(),
+            read_only_protected: false,
             unmodelled_spans: Vec::new(),
             sourced_words: Vec::new(),
             register_files: Vec::new(),
@@ -947,6 +955,10 @@ impl GuestMemory {
     ///   region wholly below the floor has no view;
     /// - the bytes that a device owns ([`crate::RegisterOwned`]). A
     ///   region with owned bytes inside it has a view on each side of them.
+    ///
+    /// A read-only span of a protected memory is a view of its own that
+    /// refuses writes as [`READ_ONLY`], or as its region when the region
+    /// already refuses them.
     pub fn region_views(&self) -> impl Iterator<Item = RegionView<'_>> {
         let floor = self.unmapped_below;
         let owned = self.owned_ranges.as_slice();
@@ -964,10 +976,12 @@ impl GuestMemory {
                 store_alignment_first: false,
             })
         });
-        views.flat_map(move |view| OwnedHoles {
-            rest: Some(view),
-            owned,
-        })
+        views
+            .flat_map(move |view| OwnedHoles {
+                rest: Some(view),
+                owned,
+            })
+            .flat_map(move |view| self.read_only_pieces(view))
     }
 
     /// The smallest range `[start, end)` that holds every window that
@@ -1229,6 +1243,9 @@ impl GuestMemory {
     /// - [`MemError::ReservedWrite`] if a region the range reaches is not
     ///   `ReadWrite`. The error's `addr` is the first byte of the range in
     ///   that region.
+    /// - [`MemError::ReservedWrite`] with the region [`READ_ONLY`] if a
+    ///   read-only span of a protected memory holds a byte of the range.
+    ///   The error's `addr` is the first such byte.
     pub fn validate_write(&self, range: ByteRange, byte_len: usize) -> Result<(), MemError> {
         self.write_span(range, byte_len).map(|_| ())
     }
@@ -1254,6 +1271,12 @@ impl GuestMemory {
             return Err(MemError::ReservedWrite {
                 addr: start.max(region.base()),
                 region: region.label(),
+            });
+        }
+        if let Some(addr) = self.read_only_byte(start, range.length()) {
+            return Err(MemError::ReservedWrite {
+                addr,
+                region: READ_ONLY,
             });
         }
         Ok(span)
@@ -1445,6 +1468,14 @@ mod window;
 #[path = "guest_fetch.rs"]
 mod fetch;
 pub use fetch::{FetchCode, FetchRefusal};
+
+#[path = "guest_read_only.rs"]
+mod read_only;
+pub use read_only::READ_ONLY;
+
+#[cfg(test)]
+#[path = "tests/read_only_tests.rs"]
+mod read_only_tests;
 
 #[path = "guest_unmodelled.rs"]
 mod unmodelled;

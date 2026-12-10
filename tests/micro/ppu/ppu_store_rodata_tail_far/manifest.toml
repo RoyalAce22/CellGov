@@ -1,0 +1,17 @@
+[test]
+name = "ppu_store_rodata_tail_far"
+
+# A hardware probe: a store at offset 0xFF80u of the 64 KiB page that holds
+# the process's read-only data segment, past the segment's end. The
+# console capture is the answer; no emulator runs it.
+
+[observe]
+# 8 big-endian u32 words, as ppu/main.c lists: 32 bytes. Word 0 is the
+# done or progress marker, word 1 the step a progress record names,
+# word 2 the word read, and stored back, word 3 its address.
+memory_regions = [
+  { name = "result", addr = 0, size = 32 },
+]
+
+[expect]
+outcome = "completed"
