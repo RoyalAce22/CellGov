@@ -1,0 +1,24 @@
+[test]
+name = "spu_mfc_segment_pages"
+
+# A hardware probe: an SPU thread runs one DMA command, each in a fresh
+# group whose exception event goes to a PPU event queue. The lines lie
+# in the uninitialized data (SPU read and write), and in the 64 KiB
+# pages of the text and the PPU data segments (no SPU flags), past each
+# segment's end. The capture holds the two segments' program headers,
+# the event the kernel sends for each case, how the group ends, and
+# what the SPU reports.
+
+[observe]
+# The failed step, its return code, the case count and a zero word, the
+# two program headers, then five 72-byte case records: 408 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 408 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]
+timeout_ms = 30000

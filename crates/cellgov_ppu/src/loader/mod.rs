@@ -2,6 +2,7 @@
 //! resolves the entry-point OPD into `(pc, toc)`.
 
 mod load;
+mod mfc_view;
 mod opd_tables;
 mod phdr;
 mod process_param;
@@ -40,3 +41,7 @@ mod process_param_console_tests;
 #[cfg(test)]
 #[path = "tests/code_span_tests.rs"]
 mod code_span_tests;
+
+#[cfg(test)]
+#[path = "tests/mfc_view_tests.rs"]
+mod mfc_view_tests;

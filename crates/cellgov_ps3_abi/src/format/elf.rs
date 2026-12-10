@@ -108,6 +108,22 @@ pub const PF_W: u32 = 2;
 /// `p_flags` bit: read permission on a PT_LOAD segment.
 pub const PF_R: u32 = 4;
 
+/// `p_flags` bit: an SPU may write the PT_LOAD segment through its MFC.
+///
+/// The PSL1GHT link script sets it with [`PF_SPU_R`] on the segment of
+/// the uninitialized data. The `spu_mfc_segment_access` console capture
+/// shows the MFC taking a put there.
+pub const PF_SPU_W: u32 = 0x0020_0000;
+
+/// `p_flags` bit: an SPU may read the PT_LOAD segment through its MFC.
+///
+/// The PSL1GHT link script sets it on the segment of the read-only data
+/// and leaves both SPU bits off the text and the PPU data segments. The
+/// `spu_mfc_segment_access` console capture shows the MFC taking a get
+/// of the read-only data, and refusing a put or a get on the two other
+/// segments.
+pub const PF_SPU_R: u32 = 0x0040_0000;
+
 /// `p_type` for PS3 process-param segments (`PT_PROC_PARAM`,
 /// 0x60000001 -- Sony PT_LOOS-range extension).
 ///

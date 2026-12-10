@@ -1,0 +1,28 @@
+[test]
+name = "spu_mfc_segment_edges"
+
+# A hardware probe: an SPU thread runs one command, each in a fresh
+# group whose exception event goes to a PPU event queue. The commands
+# are a get in the 256 MB effective segment of the read-only and
+# uninitialized data at pages the program does not map, a get at the
+# last line of that effective segment, a get past the uninitialized
+# data's end in its last page, a getllar on a line of the PPU data and
+# one on a line of the uninitialized data, and a put to a line of the
+# PPU's stack and to one of memory the process allocates. The capture
+# holds the four program headers, the event the kernel sends for each
+# case, how the group ends, what the SPU reports, and what the lines
+# hold afterwards.
+
+[observe]
+# The failed step, its return code, the case count and a zero word, the
+# four program headers, then eight 72-byte case records: 656 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 656 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]
+timeout_ms = 30000

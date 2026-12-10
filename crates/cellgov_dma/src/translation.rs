@@ -12,12 +12,19 @@ use crate::{DmaCompletion, MfcCommandError};
 ///
 /// - it runs past the effective-address space, or `memory` has no region
 ///   for it (a data-segment fault);
+/// - an MFC-unmapped span of `memory` holds a byte of it (a data-segment
+///   fault);
 /// - `memory` has a region for it that the access may not use (a
 ///   data-storage fault).
 ///
-/// The `spu_ea_bound` console capture shows an SPU thread's access to an
-/// address its process maps nothing at raising the data-segment
-/// interrupt. The probe read of each range does not enter the read log.
+/// The console captures show these data-segment faults:
+///
+/// - `spu_ea_bound`: an access to an address that the process maps
+///   nothing at;
+/// - `spu_mfc_segment_access`: a put or a get on a program segment with
+///   no SPU flag, which the PPU can write.
+///
+/// The probe read of each range does not enter the read log.
 ///
 /// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt; a mapping fault or a protection violation raises the MFC data-storage interrupt.
 #[inline]
@@ -42,7 +49,7 @@ pub fn translation_fault(
                     Ok(_) | Err(MemError::OwnedByDevice { .. })
                 )
             });
-        if !backed {
+        if !backed || memory.mfc_unmapped_byte(ea, range.length()).is_some() {
             return Some(MfcCommandError::DataSegment { ea });
         }
         let permitted = !write

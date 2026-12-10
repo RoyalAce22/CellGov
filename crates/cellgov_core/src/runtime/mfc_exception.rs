@@ -303,5 +303,9 @@ mod mfc_exception_cause_tests;
 mod mfc_exception_console_tests;
 
 #[cfg(test)]
+#[path = "tests/mfc_segment_edges_console_tests.rs"]
+mod mfc_segment_edges_console_tests;
+
+#[cfg(test)]
 #[path = "tests/mfc_exception_line_tests.rs"]
 mod mfc_exception_line_tests;

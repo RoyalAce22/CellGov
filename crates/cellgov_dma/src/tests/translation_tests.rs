@@ -13,6 +13,8 @@ use crate::{DmaDirection, DmaRequest};
 const MAIN: u64 = 0x1_0000;
 const RESERVED: u64 = 0x2_0000;
 const UNMAPPED: u64 = 0x3_0000;
+/// A span of the main region that the MFC does not translate.
+const MFC_UNMAPPED: u64 = MAIN + 0x800;
 /// A region that straddles the end of the effective-address space: the
 /// last 0x1000 bytes below the limit and 0x1000 bytes above it.
 const STRADDLE: u64 = CELL_EA_LIMIT + 1 - 0x1000;
@@ -29,6 +31,10 @@ fn memory() -> GuestMemory {
         ),
         Region::new(STRADDLE, 0x2000, "straddle", PageSize::Page4K),
     ])
+    .map(|mut memory| {
+        memory.declare_mfc_unmapped(MFC_UNMAPPED, 0x100);
+        memory
+    })
     .expect("disjoint regions")
 }
 
@@ -54,10 +60,21 @@ fn a_transfer_into_a_writable_region_raises_no_fault() {
 }
 
 #[test]
-fn a_transfer_that_no_region_backs_raises_a_data_segment_fault() {
-    let expected = Some(MfcCommandError::DataSegment { ea: UNMAPPED });
-    assert_eq!(fault(DmaDirection::Get, UNMAPPED), expected);
-    assert_eq!(fault(DmaDirection::Put, UNMAPPED), expected);
+fn a_transfer_that_no_region_backs_or_that_reaches_an_mfc_unmapped_span_raises_a_data_segment_fault(
+) {
+    // (the transfer's address, whether it faults). Sorted by address.
+    for (ea, faults) in [
+        (MFC_UNMAPPED - 16, false),
+        (MFC_UNMAPPED - 8, true),
+        (MFC_UNMAPPED + 0xF0, true),
+        (MFC_UNMAPPED + 0x100, false),
+        (UNMAPPED, true),
+    ] {
+        let expected = faults.then_some(MfcCommandError::DataSegment { ea });
+        for direction in [DmaDirection::Get, DmaDirection::Put] {
+            assert_eq!(fault(direction, ea), expected, "{direction:?} at {ea:#x}");
+        }
+    }
 }
 
 #[test]

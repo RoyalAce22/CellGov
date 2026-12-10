@@ -11,7 +11,7 @@ const PF_RW: u32 = 6;
 
 /// An ELF64 big-endian PPC64 image whose PT_LOADs are `(vaddr, memsz,
 /// flags)`, each with no file bytes.
-fn elf(loads: &[(u64, u64, u32)]) -> Vec<u8> {
+pub(super) fn elf(loads: &[(u64, u64, u32)]) -> Vec<u8> {
     let mut data = vec![0u8; 64 + 56 * loads.len()];
     data[0..4].copy_from_slice(&[0x7F, b'E', b'L', b'F']);
     data[4] = 2;

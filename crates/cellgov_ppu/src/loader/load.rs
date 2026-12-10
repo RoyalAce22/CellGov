@@ -261,6 +261,8 @@ pub fn load_ppu_elf(
         Some(p.guest_addr..end)
     });
 
+    super::mfc_view::declare_mfc_unmapped_pages(memory, data, &segments, max_addr)?;
+
     Ok(LoadResult {
         entry,
         min_memory_size: max_addr as usize,

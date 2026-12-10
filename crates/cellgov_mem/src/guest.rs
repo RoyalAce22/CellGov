@@ -491,6 +491,9 @@ pub struct GuestMemory {
     /// When set, the memory refuses a write in `read_only_spans`; see
     /// [`Self::protect_read_only`].
     read_only_protected: bool,
+    /// MFC-unmapped spans `[start, end)`, sorted, none touching another;
+    /// see [`Self::declare_mfc_unmapped`].
+    mfc_unmapped_spans: Vec<(u64, u64)>,
     /// Unmodelled spans `[start, end)`, sorted, none overlapping another;
     /// see [`Self::declare_unmodelled`].
     unmodelled_spans: Vec<(u64, u64)>,
@@ -827,6 +830,7 @@ impl GuestMemory {
             fetch_restricted: false,
             read_only_spans: Vec::new(),
             read_only_protected: false,
+            mfc_unmapped_spans: Vec::new(),
             unmodelled_spans: Vec::new(),
             sourced_words: Vec::new(),
             register_files: Vec::new(),
@@ -1476,6 +1480,13 @@ pub use read_only::READ_ONLY;
 #[cfg(test)]
 #[path = "tests/read_only_tests.rs"]
 mod read_only_tests;
+
+#[path = "guest_mfc_unmapped.rs"]
+mod mfc_unmapped;
+
+#[cfg(test)]
+#[path = "tests/mfc_unmapped_tests.rs"]
+mod mfc_unmapped_tests;
 
 #[path = "guest_unmodelled.rs"]
 mod unmodelled;

@@ -29,10 +29,10 @@ const LINE: u64 = 128;
 const READ_ONLY_VALUE: u32 = 0x5EED_0001;
 
 /// The words the SPU program puts in its local-store line before a put.
-const FILL: u32 = 0xA5A5_A5A5;
+pub(super) const FILL: u32 = 0xA5A5_A5A5;
 
 /// The report marker of a command that completed.
-const EXIT_DONE: u32 = 0x600D;
+pub(super) const EXIT_DONE: u32 = 0x600D;
 
 /// The exception queue the tests connect.
 const QUEUE: u32 = 0x8500_0001;
@@ -83,11 +83,11 @@ fn console() -> (u64, Vec<Case>) {
 }
 
 /// The events a queue holds, as source, data word 2 and data word 3.
-type Events = Vec<(u64, u64, u64)>;
+pub(super) type Events = Vec<(u64, u64, u64)>;
 
 /// One transfer to queue.
 #[derive(Clone, Copy)]
-struct Issue {
+pub(super) struct Issue {
     direction: DmaDirection,
     /// The main-storage address.
     ea: u64,
@@ -99,7 +99,7 @@ struct Issue {
 
 impl Issue {
     /// A transfer of [`LINE`] bytes with no command word.
-    fn new(direction: DmaDirection, ea: u64) -> Self {
+    pub(super) fn new(direction: DmaDirection, ea: u64) -> Self {
         Self {
             direction,
             ea,
@@ -190,20 +190,30 @@ fn run_from(issue: Issue, read_only: u64, child: bool) -> (Events, bool, Option<
         Region::new(0, 0x1_0000, "data", PageSize::Page64K),
         Region::new(page, 0x1_0000, "main", PageSize::Page64K),
     ];
-    run_on(regions, issue, read_only, child, &[])
+    run_on(regions, issue, read_only, child, &[], &[])
 }
 
 /// [`run_from`] in memory of `regions`, where the read-only page is the
 /// page that holds `read_only`. `seeded` gives words the loader writes
-/// first, as address and value.
-fn run_on(
+/// first, as address and value. `mfc_unmapped` gives the spans that the
+/// loader records as MFC-unmapped, as start and length.
+pub(super) fn run_on(
     regions: Vec<Region>,
     issue: Issue,
     read_only: u64,
     child: bool,
     seeded: &[(u64, u32)],
+    mfc_unmapped: &[(u64, u64)],
 ) -> (Events, bool, Option<u32>) {
-    let (events, kept, words) = run_watching(regions, issue, read_only, child, seeded, &[issue.ea]);
+    let (events, kept, words) = run_watching(
+        regions,
+        issue,
+        read_only,
+        child,
+        seeded,
+        mfc_unmapped,
+        &[issue.ea],
+    );
     (events, kept, words[0])
 }
 
@@ -215,11 +225,15 @@ fn run_watching(
     read_only: u64,
     child: bool,
     seeded: &[(u64, u32)],
+    mfc_unmapped: &[(u64, u64)],
     watch: &[u64],
 ) -> (Events, bool, Vec<Option<u32>>) {
     let child_memory =
         child.then(|| GuestMemory::from_regions(regions.clone()).expect("the regions tile"));
     let mut memory = GuestMemory::from_regions(regions).expect("the regions tile");
+    for &(base, len) in mfc_unmapped {
+        memory.declare_mfc_unmapped(base, len);
+    }
     for &(at, value) in seeded {
         let word = ByteRange::new(GuestAddr::new(at), 4).expect("fits");
         memory
@@ -301,11 +315,10 @@ fn segment_access() -> Vec<(u32, u32, u64, u32, u64)> {
 
 /// The console maps the text and the PPU data segments, which carry no
 /// SPU flags, at no address the MFC translates: a command there raises
-/// the data-segment cause. CellGov maps them read-write, so the command
-/// completes. The read-only data page refuses a put past the segment's
-/// end, over the whole 64 KiB page.
+/// the data-segment cause. The read-only data page refuses a put past
+/// the segment's end, over the whole 64 KiB page.
 #[test]
-fn spu_commands_on_each_kind_of_segment_answer_as_on_the_console_but_on_the_unflagged_segments() {
+fn spu_commands_on_each_kind_of_segment_answer_as_on_the_console() {
     let cases = segment_access();
     let read_only = cases[5].4;
     let page = read_only & !0xFFFF;
@@ -315,6 +328,9 @@ fn spu_commands_on_each_kind_of_segment_answer_as_on_the_console_but_on_the_unfl
             Region::new(page, 0x2_0000, "main", PageSize::Page64K),
         ]
     };
+    // The loader records the 64 KiB pages of the text and of the PPU
+    // data segment as MFC-unmapped.
+    let unflagged_pages = [cases[1].4, cases[3].4].map(|line| (line & !0xFFFF, 0x1_0000));
     let storage = Some(event::EXCEPTION_MFC_STORAGE);
     // (case, direction, the console's cause, or None when the command
     // completed). Sorted by case.
@@ -329,7 +345,6 @@ fn spu_commands_on_each_kind_of_segment_answer_as_on_the_console_but_on_the_unfl
         (7, DmaDirection::Put, storage),
     ];
     assert_eq!(rows.len(), cases.len());
-    let mut unflagged = Vec::new();
     for (k, direction, cause) in rows {
         let (received, console_cause, dar, marker, line) = cases[k];
         match cause {
@@ -350,25 +365,16 @@ fn spu_commands_on_each_kind_of_segment_answer_as_on_the_console_but_on_the_unfl
             read_only,
             false,
             &[],
+            &unflagged_pages,
         );
         let causes: Vec<(u32, u64)> = events
             .iter()
             .map(|&(_, data2, data3)| ((data2 & 0xFFFF_FFFF) as u32, data3))
             .collect();
         assert!(!kept, "case {k}: no exception is kept for the host");
-        if cause == Some(event::EXCEPTION_MFC_SEGMENT) {
-            unflagged.push((k, causes));
-            continue;
-        }
         let want: Vec<(u32, u64)> = cause.map(|c| (c, line)).into_iter().collect();
         assert_eq!(causes, want, "case {k}");
     }
-    assert_eq!(
-        unflagged,
-        [(1, vec![]), (2, vec![]), (3, vec![]), (4, vec![])],
-        "the known defect changed: a command on a segment with no SPU flags \
-         no longer completes in CellGov; assert the console's data-segment cause"
-    );
 }
 
 /// [CBEA p:120 s:9.1.7] a protection violation raises the MFC data-storage interrupt.
@@ -559,6 +565,7 @@ fn a_put_that_runs_into_read_only_data_sends_the_storage_event_as_on_the_console
         page + 0x100,
         false,
         &seeded,
+        &[],
         &watch,
     );
     assert_eq!((events, kept), (vec![], false), "case 0");
@@ -584,6 +591,7 @@ fn a_put_that_runs_into_read_only_data_sends_the_storage_event_as_on_the_console
         page + 0x100,
         false,
         &seeded,
+        &[],
         &watch,
     );
     let [(_, data2, data3)] = events[..] else {
@@ -608,6 +616,7 @@ fn a_put_that_runs_into_read_only_data_sends_the_storage_event_as_on_the_console
         page + 0x100,
         false,
         &seeded,
+        &[],
         &watch,
     );
     assert_eq!((events, kept), (vec![], false), "case 2");

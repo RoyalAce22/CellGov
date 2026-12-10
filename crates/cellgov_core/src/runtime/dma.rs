@@ -28,6 +28,8 @@ use super::Runtime;
 ///
 /// - it runs past the effective-address space, or space 0 has no region
 ///   for it (a data-segment fault);
+/// - an MFC-unmapped span of space 0 holds a byte of it (a data-segment
+///   fault);
 /// - space 0 has a region for it that the access may not use (a
 ///   data-storage fault).
 ///
