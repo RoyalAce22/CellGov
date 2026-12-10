@@ -1,4 +1,4 @@
-use super::capture::{captured_probes, convert, file_name};
+use super::capture::{captured_probes, convert_units, file_name};
 use super::support::{
     assert_changes_fail, assert_files_current, assert_floor, assert_one_bit_change_fails,
     assert_pending_lacks, captured, committed, committed_set, missing, VR, VSCR,
@@ -13,7 +13,8 @@ fn units() -> impl Iterator<Item = &'static str> {
 #[test]
 fn each_vector_file_is_its_captures_converted() {
     assert_files_current(|| {
-        let conversion = convert(&captured_probes());
+        let wanted: Vec<&str> = units().collect();
+        let conversion = convert_units(&captured_probes(), &wanted);
         units()
             .map(move |unit| (file_name(unit), vmx_set(unit, &conversion)))
             .chain([

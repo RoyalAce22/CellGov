@@ -241,10 +241,11 @@ fn parse_rows(text: &str) -> Result<Vec<Case>, String> {
         return Err(format!("header {header:?}"));
     }
     let mut cases: Vec<Case> = Vec::new();
+    let mut ids = std::collections::BTreeSet::new();
     for (n, line) in lines.enumerate() {
         let at = |e: String| format!("row {}: {e}", n + 1);
         let case = parse_row(line).map_err(at)?;
-        if cases.iter().any(|c| c.id == case.id) {
+        if !ids.insert(case.id.clone()) {
             return Err(at(format!("duplicate id {:?}", case.id)));
         }
         cases.push(case);

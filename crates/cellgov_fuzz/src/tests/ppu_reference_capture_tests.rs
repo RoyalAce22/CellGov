@@ -9,7 +9,8 @@ use crate::ppu_reference::{replay_reference, ReferenceField};
 #[test]
 fn each_converted_file_is_its_captures_converted() {
     assert_files_current(|| {
-        let conversion = convert(&captured_probes());
+        let wanted: Vec<&str> = units().collect();
+        let conversion = convert_units(&captured_probes(), &wanted);
         units().map(move |unit| {
             let candidates = conversion.candidates.get(unit).cloned().unwrap_or_default();
             assert!(!candidates.is_empty(), "{unit}: no captured case");
@@ -23,8 +24,7 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
     if !reference_has_captures() {
         return;
     }
-    let conversion = convert(&captured_probes());
-    let skipped: Vec<(Skip, usize)> = conversion.skipped.into_iter().collect();
+    let skipped: Vec<(Skip, usize)> = skips(&captured_probes()).into_iter().collect();
     // - WritesUnrecorded: the lswx case that copies the buffer's address
     //   into a register it does not record, and the 14 stfs cases of the
     //   older float probes that record one data doubleword of the region.

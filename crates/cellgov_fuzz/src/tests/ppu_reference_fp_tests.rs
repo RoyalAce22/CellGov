@@ -1,4 +1,4 @@
-use super::capture::{captured_probes, convert, file_name};
+use super::capture::{captured_probes, convert_units, file_name};
 use super::fp::*;
 use super::support::{
     assert_files_current, assert_floor, assert_one_bit_change_fails, assert_pending_lacks,
@@ -9,7 +9,7 @@ use crate::ppu_reference::ReferenceField;
 #[test]
 fn each_floating_point_file_is_its_captures_converted() {
     assert_files_current(|| {
-        let conversion = convert(&captured_probes());
+        let conversion = convert_units(&captured_probes(), &FP_UNITS);
         FP_UNITS
             .into_iter()
             .map(move |unit| (file_name(unit), fp_set(unit, &conversion)))
@@ -33,7 +33,7 @@ fn a_status_bit_another_word_sets_is_not_credited_to_the_unit() {
     if !super::capture::reference_has_captures() {
         return;
     }
-    let conversion = convert(&captured_probes());
+    let conversion = convert_units(&captured_probes(), &["fadd"]);
     let name = "ppu_mcrfs_ox-overflow-vxsnan-then-mcrfs0";
     let vector = conversion.candidates["fadd"]
         .iter()

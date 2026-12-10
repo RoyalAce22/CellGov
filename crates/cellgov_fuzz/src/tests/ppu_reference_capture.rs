@@ -161,23 +161,30 @@ pub(super) struct Conversion {
 
 /// Every PPU probe with a case table and a committed capture under the
 /// reference profile, in name order, except the [`FACILITY_PROBES`].
+///
+/// The test process lists the suite once and keeps the list.
 pub(super) fn captured_probes() -> Vec<String> {
-    let suite = cellgov_micro_suite::micro_suite!();
-    suite
-        .microtests()
-        .expect("the microtest suite lists")
-        .into_iter()
-        .filter(|entry| {
-            entry.id.starts_with("ppu_")
-                && !FACILITY_PROBES.contains(&entry.id.as_str())
-                && entry.dir.join("cases.tsv").is_file()
-                && suite
-                    .reference_capture(&entry.id, "cgov_frame.bin")
-                    .expect("the microtest is in the suite")
-                    .is_some_and(|frame| frame.is_file())
+    static PROBES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    PROBES
+        .get_or_init(|| {
+            let suite = cellgov_micro_suite::micro_suite!();
+            suite
+                .microtests()
+                .expect("the microtest suite lists")
+                .into_iter()
+                .filter(|entry| {
+                    entry.id.starts_with("ppu_")
+                        && !FACILITY_PROBES.contains(&entry.id.as_str())
+                        && entry.dir.join("cases.tsv").is_file()
+                        && suite
+                            .reference_capture(&entry.id, "cgov_frame.bin")
+                            .expect("the microtest is in the suite")
+                            .is_some_and(|frame| frame.is_file())
+                })
+                .map(|entry| entry.id)
+                .collect()
         })
-        .map(|entry| entry.id)
-        .collect()
+        .clone()
 }
 
 /// Whether any probe has a capture under the reference profile.
@@ -239,11 +246,22 @@ pub(super) fn capture_source(probe: &str) -> CaptureSource {
 
 /// The instruction mnemonic of a word's unit, or `None` for a word in a
 /// group unit or with no generation recipe.
+///
+/// The test process decodes each distinct word once and keeps its answer:
+/// a sweep repeats a few words over many cases.
 fn word_mnemonic(word: u32) -> Option<String> {
-    match word_unit(word)? {
-        PpuReferenceUnit::Instruction { mnemonic } => Some(mnemonic),
-        _ => None,
-    }
+    static KNOWN: std::sync::Mutex<BTreeMap<u32, Option<String>>> =
+        std::sync::Mutex::new(BTreeMap::new());
+    let mut known = KNOWN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    known
+        .entry(word)
+        .or_insert_with(|| match word_unit(word)? {
+            PpuReferenceUnit::Instruction { mnemonic } => Some(mnemonic),
+            _ => None,
+        })
+        .clone()
 }
 
 /// The units a case covers, in word order, each once.
@@ -597,7 +615,7 @@ pub(super) fn skip_reason(
     start: &PpuStateSnapshot,
     runs: &[Run; 2],
 ) -> Result<(), Skip> {
-    convertible(case, start, runs).map(|_| ())
+    convertible(&case_units(case), case, start, runs).map(|_| ())
 }
 
 /// The register values a converted case ends with that no recorded slot
@@ -609,9 +627,14 @@ struct Ends {
 }
 
 /// The register values a converted case ends with, or why the case is
-/// left out.
-fn convertible(case: &Case, start: &PpuStateSnapshot, runs: &[Run; 2]) -> Result<Ends, Skip> {
-    if case_units(case).is_empty() {
+/// left out. `units` holds the [`case_units`] of the case.
+fn convertible(
+    units: &[String],
+    case: &Case,
+    start: &PpuStateSnapshot,
+    runs: &[Run; 2],
+) -> Result<Ends, Skip> {
+    if units.is_empty() {
         return Err(Skip::OtherUnit);
     }
     representable(case, start, runs)
@@ -787,42 +810,109 @@ fn vector(
 
 /// Every probe's cases, as candidate vectors per unit.
 pub(super) fn convert(probes: &[String]) -> Conversion {
+    convert_in(probes, Scope::All)
+}
+
+/// The candidates of each unit in `units`, equal to the ones [`convert`]
+/// gives that unit. The conversion counts no skip.
+///
+/// A case gives a unit a candidate only when the unit is one of its
+/// [`case_units`], so the function converts only those cases. It reads no
+/// capture of a probe that has none of them.
+pub(super) fn convert_units(probes: &[String], units: &[&str]) -> Conversion {
+    convert_in(probes, Scope::Units(units))
+}
+
+/// How many cases each reason leaves out, equal to the count that
+/// [`convert`] gives. The function builds no vector.
+pub(super) fn skips(probes: &[String]) -> BTreeMap<Skip, usize> {
+    convert_in(probes, Scope::Skips).skipped
+}
+
+/// What a conversion keeps.
+#[derive(Clone, Copy)]
+enum Scope<'a> {
+    /// Every candidate and every skip.
+    All,
+    /// The candidates of these units, and no skip.
+    Units(&'a [&'a str]),
+    /// Every skip, and no candidate.
+    Skips,
+}
+
+impl Scope<'_> {
+    fn keeps(self, unit: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::Units(units) => units.contains(&unit),
+            Self::Skips => false,
+        }
+    }
+
+    fn counts_skips(self) -> bool {
+        !matches!(self, Self::Units(_))
+    }
+
+    /// Whether a case that covers `units` adds to the conversion.
+    fn takes(self, units: &[String]) -> bool {
+        self.counts_skips() || units.iter().any(|u| self.keeps(u))
+    }
+}
+
+fn convert_in(probes: &[String], scope: Scope) -> Conversion {
     let mut out = Conversion::default();
     for probe in probes {
-        convert_probe(probe, &mut out);
+        convert_probe(probe, scope, &mut out);
     }
     out
 }
 
-fn convert_probe(probe: &str, out: &mut Conversion) {
+fn convert_probe(probe: &str, scope: Scope, out: &mut Conversion) {
     let cases = table(probe);
+    let units: Vec<Vec<String>> = cases.iter().map(case_units).collect();
+    if !units.iter().any(|u| scope.takes(u)) {
+        return;
+    }
     let Some(console) = capture(probe, cases.len()) else {
         return;
     };
     let runs = match console {
         Capture::Done(runs) => runs,
         Capture::Ended { .. } => {
-            ended_probe(probe, &cases, out);
+            ended_probe(probe, &cases, &units, scope, out);
             return;
         }
     };
     let source = capture_source(probe);
-    for (index, (case, runs)) in cases.iter().zip(&runs).enumerate() {
+    for (index, ((case, units), runs)) in cases.iter().zip(&units).zip(&runs).enumerate() {
+        if !scope.takes(units) {
+            continue;
+        }
         let start = case_start(case, index);
-        let ends = match convertible(case, &start, runs) {
+        let ends = match convertible(units, case, &start, runs) {
             Ok(ends) => ends,
             Err(skip) => {
-                *out.skipped.entry(skip).or_default() += 1;
+                if scope.counts_skips() {
+                    *out.skipped.entry(skip).or_default() += 1;
+                }
                 continue;
             }
         };
+        let kept: Vec<&String> = units.iter().filter(|u| scope.keeps(u)).collect();
+        let Some((last, rest)) = kept.split_last() else {
+            continue;
+        };
         let converted = vector(probe, &source, case, &start, &runs[0], &ends);
-        for unit in case_units(case) {
+        for unit in rest {
             out.candidates
-                .entry(unit)
+                .entry((*unit).clone())
                 .or_default()
                 .push(converted.clone());
         }
+        out.candidates
+            .entry((*last).clone())
+            .or_default()
+            .push(converted);
     }
 }
 
@@ -911,22 +1001,33 @@ pub(super) fn facility_vectors(probe: &str) -> Vec<PpuReferenceVector> {
 ///
 /// A one-case probe of a floating-point load or store gives a vector that
 /// expects a fault stop and nothing else: its misaligned access ends the
-/// process. The function counts every other case as a skip.
-fn ended_probe(probe: &str, cases: &[Case], out: &mut Conversion) {
-    let units: Vec<String> = cases.iter().flat_map(case_units).collect();
-    if let [unit] = &units[..] {
+/// process. A scope that counts skips counts every other case as a skip.
+fn ended_probe(
+    probe: &str,
+    cases: &[Case],
+    units: &[Vec<String>],
+    scope: Scope,
+    out: &mut Conversion,
+) {
+    if let [unit] = &units.concat()[..] {
         if is_float_access(unit) {
-            // The shared ended vector keeps only the case's GPR inputs. The
-            // console also loaded the case's FPRs: the store's source or the
-            // load's preset target. So take that bank from the case's start.
-            let mut v = ended_case_vector(probe);
-            v.initial_state.fpr = input_state(&cases[0], &case_start(&cases[0], 0)).fpr;
-            out.candidates.entry(unit.clone()).or_default().push(v);
+            if scope.keeps(unit) {
+                // The shared ended vector keeps only the case's GPR inputs.
+                // The console also loaded the case's FPRs: the store's
+                // source or the load's preset target. So take that bank
+                // from the case's start.
+                let mut v = ended_case_vector(probe);
+                v.initial_state.fpr = input_state(&cases[0], &case_start(&cases[0], 0)).fpr;
+                out.candidates.entry(unit.clone()).or_default().push(v);
+            }
             return;
         }
     }
-    for case in cases {
-        let skip = if !case_units(case).is_empty() {
+    if !scope.counts_skips() {
+        return;
+    }
+    for case_units in units {
+        let skip = if !case_units.is_empty() {
             Skip::Ended
         } else {
             Skip::OtherUnit

@@ -1,4 +1,4 @@
-use super::capture::{captured_probes, convert, file_name};
+use super::capture::{captured_probes, convert_units, file_name};
 use super::support::{
     assert_files_current, assert_floor, assert_one_bit_change_fails, captured, committed_set,
     fixtures, VR, VSCR,
@@ -10,7 +10,7 @@ use crate::ppu_reference::ReferenceField;
 #[test]
 fn each_vector_float_file_is_its_captures_converted() {
     assert_files_current(|| {
-        let conversion = convert(&captured_probes());
+        let conversion = convert_units(&captured_probes(), &VMX_FLOAT_UNITS);
         VMX_FLOAT_UNITS
             .into_iter()
             .map(move |unit| captured(file_name(unit), vmx_float_set(unit, &conversion)))
