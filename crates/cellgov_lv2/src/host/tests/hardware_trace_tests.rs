@@ -8,8 +8,10 @@
 //!   calls on dead ids, count bookkeeping and the waiters a post wakes;
 //! - `tests/micro/lv2/lv2_event_flag_answers`: refusals, output words
 //!   and the set, clear and get arithmetic;
-//! - `tests/micro/lv2/lv2_event_flag_wake_order`: which waiter a set
-//!   wakes on a FIFO flag, and what a cancel reports;
+//! - `tests/micro/lv2/lv2_event_flag_wake_order`: which set wakes a
+//!   waiter, which waiter a set wakes on a FIFO flag, what a clearing
+//!   wake keeps, what a cancel reports, and which of two trywaits takes
+//!   one bit;
 //! - `tests/micro/lv2/lv2_process_object_counts`: the object counts and
 //!   the PARAM.SFO buffer.
 //!
@@ -865,6 +867,125 @@ fn event_flag_cancel_with_no_waiter_counts_none_and_keeps_the_value() {
     assert_eq!(flag_value(&mut host, &rt, src, id), slots[72]);
 }
 
+/// Parks `unit` on flag `id` and fails the test when the wait does not
+/// park.
+fn park_flag_waiter(
+    host: &mut Lv2Host,
+    rt: &FakeRuntime,
+    unit: UnitId,
+    id: u32,
+    bits: u64,
+    mode: u32,
+) {
+    let parked = host.dispatch(
+        Lv2Request::EventFlagWait {
+            id,
+            bits,
+            mode,
+            result_ptr: 0x400,
+            timeout: 1_000_000,
+        },
+        unit,
+        rt,
+    );
+    assert!(
+        matches!(parked, Lv2Dispatch::Block { .. }),
+        "{unit:?} must park, got {parked:?}"
+    );
+}
+
+/// The one waiter a set woke and the value it handed that waiter.
+fn single_wake(r: Lv2Dispatch, what: &str) -> (u32, UnitId, u64) {
+    let Lv2Dispatch::WakeAndReturn {
+        code,
+        woken_unit_ids,
+        response_updates,
+        ..
+    } = r
+    else {
+        panic!("{what}: expected WakeAndReturn, got {r:?}");
+    };
+    let [woken] = woken_unit_ids[..] else {
+        panic!("{what}: one waiter woken, got {woken_unit_ids:?}");
+    };
+    let [(_, PendingResponse::EventFlagWake { observed, .. })] = response_updates[..] else {
+        panic!("{what}: one wake response, got {response_updates:?}");
+    };
+    (code as u32, woken, observed)
+}
+
+#[test]
+fn event_flag_and_waiter_wakes_only_on_the_set_that_completes_its_pattern() {
+    // Class 29: one AND waiter for three bits spread over both 32-bit
+    // halves. The first two sets leave it parked; the third wakes it
+    // with the whole pattern, and the flag keeps every bit.
+    let Some(slots) = flag_slots(FLAG_WAKE_PROBE) else {
+        return;
+    };
+    const BITS: [u64; 3] = [0x4, 0x0000_0001_0000_0000, 0x8000_0000_0000_0000];
+    let (mut host, rt, src) = fresh_host();
+    let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, 0);
+    assert_eq!(rc(&slots, 3), 0);
+    let waiter = UnitId::new(1);
+    spawn_thread(&mut host, waiter);
+    park_flag_waiter(&mut host, &rt, waiter, id, BITS.iter().sum(), MODE_AND);
+    // (set, answer slot, done word slot): done 0 means still parked.
+    for (bits, answer, done) in [(BITS[0], 5, 6), (BITS[1], 7, 8)] {
+        assert_eq!(slots[done], 0, "set {bits:#x} leaves the waiter parked");
+        let r = host.dispatch(Lv2Request::EventFlagSet { id, bits }, src, &rt);
+        assert_eq!(code_of(&r), rc(&slots, answer), "set {bits:#x}");
+        assert!(immediate_effects(&r).is_empty(), "set {bits:#x}");
+    }
+    assert_eq!(slots[10], 1, "the last set wakes the waiter");
+    let r = host.dispatch(Lv2Request::EventFlagSet { id, bits: BITS[2] }, src, &rt);
+    let (code, woken, observed) = single_wake(r, "set 3");
+    assert_eq!(code, rc(&slots, 9));
+    assert_eq!(woken, waiter);
+    assert_eq!(observed, slots[12]);
+    assert_eq!(flag_value(&mut host, &rt, src, id), slots[13]);
+}
+
+#[test]
+fn event_flag_clearing_or_wake_keeps_the_bits_outside_the_pattern() {
+    // Class 31: the flag starts with a bit outside the collector's
+    // pattern. Each worker sets one pattern bit; each wake hands the
+    // collector that bit plus the extra one, then clears only the
+    // pattern, so the extra bit stays. The collector parks again after
+    // each wake.
+    let Some(slots) = flag_slots(FLAG_WAKE_PROBE) else {
+        return;
+    };
+    const EXTRA: u64 = 0x4000_0000_0000_0000;
+    const BITS: [u64; 3] = [0x2, 0x4, 0x0000_0001_0000_0000];
+    let (mut host, rt, src) = fresh_host();
+    let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, EXTRA);
+    assert_eq!(rc(&slots, 51), 0);
+    let collector = UnitId::new(1);
+    spawn_thread(&mut host, collector);
+    for (k, bits) in BITS.into_iter().enumerate() {
+        park_flag_waiter(
+            &mut host,
+            &rt,
+            collector,
+            id,
+            BITS.iter().sum(),
+            MODE_CLEAR_REQ | MODE_OR,
+        );
+        let worker = UnitId::new(2 + k as u64);
+        spawn_thread(&mut host, worker);
+        let r = host.dispatch(Lv2Request::EventFlagSet { id, bits }, worker, &rt);
+        let (code, woken, observed) = single_wake(r, &format!("worker {k}"));
+        assert_eq!(code, rc(&slots, 56 + k), "worker {k} set");
+        assert_eq!(woken, collector, "worker {k}");
+        assert_eq!(observed, slots[62 + k], "wake {k} result");
+        assert_eq!(
+            flag_value(&mut host, &rt, src, id),
+            slots[65 + k],
+            "after wake {k}"
+        );
+    }
+}
+
 #[test]
 fn event_flag_set_wakes_fifo_waiters_in_park_order() {
     // Class 33: three waiters on a FIFO flag park in order, each for
@@ -990,6 +1111,45 @@ fn event_flag_cancel_counts_the_parked_waiters_and_hands_each_the_value() {
         assert_eq!(*observed, slots[147 + k], "waiter {k} result");
     }
     assert_eq!(flag_value(&mut host, &rt, src, id), slots[143]);
+}
+
+#[test]
+fn event_flag_one_set_bit_satisfies_only_the_first_of_two_clearing_trywaits() {
+    // Class 36: the main thread sets one bit, then two threads trywait
+    // for it with the clear-requested-bits rule. The dispatcher sees the
+    // two trywaits one after the other. The scheduler picks the order;
+    // on the console thread 0 (higher priority, and released first)
+    // trywaited first, so the test runs that order.
+    let Some(slots) = flag_slots(FLAG_WAKE_PROBE) else {
+        return;
+    };
+    const BIT: u64 = 0x40;
+    let (mut host, rt, src) = fresh_host();
+    let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, 0);
+    assert_eq!(rc(&slots, 154), 0);
+    let set = host.dispatch(Lv2Request::EventFlagSet { id, bits: BIT }, src, &rt);
+    assert_eq!(code_of(&set), rc(&slots, 157));
+    // (thread, answer slot, result word slot)
+    for (k, answer, result) in [(0u64, 158, 160), (1, 159, 161)] {
+        let unit = UnitId::new(1 + k);
+        spawn_thread(&mut host, unit);
+        let r = host.dispatch(
+            Lv2Request::EventFlagTryWait {
+                id,
+                bits: BIT,
+                mode: MODE_CLEAR_REQ | MODE_OR,
+                result_ptr: OUT_PTR,
+            },
+            unit,
+            &rt,
+        );
+        assert_eq!(code_of(&r), rc(&slots, answer), "thread {k}");
+        let [write] = immediate_effects(&r) else {
+            panic!("thread {k}: one store, got {r:?}");
+        };
+        assert_eq!(extract_write_u64(write), slots[result], "thread {k}");
+    }
+    assert_eq!(flag_value(&mut host, &rt, src, id), slots[164]);
 }
 
 // ---------------------------------------------------------------
