@@ -20,5 +20,7 @@ mod slots;
 
 pub use dispatch::execute;
 pub(crate) use float::to_integer_can_refuse;
-pub(crate) use mfc::{invalid_command, mfc_barrier_kind, owned_atomic_byte, start_held_lists};
+pub(crate) use mfc::{
+    inhibited_atomic, invalid_command, mfc_barrier_kind, owned_atomic_byte, start_held_lists,
+};
 pub use outcome::{SpuFault, SpuStepOutcome};

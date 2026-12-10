@@ -212,8 +212,8 @@ pub mod segment {
 /// system-module group type and the queue-binding count are not in that
 /// header, and nothing here derives them. The binding count fixes the
 /// `CELL_EAGAIN` ceiling of `sys_spu_thread_bind_queue`. Console captures
-/// witness the exception type, its event's source, and the DMA alignment
-/// and MFC data-segment causes.
+/// witness the exception type, its event's source, and the DMA alignment,
+/// MFC data-segment and MFC data-storage causes.
 pub mod event {
     /// `SYS_SPU_THREAD_GROUP_EVENT_RUN`: the group's threads started or
     /// stopped.
@@ -236,6 +236,11 @@ pub mod event {
     /// console capture reads it for a get and a getllar at addresses the
     /// process maps nothing at.
     pub const EXCEPTION_MFC_SEGMENT: u32 = 0x10;
+    /// The cause an exception event reports for an MFC data-storage
+    /// interrupt, whose third data word holds MFC_DAR. The
+    /// `spu_rsx_label_atomic` console capture reads it for a getllar and
+    /// a putllc on an RSX label word, which is caching-inhibited.
+    pub const EXCEPTION_MFC_STORAGE: u32 = 0x20;
     /// `SYS_SPU_THREAD_GROUP_EVENT_SYSTEM_MODULE`: a system-module event
     /// for a group created to cooperate with the system.
     pub const GROUP_SYSTEM_MODULE: u32 = 4;

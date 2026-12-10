@@ -229,11 +229,17 @@ impl ExecutionUnit for SpuExecutionUnit {
             // The instruction runs at the cycle it issues in.
             let slot = self.pipeline.plan(&self.state, raw, &insn);
             self.state.set_clock(tick_at(start, base, slot.cycle));
-            // An atomic command on a line with a device-owned byte stops
-            // before it changes the reservation or the atomic status.
-            let outcome = match exec::owned_atomic_byte(&insn, &self.state, ctx.memory()) {
-                Some(addr) => SpuStepOutcome::Fault(SpuFault::DeviceOwnedLine(addr)),
-                None => step::execute_instruction(&insn, &mut self.state, self.id),
+            // The MFC refuses an atomic command on caching-inhibited
+            // storage and moves no line. An atomic command on a line with
+            // a device-owned byte stops before it changes the reservation
+            // or the atomic status.
+            let refused = exec::inhibited_atomic(&insn, &mut self.state, ctx.memory(), self.id);
+            let outcome = match refused {
+                Some(outcome) => outcome,
+                None => match exec::owned_atomic_byte(&insn, &self.state, ctx.memory()) {
+                    Some(addr) => SpuStepOutcome::Fault(SpuFault::DeviceOwnedLine(addr)),
+                    None => step::execute_instruction(&insn, &mut self.state, self.id),
+                },
             };
             match outcome {
                 SpuStepOutcome::Continue => {

@@ -9,9 +9,14 @@
 //! - class 1 for an address that does not translate.
 //!
 //! An SPU thread whose group has an exception queue gets the kernel's
-//! answer for the two causes a console capture reads: a DMA alignment
-//! fault and a data-segment fault. The kernel stops the group's SPUs and
-//! sends the queue the exception event, and the process carries on (see
+//! answer for the three causes a console capture reads:
+//!
+//! - a DMA alignment fault;
+//! - a data-segment fault;
+//! - a data-storage fault of a getllar, putllc or putlluc.
+//!
+//! The kernel stops the group's SPUs and sends the queue the exception
+//! event, and the process carries on (see
 //! `cellgov_lv2::host::spu_exception`). CellGov keeps the first of every
 //! other exception for the host, which ends the run on it.
 //!
@@ -19,6 +24,7 @@
 
 use cellgov_dma::{InvalidMfcCommand, MfcCommandError, MfcExceptionClass, RaisedMfcCommand};
 use cellgov_event::UnitId;
+use cellgov_ps3_abi::hw::spu::{self, MfcCmd};
 use cellgov_ps3_abi::lv2::spu::event;
 
 use super::Runtime;
@@ -53,6 +59,37 @@ impl core::fmt::Display for MfcException {
             self.command.error, self.command.word, p.lsa, p.eah, p.eal, p.size, p.tag
         )
     }
+}
+
+/// The cause and the MFC_DAR word of the exception event that the kernel
+/// sends for the refused `command`, or `None` when no capture reads the
+/// cause.
+///
+/// The `spu_rsx_label_atomic` captures read the data-storage cause only
+/// for a getllar, a putllc and a putlluc on caching-inhibited storage. No
+/// capture shows the event for a protection violation or a thread-window
+/// miss, so CellGov keeps those refusals for the host.
+fn group_exception_cause(command: InvalidMfcCommand) -> Option<(u32, u64)> {
+    match command.error {
+        MfcCommandError::DataSegment { ea } | MfcCommandError::ListElementCrosses4Gb { ea, .. } => {
+            Some((event::EXCEPTION_MFC_SEGMENT, ea))
+        }
+        MfcCommandError::DataStorage { ea } if is_immediate_atomic(command.word) => {
+            Some((event::EXCEPTION_MFC_STORAGE, ea))
+        }
+        error if error.class() == MfcExceptionClass::Alignment => {
+            Some((event::EXCEPTION_DMA_ALIGNMENT, 0))
+        }
+        _ => None,
+    }
+}
+
+/// Whether the MFC command `word` is a getllar, a putllc or a putlluc.
+fn is_immediate_atomic(word: u32) -> bool {
+    matches!(
+        MfcCmd::new(word).opcode(),
+        spu::MFC_GETLLAR | spu::MFC_PUTLLC | spu::MFC_PUTLLUC
+    )
 }
 
 impl Runtime {
@@ -104,15 +141,8 @@ impl Runtime {
     /// `false` and changes nothing when the issuer's group has no
     /// exception queue or no capture reads the event's cause.
     fn send_spu_group_exception(&mut self, raised: RaisedMfcCommand) -> bool {
-        let (cause, dar) = match raised.command.error {
-            MfcCommandError::DataSegment { ea }
-            | MfcCommandError::ListElementCrosses4Gb { ea, .. } => {
-                (event::EXCEPTION_MFC_SEGMENT, ea)
-            }
-            error if error.class() == MfcExceptionClass::Alignment => {
-                (event::EXCEPTION_DMA_ALIGNMENT, 0)
-            }
-            _ => return false,
+        let Some((cause, dar)) = group_exception_cause(raised.command) else {
+            return false;
         };
         let unit = raised.issuer;
         let Some((group, _)) = self.lv2_host.spu_exception_queue(unit) else {
@@ -164,3 +194,7 @@ mod mfc_exception_at_drain_tests;
 #[cfg(test)]
 #[path = "tests/mfc_exception_hold_tests.rs"]
 mod mfc_exception_hold_tests;
+
+#[cfg(test)]
+#[path = "tests/mfc_exception_cause_tests.rs"]
+mod mfc_exception_cause_tests;

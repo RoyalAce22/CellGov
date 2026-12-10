@@ -1,0 +1,23 @@
+[test]
+name = "spu_rsx_label_atomic"
+
+# A hardware probe: an SPU thread runs one atomic command, each in a
+# fresh group whose exception event goes to a PPU event queue. Case 0 is
+# a getllar on a line of program data, case 1 a getllar on RSX label 64,
+# and case 2 a putllc with no reservation on label 64. The label block is
+# caching-inhibited on the console. The capture holds the event the
+# kernel sends for each, how the group ends, and what the SPU reports.
+
+[observe]
+# The failed step, its return code, the case count and label 64's
+# address, then three 64-byte case records: 208 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 208 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]
+timeout_ms = 20000

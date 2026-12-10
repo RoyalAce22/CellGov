@@ -38,6 +38,7 @@ mod console_raw_mailbox_events;
 mod console_raw_status;
 mod console_raw_stop;
 mod console_reserved_access;
+mod console_rsx_label_atomic;
 mod console_run_control;
 mod console_spu_tables;
 mod decrementer_through_runtime;

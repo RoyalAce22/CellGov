@@ -205,7 +205,7 @@ effective address refuses nothing:
 
 The bytes and the reservation always cover the same memory.
 
-A refused `MFC_GETLLAR`:
+A `MFC_GETLLAR` whose line no region backs:
 
 - reports the line it could not fetch;
 - drops the reservation register rather than taking a line it
