@@ -229,11 +229,7 @@ struct KnownDefect {
 const KNOWN_DEFECTS: &[KnownDefect] = &[
     KnownDefect {
         case: "lv2_event_flag_answers",
-        words: &[
-            (3888, &[68, 76, 77, 78, 88, 94, 100]),
-            (3890, &[44, 45, 48, 49]),
-            (3891, &[152, 153]),
-        ],
+        words: &[(3888, &[68, 76, 77, 78, 88, 94, 100]), (3891, &[152, 153])],
     },
     KnownDefect {
         case: "lv2_event_flag_wake_order",

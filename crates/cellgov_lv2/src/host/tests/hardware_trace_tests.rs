@@ -457,9 +457,9 @@ const CGEF_OUT_SENTINEL32: u64 = 0xA5A5_A5A5;
 const INIT_A: u64 = 0x8000_0001_0000_0001;
 const SUBSET_A: u64 = 0x0000_0001_0000_0000;
 
-const MODE_AND: u32 = 0x01;
-const MODE_OR: u32 = 0x02;
-const MODE_CLEAR_REQ: u32 = 0x10;
+const MODE_AND: u64 = 0x01;
+const MODE_OR: u64 = 0x02;
+const MODE_CLEAR_REQ: u64 = 0x10;
 
 fn flag_slots(probe: &str) -> Option<Vec<u64>> {
     let payload = console_payload(probe)?;
@@ -632,44 +632,32 @@ fn event_flag_get_with_a_null_value_pointer_answers_as_on_the_console() {
 
 #[test]
 fn event_flag_bad_modes_answer_and_zero_the_result_as_on_the_console() {
-    // Classes 11 to 13. The probe passes a 64-bit mode of all ones; the
-    // request carries its low word, as the call's decode hands it on.
+    // Classes 11 to 13: (call, mode register, answer slot). The calls
+    // decode the probe's registers, so classes 11 and 12 pass all 64
+    // mode bits set.
+    use cellgov_ps3_abi::lv2::syscall::{EVENT_FLAG_TRY_WAIT, EVENT_FLAG_WAIT};
     let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
         return;
     };
     let (mut host, rt, src) = fresh_host();
     let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
     let cases = [
-        (
-            Lv2Request::EventFlagWait {
-                id,
-                bits: SUBSET_A,
-                mode: 0xFFFF_FFFF,
-                result_ptr: OUT_PTR,
-                timeout: 100_000,
-            },
-            21,
-        ),
-        (
-            Lv2Request::EventFlagTryWait {
-                id,
-                bits: SUBSET_A,
-                mode: 0xFFFF_FFFF,
-                result_ptr: OUT_PTR,
-            },
-            23,
-        ),
-        (
-            Lv2Request::EventFlagTryWait {
-                id,
-                bits: SUBSET_A,
-                mode: MODE_CLEAR_REQ | MODE_AND | MODE_OR,
-                result_ptr: OUT_PTR,
-            },
-            25,
-        ),
+        (EVENT_FLAG_WAIT, u64::MAX, 21),
+        (EVENT_FLAG_TRY_WAIT, u64::MAX, 23),
+        (EVENT_FLAG_TRY_WAIT, MODE_CLEAR_REQ | MODE_AND | MODE_OR, 25),
     ];
-    for (request, answer) in cases {
+    for (number, mode, answer) in cases {
+        let regs = [
+            u64::from(id),
+            SUBSET_A,
+            mode,
+            u64::from(OUT_PTR),
+            100_000,
+            0,
+            0,
+            0,
+        ];
+        let request = crate::request::classify(number, &regs);
         let r = host.dispatch(request, src, &rt);
         assert_eq!(code_of(&r), rc(&slots, answer), "{request:?}");
         let [write] = immediate_effects(&r) else {
@@ -875,7 +863,7 @@ fn park_flag_waiter(
     unit: UnitId,
     id: u32,
     bits: u64,
-    mode: u32,
+    mode: u64,
 ) {
     let parked = host.dispatch(
         Lv2Request::EventFlagWait {

@@ -83,7 +83,7 @@ impl Probe {
             Lv2Request::EventFlagWait {
                 id,
                 bits,
-                mode,
+                mode: mode.into(),
                 result_ptr: OUT_PTR,
                 timeout: 0,
             }
@@ -91,7 +91,7 @@ impl Probe {
             Lv2Request::EventFlagTryWait {
                 id,
                 bits,
-                mode,
+                mode: mode.into(),
                 result_ptr: OUT_PTR,
             }
         });
@@ -208,7 +208,7 @@ fn cellgov_wake_words() -> Vec<u32> {
         Lv2Request::EventFlagWait {
             id,
             bits,
-            mode,
+            mode: mode.into(),
             result_ptr,
             timeout: 200_000,
         },

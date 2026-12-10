@@ -641,14 +641,14 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
         syscall::EVENT_FLAG_WAIT => Lv2Request::EventFlagWait {
             id: p!(0),
             bits: args[1],
-            mode: p!(2),
+            mode: args[2],
             result_ptr: p!(3),
             timeout: args[4],
         },
         syscall::EVENT_FLAG_TRY_WAIT => Lv2Request::EventFlagTryWait {
             id: p!(0),
             bits: args[1],
-            mode: p!(2),
+            mode: args[2],
             result_ptr: p!(3),
         },
         syscall::EVENT_FLAG_SET => Lv2Request::EventFlagSet {

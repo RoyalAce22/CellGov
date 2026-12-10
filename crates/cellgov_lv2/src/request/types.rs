@@ -614,7 +614,7 @@ pub enum Lv2Request {
         /// In: event flag id.
         id: u32,
     },
-    /// `mode` is the raw ABI wait-mode word; the handler maps to
+    /// `mode` is the whole mode register; the handler maps it to
     /// `EventFlagWaitMode`. Timeout semantics in
     /// [`Lv2Request::wait_timeout_usec`].
     EventFlagWait {
@@ -622,8 +622,8 @@ pub enum Lv2Request {
         id: u32,
         /// In: bit pattern to wait on.
         bits: u64,
-        /// In: raw wait-mode word.
-        mode: u32,
+        /// In: raw wait-mode register.
+        mode: u64,
         /// Out: matched bit pattern.
         result_ptr: u32,
         /// In: timeout in microseconds.
@@ -649,8 +649,8 @@ pub enum Lv2Request {
         id: u32,
         /// In: bit pattern to wait on.
         bits: u64,
-        /// In: raw wait-mode word.
-        mode: u32,
+        /// In: raw wait-mode register.
+        mode: u64,
         /// Out: matched bit pattern.
         result_ptr: u32,
     },

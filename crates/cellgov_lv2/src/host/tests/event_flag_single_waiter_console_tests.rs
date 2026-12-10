@@ -117,7 +117,7 @@ fn cellgov_record(kind: u32) -> [u32; 8] {
     let wait = |bits: u64, result_ptr: u32, timeout: u64| Lv2Request::EventFlagWait {
         id,
         bits,
-        mode: wait_mode::OR,
+        mode: u64::from(wait_mode::OR),
         result_ptr,
         timeout,
     };

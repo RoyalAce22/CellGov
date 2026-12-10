@@ -91,14 +91,14 @@ fn run_cases(trywait: bool) -> Vec<(u32, u64)> {
                 Lv2Request::EventFlagTryWait {
                     id,
                     bits: 1,
-                    mode,
+                    mode: mode.into(),
                     result_ptr: RESULT_PTR,
                 }
             } else {
                 Lv2Request::EventFlagWait {
                     id,
                     bits: 1,
-                    mode,
+                    mode: mode.into(),
                     result_ptr: RESULT_PTR,
                     timeout: 0,
                 }

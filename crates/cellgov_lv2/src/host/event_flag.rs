@@ -29,8 +29,9 @@ use crate::host::{Lv2Host, Lv2Runtime};
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
-    /// Decode a `sys_event_flag_wait` mode word; `None` when either
-    /// nibble is out of range, both clear bits included.
+    /// Decode a `sys_event_flag_wait` mode register; `None` when either
+    /// nibble of its low word is out of range, both clear bits included.
+    /// The high word does not change the mode.
     ///
     /// [`CLEAR_ALL`] clears every bit of the flag on a match, where
     /// [`CLEAR`] clears only the waited bits. The console capture of
@@ -39,9 +40,13 @@ impl Lv2Host {
     ///
     /// [`CLEAR`]: cellgov_ps3_abi::lv2::sync::event_flag_wait_mode::CLEAR
     /// [`CLEAR_ALL`]: cellgov_ps3_abi::lv2::sync::event_flag_wait_mode::CLEAR_ALL
-    fn decode_event_flag_mode(raw: u32) -> Option<crate::ppu_thread::EventFlagWaitMode> {
+    fn decode_event_flag_mode(raw: u64) -> Option<crate::ppu_thread::EventFlagWaitMode> {
         use crate::ppu_thread::EventFlagWaitMode as Mode;
         use cellgov_ps3_abi::lv2::sync::event_flag_wait_mode as wait_mode;
+        // Wait and trywait both clear the high word of the mode register
+        // before the decode [OFW-4.93 lv2_kernel a:0x80000000000348C8]
+        // [OFW-4.93 lv2_kernel a:0x8000000000034724].
+        let raw = raw as u32;
         let or_match = match raw & wait_mode::MATCH_MASK {
             wait_mode::AND => false,
             wait_mode::OR => true,
@@ -118,7 +123,7 @@ impl Lv2Host {
         &mut self,
         id: u32,
         bits: u64,
-        mode_raw: u32,
+        mode_raw: u64,
         result_ptr: u32,
         requester: UnitId,
         tick: GuestTicks,
@@ -173,7 +178,7 @@ impl Lv2Host {
         &mut self,
         id: u32,
         bits: u64,
-        mode_raw: u32,
+        mode_raw: u64,
     ) -> Result<crate::ppu_thread::EventFlagWaitMode, FlagAnswer> {
         if self.state.event_flags.lookup(id).is_none() {
             return Err(FlagAnswer::refusal(errno::CELL_ESRCH.into()));
@@ -194,7 +199,7 @@ impl Lv2Host {
         &mut self,
         id: u32,
         bits: u64,
-        mode_raw: u32,
+        mode_raw: u64,
         result_ptr: u32,
         requester: UnitId,
         tick: GuestTicks,
@@ -403,3 +408,7 @@ mod clear_all_tests;
 #[cfg(test)]
 #[path = "tests/event_flag_console_tests.rs"]
 mod console_tests;
+
+#[cfg(test)]
+#[path = "tests/event_flag_mode_high_word_console_tests.rs"]
+mod mode_high_word_console_tests;
