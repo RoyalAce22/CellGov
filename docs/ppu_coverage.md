@@ -75,39 +75,39 @@ The census read 4 title(s), 7820066 PPU word(s).
 | `instruction:extsb` | executes | yes | `extsb.json` | 56 | - | 12428 |
 | `instruction:extsh` | executes | yes | `extsh.json` | 56 | - | 3373 |
 | `instruction:extsw` | executes | yes | `extsw.json` | 57 | - | 52084 |
-| `instruction:fabs` | executes | yes | `fabs.json` | 12 | - | 1290 |
-| `instruction:fadd` | executes | yes | `fadd.json` | 63 | fpscr-ni | 908 |
-| `instruction:fadds` | executes | yes | `fadds.json` | 38 | fp59-wide-operand | 14527 |
-| `instruction:fcfid` | executes | yes | `fcfid.json` | 17 | - | 7787 |
-| `instruction:fcmpo` | executes | yes | `fcmpo.json` | 28 | - | 0 |
-| `instruction:fcmpu` | executes | yes | `fcmpu.json` | 27 | - | 25359 |
-| `instruction:fctid` | executes | yes | `fctid.json` | 28 | - | 13 |
-| `instruction:fctidz` | executes | yes | `fctidz.json` | 28 | - | 1096 |
-| `instruction:fctiw` | executes | yes | `fctiw.json` | 46 | fctiw-high-word | 0 |
-| `instruction:fctiwz` | executes | yes | `fctiwz.json` | 38 | fctiw-high-word | 2060 |
-| `instruction:fdiv` | executes | yes | `fdiv.json` | 48 | fpscr-ni | 590 |
-| `instruction:fdivs` | executes | yes | `fdivs.json` | 46 | fp59-wide-operand, fpscr-ni | 5176 |
-| `instruction:fmadd` | executes | yes | `fmadd.json` | 53 | fpscr-ni | 411 |
-| `instruction:fmadds` | executes | yes | `fmadds.json` | 52 | fp59-wide-operand | 17746 |
-| `instruction:fmr` | executes | yes | `fmr.json` | 12 | - | 26949 |
-| `instruction:fmsub` | executes | yes | `fmsub.json` | 49 | - | 117 |
-| `instruction:fmsubs` | executes | yes | `fmsubs.json` | 45 | - | 2986 |
-| `instruction:fmul` | executes | yes | `fmul.json` | 57 | fp-overflow-fr, fpscr-ni | 605 |
-| `instruction:fmuls` | executes | yes | `fmuls.json` | 48 | fp-overflow-fr, fp59-wide-operand | 31903 |
-| `instruction:fnabs` | executes | yes | `fnabs.json` | 12 | - | 91 |
-| `instruction:fneg` | executes | yes | `fneg.json` | 12 | - | 3373 |
-| `instruction:fnmadd` | executes | yes | `fnmadd.json` | 49 | - | 0 |
-| `instruction:fnmadds` | executes | yes | `fnmadds.json` | 45 | - | 54 |
-| `instruction:fnmsub` | executes | yes | `fnmsub.json` | 49 | - | 232 |
-| `instruction:fnmsubs` | executes | yes | `fnmsubs.json` | 45 | - | 935 |
-| `instruction:fres` | executes | yes | `fres.json` | 17 | - | 0 |
-| `instruction:frsp` | executes | yes | `frsp.json` | 30 | fpscr-ni | 10251 |
-| `instruction:frsqrte` | executes | yes | `frsqrte.json` | 16 | - | 271 |
-| `instruction:fsel` | executes | yes | `fsel.json` | 31 | - | 4289 |
-| `instruction:fsqrt` | executes | yes | `fsqrt.json` | 28 | fpscr-ni | 290 |
-| `instruction:fsqrts` | executes | yes | `fsqrts.json` | 27 | fpscr-ni | 1656 |
-| `instruction:fsub` | executes | yes | `fsub.json` | 38 | - | 590 |
-| `instruction:fsubs` | executes | yes | `fsubs.json` | 38 | fp59-wide-operand | 16889 |
+| `instruction:fabs` | executes | yes | `fabs.json` | 58 | - | 1290 |
+| `instruction:fadd` | executes | yes | `fadd.json` | 592 | fpscr-ni | 908 |
+| `instruction:fadds` | executes | yes | `fadds.json` | 567 | fp59-wide-operand | 14527 |
+| `instruction:fcfid` | executes | yes | `fcfid.json` | 63 | - | 7787 |
+| `instruction:fcmpo` | executes | yes | `fcmpo.json` | 1086 | - | 0 |
+| `instruction:fcmpu` | executes | yes | `fcmpu.json` | 1085 | - | 25359 |
+| `instruction:fctid` | executes | yes | `fctid.json` | 74 | - | 13 |
+| `instruction:fctidz` | executes | yes | `fctidz.json` | 74 | - | 1096 |
+| `instruction:fctiw` | executes | yes | `fctiw.json` | 92 | fctiw-high-word | 0 |
+| `instruction:fctiwz` | executes | yes | `fctiwz.json` | 84 | fctiw-high-word | 2060 |
+| `instruction:fdiv` | executes | yes | `fdiv.json` | 577 | fpscr-ni | 590 |
+| `instruction:fdivs` | executes | yes | `fdivs.json` | 575 | fp59-wide-operand, fpscr-ni | 5176 |
+| `instruction:fmadd` | executes | yes | `fmadd.json` | 1053 | fpscr-ni | 411 |
+| `instruction:fmadds` | executes | yes | `fmadds.json` | 1052 | fp59-wide-operand | 17746 |
+| `instruction:fmr` | executes | yes | `fmr.json` | 58 | - | 26949 |
+| `instruction:fmsub` | executes | yes | `fmsub.json` | 1049 | - | 117 |
+| `instruction:fmsubs` | executes | yes | `fmsubs.json` | 1045 | - | 2986 |
+| `instruction:fmul` | executes | yes | `fmul.json` | 586 | fp-overflow-fr, fpscr-ni | 605 |
+| `instruction:fmuls` | executes | yes | `fmuls.json` | 577 | fp-overflow-fr, fp59-wide-operand | 31903 |
+| `instruction:fnabs` | executes | yes | `fnabs.json` | 58 | - | 91 |
+| `instruction:fneg` | executes | yes | `fneg.json` | 58 | - | 3373 |
+| `instruction:fnmadd` | executes | yes | `fnmadd.json` | 1049 | - | 0 |
+| `instruction:fnmadds` | executes | yes | `fnmadds.json` | 1045 | - | 54 |
+| `instruction:fnmsub` | executes | yes | `fnmsub.json` | 1049 | - | 232 |
+| `instruction:fnmsubs` | executes | yes | `fnmsubs.json` | 1045 | - | 935 |
+| `instruction:fres` | executes | yes | `fres.json` | 40 | - | 0 |
+| `instruction:frsp` | executes | yes | `frsp.json` | 76 | fpscr-ni | 10251 |
+| `instruction:frsqrte` | executes | yes | `frsqrte.json` | 39 | - | 271 |
+| `instruction:fsel` | executes | yes | `fsel.json` | 1031 | - | 4289 |
+| `instruction:fsqrt` | executes | yes | `fsqrt.json` | 51 | fpscr-ni | 290 |
+| `instruction:fsqrts` | executes | yes | `fsqrts.json` | 50 | fpscr-ni | 1656 |
+| `instruction:fsub` | executes | yes | `fsub.json` | 567 | - | 590 |
+| `instruction:fsubs` | executes | yes | `fsubs.json` | 567 | fp59-wide-operand | 16889 |
 | `instruction:icbi` | executes | yes | `icbi.json` | 0 | - | 0 |
 | `instruction:isync` | executes | yes | `isync.json` | 0 | - | 284 |
 | `instruction:lbz` | executes | yes | `lbz.json` | 8 | - | 90287 |
