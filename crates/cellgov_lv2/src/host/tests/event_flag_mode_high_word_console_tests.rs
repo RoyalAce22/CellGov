@@ -1,7 +1,8 @@
-//! `sys_event_flag_wait` (85) and `sys_event_flag_trywait` (86) decode
-//! only the low word of the mode register, as the reference console
-//! does in the committed capture of the `lv2_event_flag_mode_high_word`
-//! probe.
+//! `sys_event_flag_wait` (85) and `sys_event_flag_trywait` (86) read
+//! only the low word of the id and mode registers, as the reference
+//! console does in the committed captures of the
+//! `lv2_event_flag_id_high_word` and `lv2_event_flag_mode_high_word`
+//! probes.
 
 use super::*;
 use crate::host::test_support::{
@@ -11,17 +12,32 @@ use crate::host::test_support::{
 use crate::request::Lv2Request;
 use cellgov_ps3_abi::lv2::syscall::{EVENT_FLAG_TRY_WAIT, EVENT_FLAG_WAIT};
 
-const PROBE: &str = "lv2_event_flag_mode_high_word";
-
 const RESULT_PTR: u32 = 0x300;
 
-/// The probe's calls, in payload order: an AND and an OR low word under
-/// a set high word, for 85 and then for 86.
-const CASES: [(u64, u64); 4] = [
-    (EVENT_FLAG_WAIT, 0x1_0000_0001),
-    (EVENT_FLAG_WAIT, 0xFFFF_FFFF_0000_0002),
-    (EVENT_FLAG_TRY_WAIT, 0x1_0000_0001),
-    (EVENT_FLAG_TRY_WAIT, 0xFFFF_FFFF_0000_0002),
+/// One probe call: the syscall, the high word ORed into the id register,
+/// and the mode register.
+type Call = (u64, u64, u64);
+
+/// Each probe's calls, in payload order, for 85 and then for 86.
+const PROBES: [(&str, [Call; 4]); 2] = [
+    (
+        "lv2_event_flag_id_high_word",
+        [
+            (EVENT_FLAG_WAIT, 0x1_0000_0000, 0x1),
+            (EVENT_FLAG_WAIT, 0xFFFF_FFFF_0000_0000, 0x1),
+            (EVENT_FLAG_TRY_WAIT, 0x1_0000_0000, 0x1),
+            (EVENT_FLAG_TRY_WAIT, 0xFFFF_FFFF_0000_0000, 0x1),
+        ],
+    ),
+    (
+        "lv2_event_flag_mode_high_word",
+        [
+            (EVENT_FLAG_WAIT, 0, 0x1_0000_0001),
+            (EVENT_FLAG_WAIT, 0, 0xFFFF_FFFF_0000_0002),
+            (EVENT_FLAG_TRY_WAIT, 0, 0x1_0000_0001),
+            (EVENT_FLAG_TRY_WAIT, 0, 0xFFFF_FFFF_0000_0002),
+        ],
+    ),
 ];
 
 /// The console's `(return code, result word)` for record `index`.
@@ -32,12 +48,12 @@ fn console_case(payload: &[u8], index: usize) -> (u32, u64) {
     (rc, word)
 }
 
-#[test]
-fn a_mode_register_with_a_high_word_waits_by_its_low_word_as_the_console_does() {
-    let Some(payload) = console_payload(PROBE) else {
-        return;
-    };
-    assert_eq!(&payload[0..8], &[0; 8], "the probe ran every step");
+/// Replay `calls` through `classify` on a fresh host holding one flag
+/// with bit 1 set, and hold each answer to the capture of `probe`.
+fn assert_matches_console(probe: &str, calls: &[Call]) {
+    let payload = console_payload(probe)
+        .unwrap_or_else(|| panic!("{probe}: no capture under the reference profile"));
+    assert_eq!(&payload[0..8], &[0; 8], "{probe}: the probe ran every step");
     let mut host = Lv2Host::new();
     let rt = fake_runtime_with_valid_sync_attr(0x10000);
     let src = UnitId::new(0);
@@ -55,22 +71,38 @@ fn a_mode_register_with_a_high_word_waits_by_its_low_word_as_the_console_does() 
         Lv2Dispatch::Immediate { code: 0, effects } => extract_write_u32(&effects[0]),
         other => panic!("expected Immediate(0), got {other:?}"),
     };
-    for (i, &(number, mode)) in CASES.iter().enumerate() {
-        let regs = [u64::from(id), 0b1, mode, u64::from(RESULT_PTR), 0, 0, 0, 0];
+    for (i, &(number, id_high, mode)) in calls.iter().enumerate() {
+        let regs = [
+            id_high | u64::from(id),
+            0b1,
+            mode,
+            u64::from(RESULT_PTR),
+            0,
+            0,
+            0,
+            0,
+        ];
         let request = crate::request::classify(number, &regs);
         let Lv2Dispatch::Immediate { code, effects } = host.dispatch(request, src, &rt) else {
-            panic!("{request:?}: expected Immediate");
+            panic!("{probe} {request:?}: expected Immediate");
         };
         let [cellgov_effects::Effect::SharedWriteIntent { range, bytes, .. }] = effects.as_slice()
         else {
-            panic!("{request:?}: one result write, got {effects:?}");
+            panic!("{probe} {request:?}: one result write, got {effects:?}");
         };
         assert_eq!(range.start().raw(), u64::from(RESULT_PTR), "{request:?}");
         let word = u64::from_be_bytes(bytes.bytes().try_into().expect("8 bytes"));
         assert_eq!(
             (code as u32, word),
             console_case(&payload, i),
-            "{request:?}: (return code, result word)"
+            "{probe} {request:?}: (return code, result word)"
         );
+    }
+}
+
+#[test]
+fn a_wait_register_with_a_high_word_reads_its_low_word_as_the_console_does() {
+    for (probe, calls) in PROBES {
+        assert_matches_console(probe, &calls);
     }
 }

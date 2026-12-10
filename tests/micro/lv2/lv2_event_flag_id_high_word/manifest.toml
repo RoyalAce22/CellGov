@@ -1,0 +1,18 @@
+[test]
+name = "lv2_event_flag_id_high_word"
+
+# A hardware probe: sys_event_flag_wait (85) and sys_event_flag_trywait
+# (86) with an id register whose high word is set above the id of one
+# live flag that holds the waited bit. The console capture is the
+# answer; no emulator runs it.
+
+[observe]
+# failed step + rc, then four 16-byte case records (u32 rc, u32 zero,
+# u64 result word), two for 85 and two for 86, in the order
+# ppu/main.c lists: 72 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 72 },
+]
+
+[expect]
+outcome = "completed"
