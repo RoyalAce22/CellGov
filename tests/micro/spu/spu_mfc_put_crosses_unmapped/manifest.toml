@@ -1,0 +1,24 @@
+[test]
+name = "spu_mfc_put_crosses_unmapped"
+
+# A hardware probe: an SPU thread runs one put, each in a fresh group
+# whose exception event goes to a PPU event queue. Each put starts in
+# the last 128-byte line of the last 64 KiB page that holds the
+# program's uninitialized data and runs into the next page, which the
+# program does not map; the reference stays inside the page. The capture
+# holds the event the kernel sends for each, how the group ends, what
+# the SPU reports, and the words of the line afterwards.
+
+[observe]
+# The failed step, its return code, the case count and the line's
+# address, then three 96-byte case records: 304 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 304 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]
+timeout_ms = 30000

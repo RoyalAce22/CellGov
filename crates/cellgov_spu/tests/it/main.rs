@@ -4,6 +4,7 @@
 mod asm;
 mod channel_stall_through_runtime;
 mod clock_read_explore;
+mod console_atomic_segment_edges;
 mod console_bgx_reserved_bits;
 mod console_bisled_d_and_e;
 mod console_carry_reserved_bits;
@@ -42,6 +43,7 @@ mod console_raw_stop;
 mod console_reserved_access;
 mod console_rsx_label_atomic;
 mod console_run_control;
+mod console_sdcrz_read_only;
 mod console_spu_tables;
 mod decrementer_through_runtime;
 mod event_wait_through_runtime;

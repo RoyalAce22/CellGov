@@ -117,7 +117,7 @@ impl Issue {
     }
 
     /// The same transfer of `len` bytes.
-    fn of(self, len: u64) -> Self {
+    pub(super) fn of(self, len: u64) -> Self {
         Self { len, ..self }
     }
 }
@@ -219,7 +219,7 @@ pub(super) fn run_on(
 
 /// [`run_on`], returning the word at each address of `watch` instead of
 /// the one at the transfer's.
-fn run_watching(
+pub(super) fn run_watching(
     regions: Vec<Region>,
     issue: Issue,
     read_only: u64,
@@ -429,26 +429,31 @@ fn a_put_to_read_only_data_and_a_get_at_an_empty_window_slot_send_the_storage_ev
 }
 
 /// One case of a probe that runs a command in a fresh group of its own.
-struct Record {
+pub(super) struct Record {
     /// The receive's answer: 0 when the event came.
-    received: u32,
+    pub(super) received: u32,
     /// The event's cause.
-    cause: u32,
+    pub(super) cause: u32,
     /// MFC_DAR.
-    dar: u64,
+    pub(super) dar: u64,
     /// The SPU's report marker.
-    marker: u32,
+    pub(super) marker: u32,
     /// The words the PPU read after the case, from the 60th byte of the
     /// record on, as the probe's header lists them.
-    after: Vec<u32>,
+    pub(super) after: Vec<u32>,
     /// The target address.
-    target: u64,
+    pub(super) target: u64,
 }
 
 /// The capture of `probe`: the header's fourth word (the address that the
 /// probe's page logic starts from), and `count` records of `len` bytes
 /// that end with `tail_words` words after the target address.
-fn records(probe: &str, count: usize, len: usize, tail_words: usize) -> (u64, Vec<Record>) {
+pub(super) fn records(
+    probe: &str,
+    count: usize,
+    len: usize,
+    tail_words: usize,
+) -> (u64, Vec<Record>) {
     let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
     let p = cellgov_micro_suite::frame_payload(&path);
     let word = |at: usize| u32::from_be_bytes(p[at..at + 4].try_into().expect("4 bytes"));
@@ -532,10 +537,9 @@ fn every_form_of_put_to_read_only_data_sends_the_storage_event_as_on_the_console
 
 /// A put that starts in a read-write page and runs into the read-only
 /// page raises the storage event at the first byte of the read-only page,
-/// and the console lands the bytes before the page. CellGov lands none of
-/// them.
+/// and lands the bytes before the page.
 #[test]
-fn a_put_that_runs_into_read_only_data_sends_the_storage_event_as_on_the_console_but_lands_no_bytes(
+fn a_put_that_runs_into_read_only_data_sends_the_storage_event_and_lands_the_bytes_before_the_page_as_on_the_console(
 ) {
     let (page, cases) = records("spu_mfc_put_crosses_rodata", 3, 80, 2);
     let below = page - 128;
@@ -602,9 +606,11 @@ fn a_put_that_runs_into_read_only_data_sends_the_storage_event_as_on_the_console
     assert!(!kept, "case 1: no exception is kept for the host");
     assert_eq!(
         words,
-        [Some(FIRST), Some(LAST)],
-        "the known defect changed: CellGov now lands bytes of a put the page \
-         refuses; assert the console's landing ({FILL:#x} in both words)"
+        console.after[..2]
+            .iter()
+            .map(|&w| Some(w))
+            .collect::<Vec<_>>(),
+        "case 1: the line before the page"
     );
 
     // Case 2: a get of the same two lines completes.

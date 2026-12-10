@@ -19,18 +19,11 @@ use super::{read_u32, LoadError, LoadSegment};
 ///   code;
 /// - the bytes of each segment with an SPU flag.
 ///
-/// The reference console refuses a put or a get there as a
-/// data-segment fault:
-///
-/// - on a line of the text and of the PPU data segment
-///   (`spu_mfc_segment_access`);
-/// - on a line of the same pages past each segment's end
-///   (`spu_mfc_segment_pages`).
-///
-/// The spans hold only the pages of the image. They leave out the PPU
-/// thread's stack, where the reference console refuses a put as a
-/// data-segment fault, and the memory that the process allocates, where
-/// it takes one (`spu_mfc_segment_edges`).
+/// The reference console refuses a put or a get on these pages as a
+/// data-segment fault (`spu_mfc_segment_access`,
+/// `spu_mfc_segment_pages`). The spans leave out the PPU thread's stack,
+/// where it refuses a put the same way, and the memory that the process
+/// allocates, where it takes one (`spu_mfc_segment_edges`).
 ///
 /// # Errors
 ///

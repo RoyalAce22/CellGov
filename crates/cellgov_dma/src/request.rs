@@ -245,6 +245,24 @@ impl DmaRequest {
         self.source.length()
     }
 
+    /// The first `len` bytes of the transfer, or `None` when `len` is 0
+    /// or not less than the transfer's length.
+    ///
+    /// The front keeps the issuer, tag, ordering and command word. It
+    /// holds no queue slot and asks no stall-and-notify, because the
+    /// command does not complete with it.
+    pub fn front(self, len: u64) -> Option<Self> {
+        if len == 0 || len >= self.length() {
+            return None;
+        }
+        let mut part = self;
+        part.source = ByteRange::new(self.source.start(), len)?;
+        part.destination = ByteRange::new(self.destination.start(), len)?;
+        part.holds_slot = false;
+        part.stall_notify = false;
+        Some(part)
+    }
+
     /// The transfer as its bus requests, front to back, each with the
     /// count of the transfer's bytes through its end.
     ///
@@ -297,3 +315,7 @@ mod bus_request_tests;
 #[cfg(test)]
 #[path = "tests/tag_bound_tests.rs"]
 mod tag_bound_tests;
+
+#[cfg(test)]
+#[path = "tests/request_front_tests.rs"]
+mod request_front_tests;

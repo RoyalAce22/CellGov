@@ -1,0 +1,26 @@
+[test]
+name = "spu_mfc_put_partial_rodata"
+
+# A hardware probe: an SPU thread runs one put, each in a fresh group
+# whose exception event goes to a PPU event queue. The program is linked
+# with its read-write segment first, filling its 64 KiB page, and its
+# read-only segment in the next page. Each put starts in the read-write
+# page's tail; the refused ones start inside the 128-byte line in front
+# of the read-only page, so the page boundary falls inside a line of the
+# put. The capture holds the event the kernel sends for each, how the
+# group ends, what the SPU reports, and the words around the boundary
+# afterwards.
+
+[observe]
+# The failed step, its return code, the case count and the read-only
+# page's address, then four 96-byte case records: 400 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 400 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]
+timeout_ms = 30000

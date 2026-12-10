@@ -217,6 +217,15 @@ pub enum TransferReach {
     /// An address of the transfer does not translate. The queue raises
     /// the transfer as a refused command and moves none of its bytes.
     Refuse(MfcCommandError),
+    /// The transfer lands its first `front` bytes, and the queue then
+    /// raises it as a refused command. A `front` of 0, or one not less
+    /// than the transfer's length, lands nothing.
+    RefuseAfterFront {
+        /// The check the rest of the transfer failed.
+        error: MfcCommandError,
+        /// The bytes that land in front of the refused byte.
+        front: u64,
+    },
     /// The transfer stays queued as it is, and the drain ends before it.
     Hold,
 }
@@ -229,6 +238,12 @@ pub struct DueCommands {
     pub completions: Vec<(DmaCompletion, Option<Vec<u8>>)>,
     /// Invalid commands the queue reached, in queue order.
     pub raised: Vec<RaisedMfcCommand>,
+    /// The landed fronts of the refused transfers in `raised`, in queue
+    /// order. Each has the count of `completions` the queue reached
+    /// before it, and the front of its inline payload. A front lands after
+    /// those completions and before the later ones, so the bytes land in
+    /// queue order.
+    pub fronts: Vec<(usize, DmaCompletion, Option<Vec<u8>>)>,
 }
 
 /// Deterministic priority queue of modeled DMA completions.
@@ -642,10 +657,11 @@ impl DmaQueue {
             Some(e) => reach(&e.completion, e.payload.is_some()),
             None => return true,
         };
-        let error = match reached {
+        let (error, front) = match reached {
             TransferReach::Hold => return false,
-            TransferReach::Complete => None,
-            TransferReach::Refuse(error) => Some(error),
+            TransferReach::Complete => (None, 0),
+            TransferReach::Refuse(error) => (Some(error), 0),
+            TransferReach::RefuseAfterFront { error, front } => (Some(error), front),
         };
         let Some(e) = self.entries.remove(key) else {
             return true;
@@ -654,6 +670,21 @@ impl DmaQueue {
             due.completions.push((e.completion, e.payload));
             return true;
         };
+        if let Some(part) = e.completion.request().front(front) {
+            // An inline payload is the transfer's length, which the front
+            // is shorter than.
+            let payload = match &e.payload {
+                Some(p) => p.get(..front as usize).map(|p| Some(p.to_vec())),
+                None => Some(None),
+            };
+            if let Some(payload) = payload {
+                due.fronts.push((
+                    due.completions.len(),
+                    DmaCompletion::new(part, e.completion.completion_time()),
+                    payload,
+                ));
+            }
+        }
         let command = refused_transfer(&e.completion, e.payload.is_some(), error);
         let issuer = e.completion.issuer();
         let request = e.completion.request();

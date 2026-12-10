@@ -22,6 +22,11 @@ use super::spaces::{fanout_targets, AddressSpaceId, SpaceTable};
 use super::spu_window::{window_target, WindowTarget};
 use super::Runtime;
 
+/// The fronts of one drain's refused puts, in queue order, as
+/// [`cellgov_dma::DueCommands::fronts`] gives them.
+type RefusedFronts =
+    std::iter::Peekable<std::vec::IntoIter<(usize, DmaCompletion, Option<Vec<u8>>)>>;
+
 /// The fault a transfer raises when the queue reaches it, or `None`.
 ///
 /// A main-storage range faults when:
@@ -79,13 +84,50 @@ fn owned_source(
     })
 }
 
+/// The bytes that refused put `c` lands in front of the read-only page
+/// that refused it, or `None` when it lands none.
+///
+/// The put lands them when these hold:
+///
+/// - the queue refused it as a data-storage fault;
+/// - a read-only span of space 0 holds a byte of its destination after
+///   the first;
+/// - space 0 takes a write of every byte in front of that byte.
+///
+/// The `spu_mfc_put_crosses_rodata` and `spu_mfc_put_partial_rodata`
+/// console captures show the console landing each byte in front of the
+/// read-only page, whole lines and parts of a line alike.
+fn read_only_front(
+    memory: &GuestMemory,
+    groups: &ThreadGroupTable,
+    c: &DmaCompletion,
+    error: MfcCommandError,
+) -> Option<u64> {
+    if !matches!(error, MfcCommandError::DataStorage { .. }) || window_target(groups, c).is_some() {
+        return None;
+    }
+    let destination = c.request().main_storage_write()?;
+    let start = destination.start().raw();
+    let front = memory.read_only_byte(start, destination.length())? - start;
+    if front == 0 {
+        return None;
+    }
+    let span = ByteRange::new(destination.start(), front)?;
+    memory
+        .validate_write(span, front as usize)
+        .is_ok()
+        .then_some(front)
+}
+
 /// What a drain does with transfer `c`, which the queue reached.
 ///
 /// - A transfer that reads a byte a device owns is held, and `held`
 ///   keeps the stop ([`owned_source`]).
-/// - A transfer whose address does not translate is refused.
+/// - A transfer whose address does not translate gets a refusal. A
+///   refused put lands its front first ([`read_only_front`]).
 /// - A main-storage landing that a register file cannot settle is held,
-///   and `held` keeps the stop.
+///   and `held` keeps the stop. The front of a refused put is such a
+///   landing too.
 /// - Any other transfer completes.
 ///
 /// A held transfer stays queued: its tag group stays outstanding, and its
@@ -103,7 +145,21 @@ fn reach_transfer(
         return TransferReach::Hold;
     }
     if let Some(error) = transfer_refusal(memory, groups, c, payloaded) {
-        return TransferReach::Refuse(error);
+        let Some(front) = read_only_front(memory, groups, c, error) else {
+            return TransferReach::Refuse(error);
+        };
+        // The front lands as a completed put lands, so the register files
+        // judge it, and its fanout, before any byte of it lands.
+        let part = c
+            .request()
+            .front(front)
+            .map(|request| DmaCompletion::new(request, c.completion_time()));
+        let stop = part.and_then(|part| unsettled_landing(memory, spaces, groups, &part));
+        if let Some(stop) = stop {
+            held.get_or_insert(stop);
+            return TransferReach::Hold;
+        }
+        return TransferReach::RefuseAfterFront { error, front };
     }
     match unsettled_landing(memory, spaces, groups, c) {
         Some(stop) => {
@@ -468,6 +524,15 @@ impl Runtime {
         }
     }
 
+    /// Land each front of a refused put in `fronts` that the queue reached
+    /// before its `completed`-th completion, so that the bytes land in
+    /// queue order. A front wakes nobody: its command does not complete.
+    fn land_refused_fronts(&mut self, fronts: &mut RefusedFronts, completed: usize) {
+        while let Some((_, c, payload)) = fronts.next_if(|(ahead, ..)| *ahead <= completed) {
+            self.apply_dma_transfer(&c, payload.as_deref());
+        }
+    }
+
     fn land_processed_dma(
         &mut self,
         processed: cellgov_dma::DueCommands,
@@ -476,7 +541,9 @@ impl Runtime {
             self.raise_mfc_exception(raised);
         }
         let due = processed.completions;
-        for (c, payload) in &due {
+        let mut fronts = processed.fronts.into_iter().peekable();
+        for (i, (c, payload)) in due.iter().enumerate() {
+            self.land_refused_fronts(&mut fronts, i);
             self.apply_dma_transfer(c, payload.as_deref());
             // A transfer through the SPU thread window is one the target's
             // multisource synchronization tracks, so its completion ends
@@ -507,6 +574,7 @@ impl Runtime {
                     .set_status_override(c.issuer(), UnitStatus::Runnable);
             }
         }
+        self.land_refused_fronts(&mut fronts, usize::MAX);
         self.start_held_lists(due.iter().map(|(c, _)| c.issuer()));
         due
     }
@@ -666,9 +734,12 @@ impl Runtime {
                 self.record_mfc_exception(raised);
             }
             let due = processed.completions;
-            for (c, payload) in &due {
+            let mut fronts = processed.fronts.into_iter().peekable();
+            for (i, (c, payload)) in due.iter().enumerate() {
+                self.land_refused_fronts(&mut fronts, i);
                 self.apply_dma_transfer(c, payload.as_deref());
             }
+            self.land_refused_fronts(&mut fronts, usize::MAX);
             if due.is_empty() || !self.start_held_lists(due.iter().map(|(c, _)| c.issuer())) {
                 return;
             }
