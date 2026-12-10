@@ -26,6 +26,7 @@ pub(super) fn traced_effect_kind(e: &cellgov_effects::Effect) -> TracedEffectKin
         Effect::ReservationAcquire { .. } => TracedEffectKind::ReservationAcquire,
         Effect::ConditionalStore { .. } => TracedEffectKind::ConditionalStore,
         Effect::RsxLabelWrite { .. } => TracedEffectKind::RsxLabelWrite,
+        Effect::RsxReportTimerWrite { .. } => TracedEffectKind::RsxReportTimerWrite,
         Effect::RsxFlipRequest { .. } => TracedEffectKind::RsxFlipRequest,
         Effect::SharedReadIntent { .. } => TracedEffectKind::SharedReadIntent,
         Effect::ClockRead { .. } => TracedEffectKind::ClockRead,

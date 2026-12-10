@@ -428,11 +428,10 @@ fn rsx_label_writes_committed_counter_increments_on_label_write() {
         let mut s = rt.step().unwrap();
         rt.commit_step(&mut s).unwrap();
     }
-    assert!(
-        rt.rsx_label_writes_committed() >= 1,
-        "rsx_label_writes_committed must increment when a label-release \
-         driver runs; got {}",
-        rt.rsx_label_writes_committed()
+    assert_eq!(
+        rt.rsx_label_writes_committed(),
+        1,
+        "one release lands one counted label write"
     );
 }
 

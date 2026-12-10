@@ -120,6 +120,7 @@ fn extract_events(trace_bytes: &[u8]) -> Result<Vec<ObservedEvent>, TraceDecodeE
                 | TracedEffectKind::ReservationAcquire
                 | TracedEffectKind::ConditionalStore
                 | TracedEffectKind::RsxLabelWrite
+                | TracedEffectKind::RsxReportTimerWrite
                 | TracedEffectKind::RsxFlipRequest
                 | TracedEffectKind::RsxDriverQueueFlags
                 | TracedEffectKind::SharedReadIntent

@@ -426,10 +426,12 @@ impl Runtime {
     /// drops the code at each alias.
     fn invalidate_committed_code(&mut self, effects: &[Effect], rsx_label_base: u32) {
         let written = effects.iter().filter_map(|effect| match effect {
-            Effect::RsxLabelWrite { offset, .. } => ByteRange::new(
-                cellgov_mem::GuestAddr::new(u64::from(rsx_label_base) + u64::from(*offset)),
-                4,
-            ),
+            Effect::RsxLabelWrite { offset, .. } | Effect::RsxReportTimerWrite { offset, .. } => {
+                ByteRange::new(
+                    cellgov_mem::GuestAddr::new(u64::from(rsx_label_base) + u64::from(*offset)),
+                    4,
+                )
+            }
             _ => committed_store_range(effect),
         });
         let merged = merge_ranges(written.collect());
@@ -640,7 +642,15 @@ impl Runtime {
         for effect in queued {
             match *effect {
                 Effect::RsxLabelWrite { offset, value } => {
-                    self.land_rsx_label_write(label_base, offset, value);
+                    self.land_rsx_label_write(HostWriter::RsxMirror, label_base, offset, value);
+                }
+                Effect::RsxReportTimerWrite { offset, value } => {
+                    self.land_rsx_label_write(
+                        HostWriter::RsxReportTimer,
+                        label_base,
+                        offset,
+                        value,
+                    );
                 }
                 Effect::RsxFlipRequest { buffer_index } => {
                     self.rsx_flip.request_flip(buffer_index);
@@ -660,13 +670,20 @@ impl Runtime {
         }
     }
 
-    /// Write `value` big-endian to the label at `offset` from `label_base`.
+    /// Write `value` big-endian to the label at `offset` from
+    /// `label_base`, as a host write by `writer`.
     ///
     /// The write counts in `rsx_label_writes_committed` before the
     /// address checks. When the label is outside the label area or
     /// guest memory, the pass drops the write and logs an invariant
     /// break.
-    fn land_rsx_label_write(&mut self, label_base: u32, offset: u32, value: u32) {
+    fn land_rsx_label_write(
+        &mut self,
+        writer: HostWriter,
+        label_base: u32,
+        offset: u32,
+        value: u32,
+    ) {
         self.rsx_label_writes_committed = self.rsx_label_writes_committed.wrapping_add(1);
         let Some(addr) = crate::commit::rsx_label_address(label_base, offset) else {
             self.lv2_host.log_invariant_break(
@@ -681,7 +698,7 @@ impl Runtime {
         let landed = match ByteRange::new(cellgov_mem::GuestAddr::new(addr), 4) {
             Some(range) => self
                 .host_write(
-                    HostWriter::RsxMirror,
+                    writer,
                     AddressSpaceId::BOOT,
                     range,
                     &value.to_be_bytes(),
@@ -744,7 +761,8 @@ impl Runtime {
         }
     }
 
-    /// Base every `RsxLabelWrite` offset resolves against.
+    /// Base every `RsxLabelWrite` and `RsxReportTimerWrite` offset
+    /// resolves against.
     ///
     /// `sys_rsx_context_allocate` publishes the `RsxReports` base into
     /// the same LV2 context this pass already reads the iomap window
@@ -982,7 +1000,9 @@ pub(super) fn committed_store_range(effect: &Effect) -> Option<ByteRange> {
         Effect::SharedWriteIntent { range, .. } | Effect::ConditionalStore { range, .. } => {
             Some(*range)
         }
-        Effect::RsxLabelWrite { .. } | Effect::RsxDriverQueueFlags { .. } => None,
+        Effect::RsxLabelWrite { .. }
+        | Effect::RsxReportTimerWrite { .. }
+        | Effect::RsxDriverQueueFlags { .. } => None,
         // These effects land no guest-memory bytes at commit. A DMA
         // transfer lands at completion through `host_write`; a
         // local-store write is outside guest memory.

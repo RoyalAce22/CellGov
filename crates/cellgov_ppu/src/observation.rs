@@ -511,6 +511,7 @@ fn apply_committed_effects(
             | Effect::SpuLocalStoreWrite { .. }
             | Effect::SpuLocalStoreRead { .. }
             | Effect::RsxLabelWrite { .. }
+            | Effect::RsxReportTimerWrite { .. }
             | Effect::RsxFlipRequest { .. }
             | Effect::RsxDriverQueueFlags { .. } => {
                 return Err(PpuObservationError::UnsupportedEffect {

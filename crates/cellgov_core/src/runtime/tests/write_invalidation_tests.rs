@@ -98,7 +98,7 @@ fn step_and_commit(rt: &mut Runtime) {
 fn every_host_writer_drops_predecoded_code_over_its_bytes() {
     assert_eq!(
         HostWriter::VARIANTS.len(),
-        10,
+        11,
         "a new writer joins this test"
     );
     for &writer in HostWriter::VARIANTS {
@@ -143,13 +143,28 @@ fn a_committed_conditional_store_drops_predecoded_code_over_its_bytes() {
 }
 
 #[test]
-fn an_rsx_label_write_drops_predecoded_code_over_its_bytes() {
-    let effects = vec![Effect::RsxLabelWrite {
-        offset: 0x10,
-        value: 0x3860_0001,
-    }];
-    let (mut rt, calls) = build(effects);
-    rt.set_rsx_label_base(GuestAddr::new(0x2000));
-    step_and_commit(&mut rt);
-    assert_eq!(*calls.borrow(), vec![(0x2010, 4)]);
+fn every_rsx_label_effect_drops_predecoded_code_over_its_bytes() {
+    // (case, effect), sorted by case.
+    let cases: [(&str, Effect); 2] = [
+        (
+            "label write",
+            Effect::RsxLabelWrite {
+                offset: 0x10,
+                value: 0x3860_0001,
+            },
+        ),
+        (
+            "report timer write",
+            Effect::RsxReportTimerWrite {
+                offset: 0x10,
+                value: 0x3860_0001,
+            },
+        ),
+    ];
+    for (case, effect) in cases {
+        let (mut rt, calls) = build(vec![effect]);
+        rt.set_rsx_label_base(GuestAddr::new(0x2000));
+        step_and_commit(&mut rt);
+        assert_eq!(*calls.borrow(), vec![(0x2010, 4)], "{case}");
+    }
 }

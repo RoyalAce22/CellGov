@@ -10,9 +10,9 @@
 //! - Validation rejects the whole batch; a rejected batch commits
 //!   nothing and reaches the originating unit as a fault.
 //! - Every committed `SharedWriteIntent` runs the reservation-table
-//!   clear sweep against overlapping lines. So does `RsxLabelWrite`,
-//!   with no unit exempt.
-//! - The pipeline bounds-checks `RsxLabelWrite` against the resolved
+//!   clear sweep against overlapping lines. So do `RsxLabelWrite` and
+//!   `RsxReportTimerWrite`, with no unit exempt.
+//! - The pipeline bounds-checks both label effects against the resolved
 //!   label base before it stages the write.
 
 use crate::registry::UnitRegistry;
@@ -191,7 +191,8 @@ pub enum CommitError {
 /// Summary of what a commit pass accomplished.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CommitOutcome {
-    /// Includes `RsxLabelWrite` (staged as a 4-byte BE store).
+    /// Includes `RsxLabelWrite` and `RsxReportTimerWrite` (each staged
+    /// as a 4-byte BE store).
     pub writes_committed: usize,
     /// Number of `MailboxSend` effects committed.
     pub mailbox_sends_committed: usize,
@@ -227,7 +228,8 @@ pub struct CommitOutcome {
     ///
     /// - the `SharedWriteIntent` clear sweep;
     /// - the `ConditionalStore` emitter-entry drop and cross-unit sweep;
-    /// - an `RsxLabelWrite`'s sweep over its four bytes;
+    /// - an `RsxLabelWrite`'s or `RsxReportTimerWrite`'s sweep over its
+    ///   four bytes;
     /// - a `ReservationAcquire` that replaces a prior entry on the same
     ///   unit.
     pub reservations_cleared: usize,
@@ -293,15 +295,17 @@ pub struct CommitContext<'a> {
     pub now: GuestTicks,
     /// Reservation table mutated by LL/SC and clear-sweep paths.
     pub reservations: &'a mut ReservationTable,
-    /// Zero means GCM is not initialised; `RsxLabelWrite` commits as a
-    /// 4-byte big-endian store at `rsx_label_base + offset`.
+    /// Zero means GCM is not initialised; `RsxLabelWrite` and
+    /// `RsxReportTimerWrite` each commit as a 4-byte big-endian store at
+    /// `rsx_label_base + offset`.
     ///
     /// The guard on the label area's extent runs only once a base
     /// exists.
     pub rsx_label_base: u32,
     /// Write-only from this pipeline.
     pub rsx_flip: &'a mut crate::rsx::flip::RsxFlipState,
-    /// Count of `RsxLabelWrite` effects that reach the label-area check.
+    /// Count of `RsxLabelWrite` and `RsxReportTimerWrite` effects that
+    /// reach the label-area check.
     pub rsx_label_writes_committed: &'a mut u64,
     /// The debug observer that `CommitPipeline::land` reports each
     /// drained write to.
@@ -546,7 +550,8 @@ fn validate_batch(
             Effect::ReservationAcquire { source, .. } => {
                 require_unit(ctx.units, *source, idx)?;
             }
-            Effect::RsxLabelWrite { offset, value } => {
+            Effect::RsxLabelWrite { offset, value }
+            | Effect::RsxReportTimerWrite { offset, value } => {
                 let range = validate_rsx_label_write(ctx, *offset, idx)?;
                 batch.stage(range, &value.to_be_bytes());
                 batch.outcome.writes_committed += 1;
@@ -690,7 +695,7 @@ fn apply_batch(effects: &[Effect], ctx: &mut CommitContext<'_>, outcome: &mut Co
                     ctx.reservations
                         .clear_covering(range.start().raw(), range.length(), None);
             }
-            Effect::RsxLabelWrite { offset, .. } => {
+            Effect::RsxLabelWrite { offset, .. } | Effect::RsxReportTimerWrite { offset, .. } => {
                 // The RSX is a bus master with no `UnitId`, so no entry is
                 // exempt: every reservation covering the four bytes it
                 // lands on is dropped.
@@ -802,7 +807,8 @@ fn validate_dma_enqueue(
     Ok(())
 }
 
-/// The guest address an `RsxLabelWrite` at `offset` lands on under
+/// The guest address a label write (`RsxLabelWrite` or
+/// `RsxReportTimerWrite`) at `offset` lands on under
 /// `label_base`, or `None` when its four bytes leave the label area.
 ///
 /// Both landing paths resolve the address here: the batch path and the
@@ -817,7 +823,8 @@ pub(crate) fn rsx_label_address(label_base: u32, offset: u32) -> Option<u64> {
     in_area.then(|| u64::from(label_base) + u64::from(offset))
 }
 
-/// The 4-byte range an `RsxLabelWrite` at `offset` lands on, or the
+/// The 4-byte range a label write (`RsxLabelWrite` or
+/// `RsxReportTimerWrite`) at `offset` lands on, or the
 /// refusal when it falls outside the label area or guest memory.
 ///
 /// The write counts in `rsx_label_writes_committed` before the range

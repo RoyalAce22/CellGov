@@ -956,11 +956,11 @@ fn a_drain_under_a_label_base_emits_a_report_into_the_report_block() {
     assert_eq!(
         emitted.as_slice(),
         &[
-            Effect::RsxLabelWrite {
+            Effect::RsxReportTimerWrite {
                 offset: REPORTS_REPORT_OFFSET + 0x50,
                 value: 0,
             },
-            Effect::RsxLabelWrite {
+            Effect::RsxReportTimerWrite {
                 offset: REPORTS_REPORT_OFFSET + 0x54,
                 value: 125,
             },

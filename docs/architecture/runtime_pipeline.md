@@ -171,7 +171,7 @@ Any other finish resolves join wakes.
 
 Step 7 then runs the RSX FIFO advance pass. A flip that was pending
 when the commit began completes first. The pass lands its emitted
-effects itself, in FIFO order, as RSX-mirror host writes in space 0.
+effects itself, in FIFO order, as host writes in space 0.
 No unit batch carries them.
 
 *Why:* those effects belong to no unit's step, and each write must
@@ -360,7 +360,7 @@ The full vocabulary of guest-visible operations:
   `ConditionalStore`, `RsxLabelWrite`, `RsxFlipRequest`,
   `SharedReadIntent`, `ClockRead`, `MailboxPop`, `MfcInvalidCommand`,
   `SpuSignalWrite`, `SpuLocalStoreWrite`, `SpuLocalStoreRead`,
-  `RsxDriverQueueFlags`.
+  `RsxDriverQueueFlags`, `RsxReportTimerWrite`.
   - `SharedReadIntent` and `ClockRead` declare what a step read so
     dependency analysis can pair it. The commit pipeline stages
     nothing for either.

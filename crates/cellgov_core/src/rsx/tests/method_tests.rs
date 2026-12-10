@@ -487,7 +487,7 @@ fn nv4097_get_report_emits_label_write_at_arg_offset() {
     nv4097_get_report(&mut ctx, &[report_arg]);
     assert_eq!(
         emitted.as_slice(),
-        &[Effect::RsxLabelWrite {
+        &[Effect::RsxReportTimerWrite {
             offset: 0x0100_0040,
             value: 125,
         }]
@@ -506,8 +506,8 @@ fn nv4097_get_report_writes_guest_time_in_nanoseconds() {
         );
         nv4097_get_report(&mut ctx, &[0x0u32]);
         match emitted[0] {
-            Effect::RsxLabelWrite { value, .. } => value,
-            _ => panic!("expected RsxLabelWrite"),
+            Effect::RsxReportTimerWrite { value, .. } => value,
+            _ => panic!("expected RsxReportTimerWrite"),
         }
     }
     assert_eq!(emit_with_time(0), 0);
@@ -532,7 +532,7 @@ fn nv4097_get_report_passes_full_u32_as_offset() {
     nv4097_get_report(&mut ctx, &[0xFF12_3456u32]);
     assert_eq!(
         emitted.as_slice(),
-        &[Effect::RsxLabelWrite {
+        &[Effect::RsxReportTimerWrite {
             offset: 0xFF12_3456,
             value: 1_000,
         }]
@@ -557,11 +557,11 @@ fn a_report_offset_lands_in_the_report_block_under_a_label_base() {
     assert_eq!(
         emitted.as_slice(),
         &[
-            Effect::RsxLabelWrite {
+            Effect::RsxReportTimerWrite {
                 offset: REPORTS_REPORT_OFFSET + 0x30,
                 value: 0,
             },
-            Effect::RsxLabelWrite {
+            Effect::RsxReportTimerWrite {
                 offset: REPORTS_REPORT_OFFSET + 0x34,
                 value: 1_000,
             },
@@ -586,8 +586,8 @@ fn a_report_type_in_the_top_byte_does_not_move_the_record() {
     let offsets: Vec<u32> = emitted
         .iter()
         .map(|e| match e {
-            Effect::RsxLabelWrite { offset, .. } => *offset,
-            other => panic!("expected RsxLabelWrite, got {other:?}"),
+            Effect::RsxReportTimerWrite { offset, .. } => *offset,
+            other => panic!("expected RsxReportTimerWrite, got {other:?}"),
         })
         .collect();
     assert_eq!(
@@ -610,8 +610,8 @@ fn report_entry_zero_does_not_alias_semaphore_slot_zero() {
         0x3020_0000,
     );
     nv4097_get_report(&mut ctx, &[0]);
-    let Effect::RsxLabelWrite { offset, .. } = emitted[0] else {
-        panic!("expected RsxLabelWrite");
+    let Effect::RsxReportTimerWrite { offset, .. } = emitted[0] else {
+        panic!("expected RsxReportTimerWrite");
     };
     assert_eq!(offset, REPORTS_REPORT_OFFSET);
     assert_ne!(offset, 0);

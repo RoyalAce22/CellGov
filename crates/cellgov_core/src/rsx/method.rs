@@ -165,10 +165,11 @@ pub struct NvDispatchContext<'a> {
     /// hash so a forgotten reset surfaces as a state-hash diff rather
     /// than a silent cross-drain leak.
     pub sem_offset: &'a mut u32,
-    /// Base the emitted `RsxLabelWrite` offsets resolve against at
-    /// landing time. Handlers read it only to place an offset inside
-    /// the right block of the `RsxReports` area; zero is the
-    /// absolute-offset regime, where no block base applies.
+    /// Base the emitted `RsxLabelWrite` and `RsxReportTimerWrite`
+    /// offsets resolve against at landing time. Handlers read it only
+    /// to place an offset inside the right block of the `RsxReports`
+    /// area; zero is the absolute-offset regime, where no block base
+    /// applies.
     pub label_base: u32,
     /// FIFO-order sink for the drain's effects. The runtime lands every
     /// effect in the sink after the walk, in order, in the same pass.
@@ -386,7 +387,7 @@ pub(crate) const NV4097_REPORT_OFFSET_MASK_U: u32 = NV4097_REPORT_OFFSET_MASK;
 /// `NV4097_GET_REPORT` (`0x1800`): write a report record's timer from
 /// the low 32 bits of guest time in nanoseconds. The record's value
 /// word (the Z-pass count) is not modeled and stays as the guest left
-/// it.
+/// it. Each timer word is an [`Effect::RsxReportTimerWrite`].
 ///
 /// Under a label base the argument's low 24 bits are the record's
 /// byte offset in the report block and the top byte is the report
@@ -416,7 +417,7 @@ pub fn nv4097_get_report(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     };
     let nsec = cellgov_time::ticks_to_nsec(ctx.now.raw()) as u32;
     if ctx.label_base == 0 {
-        ctx.emitted.push(Effect::RsxLabelWrite {
+        ctx.emitted.push(Effect::RsxReportTimerWrite {
             offset: arg & NV4097_REPORT_OFFSET_MASK_U,
             value: nsec,
         });
@@ -430,11 +431,11 @@ pub fn nv4097_get_report(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     // The mask keeps 24 bits and the block offset is small, so the
     // sums cannot wrap.
     let record = in_block + REPORTS_REPORT_OFFSET;
-    ctx.emitted.push(Effect::RsxLabelWrite {
+    ctx.emitted.push(Effect::RsxReportTimerWrite {
         offset: record,
         value: 0,
     });
-    ctx.emitted.push(Effect::RsxLabelWrite {
+    ctx.emitted.push(Effect::RsxReportTimerWrite {
         offset: record + 4,
         value: nsec,
     });

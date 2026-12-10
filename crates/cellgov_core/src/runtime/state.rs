@@ -120,8 +120,8 @@ pub struct Runtime {
     /// internal sticky-streak / last-position state was carried over
     /// from before the restore.
     pub(super) scheduler_dirty_after_restore: bool,
-    /// Cumulative count of `Effect::RsxLabelWrite` entries
-    /// that the commit pipeline or the FIFO advance pass took to land.
+    /// Cumulative count of `Effect::RsxLabelWrite` and `Effect::RsxReportTimerWrite`
+    /// entries that the commit pipeline or the FIFO advance pass took to land.
     /// Not snapshot-captured.
     pub(super) rsx_label_writes_committed: u64,
     /// Cumulative count of `NV406E_SET_REFERENCE` dispatches across

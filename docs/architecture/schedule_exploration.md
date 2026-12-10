@@ -243,7 +243,7 @@ unit's step emits. The table shows which of them reach a footprint:
 | an LV2 handler's effects | yes, folded into the category each would have had from a unit |
 | the step-entry event fire and the all-blocked time warp | yes, belongs to the step that then runs |
 | a park the commit pipeline takes from the step result | yes, through the yield reason |
-| the RSX FIFO advance pass | no; only its RSX-mirror host writes are recorded |
+| the RSX FIFO advance pass | no; only its host writes are recorded, and a report timer write as a clock read |
 | a thread-group end that finishes the group's other units | no; each finish is a status override |
 | a Raw SPU's problem-state window | yes; a window access conflicts with every step of its Raw SPU, and the projection is recorded as a host write |
 
@@ -307,8 +307,7 @@ with the step that parked it rather than pruning against it.
 
 Two things still reach committed state without reaching a footprint.
 The RSX FIFO advance pass commits guest memory and sweeps reservations
-outside any unit's step; only its RSX-mirror host writes are
-recorded. A thread-group terminate or group exit finishes the group's
+outside any unit's step; only its host writes are recorded. A thread-group terminate or group exit finishes the group's
 other units through status overrides that no effect carries.
 
 ## Happens-before and races

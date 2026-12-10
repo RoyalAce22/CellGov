@@ -135,7 +135,7 @@ pub enum TracedEffectKind {
     ReservationAcquire = 9,
     /// `stwcx` / `stdcx` / `putllc` success.
     ConditionalStore = 10,
-    /// NV406E semaphore release or report writeback.
+    /// NV406E or NV4097 back-end semaphore release.
     RsxLabelWrite = 11,
     /// NV4097 flip.
     RsxFlipRequest = 12,
@@ -155,6 +155,8 @@ pub enum TracedEffectKind {
     SpuLocalStoreRead = 19,
     /// RSX driver-queue method's flag bits for a head slot.
     RsxDriverQueueFlags = 20,
+    /// One word of an RSX report record's timer.
+    RsxReportTimerWrite = 21,
 }
 
 /// Reason a host-side invariant break was recorded into the trace
@@ -195,8 +197,8 @@ pub enum HostWriter {
     /// window arrives.
     DmaCompletion = 2,
     /// An RSX control-register or flip-status mirror slot, a head
-    /// slot's flag word in the driver-info block, or a label that a
-    /// FIFO method writes.
+    /// slot's flag word in the driver-info block, or a semaphore label
+    /// that a FIFO method writes.
     RsxMirror = 3,
     /// Replication of a committed write into a sibling view of the
     /// same shared mapping.
@@ -215,6 +217,9 @@ pub enum HostWriter {
     /// A memory write a hypercall answer carries, which lands at dispatch
     /// time.
     Hypervisor = 9,
+    /// A word of an RSX report record's timer, which a FIFO method
+    /// writes from the guest time of the commit that lands it.
+    RsxReportTimer = 10,
 }
 
 /// Mirror of `cellgov_exec::BarrierKind` for the trace stream.

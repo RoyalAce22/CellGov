@@ -362,9 +362,10 @@ A write over predecoded code marks the affected slots stale via
 `invalidate_range`. Two kinds of write do this:
 
 - a guest store the commit applies: `SharedWriteIntent`,
-  `ConditionalStore` or an RSX label write. A bench boot reports each
-  `SharedWriteIntent` or `ConditionalStore` that lands in declared code
-  on its `BENCH_CODE_WRITE_LINES` and `BENCH_CODE_WRITE_DETAIL` lines;
+  `ConditionalStore`, an RSX label write or an RSX report timer
+  write. A bench boot reports each `SharedWriteIntent` or
+  `ConditionalStore` that lands in declared code on its
+  `BENCH_CODE_WRITE_LINES` and `BENCH_CODE_WRITE_DETAIL` lines;
 - a host write through `Runtime::host_write`, such as a DMA transfer
   as it lands.
 

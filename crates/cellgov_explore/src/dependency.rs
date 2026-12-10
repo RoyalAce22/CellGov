@@ -23,11 +23,8 @@
 //! - The RSX FIFO advance pass's cursor and call stack, and the flip
 //!   state that an `RsxFlipRequest` sets, from the advance pass or from
 //!   the `sys_rsx_context_attribute` flip. The pass's MMIO mirrors,
-//!   labels and driver-queue flag words land as RSX-mirror host writes,
-//!   which do reach [`StepFootprint::note_host_writes`]. A report
-//!   record's timer is one of those labels. It holds the tick of the
-//!   commit that lands it, and no [`StepFootprint::reads_clock`]
-//!   records that read.
+//!   labels and driver-queue flag words land as host writes, which do
+//!   reach [`StepFootprint::note_host_writes`].
 //! - A DMA completion's wake of its issuer, which the commit applies
 //!   as a status override and no `WakeUnit` effect carries. The park
 //!   the wake ends does reach [`StepFootprint::wait_units`].
@@ -475,19 +472,20 @@ impl StepFootprint {
                 // [`StepFootprint::reads_clock`] makes for `mftb`. A
                 // hypercall answer also holds the tick it ran at, so a
                 // hypervisor write reads the clock too.
+                // A report record's timer holds the tick of the commit
+                // that lands it.
                 cellgov_trace::HostWriter::Lv2Effect
                 | cellgov_trace::HostWriter::SyscallOutParam
                 | cellgov_trace::HostWriter::WakeContinuation
-                | cellgov_trace::HostWriter::Hypervisor => {
+                | cellgov_trace::HostWriter::Hypervisor
+                | cellgov_trace::HostWriter::RsxReportTimer => {
                     record(self, write);
                     self.reads_clock = true;
                 }
                 // A new view's seed copy carries the segment's bytes,
                 // which no tick reaches. The RSX mirrors carry the
                 // cursor's, the flip model's and the driver-queue flag
-                // bits, and the labels. A report record's timer label
-                // holds the commit's tick, and this arm records no clock
-                // read for it (see the module docs). The advance pass
+                // bits, and the semaphore labels. The advance pass
                 // belongs to no unit's step, but its writes land inside
                 // one commit, whose step's position decides when a
                 // poller sees them.
@@ -515,9 +513,9 @@ impl StepFootprint {
     /// Extract a footprint from the effects emitted in one step.
     ///
     /// `FaultRaised` and `TraceMarker` carry no guest state.
-    /// The FIFO advance pass lands `RsxLabelWrite` and
-    /// `RsxDriverQueueFlags` itself, as RSX-mirror host writes that
-    /// [`StepFootprint::note_host_writes`] records. `RsxFlipRequest`
+    /// The FIFO advance pass lands `RsxLabelWrite`,
+    /// `RsxReportTimerWrite` and `RsxDriverQueueFlags` itself, as host
+    /// writes that [`StepFootprint::note_host_writes`] records. `RsxFlipRequest`
     /// also comes from the `sys_rsx_context_attribute` flip, through
     /// [`StepFootprint::note_lv2_effects`]. The flip state it sets
     /// reaches no footprint.
@@ -607,6 +605,7 @@ impl StepFootprint {
                 Effect::FaultRaised { .. }
                 | Effect::TraceMarker { .. }
                 | Effect::RsxLabelWrite { .. }
+                | Effect::RsxReportTimerWrite { .. }
                 | Effect::RsxFlipRequest { .. }
                 | Effect::RsxDriverQueueFlags { .. } => {}
             }

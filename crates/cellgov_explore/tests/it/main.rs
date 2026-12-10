@@ -24,6 +24,7 @@ mod raw_spu_window_footprint;
 mod refusal_tally;
 mod regression;
 mod result_equality;
+mod rsx_report_timer;
 mod runner_oracle;
 mod shared_clock;
 mod step_bound_boundary;

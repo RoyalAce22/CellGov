@@ -133,7 +133,7 @@ pub enum Effect {
         source_time: GuestTicks,
     },
     /// An NV method wrote a 32-bit value into the RSX label area
-    /// (NV406E semaphore release or NV4097 report writeback).
+    /// (an NV406E or NV4097 back-end semaphore release).
     ///
     /// The advance pass that parses the method resolves `offset`
     /// against the RSX label base and writes the value big-endian as
@@ -143,6 +143,19 @@ pub enum Effect {
     /// `source: UnitId`: the FIFO advance pass runs inside the commit
     /// pipeline, outside every unit step.
     RsxLabelWrite {
+        /// Byte offset into the RSX label area.
+        offset: u32,
+        /// 32-bit value; emitted big-endian at commit time.
+        value: u32,
+    },
+    /// An `NV4097_GET_REPORT` method wrote one 32-bit word of a report
+    /// record's timer into the RSX label area.
+    ///
+    /// The effect lands as [`Effect::RsxLabelWrite`] does. The value
+    /// comes from the guest time of the commit that lands it, so the
+    /// advance pass publishes the write as a report-timer host write,
+    /// which dependency analysis counts as a clock read.
+    RsxReportTimerWrite {
         /// Byte offset into the RSX label area.
         offset: u32,
         /// 32-bit value; emitted big-endian at commit time.
@@ -319,6 +332,8 @@ pub enum EffectKind {
     SpuLocalStoreRead,
     /// [`Effect::RsxDriverQueueFlags`].
     RsxDriverQueueFlags,
+    /// [`Effect::RsxReportTimerWrite`].
+    RsxReportTimerWrite,
 }
 
 impl Effect {
@@ -346,6 +361,7 @@ impl Effect {
             Self::SpuLocalStoreWrite { .. } => EffectKind::SpuLocalStoreWrite,
             Self::SpuLocalStoreRead { .. } => EffectKind::SpuLocalStoreRead,
             Self::RsxDriverQueueFlags { .. } => EffectKind::RsxDriverQueueFlags,
+            Self::RsxReportTimerWrite { .. } => EffectKind::RsxReportTimerWrite,
         }
     }
 

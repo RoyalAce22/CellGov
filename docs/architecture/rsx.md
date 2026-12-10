@@ -77,9 +77,8 @@ commit boundary after the reservation clear-sweep:
 The pass is a no-op when `get == put` and the call stack is empty.
 
 The pass lands the handler effects itself after the walk, in FIFO
-order and before the cursor mirror. Each write lands as an
-RSX-mirror host write, which clears every reservation that covers
-its bytes.
+order and before the cursor mirror. Each write lands as a host
+write, which clears every reservation that covers its bytes.
 
 *Why:* on the PS3 the RSX write reaches memory before the PPU's next
 `stwcx.`, so a reservation on the written granule is lost and the
@@ -111,11 +110,14 @@ flowchart TD
   more -->|yes| proj["project (current_reference, get) to the ref / get slots"]
 ```
 
-**Effect variants.** The handlers emit three effect variants:
+**Effect variants.** The handlers emit four effect variants:
 
 - `RsxLabelWrite { offset, value }` is a 32-bit big-endian write to
   the RSX label area. It lands through the host write path, so the
   reservation clear sweep and the memory hash cover it.
+- `RsxReportTimerWrite { offset, value }` is one word of a report
+  record's timer, which lands as `RsxLabelWrite` does. Its value
+  comes from the guest time of the commit that lands it.
 - `RsxFlipRequest { buffer_index }` drives the flip state machine.
   Its DONE transition sets the done bit of head 1's flip-flags word
   in the driver-info block, where libgcm reads the flip status.
@@ -123,8 +125,10 @@ flowchart TD
   `slot`'s flag word in the driver-info block. The bits are in the
   word when the set reference behind the method lands.
 
-The trace names each landed write's writer as the RSX mirror, so
-it can tell FIFO-origin writes from PPU / SPU / DMA writes.
+The trace names each landed write's writer as the RSX mirror, or as
+the report timer for a timer word, so it can tell FIFO-origin writes
+from PPU / SPU / DMA writes. Schedule exploration counts a report
+timer write as a clock read.
 
 The pass resolves `offset` against the label base the LV2 RSX
 context supplies. A report offset resolves against the report block

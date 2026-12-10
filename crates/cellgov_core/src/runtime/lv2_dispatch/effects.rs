@@ -248,6 +248,9 @@ impl Runtime {
                 Effect::RsxLabelWrite { .. } => {
                     "runtime.apply_lv2_effects_unsupported_rsx_label_write"
                 }
+                Effect::RsxReportTimerWrite { .. } => {
+                    "runtime.apply_lv2_effects_unsupported_rsx_report_timer_write"
+                }
                 Effect::RsxDriverQueueFlags { .. } => {
                     "runtime.apply_lv2_effects_unsupported_rsx_driver_queue_flags"
                 }
