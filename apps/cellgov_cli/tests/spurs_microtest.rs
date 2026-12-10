@@ -121,9 +121,7 @@ fn spurs_initialize_starts_both_handler_threads_as_on_the_console() {
     );
     assert_eq!([cellgov[14], cellgov[15]], [1, 1], "both handler threads");
     assert_ne!(cellgov[W_GROUP_ID], 0, "CellGov names an SPU thread group");
-    let Some(capture) = cellgov_micro_suite::reference_capture!(NAME, "cgov_frame.bin") else {
-        return;
-    };
+    let capture = cellgov_micro_suite::required_capture!(NAME, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&capture);
     assert_eq!(payload.len(), FRAME_BYTES, "frame length");
     let console = words(&payload);
