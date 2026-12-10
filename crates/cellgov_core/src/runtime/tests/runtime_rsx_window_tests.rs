@@ -1,6 +1,7 @@
 //! `sys_rsx_context_allocate` maps its context window in the caller's
 //! space when it commits: the control block with the host's window
-//! access, the driver-info and reports blocks read-write.
+//! access, the driver-info and reports blocks read-write, each in a
+//! region of its own.
 
 use super::*;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize, Region, RegionAccess};
@@ -65,12 +66,35 @@ fn a_context_allocate_maps_its_window_past_the_held_granule() {
         ),
         "the control block takes the host's window access"
     );
-    let reports_end = control + u64::from(region::CONTEXT_RESERVATION) - 4;
-    for addr in [control + u64::from(region::DRIVER_INFO_OFFSET), reports_end] {
+    // (address, region label). Sorted by address.
+    let rows = [
+        (
+            control + u64::from(region::DRIVER_INFO_OFFSET),
+            crate::rsx::CONTEXT_REGION,
+        ),
+        (
+            control + u64::from(region::REPORTS_OFFSET) - 4,
+            crate::rsx::CONTEXT_REGION,
+        ),
+        (
+            control + u64::from(region::REPORTS_OFFSET),
+            crate::rsx::REPORTS_REGION,
+        ),
+        (
+            control + u64::from(region::CONTEXT_RESERVATION) - 4,
+            crate::rsx::REPORTS_REGION,
+        ),
+    ];
+    for (addr, label) in rows {
         assert_eq!(
             region_at(&rt, addr),
-            (crate::rsx::CONTEXT_REGION, RegionAccess::ReadWrite),
-            "driver info and reports at 0x{addr:x}"
+            (label, RegionAccess::ReadWrite),
+            "0x{addr:x}"
         );
     }
+    let past = control + u64::from(region::CONTEXT_RESERVATION);
+    assert!(
+        rt.memory().containing_region(past, 4).is_none(),
+        "nothing is mapped past the window at 0x{past:x}"
+    );
 }

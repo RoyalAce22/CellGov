@@ -16,9 +16,11 @@ pub use cellgov_ps3_abi::lv2::rsx::control_register;
 /// block, which the runtime maps when `sys_rsx_context_allocate` (670)
 /// opens the window.
 pub const CONTROL_REGION: &str = "rsx_control";
-/// Label of the region holding the window's driver-info and reports
-/// blocks.
+/// Label of the region holding the window's driver-info block.
 pub const CONTEXT_REGION: &str = "rsx_context";
+/// Label of the region holding the window's reports block, which is
+/// caching-inhibited storage.
+pub const REPORTS_REGION: &str = "rsx_reports";
 pub use cursor::RsxFifoCursor;
 pub use flip::RSX_FLIP_STATUS_MIRROR_ADDR;
 pub use iomap::IoMap;

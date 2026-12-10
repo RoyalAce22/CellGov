@@ -17,6 +17,23 @@ pub mod region {
     /// Driver-info region offset from the window base.
     pub const DRIVER_INFO_OFFSET: u32 = 0x0010_0000;
     /// Reports region offset from the window base.
+    ///
+    /// A game process maps the reports block caching-inhibited, and the
+    /// driver-info block cacheable. On the reference console, each of
+    /// these ends a child thread at the access, as an alignment
+    /// interrupt does:
+    ///
+    /// - a `lwarx` of a label word (`rsx_label_write_reservation`)
+    /// - a `lwz` one byte past a label word (`rsx_label_caching_inhibited`)
+    /// - an aligned `lha` of a label word (`rsx_label_caching_inhibited`)
+    ///
+    /// An aligned `lwz` of the label word completes. A `lwarx` and
+    /// `stwcx.` pair on a driver-info flag word completes and stores
+    /// (`rsx_driver_queue_reservation`).
+    ///
+    /// [CBE-Handbook p:253 s:9.5.8] A `lwarx` operand in caching-inhibited storage takes the alignment interrupt.
+    /// [CBE-Handbook p:253 s:9.5.8] An unaligned load operand in caching-inhibited storage takes the alignment interrupt.
+    /// [CBE-Handbook p:253 s:9.5.8] An `lha` operand in caching-inhibited storage takes the alignment interrupt.
     pub const REPORTS_OFFSET: u32 = 0x0020_0000;
     /// Bytes of the whole window (control block, driver info, reports).
     pub const CONTEXT_RESERVATION: u32 = 0x0030_0000;

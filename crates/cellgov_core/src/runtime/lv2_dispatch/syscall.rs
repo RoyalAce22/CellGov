@@ -16,7 +16,8 @@ use super::checks::disposition_from_request;
 impl Runtime {
     /// Map the RSX context window at `base` in `source`'s space: the
     /// DMA control block with the host's window access mode, then the
-    /// driver-info and reports blocks read-write.
+    /// driver-info and reports blocks read-write. The reports block is
+    /// caching-inhibited: see `region::REPORTS_OFFSET`.
     fn install_rsx_window(&mut self, source: UnitId, base: u32) {
         use cellgov_ps3_abi::lv2::rsx::region;
         let access = self.rsx_window_access;
@@ -37,8 +38,16 @@ impl Runtime {
             .and_then(|()| {
                 mem.install_region(
                     u64::from(base + region::DRIVER_INFO_OFFSET),
-                    (region::CONTEXT_RESERVATION - region::DRIVER_INFO_OFFSET) as usize,
+                    (region::REPORTS_OFFSET - region::DRIVER_INFO_OFFSET) as usize,
                     crate::rsx::CONTEXT_REGION,
+                    cellgov_mem::PageSize::Page64K,
+                )
+            })
+            .and_then(|()| {
+                mem.install_caching_inhibited_region(
+                    u64::from(base + region::REPORTS_OFFSET),
+                    (region::CONTEXT_RESERVATION - region::REPORTS_OFFSET) as usize,
+                    crate::rsx::REPORTS_REGION,
                     cellgov_mem::PageSize::Page64K,
                 )
             });

@@ -58,12 +58,13 @@ block-beta
 | `child_stacks` | Stacks of PPU threads spawned by `sys_ppu_thread_create`: the rest of the 256 MB stack segment. A new stack takes the lowest range no uncollected thread holds, so a joined or exited thread's range is reused |
 | `spu_reserved` | SPU-shared range -- same provisional semantics as RSX; an MFC transfer into its SPU thread window reaches the target thread, as the runtime pipeline describes; a Raw SPU's create maps its 1 MB problem-state window `ReadWrite` inside it, and its destroy returns it |
 
-`sys_rsx_context_allocate` (670) adds two more when it opens the RSX
+`sys_rsx_context_allocate` (670) adds three more when it opens the RSX
 context window, one megabyte into the lowest area granule the process
 holds nothing in (see [RSX](rsx.md)): `rsx_control`, the window's
 1 MB DMA control block, with the RSX region's access, where libgcm's
-put-pointer write trips `FirstRsxWrite`; and `rsx_context`, the 2 MB
-driver-info and reports blocks above it, `ReadWrite`.
+put-pointer write trips `FirstRsxWrite`; `rsx_context`, the 1 MB
+driver-info block above it, `ReadWrite`; and `rsx_reports`, the 1 MB
+reports block above that, `ReadWrite` and caching-inhibited.
 
 The region map does not track `main`'s internal sub-layout; the
 region stays flat. Within it:

@@ -10,7 +10,11 @@
 //!
 //! `rsx_label_write_reservation` runs the same pair on a label word. The
 //! console stops the thread at the `lwarx`, so no guest holds a
-//! reservation there, and CellGov does not stop it.
+//! reservation there. `rsx_label_caching_inhibited` shows that the label
+//! area is caching-inhibited, so the stop is the alignment interrupt.
+//! CellGov maps the area caching-inhibited, and its PPU takes the same
+//! interrupt. After the interrupt, the console removes only the thread,
+//! and CellGov ends the run at any PPU fault.
 
 use super::driver_queue_flags::{fifo_ready, fifo_stores, hdr, slot_addr, slot_word};
 use super::rsx_write_reservation::{read_word, AtomicWordUnit};
@@ -143,33 +147,135 @@ fn caching_inhibited_at(rt: &Runtime, addr: u32) -> bool {
     rt.memory()
         .region_views()
         .find(|v| v.base <= addr && addr - v.base < v.bytes.len() as u64)
-        .expect("the label area is backed")
+        .expect("the window block is backed")
         .caching_inhibited
 }
 
+/// Whether a region of CellGov's memory covers the byte at `addr`.
+fn backed_at(rt: &Runtime, addr: u32) -> bool {
+    let addr = u64::from(addr);
+    rt.memory()
+        .region_views()
+        .any(|v| v.base <= addr && addr - v.base < v.bytes.len() as u64)
+}
+
+/// `(reached, passed, get-priority answer)` of stage `stage` (from 1) of
+/// `rsx_label_caching_inhibited` or `rsx_label_caching_extent`, whose
+/// frames share this layout, from their `ppu/main.c`.
+fn caching_stage(console: &[u32], stage: usize) -> (u32, u32, u32) {
+    let at = 3 + 3 * (stage - 1);
+    (console[at], console[at + 1], console[at + 2])
+}
+
 #[test]
-fn the_console_stops_a_lwarx_on_a_label_word_and_cellgov_does_not() {
-    let console = console_words("rsx_label_write_reservation");
-    assert_eq!(console[LABEL_STATUS], 0, "the probe ran to its end");
-    assert_eq!(console[LABEL_LONE_BEFORE], 1, "the child reached the lwarx");
-    assert_eq!(console[LABEL_LONE_AFTER], 0, "the child never passed it");
-    assert_eq!(console[LABEL_LONE_THREAD], ESRCH, "the thread is gone");
-    let skipped = &console[LABEL_FIRST_SKIPPED..];
+fn a_label_word_is_caching_inhibited_and_a_driver_info_word_is_not_as_on_the_console() {
+    let label_probe = console_words("rsx_label_write_reservation");
+    assert_eq!(label_probe[LABEL_STATUS], 0, "the probe ran to its end");
+    assert_eq!(
+        label_probe[LABEL_LONE_BEFORE], 1,
+        "the child reached the lwarx"
+    );
+    assert_eq!(
+        label_probe[LABEL_LONE_AFTER], 0,
+        "the child never passed it"
+    );
+    assert_eq!(label_probe[LABEL_LONE_THREAD], ESRCH, "the thread is gone");
+    let skipped = &label_probe[LABEL_FIRST_SKIPPED..];
     assert!(!skipped.is_empty(), "the frame holds the skipped stages");
     assert!(
         skipped.iter().all(|w| *w == SKIP),
         "every stage after the lone lwarx was skipped"
     );
 
-    // The console's answer is that a label word is caching-inhibited and
-    // the lwarx stops. CellGov maps the label area cacheable, so a guest
-    // there holds a reservation that the console never grants. When
-    // CellGov maps the area as the console does, this assertion goes red
-    // and the one above becomes the CellGov check.
+    // [CBE-Handbook p:253 s:9.5.8] In caching-inhibited storage, an unaligned load and an lha take the alignment interrupt.
+    // The aligned lwz and the unaligned lwz of program data complete.
+    // (stage, what, reached, passed, get-priority answer). Sorted by stage.
+    let caching = console_words("rsx_label_caching_inhibited");
+    assert_eq!(caching.len(), 15, "the frame holds four stages");
+    assert_eq!(caching[..2], [0, 0], "the probe ran to its end");
+    let rows: [(usize, &str, (u32, u32, u32)); 4] = [
+        (1, "aligned lwz of a label word", (1, 1, 0)),
+        (2, "lwz one byte past a label word", (1, 0, ESRCH)),
+        (3, "aligned lha of a label word", (1, 0, ESRCH)),
+        (4, "lwz one byte past a data word", (1, 1, 0)),
+    ];
+    for (stage, what, want) in rows {
+        assert_eq!(
+            caching_stage(&caching, stage),
+            want,
+            "stage {stage}: {what}"
+        );
+    }
+
+    let queue_probe = console_words("rsx_driver_queue_reservation");
+    assert_eq!(
+        queue_probe[DQ_CONTROL_STORED], 1,
+        "a lwarx and stwcx. pair on a driver-info word stores"
+    );
+
+    // The PPU refuses each access the console stops in a
+    // caching-inhibited view, so CellGov grants no reservation on a
+    // label word.
     let rt = fifo_ready();
     let label = rt.lv2_host().sys_rsx_context().reports_addr;
+    assert!(caching_inhibited_at(&rt, label), "the label area");
     assert!(
-        !caching_inhibited_at(&rt, label),
-        "CellGov now stops a lwarx on a label word: assert that it stops as the console does"
+        !caching_inhibited_at(&rt, slot_addr(&rt, 0)),
+        "the driver-info flag word"
+    );
+}
+
+#[test]
+fn the_window_blocks_start_as_on_the_console_and_cellgov_backs_their_ends_the_console_faults_on() {
+    let console = console_words("rsx_label_caching_extent");
+    assert_eq!(console.len(), 27, "the frame holds eight stages");
+    assert_eq!(console[..2], [0, 0], "the probe ran to its end");
+
+    // (stage, what, reached, passed, get-priority answer). Sorted by
+    // stage. An aligned lwz completes in either kind of storage, so a
+    // stage that did not pass it names an address the console does not
+    // back.
+    let rows: [(usize, &str, (u32, u32, u32)); 8] = [
+        (1, "aligned lwz at the driver-info start", (1, 1, 0)),
+        (2, "lwz one byte past it", (1, 1, 0)),
+        (3, "aligned lwz at the driver-info end", (1, 0, ESRCH)),
+        (4, "lwz one byte past it", (1, 0, ESRCH)),
+        (5, "aligned lwz at the reports start", (1, 1, 0)),
+        (6, "lwz one byte past it", (1, 0, ESRCH)),
+        (7, "aligned lwz at the reports end", (1, 0, ESRCH)),
+        (8, "lwz one byte past it", (1, 0, ESRCH)),
+    ];
+    for (stage, what, want) in rows {
+        assert_eq!(
+            caching_stage(&console, stage),
+            want,
+            "stage {stage}: {what}"
+        );
+    }
+
+    let rt = fifo_ready();
+    let reports = rt.lv2_host().sys_rsx_context().reports_addr;
+    let driver_info = reports - cellgov_ps3_abi::lv2::rsx::region::REPORTS_OFFSET
+        + cellgov_ps3_abi::lv2::rsx::region::DRIVER_INFO_OFFSET;
+    // The two starts: the console runs the unaligned lwz in driver-info
+    // storage and stops it in reports storage, as CellGov's views do.
+    assert!(
+        !caching_inhibited_at(&rt, driver_info),
+        "the driver-info start"
+    );
+    assert!(caching_inhibited_at(&rt, reports), "the reports start");
+
+    // The ends: the console faults on the last word of each block, and
+    // CellGov backs it. When CellGov maps the blocks as far as the
+    // console does, these assertions go red and the rows above become
+    // the CellGov check.
+    let block = 0x10_0000;
+    assert!(
+        backed_at(&rt, reports - 4),
+        "CellGov now leaves the driver-info end unbacked: assert that the guest faults there"
+    );
+    assert!(
+        backed_at(&rt, reports + block - 4),
+        "CellGov now leaves the reports end unbacked: assert that the guest faults there"
     );
 }

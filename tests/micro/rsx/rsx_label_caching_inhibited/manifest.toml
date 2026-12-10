@@ -1,0 +1,23 @@
+[test]
+name = "rsx_label_caching_inhibited"
+
+# A hardware probe: whether a game process maps the RSX label area
+# caching-inhibited. Each stage runs one load in a child thread: an
+# aligned lwz of a label word, an lwz one byte past it, an aligned lha
+# of it, and an lwz one byte past a word of the program's own data. The
+# PPE refuses the second and third only in caching-inhibited storage.
+# The console capture is the answer.
+
+[rpcs3]
+binary = "build/rsx_label_caching_inhibited.elf"
+decoder = "interpreter"
+timeout_ms = 15000
+
+[observe]
+# 15 big-endian u32 words, as ppu/main.c lists: 60 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 60 },
+]
+
+[expect]
+outcome = "completed"

@@ -103,6 +103,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         source: Some(crate::lanes::source::EVENT_FLAG),
         stamp: Stamp::Version(44),
     },
+    HashedSurface {
+        name: "the RSX context window's driver-info and reports blocks as two regions",
+        source: None,
+        stamp: Stamp::Pending,
+    },
 ];
 
 /// The decimal number at the end of `tag`, or 0 when `tag` ends with no

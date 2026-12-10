@@ -1,0 +1,25 @@
+[test]
+name = "rsx_label_caching_extent"
+
+# A hardware probe: how far the caching-inhibited storage of a game
+# process's RSX reports block reaches, and whether the driver-info block
+# below it is cacheable at both of its ends. The program takes the
+# reports block's first address from label 0, as rsx_driver_queue_reservation
+# does. At each of four places it runs an aligned lwz, which completes in
+# either kind of storage, then an lwz one byte past a word boundary,
+# which the PPE refuses only in caching-inhibited storage. The console
+# capture is the answer.
+
+[rpcs3]
+binary = "build/rsx_label_caching_extent.elf"
+decoder = "interpreter"
+timeout_ms = 30000
+
+[observe]
+# 27 big-endian u32 words, as ppu/main.c lists: 108 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 108 },
+]
+
+[expect]
+outcome = "completed"
