@@ -20,14 +20,18 @@
 //! them reach: FX alone, FX with OX, and FX with VX. The
 //! `ppu_fp_compare_specials` capture runs the compares on denormal and
 //! signaling-NaN operands, with VE set, and from sticky FPSCR states.
+//! The `ppu_fp_convert_cr1_tiny` capture runs the conversion record forms
+//! into each state of CR field 1 that they reach, enabled exceptions
+//! included. It also runs frsp on results in the single denormal range.
 
 use crate::console_cases::assert_probe_matches;
 
 /// Each probe and its case count, sorted by probe name.
-const PROBES: [(&str, usize); 17] = [
+const PROBES: [(&str, usize); 18] = [
     ("ppu_fp_arith", 266),
     ("ppu_fp_compare_specials", 168),
     ("ppu_fp_compare_sweep", 2116),
+    ("ppu_fp_convert_cr1_tiny", 60),
     ("ppu_fp_double_arith_sweep", 2116),
     ("ppu_fp_fma", 360),
     ("ppu_fp_loads", 98),

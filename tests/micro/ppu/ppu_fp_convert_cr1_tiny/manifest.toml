@@ -1,0 +1,25 @@
+[test]
+name = "ppu_fp_convert_cr1_tiny"
+# clean-room brief sha256 cd9821f4f3486dc9631c1da9977d7ee247fdb111e06eb2086e109a50085e5f57
+
+# A hardware probe of the floating-point conversion record forms in the
+# CR1 states still missing (FX alone, FX+FEX, FX+FEX+VX, FX+VX,
+# FX+FEX+OX) and of frsp in the single denormal range. cases.tsv lists
+# the 60 cases: each loads CR, FPSCR, its operand in f2 and, where the
+# class needs one, a prior value in f3, runs one conversion word and
+# records f3.
+# The console capture is the answer; no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case (f3 in the first 8-byte slot, then XER, CR and the mffs result
+# whose low word is FPSCR). 16 + 128 * 60 = 7696 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 7696 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
