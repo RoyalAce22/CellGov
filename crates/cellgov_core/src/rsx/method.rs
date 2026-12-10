@@ -19,12 +19,13 @@ use std::collections::BTreeMap;
 
 pub use cellgov_ps3_abi::hw::rsx::{
     CONTEXT_DMA_SEMAPHORE_R, CONTEXT_DMA_SEMAPHORE_RW, GCM_DRIVER_QUEUE, GCM_FLIP_COMMAND,
-    GCM_FLIP_HEAD, NV406E_SEMAPHORE_ACQUIRE, NV406E_SEMAPHORE_OFFSET, NV406E_SEMAPHORE_RELEASE,
-    NV406E_SET_CONTEXT_DMA_SEMAPHORE, NV406E_SET_REFERENCE,
-    NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE, NV4097_GET_REPORT, NV4097_NO_OPERATION,
-    NV4097_REPORT_OFFSET_MASK, NV4097_SET_SEMAPHORE_OFFSET, NV_CALL_OFFSET_MASK, NV_COUNT_MASK_11,
-    NV_COUNT_SHIFT, NV_FLAG_CALL, NV_FLAG_JUMP, NV_FLAG_NEW_JUMP, NV_FLAG_NON_INCREMENT,
-    NV_FLAG_RETURN, NV_METHOD_MASK, NV_NEW_JUMP_OFFSET_MASK, NV_OLD_JUMP_OFFSET_MASK,
+    GCM_FLIP_HEAD, NV406E_SEMAPHORE_ACQUIRE, NV406E_SEMAPHORE_ALIGN, NV406E_SEMAPHORE_OFFSET,
+    NV406E_SEMAPHORE_RELEASE, NV406E_SET_CONTEXT_DMA_SEMAPHORE, NV406E_SET_REFERENCE,
+    NV4097_BACK_END_SEMAPHORE_ALIGN, NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE, NV4097_GET_REPORT,
+    NV4097_NO_OPERATION, NV4097_REPORT_OFFSET_MASK, NV4097_SET_SEMAPHORE_OFFSET,
+    NV_CALL_OFFSET_MASK, NV_COUNT_MASK_11, NV_COUNT_SHIFT, NV_FLAG_CALL, NV_FLAG_JUMP,
+    NV_FLAG_NEW_JUMP, NV_FLAG_NON_INCREMENT, NV_FLAG_RETURN, NV_METHOD_MASK,
+    NV_NEW_JUMP_OFFSET_MASK, NV_OLD_JUMP_OFFSET_MASK,
 };
 
 /// Catch-all for non-normal-method bits, tested after every
@@ -180,6 +181,9 @@ pub struct NvDispatchContext<'a> {
     /// Count of label writes that a handler refused because the write
     /// falls outside its method's block of the label area.
     pub labels_refused: u32,
+    /// Count of semaphore releases that a handler refused because the
+    /// semaphore offset is not aligned for the release method.
+    pub labels_unaligned: u32,
 }
 
 /// Whether `width` bytes at `offset` fit in a block of `block_size`
@@ -197,10 +201,26 @@ const fn fits_block(offset: u32, width: usize, block_size: usize) -> bool {
 
 impl NvDispatchContext<'_> {
     /// Emit a semaphore release of `value` at the current `sem_offset`.
-    /// Under a label base, refuse a label outside the semaphore block.
-    fn push_semaphore_release(&mut self, value: u32) {
+    ///
+    /// The release writes nothing in two cases:
+    ///
+    /// - The offset is not a multiple of `align`. The handler counts the
+    ///   refusal in [`Self::labels_unaligned`], in either offset regime.
+    /// - Under a label base, the label falls outside the semaphore
+    ///   block. The handler counts the refusal in
+    ///   [`Self::labels_refused`].
+    ///
+    /// No console capture shows an unaligned release. It can raise an
+    /// RSX exception that wedges the GPU channel, so no probe sends one.
+    /// CellGov therefore writes no guest bytes for it, and does not
+    /// model what the channel does next.
+    fn push_semaphore_release(&mut self, value: u32, align: u32) {
         use cellgov_ps3_abi::lv2::rsx::reports::SEMAPHORE_BLOCK_SIZE;
         let offset = *self.sem_offset;
+        if !offset.is_multiple_of(align) {
+            self.labels_unaligned = self.labels_unaligned.saturating_add(1);
+            return;
+        }
         if self.label_base != 0 && !fits_block(offset, 4, SEMAPHORE_BLOCK_SIZE) {
             self.labels_refused = self.labels_refused.saturating_add(1);
             return;
@@ -226,11 +246,12 @@ pub fn nv406e_semaphore_offset(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
 /// the current `sem_offset` with the release value. A release with
 /// no prior offset emits at offset 0; the oracle records the
 /// CPU-visible outcome of the stream including guest-side bugs.
-/// Under a label base, the handler refuses a label outside the
-/// semaphore block.
+/// The handler refuses an offset that is not a multiple of
+/// [`NV406E_SEMAPHORE_ALIGN`]. Under a label base, it also refuses a
+/// label outside the semaphore block.
 pub fn nv406e_semaphore_release(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     if let Some(&value) = args.first() {
-        ctx.push_semaphore_release(value);
+        ctx.push_semaphore_release(value, NV406E_SEMAPHORE_ALIGN);
     }
 }
 
@@ -471,11 +492,15 @@ pub fn nv4097_set_semaphore_offset(ctx: &mut NvDispatchContext<'_>, args: &[u32]
 
 /// `NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE`: emit an
 /// [`Effect::RsxLabelWrite`] with the byte-swapped release value (see
-/// [`back_end_semaphore_value_swap`]). Under a label base, the handler
-/// refuses a label outside the semaphore block.
+/// [`back_end_semaphore_value_swap`]). The handler refuses an offset
+/// that is not a multiple of [`NV4097_BACK_END_SEMAPHORE_ALIGN`]. Under
+/// a label base, it also refuses a label outside the semaphore block.
 pub fn nv4097_back_end_write_semaphore_release(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     if let Some(&value) = args.first() {
-        ctx.push_semaphore_release(back_end_semaphore_value_swap(value));
+        ctx.push_semaphore_release(
+            back_end_semaphore_value_swap(value),
+            NV4097_BACK_END_SEMAPHORE_ALIGN,
+        );
     }
 }
 

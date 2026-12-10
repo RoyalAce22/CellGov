@@ -559,6 +559,16 @@ impl Runtime {
                 ),
             );
         }
+        if advance_outcome.labels_unaligned != 0 {
+            self.lv2_host.log_invariant_break(
+                "dispatch.rsx_semaphore_offset_unaligned",
+                format_args!(
+                    "the RSX advance pass refused {} semaphore releases at an offset \
+                     that is not aligned for the release method",
+                    advance_outcome.labels_unaligned,
+                ),
+            );
+        }
         self.land_rsx_advance_effects(&queued, advance_label_base);
 
         // Gated on rsx_consume_fifo so reserved-region titles keep

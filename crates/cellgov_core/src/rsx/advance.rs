@@ -77,6 +77,9 @@ pub struct RsxAdvanceOutcome {
     /// Label writes that a handler refused because the write falls
     /// outside its method's block of the label area.
     pub labels_refused: u32,
+    /// Semaphore releases that a handler refused because the semaphore
+    /// offset is not aligned for the release method.
+    pub labels_unaligned: u32,
     /// Terminal condition.
     pub stop: RsxAdvanceStop,
 }
@@ -177,6 +180,7 @@ pub fn rsx_advance(
         methods_skipped: 0,
         set_references_dispatched: 0,
         labels_refused: 0,
+        labels_unaligned: 0,
         stop: RsxAdvanceStop::Reached,
     };
     loop {
@@ -285,6 +289,7 @@ impl FifoWalk<'_> {
             emitted: &mut *self.emitted,
             now: self.now,
             labels_refused: 0,
+            labels_unaligned: 0,
         };
         let step = if header.kind == NvCommandKind::Increment {
             4
@@ -302,6 +307,9 @@ impl FifoWalk<'_> {
             );
         }
         outcome.labels_refused = outcome.labels_refused.saturating_add(ctx.labels_refused);
+        outcome.labels_unaligned = outcome
+            .labels_unaligned
+            .saturating_add(ctx.labels_unaligned);
         Ok(())
     }
 }

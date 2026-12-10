@@ -213,6 +213,7 @@ fn ctx_for<'a>(
         emitted,
         now: GuestTicks::ZERO,
         labels_refused: 0,
+        labels_unaligned: 0,
     }
 }
 
@@ -470,6 +471,7 @@ fn ctx_with_time_and_label_base<'a>(
         emitted,
         now,
         labels_refused: 0,
+        labels_unaligned: 0,
     }
 }
 
@@ -640,71 +642,125 @@ fn a_semaphore_release_under_a_label_base_carries_the_bare_offset() {
     );
 }
 
-/// Handler, argument, `sem_offset`, and whether the handler emits
-/// under a label base. Each refused case counts one refusal.
-const LABEL_BLOCK_BOUNDS: &[(&str, NvMethodHandler, u32, u32, bool)] = &[
+/// What a label handler does with one write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LabelFate {
+    Emits,
+    OutOfBlock,
+    Unaligned,
+}
+
+/// Handler, argument, `sem_offset`, label base, and the fate of the
+/// write. Each refused case counts one refusal on its own counter.
+///
+/// No console capture holds an unaligned semaphore release: it can
+/// raise an RSX exception that wedges the shared GPU channel, so no
+/// probe sends one. The `Unaligned` rows hold CellGov's refusal, which
+/// writes no guest bytes; what the console's channel does after such a
+/// release is not modeled.
+const LABEL_BLOCK_BOUNDS: &[(&str, NvMethodHandler, u32, u32, u32, LabelFate)] = &[
     (
         "nv406e last semaphore word",
         nv406e_semaphore_release,
         1,
         0xFFC,
-        true,
+        0x3020_0000,
+        LabelFate::Emits,
+    ),
+    (
+        "nv406e half-word offset",
+        nv406e_semaphore_release,
+        1,
+        0x2,
+        0x3020_0000,
+        LabelFate::Unaligned,
+    ),
+    (
+        "nv406e odd offset in the absolute regime",
+        nv406e_semaphore_release,
+        1,
+        0x1_0001,
+        0,
+        LabelFate::Unaligned,
     ),
     (
         "nv406e word across the block end",
         nv406e_semaphore_release,
         1,
         0xFFE,
-        false,
+        0x3020_0000,
+        LabelFate::Unaligned,
     ),
     (
         "nv406e past the semaphore block",
         nv406e_semaphore_release,
         1,
         0x1000,
-        false,
+        0x3020_0000,
+        LabelFate::OutOfBlock,
+    ),
+    (
+        "nv4097 back end word-aligned offset",
+        nv4097_back_end_write_semaphore_release,
+        1,
+        0x4,
+        0x3020_0000,
+        LabelFate::Unaligned,
+    ),
+    (
+        "nv4097 back end 8-byte offset in the absolute regime",
+        nv4097_back_end_write_semaphore_release,
+        1,
+        0x1_0008,
+        0,
+        LabelFate::Unaligned,
     ),
     (
         "nv4097 back end last aligned semaphore slot",
         nv4097_back_end_write_semaphore_release,
         1,
         0xFF0,
-        true,
+        0x3020_0000,
+        LabelFate::Emits,
     ),
     (
         "nv4097 back end past the semaphore block",
         nv4097_back_end_write_semaphore_release,
         1,
         0x1400,
-        false,
+        0x3020_0000,
+        LabelFate::OutOfBlock,
     ),
     (
         "nv4097 last report record",
         nv4097_get_report,
         0x7FF0,
         0,
-        true,
+        0x3020_0000,
+        LabelFate::Emits,
     ),
     (
         "nv4097 timer across the block end",
         nv4097_get_report,
         0x7FFC,
         0,
-        false,
+        0x3020_0000,
+        LabelFate::OutOfBlock,
     ),
     (
         "nv4097 past the report block",
         nv4097_get_report,
         0x8000,
         0,
-        false,
+        0x3020_0000,
+        LabelFate::OutOfBlock,
     ),
 ];
 
 #[test]
-fn a_label_outside_its_method_block_is_refused_under_a_label_base() {
-    assert_eq!(LABEL_BLOCK_BOUNDS.len(), 8);
-    for &(name, handler, arg, offset, emits) in LABEL_BLOCK_BOUNDS {
+fn a_label_outside_its_method_block_or_unaligned_is_refused() {
+    assert_eq!(LABEL_BLOCK_BOUNDS.len(), 12);
+    for &(name, handler, arg, offset, label_base, fate) in LABEL_BLOCK_BOUNDS {
         let mut cursor = RsxFifoCursor::new();
         let mut sem_offset = offset;
         let mut emitted: Vec<Effect> = Vec::new();
@@ -713,12 +769,20 @@ fn a_label_outside_its_method_block_is_refused_under_a_label_base() {
             &mut sem_offset,
             &mut emitted,
             GuestTicks::new(5),
-            0x3020_0000,
+            label_base,
         );
         handler(&mut ctx, &[arg]);
-        let refused = ctx.labels_refused;
-        assert_eq!(refused, u32::from(!emits), "{name}: refusals");
-        assert_eq!(!emitted.is_empty(), emits, "{name}: emitted {emitted:?}");
+        let counts = (ctx.labels_refused, ctx.labels_unaligned);
+        let expected = (
+            u32::from(fate == LabelFate::OutOfBlock),
+            u32::from(fate == LabelFate::Unaligned),
+        );
+        assert_eq!(counts, expected, "{name}: (out of block, unaligned)");
+        assert_eq!(
+            !emitted.is_empty(),
+            fate == LabelFate::Emits,
+            "{name}: emitted {emitted:?}"
+        );
     }
 }
 

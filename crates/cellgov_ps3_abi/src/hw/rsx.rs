@@ -91,6 +91,10 @@ pub const NV406E_SEMAPHORE_ACQUIRE: u16 = 0x0068;
 /// `NV406E_SEMAPHORE_RELEASE`: writes the labelled semaphore.
 pub const NV406E_SEMAPHORE_RELEASE: u16 = 0x006C;
 
+/// Byte alignment of the offset an `NV406E_SEMAPHORE_RELEASE` writes:
+/// the width of its label word.
+pub const NV406E_SEMAPHORE_ALIGN: u32 = 4;
+
 // NV4097 (3D engine) method codes.
 
 /// `NV4097_NO_OPERATION`: filler; the reference console runs past one
@@ -109,6 +113,11 @@ pub const NV4097_SET_SEMAPHORE_OFFSET: u16 = 0x1D6C;
 /// argument exchanged: on the reference console (`rsx_fifo_forms`) a
 /// release of 0x11223344 reads back as 0x11443322.
 pub const NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE: u16 = 0x1D70;
+
+/// Byte alignment of the offset an
+/// `NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE` writes: one 16-byte
+/// semaphore slot.
+pub const NV4097_BACK_END_SEMAPHORE_ALIGN: u32 = 16;
 
 /// `NV4097_GET_REPORT` offset-field mask in the absolute-offset regime
 /// (no label base): the whole argument names the target.
