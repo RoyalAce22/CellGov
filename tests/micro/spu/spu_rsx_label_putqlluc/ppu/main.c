@@ -23,12 +23,12 @@
  * Nothing here sends an RSX command: the RSX context only maps the
  * label block. See tests/micro/console_crashes.md.
  *
- * Result frame (16 + 64 * CASE_COUNT bytes, big-endian):
+ * Result frame (16 + 84 * CASE_COUNT bytes, big-endian):
  *   +0   u32 failed step (case << 8 | step, 0 = none; 0x8000 | case for
  *        a progress frame), u32 the failed step's return code, or the
  *        queue destroy's answer when no step failed, u32 CASE_COUNT,
  *        u32 label 64's address
- *   +16 + 64k, case k:
+ *   +16 + 84k, case k:
  *        u32 receive's answer, u32 the event source's low word,
  *        u32 data2 high (SPU_NPC), u32 data2 low (cause),
  *        u32 data3 high, u32 data3 low,
@@ -36,7 +36,9 @@
  *        u32 join status, u32 disconnect's answer, u32 destroy's answer,
  *        u32 the SPU's EXIT_DONE when it finished the command, else 0,
  *        u32 the tag status the SPU read, u32 the first word of the
- *        SPU's local-store line, u32 the line's first word afterwards
+ *        SPU's local-store line, u32 the line's first word afterwards,
+ *        u32 the event source's high word, u32 data1 high, u32 data1
+ *        low, u32 the group id and u32 the thread id the PPU got
  */
 
 #include <string.h>
@@ -56,7 +58,8 @@
 SYS_PROCESS_PARAM(1001, 0x10000)
 
 #define CASE_COUNT 3
-#define RESULT_BYTES (16 + 64 * CASE_COUNT)
+#define RECORD_BYTES 84
+#define RESULT_BYTES (16 + RECORD_BYTES * CASE_COUNT)
 #define EVENT_EXCEPTION 2
 #define RECEIVE_USEC 1000000ull
 #define TERMINATE_STATUS 0x7E57
@@ -133,7 +136,7 @@ int main(void)
         return fail(5, ret);
 
     for (k = 0; k < CASE_COUNT; k++) {
-        unsigned int at = 16 + 64 * k;
+        unsigned int at = 16 + RECORD_BYTES * k;
         volatile unsigned int *target = (volatile unsigned int *)
             ((unsigned char *)(ON_LABEL[k] ? label : data_line) + OFFSET[k]);
         sys_spu_group_t group;
@@ -179,6 +182,11 @@ int main(void)
         put_u32(at + 12, (unsigned int)event.data_2);
         put_u32(at + 16, (unsigned int)(event.data_3 >> 32));
         put_u32(at + 20, (unsigned int)event.data_3);
+        put_u32(at + 64, (unsigned int)(event.source >> 32));
+        put_u32(at + 68, (unsigned int)(event.data_1 >> 32));
+        put_u32(at + 72, (unsigned int)event.data_1);
+        put_u32(at + 76, (unsigned int)group);
+        put_u32(at + 80, (unsigned int)thread);
 
         put_u32(at + 24, (unsigned int)sysSpuThreadGroupTerminate(group, TERMINATE_STATUS));
         put_u32(at + 28, (unsigned int)sysSpuThreadGroupJoin(group, &cause, &status));

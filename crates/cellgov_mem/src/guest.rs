@@ -1037,6 +1037,19 @@ impl GuestMemory {
             .max()
     }
 
+    /// Whether a byte of `[base, base + len)` lies in a caching-inhibited
+    /// region. An empty range holds no byte, even at an address inside a
+    /// region. A range that runs past the top of the address space stops
+    /// there and does not wrap to address 0.
+    pub fn touches_caching_inhibited(&self, base: u64, len: u64) -> bool {
+        let end = base.saturating_add(len);
+        len != 0
+            && self
+                .regions
+                .iter()
+                .any(|r| r.caching_inhibited && r.base() < end && base < r.end())
+    }
+
     /// Byte slice of the region at base 0, or an empty slice if none exists.
     ///
     /// Auxiliary regions (stack, reserved RSX/SPU ranges) are not visible
@@ -1576,3 +1589,7 @@ mod owned_overlap_count_tests;
 #[cfg(test)]
 #[path = "tests/committed_overlap_end_tests.rs"]
 mod committed_overlap_end_tests;
+
+#[cfg(test)]
+#[path = "tests/caching_inhibited_span_tests.rs"]
+mod caching_inhibited_span_tests;

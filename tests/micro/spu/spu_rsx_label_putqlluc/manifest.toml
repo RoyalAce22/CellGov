@@ -11,9 +11,9 @@ name = "spu_rsx_label_putqlluc"
 
 [observe]
 # The failed step, its return code, the case count and label 64's
-# address, then three 64-byte case records: 208 bytes.
+# address, then three 84-byte case records: 268 bytes.
 memory_regions = [
-  { name = "result", addr = 0, size = 208 },
+  { name = "result", addr = 0, size = 268 },
 ]
 
 [expect]

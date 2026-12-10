@@ -13,7 +13,8 @@
 //!
 //! - a DMA alignment fault;
 //! - a data-segment fault;
-//! - a data-storage fault of a getllar, putllc or putlluc.
+//! - a data-storage fault of a getllar, putllc, putlluc or putqlluc, or
+//!   of a get at an empty thread-window slot.
 //!
 //! The kernel stops the group's SPUs and sends the queue the exception
 //! event, and the process carries on (see
@@ -24,9 +25,12 @@
 
 use cellgov_dma::{InvalidMfcCommand, MfcCommandError, MfcExceptionClass, RaisedMfcCommand};
 use cellgov_event::UnitId;
+use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::spu::{self, MfcCmd};
 use cellgov_ps3_abi::lv2::spu::event;
+use cellgov_sync::{ReservedLine, RESERVATION_LINE_BYTES};
 
+use super::spu_window::{window_slot, WindowSlot};
 use super::Runtime;
 
 /// A command the MFC refused, and the SPU it suspended.
@@ -63,18 +67,41 @@ impl core::fmt::Display for MfcException {
 
 /// The cause and the MFC_DAR word of the exception event that the kernel
 /// sends for the refused `command`, or `None` when no capture reads the
-/// cause.
+/// cause. `slot_of` gives the issuer's thread-window slot of an address.
+/// `inhibited` tells whether the lock line at an address touches
+/// caching-inhibited storage.
 ///
-/// The `spu_rsx_label_atomic` captures read the data-storage cause only
-/// for a getllar, a putllc and a putlluc on caching-inhibited storage. No
-/// capture shows the event for a protection violation or a thread-window
-/// miss, so CellGov keeps those refusals for the host.
-fn group_exception_cause(command: InvalidMfcCommand) -> Option<(u32, u64)> {
+/// The captures read the data-storage cause for these refusals only:
+///
+/// - a getllar, a putllc or a putlluc on caching-inhibited storage
+///   (`spu_rsx_label_atomic`);
+/// - a putqlluc on caching-inhibited storage (`spu_rsx_label_putqlluc`);
+/// - a get at a thread-window slot that no thread holds
+///   (`spu_mfc_storage_exception`).
+///
+/// A putqlluc is queued, so the queue's translation check can also
+/// refuse it, at a cacheable page the access may not write. No capture
+/// reads that event, so the line's caching attribute decides it.
+///
+/// CellGov keeps every other data-storage refusal for the host. That
+/// capture also reads the cause for a put to the program's read-only
+/// data, but CellGov maps that page read-write. In CellGov only the RSX
+/// regions and the SPU reserved region refuse a put in main storage. The
+/// console maps those read-write (RSX local memory, see `PS3_RSX_BASE`)
+/// or not at all, so it sends no data-storage event for such a put.
+fn group_exception_cause(
+    command: InvalidMfcCommand,
+    slot_of: impl Fn(u64) -> WindowSlot,
+    inhibited: impl Fn(u64) -> bool,
+) -> Option<(u32, u64)> {
     match command.error {
         MfcCommandError::DataSegment { ea } | MfcCommandError::ListElementCrosses4Gb { ea, .. } => {
             Some((event::EXCEPTION_MFC_SEGMENT, ea))
         }
-        MfcCommandError::DataStorage { ea } if is_immediate_atomic(command.word) => {
+        MfcCommandError::DataStorage { ea }
+            if (is_lock_line_command(command.word) && inhibited(ea))
+                || is_empty_slot_get(command.word, slot_of(ea)) =>
+        {
             Some((event::EXCEPTION_MFC_STORAGE, ea))
         }
         error if error.class() == MfcExceptionClass::Alignment => {
@@ -84,12 +111,27 @@ fn group_exception_cause(command: InvalidMfcCommand) -> Option<(u32, u64)> {
     }
 }
 
-/// Whether the MFC command `word` is a getllar, a putllc or a putlluc.
-fn is_immediate_atomic(word: u32) -> bool {
+/// Whether the MFC command `word` is a get and `slot` is a thread-window
+/// slot that no thread holds.
+fn is_empty_slot_get(word: u32, slot: WindowSlot) -> bool {
+    MfcCmd::new(word).opcode() == spu::MFC_GET && slot == WindowSlot::Empty
+}
+
+/// Whether the MFC command `word` is a lock-line command: a getllar, a
+/// putllc, a putlluc or a putqlluc.
+fn is_lock_line_command(word: u32) -> bool {
     matches!(
         MfcCmd::new(word).opcode(),
-        spu::MFC_GETLLAR | spu::MFC_PUTLLC | spu::MFC_PUTLLUC
+        spu::MFC_GETLLAR | spu::MFC_PUTLLC | spu::MFC_PUTLLUC | spu::MFC_PUTQLLUC
     )
+}
+
+/// Whether the lock line that holds `ea` touches a caching-inhibited
+/// region of `memory`. The SPU's issue check reads the line with the same
+/// `GuestMemory` predicate.
+fn line_inhibited(memory: &GuestMemory, ea: u64) -> bool {
+    let line = ReservedLine::containing(ea).addr();
+    memory.touches_caching_inhibited(line, RESERVATION_LINE_BYTES)
 }
 
 impl Runtime {
@@ -141,10 +183,18 @@ impl Runtime {
     /// `false` and changes nothing when the issuer's group has no
     /// exception queue or no capture reads the event's cause.
     fn send_spu_group_exception(&mut self, raised: RaisedMfcCommand) -> bool {
-        let Some((cause, dar)) = group_exception_cause(raised.command) else {
+        let unit = raised.issuer;
+        let groups = self.lv2_host.thread_groups();
+        // A space gone since the issue holds no line, so the refusal
+        // stays with the host.
+        let memory = self.space_memory(self.spaces.space_of(unit)).ok();
+        let Some((cause, dar)) = group_exception_cause(
+            raised.command,
+            |ea| window_slot(groups, unit, ea),
+            |ea| memory.is_some_and(|memory| line_inhibited(memory, ea)),
+        ) else {
             return false;
         };
-        let unit = raised.issuer;
         let Some((group, _)) = self.lv2_host.spu_exception_queue(unit) else {
             return false;
         };
@@ -198,3 +248,11 @@ mod mfc_exception_hold_tests;
 #[cfg(test)]
 #[path = "tests/mfc_exception_cause_tests.rs"]
 mod mfc_exception_cause_tests;
+
+#[cfg(test)]
+#[path = "tests/mfc_exception_console_tests.rs"]
+mod mfc_exception_console_tests;
+
+#[cfg(test)]
+#[path = "tests/mfc_exception_line_tests.rs"]
+mod mfc_exception_line_tests;

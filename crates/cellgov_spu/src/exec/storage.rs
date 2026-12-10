@@ -11,12 +11,7 @@ pub trait MainStorage {
 
 impl MainStorage for GuestMemory {
     fn caching_inhibited(&self, base: u64, len: u64) -> bool {
-        // An empty range holds no byte, even at an address inside a region.
-        let end = base.saturating_add(len);
-        len != 0
-            && self
-                .regions()
-                .any(|r| r.is_caching_inhibited() && r.base() < end && base < r.base() + r.size())
+        self.touches_caching_inhibited(base, len)
     }
 }
 

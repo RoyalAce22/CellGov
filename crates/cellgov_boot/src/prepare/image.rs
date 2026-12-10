@@ -256,3 +256,7 @@ mod fence_tests;
 #[cfg(test)]
 #[path = "tests/image_regions_tests.rs"]
 mod image_regions_tests;
+
+#[cfg(test)]
+#[path = "tests/image_read_only_segment_tests.rs"]
+mod image_read_only_segment_tests;
