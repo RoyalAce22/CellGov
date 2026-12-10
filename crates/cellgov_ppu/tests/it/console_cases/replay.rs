@@ -148,6 +148,83 @@ pub fn varies(case: &Case, runs: &[Run; 2]) -> Vec<String> {
     out
 }
 
+/// The recorded components where CellGov's `state` after a
+/// [`run_with_branches`] run differs from the console's `run`.
+fn branch_run_differs(case: &Case, state: &PpuState, run: &Run) -> Vec<String> {
+    let cellgov = PpuStateSnapshot::capture(state);
+    let mut out = Vec::new();
+    for (r, slot) in case.slots() {
+        let differs = match r {
+            Reg::Gpr(n) => cellgov.gpr[usize::from(n)] != run.slots[slot],
+            Reg::Fpr(n) => cellgov.fpr[usize::from(n)] != run.slots[slot],
+            Reg::Vr(n) => {
+                cellgov.vr[usize::from(n)]
+                    != u128::from(run.slots[slot]) << 64 | u128::from(run.slots[slot + 1])
+            }
+            Reg::Mem(_) => panic!("{}: a branch case records memory", case.id),
+        };
+        if differs {
+            out.push(r.name());
+        }
+    }
+    for (name, differs) in [
+        ("cr", cellgov.cr != run.cr),
+        ("xer", cellgov.xer != run.xer),
+        ("fpscr", cellgov.fpscr != run.fpscr),
+    ] {
+        if differs {
+            out.push(name.to_string());
+        }
+    }
+    out
+}
+
+/// Asserts that the capture of `probe` holds `count` cases, that its two
+/// runs agree, and that each case, run by [`run_with_branches`], ends at
+/// the word after its last with each console value.
+///
+/// It is [`assert_probe_matches`] for a table whose words branch. The
+/// panic message lists every case that fails. A probe with no capture
+/// under the reference profile passes.
+pub fn assert_branch_probe_matches(probe: &str, count: usize) {
+    let cases = table(probe);
+    let Some(console) = capture(probe, cases.len()) else {
+        return;
+    };
+    let Capture::Done(runs) = console else {
+        panic!("{probe}: the run ended inside a case");
+    };
+    assert_eq!(runs.len(), count, "{probe}");
+    let mut wrong = Vec::new();
+    for (index, (case, runs)) in cases.iter().zip(&runs).enumerate() {
+        let v = varies(case, runs);
+        if !v.is_empty() {
+            wrong.push(format!("{}: the runs differ in {v:?}", case.id));
+        }
+        let state = run_with_branches(case, index);
+        let end = RUN_BASE + 4 * case.words.len() as u64;
+        if state.pc != end {
+            wrong.push(format!(
+                "{} [{}]: ends at {:#x}",
+                case.id, case.asm, state.pc
+            ));
+        }
+        let d = branch_run_differs(case, &state, &runs[0]);
+        if !d.is_empty() {
+            wrong.push(format!(
+                "{} [{}]: CellGov differs in {d:?}",
+                case.id, case.asm
+            ));
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{probe}: {} case(s):\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
 /// Asserts that the capture of `probe` holds `count` cases, that its two
 /// runs agree, and that CellGov gives each case's console values.
 ///

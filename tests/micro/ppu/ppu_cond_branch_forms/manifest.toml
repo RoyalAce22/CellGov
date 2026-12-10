@@ -1,0 +1,35 @@
+[test]
+name = "ppu_cond_branch_forms"
+# clean-room brief sha256 e15b9601c478b06d0aa40af9086d0e661c0c93bee5679a25d9b20d5045e3f5eb
+# clean-room addendum sha256 84e69c90018ac4d75a61d58f5bb116507fe78eda38fc089021d40072e422f9ab
+
+# A hardware probe of the PPU's relative branches and of the condition
+# each conditional form tests. cases.tsv lists the 1154 cases: b and bl
+# over a forward skip, and bc on one CR bit -- blt, bgt, beq, bso, bge,
+# ble, bne and bns -- over all 16 patterns of the tested field, in CR0,
+# CR3 and CR7, in the plain, likely-taken (+) and unlikely (-) hint
+# forms. Every CR bit outside the tested field is 0 in every bc case;
+# b and bl, which test no field, load cr=0x9abcdef0 so that the stored
+# CR shows an unconditional branch leaves CR alone.
+#
+# Each case loads r3 with 0x5a5a5a5a5a5a5a5a, then runs the branch
+# followed by the single word "li r3, 11181" (0x2bad) that the branch
+# skips, and records r3: 0x5a5a5a5a5a5a5a5a means taken, 0x2bad means
+# not taken. The bl case saves LR to r4 with its first word and
+# restores it with its last; LR itself is never recorded, because its
+# value depends on where the code sits.
+#
+# The console capture is the answer; no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case (16 + 2 * 64 * 1154 = 147728).
+memory_regions = [
+  { name = "result", addr = 0, size = 147728 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 120000

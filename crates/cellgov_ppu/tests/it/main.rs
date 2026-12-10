@@ -12,6 +12,7 @@ mod console_ppu_alignment;
 mod console_ppu_branch_keeps_fpr_vr;
 mod console_ppu_code_call_raw_spu;
 mod console_ppu_code_patch;
+mod console_ppu_cond_branch_forms;
 mod console_ppu_cr_spr_moves;
 mod console_ppu_ctrl_fixed;
 mod console_ppu_ctrl_threads;

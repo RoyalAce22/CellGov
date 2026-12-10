@@ -1,0 +1,1155 @@
+id	asm	words	inputs	record	may_end_process
+b_fwd_skip	b 0x8; li r3, 11181	0x48000008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9abcdef0	r3	0
+bl_fwd_skip	mflr r4; bl 0x8; li r3, 11181; mtlr r4	0x7c8802a6,0x48000009,0x38602bad,0x7c8803a6	r3=0x5a5a5a5a5a5a5a5a,cr=0x9abcdef0	r3	0
+bc_lt_cr0_p0_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_lt_cr0_p1_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_lt_cr0_p2_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_lt_cr0_p3_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_lt_cr0_p4_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_lt_cr0_p5_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_lt_cr0_p6_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_lt_cr0_p7_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_lt_cr0_p8_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_lt_cr0_p9_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_lt_cr0_pa_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_lt_cr0_pb_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_lt_cr0_pc_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_lt_cr0_pd_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_lt_cr0_pe_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_lt_cr0_pf_plain	blt 0x8; li r3, 11181	0x41800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_lt_cr0_p0_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_lt_cr0_p1_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_lt_cr0_p2_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_lt_cr0_p3_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_lt_cr0_p4_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_lt_cr0_p5_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_lt_cr0_p6_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_lt_cr0_p7_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_lt_cr0_p8_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_lt_cr0_p9_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_lt_cr0_pa_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_lt_cr0_pb_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_lt_cr0_pc_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_lt_cr0_pd_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_lt_cr0_pe_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_lt_cr0_pf_plus	blt 0x8; li r3, 11181	0x41e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_lt_cr0_p0_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_lt_cr0_p1_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_lt_cr0_p2_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_lt_cr0_p3_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_lt_cr0_p4_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_lt_cr0_p5_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_lt_cr0_p6_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_lt_cr0_p7_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_lt_cr0_p8_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_lt_cr0_p9_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_lt_cr0_pa_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_lt_cr0_pb_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_lt_cr0_pc_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_lt_cr0_pd_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_lt_cr0_pe_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_lt_cr0_pf_minus	blt 0x8; li r3, 11181	0x41c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_lt_cr3_p0_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_lt_cr3_p1_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_lt_cr3_p2_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_lt_cr3_p3_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_lt_cr3_p4_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_lt_cr3_p5_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_lt_cr3_p6_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_lt_cr3_p7_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_lt_cr3_p8_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_lt_cr3_p9_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_lt_cr3_pa_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_lt_cr3_pb_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_lt_cr3_pc_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_lt_cr3_pd_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_lt_cr3_pe_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_lt_cr3_pf_plain	blt cr3, 0x8; li r3, 11181	0x418c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_lt_cr3_p0_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_lt_cr3_p1_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_lt_cr3_p2_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_lt_cr3_p3_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_lt_cr3_p4_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_lt_cr3_p5_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_lt_cr3_p6_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_lt_cr3_p7_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_lt_cr3_p8_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_lt_cr3_p9_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_lt_cr3_pa_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_lt_cr3_pb_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_lt_cr3_pc_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_lt_cr3_pd_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_lt_cr3_pe_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_lt_cr3_pf_plus	blt cr3, 0x8; li r3, 11181	0x41ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_lt_cr3_p0_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_lt_cr3_p1_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_lt_cr3_p2_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_lt_cr3_p3_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_lt_cr3_p4_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_lt_cr3_p5_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_lt_cr3_p6_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_lt_cr3_p7_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_lt_cr3_p8_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_lt_cr3_p9_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_lt_cr3_pa_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_lt_cr3_pb_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_lt_cr3_pc_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_lt_cr3_pd_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_lt_cr3_pe_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_lt_cr3_pf_minus	blt cr3, 0x8; li r3, 11181	0x41cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_lt_cr7_p0_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_lt_cr7_p1_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_lt_cr7_p2_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_lt_cr7_p3_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_lt_cr7_p4_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_lt_cr7_p5_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_lt_cr7_p6_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_lt_cr7_p7_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_lt_cr7_p8_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_lt_cr7_p9_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_lt_cr7_pa_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_lt_cr7_pb_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_lt_cr7_pc_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_lt_cr7_pd_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_lt_cr7_pe_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_lt_cr7_pf_plain	blt cr7, 0x8; li r3, 11181	0x419c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_lt_cr7_p0_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_lt_cr7_p1_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_lt_cr7_p2_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_lt_cr7_p3_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_lt_cr7_p4_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_lt_cr7_p5_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_lt_cr7_p6_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_lt_cr7_p7_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_lt_cr7_p8_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_lt_cr7_p9_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_lt_cr7_pa_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_lt_cr7_pb_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_lt_cr7_pc_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_lt_cr7_pd_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_lt_cr7_pe_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_lt_cr7_pf_plus	blt cr7, 0x8; li r3, 11181	0x41fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_lt_cr7_p0_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_lt_cr7_p1_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_lt_cr7_p2_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_lt_cr7_p3_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_lt_cr7_p4_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_lt_cr7_p5_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_lt_cr7_p6_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_lt_cr7_p7_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_lt_cr7_p8_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_lt_cr7_p9_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_lt_cr7_pa_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_lt_cr7_pb_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_lt_cr7_pc_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_lt_cr7_pd_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_lt_cr7_pe_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_lt_cr7_pf_minus	blt cr7, 0x8; li r3, 11181	0x41dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_gt_cr0_p0_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_gt_cr0_p1_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_gt_cr0_p2_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_gt_cr0_p3_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_gt_cr0_p4_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_gt_cr0_p5_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_gt_cr0_p6_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_gt_cr0_p7_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_gt_cr0_p8_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_gt_cr0_p9_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_gt_cr0_pa_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_gt_cr0_pb_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_gt_cr0_pc_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_gt_cr0_pd_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_gt_cr0_pe_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_gt_cr0_pf_plain	bgt 0x8; li r3, 11181	0x41810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_gt_cr0_p0_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_gt_cr0_p1_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_gt_cr0_p2_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_gt_cr0_p3_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_gt_cr0_p4_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_gt_cr0_p5_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_gt_cr0_p6_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_gt_cr0_p7_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_gt_cr0_p8_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_gt_cr0_p9_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_gt_cr0_pa_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_gt_cr0_pb_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_gt_cr0_pc_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_gt_cr0_pd_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_gt_cr0_pe_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_gt_cr0_pf_plus	bgt 0x8; li r3, 11181	0x41e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_gt_cr0_p0_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_gt_cr0_p1_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_gt_cr0_p2_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_gt_cr0_p3_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_gt_cr0_p4_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_gt_cr0_p5_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_gt_cr0_p6_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_gt_cr0_p7_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_gt_cr0_p8_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_gt_cr0_p9_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_gt_cr0_pa_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_gt_cr0_pb_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_gt_cr0_pc_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_gt_cr0_pd_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_gt_cr0_pe_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_gt_cr0_pf_minus	bgt 0x8; li r3, 11181	0x41c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_gt_cr3_p0_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_gt_cr3_p1_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_gt_cr3_p2_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_gt_cr3_p3_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_gt_cr3_p4_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_gt_cr3_p5_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_gt_cr3_p6_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_gt_cr3_p7_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_gt_cr3_p8_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_gt_cr3_p9_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_gt_cr3_pa_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_gt_cr3_pb_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_gt_cr3_pc_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_gt_cr3_pd_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_gt_cr3_pe_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_gt_cr3_pf_plain	bgt cr3, 0x8; li r3, 11181	0x418d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_gt_cr3_p0_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_gt_cr3_p1_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_gt_cr3_p2_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_gt_cr3_p3_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_gt_cr3_p4_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_gt_cr3_p5_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_gt_cr3_p6_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_gt_cr3_p7_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_gt_cr3_p8_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_gt_cr3_p9_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_gt_cr3_pa_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_gt_cr3_pb_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_gt_cr3_pc_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_gt_cr3_pd_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_gt_cr3_pe_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_gt_cr3_pf_plus	bgt cr3, 0x8; li r3, 11181	0x41ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_gt_cr3_p0_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_gt_cr3_p1_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_gt_cr3_p2_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_gt_cr3_p3_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_gt_cr3_p4_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_gt_cr3_p5_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_gt_cr3_p6_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_gt_cr3_p7_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_gt_cr3_p8_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_gt_cr3_p9_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_gt_cr3_pa_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_gt_cr3_pb_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_gt_cr3_pc_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_gt_cr3_pd_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_gt_cr3_pe_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_gt_cr3_pf_minus	bgt cr3, 0x8; li r3, 11181	0x41cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_gt_cr7_p0_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_gt_cr7_p1_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_gt_cr7_p2_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_gt_cr7_p3_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_gt_cr7_p4_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_gt_cr7_p5_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_gt_cr7_p6_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_gt_cr7_p7_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_gt_cr7_p8_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_gt_cr7_p9_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_gt_cr7_pa_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_gt_cr7_pb_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_gt_cr7_pc_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_gt_cr7_pd_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_gt_cr7_pe_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_gt_cr7_pf_plain	bgt cr7, 0x8; li r3, 11181	0x419d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_gt_cr7_p0_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_gt_cr7_p1_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_gt_cr7_p2_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_gt_cr7_p3_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_gt_cr7_p4_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_gt_cr7_p5_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_gt_cr7_p6_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_gt_cr7_p7_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_gt_cr7_p8_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_gt_cr7_p9_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_gt_cr7_pa_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_gt_cr7_pb_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_gt_cr7_pc_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_gt_cr7_pd_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_gt_cr7_pe_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_gt_cr7_pf_plus	bgt cr7, 0x8; li r3, 11181	0x41fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_gt_cr7_p0_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_gt_cr7_p1_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_gt_cr7_p2_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_gt_cr7_p3_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_gt_cr7_p4_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_gt_cr7_p5_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_gt_cr7_p6_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_gt_cr7_p7_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_gt_cr7_p8_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_gt_cr7_p9_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_gt_cr7_pa_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_gt_cr7_pb_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_gt_cr7_pc_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_gt_cr7_pd_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_gt_cr7_pe_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_gt_cr7_pf_minus	bgt cr7, 0x8; li r3, 11181	0x41dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_eq_cr0_p0_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_eq_cr0_p1_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_eq_cr0_p2_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_eq_cr0_p3_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_eq_cr0_p4_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_eq_cr0_p5_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_eq_cr0_p6_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_eq_cr0_p7_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_eq_cr0_p8_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_eq_cr0_p9_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_eq_cr0_pa_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_eq_cr0_pb_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_eq_cr0_pc_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_eq_cr0_pd_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_eq_cr0_pe_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_eq_cr0_pf_plain	beq 0x8; li r3, 11181	0x41820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_eq_cr0_p0_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_eq_cr0_p1_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_eq_cr0_p2_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_eq_cr0_p3_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_eq_cr0_p4_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_eq_cr0_p5_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_eq_cr0_p6_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_eq_cr0_p7_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_eq_cr0_p8_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_eq_cr0_p9_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_eq_cr0_pa_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_eq_cr0_pb_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_eq_cr0_pc_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_eq_cr0_pd_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_eq_cr0_pe_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_eq_cr0_pf_plus	beq 0x8; li r3, 11181	0x41e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_eq_cr0_p0_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_eq_cr0_p1_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_eq_cr0_p2_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_eq_cr0_p3_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_eq_cr0_p4_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_eq_cr0_p5_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_eq_cr0_p6_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_eq_cr0_p7_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_eq_cr0_p8_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_eq_cr0_p9_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_eq_cr0_pa_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_eq_cr0_pb_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_eq_cr0_pc_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_eq_cr0_pd_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_eq_cr0_pe_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_eq_cr0_pf_minus	beq 0x8; li r3, 11181	0x41c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_eq_cr3_p0_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_eq_cr3_p1_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_eq_cr3_p2_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_eq_cr3_p3_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_eq_cr3_p4_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_eq_cr3_p5_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_eq_cr3_p6_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_eq_cr3_p7_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_eq_cr3_p8_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_eq_cr3_p9_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_eq_cr3_pa_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_eq_cr3_pb_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_eq_cr3_pc_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_eq_cr3_pd_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_eq_cr3_pe_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_eq_cr3_pf_plain	beq cr3, 0x8; li r3, 11181	0x418e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_eq_cr3_p0_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_eq_cr3_p1_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_eq_cr3_p2_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_eq_cr3_p3_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_eq_cr3_p4_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_eq_cr3_p5_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_eq_cr3_p6_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_eq_cr3_p7_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_eq_cr3_p8_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_eq_cr3_p9_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_eq_cr3_pa_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_eq_cr3_pb_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_eq_cr3_pc_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_eq_cr3_pd_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_eq_cr3_pe_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_eq_cr3_pf_plus	beq cr3, 0x8; li r3, 11181	0x41ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_eq_cr3_p0_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_eq_cr3_p1_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_eq_cr3_p2_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_eq_cr3_p3_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_eq_cr3_p4_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_eq_cr3_p5_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_eq_cr3_p6_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_eq_cr3_p7_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_eq_cr3_p8_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_eq_cr3_p9_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_eq_cr3_pa_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_eq_cr3_pb_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_eq_cr3_pc_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_eq_cr3_pd_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_eq_cr3_pe_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_eq_cr3_pf_minus	beq cr3, 0x8; li r3, 11181	0x41ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_eq_cr7_p0_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_eq_cr7_p1_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_eq_cr7_p2_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_eq_cr7_p3_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_eq_cr7_p4_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_eq_cr7_p5_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_eq_cr7_p6_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_eq_cr7_p7_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_eq_cr7_p8_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_eq_cr7_p9_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_eq_cr7_pa_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_eq_cr7_pb_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_eq_cr7_pc_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_eq_cr7_pd_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_eq_cr7_pe_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_eq_cr7_pf_plain	beq cr7, 0x8; li r3, 11181	0x419e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_eq_cr7_p0_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_eq_cr7_p1_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_eq_cr7_p2_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_eq_cr7_p3_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_eq_cr7_p4_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_eq_cr7_p5_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_eq_cr7_p6_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_eq_cr7_p7_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_eq_cr7_p8_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_eq_cr7_p9_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_eq_cr7_pa_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_eq_cr7_pb_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_eq_cr7_pc_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_eq_cr7_pd_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_eq_cr7_pe_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_eq_cr7_pf_plus	beq cr7, 0x8; li r3, 11181	0x41fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_eq_cr7_p0_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_eq_cr7_p1_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_eq_cr7_p2_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_eq_cr7_p3_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_eq_cr7_p4_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_eq_cr7_p5_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_eq_cr7_p6_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_eq_cr7_p7_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_eq_cr7_p8_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_eq_cr7_p9_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_eq_cr7_pa_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_eq_cr7_pb_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_eq_cr7_pc_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_eq_cr7_pd_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_eq_cr7_pe_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_eq_cr7_pf_minus	beq cr7, 0x8; li r3, 11181	0x41de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_so_cr0_p0_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_so_cr0_p1_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_so_cr0_p2_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_so_cr0_p3_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_so_cr0_p4_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_so_cr0_p5_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_so_cr0_p6_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_so_cr0_p7_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_so_cr0_p8_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_so_cr0_p9_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_so_cr0_pa_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_so_cr0_pb_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_so_cr0_pc_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_so_cr0_pd_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_so_cr0_pe_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_so_cr0_pf_plain	bso 0x8; li r3, 11181	0x41830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_so_cr0_p0_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_so_cr0_p1_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_so_cr0_p2_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_so_cr0_p3_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_so_cr0_p4_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_so_cr0_p5_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_so_cr0_p6_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_so_cr0_p7_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_so_cr0_p8_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_so_cr0_p9_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_so_cr0_pa_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_so_cr0_pb_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_so_cr0_pc_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_so_cr0_pd_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_so_cr0_pe_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_so_cr0_pf_plus	bso 0x8; li r3, 11181	0x41e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_so_cr0_p0_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_so_cr0_p1_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_so_cr0_p2_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_so_cr0_p3_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_so_cr0_p4_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_so_cr0_p5_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_so_cr0_p6_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_so_cr0_p7_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_so_cr0_p8_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_so_cr0_p9_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_so_cr0_pa_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_so_cr0_pb_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_so_cr0_pc_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_so_cr0_pd_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_so_cr0_pe_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_so_cr0_pf_minus	bso 0x8; li r3, 11181	0x41c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_so_cr3_p0_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_so_cr3_p1_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_so_cr3_p2_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_so_cr3_p3_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_so_cr3_p4_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_so_cr3_p5_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_so_cr3_p6_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_so_cr3_p7_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_so_cr3_p8_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_so_cr3_p9_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_so_cr3_pa_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_so_cr3_pb_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_so_cr3_pc_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_so_cr3_pd_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_so_cr3_pe_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_so_cr3_pf_plain	bso cr3, 0x8; li r3, 11181	0x418f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_so_cr3_p0_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_so_cr3_p1_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_so_cr3_p2_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_so_cr3_p3_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_so_cr3_p4_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_so_cr3_p5_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_so_cr3_p6_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_so_cr3_p7_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_so_cr3_p8_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_so_cr3_p9_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_so_cr3_pa_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_so_cr3_pb_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_so_cr3_pc_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_so_cr3_pd_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_so_cr3_pe_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_so_cr3_pf_plus	bso cr3, 0x8; li r3, 11181	0x41ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_so_cr3_p0_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_so_cr3_p1_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_so_cr3_p2_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_so_cr3_p3_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_so_cr3_p4_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_so_cr3_p5_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_so_cr3_p6_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_so_cr3_p7_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_so_cr3_p8_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_so_cr3_p9_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_so_cr3_pa_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_so_cr3_pb_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_so_cr3_pc_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_so_cr3_pd_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_so_cr3_pe_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_so_cr3_pf_minus	bso cr3, 0x8; li r3, 11181	0x41cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_so_cr7_p0_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_so_cr7_p1_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_so_cr7_p2_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_so_cr7_p3_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_so_cr7_p4_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_so_cr7_p5_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_so_cr7_p6_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_so_cr7_p7_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_so_cr7_p8_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_so_cr7_p9_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_so_cr7_pa_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_so_cr7_pb_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_so_cr7_pc_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_so_cr7_pd_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_so_cr7_pe_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_so_cr7_pf_plain	bso cr7, 0x8; li r3, 11181	0x419f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_so_cr7_p0_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_so_cr7_p1_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_so_cr7_p2_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_so_cr7_p3_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_so_cr7_p4_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_so_cr7_p5_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_so_cr7_p6_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_so_cr7_p7_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_so_cr7_p8_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_so_cr7_p9_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_so_cr7_pa_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_so_cr7_pb_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_so_cr7_pc_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_so_cr7_pd_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_so_cr7_pe_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_so_cr7_pf_plus	bso cr7, 0x8; li r3, 11181	0x41ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_so_cr7_p0_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_so_cr7_p1_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_so_cr7_p2_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_so_cr7_p3_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_so_cr7_p4_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_so_cr7_p5_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_so_cr7_p6_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_so_cr7_p7_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_so_cr7_p8_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_so_cr7_p9_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_so_cr7_pa_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_so_cr7_pb_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_so_cr7_pc_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_so_cr7_pd_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_so_cr7_pe_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_so_cr7_pf_minus	bso cr7, 0x8; li r3, 11181	0x41df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_ge_cr0_p0_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ge_cr0_p1_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_ge_cr0_p2_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_ge_cr0_p3_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_ge_cr0_p4_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_ge_cr0_p5_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_ge_cr0_p6_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_ge_cr0_p7_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_ge_cr0_p8_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_ge_cr0_p9_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_ge_cr0_pa_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_ge_cr0_pb_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_ge_cr0_pc_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_ge_cr0_pd_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_ge_cr0_pe_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_ge_cr0_pf_plain	bge 0x8; li r3, 11181	0x40800008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_ge_cr0_p0_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ge_cr0_p1_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_ge_cr0_p2_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_ge_cr0_p3_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_ge_cr0_p4_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_ge_cr0_p5_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_ge_cr0_p6_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_ge_cr0_p7_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_ge_cr0_p8_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_ge_cr0_p9_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_ge_cr0_pa_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_ge_cr0_pb_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_ge_cr0_pc_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_ge_cr0_pd_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_ge_cr0_pe_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_ge_cr0_pf_plus	bge 0x8; li r3, 11181	0x40e00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_ge_cr0_p0_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ge_cr0_p1_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_ge_cr0_p2_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_ge_cr0_p3_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_ge_cr0_p4_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_ge_cr0_p5_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_ge_cr0_p6_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_ge_cr0_p7_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_ge_cr0_p8_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_ge_cr0_p9_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_ge_cr0_pa_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_ge_cr0_pb_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_ge_cr0_pc_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_ge_cr0_pd_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_ge_cr0_pe_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_ge_cr0_pf_minus	bge 0x8; li r3, 11181	0x40c00008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_ge_cr3_p0_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ge_cr3_p1_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_ge_cr3_p2_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_ge_cr3_p3_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_ge_cr3_p4_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_ge_cr3_p5_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_ge_cr3_p6_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_ge_cr3_p7_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_ge_cr3_p8_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_ge_cr3_p9_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_ge_cr3_pa_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_ge_cr3_pb_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_ge_cr3_pc_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_ge_cr3_pd_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_ge_cr3_pe_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_ge_cr3_pf_plain	bge cr3, 0x8; li r3, 11181	0x408c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_ge_cr3_p0_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ge_cr3_p1_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_ge_cr3_p2_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_ge_cr3_p3_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_ge_cr3_p4_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_ge_cr3_p5_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_ge_cr3_p6_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_ge_cr3_p7_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_ge_cr3_p8_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_ge_cr3_p9_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_ge_cr3_pa_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_ge_cr3_pb_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_ge_cr3_pc_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_ge_cr3_pd_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_ge_cr3_pe_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_ge_cr3_pf_plus	bge cr3, 0x8; li r3, 11181	0x40ec0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_ge_cr3_p0_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ge_cr3_p1_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_ge_cr3_p2_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_ge_cr3_p3_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_ge_cr3_p4_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_ge_cr3_p5_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_ge_cr3_p6_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_ge_cr3_p7_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_ge_cr3_p8_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_ge_cr3_p9_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_ge_cr3_pa_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_ge_cr3_pb_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_ge_cr3_pc_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_ge_cr3_pd_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_ge_cr3_pe_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_ge_cr3_pf_minus	bge cr3, 0x8; li r3, 11181	0x40cc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_ge_cr7_p0_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ge_cr7_p1_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_ge_cr7_p2_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_ge_cr7_p3_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_ge_cr7_p4_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_ge_cr7_p5_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_ge_cr7_p6_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_ge_cr7_p7_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_ge_cr7_p8_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_ge_cr7_p9_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_ge_cr7_pa_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_ge_cr7_pb_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_ge_cr7_pc_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_ge_cr7_pd_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_ge_cr7_pe_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_ge_cr7_pf_plain	bge cr7, 0x8; li r3, 11181	0x409c0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_ge_cr7_p0_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ge_cr7_p1_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_ge_cr7_p2_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_ge_cr7_p3_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_ge_cr7_p4_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_ge_cr7_p5_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_ge_cr7_p6_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_ge_cr7_p7_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_ge_cr7_p8_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_ge_cr7_p9_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_ge_cr7_pa_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_ge_cr7_pb_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_ge_cr7_pc_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_ge_cr7_pd_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_ge_cr7_pe_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_ge_cr7_pf_plus	bge cr7, 0x8; li r3, 11181	0x40fc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_ge_cr7_p0_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ge_cr7_p1_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_ge_cr7_p2_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_ge_cr7_p3_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_ge_cr7_p4_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_ge_cr7_p5_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_ge_cr7_p6_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_ge_cr7_p7_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_ge_cr7_p8_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_ge_cr7_p9_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_ge_cr7_pa_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_ge_cr7_pb_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_ge_cr7_pc_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_ge_cr7_pd_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_ge_cr7_pe_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_ge_cr7_pf_minus	bge cr7, 0x8; li r3, 11181	0x40dc0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_le_cr0_p0_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_le_cr0_p1_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_le_cr0_p2_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_le_cr0_p3_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_le_cr0_p4_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_le_cr0_p5_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_le_cr0_p6_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_le_cr0_p7_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_le_cr0_p8_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_le_cr0_p9_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_le_cr0_pa_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_le_cr0_pb_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_le_cr0_pc_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_le_cr0_pd_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_le_cr0_pe_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_le_cr0_pf_plain	ble 0x8; li r3, 11181	0x40810008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_le_cr0_p0_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_le_cr0_p1_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_le_cr0_p2_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_le_cr0_p3_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_le_cr0_p4_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_le_cr0_p5_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_le_cr0_p6_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_le_cr0_p7_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_le_cr0_p8_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_le_cr0_p9_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_le_cr0_pa_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_le_cr0_pb_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_le_cr0_pc_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_le_cr0_pd_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_le_cr0_pe_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_le_cr0_pf_plus	ble 0x8; li r3, 11181	0x40e10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_le_cr0_p0_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_le_cr0_p1_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_le_cr0_p2_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_le_cr0_p3_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_le_cr0_p4_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_le_cr0_p5_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_le_cr0_p6_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_le_cr0_p7_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_le_cr0_p8_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_le_cr0_p9_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_le_cr0_pa_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_le_cr0_pb_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_le_cr0_pc_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_le_cr0_pd_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_le_cr0_pe_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_le_cr0_pf_minus	ble 0x8; li r3, 11181	0x40c10008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_le_cr3_p0_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_le_cr3_p1_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_le_cr3_p2_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_le_cr3_p3_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_le_cr3_p4_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_le_cr3_p5_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_le_cr3_p6_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_le_cr3_p7_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_le_cr3_p8_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_le_cr3_p9_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_le_cr3_pa_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_le_cr3_pb_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_le_cr3_pc_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_le_cr3_pd_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_le_cr3_pe_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_le_cr3_pf_plain	ble cr3, 0x8; li r3, 11181	0x408d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_le_cr3_p0_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_le_cr3_p1_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_le_cr3_p2_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_le_cr3_p3_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_le_cr3_p4_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_le_cr3_p5_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_le_cr3_p6_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_le_cr3_p7_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_le_cr3_p8_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_le_cr3_p9_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_le_cr3_pa_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_le_cr3_pb_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_le_cr3_pc_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_le_cr3_pd_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_le_cr3_pe_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_le_cr3_pf_plus	ble cr3, 0x8; li r3, 11181	0x40ed0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_le_cr3_p0_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_le_cr3_p1_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_le_cr3_p2_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_le_cr3_p3_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_le_cr3_p4_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_le_cr3_p5_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_le_cr3_p6_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_le_cr3_p7_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_le_cr3_p8_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_le_cr3_p9_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_le_cr3_pa_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_le_cr3_pb_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_le_cr3_pc_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_le_cr3_pd_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_le_cr3_pe_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_le_cr3_pf_minus	ble cr3, 0x8; li r3, 11181	0x40cd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_le_cr7_p0_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_le_cr7_p1_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_le_cr7_p2_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_le_cr7_p3_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_le_cr7_p4_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_le_cr7_p5_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_le_cr7_p6_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_le_cr7_p7_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_le_cr7_p8_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_le_cr7_p9_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_le_cr7_pa_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_le_cr7_pb_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_le_cr7_pc_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_le_cr7_pd_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_le_cr7_pe_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_le_cr7_pf_plain	ble cr7, 0x8; li r3, 11181	0x409d0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_le_cr7_p0_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_le_cr7_p1_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_le_cr7_p2_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_le_cr7_p3_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_le_cr7_p4_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_le_cr7_p5_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_le_cr7_p6_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_le_cr7_p7_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_le_cr7_p8_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_le_cr7_p9_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_le_cr7_pa_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_le_cr7_pb_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_le_cr7_pc_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_le_cr7_pd_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_le_cr7_pe_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_le_cr7_pf_plus	ble cr7, 0x8; li r3, 11181	0x40fd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_le_cr7_p0_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_le_cr7_p1_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_le_cr7_p2_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_le_cr7_p3_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_le_cr7_p4_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_le_cr7_p5_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_le_cr7_p6_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_le_cr7_p7_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_le_cr7_p8_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_le_cr7_p9_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_le_cr7_pa_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_le_cr7_pb_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_le_cr7_pc_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_le_cr7_pd_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_le_cr7_pe_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_le_cr7_pf_minus	ble cr7, 0x8; li r3, 11181	0x40dd0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_ne_cr0_p0_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ne_cr0_p1_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_ne_cr0_p2_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_ne_cr0_p3_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_ne_cr0_p4_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_ne_cr0_p5_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_ne_cr0_p6_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_ne_cr0_p7_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_ne_cr0_p8_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_ne_cr0_p9_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_ne_cr0_pa_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_ne_cr0_pb_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_ne_cr0_pc_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_ne_cr0_pd_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_ne_cr0_pe_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_ne_cr0_pf_plain	bne 0x8; li r3, 11181	0x40820008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_ne_cr0_p0_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ne_cr0_p1_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_ne_cr0_p2_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_ne_cr0_p3_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_ne_cr0_p4_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_ne_cr0_p5_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_ne_cr0_p6_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_ne_cr0_p7_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_ne_cr0_p8_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_ne_cr0_p9_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_ne_cr0_pa_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_ne_cr0_pb_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_ne_cr0_pc_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_ne_cr0_pd_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_ne_cr0_pe_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_ne_cr0_pf_plus	bne 0x8; li r3, 11181	0x40e20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_ne_cr0_p0_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ne_cr0_p1_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_ne_cr0_p2_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_ne_cr0_p3_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_ne_cr0_p4_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_ne_cr0_p5_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_ne_cr0_p6_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_ne_cr0_p7_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_ne_cr0_p8_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_ne_cr0_p9_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_ne_cr0_pa_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_ne_cr0_pb_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_ne_cr0_pc_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_ne_cr0_pd_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_ne_cr0_pe_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_ne_cr0_pf_minus	bne 0x8; li r3, 11181	0x40c20008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_ne_cr3_p0_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ne_cr3_p1_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_ne_cr3_p2_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_ne_cr3_p3_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_ne_cr3_p4_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_ne_cr3_p5_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_ne_cr3_p6_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_ne_cr3_p7_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_ne_cr3_p8_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_ne_cr3_p9_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_ne_cr3_pa_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_ne_cr3_pb_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_ne_cr3_pc_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_ne_cr3_pd_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_ne_cr3_pe_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_ne_cr3_pf_plain	bne cr3, 0x8; li r3, 11181	0x408e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_ne_cr3_p0_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ne_cr3_p1_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_ne_cr3_p2_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_ne_cr3_p3_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_ne_cr3_p4_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_ne_cr3_p5_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_ne_cr3_p6_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_ne_cr3_p7_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_ne_cr3_p8_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_ne_cr3_p9_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_ne_cr3_pa_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_ne_cr3_pb_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_ne_cr3_pc_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_ne_cr3_pd_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_ne_cr3_pe_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_ne_cr3_pf_plus	bne cr3, 0x8; li r3, 11181	0x40ee0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_ne_cr3_p0_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ne_cr3_p1_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_ne_cr3_p2_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_ne_cr3_p3_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_ne_cr3_p4_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_ne_cr3_p5_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_ne_cr3_p6_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_ne_cr3_p7_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_ne_cr3_p8_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_ne_cr3_p9_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_ne_cr3_pa_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_ne_cr3_pb_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_ne_cr3_pc_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_ne_cr3_pd_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_ne_cr3_pe_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_ne_cr3_pf_minus	bne cr3, 0x8; li r3, 11181	0x40ce0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_ne_cr7_p0_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ne_cr7_p1_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_ne_cr7_p2_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_ne_cr7_p3_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_ne_cr7_p4_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_ne_cr7_p5_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_ne_cr7_p6_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_ne_cr7_p7_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_ne_cr7_p8_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_ne_cr7_p9_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_ne_cr7_pa_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_ne_cr7_pb_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_ne_cr7_pc_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_ne_cr7_pd_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_ne_cr7_pe_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_ne_cr7_pf_plain	bne cr7, 0x8; li r3, 11181	0x409e0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_ne_cr7_p0_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ne_cr7_p1_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_ne_cr7_p2_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_ne_cr7_p3_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_ne_cr7_p4_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_ne_cr7_p5_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_ne_cr7_p6_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_ne_cr7_p7_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_ne_cr7_p8_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_ne_cr7_p9_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_ne_cr7_pa_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_ne_cr7_pb_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_ne_cr7_pc_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_ne_cr7_pd_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_ne_cr7_pe_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_ne_cr7_pf_plus	bne cr7, 0x8; li r3, 11181	0x40fe0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_ne_cr7_p0_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ne_cr7_p1_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_ne_cr7_p2_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_ne_cr7_p3_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_ne_cr7_p4_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_ne_cr7_p5_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_ne_cr7_p6_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_ne_cr7_p7_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_ne_cr7_p8_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_ne_cr7_p9_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_ne_cr7_pa_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_ne_cr7_pb_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_ne_cr7_pc_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_ne_cr7_pd_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_ne_cr7_pe_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_ne_cr7_pf_minus	bne cr7, 0x8; li r3, 11181	0x40de0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_ns_cr0_p0_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ns_cr0_p1_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_ns_cr0_p2_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_ns_cr0_p3_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_ns_cr0_p4_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_ns_cr0_p5_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_ns_cr0_p6_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_ns_cr0_p7_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_ns_cr0_p8_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_ns_cr0_p9_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_ns_cr0_pa_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_ns_cr0_pb_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_ns_cr0_pc_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_ns_cr0_pd_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_ns_cr0_pe_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_ns_cr0_pf_plain	bns 0x8; li r3, 11181	0x40830008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_ns_cr0_p0_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ns_cr0_p1_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_ns_cr0_p2_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_ns_cr0_p3_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_ns_cr0_p4_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_ns_cr0_p5_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_ns_cr0_p6_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_ns_cr0_p7_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_ns_cr0_p8_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_ns_cr0_p9_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_ns_cr0_pa_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_ns_cr0_pb_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_ns_cr0_pc_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_ns_cr0_pd_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_ns_cr0_pe_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_ns_cr0_pf_plus	bns 0x8; li r3, 11181	0x40e30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_ns_cr0_p0_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ns_cr0_p1_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000000	r3	0
+bc_ns_cr0_p2_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000000	r3	0
+bc_ns_cr0_p3_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000000	r3	0
+bc_ns_cr0_p4_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000000	r3	0
+bc_ns_cr0_p5_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000000	r3	0
+bc_ns_cr0_p6_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000000	r3	0
+bc_ns_cr0_p7_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000000	r3	0
+bc_ns_cr0_p8_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000000	r3	0
+bc_ns_cr0_p9_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000000	r3	0
+bc_ns_cr0_pa_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000000	r3	0
+bc_ns_cr0_pb_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000000	r3	0
+bc_ns_cr0_pc_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000000	r3	0
+bc_ns_cr0_pd_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000000	r3	0
+bc_ns_cr0_pe_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000000	r3	0
+bc_ns_cr0_pf_minus	bns 0x8; li r3, 11181	0x40c30008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000000	r3	0
+bc_ns_cr3_p0_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ns_cr3_p1_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_ns_cr3_p2_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_ns_cr3_p3_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_ns_cr3_p4_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_ns_cr3_p5_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_ns_cr3_p6_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_ns_cr3_p7_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_ns_cr3_p8_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_ns_cr3_p9_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_ns_cr3_pa_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_ns_cr3_pb_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_ns_cr3_pc_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_ns_cr3_pd_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_ns_cr3_pe_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_ns_cr3_pf_plain	bns cr3, 0x8; li r3, 11181	0x408f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_ns_cr3_p0_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ns_cr3_p1_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_ns_cr3_p2_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_ns_cr3_p3_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_ns_cr3_p4_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_ns_cr3_p5_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_ns_cr3_p6_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_ns_cr3_p7_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_ns_cr3_p8_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_ns_cr3_p9_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_ns_cr3_pa_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_ns_cr3_pb_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_ns_cr3_pc_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_ns_cr3_pd_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_ns_cr3_pe_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_ns_cr3_pf_plus	bns cr3, 0x8; li r3, 11181	0x40ef0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_ns_cr3_p0_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ns_cr3_p1_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x10000	r3	0
+bc_ns_cr3_p2_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x20000	r3	0
+bc_ns_cr3_p3_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x30000	r3	0
+bc_ns_cr3_p4_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x40000	r3	0
+bc_ns_cr3_p5_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x50000	r3	0
+bc_ns_cr3_p6_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x60000	r3	0
+bc_ns_cr3_p7_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x70000	r3	0
+bc_ns_cr3_p8_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x80000	r3	0
+bc_ns_cr3_p9_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x90000	r3	0
+bc_ns_cr3_pa_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa0000	r3	0
+bc_ns_cr3_pb_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb0000	r3	0
+bc_ns_cr3_pc_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc0000	r3	0
+bc_ns_cr3_pd_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd0000	r3	0
+bc_ns_cr3_pe_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe0000	r3	0
+bc_ns_cr3_pf_minus	bns cr3, 0x8; li r3, 11181	0x40cf0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf0000	r3	0
+bc_ns_cr7_p0_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ns_cr7_p1_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_ns_cr7_p2_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_ns_cr7_p3_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_ns_cr7_p4_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_ns_cr7_p5_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_ns_cr7_p6_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_ns_cr7_p7_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_ns_cr7_p8_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_ns_cr7_p9_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_ns_cr7_pa_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_ns_cr7_pb_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_ns_cr7_pc_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_ns_cr7_pd_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_ns_cr7_pe_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_ns_cr7_pf_plain	bns cr7, 0x8; li r3, 11181	0x409f0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_ns_cr7_p0_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ns_cr7_p1_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_ns_cr7_p2_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_ns_cr7_p3_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_ns_cr7_p4_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_ns_cr7_p5_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_ns_cr7_p6_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_ns_cr7_p7_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_ns_cr7_p8_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_ns_cr7_p9_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_ns_cr7_pa_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_ns_cr7_pb_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_ns_cr7_pc_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_ns_cr7_pd_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_ns_cr7_pe_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_ns_cr7_pf_plus	bns cr7, 0x8; li r3, 11181	0x40ff0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0
+bc_ns_cr7_p0_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x0	r3	0
+bc_ns_cr7_p1_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x1	r3	0
+bc_ns_cr7_p2_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x2	r3	0
+bc_ns_cr7_p3_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x3	r3	0
+bc_ns_cr7_p4_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x4	r3	0
+bc_ns_cr7_p5_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x5	r3	0
+bc_ns_cr7_p6_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x6	r3	0
+bc_ns_cr7_p7_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x7	r3	0
+bc_ns_cr7_p8_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x8	r3	0
+bc_ns_cr7_p9_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0x9	r3	0
+bc_ns_cr7_pa_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xa	r3	0
+bc_ns_cr7_pb_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xb	r3	0
+bc_ns_cr7_pc_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xc	r3	0
+bc_ns_cr7_pd_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xd	r3	0
+bc_ns_cr7_pe_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xe	r3	0
+bc_ns_cr7_pf_minus	bns cr7, 0x8; li r3, 11181	0x40df0008,0x38602bad	r3=0x5a5a5a5a5a5a5a5a,cr=0xf	r3	0

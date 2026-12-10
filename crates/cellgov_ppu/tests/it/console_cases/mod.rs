@@ -26,7 +26,9 @@ pub use cellgov_testkit::console_cases::{
     capture, parse_table, probe_dir, table, Capture, Case, Run,
 };
 pub use render::{render, render_family};
-pub use replay::{assert_probe_matches, cellgov_after, replay, run_with_branches, RUN_BASE};
+pub use replay::{
+    assert_branch_probe_matches, assert_probe_matches, cellgov_after, replay, run_with_branches,
+};
 
 /// Every family in the suite, by directory, with its cases in table
 /// order.
@@ -70,7 +72,7 @@ pub fn table_probes() -> Vec<String> {
 /// own. The code finds each family case from its family's table instead.
 /// `ppu_reference_vectors` takes its table from the `cellgov_fuzz`
 /// module `ppu_documented`, which replays its capture.
-pub const PROBES: [&str; 60] = [
+pub const PROBES: [&str; 61] = [
     "ppu_int_edges",
     "ppu_vmx_float_cr6",
     "ppu_vmx_float_arith",
@@ -131,4 +133,5 @@ pub const PROBES: [&str; 60] = [
     "ppu_mcrfs_ox",
     "ppu_reference_vectors",
     "ppu_branch_keeps_fpr_vr",
+    "ppu_cond_branch_forms",
 ];
