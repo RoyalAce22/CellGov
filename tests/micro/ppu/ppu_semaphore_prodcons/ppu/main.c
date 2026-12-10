@@ -48,14 +48,12 @@
 SYS_PROCESS_PARAM(1001, 0x10000)
 
 /* sys_semaphore_attribute_t: protocol@0 u32, pshared@4 u32,
- * ipc_key@8 u64, flags@16 s32, pad@20, name@24. The
- * hardware-captured expectations in
- * tests/ps3autotests/tests/lv2/sys_semaphore record
- * sys_semaphore_create returning 0x8001000d
- * (EFAULT) for a NULL attribute pointer and 0x80010002 (EINVAL)
- * for a zeroed attribute block, whose protocol is neither FIFO
- * (1) nor PRIORITY (2). A zeroed block is wrong in more than one
- * field, so that capture does not isolate protocol. */
+ * ipc_key@8 u64, flags@16 s32, pad@20, name@24. The console
+ * capture of lv2_semaphore_gates records sys_semaphore_create
+ * returning 0x8001000d (EFAULT) for a NULL attribute pointer, and
+ * the capture of lv2_sync_attr_values records 0x80010002 (EINVAL)
+ * for a protocol that is neither FIFO (1) nor PRIORITY (2), with
+ * every other field valid. */
 static const struct {
     unsigned int protocol;      /* SYS_SYNC_FIFO */
     unsigned int pshared;       /* SYS_SYNC_NOT_PROCESS_SHARED */

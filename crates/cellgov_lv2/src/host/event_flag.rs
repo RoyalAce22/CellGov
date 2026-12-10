@@ -5,9 +5,12 @@
 //! observed bit pattern through each woken waiter's recorded
 //! `result_ptr`; a missing thread-table entry discards its wake.
 //!
-//! The hardware trace in `tests/ps3autotests/tests/lv2/sys_event_flag`
-//! pins a refusal code on every arm here, the set / clear arithmetic,
-//! and the count cancel reports. It never presents two faults at once.
+//! The console captures of `tests/micro/lv2/lv2_event_flag_answers` and
+//! `tests/micro/lv2/lv2_event_flag_wake_order` pin the refusal codes
+//! for a null pointer, an all-zero attribute block, a bad mode, an
+//! unmet trywait and a dead id on every call but wait and trywait, the
+//! set / clear arithmetic, the FIFO wake order and the count cancel
+//! reports. Neither presents two faults at once.
 //! The console capture of `tests/micro/lv2/lv2_event_flag_check_order`
 //! does: wait and trywait check the id before the mode. The console
 //! capture of `tests/micro/lv2/lv2_destroy_parked` settles destroy's
@@ -342,11 +345,10 @@ fn flag_refusal(code: u64, result_ptr: u32, requester: UnitId, tick: GuestTicks)
 /// The observed-pattern write for a satisfied wait/trywait.
 ///
 /// A null result pointer is legal: the caller passes 0 when it does
-/// not want the pattern back, and nothing is stored. The trywait
-/// helper in `tests/ps3autotests/tests/lv2/sys_event_flag` passes 0
-/// and still returns CELL_OK on the satisfied call. The wait helper
-/// there passes 0 too, but its call parks and a cancel wakes it, so
-/// it never reaches this write.
+/// not want the pattern back, and nothing is stored. The console
+/// capture of `tests/micro/lv2/lv2_event_flag_answers` shows a wait
+/// and a trywait that pass 0 and are met at once: each returns
+/// CELL_OK.
 fn event_flag_result_write(
     result_ptr: u32,
     observed: u64,

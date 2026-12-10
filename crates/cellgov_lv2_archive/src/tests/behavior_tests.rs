@@ -145,7 +145,7 @@ fn a_provenance_reference_fits_its_kind_or_is_refused() {
     assert!(!provenance_ref_fits("firmware_reading", None));
     assert!(provenance_ref_fits(
         "console_capture",
-        Some("ps3autotests:sys_process")
+        Some("micro:lv2_process_object_counts")
     ));
     assert!(provenance_ref_fits("non_public", None));
     assert!(!provenance_ref_fits("non_public", Some("x")));

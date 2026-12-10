@@ -11,9 +11,9 @@ impl Lv2Host {
     /// Later reads, seeks and fstats on the fd answer CELL_EBADF.
     ///
     /// `fs_fd_count` stays unchanged: real PS3 keeps the kernel-side
-    /// fs-object count untouched across `sys_fs_close`, and the
-    /// hardware trace in `tests/ps3autotests/tests/lv2/sys_process`
-    /// pins the count across a close.
+    /// fs-object count untouched across `sys_fs_close`, and the console
+    /// capture of `tests/micro/lv2/lv2_process_object_counts` pins the
+    /// count across a close.
     ///
     /// # Errors
     ///

@@ -46,11 +46,11 @@ SYS_PROCESS_PARAM(1001, 0x10000)
 /* sys_mutex_attribute_t: protocol@0 u32, recursive@4 u32,
  * pshared@8 u32, adaptive@12 u32, ipc_key@16 u64, flags@24 s32,
  * pad@28, name@32. The kernel rejects a NULL attribute pointer
- * with EFAULT: the hardware-captured expectations under
- * tests/ps3autotests/tests/lv2/ record 0x8001000d for a NULL attribute
+ * with EFAULT: the console captures of lv2_semaphore_gates and
+ * lv2_event_flag_answers record 0x8001000d for a NULL attribute
  * pointer on the sibling sys_semaphore_create and
- * sys_event_flag_create, and 0x80010002 (EINVAL) for a zeroed
- * attribute block. The recursive field must be
+ * sys_event_flag_create, and lv2_event_flag_answers records
+ * 0x80010002 (EINVAL) for a zeroed attribute block. The recursive field must be
  * SYS_SYNC_RECURSIVE (0x10) or SYS_SYNC_NOT_RECURSIVE (0x20);
  * no public document states those two values and no capture
  * isolates that field, so the pair is what this suite is built

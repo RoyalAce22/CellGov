@@ -254,10 +254,11 @@ impl SemaphoreTable {
     ///
     /// LV2 consults the post-increment view atomically: when
     /// `count + slots_after_wake > max` nothing is woken and the
-    /// whole call fails. The hardware trace in
-    /// `tests/ps3autotests/tests/lv2/sys_semaphore` posts 30 to a
-    /// `(0, 2)` semaphore that holds one waiter, and leaves that
-    /// waiter parked.
+    /// whole call fails. In the console capture of
+    /// `tests/micro/lv2/lv2_semaphore_refusals_wakes`, a post of 4 to a
+    /// `(0, 2)` semaphore that holds one waiter answers EBUSY and leaves
+    /// that waiter parked. A post of 2 to a `(0, 1)` semaphore that
+    /// holds two waiters wakes both.
     pub fn post_and_wake_n(&mut self, id: u32, count: u32) -> SemaphorePostN {
         let Some(mut entry) = self.entries.get_mut(id) else {
             return SemaphorePostN::Unknown;

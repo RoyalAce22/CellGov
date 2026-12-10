@@ -96,8 +96,8 @@ counter caps the seat.
 
 *Why:* a thread holding an lwmutex while issuing only non-waking
 syscalls cannot then starve peers indefinitely. The 64-step ceiling
-is 8x the empirical minimum, the longest ps3autotests printf
-critical section.
+is 8x the empirical minimum: the longest printf critical section
+measured in a CPU test program.
 
 **Single-runnable fast path.** A single-runnable fast path keeps
 single-PPU titles off the two-pass rotation.

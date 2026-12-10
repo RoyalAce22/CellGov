@@ -340,9 +340,10 @@ impl EventFlagTable {
     /// value with the caller's pattern, so a 1 bit keeps and a 0 bit
     /// clears.
     ///
-    /// The hardware trace settles that reading: in
-    /// `tests/ps3autotests/tests/lv2/sys_event_flag` a flag holding
-    /// `0x1f`, cleared with `0xaaaaaaaaaaaaaaaa`, reads back `0x0a`.
+    /// The console capture of `tests/micro/lv2/lv2_event_flag_answers`
+    /// settles that reading: a flag holding `0xf0f0f0f00f0f0f0f`,
+    /// cleared with `0xffff0000ffff0000`, reads back
+    /// `0xf0f000000f0f0000`.
     ///
     /// Returns `false` if `id` is unknown.
     pub fn clear_bits(&mut self, id: u32, mask: u64) -> bool {

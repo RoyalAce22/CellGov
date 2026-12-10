@@ -1,67 +1,76 @@
-//! Dispatch answers held against console-captured output.
+//! Semaphore, event flag and process answers held against the reference
+//! console.
 //!
-//! Each test here is held against lines of one of
+//! Each test drives the dispatcher with the arguments of one committed
+//! probe and compares CellGov's answers with the probe's capture:
 //!
-//! - `tests/ps3autotests/tests/lv2/sys_semaphore/sys_semaphore.expected`
-//! - `tests/ps3autotests/tests/lv2/sys_event_flag/sys_event_flag.expected`
-//! - `tests/ps3autotests/tests/lv2/sys_process/sys_process.expected`
+//! - `tests/micro/lv2/lv2_semaphore_refusals_wakes`: create count ranges,
+//!   calls on dead ids, count bookkeeping and the waiters a post wakes;
+//! - `tests/micro/lv2/lv2_event_flag_answers`: refusals, output words
+//!   and the set, clear and get arithmetic;
+//! - `tests/micro/lv2/lv2_event_flag_wake_order`: which waiter a set
+//!   wakes on a FIFO flag, and what a cancel reports;
+//! - `tests/micro/lv2/lv2_process_object_counts`: the object counts and
+//!   the PARAM.SFO buffer.
 //!
-//! Each file holds output a PS3 produced for the call the
-//! neighbouring `.cpp` issues. The argument values come from those
-//! sources, so a failure here marks a divergence from hardware, not
-//! from a chosen model. Where a test asserts more than the capture
-//! prints, the comment on that test names the part that is CellGov's
-//! own answer.
-//!
-//! The semaphore and event-flag captures print a raw errno beside
-//! each call, which fixes the numeric values as well as the arms:
-//!
-//! - `0x80010002` EINVAL
-//! - `0x80010005` ESRCH
-//! - `0x8001000a` EBUSY
-//! - `0x8001000d` EFAULT
-//!
-//! The captures print `0x8001000b` ETIMEDOUT too. The runtime's timer
-//! queue expires a timed-out wait, so this dispatcher never answers
-//! it and no test here asserts it. The process capture prints no
-//! errno at all.
-//!
-//! What the captures do not settle stays out: no test here claims a
-//! gate order. Every line that passes a bad id passes arguments that
-//! are otherwise legal, so those lines pin an answer without ordering
-//! two gates. Two such arguments recur:
-//!
-//! - a null `num` to `sys_event_flag_cancel`, documented as "discard
-//!   the count"
-//! - a zero `val` to `sys_semaphore_post`, where only a negative
-//!   `val` is a documented refusal
+//! A probe's layout header names every payload word a test reads. A test
+//! returns early when its probe has no capture under the reference
+//! profile. A probe's preset in an output word means that the console
+//! left the word alone, so CellGov must emit no store there.
 
+use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_ps3_abi::lv2::errno;
+use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 
 use crate::dispatch::{Lv2Dispatch, PendingResponse};
 use crate::host::test_support::{
-    extract_write_u32, fake_runtime_with_valid_sync_attr, seed_primary_ppu, FakeRuntime,
-    VALID_SYNC_ATTR_PTR,
+    console_payload, extract_write_u32, payload_u32, seed_primary_ppu, valid_sync_attr_bytes,
+    FakeRuntime, SYNC_ATTR_SIZE, VALID_SYNC_ATTR_PTR,
 };
 use crate::host::Lv2Host;
 use crate::ppu_thread::PpuThreadAttrs;
 use crate::request::Lv2Request;
 
-/// A 24-byte window the fake runtime leaves zeroed.
-///
-/// It stands in for the `memset(&attr_z, 0x00, sizeof ...)` attribute
-/// the `.cpp` sources build.
+/// A 32-byte window the fake runtime leaves zeroed: an all-zero
+/// attribute block.
 const ZEROED_SYNC_ATTR_PTR: u32 = 0x900;
 
-/// Id the `.cpp` sources reach through their uninitialized `sem_f` /
-/// `id_f` stack slot, which no create ever returned.
-const STALE_ID: u32 = 0x5EED_BAD1;
+/// The event flag probes' `attr_prio` and `attr_fifo` blocks: the
+/// named protocol, process-private, and any number of waiters. The
+/// semaphore probes and the process probe use the FIFO, single-waiter
+/// block at `VALID_SYNC_ATTR_PTR`.
+const FLAG_ATTR_PRIO_PTR: u32 = 0xA00;
+const FLAG_ATTR_FIFO_PTR: u32 = 0xA40;
 
-fn code_of(d: &Lv2Dispatch) -> u64 {
+/// An id no create returned: the event flag probe's `BAD_ID`.
+const BAD_ID: u32 = 0x1234_5678;
+
+const ID_PTR: u32 = 0x100;
+const OUT_PTR: u32 = 0x200;
+
+fn code_of(d: &Lv2Dispatch) -> u32 {
     match d {
-        Lv2Dispatch::Immediate { code, .. } => *code,
+        Lv2Dispatch::Immediate { code, .. } => *code as u32,
         other => panic!("expected Immediate, got {other:?}"),
+    }
+}
+
+fn immediate_effects(d: &Lv2Dispatch) -> &[Effect] {
+    match d {
+        Lv2Dispatch::Immediate { effects, .. } => effects,
+        other => panic!("expected Immediate, got {other:?}"),
+    }
+}
+
+/// The big-endian u64 a `SharedWriteIntent` stores.
+fn extract_write_u64(effect: &Effect) -> u64 {
+    match effect {
+        Effect::SharedWriteIntent { bytes, .. } => {
+            let b = bytes.bytes();
+            assert_eq!(b.len(), 8);
+            u64::from_be_bytes(b.try_into().expect("8 bytes"))
+        }
+        other => panic!("expected SharedWriteIntent, got {other:?}"),
     }
 }
 
@@ -81,303 +90,105 @@ fn spawn_thread(host: &mut Lv2Host, unit: UnitId) {
         .unwrap();
 }
 
-// ---------------------------------------------------------------
-// sys_semaphore
-// ---------------------------------------------------------------
+/// A process-private event flag attribute block of `protocol` with
+/// the multiple-waiter type.
+fn flag_attr_bytes(protocol: u32) -> [u8; SYNC_ATTR_SIZE] {
+    use cellgov_ps3_abi::lv2::sync::{
+        event_flag_attribute as layout, SYS_SYNC_NOT_PROCESS_SHARED, SYS_SYNC_WAITER_MULTIPLE,
+    };
+    let mut attr = [0u8; SYNC_ATTR_SIZE];
+    for (at, word) in [
+        (layout::PROTOCOL_OFFSET, protocol),
+        (layout::PSHARED_OFFSET, SYS_SYNC_NOT_PROCESS_SHARED),
+        (layout::TYPE_OFFSET, SYS_SYNC_WAITER_MULTIPLE),
+    ] {
+        attr[at..at + 4].copy_from_slice(&word.to_be_bytes());
+    }
+    attr
+}
 
-fn semaphore_host(initial: i32, max: i32) -> (Lv2Host, FakeRuntime, UnitId, u32) {
+fn fresh_host() -> (Lv2Host, FakeRuntime, UnitId) {
+    use cellgov_ps3_abi::lv2::sync::{SYS_SYNC_FIFO, SYS_SYNC_PRIORITY};
+    let mut mem = GuestMemory::new(0x10000);
+    for (at, block) in [
+        (VALID_SYNC_ATTR_PTR, valid_sync_attr_bytes()),
+        (FLAG_ATTR_PRIO_PTR, flag_attr_bytes(SYS_SYNC_PRIORITY)),
+        (FLAG_ATTR_FIFO_PTR, flag_attr_bytes(SYS_SYNC_FIFO)),
+    ] {
+        let range = ByteRange::new(GuestAddr::new(u64::from(at)), block.len() as u64)
+            .expect("the block fits the address space");
+        mem.apply_commit(range, &block)
+            .expect("the block lies in the fake runtime's memory");
+    }
     let mut host = Lv2Host::new();
-    let rt = fake_runtime_with_valid_sync_attr(0x10000);
+    let rt = FakeRuntime::with_memory(mem);
     let src = UnitId::new(0);
     seed_primary_ppu(&mut host, src);
+    (host, rt, src)
+}
+
+// ---------------------------------------------------------------
+// lv2_semaphore_refusals_wakes: u32 payload words, from its
+// `ppu/layout.h`
+// ---------------------------------------------------------------
+
+const SEM_PROBE: &str = "lv2_semaphore_refusals_wakes";
+
+/// The preset of the create's id word and the get_value word.
+const SEMW_PRESET: u32 = 0xA5A5_A5A5;
+
+const R_HDR_WORDS: usize = 4;
+const R_CREATE_STRIDE: usize = 3;
+const R_STALE_SETUP_WORDS: usize = 2;
+const R_DEAD_WORDS: usize = 9;
+const R_ZERO_BASE: usize = R_HDR_WORDS + 5 * R_CREATE_STRIDE + R_STALE_SETUP_WORDS;
+const R_STALE_BASE: usize = R_ZERO_BASE + R_DEAD_WORDS;
+const R_CNT_BASE: usize = R_STALE_BASE + R_DEAD_WORDS;
+const R_A_BASE: usize = R_CNT_BASE + 10;
+const R_B_BASE: usize = R_A_BASE + 41;
+const R_C_BASE: usize = R_B_BASE + 13;
+const R_D_BASE: usize = R_C_BASE + 17;
+
+fn sem_words() -> Option<Vec<u32>> {
+    let payload = console_payload(SEM_PROBE)?;
+    Some(
+        (0..payload.len() / 4)
+            .map(|i| payload_u32(&payload, 4 * i))
+            .collect(),
+    )
+}
+
+fn create_semaphore(
+    host: &mut Lv2Host,
+    rt: &FakeRuntime,
+    src: UnitId,
+    initial: i32,
+    max: i32,
+) -> u32 {
     let created = host.dispatch(
         Lv2Request::SemaphoreCreate {
-            id_ptr: 0x100,
+            id_ptr: ID_PTR,
             attr_ptr: VALID_SYNC_ATTR_PTR,
             initial,
             max,
         },
         src,
-        &rt,
+        rt,
     );
-    let id = match &created {
+    match &created {
         Lv2Dispatch::Immediate {
             code: 0,
             effects: e,
         } => extract_write_u32(&e[0]),
         other => panic!("expected Immediate(0), got {other:?}"),
-    };
-    (host, rt, src, id)
-}
-
-#[test]
-fn semaphore_create_rejects_the_four_bound_violations_the_console_rejects() {
-    let mut host = Lv2Host::new();
-    let rt = fake_runtime_with_valid_sync_attr(0x10000);
-    let src = UnitId::new(0);
-    seed_primary_ppu(&mut host, src);
-    // (initial, max) pairs, in capture order: max < 0, max == 0,
-    // initial < 0, initial > max.
-    for (initial, max) in [(0, -1), (0, 0), (-1, 0), (2, 1)] {
-        let r = host.dispatch(
-            Lv2Request::SemaphoreCreate {
-                id_ptr: 0x100,
-                attr_ptr: VALID_SYNC_ATTR_PTR,
-                initial,
-                max,
-            },
-            src,
-            &rt,
-        );
-        assert_eq!(
-            code_of(&r),
-            errno::CELL_EINVAL.into(),
-            "create(initial={initial}, max={max})"
-        );
     }
 }
 
-#[test]
-fn semaphore_create_faults_on_a_null_id_or_attribute_pointer() {
-    let mut host = Lv2Host::new();
-    let rt = fake_runtime_with_valid_sync_attr(0x10000);
-    let src = UnitId::new(0);
-    seed_primary_ppu(&mut host, src);
-    for (id_ptr, attr_ptr) in [(0, VALID_SYNC_ATTR_PTR), (0x100, 0)] {
-        let r = host.dispatch(
-            Lv2Request::SemaphoreCreate {
-                id_ptr,
-                attr_ptr,
-                initial: 0,
-                max: 1,
-            },
-            src,
-            &rt,
-        );
-        assert_eq!(code_of(&r), errno::CELL_EFAULT.into());
-    }
-}
-
-#[test]
-fn semaphore_create_rejects_a_zeroed_attribute_block() {
-    let mut host = Lv2Host::new();
-    let rt = fake_runtime_with_valid_sync_attr(0x10000);
-    let src = UnitId::new(0);
-    seed_primary_ppu(&mut host, src);
+fn semaphore_value(host: &mut Lv2Host, rt: &FakeRuntime, src: UnitId, id: u32) -> u32 {
     let r = host.dispatch(
-        Lv2Request::SemaphoreCreate {
-            id_ptr: 0x100,
-            attr_ptr: ZEROED_SYNC_ATTR_PTR,
-            initial: 0,
-            max: 1,
-        },
-        src,
-        &rt,
-    );
-    assert_eq!(code_of(&r), errno::CELL_EINVAL.into());
-}
-
-#[test]
-fn semaphore_get_value_faults_on_a_null_out_pointer() {
-    let (mut host, rt, src, id) = semaphore_host(0, 1);
-    let r = host.dispatch(Lv2Request::SemaphoreGetValue { id, out_ptr: 0 }, src, &rt);
-    assert_eq!(code_of(&r), errno::CELL_EFAULT.into());
-}
-
-#[test]
-fn semaphore_calls_on_an_id_no_create_returned_answer_esrch() {
-    let (mut host, rt, src, _id) = semaphore_host(0, 1);
-    // Both shapes the capture uses for a bad id: a stale stack value
-    // and a zero.
-    for bad in [STALE_ID, 0] {
-        for request in [
-            Lv2Request::SemaphoreGetValue {
-                id: bad,
-                out_ptr: 0x200,
-            },
-            Lv2Request::SemaphoreWait {
-                id: bad,
-                timeout: 0,
-            },
-            Lv2Request::SemaphoreTryWait { id: bad },
-            Lv2Request::SemaphoreDestroy { id: bad },
-        ] {
-            let r = host.dispatch(request, src, &rt);
-            assert_eq!(
-                code_of(&r),
-                errno::CELL_ESRCH.into(),
-                "{request:?} on id {bad:#010x}"
-            );
-        }
-    }
-}
-
-#[test]
-fn semaphore_trywait_on_an_exhausted_count_answers_ebusy() {
-    let (mut host, rt, src, id) = semaphore_host(0, 1);
-    let r = host.dispatch(Lv2Request::SemaphoreTryWait { id }, src, &rt);
-    assert_eq!(code_of(&r), errno::CELL_EBUSY.into());
-}
-
-#[test]
-fn semaphore_post_to_an_id_no_create_returned_answers_esrch() {
-    // The capture posts val 0 to a stale id and to id 0, and gets
-    // ESRCH both times. Only a negative val is a documented refusal,
-    // so a zero post is not a second fault. These lines pin the ESRCH
-    // answer without ordering the id lookup against the count check.
-    let (mut host, rt, src, _id) = semaphore_host(0, 1);
-    for bad in [STALE_ID, 0] {
-        let r = host.dispatch(Lv2Request::SemaphorePost { id: bad, val: 0 }, src, &rt);
-        assert_eq!(code_of(&r), errno::CELL_ESRCH.into());
-    }
-}
-
-#[test]
-fn semaphore_post_separates_a_negative_count_from_one_past_max() {
-    let (mut host, rt, src, id) = semaphore_host(0, 1);
-    let negative = host.dispatch(Lv2Request::SemaphorePost { id, val: -1 }, src, &rt);
-    assert_eq!(code_of(&negative), errno::CELL_EINVAL.into());
-    let past_max = host.dispatch(Lv2Request::SemaphorePost { id, val: 2 }, src, &rt);
-    assert_eq!(code_of(&past_max), errno::CELL_EBUSY.into());
-}
-
-#[test]
-fn semaphore_destroy_of_an_already_destroyed_id_answers_esrch() {
-    let (mut host, rt, src, id) = semaphore_host(0, 1);
-    assert_eq!(
-        code_of(&host.dispatch(Lv2Request::SemaphoreDestroy { id }, src, &rt)),
-        0
-    );
-    let again = host.dispatch(Lv2Request::SemaphoreDestroy { id }, src, &rt);
-    assert_eq!(code_of(&again), errno::CELL_ESRCH.into());
-}
-
-#[test]
-fn semaphore_wait_and_trywait_each_take_one_from_the_count() {
-    // The capture creates at (2, 2) and prints get_value between a
-    // wait and a trywait: 0x2, 0x1, 0x0.
-    let (mut host, rt, src, id) = semaphore_host(2, 2);
-    let read = |host: &mut Lv2Host, rt: &FakeRuntime| -> u32 {
-        let r = host.dispatch(
-            Lv2Request::SemaphoreGetValue { id, out_ptr: 0x200 },
-            src,
-            rt,
-        );
-        match &r {
-            Lv2Dispatch::Immediate {
-                code: 0,
-                effects: e,
-            } => extract_write_u32(&e[0]),
-            other => panic!("expected Immediate(0), got {other:?}"),
-        }
-    };
-    assert_eq!(read(&mut host, &rt), 2);
-    assert_eq!(
-        code_of(&host.dispatch(Lv2Request::SemaphoreWait { id, timeout: 0 }, src, &rt)),
-        0
-    );
-    assert_eq!(read(&mut host, &rt), 1);
-    assert_eq!(
-        code_of(&host.dispatch(Lv2Request::SemaphoreTryWait { id }, src, &rt)),
-        0
-    );
-    assert_eq!(read(&mut host, &rt), 0);
-}
-
-#[test]
-fn semaphore_post_wakes_no_more_waiters_than_its_count() {
-    // Capture: three threads wait on an exhausted (0, 2) semaphore,
-    // post(1) wakes exactly one, and a later post(2) wakes the other
-    // two. get_value reads 0x0 after each, so no wake leaves a
-    // leftover.
-    let (mut host, rt, src, id) = semaphore_host(0, 2);
-    let waiters = [UnitId::new(1), UnitId::new(2), UnitId::new(3)];
-    for unit in waiters {
-        spawn_thread(&mut host, unit);
-        let parked = host.dispatch(Lv2Request::SemaphoreWait { id, timeout: 0 }, unit, &rt);
-        assert!(
-            matches!(parked, Lv2Dispatch::Block { .. }),
-            "waiter must park, got {parked:?}"
-        );
-    }
-
-    let one = host.dispatch(Lv2Request::SemaphorePost { id, val: 1 }, src, &rt);
-    match one {
-        Lv2Dispatch::WakeAndReturn {
-            code: 0,
-            woken_unit_ids,
-            ..
-        } => assert_eq!(woken_unit_ids, vec![waiters[0]]),
-        other => panic!("expected WakeAndReturn, got {other:?}"),
-    }
-    assert_eq!(host.semaphores().lookup(id).unwrap().count(), 0);
-
-    let two = host.dispatch(Lv2Request::SemaphorePost { id, val: 2 }, src, &rt);
-    match two {
-        Lv2Dispatch::WakeAndReturn {
-            code: 0,
-            woken_unit_ids,
-            ..
-        } => assert_eq!(woken_unit_ids, vec![waiters[1], waiters[2]]),
-        other => panic!("expected WakeAndReturn, got {other:?}"),
-    }
-    assert_eq!(host.semaphores().lookup(id).unwrap().count(), 0);
-}
-
-#[test]
-fn semaphore_post_past_max_wakes_nobody_at_all() {
-    // Capture: one thread waits on a (0, 2) semaphore, a second
-    // thread posts 30 and tolerates EBUSY, and the waiter never
-    // prints its wake line. LV2 refuses the post whole: it wakes none
-    // of the waiters that post could have covered.
-    let (mut host, rt, src, id) = semaphore_host(0, 2);
-    let waiter = UnitId::new(1);
-    spawn_thread(&mut host, waiter);
-    let parked = host.dispatch(Lv2Request::SemaphoreWait { id, timeout: 0 }, waiter, &rt);
-    assert!(
-        matches!(parked, Lv2Dispatch::Block { .. }),
-        "waiter must park, got {parked:?}"
-    );
-
-    let r = host.dispatch(Lv2Request::SemaphorePost { id, val: 30 }, src, &rt);
-    assert_eq!(code_of(&r), errno::CELL_EBUSY.into());
-    assert_eq!(host.semaphores().lookup(id).unwrap().waiters().len(), 1);
-    assert_eq!(host.semaphores().lookup(id).unwrap().count(), 0);
-}
-
-// ---------------------------------------------------------------
-// sys_event_flag
-// ---------------------------------------------------------------
-
-fn event_flag_host(init: u64) -> (Lv2Host, FakeRuntime, UnitId, u32) {
-    let mut host = Lv2Host::new();
-    let rt = fake_runtime_with_valid_sync_attr(0x10000);
-    let src = UnitId::new(0);
-    seed_primary_ppu(&mut host, src);
-    let created = host.dispatch(
-        Lv2Request::EventFlagCreate {
-            id_ptr: 0x100,
-            attr_ptr: VALID_SYNC_ATTR_PTR,
-            init,
-        },
-        src,
-        &rt,
-    );
-    let id = match &created {
-        Lv2Dispatch::Immediate {
-            code: 0,
-            effects: e,
-        } => extract_write_u32(&e[0]),
-        other => panic!("expected Immediate(0), got {other:?}"),
-    };
-    (host, rt, src, id)
-}
-
-fn flag_bits(host: &mut Lv2Host, rt: &FakeRuntime, src: UnitId, id: u32) -> u64 {
-    let r = host.dispatch(
-        Lv2Request::EventFlagGet {
+        Lv2Request::SemaphoreGetValue {
             id,
-            flags_ptr: 0x300,
+            out_ptr: OUT_PTR,
         },
         src,
         rt,
@@ -386,25 +197,334 @@ fn flag_bits(host: &mut Lv2Host, rt: &FakeRuntime, src: UnitId, id: u32) -> u64 
         Lv2Dispatch::Immediate {
             code: 0,
             effects: e,
-        } => match &e[0] {
-            cellgov_effects::Effect::SharedWriteIntent { bytes, .. } => {
-                let b = bytes.bytes();
-                assert_eq!(b.len(), 8);
-                u64::from_be_bytes(b.try_into().unwrap())
-            }
-            other => panic!("expected SharedWriteIntent, got {other:?}"),
-        },
+        } => extract_write_u32(&e[0]),
         other => panic!("expected Immediate(0), got {other:?}"),
     }
 }
 
 #[test]
-fn event_flag_create_faults_on_a_null_id_or_attribute_pointer() {
-    let mut host = Lv2Host::new();
-    let rt = fake_runtime_with_valid_sync_attr(0x10000);
-    let src = UnitId::new(0);
-    seed_primary_ppu(&mut host, src);
-    for (id_ptr, attr_ptr) in [(0, VALID_SYNC_ATTR_PTR), (0x100, 0)] {
+fn semaphore_create_refuses_the_count_ranges_the_console_refuses() {
+    let Some(words) = sem_words() else {
+        return;
+    };
+    // (case, initial, max), from the probe's `count_cases`. Case 3, a
+    // negative initial count under a positive maximum, is left out: the
+    // console accepts it and CellGov refuses it, and the microtest case
+    // holds that divergence.
+    for (k, initial, max) in [(0, 2, 2), (1, 3, 2), (2, 0, 0), (4, 0, -1)] {
+        let (mut host, rt, src) = fresh_host();
+        let r = host.dispatch(
+            Lv2Request::SemaphoreCreate {
+                id_ptr: ID_PTR,
+                attr_ptr: VALID_SYNC_ATTR_PTR,
+                initial,
+                max,
+            },
+            src,
+            &rt,
+        );
+        let at = R_HDR_WORDS + R_CREATE_STRIDE * k;
+        assert_eq!(code_of(&r), words[at], "create({initial}, {max})");
+        assert_eq!(
+            u32::from(!immediate_effects(&r).is_empty()),
+            words[at + 1],
+            "create({initial}, {max}) id word written"
+        );
+    }
+}
+
+#[test]
+fn semaphore_calls_on_id_0_and_a_destroyed_id_answer_as_on_the_console() {
+    let Some(words) = sem_words() else {
+        return;
+    };
+    let (mut host, rt, src) = fresh_host();
+    let stale = create_semaphore(&mut host, &rt, src, 1, 4);
+    assert_eq!(
+        code_of(&host.dispatch(Lv2Request::SemaphoreDestroy { id: stale }, src, &rt)),
+        0
+    );
+    for (id, base) in [(0, R_ZERO_BASE), (stale, R_STALE_BASE)] {
+        let calls = [
+            Lv2Request::SemaphorePost { id, val: 1 },
+            Lv2Request::SemaphorePost { id, val: 0 },
+            Lv2Request::SemaphorePost { id, val: -1 },
+            Lv2Request::SemaphoreWait { id, timeout: 1_000 },
+            Lv2Request::SemaphoreWait { id, timeout: 0 },
+            Lv2Request::SemaphoreGetValue {
+                id,
+                out_ptr: OUT_PTR,
+            },
+        ];
+        for (i, request) in calls.into_iter().enumerate() {
+            let r = host.dispatch(request, src, &rt);
+            assert_eq!(code_of(&r), words[base + i], "{request:?}");
+            if i == 5 {
+                assert_eq!(
+                    words[base + 6],
+                    SEMW_PRESET,
+                    "get_value word on the console"
+                );
+                assert!(immediate_effects(&r).is_empty(), "get_value stores nothing");
+            }
+        }
+        let trywait = host.dispatch(Lv2Request::SemaphoreTryWait { id }, src, &rt);
+        assert_eq!(code_of(&trywait), words[base + 7], "trywait on {id:#x}");
+        let destroy = host.dispatch(Lv2Request::SemaphoreDestroy { id }, src, &rt);
+        assert_eq!(code_of(&destroy), words[base + 8], "destroy of {id:#x}");
+    }
+}
+
+#[test]
+fn semaphore_wait_and_trywait_each_take_one_from_the_count() {
+    let Some(words) = sem_words() else {
+        return;
+    };
+    let (mut host, rt, src) = fresh_host();
+    let id = create_semaphore(&mut host, &rt, src, 2, 2);
+    assert_eq!(
+        semaphore_value(&mut host, &rt, src, id),
+        words[R_CNT_BASE + 2]
+    );
+    let wait = host.dispatch(Lv2Request::SemaphoreWait { id, timeout: 0 }, src, &rt);
+    assert_eq!(code_of(&wait), words[R_CNT_BASE + 3]);
+    assert_eq!(
+        semaphore_value(&mut host, &rt, src, id),
+        words[R_CNT_BASE + 5]
+    );
+    let trywait = host.dispatch(Lv2Request::SemaphoreTryWait { id }, src, &rt);
+    assert_eq!(code_of(&trywait), words[R_CNT_BASE + 6]);
+    assert_eq!(
+        semaphore_value(&mut host, &rt, src, id),
+        words[R_CNT_BASE + 8]
+    );
+}
+
+/// One post of a wake class: its count, and the payload words of its
+/// answer, of each waiter's "has returned" flag and of the count read
+/// after it.
+struct SemPost {
+    val: i32,
+    rc: usize,
+    flags: &'static [usize],
+    value: usize,
+}
+
+/// One wake class: the semaphore's counts, the waiters' timeouts in
+/// park order, and its posts in order.
+struct SemWakeClass {
+    class: u32,
+    initial: i32,
+    max: i32,
+    timeouts: &'static [u64],
+    posts: &'static [SemPost],
+}
+
+const SEM_WAKE_CLASSES: [SemWakeClass; 4] = [
+    SemWakeClass {
+        class: 14,
+        initial: 0,
+        max: 4,
+        timeouts: &[0, 20_000_000, 0],
+        posts: &[
+            SemPost {
+                val: 1,
+                rc: R_A_BASE + 13,
+                flags: &[R_A_BASE + 14, R_A_BASE + 15, R_A_BASE + 16],
+                value: R_A_BASE + 21,
+            },
+            SemPost {
+                val: 2,
+                rc: R_A_BASE + 25,
+                flags: &[R_A_BASE + 26, R_A_BASE + 27, R_A_BASE + 28],
+                value: R_A_BASE + 33,
+            },
+        ],
+    },
+    SemWakeClass {
+        class: 16,
+        initial: 0,
+        max: 2,
+        timeouts: &[0],
+        posts: &[SemPost {
+            val: 2,
+            rc: R_B_BASE + 5,
+            flags: &[R_B_BASE + 6],
+            value: R_B_BASE + 9,
+        }],
+    },
+    SemWakeClass {
+        class: 17,
+        initial: 0,
+        max: 2,
+        timeouts: &[0],
+        posts: &[SemPost {
+            val: 4,
+            rc: R_C_BASE + 5,
+            flags: &[R_C_BASE + 6],
+            value: R_C_BASE + 9,
+        }],
+    },
+    SemWakeClass {
+        class: 18,
+        initial: 0,
+        max: 1,
+        timeouts: &[0, 0],
+        posts: &[SemPost {
+            val: 2,
+            rc: R_D_BASE + 9,
+            flags: &[R_D_BASE + 10, R_D_BASE + 11],
+            value: R_D_BASE + 15,
+        }],
+    },
+];
+
+#[test]
+fn semaphore_post_wakes_and_counts_as_on_the_console() {
+    // Class 14's two posts are classes 14 and 15 of the probe. A post
+    // that would leave more than the maximum wakes nobody (class 17),
+    // and a post past the maximum that the parked waiters take in full
+    // wakes them all (class 18).
+    let Some(words) = sem_words() else {
+        return;
+    };
+    for c in &SEM_WAKE_CLASSES {
+        let (mut host, rt, src) = fresh_host();
+        let id = create_semaphore(&mut host, &rt, src, c.initial, c.max);
+        let waiters: Vec<UnitId> = (1..=c.timeouts.len() as u64).map(UnitId::new).collect();
+        for (&unit, &timeout) in waiters.iter().zip(c.timeouts) {
+            spawn_thread(&mut host, unit);
+            let parked = host.dispatch(Lv2Request::SemaphoreWait { id, timeout }, unit, &rt);
+            assert!(
+                matches!(parked, Lv2Dispatch::Block { .. }),
+                "class {}: waiter must park, got {parked:?}",
+                c.class
+            );
+        }
+        let mut returned = vec![false; waiters.len()];
+        for post in c.posts {
+            let r = host.dispatch(Lv2Request::SemaphorePost { id, val: post.val }, src, &rt);
+            let (code, woken) = match r {
+                Lv2Dispatch::Immediate { code, .. } => (code as u32, Vec::new()),
+                Lv2Dispatch::WakeAndReturn {
+                    code,
+                    woken_unit_ids,
+                    ..
+                } => (code as u32, woken_unit_ids),
+                other => panic!("class {}: unexpected {other:?}", c.class),
+            };
+            assert_eq!(code, words[post.rc], "class {} post({})", c.class, post.val);
+            for unit in woken {
+                let i = waiters.iter().position(|&w| w == unit).expect("a waiter");
+                returned[i] = true;
+            }
+            assert_eq!(post.flags.len(), waiters.len());
+            for (i, &flag) in post.flags.iter().enumerate() {
+                assert_eq!(
+                    u32::from(returned[i]),
+                    words[flag],
+                    "class {} post({}) waiter {i}",
+                    c.class,
+                    post.val
+                );
+            }
+            assert_eq!(
+                semaphore_value(&mut host, &rt, src, id),
+                words[post.value],
+                "class {} post({}) count",
+                c.class,
+                post.val
+            );
+        }
+    }
+}
+
+// ---------------------------------------------------------------
+// lv2_event_flag_answers and lv2_event_flag_wake_order: u64 payload
+// slots, from their `ppu/slots.h`
+// ---------------------------------------------------------------
+
+const FLAG_ANSWERS_PROBE: &str = "lv2_event_flag_answers";
+const FLAG_WAKE_PROBE: &str = "lv2_event_flag_wake_order";
+
+/// The preset of a 32-bit output word the kernel may write.
+const CGEF_OUT_SENTINEL32: u64 = 0xA5A5_A5A5;
+
+/// The flag value of the answers probe's flag A, and the subset of it
+/// that classes 10 and 17 wait for.
+const INIT_A: u64 = 0x8000_0001_0000_0001;
+const SUBSET_A: u64 = 0x0000_0001_0000_0000;
+
+const MODE_AND: u32 = 0x01;
+const MODE_OR: u32 = 0x02;
+const MODE_CLEAR_REQ: u32 = 0x10;
+
+fn flag_slots(probe: &str) -> Option<Vec<u64>> {
+    let payload = console_payload(probe)?;
+    Some(
+        payload
+            .chunks_exact(8)
+            .map(|s| u64::from_be_bytes(s.try_into().expect("8 bytes")))
+            .collect(),
+    )
+}
+
+/// The low word of a return-code slot: the probe stores r3
+/// sign-extended.
+fn rc(slots: &[u64], slot: usize) -> u32 {
+    slots[slot] as u32
+}
+
+fn create_flag(host: &mut Lv2Host, rt: &FakeRuntime, src: UnitId, attr_ptr: u32, init: u64) -> u32 {
+    let created = host.dispatch(
+        Lv2Request::EventFlagCreate {
+            id_ptr: ID_PTR,
+            attr_ptr,
+            init,
+        },
+        src,
+        rt,
+    );
+    match &created {
+        Lv2Dispatch::Immediate {
+            code: 0,
+            effects: e,
+        } => extract_write_u32(&e[0]),
+        other => panic!("expected Immediate(0), got {other:?}"),
+    }
+}
+
+fn flag_value(host: &mut Lv2Host, rt: &FakeRuntime, src: UnitId, id: u32) -> u64 {
+    let r = host.dispatch(
+        Lv2Request::EventFlagGet {
+            id,
+            flags_ptr: OUT_PTR,
+        },
+        src,
+        rt,
+    );
+    match &r {
+        Lv2Dispatch::Immediate {
+            code: 0,
+            effects: e,
+        } => extract_write_u64(&e[0]),
+        other => panic!("expected Immediate(0), got {other:?}"),
+    }
+}
+
+#[test]
+fn event_flag_create_refusals_answer_and_leave_the_id_word_as_on_the_console() {
+    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
+        return;
+    };
+    // (id_ptr, attr_ptr, answer slot, id word slot): classes 1 to 4.
+    let cases = [
+        (0, FLAG_ATTR_PRIO_PTR, 3, None),
+        (ID_PTR, 0, 4, Some(5)),
+        (ID_PTR, ZEROED_SYNC_ATTR_PTR, 7, Some(8)),
+    ];
+    for (id_ptr, attr_ptr, answer, id_word) in cases {
+        let (mut host, rt, src) = fresh_host();
         let r = host.dispatch(
             Lv2Request::EventFlagCreate {
                 id_ptr,
@@ -414,232 +534,421 @@ fn event_flag_create_faults_on_a_null_id_or_attribute_pointer() {
             src,
             &rt,
         );
-        assert_eq!(code_of(&r), errno::CELL_EFAULT.into());
-    }
-}
-
-#[test]
-fn event_flag_create_rejects_a_zeroed_attribute_block() {
-    let mut host = Lv2Host::new();
-    let rt = fake_runtime_with_valid_sync_attr(0x10000);
-    let src = UnitId::new(0);
-    seed_primary_ppu(&mut host, src);
-    let r = host.dispatch(
-        Lv2Request::EventFlagCreate {
-            id_ptr: 0x100,
-            attr_ptr: ZEROED_SYNC_ATTR_PTR,
-            init: 0,
-        },
-        src,
-        &rt,
-    );
-    assert_eq!(code_of(&r), errno::CELL_EINVAL.into());
-}
-
-#[test]
-fn event_flag_wait_rejects_a_mode_that_names_neither_or_both_match_rules() {
-    // Each call takes only the modes its own lines carry. The
-    // capture's wait lines pass mode 0 and mode AND|OR (0x03). Its
-    // trywait lines pass mode 0 and 0xFFFFFFFF: the .cpp swapped that
-    // call's bit-pattern and mode arguments, and left the printed
-    // label saying AND|OR.
-    let (mut host, rt, src, id) = event_flag_host(0);
-    for mode in [0, 0x03] {
-        let wait = host.dispatch(
-            Lv2Request::EventFlagWait {
-                id,
-                bits: 1,
-                mode,
-                result_ptr: 0x200,
-                timeout: 0,
-            },
-            src,
-            &rt,
-        );
-        assert_eq!(
-            code_of(&wait),
-            errno::CELL_EINVAL.into(),
-            "wait mode {mode:#x}"
-        );
-    }
-    for mode in [0, 0xFFFF_FFFF] {
-        let trywait = host.dispatch(
-            Lv2Request::EventFlagTryWait {
-                id,
-                bits: 1,
-                mode,
-                result_ptr: 0x200,
-            },
-            src,
-            &rt,
-        );
-        assert_eq!(
-            code_of(&trywait),
-            errno::CELL_EINVAL.into(),
-            "trywait mode {mode:#x}"
-        );
-    }
-}
-
-#[test]
-fn event_flag_calls_on_an_id_no_create_returned_answer_esrch() {
-    let (mut host, rt, src, _id) = event_flag_host(0);
-    for bad in [STALE_ID, 0] {
-        for request in [
-            Lv2Request::EventFlagWait {
-                id: bad,
-                bits: 0,
-                mode: 0x01,
-                result_ptr: 0x200,
-                timeout: 0,
-            },
-            Lv2Request::EventFlagTryWait {
-                id: bad,
-                bits: 0,
-                mode: 0x01,
-                result_ptr: 0x200,
-            },
-            Lv2Request::EventFlagSet { id: bad, bits: 0 },
-            Lv2Request::EventFlagClear { id: bad, bits: 0 },
-            Lv2Request::EventFlagGet {
-                id: bad,
-                flags_ptr: 0x300,
-            },
-            Lv2Request::EventFlagDestroy { id: bad },
-        ] {
-            let r = host.dispatch(request, src, &rt);
-            assert_eq!(
-                code_of(&r),
-                errno::CELL_ESRCH.into(),
-                "{request:?} on id {bad:#010x}"
+        assert_eq!(code_of(&r), rc(&slots, answer), "slot {answer}");
+        if let Some(word) = id_word {
+            assert_eq!(slots[word], CGEF_OUT_SENTINEL32, "id word on the console");
+            assert!(
+                immediate_effects(&r).is_empty(),
+                "slot {answer} stores nothing"
             );
         }
     }
 }
 
 #[test]
-fn event_flag_cancel_on_an_unknown_id_answers_esrch_through_a_null_count_pointer() {
-    // The capture's cancel error lines pass a null `num` beside the
-    // bad id and still print ESRCH. A null count pointer means
-    // "discard the count", so the pair orders no gates. It pins two
-    // answers: ESRCH, and that a null count pointer never becomes
-    // EFAULT. The call stores nothing through that pointer.
-    let (mut host, rt, src, _id) = event_flag_host(0);
-    for bad in [STALE_ID, 0] {
+fn event_flag_create_stores_the_wide_initial_value_get_reads_back() {
+    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
+        return;
+    };
+    let (mut host, rt, src) = fresh_host();
+    let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
+    assert_eq!(rc(&slots, 10), 0);
+    assert_eq!(flag_value(&mut host, &rt, src, id), slots[11]);
+}
+
+#[test]
+fn event_flag_calls_on_dead_ids_answer_as_on_the_console() {
+    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
+        return;
+    };
+    let (mut host, rt, src) = fresh_host();
+    let destroyed = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, 0);
+    let first = host.dispatch(Lv2Request::EventFlagDestroy { id: destroyed }, src, &rt);
+    assert_eq!(code_of(&first), rc(&slots, 16));
+    let cases = [
+        (Lv2Request::EventFlagDestroy { id: BAD_ID }, 13),
+        (Lv2Request::EventFlagDestroy { id: 0 }, 14),
+        (Lv2Request::EventFlagDestroy { id: destroyed }, 17),
+        (Lv2Request::EventFlagSet { id: 0, bits: 1 }, 41),
+        (
+            Lv2Request::EventFlagClear {
+                id: 0,
+                bits: u64::MAX,
+            },
+            52,
+        ),
+        (
+            Lv2Request::EventFlagClear {
+                id: BAD_ID,
+                bits: u64::MAX,
+            },
+            53,
+        ),
+        // Slot 76, the value word after this get, is left out: the
+        // console stores 0 there and CellGov stores nothing, and the
+        // microtest case holds that divergence.
+        (
+            Lv2Request::EventFlagGet {
+                id: 0,
+                flags_ptr: OUT_PTR,
+            },
+            75,
+        ),
+    ];
+    for (request, slot) in cases {
+        let r = host.dispatch(request, src, &rt);
+        assert_eq!(code_of(&r), rc(&slots, slot), "{request:?}");
+    }
+    // Class 24: a cancel on a dead id stores 0 through its count word.
+    for (id, answer, count) in [(0, 66, 67), (BAD_ID, 68, 69)] {
         let r = host.dispatch(
             Lv2Request::EventFlagCancel {
-                id: bad,
-                num_ptr: 0,
+                id,
+                num_ptr: OUT_PTR,
             },
             src,
             &rt,
         );
-        match r {
-            Lv2Dispatch::Immediate { code, effects } => {
-                assert_eq!(code, errno::CELL_ESRCH.into());
-                assert!(effects.is_empty(), "a null count pointer stores nothing");
-            }
-            other => panic!("expected Immediate, got {other:?}"),
-        }
+        assert_eq!(code_of(&r), rc(&slots, answer), "cancel on {id:#x}");
+        let [write] = immediate_effects(&r) else {
+            panic!("cancel on {id:#x}: one store, got {r:?}");
+        };
+        assert_eq!(u64::from(extract_write_u32(write)), slots[count]);
     }
 }
 
 #[test]
-fn event_flag_get_faults_on_a_null_out_pointer() {
-    let (mut host, rt, src, id) = event_flag_host(0);
+fn event_flag_get_with_a_null_value_pointer_answers_as_on_the_console() {
+    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
+        return;
+    };
+    let (mut host, rt, src) = fresh_host();
+    let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
     let r = host.dispatch(Lv2Request::EventFlagGet { id, flags_ptr: 0 }, src, &rt);
-    assert_eq!(code_of(&r), errno::CELL_EFAULT.into());
+    assert_eq!(code_of(&r), rc(&slots, 74));
 }
 
 #[test]
-fn event_flag_destroy_of_an_already_destroyed_id_answers_esrch() {
-    let (mut host, rt, src, id) = event_flag_host(0);
-    assert_eq!(
-        code_of(&host.dispatch(Lv2Request::EventFlagDestroy { id }, src, &rt)),
-        0
+fn event_flag_bad_modes_answer_and_zero_the_result_as_on_the_console() {
+    // Classes 11 to 13. The probe passes a 64-bit mode of all ones; the
+    // request carries its low word, as the call's decode hands it on.
+    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
+        return;
+    };
+    let (mut host, rt, src) = fresh_host();
+    let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
+    let cases = [
+        (
+            Lv2Request::EventFlagWait {
+                id,
+                bits: SUBSET_A,
+                mode: 0xFFFF_FFFF,
+                result_ptr: OUT_PTR,
+                timeout: 100_000,
+            },
+            21,
+        ),
+        (
+            Lv2Request::EventFlagTryWait {
+                id,
+                bits: SUBSET_A,
+                mode: 0xFFFF_FFFF,
+                result_ptr: OUT_PTR,
+            },
+            23,
+        ),
+        (
+            Lv2Request::EventFlagTryWait {
+                id,
+                bits: SUBSET_A,
+                mode: MODE_CLEAR_REQ | MODE_AND | MODE_OR,
+                result_ptr: OUT_PTR,
+            },
+            25,
+        ),
+    ];
+    for (request, answer) in cases {
+        let r = host.dispatch(request, src, &rt);
+        assert_eq!(code_of(&r), rc(&slots, answer), "{request:?}");
+        let [write] = immediate_effects(&r) else {
+            panic!("{request:?}: one store, got {r:?}");
+        };
+        assert_eq!(extract_write_u64(write), slots[answer + 1], "{request:?}");
+    }
+}
+
+#[test]
+fn event_flag_wait_on_an_empty_pattern_matches_at_once_with_the_value() {
+    // Class 9: an AND wait for no bit is met at once, and its result is
+    // the flag's value.
+    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
+        return;
+    };
+    let (mut host, rt, src) = fresh_host();
+    let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
+    let r = host.dispatch(
+        Lv2Request::EventFlagWait {
+            id,
+            bits: 0,
+            mode: MODE_AND,
+            result_ptr: OUT_PTR,
+            timeout: 100_000,
+        },
+        src,
+        &rt,
     );
-    let again = host.dispatch(Lv2Request::EventFlagDestroy { id }, src, &rt);
-    assert_eq!(code_of(&again), errno::CELL_ESRCH.into());
+    assert_eq!(code_of(&r), rc(&slots, 18));
+    let [write] = immediate_effects(&r) else {
+        panic!("one store, got {r:?}");
+    };
+    assert_eq!(extract_write_u64(write), slots[19]);
+    assert!(host.event_flags().lookup(id).unwrap().waiters().is_empty());
+}
+
+#[test]
+fn event_flag_wait_accepts_a_null_result_pointer() {
+    // Class 10: the wait is met at once, answers as on the console,
+    // and stores nothing. Class 17, the trywait, runs on flag D in the
+    // trywait test below, as the probe runs it.
+    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
+        return;
+    };
+    let (mut host, rt, src) = fresh_host();
+    let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
+    let request = Lv2Request::EventFlagWait {
+        id,
+        bits: SUBSET_A,
+        mode: MODE_AND,
+        result_ptr: 0,
+        timeout: 100_000,
+    };
+    let r = host.dispatch(request, src, &rt);
+    assert_eq!(code_of(&r), rc(&slots, 20), "{request:?}");
+    assert!(
+        immediate_effects(&r).is_empty(),
+        "{request:?} stores nothing"
+    );
+}
+
+#[test]
+fn event_flag_trywait_refuses_an_unmet_pattern_and_clears_a_met_one() {
+    // Classes 14 to 16, then 17: (flag, pattern, mode, answer slot,
+    // value slot).
+    // An OR trywait for no bit is refused. A clearing OR trywait that
+    // matches reports the value before the clear and drops only the
+    // bits it named; the same trywait again is refused.
+    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
+        return;
+    };
+    const VAL_D: u64 = 0x8000_0003_0000_0005;
+    const PTN_D: u64 = 0x0000_0002_0000_0004;
+    let (mut host, rt, src) = fresh_host();
+    let id_a = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
+    let id_d = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, VAL_D);
+    let clear_or = MODE_CLEAR_REQ | MODE_OR;
+    for (id, bits, mode, answer, value) in [
+        (id_a, 0, MODE_OR, 27, Some(29)),
+        (id_d, PTN_D, clear_or, 32, Some(34)),
+        (id_d, PTN_D, clear_or, 36, None),
+    ] {
+        let request = Lv2Request::EventFlagTryWait {
+            id,
+            bits,
+            mode,
+            result_ptr: OUT_PTR,
+        };
+        let r = host.dispatch(request, src, &rt);
+        assert_eq!(code_of(&r), rc(&slots, answer), "{request:?}");
+        let [write] = immediate_effects(&r) else {
+            panic!("{request:?}: one store, got {r:?}");
+        };
+        assert_eq!(extract_write_u64(write), slots[answer + 1], "{request:?}");
+        if let Some(value) = value {
+            assert_eq!(
+                flag_value(&mut host, &rt, src, id),
+                slots[value],
+                "{request:?}"
+            );
+        }
+    }
+    // Class 17: on the bits class 15 left, an OR trywait with a null
+    // result pointer matches, answers as on the console, stores
+    // nothing and clears nothing.
+    let request = Lv2Request::EventFlagTryWait {
+        id: id_d,
+        bits: SUBSET_A,
+        mode: MODE_OR,
+        result_ptr: 0,
+    };
+    let r = host.dispatch(request, src, &rt);
+    assert_eq!(code_of(&r), rc(&slots, 38), "{request:?}");
+    assert!(
+        immediate_effects(&r).is_empty(),
+        "{request:?} stores nothing"
+    );
+    assert_eq!(flag_value(&mut host, &rt, src, id_d), slots[39]);
+}
+
+#[test]
+fn event_flag_set_ors_its_argument_into_the_value() {
+    // Class 19: three wide sets into a value that already holds bits.
+    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
+        return;
+    };
+    let (mut host, rt, src) = fresh_host();
+    let id = create_flag(
+        &mut host,
+        &rt,
+        src,
+        FLAG_ATTR_PRIO_PTR,
+        0x0000_0001_0000_0010,
+    );
+    for (bits, answer, value) in [
+        (0x8000_0000_0000_0001, 43, 44),
+        (0x0000_0000_F000_0000, 46, 47),
+        (0x0000_0002_0000_0020, 49, 50),
+    ] {
+        let r = host.dispatch(Lv2Request::EventFlagSet { id, bits }, src, &rt);
+        assert_eq!(code_of(&r), rc(&slots, answer), "set {bits:#x}");
+        assert_eq!(
+            flag_value(&mut host, &rt, src, id),
+            slots[value],
+            "set {bits:#x}"
+        );
+    }
 }
 
 #[test]
 fn event_flag_clear_keeps_the_bits_its_argument_names() {
-    // The capture prints the whole sequence: a flag holding 0x1f,
-    // cleared with 0xaaaaaaaaaaaaaaaa, reads back 0x0a. That value is
-    // 0x1f AND 0xaa..aa, so `sys_event_flag_clear` ANDs the caller's
-    // mask into the flag.
-    let (mut host, rt, src, id) = event_flag_host(0);
-    assert_eq!(
-        code_of(&host.dispatch(Lv2Request::EventFlagSet { id, bits: 0x1f }, src, &rt)),
-        0
-    );
-    assert_eq!(flag_bits(&mut host, &rt, src, id), 0x1f);
-
-    assert_eq!(
-        code_of(&host.dispatch(
-            Lv2Request::EventFlagClear {
-                id,
-                bits: 0xAAAA_AAAA_AAAA_AAAA,
-            },
-            src,
-            &rt,
-        )),
-        0
-    );
-    assert_eq!(flag_bits(&mut host, &rt, src, id), 0x0a);
-
-    assert_eq!(
-        code_of(&host.dispatch(Lv2Request::EventFlagClear { id, bits: 0 }, src, &rt)),
-        0
-    );
-    assert_eq!(flag_bits(&mut host, &rt, src, id), 0);
+    // Classes 21 to 23: (value, pattern, answer slot, value slot).
+    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
+        return;
+    };
+    for (init, bits, answer, value) in [
+        (0xF0F0_F0F0_0F0F_0F0F, 0xFFFF_0000_FFFF_0000, 55, 56),
+        (0x00FF_00FF_00FF_00FF, 0, 59, 60),
+        (0x00FF_00FF_00FF_00FF, u64::MAX, 63, 64),
+    ] {
+        let (mut host, rt, src) = fresh_host();
+        let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, init);
+        let r = host.dispatch(Lv2Request::EventFlagClear { id, bits }, src, &rt);
+        assert_eq!(code_of(&r), rc(&slots, answer), "clear {bits:#x}");
+        assert_eq!(
+            flag_value(&mut host, &rt, src, id),
+            slots[value],
+            "clear {bits:#x}"
+        );
+    }
 }
 
 #[test]
-fn event_flag_set_ors_its_argument_into_the_pattern() {
-    // Capture: the flag reads 0x0. A set with 0xaaaaaaaaaaaaaaab
-    // reads back that value, then a clear with 1 reads 0x1.
-    let (mut host, rt, src, id) = event_flag_host(0);
-    assert_eq!(
-        code_of(&host.dispatch(
-            Lv2Request::EventFlagSet {
-                id,
-                bits: 0xAAAA_AAAA_AAAA_AAAB,
-            },
-            src,
-            &rt,
-        )),
-        0
+fn event_flag_cancel_with_no_waiter_counts_none_and_keeps_the_value() {
+    // Class 25: a cancel on a live flag that holds no waiter.
+    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
+        return;
+    };
+    let (mut host, rt, src) = fresh_host();
+    let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
+    let r = host.dispatch(
+        Lv2Request::EventFlagCancel {
+            id,
+            num_ptr: OUT_PTR,
+        },
+        src,
+        &rt,
     );
-    assert_eq!(
-        flag_bits(&mut host, &rt, src, id),
-        0xAAAA_AAAA_AAAA_AAAB_u64
-    );
-    assert_eq!(
-        code_of(&host.dispatch(Lv2Request::EventFlagClear { id, bits: 1 }, src, &rt)),
-        0
-    );
-    assert_eq!(flag_bits(&mut host, &rt, src, id), 1);
+    assert_eq!(code_of(&r), rc(&slots, 70));
+    let [count] = immediate_effects(&r) else {
+        panic!("one count store, got {r:?}");
+    };
+    assert_eq!(u64::from(extract_write_u32(count)), slots[71]);
+    assert_eq!(flag_value(&mut host, &rt, src, id), slots[72]);
 }
 
 #[test]
-fn event_flag_cancel_reports_how_many_waiters_it_drained() {
-    // Capture: two threads park in `sys_event_flag_wait` on a bit the
-    // flag never gains, two others only trywait, and cancel prints
-    // "Woke up 2 threads". The trywait pair never parked, so cancel
-    // does not count them. The capture prints only that the second
-    // trywait "returned an error", never which one. EBUSY is the
-    // documented answer for a pattern that does not match.
-    let (mut host, rt, src, id) = event_flag_host(0);
+fn event_flag_set_wakes_fifo_waiters_in_park_order() {
+    // Class 33: three waiters on a FIFO flag park in order, each for
+    // bit 3 with the clear-requested-bits rule; each set hands the bit
+    // to one waiter. Slot 116 + i names the waiter (1-based) that the
+    // i-th set woke. Class 32, the same arrangement on a flag of the
+    // priority protocol, is left out: the console wakes by thread
+    // priority there and CellGov in park order, and the microtest case
+    // holds that divergence.
+    let Some(slots) = flag_slots(FLAG_WAKE_PROBE) else {
+        return;
+    };
+    const BIT: u64 = 0x8;
+    let (mut host, rt, src) = fresh_host();
+    let id = create_flag(&mut host, &rt, src, FLAG_ATTR_FIFO_PTR, 0);
+    let waiters = [UnitId::new(1), UnitId::new(2), UnitId::new(3)];
+    for (k, &unit) in waiters.iter().enumerate() {
+        spawn_thread(&mut host, unit);
+        let parked = host.dispatch(
+            Lv2Request::EventFlagWait {
+                id,
+                bits: BIT,
+                mode: MODE_CLEAR_REQ | MODE_OR,
+                result_ptr: 0x400 + 8 * k as u32,
+                timeout: 1_000_000,
+            },
+            unit,
+            &rt,
+        );
+        assert!(
+            matches!(parked, Lv2Dispatch::Block { .. }),
+            "waiter {k} must park, got {parked:?}"
+        );
+    }
+    for i in 0..waiters.len() {
+        let r = host.dispatch(Lv2Request::EventFlagSet { id, bits: BIT }, src, &rt);
+        let Lv2Dispatch::WakeAndReturn {
+            code,
+            woken_unit_ids,
+            response_updates,
+            ..
+        } = r
+        else {
+            panic!("set {i}: expected WakeAndReturn, got {r:?}");
+        };
+        assert_eq!(code as u32, rc(&slots, 113 + i), "set {i}");
+        let [woken] = woken_unit_ids[..] else {
+            panic!("set {i}: one waiter woken, got {woken_unit_ids:?}");
+        };
+        let k = waiters.iter().position(|&w| w == woken).expect("a waiter");
+        assert_eq!((k + 1) as u64, slots[116 + i], "set {i}");
+        let [(_, PendingResponse::EventFlagWake { observed, .. })] = response_updates[..] else {
+            panic!("set {i}: one wake response, got {response_updates:?}");
+        };
+        assert_eq!(observed, slots[122 + k], "waiter {k} result");
+        assert_eq!(
+            flag_value(&mut host, &rt, src, id),
+            slots[125 + i],
+            "after set {i}"
+        );
+    }
+}
+
+#[test]
+fn event_flag_cancel_counts_the_parked_waiters_and_hands_each_the_value() {
+    // Classes 34 and 35: two waiters park for a bit the flag never
+    // gains. The cancel reports both, hands each the flag's value, and
+    // leaves the value alone.
+    let Some(slots) = flag_slots(FLAG_WAKE_PROBE) else {
+        return;
+    };
+    const VALUE: u64 = 0x20;
+    const BIT: u64 = 0x0000_0002_0000_0000;
+    let (mut host, rt, src) = fresh_host();
+    let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, VALUE);
     let parked = [UnitId::new(1), UnitId::new(2)];
-    for unit in parked {
+    for (k, &unit) in parked.iter().enumerate() {
         spawn_thread(&mut host, unit);
         let r = host.dispatch(
             Lv2Request::EventFlagWait {
                 id,
-                bits: 1,
-                mode: 0x02,
-                result_ptr: 0,
+                bits: BIT,
+                mode: MODE_AND,
+                result_ptr: 0x400 + 8 * k as u32,
                 timeout: 0,
             },
             unit,
@@ -647,201 +956,105 @@ fn event_flag_cancel_reports_how_many_waiters_it_drained() {
         );
         assert!(
             matches!(r, Lv2Dispatch::Block { .. }),
-            "waiter must park, got {r:?}"
+            "waiter {k} must park, got {r:?}"
         );
     }
-    // The capture's trywait threads pass a null result pointer and
-    // get an answer without parking.
-    let trywait = host.dispatch(
-        Lv2Request::EventFlagTryWait {
+    let cancelled = host.dispatch(
+        Lv2Request::EventFlagCancel {
             id,
-            bits: 1,
-            mode: 0x12,
-            result_ptr: 0,
+            num_ptr: OUT_PTR,
         },
         src,
         &rt,
     );
-    assert_eq!(code_of(&trywait), errno::CELL_EBUSY.into());
-
-    let cancelled = host.dispatch(Lv2Request::EventFlagCancel { id, num_ptr: 0x400 }, src, &rt);
-    match cancelled {
-        Lv2Dispatch::WakeAndReturn {
-            code: 0,
-            woken_unit_ids,
-            response_updates,
-            effects,
-        } => {
-            assert_eq!(woken_unit_ids, parked.to_vec());
-            assert_eq!(
-                response_updates.len(),
-                parked.len(),
-                "every drained waiter needs a response update"
-            );
-            for (_, resp) in &response_updates {
-                assert!(matches!(
-                    resp,
-                    PendingResponse::EventFlagCancelWake { result_ptr: 0, .. }
-                ));
-            }
-            let count = effects
-                .iter()
-                .find_map(|e| match e {
-                    cellgov_effects::Effect::SharedWriteIntent { range, .. }
-                        if range.start().raw() == 0x400 =>
-                    {
-                        Some(extract_write_u32(e))
-                    }
-                    _ => None,
-                })
-                .expect("cancel writes the drained count through num_ptr");
-            assert_eq!(count, 2);
-        }
-        other => panic!("expected WakeAndReturn, got {other:?}"),
-    }
-}
-
-#[test]
-fn event_flag_wait_accepts_a_null_result_pointer() {
-    // Both the capture's `eventflagWait` and `eventflagTrywait`
-    // helpers pass 0 for the result pointer, and neither faults, so a
-    // null result pointer is legal.
-    //
-    // Only the trywait helper reaches a SATISFIED exit with that null
-    // pointer -- it prints "worked fine" -- so this test covers both
-    // calls and not the wait alone.
-    let (mut host, rt, src, id) = event_flag_host(0b0001);
-    for request in [
-        Lv2Request::EventFlagWait {
-            id,
-            bits: 0b0001,
-            mode: 0x02,
-            result_ptr: 0,
-            timeout: 0,
-        },
-        Lv2Request::EventFlagTryWait {
-            id,
-            bits: 0b0001,
-            mode: 0x02,
-            result_ptr: 0,
-        },
-    ] {
-        let matched = host.dispatch(request, src, &rt);
-        match matched {
-            Lv2Dispatch::Immediate { code: 0, effects } => {
-                assert!(
-                    effects.is_empty(),
-                    "{request:?}: a null result pointer stores nothing"
-                );
-            }
-            other => panic!("{request:?}: expected Immediate(0), got {other:?}"),
-        }
-    }
-}
-
-#[test]
-fn event_flag_wait_on_an_empty_bit_pattern_matches_without_parking() {
-    // The capture's first worker waits under AND on `(1 << 0) - 1`,
-    // an empty pattern, against a flag that still reads 0. It runs
-    // ahead of the other four and never parks: any flag value
-    // satisfies an AND over no bits.
-    let (mut host, rt, src, id) = event_flag_host(0);
-    let r = host.dispatch(
-        Lv2Request::EventFlagWait {
-            id,
-            bits: 0,
-            mode: 0x01,
-            result_ptr: 0x200,
-            timeout: 0,
-        },
-        src,
-        &rt,
-    );
-    assert_eq!(code_of(&r), 0);
-    assert!(host.event_flags().lookup(id).unwrap().waiters().is_empty());
-}
-
-// ---------------------------------------------------------------
-// sys_process
-// ---------------------------------------------------------------
-
-#[test]
-fn process_get_sdk_version_answers_the_word_a_retail_console_answers() {
-    // The capture prints `0xffffffff`, and its source notes that a
-    // retail console answers the all-ones word here. A title that
-    // declares no SDK version in its process param leaves the same
-    // word, so a host with no version set must report it.
-    let mut host = Lv2Host::new();
-    let rt = fake_runtime_with_valid_sync_attr(0x10000);
-    let src = UnitId::new(0);
-    seed_primary_ppu(&mut host, src);
-    let r = host.dispatch(
-        Lv2Request::ProcessGetSdkVersion {
-            pid: 0,
-            version_out_ptr: 0x200,
-        },
-        src,
-        &rt,
-    );
-    match &r {
-        Lv2Dispatch::Immediate {
-            code: 0,
-            effects: e,
-        } => assert_eq!(extract_write_u32(&e[0]), 0xFFFF_FFFF),
-        other => panic!("expected Immediate(0), got {other:?}"),
-    }
-}
-
-#[test]
-fn process_get_paramsfo_answers_the_sixty_four_bytes_a_console_answers() {
-    // The capture prints the buffer byte by byte for a title with no
-    // PARAM.SFO: 0x01 at 0, 0x04 at 23, 0x01 at 31, and zero
-    // everywhere else.
-    let mut host = Lv2Host::new();
-    let rt = fake_runtime_with_valid_sync_attr(0x10000);
-    let src = UnitId::new(0);
-    seed_primary_ppu(&mut host, src);
-    let r = host.dispatch(Lv2Request::ProcessGetParamsfo { buf_ptr: 0x200 }, src, &rt);
-    let bytes = match &r {
-        Lv2Dispatch::Immediate {
-            code: 0,
-            effects: e,
-        } => match &e[0] {
-            cellgov_effects::Effect::SharedWriteIntent { bytes, .. } => bytes.bytes().to_vec(),
-            other => panic!("expected SharedWriteIntent, got {other:?}"),
-        },
-        other => panic!("expected Immediate(0), got {other:?}"),
+    let Lv2Dispatch::WakeAndReturn {
+        code,
+        woken_unit_ids,
+        response_updates,
+        effects,
+    } = cancelled
+    else {
+        panic!("expected WakeAndReturn, got {cancelled:?}");
     };
-    let mut expected = [0u8; 64];
-    expected[0] = 0x01;
-    expected[23] = 0x04;
-    expected[31] = 0x01;
-    assert_eq!(bytes, expected);
+    assert_eq!(code as u32, rc(&slots, 141));
+    assert_eq!(woken_unit_ids, parked.to_vec());
+    let [count] = &effects[..] else {
+        panic!("one count store, got {effects:?}");
+    };
+    assert_eq!(u64::from(extract_write_u32(count)), slots[142]);
+    assert_eq!(response_updates.len(), parked.len());
+    for (k, (_, resp)) in response_updates.iter().enumerate() {
+        let PendingResponse::EventFlagCancelWake { observed, .. } = resp else {
+            panic!("waiter {k}: expected EventFlagCancelWake, got {resp:?}");
+        };
+        assert_eq!(*observed, slots[147 + k], "waiter {k} result");
+    }
+    assert_eq!(flag_value(&mut host, &rt, src, id), slots[143]);
+}
+
+// ---------------------------------------------------------------
+// lv2_process_object_counts: byte offsets, from its `ppu/layout.h`
+// ---------------------------------------------------------------
+
+const COUNTS_PROBE: &str = "lv2_process_object_counts";
+
+const LPO_OFF_PSFO_RC: usize = 64 + 8 * 29 + 8 * 14;
+const LPO_OFF_PSFO_BUF: usize = LPO_OFF_PSFO_RC + 16;
+const LPO_PSFO_BYTES: usize = 256;
+const LPO_OFF_SNAP: usize = LPO_OFF_PSFO_BUF + LPO_PSFO_BYTES;
+const LPO_CLASSES: usize = 24;
+
+/// The count snapshot `s` read for the class at index `c` of the probe's
+/// `lpo_class_ids`. The console writes the count as a 32-bit word into
+/// the first half of the 8-byte slot.
+fn snapshot_count(payload: &[u8], s: usize, c: usize) -> u32 {
+    payload_u32(payload, LPO_OFF_SNAP + s * 16 * LPO_CLASSES + c * 16 + 8)
+}
+
+#[test]
+fn process_get_paramsfo_writes_sixty_four_bytes_led_by_the_console_version_byte() {
+    // The console writes 64 bytes and leaves the rest of the 256-byte
+    // buffer at the probe's 0xA5 preset. Byte 0 is 0x01; the title id
+    // after it and the remaining bytes are not CellGov's, and the
+    // microtest case holds that divergence.
+    let Some(payload) = console_payload(COUNTS_PROBE) else {
+        return;
+    };
+    let console = &payload[LPO_OFF_PSFO_BUF..LPO_OFF_PSFO_BUF + LPO_PSFO_BYTES];
+    let written = console
+        .iter()
+        .rposition(|&b| b != 0xA5)
+        .map_or(0, |i| i + 1);
+    let (mut host, rt, src) = fresh_host();
+    let r = host.dispatch(
+        Lv2Request::ProcessGetParamsfo { buf_ptr: OUT_PTR },
+        src,
+        &rt,
+    );
+    assert_eq!(code_of(&r), payload_u32(&payload, LPO_OFF_PSFO_RC + 4));
+    let [Effect::SharedWriteIntent { bytes, .. }] = immediate_effects(&r) else {
+        panic!("one shared write, got {r:?}");
+    };
+    let bytes = bytes.bytes();
+    assert_eq!(bytes.len(), written);
+    assert_eq!(bytes[0], console[0]);
 }
 
 #[test]
 fn process_object_counts_rise_on_create_and_fall_on_destroy() {
-    // The capture creates one object of a class and prints the delta
-    // against its own baseline. A class it just created reads 1, and
-    // a class it destroyed before the next row reads 0 again. Its
-    // semaphore column does that across the rows either side of the
-    // destroy. The capture prints the event-flag column only while
-    // the flag is live, so the fall to 0 there is CellGov's own
-    // answer.
-    //
-    // The capture's columns are positions in its own object-type
-    // list, not numeric LV2 class ids. No class id comes out of it:
-    // the two used here come from the ABI crate.
-    let mut host = Lv2Host::new();
-    let rt = fake_runtime_with_valid_sync_attr(0x10000);
-    let src = UnitId::new(0);
-    seed_primary_ppu(&mut host, src);
-
+    // Snapshots 17 to 21 bracket one semaphore create and destroy, then
+    // one event flag create and destroy. The semaphore class is index
+    // 21 and the event flag class index 23 of `lpo_class_ids`.
+    let Some(payload) = console_payload(COUNTS_PROBE) else {
+        return;
+    };
+    use cellgov_ps3_abi::lv2::process::{SYS_EVENT_FLAG_OBJECT, SYS_SEMAPHORE_OBJECT};
+    let (mut host, rt, src) = fresh_host();
     let count = |host: &mut Lv2Host, rt: &FakeRuntime, class_id: u32| -> u32 {
         let r = host.dispatch(
             Lv2Request::ProcessGetNumberOfObject {
                 class_id,
-                count_out_ptr: 0x200,
+                count_out_ptr: OUT_PTR,
             },
             src,
             rt,
@@ -855,54 +1068,39 @@ fn process_object_counts_rise_on_create_and_fall_on_destroy() {
         }
     };
 
-    use cellgov_ps3_abi::lv2::process::{SYS_EVENT_FLAG_OBJECT, SYS_SEMAPHORE_OBJECT};
-
-    assert_eq!(count(&mut host, &rt, SYS_SEMAPHORE_OBJECT), 0);
-    let created = host.dispatch(
-        Lv2Request::SemaphoreCreate {
-            id_ptr: 0x100,
-            attr_ptr: VALID_SYNC_ATTR_PTR,
-            initial: 0,
-            max: 1,
-        },
-        src,
-        &rt,
+    assert_eq!(
+        count(&mut host, &rt, SYS_SEMAPHORE_OBJECT),
+        snapshot_count(&payload, 17, 21)
     );
-    let sem = match &created {
-        Lv2Dispatch::Immediate {
-            code: 0,
-            effects: e,
-        } => extract_write_u32(&e[0]),
-        other => panic!("expected Immediate(0), got {other:?}"),
-    };
-    assert_eq!(count(&mut host, &rt, SYS_SEMAPHORE_OBJECT), 1);
+    let sem = create_semaphore(&mut host, &rt, src, 0, 1);
+    assert_eq!(
+        count(&mut host, &rt, SYS_SEMAPHORE_OBJECT),
+        snapshot_count(&payload, 18, 21)
+    );
     assert_eq!(
         code_of(&host.dispatch(Lv2Request::SemaphoreDestroy { id: sem }, src, &rt)),
         0
     );
-    assert_eq!(count(&mut host, &rt, SYS_SEMAPHORE_OBJECT), 0);
-
-    assert_eq!(count(&mut host, &rt, SYS_EVENT_FLAG_OBJECT), 0);
-    let created = host.dispatch(
-        Lv2Request::EventFlagCreate {
-            id_ptr: 0x100,
-            attr_ptr: VALID_SYNC_ATTR_PTR,
-            init: 0,
-        },
-        src,
-        &rt,
+    assert_eq!(
+        count(&mut host, &rt, SYS_SEMAPHORE_OBJECT),
+        snapshot_count(&payload, 19, 21)
     );
-    let flag = match &created {
-        Lv2Dispatch::Immediate {
-            code: 0,
-            effects: e,
-        } => extract_write_u32(&e[0]),
-        other => panic!("expected Immediate(0), got {other:?}"),
-    };
-    assert_eq!(count(&mut host, &rt, SYS_EVENT_FLAG_OBJECT), 1);
+
+    assert_eq!(
+        count(&mut host, &rt, SYS_EVENT_FLAG_OBJECT),
+        snapshot_count(&payload, 19, 23)
+    );
+    let flag = create_flag(&mut host, &rt, src, VALID_SYNC_ATTR_PTR, 0);
+    assert_eq!(
+        count(&mut host, &rt, SYS_EVENT_FLAG_OBJECT),
+        snapshot_count(&payload, 20, 23)
+    );
     assert_eq!(
         code_of(&host.dispatch(Lv2Request::EventFlagDestroy { id: flag }, src, &rt)),
         0
     );
-    assert_eq!(count(&mut host, &rt, SYS_EVENT_FLAG_OBJECT), 0);
+    assert_eq!(
+        count(&mut host, &rt, SYS_EVENT_FLAG_OBJECT),
+        snapshot_count(&payload, 21, 23)
+    );
 }

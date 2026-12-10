@@ -35,9 +35,8 @@
 SYS_PROCESS_PARAM(1001, 0x10000)
 
 /* sys_event_flag_attribute_t: protocol@0 u32, pshared@4 u32,
- * ipc_key@8 u64, flags@16 s32, type@20 s32, name@24. The
- * hardware-captured expectations in
- * tests/ps3autotests/tests/lv2/sys_event_flag record
+ * ipc_key@8 u64, flags@16 s32, type@20 s32, name@24. The console
+ * capture of lv2_event_flag_answers records
  * sys_event_flag_create returning 0x8001000d
  * (EFAULT) for a NULL attribute pointer and 0x80010002 (EINVAL)
  * for a zeroed attribute block; a zeroed block is wrong in more

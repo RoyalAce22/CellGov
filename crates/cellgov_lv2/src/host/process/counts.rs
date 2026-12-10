@@ -109,9 +109,9 @@ impl ProcessCounts {
     }
 
     /// No decrement counterpart: real PS3's `sys_fs_close` does not
-    /// drop the kernel-side fs-object count synchronously, and the
-    /// ps3autotests `sys_process` matrix shows `fs_fd` staying at 1
-    /// after `fclose`.
+    /// drop the kernel-side fs-object count. The console capture of
+    /// `tests/micro/lv2/lv2_process_object_counts` shows the descriptor
+    /// count staying at 1 after the close, to the end of the run.
     pub(in crate::host) fn fs_fd_inc(&mut self) {
         self.fs_fd = self.fs_fd.saturating_add(1);
     }

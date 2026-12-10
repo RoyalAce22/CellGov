@@ -3,8 +3,10 @@
 //! Invariant: count never exceeds `max`. A post with a parked waiter hands
 //! off directly without incrementing; over-max post with no waiter is EBUSY.
 //!
-//! The hardware trace in `tests/ps3autotests/tests/lv2/sys_semaphore`
-//! pins a refusal code on every arm here and the wake count on post.
+//! The console capture of `tests/micro/lv2/lv2_semaphore_refusals_wakes`
+//! pins the count ranges create refuses, the answer on id 0 and a
+//! destroyed id for every call that takes an id, and the waiters a post
+//! wakes.
 //! The console capture of `tests/micro/lv2/lv2_semaphore_gates` settles the
 //! create order of a null attribute block, the bounds and a null id
 //! pointer, the get_value order of the id and the out-pointer, and the
@@ -62,10 +64,11 @@ impl Lv2Host {
         if pshared != SYS_SYNC_PROCESS_SHARED && pshared != SYS_SYNC_NOT_PROCESS_SHARED {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        // The hardware trace in
-        // tests/ps3autotests/tests/lv2/sys_semaphore covers all four
-        // refusals, `max == 0` among them: LV2 refuses a semaphore
-        // that nothing can ever acquire.
+        // The console capture of
+        // tests/micro/lv2/lv2_semaphore_refusals_wakes refuses
+        // `max == 0`, `max < 0` and `initial > max`. It accepts a
+        // negative initial count under a positive maximum, which this
+        // check still refuses.
         if max <= 0 || initial < 0 || initial > max {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
@@ -168,15 +171,17 @@ impl Lv2Host {
 
     pub(super) fn dispatch_semaphore_post(&mut self, id: u32, val: i32) -> Lv2Dispatch {
         // Error order: id lookup, then val<=0, then overflow-vs-max.
-        // The hardware trace in
-        // tests/ps3autotests/tests/lv2/sys_semaphore posts val 0 to a
-        // stale id and gets ESRCH. The console capture of
-        // tests/micro/lv2/lv2_semaphore_gates posts 0 and -1 to a live id
-        // and gets EINVAL for both, with the count unchanged.
+        // The console capture of
+        // tests/micro/lv2/lv2_semaphore_refusals_wakes posts 1, 0 and -1
+        // to id 0 and to a destroyed id and gets ESRCH each time. The
+        // console capture of tests/micro/lv2/lv2_semaphore_gates posts 0
+        // and -1 to a live id and gets EINVAL for both, with the count
+        // unchanged.
         //
         // The overflow check folds in waiters: post(N) wakes up to N
         // waiters and only the leftover counts toward `max`. The
-        // trace does settle that half -- see `post_and_wake_n`.
+        // refusals-and-wakes capture settles that half -- see
+        // `post_and_wake_n`.
         let Some(entry) = self.state.semaphores.lookup(id) else {
             return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
         };

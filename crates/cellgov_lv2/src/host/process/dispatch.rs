@@ -483,16 +483,18 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_process_get_paramsfo`: writes the 64-byte SFO blob a PS3
-    /// returns for homebrew with no PARAM.SFO.
+    /// `sys_process_get_paramsfo`: writes a fixed 64-byte SFO blob.
     ///
-    /// `tests/ps3autotests/tests/lv2/sys_process` prints the whole
-    /// buffer byte by byte for such a title:
+    /// The blob holds these bytes, and every other byte is zero:
     ///
     /// - `version` = 1 at offset 0
     /// - `parental_level` = 4 at offset 23
     /// - `attribute` = 1 at offset 31
-    /// - every other byte zero
+    ///
+    /// The console capture of `tests/micro/lv2/lv2_process_object_counts`
+    /// shows the 64-byte span and the version byte. The console writes
+    /// the title id after the version byte and zero at offsets 23 and
+    /// 31, so the rest of this blob is CellGov's own.
     pub(in crate::host) fn dispatch_process_get_paramsfo(
         &self,
         buf_ptr: u32,

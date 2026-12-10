@@ -331,10 +331,6 @@ fn read_method_args(
 mod tests;
 
 #[cfg(test)]
-#[path = "tests/hardware_trace_tests.rs"]
-mod hardware_trace_tests;
-
-#[cfg(test)]
 #[path = "tests/channel_semaphore_console_tests.rs"]
 mod channel_semaphore_console_tests;
 

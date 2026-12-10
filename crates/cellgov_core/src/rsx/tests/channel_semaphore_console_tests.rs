@@ -281,6 +281,32 @@ fn every_step_before_the_read_write_select_drains_as_on_the_console() {
 }
 
 #[test]
+fn step_1_built_with_the_count_at_bit_18_sets_the_reference_the_console_polled() {
+    // The probe builds each header as `count << 18 | method` and names the
+    // channel methods as the ps3dev image's `rsx/nv40.h` does. On the
+    // console, steps 1 to 10 landed: the references of 0x50 and the
+    // releases of 0x6C at the offsets of 0x64. Step 11's release and
+    // reference did not land. 0x68 is `nv40.h`'s acquire; the capture
+    // shows only that the stream went on past it.
+    let Some(words) = console_words() else {
+        return;
+    };
+    assert_eq!(NV_COUNT_SHIFT, 18);
+    assert_eq!(NV406E_SET_REFERENCE, 0x0050);
+    assert_eq!(NV406E_SEMAPHORE_OFFSET, 0x0064);
+    assert_eq!(NV406E_SEMAPHORE_ACQUIRE, 0x0068);
+    assert_eq!(NV406E_SEMAPHORE_RELEASE, 0x006C);
+    let step = Step {
+        ppu_stores: Vec::new(),
+        words: vec![(1 << 18) | 0x0050, 0x1234_5678],
+    };
+    let results = drain_steps(&[step]);
+    assert_eq!(results[0].outcome.stop, RsxAdvanceStop::Reached);
+    assert_eq!(results[0].outcome.methods_unknown, 0);
+    assert_eq!(results[0].reference, words[w_step_word(0)]);
+}
+
+#[test]
 fn the_reference_after_each_set_reference_is_the_word_the_console_polled() {
     let Some(words) = console_words() else {
         return;

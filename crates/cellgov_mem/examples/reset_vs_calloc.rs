@@ -67,7 +67,7 @@ fn alloc_canonical() -> GuestMemory {
     .unwrap()
 }
 
-/// Simulate a ps3autotests-sized workload: write a handful of KiB
+/// Simulate a small test-program workload: write a handful of KiB
 /// at a handful of pages. Footprint stays small so the
 /// reset-vs-calloc ratio reflects "most pages clean."
 fn simulate_workload(mem: &mut GuestMemory) {
