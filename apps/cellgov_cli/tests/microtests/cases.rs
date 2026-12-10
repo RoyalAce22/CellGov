@@ -407,7 +407,343 @@ const TTY_LINE_LEN: u32 = 22;
 /// doubleword before `sys_tty_write`.
 const TTY_COUNT_SENTINEL: u32 = 0xFFFF_FFFF;
 
+/// Expands each named big-endian 64-bit payload slot into the `u32`
+/// fields of its high half and its low half.
+macro_rules! u64_slots {
+    ($($name:literal => $value:expr),* $(,)?) => {
+        &[$(
+            (concat!($name, "_hi"), Exact((($value as u64) >> 32) as u32)),
+            (concat!($name, "_lo"), Exact(($value as u64) as u32)),
+        )*]
+    };
+}
+
+/// An LV2 error code as the event flag microtests store it: the
+/// syscall's 32-bit answer, sign-extended to a 64-bit slot.
+const fn slot_rc(err: errno::Lv2ErrCode) -> u64 {
+    err.code as i32 as i64 as u64
+}
+
+const EF_ESRCH: u64 = slot_rc(errno::CELL_ESRCH);
+const EF_EINVAL: u64 = slot_rc(errno::CELL_EINVAL);
+const EF_EFAULT: u64 = slot_rc(errno::CELL_EFAULT);
+const EF_EBUSY: u64 = slot_rc(errno::CELL_EBUSY);
+const EF_ECANCELED: u64 = slot_rc(errno::CELL_ECANCELED);
+/// The sentinel the event flag microtests store in a 32-bit id or
+/// count word before the call.
+const EF_WORD_SENTINEL: u64 = 0xA5A5_A5A5;
+/// The text "NOTNEEDE": the slot of a call the run did not need to
+/// make.
+const EF_NOT_NEEDED: u64 = 0x4E4F_544E_4545_4445;
+
+/// lv2_event_flag_answers's initial value for its long-lived flag.
+const EF_WIDE: u64 = 0x8000_0001_0000_0001;
+/// lv2_event_flag_answers's initial value for its clearing-trywait flag.
+const EF_TRY_INIT: u64 = 0x8000_0003_0000_0005;
+/// The bits lv2_event_flag_answers's clearing trywait asks for.
+const EF_TRY_BITS: u64 = 0x0000_0002_0000_0004;
+/// lv2_event_flag_answers's initial value for its set flag.
+const EF_SET_INIT: u64 = 0x0000_0001_0000_0010;
+const EF_SET_1: u64 = EF_SET_INIT | 0x8000_0000_0000_0001;
+const EF_SET_2: u64 = EF_SET_1 | 0x0000_0000_F000_0000;
+const EF_SET_3: u64 = EF_SET_2 | 0x0000_0002_0000_0020;
+/// The console's clear keeps the bits of its pattern and removes the
+/// others.
+const EF_CLEAR_WIDE: u64 = 0xF0F0_F0F0_0F0F_0F0F & 0xFFFF_0000_FFFF_0000;
+const EF_CLEAR_INIT: u64 = 0x00FF_00FF_00FF_00FF;
+
+/// The three bits lv2_event_flag_wake_order's AND waiter asks for.
+const EF_AND_BITS: u64 = 0x8000_0001_0000_0004;
+/// The bit outside the collector's pattern in lv2_event_flag_wake_order.
+const EF_KEEP: u64 = 0x4000_0000_0000_0000;
+/// The single bit the wake-order waiters of lv2_event_flag_wake_order
+/// wait for.
+const EF_ORDER_BIT: u64 = 0x8;
+/// The initial value of lv2_event_flag_wake_order's cancel flag.
+const EF_CANCEL_INIT: u64 = 0x20;
+/// The single bit lv2_event_flag_wake_order's two trywaiting threads
+/// race for.
+const EF_RACE_BIT: u64 = 0x40;
+
 pub const CASES: &[Case] = &[
+    Case {
+        name: "lv2_event_flag_answers",
+        max_steps: 1_000_000,
+        fields: u64_slots![
+            "step" => 0,
+            "rc" => 0,
+            "unfilled" => 0,
+            "create_null_id" => EF_EFAULT,
+            "create_null_attr" => EF_EFAULT,
+            "null_attr_id_word" => EF_WORD_SENTINEL,
+            "null_attr_destroy" => EF_NOT_NEEDED,
+            "create_zero_attr" => EF_EINVAL,
+            "zero_attr_id_word" => EF_WORD_SENTINEL,
+            "zero_attr_destroy" => EF_NOT_NEEDED,
+            "create_wide" => 0,
+            "wide_value" => EF_WIDE,
+            "wide_get" => 0,
+            "destroy_unknown" => EF_ESRCH,
+            "destroy_zero" => EF_ESRCH,
+            "create_b" => 0,
+            "destroy_b" => 0,
+            "destroy_b_again" => EF_ESRCH,
+            // An AND wait for no bit is met at once and reports the value.
+            "wait_and_zero" => 0,
+            "wait_and_zero_result" => EF_WIDE,
+            "wait_null_result" => 0,
+            // Each refused wait and trywait stores 0 in its result word.
+            "wait_all_mode" => EF_EINVAL,
+            "wait_all_mode_result" => 0,
+            "trywait_all_mode" => EF_EINVAL,
+            "trywait_all_mode_result" => 0,
+            "trywait_and_or_clear" => EF_EINVAL,
+            "trywait_and_or_clear_result" => 0,
+            "trywait_or_zero" => EF_EBUSY,
+            "trywait_or_zero_result" => 0,
+            "value_after_refusals" => EF_WIDE,
+            "get_after_refusals" => 0,
+            "create_d" => 0,
+            "trywait_or_clear" => 0,
+            "trywait_or_clear_result" => EF_TRY_INIT,
+            "value_after_or_clear" => EF_TRY_INIT & !EF_TRY_BITS,
+            "get_after_or_clear" => 0,
+            "trywait_or_clear_again" => EF_EBUSY,
+            "trywait_or_clear_again_result" => 0,
+            "trywait_null_result" => 0,
+            "value_after_null_result" => EF_TRY_INIT & !EF_TRY_BITS,
+            "get_after_null_result" => 0,
+            "set_zero_id" => EF_ESRCH,
+            "create_e" => 0,
+            "set_1" => 0,
+            "value_after_set_1" => EF_SET_1,
+            "get_after_set_1" => 0,
+            "set_2" => 0,
+            "value_after_set_2" => EF_SET_2,
+            "get_after_set_2" => 0,
+            "set_3" => 0,
+            "value_after_set_3" => EF_SET_3,
+            "get_after_set_3" => 0,
+            "clear_zero_id" => EF_ESRCH,
+            "clear_unknown" => EF_ESRCH,
+            "create_f" => 0,
+            "clear_wide" => 0,
+            "value_after_clear_wide" => EF_CLEAR_WIDE,
+            "get_after_clear_wide" => 0,
+            "create_g" => 0,
+            "clear_none" => 0,
+            "value_after_clear_none" => 0,
+            "get_after_clear_none" => 0,
+            "create_h" => 0,
+            "clear_all_ones" => 0,
+            "value_after_clear_all_ones" => EF_CLEAR_INIT,
+            "get_after_clear_all_ones" => 0,
+            // Each refused cancel and get stores 0 in its output word.
+            "cancel_zero_id" => EF_ESRCH,
+            "cancel_zero_id_count" => 0,
+            "cancel_unknown" => EF_ESRCH,
+            "cancel_unknown_count" => 0,
+            "cancel_no_waiter" => 0,
+            "cancel_no_waiter_count" => 0,
+            "value_after_cancel" => EF_WIDE,
+            "get_after_cancel" => 0,
+            "get_null_value" => EF_EFAULT,
+            "get_zero_id" => EF_ESRCH,
+            "get_zero_id_value" => 0,
+            "destroy_a" => 0,
+            "destroy_d" => 0,
+            "destroy_e" => 0,
+            "destroy_f" => 0,
+            "destroy_g" => 0,
+            "destroy_h" => 0,
+        ],
+    },
+    Case {
+        name: "lv2_event_flag_wake_order",
+        max_steps: 1_000_000,
+        fields: u64_slots![
+            "step" => 0,
+            "rc" => 0,
+            "unfilled" => 0,
+            // An AND waiter for three bits, one bit per set.
+            "and_create" => 0,
+            "and_start" => 0,
+            "and_set_1" => 0,
+            "and_done_after_1" => 0,
+            "and_set_2" => 0,
+            "and_done_after_2" => 0,
+            "and_set_3" => 0,
+            "and_done_after_3" => 1,
+            "and_wait" => 0,
+            "and_result" => EF_AND_BITS,
+            "and_value" => EF_AND_BITS,
+            "and_get" => 0,
+            "and_join" => 0,
+            "and_exit" => 0x29,
+            "and_destroy" => 0,
+            // Four chained workers finish in chain order, whatever their
+            // priorities.
+            "chain_create" => 0,
+            "chain_start_0" => 0,
+            "chain_start_1" => 0,
+            "chain_start_2" => 0,
+            "chain_start_3" => 0,
+            "chain_go" => 0,
+            "chain_wait_0" => 0,
+            "chain_wait_1" => 0,
+            "chain_wait_2" => 0,
+            "chain_wait_3" => 0,
+            "chain_result_0" => 0x1,
+            "chain_result_1" => 0x3,
+            "chain_result_2" => 0x7,
+            "chain_result_3" => 0xF,
+            "chain_seq_0" => 1,
+            "chain_seq_1" => 2,
+            "chain_seq_2" => 3,
+            "chain_seq_3" => 4,
+            "chain_set_0" => 0,
+            "chain_set_1" => 0,
+            "chain_set_2" => 0,
+            "chain_set_3" => 0,
+            "chain_join_0" => 0,
+            "chain_join_1" => 0,
+            "chain_join_2" => 0,
+            "chain_join_3" => 0,
+            "chain_exit_0" => 0x300,
+            "chain_exit_1" => 0x301,
+            "chain_exit_2" => 0x302,
+            "chain_exit_3" => 0x303,
+            "chain_value" => 0x1F,
+            "chain_get" => 0,
+            "chain_destroy" => 0,
+            // A collector's OR waits with the clear rule: each result names
+            // one worker's bit, and the bit outside the pattern stays.
+            "collect_create" => 0,
+            "collect_start" => 0,
+            "collect_start_worker_0" => 0,
+            "collect_start_worker_1" => 0,
+            "collect_start_worker_2" => 0,
+            "collect_set_0" => 0,
+            "collect_set_1" => 0,
+            "collect_set_2" => 0,
+            "collect_wait_1" => 0,
+            "collect_wait_2" => 0,
+            "collect_wait_3" => 0,
+            "collect_result_1" => EF_KEEP | 0x2,
+            "collect_result_2" => EF_KEEP | 0x4,
+            "collect_result_3" => EF_KEEP | 0x1_0000_0000,
+            "collect_value_1" => EF_KEEP,
+            "collect_value_2" => EF_KEEP,
+            "collect_value_3" => EF_KEEP,
+            "collect_get_1" => 0,
+            "collect_get_2" => 0,
+            "collect_get_3" => 0,
+            "collect_join" => 0,
+            "collect_exit" => 0x310,
+            "collect_join_worker_0" => 0,
+            "collect_join_worker_1" => 0,
+            "collect_join_worker_2" => 0,
+            "collect_exit_worker_0" => 0x320,
+            "collect_exit_worker_1" => 0x321,
+            "collect_exit_worker_2" => 0x322,
+            "collect_destroy" => 0,
+            // The priority protocol hands each set to the highest-priority
+            // waiter: waiter 1 (998), then waiter 2 (1000), then waiter 0
+            // (1002). The reached slots hold the waiter's index + 1.
+            "prio_create" => 0,
+            "prio_start_0" => 0,
+            "prio_start_1" => 0,
+            "prio_start_2" => 0,
+            "prio_set_1" => 0,
+            "prio_set_2" => 0,
+            "prio_set_3" => 0,
+            "prio_reached_1" => 2,
+            "prio_reached_2" => 3,
+            "prio_reached_3" => 1,
+            "prio_wait_0" => 0,
+            "prio_wait_1" => 0,
+            "prio_wait_2" => 0,
+            "prio_result_0" => EF_ORDER_BIT,
+            "prio_result_1" => EF_ORDER_BIT,
+            "prio_result_2" => EF_ORDER_BIT,
+            "prio_value_1" => 0,
+            "prio_value_2" => 0,
+            "prio_value_3" => 0,
+            "prio_get_1" => 0,
+            "prio_get_2" => 0,
+            "prio_get_3" => 0,
+            "prio_join_0" => 0,
+            "prio_join_1" => 0,
+            "prio_join_2" => 0,
+            "prio_exit_0" => 0x330,
+            "prio_exit_1" => 0x331,
+            "prio_exit_2" => 0x332,
+            "prio_destroy" => 0,
+            // The FIFO protocol hands each set to the waiters in park order.
+            "fifo_create" => 0,
+            "fifo_start_0" => 0,
+            "fifo_start_1" => 0,
+            "fifo_start_2" => 0,
+            "fifo_set_1" => 0,
+            "fifo_set_2" => 0,
+            "fifo_set_3" => 0,
+            "fifo_reached_1" => 1,
+            "fifo_reached_2" => 2,
+            "fifo_reached_3" => 3,
+            "fifo_wait_0" => 0,
+            "fifo_wait_1" => 0,
+            "fifo_wait_2" => 0,
+            "fifo_result_0" => EF_ORDER_BIT,
+            "fifo_result_1" => EF_ORDER_BIT,
+            "fifo_result_2" => EF_ORDER_BIT,
+            "fifo_value_1" => 0,
+            "fifo_value_2" => 0,
+            "fifo_value_3" => 0,
+            "fifo_get_1" => 0,
+            "fifo_get_2" => 0,
+            "fifo_get_3" => 0,
+            "fifo_join_0" => 0,
+            "fifo_join_1" => 0,
+            "fifo_join_2" => 0,
+            "fifo_exit_0" => 0x340,
+            "fifo_exit_1" => 0x341,
+            "fifo_exit_2" => 0x342,
+            "fifo_destroy" => 0,
+            // A cancel ends both parked waits with ECANCELED, stores the
+            // flag value in each result word and leaves the value alone.
+            "cancel_create" => 0,
+            "cancel_start_0" => 0,
+            "cancel_start_1" => 0,
+            "cancel" => 0,
+            "cancel_count" => 2,
+            "cancel_value" => EF_CANCEL_INIT,
+            "cancel_get" => 0,
+            "cancel_wait_0" => EF_ECANCELED,
+            "cancel_wait_1" => EF_ECANCELED,
+            "cancel_result_0" => EF_CANCEL_INIT,
+            "cancel_result_1" => EF_CANCEL_INIT,
+            "cancel_reported_0" => 1,
+            "cancel_reported_1" => 1,
+            "cancel_rescue" => 0,
+            "cancel_rescue_set" => EF_NOT_NEEDED,
+            "cancel_destroy" => 0,
+            // Two trywaits race for one bit: the higher-priority thread
+            // takes it and the other is refused with result 0.
+            "race_create" => 0,
+            "race_start_0" => 0,
+            "race_start_1" => 0,
+            "race_set" => 0,
+            "race_trywait_0" => 0,
+            "race_trywait_1" => EF_EBUSY,
+            "race_result_0" => EF_RACE_BIT,
+            "race_result_1" => 0,
+            "race_reported_0" => 1,
+            "race_reported_1" => 1,
+            "race_value" => 0,
+            "race_get" => 0,
+            "race_destroy" => 0,
+        ],
+    },
     Case {
         name: "lv2_tty_write_line",
         max_steps: 1_000_000,

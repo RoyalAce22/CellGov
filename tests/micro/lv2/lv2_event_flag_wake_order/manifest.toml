@@ -1,0 +1,251 @@
+[test]
+name = "lv2_event_flag_wake_order"
+# clean-room brief sha256 6982bfb5ded06a7ccb85f0ac2c84d477b86edbd8701b396e8d2ca5f219b8e3f1
+
+# A hardware probe of how an LV2 event flag satisfies its waiters, from
+# the primordial PPU thread and nineteen PPU threads it creates: an AND
+# wait filled one bit per set, a chain of waits that makes four workers
+# of unlike priorities finish strictly one after another, a repeated OR
+# wait with the clear-requested-bits rule, which parked waiter a set
+# hands its bit to under the priority protocol and under the FIFO
+# protocol, what a cancel does to two parked waiters, and two threads
+# racing one trywait for one bit. The console capture is the answer.
+#
+# The main thread runs at priority 1001; the workers sit at 998, 1000,
+# 1002 and 1004, so some are higher and some lower than it (a lower
+# number is a higher priority). A thread knows another has parked only
+# by a deliberate sys_timer_usleep (141) of 8 ms after it is created,
+# never by spinning. Every wait carries a 1 s timeout, far above those
+# pauses, except the two waiters of class 34, which park with no
+# timeout because the cancel is what must wake them; should the cancel
+# leave one parked, the main thread's bounded wait falls through, it
+# sets their bit to release them, and slot 151 records that it had to
+# (with slot 0 = 42 and slot 1 = -1). Flags carry type 0x20000, several
+# waiters.
+#
+# Every output word the kernel may write (result, value, count, a
+# join's exit value) is preset to an output sentinel before its call,
+# so that "the kernel did not write it" is visible:
+# 0x00000000a5a5a5a5 for the 32-bit count word and 0xa5a5a5a5a5a5a5a5
+# for a 64-bit result, value or exit-value word. A slot no thread
+# filled holds 0x5c1f5c1f5c1f5c1f, and a slot whose call the run did
+# not need to make holds 0x4e4f544e45454445 ("NOTNEEDE"). The id of a
+# successful create is the probe's handle, not a result: it is a
+# kernel-assigned number, so no slot records it.
+#
+# Result layout: 167 big-endian 8-byte slots, 1336 bytes. Slot i is at
+# offset 8*i. ppu/slots.h holds the same list by name, and host_check.c
+# checks it against the 1336 bytes below.
+#
+#   off 0x000 slot   0  the first step that failed (0 = none)
+#   off 0x008 slot   1  that step's return code
+#   off 0x010 slot   2  slots that still hold the slot sentinel
+#   class 29 -- one AND waiter for three bits, one bit per set
+#   off 0x018 slot   3  create(&w1, protocol 2, 0)
+#   off 0x020 slot   4  create+start of the waiter (priority 998, joinable)
+#   off 0x028 slot   5  set(w1, 0x0000000000000004)
+#   off 0x030 slot   6  the waiter's done word after set 1 (0 = still parked)
+#   off 0x038 slot   7  set(w1, 0x0000000100000000)
+#   off 0x040 slot   8  the waiter's done word after set 2
+#   off 0x048 slot   9  set(w1, 0x8000000000000000), the last bit
+#   off 0x050 slot  10  the waiter's done word after set 3
+#   off 0x058 slot  11  the waiter's wait(w1, 0x8000000100000004, 0x01, &res, 1000000)
+#   off 0x060 slot  12  the result value it was woken with
+#   off 0x068 slot  13  get(w1) value word after the wake
+#   off 0x070 slot  14  that get
+#   off 0x078 slot  15  join of the waiter
+#   off 0x080 slot  16  its exit value (0x29 when it ran to the end)
+#   off 0x088 slot  17  destroy(w1)
+#   class 30 -- a chain of four workers, priorities 1004, 998, 1002, 1000
+#   off 0x090 slot  18  create(&w2, protocol 2, 0)
+#   off 0x098 slot  19  create+start of worker 0 (priority 1004, joinable)
+#   off 0x0a0 slot  20  create+start of worker 1 (priority 998)
+#   off 0x0a8 slot  21  create+start of worker 2 (priority 1002)
+#   off 0x0b0 slot  22  create+start of worker 3 (priority 1000)
+#   off 0x0b8 slot  23  set(w2, 1), the go bit, once all four are parked
+#   off 0x0c0 slot  24  worker 0's wait(w2, 0x1, 0x01, &res, 1000000)
+#   off 0x0c8 slot  25  worker 1's wait(w2, 0x3, ...)
+#   off 0x0d0 slot  26  worker 2's wait(w2, 0x7, ...)
+#   off 0x0d8 slot  27  worker 3's wait(w2, 0xf, ...)
+#   off 0x0e0 slot  28  worker 0's result value
+#   off 0x0e8 slot  29  worker 1's result value
+#   off 0x0f0 slot  30  worker 2's result value
+#   off 0x0f8 slot  31  worker 3's result value
+#   off 0x100 slot  32  the sequence number worker 0 took when it finished
+#   off 0x108 slot  33  worker 1's sequence number
+#   off 0x110 slot  34  worker 2's sequence number
+#   off 0x118 slot  35  worker 3's sequence number
+#   off 0x120 slot  36  worker 0's set(w2, 0x2)
+#   off 0x128 slot  37  worker 1's set(w2, 0x4)
+#   off 0x130 slot  38  worker 2's set(w2, 0x8)
+#   off 0x138 slot  39  worker 3's set(w2, 0x10)
+#   off 0x140 slot  40  join of worker 0
+#   off 0x148 slot  41  join of worker 1
+#   off 0x150 slot  42  join of worker 2
+#   off 0x158 slot  43  join of worker 3
+#   off 0x160 slot  44  worker 0's exit value (0x300 + k when it ran to the end)
+#   off 0x168 slot  45  worker 1's exit value
+#   off 0x170 slot  46  worker 2's exit value
+#   off 0x178 slot  47  worker 3's exit value
+#   off 0x180 slot  48  get(w2) value word once the chain is done
+#   off 0x188 slot  49  that get
+#   off 0x190 slot  50  destroy(w2)
+#   class 31 -- a collector taking three OR wakes with the clear rule
+#   off 0x198 slot  51  create(&w3, protocol 2, 0x4000000000000000)
+#   off 0x1a0 slot  52  create+start of the collector (priority 998, joinable)
+#   off 0x1a8 slot  53  create+start of worker 0 (priority 1002)
+#   off 0x1b0 slot  54  create+start of worker 1 (priority 1000)
+#   off 0x1b8 slot  55  create+start of worker 2 (priority 1004)
+#   off 0x1c0 slot  56  worker 0's set(w3, 0x0000000000000002)
+#   off 0x1c8 slot  57  worker 1's set(w3, 0x0000000000000004)
+#   off 0x1d0 slot  58  worker 2's set(w3, 0x0000000100000000)
+#   off 0x1d8 slot  59  the collector's wake 1: wait(w3, 0x0000000100000006, 0x12, &res, 1000000)
+#   off 0x1e0 slot  60  its wake 2, the same call
+#   off 0x1e8 slot  61  its wake 3, the same call
+#   off 0x1f0 slot  62  the result value of wake 1 (which worker signalled)
+#   off 0x1f8 slot  63  the result value of wake 2
+#   off 0x200 slot  64  the result value of wake 3
+#   off 0x208 slot  65  get(w3) value word after wake 1
+#   off 0x210 slot  66  get(w3) value word after wake 2
+#   off 0x218 slot  67  get(w3) value word after wake 3
+#   off 0x220 slot  68  the get after wake 1
+#   off 0x228 slot  69  the get after wake 2
+#   off 0x230 slot  70  the get after wake 3
+#   off 0x238 slot  71  join of the collector
+#   off 0x240 slot  72  its exit value (0x310 when it ran to the end)
+#   off 0x248 slot  73  join of worker 0
+#   off 0x250 slot  74  join of worker 1
+#   off 0x258 slot  75  join of worker 2
+#   off 0x260 slot  76  worker 0's exit value (0x320 + k)
+#   off 0x268 slot  77  worker 1's exit value
+#   off 0x270 slot  78  worker 2's exit value
+#   off 0x278 slot  79  destroy(w3)
+#   class 32 -- wake order under the priority protocol; park order 0, 1,
+#   2 and priorities 1002, 998, 1000, so the park order is neither
+#   ascending nor descending in priority
+#   off 0x280 slot  80  create(&w4, protocol 2, 0)
+#   off 0x288 slot  81  create+start of waiter 0 (priority 1002, joinable)
+#   off 0x290 slot  82  create+start of waiter 1 (priority 998)
+#   off 0x298 slot  83  create+start of waiter 2 (priority 1000)
+#   off 0x2a0 slot  84  set 1: set(w4, 0x8), all three parked
+#   off 0x2a8 slot  85  set 2: the same call
+#   off 0x2b0 slot  86  set 3: the same call
+#   off 0x2b8 slot  87  the waiter set 1 reached, as its index + 1
+#   off 0x2c0 slot  88  the waiter set 2 reached
+#   off 0x2c8 slot  89  the waiter set 3 reached
+#   off 0x2d0 slot  90  waiter 0's wait(w4, 0x8, 0x12, &res, 1000000)
+#   off 0x2d8 slot  91  waiter 1's wait, the same call
+#   off 0x2e0 slot  92  waiter 2's wait, the same call
+#   off 0x2e8 slot  93  waiter 0's result value
+#   off 0x2f0 slot  94  waiter 1's result value
+#   off 0x2f8 slot  95  waiter 2's result value
+#   off 0x300 slot  96  get(w4) value word after set 1
+#   off 0x308 slot  97  get(w4) value word after set 2
+#   off 0x310 slot  98  get(w4) value word after set 3
+#   off 0x318 slot  99  the get after set 1
+#   off 0x320 slot 100  the get after set 2
+#   off 0x328 slot 101  the get after set 3
+#   off 0x330 slot 102  join of waiter 0
+#   off 0x338 slot 103  join of waiter 1
+#   off 0x340 slot 104  join of waiter 2
+#   off 0x348 slot 105  waiter 0's exit value (0x330 + k)
+#   off 0x350 slot 106  waiter 1's exit value
+#   off 0x358 slot 107  waiter 2's exit value
+#   off 0x360 slot 108  destroy(w4)
+#   class 33 -- the same arrangement on a flag created with the FIFO
+#   protocol
+#   off 0x368 slot 109  create(&w5, protocol 1, 0)
+#   off 0x370 slot 110  create+start of waiter 0 (priority 1002, joinable)
+#   off 0x378 slot 111  create+start of waiter 1 (priority 998)
+#   off 0x380 slot 112  create+start of waiter 2 (priority 1000)
+#   off 0x388 slot 113  set 1: set(w5, 0x8), all three parked
+#   off 0x390 slot 114  set 2: the same call
+#   off 0x398 slot 115  set 3: the same call
+#   off 0x3a0 slot 116  the waiter set 1 reached, as its index + 1
+#   off 0x3a8 slot 117  the waiter set 2 reached
+#   off 0x3b0 slot 118  the waiter set 3 reached
+#   off 0x3b8 slot 119  waiter 0's wait(w5, 0x8, 0x12, &res, 1000000)
+#   off 0x3c0 slot 120  waiter 1's wait, the same call
+#   off 0x3c8 slot 121  waiter 2's wait, the same call
+#   off 0x3d0 slot 122  waiter 0's result value
+#   off 0x3d8 slot 123  waiter 1's result value
+#   off 0x3e0 slot 124  waiter 2's result value
+#   off 0x3e8 slot 125  get(w5) value word after set 1
+#   off 0x3f0 slot 126  get(w5) value word after set 2
+#   off 0x3f8 slot 127  get(w5) value word after set 3
+#   off 0x400 slot 128  the get after set 1
+#   off 0x408 slot 129  the get after set 2
+#   off 0x410 slot 130  the get after set 3
+#   off 0x418 slot 131  join of waiter 0
+#   off 0x420 slot 132  join of waiter 1
+#   off 0x428 slot 133  join of waiter 2
+#   off 0x430 slot 134  waiter 0's exit value (0x340 + k)
+#   off 0x438 slot 135  waiter 1's exit value
+#   off 0x440 slot 136  waiter 2's exit value
+#   off 0x448 slot 137  destroy(w5)
+#   classes 34, 35 and 37 -- a cancel with two waiters parked with no
+#   timeout, both created without the joinable flag
+#   off 0x450 slot 138  create(&w6, protocol 2, 0x0000000000000020)
+#   off 0x458 slot 139  create+start of waiter 0 (priority 1000, not joinable)
+#   off 0x460 slot 140  create+start of waiter 1 (priority 1002, not joinable)
+#   off 0x468 slot 141  cancel(w6, &count), both parked
+#   off 0x470 slot 142  the count word it wrote
+#   off 0x478 slot 143  get(w6) value word after the cancel (class 35)
+#   off 0x480 slot 144  that get
+#   off 0x488 slot 145  waiter 0's wait(w6, 0x0000000200000000, 0x01, &res, 0)
+#   off 0x490 slot 146  waiter 1's wait, the same call
+#   off 0x498 slot 147  waiter 0's result word after its wait returned
+#   off 0x4a0 slot 148  waiter 1's result word after its wait returned
+#   off 0x4a8 slot 149  waiter 0 reported before the bounded wait ran out (class 37)
+#   off 0x4b0 slot 150  waiter 1 reported before the bounded wait ran out
+#   off 0x4b8 slot 151  the rescue set was needed (0 = no, 1 = yes)
+#   off 0x4c0 slot 152  that set(w6, 0x0000000200000000), or "NOTNEEDE"
+#   off 0x4c8 slot 153  destroy(w6)
+#   classes 36 and 37 -- two threads trywaiting for one bit set once,
+#   both created without the joinable flag
+#   off 0x4d0 slot 154  create(&w7, protocol 2, 0)
+#   off 0x4d8 slot 155  create+start of thread 0 (priority 1000, not joinable)
+#   off 0x4e0 slot 156  create+start of thread 1 (priority 1002, not joinable)
+#   off 0x4e8 slot 157  set(w7, 0x40), the single bit, set once while both
+#                       threads sit in their 64 ms pause
+#   off 0x4f0 slot 158  thread 0's trywait(w7, 0x40, 0x12, &res)
+#   off 0x4f8 slot 159  thread 1's trywait, the same call
+#   off 0x500 slot 160  thread 0's result word after its trywait
+#   off 0x508 slot 161  thread 1's result word after its trywait
+#   off 0x510 slot 162  thread 0 reported before the bounded wait ran out (class 37)
+#   off 0x518 slot 163  thread 1 reported before the bounded wait ran out
+#   off 0x520 slot 164  get(w7) value word once both have reported
+#   off 0x528 slot 165  that get
+#   off 0x530 slot 166  destroy(w7)
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 1336 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# A healthy run spends about 1 s in its pauses: roughly thirty
+# sys_timer_usleep calls of 8 ms, the 64 ms gate of class 36 and two
+# bounded waits of up to 320 ms. Should every wake break, each of the
+# sixteen waits with a timeout burns its 1 s instead. The margin is
+# wide either way.
+timeout_ms = 60000
+
+[cellgov.title]
+short_name = "eflagwake"
+display_name = "CellGov event flag wake order microtest"
+eboot_candidates = ["lv2_event_flag_wake_order.elf"]
+year = 2026
+developer = "CellGov"
+engine = "microtest"
+distribution = "microtest"
+
+[cellgov.source]
+kind = "manifest-relative"
+path = "build"
+
+[cellgov.checkpoint]
+kind = "process-exit"

@@ -1,0 +1,162 @@
+[test]
+name = "lv2_event_flag_answers"
+# clean-room brief sha256 6982bfb5ded06a7ccb85f0ac2c84d477b86edbd8701b396e8d2ca5f219b8e3f1
+
+# A hardware probe of the LV2 event flag calls from one thread, the
+# primordial one: what sys_event_flag_create (82), destroy (83), wait
+# (85), trywait (86), set (87), clear (118), cancel (132) and get (139)
+# answer against bad ids, null output pointers and bad modes, and the
+# arithmetic of set, clear and get on wide 64-bit patterns. It creates
+# no thread and destroys every flag it creates. The console capture is
+# the answer.
+#
+# Every output word the kernel may write (id, result, value, count) is
+# preset to an output sentinel before its call, so that "the kernel did
+# not write it" is visible: 0x00000000a5a5a5a5 for a 32-bit id or count
+# word and 0xa5a5a5a5a5a5a5a5 for a 64-bit result or value word. A slot
+# the program never filled holds 0x5c1f5c1f5c1f5c1f, and a slot whose
+# call the run did not need to make holds 0x4e4f544e45454445 ("NOTNEEDE").
+# The id of a successful create is the probe's handle, not a result: it
+# is a kernel-assigned number, so no slot records it.
+#
+# Result layout: 83 big-endian 8-byte slots, 664 bytes. Slot i is at
+# offset 8*i. ppu/slots.h holds the same list by name, and host_check.c
+# checks it against the 664 bytes below.
+#
+#   off 0x000 slot  0  the first step that failed (0 = none)
+#   off 0x008 slot  1  that step's return code
+#   off 0x010 slot  2  slots that still hold the slot sentinel
+#   class 1 -- create with a null id output pointer
+#   off 0x018 slot  3  create(NULL, attr, 0)
+#   classes 2 and 4 -- create with a null attribute pointer
+#   off 0x020 slot  4  create(&id, NULL, 0)
+#   off 0x028 slot  5  the id output word after it
+#   off 0x030 slot  6  destroy of the flag, had that create made one
+#   classes 3 and 4 -- create with an all-zero attribute block
+#   off 0x038 slot  7  create(&id, zeroed 32 bytes, 0)
+#   off 0x040 slot  8  the id output word after it
+#   off 0x048 slot  9  destroy of the flag, had that create made one
+#   class 5 -- a valid create with a wide non-zero initial value
+#   off 0x050 slot 10  create(&id_a, attr, 0x8000000100000001)
+#   off 0x058 slot 11  get(id_a) value word
+#   off 0x060 slot 12  that get
+#   classes 6 and 7 -- destroy an id no create returned, and id 0
+#   off 0x068 slot 13  destroy(0x12345678)
+#   off 0x070 slot 14  destroy(0)
+#   class 8 -- destroy an already destroyed flag
+#   off 0x078 slot 15  create(&id_b, attr, 0)
+#   off 0x080 slot 16  destroy(id_b)
+#   off 0x088 slot 17  destroy(id_b) again
+#   classes 9 and 11 -- an AND wait with a zero bit pattern on a live flag
+#   off 0x090 slot 18  wait(id_a, 0, 0x01, &res, 100000)
+#   off 0x098 slot 19  the result word after it
+#   class 10 -- a null result pointer on a wait satisfied at once
+#   off 0x0a0 slot 20  wait(id_a, 0x0000000100000000, 0x01, NULL, 100000)
+#   class 11 -- a wait with every mode bit set
+#   off 0x0a8 slot 21  wait(id_a, 0x0000000100000000, ~0, &res, 100000)
+#   off 0x0b0 slot 22  the result word after it
+#   class 12 -- a trywait with every mode bit set
+#   off 0x0b8 slot 23  trywait(id_a, 0x0000000100000000, ~0, &res)
+#   off 0x0c0 slot 24  the result word after it
+#   class 13 -- a trywait with AND, OR and a clear bit together
+#   off 0x0c8 slot 25  trywait(id_a, 0x0000000100000000, 0x13, &res)
+#   off 0x0d0 slot 26  the result word after it
+#   class 14 -- an OR trywait with a zero bit pattern
+#   off 0x0d8 slot 27  trywait(id_a, 0, 0x02, &res)
+#   off 0x0e0 slot 28  the result word after it
+#   off 0x0e8 slot 29  get(id_a) value word, after classes 9 to 14
+#   off 0x0f0 slot 30  that get
+#   class 15 -- an OR trywait that matches, clearing the requested bits
+#   off 0x0f8 slot 31  create(&id_d, attr, 0x8000000300000005)
+#   off 0x100 slot 32  trywait(id_d, 0x0000000200000004, 0x12, &res)
+#   off 0x108 slot 33  the result it reports
+#   off 0x110 slot 34  get(id_d) value word after it
+#   off 0x118 slot 35  that get
+#   class 16 -- the same trywait once the bits are gone
+#   off 0x120 slot 36  trywait(id_d, 0x0000000200000004, 0x12, &res)
+#   off 0x128 slot 37  the result word after it
+#   class 17 -- a null result pointer on a trywait that matches
+#   off 0x130 slot 38  trywait(id_d, 0x0000000100000000, 0x02, NULL)
+#   off 0x138 slot 39  get(id_d) value word after it
+#   off 0x140 slot 40  that get
+#   class 18 -- set with id 0
+#   off 0x148 slot 41  set(0, 1)
+#   class 19 -- wide set patterns into a value that already holds bits
+#   off 0x150 slot 42  create(&id_e, attr, 0x0000000100000010)
+#   off 0x158 slot 43  set(id_e, 0x8000000000000001)
+#   off 0x160 slot 44  get(id_e) value word after set 1
+#   off 0x168 slot 45  that get
+#   off 0x170 slot 46  set(id_e, 0x00000000f0000000)
+#   off 0x178 slot 47  get(id_e) value word after set 2
+#   off 0x180 slot 48  that get
+#   off 0x188 slot 49  set(id_e, 0x0000000200000020), bits partly there
+#   off 0x190 slot 50  get(id_e) value word after set 3
+#   off 0x198 slot 51  that get
+#   class 20 -- clear with id 0 and with an id no create returned
+#   off 0x1a0 slot 52  clear(0, ~0)
+#   off 0x1a8 slot 53  clear(0x12345678, ~0)
+#   class 21 -- a wide clear pattern: are its bits the kept or the removed ones
+#   off 0x1b0 slot 54  create(&id_f, attr, 0xf0f0f0f00f0f0f0f)
+#   off 0x1b8 slot 55  clear(id_f, 0xffff0000ffff0000)
+#   off 0x1c0 slot 56  get(id_f) value word after it
+#   off 0x1c8 slot 57  that get
+#   class 22 -- a clear pattern of zero on a non-empty value
+#   off 0x1d0 slot 58  create(&id_g, attr, 0x00ff00ff00ff00ff)
+#   off 0x1d8 slot 59  clear(id_g, 0)
+#   off 0x1e0 slot 60  get(id_g) value word after it
+#   off 0x1e8 slot 61  that get
+#   class 23 -- a clear pattern of all ones on a non-empty value
+#   off 0x1f0 slot 62  create(&id_h, attr, 0x00ff00ff00ff00ff)
+#   off 0x1f8 slot 63  clear(id_h, ~0)
+#   off 0x200 slot 64  get(id_h) value word after it
+#   off 0x208 slot 65  that get
+#   class 24 -- cancel with id 0 and with an id no create returned
+#   off 0x210 slot 66  cancel(0, &count)
+#   off 0x218 slot 67  the count word after it
+#   off 0x220 slot 68  cancel(0x12345678, &count)
+#   off 0x228 slot 69  the count word after it
+#   class 25 -- cancel a live flag with no waiter
+#   off 0x230 slot 70  cancel(id_a, &count)
+#   off 0x238 slot 71  the count word after it
+#   off 0x240 slot 72  get(id_a) value word after the cancel
+#   off 0x248 slot 73  that get
+#   classes 26, 27 and 28 -- refused gets and the value word after one
+#   off 0x250 slot 74  get(id_a, NULL)
+#   off 0x258 slot 75  get(0, &value)
+#   off 0x260 slot 76  the value word after that refused get
+#   the destroy of every flag the probe still holds
+#   off 0x268 slot 77  destroy(id_a)
+#   off 0x270 slot 78  destroy(id_d)
+#   off 0x278 slot 79  destroy(id_e)
+#   off 0x280 slot 80  destroy(id_f)
+#   off 0x288 slot 81  destroy(id_g)
+#   off 0x290 slot 82  destroy(id_h)
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 664 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# No thread and no pause: every wait here carries a 100 ms timeout and
+# is expected to answer at once. The margin is wide.
+timeout_ms = 30000
+
+[cellgov.title]
+short_name = "eflagans"
+display_name = "CellGov event flag answers microtest"
+eboot_candidates = ["lv2_event_flag_answers.elf"]
+year = 2026
+developer = "CellGov"
+engine = "microtest"
+distribution = "microtest"
+
+[cellgov.source]
+kind = "manifest-relative"
+path = "build"
+
+[cellgov.checkpoint]
+kind = "process-exit"

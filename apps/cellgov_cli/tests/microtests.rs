@@ -216,7 +216,10 @@ fn booted_cases() -> impl Iterator<Item = &'static Case> {
 /// owns the defect. Such a case must still fail its payload check and
 /// still differ from its console capture: once it passes, the suite
 /// fails until the entry goes, so a fixed defect cannot hide here.
-const KNOWN_DEFECTS: &[(&str, u32)] = &[];
+const KNOWN_DEFECTS: &[(&str, u32)] = &[
+    ("lv2_event_flag_answers", 3888),
+    ("lv2_event_flag_wake_order", 3888),
+];
 
 /// The issue that owns `name`'s known defect, if it has one.
 fn known_defect(name: &str) -> Option<u32> {
