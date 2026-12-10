@@ -1,0 +1,41 @@
+[test]
+name = "ppu_fp_store_offsets_modes"
+# clean-room brief sha256 67620933d062318ba3687abb1451763c261c4e48d0f303b6570ba4a1780c8c84
+
+# A hardware probe of the floating-point store instructions in the three
+# places the aligned, cleared-FPSCR tests leave open: stfd/stfdu/stfdx/
+# stfdux at an address that is a multiple of 4 but not of 8, the single
+# stores of NaNs whose payload reaches the dropped bits, and every store
+# form entered with a non-clear FPSCR. cases.tsv lists the 132 cases.
+# The console capture is the answer; no emulator runs it.
+#
+# The case driver puts the 256-byte buffer at a 128-byte aligned address
+# in r10 and fills it from each case's mem= input; byte i is 2*i+1, so
+# every buffer byte is odd and differs from each byte a store writes.
+# Every case fills the same first 136 bytes, which cover every byte any
+# case stores into (the furthest is the doubleword at +124) and their
+# neighbours, so no case can see another's bytes.
+# A case that needs a base other than r10 makes one with
+# "addi r4, r10, N", and an update form ends with "subf r4, r10, r4", so
+# the recorded r4 is the store's offset into the buffer, not an address.
+#
+# No case presets FPSCR FEX or VX: they are the summaries the hardware
+# computes, so a case whose fpscr= input sets an invalid-operation bit
+# records VX, and one whose exception bit meets its enable bit records
+# FEX, on top of the bits it loaded. Every other recorded FPSCR bit, and
+# CR and XER, must come back equal to the case's inputs: a store alters
+# no special register.
+#
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case (four 8-byte slots, XER, CR, the mffs doubleword whose low word
+# is FPSCR).
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 16912 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

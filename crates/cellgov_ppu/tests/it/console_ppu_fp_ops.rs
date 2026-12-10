@@ -25,12 +25,14 @@
 //! included. It also runs frsp on results in the single denormal range.
 //! The `ppu_fp_load_offsets_modes` capture runs the double loads at a
 //! word-aligned address that is not doubleword-aligned, and every load
-//! form under an FPSCR that is not clear on entry.
+//! form under an FPSCR that is not clear on entry. The
+//! `ppu_fp_store_offsets_modes` capture does the same for the stores, and
+//! runs the single stores on NaNs whose payload reaches the dropped bits.
 
 use crate::console_cases::assert_probe_matches;
 
 /// Each probe and its case count, sorted by probe name.
-const PROBES: [(&str, usize); 19] = [
+const PROBES: [(&str, usize); 20] = [
     ("ppu_fp_arith", 266),
     ("ppu_fp_compare_specials", 168),
     ("ppu_fp_compare_sweep", 2116),
@@ -45,6 +47,7 @@ const PROBES: [(&str, usize); 19] = [
     ("ppu_fp_nmadd_single_sweep", 2000),
     ("ppu_fp_record_cr1_copy", 60),
     ("ppu_fp_single_arith_sweep", 2116),
+    ("ppu_fp_store_offsets_modes", 132),
     ("ppu_fp_stores", 131),
     ("ppu_fp_unary", 334),
     ("ppu_fp_unary_select_sweep", 1552),

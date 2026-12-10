@@ -41,6 +41,8 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
     //   the add and subtract sweep, since addi is not one of its units.
     // - Memory: the 144 store cases of the vector load and store sweep,
     //   which record the doublewords around a block past the data region.
+    //   Also the 128 floating-point store cases of the store offset and
+    //   FPSCR-state probe that record a doubleword past the data region.
     // - Refused: the 142 load cases of that sweep whose address lies past
     //   the data region; its lvsl and lvsr cases and its two aligned right
     //   loads touch no storage and convert. Also the 22 doubleword-misaligned
@@ -53,7 +55,7 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
         skipped,
         [
             (Skip::OtherUnit, 1289),
-            (Skip::Memory, 144),
+            (Skip::Memory, 272),
             (Skip::Refused, 164),
             (Skip::WritesUnrecorded, 234),
             (Skip::Ended, 11),
