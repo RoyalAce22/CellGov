@@ -1,0 +1,17 @@
+[test]
+name = "lv2_event_flag_single_waiter"
+
+# A hardware probe: a second thread waits on an event flag a first
+# thread is already parked on, once for a flag created single-waiter
+# (type 0x10000) and once for one created multiple-waiter (type
+# 0x20000). The console capture is the answer; no emulator runs it.
+
+[observe]
+# failed step + rc, then two 32-byte records (single, then multiple),
+# in the order ppu/main.c lists: 72 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 72 },
+]
+
+[expect]
+outcome = "completed"

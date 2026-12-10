@@ -345,7 +345,7 @@ fn flag_refusal(code: u64, result_ptr: u32, requester: UnitId, tick: GuestTicks)
 /// The observed-pattern write for a satisfied wait/trywait.
 ///
 /// A null result pointer is legal: the caller passes 0 when it does
-/// not want the pattern back, and nothing is stored. The console
+/// not want the pattern back, and the host stores nothing. The console
 /// capture of `tests/micro/lv2/lv2_event_flag_answers` shows a wait
 /// and a trywait that pass 0 and are met at once: each returns
 /// CELL_OK.
@@ -391,6 +391,10 @@ fn event_flag_count_write(
 #[cfg(test)]
 #[path = "tests/event_flag_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/event_flag_single_waiter_console_tests.rs"]
+mod single_waiter_console_tests;
 
 #[cfg(test)]
 #[path = "tests/event_flag_clear_all_tests.rs"]

@@ -26,10 +26,6 @@ use common::{rs_files_under, workspace_root};
 /// `tests/micro/<subsystem>/<name>/build/` holds ELFs produced by that test's
 /// `build.sh` in a ps3dev toolchain container. The suites reading them
 /// are behind `spu-microtests` / `ppu-microtests` / `microtests`.
-///
-/// Under the microtest tree ([`MICRO_DIR`]), the sources, manifests and
-/// console captures are committed fixtures; only the build output is
-/// external.
 const MICRO_BUILD_DIR: &str = "build";
 
 /// Extensions that only ever name a capture intermediate. A committed

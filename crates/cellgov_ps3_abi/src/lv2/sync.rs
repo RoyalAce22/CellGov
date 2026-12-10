@@ -68,7 +68,13 @@ pub const SYS_SYNC_ADAPTIVE: u32 = 0x1000;
 pub const SYS_SYNC_NOT_ADAPTIVE: u32 = 0x2000;
 
 /// `type = SYS_SYNC_WAITER_SINGLE`: at most one thread may park on
-/// the primitive at once. Dispatch rejects a second parker.
+/// the primitive at once, and the kernel answers a second waiter with
+/// EPERM. CellGov keeps no waiter type after the create, so a second
+/// parker parks too.
+///
+/// The `lv2_event_flag_single_waiter` console capture shows
+/// `sys_event_flag_wait` answering EPERM to a second waiter on a
+/// single-waiter event flag.
 pub const SYS_SYNC_WAITER_SINGLE: u32 = 0x10000;
 
 /// `type = SYS_SYNC_WAITER_MULTIPLE`: any number of threads may park.

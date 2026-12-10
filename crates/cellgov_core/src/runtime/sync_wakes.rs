@@ -158,7 +158,7 @@ impl Runtime {
     /// console capture of tests/micro/lv2/lv2_event_flag_answers shows a
     /// wait and a trywait that pass NULL and are met at once answer
     /// CELL_OK. No capture parks a waiter that passed NULL, so the wake
-    /// half is unsettled.
+    /// half stays open.
     fn store_event_flag_observed(&mut self, waiter: UnitId, result_ptr: u32, observed: u64) {
         if result_ptr == 0 {
             return;
