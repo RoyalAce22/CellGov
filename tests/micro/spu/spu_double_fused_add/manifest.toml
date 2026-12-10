@@ -1,0 +1,42 @@
+[test]
+name = "spu_double_fused_add"
+# clean-room brief sha256 18e213e0267be19a592965e3c13706c7466794731800da3a234635967844fe06
+
+# The double-precision fused add forms on the SPU: dfma (RA x RB + RT)
+# and dfnma (the negation of that), each on every ordered (RA, RB) pair
+# of the double product set with each of the nine addend classes in RT,
+# two triples to a case, one per doubleword slot, plus the triples whose
+# result is a NaN, which the negating form does not negate. Both forms
+# take the addend from RT, which is also the result register, so the
+# record's third input quadword is that RT input. spu/table.h has the
+# case order, the product set and the addend classes.
+#
+# Result layout (big-endian words):
+#   0      the first PPU step that failed, 0 when none did
+#   1      that step's return code
+#   2      the record size in bytes, 80
+#   3      the record count, 2310
+#   4..10  the return code of PPU steps 1 to 7
+#   11,12  the group's join cause and status
+#   13..15 zero
+#   16     the record count the SPU program wrote
+#   17     the record size it used
+#   18     1 when it ran its whole table
+#   19..31 zero
+#   32..   2310 records of 80 bytes: the 32-bit instruction word that
+#          ran, the case index, the tag (form << 16 | class), 0, then
+#          the RA and RB input quadwords, the RT input quadword and the
+#          whole 128-bit result
+# 128 + 2310 * 80 = 184928 bytes.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 184928 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
+files = ["spu_main.elf"]

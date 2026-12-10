@@ -1,0 +1,42 @@
+[test]
+name = "spu_float_convert_forms"
+# clean-room brief sha256 18e213e0267be19a592965e3c13706c7466794731800da3a234635967844fe06
+
+# The conversions between integers and single precision on the SPU:
+# csflt and cuflt (a word divided by 2^scale) and cflts and cfltu (a
+# single times 2^scale, saturated), at every scale from 0 to 127 on four
+# values of their input set, and at eight scales -- both ends of the
+# range among them -- on every value of it, four values to a case, one
+# per word slot. The scale lives in the instruction's immediate field,
+# which the record's instruction word carries. spu/table.h has the case
+# order and the input sets.
+#
+# Result layout (big-endian words):
+#   0      the first PPU step that failed, 0 when none did
+#   1      that step's return code
+#   2      the record size in bytes, 80
+#   3      the record count, 720
+#   4..10  the return code of PPU steps 1 to 7
+#   11,12  the group's join cause and status
+#   13..15 zero
+#   16     the record count the SPU program wrote
+#   17     the record size it used
+#   18     1 when it ran its whole table
+#   19..31 zero
+#   32..   720 records of 80 bytes: the 32-bit instruction word that
+#          ran, the case index, the tag (form << 16 | class), 0, then
+#          the RA input quadword, two zero quadwords for the inputs
+#          these forms do not read, and the whole 128-bit result
+# 128 + 720 * 80 = 57728 bytes.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 57728 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
+files = ["spu_main.elf"]

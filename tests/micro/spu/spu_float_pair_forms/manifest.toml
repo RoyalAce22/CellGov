@@ -1,0 +1,40 @@
+[test]
+name = "spu_float_pair_forms"
+# clean-room brief sha256 18e213e0267be19a592965e3c13706c7466794731800da3a234635967844fe06
+
+# The single-precision pair forms on the SPU: fa, fs and fm and the
+# compares fceq, fcmeq, fcgt and fcmgt, each on every ordered pair of
+# the shared single-precision operand set, four pairs to a case, one per
+# word slot, plus the edge pairs that saturate, underflow to zero,
+# truncate, hold an exponent-255 or denormal operand, or give a zero.
+# spu/table.h has the case order and the operand set.
+#
+# Result layout (big-endian words):
+#   0      the first PPU step that failed, 0 when none did
+#   1      that step's return code
+#   2      the record size in bytes, 80
+#   3      the record count, 724
+#   4..10  the return code of PPU steps 1 to 7
+#   11,12  the group's join cause and status
+#   13..15 zero
+#   16     the record count the SPU program wrote
+#   17     the record size it used
+#   18     1 when it ran its whole table
+#   19..31 zero
+#   32..   724 records of 80 bytes: the 32-bit instruction word that
+#          ran, the case index, the tag (form << 16 | class), 0, then
+#          the RA, RB and RC input quadwords and the whole 128-bit
+#          result
+# 128 + 724 * 80 = 58048 bytes.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 58048 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
+files = ["spu_main.elf"]
