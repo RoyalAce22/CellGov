@@ -335,5 +335,9 @@ mod tests;
 mod hardware_trace_tests;
 
 #[cfg(test)]
+#[path = "tests/channel_semaphore_console_tests.rs"]
+mod channel_semaphore_console_tests;
+
+#[cfg(test)]
 #[path = "tests/fifo_forms_console_tests.rs"]
 mod fifo_forms_console_tests;

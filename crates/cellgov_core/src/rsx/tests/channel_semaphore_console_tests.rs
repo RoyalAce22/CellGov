@@ -1,0 +1,387 @@
+//! The channel's reference and semaphore methods, held against the
+//! reference console.
+//!
+//! The `rsx_channel_semaphore_methods` probe
+//! (`tests/micro/rsx/rsx_channel_semaphore_methods/ppu/main.c`) writes
+//! command words by hand into libgcm's command buffer in eleven steps.
+//! After each flush it polls the reference word or a label, and it reads
+//! every label it uses. This file lays the same words into guest memory
+//! at the IO offsets the console recorded, drains each step with
+//! `rsx_advance` and the default handler table, and compares the labels
+//! and the reference with the capture.
+
+use super::*;
+use crate::rsx::method::{
+    NV406E_SEMAPHORE_ACQUIRE, NV406E_SEMAPHORE_OFFSET, NV406E_SEMAPHORE_RELEASE,
+    NV406E_SET_REFERENCE, NV_COUNT_SHIFT,
+};
+use cellgov_mem::GuestMemory;
+use cellgov_ps3_abi::hw::rsx::LABEL_STRIDE;
+
+/// The channel method that selects the semaphore DMA object, as the
+/// ps3dev image's `rsx/nv40.h` names it (`NV406ETCL_SET_CTX_DMA_SEMAPHORE`).
+const NV406E_SET_CTX_DMA_SEMAPHORE: u16 = 0x0060;
+
+/// The read-only and read-write semaphore DMA object handles, the words
+/// the probe selects (`DMA_SEMAPHORE_R` and `_RW` in its `ppu/main.c`).
+/// The capture shows the console runs on past the read-only select.
+const DMA_SEMAPHORE_R: u32 = 0x6661_6661;
+const DMA_SEMAPHORE_RW: u32 = 0x6660_6660;
+
+/// The IO offset of the probe's first command word. The console recorded
+/// the end of step 9 at 0x1438, and steps 1 to 9 hold 38 words.
+const FIFO_BASE: u32 = 0x13A0;
+
+/// The user label indices the probe uses, in its snapshot order.
+const LABEL_INDEX: [u32; 13] = [69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81];
+
+const LI_BELOW: usize = 0;
+const LI_A: usize = 1;
+const LI_MID: usize = 2;
+const LI_B: usize = 3;
+const LI_ABOVE: usize = 4;
+const LI_PERSIST: usize = 5;
+const LI_ZERO: usize = 6;
+const LI_ONE: usize = 7;
+const LI_ONES: usize = 8;
+const LI_BYTES: usize = 9;
+const LI_ACQ: usize = 10;
+const LI_REL: usize = 11;
+const LI_RW: usize = 12;
+
+/// The step whose read-write select the console stops executing after.
+const STEP_RW_SELECT: usize = 10;
+
+// Frame word indices, from the probe's `ppu/slots.h`.
+const W_RSXINIT_RC: usize = 0;
+const W_ALLOC_RC: usize = 1;
+const W_LAST_STEP: usize = 3;
+const W_LABEL_DIST_BASE: usize = 8;
+const W_C16_PUT: usize = 23;
+const W_C16_GET: usize = 24;
+const W_C16_REF: usize = 25;
+const W_C16_IOOFF: usize = 26;
+const W_C11_ACQ_READBACK: usize = 27;
+const W_C11_ACQ_HDR_OFF: usize = 28;
+const W_C11_AFTER_ARG_OFF: usize = 29;
+const W_C11_REF_SEEN: usize = 30;
+const W_C11_REF_WORD: usize = 31;
+const W_C11_GET: usize = 35;
+const W_C11_PUT: usize = 36;
+const W_C4_REF_WORD: usize = 40;
+const W_C4_GET_AFTER: usize = 42;
+const W_C4_PUT_AFTER: usize = 43;
+const W_CLEANUP_RAN: usize = 48;
+const W_STEP_BASE: usize = 53;
+const W_SNAP_BASE: usize = 86;
+
+fn w_step_seen(k: usize) -> usize {
+    W_STEP_BASE + 3 * k
+}
+
+fn w_step_word(k: usize) -> usize {
+    W_STEP_BASE + 3 * k + 1
+}
+
+/// The snapshot after step `k` (0-based); the probe takes one after each
+/// of its steps 3 to 11.
+fn w_snap(k: usize, li: usize) -> usize {
+    W_SNAP_BASE + LABEL_INDEX.len() * (k - 2) + li
+}
+
+/// The probe's payload, as big-endian u32 words.
+///
+/// The result is `None` when the probe has no capture under the reference
+/// profile.
+fn console_words() -> Option<Vec<u32>> {
+    let path =
+        cellgov_micro_suite::reference_capture!("rsx_channel_semaphore_methods", "cgov_frame.bin")?;
+    let payload = cellgov_micro_suite::frame_payload(&path);
+    Some(
+        payload
+            .chunks_exact(4)
+            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+            .collect(),
+    )
+}
+
+fn hdr(method: u16, count: u32) -> u32 {
+    (count << NV_COUNT_SHIFT) | method as u32
+}
+
+/// One probe step: the PPU's label stores before it, then its command
+/// words up to the flush.
+struct Step {
+    ppu_stores: Vec<(usize, u32)>,
+    words: Vec<u32>,
+}
+
+impl Step {
+    fn new(ppu_stores: &[(usize, u32)]) -> Self {
+        Self {
+            ppu_stores: ppu_stores.to_vec(),
+            words: Vec::new(),
+        }
+    }
+
+    fn method(mut self, method: u16, arg: u32) -> Self {
+        self.words.push(hdr(method, 1));
+        self.words.push(arg);
+        self
+    }
+
+    fn offset(self, li: usize) -> Self {
+        self.method(NV406E_SEMAPHORE_OFFSET, LABEL_INDEX[li] * LABEL_STRIDE)
+    }
+
+    fn release(self, value: u32) -> Self {
+        self.method(NV406E_SEMAPHORE_RELEASE, value)
+    }
+
+    fn set_ref(self, value: u32) -> Self {
+        self.method(NV406E_SET_REFERENCE, value)
+    }
+
+    fn select(self, handle: u32) -> Self {
+        self.method(NV406E_SET_CTX_DMA_SEMAPHORE, handle)
+    }
+}
+
+/// The probe's eleven steps, word for word.
+fn probe_steps() -> Vec<Step> {
+    vec![
+        Step::new(&[]).set_ref(0x1234_5678),
+        Step::new(&[]).set_ref(0x8765_4321),
+        Step::new(&[]).select(DMA_SEMAPHORE_R).set_ref(0xC0DE_0003),
+        Step::new(&[
+            (LI_BELOW, 0xB100_0001),
+            (LI_A, 0xB100_0002),
+            (LI_MID, 0xB100_0003),
+            (LI_B, 0xB100_0004),
+            (LI_ABOVE, 0xB100_0005),
+        ])
+        .offset(LI_A)
+        .release(0x5A00_0001)
+        .offset(LI_B)
+        .release(0x5B00_0002),
+        Step::new(&[(LI_PERSIST, 0xB100_0006)])
+            .offset(LI_PERSIST)
+            .release(0x6000_0001)
+            .release(0x6000_0002),
+        Step::new(&[(LI_ZERO, 0x7777_7777)])
+            .offset(LI_ZERO)
+            .release(0),
+        Step::new(&[(LI_ONE, 0x8888_8888)])
+            .offset(LI_ONE)
+            .release(1),
+        Step::new(&[(LI_ONES, 0x9999_9999)])
+            .offset(LI_ONES)
+            .release(0xFFFF_FFFF),
+        Step::new(&[(LI_BYTES, 0xA0A0_A0A0)])
+            .offset(LI_BYTES)
+            .release(0x1A2B_3C4D),
+        Step::new(&[(LI_ACQ, 0x1111_1111), (LI_REL, 0xBBBB_BBBB)])
+            .offset(LI_ACQ)
+            .method(NV406E_SEMAPHORE_ACQUIRE, 0x1111_1111)
+            .offset(LI_REL)
+            .release(0xB0B0_B001)
+            .set_ref(0xC0DE_0011),
+        Step::new(&[(LI_RW, 0xDDDD_DDDD)])
+            .select(DMA_SEMAPHORE_RW)
+            .offset(LI_RW)
+            .release(0x4D4D_0004)
+            .set_ref(0xC0DE_0004),
+    ]
+}
+
+/// What CellGov holds after each step's drain.
+struct StepResult {
+    outcome: RsxAdvanceOutcome,
+    put: u32,
+    get: u32,
+    reference: u32,
+    labels: [u32; 13],
+}
+
+/// Drains every step in order. The labels start as the probe leaves them
+/// (`0xd0000000 | index`), take the PPU's stores before each step, then
+/// take CellGov's label writes from that step's drain.
+fn drain_steps(steps: &[Step]) -> Vec<StepResult> {
+    let words: Vec<u32> = steps.iter().flat_map(|s| s.words.iter().copied()).collect();
+    let mut memory = GuestMemory::new(0x4000);
+    let range = ByteRange::new(GuestAddr::new(FIFO_BASE as u64), words.len() as u64 * 4).unwrap();
+    let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_be_bytes()).collect();
+    memory.apply_commit(range, &bytes).unwrap();
+
+    let table = NvMethodTable::with_default_handlers();
+    let mut cursor = RsxFifoCursor::new();
+    cursor.set_get(FIFO_BASE);
+    let mut sem_offset = 0u32;
+    let mut call_stack = RsxCallStack::new();
+    let mut labels = LABEL_INDEX.map(|i| 0xD000_0000 | i);
+    let mut end = FIFO_BASE;
+
+    let mut results = Vec::new();
+    for step in steps {
+        for &(li, value) in &step.ppu_stores {
+            labels[li] = value;
+        }
+        end += 4 * step.words.len() as u32;
+        cursor.set_put(end);
+        let mut emitted: Vec<Effect> = Vec::new();
+        let outcome = rsx_advance(
+            &memory,
+            &IoMap::IDENTITY,
+            &mut cursor,
+            &mut sem_offset,
+            0,
+            &mut call_stack,
+            &table,
+            &mut emitted,
+            GuestTicks::ZERO,
+        );
+        for e in &emitted {
+            if let Effect::RsxLabelWrite { offset, value } = e {
+                let li = LABEL_INDEX
+                    .iter()
+                    .position(|&i| i * LABEL_STRIDE == *offset)
+                    .expect("a release lands in a label the probe uses");
+                labels[li] = *value;
+            }
+        }
+        results.push(StepResult {
+            outcome,
+            put: cursor.put(),
+            get: cursor.get(),
+            reference: cursor.current_reference(),
+            labels,
+        });
+    }
+    results
+}
+
+#[test]
+fn every_step_before_the_read_write_select_drains_as_on_the_console() {
+    let Some(words) = console_words() else {
+        return;
+    };
+    assert_eq!(words[W_ALLOC_RC], 0, "sysMemoryAllocate");
+    assert_eq!(words[W_RSXINIT_RC], 0, "rsxInit");
+    assert_eq!(
+        words[W_LAST_STEP], 11,
+        "the console reached all eleven steps"
+    );
+    assert_eq!(words[W_CLEANUP_RAN], 0, "no acquire was left pending");
+    let results = drain_steps(&probe_steps());
+    assert_eq!(results.len(), 11);
+    for (k, r) in results.iter().enumerate().take(STEP_RW_SELECT) {
+        assert_eq!(words[w_step_seen(k)], 0, "step {k} seen on the console");
+        assert_eq!(r.outcome.stop, RsxAdvanceStop::Reached, "step {k}");
+    }
+}
+
+#[test]
+fn the_reference_after_each_set_reference_is_the_word_the_console_polled() {
+    let Some(words) = console_words() else {
+        return;
+    };
+    let results = drain_steps(&probe_steps());
+    for k in 0..3 {
+        assert_eq!(results[k].reference, words[w_step_word(k)], "step {k}");
+    }
+    // Steps 4 to 9 hold releases and no set reference: the reference
+    // stays as step 3 set it.
+    assert_eq!(results[8].reference, words[W_C16_REF], "after step 9");
+    assert_eq!(words[W_C11_REF_SEEN], 0, "the reference behind the acquire");
+    assert_eq!(results[9].reference, words[W_C11_REF_WORD]);
+}
+
+#[test]
+fn every_label_before_the_read_write_select_holds_what_the_console_read() {
+    // The console read every label after each of steps 3 to 10: releases
+    // land verbatim, the offset persists past a release, and neighbours
+    // keep the PPU's markers.
+    let Some(words) = console_words() else {
+        return;
+    };
+    let results = drain_steps(&probe_steps());
+    for (k, r) in results.iter().enumerate().take(STEP_RW_SELECT).skip(2) {
+        for (li, &value) in r.labels.iter().enumerate() {
+            assert_eq!(value, words[w_snap(k, li)], "step {k} label {li}");
+        }
+    }
+    assert_eq!(words[W_C11_ACQ_READBACK], results[9].labels[LI_ACQ]);
+}
+
+#[test]
+fn the_stream_ends_at_the_io_offsets_the_console_recorded() {
+    let Some(words) = console_words() else {
+        return;
+    };
+    let steps = probe_steps();
+    let results = drain_steps(&steps);
+    let checks = [
+        (8, W_C16_IOOFF, W_C16_PUT, W_C16_GET),
+        (9, W_C11_PUT, W_C11_PUT, W_C11_GET),
+        (10, W_C4_PUT_AFTER, W_C4_PUT_AFTER, W_C4_GET_AFTER),
+    ];
+    for (k, end, put, get) in checks {
+        assert_eq!(results[k].put, words[end], "step {k} end");
+        assert_eq!(results[k].put, words[put], "step {k} put");
+        assert_eq!(results[k].get, words[get], "step {k} get");
+    }
+    // Step 10 opens with a two-word offset method, then the acquire.
+    assert_eq!(words[W_C11_ACQ_HDR_OFF], results[8].put + 8);
+    assert_eq!(words[W_C11_AFTER_ARG_OFF], results[8].put + 16);
+}
+
+#[test]
+fn each_label_lies_its_index_times_the_stride_from_label_0() {
+    let Some(words) = console_words() else {
+        return;
+    };
+    for (li, &index) in LABEL_INDEX.iter().enumerate() {
+        assert_eq!(
+            words[W_LABEL_DIST_BASE + li],
+            index * LABEL_STRIDE,
+            "label {index}"
+        );
+    }
+}
+
+#[test]
+fn the_select_and_the_acquire_take_the_unknown_method_fallback() {
+    // The console's acquire found its label already at the value, so the
+    // capture shows only that the stream went on past it. CellGov
+    // registers no handler for the semaphore DMA select or the acquire;
+    // each counts one unknown method and the drain goes on.
+    let results = drain_steps(&probe_steps());
+    let unknown: Vec<u32> = results.iter().map(|r| r.outcome.methods_unknown).collect();
+    assert_eq!(unknown, [0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1]);
+}
+
+#[test]
+#[ignore = "after the read-write semaphore DMA select the console executes no further \
+            channel method (the release and the reference behind it do not land, though \
+            get reaches put); CellGov ignores the select and runs both. Settled when \
+            CellGov models the select's effect on the channel"]
+fn no_method_after_the_read_write_select_executes_as_on_the_console() {
+    let Some(words) = console_words() else {
+        return;
+    };
+    assert_eq!(
+        words[w_step_seen(STEP_RW_SELECT)],
+        1,
+        "the release did not land"
+    );
+    let results = drain_steps(&probe_steps());
+    let r = &results[STEP_RW_SELECT];
+    assert_eq!(
+        r.get, words[W_C4_GET_AFTER],
+        "get reached put on the console"
+    );
+    assert_eq!(r.reference, words[W_C4_REF_WORD]);
+    for (li, &value) in r.labels.iter().enumerate() {
+        assert_eq!(value, words[w_snap(STEP_RW_SELECT, li)], "label {li}");
+    }
+}

@@ -1,0 +1,138 @@
+[test]
+name = "rsx_channel_semaphore_methods"
+# clean-room brief sha256 05d6d7bd3e944c32577f14841d545fcd6ade2c869dceacbab22e0524c20daeb3
+# clean-room addendum sha256 51b5f168adfcd6ebdde67432cedbb376781bf58c377b87477f333d3b05c9df49
+# clean-room addendum sha256 5bf122473bf4879febf27becb887fd486b645c5fa072de27f6863736e841eac9
+
+# A hardware probe: what the RSX channel object's (class 0x406E)
+# reference and semaphore methods do to memory the PPU can read --
+# SET_REF (0x50), SET_CTX_DMA_SEMAPHORE (0x60), SEMAPHORE_OFFSET (0x64),
+# SEMAPHORE_ACQUIRE (0x68) and SEMAPHORE_RELEASE (0x6C), written by hand
+# into libgcm's command buffer. It pins an acquire whose value is
+# already present in its label: the commands queued behind it run, and
+# the test queues no acquire of a value its label does not hold.
+# The console capture is the answer; no emulator runs it.
+#
+# Result layout: 203 big-endian u32 words, 812 bytes, as ppu/slots.h
+# defines them. Word indices (w<n>, byte offset 4n):
+#
+#   w0   rsxInit return code
+#   w1   sysMemoryAllocate return code
+#   w2   the first step whose poll timed out (1-11), 0 = none
+#   w3   the last step reached (1-11)
+#   w4   gcmGetLabelAddress(0), high 32 bits
+#   w5   gcmGetLabelAddress(0), low 32 bits
+#   w6   gcmGetControlRegister(), high 32 bits
+#   w7   gcmGetControlRegister(), low 32 bits
+#
+#   class 17, each label's address minus label 0's address, in the
+#   label order L0-L12 below:
+#   w8 L0 (label 69)   w9  L1 (70)   w10 L2 (71)   w11 L3 (72)
+#   w12 L4 (73)        w13 L5 (74)   w14 L6 (75)   w15 L7 (76)
+#   w16 L8 (77)        w17 L9 (78)   w18 L10 (79)  w19 L11 (80)
+#   w20 L12 (81)
+#   L0 is the neighbour below class 5's pair, L1 its lower label, L2 the
+#   label between the pair, L3 its higher label, L4 the neighbour above;
+#   L5 is class 6's label, L6 class 7's, L7 class 8's, L8 class 9's,
+#   L9 class 10's, L10 class 11's acquired label, L11 class 11's queued
+#   release target, L12 class 4's label.
+#
+#   class 16, the control register once the stream has drained after
+#   step 9:
+#   w21  0 = get met put, 1 = the drain poll timed out
+#   w22  that poll's count
+#   w23  put        w24  get        w25  ref
+#   w26  rsxAddressToOffset of the end of the commands written so far
+#
+#   class 11 (step 10) extras:
+#   w27  the acquired label read back before the flush
+#   w28  the IO offset of the acquire's method header
+#   w29  the IO offset of the word after its argument
+#   w30  the queued set reference: 0 = seen, 1 = timed out
+#   w31  the reference word as read      w32  that poll's count
+#   w33  0 = get met put after the sequence, 1 = timed out
+#   w34  that poll's count
+#   w35  get        w36  put
+#
+#   class 4 (step 11) extras:
+#   w37  get before the flush            w38  put before the flush
+#   w39  the fresh set reference: 0 = seen, 1 = timed out
+#   w40  the reference word as read      w41  that poll's count
+#   w42  get after                       w43  put after
+#
+#   the final drain and the safety cleanup:
+#   w44  0 = get met put, 1 = timed out  w45  that poll's count
+#   w46  get        w47  put
+#   w48  1 = the cleanup wrote the awaited value into the acquired
+#        label again, 0 = it did not run
+#   w49  0 = get met put after the cleanup, 1 = timed out
+#   w50  that poll's count
+#   w51  get        w52  put
+#
+#   the per-step record, three words a step: 0 = the polled word held
+#   the expected value, 1 = the poll timed out; the polled word as read;
+#   the poll count. Step k's words are w(53 + 3k) to w(55 + 3k):
+#   w53-w55   step 1,  class 1,  SET_REF 0x12345678 after the PPU
+#             cleared the reference word (the polled word is ref)
+#   w56-w58   step 2,  class 2,  SET_REF 0x87654321, the top bit set
+#   w59-w61   step 3,  class 3,  select the read-only semaphore object
+#             0x66616661, then SET_REF 0xc0de0003
+#   w62-w64   step 4,  class 5,  offset L1, release 0x5a000001; offset
+#             L3, release 0x5b000002 (the polled word is L3)
+#   w65-w67   step 5,  class 6,  offset L5, release 0x60000001, then
+#             release 0x60000002 with no offset method between them
+#   w68-w70   step 6,  class 7,  release 0 into L6, marked 0x77777777
+#   w71-w73   step 7,  class 8,  release 1 into L7, marked 0x88888888
+#   w74-w76   step 8,  class 9,  release 0xffffffff into L8, marked
+#             0x99999999
+#   w77-w79   step 9,  class 10, release 0x1a2b3c4d into L9, marked
+#             0xa0a0a0a0; the poll waits for the marker to go, since
+#             whether the value lands byte-swapped is the question
+#   w80-w82   step 10, class 11, offset L10, acquire the value L10 holds
+#             (0x11111111), offset L11, release 0xb0b0b001, SET_REF
+#             0xc0de0011 (the polled word is L11)
+#   w83-w85   step 11, class 4,  select the read-write semaphore object
+#             0x66606660, offset L12, release 0x4d4d0004, SET_REF
+#             0xc0de0004 (the polled word is L12)
+#
+#   the label snapshot after each of steps 3 to 11: every label the test
+#   uses, in the order L0-L12 above. Step s's snapshot starts at
+#   w(86 + 13 * (s - 3)), so L<i> of step s is w(86 + 13 * (s - 3) + i):
+#   w86-w98    after step 3    w99-w111   after step 4
+#   w112-w124  after step 5    w125-w137  after step 6
+#   w138-w150  after step 7    w151-w163  after step 8
+#   w164-w176  after step 9    w177-w189  after step 10
+#   w190-w202  after step 11
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 812 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# The acquire's label already holds the awaited value, so every step
+# drains; the timeout only has to cover eleven bounded polls.
+timeout_ms = 60000
+# Poll counts depend on when the RSX gets to each command.
+volatile = [
+  { region = "result", offset = 88, size = 4, reason = "poll count: class 16 drain, w22" },
+  { region = "result", offset = 128, size = 4, reason = "poll count: class 11 reference, w32" },
+  { region = "result", offset = 136, size = 4, reason = "poll count: class 11 drain, w34" },
+  { region = "result", offset = 164, size = 4, reason = "poll count: class 4 reference, w41" },
+  { region = "result", offset = 180, size = 4, reason = "poll count: final drain, w45" },
+  { region = "result", offset = 200, size = 4, reason = "poll count: safety cleanup drain, w50" },
+  { region = "result", offset = 220, size = 4, reason = "poll count: step 1, w55" },
+  { region = "result", offset = 232, size = 4, reason = "poll count: step 2, w58" },
+  { region = "result", offset = 244, size = 4, reason = "poll count: step 3, w61" },
+  { region = "result", offset = 256, size = 4, reason = "poll count: step 4, w64" },
+  { region = "result", offset = 268, size = 4, reason = "poll count: step 5, w67" },
+  { region = "result", offset = 280, size = 4, reason = "poll count: step 6, w70" },
+  { region = "result", offset = 292, size = 4, reason = "poll count: step 7, w73" },
+  { region = "result", offset = 304, size = 4, reason = "poll count: step 8, w76" },
+  { region = "result", offset = 316, size = 4, reason = "poll count: step 9, w79" },
+  { region = "result", offset = 328, size = 4, reason = "poll count: step 10, w82" },
+  { region = "result", offset = 340, size = 4, reason = "poll count: step 11, w85" },
+]
