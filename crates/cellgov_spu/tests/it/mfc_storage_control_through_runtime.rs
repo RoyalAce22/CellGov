@@ -1,6 +1,8 @@
 //! An sdcrz run through the runtime zeroes main storage.
 
-// [CBEA p:64 s:7.7.3] sdcrz sets to zero every byte of the data block that contains an addressed byte.
+// [CBEA p:64 s:7.7.3] sdcrz sets to zero every byte of the data block that holds the byte the effective address names.
+// The `spu_mfc_sdcrz_sizes` console capture: an sdcrz of one block's
+// size, 16 bytes into a block, zeroes that block alone.
 
 use cellgov_core::Runtime;
 use cellgov_exec::YieldReason;
@@ -16,7 +18,7 @@ use crate::asm::{rdch, wrch};
 const TAG: u32 = 3;
 
 #[test]
-fn sdcrz_zeroes_the_blocks_its_range_touches_and_nothing_else() {
+fn sdcrz_zeroes_the_whole_blocks_its_size_counts_and_nothing_else() {
     let mut memory = GuestMemory::new(0x2000);
     let span = ByteRange::new(GuestAddr::new(0xF00), 0x300).expect("in range");
     memory.apply_commit(span, &[0xEE; 0x300]).expect("writable");
@@ -61,6 +63,6 @@ fn sdcrz_zeroes_the_blocks_its_range_touches_and_nothing_else() {
             .to_vec()
     };
     assert_eq!(read(0xF00, 0x100), [0xEE; 0x100], "below the first block");
-    assert_eq!(read(0x1000, 0x100), [0; 0x100], "both touched blocks");
-    assert_eq!(read(0x1100, 0x100), [0xEE; 0x100], "past the last block");
+    assert_eq!(read(0x1000, 0x80), [0; 0x80], "the block of the address");
+    assert_eq!(read(0x1080, 0x180), [0xEE; 0x180], "past the counted block");
 }

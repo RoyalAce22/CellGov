@@ -144,7 +144,8 @@ fn a_zero_byte_get_completes_where_no_region_backs_its_address() {
 
 /// The queue raises a get from an effective segment that holds no region
 /// when it reaches the get, with the data-segment class the
-/// `spu_ea_bound` console capture shows. Its bytes never land, and its tag never reads complete.
+/// `spu_ea_bound` console capture shows. Its bytes never land, and its
+/// tag never reads complete.
 ///
 /// [CBEA p:120 s:9.1.7] a segment fault suspends the queue and raises the MFC data-segment interrupt.
 #[test]

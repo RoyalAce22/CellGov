@@ -1,5 +1,5 @@
 //! The SL1 storage control commands queue tag-specific barriers, and
-//! sdcrz queues zeros over the data blocks its range touches.
+//! sdcrz queues zeros over the whole data blocks its size counts.
 
 use crate::SpuExecutionUnit;
 use cellgov_dma::{DmaDirection, MfcCommandError, MfcOrdering};
@@ -93,25 +93,40 @@ fn each_command_but_sdcrz_queues_a_tag_barrier_of_no_bytes() {
     }
 }
 
-/// [CBEA p:64 s:7.7.3] sdcrz zeroes every byte of each data block that holds an addressed byte.
+/// [CBEA p:64 s:7.7.3] sdcrz sets to zero every byte of the data block that holds the byte the effective address names.
 /// [CBE-Handbook p:149 s:6.2.2] the CBE's blocks are the atomic cache's 128-byte lines.
+/// The `spu_mfc_sdcrz_sizes` console capture shows the zeroed blocks of
+/// these offsets and sizes. It departs from the CBEA page for a size
+/// below one block: the block of the address keeps its bytes.
 #[test]
-fn sdcrz_queues_zeros_over_every_block_its_range_touches() {
-    let (request, payload) = queued(MFC_SDCRZ, 0x2010, 0x80);
-    assert_eq!(
-        request,
-        (
-            DmaDirection::Put,
-            0x2000,
-            0x100,
-            Some(TAG as u8),
-            MfcOrdering::TagBarrier
-        )
-    );
-    assert_eq!(payload, [0; 0x100]);
-
-    let (request, _) = queued(MFC_SDCRZ, 0x2000, 0x80);
-    assert_eq!((request.1, request.2), (0x2000, 0x80), "one aligned block");
+fn sdcrz_queues_zeros_over_the_whole_blocks_its_size_counts_from_the_block_of_its_address() {
+    // (address, size, the zeroed range's start and length). Sorted by
+    // address, then size.
+    let rows = [
+        (0x2000, 0x80, 0x2000, 0x80),
+        (0x2010, 0x20, 0x2000, 0),
+        (0x2010, 0x80, 0x2000, 0x80),
+        (0x2010, 0x100, 0x2000, 0x100),
+    ];
+    for (ea, size, start, len) in rows {
+        let (request, payload) = queued(MFC_SDCRZ, ea, size);
+        assert_eq!(
+            request,
+            (
+                DmaDirection::Put,
+                start,
+                len,
+                Some(TAG as u8),
+                MfcOrdering::TagBarrier
+            ),
+            "0x{size:x} bytes at 0x{ea:x}"
+        );
+        assert_eq!(
+            payload,
+            vec![0; len as usize],
+            "0x{size:x} bytes at 0x{ea:x}"
+        );
+    }
 }
 
 #[test]
@@ -167,8 +182,8 @@ fn a_storage_control_command_over_16_kb_is_refused_unless_it_is_a_touch() {
 
 #[test]
 fn sdcrz_whose_blocks_run_past_2_64_is_refused_as_a_segment_fault() {
-    // The range itself runs past 2^64, or only its last block does.
-    for size in [0x80, 0x60] {
+    // The blocks the size counts end at 2^64, or run past it.
+    for size in [0x80, 0x100] {
         let mut unit = unit_issuing(MFC_SDCRZ, 0xFFFF_FF90, size, TAG);
         unit.state_mut().channels.mfc_eah = u32::MAX;
         let (_, effects, _) = run(&mut unit);

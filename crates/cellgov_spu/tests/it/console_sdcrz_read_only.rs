@@ -6,7 +6,8 @@
 //! MFC data-storage interrupt, MFC_DAR at the first byte of the page, and
 //! zeroes the blocks in front of the page first. An sdcrz of the block in
 //! front of the page completes, and one of the block at the page alone
-//! writes nothing.
+//! writes nothing. An sdcrz of 32 bytes that starts 16 bytes in front of
+//! the page counts no whole block, so it completes and writes nothing.
 
 use cellgov_core::Runtime;
 use cellgov_lv2::GroupState;
@@ -204,16 +205,21 @@ fn words_after(zeroed: u64) -> Vec<u32> {
         .collect()
 }
 
-/// [CBEA p:64 s:7.7.3] sdcrz sets to zero every byte of the data block that contains an addressed byte.
+/// [CBEA p:62 s:7.7] the storage control commands affect the bytes the transfer size names.
+/// [CBEA p:64 s:7.7.3] sdcrz sets to zero every byte of the data block that holds the byte the effective address names.
+/// The capture departs from that page in case 2: a size below one block
+/// leaves the block of the address unchanged.
 /// [CBEA p:120 s:9.1.7] a protection violation raises the MFC data-storage interrupt.
 #[test]
-fn an_sdcrz_that_runs_into_read_only_data_zeroes_the_blocks_in_front_of_it_as_on_the_console() {
+fn an_sdcrz_in_front_of_read_only_data_zeroes_its_whole_blocks_and_is_refused_at_the_page_as_on_the_console(
+) {
     // (case, bytes in front of the page where the sdcrz starts, its size,
     // the bytes in front of the page the console zeroes, whether the
     // console refused it). Sorted by case.
-    let rows: [(usize, u64, u32, u64, bool); 3] = [
+    let rows: [(usize, u64, u32, u64, bool); 4] = [
         (0, 128, 128, 128, false),
         (1, 128, 256, 128, true),
+        (2, 16, 32, 0, false),
         (3, 0, 128, 0, true),
     ];
     let (page, cases) = console();
@@ -267,26 +273,4 @@ fn a_refused_sdcrz_sends_the_group_no_event_where_the_console_sends_the_storage_
              event and no exception kept for the host"
         );
     }
-}
-
-/// An sdcrz of 32 bytes that starts 16 bytes in front of the page
-/// completes on the console and writes nothing, where the blocks the
-/// range touches include the page's first. CellGov zeroes the block in
-/// front of the page and refuses the sdcrz at the page.
-#[test]
-fn an_sdcrz_of_a_part_of_a_block_in_front_of_read_only_data_differs_from_the_console() {
-    let (page, cases) = console();
-    let case = &cases[2];
-    assert_eq!(case.target, page - 16, "the address");
-    assert_eq!(case.size, 32, "the size");
-    assert_ne!(case.received, 0, "no event");
-    assert_eq!(case.marker, EXIT_DONE, "the sdcrz completed");
-    assert_eq!(case.words, words_after(0), "the console writes nothing");
-    let cellgov = run(page, page - 16, 32);
-    assert_eq!(
-        (cellgov.events, cellgov.kept, cellgov.words),
-        (vec![], true, words_after(128)),
-        "the known difference changed: assert the console's outcome, the \
-         words kept and no exception"
-    );
 }

@@ -99,8 +99,8 @@ fn owned_source(
 /// - space 0 takes a write of every byte in front of that byte.
 ///
 /// The `spu_mfc_put_crosses_rodata`, `spu_mfc_put_partial_rodata` and
-/// `spu_mfc_put_crosses_unmapped` console captures show the console
-/// landing each byte in front of a read-only page or a page that nothing
+/// `spu_mfc_put_crosses_unmapped` console captures show that the console
+/// lands each byte in front of a read-only page or a page that nothing
 /// maps, whole lines and parts of a line alike.
 fn refused_front(
     memory: &GuestMemory,

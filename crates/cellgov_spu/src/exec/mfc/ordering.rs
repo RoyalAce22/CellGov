@@ -92,12 +92,35 @@ pub(super) fn issue_queued_lock_line(
 
 /// Queues an SL1 storage control command as a tag-specific barrier.
 ///
-/// With `zero`, the command writes zeros over every data block its
-/// range touches. Otherwise it moves no bytes: CellGov's main storage has
-/// no cache for a store or flush to write back.
+/// With `zero`, the command writes zeros over whole data blocks. The
+/// blocks start at the block that holds the address, and their count is
+/// the size divided by the block size, rounded down. Otherwise it moves
+/// no bytes: CellGov's main storage has no cache for a store or flush to
+/// write back.
+///
+/// The `spu_mfc_sdcrz_sizes` console capture shows this count, in a
+/// writable buffer:
+/// - a size below one block zeroes nothing, at any offset;
+/// - a size of one block, at the block's start or 16 bytes into it, or
+///   of one and a half at the block's start, zeroes the block that holds
+///   the address;
+/// - a size of two blocks 16 bytes into a block zeroes two blocks, though
+///   the range touches three.
+///
+/// The `spu_mfc_sdcrz_edges` capture adds that the console rounds a size
+/// off a multiple of 16 down with no alignment refusal, and that an sdcrz
+/// which counts no whole block is a zero-length transfer: it completes at
+/// an address on an unmapped page or past the effective-address limit,
+/// where the console refuses an sdcrz of one block.
+///
+/// The `spu_mfc_sdcrz_rodata` capture agrees: an sdcrz of 32 bytes that
+/// reaches a read-only page completes and writes nothing.
 ///
 /// [CBEA p:62 s:7.7] the storage control commands affect the bytes the transfer size names, and each creates a tag-specific barrier.
-/// [CBEA p:64 s:7.7.3] sdcrz sets to zero every byte of the data block that contains an addressed byte.
+/// [CBEA p:64 s:7.7.3] sdcrz sets to zero every byte of the data block that holds the byte the effective address names.
+/// The console departs from that page for a size below one block: the
+/// `spu_mfc_sdcrz_sizes` capture shows the block of the address keeps
+/// its bytes.
 pub(super) fn issue_storage_control(
     cmd: u32,
     zero: bool,
@@ -110,14 +133,14 @@ pub(super) fn issue_storage_control(
     };
     let c = &state.channels;
     let ea = (u64::from(c.mfc_eah) << 32) | u64::from(c.mfc_eal);
-    let size = if zero { u64::from(c.mfc_size) } else { 0 };
-    let start = ea & !(spu::MFC_SL1_DATA_BLOCK_BYTES - 1);
-    let end = if size == 0 {
-        Some(start)
+    let block = spu::MFC_SL1_DATA_BLOCK_BYTES;
+    let size = if zero {
+        u64::from(c.mfc_size) & !(block - 1)
     } else {
-        ea.checked_add(size)
-            .and_then(|end| end.checked_next_multiple_of(spu::MFC_SL1_DATA_BLOCK_BYTES))
+        0
     };
+    let start = ea & !(block - 1);
+    let end = start.checked_add(size);
     // A block past 2^64 names no segment.
     let Some(blocks) = end.and_then(|end| ByteRange::new(GuestAddr::new(start), end - start))
     else {
