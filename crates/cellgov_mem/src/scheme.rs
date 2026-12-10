@@ -11,7 +11,7 @@
 //! version. So two changes that each add a surface never edit the tag.
 
 /// The tag that the checkpoint scheme id hashes.
-pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v46";
+pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v47";
 
 /// The version that [`CHECKPOINT_TAG`] ends with.
 pub const CHECKPOINT_VERSION: u32 = tag_version(CHECKPOINT_TAG);
@@ -51,7 +51,7 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
         name: "the RSX 3D class's semaphore offset register, apart from the channel class's",
         source: Some(crate::lanes::source::RSX_SEM_OFFSET),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(47),
     },
     HashedSurface {
         name: "the report DMA object handle the RSX channel last selected",
