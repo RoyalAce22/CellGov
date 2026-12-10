@@ -12,8 +12,8 @@ use crate::cli::env::parse_env_bool;
 use crate::cli::exit::CommandError;
 use crate::cli::parse::BootSelection;
 
-/// Set to `1` by synthetic harnesses (e.g. ps3autotests) to suppress
-/// the auto-default.
+/// Set to `1` by synthetic harnesses (e.g. the microtest suite) to
+/// suppress the auto-default.
 pub(crate) const DISABLE_DEFAULT_ENV: &str = crate::env_vars::NO_FIRMWARE_DIR;
 
 #[derive(Debug, thiserror::Error)]

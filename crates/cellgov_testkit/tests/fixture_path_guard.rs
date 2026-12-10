@@ -10,11 +10,10 @@
 //! A test that names a committed fixture which does not exist fails on
 //! a fresh clone for a reason the message rarely explains.
 //!
-//! External-data fixtures are the exception. Those are operator-owned or
-//! locally built, gitignored, and their suites sit behind a
-//! cargo feature that hard-asserts when the file is absent. They are
-//! listed in [`EXTERNAL_DATA_PREFIXES`], plus a microtest's `build/`
-//! directory ([`MICRO_BUILD_DIR`]).
+//! External-data fixtures are the exception. Those are locally built,
+//! gitignored, and their suites sit behind a cargo feature that
+//! hard-asserts when the file is absent. They are the files under a
+//! microtest's `build/` directory ([`MICRO_BUILD_DIR`]).
 
 mod common;
 
@@ -24,23 +23,14 @@ use std::path::{Path, PathBuf};
 use cellgov_micro_suite::MICRO_DIR;
 use common::{rs_files_under, workspace_root};
 
-/// Path prefixes whose contents are gitignored and feature-gated.
-///
-/// Under the microtest tree ([`MICRO_DIR`]), whose sources, manifests
-/// and committed console captures are committed fixtures, only the build
-/// output is external: see
-/// [`MICRO_BUILD_DIR`].
-const EXTERNAL_DATA_PREFIXES: &[&str] = &["tests/ps3autotests/"];
-
 /// `tests/micro/<subsystem>/<name>/build/` holds ELFs produced by that test's
 /// `build.sh` in a ps3dev toolchain container. The suites reading them
 /// are behind `spu-microtests` / `ppu-microtests` / `microtests`.
+///
+/// Under the microtest tree ([`MICRO_DIR`]), the sources, manifests and
+/// console captures are committed fixtures; only the build output is
+/// external.
 const MICRO_BUILD_DIR: &str = "build";
-
-/// The subset of [`EXTERNAL_DATA_PREFIXES`] whose whole tree `.gitignore`
-/// drops, so only an operator who cloned it has the directory at all.
-/// The rest commit their sources and gitignore only build artifacts.
-const OPERATOR_DATA_PREFIXES: &[&str] = &["tests/ps3autotests/"];
 
 /// Extensions that only ever name a capture intermediate. A committed
 /// artifact never carries one, so a test naming one is reading
@@ -139,14 +129,10 @@ fn guard_source_path(root: &Path) -> PathBuf {
 }
 
 fn is_external_data(repo_path: &str) -> bool {
-    let micro_build = repo_path
+    repo_path
         .strip_prefix(MICRO_DIR)
         .and_then(|rest| rest.strip_prefix('/'))
-        .is_some_and(|rest| rest.split('/').any(|segment| segment == MICRO_BUILD_DIR));
-    micro_build
-        || EXTERNAL_DATA_PREFIXES
-            .iter()
-            .any(|p| repo_path.starts_with(p))
+        .is_some_and(|rest| rest.split('/').any(|segment| segment == MICRO_BUILD_DIR))
 }
 
 /// Whether `repo_path` names a capture intermediate by extension.
@@ -184,15 +170,12 @@ fn the_intermediate_extension_matcher_flags_a_capture_and_spares_committed_data(
 }
 
 /// Positive control for the external-data allowlist, whose only other use is
-/// an early `continue` that a mis-spelled prefix would turn into a
-/// silent no-op.
+/// an early `continue` that a mis-spelled build directory name would turn
+/// into a silent no-op.
 #[test]
 fn the_data_allowlist_exempts_built_output_and_nothing_else() {
     assert!(is_external_data(
         "tests/micro/fixture_probe/build/parent.elf"
-    ));
-    assert!(is_external_data(
-        "tests/ps3autotests/tests/cpu/basic/basic.ppu.elf"
     ));
     assert!(!is_external_data(
         "tests/fixtures/NPUA80145/cellgov/anchors/fw-4.93/base/boot_summary.json"
@@ -357,49 +340,9 @@ fn every_committed_fixture_a_test_names_exists() {
     );
     assert!(
         missing.is_empty(),
-        "tests naming committed fixtures that do not exist. A path outside \
-         {EXTERNAL_DATA_PREFIXES:?} is committed data and must be present in a \
+        "tests naming committed fixtures that do not exist. A path outside a \
+         microtest's build directory is committed data and must be present in a \
          fresh clone:\n{}",
         missing.join("\n")
     );
-}
-
-#[test]
-fn external_data_prefixes_name_directories_that_exist() {
-    let root = workspace_root();
-    for prefix in EXTERNAL_DATA_PREFIXES
-        .iter()
-        .filter(|p| !OPERATOR_DATA_PREFIXES.contains(p))
-    {
-        let dir = root.join(prefix.trim_end_matches('/'));
-        assert!(
-            dir.is_dir(),
-            "external-data prefix {prefix} names {}, which is not a directory; the \
-             allowlist would silently exempt nothing",
-            dir.display()
-        );
-    }
-}
-
-#[test]
-fn operator_data_prefixes_are_dropped_by_name_in_gitignore() {
-    let root = workspace_root();
-    let ignore = fs::read_to_string(root.join(".gitignore")).expect("workspace .gitignore");
-    for prefix in OPERATOR_DATA_PREFIXES {
-        let bare = prefix.trim_end_matches('/');
-        assert!(
-            EXTERNAL_DATA_PREFIXES.contains(prefix),
-            "{prefix} is absent from the external-data allowlist, so it exempts nothing"
-        );
-        assert!(
-            ignore.lines().any(|line| {
-                let line = line.trim();
-                !line.starts_with('#') && line.trim_start_matches('/').trim_end_matches('/') == bare
-            }),
-            "operator external-data prefix {prefix} has no `.gitignore` rule naming \
-             it. Either the tree is committed now, and the prefix belongs in \
-             the existence check instead, or the prefix is stale and exempts \
-             nothing"
-        );
-    }
 }

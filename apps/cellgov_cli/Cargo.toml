@@ -94,11 +94,6 @@ installed-title-tests = ["installed-firmware-tests"]
 # vault under vfs/ run only with `installed-firmware-tests` on as well.
 microtests = ["decrypt"]
 
-# Suite that boots the ps3autotests suite -- a GPLv2 tree the
-# developer clones locally (tests/ps3_autotests.README.md), never
-# vendored, so cellgov stays MIT/Apache-2.0.
-ps3autotests = ["installed-firmware-tests"]
-
 [[test]]
 name = "firmware_set_load"
 required-features = ["installed-firmware-tests"]
@@ -122,10 +117,6 @@ required-features = ["installed-firmware-tests"]
 [[test]]
 name = "region_counter_boot_firmware"
 required-features = ["installed-firmware-tests"]
-
-[[test]]
-name = "ps3autotests"
-required-features = ["ps3autotests"]
 
 [[test]]
 name = "process_spawn_microtest"

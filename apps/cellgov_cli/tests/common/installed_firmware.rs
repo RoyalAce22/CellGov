@@ -6,9 +6,9 @@
 //! names the version it means.
 //!
 //! Those paths reach a tree git does not track, so this module
-//! declares the installed-firmware features itself. A helper module has no
+//! declares the installed-firmware feature itself. A helper module has no
 //! `[[test]]` target to carry `required-features`.
-#![cfg(any(feature = "installed-firmware-tests", feature = "ps3autotests"))]
+#![cfg(feature = "installed-firmware-tests")]
 #![allow(
     dead_code,
     reason = "each integration-test binary compiles this module separately and uses a subset"

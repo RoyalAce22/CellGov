@@ -135,9 +135,8 @@ always needs the `decrypt` feature. The default build serves
 library consumers, plaintext guests such as homebrew and
 microtests, and CI; it does not run retail content.
 
-The other features (`installed-*-tests`, `*-dumps`, `*-microtests`,
-`ps3autotests`) select test suites that read local dumps
-or built fixtures. None is needed to build, and `--all-features`
+The other features (`installed-*-tests`, `*-dumps`, `*-microtests`)
+select test suites that read local dumps or built fixtures. None is needed to build, and `--all-features`
 fails without those assets.
 
 ### Keys

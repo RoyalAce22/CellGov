@@ -17,7 +17,7 @@ Specifically, CellGov has benefited from RPCS3 in the following ways:
   clearest available description of what "matching" means in
   practice.
 - The ps3autotests test suite (https://github.com/RPCS3/ps3autotests)
-  is consumed as a third-party fixture for cross-runner validation
+  was consumed as a third-party fixture for cross-runner validation
   against real-PS3 .expected outputs.
 - The CellGov dump hook used for cross-runner observation is
   implemented as a patch against RPCS3 (bridges/rpcs3-patch/).
