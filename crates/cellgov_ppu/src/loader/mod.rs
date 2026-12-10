@@ -18,6 +18,10 @@ pub use symbols::*;
 pub use tls::*;
 
 #[cfg(test)]
+#[path = "tests/shared_page_tests.rs"]
+mod shared_page_tests;
+
+#[cfg(test)]
 #[path = "tests/loader_tests.rs"]
 mod tests;
 

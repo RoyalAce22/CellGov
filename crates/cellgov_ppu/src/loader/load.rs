@@ -111,6 +111,20 @@ pub enum LoadError {
         #[source]
         source: cellgov_mem::MemError,
     },
+    /// A read-only LOAD segment and a writable LOAD segment share a
+    /// 64 KiB page. The reference console gives no result for such a
+    /// program.
+    #[error(
+        "PPU ELF read-only LOAD segment[{read_only_segment}] and writable LOAD segment[{writable_segment}] share the 64 KiB page at 0x{page:x}"
+    )]
+    SharedPage {
+        /// Index of the read-only PT_LOAD in the program-header table.
+        read_only_segment: usize,
+        /// Index of the writable PT_LOAD in the program-header table.
+        writable_segment: usize,
+        /// Address of the lowest page that both segments hold.
+        page: u64,
+    },
     /// `e_phentsize` is not the ELF64 program-header size, so the
     /// table cannot be strided.
     #[error("PPU ELF declares program-header entry size {phentsize}, not {ELF_PHENTSIZE}")]
@@ -195,12 +209,17 @@ pub fn required_memory_size(data: &[u8]) -> Result<usize, LoadError> {
 /// its last write to them. If the entry address does
 /// not point at a valid OPD, the loader writes the raw entry to
 /// `state.pc` unchanged.
+///
+/// The loader refuses an image whose read-only and writable segments
+/// share a 64 KiB page with [`LoadError::SharedPage`], before it writes
+/// a byte.
 pub fn load_ppu_elf(
     data: &[u8],
     memory: &mut GuestMemory,
     state: &mut PpuState,
 ) -> Result<LoadResult, LoadError> {
     let segments = checked_pt_loads(data)?;
+    refuse_shared_pages(&segments)?;
     let entry = read_u64(data, 24);
 
     let mem_size = memory.as_bytes().len();
@@ -249,13 +268,52 @@ pub fn load_ppu_elf(
     })
 }
 
+/// The pages of `seg`, as the first page and the end of the last one.
+fn page_span(seg: &LoadSegment) -> (u64, u64) {
+    let page = PS3_IMAGE_PAGE_SIZE;
+    let end = seg.vaddr.saturating_add(seg.memsz);
+    (
+        seg.vaddr & !(page - 1),
+        end.checked_next_multiple_of(page).unwrap_or(end),
+    )
+}
+
+/// Refuse an image whose read-only segment shares a
+/// [`PS3_IMAGE_PAGE_SIZE`] page with a writable segment.
+///
+/// A read-only segment here has PF_R and neither PF_W nor PF_X: the
+/// console gives no result for such a program
+/// (`ppu_store_shared_rodata_page`), and it runs the same program with
+/// its read-write segment moved to the next page
+/// (`ppu_store_offset_rodata_page`). No capture covers a segment with no
+/// PF_R, so one is not refused.
+fn refuse_shared_pages(segments: &[LoadSegment]) -> Result<(), LoadError> {
+    let loaded = || segments.iter().filter(|s| s.memsz != 0);
+    for ro in loaded().filter(|s| s.readable && !s.writable && !s.executable) {
+        let (ro_lo, ro_hi) = page_span(ro);
+        for rw in loaded().filter(|s| s.writable) {
+            let (rw_lo, rw_hi) = page_span(rw);
+            if rw_lo < ro_hi && ro_lo < rw_hi {
+                return Err(LoadError::SharedPage {
+                    read_only_segment: ro.index,
+                    writable_segment: rw.index,
+                    page: ro_lo.max(rw_lo),
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Record in `memory` the pages of each read-only segment: a segment with
 /// neither PF_W nor PF_X.
 ///
 /// A recorded span covers the whole [`PS3_IMAGE_PAGE_SIZE`] pages that
 /// hold the segment, past the image end too, but not the bytes of a
-/// segment with PF_W or PF_X. The boot places its own code from the
-/// next 64 KiB page past the image.
+/// segment with PF_W or PF_X. [`refuse_shared_pages`] keeps a writable
+/// segment out of the pages of a segment with PF_R, so the writable bytes
+/// left out serve only a segment with no PF_R. The boot places its own
+/// code from the next 64 KiB page past the image.
 ///
 /// The reference console takes these accesses:
 /// - it ends the process at a PPU store to a read-only segment
@@ -269,28 +327,22 @@ pub fn load_ppu_elf(
 ///   `ppu_store_rodata_tail_far`), and when no segment lies above the
 ///   read-only one (`ppu_store_rodata_top_tail`).
 ///
-/// The console does not start a program whose read-write segment shares
-/// the page of a read-only segment (`ppu_store_shared_rodata_page`, with
-/// `ppu_store_offset_rodata_page` as its control). The bytes of a writable
-/// segment that CellGov leaves out of the spans therefore serve a layout
-/// that the console refuses.
+/// No capture shows a read-only segment and a segment with PF_X in one
+/// page, so the code bytes stay out of the spans, where a store completes.
 fn declare_read_only_pages(memory: &mut GuestMemory, segments: &[LoadSegment]) {
-    let page = PS3_IMAGE_PAGE_SIZE;
-    let mut writable: Vec<(u64, u64)> = segments
+    let mut kept_out: Vec<(u64, u64)> = segments
         .iter()
         .filter(|s| s.memsz != 0 && (s.writable || s.executable))
         .map(|s| (s.vaddr, s.vaddr.saturating_add(s.memsz)))
         .collect();
-    writable.sort_unstable();
+    kept_out.sort_unstable();
     let read_only = segments
         .iter()
         .filter(|s| s.memsz != 0 && !s.writable && !s.executable);
     for seg in read_only {
-        let lo = seg.vaddr & !(page - 1);
-        let end = seg.vaddr.saturating_add(seg.memsz);
-        let hi = end.checked_next_multiple_of(page).unwrap_or(end);
+        let (lo, hi) = page_span(seg);
         let mut at = lo;
-        for &(start, stop) in &writable {
+        for &(start, stop) in &kept_out {
             if start > at {
                 memory.declare_read_only(at, start.min(hi) - at);
             }

@@ -53,15 +53,15 @@ type Loads<'a> = &'a [(u64, u64, u32)];
 type Spans<'a> = &'a [(u64, u64)];
 
 #[test]
-fn the_pages_of_a_read_only_segment_become_read_only_past_the_image_end_and_around_writable_segments(
+fn the_pages_of_a_read_only_segment_become_read_only_past_the_image_end_and_around_code_and_writable_segments(
 ) {
     // (PT_LOADs, read-only spans). Sorted by the read-only segment's
-    // layout: a page of its own, the top segment, a page shared with
-    // writable and executable segments, the same with the segments out of
-    // address order and one reaching in from the page below. The console
-    // does not start a program with a shared page, so the last two cases
-    // pin what CellGov does with a layout the console refuses.
-    let cases: [(Loads, Spans); 4] = [
+    // layout: a page of its own, the top segment, a page shared with an
+    // executable segment that the program header lists first, one
+    // reaching in from the page below, and a segment with no PF_R that
+    // shares its page with a writable segment, which the loader does not
+    // refuse.
+    let cases: [(Loads, Spans); 5] = [
         (
             &[
                 (0x1_0000, 0x2E20, PF_X | PF_R),
@@ -76,25 +76,23 @@ fn the_pages_of_a_read_only_segment_become_read_only_past_the_image_end_and_arou
         ),
         (
             &[
-                (0x4_0000, 0x100, PF_R),
-                (0x4_0800, 0x100, PF_RW),
                 (0x4_8000, 0x10, PF_X | PF_R),
+                (0x4_0400, 0x100, PF_R),
                 (0x6_0000, 0x100, PF_RW),
             ],
-            &[
-                (0x4_0000, 0x4_0800),
-                (0x4_0900, 0x4_8000),
-                (0x4_8010, 0x5_0000),
-            ],
+            &[(0x4_0000, 0x4_8000), (0x4_8010, 0x5_0000)],
         ),
         (
             &[
-                (0x4_8000, 0x10, PF_X | PF_R),
+                (0x3_F000, 0x1200, PF_X | PF_R),
                 (0x4_0400, 0x100, PF_R),
-                (0x3_F000, 0x1200, PF_RW),
                 (0x6_0000, 0x100, PF_RW),
             ],
-            &[(0x4_0200, 0x4_8000), (0x4_8010, 0x5_0000)],
+            &[(0x4_0200, 0x5_0000)],
+        ),
+        (
+            &[(0x4_0000, 0x100, 0), (0x4_0800, 0x100, PF_RW)],
+            &[(0x4_0000, 0x4_0800), (0x4_0900, 0x5_0000)],
         ),
     ];
     for (loads, spans) in cases {
