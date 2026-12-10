@@ -1308,7 +1308,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_pz_ninf",
+      "name": "ppu_fp_single_arith_sweep-fsubs_pz_nz",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -1320,7 +1320,7 @@
       "initial_state": {
         "base": "zeroed",
         "gpr": {},
-        "fpr": {"2": 18442240474082181120, "4": 6510516211317609604},
+        "fpr": {"2": 9223372036854775808, "4": 6510516211317609092},
         "vr_hex": {},
         "pc": 0,
         "cr": 305419903,
@@ -1343,7 +1343,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 0, 18442240474082181120, 0, 9218868437227405312, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 0, 9223372036854775808, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -1351,7 +1351,7 @@
           "lr": {"status": "value", "value": 0},
           "ctr": {"status": "value", "value": 0},
           "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 20480},
+          "fpscr": {"status": "value", "value": 8192},
           "vrsave": {"status": "value", "value": 0},
           "vscr": {"status": "value", "value": 65536},
           "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
@@ -1381,7 +1381,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_pz_p2h5",
+      "name": "ppu_fp_single_arith_sweep-fsubs_pz_n2",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -1393,7 +1393,7 @@
       "initial_state": {
         "base": "zeroed",
         "gpr": {},
-        "fpr": {"2": 4612811918334230528, "4": 6510516211317611908},
+        "fpr": {"2": 13835058055282163712, "4": 6510516211317611396},
         "vr_hex": {},
         "pc": 0,
         "cr": 305419903,
@@ -1416,7 +1416,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 0, 4612811918334230528, 0, 13836183955189006336, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 0, 13835058055282163712, 0, 4611686018427387904, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -1424,7 +1424,7 @@
           "lr": {"status": "value", "value": 0},
           "ctr": {"status": "value", "value": 0},
           "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 32768},
+          "fpscr": {"status": "value", "value": 16384},
           "vrsave": {"status": "value", "value": 0},
           "vscr": {"status": "value", "value": 65536},
           "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
@@ -1454,7 +1454,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_pz_n12mh5",
+      "name": "ppu_fp_single_arith_sweep-fsubs_pz_n20kh5",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -1466,7 +1466,7 @@
       "initial_state": {
         "base": "zeroed",
         "gpr": {},
-        "fpr": {"2": 13936261682864062464, "4": 6510516211317613956},
+        "fpr": {"2": 13894598946388443136, "4": 6510516211317613444},
         "vr_hex": {},
         "pc": 0,
         "cr": 305419903,
@@ -1489,7 +1489,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 0, 13936261682864062464, 0, 4712889646009286656, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 0, 13894598946388443136, 0, 4671226909533667328, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -1604,7 +1604,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_nz_p1",
+      "name": "ppu_fp_single_arith_sweep-fsubs_nz_minnorm",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -1618,8 +1618,8 @@
         "gpr": {},
         "fpr": {
           "1": 9223372036854775808,
-          "2": 4607182418800017408,
-          "4": 6510516211317616516
+          "2": 4039728865751334912,
+          "4": 6510516211317616004
         },
         "vr_hex": {},
         "pc": 0,
@@ -1643,7 +1643,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 9223372036854775808, 4607182418800017408, 0, 13830554455654793216, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 9223372036854775808, 4039728865751334912, 0, 13263100902606110720, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -1681,7 +1681,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_nz_n2p7",
+      "name": "ppu_fp_single_arith_sweep-fsubs_nz_n1h5",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -1695,8 +1695,8 @@
         "gpr": {},
         "fpr": {
           "1": 9223372036854775808,
-          "2": 13836634315259117568,
-          "4": 6510516211317618564
+          "2": 13832806255468478464,
+          "4": 6510516211317618052
         },
         "vr_hex": {},
         "pc": 0,
@@ -1720,7 +1720,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 9223372036854775808, 13836634315259117568, 0, 4613262278404341760, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 9223372036854775808, 13832806255468478464, 0, 4609434218613702656, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -1758,7 +1758,84 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_pinf_nz",
+      "name": "ppu_fp_single_arith_sweep-fsubs_nz_p3g1",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
+      },
+      "words": [3967881256],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {},
+        "fpr": {
+          "1": 9223372036854775808,
+          "2": 4748581863621132288,
+          "4": 6510516211317620356
+        },
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419903,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 0,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {
+            "status": "value",
+            "value": [0, 9223372036854775808, 4748581863621132288, 0, 13971953900475908096, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419903},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 0},
+          "fpscr": {"status": "value", "value": 32768},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_fp_single_arith_sweep-fsubs_pinf_p1",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -1772,8 +1849,162 @@
         "gpr": {},
         "fpr": {
           "1": 9218868437227405312,
+          "2": 4607182418800017408,
+          "4": 6510516211317622404
+        },
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419903,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 0,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {
+            "status": "value",
+            "value": [0, 9218868437227405312, 4607182418800017408, 0, 9218868437227405312, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419903},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 0},
+          "fpscr": {"status": "value", "value": 20480},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_fp_single_arith_sweep-fsubs_pinf_p3p1",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
+      },
+      "words": [3967881256],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {},
+        "fpr": {
+          "1": 9218868437227405312,
+          "2": 4614162998007693312,
+          "4": 6510516211317624708
+        },
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419903,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 0,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {
+            "status": "value",
+            "value": [0, 9218868437227405312, 4614162998007693312, 0, 9218868437227405312, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419903},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 0},
+          "fpscr": {"status": "value", "value": 20480},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_fp_single_arith_sweep-fsubs_ninf_nz",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
+      },
+      "words": [3967881256],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {},
+        "fpr": {
+          "1": 18442240474082181120,
           "2": 9223372036854775808,
-          "4": 6510516211317620868
+          "4": 6510516211317626756
         },
         "vr_hex": {},
         "pc": 0,
@@ -1797,7 +2028,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 9218868437227405312, 9223372036854775808, 0, 9218868437227405312, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 18442240474082181120, 9223372036854775808, 0, 18442240474082181120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -1805,161 +2036,7 @@
           "lr": {"status": "value", "value": 0},
           "ctr": {"status": "value", "value": 0},
           "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 20480},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
-      "name": "ppu_fp_single_arith_sweep-fsubs_pinf_p2",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
-      },
-      "words": [3967881256],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {},
-        "fpr": {
-          "1": 9218868437227405312,
-          "2": 4611686018427387904,
-          "4": 6510516211317622916
-        },
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 305419903,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 0,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {
-            "status": "value",
-            "value": [0, 9218868437227405312, 4611686018427387904, 0, 9218868437227405312, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 305419903},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 20480},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
-      "name": "ppu_fp_single_arith_sweep-fsubs_pinf_n20kh5",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
-      },
-      "words": [3967881256],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {},
-        "fpr": {
-          "1": 9218868437227405312,
-          "2": 13894598946388443136,
-          "4": 6510516211317625220
-        },
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 305419903,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 0,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {
-            "status": "value",
-            "value": [0, 9218868437227405312, 13894598946388443136, 0, 9218868437227405312, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 305419903},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 20480},
+          "fpscr": {"status": "value", "value": 36864},
           "vrsave": {"status": "value", "value": 0},
           "vscr": {"status": "value", "value": 65536},
           "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
@@ -2066,7 +2143,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_ninf_qnan",
+      "name": "ppu_fp_single_arith_sweep-fsubs_ninf_p1k",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -2080,8 +2157,8 @@
         "gpr": {},
         "fpr": {
           "1": 18442240474082181120,
-          "2": 9221150841367429120,
-          "4": 6510516211317627524
+          "2": 4652218415073722368,
+          "4": 6510516211317629316
         },
         "vr_hex": {},
         "pc": 0,
@@ -2105,84 +2182,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 18442240474082181120, 9221150841367429120, 0, 9221150841367429120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 305419903},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 69632},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
-      "name": "ppu_fp_single_arith_sweep-fsubs_ninf_n1h5",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
-      },
-      "words": [3967881256],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {},
-        "fpr": {
-          "1": 18442240474082181120,
-          "2": 13832806255468478464,
-          "4": 6510516211317629828
-        },
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 305419903,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 0,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {
-            "status": "value",
-            "value": [0, 18442240474082181120, 13832806255468478464, 0, 18442240474082181120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 18442240474082181120, 4652218415073722368, 0, 18442240474082181120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -2220,7 +2220,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_ninf_p16m3",
+      "name": "ppu_fp_single_arith_sweep-fsubs_ninf_p40kp3",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -2234,8 +2234,8 @@
         "gpr": {},
         "fpr": {
           "1": 18442240474082181120,
-          "2": 4715268810930651136,
-          "4": 6510516211317631876
+          "2": 4675730413061144576,
+          "4": 6510516211317631364
         },
         "vr_hex": {},
         "pc": 0,
@@ -2259,7 +2259,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 18442240474082181120, 4715268810930651136, 0, 18442240474082181120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 18442240474082181120, 4675730413061144576, 0, 18442240474082181120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -2374,7 +2374,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_qnan_n1",
+      "name": "ppu_fp_single_arith_sweep-fsubs_qnan_maxfin",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -2388,8 +2388,8 @@
         "gpr": {},
         "fpr": {
           "1": 9221150841367429120,
-          "2": 13830554455654793216,
-          "4": 6510516211317634436
+          "2": 5183643170566569984,
+          "4": 6510516211317633924
         },
         "vr_hex": {},
         "pc": 0,
@@ -2413,7 +2413,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 9221150841367429120, 13830554455654793216, 0, 9221150841367429120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 9221150841367429120, 5183643170566569984, 0, 9221150841367429120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -2451,7 +2451,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_qnan_n0p3",
+      "name": "ppu_fp_single_arith_sweep-fsubs_qnan_n2p7",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -2465,8 +2465,8 @@
         "gpr": {},
         "fpr": {
           "1": 9221150841367429120,
-          "2": 13822447976540274688,
-          "4": 6510516211317636740
+          "2": 13836634315259117568,
+          "4": 6510516211317636228
         },
         "vr_hex": {},
         "pc": 0,
@@ -2490,7 +2490,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 9221150841367429120, 13822447976540274688, 0, 9221150841367429120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 9221150841367429120, 13836634315259117568, 0, 9221150841367429120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -2528,7 +2528,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_minnorm_ninf",
+      "name": "ppu_fp_single_arith_sweep-fsubs_minnorm_nz",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -2542,8 +2542,8 @@
         "gpr": {},
         "fpr": {
           "1": 4039728865751334912,
-          "2": 18442240474082181120,
-          "4": 6510516211317639044
+          "2": 9223372036854775808,
+          "4": 6510516211317638532
         },
         "vr_hex": {},
         "pc": 0,
@@ -2567,7 +2567,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 4039728865751334912, 18442240474082181120, 0, 9218868437227405312, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 4039728865751334912, 9223372036854775808, 0, 4039728865751334912, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -2575,7 +2575,7 @@
           "lr": {"status": "value", "value": 0},
           "ctr": {"status": "value", "value": 0},
           "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 20480},
+          "fpscr": {"status": "value", "value": 16384},
           "vrsave": {"status": "value", "value": 0},
           "vscr": {"status": "value", "value": 65536},
           "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
@@ -2605,7 +2605,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_minnorm_p1k",
+      "name": "ppu_fp_single_arith_sweep-fsubs_minnorm_p2",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -2619,8 +2619,8 @@
         "gpr": {},
         "fpr": {
           "1": 4039728865751334912,
-          "2": 4652218415073722368,
-          "4": 6510516211317641092
+          "2": 4611686018427387904,
+          "4": 6510516211317640580
         },
         "vr_hex": {},
         "pc": 0,
@@ -2644,7 +2644,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 4039728865751334912, 4652218415073722368, 0, 13875590451928498176, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 4039728865751334912, 4611686018427387904, 0, 13835058055282163712, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -2682,7 +2682,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_minnorm_n12mh5",
+      "name": "ppu_fp_single_arith_sweep-fsubs_minnorm_n20kh5",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -2696,8 +2696,8 @@
         "gpr": {},
         "fpr": {
           "1": 4039728865751334912,
-          "2": 13936261682864062464,
-          "4": 6510516211317643396
+          "2": 13894598946388443136,
+          "4": 6510516211317642884
         },
         "vr_hex": {},
         "pc": 0,
@@ -2721,7 +2721,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 4039728865751334912, 13936261682864062464, 0, 4712889646009286656, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 4039728865751334912, 13894598946388443136, 0, 4671226909533667328, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -2759,7 +2759,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_maxfin_minnorm",
+      "name": "ppu_fp_single_arith_sweep-fsubs_maxfin_ninf",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -2773,8 +2773,8 @@
         "gpr": {},
         "fpr": {
           "1": 5183643170566569984,
-          "2": 4039728865751334912,
-          "4": 6510516211317645444
+          "2": 18442240474082181120,
+          "4": 6510516211317644932
         },
         "vr_hex": {},
         "pc": 0,
@@ -2798,7 +2798,84 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 5183643170566569984, 4039728865751334912, 0, 5183643170566569984, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 5183643170566569984, 18442240474082181120, 0, 9218868437227405312, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419903},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 0},
+          "fpscr": {"status": "value", "value": 20480},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_fp_single_arith_sweep-fsubs_maxfin_p2h5",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
+      },
+      "words": [3967881256],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {},
+        "fpr": {
+          "1": 5183643170566569984,
+          "2": 4612811918334230528,
+          "4": 6510516211317647236
+        },
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419903,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 0,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {
+            "status": "value",
+            "value": [0, 5183643170566569984, 4612811918334230528, 0, 5183643170566569984, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -2836,7 +2913,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_maxfin_p1p7",
+      "name": "ppu_fp_single_arith_sweep-fsubs_maxfin_n12mh5",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -2850,8 +2927,8 @@
         "gpr": {},
         "fpr": {
           "1": 5183643170566569984,
-          "2": 4610334938753925120,
-          "4": 6510516211317647748
+          "2": 13936261682864062464,
+          "4": 6510516211317649284
         },
         "vr_hex": {},
         "pc": 0,
@@ -2875,7 +2952,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 5183643170566569984, 4610334938753925120, 0, 5183643170566569984, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 5183643170566569984, 13936261682864062464, 0, 5183643170566569984, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -2883,7 +2960,7 @@
           "lr": {"status": "value", "value": 0},
           "ctr": {"status": "value", "value": 0},
           "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 2181447680},
+          "fpscr": {"status": "value", "value": 2181185536},
           "vrsave": {"status": "value", "value": 0},
           "vscr": {"status": "value", "value": 65536},
           "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
@@ -2913,84 +2990,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_maxfin_p3g1",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
-      },
-      "words": [3967881256],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {},
-        "fpr": {
-          "1": 5183643170566569984,
-          "2": 4748581863621132288,
-          "4": 6510516211317649796
-        },
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 305419903,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 0,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {
-            "status": "value",
-            "value": [0, 5183643170566569984, 4748581863621132288, 0, 5183643170566569984, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 305419903},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 2181447680},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
-      "name": "ppu_fp_single_arith_sweep-fsubs_p1_n1",
+      "name": "ppu_fp_single_arith_sweep-fsubs_p1_maxfin",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -3004,8 +3004,8 @@
         "gpr": {},
         "fpr": {
           "1": 4607182418800017408,
-          "2": 13830554455654793216,
-          "4": 6510516211317652100
+          "2": 5183643170566569984,
+          "4": 6510516211317651588
         },
         "vr_hex": {},
         "pc": 0,
@@ -3029,7 +3029,84 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 4607182418800017408, 13830554455654793216, 0, 4611686018427387904, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 4607182418800017408, 5183643170566569984, 0, 14407015207421345792, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419903},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 0},
+          "fpscr": {"status": "value", "value": 2181464064},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_fp_single_arith_sweep-fsubs_p1_n2p7",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
+      },
+      "words": [3967881256],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {},
+        "fpr": {
+          "1": 4607182418800017408,
+          "2": 13836634315259117568,
+          "4": 6510516211317653892
+        },
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419903,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 0,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {
+            "status": "value",
+            "value": [0, 4607182418800017408, 13836634315259117568, 0, 4615514078218027008, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -3067,7 +3144,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_p1_p3p1",
+      "name": "ppu_fp_single_arith_sweep-fsubs_n1_nz",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -3080,9 +3157,9 @@
         "base": "zeroed",
         "gpr": {},
         "fpr": {
-          "1": 4607182418800017408,
-          "2": 4614162998007693312,
-          "4": 6510516211317654148
+          "1": 13830554455654793216,
+          "2": 9223372036854775808,
+          "4": 6510516211317656196
         },
         "vr_hex": {},
         "pc": 0,
@@ -3106,7 +3183,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 4607182418800017408, 4614162998007693312, 0, 13835283235048783872, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 13830554455654793216, 9223372036854775808, 0, 13830554455654793216, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -3144,7 +3221,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_n1_pinf",
+      "name": "ppu_fp_single_arith_sweep-fsubs_n1_p2",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -3158,8 +3235,8 @@
         "gpr": {},
         "fpr": {
           "1": 13830554455654793216,
-          "2": 9218868437227405312,
-          "4": 6510516211317656452
+          "2": 4611686018427387904,
+          "4": 6510516211317658244
         },
         "vr_hex": {},
         "pc": 0,
@@ -3183,161 +3260,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 13830554455654793216, 9218868437227405312, 0, 18442240474082181120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 305419903},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 36864},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
-      "name": "ppu_fp_single_arith_sweep-fsubs_n1_n2",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
-      },
-      "words": [3967881256],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {},
-        "fpr": {
-          "1": 13830554455654793216,
-          "2": 13835058055282163712,
-          "4": 6510516211317658500
-        },
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 305419903,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 0,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {
-            "status": "value",
-            "value": [0, 13830554455654793216, 13835058055282163712, 0, 4607182418800017408, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 305419903},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 16384},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
-      "name": "ppu_fp_single_arith_sweep-fsubs_n1_p40kp3",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
-      },
-      "words": [3967881256],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {},
-        "fpr": {
-          "1": 13830554455654793216,
-          "2": 4675730413061144576,
-          "4": 6510516211317660804
-        },
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 305419903,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 0,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {
-            "status": "value",
-            "value": [0, 13830554455654793216, 4675730413061144576, 0, 13899102587354873856, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 13830554455654793216, 4611686018427387904, 0, 13837309855095848960, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -3375,7 +3298,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_p2_qnan",
+      "name": "ppu_fp_single_arith_sweep-fsubs_n1_n20kh5",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -3388,9 +3311,9 @@
         "base": "zeroed",
         "gpr": {},
         "fpr": {
-          "1": 4611686018427387904,
-          "2": 9221150841367429120,
-          "4": 6510516211317662852
+          "1": 13830554455654793216,
+          "2": 13894598946388443136,
+          "4": 6510516211317660548
         },
         "vr_hex": {},
         "pc": 0,
@@ -3414,84 +3337,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 4611686018427387904, 9221150841367429120, 0, 9221150841367429120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 305419903},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 69632},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
-      "name": "ppu_fp_single_arith_sweep-fsubs_p2_n1h5",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
-      },
-      "words": [3967881256],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {},
-        "fpr": {
-          "1": 4611686018427387904,
-          "2": 13832806255468478464,
-          "4": 6510516211317665156
-        },
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 305419903,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 0,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {
-            "status": "value",
-            "value": [0, 4611686018427387904, 13832806255468478464, 0, 4615063718147915776, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 13830554455654793216, 13894598946388443136, 0, 4671226634655760384, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -3529,7 +3375,161 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_n2_p1",
+      "name": "ppu_fp_single_arith_sweep-fsubs_p2_ninf",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
+      },
+      "words": [3967881256],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {},
+        "fpr": {
+          "1": 4611686018427387904,
+          "2": 18442240474082181120,
+          "4": 6510516211317662596
+        },
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419903,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 0,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {
+            "status": "value",
+            "value": [0, 4611686018427387904, 18442240474082181120, 0, 9218868437227405312, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419903},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 0},
+          "fpscr": {"status": "value", "value": 20480},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_fp_single_arith_sweep-fsubs_p2_p2h5",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
+      },
+      "words": [3967881256],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {},
+        "fpr": {
+          "1": 4611686018427387904,
+          "2": 4612811918334230528,
+          "4": 6510516211317664900
+        },
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419903,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 0,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {
+            "status": "value",
+            "value": [0, 4611686018427387904, 4612811918334230528, 0, 13826050856027422720, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419903},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 0},
+          "fpscr": {"status": "value", "value": 32768},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_fp_single_arith_sweep-fsubs_n2_maxfin",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -3543,8 +3543,8 @@
         "gpr": {},
         "fpr": {
           "1": 13835058055282163712,
-          "2": 4607182418800017408,
-          "4": 6510516211317669508
+          "2": 5183643170566569984,
+          "4": 6510516211317669252
         },
         "vr_hex": {},
         "pc": 0,
@@ -3568,7 +3568,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 13835058055282163712, 4607182418800017408, 0, 13837309855095848960, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 13835058055282163712, 5183643170566569984, 0, 14407015207421345792, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -3576,7 +3576,7 @@
           "lr": {"status": "value", "value": 0},
           "ctr": {"status": "value", "value": 0},
           "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 32768},
+          "fpscr": {"status": "value", "value": 2181201920},
           "vrsave": {"status": "value", "value": 0},
           "vscr": {"status": "value", "value": 65536},
           "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
@@ -3606,7 +3606,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_p1k_pinf",
+      "name": "ppu_fp_single_arith_sweep-fsubs_p1k_nz",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -3620,8 +3620,8 @@
         "gpr": {},
         "fpr": {
           "1": 4652218415073722368,
-          "2": 9218868437227405312,
-          "4": 6510516211317674116
+          "2": 9223372036854775808,
+          "4": 6510516211317673860
         },
         "vr_hex": {},
         "pc": 0,
@@ -3645,161 +3645,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 4652218415073722368, 9218868437227405312, 0, 18442240474082181120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 305419903},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 36864},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
-      "name": "ppu_fp_single_arith_sweep-fsubs_p1k_p40kp3",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
-      },
-      "words": [3967881256],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {},
-        "fpr": {
-          "1": 4652218415073722368,
-          "2": 4675730413061144576,
-          "4": 6510516211317678468
-        },
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 305419903,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 0,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {
-            "status": "value",
-            "value": [0, 4652218415073722368, 4675730413061144576, 0, 13898961712427565056, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
-          "pc": {"status": "value", "value": 4},
-          "cr": {"status": "value", "value": 305419903},
-          "lr": {"status": "value", "value": 0},
-          "ctr": {"status": "value", "value": 0},
-          "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 32768},
-          "vrsave": {"status": "value", "value": 0},
-          "vscr": {"status": "value", "value": 65536},
-          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
-          "reservation": {"status": "value", "value": null}
-        },
-        "memory": {
-          "status": "value",
-          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-        },
-        "stop": {
-          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
-          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
-        },
-        "retired": {"status": "value", "value": 1},
-        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
-        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
-      }
-    },
-    {
-      "name": "ppu_fp_single_arith_sweep-fsubs_p2h5_n1h5",
-      "provenance": {
-        "kind": "hardware_capture",
-        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
-        "device": "CECH-2001A",
-        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
-        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
-      },
-      "words": [3967881256],
-      "initial_state": {
-        "base": "zeroed",
-        "gpr": {},
-        "fpr": {
-          "1": 4612811918334230528,
-          "2": 13832806255468478464,
-          "4": 6510516211317682820
-        },
-        "vr_hex": {},
-        "pc": 0,
-        "cr": 305419903,
-        "lr": 0,
-        "ctr": 0,
-        "xer": 0,
-        "fpscr": 0,
-        "vrsave": 0,
-        "vscr": 65536,
-        "tb": 0,
-        "reservation": null
-      },
-      "memory_base": 268435456,
-      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      "expected": {
-        "state": {
-          "gpr": {
-            "status": "value",
-            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-          },
-          "fpr": {
-            "status": "value",
-            "value": [0, 4612811918334230528, 13832806255468478464, 0, 4616189618054758400, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 4652218415073722368, 9223372036854775808, 0, 4652218415073722368, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -3837,7 +3683,7 @@
       }
     },
     {
-      "name": "ppu_fp_single_arith_sweep-fsubs_n1h5_p1",
+      "name": "ppu_fp_single_arith_sweep-fsubs_p1k_n20kh5",
       "provenance": {
         "kind": "hardware_capture",
         "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
@@ -3850,9 +3696,9 @@
         "base": "zeroed",
         "gpr": {},
         "fpr": {
-          "1": 13832806255468478464,
-          "2": 4607182418800017408,
-          "4": 6510516211317687172
+          "1": 4652218415073722368,
+          "2": 13894598946388443136,
+          "4": 6510516211317678212
         },
         "vr_hex": {},
         "pc": 0,
@@ -3876,7 +3722,7 @@
           },
           "fpr": {
             "status": "value",
-            "value": [0, 13832806255468478464, 4607182418800017408, 0, 13836183955189006336, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            "value": [0, 4652218415073722368, 13894598946388443136, 0, 4671508384510377984, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
           },
           "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
           "pc": {"status": "value", "value": 4},
@@ -3884,7 +3730,161 @@
           "lr": {"status": "value", "value": 0},
           "ctr": {"status": "value", "value": 0},
           "xer": {"status": "value", "value": 0},
-          "fpscr": {"status": "value", "value": 32768},
+          "fpscr": {"status": "value", "value": 16384},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_fp_single_arith_sweep-fsubs_p2h5_p2h5",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
+      },
+      "words": [3967881256],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {},
+        "fpr": {
+          "1": 4612811918334230528,
+          "2": 4612811918334230528,
+          "4": 6510516211317682564
+        },
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419903,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 0,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {
+            "status": "value",
+            "value": [0, 4612811918334230528, 4612811918334230528, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419903},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 0},
+          "fpscr": {"status": "value", "value": 8192},
+          "vrsave": {"status": "value", "value": 0},
+          "vscr": {"status": "value", "value": 65536},
+          "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},
+          "reservation": {"status": "value", "value": null}
+        },
+        "memory": {
+          "status": "value",
+          "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "stop": {
+          "reason": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "pc": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "lr": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_lev": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "faulting_ea": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "fault_registers": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"},
+          "syscall_args": {"status": "unsupported", "reason": "the console capture does not observe the runtime's stop attribution"}
+        },
+        "retired": {"status": "value", "value": 1},
+        "staged_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "committed_effects": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "reservations": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "store_buffer": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "commit_error": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"},
+        "fault_discarded": {"status": "unsupported", "reason": "the console capture does not observe the runtime's effect pipeline"}
+      }
+    },
+    {
+      "name": "ppu_fp_single_arith_sweep-fsubs_n1h5_maxfin",
+      "provenance": {
+        "kind": "hardware_capture",
+        "capture_id": "ppu_fp_single_arith_sweep/cech20-cex-493",
+        "device": "CECH-2001A",
+        "environment": "firmware 4.93, EvilNAT 4.93 PEX, PPU thread",
+        "source_sha256": "b7a4b7bbdcfaf90bb3857492e8dcd1e8871211521edfb7cc300d1dff007874c8"
+      },
+      "words": [3967881256],
+      "initial_state": {
+        "base": "zeroed",
+        "gpr": {},
+        "fpr": {
+          "1": 13832806255468478464,
+          "2": 5183643170566569984,
+          "4": 6510516211317686916
+        },
+        "vr_hex": {},
+        "pc": 0,
+        "cr": 305419903,
+        "lr": 0,
+        "ctr": 0,
+        "xer": 0,
+        "fpscr": 0,
+        "vrsave": 0,
+        "vscr": 65536,
+        "tb": 0,
+        "reservation": null
+      },
+      "memory_base": 268435456,
+      "initial_memory": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "expected": {
+        "state": {
+          "gpr": {
+            "status": "value",
+            "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "fpr": {
+            "status": "value",
+            "value": [0, 13832806255468478464, 5183643170566569984, 0, 14407015207421345792, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+          },
+          "vr_hex": {"status": "unsupported", "reason": "the floating-point case records no vector register"},
+          "pc": {"status": "value", "value": 4},
+          "cr": {"status": "value", "value": 305419903},
+          "lr": {"status": "value", "value": 0},
+          "ctr": {"status": "value", "value": 0},
+          "xer": {"status": "value", "value": 0},
+          "fpscr": {"status": "value", "value": 2181201920},
           "vrsave": {"status": "value", "value": 0},
           "vscr": {"status": "value", "value": 65536},
           "tb": {"status": "undefined", "reason": "the time base advances while the case runs"},

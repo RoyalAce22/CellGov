@@ -1,0 +1,186 @@
+#0001 > GET /cpursx.ps3
+#0002 < 200 (5725 bytes)
+#0003 = console: model CECH-2001A, kernel cex, firmware 4.93, cfw EvilNAT 4.93 PEX, cobra 8.5, webman 1.47.48t, debugger not attached
+#0004 = console satisfies profile cech20-cex-493
+#0005 = load: Cell 67 C, RSX 64 C, fan 38%, /dev_hdd0 97894 MiB free; cool
+#0006 < 220 webMANftpd 1.47.48t MOD [NTFS:0]
+#0007 > USER anonymous
+#0008 < 331 OK
+#0009 > PASS anonymous@
+#0010 < 230 OK
+#0011 > TYPE I
+#0012 < 200 TYPE OK
+#0013 > MKD /dev_hdd0/tmp/cellgov_lease
+#0014 < 257 "/dev_hdd0/tmp/cellgov_lease" OK
+#0015 > PASV
+#0016 < 227 Entering Passive Mode (<host>,140,39)
+#0017 > STOR /dev_hdd0/tmp/cellgov_lease/holder (79 bytes)
+#0018 < 150 OK
+#0019 < 226 OK
+#0020 > GET /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0021 < 404 (516 bytes)
+#0022 > PASV
+#0023 < 227 Entering Passive Mode (<host>,140,78)
+#0024 > NLST /dev_hdd0/game
+#0025 < 150 OK
+#0026 < 226 [/dev_hdd0/game/] [ 95.6 GB free CPU: 67C | RSX: 64C]
+#0027 > PASV
+#0028 < 227 Entering Passive Mode (<host>,142,48)
+#0029 > NLST /dev_hdd0/game/CGOV00001
+#0030 < 150 OK
+#0031 < 226 [/dev_hdd0/game/CGOV00001/] [ 95.6 GB free CPU: 67C | RSX: 64C]
+#0032 > PASV
+#0033 < 227 Entering Passive Mode (<host>,142,240)
+#0034 > NLST /dev_hdd0/game/CGOV00001/USRDIR
+#0035 < 150 OK
+#0036 < 226 [/dev_hdd0/game/CGOV00001/USRDIR/] [ 0.0 MB free CPU: 67C | RSX: 64C]
+#0037 > QUIT
+#0038 < 221 BYE
+#0039 = reclaiming /dev_hdd0/game/CGOV00001
+#0040 > GET /mount.ps3/unmount
+#0041 < 200 (4441 bytes)
+#0042 < 220 webMANftpd 1.47.48t MOD [NTFS:0]
+#0043 > USER anonymous
+#0044 < 331 OK
+#0045 > PASS anonymous@
+#0046 < 230 OK
+#0047 > TYPE I
+#0048 < 200 TYPE OK
+#0049 > PASV
+#0050 < 227 Entering Passive Mode (<host>,148,247)
+#0051 > NLST /dev_hdd0/game
+#0052 < 150 OK
+#0053 < 226 [/dev_hdd0/game/] [ 95.6 GB free CPU: 67C | RSX: 64C]
+#0054 > PASV
+#0055 < 227 Entering Passive Mode (<host>,150,188)
+#0056 > NLST /dev_hdd0/game/CGOV00001
+#0057 < 150 OK
+#0058 < 226 [/dev_hdd0/game/CGOV00001/] [ 95.6 GB free CPU: 67C | RSX: 64C]
+#0059 > DELE /dev_hdd0/game/CGOV00001/CGOV_TEST.TXT
+#0060 < 250 OK
+#0061 > PASV
+#0062 < 227 Entering Passive Mode (<host>,150,129)
+#0063 > NLST /dev_hdd0/game/CGOV00001/USRDIR
+#0064 < 150 OK
+#0065 < 226 [/dev_hdd0/game/CGOV00001/USRDIR/] [ 0.0 MB free CPU: 67C | RSX: 64C]
+#0066 > DELE /dev_hdd0/game/CGOV00001/USRDIR/EBOOT.BIN
+#0067 < 250 OK
+#0068 > RMD /dev_hdd0/game/CGOV00001/USRDIR
+#0069 < 250 OK
+#0070 > DELE /dev_hdd0/game/CGOV00001/PARAM.SFO
+#0071 < 250 OK
+#0072 > RMD /dev_hdd0/game/CGOV00001
+#0073 < 250 OK
+#0074 > GET /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0075 < 404 (516 bytes)
+#0076 = console restored
+#0077 > MKD /dev_hdd0/game/CGOV00001
+#0078 < 257 "/dev_hdd0/game/CGOV00001" OK
+#0079 > MKD /dev_hdd0/game/CGOV00001/USRDIR
+#0080 < 257 "/dev_hdd0/game/CGOV00001/USRDIR" OK
+#0081 > PASV
+#0082 < 227 Entering Passive Mode (<host>,152,144)
+#0083 > STOR /dev_hdd0/game/CGOV00001/PARAM.SFO (1040 bytes)
+#0084 < 150 OK
+#0085 < 226 OK
+#0086 > PASV
+#0087 < 227 Entering Passive Mode (<host>,152,66)
+#0088 > STOR /dev_hdd0/game/CGOV00001/USRDIR/EBOOT.BIN (5184 bytes)
+#0089 < 150 OK
+#0090 < 226 OK
+#0091 > PASV
+#0092 < 227 Entering Passive Mode (<host>,152,246)
+#0093 > STOR /dev_hdd0/game/CGOV00001/CGOV_TEST.TXT (22 bytes)
+#0094 < 150 OK
+#0095 < 226 OK
+#0096 = deployed 3 file(s) under /dev_hdd0/game/CGOV00001
+#0097 > QUIT
+#0098 < 221 BYE
+#0099 > GET /play.ps3?CGOV00001
+#0100 < 200 (5725 bytes)
+#0101 = started
+#0102 > GET /cpursx.ps3
+#0103 < 200 (5725 bytes)
+#0104 > GET /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0105 < 404 (516 bytes)
+#0106 > GET /cpursx.ps3
+#0107 < 200 (5725 bytes)
+#0108 > GET /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0109 < 404 (516 bytes)
+#0110 > GET /cpursx.ps3
+#0111 < 200 (5725 bytes)
+#0112 > GET /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0113 < 404 (516 bytes)
+#0114 > GET /cpursx.ps3
+#0115 < 200 (5725 bytes)
+#0116 > GET /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0117 < 404 (516 bytes)
+#0118 > GET /cpursx.ps3
+#0119 < 200 (5725 bytes)
+#0120 > GET /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0121 < 404 (516 bytes)
+#0122 > GET /cpursx.ps3
+#0123 < 200 (5933 bytes)
+#0124 = left the XMB after 6 poll(s)
+#0125 > GET /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0126 < 404 (516 bytes)
+#0127 > GET /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0128 < 404 (516 bytes)
+#0129 > GET /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0130 < 404 (516 bytes)
+#0131 > GET /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0132 < 200 (7704 bytes)
+#0133 = result present after 4 poll(s)
+#0134 > GET /cpursx.ps3
+#0135 < 200 (6444 bytes)
+#0136 > GET /cpursx.ps3
+#0137 < 200 (6444 bytes)
+#0138 > GET /cpursx.ps3
+#0139 < 200 (5933 bytes)
+#0140 > GET /cpursx.ps3
+#0141 < 200 (5933 bytes)
+#0142 > GET /cpursx.ps3
+#0143 < 200 (5725 bytes)
+#0144 = back at the XMB after 5 poll(s)
+#0145 > GET /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0146 < 200 (7704 bytes)
+#0147 = captured micro:ppu_fp_record_cr1_copy#d8d4a9d5ecde
+#0148 > GET /mount.ps3/unmount
+#0149 < 200 (4441 bytes)
+#0150 < 220 webMANftpd 1.47.48t MOD [NTFS:0]
+#0151 > USER anonymous
+#0152 < 331 OK
+#0153 > PASS anonymous@
+#0154 < 230 OK
+#0155 > TYPE I
+#0156 < 200 TYPE OK
+#0157 > PASV
+#0158 < 227 Entering Passive Mode (<host>,138,78)
+#0159 > NLST /dev_hdd0/game
+#0160 < 150 OK
+#0161 < 226 [/dev_hdd0/game/] [ 95.6 GB free CPU: 66C | RSX: 61C]
+#0162 > PASV
+#0163 < 227 Entering Passive Mode (<host>,138,87)
+#0164 > NLST /dev_hdd0/game/CGOV00001
+#0165 < 150 OK
+#0166 < 226 [/dev_hdd0/game/CGOV00001/] [ 95.6 GB free CPU: 66C | RSX: 61C]
+#0167 > DELE /dev_hdd0/game/CGOV00001/CGOV_TEST.TXT
+#0168 < 250 OK
+#0169 > PASV
+#0170 < 227 Entering Passive Mode (<host>,140,241)
+#0171 > NLST /dev_hdd0/game/CGOV00001/USRDIR
+#0172 < 150 OK
+#0173 < 226 [/dev_hdd0/game/CGOV00001/USRDIR/] [ 0.0 MB free CPU: 66C | RSX: 61C]
+#0174 > DELE /dev_hdd0/game/CGOV00001/USRDIR/EBOOT.BIN
+#0175 < 250 OK
+#0176 > RMD /dev_hdd0/game/CGOV00001/USRDIR
+#0177 < 250 OK
+#0178 > DELE /dev_hdd0/game/CGOV00001/PARAM.SFO
+#0179 < 250 OK
+#0180 > RMD /dev_hdd0/game/CGOV00001
+#0181 < 250 OK
+#0182 > GET /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0183 < 200 (7704 bytes)
+#0184 > DELE /dev_hdd0/tmp/cgov_ppu_fp_record_cr1_copy.bin
+#0185 < 250 OK
+#0186 = console restored
