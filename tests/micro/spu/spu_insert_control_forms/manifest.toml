@@ -1,0 +1,78 @@
+[test]
+name = "spu_insert_control_forms"
+# clean-room brief sha256 8b7537f7423368a7d1967afcba086d710a3c378fa3af1dd8eeda4fea2ca9836c
+
+# What the SPU computes for the eight instructions that build a shuffle
+# control for inserting a byte, halfword, word or doubleword at an
+# address inside a quadword: cbd, chd, cwd, cdd (d-form) and cbx, chx,
+# cwx, cdx (x-form) [SPU-ISA p:40-47], whose created masks are
+# tabulated at [SPU-ISA p:265]. Each case loads the registers its
+# instruction reads, runs exactly one instruction under test and
+# records the whole 128-bit result.
+#
+# The result is one 128-byte header and then 2584 records of 64 bytes,
+# big-endian words throughout. spu/pack.h is the one place these sizes
+# are written; host_check.c checks the packing against them.
+#
+# Header, 32 words:
+#   0      the first PPU step that failed, 0 when none did
+#   1      that step's return code
+#   2      2584, the case count
+#   3      64, the record size in bytes
+#   4      128, the header size in bytes
+#   5      165504, the payload size in bytes
+#   6..12  the return code of PPU steps 1 to 7: sysSpuImageOpen,
+#          sysSpuThreadGroupCreate, sysSpuThreadInitialize,
+#          sysSpuThreadGroupStart, sysSpuThreadGroupJoin,
+#          sysSpuThreadGroupDestroy, sysSpuImageClose
+#   13     the thread group's exit cause
+#   14     the thread group's exit status
+#   15..31 zero
+#
+# Record of case i, at 128 + 64 * i, 16 words:
+#   0      the 32-bit instruction word that ran, read back out of the
+#          local store at the address of the instruction itself, so it
+#          carries the I7 field and a replay rebuilds the case
+#   1      i, the case ordinal
+#   2, 3   zero
+#   4..7   the whole RA input, all four slots
+#   8..11  the whole RB input of an x-form case; zero for a d-form
+#          case, which reads no RB
+#   12..15 the whole 128-bit result in RT
+#
+# No form under test reads RT. Every case still loads RT with the
+# poison a1a2a3a4 b1b2b3b4 c1c2c3c4 d1d2d3d4 before its instruction, so
+# a slot a form fails to write shows as poison in the result.
+#
+# Case order, which is the record order; spu/cases.h names every class:
+#   0..1024      the I7 sweep: cbd, chd, cwd, cdd in turn, each of the
+#                128 I7 encodings on each of 2 RA values
+#   1024..1424   the RA sweep: cbd, chd, cwd, cdd in turn, 5 I7 values
+#                on each of 20 RA values
+#   1424..1456   the d-form wrap cases: cbd, chd, cwd, cdd in turn, 8
+#                sums that wrap past 15, fall below zero or carry out
+#   1456..1492   unaligned d-form positions: chd, cwd, cdd in turn, 12
+#                I7 values on one RA whose low four bits are zero
+#   1492..2516   the x-form pair sweep: cbx, chx, cwx, cdx in turn,
+#                every one of the 256 pairs of the low four bits of RA
+#                (major) and RB (minor)
+#   2516..2548   x-form preferred words with bits set above the low
+#                four: cbx, chx, cwx, cdx in turn, 8 pairs, 4 of which
+#                carry out of the 32-bit sum
+#   2548..2584   unaligned x-form positions: chx, cwx, cdx in turn, 12
+#                RB values on one RA whose low four bits are zero
+#
+# A byte the SPU program never wrote stays at the 0xEE the PPU program
+# filled the buffer with.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 165504 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
+files = ["spu_main.elf"]

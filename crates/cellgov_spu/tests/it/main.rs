@@ -8,6 +8,7 @@ mod console_bgx_reserved_bits;
 mod console_bisled_d_and_e;
 mod console_carry_reserved_bits;
 mod console_channel_direction_sweep;
+mod console_constant_forms;
 mod console_dma_after_exit;
 mod console_dma_after_stop;
 mod console_dma_contention;

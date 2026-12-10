@@ -1,0 +1,64 @@
+[test]
+name = "spu_constant_forms"
+# clean-room brief sha256 8b7537f7423368a7d1967afcba086d710a3c378fa3af1dd8eeda4fea2ca9836c
+
+# What the SPU computes for the constant-formation instructions: ilh,
+# ilhu, il, ila, iohl and fsmbi [SPU-ISA p:50-55]. Each case loads RT
+# with a known quadword, runs exactly one instruction under test and
+# records the whole 128-bit result.
+#
+# The result is one 128-byte header and then 285 records of 48 bytes,
+# big-endian words throughout. spu/pack.h is the one place these sizes
+# are written; host_check.c checks the packing against them.
+#
+# Header, 32 words:
+#   0      the first PPU step that failed, 0 when none did
+#   1      that step's return code
+#   2      285, the case count
+#   3      48, the record size in bytes
+#   4      128, the header size in bytes
+#   5      13808, the payload size in bytes
+#   6..12  the return code of PPU steps 1 to 7: sysSpuImageOpen,
+#          sysSpuThreadGroupCreate, sysSpuThreadInitialize,
+#          sysSpuThreadGroupStart, sysSpuThreadGroupJoin,
+#          sysSpuThreadGroupDestroy, sysSpuImageClose
+#   13     the thread group's exit cause
+#   14     the thread group's exit status
+#   15..31 zero
+#
+# Record of case i, at 128 + 48 * i, 12 words:
+#   0      the 32-bit instruction word that ran, read back out of the
+#          local store at the address of the instruction itself, so it
+#          carries the immediate field and a replay rebuilds the case
+#   1      i, the case ordinal
+#   2, 3   zero
+#   4..7   the quadword RT held when the instruction ran: the poison
+#          a1a2a3a4 b1b2b3b4 c1c2c3c4 d1d2d3d4 for the five forms that
+#          read no register, and the real RT input for iohl, which reads
+#          RT and ORs the immediate into it
+#   8..11  the whole 128-bit result in RT after the instruction
+#
+# Case order, which is the record order; spu/cases.h names every class:
+#   0..27     ilh   over the 27 shared I16 classes
+#   27..54    ilhu  over the same 27
+#   54..81    il    over the same 27
+#   81..108   ila   over the 27 I18 classes
+#   108..243  iohl  over the 27 I16 classes (major) x 5 RT inputs (minor)
+#   243..247  iohl  over 4 top-bit immediates on an RT whose high halves
+#                   are clear and whose words differ
+#   247..285  fsmbi over its 38 bit-pattern classes
+#
+# A byte the SPU program never wrote stays at the 0xEE the PPU program
+# filled the buffer with.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 13808 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
+files = ["spu_main.elf"]
