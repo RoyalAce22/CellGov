@@ -893,7 +893,7 @@ Usage: cellgov boot run [OPTIONS] <--title <NAME>|--content-id <ID>|--title-mani
 | `--dump-skip` | `N` | Skip this many `--dump-at-pc` hits before dumping. Default `0`. |
 | `--dump-mem-boot` | `HEX[,HEX]` | Guest addresses to dump once the image is loaded. |
 | `--dump-mem-fault` | `HEX[:LEN][,...]` | Guest ranges to dump if the run faults. |
-| `--patch-byte` | `ADDR=VALUE[,...]` | Bytes to overwrite in the loaded image before the first step. |
+| `--patch-byte` | `ADDR=VALUE[,...]` | Bytes to overwrite in the loaded image before the first step. A page of a read-only segment refuses them. |
 | `--save-observation` | `PATH` | Write the run's observation JSON here. |
 | `--observation-manifest` | `PATH` | Checkpoint manifest naming the regions the observation covers. |
 | `--save-boot-summary` | `PATH` | Write the run's boot summary JSON here. |
