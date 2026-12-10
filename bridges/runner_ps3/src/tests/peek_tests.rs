@@ -248,15 +248,11 @@ fn a_page_webman_does_not_serve_is_named() {
 #[test]
 fn the_tsv_is_the_committed_peek_captures_byte_for_byte() {
     let read = |id: &str, file: &str| {
-        cellgov_micro_suite::reference_peek!(id, file)
-            .map(|path| std::fs::read_to_string(path).expect("the committed capture reads"))
+        std::fs::read_to_string(cellgov_micro_suite::required_peek!(id, file))
+            .expect("the committed capture reads")
     };
-    let (Some(gate_tsv), Some(kernel_tsv)) = (
-        read("lv1_console_gate", "gate.tsv"),
-        read("lv1_repository_debug_support", "kernel.tsv"),
-    ) else {
-        return;
-    };
+    let gate_tsv = read("lv1_console_gate", "gate.tsv");
+    let kernel_tsv = read("lv1_repository_debug_support", "kernel.tsv");
     let gate = PeekRow {
         address: 0x0037_4000,
         values: vec![0x02, 0x02],

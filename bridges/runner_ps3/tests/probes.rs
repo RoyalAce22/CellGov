@@ -8,12 +8,12 @@
 
 use cellgov_compare::baseline;
 
-/// The payload of `test`'s console capture, or `None` when the test has
-/// no capture under the reference profile.
-fn payload(test: &str) -> Option<Vec<u8>> {
-    let path = cellgov_micro_suite::reference_capture!(test, "observation.json")?;
+/// The payload of `test`'s console capture. It panics when the reference
+/// profile holds no capture of the test.
+fn payload(test: &str) -> Vec<u8> {
+    let path = cellgov_micro_suite::required_capture!(test, "observation.json");
     let observation = baseline::load(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    Some(observation.memory_regions[0].data.clone())
+    observation.memory_regions[0].data.clone()
 }
 
 fn word(bytes: &[u8], at: usize) -> u32 {
@@ -26,9 +26,7 @@ fn doubleword(bytes: &[u8], at: usize) -> u64 {
 
 #[test]
 fn a_raw_spu_stopped_by_stop_and_signal_reports_its_code_and_the_next_address() {
-    let Some(p) = payload("spu_raw_status") else {
-        return;
-    };
+    let p = payload("spu_raw_status");
     assert_eq!(p.len(), 64);
     assert_eq!((word(&p, 0), word(&p, 4)), (0, 0), "no step failed");
     // SPU_Status: the stop code in the upper halfword, and the
@@ -53,9 +51,7 @@ fn a_raw_spu_stopped_by_stop_and_signal_reports_its_code_and_the_next_address() 
 
 #[test]
 fn the_on_spu_compare_finds_no_mismatch_in_a_sound_model_and_the_one_planted_in_a_broken_one() {
-    let Some(p) = payload("spu_sweep_compare") else {
-        return;
-    };
+    let p = payload("spu_sweep_compare");
     assert_eq!(p.len(), 32);
     assert_eq!(word(&p, 0), 0, "the sweep ran");
     assert_eq!(word(&p, 4), 0, "the identity model never disagrees");
