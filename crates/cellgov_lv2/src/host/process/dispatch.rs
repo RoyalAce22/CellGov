@@ -495,12 +495,19 @@ impl Lv2Host {
     /// shows the 64-byte span and the version byte. The console writes
     /// the title id after the version byte and zero at offsets 23 and
     /// 31, so the rest of this blob is CellGov's own.
+    ///
+    /// # Errors
+    ///
+    /// `CELL_EFAULT`, with nothing written, for a null buffer.
     pub(in crate::host) fn dispatch_process_get_paramsfo(
         &self,
         buf_ptr: u32,
         source: UnitId,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
+        if buf_ptr == 0 {
+            return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
+        }
         let mut blob = [0u8; 64];
         blob[0] = 0x01;
         blob[23] = 0x04;

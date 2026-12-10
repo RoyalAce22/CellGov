@@ -1193,6 +1193,22 @@ fn process_get_paramsfo_writes_sixty_four_bytes_led_by_the_console_version_byte(
 }
 
 #[test]
+fn process_get_paramsfo_refuses_a_null_buffer_with_nothing_written() {
+    let Some(payload) = console_payload(COUNTS_PROBE) else {
+        return;
+    };
+    let console_rc = u64::from(payload_u32(&payload, LPO_OFF_PSFO_RC + 8)) << 32
+        | u64::from(payload_u32(&payload, LPO_OFF_PSFO_RC + 12));
+    let (mut host, rt, src) = fresh_host();
+    let r = host.dispatch(Lv2Request::ProcessGetParamsfo { buf_ptr: 0 }, src, &rt);
+    let Lv2Dispatch::Immediate { code, effects } = &r else {
+        panic!("expected Immediate, got {r:?}");
+    };
+    assert_eq!(*code, console_rc);
+    assert!(effects.is_empty(), "no store, got {effects:?}");
+}
+
+#[test]
 fn process_object_counts_rise_on_create_and_fall_on_destroy() {
     // Snapshots 17 to 21 bracket one semaphore create and destroy, then
     // one event flag create and destroy. The semaphore class is index
