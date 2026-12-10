@@ -72,7 +72,7 @@ pub fn table_probes() -> Vec<String> {
 /// own. The code finds each family case from its family's table instead.
 /// `ppu_reference_vectors` takes its table from the `cellgov_fuzz`
 /// module `ppu_documented`, which replays its capture.
-pub const PROBES: [&str; 88] = [
+pub const PROBES: [&str; 106] = [
     "ppu_int_edges",
     "ppu_vmx_float_cr6",
     "ppu_vmx_float_arith",
@@ -161,4 +161,22 @@ pub const PROBES: [&str; 88] = [
     "ppu_fp_convert_cr1_tiny",
     "ppu_fp_load_offsets_modes",
     "ppu_fp_store_offsets_modes",
+    "ppu_int_arith_edge_cross_1",
+    "ppu_int_arith_edge_cross_2",
+    "ppu_int_arith_edge_cross_3",
+    "ppu_int_arith_edge_cross_4",
+    "ppu_int_compare_edge_cross",
+    "ppu_rotate_edge_cross_1",
+    "ppu_rotate_edge_cross_2",
+    "ppu_rotate_edge_cross_3",
+    "ppu_rotate_edge_cross_4",
+    "ppu_rotate_edge_cross_5",
+    "ppu_shift_edge_cross_1",
+    "ppu_shift_edge_cross_2",
+    "ppu_vec_int_edge_cross_1",
+    "ppu_vec_int_edge_cross_2",
+    "ppu_vec_int_edge_cross_3",
+    "ppu_vec_int_edge_cross_4",
+    "ppu_vec_int_edge_cross_5",
+    "ppu_vec_int_edge_cross_6",
 ];

@@ -38,8 +38,10 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
     //   one ended the console run.
     // - OtherUnit: among others, the three cases of the branch probe whose
     //   one word is a branch, the 1153 b and bc cases of the condition
-    //   bit probe, whose first word is a branch, and the 95 addi cases of
-    //   the add and subtract sweep, since addi is not one of its units.
+    //   bit probe, whose first word is a branch, the 95 addi cases of
+    //   the add and subtract sweep, since addi is not one of its units,
+    //   and for the same reason the 48 addi cases of the first fixed-point
+    //   edge-cross probe.
     // - Memory: the 144 store cases of the vector load and store sweep,
     //   which record the doublewords around a block past the data region.
     //   Also the 128 floating-point store cases of the store offset and
@@ -55,7 +57,7 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
     assert_eq!(
         skipped,
         [
-            (Skip::OtherUnit, 1289),
+            (Skip::OtherUnit, 1337),
             (Skip::Memory, 272),
             (Skip::Refused, 164),
             (Skip::WritesUnrecorded, 234),

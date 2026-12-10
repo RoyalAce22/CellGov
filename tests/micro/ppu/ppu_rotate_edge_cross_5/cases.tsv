@@ -1,0 +1,577 @@
+id	asm	words	inputs	record	may_end_process
+rlwimi_0001	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_0002	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_0003	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_0004	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0005	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_0006	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_0007	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_0008	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0009	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0010	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0011	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0012	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_0013	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0014	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0015	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_0016	rlwimi r5, r3, 0, 0, 0	0x50650000	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_0017	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_0018	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_0019	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_0020	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0021	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_0022	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_0023	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_0024	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0025	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0026	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0027	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0028	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_0029	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0030	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0031	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_0032	rlwimi r5, r3, 1, 1, 0	0x50650840	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_0033	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_0034	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_0035	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_0036	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0037	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_0038	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_0039	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_0040	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0041	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0042	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0043	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0044	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_0045	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0046	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0047	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_0048	rlwimi r5, r3, 31, 31, 0	0x5065ffc0	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_0049	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_0050	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_0051	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_0052	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0053	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_0054	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_0055	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_0056	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0057	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0058	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0059	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0060	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_0061	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0062	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0063	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_0064	rlwimi r5, r3, 1, 0, 1	0x50650802	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_0065	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_0066	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_0067	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_0068	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0069	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_0070	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_0071	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_0072	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0073	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0074	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0075	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0076	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_0077	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0078	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0079	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_0080	rlwimi r5, r3, 31, 1, 1	0x5065f842	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_0081	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_0082	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_0083	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_0084	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0085	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_0086	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_0087	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_0088	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0089	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0090	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0091	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0092	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_0093	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0094	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0095	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_0096	rlwimi r5, r3, 0, 31, 1	0x506507c2	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_0097	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_0098	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_0099	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_0100	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0101	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_0102	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_0103	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_0104	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0105	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0106	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0107	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0108	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_0109	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0110	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0111	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_0112	rlwimi r5, r3, 31, 0, 31	0x5065f83e	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_0113	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_0114	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_0115	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_0116	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0117	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_0118	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_0119	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_0120	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0121	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0122	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0123	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0124	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_0125	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0126	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0127	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_0128	rlwimi r5, r3, 0, 1, 31	0x5065007e	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_0129	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_0130	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_0131	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_0132	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0133	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_0134	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_0135	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_0136	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0137	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0138	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0139	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0140	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_0141	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_0142	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_0143	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_0144	rlwimi r5, r3, 1, 31, 31	0x50650ffe	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0001	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0002	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0003	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0004	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0005	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0006	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0007	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0008	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0009	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0010	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0011	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0012	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0013	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0014	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0015	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0016	rlwimi. r5, r3, 0, 0, 0	0x50650001	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0017	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0018	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0019	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0020	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0021	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0022	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0023	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0024	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0025	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0026	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0027	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0028	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0029	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0030	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0031	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0032	rlwimi. r5, r3, 1, 1, 0	0x50650841	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0033	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0034	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0035	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0036	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0037	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0038	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0039	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0040	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0041	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0042	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0043	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0044	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0045	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0046	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0047	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0048	rlwimi. r5, r3, 31, 31, 0	0x5065ffc1	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0049	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0050	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0051	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0052	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0053	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0054	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0055	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0056	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0057	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0058	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0059	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0060	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0061	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0062	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0063	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0064	rlwimi. r5, r3, 1, 0, 1	0x50650803	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0065	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0066	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0067	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0068	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0069	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0070	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0071	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0072	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0073	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0074	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0075	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0076	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0077	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0078	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0079	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0080	rlwimi. r5, r3, 31, 1, 1	0x5065f843	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0081	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0082	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0083	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0084	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0085	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0086	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0087	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0088	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0089	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0090	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0091	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0092	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0093	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0094	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0095	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0096	rlwimi. r5, r3, 0, 31, 1	0x506507c3	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0097	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0098	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0099	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0100	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0101	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0102	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0103	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0104	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0105	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0106	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0107	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0108	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0109	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0110	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0111	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0112	rlwimi. r5, r3, 31, 0, 31	0x5065f83f	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0113	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0114	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0115	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0116	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0117	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0118	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0119	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0120	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0121	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0122	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0123	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0124	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0125	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0126	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0127	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0128	rlwimi. r5, r3, 0, 1, 31	0x5065007f	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0129	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0x0,r5=0x0,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0130	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0x1,r5=0x1,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0131	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0x2,r5=0x2,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0132	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0xffffffffffffffff,r5=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0133	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0xfffffffffffffffe,r5=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0134	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0x3333300330033,r5=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0135	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0xfffff00000,r5=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0136	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0x1000000000000000,r5=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0137	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0x1fffffffffffffff,r5=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0138	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0x4238572200000000,r5=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0139	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0x7000000000000000,r5=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0140	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0x72233411,r5=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0141	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0x7fffffffffffffff,r5=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0142	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0x8000000000000000,r5=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0143	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0x8000000000000001,r5=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwimi_rc_0144	rlwimi. r5, r3, 1, 31, 31	0x50650fff	r3=0x123456789abcdef,r5=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_0001	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_0002	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_0003	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_0004	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0005	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_0006	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_0007	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_0008	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0009	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0010	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0011	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0012	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_0013	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0014	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0015	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_0016	rlwinm r5, r3, 0, 0, 0	0x54650000	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_0017	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_0018	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_0019	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_0020	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0021	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_0022	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_0023	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_0024	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0025	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0026	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0027	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0028	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_0029	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0030	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0031	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_0032	rlwinm r5, r3, 1, 1, 0	0x54650840	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_0033	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_0034	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_0035	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_0036	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0037	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_0038	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_0039	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_0040	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0041	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0042	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0043	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0044	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_0045	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0046	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0047	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_0048	rlwinm r5, r3, 31, 31, 0	0x5465ffc0	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_0049	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_0050	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_0051	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_0052	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0053	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_0054	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_0055	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_0056	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0057	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0058	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0059	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0060	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_0061	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0062	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0063	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_0064	rlwinm r5, r3, 1, 0, 1	0x54650802	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_0065	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_0066	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_0067	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_0068	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0069	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_0070	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_0071	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_0072	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0073	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0074	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0075	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0076	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_0077	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0078	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0079	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_0080	rlwinm r5, r3, 31, 1, 1	0x5465f842	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_0081	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_0082	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_0083	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_0084	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0085	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_0086	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_0087	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_0088	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0089	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0090	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0091	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0092	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_0093	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0094	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0095	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_0096	rlwinm r5, r3, 0, 31, 1	0x546507c2	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_0097	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_0098	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_0099	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_0100	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0101	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_0102	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_0103	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_0104	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0105	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0106	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0107	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0108	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_0109	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0110	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0111	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_0112	rlwinm r5, r3, 31, 0, 31	0x5465f83e	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_0113	clrlwi r5, r3, 1	0x5465007e	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_0114	clrlwi r5, r3, 1	0x5465007e	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_0115	clrlwi r5, r3, 1	0x5465007e	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_0116	clrlwi r5, r3, 1	0x5465007e	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0117	clrlwi r5, r3, 1	0x5465007e	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_0118	clrlwi r5, r3, 1	0x5465007e	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_0119	clrlwi r5, r3, 1	0x5465007e	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_0120	clrlwi r5, r3, 1	0x5465007e	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0121	clrlwi r5, r3, 1	0x5465007e	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0122	clrlwi r5, r3, 1	0x5465007e	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0123	clrlwi r5, r3, 1	0x5465007e	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0124	clrlwi r5, r3, 1	0x5465007e	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_0125	clrlwi r5, r3, 1	0x5465007e	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0126	clrlwi r5, r3, 1	0x5465007e	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0127	clrlwi r5, r3, 1	0x5465007e	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_0128	clrlwi r5, r3, 1	0x5465007e	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_0129	srwi r5, r3, 31	0x54650ffe	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_0130	srwi r5, r3, 31	0x54650ffe	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_0131	srwi r5, r3, 31	0x54650ffe	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_0132	srwi r5, r3, 31	0x54650ffe	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0133	srwi r5, r3, 31	0x54650ffe	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_0134	srwi r5, r3, 31	0x54650ffe	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_0135	srwi r5, r3, 31	0x54650ffe	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_0136	srwi r5, r3, 31	0x54650ffe	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0137	srwi r5, r3, 31	0x54650ffe	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0138	srwi r5, r3, 31	0x54650ffe	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0139	srwi r5, r3, 31	0x54650ffe	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0140	srwi r5, r3, 31	0x54650ffe	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_0141	srwi r5, r3, 31	0x54650ffe	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_0142	srwi r5, r3, 31	0x54650ffe	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_0143	srwi r5, r3, 31	0x54650ffe	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_0144	srwi r5, r3, 31	0x54650ffe	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0001	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0002	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0003	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0004	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0005	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0006	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0007	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0008	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0009	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0010	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0011	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0012	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0013	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0014	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0015	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0016	rlwinm. r5, r3, 0, 0, 0	0x54650001	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0017	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0018	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0019	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0020	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0021	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0022	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0023	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0024	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0025	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0026	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0027	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0028	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0029	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0030	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0031	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0032	rlwinm. r5, r3, 1, 1, 0	0x54650841	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0033	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0034	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0035	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0036	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0037	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0038	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0039	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0040	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0041	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0042	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0043	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0044	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0045	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0046	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0047	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0048	rlwinm. r5, r3, 31, 31, 0	0x5465ffc1	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0049	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0050	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0051	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0052	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0053	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0054	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0055	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0056	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0057	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0058	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0059	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0060	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0061	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0062	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0063	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0064	rlwinm. r5, r3, 1, 0, 1	0x54650803	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0065	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0066	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0067	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0068	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0069	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0070	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0071	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0072	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0073	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0074	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0075	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0076	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0077	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0078	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0079	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0080	rlwinm. r5, r3, 31, 1, 1	0x5465f843	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0081	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0082	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0083	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0084	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0085	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0086	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0087	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0088	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0089	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0090	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0091	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0092	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0093	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0094	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0095	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0096	rlwinm. r5, r3, 0, 31, 1	0x546507c3	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0097	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0098	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0099	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0100	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0101	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0102	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0103	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0104	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0105	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0106	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0107	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0108	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0109	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0110	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0111	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0112	rlwinm. r5, r3, 31, 0, 31	0x5465f83f	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0113	clrlwi. r5, r3, 1	0x5465007f	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0114	clrlwi. r5, r3, 1	0x5465007f	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0115	clrlwi. r5, r3, 1	0x5465007f	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0116	clrlwi. r5, r3, 1	0x5465007f	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0117	clrlwi. r5, r3, 1	0x5465007f	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0118	clrlwi. r5, r3, 1	0x5465007f	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0119	clrlwi. r5, r3, 1	0x5465007f	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0120	clrlwi. r5, r3, 1	0x5465007f	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0121	clrlwi. r5, r3, 1	0x5465007f	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0122	clrlwi. r5, r3, 1	0x5465007f	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0123	clrlwi. r5, r3, 1	0x5465007f	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0124	clrlwi. r5, r3, 1	0x5465007f	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0125	clrlwi. r5, r3, 1	0x5465007f	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0126	clrlwi. r5, r3, 1	0x5465007f	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0127	clrlwi. r5, r3, 1	0x5465007f	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0128	clrlwi. r5, r3, 1	0x5465007f	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0129	srwi. r5, r3, 31	0x54650fff	r3=0x0,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0130	srwi. r5, r3, 31	0x54650fff	r3=0x1,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0131	srwi. r5, r3, 31	0x54650fff	r3=0x2,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0132	srwi. r5, r3, 31	0x54650fff	r3=0xffffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0133	srwi. r5, r3, 31	0x54650fff	r3=0xfffffffffffffffe,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0134	srwi. r5, r3, 31	0x54650fff	r3=0x3333300330033,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0135	srwi. r5, r3, 31	0x54650fff	r3=0xfffff00000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0136	srwi. r5, r3, 31	0x54650fff	r3=0x1000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0137	srwi. r5, r3, 31	0x54650fff	r3=0x1fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0138	srwi. r5, r3, 31	0x54650fff	r3=0x4238572200000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0139	srwi. r5, r3, 31	0x54650fff	r3=0x7000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0140	srwi. r5, r3, 31	0x54650fff	r3=0x72233411,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0141	srwi. r5, r3, 31	0x54650fff	r3=0x7fffffffffffffff,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0142	srwi. r5, r3, 31	0x54650fff	r3=0x8000000000000000,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0143	srwi. r5, r3, 31	0x54650fff	r3=0x8000000000000001,cr=0x0,xer=0x0	r5	0
+rlwinm_rc_0144	srwi. r5, r3, 31	0x54650fff	r3=0x123456789abcdef,cr=0x0,xer=0x0	r5	0
