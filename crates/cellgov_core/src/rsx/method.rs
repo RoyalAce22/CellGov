@@ -18,8 +18,8 @@ use cellgov_time::GuestTicks;
 use std::collections::BTreeMap;
 
 pub use cellgov_ps3_abi::hw::rsx::{
-    CONTEXT_DMA_SEMAPHORE_R, CONTEXT_DMA_SEMAPHORE_RW, GCM_FLIP_COMMAND, GCM_FLIP_HEAD,
-    NV406E_SEMAPHORE_ACQUIRE, NV406E_SEMAPHORE_OFFSET, NV406E_SEMAPHORE_RELEASE,
+    CONTEXT_DMA_SEMAPHORE_R, CONTEXT_DMA_SEMAPHORE_RW, GCM_DRIVER_QUEUE, GCM_FLIP_COMMAND,
+    GCM_FLIP_HEAD, NV406E_SEMAPHORE_ACQUIRE, NV406E_SEMAPHORE_OFFSET, NV406E_SEMAPHORE_RELEASE,
     NV406E_SET_CONTEXT_DMA_SEMAPHORE, NV406E_SET_REFERENCE,
     NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE, NV4097_GET_REPORT, NV4097_NO_OPERATION,
     NV4097_REPORT_OFFSET_MASK, NV4097_SET_SEMAPHORE_OFFSET, NV_CALL_OFFSET_MASK, NV_COUNT_MASK_11,
@@ -170,8 +170,11 @@ pub struct NvDispatchContext<'a> {
     /// the right block of the `RsxReports` area; zero is the
     /// absolute-offset regime, where no block base applies.
     pub label_base: u32,
-    /// FIFO-order sink for effects the drain forwards into the next
-    /// commit batch.
+    /// FIFO-order sink for the drain's effects. The runtime lands the
+    /// bits of a driver-queue flag effect at once when no RSX effect
+    /// precedes it, in this sink or in the queue from an earlier pass.
+    /// It queues every other effect, in order, for a later space-0
+    /// batch that does not fault.
     pub emitted: &'a mut Vec<Effect>,
     /// Frozen for the duration of one drain; advances by
     /// `consumed_cost` per commit elsewhere.
@@ -288,6 +291,56 @@ pub fn register_nv4097_flip_handler(
     use cellgov_ps3_abi::lv2::rsx::driver_info::FLIP_HEAD;
     table.register_unique(GCM_FLIP_COMMAND, nv4097_flip_buffer)?;
     table.register_unique(GCM_FLIP_HEAD + 4 * FLIP_HEAD as u16, nv4097_flip_buffer)?;
+    Ok(())
+}
+
+/// The bits a driver-queue method with argument `arg` sets in its head
+/// slot's flag word. The reference console's `rsx_driver_queue_flags`
+/// capture shows these rules:
+///
+/// - Every argument sets
+///   [`DRIVER_QUEUE_PENDING`](cellgov_ps3_abi::lv2::rsx::driver_info::DRIVER_QUEUE_PENDING).
+/// - An argument from 0 to 31 also sets bit `arg`.
+/// - An argument of 32 or more sets no other bit.
+pub const fn driver_queue_bits(arg: u32) -> u32 {
+    use cellgov_ps3_abi::lv2::rsx::driver_info::DRIVER_QUEUE_PENDING;
+    match 1u32.checked_shl(arg) {
+        Some(bit) => DRIVER_QUEUE_PENDING | bit,
+        None => DRIVER_QUEUE_PENDING,
+    }
+}
+
+/// `GCM_DRIVER_QUEUE + 4 * SLOT`: emit [`Effect::RsxDriverQueueFlags`]
+/// for head slot `SLOT` with the bits of [`driver_queue_bits`].
+pub fn gcm_driver_queue<const SLOT: u8>(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
+    if let Some(&arg) = args.first() {
+        ctx.emitted.push(Effect::RsxDriverQueueFlags {
+            slot: SLOT,
+            bits: driver_queue_bits(arg),
+        });
+    }
+}
+
+/// Register the driver-queue method of each of the
+/// [`DRIVER_QUEUE_SLOTS`](cellgov_ps3_abi::lv2::rsx::driver_info::DRIVER_QUEUE_SLOTS)
+/// head slots.
+pub fn register_gcm_driver_queue_handlers(
+    table: &mut NvMethodTable,
+) -> Result<(), DuplicateRegistration> {
+    use cellgov_ps3_abi::lv2::rsx::driver_info::DRIVER_QUEUE_SLOTS;
+    const HANDLERS: [NvMethodHandler; DRIVER_QUEUE_SLOTS] = [
+        gcm_driver_queue::<0>,
+        gcm_driver_queue::<1>,
+        gcm_driver_queue::<2>,
+        gcm_driver_queue::<3>,
+        gcm_driver_queue::<4>,
+        gcm_driver_queue::<5>,
+        gcm_driver_queue::<6>,
+        gcm_driver_queue::<7>,
+    ];
+    for (slot, handler) in (0u16..).zip(HANDLERS) {
+        table.register_unique(GCM_DRIVER_QUEUE + 4 * slot, handler)?;
+    }
     Ok(())
 }
 
@@ -490,6 +543,8 @@ impl NvMethodTable {
             .expect("fresh NvMethodTable cannot collide on NV406E_SET_CONTEXT_DMA_SEMAPHORE");
         register_nv4097_flip_handler(&mut t)
             .expect("fresh NvMethodTable cannot collide on GCM_FLIP_COMMAND");
+        register_gcm_driver_queue_handlers(&mut t)
+            .expect("fresh NvMethodTable cannot collide on GCM_DRIVER_QUEUE");
         register_nv4097_report_handler(&mut t)
             .expect("fresh NvMethodTable cannot collide on NV4097_GET_REPORT");
         register_nv4097_back_end_semaphore_handlers(&mut t)

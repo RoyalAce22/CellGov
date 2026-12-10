@@ -49,6 +49,16 @@ pub struct HashedSurface {
 /// hypercall group declares each hypervisor surface itself.
 pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
+        name: "the RSX channel's flag that it executes no further method",
+        source: Some(crate::lanes::source::RSX_CURSOR),
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
+        name: "the head slot and bits of each deferred RSX driver-queue flag write",
+        source: Some(crate::lanes::source::RSX_PENDING_EFFECTS),
+        stamp: Stamp::Pending,
+    },
+    HashedSurface {
         name: "the inputs queued for each unit's next step",
         source: Some(crate::lanes::source::PENDING_UNIT_INPUT),
         stamp: Stamp::Version(27),
@@ -87,11 +97,6 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         name: "the port status and control words of each EHCI controller's register file",
         source: None,
         stamp: Stamp::Version(41),
-    },
-    HashedSurface {
-        name: "the RSX channel's flag that it executes no further method",
-        source: Some(crate::lanes::source::RSX_CURSOR),
-        stamp: Stamp::Pending,
     },
 ];
 

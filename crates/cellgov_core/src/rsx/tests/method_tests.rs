@@ -639,6 +639,7 @@ fn a_semaphore_release_under_a_label_base_carries_the_bare_offset() {
 }
 
 const HANDLERS: &[(&str, NvMethodHandler)] = &[
+    ("gcm driver queue slot 0", gcm_driver_queue::<0>),
     ("nv406e semaphore offset", nv406e_semaphore_offset),
     ("nv406e semaphore release", nv406e_semaphore_release),
     (
@@ -657,7 +658,7 @@ const HANDLERS: &[(&str, NvMethodHandler)] = &[
 
 #[test]
 fn handlers_ignore_empty_args() {
-    assert_eq!(HANDLERS.len(), 8);
+    assert_eq!(HANDLERS.len(), 9);
     for &(name, handler) in HANDLERS {
         let mut cursor = RsxFifoCursor::new();
         cursor.set_reference(0xDEAD_BEEF);
@@ -743,16 +744,32 @@ type Registrar = fn(&mut NvMethodTable) -> Result<(), DuplicateRegistration>;
 /// Each registrar, the addresses it owns in registration order, and
 /// addresses it must leave to the unknown-method fallback.
 const REGISTRARS: &[(&str, Registrar, &[u16], &[u16])] = &[
+    // One method a slot; the address past slot 7 takes the fallback.
     (
-        "nv406e label",
-        register_nv406e_label_handlers,
-        &[NV406E_SEMAPHORE_OFFSET, NV406E_SEMAPHORE_RELEASE],
-        &[],
+        "gcm driver queue",
+        register_gcm_driver_queue_handlers,
+        &[
+            GCM_DRIVER_QUEUE,
+            GCM_DRIVER_QUEUE + 4,
+            GCM_DRIVER_QUEUE + 8,
+            GCM_DRIVER_QUEUE + 12,
+            GCM_DRIVER_QUEUE + 16,
+            GCM_DRIVER_QUEUE + 20,
+            GCM_DRIVER_QUEUE + 24,
+            GCM_DRIVER_QUEUE + 28,
+        ],
+        &[GCM_DRIVER_QUEUE + 32],
     ),
     (
         "nv406e context dma semaphore",
         register_nv406e_context_dma_semaphore_handler,
         &[NV406E_SET_CONTEXT_DMA_SEMAPHORE],
+        &[],
+    ),
+    (
+        "nv406e label",
+        register_nv406e_label_handlers,
+        &[NV406E_SEMAPHORE_OFFSET, NV406E_SEMAPHORE_RELEASE],
         &[],
     ),
     (
@@ -787,7 +804,7 @@ const REGISTRARS: &[(&str, Registrar, &[u16], &[u16])] = &[
 
 #[test]
 fn a_registrar_inserts_each_address() {
-    assert_eq!(REGISTRARS.len(), 6);
+    assert_eq!(REGISTRARS.len(), 7);
     for &(name, register, owned, left) in REGISTRARS {
         let mut t = NvMethodTable::new();
         register(&mut t).unwrap_or_else(|e| panic!("{name}: fresh table refused: {e}"));
@@ -805,7 +822,7 @@ fn a_registrar_inserts_each_address() {
 /// collision stay registered and the addresses after it stay absent.
 #[test]
 fn a_registrar_refuses_each_preregistered_address() {
-    assert_eq!(REGISTRARS.len(), 6);
+    assert_eq!(REGISTRARS.len(), 7);
     for &(name, register, owned, _) in REGISTRARS {
         for (taken_at, &taken) in owned.iter().enumerate() {
             let mut t = NvMethodTable::new();
@@ -848,10 +865,17 @@ fn the_head_one_flip_method_requests_a_flip_of_its_buffer() {
 /// NV406E semaphore offset / release pair. `GCM_FLIP_COMMAND` is
 /// libgcm's own extension method, outside the NV class set; the
 /// firmware's libgcm emits `0x0004_E920 + 4 * head` for a head's flip
-/// instead.
+/// instead. The semaphore DMA select method and its two handles, and
+/// the driver-queue method, are the values the console probes under
+/// `tests/micro/rsx` send, so the replay tests of their captures never
+/// take them from the code they hold to the console.
 #[test]
 fn nv_constant_values_pin_the_pusher_encoding_and_class_method_addresses() {
     assert_eq!(NV406E_SET_REFERENCE, 0x0050);
+    assert_eq!(NV406E_SET_CONTEXT_DMA_SEMAPHORE, 0x0060);
+    assert_eq!(CONTEXT_DMA_SEMAPHORE_R, 0x6661_6661);
+    assert_eq!(CONTEXT_DMA_SEMAPHORE_RW, 0x6660_6660);
+    assert_eq!(GCM_DRIVER_QUEUE, 0xE940);
     assert_eq!(NV406E_SEMAPHORE_OFFSET, 0x0064);
     assert_eq!(NV406E_SEMAPHORE_ACQUIRE, 0x0068);
     assert_eq!(NV406E_SEMAPHORE_RELEASE, 0x006C);
@@ -875,6 +899,14 @@ fn with_default_handlers_registers_exactly_the_expected_method_ids() {
         NV406E_SET_CONTEXT_DMA_SEMAPHORE,
         GCM_FLIP_COMMAND,
         GCM_FLIP_HEAD + 4,
+        GCM_DRIVER_QUEUE,
+        GCM_DRIVER_QUEUE + 4,
+        GCM_DRIVER_QUEUE + 8,
+        GCM_DRIVER_QUEUE + 12,
+        GCM_DRIVER_QUEUE + 16,
+        GCM_DRIVER_QUEUE + 20,
+        GCM_DRIVER_QUEUE + 24,
+        GCM_DRIVER_QUEUE + 28,
         NV4097_GET_REPORT,
         NV4097_SET_SEMAPHORE_OFFSET,
         NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE,

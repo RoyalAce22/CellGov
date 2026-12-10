@@ -15,6 +15,17 @@ use crate::runtime::spaces::AddressSpaceId;
 use crate::runtime::state::Runtime;
 use crate::runtime::types::RuntimeStep;
 use crate::runtime::unit_clocks::FiredEvents;
+use std::collections::BTreeMap;
+
+/// A driver-queue flag write, with its head slot's flag word as it
+/// stood before the write's batch landed. `before` is `None` when the
+/// slot has no flag word.
+struct DriverQueueWrite {
+    slot: u8,
+    bits: u32,
+    addr: u32,
+    before: Option<u32>,
+}
 
 impl Runtime {
     /// Drive the commit pipeline for the step [`Runtime::step`] last
@@ -145,6 +156,18 @@ impl Runtime {
         // lands. So the siblings of the staged writes are checked after
         // the batch's own checks and before its first write lands.
         let mut fanout_refused = false;
+        // The driver-info block lives in space 0. The words are read
+        // before the batch lands, because the queued effects come first
+        // in the batch.
+        let (queued_driver_queue, own_driver_queue) = if source_space == AddressSpaceId::BOOT {
+            let (queued, own) = effects.split_at(deferred_rsx_effect_count);
+            (
+                self.driver_queue_writes(queued),
+                self.driver_queue_writes(own),
+            )
+        } else {
+            (Vec::new(), Vec::new())
+        };
         let mut outcome = match validated {
             Validated::Done(outcome) => outcome,
             Validated::Staged(batch) => {
@@ -197,6 +220,13 @@ impl Runtime {
             && source_space == crate::runtime::spaces::AddressSpaceId::BOOT
         {
             self.mirror_rsx_control_register_writes(effects);
+        }
+        // A queued driver-queue write comes before the step's own stores,
+        // so a byte that one of them covers keeps the stored value.
+        if batch_applied {
+            let own = &effects[deferred_rsx_effect_count..];
+            self.land_driver_queue_writes(&queued_driver_queue, own);
+            self.land_driver_queue_writes(&own_driver_queue, &[]);
         }
         // A Raw SPU's window lives in its creator's space, so the batch
         // reaches it only from there.
@@ -547,7 +577,9 @@ impl Runtime {
     /// Advance the RSX FIFO after unit effects commit and DMA completions
     /// fire, and before state-hash checkpoints emit. Emitted effects land
     /// in `pending_rsx_effects` and commit with the next batch
-    /// (atomic-batch contract); cursor mutations land in THIS batch's
+    /// (atomic-batch contract), except driver-queue flag bits that no
+    /// queued effect precedes, which land in this pass; cursor
+    /// mutations land in THIS batch's
     /// state-hash checkpoint.
     ///
     /// Before the walker runs, the bring-up GET catch-up reconciles
@@ -572,6 +604,9 @@ impl Runtime {
             io: rsx_ctx.iomap_io,
             size: rsx_ctx.iomap_size,
         };
+        // The pass queues into a vector of its own, so every effect in
+        // it is one this pass queued.
+        let mut queued = Vec::new();
         let advance_outcome = crate::rsx::advance::rsx_advance(
             &self.memory,
             &iomap,
@@ -580,12 +615,13 @@ impl Runtime {
             advance_label_base,
             &mut self.rsx_call_stack,
             &self.rsx_methods,
-            &mut self.pending_rsx_effects,
+            &mut queued,
             self.time,
         );
         self.rsx_set_reference_dispatches = self
             .rsx_set_reference_dispatches
             .wrapping_add(u64::from(advance_outcome.set_references_dispatched));
+        self.land_queued_rsx_driver_queue_flags(queued);
 
         // Gated on rsx_consume_fifo so reserved-region titles keep
         // their MMIO slots untouched when the consumer is off.
@@ -651,6 +687,118 @@ impl Runtime {
                 ),
             );
         }
+    }
+
+    /// Land the driver-queue flag bits in `queued`, the effects this
+    /// advance pass queued, and append the other effects to the pending
+    /// queue in their order.
+    ///
+    /// Bits that no queued effect precedes land in this pass, before the
+    /// cursor mirror. The word holds them when the set reference behind
+    /// the method lands, as the reference console's
+    /// `rsx_driver_queue_flags` capture reads them. Bits behind a label
+    /// write or a flip request wait in the queue, so they never overtake
+    /// FIFO work that the RSX ran before them.
+    fn land_queued_rsx_driver_queue_flags(&mut self, queued: Vec<Effect>) {
+        let mut held = !self.pending_rsx_effects.is_empty();
+        let mut now = Vec::new();
+        for effect in queued {
+            if !held && matches!(effect, Effect::RsxDriverQueueFlags { .. }) {
+                now.push(effect);
+            } else {
+                held = true;
+                self.pending_rsx_effects.push(effect);
+            }
+        }
+        let writes = self.driver_queue_writes(&now);
+        self.land_driver_queue_writes(&writes, &[]);
+    }
+
+    /// The driver-queue flag writes in `effects`, each with its flag
+    /// word as it stands now.
+    fn driver_queue_writes(&self, effects: &[Effect]) -> Vec<DriverQueueWrite> {
+        use cellgov_ps3_abi::lv2::rsx::driver_info;
+        let ctx = self.lv2_host.sys_rsx_context();
+        effects
+            .iter()
+            .filter_map(|effect| match *effect {
+                Effect::RsxDriverQueueFlags { slot, bits } => Some((slot, bits)),
+                _ => None,
+            })
+            .map(|(slot, bits)| {
+                let addr = ctx.driver_info_addr
+                    + (driver_info::HEAD_FLIP_FLAGS_OFFSET
+                        + usize::from(slot) * driver_info::HEAD_STRIDE)
+                        as u32;
+                // A slot at or past the slot count has no flag word in the
+                // block.
+                let has_word = ctx.allocated && usize::from(slot) < driver_info::DRIVER_QUEUE_SLOTS;
+                DriverQueueWrite {
+                    slot,
+                    bits,
+                    addr,
+                    before: has_word.then(|| self.read_boot_u32(addr)).flatten(),
+                }
+            })
+            .collect()
+    }
+
+    /// OR each write's bits into its head slot's flag word. A byte that
+    /// a store in `later` covers keeps the value that store left: the
+    /// RSX's write came first. Before `sys_rsx_context_allocate`
+    /// publishes a block, or for a slot past the slot count, there is no
+    /// word to set. The pass then drops the bits and logs an invariant
+    /// break.
+    fn land_driver_queue_writes(&mut self, writes: &[DriverQueueWrite], later: &[Effect]) {
+        let mut set: BTreeMap<u32, u32> = BTreeMap::new();
+        for w in writes {
+            let (slot, bits, addr) = (w.slot, w.bits, w.addr);
+            let Some(before) = w.before else {
+                self.lv2_host.log_invariant_break(
+                    "dispatch.rsx_driver_queue_flags_unmapped",
+                    format_args!(
+                        "driver-queue method of head slot {slot} committed but its flag word \
+                         at 0x{addr:08x} is not allocated, past the slot count or not mapped; \
+                         bits {bits:#010x} dropped",
+                    ),
+                );
+                continue;
+            };
+            let word = set.get(&addr).copied().unwrap_or(before) | bits;
+            set.insert(addr, word);
+            let word = self.keep_later_stored_bytes(addr, word, later);
+            if let Err(err) = self.write_rsx_mirror_u32(addr, word) {
+                self.lv2_host.log_invariant_break(
+                    "dispatch.rsx_driver_queue_flags_write_failed",
+                    format_args!(
+                        "driver-queue flag word write of head slot {slot} at 0x{addr:08x} \
+                         failed: {err}; bits {bits:#010x} dropped",
+                    ),
+                );
+            }
+        }
+    }
+
+    /// `word` with each byte of the flag word at `addr` that a store in
+    /// `later` covers replaced by the byte memory holds now.
+    #[inline]
+    fn keep_later_stored_bytes(&self, addr: u32, word: u32, later: &[Effect]) -> u32 {
+        let Some(now) = self.read_boot_u32(addr) else {
+            return word;
+        };
+        let now = now.to_be_bytes();
+        let mut bytes = word.to_be_bytes();
+        for (i, byte) in (0u64..).zip(bytes.iter_mut()) {
+            let at = u64::from(addr) + i;
+            let covered = later
+                .iter()
+                .filter_map(committed_store_range)
+                .any(|r| r.start().raw() <= at && at - r.start().raw() < r.length());
+            if covered {
+                *byte = now[i as usize];
+            }
+        }
+        u32::from_be_bytes(bytes)
     }
 
     /// Base every `RsxLabelWrite` offset resolves against.
@@ -883,14 +1031,15 @@ fn merge_ranges(mut ranges: Vec<ByteRange>) -> Vec<ByteRange> {
 /// The guest bytes a unit's store effect writes when its batch commits.
 ///
 /// An RSX label write is `None` here: its address needs the RSX label
-/// base, which the caller resolves.
+/// base, which the caller resolves. A driver-queue flag write is also
+/// `None`: the runtime lands it through a host write after the batch.
 #[inline]
 pub(super) fn committed_store_range(effect: &Effect) -> Option<ByteRange> {
     match effect {
         Effect::SharedWriteIntent { range, .. } | Effect::ConditionalStore { range, .. } => {
             Some(*range)
         }
-        Effect::RsxLabelWrite { .. } => None,
+        Effect::RsxLabelWrite { .. } | Effect::RsxDriverQueueFlags { .. } => None,
         // These effects land no guest-memory bytes at commit. A DMA
         // transfer lands at completion through `host_write`; a
         // local-store write is outside guest memory.

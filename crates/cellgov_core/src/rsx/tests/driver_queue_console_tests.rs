@@ -10,27 +10,19 @@
 //! default handler table, and compares the result with the capture.
 
 use super::*;
-use crate::rsx::method::{NV406E_SET_REFERENCE, NV_COUNT_SHIFT};
+use crate::rsx::method::{
+    driver_queue_bits, GCM_DRIVER_QUEUE as DRIVER_QUEUE, NV406E_SET_REFERENCE, NV_COUNT_SHIFT,
+};
 use cellgov_ps3_abi::lv2::rsx::driver_info;
 
-/// Head slot 0's driver-queue method. The method for head slot `h` is at
-/// `DRIVER_QUEUE + 4 * h`.
-const DRIVER_QUEUE: u16 = 0xE940;
-
 /// The head slots the probe drives: one driver-queue method each.
-const HEADS: usize = 8;
+const HEADS: usize = driver_info::DRIVER_QUEUE_SLOTS;
 
 /// The records per head slot: 32 bit indices into a cleared word, 3
 /// arguments above 31, 1 onto the completed-flip bit, then 32 bit indices
 /// with no clear between them and 1 repeat.
 const METHODS_PER_HEAD: usize = 69;
 const METHODS: usize = HEADS * METHODS_PER_HEAD;
-
-/// The bit the console sets for every driver-queue method, whatever the
-/// argument. On the flip head it also clears asynchronously (once a
-/// display refresh, as the capture shows), so a word read there may
-/// lack it.
-const QUEUED: u32 = 0x4000_0000;
 
 /// The IO offset of the first command word. The probe records no IO
 /// offset, and the drain does not depend on it.
@@ -74,25 +66,26 @@ fn record(words: &[u32], m: usize) -> Record {
     }
 }
 
+const PROBE: &str = "rsx_driver_queue_flags";
+
 /// The probe's payload, as big-endian u32 words.
 ///
-/// The result is `None` when the probe has no capture under the reference
-/// profile.
-fn console_words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!("rsx_driver_queue_flags", "cgov_frame.bin")?;
-    let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+/// # Panics
+///
+/// Panics when the probe has no capture under the reference profile.
+fn console_words() -> Vec<u32> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")
+        .unwrap_or_else(|| panic!("{PROBE}: no capture under the reference profile"));
+    cellgov_micro_suite::frame_payload(&path)
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 /// The capture's words, after the checks that the console ran every
 /// record.
-fn complete_console_words() -> Option<Vec<u32>> {
-    let words = console_words()?;
+fn complete_console_words() -> Vec<u32> {
+    let words = console_words();
     assert_eq!(words[W_ALLOC_RC], 0, "sysMemoryAllocate");
     assert_eq!(words[W_RSXINIT_RC], 0, "rsxInit");
     assert_eq!(words[W_SANITY_OK], 1, "the driver-info sanity words");
@@ -101,7 +94,7 @@ fn complete_console_words() -> Option<Vec<u32>> {
     assert_eq!(words[W_METHODS_SENT], METHODS as u32);
     assert_eq!(words[W_HEADS_DONE], HEADS as u32);
     assert_eq!(words[W_DRAIN_OK], 1, "get reached put");
-    Some(words)
+    words
 }
 
 fn hdr(method: u16, count: u32) -> u32 {
@@ -169,21 +162,24 @@ fn console_records(words: &[u32]) -> Vec<Record> {
     (0..METHODS).map(|m| record(words, m)).collect()
 }
 
-/// The flag word as the console holds it after a method, with the
-/// flip head's asynchronously cleared bit masked out on that head.
-fn settled(r: &Record, word: u32) -> u32 {
-    if r.head as usize == driver_info::FLIP_HEAD {
-        word & !QUEUED
-    } else {
-        word
-    }
-}
+/// The records whose flag word CellGov holds wrong after the sleep.
+///
+/// CellGov has no display-refresh clock. The console clears the flip
+/// head's driver-queue pending bit about once a display refresh, and
+/// CellGov keeps the bit set. At each listed record, CellGov holds that
+/// bit set where the console holds it clear. The check fails on these
+/// differences:
+///
+/// - a difference at a record that this list does not hold
+/// - a difference in any other bit of a listed record
+/// - a listed record whose word now matches the console
+///
+/// A fix removes its records from the list.
+const KNOWN_AFTER_SLEEP_DEFECT: &[usize] = &[76, 84, 92, 100, 108, 116, 124];
 
 #[test]
 fn every_driver_queue_method_drains_and_its_reference_lands() {
-    let Some(words) = complete_console_words() else {
-        return;
-    };
+    let words = complete_console_words();
     let records = console_records(&words);
     let first_ref = words[W_REF_FIRST];
     let drained = drain_records(&records, first_ref);
@@ -195,9 +191,7 @@ fn every_driver_queue_method_drains_and_its_reference_lands() {
 
 #[test]
 fn head_0_flag_word_is_at_the_abi_offset_and_each_head_runs_its_records_in_order() {
-    let Some(words) = complete_console_words() else {
-        return;
-    };
+    let words = complete_console_words();
     // The page-attribute call took head 0's flag word, at the ABI's
     // offset from the driver-info address the probe used (word 3).
     assert_eq!(
@@ -213,11 +207,9 @@ fn head_0_flag_word_is_at_the_abi_offset_and_each_head_runs_its_records_in_order
 fn no_driver_queue_method_writes_outside_its_head_word() {
     // The console's snapshots after each head's records show the words
     // just below and above every head word unchanged, and every other
-    // head word as that head last left it. CellGov emits no effect for a
-    // driver-queue method at all.
-    let Some(words) = complete_console_words() else {
-        return;
-    };
+    // head word as that head last left it. CellGov emits one effect per
+    // driver-queue method, and it names that method's own head slot.
+    let words = complete_console_words();
     let start = &words[W_START_SNAP..W_START_SNAP + SNAP_WORDS];
     for h in 0..HEADS {
         let snap = &words[W_CLASS5 + SNAP_WORDS * h..W_CLASS5 + SNAP_WORDS * (h + 1)];
@@ -243,55 +235,61 @@ fn no_driver_queue_method_writes_outside_its_head_word() {
     }
     let records = console_records(&words);
     let drained = drain_records(&records, words[W_REF_FIRST]);
-    for (m, d) in drained.iter().enumerate() {
-        assert!(d.effects.is_empty(), "record {m}: {:?}", d.effects);
+    for (m, (r, d)) in records.iter().zip(&drained).enumerate() {
+        let [Effect::RsxDriverQueueFlags { slot, .. }] = d.effects[..] else {
+            panic!("record {m}: {:?}", d.effects);
+        };
+        assert_eq!(u32::from(slot), r.head, "record {m}");
     }
 }
 
 #[test]
-fn the_driver_queue_methods_take_the_unknown_method_fallback() {
-    // CellGov registers no handler for a driver-queue method; each counts
-    // one unknown method and the drain goes on to the set reference.
-    let Some(words) = complete_console_words() else {
-        return;
-    };
+fn each_driver_queue_method_dispatches_and_the_drain_goes_on() {
+    let words = complete_console_words();
     let records = console_records(&words);
     let drained = drain_records(&records, words[W_REF_FIRST]);
     for (m, d) in drained.iter().enumerate() {
-        assert_eq!(d.outcome.methods_unknown, 1, "record {m}");
+        assert_eq!(d.outcome.methods_unknown, 0, "record {m}");
+        assert_eq!(d.outcome.methods_dispatched, 2, "record {m}");
         assert_eq!(d.outcome.set_references_dispatched, 1, "record {m}");
     }
 }
 
 #[test]
-#[ignore = "on the console a driver-queue method sets bit 30 of its head's flag word in the \
-            driver-info block, and also the bit its argument names when the argument is 0 to \
-            31, keeping the bits already set, on all eight head slots; CellGov ignores the \
-            method and the word keeps the value it had. Settled when CellGov models the \
-            driver-queue methods' write to the head flag words"]
 fn each_driver_queue_method_leaves_its_head_word_as_on_the_console() {
-    let Some(words) = complete_console_words() else {
-        return;
-    };
+    let words = complete_console_words();
     let records = console_records(&words);
     let drained = drain_records(&records, words[W_REF_FIRST]);
     for (m, (r, d)) in records.iter().zip(&drained).enumerate() {
-        // CellGov's FIFO writes the driver-info block only through its
-        // effects, and a label write or a flip request is all it emits.
-        assert!(d.effects.is_empty(), "record {m}");
-        let cellgov_word = r.before;
+        // The commit ORs the effect's bits into the word the console
+        // read before the method.
+        let [Effect::RsxDriverQueueFlags { bits, .. }] = d.effects[..] else {
+            panic!("record {m}: {:?}", d.effects);
+        };
+        assert_eq!(bits, driver_queue_bits(r.arg), "record {m}");
+        let cellgov_word = r.before | bits;
         assert_eq!(
-            settled(r, cellgov_word),
-            settled(r, r.at_reference),
+            cellgov_word, r.at_reference,
             "record {m}: as soon as the reference landed"
         );
-        assert_eq!(
-            settled(r, cellgov_word),
-            settled(r, r.after_sleep),
-            "record {m}: head {} argument {:#x} onto {:#x}",
-            r.head,
-            r.arg,
-            r.before
-        );
+        if KNOWN_AFTER_SLEEP_DEFECT.contains(&m) {
+            let pending = driver_info::DRIVER_QUEUE_PENDING;
+            assert_eq!(
+                (
+                    r.head as usize,
+                    cellgov_word & pending,
+                    cellgov_word & !pending
+                ),
+                (driver_info::FLIP_HEAD, pending, r.after_sleep),
+                "record {m}: the known defect changed; \
+                 update KNOWN_AFTER_SLEEP_DEFECT"
+            );
+        } else {
+            assert_eq!(
+                cellgov_word, r.after_sleep,
+                "record {m}: head {} argument {:#x} onto {:#x}",
+                r.head, r.arg, r.before
+            );
+        }
     }
 }

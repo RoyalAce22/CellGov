@@ -22,6 +22,8 @@ use std::cell::Cell;
 mod determinism;
 #[path = "runtime_dma_tests.rs"]
 mod dma;
+#[path = "runtime_driver_queue_flags_tests.rs"]
+mod driver_queue_flags;
 #[path = "runtime_fast_path_tests.rs"]
 mod fast_path;
 #[path = "runtime_flip_flags_tests.rs"]

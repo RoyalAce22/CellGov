@@ -153,6 +153,8 @@ pub enum TracedEffectKind {
     SpuLocalStoreWrite = 18,
     /// A read of an SPU's local store by another processor.
     SpuLocalStoreRead = 19,
+    /// RSX driver-queue method's flag bits for a head slot.
+    RsxDriverQueueFlags = 20,
 }
 
 /// Reason a host-side invariant break was recorded into the trace
@@ -192,7 +194,8 @@ pub enum HostWriter {
     /// A DMA transfer's payload, which lands when its modeled latency
     /// window arrives.
     DmaCompletion = 2,
-    /// An RSX control-register or flip-status mirror slot.
+    /// An RSX control-register or flip-status mirror slot, or a head
+    /// slot's flag word in the driver-info block.
     RsxMirror = 3,
     /// Replication of a committed write into a sibling view of the
     /// same shared mapping.

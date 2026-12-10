@@ -121,6 +121,7 @@ fn extract_events(trace_bytes: &[u8]) -> Result<Vec<ObservedEvent>, TraceDecodeE
                 | TracedEffectKind::ConditionalStore
                 | TracedEffectKind::RsxLabelWrite
                 | TracedEffectKind::RsxFlipRequest
+                | TracedEffectKind::RsxDriverQueueFlags
                 | TracedEffectKind::SharedReadIntent
                 | TracedEffectKind::ClockRead
                 | TracedEffectKind::MfcInvalidCommand => None,

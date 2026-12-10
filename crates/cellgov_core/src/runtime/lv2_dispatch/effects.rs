@@ -248,6 +248,9 @@ impl Runtime {
                 Effect::RsxLabelWrite { .. } => {
                     "runtime.apply_lv2_effects_unsupported_rsx_label_write"
                 }
+                Effect::RsxDriverQueueFlags { .. } => {
+                    "runtime.apply_lv2_effects_unsupported_rsx_driver_queue_flags"
+                }
                 Effect::SharedReadIntent { .. } => {
                     "runtime.apply_lv2_effects_unsupported_shared_read_intent"
                 }

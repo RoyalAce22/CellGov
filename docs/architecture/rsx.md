@@ -40,6 +40,7 @@ Registered handlers:
 - `NV4097_GET_REPORT`
 - `GCM_FLIP_COMMAND` (Sony extension 0xFEAC)
 - `GCM_FLIP_HEAD + 4` (head 1's flip method, 0xE924)
+- `GCM_DRIVER_QUEUE + 4 * h` for head slots 0 to 7 (0xE940 to 0xE95C)
 - `NV4097_SET_SEMAPHORE_OFFSET`
 - `NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE`
 
@@ -76,7 +77,9 @@ commit boundary after the reservation clear-sweep:
 The pass is a no-op when `get == put` and the call stack is empty.
 
 Handler effects (`RsxLabelWrite`, `RsxFlipRequest`) enter the NEXT
-commit batch.
+commit batch. The pass lands an `RsxDriverQueueFlags` itself, before
+the cursor mirror, when no queued effect precedes it; otherwise it
+waits in the queue behind them.
 
 *Why:* the one-batch delay preserves atomic-batch semantics.
 
@@ -106,7 +109,7 @@ flowchart TD
   more -->|yes| proj["project (current_reference, get) to the ref / get slots"]
 ```
 
-**Effect variants.** The handlers emit two effect variants:
+**Effect variants.** The handlers emit three effect variants:
 
 - `RsxLabelWrite { offset, value }` wraps a 32-bit big-endian
   write to the RSX label area through the standard
@@ -115,6 +118,10 @@ flowchart TD
 - `RsxFlipRequest { buffer_index }` drives the flip state machine.
   Its DONE transition sets the done bit of head 1's flip-flags word
   in the driver-info block, where libgcm reads the flip status.
+- `RsxDriverQueueFlags { slot, bits }` ORs `bits` into head slot
+  `slot`'s flag word in the driver-info block. When no queued effect
+  precedes it, the pass that parses the method lands it, so the bits
+  are in the word when the set reference behind the method lands.
 
 `RsxLabelWrite` stays a typed variant.
 

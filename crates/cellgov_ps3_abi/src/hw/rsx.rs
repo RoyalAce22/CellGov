@@ -131,6 +131,12 @@ pub const GCM_FLIP_COMMAND: u16 = 0xFEAC;
 /// semaphore release.
 pub const GCM_FLIP_HEAD: u16 = 0xE920;
 
+/// Head slot 0's driver-queue method, one argument. Slot `h`'s sits at
+/// `GCM_DRIVER_QUEUE + 4 * h`. On the reference console
+/// (`rsx_driver_queue_flags`) the method sets bits in slot `h`'s flag
+/// word of the driver-info block.
+pub const GCM_DRIVER_QUEUE: u16 = 0xE940;
+
 // Reports-region label addressing.
 
 /// Bytes between consecutive labels in the reports semaphore region.

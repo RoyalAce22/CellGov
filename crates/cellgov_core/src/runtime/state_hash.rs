@@ -21,6 +21,7 @@ enum Partials {
 ///
 /// - `RsxLabelWrite`: field 2 is the offset and field 3 is the value.
 /// - `RsxFlipRequest`: field 2 is the buffer index.
+/// - `RsxDriverQueueFlags`: field 2 is the slot and field 3 is the bits.
 /// - Any other variant has the kind lane only. The advance pass queues
 ///   no other variant.
 struct DeferredRsxEffect<'a>(&'a Effect);
@@ -35,6 +36,10 @@ impl LaneValue for DeferredRsxEffect<'_> {
             }
             Effect::RsxFlipRequest { buffer_index } => {
                 lanes.lane(2, 0, u64::from(buffer_index));
+            }
+            Effect::RsxDriverQueueFlags { slot, bits } => {
+                lanes.lane(2, 0, u64::from(slot));
+                lanes.lane(3, 0, u64::from(bits));
             }
             _ => {}
         }

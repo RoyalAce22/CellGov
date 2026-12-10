@@ -34,6 +34,7 @@ pub(super) fn traced_effect_kind(e: &cellgov_effects::Effect) -> TracedEffectKin
         Effect::SpuSignalWrite { .. } => TracedEffectKind::SpuSignalWrite,
         Effect::SpuLocalStoreWrite { .. } => TracedEffectKind::SpuLocalStoreWrite,
         Effect::SpuLocalStoreRead { .. } => TracedEffectKind::SpuLocalStoreRead,
+        Effect::RsxDriverQueueFlags { .. } => TracedEffectKind::RsxDriverQueueFlags,
     }
 }
 

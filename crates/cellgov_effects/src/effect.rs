@@ -158,6 +158,22 @@ pub enum Effect {
         /// machine only tracks pending vs done.
         buffer_index: u8,
     },
+    /// A driver-queue method parsed by the FIFO advance pass sets
+    /// `bits` in the flag word of head slot `slot` in the driver-info
+    /// block. The bits already set stay set. When no queued effect
+    /// precedes it, the advance pass sets the bits at once as an
+    /// RSX-mirror host write. Otherwise the effect waits in the queue.
+    /// It lands with the next space-0 batch that does not fault, before
+    /// that batch's own stores.
+    ///
+    /// No `source: UnitId` for the same reason as
+    /// [`Effect::RsxLabelWrite`].
+    RsxDriverQueueFlags {
+        /// Head slot, below the driver-queue slot count.
+        slot: u8,
+        /// Bits ORed into the slot's flag word.
+        bits: u32,
+    },
     /// Record that the unit read `range` out of globally visible
     /// memory during this step.
     ///
@@ -302,6 +318,8 @@ pub enum EffectKind {
     SpuLocalStoreWrite,
     /// [`Effect::SpuLocalStoreRead`].
     SpuLocalStoreRead,
+    /// [`Effect::RsxDriverQueueFlags`].
+    RsxDriverQueueFlags,
 }
 
 impl Effect {
@@ -328,6 +346,7 @@ impl Effect {
             Self::SpuSignalWrite { .. } => EffectKind::SpuSignalWrite,
             Self::SpuLocalStoreWrite { .. } => EffectKind::SpuLocalStoreWrite,
             Self::SpuLocalStoreRead { .. } => EffectKind::SpuLocalStoreRead,
+            Self::RsxDriverQueueFlags { .. } => EffectKind::RsxDriverQueueFlags,
         }
     }
 

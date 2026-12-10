@@ -45,7 +45,7 @@ fn every_pending_runtime_field_moves_the_hash_alone() {
         });
     }
     type Set = fn(&mut Runtime, u64);
-    let cases: [(&str, Set); 9] = [
+    let cases: [(&str, Set); 11] = [
         ("dma queue", dma),
         ("rsx label write offset", |rt, k| {
             rt.pending_rsx_effects.push(Effect::RsxLabelWrite {
@@ -62,6 +62,18 @@ fn every_pending_runtime_field_moves_the_hash_alone() {
         ("rsx flip request", |rt, k| {
             rt.pending_rsx_effects.push(Effect::RsxFlipRequest {
                 buffer_index: k as u8,
+            });
+        }),
+        ("rsx driver queue slot", |rt, k| {
+            rt.pending_rsx_effects.push(Effect::RsxDriverQueueFlags {
+                slot: k as u8,
+                bits: 1,
+            });
+        }),
+        ("rsx driver queue bits", |rt, k| {
+            rt.pending_rsx_effects.push(Effect::RsxDriverQueueFlags {
+                slot: 2,
+                bits: k as u32,
             });
         }),
         ("child init pid", |rt, k| child(rt, k, 0)),

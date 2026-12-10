@@ -358,7 +358,8 @@ The full vocabulary of guest-visible operations:
   `FaultRaised`, `TraceMarker`, `ReservationAcquire`,
   `ConditionalStore`, `RsxLabelWrite`, `RsxFlipRequest`,
   `SharedReadIntent`, `ClockRead`, `MailboxPop`, `MfcInvalidCommand`,
-  `SpuSignalWrite`, `SpuLocalStoreWrite`, `SpuLocalStoreRead`.
+  `SpuSignalWrite`, `SpuLocalStoreWrite`, `SpuLocalStoreRead`,
+  `RsxDriverQueueFlags`.
   - `SharedReadIntent` and `ClockRead` declare what a step read so
     dependency analysis can pair it. The commit pipeline stages
     nothing for either.

@@ -171,6 +171,16 @@ pub mod driver_info {
     /// Bit of a head's flip-flags word that reads as a completed flip:
     /// libgcm_sys.sprx answers DONE when it is set, WAITING when clear.
     pub const FLIP_DONE: u32 = 0x8000_0000;
+    /// Head slots that the driver-queue methods address. Each slot has
+    /// a flag word at `HEAD_FLIP_FLAGS_OFFSET + slot * HEAD_STRIDE`. The
+    /// reference console's `rsx_driver_queue_flags` capture shows all
+    /// eight slots behave the same, although the block carries
+    /// `HEAD_COUNT` display heads.
+    pub const DRIVER_QUEUE_SLOTS: usize = 8;
+    /// Bit that a driver-queue method sets in its slot's flag word for
+    /// every argument (`rsx_driver_queue_flags`). On the flip head the
+    /// console also clears it about once a display refresh.
+    pub const DRIVER_QUEUE_PENDING: u32 = 0x4000_0000;
 }
 
 /// Values `sys_rsx_context_allocate` stamps into the driver-info region

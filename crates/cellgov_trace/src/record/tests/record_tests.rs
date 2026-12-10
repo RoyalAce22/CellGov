@@ -84,8 +84,9 @@ fn effect_emitted_roundtrip_each_kind() {
 #[test]
 fn effect_emitted_discriminants_locked() {
     use strum::VariantArray;
-    // Pinned to match cellgov_effects::Effect variant order; drift on either
-    // side breaks replay against existing traces.
+    // Pinned wire values; the trace bridge pairs each with its
+    // cellgov_effects::Effect variant by name. Drift breaks replay of
+    // existing traces.
     assert_eq!(TracedEffectKind::SharedWriteIntent as u8, 0);
     assert_eq!(TracedEffectKind::MailboxSend as u8, 1);
     assert_eq!(TracedEffectKind::MailboxReceiveAttempt as u8, 2);
@@ -106,9 +107,10 @@ fn effect_emitted_discriminants_locked() {
     assert_eq!(TracedEffectKind::SpuSignalWrite as u8, 17);
     assert_eq!(TracedEffectKind::SpuLocalStoreWrite as u8, 18);
     assert_eq!(TracedEffectKind::SpuLocalStoreRead as u8, 19);
-    // Without this, a variant appended below SpuLocalStoreRead keeps every
+    assert_eq!(TracedEffectKind::RsxDriverQueueFlags as u8, 20);
+    // Without this, a variant appended below RsxDriverQueueFlags keeps every
     // assertion above green and ships with an unpinned discriminant.
-    assert_eq!(TracedEffectKind::VARIANTS.len(), 20);
+    assert_eq!(TracedEffectKind::VARIANTS.len(), 21);
 }
 
 #[test]
