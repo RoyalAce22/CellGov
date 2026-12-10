@@ -76,15 +76,17 @@ commit boundary after the reservation clear-sweep:
 
 The pass is a no-op when `get == put` and the call stack is empty.
 
-Handler effects (`RsxLabelWrite`, `RsxFlipRequest`) enter the NEXT
-commit batch. The pass lands an `RsxDriverQueueFlags` itself, before
-the cursor mirror, when no queued effect precedes it; otherwise it
-waits in the queue behind them.
+The pass lands the handler effects itself after the walk, in FIFO
+order and before the cursor mirror. Each write lands as an
+RSX-mirror host write, which clears every reservation that covers
+its bytes.
 
-*Why:* the one-batch delay preserves atomic-batch semantics.
+*Why:* on the PS3 the RSX write reaches memory before the PPU's next
+`stwcx.`, so a reservation on the written granule is lost and the
+`stwcx.` fails.
 
-The pass cannot read writes committed in the same batch, because
-FIFO memory is frozen at batch start.
+The walk cannot read the writes its own handlers emit, because it
+reads memory as it stood before the walk.
 
 ```mermaid
 flowchart TD
@@ -95,7 +97,7 @@ flowchart TD
   idle -->|yes| skip
   idle -->|no| hdr["decode the method header at get"]
   hdr -->|Increment / NonIncrement| reg{"handler registered?"}
-  reg -->|yes| run["run the handler; its effects enter the NEXT batch"]
+  reg -->|yes| run["run the handler; the pass lands its effects after the walk"]
   reg -->|no| unk["advance get past the args, tick methods_unknown, one-shot warning"]
   hdr -->|Call / Return| stack["push / pop RsxCallStack (CALL_STACK_DEPTH)"]
   hdr -->|Jump / NewJump| jmp["redirect get to the target"]
@@ -111,24 +113,20 @@ flowchart TD
 
 **Effect variants.** The handlers emit three effect variants:
 
-- `RsxLabelWrite { offset, value }` wraps a 32-bit big-endian
-  write to the RSX label area through the standard
-  `SharedWriteIntent` path. The reservation clear sweep and the
-  state-hash contribution therefore run automatically.
+- `RsxLabelWrite { offset, value }` is a 32-bit big-endian write to
+  the RSX label area. It lands through the host write path, so the
+  reservation clear sweep and the memory hash cover it.
 - `RsxFlipRequest { buffer_index }` drives the flip state machine.
   Its DONE transition sets the done bit of head 1's flip-flags word
   in the driver-info block, where libgcm reads the flip status.
 - `RsxDriverQueueFlags { slot, bits }` ORs `bits` into head slot
-  `slot`'s flag word in the driver-info block. When no queued effect
-  precedes it, the pass that parses the method lands it, so the bits
-  are in the word when the set reference behind the method lands.
+  `slot`'s flag word in the driver-info block. The bits are in the
+  word when the set reference behind the method lands.
 
-`RsxLabelWrite` stays a typed variant.
+The trace names each landed write's writer as the RSX mirror, so
+it can tell FIFO-origin writes from PPU / SPU / DMA writes.
 
-*Why:* traces can then tell FIFO-origin label writes from PPU / SPU
-/ DMA writes.
-
-The commit resolves `offset` against the label base the LV2 RSX
+The pass resolves `offset` against the label base the LV2 RSX
 context supplies. The guard that keeps a write inside the label
 area measures from the same base. A report offset resolves against
 the report block base, so report entry 0 and semaphore slot 0 sit
@@ -141,8 +139,8 @@ at distinct addresses.
   registers; recorded, not dispatched);
 - `pending`.
 
-Status starts DONE. An `RsxFlipRequest` commit moves it to WAITING
-with `pending = true`. The next commit boundary moves it back to
+Status starts DONE. An `RsxFlipRequest` moves it to WAITING with
+`pending = true`. The next commit boundary moves it back to
 DONE with `pending = false`. Any PPU step between the two
 boundaries observes WAITING.
 
@@ -170,9 +168,7 @@ set of Multilinear-128 lanes computed on read. The terms are:
   `NV406E_SEMAPHORE_OFFSET` parse to its paired
   `NV406E_SEMAPHORE_RELEASE`;
 - the call stack;
-- the seeded label base;
-- the effects the advance pass queued for the next batch, in queue
-  order.
+- the seeded label base.
 
 **Manifest flags.** Two independent manifest flags gate
 participation:

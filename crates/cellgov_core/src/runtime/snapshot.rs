@@ -32,7 +32,6 @@
 //!    of a fresh scheduler is checked.
 
 use cellgov_dma::DmaQueue;
-use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_lv2::Lv2Host;
 use cellgov_mem::GuestMemory;
@@ -64,7 +63,6 @@ pub struct RuntimeSnapshot {
     pub(super) rsx_mirror_writes: bool,
     pub(super) rsx_flip: RsxFlipState,
     pub(super) rsx_methods: NvMethodTable,
-    pub(super) pending_rsx_effects: Vec<Effect>,
     pub(super) dma_queue: DmaQueue,
     pub(super) timer_wakes: crate::timer_queue::TimerWakeQueue,
     pub(super) lv2_host: Lv2Host,
@@ -107,7 +105,6 @@ fn snapshot_field_categories(rt: &Runtime) {
         rsx_mirror_writes: _,
         rsx_flip: _,
         rsx_methods: _,
-        pending_rsx_effects: _,
         dma_queue: _,
         timer_wakes: _,
         lv2_host: _,
@@ -190,7 +187,6 @@ impl Runtime {
             rsx_mirror_writes: self.rsx_mirror_writes,
             rsx_flip: self.rsx_flip,
             rsx_methods: self.rsx_methods.clone(),
-            pending_rsx_effects: self.pending_rsx_effects.clone(),
             dma_queue: self.dma_queue.clone(),
             timer_wakes: self.timer_wakes.clone(),
             lv2_host: self.lv2_host.clone(),
@@ -249,7 +245,6 @@ impl Runtime {
         self.rsx_mirror_writes = snap.rsx_mirror_writes;
         self.rsx_flip = snap.rsx_flip;
         self.rsx_methods = snap.rsx_methods.clone();
-        self.pending_rsx_effects = snap.pending_rsx_effects.clone();
         self.dma_queue = snap.dma_queue.clone();
         self.timer_wakes = snap.timer_wakes.clone();
         self.lv2_host = snap.lv2_host.clone();

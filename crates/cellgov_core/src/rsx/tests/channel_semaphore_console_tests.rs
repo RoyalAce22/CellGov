@@ -86,20 +86,20 @@ fn w_snap(k: usize, li: usize) -> usize {
     W_SNAP_BASE + LABEL_INDEX.len() * (k - 2) + li
 }
 
+const PROBE: &str = "rsx_channel_semaphore_methods";
+
 /// The probe's payload, as big-endian u32 words.
 ///
-/// The result is `None` when the probe has no capture under the reference
-/// profile.
-fn console_words() -> Option<Vec<u32>> {
-    let path =
-        cellgov_micro_suite::reference_capture!("rsx_channel_semaphore_methods", "cgov_frame.bin")?;
-    let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+/// # Panics
+///
+/// Panics when the probe has no capture under the reference profile.
+fn console_words() -> Vec<u32> {
+    let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")
+        .unwrap_or_else(|| panic!("{PROBE}: no capture under the reference profile"));
+    cellgov_micro_suite::frame_payload(&path)
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 fn hdr(method: u16, count: u32) -> u32 {
@@ -269,9 +269,7 @@ fn drain_steps_with(steps: &[Step], extra: &[(u32, u32)]) -> Vec<StepResult> {
 
 #[test]
 fn every_step_before_the_read_write_select_drains_as_on_the_console() {
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     assert_eq!(words[W_ALLOC_RC], 0, "sysMemoryAllocate");
     assert_eq!(words[W_RSXINIT_RC], 0, "rsxInit");
     assert_eq!(
@@ -295,9 +293,7 @@ fn step_1_built_with_the_count_at_bit_18_sets_the_reference_the_console_polled()
     // releases of 0x6C at the offsets of 0x64. Step 11's release and
     // reference did not land. 0x68 is `nv40.h`'s acquire; the capture
     // shows only that the stream went on past it.
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     assert_eq!(NV_COUNT_SHIFT, 18);
     assert_eq!(NV406E_SET_REFERENCE, 0x0050);
     assert_eq!(NV406E_SEMAPHORE_OFFSET, 0x0064);
@@ -315,9 +311,7 @@ fn step_1_built_with_the_count_at_bit_18_sets_the_reference_the_console_polled()
 
 #[test]
 fn the_reference_after_each_set_reference_is_the_word_the_console_polled() {
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     let results = drain_steps(&probe_steps());
     for k in 0..3 {
         assert_eq!(results[k].reference, words[w_step_word(k)], "step {k}");
@@ -334,9 +328,7 @@ fn every_label_before_the_read_write_select_holds_what_the_console_read() {
     // The console read every label after each of steps 3 to 10: releases
     // land verbatim, the offset persists past a release, and neighbours
     // keep the PPU's markers.
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     let results = drain_steps(&probe_steps());
     for (k, r) in results.iter().enumerate().take(STEP_RW_SELECT).skip(2) {
         for (li, &value) in r.labels.iter().enumerate() {
@@ -348,9 +340,7 @@ fn every_label_before_the_read_write_select_holds_what_the_console_read() {
 
 #[test]
 fn the_stream_ends_at_the_io_offsets_the_console_recorded() {
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     let steps = probe_steps();
     let results = drain_steps(&steps);
     let checks = [
@@ -370,9 +360,7 @@ fn the_stream_ends_at_the_io_offsets_the_console_recorded() {
 
 #[test]
 fn each_label_lies_its_index_times_the_stride_from_label_0() {
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     for (li, &index) in LABEL_INDEX.iter().enumerate() {
         assert_eq!(
             words[W_LABEL_DIST_BASE + li],
@@ -397,9 +385,7 @@ fn only_the_acquire_is_unknown_and_the_read_write_select_skips_the_three_methods
 
 #[test]
 fn no_method_after_the_read_write_select_executes_as_on_the_console() {
-    let Some(words) = console_words() else {
-        return;
-    };
+    let words = console_words();
     assert_eq!(
         words[w_step_seen(STEP_RW_SELECT)],
         1,
@@ -418,17 +404,18 @@ fn no_method_after_the_read_write_select_executes_as_on_the_console() {
 }
 
 /// The payload of `probe`, a probe that sends a read-write select before
-/// its later flushes, as big-endian u32 words. The result is `None` when
-/// the probe has no reference capture.
-fn rw_select_console_words(probe: &str) -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
-    let payload = cellgov_micro_suite::frame_payload(&path);
-    Some(
-        payload
-            .chunks_exact(4)
-            .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
-            .collect(),
-    )
+/// its later flushes, as big-endian u32 words.
+///
+/// # Panics
+///
+/// Panics when the probe has no capture under the reference profile.
+fn rw_select_console_words(probe: &str) -> Vec<u32> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")
+        .unwrap_or_else(|| panic!("{probe}: no capture under the reference profile"));
+    cellgov_micro_suite::frame_payload(&path)
+        .chunks_exact(4)
+        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .collect()
 }
 
 #[test]
@@ -437,9 +424,7 @@ fn a_jump_after_the_read_write_select_does_not_start_the_channel_as_on_the_conso
     // step's value, the reference, get, put and the poll count. Step 3
     // jumps over two no-op methods to a SET_REF; w3 is the jump word and
     // w4 its IO offset.
-    let Some(words) = rw_select_console_words("rsx_channel_rw_select_jump") else {
-        return;
-    };
+    let words = rw_select_console_words("rsx_channel_rw_select_jump");
     assert_eq!(words.len(), 29);
     assert_eq!([words[0], words[1], words[2]], [0, 0, 4]);
     let jump = Step {
@@ -482,9 +467,7 @@ fn a_flip_after_the_read_write_select_never_completes_as_on_the_console() {
     // CALL to IO offset 0 and the flip method of head 0. On the console
     // the flip status stays WAITING and get reaches put, so the CALL came
     // back; the replay lays a RETURN at IO offset 0.
-    let Some(words) = rw_select_console_words("rsx_channel_rw_select_flip") else {
-        return;
-    };
+    let words = rw_select_console_words("rsx_channel_rw_select_flip");
     assert_eq!(words.len(), 58);
     assert_eq!([words[0], words[1], words[2], words[3]], [0, 0, 0, 3]);
     let count = words[21] as usize;
@@ -527,9 +510,7 @@ fn no_3d_class_or_driver_queue_method_after_the_read_write_select_takes_effect_a
     // its polled word changed, the word before the flush, the word as
     // read, get, put and the poll count. The final drain records get and
     // put at w31 and w32.
-    let Some(words) = rw_select_console_words("rsx_channel_rw_select_other_classes") else {
-        return;
-    };
+    let words = rw_select_console_words("rsx_channel_rw_select_other_classes");
     assert_eq!(words.len(), 34);
     assert_eq!(words[0], 0, "sysMemoryAllocate");
     assert_eq!(words[1], 0, "rsxInit");
@@ -577,9 +558,7 @@ fn the_channel_stays_stopped_in_later_flushes_after_the_read_write_select_as_on_
     // Each step records five words from w4: 0 when its method landed,
     // the polled word, get, put and the poll count. The final drain
     // records get and put at w25 and w26.
-    let Some(words) = rw_select_console_words("rsx_channel_semaphore_rw_select") else {
-        return;
-    };
+    let words = rw_select_console_words("rsx_channel_semaphore_rw_select");
     assert_eq!(words.len(), 28);
     assert_eq!(words[0], 0, "sysMemoryAllocate");
     assert_eq!(words[1], 0, "rsxInit");

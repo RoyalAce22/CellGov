@@ -1,0 +1,23 @@
+[test]
+name = "rsx_driver_queue_reservation"
+
+# A hardware probe: what an RSX driver-queue method does to a PPU
+# reservation on its head's flag word. The PPU reserves head 0's flag
+# word with lwarx, sends a driver-queue method, polls the set reference
+# behind it, and then issues stwcx. to the word. Cases: no method, a
+# method on head 0 and a method on head 2, whose word is 128 bytes
+# above. The console capture is the answer.
+
+[rpcs3]
+binary = "build/rsx_driver_queue_reservation.elf"
+decoder = "interpreter"
+timeout_ms = 10000
+
+[observe]
+# 15 big-endian u32 words, as ppu/main.c lists: 60 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 60 },
+]
+
+[expect]
+outcome = "completed"

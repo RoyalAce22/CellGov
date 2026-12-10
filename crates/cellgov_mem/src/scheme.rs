@@ -59,11 +59,6 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         stamp: Stamp::Version(44),
     },
     HashedSurface {
-        name: "the head slot and bits of each deferred RSX driver-queue flag write",
-        source: Some(crate::lanes::source::RSX_PENDING_EFFECTS),
-        stamp: Stamp::Version(44),
-    },
-    HashedSurface {
         name: "the inputs queued for each unit's next step",
         source: Some(crate::lanes::source::PENDING_UNIT_INPUT),
         stamp: Stamp::Version(27),

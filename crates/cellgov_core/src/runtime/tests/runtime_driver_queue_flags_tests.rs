@@ -78,9 +78,9 @@ fn commit_writes(rt: &mut Runtime, writes: &[(u8, u32)]) {
     commit_batch(rt, Vec::new(), writes);
 }
 
-/// Store `words` as a command stream at [`FIFO_BASE`] and move put past
-/// them, in one batch.
-fn commit_fifo(rt: &mut Runtime, words: &[u32]) {
+/// The stores that put `words` as a command stream at [`FIFO_BASE`] and
+/// move put past them.
+pub(super) fn fifo_stores(rt: &Runtime, words: &[u32]) -> Vec<(u64, Vec<u8>)> {
     use crate::rsx::control_register::PUT_OFFSET;
     let put_slot = rt
         .lv2_host()
@@ -89,17 +89,23 @@ fn commit_fifo(rt: &mut Runtime, words: &[u32]) {
         .expect("the context opened a window");
     let put = FIFO_BASE + 4 * words.len() as u32;
     let stream = words.iter().flat_map(|w| w.to_be_bytes()).collect();
-    let stores = vec![
+    vec![
         (u64::from(FIFO_BASE), stream),
         (u64::from(put_slot), put.to_be_bytes().to_vec()),
-    ];
+    ]
+}
+
+/// Store `words` as a command stream at [`FIFO_BASE`] and move put past
+/// them, in one batch.
+fn commit_fifo(rt: &mut Runtime, words: &[u32]) {
+    let stores = fifo_stores(rt, words);
     commit_batch(rt, stores, &[]);
 }
 
 /// The IO offset, and through the identity iomap the address, of the
 /// command stream [`commit_fifo`] stores. A new cursor reads from IO
 /// offset 0.
-const FIFO_BASE: u32 = 0;
+pub(super) const FIFO_BASE: u32 = 0;
 
 fn allocated() -> Runtime {
     let mut rt = build_with_sys_rsx_reservation();
@@ -124,12 +130,12 @@ fn allocated() -> Runtime {
     rt
 }
 
-fn slot_addr(rt: &Runtime, slot: usize) -> u32 {
+pub(super) fn slot_addr(rt: &Runtime, slot: usize) -> u32 {
     rt.lv2_host().sys_rsx_context().driver_info_addr
         + (driver_info::HEAD_FLIP_FLAGS_OFFSET + slot * driver_info::HEAD_STRIDE) as u32
 }
 
-fn slot_word(rt: &Runtime, slot: usize) -> u32 {
+pub(super) fn slot_word(rt: &Runtime, slot: usize) -> u32 {
     let addr = slot_addr(rt, slot);
     let bytes = rt
         .memory()
@@ -140,7 +146,7 @@ fn slot_word(rt: &Runtime, slot: usize) -> u32 {
 
 /// An allocated context whose put writes reach the cursor, with an
 /// identity iomap over the flat region.
-fn fifo_ready() -> Runtime {
+pub(super) fn fifo_ready() -> Runtime {
     let mut rt = allocated();
     rt.set_rsx_mirror_writes(true);
     rt.lv2_host_mut().seed_rsx_iomap(0, 0, 0x10000);
@@ -148,7 +154,7 @@ fn fifo_ready() -> Runtime {
 }
 
 /// A one-argument method header.
-fn hdr(method: u16) -> u32 {
+pub(super) fn hdr(method: u16) -> u32 {
     (1 << NV_COUNT_SHIFT) | u32::from(method)
 }
 
@@ -187,13 +193,13 @@ fn a_fifo_driver_queue_method_sets_its_word_in_the_commit_that_lands_the_referen
     );
     assert_eq!(rt.rsx_cursor().current_reference(), 0x5E1E_0003);
     assert_eq!(slot_word(&rt, 3), before | 0x4000_0020);
-    assert!(rt.pending_rsx_effects.is_empty());
 }
 
 #[test]
-fn a_driver_queue_method_behind_a_label_write_waits_for_it_and_a_later_store_keeps_its_bytes() {
+fn a_label_write_and_the_driver_queue_method_behind_it_land_in_the_pass_that_parses_them() {
     let mut rt = fifo_ready();
     let before = slot_word(&rt, 3);
+    let label = u64::from(rt.lv2_host().sys_rsx_context().reports_addr);
     commit_fifo(
         &mut rt,
         &[
@@ -206,32 +212,13 @@ fn a_driver_queue_method_behind_a_label_write_waits_for_it_and_a_later_store_kee
         ],
     );
     assert_eq!(rt.rsx_cursor().current_reference(), 0x5E1E_0003);
-    assert_eq!(slot_word(&rt, 3), before, "the bits wait behind the label");
-    assert_eq!(
-        rt.pending_rsx_effects,
-        [
-            Effect::RsxLabelWrite {
-                offset: 0,
-                value: 0x1111_1111
-            },
-            Effect::RsxDriverQueueFlags {
-                slot: 3,
-                bits: 0x4000_2000
-            },
-        ]
-    );
-    // The next batch stores the word's first two bytes. The queued bits
-    // come first in that batch, so the store's bytes win. Bit 13 sits in
-    // the first byte past the store, which keeps the set bit.
+    let bytes = rt
+        .memory()
+        .read(ByteRange::new(GuestAddr::new(label), 4).unwrap())
+        .expect("the label is backed");
+    assert_eq!(*bytes, 0x1111_1111u32.to_be_bytes());
     assert_eq!(before & 0x2000, 0, "bit 13 starts clear");
-    let addr = slot_addr(&rt, 3);
-    commit_batch(&mut rt, vec![(u64::from(addr), vec![0xAB, 0xCD])], &[]);
-    let set = (before | 0x4000_2000).to_be_bytes();
-    assert_eq!(
-        slot_word(&rt, 3),
-        u32::from_be_bytes([0xAB, 0xCD, set[2], set[3]])
-    );
-    assert!(rt.pending_rsx_effects.is_empty());
+    assert_eq!(slot_word(&rt, 3), before | 0x4000_2000);
 }
 
 /// A unit that faults on its first step and emits nothing.
@@ -278,7 +265,7 @@ impl ExecutionUnit for FaultOnceUnit {
 }
 
 #[test]
-fn a_driver_queue_method_waits_behind_rsx_work_an_earlier_pass_left_queued() {
+fn a_driver_queue_method_lands_in_the_pass_after_a_faulted_batch() {
     let mut rt = fifo_ready();
     let before = slot_word(&rt, 3);
     // Store the stream and leave put where it is, so this commit walks
@@ -286,13 +273,6 @@ fn a_driver_queue_method_waits_behind_rsx_work_an_earlier_pass_left_queued() {
     let words = [hdr(GCM_DRIVER_QUEUE + 4 * 3), 5];
     let stream = words.iter().flat_map(|w| w.to_be_bytes()).collect();
     commit_batch(&mut rt, vec![(u64::from(FIFO_BASE), stream)], &[]);
-    // RSX work an earlier pass queued, which a faulted batch does not
-    // carry.
-    let label = Effect::RsxLabelWrite {
-        offset: 0,
-        value: 0x1111_1111,
-    };
-    rt.pending_rsx_effects.push(label.clone());
     rt.rsx_cursor.set_put(FIFO_BASE + 4 * words.len() as u32);
     rt.registry_mut().register_with(|id| FaultOnceUnit {
         id,
@@ -306,17 +286,7 @@ fn a_driver_queue_method_waits_behind_rsx_work_an_earlier_pass_left_queued() {
         rt.rsx_cursor().put(),
         "the pass walked"
     );
-    assert_eq!(slot_word(&rt, 3), before, "the bits wait behind the label");
-    assert_eq!(
-        rt.pending_rsx_effects,
-        [
-            label,
-            Effect::RsxDriverQueueFlags {
-                slot: 3,
-                bits: 0x4000_0020
-            },
-        ]
-    );
+    assert_eq!(slot_word(&rt, 3), before | 0x4000_0020);
 }
 
 #[test]

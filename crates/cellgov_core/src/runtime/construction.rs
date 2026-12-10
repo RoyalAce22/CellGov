@@ -82,7 +82,6 @@ impl Runtime {
             rsx_window_access: cellgov_mem::RegionAccess::ReadWrite,
             rsx_flip: crate::rsx::flip::RsxFlipState::new(),
             rsx_methods: crate::rsx::method::NvMethodTable::with_default_handlers(),
-            pending_rsx_effects: Vec::new(),
             dma_queue: DmaQueue::new(),
             timer_wakes: crate::timer_queue::TimerWakeQueue::new(),
             dma_latency: Box::new(FixedLatency::new(DEFAULT_DMA_LATENCY_TICKS.raw())),

@@ -169,13 +169,14 @@ Any other finish resolves join wakes.
 
 ### RSX advance pass
 
-Step 7 then runs the RSX FIFO advance pass. Its emitted effects
-queue for the next batch that can commit them, under the
-atomic-batch contract. That is the next space-0 batch which does
-not fault. Neither a child-space batch nor a faulting one contains
-them.
+Step 7 then runs the RSX FIFO advance pass. A flip that was pending
+when the commit began completes first. The pass lands its emitted
+effects itself, in FIFO order, as RSX-mirror host writes in space 0.
+No unit batch carries them.
 
-*Why:* those effects belong to no unit's step.
+*Why:* those effects belong to no unit's step, and each write must
+clear the covering reservations before the next step judges a
+`stwcx.`.
 
 ### DMA queue
 

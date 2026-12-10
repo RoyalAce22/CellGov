@@ -149,8 +149,8 @@ impl Runtime {
         &mut self.lv2_host
     }
 
-    /// Cumulative count of `Effect::RsxLabelWrite` entries submitted
-    /// to the commit pipeline.
+    /// Cumulative count of `Effect::RsxLabelWrite` entries that the commit
+    /// pipeline or the FIFO advance pass took to land.
     #[inline]
     pub fn rsx_label_writes_committed(&self) -> u64 {
         self.rsx_label_writes_committed

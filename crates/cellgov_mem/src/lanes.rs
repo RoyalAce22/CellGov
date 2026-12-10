@@ -171,10 +171,7 @@ pub mod source {
     pub const KERNEL_CURSORS: u8 = 55;
     /// Pending DMA completions, one object per queue sequence number.
     pub const DMA_QUEUE: u8 = 56;
-    // Tag 57 is unused.
-    /// RSX effects the FIFO advance pass queued for the next batch, one
-    /// object per queue position.
-    pub const RSX_PENDING_EFFECTS: u8 = 58;
+    // Tags 57 and 58 are unused.
     /// The seeded RSX label base.
     pub const RSX_LABEL_BASE: u8 = 59;
     /// Spawned children that wait for their init pass, one object per

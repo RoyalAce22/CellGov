@@ -805,6 +805,24 @@ fn validate_dma_enqueue(
     Ok(())
 }
 
+/// The guest address an `RsxLabelWrite` at `offset` lands on under
+/// `label_base`. Both landing paths resolve the address here: the batch
+/// path and the FIFO advance pass.
+pub(crate) fn rsx_label_address(label_base: u32, offset: u32) -> u64 {
+    // Semaphore, notify and report slots all resolve against one base,
+    // so a correct guest stays inside the whole area. With a zero base,
+    // `offset` is absolute.
+    debug_assert!(
+        label_base == 0 || (offset as usize) < cellgov_ps3_abi::lv2::rsx::reports::SIZE,
+        "RsxLabelWrite offset {offset:#x} escapes the {:#x}-byte RSX label area \
+         under label base {label_base:#x} (guest bug? semaphores 0..0x1000, notify at \
+         0x1000, reports at 0x1400)",
+        cellgov_ps3_abi::lv2::rsx::reports::SIZE,
+    );
+    // Two u32s widened to u64: the sum cannot wrap.
+    u64::from(label_base) + u64::from(offset)
+}
+
 /// The 4-byte range an `RsxLabelWrite` at `offset` lands on, or the
 /// refusal when it falls outside guest memory.
 ///
@@ -815,21 +833,8 @@ fn validate_rsx_label_write(
     offset: u32,
     idx: usize,
 ) -> Result<ByteRange, CommitError> {
-    // Semaphore, notify and report slots all resolve against one base,
-    // so a correct guest stays inside the whole area. With a zero base,
-    // `offset` is absolute.
-    debug_assert!(
-        ctx.rsx_label_base == 0 || (offset as usize) < cellgov_ps3_abi::lv2::rsx::reports::SIZE,
-        "RsxLabelWrite offset {:#x} escapes the {:#x}-byte RSX label area \
-         under label base {:#x} (guest bug? semaphores 0..0x1000, notify at \
-         0x1000, reports at 0x1400)",
-        offset,
-        cellgov_ps3_abi::lv2::rsx::reports::SIZE,
-        ctx.rsx_label_base,
-    );
+    let start = rsx_label_address(ctx.rsx_label_base, offset);
     *ctx.rsx_label_writes_committed = ctx.rsx_label_writes_committed.wrapping_add(1);
-    // Two u32s widened to u64: the sum cannot wrap.
-    let start = (ctx.rsx_label_base as u64).wrapping_add(offset as u64);
     start
         .checked_add(4)
         .ok_or(CommitError::OutOfRange { effect_index: idx })?;

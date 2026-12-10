@@ -1,12 +1,10 @@
 //! These runtime fields enter the sync-state hash:
 //!
 //! - the DMA queue
-//! - the deferred RSX effects
 //! - the pending child inits
 //! - the seeded RSX label base
 
 use cellgov_dma::{DmaCompletion, DmaDirection, DmaRequest};
-use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_time::{Budget, GuestTicks};
@@ -45,37 +43,8 @@ fn every_pending_runtime_field_moves_the_hash_alone() {
         });
     }
     type Set = fn(&mut Runtime, u64);
-    let cases: [(&str, Set); 11] = [
+    let cases: [(&str, Set); 6] = [
         ("dma queue", dma),
-        ("rsx label write offset", |rt, k| {
-            rt.pending_rsx_effects.push(Effect::RsxLabelWrite {
-                offset: k as u32,
-                value: 1,
-            });
-        }),
-        ("rsx label write value", |rt, k| {
-            rt.pending_rsx_effects.push(Effect::RsxLabelWrite {
-                offset: 0x10,
-                value: k as u32,
-            });
-        }),
-        ("rsx flip request", |rt, k| {
-            rt.pending_rsx_effects.push(Effect::RsxFlipRequest {
-                buffer_index: k as u8,
-            });
-        }),
-        ("rsx driver queue slot", |rt, k| {
-            rt.pending_rsx_effects.push(Effect::RsxDriverQueueFlags {
-                slot: k as u8,
-                bits: 1,
-            });
-        }),
-        ("rsx driver queue bits", |rt, k| {
-            rt.pending_rsx_effects.push(Effect::RsxDriverQueueFlags {
-                slot: 2,
-                bits: k as u32,
-            });
-        }),
         ("child init pid", |rt, k| child(rt, k, 0)),
         ("child init space", |rt, k| child(rt, k, 1)),
         ("child init unit", |rt, k| child(rt, k, 2)),
@@ -99,10 +68,9 @@ fn every_pending_runtime_field_moves_the_hash_alone() {
 }
 
 #[test]
-fn pending_lists_hash_their_order() {
-    let build = |effects: [Effect; 2], inits: [u64; 2]| {
+fn pending_child_inits_hash_their_order() {
+    let build = |inits: [u64; 2]| {
         let mut rt = fresh();
-        rt.pending_rsx_effects.extend(effects);
         rt.pending_child_inits
             .extend(inits.map(|init_token| PendingChildInit {
                 pid: 2,
@@ -112,8 +80,5 @@ fn pending_lists_hash_their_order() {
             }));
         rt.sync_state_hash()
     };
-    let label = |value| Effect::RsxLabelWrite { offset: 0, value };
-    let base = build([label(1), label(2)], [7, 8]);
-    assert_ne!(base, build([label(2), label(1)], [7, 8]), "effect order");
-    assert_ne!(base, build([label(1), label(2)], [8, 7]), "init order");
+    assert_ne!(build([7, 8]), build([8, 7]));
 }

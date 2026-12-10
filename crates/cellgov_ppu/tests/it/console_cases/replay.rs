@@ -185,12 +185,11 @@ fn branch_run_differs(case: &Case, state: &PpuState, run: &Run) -> Vec<String> {
 ///
 /// It is [`assert_probe_matches`] for a table whose words branch. The
 /// panic message lists every case that fails. A probe with no capture
-/// under the reference profile passes.
+/// under the reference profile fails.
 pub fn assert_branch_probe_matches(probe: &str, count: usize) {
     let cases = table(probe);
-    let Some(console) = capture(probe, cases.len()) else {
-        return;
-    };
+    let console = capture(probe, cases.len())
+        .unwrap_or_else(|| panic!("{probe}: no capture under the reference profile"));
     let Capture::Done(runs) = console else {
         panic!("{probe}: the run ended inside a case");
     };

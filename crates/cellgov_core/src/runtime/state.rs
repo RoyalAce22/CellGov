@@ -32,11 +32,6 @@ pub struct Runtime {
     pub(super) rsx_window_access: cellgov_mem::RegionAccess,
     pub(super) rsx_flip: crate::rsx::flip::RsxFlipState,
     pub(super) rsx_methods: crate::rsx::method::NvMethodTable,
-    /// Advance-pass effects produced at the end of commit batch N, queued
-    /// for the start of batch N+1. FIFO method parses mutate cursor +
-    /// sem_offset in batch N; downstream memory / state effects commit
-    /// alongside batch N+1 to preserve the atomic-batch contract.
-    pub(super) pending_rsx_effects: Vec<Effect>,
     pub(super) dma_queue: DmaQueue,
     /// Pending wake-at-guest-tick deadlines for parked units.
     /// Registered at park time, cancelled on early wake, fired by
@@ -126,7 +121,8 @@ pub struct Runtime {
     /// from before the restore.
     pub(super) scheduler_dirty_after_restore: bool,
     /// Cumulative count of `Effect::RsxLabelWrite` entries
-    /// submitted to the commit pipeline. Not snapshot-captured.
+    /// that the commit pipeline or the FIFO advance pass took to land.
+    /// Not snapshot-captured.
     pub(super) rsx_label_writes_committed: u64,
     /// Cumulative count of `NV406E_SET_REFERENCE` dispatches across
     /// every `rsx_advance` invocation. Not snapshot-captured.

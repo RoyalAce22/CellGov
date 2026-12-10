@@ -21,27 +21,19 @@ fn rsx_flip_waiting_observable_between_two_commits_then_done() {
     rt.commit_step(&mut s1).unwrap();
     assert_eq!(
         rt.rsx_flip().status(),
-        CELL_GCM_DISPLAY_FLIP_STATUS_DONE,
-        "batch 1 end: effect queued, not yet applied; flip still DONE"
+        CELL_GCM_DISPLAY_FLIP_STATUS_WAITING,
+        "batch 1 end: the advance pass applied the flip request; WAITING observable"
     );
-    assert!(!rt.rsx_flip().pending());
+    assert!(rt.rsx_flip().pending());
+    assert_eq!(rt.rsx_flip().buffer_index(), 2);
     rt.registry_mut()
         .register_with(|id| CountingUnit::new(id, 5));
     let mut s2 = rt.step().unwrap();
     rt.commit_step(&mut s2).unwrap();
     assert_eq!(
         rt.rsx_flip().status(),
-        CELL_GCM_DISPLAY_FLIP_STATUS_WAITING,
-        "batch 2 end: RsxFlipRequest applied; WAITING observable"
-    );
-    assert!(rt.rsx_flip().pending());
-    assert_eq!(rt.rsx_flip().buffer_index(), 2);
-    let mut s3 = rt.step().unwrap();
-    rt.commit_step(&mut s3).unwrap();
-    assert_eq!(
-        rt.rsx_flip().status(),
         CELL_GCM_DISPLAY_FLIP_STATUS_DONE,
-        "batch 3 end: transition fired"
+        "batch 2 end: transition fired"
     );
     assert!(!rt.rsx_flip().pending());
 }
@@ -326,23 +318,16 @@ fn rsx_label_write_round_trip_drives_label_memory_end_to_end() {
         FIFO_BASE + 16,
         "drain must consume the full FIFO"
     );
-    // Invariant: RsxLabelWrite queued in batch N applies in batch N+1.
+    // The label write lands in the advance pass that parses it.
     use cellgov_mem::{ByteRange, GuestAddr};
-    let pre_bytes = rt
-        .memory()
-        .read(ByteRange::new(GuestAddr::new((LABEL_BASE + SEM_OFFSET) as u64), 4).unwrap())
-        .unwrap();
-    assert_eq!(*pre_bytes, [0, 0, 0, 0], "label still zero after batch 1");
-    let mut s2 = rt.step().unwrap();
-    rt.commit_step(&mut s2).unwrap();
-    let post_bytes = rt
+    let bytes = rt
         .memory()
         .read(ByteRange::new(GuestAddr::new((LABEL_BASE + SEM_OFFSET) as u64), 4).unwrap())
         .unwrap();
     assert_eq!(
-        *post_bytes,
+        *bytes,
         RELEASE_VALUE.to_be_bytes(),
-        "label holds the big-endian release value after batch 2"
+        "label holds the big-endian release value after batch 1"
     );
 }
 
@@ -424,10 +409,9 @@ fn rsx_label_write_round_trip_same_final_state_at_two_budgets() {
 #[test]
 fn rsx_label_writes_committed_counter_increments_on_label_write() {
     // Liveness witness: the rsx_label_writes_committed counter
-    // on Runtime increments per Effect::RsxLabelWrite submitted
-    // to the commit pipeline. This proves the semaphore-region
-    // debug_assert in commit.rs has its silence witnessed when
-    // the counter is > 0.
+    // on Runtime increments per label write the advance pass lands.
+    // This proves the semaphore-region debug_assert on that path has
+    // its silence witnessed when the counter is > 0.
     const FIFO_BASE: u32 = 0x200;
     const LABEL_BASE: u32 = 0x4000;
     const SEM_OFFSET: u32 = 0x40;
@@ -475,115 +459,6 @@ fn rsx_mirror_writes_fires_fifo_advance_in_same_batch() {
         rt.rsx_cursor().get(),
         0x40,
         "advance pass must have drained after the mirror updated put"
-    );
-}
-
-/// Faults on its first step, emitting nothing.
-#[derive(Clone)]
-struct FaultingUnit {
-    id: UnitId,
-    steps: Cell<u64>,
-}
-
-impl ExecutionUnit for FaultingUnit {
-    type Snapshot = u64;
-
-    fn unit_id(&self) -> UnitId {
-        self.id
-    }
-
-    fn status(&self) -> UnitStatus {
-        if self.steps.get() >= 1 {
-            UnitStatus::Finished
-        } else {
-            UnitStatus::Runnable
-        }
-    }
-
-    fn run_until_yield(
-        &mut self,
-        _budget: Budget,
-        _ctx: &ExecutionContext<'_>,
-        _effects: &mut Vec<Effect>,
-    ) -> ExecutionStepResult {
-        self.steps.set(1);
-        ExecutionStepResult {
-            yield_reason: YieldReason::Fault,
-            consumed_cost: InstructionCost::ZERO,
-            local_diagnostics: LocalDiagnostics::empty(),
-            fault: Some(cellgov_effects::FaultKind::Guest(0x700)),
-            syscall_args: None,
-        }
-    }
-
-    fn snapshot(&self) -> u64 {
-        self.steps.get()
-    }
-}
-
-/// A fault discards its own batch and not the FIFO pass's work.
-///
-/// The advance pass queues its effects for the next space-0 batch, and
-/// which batch that is falls to the scheduler. Hard rule 4 discards the
-/// faulting unit's own effects; the queued RSX work is not that unit's,
-/// so a fault in an unrelated block must not take it down.
-#[test]
-fn a_faulted_batch_leaves_the_queued_rsx_work_for_the_next_one() {
-    use cellgov_mem::{ByteRange, GuestAddr};
-    const FIFO_BASE: u32 = 0x200;
-    const LABEL_BASE: u32 = 0x4000;
-    const SEM_OFFSET: u32 = 0x10;
-    const RELEASE_VALUE: u32 = 0xCAFE_BABE;
-
-    let label = ByteRange::new(GuestAddr::new((LABEL_BASE + SEM_OFFSET) as u64), 4).unwrap();
-    let mut rt = build_with_rsx_and_label_region(LABEL_BASE);
-    rt.set_rsx_mirror_writes(true);
-    // Unit 0 drives the FIFO, so the advance pass queues a label write.
-    rt.registry_mut()
-        .register_with(|id| RsxOffsetReleaseDriverUnit {
-            id,
-            steps: Cell::new(0),
-            fifo_base: FIFO_BASE,
-            put_target: FIFO_BASE + 16,
-            sem_offset: SEM_OFFSET,
-            release_value: RELEASE_VALUE,
-        });
-    // Unit 1 faults. Its clock is still behind unit 0's, so it gets the
-    // next step.
-    rt.registry_mut().register_with(|id| FaultingUnit {
-        id,
-        steps: Cell::new(0),
-    });
-
-    let mut s1 = rt.step().unwrap();
-    assert_eq!(s1.unit, UnitId::new(0));
-    rt.commit_step(&mut s1).unwrap();
-    assert_eq!(
-        rt.memory().read(label).as_deref().unwrap(),
-        &[0, 0, 0, 0],
-        "the advance pass queued the write for a later batch",
-    );
-
-    let mut s2 = rt.step().unwrap();
-    assert_eq!(s2.unit, UnitId::new(1), "the faulting unit runs next");
-    let outcome = rt.commit_step(&mut s2).unwrap();
-    assert!(outcome.fault_discarded);
-    assert_eq!(
-        outcome.effects_discarded_on_fault, 0,
-        "the faulting unit emitted nothing, so nothing of its own was discarded",
-    );
-    assert_eq!(
-        rt.memory().read(label).as_deref().unwrap(),
-        &[0, 0, 0, 0],
-        "and the queued write did not land in the batch that faulted",
-    );
-
-    let mut s3 = rt.step().unwrap();
-    rt.commit_step(&mut s3).unwrap();
-    assert_eq!(
-        rt.memory().read(label).as_deref().unwrap(),
-        &RELEASE_VALUE.to_be_bytes(),
-        "the next batch that did not fault carries it",
     );
 }
 

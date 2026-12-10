@@ -300,8 +300,9 @@ A DMA transfer outside the SPU thread window resolves both its ends
 in space 0. The fanout is therefore the only part of such a transfer
 that reaches another space.
 
-The RSX subsystem reads and mirrors space 0 only. Deferred RSX
-effects never join a child-space commit batch.
+The RSX subsystem reads and mirrors space 0 only. The advance pass
+lands its writes in space 0, whichever space the commit's batch
+came from.
 
 ```mermaid
 flowchart LR

@@ -153,13 +153,17 @@ const R_B_BASE: usize = R_A_BASE + 41;
 const R_C_BASE: usize = R_B_BASE + 13;
 const R_D_BASE: usize = R_C_BASE + 17;
 
-fn sem_words() -> Option<Vec<u32>> {
-    let payload = console_payload(SEM_PROBE)?;
-    Some(
-        (0..payload.len() / 4)
-            .map(|i| payload_u32(&payload, 4 * i))
-            .collect(),
-    )
+/// The semaphore probe's payload, as big-endian u32 words.
+///
+/// # Panics
+///
+/// Panics when the probe has no capture under the reference profile.
+fn sem_words() -> Vec<u32> {
+    let payload = console_payload(SEM_PROBE)
+        .unwrap_or_else(|| panic!("{SEM_PROBE}: no capture under the reference profile"));
+    (0..payload.len() / 4)
+        .map(|i| payload_u32(&payload, 4 * i))
+        .collect()
 }
 
 fn create_semaphore(
@@ -208,9 +212,7 @@ fn semaphore_value(host: &mut Lv2Host, rt: &FakeRuntime, src: UnitId, id: u32) -
 
 #[test]
 fn semaphore_create_refuses_the_count_ranges_the_console_refuses() {
-    let Some(words) = sem_words() else {
-        return;
-    };
+    let words = sem_words();
     // (case, initial, max), from the probe's `count_cases`. Case 3, a
     // negative initial count under a positive maximum, is left out: the
     // console accepts it and CellGov refuses it, and the microtest case
@@ -239,9 +241,7 @@ fn semaphore_create_refuses_the_count_ranges_the_console_refuses() {
 
 #[test]
 fn semaphore_calls_on_id_0_and_a_destroyed_id_answer_as_on_the_console() {
-    let Some(words) = sem_words() else {
-        return;
-    };
+    let words = sem_words();
     let (mut host, rt, src) = fresh_host();
     let stale = create_semaphore(&mut host, &rt, src, 1, 4);
     assert_eq!(
@@ -281,9 +281,7 @@ fn semaphore_calls_on_id_0_and_a_destroyed_id_answer_as_on_the_console() {
 
 #[test]
 fn semaphore_wait_and_trywait_each_take_one_from_the_count() {
-    let Some(words) = sem_words() else {
-        return;
-    };
+    let words = sem_words();
     let (mut host, rt, src) = fresh_host();
     let id = create_semaphore(&mut host, &rt, src, 2, 2);
     assert_eq!(
@@ -389,9 +387,7 @@ fn semaphore_post_wakes_and_counts_as_on_the_console() {
     // that would leave more than the maximum wakes nobody (class 17),
     // and a post past the maximum that the parked waiters take in full
     // wakes them all (class 18).
-    let Some(words) = sem_words() else {
-        return;
-    };
+    let words = sem_words();
     for c in &SEM_WAKE_CLASSES {
         let (mut host, rt, src) = fresh_host();
         let id = create_semaphore(&mut host, &rt, src, c.initial, c.max);
@@ -463,14 +459,17 @@ const MODE_AND: u64 = 0x01;
 const MODE_OR: u64 = 0x02;
 const MODE_CLEAR_REQ: u64 = 0x10;
 
-fn flag_slots(probe: &str) -> Option<Vec<u64>> {
-    let payload = console_payload(probe)?;
-    Some(
-        payload
-            .chunks_exact(8)
-            .map(|s| u64::from_be_bytes(s.try_into().expect("8 bytes")))
-            .collect(),
-    )
+/// The payload of `probe` as big-endian u64 slots.
+///
+/// # Panics
+///
+/// Panics when the probe has no capture under the reference profile.
+fn flag_slots(probe: &str) -> Vec<u64> {
+    console_payload(probe)
+        .unwrap_or_else(|| panic!("{probe}: no capture under the reference profile"))
+        .chunks_exact(8)
+        .map(|s| u64::from_be_bytes(s.try_into().expect("8 bytes")))
+        .collect()
 }
 
 /// The low word of a return-code slot: the probe stores r3
@@ -518,9 +517,7 @@ fn flag_value(host: &mut Lv2Host, rt: &FakeRuntime, src: UnitId, id: u32) -> u64
 
 #[test]
 fn event_flag_create_refusals_answer_and_leave_the_id_word_as_on_the_console() {
-    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_ANSWERS_PROBE);
     // (id_ptr, attr_ptr, answer slot, id word slot): classes 1 to 4.
     let cases = [
         (0, FLAG_ATTR_PRIO_PTR, 3, None),
@@ -551,9 +548,7 @@ fn event_flag_create_refusals_answer_and_leave_the_id_word_as_on_the_console() {
 
 #[test]
 fn event_flag_create_stores_the_wide_initial_value_get_reads_back() {
-    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_ANSWERS_PROBE);
     let (mut host, rt, src) = fresh_host();
     let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
     assert_eq!(rc(&slots, 10), 0);
@@ -562,9 +557,7 @@ fn event_flag_create_stores_the_wide_initial_value_get_reads_back() {
 
 #[test]
 fn event_flag_calls_on_dead_ids_answer_as_on_the_console() {
-    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_ANSWERS_PROBE);
     let (mut host, rt, src) = fresh_host();
     let destroyed = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, 0);
     let first = host.dispatch(Lv2Request::EventFlagDestroy { id: destroyed }, src, &rt);
@@ -627,9 +620,7 @@ fn event_flag_calls_on_dead_ids_answer_as_on_the_console() {
 
 #[test]
 fn event_flag_get_with_a_null_value_pointer_answers_as_on_the_console() {
-    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_ANSWERS_PROBE);
     let (mut host, rt, src) = fresh_host();
     let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
     let r = host.dispatch(Lv2Request::EventFlagGet { id, flags_ptr: 0 }, src, &rt);
@@ -642,9 +633,7 @@ fn event_flag_bad_modes_answer_and_zero_the_result_as_on_the_console() {
     // decode the probe's registers, so classes 11 and 12 pass all 64
     // mode bits set.
     use cellgov_ps3_abi::lv2::syscall::{EVENT_FLAG_TRY_WAIT, EVENT_FLAG_WAIT};
-    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_ANSWERS_PROBE);
     let (mut host, rt, src) = fresh_host();
     let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
     let cases = [
@@ -677,9 +666,7 @@ fn event_flag_bad_modes_answer_and_zero_the_result_as_on_the_console() {
 fn event_flag_wait_on_an_empty_pattern_matches_at_once_with_the_value() {
     // Class 9: an AND wait for no bit is met at once, and its result is
     // the flag's value.
-    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_ANSWERS_PROBE);
     let (mut host, rt, src) = fresh_host();
     let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
     let r = host.dispatch(
@@ -706,9 +693,7 @@ fn event_flag_wait_accepts_a_null_result_pointer() {
     // Class 10: the wait is met at once, answers as on the console,
     // and stores nothing. Class 17, the trywait, runs on flag D in the
     // trywait test below, as the probe runs it.
-    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_ANSWERS_PROBE);
     let (mut host, rt, src) = fresh_host();
     let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
     let request = Lv2Request::EventFlagWait {
@@ -733,9 +718,7 @@ fn event_flag_trywait_refuses_an_unmet_pattern_and_clears_a_met_one() {
     // An OR trywait for no bit is refused. A clearing OR trywait that
     // matches reports the value before the clear and drops only the
     // bits it named; the same trywait again is refused.
-    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_ANSWERS_PROBE);
     const VAL_D: u64 = 0x8000_0003_0000_0005;
     const PTN_D: u64 = 0x0000_0002_0000_0004;
     let (mut host, rt, src) = fresh_host();
@@ -788,9 +771,7 @@ fn event_flag_trywait_refuses_an_unmet_pattern_and_clears_a_met_one() {
 #[test]
 fn event_flag_set_ors_its_argument_into_the_value() {
     // Class 19: three wide sets into a value that already holds bits.
-    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_ANSWERS_PROBE);
     let (mut host, rt, src) = fresh_host();
     let id = create_flag(
         &mut host,
@@ -817,9 +798,7 @@ fn event_flag_set_ors_its_argument_into_the_value() {
 #[test]
 fn event_flag_clear_keeps_the_bits_its_argument_names() {
     // Classes 21 to 23: (value, pattern, answer slot, value slot).
-    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_ANSWERS_PROBE);
     for (init, bits, answer, value) in [
         (0xF0F0_F0F0_0F0F_0F0F, 0xFFFF_0000_FFFF_0000, 55, 56),
         (0x00FF_00FF_00FF_00FF, 0, 59, 60),
@@ -840,9 +819,7 @@ fn event_flag_clear_keeps_the_bits_its_argument_names() {
 #[test]
 fn event_flag_cancel_with_no_waiter_counts_none_and_keeps_the_value() {
     // Class 25: a cancel on a live flag that holds no waiter.
-    let Some(slots) = flag_slots(FLAG_ANSWERS_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_ANSWERS_PROBE);
     let (mut host, rt, src) = fresh_host();
     let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, INIT_A);
     let r = host.dispatch(
@@ -913,9 +890,7 @@ fn event_flag_and_waiter_wakes_only_on_the_set_that_completes_its_pattern() {
     // Class 29: one AND waiter for three bits spread over both 32-bit
     // halves. The first two sets leave it parked; the third wakes it
     // with the whole pattern, and the flag keeps every bit.
-    let Some(slots) = flag_slots(FLAG_WAKE_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_WAKE_PROBE);
     const BITS: [u64; 3] = [0x4, 0x0000_0001_0000_0000, 0x8000_0000_0000_0000];
     let (mut host, rt, src) = fresh_host();
     let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, 0);
@@ -946,9 +921,7 @@ fn event_flag_clearing_or_wake_keeps_the_bits_outside_the_pattern() {
     // collector that bit plus the extra one, then clears only the
     // pattern, so the extra bit stays. The collector parks again after
     // each wake.
-    let Some(slots) = flag_slots(FLAG_WAKE_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_WAKE_PROBE);
     const EXTRA: u64 = 0x4000_0000_0000_0000;
     const BITS: [u64; 3] = [0x2, 0x4, 0x0000_0001_0000_0000];
     let (mut host, rt, src) = fresh_host();
@@ -989,9 +962,7 @@ fn event_flag_set_wakes_fifo_waiters_in_park_order() {
     // priority protocol, is left out: the console wakes by thread
     // priority there and CellGov in park order, and the microtest case
     // holds that divergence.
-    let Some(slots) = flag_slots(FLAG_WAKE_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_WAKE_PROBE);
     const BIT: u64 = 0x8;
     let (mut host, rt, src) = fresh_host();
     let id = create_flag(&mut host, &rt, src, FLAG_ATTR_FIFO_PTR, 0);
@@ -1048,9 +1019,7 @@ fn event_flag_cancel_counts_the_parked_waiters_and_hands_each_the_value() {
     // Classes 34 and 35: two waiters park for a bit the flag never
     // gains. The cancel reports both, hands each the flag's value, and
     // leaves the value alone.
-    let Some(slots) = flag_slots(FLAG_WAKE_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_WAKE_PROBE);
     const VALUE: u64 = 0x20;
     const BIT: u64 = 0x0000_0002_0000_0000;
     let (mut host, rt, src) = fresh_host();
@@ -1114,9 +1083,7 @@ fn event_flag_one_set_bit_satisfies_only_the_first_of_two_clearing_trywaits() {
     // two trywaits one after the other. The scheduler picks the order;
     // on the console thread 0 (higher priority, and released first)
     // trywaited first, so the test runs that order.
-    let Some(slots) = flag_slots(FLAG_WAKE_PROBE) else {
-        return;
-    };
+    let slots = flag_slots(FLAG_WAKE_PROBE);
     const BIT: u64 = 0x40;
     let (mut host, rt, src) = fresh_host();
     let id = create_flag(&mut host, &rt, src, FLAG_ATTR_PRIO_PTR, 0);

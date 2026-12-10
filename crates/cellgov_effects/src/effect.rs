@@ -135,12 +135,13 @@ pub enum Effect {
     /// An NV method wrote a 32-bit value into the RSX label area
     /// (NV406E semaphore release or NV4097 report writeback).
     ///
-    /// The pipeline resolves `offset` against the RSX label base and
-    /// commits big-endian through the `SharedWriteIntent` path, so
-    /// clear sweep and state-hash contribution are automatic.
-    /// Distinct variant so the trace records the FIFO origin. No
-    /// `source: UnitId` because the FIFO advance pass runs inside
-    /// the commit pipeline, not as a unit step.
+    /// The advance pass that parses the method resolves `offset`
+    /// against the RSX label base and writes the value big-endian as
+    /// an RSX-mirror host write, which clears the covering
+    /// reservations. A batch that carries the effect commits it
+    /// through the `SharedWriteIntent` path. The effect has no
+    /// `source: UnitId`: the FIFO advance pass runs inside the commit
+    /// pipeline, outside every unit step.
     RsxLabelWrite {
         /// Byte offset into the RSX label area.
         offset: u32,
@@ -160,11 +161,9 @@ pub enum Effect {
     },
     /// A driver-queue method parsed by the FIFO advance pass sets
     /// `bits` in the flag word of head slot `slot` in the driver-info
-    /// block. The bits already set stay set. When no queued effect
-    /// precedes it, the advance pass sets the bits at once as an
-    /// RSX-mirror host write. Otherwise the effect waits in the queue.
-    /// It lands with the next space-0 batch that does not fault, before
-    /// that batch's own stores.
+    /// block. The bits already set stay set. The advance pass that
+    /// parses the method sets the bits as an RSX-mirror host write, in
+    /// FIFO order with the pass's other effects.
     ///
     /// No `source: UnitId` for the same reason as
     /// [`Effect::RsxLabelWrite`].

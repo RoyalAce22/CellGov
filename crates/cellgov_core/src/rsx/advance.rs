@@ -2,8 +2,8 @@
 //!
 //! Drains from `cursor.get` up to `cursor.put`, dispatching through
 //! the [`NvMethodTable`] and pushing emissions into a caller-owned
-//! `Vec<Effect>` that the caller forwards into batch N+1; the advance
-//! pass cannot observe its own emissions within the same batch.
+//! `Vec<Effect>` that the caller lands after the walk. The walk does
+//! not observe its own emissions.
 
 use crate::rsx::call_stack::CALL_STACK_OVERFLOW_RAW;
 use crate::rsx::method::{

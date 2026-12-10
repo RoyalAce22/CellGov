@@ -1,0 +1,23 @@
+[test]
+name = "rsx_label_write_reservation"
+
+# A hardware probe: what an RSX label write does to a PPU reservation.
+# The PPU reserves label A's word with lwarx, has the RSX release a
+# value into a label, polls it with plain loads, and then issues
+# stwcx. to A's word. Four cases: no RSX write, a write to A, a write
+# to the label next to A, and a write to a label a 128-byte line above.
+# The console capture is the answer.
+
+[rpcs3]
+binary = "build/rsx_label_write_reservation.elf"
+decoder = "interpreter"
+timeout_ms = 10000
+
+[observe]
+# 20 big-endian u32 words, as ppu/main.c lists: 80 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 80 },
+]
+
+[expect]
+outcome = "completed"

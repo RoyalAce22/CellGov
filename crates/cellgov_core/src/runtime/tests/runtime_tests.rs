@@ -46,8 +46,12 @@ mod mmapper_unmap;
 mod no_such_syscall_trace;
 #[path = "runtime_rsx_tests.rs"]
 mod rsx;
+#[path = "runtime_rsx_reservation_console_tests.rs"]
+mod rsx_reservation_console;
 #[path = "runtime_rsx_window_tests.rs"]
 mod rsx_window;
+#[path = "runtime_rsx_write_reservation_tests.rs"]
+mod rsx_write_reservation;
 #[path = "runtime_state_hash_tests.rs"]
 mod state_hashes;
 #[path = "runtime_step_tests.rs"]

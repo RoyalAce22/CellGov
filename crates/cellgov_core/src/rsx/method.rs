@@ -166,15 +166,12 @@ pub struct NvDispatchContext<'a> {
     /// than a silent cross-drain leak.
     pub sem_offset: &'a mut u32,
     /// Base the emitted `RsxLabelWrite` offsets resolve against at
-    /// commit time. Handlers read it only to place an offset inside
+    /// landing time. Handlers read it only to place an offset inside
     /// the right block of the `RsxReports` area; zero is the
     /// absolute-offset regime, where no block base applies.
     pub label_base: u32,
-    /// FIFO-order sink for the drain's effects. The runtime lands the
-    /// bits of a driver-queue flag effect at once when no RSX effect
-    /// precedes it, in this sink or in the queue from an earlier pass.
-    /// It queues every other effect, in order, for a later space-0
-    /// batch that does not fault.
+    /// FIFO-order sink for the drain's effects. The runtime lands every
+    /// effect in the sink after the walk, in order, in the same pass.
     pub emitted: &'a mut Vec<Effect>,
     /// Frozen for the duration of one drain; advances by
     /// `consumed_cost` per commit elsewhere.

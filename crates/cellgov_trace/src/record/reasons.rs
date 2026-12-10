@@ -194,8 +194,9 @@ pub enum HostWriter {
     /// A DMA transfer's payload, which lands when its modeled latency
     /// window arrives.
     DmaCompletion = 2,
-    /// An RSX control-register or flip-status mirror slot, or a head
-    /// slot's flag word in the driver-info block.
+    /// An RSX control-register or flip-status mirror slot, a head
+    /// slot's flag word in the driver-info block, or a label that a
+    /// FIFO method writes.
     RsxMirror = 3,
     /// Replication of a committed write into a sibling view of the
     /// same shared mapping.

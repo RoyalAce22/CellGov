@@ -1,8 +1,7 @@
 //! [`Runtime::sync_state_hash`] -- the runtime's committed-state
 //! fingerprint.
 
-use cellgov_effects::Effect;
-use cellgov_mem::lanes::{self, source, LaneValue, ObjectLanes};
+use cellgov_mem::lanes::{self, source};
 
 use crate::runtime::state::Runtime;
 
@@ -12,38 +11,6 @@ use crate::runtime::state::Runtime;
 enum Partials {
     Kept,
     FromScratch,
-}
-
-/// One effect the FIFO advance pass queued for the next batch.
-///
-/// Field 1 is the effect kind, plus 1. The other fields depend on the
-/// variant:
-///
-/// - `RsxLabelWrite`: field 2 is the offset and field 3 is the value.
-/// - `RsxFlipRequest`: field 2 is the buffer index.
-/// - `RsxDriverQueueFlags`: field 2 is the slot and field 3 is the bits.
-/// - Any other variant has the kind lane only. The advance pass queues
-///   no other variant.
-struct DeferredRsxEffect<'a>(&'a Effect);
-
-impl LaneValue for DeferredRsxEffect<'_> {
-    fn lanes(&self, lanes: &mut ObjectLanes) {
-        lanes.lane(1, 0, self.0.kind() as u64 + 1);
-        match *self.0 {
-            Effect::RsxLabelWrite { offset, value } => {
-                lanes.lane(2, 0, u64::from(offset));
-                lanes.lane(3, 0, u64::from(value));
-            }
-            Effect::RsxFlipRequest { buffer_index } => {
-                lanes.lane(2, 0, u64::from(buffer_index));
-            }
-            Effect::RsxDriverQueueFlags { slot, bits } => {
-                lanes.lane(2, 0, u64::from(slot));
-                lanes.lane(3, 0, u64::from(bits));
-            }
-            _ => {}
-        }
-    }
 }
 
 impl Runtime {
@@ -58,7 +25,6 @@ impl Runtime {
     /// - These sources compute their terms on read:
     ///   - the RSX scalars
     ///   - the RSX call stack
-    ///   - the deferred RSX effects
     ///   - the pending child inits
     ///   - the inputs that commits queued for each unit's next step
     ///   - the state of each hypervisor hypercall group
@@ -110,13 +76,6 @@ impl Runtime {
         }
         for table in self.spaces.extra_reservations.values() {
             sum = sum.wrapping_add(partial!(table));
-        }
-        for (i, effect) in self.pending_rsx_effects.iter().enumerate() {
-            sum = sum.wrapping_add(lanes::value_term(
-                source::RSX_PENDING_EFFECTS,
-                i as u64,
-                &DeferredRsxEffect(effect),
-            ));
         }
         for (i, init) in self.pending_child_inits.iter().enumerate() {
             sum = sum.wrapping_add(lanes::value_term(
