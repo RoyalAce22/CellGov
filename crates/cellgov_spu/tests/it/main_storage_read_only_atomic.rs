@@ -1,6 +1,7 @@
 //! A lock-line command through the pipeline-free step, against main
-//! storage that holds no attribute (`Cacheable`) and against storage that
-//! holds a read-only page: only the second refuses a write to the line.
+//! storage that holds no attribute (`Cacheable`), against storage that
+//! holds a read-only page, and against storage whose line the MFC does
+//! not translate.
 
 use cellgov_dma::MfcCommandError;
 use cellgov_effects::Effect;
@@ -14,6 +15,11 @@ use cellgov_spu::step;
 /// The reservation line the commands name.
 const LINE: u64 = 0x1000;
 
+/// Whether `[base, base + len)` touches the line at `LINE`.
+fn touches_line(base: u64, len: u64) -> bool {
+    base < LINE + 0x80 && LINE < base + len
+}
+
 /// Main storage with a read-only page over the whole line.
 struct ReadOnlyLine;
 
@@ -23,7 +29,29 @@ impl MainStorage for ReadOnlyLine {
     }
 
     fn read_only(&self, base: u64, len: u64) -> bool {
-        base < LINE + 0x80 && LINE < base + len
+        touches_line(base, len)
+    }
+
+    fn mfc_unmapped(&self, _base: u64, _len: u64) -> bool {
+        false
+    }
+}
+
+/// Main storage with a read-only page over the whole line, in a span
+/// that the MFC does not translate.
+struct UnmappedReadOnlyLine;
+
+impl MainStorage for UnmappedReadOnlyLine {
+    fn caching_inhibited(&self, _base: u64, _len: u64) -> bool {
+        false
+    }
+
+    fn read_only(&self, base: u64, len: u64) -> bool {
+        touches_line(base, len)
+    }
+
+    fn mfc_unmapped(&self, base: u64, len: u64) -> bool {
+        touches_line(base, len)
     }
 }
 
@@ -52,19 +80,25 @@ fn refusal(command: u32, storage: &dyn MainStorage) -> Option<MfcCommandError> {
     })
 }
 
+/// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt; a mapping fault or a protection violation raises the MFC data-storage interrupt.
 #[test]
-fn a_lock_line_write_is_refused_only_by_storage_that_holds_a_read_only_page() {
+fn a_lock_line_command_is_refused_by_a_read_only_page_for_a_write_and_by_an_untranslated_line_for_any_form(
+) {
     let refused = Some(MfcCommandError::DataStorage { ea: LINE });
+    let segment = Some(MfcCommandError::DataSegment { ea: LINE });
     // (command, the refusal on storage with no attribute, the refusal on
-    // storage with a read-only line). The getllar reads the line. Sorted
-    // by opcode.
+    // storage with a read-only line, the refusal when the MFC does not
+    // translate that read-only line). The getllar reads the line. The
+    // segment fault outranks the storage fault, as the segment check
+    // comes before the page check in the MFC's translation; no console
+    // capture holds a line that is both yet. Sorted by opcode.
     let rows = [
-        (MFC_PUTLLUC, None, refused),
-        (MFC_PUTLLC, None, refused),
-        (MFC_PUTQLLUC, None, refused),
-        (MFC_GETLLAR, None, None),
+        (MFC_PUTLLUC, None, refused, segment),
+        (MFC_PUTLLC, None, refused, segment),
+        (MFC_PUTQLLUC, None, refused, segment),
+        (MFC_GETLLAR, None, None, segment),
     ];
-    for (command, plain, read_only) in rows {
+    for (command, plain, read_only, unmapped) in rows {
         assert_eq!(
             refusal(command, &Cacheable),
             plain,
@@ -74,6 +108,11 @@ fn a_lock_line_write_is_refused_only_by_storage_that_holds_a_read_only_page() {
             refusal(command, &ReadOnlyLine),
             read_only,
             "command 0x{command:x} on a read-only line"
+        );
+        assert_eq!(
+            refusal(command, &UnmappedReadOnlyLine),
+            unmapped,
+            "command 0x{command:x} on a read-only line the MFC does not translate"
         );
     }
 }

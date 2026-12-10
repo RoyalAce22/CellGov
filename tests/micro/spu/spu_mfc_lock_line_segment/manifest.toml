@@ -1,0 +1,26 @@
+[test]
+name = "spu_mfc_lock_line_segment"
+
+# A hardware probe: an SPU thread runs one lock-line command, each in a
+# fresh group whose exception event goes to a PPU event queue. The
+# commands are a putllc, a putlluc and a putqlluc on a line of the
+# uninitialized data (SPU read and write), on a line of the PPU data (no
+# SPU flags, writable) and on a line of a read-only segment that the
+# build links with PF_R alone and no SPU flags, and a getllar on that
+# line. A command the MFC refuses sends the event; the capture
+# holds that event, how the group ends, what the SPU reports and what
+# the lines hold afterwards.
+
+[observe]
+# The failed step, its return code, the case count and a zero word, the
+# five program headers, then nine 76-byte case records: 780 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 780 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+files = ["spu_main.elf"]
+timeout_ms = 40000

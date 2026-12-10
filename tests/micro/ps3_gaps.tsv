@@ -1,4 +1,5 @@
 name	class	reason	issue
+spu_mfc_lock_line_segment	pending	a program whose read-only segment carries no SPU flag left the XMB and wrote no result under the runner's /play.ps3 launch in two of three runs, and the console stopped answering after the third; the capture is owed once the console is back	3993
 process_spawn_wait	not-portable	hangs a retail 4.93 CEX console seconds after the start, before any result is written	1538
 spu_mailbox_write	no-frame	a raw SPU image with a hand-built PPU wrapper; its result stays in local store and no PPU program emits a CGOV frame	-
 lv2_exitspawn	not-portable	the exitspawn under the runner's /play.ps3 launch never starts the named process; the title hangs until webMAN's exit clears it	1832

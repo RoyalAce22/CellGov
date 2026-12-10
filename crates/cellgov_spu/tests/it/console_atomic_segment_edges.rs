@@ -140,14 +140,14 @@ fn run(ea: u64, unmapped: bool) -> Outcome {
 
 /// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt.
 #[test]
-fn a_getllar_answers_as_on_the_console_but_on_a_line_of_the_ppu_data_segment() {
+fn a_getllar_answers_as_on_the_console_on_lines_of_the_ppu_data_and_the_uninitialized_data() {
     let cases = console();
     let segment = Some(event::EXCEPTION_MFC_SEGMENT);
     // (case, the console's cause, or None when the command completed,
-    // CellGov's cause, or None when the command completes, whether the
-    // loader records the line's page as MFC-unmapped). Sorted by case.
-    let rows = [(4, segment, None, true), (5, None, None, false)];
-    for (k, console_cause, cellgov_cause, unmapped) in rows {
+    // whether the loader records the line's page as MFC-unmapped).
+    // Sorted by case.
+    let rows = [(4, segment, true), (5, None, false)];
+    for (k, console_cause, unmapped) in rows {
         let case = &cases[k];
         match console_cause {
             Some(cause) => {
@@ -167,21 +167,11 @@ fn a_getllar_answers_as_on_the_console_but_on_a_line_of_the_ppu_data_segment() {
                 assert_eq!(case.marker, EXIT_DONE, "case {k}: the command completed");
             }
         }
-        // The lock-line commands do not read the MFC-unmapped spans, so
-        // CellGov completes the getllar on the PPU data segment.
         let want = Outcome {
-            events: cellgov_cause
-                .map(|c| (c, case.target))
-                .into_iter()
-                .collect(),
+            events: console_cause.map(|c| (c, case.dar)).into_iter().collect(),
             kept: false,
-            finished: cellgov_cause.is_none(),
+            finished: console_cause.is_none(),
         };
-        assert_eq!(
-            run(case.target, unmapped),
-            want,
-            "case {k}: the known defect changed: CellGov's answer now differs \
-             from {cellgov_cause:?}; assert the console's"
-        );
+        assert_eq!(run(case.target, unmapped), want, "case {k}");
     }
 }

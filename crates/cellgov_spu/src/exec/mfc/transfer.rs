@@ -162,6 +162,8 @@ pub(super) fn atomic_segment_fault(ea: u64) -> Option<MfcCommandError> {
 /// The checks run in this order:
 /// - An address past the real-address bound raises the data-segment
 ///   exception ([`atomic_segment_fault`]).
+/// - A line that touches a span the MFC does not translate raises the
+///   data-segment exception at the first byte of the line.
 /// - A line that touches caching-inhibited storage raises a data-storage
 ///   fault at the first byte of the line.
 /// - A command that writes the line (every one but the getllar) raises the
@@ -180,6 +182,9 @@ pub(super) fn atomic_segment_fault(ea: u64) -> Option<MfcCommandError> {
 /// putqlluc on a line of the program's read-only data each raise the
 /// data-storage cause, MFC_DAR names the line, and the line keeps its
 /// value.
+/// The `spu_mfc_segment_edges` capture: a getllar on a line of a program
+/// segment with no SPU flag raises the data-segment cause, and MFC_DAR
+/// names the line.
 pub(super) fn atomic_refusal(
     cmd: u32,
     ea: u64,
@@ -189,6 +194,10 @@ pub(super) fn atomic_refusal(
         return Some(error);
     }
     let line = ReservedLine::containing(ea).addr();
+    // [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt; a mapping fault or a protection violation raises the MFC data-storage interrupt.
+    if storage.mfc_unmapped(line, RESERVATION_LINE_BYTES) {
+        return Some(MfcCommandError::DataSegment { ea: line });
+    }
     let writes = MfcCmd::new(cmd).opcode() != spu::MFC_GETLLAR;
     (storage.caching_inhibited(line, RESERVATION_LINE_BYTES)
         || (writes && storage.read_only(line, RESERVATION_LINE_BYTES)))
