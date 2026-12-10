@@ -83,31 +83,45 @@ fn owned_source(
     })
 }
 
-/// The bytes that refused put `c` lands in front of the read-only page
-/// that refused it, or `None` when it lands none.
+/// The bytes that refused put `c` lands in front of the page that refused
+/// it, or `None` when it lands none.
 ///
-/// The put lands them when these hold:
+/// The refused byte is the first byte of the destination that one of
+/// these holds:
+///
+/// - a read-only span of space 0;
+/// - no region, as the data-storage fault names it.
+///
+/// The put lands the bytes in front of it when these hold:
 ///
 /// - the queue refused it as a data-storage fault;
-/// - a read-only span of space 0 holds a byte of its destination after
-///   the first;
+/// - the refused byte is a byte of its destination after the first;
 /// - space 0 takes a write of every byte in front of that byte.
 ///
-/// The `spu_mfc_put_crosses_rodata` and `spu_mfc_put_partial_rodata`
-/// console captures show the console landing each byte in front of the
-/// read-only page, whole lines and parts of a line alike.
-fn read_only_front(
+/// The `spu_mfc_put_crosses_rodata`, `spu_mfc_put_partial_rodata` and
+/// `spu_mfc_put_crosses_unmapped` console captures show the console
+/// landing each byte in front of a read-only page or a page that nothing
+/// maps, whole lines and parts of a line alike.
+fn refused_front(
     memory: &GuestMemory,
     groups: &ThreadGroupTable,
     c: &DmaCompletion,
     error: MfcCommandError,
 ) -> Option<u64> {
-    if !matches!(error, MfcCommandError::DataStorage { .. }) || window_target(groups, c).is_some() {
+    let MfcCommandError::DataStorage { ea: refused } = error else {
+        return None;
+    };
+    if window_target(groups, c).is_some() {
         return None;
     }
     let destination = c.request().main_storage_write()?;
     let start = destination.start().raw();
-    let front = memory.read_only_byte(start, destination.length())? - start;
+    let unbacked = (refused > start).then_some(refused);
+    let byte = match (memory.read_only_byte(start, destination.length()), unbacked) {
+        (Some(read_only), Some(unbacked)) => read_only.min(unbacked),
+        (read_only, unbacked) => read_only.or(unbacked)?,
+    };
+    let front = byte - start;
     if front == 0 {
         return None;
     }
@@ -123,7 +137,7 @@ fn read_only_front(
 /// - A transfer that reads a byte a device owns is held, and `held`
 ///   keeps the stop ([`owned_source`]).
 /// - A transfer whose address does not translate gets a refusal. A
-///   refused put lands its front first ([`read_only_front`]).
+///   refused put lands its front first ([`refused_front`]).
 /// - A main-storage landing that a register file cannot settle is held,
 ///   and `held` keeps the stop. The front of a refused put is such a
 ///   landing too.
@@ -144,7 +158,7 @@ fn reach_transfer(
         return TransferReach::Hold;
     }
     if let Some(error) = transfer_refusal(memory, groups, c, payloaded) {
-        let Some(front) = read_only_front(memory, groups, c, error) else {
+        let Some(front) = refused_front(memory, groups, c, error) else {
             return TransferReach::Refuse(error);
         };
         // The front lands as a completed put lands, so the register files

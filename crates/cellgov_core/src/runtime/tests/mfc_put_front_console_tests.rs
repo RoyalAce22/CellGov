@@ -171,7 +171,9 @@ fn put(ea: u64, len: u64) -> DmaCompletion {
 /// its front, unless the front holds a byte a device owns, which holds
 /// the put as a completed put over that byte is. A device byte past the
 /// front changes nothing. A put that an MFC-unmapped span refuses as a
-/// data-segment fault first lands no front.
+/// data-segment fault first lands no front. A put that also runs past
+/// the region into unbacked bytes lands only the front of the read-only
+/// page, its first refused byte.
 #[test]
 fn a_refused_put_lands_its_front_only_as_a_data_storage_fault_and_holds_it_when_a_register_file_cannot_settle_it(
 ) {
@@ -180,20 +182,29 @@ fn a_refused_put_lands_its_front_only_as_a_data_storage_fault_and_holds_it_when_
         front: 64,
     };
     let segment = TransferReach::Refuse(MfcCommandError::DataSegment { ea: PAGE - 64 });
-    // (the device's owned bytes, the MFC-unmapped span, what the queue
-    // does with the put). Sorted by the owned bytes, then the span.
+    let past_the_region = TransferReach::RefuseAfterFront {
+        error: MfcCommandError::DataStorage { ea: 2 * PAGE },
+        front: 64,
+    };
+    // (the device's owned bytes, the MFC-unmapped span, the put's length,
+    // what the queue does with the put). Sorted by the owned bytes, then
+    // the span, then the length.
     let rows = [
-        (None, None, front),
-        (None, Some((PAGE - 32, 16)), segment),
-        (Some(PAGE - 32), None, TransferReach::Hold),
-        (Some(PAGE + 32), None, front),
+        (None, None, 128, front),
+        (None, None, PAGE + 128, past_the_region),
+        (None, Some((PAGE - 32, 16)), 128, segment),
+        (Some(PAGE - 32), None, 128, TransferReach::Hold),
+        (Some(PAGE + 32), None, 128, front),
     ];
     let (spaces, groups) = (SpaceTable::default(), ThreadGroupTable::new());
-    let c = put(PAGE - 64, 128);
-    for (owned, unmapped, want) in rows {
+    for (owned, unmapped, len, want) in rows {
+        let c = put(PAGE - 64, len);
         let memory = front_memory(owned, unmapped);
         let reached = crate::runtime::dma::probe_reach(&memory, &spaces, &groups, &c, true);
-        assert_eq!(reached, want, "owned {owned:x?}, unmapped {unmapped:x?}");
+        assert_eq!(
+            reached, want,
+            "owned {owned:x?}, unmapped {unmapped:x?}, length {len:#x}"
+        );
     }
 }
 
@@ -237,11 +248,12 @@ fn a_refused_put_lands_its_front_after_the_completions_queued_before_it() {
 /// The console lands each byte in front of a page that nothing maps when
 /// a put runs into it, as it does in front of a read-only page, and
 /// raises the data-storage cause with MFC_DAR at the first byte of the
-/// page, as the `spu_mfc_put_crosses_unmapped` capture shows. CellGov's
-/// MFC refuses the put with the same cause and MFC_DAR, but it lands no
-/// byte in front of the page.
+/// page, as the `spu_mfc_put_crosses_unmapped` capture shows. CellGov
+/// refuses the put and lands its front as the console does. The group's
+/// exception event differs.
 #[test]
-fn a_put_that_runs_into_an_unmapped_page_differs_from_the_console_in_its_event_and_its_front() {
+fn a_put_that_runs_into_an_unmapped_page_lands_its_front_as_on_the_console_but_sends_no_group_event(
+) {
     let (line, cases) = records("spu_mfc_put_crosses_unmapped", 3, 96, 4);
     let regions = || {
         vec![
@@ -303,37 +315,23 @@ fn a_put_that_runs_into_an_unmapped_page_differs_from_the_console_in_its_event_a
             .collect();
         let memory = GuestMemory::from_regions(regions()).expect("disjoint regions");
         let refusal = cellgov_dma::translation_fault(&memory, &put(line + above, size), true);
-        if refused {
-            assert_eq!(
-                refusal,
-                Some(MfcCommandError::DataStorage { ea: console.dar }),
-                "case {k}: the MFC's refusal and MFC_DAR"
-            );
-            // The kernel's answer to a data-storage refusal at an unbacked
-            // page is not modelled, so the runtime keeps it for the host.
-            assert_eq!(
-                (causes, kept, words),
-                (vec![], true, seeded_words(&watch, &seeded)),
-                "case {k}: the known defect changed: assert the console's \
-                 storage event at the page and the front's bytes"
-            );
-        } else {
-            assert_eq!(refusal, None, "case {k}: the MFC's refusal");
-            assert!(!kept, "case {k}: no exception is kept for the host");
-            assert_eq!(causes, vec![], "case {k}: no event");
-            assert_eq!(
-                words,
-                console_words.iter().map(|&w| Some(w)).collect::<Vec<_>>(),
-                "case {k}: the put landed"
-            );
-        }
+        assert_eq!(
+            refusal,
+            refused.then_some(MfcCommandError::DataStorage { ea: console.dar }),
+            "case {k}: the MFC's refusal and MFC_DAR"
+        );
+        assert_eq!(
+            words,
+            console_words.iter().map(|&w| Some(w)).collect::<Vec<_>>(),
+            "case {k}: the words in front of the page"
+        );
+        // The kernel's answer to a data-storage refusal at an unbacked
+        // page is not modelled, so the runtime keeps it for the host.
+        assert_eq!(
+            (causes, kept),
+            (vec![], refused),
+            "case {k}: the known defect changed: assert the console's \
+             storage event at the page"
+        );
     }
-}
-
-/// The words of `seeded` at the addresses of `watch`.
-fn seeded_words(watch: &[u64], seeded: &[(u64, u32)]) -> Vec<Option<u32>> {
-    watch
-        .iter()
-        .map(|&at| seeded.iter().find(|&&(a, _)| a == at).map(|&(_, w)| w))
-        .collect()
 }

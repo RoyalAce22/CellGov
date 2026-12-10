@@ -318,8 +318,8 @@ An address that does not translate is no refusal here. The queue
 checks a transfer's main-storage ends in committed space 0 when it
 reaches the transfer. It raises one that does not translate as an
 MFC data-segment or data-storage exception. A put that runs into a
-read-only page first lands the bytes in front of that page; any other
-refused transfer moves none of its bytes.
+read-only page, or into a page that nothing maps, first lands the bytes
+in front of that page; any other refused transfer moves none of its bytes.
 
 ### Trivial-step fast path (FaultDriven only)
 
