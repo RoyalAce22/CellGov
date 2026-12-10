@@ -1,0 +1,212 @@
+#0001 > GET /cpursx.ps3
+#0002 < 200 (5725 bytes)
+#0003 = console: model CECH-2001A, kernel cex, firmware 4.93, cfw EvilNAT 4.93 PEX, cobra 8.5, webman 1.47.48t, debugger not attached
+#0004 = console satisfies profile cech20-cex-493
+#0005 = load: Cell 67 C, RSX 61 C, fan 40%, /dev_hdd0 97894 MiB free; cool
+#0006 < 220 webMANftpd 1.47.48t MOD [NTFS:0]
+#0007 > USER anonymous
+#0008 < 331 OK
+#0009 > PASS anonymous@
+#0010 < 230 OK
+#0011 > TYPE I
+#0012 < 200 TYPE OK
+#0013 > MKD /dev_hdd0/tmp/cellgov_lease
+#0014 < 257 "/dev_hdd0/tmp/cellgov_lease" OK
+#0015 > PASV
+#0016 < 227 Entering Passive Mode (<host>,188,242)
+#0017 > STOR /dev_hdd0/tmp/cellgov_lease/holder (81 bytes)
+#0018 < 150 OK
+#0019 < 226 OK
+#0020 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0021 < 404 (518 bytes)
+#0022 > PASV
+#0023 < 227 Entering Passive Mode (<host>,190,214)
+#0024 > NLST /dev_hdd0/game
+#0025 < 150 OK
+#0026 < 226 [/dev_hdd0/game/] [ 95.6 GB free CPU: 67C | RSX: 61C]
+#0027 > MKD /dev_hdd0/game/CGOV00001
+#0028 < 257 "/dev_hdd0/game/CGOV00001" OK
+#0029 > MKD /dev_hdd0/game/CGOV00001/USRDIR
+#0030 < 257 "/dev_hdd0/game/CGOV00001/USRDIR" OK
+#0031 > PASV
+#0032 < 227 Entering Passive Mode (<host>,192,8)
+#0033 > STOR /dev_hdd0/game/CGOV00001/PARAM.SFO (1040 bytes)
+#0034 < 150 OK
+#0035 < 226 OK
+#0036 > PASV
+#0037 < 227 Entering Passive Mode (<host>,192,234)
+#0038 > STOR /dev_hdd0/game/CGOV00001/USRDIR/EBOOT.BIN (15680 bytes)
+#0039 < 150 OK
+#0040 < 226 OK
+#0041 > PASV
+#0042 < 227 Entering Passive Mode (<host>,192,164)
+#0043 > STOR /dev_hdd0/game/CGOV00001/CGOV_TEST.TXT (24 bytes)
+#0044 < 150 OK
+#0045 < 226 OK
+#0046 = deployed 3 file(s) under /dev_hdd0/game/CGOV00001
+#0047 > QUIT
+#0048 < 221 BYE
+#0049 > GET /play.ps3?CGOV00001
+#0050 < 200 (5725 bytes)
+#0051 = started
+#0052 > GET /cpursx.ps3
+#0053 < 200 (5725 bytes)
+#0054 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0055 < 404 (518 bytes)
+#0056 > GET /cpursx.ps3
+#0057 < 200 (5725 bytes)
+#0058 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0059 < 404 (518 bytes)
+#0060 > GET /cpursx.ps3
+#0061 < 200 (5725 bytes)
+#0062 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0063 < 404 (518 bytes)
+#0064 > GET /cpursx.ps3
+#0065 < 200 (5725 bytes)
+#0066 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0067 < 404 (518 bytes)
+#0068 > GET /cpursx.ps3
+#0069 < 200 (5725 bytes)
+#0070 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0071 < 404 (518 bytes)
+#0072 > GET /cpursx.ps3
+#0073 < 200 (5725 bytes)
+#0074 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0075 < 404 (518 bytes)
+#0076 > GET /cpursx.ps3
+#0077 < 200 (5725 bytes)
+#0078 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0079 < 404 (518 bytes)
+#0080 > GET /cpursx.ps3
+#0081 < 200 (5725 bytes)
+#0082 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0083 < 404 (518 bytes)
+#0084 > GET /cpursx.ps3
+#0085 < 200 (5725 bytes)
+#0086 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0087 < 404 (518 bytes)
+#0088 > GET /cpursx.ps3
+#0089 < 200 (5725 bytes)
+#0090 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0091 < 404 (518 bytes)
+#0092 > GET /cpursx.ps3
+#0093 < 200 (5725 bytes)
+#0094 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0095 < 404 (518 bytes)
+#0096 > GET /cpursx.ps3
+#0097 < 200 (5725 bytes)
+#0098 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0099 < 404 (518 bytes)
+#0100 > GET /cpursx.ps3
+#0101 < 200 (5725 bytes)
+#0102 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0103 < 404 (518 bytes)
+#0104 > GET /cpursx.ps3
+#0105 < 200 (5725 bytes)
+#0106 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0107 < 404 (518 bytes)
+#0108 > GET /cpursx.ps3
+#0109 < 200 (5725 bytes)
+#0110 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0111 < 404 (518 bytes)
+#0112 > GET /cpursx.ps3
+#0113 < 200 (5725 bytes)
+#0114 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0115 < 404 (518 bytes)
+#0116 > GET /cpursx.ps3
+#0117 < 200 (5725 bytes)
+#0118 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0119 < 404 (518 bytes)
+#0120 > GET /cpursx.ps3
+#0121 < 200 (5725 bytes)
+#0122 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0123 < 404 (518 bytes)
+#0124 > GET /cpursx.ps3
+#0125 < 200 (5725 bytes)
+#0126 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0127 < 404 (518 bytes)
+#0128 = still at the XMB after 20 poll(s); sending the start once more
+#0129 > GET /play.ps3?CGOV00001
+#0130 < 200 (5725 bytes)
+#0131 = started
+#0132 > GET /cpursx.ps3
+#0133 < 200 (5725 bytes)
+#0134 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0135 < 404 (518 bytes)
+#0136 > GET /cpursx.ps3
+#0137 < 200 (5725 bytes)
+#0138 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0139 < 404 (518 bytes)
+#0140 > GET /cpursx.ps3
+#0141 < 200 (5725 bytes)
+#0142 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0143 < 404 (518 bytes)
+#0144 > GET /cpursx.ps3
+#0145 < 200 (5725 bytes)
+#0146 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0147 < 404 (518 bytes)
+#0148 > GET /cpursx.ps3
+#0149 < 200 (5725 bytes)
+#0150 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0151 < 404 (518 bytes)
+#0152 > GET /cpursx.ps3
+#0153 < 200 (5725 bytes)
+#0154 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0155 < 404 (518 bytes)
+#0156 > GET /cpursx.ps3
+#0157 < 200 (6448 bytes)
+#0158 = left the XMB after 26 poll(s)
+#0159 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0160 < 200 (283160 bytes)
+#0161 = result present after 1 poll(s)
+#0162 > GET /cpursx.ps3
+#0163 < 200 (6448 bytes)
+#0164 > GET /cpursx.ps3
+#0165 < 200 (5933 bytes)
+#0166 > GET /cpursx.ps3
+#0167 < 200 (5933 bytes)
+#0168 > GET /cpursx.ps3
+#0169 < 200 (5725 bytes)
+#0170 = back at the XMB after 4 poll(s)
+#0171 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0172 < 200 (283160 bytes)
+#0173 = captured micro:ppu_logical_edge_cross_1#f25c5e506b57
+#0174 > GET /mount.ps3/unmount
+#0175 < 200 (4441 bytes)
+#0176 < 220 webMANftpd 1.47.48t MOD [NTFS:0]
+#0177 > USER anonymous
+#0178 < 331 OK
+#0179 > PASS anonymous@
+#0180 < 230 OK
+#0181 > TYPE I
+#0182 < 200 TYPE OK
+#0183 > PASV
+#0184 < 227 Entering Passive Mode (<host>,202,107)
+#0185 > NLST /dev_hdd0/game
+#0186 < 150 OK
+#0187 < 226 [/dev_hdd0/game/] [ 95.6 GB free CPU: 67C | RSX: 60C]
+#0188 > PASV
+#0189 < 227 Entering Passive Mode (<host>,204,242)
+#0190 > NLST /dev_hdd0/game/CGOV00001
+#0191 < 150 OK
+#0192 < 226 [/dev_hdd0/game/CGOV00001/] [ 95.6 GB free CPU: 67C | RSX: 60C]
+#0193 > DELE /dev_hdd0/game/CGOV00001/CGOV_TEST.TXT
+#0194 < 250 OK
+#0195 > PASV
+#0196 < 227 Entering Passive Mode (<host>,204,222)
+#0197 > NLST /dev_hdd0/game/CGOV00001/USRDIR
+#0198 < 150 OK
+#0199 < 226 [/dev_hdd0/game/CGOV00001/USRDIR/] [ 0.0 MB free CPU: 67C | RSX: 60C]
+#0200 > DELE /dev_hdd0/game/CGOV00001/USRDIR/EBOOT.BIN
+#0201 < 250 OK
+#0202 > RMD /dev_hdd0/game/CGOV00001/USRDIR
+#0203 < 250 OK
+#0204 > DELE /dev_hdd0/game/CGOV00001/PARAM.SFO
+#0205 < 250 OK
+#0206 > RMD /dev_hdd0/game/CGOV00001
+#0207 < 250 OK
+#0208 > GET /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0209 < 200 (283160 bytes)
+#0210 > DELE /dev_hdd0/tmp/cgov_ppu_logical_edge_cross_1.bin
+#0211 < 250 OK
+#0212 = console restored
