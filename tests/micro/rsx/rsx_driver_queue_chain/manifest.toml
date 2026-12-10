@@ -1,0 +1,61 @@
+[test]
+name = "rsx_driver_queue_chain"
+
+# A hardware probe: the RSX driver-queue methods, 0xe940 + 4 * h for
+# head slot h, and the per-head flag word each changes in the
+# driver-info block. For every head slot the probe clears the word
+# once and sends every argument 0..31 in turn, each in its own flush
+# with a set reference behind it, reading the word before each method,
+# as soon as the reference lands and after a sleep. Then it clears the
+# word and sends arguments 32 and 0xffffffff back to back in one flush,
+# and reads the word and its two neighbours after a sleep. The console
+# capture is the answer; CellGov replays the same command words through
+# its FIFO model and compares.
+#
+# Result layout: 1669 big-endian u32 words, by word index.
+#
+#    0 .. 27  the header, as in rsx_driver_queue_flags, but word 15 is
+#             1 when the run was skipped and word 21 is the flush that
+#             timed out
+#   28 .. 1307  256 chain records, five words each; head slot h,
+#               argument i at 28 + 5 * (32 * h + i):
+#                 +0 the head slot
+#                 +1 the argument word sent
+#                 +2 the flag word just before the method was sent
+#                 +3 the flag word as soon as the reference landed
+#                 +4 the flag word after a sleep of 2000 us
+# 1308 .. 1355  8 pair records, six words each; head slot h at
+#               1308 + 6 * h:
+#                 +0 the head slot
+#                 +1 the flag word just before the flush
+#                 +2 the flag word as soon as the reference landed
+#                 +3 the word just below the flag word after the sleep
+#                 +4 the flag word after the sleep
+#                 +5 the word just above the flag word after the sleep
+# 1356 .. 1379  per head slot the words below, at and above its flag
+#               word after the flag words were stored back
+# 1380 .. 1643  the poll count of flush f at 1380 + f; head slot h's
+#               chain flushes are 33 * h .. 33 * h + 31 and its pair
+#               flush 33 * h + 32; flush f used reference 0x100 + f
+# 1644          the poll count of the final get-reaches-put drain
+# 1645 .. 1668  per head slot the words below, at and above its flag
+#               word before any method
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 6676 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# 264 flushes, each with a bounded reference poll and a 2000 us sleep,
+# then the final drain.
+timeout_ms = 120000
+
+# The poll counts depend on when the RSX gets to each command: words
+# 1380..1644, one contiguous block.
+volatile = [
+  { region = "result", offset = 5520, size = 1060, reason = "poll counts, words 1380..1644" },
+]

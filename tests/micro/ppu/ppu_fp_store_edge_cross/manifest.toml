@@ -1,0 +1,26 @@
+[test]
+name = "ppu_fp_store_edge_cross"
+
+# A hardware probe of the scalar floating-point stores: stfs, stfsu,
+# stfsx, stfsux, stfd, stfdu, stfdx, stfdux and stfiwx. Each case stores
+# one FPR value through one address form into a 12-byte array in a clear
+# buffer, at each effective-address alignment modulo 8 that a
+# word-aligned array allows, and records the array. Every case starts
+# from CR, XER and the FPSCR clear, and the console records the
+# doublewords that hold the array, and r4 less the buffer for an update
+# form. cases.tsv lists the 64 cases. The console capture is the answer;
+# no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case. Each run holds the records in order from +0, XER at +32, CR at
+# +40 and the mffs result at +48.
+memory_regions = [
+  { name = "result", addr = 0, size = 8208 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

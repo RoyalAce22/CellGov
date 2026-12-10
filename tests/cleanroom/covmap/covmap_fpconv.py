@@ -21,11 +21,19 @@ fctiwz high word is tallied against the sign extension of the low word.
 A record form's CR1 must equal FPSCR bits 0-3 after the instruction, and
 no other CR field may change.
 
-Usage: python covmap_fpconv.py [-v]   (reads the fixed source list below)"""
+Usage: python covmap_fpconv.py [-v]   (reads the fixed source list below)
+       covmap_fpconv.py --original|--diff|--emit <src> runs the
+       operand-level modes of opdiff.py, family fpconv."""
 import struct, sys, collections
 from fractions import Fraction
 
 from opdiff import PPU_DIR as ROOT  # tests/micro/ppu/ of this checkout
+
+if len(sys.argv) > 1 and sys.argv[1] in ("--original", "--diff", "--emit"):
+    # The operand-level modes: opdiff.py's family fpconv.
+    import opdiff
+    opdiff.main(["fpconv"] + sys.argv[1:])
+    sys.exit(0)
 M64 = (1 << 64) - 1
 TABLES = ["ppu_fp_unary_select_sweep", "ppu_fp_unary", "ppu_float_edges",
           "ppu_reference_vectors", "ppu_fp_convert_cr1_tiny"]

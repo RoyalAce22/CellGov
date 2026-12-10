@@ -21,11 +21,19 @@ exception bits matching the operand class. Their FR and FI are only
 tallied.
 
 Usage: python covmap_fp.py <table> [<table> ...]   (names under tests/micro/ppu/)
-       add -v to print the first mismatches of each form."""
+       add -v to print the first mismatches of each form.
+       covmap_fp.py --original|--diff|--emit <src> runs the operand-level
+       modes of opdiff.py, family fparith."""
 import struct, sys, collections
 from fractions import Fraction
 
 from opdiff import PPU_DIR as ROOT  # tests/micro/ppu/ of this checkout
+
+if len(sys.argv) > 1 and sys.argv[1] in ("--original", "--diff", "--emit"):
+    # The operand-level modes: opdiff.py's family fparith.
+    import opdiff
+    opdiff.main(["fparith"] + sys.argv[1:])
+    sys.exit(0)
 M64 = (1 << 64) - 1
 
 # FPSCR bit masks (bit 0 is the most significant of the low word).

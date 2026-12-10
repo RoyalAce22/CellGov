@@ -1,0 +1,25 @@
+[test]
+name = "ppu_fp_load_edge_cross"
+
+# A hardware probe of the scalar floating-point loads: lfs, lfsu, lfsx,
+# lfsux, lfd, lfdu, lfdx and lfdux. Each case loads one word or
+# doubleword of a three-word array through one address form from a
+# buffer that is clear around it, at each effective-address alignment
+# modulo 8 that a word-aligned array allows. Every case starts from CR,
+# XER and the FPSCR clear, and the console records f3, and r4 less the
+# buffer for an update form. cases.tsv lists the 56 cases. The console
+# capture is the answer; no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case. Each run holds the records in order from +0, XER at +32, CR at
+# +40 and the mffs result at +48.
+memory_regions = [
+  { name = "result", addr = 0, size = 7184 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

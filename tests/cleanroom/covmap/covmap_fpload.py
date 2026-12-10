@@ -22,10 +22,18 @@ inputs, and FPSCR equal to what the driver's mtfsf left (settled()).
 It prints the datum class, address form, EA alignment and entry FPSCR
 of each form.
 
-Usage: python covmap_fpload.py [-v]"""
+Usage: python covmap_fpload.py [-v]
+       covmap_fpload.py --original|--diff|--emit <src> runs the
+       operand-level modes of opdiff.py, family fpload."""
 import struct, sys, collections
 
 from opdiff import PPU_DIR as ROOT  # tests/micro/ppu/ of this checkout
+
+if len(sys.argv) > 1 and sys.argv[1] in ("--original", "--diff", "--emit"):
+    # The operand-level modes: opdiff.py's family fpload.
+    import opdiff
+    opdiff.main(["fpload"] + sys.argv[1:])
+    sys.exit(0)
 PROFILE = "cech20-cex-493"
 M64 = (1 << 64) - 1
 VERBOSE = "-v" in sys.argv

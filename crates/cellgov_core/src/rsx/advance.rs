@@ -368,6 +368,10 @@ mod tests;
 mod channel_semaphore_console_tests;
 
 #[cfg(test)]
+#[path = "tests/driver_queue_chain_console_tests.rs"]
+mod driver_queue_chain_console_tests;
+
+#[cfg(test)]
 #[path = "tests/driver_queue_console_tests.rs"]
 mod driver_queue_console_tests;
 

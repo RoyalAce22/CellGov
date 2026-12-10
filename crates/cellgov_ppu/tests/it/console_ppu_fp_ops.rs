@@ -28,17 +28,31 @@
 //! form under an FPSCR that is not clear on entry. The
 //! `ppu_fp_store_offsets_modes` capture does the same for the stores, and
 //! runs the single stores on NaNs whose payload reaches the dropped bits.
+//! The `_edge_cross` captures start each case from a cleared CR and
+//! FPSCR: the arithmetic, compare and conversion forms run over a
+//! 20-value edge set of doubles and of floats, and the loads and stores
+//! move one datum through each address form at each word alignment.
 
 use crate::console_cases::assert_probe_matches;
 
 /// Each probe and its case count, sorted by probe name.
-const PROBES: [(&str, usize); 20] = [
+const PROBES: [(&str, usize); 31] = [
     ("ppu_fp_arith", 266),
+    ("ppu_fp_arith_edge_cross_1", 2000),
+    ("ppu_fp_arith_edge_cross_2", 2000),
+    ("ppu_fp_arith_edge_cross_3", 2000),
+    ("ppu_fp_arith_edge_cross_4", 2160),
+    ("ppu_fp_arith_edge_cross_5", 2000),
+    ("ppu_fp_arith_edge_cross_6", 2000),
+    ("ppu_fp_arith_edge_cross_7", 1600),
+    ("ppu_fp_compare_edge_cross", 1312),
     ("ppu_fp_compare_specials", 168),
     ("ppu_fp_compare_sweep", 2116),
     ("ppu_fp_convert_cr1_tiny", 60),
+    ("ppu_fp_convert_edge_cross", 336),
     ("ppu_fp_double_arith_sweep", 2116),
     ("ppu_fp_fma", 360),
+    ("ppu_fp_load_edge_cross", 56),
     ("ppu_fp_load_offsets_modes", 88),
     ("ppu_fp_loads", 98),
     ("ppu_fp_madd_double_sweep", 2000),
@@ -47,6 +61,7 @@ const PROBES: [(&str, usize); 20] = [
     ("ppu_fp_nmadd_single_sweep", 2000),
     ("ppu_fp_record_cr1_copy", 60),
     ("ppu_fp_single_arith_sweep", 2116),
+    ("ppu_fp_store_edge_cross", 64),
     ("ppu_fp_store_offsets_modes", 132),
     ("ppu_fp_stores", 131),
     ("ppu_fp_unary", 334),

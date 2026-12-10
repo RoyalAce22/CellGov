@@ -13,7 +13,10 @@ Usage (paths are found from this file, so any working directory works):
       build.sh, manifest.toml and cases.tsv under
       tests/micro/ppu/<family probe>[_<n>]/
 
-<family> is arith, cmp, rotate, shift or vecint. <src> is the original's
+<family> is arith, cmp, rotate, shift, logical or vecint, a floating-point
+family of opdiff_fp.py (fparith, fpcmp, fpconv, fpload, fpstore), or the
+RSX family of opdiff_rsx.py (dq), whose remainder probe is written by
+hand. Each of those modules states its own tuple. <src> is the original's
 source file in the operator-owned tree. The script reads it at run time;
 git holds no copy of it. A fresh clone runs every mode once the operator
 supplies that tree.
@@ -35,11 +38,12 @@ A committed case holds a tuple when all of these are true:
 - one instruction of the case has the tuple's form, operand values,
   parameters and read state;
 - its preset matches the original's in full: CR and XER for arith, CR
-  and XER SO for cmp, rotate and shift (those originals never write XER,
-  and an algebraic shift leaves CA behind), VSCR for vecint;
+  and XER SO for cmp, rotate, shift and logical (those originals never
+  write XER, and an algebraic shift leaves CA behind), VSCR for vecint;
 - the case records each result the original observes: the target
-  register, XER and the whole CR for the fixed-point families, and the
-  target VR and the VSCR word after the form for vecint.
+  register, XER and the whole CR for arith, the target register and the
+  whole CR for cmp, rotate, shift and logical, and the target VR and the
+  VSCR word after the form for vecint.
 
 The report also counts, under `other`, each remainder tuple that a
 committed case reaches from a different preset. The emitted probes use
@@ -673,6 +677,112 @@ class Shift:
         return w, asm, ins, "r5"
 
 
+# ---------------------------------------------------------------- logical
+
+XO_LOGIC = {"and": 28, "andc": 60, "nor": 124, "eqv": 284, "xor": 316, "orc": 412,
+            "or": 444, "nand": 476, "cntlzw": 26, "cntlzd": 58, "extsh": 922,
+            "extsb": 954, "extsw": 986}
+XO_LOGIC_BY_CODE = {v: k for k, v in XO_LOGIC.items()}
+UNARY_LOGIC = {"cntlzw", "cntlzd", "extsh", "extsb", "extsw"}
+D_LOGIC = {"ori": 24, "oris": 25, "xori": 26, "xoris": 27, "andi.": 28, "andis.": 29}
+D_LOGIC_BY_CODE = {v: k for k, v in D_LOGIC.items()}
+
+
+class Logical:
+    name = "logical"
+    preset = "CR=0; XER is not written, and its SO bit reads 0"
+    observe = "the target register and the whole CR"
+    vec = False
+    probe = "ppu_logical_edge_cross"
+    about = ("the fixed-point logical, count-leading-zeros and sign-extend "
+             "instructions")
+    detail = ("Each two-source form crosses every value of a 16-value 64-bit edge "
+              "set with every other; each one-source form takes each value, and each "
+              "immediate form takes each value with immediates 0, 1 and 0xffff.")
+    preset_text = "CR and XER clear"
+    observe_text = "r5, XER and CR"
+    layout = "Each run holds r5 at +0, XER at +32, CR at +40 and the mffs result at +48."
+
+    @staticmethod
+    def state(form):
+        return (("so", 0),) if form.endswith(".") else ()
+
+    def original(self, src):
+        vals = int_table(src, "testInts64")
+        out = []
+        pat = re.compile(r'ITERATE([12])\(__asm__\s*\("([a-z.]+)\s+%0,[^"]*"\s*:([^;]*)\);')
+        for it, form, cons in pat.findall(src):
+            imm = [c_int(x) for x in re.findall(r'"i"\(\s*(-?\w+)\s*\)', cons)]
+            st = self.state(form)
+            for s in vals:
+                if it == "2":
+                    for b in vals:
+                        out.append(Tup(form, (("rs", s), ("rb", b)), (), st))
+                elif imm:
+                    out.append(Tup(form, (("rs", s),), (("imm", imm[0] & 0xFFFF),), st))
+                elif form.rstrip(".") in UNARY_LOGIC:
+                    out.append(Tup(form, (("rs", s),), (), st))
+                else:
+                    raise SystemExit("unread original line: %s" % form)
+        return out
+
+    def decode(self, w):
+        """(form, rs, ra, rb or None, params) or None."""
+        po = w >> 26
+        rs, ra, rb = (w >> 21) & 31, (w >> 16) & 31, (w >> 11) & 31
+        if po in D_LOGIC_BY_CODE:
+            return D_LOGIC_BY_CODE[po], rs, ra, None, (("imm", w & 0xFFFF),)
+        if po != 31:
+            return None
+        f = XO_LOGIC_BY_CODE.get((w >> 1) & 0x3FF)
+        if f is None:
+            return None
+        rc = "." if w & 1 else ""
+        if f in UNARY_LOGIC:
+            if rb:
+                return None
+            return f + rc, rs, ra, None, ()
+        return f + rc, rs, ra, rb, ()
+
+    def committed(self, case):
+        if len(case.words) != 1 or "mem" in case.inputs:
+            return None
+        d = self.decode(case.words[0])
+        if d is None:
+            return None
+        form, rs, ra, rb, params = d
+        dest = "r%d" % ra
+        if dest not in case.record or not runs_agree(case, [dest]):
+            return None
+        g = lambda r: case.inputs.get("r%d" % r, 0) & M64
+        ops = [("rs", g(rs))]
+        if rb is not None:
+            ops.append(("rb", g(rb)))
+        st = (("so", (case.xer() >> 31) & 1),) if form.endswith(".") else ()
+        same = case.cr() == 0 and not case.xer() & SO
+        return [(Tup(form, tuple(ops), params, st), same)]
+
+    def emit(self, t):
+        base = t.form.rstrip(".")
+        o = dict(t.ops)
+        ins = ["r3=0x%x" % o["rs"]]
+        if t.form in D_LOGIC:
+            imm = t.params[0][1]
+            w = (D_LOGIC[t.form] << 26) | (3 << 21) | (5 << 16) | imm
+            asm = "%s r5, r3, 0x%x" % (t.form, imm)
+        else:
+            rc = 1 if t.form.endswith(".") else 0
+            rb = 0 if base in UNARY_LOGIC else 4
+            w = (31 << 26) | (3 << 21) | (5 << 16) | (rb << 11) | (XO_LOGIC[base] << 1) | rc
+            if base in UNARY_LOGIC:
+                asm = "%s r5, r3" % t.form
+            else:
+                asm = "%s r5, r3, r4" % t.form
+                ins.append("r4=0x%x" % o["rb"])
+        ins += ["cr=0x0", "xer=0x%x" % (SO * dict(t.state).get("so", 0))]
+        return w, asm, ins, "r5"
+
+
 # ---------------------------------------------------------------- vecint
 
 XO_VEC = {"vaddubm": 0, "vadduhm": 64, "vadduwm": 128, "vaddcuw": 384,
@@ -806,7 +916,7 @@ class Vecint:
         return words, asm, ins, "v3,v4"
 
 
-FAMILIES = {f.name: f for f in (Arith(), Cmp(), Rotate(), Shift(), Vecint())}
+FAMILIES = {f.name: f for f in (Arith(), Cmp(), Rotate(), Shift(), Vecint(), Logical())}
 
 
 # ---------------------------------------------------------------- driver
@@ -827,7 +937,9 @@ def index_committed(fam):
 def diff(fam, src, listing):
     """The report text and the remainder tuples, in the original's order."""
     orig = fam.original(read_src(src))
-    held = index_committed(fam)
+    # A family whose committed cases are not PPU case tables indexes
+    # them itself.
+    held = fam.index() if hasattr(fam, "index") else index_committed(fam)
     per = collections.OrderedDict()
     rem = []
     tables = collections.defaultdict(set)
@@ -852,7 +964,11 @@ def diff(fam, src, listing):
     out = []
     out.append("operand-level diff, family %s" % fam.name)
     out.append("original: %s sha256 %s" % (os.path.basename(src), src_sha(src)))
-    out.append("committed: %d captured PPU case tables, profile %s" % (len(table_dirs()), PROFILE))
+    if hasattr(fam, "committed_text"):
+        out.append(fam.committed_text())
+    else:
+        out.append("committed: %d captured PPU case tables, profile %s"
+                   % (len(table_dirs()), PROFILE))
     out.append("original presets: %s" % fam.preset)
     out.append("original observes: %s" % fam.observe)
     out.append("tuple: form, operand values, parameters, read state")
@@ -990,10 +1106,22 @@ def comment(text):
     return "\n".join("# " + l for l in lines)
 
 
+def families():
+    """Every family: this module's, the floating-point ones of
+    opdiff_fp.py and the RSX one of opdiff_rsx.py."""
+    import opdiff_fp
+    import opdiff_rsx
+    fams = dict(FAMILIES)
+    fams.update(opdiff_fp.FAMILIES)
+    fams.update(opdiff_rsx.FAMILIES)
+    return fams
+
+
 def main(argv):
-    if len(argv) < 3 or argv[0] not in FAMILIES:
+    fams = families()
+    if len(argv) < 3 or argv[0] not in fams:
         raise SystemExit(__doc__)
-    fam = FAMILIES[argv[0]]
+    fam = fams[argv[0]]
     mode, src = argv[1], argv[2]
     if mode == "--original":
         for t in fam.original(read_src(src)):
@@ -1002,6 +1130,9 @@ def main(argv):
         text, _ = diff(fam, src, "--list" in argv[3:])
         sys.stdout.write(text)
     elif mode == "--emit" and len(argv) == 3:
+        if not hasattr(fam, "emit"):
+            raise SystemExit("family %s has no emit mode: its remainder probe is "
+                             "written by hand" % fam.name)
         for name, n in emit(fam, src):
             print("%s: %d case(s)" % (name, n))
     else:

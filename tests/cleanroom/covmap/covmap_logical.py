@@ -3,10 +3,20 @@ sign-extend forms in committed PPU sweeps, read from their console captures.
 
 Each single-word case is decoded from its instruction word; the result and
 CR0 are recomputed from the inputs and compared with the console's run 0
-(and run 0 with run 1)."""
+(and run 0 with run 1).
+
+Usage: covmap_logical.py <table> ...; covmap_logical.py
+--original|--diff|--emit <src> runs the operand-level modes of opdiff.py,
+family logical."""
 import struct, sys, collections
 
 from opdiff import PPU_DIR as ROOT  # tests/micro/ppu/ of this checkout
+
+if len(sys.argv) > 1 and sys.argv[1] in ("--original", "--diff", "--emit"):
+    # The operand-level modes: opdiff.py's family logical.
+    import opdiff
+    opdiff.main(["logical"] + sys.argv[1:])
+    sys.exit(0)
 TABLES = sys.argv[1:]
 M64 = (1 << 64) - 1
 M32 = 0xFFFFFFFF

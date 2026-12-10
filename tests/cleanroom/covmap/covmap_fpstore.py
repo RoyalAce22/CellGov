@@ -26,10 +26,18 @@ range has an undefined result; the decoder tallies the word the console
 stored and checks nothing else of it. It prints the operand class,
 address form, EA alignment and entry FPSCR of each form.
 
-Usage: python covmap_fpstore.py [-v] [--table <id>]..."""
+Usage: python covmap_fpstore.py [-v] [--table <id>]...
+       covmap_fpstore.py --original|--diff|--emit <src> runs the
+       operand-level modes of opdiff.py, family fpstore."""
 import struct, sys, collections
 
 from opdiff import PPU_DIR as ROOT  # tests/micro/ppu/ of this checkout
+
+if len(sys.argv) > 1 and sys.argv[1] in ("--original", "--diff", "--emit"):
+    # The operand-level modes: opdiff.py's family fpstore.
+    import opdiff
+    opdiff.main(["fpstore"] + sys.argv[1:])
+    sys.exit(0)
 PROFILE = "cech20-cex-493"
 M64 = (1 << 64) - 1
 MEM_BYTES = 256

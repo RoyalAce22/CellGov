@@ -4,13 +4,13 @@
 //! traps on conditions that do not hold, the seven family sweeps
 //! (add and subtract, multiply and divide, compare, logical and sign
 //! extension, rotate by an immediate, rotate by a register, shift), and
-//! the edge-cross probes (each form over a 16-value edge set from a
-//! cleared CR and XER).
+//! the edge-cross probes (each arithmetic, compare, logical, rotate and
+//! shift form over a 16-value edge set from a cleared CR and XER).
 
 use crate::console_cases::assert_probe_matches;
 
 /// Each probe and its case count, sorted by probe name.
-const PROBES: [(&str, usize); 24] = [
+const PROBES: [(&str, usize); 26] = [
     ("ppu_add_subtract_sweep", 1666),
     ("ppu_eqv_orc_zero_record", 64),
     ("ppu_fixed_point_arith", 1426),
@@ -23,6 +23,8 @@ const PROBES: [(&str, usize); 24] = [
     ("ppu_int_arith_edge_cross_4", 1526),
     ("ppu_int_compare_edge_cross", 1384),
     ("ppu_int_compare_sweep", 1392),
+    ("ppu_logical_edge_cross_1", 2212),
+    ("ppu_logical_edge_cross_2", 2161),
     ("ppu_logical_extend_sweep", 1818),
     ("ppu_multiply_divide_sweep", 1530),
     ("ppu_rotate_edge_cross_1", 2272),

@@ -1,0 +1,22 @@
+[test]
+name = "ppu_fp_compare_edge_cross"
+
+# A hardware probe of the scalar floating-point compare instructions:
+# fcmpu and fcmpo. Each form crosses every value of a 20-value edge set
+# with every other, once over doubles and once over floats, into CR
+# field 1. Every case starts from CR and FPSCR clear, and the console
+# records XER, CR and the FPSCR. cases.tsv lists the 1312 cases. The
+# console capture is the answer; no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case. Each run holds XER at +32, CR at +40 and the mffs result at +48.
+memory_regions = [
+  { name = "result", addr = 0, size = 167952 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

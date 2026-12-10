@@ -45,12 +45,15 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
     // - Memory: the 144 store cases of the vector load and store sweep,
     //   which record the doublewords around a block past the data region.
     //   Also the 128 floating-point store cases of the store offset and
-    //   FPSCR-state probe that record a doubleword past the data region.
+    //   FPSCR-state probe that record a doubleword past the data region,
+    //   and the 64 cases of the floating-point store edge-cross probe,
+    //   which store into the buffer past the data region.
     // - Refused: the 142 load cases of that sweep whose address lies past
     //   the data region; its lvsl and lvsr cases and its two aligned right
     //   loads touch no storage and convert. Also the 22 doubleword-misaligned
     //   floating-point load cases whose doubleword ends past the data
-    //   region.
+    //   region, and the 56 cases of the floating-point load edge-cross
+    //   probe, whose address lies past the data region.
     // - Flow: the two bcctr probes that move SPRs around a branch, the six
     //   cases of the branch probe that move LR or CTR around a branch, and
     //   the bl case of the condition bit probe, which moves LR around it.
@@ -58,8 +61,8 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
         skipped,
         [
             (Skip::OtherUnit, 1337),
-            (Skip::Memory, 272),
-            (Skip::Refused, 164),
+            (Skip::Memory, 336),
+            (Skip::Refused, 220),
             (Skip::WritesUnrecorded, 234),
             (Skip::Ended, 11),
             (Skip::Flow, 9)

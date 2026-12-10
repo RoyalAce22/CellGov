@@ -20,10 +20,18 @@ the CR on entry:
 It compares them with the console's run 0, and run 0 with run 1, and
 tallies the classes.
 
-Usage: python covmap_fpcmp.py [-v] <table> [<table> ...]"""
+Usage: python covmap_fpcmp.py [-v] <table> [<table> ...]
+       covmap_fpcmp.py --original|--diff|--emit <src> runs the
+       operand-level modes of opdiff.py, family fpcmp."""
 import struct, sys, collections
 
 from opdiff import PPU_DIR as ROOT  # tests/micro/ppu/ of this checkout
+
+if len(sys.argv) > 1 and sys.argv[1] in ("--original", "--diff", "--emit"):
+    # The operand-level modes: opdiff.py's family fpcmp.
+    import opdiff
+    opdiff.main(["fpcmp"] + sys.argv[1:])
+    sys.exit(0)
 M64 = (1 << 64) - 1
 
 

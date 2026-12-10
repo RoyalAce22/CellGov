@@ -1,0 +1,26 @@
+[test]
+name = "ppu_logical_edge_cross_1"
+
+# A hardware probe of the fixed-point logical, count-leading-zeros and
+# sign-extend instructions: and, and., andc, andc., andi., andis.,
+# cntlzd, cntlzd., cntlzw, cntlzw., eqv, eqv., extsb, extsb., extsh,
+# extsh., extsw, extsw., nand and nand. Each two-source form crosses
+# every value of a 16-value 64-bit edge set with every other; each
+# one-source form takes each value, and each immediate form takes each
+# value with immediates 0, 1 and 0xffff. Every case starts from CR and
+# XER clear, and the console records r5, XER and CR. cases.tsv lists the
+# 2212 cases. The console capture is the answer; no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case. Each run holds r5 at +0, XER at +32, CR at +40 and the mffs
+# result at +48.
+memory_regions = [
+  { name = "result", addr = 0, size = 283152 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

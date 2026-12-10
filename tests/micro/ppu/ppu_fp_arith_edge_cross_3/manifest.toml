@@ -1,0 +1,26 @@
+[test]
+name = "ppu_fp_arith_edge_cross_3"
+
+# A hardware probe of the scalar floating-point arithmetic and
+# multiply-add instructions: fmuls, fmuls., fdiv, fdiv. and fdivs. Each
+# two-source form crosses every value of a 20-value edge set with every
+# other; each one-source form takes each value; each three-source form
+# takes each pair, with its third operand the set's value at the sum of
+# the pair's indices. A single form's set holds floats. Every case
+# starts from CR and FPSCR clear, and the console records f4, XER, CR
+# and the FPSCR. cases.tsv lists the 2000 cases. The console capture is
+# the answer; no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case. Each run holds f4 at +0, XER at +32, CR at +40 and the mffs
+# result at +48.
+memory_regions = [
+  { name = "result", addr = 0, size = 256016 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
