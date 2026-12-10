@@ -67,9 +67,8 @@ impl Lv2Host {
         // The console capture of
         // tests/micro/lv2/lv2_semaphore_refusals_wakes refuses
         // `max == 0`, `max < 0` and `initial > max`. It accepts a
-        // negative initial count under a positive maximum, which this
-        // check still refuses.
-        if max <= 0 || initial < 0 || initial > max {
+        // negative initial count under a positive maximum.
+        if max <= 0 || initial > max {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
         if id_ptr == 0 {
@@ -188,9 +187,11 @@ impl Lv2Host {
         if val <= 0 {
             return Lv2Dispatch::immediate(errno::CELL_EINVAL.into());
         }
-        let waiters_len = entry.waiters().len() as i32;
-        let leftover = (val - waiters_len).max(0);
-        if leftover > entry.max() - entry.count() {
+        // In i64: a negative count from a negative initial count would
+        // overflow `max - count` in i32.
+        let waiters_len = entry.waiters().len() as i64;
+        let leftover = (i64::from(val) - waiters_len).max(0);
+        if leftover > i64::from(entry.max()) - i64::from(entry.count()) {
             return Lv2Dispatch::immediate(errno::CELL_EBUSY.into());
         }
         match self.state.semaphores.post_and_wake_n(id, val as u32) {
@@ -215,3 +216,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/semaphore_console_tests.rs"]
 mod console_tests;
+
+#[cfg(test)]
+#[path = "tests/semaphore_negative_initial_console_tests.rs"]
+mod negative_initial_console_tests;

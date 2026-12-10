@@ -31,7 +31,7 @@ empty table contributes nothing.
 caller. The predicate fails when:
 
 - the mutex is owned;
-- the semaphore count is zero;
+- the semaphore count is zero or negative;
 - the event queue is empty;
 - the event flag mask is unsatisfied;
 - the call is a cond or lwcond wait (unconditionally).

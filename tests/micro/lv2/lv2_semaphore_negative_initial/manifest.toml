@@ -1,0 +1,17 @@
+[test]
+name = "lv2_semaphore_negative_initial"
+
+# A hardware probe: sys_semaphore_create (90) with initial count -1 under
+# maximum 4, then get_value (114), trywait (93), a 1000 us wait (92) and
+# post (94) of 1, 2 and 4, then destroy (91). The console capture is the
+# answer; no emulator runs it.
+
+[observe]
+# failed step + rc, then 17 records of 8 bytes (u32 rc, u32 output
+# word) in the order ppu/main.c lists: 144 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 144 },
+]
+
+[expect]
+outcome = "completed"

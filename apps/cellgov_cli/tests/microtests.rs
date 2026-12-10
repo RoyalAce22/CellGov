@@ -273,10 +273,6 @@ const KNOWN_DEFECTS: &[KnownDefect] = &[
             (3895, &[104, 105]),
         ],
     },
-    KnownDefect {
-        case: "lv2_semaphore_refusals_wakes",
-        words: &[(3896, &[13, 14, 15])],
-    },
 ];
 
 /// The known defect of the case `name`, if the case has one.

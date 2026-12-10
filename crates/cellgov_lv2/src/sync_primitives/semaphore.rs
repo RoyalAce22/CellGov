@@ -14,7 +14,7 @@ use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
 pub enum SemaphoreWait {
     /// Slot consumed.
     Acquired,
-    /// Count was 0.
+    /// Count was 0 or negative.
     Empty,
 }
 
@@ -44,7 +44,7 @@ pub enum SemaphoreCreateError {
     /// (fires `debug_assert!`).
     #[error("semaphore create: {0}")]
     IdCollision(#[source] super::IdCollision),
-    /// `initial > max`, or either value was negative.
+    /// `initial > max`, or `max` was negative.
     #[error("semaphore create: invalid bounds")]
     InvalidBounds,
 }
@@ -63,7 +63,9 @@ pub enum SemaphoreEnqueueError {
 
 /// A single counting semaphore.
 ///
-/// Invariant: `0 <= count <= max` in the quiescent state.
+/// Invariant: `count <= max` in the quiescent state. A negative initial
+/// count stays negative until posts raise it; the console capture of
+/// `tests/micro/lv2/lv2_semaphore_negative_initial` reads -1 back.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SemaphoreEntry {
     count: i32,
@@ -139,7 +141,7 @@ impl SemaphoreTable {
             );
             return Err(SemaphoreCreateError::IdCollision(super::IdCollision { id }));
         }
-        if initial > max || initial < 0 || max < 0 {
+        if initial > max || max < 0 {
             return Err(SemaphoreCreateError::InvalidBounds);
         }
         self.entries.insert(id, SemaphoreEntry::new(initial, max));
@@ -183,12 +185,6 @@ impl SemaphoreTable {
         let mut entry = self.entries.get_mut(id)?;
         if entry.count > 0 {
             entry.count -= 1;
-            debug_assert!(
-                entry.count >= 0,
-                "semaphore {:#x} count went negative after try_wait: {}",
-                id,
-                entry.count,
-            );
             Some(SemaphoreWait::Acquired)
         } else {
             Some(SemaphoreWait::Empty)
@@ -219,8 +215,7 @@ impl SemaphoreTable {
     /// Remove every waiter in `threads` from every semaphore,
     /// preserving the order of survivors; returns `(id, thread)`
     /// pairs in table order. Process-exit purge; no count repair is
-    /// needed because `count` never decrements below zero for
-    /// waiters.
+    /// needed because a parked waiter never decrements `count`.
     #[must_use = "the purged pairs are the only witness that these wakes were cancelled"]
     pub fn purge_waiters_of(
         &mut self,
@@ -258,15 +253,20 @@ impl SemaphoreTable {
     /// `tests/micro/lv2/lv2_semaphore_refusals_wakes`, a post of 4 to a
     /// `(0, 2)` semaphore that holds one waiter answers EBUSY and leaves
     /// that waiter parked. A post of 2 to a `(0, 1)` semaphore that
-    /// holds two waiters wakes both.
+    /// holds two waiters wakes both. In the capture of
+    /// `tests/micro/lv2/lv2_semaphore_negative_initial_wake`, a post of
+    /// 1 to a `(-1, 4)` semaphore that holds one waiter wakes it and
+    /// leaves the count at -1; the next post raises it to 0.
     pub fn post_and_wake_n(&mut self, id: u32, count: u32) -> SemaphorePostN {
         let Some(mut entry) = self.entries.get_mut(id) else {
             return SemaphorePostN::Unknown;
         };
         let waiters_to_wake = (entry.waiters.len() as u32).min(count);
         let leftover = count - waiters_to_wake;
-        let new_count = (entry.count as u32).saturating_add(leftover);
-        if new_count > entry.max as u32 {
+        // A negative count from a negative initial count rises toward
+        // 0; the sum is taken in i64 so neither sign wraps.
+        let new_count = i64::from(entry.count) + i64::from(leftover);
+        if new_count > i64::from(entry.max) {
             return SemaphorePostN::OverMax;
         }
         let mut woken = Vec::with_capacity(waiters_to_wake as usize);

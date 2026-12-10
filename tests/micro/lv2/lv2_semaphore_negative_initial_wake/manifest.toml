@@ -1,0 +1,38 @@
+[test]
+name = "lv2_semaphore_negative_initial_wake"
+
+# A hardware probe: sys_semaphore_create (90) with initial count -1 under
+# maximum 4, a second thread that parks in sys_semaphore_wait (92) with a
+# 2 s timeout, then two posts (94) of 1 with a read of the waiter's
+# returned flag and of get_value (114) after each. The console capture is
+# the answer; no emulator runs it.
+#
+# The result frame is 24 big-endian u32 words, 96 bytes. Every slot is
+# preset to 0x5C1F5C1F, a wait answer read while the waiter is still
+# parked is 0x50454E44, and a get_value output word the kernel did not
+# write stays 0xA5A5A5A5. A "flag" is 1 when the waiter had returned
+# from its wait and 0 when it was still parked.
+#
+#   +0   failed step (0 = none)         +4   its return code
+#   +8   create answer                  +12  id output written
+#   +16  waiter start answer
+#   +20  get_value rc, waiter parked    +24  its value
+#   +28  waiter flag, before any post
+#   +32  post(1) answer
+#   +36  waiter flag after post 1       +40  waiter wait answer (or pending)
+#   +44  get_value rc                   +48  its value
+#   +52  second post(1) answer
+#   +56  waiter flag after post 2       +60  waiter wait answer (or pending)
+#   +64  get_value rc                   +68  its value
+#   +72  count of release posts the run had to add to end the waiter
+#   +76  join answer                    +80  waiter wait answer, after join
+#   +84  get_value rc after join        +88  its value
+#   +92  destroy answer
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 96 },
+]
+
+[expect]
+outcome = "completed"

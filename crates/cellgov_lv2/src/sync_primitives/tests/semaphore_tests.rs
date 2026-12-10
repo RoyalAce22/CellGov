@@ -92,16 +92,33 @@ fn create_rejects_initial_above_max() {
 }
 
 #[test]
-fn create_rejects_negative_initial_or_max() {
-    let mut t = SemaphoreTable::new();
-    assert_eq!(
-        t.create_with_id(5, -1, 10),
-        Err(SemaphoreCreateError::InvalidBounds),
-    );
-    assert_eq!(
-        t.create_with_id(5, 0, -1),
-        Err(SemaphoreCreateError::InvalidBounds),
-    );
+fn create_enforces_the_bounds_and_keeps_a_negative_initial() {
+    // (initial, max, accepted), sorted by initial. The bounds are
+    // `initial <= max` and `max >= 0`; a negative initial count is kept.
+    for (initial, max, accepted) in [
+        (-2, -1, false),
+        (-1, 10, true),
+        (0, -1, false),
+        (0, 0, true),
+        (1, 1, true),
+        (2, 1, false),
+    ] {
+        let mut t = SemaphoreTable::new();
+        let expected = if accepted {
+            Ok(())
+        } else {
+            Err(SemaphoreCreateError::InvalidBounds)
+        };
+        assert_eq!(
+            t.create_with_id(5, initial, max),
+            expected,
+            "({initial}, {max})"
+        );
+        match t.lookup(5) {
+            Some(entry) => assert_eq!(entry.count(), initial, "({initial}, {max})"),
+            None => assert!(!accepted, "({initial}, {max}) stored no entry"),
+        }
+    }
 }
 
 #[test]
