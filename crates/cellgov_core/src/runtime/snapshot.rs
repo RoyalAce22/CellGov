@@ -57,7 +57,7 @@ pub struct RuntimeSnapshot {
     pub(super) signal_registry: SignalRegistry,
     pub(super) reservations: ReservationTable,
     pub(super) rsx_cursor: RsxFifoCursor,
-    pub(super) rsx_sem_offset: u32,
+    pub(super) rsx_sem_offsets: crate::rsx::RsxSemaphoreOffsets,
     pub(super) rsx_call_stack: crate::rsx::RsxCallStack,
     pub(super) rsx_consume_fifo: bool,
     pub(super) rsx_mirror_writes: bool,
@@ -101,7 +101,7 @@ fn snapshot_field_categories(rt: &Runtime) {
         signal_registry: _,
         reservations: _,
         rsx_cursor: _,
-        rsx_sem_offset: _,
+        rsx_sem_offsets: _,
         rsx_mirror_writes: _,
         rsx_flip: _,
         rsx_methods: _,
@@ -181,7 +181,7 @@ impl Runtime {
             signal_registry: self.signal_registry.clone(),
             reservations: self.reservations.clone(),
             rsx_cursor: self.rsx_cursor,
-            rsx_sem_offset: self.rsx_sem_offset,
+            rsx_sem_offsets: self.rsx_sem_offsets,
             rsx_call_stack: self.rsx_call_stack,
             rsx_consume_fifo: self.rsx_consume_fifo,
             rsx_mirror_writes: self.rsx_mirror_writes,
@@ -239,7 +239,7 @@ impl Runtime {
         self.signal_registry = snap.signal_registry.clone();
         self.reservations = snap.reservations.clone();
         self.rsx_cursor = snap.rsx_cursor;
-        self.rsx_sem_offset = snap.rsx_sem_offset;
+        self.rsx_sem_offsets = snap.rsx_sem_offsets;
         self.rsx_call_stack = snap.rsx_call_stack;
         self.rsx_consume_fifo = snap.rsx_consume_fifo;
         self.rsx_mirror_writes = snap.rsx_mirror_writes;

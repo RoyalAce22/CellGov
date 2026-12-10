@@ -74,7 +74,10 @@ fn every_runtime_source_moves_the_hash_and_keeps_its_partial() {
         rt.rsx_flip.set_handler(0x100)
     });
     step(&mut rt, &mut h, "semaphore offset", |rt| {
-        rt.rsx_sem_offset = 0x30
+        rt.rsx_sem_offsets.nv406e = 0x30
+    });
+    step(&mut rt, &mut h, "3D-class semaphore offset", |rt| {
+        rt.rsx_sem_offsets.nv4097 = 0x30
     });
     step(&mut rt, &mut h, "space create", |rt| {
         rt.create_address_space(S1).unwrap()

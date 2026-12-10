@@ -197,18 +197,22 @@ fn table_lookup_unregistered_method_returns_none() {
     assert!(t.lookup(GCM_FLIP_COMMAND).is_none());
 }
 
-fn fresh_state() -> (RsxFifoCursor, u32, Vec<Effect>) {
-    (RsxFifoCursor::new(), 0u32, Vec::new())
+fn fresh_state() -> (RsxFifoCursor, RsxSemaphoreOffsets, Vec<Effect>) {
+    (
+        RsxFifoCursor::new(),
+        RsxSemaphoreOffsets::default(),
+        Vec::new(),
+    )
 }
 
 fn ctx_for<'a>(
     cursor: &'a mut RsxFifoCursor,
-    sem_offset: &'a mut u32,
+    sem_offsets: &'a mut RsxSemaphoreOffsets,
     emitted: &'a mut Vec<Effect>,
 ) -> NvDispatchContext<'a> {
     NvDispatchContext {
         cursor,
-        sem_offset,
+        sem_offsets,
         label_base: 0,
         emitted,
         now: GuestTicks::ZERO,
@@ -292,8 +296,8 @@ fn table_register_unique_does_not_overwrite_on_failure() {
     let h = t
         .lookup(NV406E_SEMAPHORE_OFFSET)
         .expect("handler still registered");
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
+    let mut ctx = ctx_for(&mut cursor, &mut sem_offsets, &mut emitted);
     h(&mut ctx, &[]);
 
     assert_eq!(
@@ -311,20 +315,29 @@ fn table_register_unique_does_not_overwrite_on_failure() {
 // --- NV406E semaphore handlers ---
 
 #[test]
-fn nv406e_semaphore_offset_stores_arg_into_sem_offset() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
+fn nv406e_semaphore_offset_sets_only_the_channel_class_register() {
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
+    let mut ctx = ctx_for(&mut cursor, &mut sem_offsets, &mut emitted);
     nv406e_semaphore_offset(&mut ctx, &[0x1234_5678]);
-    assert_eq!(sem_offset, 0x1234_5678);
+    assert_eq!(
+        sem_offsets,
+        RsxSemaphoreOffsets {
+            nv406e: 0x1234_5678,
+            nv4097: 0,
+        }
+    );
     assert!(emitted.is_empty(), "offset handler emits nothing");
 }
 
 #[test]
 fn nv406e_semaphore_release_emits_label_write_with_current_offset() {
     let mut cursor = RsxFifoCursor::new();
-    let mut sem_offset: u32 = 0x80;
+    let mut sem_offsets = RsxSemaphoreOffsets {
+        nv406e: 0x80,
+        nv4097: 0,
+    };
     let mut emitted: Vec<Effect> = Vec::new();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
+    let mut ctx = ctx_for(&mut cursor, &mut sem_offsets, &mut emitted);
     nv406e_semaphore_release(&mut ctx, &[0xAABB_CCDD]);
     assert_eq!(
         emitted.as_slice(),
@@ -370,8 +383,8 @@ const SEMAPHORE_PAIRS: &[SemaphorePair] = &[
 fn an_offset_then_release_pair_writes_at_the_stored_offset() {
     assert_eq!(SEMAPHORE_PAIRS.len(), 2);
     for &(name, set_offset, release, offset, arg, value) in SEMAPHORE_PAIRS {
-        let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-        let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
+        let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
+        let mut ctx = ctx_for(&mut cursor, &mut sem_offsets, &mut emitted);
         set_offset(&mut ctx, &[offset]);
         release(&mut ctx, &[arg]);
         assert_eq!(
@@ -382,10 +395,67 @@ fn an_offset_then_release_pair_writes_at_the_stored_offset() {
     }
 }
 
+/// Two offset writes in order, the release handler, the offset the
+/// release writes at, and the release argument.
+type InterleavedOffsets = (
+    &'static str,
+    [(NvMethodHandler, u32); 2],
+    NvMethodHandler,
+    u32,
+    u32,
+);
+
+/// Two offset writes, one per class, then a release of one class: the
+/// release reads its own class's offset.
+const INTERLEAVED_CLASS_OFFSETS: &[InterleavedOffsets] = &[
+    (
+        "nv4097 back-end release after an nv406e offset",
+        [
+            (nv4097_set_semaphore_offset, 0x20),
+            (nv406e_semaphore_offset, 0x14),
+        ],
+        nv4097_back_end_write_semaphore_release,
+        0x20,
+        0xAABB_CCDD,
+    ),
+    (
+        "nv406e release after an nv4097 offset",
+        [
+            (nv406e_semaphore_offset, 0x14),
+            (nv4097_set_semaphore_offset, 0x20),
+        ],
+        nv406e_semaphore_release,
+        0x14,
+        0xAABB_CCDD,
+    ),
+];
+
 #[test]
-fn nv406e_release_without_prior_offset_uses_current_sem_offset() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
+fn a_release_reads_its_own_class_offset_after_the_other_class_sets_one() {
+    assert_eq!(INTERLEAVED_CLASS_OFFSETS.len(), 2);
+    for &(name, offsets, release, offset, arg) in INTERLEAVED_CLASS_OFFSETS {
+        let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
+        let mut ctx = ctx_for(&mut cursor, &mut sem_offsets, &mut emitted);
+        for (set_offset, value) in offsets {
+            set_offset(&mut ctx, &[value]);
+        }
+        release(&mut ctx, &[arg]);
+        assert_eq!(ctx.labels_unaligned, 0, "{name}: refused as unaligned");
+        let written = emitted
+            .iter()
+            .map(|effect| match *effect {
+                Effect::RsxLabelWrite { offset, .. } => Some(offset),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(written, [Some(offset)], "{name}: label write offsets");
+    }
+}
+
+#[test]
+fn nv406e_release_without_prior_offset_writes_at_offset_zero() {
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
+    let mut ctx = ctx_for(&mut cursor, &mut sem_offsets, &mut emitted);
     nv406e_semaphore_release(&mut ctx, &[9]);
     assert_eq!(
         emitted.as_slice(),
@@ -400,11 +470,15 @@ fn nv406e_release_without_prior_offset_uses_current_sem_offset() {
 
 #[test]
 fn nv406e_set_reference_stores_arg_into_cursor_current_reference() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
+    let mut ctx = ctx_for(&mut cursor, &mut sem_offsets, &mut emitted);
     nv406e_set_reference(&mut ctx, &[0xCAFE_BABE]);
     assert_eq!(cursor.current_reference(), 0xCAFE_BABE);
-    assert_eq!(sem_offset, 0, "reference handler must not touch sem_offset");
+    assert_eq!(
+        sem_offsets,
+        RsxSemaphoreOffsets::default(),
+        "reference handler must not touch the semaphore offsets"
+    );
     assert!(emitted.is_empty(), "reference handler emits no effect");
 }
 
@@ -412,9 +486,9 @@ fn nv406e_set_reference_stores_arg_into_cursor_current_reference() {
 fn nv406e_set_reference_overwrites_prior_reference() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_reference(0x1111);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let mut emitted: Vec<Effect> = Vec::new();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
+    let mut ctx = ctx_for(&mut cursor, &mut sem_offsets, &mut emitted);
     nv406e_set_reference(&mut ctx, &[0x2222]);
     assert_eq!(
         cursor.current_reference(),
@@ -427,8 +501,8 @@ fn nv406e_set_reference_overwrites_prior_reference() {
 
 #[test]
 fn nv4097_flip_buffer_emits_rsx_flip_request_with_buffer_index() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
+    let mut ctx = ctx_for(&mut cursor, &mut sem_offsets, &mut emitted);
     nv4097_flip_buffer(&mut ctx, &[3]);
     assert_eq!(
         emitted.as_slice(),
@@ -438,8 +512,8 @@ fn nv4097_flip_buffer_emits_rsx_flip_request_with_buffer_index() {
 
 #[test]
 fn nv4097_flip_buffer_truncates_large_arg_to_buffer_index_byte() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
+    let mut ctx = ctx_for(&mut cursor, &mut sem_offsets, &mut emitted);
     nv4097_flip_buffer(&mut ctx, &[0x1234_56FF]);
     assert_eq!(
         emitted.as_slice(),
@@ -451,23 +525,23 @@ fn nv4097_flip_buffer_truncates_large_arg_to_buffer_index_byte() {
 
 fn ctx_with_time<'a>(
     cursor: &'a mut RsxFifoCursor,
-    sem_offset: &'a mut u32,
+    sem_offsets: &'a mut RsxSemaphoreOffsets,
     emitted: &'a mut Vec<Effect>,
     now: GuestTicks,
 ) -> NvDispatchContext<'a> {
-    ctx_with_time_and_label_base(cursor, sem_offset, emitted, now, 0)
+    ctx_with_time_and_label_base(cursor, sem_offsets, emitted, now, 0)
 }
 
 fn ctx_with_time_and_label_base<'a>(
     cursor: &'a mut RsxFifoCursor,
-    sem_offset: &'a mut u32,
+    sem_offsets: &'a mut RsxSemaphoreOffsets,
     emitted: &'a mut Vec<Effect>,
     now: GuestTicks,
     label_base: u32,
 ) -> NvDispatchContext<'a> {
     NvDispatchContext {
         cursor,
-        sem_offset,
+        sem_offsets,
         label_base,
         emitted,
         now,
@@ -479,10 +553,10 @@ fn ctx_with_time_and_label_base<'a>(
 
 #[test]
 fn nv4097_get_report_emits_label_write_at_arg_offset() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
     let mut ctx = ctx_with_time(
         &mut cursor,
-        &mut sem_offset,
+        &mut sem_offsets,
         &mut emitted,
         // 399 ticks are 125 ns.
         GuestTicks::new(399),
@@ -501,10 +575,10 @@ fn nv4097_get_report_emits_label_write_at_arg_offset() {
 #[test]
 fn nv4097_get_report_writes_guest_time_in_nanoseconds() {
     fn emit_with_time(ticks: u64) -> u32 {
-        let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
+        let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
         let mut ctx = ctx_with_time(
             &mut cursor,
-            &mut sem_offset,
+            &mut sem_offsets,
             &mut emitted,
             GuestTicks::new(ticks),
         );
@@ -526,10 +600,10 @@ fn nv4097_get_report_writes_guest_time_in_nanoseconds() {
 
 #[test]
 fn nv4097_get_report_passes_full_u32_as_offset() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
     let mut ctx = ctx_with_time(
         &mut cursor,
-        &mut sem_offset,
+        &mut sem_offsets,
         &mut emitted,
         GuestTicks::new(3_192),
     );
@@ -549,10 +623,10 @@ fn nv4097_get_report_passes_full_u32_as_offset() {
 #[test]
 fn a_report_offset_lands_in_the_report_block_under_a_label_base() {
     use cellgov_ps3_abi::lv2::rsx::driver_info_init::REPORTS_REPORT_OFFSET;
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
     let mut ctx = ctx_with_time_and_label_base(
         &mut cursor,
-        &mut sem_offset,
+        &mut sem_offsets,
         &mut emitted,
         GuestTicks::new(3_192),
         0x3020_0000,
@@ -578,10 +652,10 @@ fn a_report_offset_lands_in_the_report_block_under_a_label_base() {
 #[test]
 fn a_report_type_in_the_top_byte_does_not_move_the_record() {
     use cellgov_ps3_abi::lv2::rsx::driver_info_init::REPORTS_REPORT_OFFSET;
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
     let mut ctx = ctx_with_time_and_label_base(
         &mut cursor,
-        &mut sem_offset,
+        &mut sem_offsets,
         &mut emitted,
         GuestTicks::new(5),
         0x3020_0000,
@@ -605,10 +679,10 @@ fn a_report_type_in_the_top_byte_does_not_move_the_record() {
 #[test]
 fn report_entry_zero_does_not_alias_semaphore_slot_zero() {
     use cellgov_ps3_abi::lv2::rsx::driver_info_init::REPORTS_REPORT_OFFSET;
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
     let mut ctx = ctx_with_time_and_label_base(
         &mut cursor,
-        &mut sem_offset,
+        &mut sem_offsets,
         &mut emitted,
         GuestTicks::new(3),
         0x3020_0000,
@@ -650,10 +724,10 @@ fn a_report_through_a_non_local_report_dma_is_refused_in_either_regime() {
         ),
     ];
     for (what, label_base, handle, refused) in rows {
-        let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
+        let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
         let mut ctx = ctx_with_time_and_label_base(
             &mut cursor,
-            &mut sem_offset,
+            &mut sem_offsets,
             &mut emitted,
             GuestTicks::new(5),
             label_base,
@@ -675,10 +749,10 @@ fn a_report_through_a_non_local_report_dma_is_refused_in_either_regime() {
 /// only the report block sits behind one.
 #[test]
 fn a_semaphore_release_under_a_label_base_carries_the_bare_offset() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
     let mut ctx = ctx_with_time_and_label_base(
         &mut cursor,
-        &mut sem_offset,
+        &mut sem_offsets,
         &mut emitted,
         GuestTicks::ZERO,
         0x3020_0000,
@@ -702,7 +776,7 @@ enum LabelFate {
     Unaligned,
 }
 
-/// Handler, argument, `sem_offset`, label base, and the fate of the
+/// Handler, argument, semaphore offset, label base, and the fate of the
 /// write. Each refused case counts one refusal on its own counter.
 ///
 /// No console capture holds an unaligned semaphore release: it can
@@ -814,11 +888,14 @@ fn a_label_outside_its_method_block_or_unaligned_is_refused() {
     assert_eq!(LABEL_BLOCK_BOUNDS.len(), 12);
     for &(name, handler, arg, offset, label_base, fate) in LABEL_BLOCK_BOUNDS {
         let mut cursor = RsxFifoCursor::new();
-        let mut sem_offset = offset;
+        let mut sem_offsets = RsxSemaphoreOffsets {
+            nv406e: offset,
+            nv4097: offset,
+        };
         let mut emitted: Vec<Effect> = Vec::new();
         let mut ctx = ctx_with_time_and_label_base(
             &mut cursor,
-            &mut sem_offset,
+            &mut sem_offsets,
             &mut emitted,
             GuestTicks::new(5),
             label_base,
@@ -866,18 +943,22 @@ fn handlers_ignore_empty_args() {
     for &(name, handler) in HANDLERS {
         let mut cursor = RsxFifoCursor::new();
         cursor.set_reference(0xDEAD_BEEF);
-        let mut sem_offset = 0xDEAD_BEEFu32;
+        let untouched = RsxSemaphoreOffsets {
+            nv406e: 0xDEAD_BEEF,
+            nv4097: 0xFEED_FACE,
+        };
+        let mut sem_offsets = untouched;
         let mut emitted: Vec<Effect> = Vec::new();
         handler(
             &mut ctx_with_time(
                 &mut cursor,
-                &mut sem_offset,
+                &mut sem_offsets,
                 &mut emitted,
                 GuestTicks::new(5),
             ),
             &[],
         );
-        assert_eq!(sem_offset, 0xDEAD_BEEF, "{name}: sem_offset moved");
+        assert_eq!(sem_offsets, untouched, "{name}: semaphore offsets moved");
         assert_eq!(
             cursor.current_reference(),
             0xDEAD_BEEF,
@@ -918,20 +999,29 @@ fn back_end_semaphore_value_swap_exchanges_bytes_0_and_2() {
 }
 
 #[test]
-fn nv4097_set_semaphore_offset_stores_arg() {
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
+fn nv4097_set_semaphore_offset_sets_only_the_3d_class_register() {
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
+    let mut ctx = ctx_for(&mut cursor, &mut sem_offsets, &mut emitted);
     nv4097_set_semaphore_offset(&mut ctx, &[0x1234_5678]);
-    assert_eq!(sem_offset, 0x1234_5678);
+    assert_eq!(
+        sem_offsets,
+        RsxSemaphoreOffsets {
+            nv406e: 0,
+            nv4097: 0x1234_5678,
+        }
+    );
     assert!(emitted.is_empty());
 }
 
 #[test]
 fn nv4097_back_end_release_emits_label_write_with_byte_swap() {
     let mut cursor = RsxFifoCursor::new();
-    let mut sem_offset: u32 = 0x20;
+    let mut sem_offsets = RsxSemaphoreOffsets {
+        nv406e: 0,
+        nv4097: 0x20,
+    };
     let mut emitted: Vec<Effect> = Vec::new();
-    let mut ctx = ctx_for(&mut cursor, &mut sem_offset, &mut emitted);
+    let mut ctx = ctx_for(&mut cursor, &mut sem_offsets, &mut emitted);
     // fifo_arg is the already-pre-swapped value the guest wrote.
     let fifo_arg = 0x1144_3322u32;
     nv4097_back_end_write_semaphore_release(&mut ctx, &[fifo_arg]);
@@ -1051,9 +1141,9 @@ fn a_registrar_refuses_each_preregistered_address() {
 fn the_head_one_flip_method_requests_a_flip_of_its_buffer() {
     let t = NvMethodTable::with_default_handlers();
     let handler = t.lookup(GCM_FLIP_HEAD + 4).expect("registered");
-    let (mut cursor, mut sem_offset, mut emitted) = fresh_state();
+    let (mut cursor, mut sem_offsets, mut emitted) = fresh_state();
     handler(
-        &mut ctx_for(&mut cursor, &mut sem_offset, &mut emitted),
+        &mut ctx_for(&mut cursor, &mut sem_offsets, &mut emitted),
         &[0x8000_0002],
     );
     assert!(

@@ -65,7 +65,7 @@ impl Runtime {
             partial!(self.lv2_host),
             self.rsx_cursor.sync_term(),
             self.rsx_flip.sync_term(),
-            lanes::value_term(source::RSX_SEM_OFFSET, 0, &u64::from(self.rsx_sem_offset)),
+            self.rsx_sem_offsets.sync_term(),
             lanes::value_term(source::RSX_LABEL_BASE, 0, &u64::from(self.rsx_label_base)),
             self.rsx_call_stack.sync_term(),
             self.ppe_placement.sync_term(),

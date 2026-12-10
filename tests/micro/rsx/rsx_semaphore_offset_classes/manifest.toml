@@ -1,0 +1,62 @@
+[test]
+name = "rsx_semaphore_offset_classes"
+
+# A hardware probe: whether the RSX channel class (0x406E) and the 3D
+# class (0x4097) keep separate semaphore offset registers. The channel
+# class sets its offset with method 0x64 and releases with 0x6C; the 3D
+# class sets its offset with 0x1D6C and releases with 0x1D70. The program
+# sets each class's offset to a 16-byte aligned user label inside the
+# semaphore block, in both orders, then releases in each class and reads
+# which label took which value. The console capture is the answer; no
+# emulator runs it.
+#
+# Result layout: 39 big-endian u32 words, 156 bytes, as ppu/main.c lists
+# them. Word indices (w<n>, byte offset 4n):
+#
+#   w0  sysMemoryAllocate rc      w1  rsxInit rc
+#   w2  the last step reached (0-3)
+#   w3  L_3D1 address - label 0 address   w4  L_CH1's
+#   w5  L_CH2's                           w6  L_3D2's
+#   w7 + 8k, step k (0-2):
+#        +0 0 = the sentinel reference was seen, 1 = timed out
+#        +1 0 = get met put after it, 1 = timed out
+#        +2 0 = the channel label left its marker, 1 = still marker
+#        +3 the channel label as read
+#        +4 0 = the 3D label left its marker, 1 = still marker
+#        +5 the 3D label as read
+#        +6 the channel label's poll count
+#        +7 the 3D label's poll count
+#   Step 1 (w7-w14) sets the 3D offset L_3D1, then the channel offset
+#   L_CH1, then releases 0x11223344 in the 3D class and 0x5b5b0001 in the
+#   channel class. Step 2 (w15-w22) sets the channel offset L_CH2, then the
+#   3D offset L_3D2, then releases 0x5c5c0002 in the channel class and
+#   0x55667788 in the 3D class. Step 3 (w23-w30) releases 0x3c3c0003 in the
+#   channel class and 0x1d1d0004 in the 3D class with no offset method in
+#   its flush. Step 1 reads L_CH1 and L_3D1; steps 2 and 3 read L_CH2 and
+#   L_3D2.
+#   w31 L_3D1 after the last step   w32 L_CH1   w33 L_CH2   w34 L_3D2
+#   w35 0 = get met put in the final drain, 1 = timed out
+#   w36 get   w37 put   w38 that drain's poll count
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 156 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# Every poll is bounded, so a release that never lands only costs its
+# step the poll timeout.
+timeout_ms = 60000
+# Poll counts depend on when the RSX gets to each command.
+volatile = [
+  { region = "result", offset = 52, size = 4, reason = "poll count: step 1 channel label" },
+  { region = "result", offset = 56, size = 4, reason = "poll count: step 1 3D label" },
+  { region = "result", offset = 84, size = 4, reason = "poll count: step 2 channel label" },
+  { region = "result", offset = 88, size = 4, reason = "poll count: step 2 3D label" },
+  { region = "result", offset = 116, size = 4, reason = "poll count: step 3 channel label" },
+  { region = "result", offset = 120, size = 4, reason = "poll count: step 3 3D label" },
+  { region = "result", offset = 152, size = 4, reason = "poll count: final drain" },
+]

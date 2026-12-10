@@ -172,9 +172,10 @@ set of Multilinear-128 lanes computed on read. The terms are:
 
 - the FIFO cursor (put / get / current_reference / methods_stopped / report_dma);
 - the flip state (status / handler / pending / buffer_index);
-- the transient `sem_offset`, which holds the offset from an
-  `NV406E_SEMAPHORE_OFFSET` parse to its paired
-  `NV406E_SEMAPHORE_RELEASE`;
+- the two semaphore offset registers, one for the channel class
+  (`NV406E_SEMAPHORE_OFFSET` to `NV406E_SEMAPHORE_RELEASE`) and one for
+  the 3D class (`NV4097_SET_SEMAPHORE_OFFSET` to
+  `NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE`);
 - the call stack;
 - the seeded label base.
 

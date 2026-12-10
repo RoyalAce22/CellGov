@@ -74,7 +74,7 @@ pub mod source {
     pub const RSX_CURSOR: u8 = 6;
     /// The RSX flip state.
     pub const RSX_FLIP: u8 = 7;
-    /// The RSX semaphore offset.
+    /// The RSX semaphore offsets of the channel class and the 3D class.
     pub const RSX_SEM_OFFSET: u8 = 8;
     /// Unit-to-address-space tags, one object per unit.
     pub const SPACE_TAG: u8 = 9;

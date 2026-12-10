@@ -77,7 +77,7 @@ impl Runtime {
             signal_registry: SignalRegistry::new(),
             reservations: cellgov_sync::ReservationTable::new(),
             rsx_cursor: crate::rsx::RsxFifoCursor::new(),
-            rsx_sem_offset: 0,
+            rsx_sem_offsets: crate::rsx::RsxSemaphoreOffsets::default(),
             rsx_mirror_writes: false,
             rsx_window_access: cellgov_mem::RegionAccess::ReadWrite,
             rsx_flip: crate::rsx::flip::RsxFlipState::new(),

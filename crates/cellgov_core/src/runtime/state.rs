@@ -25,7 +25,7 @@ pub struct Runtime {
     pub(super) rsx_cursor: crate::rsx::RsxFifoCursor,
     /// Persists across commit boundaries: an OFFSET / RELEASE pair may
     /// straddle drains and the later RELEASE must read the earlier OFFSET.
-    pub(super) rsx_sem_offset: u32,
+    pub(super) rsx_sem_offsets: crate::rsx::RsxSemaphoreOffsets,
     pub(super) rsx_mirror_writes: bool,
     /// Access mode of the region holding the RSX context window's DMA
     /// control block, set by the host before the run.

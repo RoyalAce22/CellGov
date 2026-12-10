@@ -539,7 +539,7 @@ impl Runtime {
             &self.memory,
             &iomap,
             &mut self.rsx_cursor,
-            &mut self.rsx_sem_offset,
+            &mut self.rsx_sem_offsets,
             advance_label_base,
             &mut self.rsx_call_stack,
             &self.rsx_methods,

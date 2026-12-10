@@ -41,7 +41,7 @@ fn setup_table() -> NvMethodTable {
 fn advance(
     memory: &GuestMemory,
     cursor: &mut RsxFifoCursor,
-    sem_offset: &mut u32,
+    sem_offsets: &mut RsxSemaphoreOffsets,
     table: &NvMethodTable,
     emitted: &mut Vec<Effect>,
 ) -> RsxAdvanceOutcome {
@@ -50,7 +50,7 @@ fn advance(
         memory,
         &IoMap::IDENTITY,
         cursor,
-        sem_offset,
+        sem_offsets,
         0,
         &mut call_stack,
         table,
@@ -63,10 +63,10 @@ fn advance(
 fn advance_is_noop_when_get_equals_put() {
     let memory = make_memory();
     let mut cursor = RsxFifoCursor::new();
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = NvMethodTable::new();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert_eq!(
         outcome,
         RsxAdvanceOutcome {
@@ -100,16 +100,16 @@ fn advance_dispatches_nv406e_offset_release_pair_and_emits_label_write() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_put(put);
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
 
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert!(outcome.reached_put(), "drain must consume the FIFO");
     assert_eq!(outcome.methods_dispatched, 2);
     assert_eq!(outcome.methods_unknown, 0);
     assert_eq!(cursor.get(), put, "get must advance to put on clean drain");
-    assert_eq!(sem_offset, 0x80);
+    assert_eq!(sem_offsets.nv406e, 0x80);
     assert_eq!(
         emitted.as_slice(),
         &[Effect::RsxLabelWrite {
@@ -121,7 +121,7 @@ fn advance_dispatches_nv406e_offset_release_pair_and_emits_label_write() {
 
 #[test]
 fn advance_is_deterministic_across_two_runs() {
-    fn run() -> (u32, u32, Vec<Effect>) {
+    fn run() -> (u32, RsxSemaphoreOffsets, Vec<Effect>) {
         let mut memory = make_memory();
         let words = [
             encode_header(NV406E_SEMAPHORE_OFFSET, 1),
@@ -138,11 +138,11 @@ fn advance_is_deterministic_across_two_runs() {
         let mut cursor = RsxFifoCursor::new();
         cursor.set_put(put);
         cursor.set_get(FIFO_BASE);
-        let mut sem_offset = 0u32;
+        let mut sem_offsets = RsxSemaphoreOffsets::default();
         let table = setup_table();
         let mut emitted: Vec<Effect> = Vec::new();
-        advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
-        (cursor.get(), sem_offset, emitted)
+        advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
+        (cursor.get(), sem_offsets, emitted)
     }
     let a = run();
     let b = run();
@@ -167,10 +167,10 @@ fn advance_preserves_fifo_address_order_in_emitted_effects() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_put(put);
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert_eq!(
         emitted,
         vec![
@@ -206,10 +206,10 @@ fn advance_counts_unknown_methods_and_keeps_draining() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_put(put);
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(outcome.methods_unknown, 2);
     assert_eq!(outcome.methods_dispatched, 2);
@@ -245,7 +245,7 @@ fn advance_honors_jump_redirect_and_reaches_put_via_target() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_put(put);
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
     let mut call_stack = RsxCallStack::new();
@@ -253,7 +253,7 @@ fn advance_honors_jump_redirect_and_reaches_put_via_target() {
         &memory,
         &IoMap::IDENTITY,
         &mut cursor,
-        &mut sem_offset,
+        &mut sem_offsets,
         0,
         &mut call_stack,
         &table,
@@ -267,7 +267,7 @@ fn advance_honors_jump_redirect_and_reaches_put_via_target() {
         "OFFSET then RELEASE both dispatched across the jump"
     );
     assert_eq!(cursor.get(), put);
-    assert_eq!(sem_offset, 0x10);
+    assert_eq!(sem_offsets.nv406e, 0x10);
     assert_eq!(
         emitted.as_slice(),
         &[Effect::RsxLabelWrite {
@@ -285,10 +285,10 @@ fn advance_stops_on_out_of_range_header_read() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_get(0x1_0000); // past the 0x4000-byte region
     cursor.set_put(0x2_0000); // further past
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = NvMethodTable::new();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert_eq!(outcome.stop, RsxAdvanceStop::HeaderOutOfRange);
     assert!(emitted.is_empty());
 }
@@ -308,10 +308,10 @@ fn advance_stops_on_arg_out_of_range() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_get(header_addr);
     cursor.set_put(header_addr + 8); // claims one arg word after the header
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert_eq!(outcome.stop, RsxAdvanceStop::ArgOutOfRange);
     assert_eq!(
         cursor.get(),
@@ -329,10 +329,10 @@ fn advance_stops_on_truncated_method() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_get(FIFO_BASE);
     cursor.set_put(FIFO_BASE + 8); // one arg, not three
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert_eq!(outcome.stop, RsxAdvanceStop::TruncatedMethod);
     assert_eq!(
         cursor.get(),
@@ -364,10 +364,10 @@ fn advance_stops_on_address_overflow() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_get(header_addr);
     cursor.set_put(u32::MAX);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert_eq!(
         outcome.stop,
         RsxAdvanceStop::AddressOverflow,
@@ -387,10 +387,10 @@ fn advance_refuses_wrapped_cursor() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_put(0x100);
     cursor.set_get(0x200);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert_eq!(outcome.stop, RsxAdvanceStop::WrappedCursor);
     assert_eq!(cursor.get(), 0x200, "cursor state preserved on refusal");
     assert!(emitted.is_empty());
@@ -404,10 +404,10 @@ fn advance_malformed_stop_carries_raw_header() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_get(FIFO_BASE);
     cursor.set_put(FIFO_BASE + 4);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert_eq!(outcome.stop, RsxAdvanceStop::Malformed { raw: bogus });
     assert_eq!(cursor.get(), FIFO_BASE);
 }
@@ -429,11 +429,11 @@ fn advance_non_increment_dispatches_each_arg_to_the_same_method() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_get(FIFO_BASE);
     cursor.set_put(FIFO_BASE + 12);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let mut table = NvMethodTable::new();
     table.register_unique(method, record_args).unwrap();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(
         outcome.methods_dispatched, 2,
@@ -467,12 +467,12 @@ fn advance_increment_dispatches_per_arg_to_sequential_methods() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_get(FIFO_BASE);
     cursor.set_put(FIFO_BASE + 12);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let mut table = NvMethodTable::new();
     table.register_unique(method_a, handler_a).unwrap();
     table.register_unique(method_b, handler_b).unwrap();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(
         outcome.methods_dispatched, 2,
@@ -492,10 +492,10 @@ fn advance_unknown_non_increment_header_counts_one_attempt_per_arg() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_get(FIFO_BASE);
     cursor.set_put(FIFO_BASE + 16);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = NvMethodTable::new();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(
         outcome.methods_unknown, 3,
@@ -513,10 +513,10 @@ fn advance_dispatches_set_reference_into_cursor() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_get(FIFO_BASE);
     cursor.set_put(put);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(outcome.methods_dispatched, 1);
     assert_eq!(cursor.current_reference(), 0xABCD_1234);
@@ -541,16 +541,16 @@ fn advance_handles_zero_count_header() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_put(put);
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(
         outcome.methods_dispatched, 2,
         "zero-count Increment dispatches zero times"
     );
-    assert_eq!(sem_offset, 0x40);
+    assert_eq!(sem_offsets.nv406e, 0x40);
     assert_eq!(
         emitted.as_slice(),
         &[Effect::RsxLabelWrite {
@@ -575,10 +575,10 @@ fn return_on_empty_stack_emits_underflow_raw_not_overflow_raw() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_put(put);
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert!(!outcome.reached_put());
     assert_eq!(
         outcome.stop,
@@ -618,7 +618,7 @@ fn call_overflow_emits_overflow_raw_not_underflow_raw() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_put(put);
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
     let mut call_stack = RsxCallStack::new();
@@ -626,7 +626,7 @@ fn call_overflow_emits_overflow_raw_not_underflow_raw() {
         &memory,
         &IoMap::IDENTITY,
         &mut cursor,
-        &mut sem_offset,
+        &mut sem_offsets,
         0,
         &mut call_stack,
         &table,
@@ -680,10 +680,10 @@ fn jump_target_past_put_surfaces_wrapped_cursor_not_silent_drift() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_put(put);
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert_eq!(
         outcome.stop,
         RsxAdvanceStop::WrappedCursor,
@@ -720,7 +720,7 @@ fn self_pointing_jump_terminates_at_iteration_cap() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_put(put);
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
     let mut call_stack = RsxCallStack::new();
@@ -728,7 +728,7 @@ fn self_pointing_jump_terminates_at_iteration_cap() {
         &memory,
         &IoMap::IDENTITY,
         &mut cursor,
-        &mut sem_offset,
+        &mut sem_offsets,
         0,
         &mut call_stack,
         &table,
@@ -787,7 +787,7 @@ fn advance_honors_new_jump_redirect_and_reaches_put_via_target() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_put(put);
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
     let mut call_stack = RsxCallStack::new();
@@ -795,7 +795,7 @@ fn advance_honors_new_jump_redirect_and_reaches_put_via_target() {
         &memory,
         &IoMap::IDENTITY,
         &mut cursor,
-        &mut sem_offset,
+        &mut sem_offsets,
         0,
         &mut call_stack,
         &table,
@@ -805,7 +805,7 @@ fn advance_honors_new_jump_redirect_and_reaches_put_via_target() {
     assert!(outcome.reached_put());
     assert_eq!(outcome.methods_dispatched, 2);
     assert_eq!(cursor.get(), put);
-    assert_eq!(sem_offset, 0x10);
+    assert_eq!(sem_offsets.nv406e, 0x10);
     assert_eq!(
         emitted.as_slice(),
         &[Effect::RsxLabelWrite {
@@ -853,12 +853,12 @@ fn partial_increment_dispatches_known_and_counts_unknown_per_sub_method() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_get(FIFO_BASE);
     cursor.set_put(put);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let mut table = NvMethodTable::new();
     table.register_unique(method_a, record).unwrap();
     // method_a + 4 (= 0x0504) is not registered.
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(
         outcome.methods_dispatched, 1,
@@ -881,14 +881,14 @@ fn partial_increment_dispatches_known_and_counts_unknown_per_sub_method() {
 #[test]
 fn unpaired_release_emits_label_write_at_offset_zero() {
     // F6: NV406E_SEMAPHORE_RELEASE without a preceding
-    // NV406E_SEMAPHORE_OFFSET uses whatever sem_offset holds.
+    // NV406E_SEMAPHORE_OFFSET uses whatever the channel-class offset holds.
     // For a fresh drain that value is 0; the handler doc
     // (method.rs nv406e_semaphore_release) explicitly accepts
     // this as the CPU-visible outcome of a guest-side bug.
     //
     // The authoritative policy lives in method.rs; this test is
     // the integration-level corroboration that rsx_advance
-    // plumbs sem_offset through without imposing its own
+    // plumbs the offset through without imposing its own
     // filtering. If the handler policy ever flips to a loud
     // fault, the fix lands in method.rs and this test must be
     // replaced with one that asserts the new fault path.
@@ -899,10 +899,10 @@ fn unpaired_release_emits_label_write_at_offset_zero() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_put(put);
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let table = setup_table();
     let mut emitted: Vec<Effect> = Vec::new();
-    let outcome = advance(&memory, &mut cursor, &mut sem_offset, &table, &mut emitted);
+    let outcome = advance(&memory, &mut cursor, &mut sem_offsets, &table, &mut emitted);
     assert!(outcome.reached_put());
     assert_eq!(outcome.methods_dispatched, 1);
     assert_eq!(
@@ -911,7 +911,7 @@ fn unpaired_release_emits_label_write_at_offset_zero() {
             offset: 0,
             value: 0xFEED,
         }],
-        "unpaired RELEASE uses sem_offset=0; cross-drain carry is intentional \
+        "unpaired RELEASE uses offset 0; cross-drain carry is intentional \
          per the handler doc, NOT a silent state-machine error",
     );
 }
@@ -934,7 +934,7 @@ fn a_drain_under_a_label_base_emits_a_report_into_the_report_block() {
     let mut cursor = RsxFifoCursor::new();
     cursor.set_put(put);
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let mut table = NvMethodTable::new();
     crate::rsx::method::register_nv4097_report_handler(&mut table).unwrap();
     let mut emitted: Vec<Effect> = Vec::new();
@@ -945,7 +945,7 @@ fn a_drain_under_a_label_base_emits_a_report_into_the_report_block() {
             &memory,
             &IoMap::IDENTITY,
             &mut cursor,
-            &mut sem_offset,
+            &mut sem_offsets,
             LABEL_BASE,
             &mut call_stack,
             &table,

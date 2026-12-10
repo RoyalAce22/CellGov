@@ -9,7 +9,7 @@ use crate::rsx::call_stack::CALL_STACK_OVERFLOW_RAW;
 use crate::rsx::method::{
     decode_header, NvCommandKind, NvDispatchContext, NvMethodHeader, NvMethodTable,
 };
-use crate::rsx::{IoMap, RsxCallStack, RsxFifoCursor};
+use crate::rsx::{IoMap, RsxCallStack, RsxFifoCursor, RsxSemaphoreOffsets};
 use cellgov_effects::Effect;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_time::GuestTicks;
@@ -158,7 +158,7 @@ pub fn rsx_advance(
     memory: &GuestMemory,
     iomap: &IoMap,
     cursor: &mut RsxFifoCursor,
-    sem_offset: &mut u32,
+    sem_offsets: &mut RsxSemaphoreOffsets,
     label_base: u32,
     call_stack: &mut RsxCallStack,
     table: &NvMethodTable,
@@ -169,7 +169,7 @@ pub fn rsx_advance(
         memory,
         iomap,
         cursor,
-        sem_offset,
+        sem_offsets,
         label_base,
         call_stack,
         table,
@@ -205,7 +205,7 @@ struct FifoWalk<'a> {
     memory: &'a GuestMemory,
     iomap: &'a IoMap,
     cursor: &'a mut RsxFifoCursor,
-    sem_offset: &'a mut u32,
+    sem_offsets: &'a mut RsxSemaphoreOffsets,
     label_base: u32,
     call_stack: &'a mut RsxCallStack,
     table: &'a NvMethodTable,
@@ -288,7 +288,7 @@ impl FifoWalk<'_> {
         self.cursor.set_get(next_get);
         let mut ctx = NvDispatchContext {
             cursor: &mut *self.cursor,
-            sem_offset: &mut *self.sem_offset,
+            sem_offsets: &mut *self.sem_offsets,
             label_base: self.label_base,
             emitted: &mut *self.emitted,
             now: self.now,

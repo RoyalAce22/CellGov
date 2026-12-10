@@ -11,7 +11,7 @@
 //! fallback. Constants live in `cellgov_ps3_abi::hw::rsx`;
 //! this module is the decode and dispatch surface.
 
-use crate::rsx::RsxFifoCursor;
+use crate::rsx::{RsxFifoCursor, RsxSemaphoreOffsets};
 use cellgov_effects::Effect;
 use cellgov_ps3_abi::lv2::rsx::driver_info_init::REPORTS_REPORT_OFFSET;
 use cellgov_time::GuestTicks;
@@ -161,12 +161,10 @@ pub struct NvDispatchContext<'a> {
     /// Drain-owned FIFO cursor; handlers read/write reference and
     /// flip state via this rather than the runtime directly.
     pub cursor: &'a mut RsxFifoCursor,
-    /// Transient label-write offset written by
-    /// `NV406E_SEMAPHORE_OFFSET` and consumed by the next
-    /// `NV406E_SEMAPHORE_RELEASE`. Folded into the runtime sync-state
-    /// hash so a forgotten reset surfaces as a state-hash diff rather
-    /// than a silent cross-drain leak.
-    pub sem_offset: &'a mut u32,
+    /// Semaphore offset registers of the channel class and the 3D
+    /// class. Each class's offset method sets its own register, and
+    /// each class's release method reads its own register.
+    pub sem_offsets: &'a mut RsxSemaphoreOffsets,
     /// Base the emitted `RsxLabelWrite` and `RsxReportTimerWrite`
     /// offsets resolve against at landing time. Handlers read it only
     /// to place an offset inside the right block of the `RsxReports`
@@ -204,7 +202,7 @@ const fn fits_block(offset: u32, width: usize, block_size: usize) -> bool {
 }
 
 impl NvDispatchContext<'_> {
-    /// Emit a semaphore release of `value` at the current `sem_offset`.
+    /// Emit a semaphore release of `value` at `offset`.
     ///
     /// The release writes nothing in two cases:
     ///
@@ -218,9 +216,8 @@ impl NvDispatchContext<'_> {
     /// RSX exception that wedges the GPU channel, so no probe sends one.
     /// CellGov therefore writes no guest bytes for it, and does not
     /// model what the channel does next.
-    fn push_semaphore_release(&mut self, value: u32, align: u32) {
+    fn push_semaphore_release(&mut self, offset: u32, value: u32, align: u32) {
         use cellgov_ps3_abi::lv2::rsx::reports::SEMAPHORE_BLOCK_SIZE;
-        let offset = *self.sem_offset;
         if !offset.is_multiple_of(align) {
             self.labels_unaligned = self.labels_unaligned.saturating_add(1);
             return;
@@ -238,16 +235,16 @@ impl NvDispatchContext<'_> {
 /// bugs caught by unit tests, not a runtime condition.
 pub type NvMethodHandler = fn(ctx: &mut NvDispatchContext<'_>, args: &[u32]);
 
-/// `NV406E_SEMAPHORE_OFFSET`: store arg into the transient
-/// semaphore-offset register the next RELEASE will read.
+/// `NV406E_SEMAPHORE_OFFSET`: store the argument in the channel-class
+/// offset register that the next `NV406E_SEMAPHORE_RELEASE` reads.
 pub fn nv406e_semaphore_offset(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     if let Some(&offset) = args.first() {
-        *ctx.sem_offset = offset;
+        ctx.sem_offsets.nv406e = offset;
     }
 }
 
 /// `NV406E_SEMAPHORE_RELEASE`: emit an [`Effect::RsxLabelWrite`] at
-/// the current `sem_offset` with the release value. A release with
+/// the channel-class offset with the release value. A release with
 /// no prior offset emits at offset 0; the oracle records the
 /// CPU-visible outcome of the stream including guest-side bugs.
 /// The handler refuses an offset that is not a multiple of
@@ -255,7 +252,8 @@ pub fn nv406e_semaphore_offset(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
 /// label outside the semaphore block.
 pub fn nv406e_semaphore_release(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     if let Some(&value) = args.first() {
-        ctx.push_semaphore_release(value, NV406E_SEMAPHORE_ALIGN);
+        let offset = ctx.sem_offsets.nv406e;
+        ctx.push_semaphore_release(offset, value, NV406E_SEMAPHORE_ALIGN);
     }
 }
 
@@ -509,23 +507,26 @@ pub const fn back_end_semaphore_value_swap(value: u32) -> u32 {
     (value & 0xFF00_FF00) | ((value >> 16) & 0xFF) | (((value) & 0xFF) << 16)
 }
 
-/// `NV4097_SET_SEMAPHORE_OFFSET`: identical to
-/// [`nv406e_semaphore_offset`]; the front-end / back-end variants
-/// share `sem_offset` because we do not model NV pipeline stages.
+/// `NV4097_SET_SEMAPHORE_OFFSET`: store the argument in the 3D-class
+/// offset register that the next back-end release reads. The handler
+/// leaves the channel-class register unchanged.
 pub fn nv4097_set_semaphore_offset(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     if let Some(&offset) = args.first() {
-        *ctx.sem_offset = offset;
+        ctx.sem_offsets.nv4097 = offset;
     }
 }
 
 /// `NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE`: emit an
-/// [`Effect::RsxLabelWrite`] with the byte-swapped release value (see
+/// [`Effect::RsxLabelWrite`] at the 3D-class offset with the
+/// byte-swapped release value (see
 /// [`back_end_semaphore_value_swap`]). The handler refuses an offset
 /// that is not a multiple of [`NV4097_BACK_END_SEMAPHORE_ALIGN`]. Under
 /// a label base, it also refuses a label outside the semaphore block.
 pub fn nv4097_back_end_write_semaphore_release(ctx: &mut NvDispatchContext<'_>, args: &[u32]) {
     if let Some(&value) = args.first() {
+        let offset = ctx.sem_offsets.nv4097;
         ctx.push_semaphore_release(
+            offset,
             back_end_semaphore_value_swap(value),
             NV4097_BACK_END_SEMAPHORE_ALIGN,
         );

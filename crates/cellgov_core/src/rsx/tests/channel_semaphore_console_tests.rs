@@ -224,7 +224,7 @@ fn drain_steps_with(steps: &[Step], extra: &[(u32, u32)]) -> Vec<StepResult> {
     let table = NvMethodTable::with_default_handlers();
     let mut cursor = RsxFifoCursor::new();
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let mut call_stack = RsxCallStack::new();
     let mut labels = LABEL_INDEX.map(|i| 0xD000_0000 | i);
     let mut end = FIFO_BASE;
@@ -241,7 +241,7 @@ fn drain_steps_with(steps: &[Step], extra: &[(u32, u32)]) -> Vec<StepResult> {
             &memory,
             &IoMap::IDENTITY,
             &mut cursor,
-            &mut sem_offset,
+            &mut sem_offsets,
             0,
             &mut call_stack,
             &table,

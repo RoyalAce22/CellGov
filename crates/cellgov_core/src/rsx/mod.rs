@@ -8,6 +8,7 @@ pub mod flip;
 pub mod iomap;
 pub mod method;
 pub mod reports;
+pub mod semaphore;
 
 pub use call_stack::{CallStackOverflow, RsxCallStack, CALL_STACK_DEPTH, CALL_STACK_OVERFLOW_RAW};
 pub use cellgov_ps3_abi::lv2::rsx::control_register;
@@ -24,3 +25,4 @@ pub const REPORTS_REGION: &str = "rsx_reports";
 pub use cursor::RsxFifoCursor;
 pub use flip::RSX_FLIP_STATUS_MIRROR_ADDR;
 pub use iomap::IoMap;
+pub use semaphore::RsxSemaphoreOffsets;

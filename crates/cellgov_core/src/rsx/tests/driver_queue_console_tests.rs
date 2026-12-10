@@ -132,7 +132,7 @@ fn drain_records(records: &[Record], first_ref: u32) -> Vec<Drained> {
     let table = NvMethodTable::with_default_handlers();
     let mut cursor = RsxFifoCursor::new();
     cursor.set_get(FIFO_BASE);
-    let mut sem_offset = 0u32;
+    let mut sem_offsets = RsxSemaphoreOffsets::default();
     let mut call_stack = RsxCallStack::new();
     let mut drained = Vec::with_capacity(records.len());
     for m in 0..records.len() {
@@ -142,7 +142,7 @@ fn drain_records(records: &[Record], first_ref: u32) -> Vec<Drained> {
             &memory,
             &IoMap::IDENTITY,
             &mut cursor,
-            &mut sem_offset,
+            &mut sem_offsets,
             0,
             &mut call_stack,
             &table,
