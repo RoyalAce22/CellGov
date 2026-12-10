@@ -79,8 +79,8 @@ The census read 4 title(s), 7820066 PPU word(s).
 | `instruction:fadd` | executes | yes | `fadd.json` | 594 | fpscr-ni | 908 |
 | `instruction:fadds` | executes | yes | `fadds.json` | 571 | fp59-wide-operand | 14527 |
 | `instruction:fcfid` | executes | yes | `fcfid.json` | 63 | - | 7787 |
-| `instruction:fcmpo` | executes | yes | `fcmpo.json` | 1086 | - | 0 |
-| `instruction:fcmpu` | executes | yes | `fcmpu.json` | 1085 | - | 25359 |
+| `instruction:fcmpo` | executes | yes | `fcmpo.json` | 1172 | - | 0 |
+| `instruction:fcmpu` | executes | yes | `fcmpu.json` | 1167 | - | 25359 |
 | `instruction:fctid` | executes | yes | `fctid.json` | 74 | - | 13 |
 | `instruction:fctidz` | executes | yes | `fctidz.json` | 74 | - | 1096 |
 | `instruction:fctiw` | executes | yes | `fctiw.json` | 92 | fctiw-high-word | 0 |
