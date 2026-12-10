@@ -1,0 +1,43 @@
+[test]
+name = "spu_int_multiply_forms"
+# clean-room brief sha256 39a145faa13b7605f5fd7e1f7c8b2a392b6a37b1815b45c14220cc842c7aefb8
+# clean-room addendum sha256 a7bd57fd4bd49857a3ae041c0ed07ba14a1eed6602dd6dcd84ad1c200d238e95
+
+# One SPU thread runs 3072 cases of the 16-bit multiplies. mpy, mpyu,
+# mpyh, mpys, mpyhh and mpyhhu run on every ordered pair of the
+# 12-quadword shared operand set (864) and on 48 ordered pairs of twelve
+# halfword operands, which set the 16-bit sign bit in one half and not
+# the other, hold the most negative 16-bit value times itself and times
+# the most positive, and set the half the form ignores (288). mpya,
+# mpyhha and mpyhhau run on every ordered pair with four addends: zero,
+# small positive values, a negative value and one that wraps past 2^32
+# (1728). mpyi and mpyui run on the 8 shared I10 immediate classes over
+# the 12 shared quadwords (192); with the 96-byte record, class 13's
+# 1728 cases leave no room for the halfword operands there as well, and
+# the shared set already holds halves with the 16-bit sign bit set in one
+# half and clear in the other.
+#
+# [observe] result, 294976 bytes:
+#   [0..16)   the first failed PPU step, its return code, the join cause
+#             and the join status
+#   [16..48)  the return code of PPU steps 1 to 7, then 0
+#   [48..64)  the number of cases the SPU program ran, the bytes per
+#             case record (96), then two zero words
+#   [64..)    3072 records of 96 bytes: the 32-bit instruction word that
+#             ran and three zero words, then the RA, RB, RC and RT input
+#             quadwords and the 128-bit result.
+# The SPU program's header comment has the case order; spu/record.h
+# holds the one record size this region, the SPU program's stride and
+# its DMA parts all come from.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 294976 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
+files = ["spu_main.elf"]

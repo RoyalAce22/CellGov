@@ -1,0 +1,42 @@
+[test]
+name = "spu_shift_right_forms"
+# clean-room brief sha256 39a145faa13b7605f5fd7e1f7c8b2a392b6a37b1815b45c14220cc842c7aefb8
+# clean-room addendum sha256 a7bd57fd4bd49857a3ae041c0ed07ba14a1eed6602dd6dcd84ad1c200d238e95
+
+# One SPU thread runs 1840 cases of the right shift forms, which take
+# the two's complement of the count. rothm, rotm, rotmah and rotma run on
+# every value their per-element count field can hold, spread over the
+# slots of a count quadword, over four RA quadwords of sixteen distinct
+# bytes with element sign bits set and clear, and on counts whose bits
+# above the field are set (224). rotqmbi, rotqmby and rotqmbybi run on
+# every value of the count field each reads of the preferred word, over
+# the same four RA quadwords, and on counts whose other preferred-word
+# bits and other three slots are nonzero (336). rothmi, rotmi, rotqmbii
+# and rotqmbyi run on all 128 encodings of the 7-bit immediate field
+# (512), and rotmahi and rotmai on all 128 over three quadwords whose
+# element sign bits are mixed, all set and all clear (768).
+#
+# [observe] result, 176704 bytes:
+#   [0..16)   the first failed PPU step, its return code, the join cause
+#             and the join status
+#   [16..48)  the return code of PPU steps 1 to 7, then 0
+#   [48..64)  the number of cases the SPU program ran, the bytes per
+#             case record (96), then two zero words
+#   [64..)    1840 records of 96 bytes: the 32-bit instruction word that
+#             ran and three zero words, then the RA, RB, RC and RT input
+#             quadwords and the 128-bit result.
+# The SPU program's header comment has the case order; spu/record.h
+# holds the one record size this region, the SPU program's stride and
+# its DMA parts all come from.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 176704 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
+files = ["spu_main.elf"]

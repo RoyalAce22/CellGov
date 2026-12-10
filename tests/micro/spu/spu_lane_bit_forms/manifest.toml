@@ -1,0 +1,43 @@
+[test]
+name = "spu_lane_bit_forms"
+# clean-room brief sha256 39a145faa13b7605f5fd7e1f7c8b2a392b6a37b1815b45c14220cc842c7aefb8
+# clean-room addendum sha256 a7bd57fd4bd49857a3ae041c0ed07ba14a1eed6602dd6dcd84ad1c200d238e95
+
+# One SPU thread runs 1411 cases of the byte and lane forms: clz on a
+# word with its leading one at each of the 32 bit positions, with and
+# without lower bits set, and on zero (17); cntb on bytes with every
+# count of ones from 0 to 8 (6); fsmb, fsmh and fsm on each source bit
+# alone, all, none, and on sources whose ignored bits are set (46); gbb,
+# gbh and gb on each gathered bit alone, all and none, with the other
+# bits of every element set and clear (68); avgb, absdb and sumb on
+# every ordered pair of the 12-quadword shared operand set and of 8
+# unsigned byte operands (624); xsbh, xshw and xswd on 6 sources (18);
+# selb on every ordered pair with four masks (576); and shufb on every
+# index 0 to 31 in every result byte position, on plain indexes with the
+# ignored bits 5 and 6 set, and on the three special control patterns
+# (56).
+#
+# [observe] result, 135520 bytes:
+#   [0..16)   the first failed PPU step, its return code, the join cause
+#             and the join status
+#   [16..48)  the return code of PPU steps 1 to 7, then 0
+#   [48..64)  the number of cases the SPU program ran, the bytes per
+#             case record (96), then two zero words
+#   [64..)    1411 records of 96 bytes: the 32-bit instruction word that
+#             ran and three zero words, then the RA, RB, RC and RT input
+#             quadwords and the 128-bit result.
+# The SPU program's header comment has the case order; spu/record.h
+# holds the one record size this region, the SPU program's stride and
+# its DMA parts all come from.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 135520 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
+files = ["spu_main.elf"]

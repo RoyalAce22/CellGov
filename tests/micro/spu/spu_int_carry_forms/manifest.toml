@@ -1,0 +1,38 @@
+[test]
+name = "spu_int_carry_forms"
+# clean-room brief sha256 39a145faa13b7605f5fd7e1f7c8b2a392b6a37b1815b45c14220cc842c7aefb8
+# clean-room addendum sha256 a7bd57fd4bd49857a3ae041c0ed07ba14a1eed6602dd6dcd84ad1c200d238e95
+
+# One SPU thread runs 2480 cases of the carry and borrow forms. cg and
+# bg run on every ordered pair of the 12-quadword shared operand set
+# (288) and on 16 ordered pairs of unsigned edges, whose sums are
+# exactly 2^32 and 2^32 - 1 (32). addx, sfx, cgx and bgx run on every
+# ordered pair with a carry or borrow input of 0, of 1 and differing
+# between slots (1728), on 24 pairs with four RT inputs whose reserved
+# bits 0 to 30 are not zero (384), and on 6 pairs where the input bit
+# decides the carry-out, with the input 0 and 1 (48).
+#
+# [observe] result, 238144 bytes:
+#   [0..16)   the first failed PPU step, its return code, the join cause
+#             and the join status
+#   [16..48)  the return code of PPU steps 1 to 7, then 0
+#   [48..64)  the number of cases the SPU program ran, the bytes per
+#             case record (96), then two zero words
+#   [64..)    2480 records of 96 bytes: the 32-bit instruction word that
+#             ran and three zero words, then the RA, RB, RC and RT input
+#             quadwords and the 128-bit result.
+# The SPU program's header comment has the case order; spu/record.h
+# holds the one record size this region, the SPU program's stride and
+# its DMA parts all come from.
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 238144 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
+files = ["spu_main.elf"]
