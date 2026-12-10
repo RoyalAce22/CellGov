@@ -130,7 +130,7 @@
               "size": 16,
               "tag": 5,
               "error": {
-                "cause": "data_segment",
+                "cause": "data_storage",
                 "ea": 524288
               }
             }
@@ -263,7 +263,7 @@
               "size": 16,
               "tag": 5,
               "error": {
-                "cause": "data_segment",
+                "cause": "data_storage",
                 "ea": 524288
               }
             }
@@ -407,7 +407,7 @@
                 "size": 32,
                 "tag": 5,
                 "error": {
-                  "cause": "data_segment",
+                  "cause": "data_storage",
                   "ea": 131072
                 }
               }
@@ -421,14 +421,14 @@
                 "size": 32,
                 "tag": 5,
                 "error": {
-                  "cause": "data_segment",
+                  "cause": "data_storage",
                   "ea": 131088
                 }
               }
             ]
           ],
-          "chosen": 0,
-          "reason": "the architecture reports the fault but leaves which address names it to the implementation; CellGov names the start of the transfer"
+          "chosen": 1,
+          "reason": "the architecture reports the fault but leaves which address names it to the implementation; CellGov names the first byte that no memory run holds"
         }
       }
     }

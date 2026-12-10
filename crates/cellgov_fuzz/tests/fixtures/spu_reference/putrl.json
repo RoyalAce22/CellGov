@@ -1018,7 +1018,7 @@
               "size": 32,
               "tag": 5,
               "error": {
-                "cause": "data_segment",
+                "cause": "data_storage",
                 "ea": 524288
               }
             }
