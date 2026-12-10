@@ -1,0 +1,45 @@
+[test]
+name = "ppu_fp_nmadd_double_sweep"
+# clean-room brief sha256 54ccffad48d4bffcebf72dabc506f17ee6282bb554f616d3d9acb2d0a8dff8f6
+
+# A hardware probe of the PPU's scalar floating-point instructions over
+# operand sets that cover every value class: signed zeros, the
+# infinities, a quiet NaN, the format's extremes, exact integers,
+# halfway values and values that need rounding. Every case starts from
+# fpscr = 0 (round to nearest, no enable and no status bit set), cr =
+# 0x1234567f and xer = 0, runs one instruction, and records the
+# destination FPR; the driver stores XER, CR and the FPSCR.
+#
+# Family 6: fnmadd and fnmsub over every ordered triple of set T (ids
+# <mnemonic>_<FRA>_<FRC>_<FRB>), 2 x 1000 cases. The same edges as
+# family 5, with the negation that inverts the sign of a zero result and
+# of a NaN's sign bit where the console negates it.
+#
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case. Each run holds the recorded FPR in its first 8-byte slot, three
+# unused slots, then XER (+32), CR (+40) and the mffs result whose low
+# word is the FPSCR (+48). cases.tsv lists the 2000 cases; the console
+# capture is the answer, and no emulator runs it.
+#
+# Set T, the triple set (10 members of set D):
+#   pz       0x0000000000000000
+#   nz       0x8000000000000000
+#   pinf     0x7ff0000000000000
+#   ninf     0xfff0000000000000
+#   qnan     0x7ff80000deadbeef
+#   minnorm  0x0010000000000000
+#   maxfin   0x7fefffffffffffff
+#   p1       0x3ff0000000000000
+#   n1       0xbff0000000000000
+#   p1p7     0x3ffb333333333333
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 256016 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 120000

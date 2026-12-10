@@ -1,4 +1,5 @@
-//! CellGov's scalar floating point against seven console captures.
+//! CellGov's scalar floating point against the scalar floating-point
+//! console captures.
 //!
 //! The `ppu_fp_arith`, `ppu_fp_fma` and `ppu_fp_unary` captures run each
 //! instruction:
@@ -11,16 +12,27 @@
 //! The `ppu_fp_loads` and `ppu_fp_stores` captures move a datum of each
 //! class through each address form. The `ppu_fpscr_ops` and
 //! `ppu_fpscr_rules` captures run the FPSCR moves and the FPSCR's own
-//! rules.
+//! rules. The eight `_sweep` captures run each instruction family over
+//! every ordered pair or triple of an operand set that holds each value
+//! class, in round to nearest from a cleared FPSCR.
 
 use crate::console_cases::assert_probe_matches;
 
-const PROBES: [(&str, usize); 7] = [
+/// Each probe and its case count, sorted by probe name.
+const PROBES: [(&str, usize); 15] = [
     ("ppu_fp_arith", 266),
+    ("ppu_fp_compare_sweep", 2116),
+    ("ppu_fp_double_arith_sweep", 2116),
     ("ppu_fp_fma", 360),
-    ("ppu_fp_unary", 334),
     ("ppu_fp_loads", 98),
+    ("ppu_fp_madd_double_sweep", 2000),
+    ("ppu_fp_madd_single_sweep", 2000),
+    ("ppu_fp_nmadd_double_sweep", 2000),
+    ("ppu_fp_nmadd_single_sweep", 2000),
+    ("ppu_fp_single_arith_sweep", 2116),
     ("ppu_fp_stores", 131),
+    ("ppu_fp_unary", 334),
+    ("ppu_fp_unary_select_sweep", 1552),
     ("ppu_fpscr_ops", 147),
     ("ppu_fpscr_rules", 12),
 ];
