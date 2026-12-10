@@ -31,6 +31,17 @@ pub enum EventFlagWakeOrder {
     Priority,
 }
 
+/// How many threads can park on a flag at the same time: the waiter
+/// type of the create attribute block.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EventFlagWaiterType {
+    /// Any number of threads: `SYS_SYNC_WAITER_MULTIPLE`.
+    #[default]
+    Multiple,
+    /// One thread: `SYS_SYNC_WAITER_SINGLE`.
+    Single,
+}
+
 /// One woken waiter's continuation, emitted in wake order by
 /// `set_and_wake`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +87,10 @@ pub enum EventFlagEnqueueError {
     /// (fires `debug_assert!`).
     #[error("event_flag enqueue: duplicate waiter")]
     DuplicateWaiter,
+    /// The flag is single-waiter, and another thread is already parked
+    /// on it.
+    #[error("event_flag enqueue: single-waiter flag already has a waiter")]
+    SingleWaiterTaken,
 }
 
 /// A single event flag.
@@ -84,15 +99,17 @@ pub struct EventFlagEntry {
     bits: u64,
     init: u64,
     order: EventFlagWakeOrder,
+    waiter_type: EventFlagWaiterType,
     waiters: Vec<EventFlagWaiter>,
 }
 
 impl EventFlagEntry {
-    fn new(init: u64, order: EventFlagWakeOrder) -> Self {
+    fn new(init: u64, order: EventFlagWakeOrder, waiter_type: EventFlagWaiterType) -> Self {
         Self {
             bits: init,
             init,
             order,
+            waiter_type,
             waiters: Vec::new(),
         }
     }
@@ -100,6 +117,11 @@ impl EventFlagEntry {
     /// The order in which a set walks the waiters.
     pub fn wake_order(&self) -> EventFlagWakeOrder {
         self.order
+    }
+
+    /// How many threads can park on the flag at the same time.
+    pub fn waiter_type(&self) -> EventFlagWaiterType {
+        self.waiter_type
     }
 
     /// Current bit state.
@@ -165,6 +187,11 @@ impl LaneValue for EventFlagEntry {
             lanes.lane(7, slot, u64::from(w.result_ptr));
         }
         lanes.lane(8, 0, u64::from(self.order == EventFlagWakeOrder::Priority));
+        lanes.lane(
+            9,
+            0,
+            u64::from(self.waiter_type == EventFlagWaiterType::Single),
+        );
     }
 }
 
@@ -180,13 +207,26 @@ impl EventFlagTable {
         self.create_with_order(id, init, EventFlagWakeOrder::Fifo)
     }
 
-    /// Insert a fresh entry that wakes its waiters in `order`. See
-    /// [`EventFlagCreateError`].
+    /// Insert a fresh multiple-waiter entry that wakes its waiters in
+    /// `order`. See [`EventFlagCreateError`].
     pub fn create_with_order(
         &mut self,
         id: u32,
         init: u64,
         order: EventFlagWakeOrder,
+    ) -> Result<(), EventFlagCreateError> {
+        self.create(id, init, order, EventFlagWaiterType::Multiple)
+    }
+
+    /// Insert a fresh entry that wakes its waiters in `order` and
+    /// admits waiters as `waiter_type` allows. See
+    /// [`EventFlagCreateError`].
+    pub fn create(
+        &mut self,
+        id: u32,
+        init: u64,
+        order: EventFlagWakeOrder,
+        waiter_type: EventFlagWaiterType,
     ) -> Result<(), EventFlagCreateError> {
         if let Some(existing) = self.entries.get(id) {
             debug_assert!(
@@ -200,7 +240,8 @@ impl EventFlagTable {
             );
             return Err(EventFlagCreateError::IdCollision(super::IdCollision { id }));
         }
-        self.entries.insert(id, EventFlagEntry::new(init, order));
+        self.entries
+            .insert(id, EventFlagEntry::new(init, order, waiter_type));
         Ok(())
     }
 
@@ -288,6 +329,9 @@ impl EventFlagTable {
                 thread, id,
             );
             return Err(EventFlagEnqueueError::DuplicateWaiter);
+        }
+        if entry.waiter_type == EventFlagWaiterType::Single && !entry.waiters.is_empty() {
+            return Err(EventFlagEnqueueError::SingleWaiterTaken);
         }
         entry.waiters.push(EventFlagWaiter {
             thread,

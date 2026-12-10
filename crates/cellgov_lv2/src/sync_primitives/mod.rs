@@ -17,7 +17,7 @@ pub use cond::{CondCreateError, CondEnqueueError, CondEntry, CondSignalToError, 
 pub use errors::{DuplicateEnqueue, IdCollision};
 pub use event_flag::{
     EventFlagCreateError, EventFlagEnqueueError, EventFlagEntry, EventFlagTable, EventFlagWait,
-    EventFlagWaiter, EventFlagWake, EventFlagWakeOrder,
+    EventFlagWaiter, EventFlagWaiterType, EventFlagWake, EventFlagWakeOrder,
 };
 pub use event_port::{
     EventPortConnectError, EventPortDestroyError, EventPortDisconnectError, EventPortEntry,

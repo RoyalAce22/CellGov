@@ -15,6 +15,11 @@
 //! A wait that the set does not wake returns when its timeout fires.
 //! The test calls [`Lv2Host::expire_wait`] with the reason the wait
 //! parked with.
+//!
+//! The `lv2_event_flag_single_waiter_match` capture holds what that
+//! capture does not record: a wait that the flag meets at once while a
+//! waiter is parked, and what the refused wait stores through the
+//! result pointer.
 
 use super::*;
 use crate::dispatch::Lv2BlockReason;
@@ -29,6 +34,12 @@ use cellgov_ps3_abi::lv2::sync::{
 };
 
 const PROBE: &str = "lv2_event_flag_single_waiter";
+
+/// The probe that waits on a single-waiter flag a thread is parked on.
+const MATCH_PROBE: &str = "lv2_event_flag_single_waiter_match";
+
+/// The word the match probe sets its result word to before each wait.
+const MATCH_SENTINEL: u64 = 0xA5A5_A5A5_A5A5_A5A5;
 
 /// The word the probe records for a wait that had not returned.
 const NOT_RETURNED: u32 = 0xFFFF_FFFF;
@@ -176,9 +187,8 @@ fn cellgov_record(kind: u32) -> [u32; 8] {
 }
 
 fn assert_case_matches_console(index: usize) {
-    let Some(payload) = console_payload(PROBE) else {
-        return;
-    };
+    let payload = console_payload(PROBE)
+        .unwrap_or_else(|| panic!("{PROBE}: no capture under the reference profile"));
     assert_eq!(
         (payload_u32(&payload, 0), payload_u32(&payload, 4)),
         (0, 0),
@@ -196,8 +206,6 @@ fn assert_case_matches_console(index: usize) {
 }
 
 #[test]
-#[ignore = "the console refuses a second wait on a single-waiter event flag with EPERM, \
-            and CellGov keeps no waiter type, so it parks the second waiter"]
 fn a_second_wait_on_a_single_waiter_flag_answers_as_the_console_does() {
     assert_case_matches_console(0);
 }
@@ -205,4 +213,114 @@ fn a_second_wait_on_a_single_waiter_flag_answers_as_the_console_does() {
 #[test]
 fn a_second_wait_on_a_multiple_waiter_flag_answers_as_the_console_does() {
     assert_case_matches_console(1);
+}
+
+/// Whether waiter A is still the one waiter parked on flag `id`.
+fn a_still_parked(host: &Lv2Host, id: u32) -> bool {
+    host.event_flags().lookup(id).map(|e| e.waiters().len()) == Some(1)
+}
+
+/// The result word a probe wait leaves behind: what the dispatch's
+/// effects store through the result pointer, or the probe's sentinel
+/// when the wait stored nothing.
+fn stored_word(answer: &Lv2Dispatch) -> u64 {
+    let Lv2Dispatch::Immediate { effects, .. } = answer else {
+        panic!("expected an answer, got {answer:?}");
+    };
+    match effects.as_slice() {
+        [] => MATCH_SENTINEL,
+        [Effect::SharedWriteIntent { bytes, .. }] => {
+            u64::from_be_bytes(bytes.bytes().try_into().expect("an 8-byte result"))
+        }
+        other => panic!("expected at most one result store, got {other:?}"),
+    }
+}
+
+/// CellGov's twelve words for the `lv2_event_flag_single_waiter_match`
+/// probe, from the first set's code on, in the order of its payload.
+fn cellgov_match_record() -> [u32; 12] {
+    let (mut host, rt) = world(SYS_SYNC_WAITER_SINGLE);
+    let id = match host.dispatch(
+        Lv2Request::EventFlagCreate {
+            id_ptr: 0x100,
+            attr_ptr: ATTR_PTR,
+            init: 0,
+        },
+        MAIN,
+        &rt,
+    ) {
+        Lv2Dispatch::Immediate { code: 0, effects } => extract_write_u32(&effects[0]),
+        other => panic!("expected Immediate(0), got {other:?}"),
+    };
+    let wait = |bits: u64, result_ptr: u32, timeout: u64| Lv2Request::EventFlagWait {
+        id,
+        bits,
+        mode: u64::from(wait_mode::OR),
+        result_ptr,
+        timeout,
+    };
+    assert!(
+        matches!(
+            host.dispatch(wait(4, 0x300, 1_000_000), WAITER_A, &rt),
+            Lv2Dispatch::Block { .. }
+        ),
+        "waiter A parks on an empty flag"
+    );
+    let first_set = host.dispatch(Lv2Request::EventFlagSet { id, bits: 2 }, MAIN, &rt);
+    let a_after_first_set = u32::from(!a_still_parked(&host, id));
+    let nomatch = host.dispatch(wait(1, 0x308, 20_000), MAIN, &rt);
+    let matched = host.dispatch(wait(2, 0x308, 20_000), MAIN, &rt);
+    let a_after_waits = u32::from(!a_still_parked(&host, id));
+    let second_set = host.dispatch(Lv2Request::EventFlagSet { id, bits: 4 }, MAIN, &rt);
+    let a_rc = match &second_set {
+        Lv2Dispatch::WakeAndReturn {
+            response_updates, ..
+        } => response_updates
+            .iter()
+            .find_map(|(u, r)| (*u == WAITER_A).then(|| waiter_rc(r)))
+            .unwrap_or(NOT_RETURNED),
+        _ => NOT_RETURNED,
+    };
+    let destroy_rc = code_of(&host.dispatch(Lv2Request::EventFlagDestroy { id }, MAIN, &rt));
+    let words = |v: u64| [(v >> 32) as u32, v as u32];
+    let [nomatch_hi, nomatch_lo] = words(stored_word(&nomatch));
+    let [matched_hi, matched_lo] = words(stored_word(&matched));
+    [
+        code_of(&first_set),
+        a_after_first_set,
+        code_of(&nomatch),
+        nomatch_hi,
+        nomatch_lo,
+        code_of(&matched),
+        matched_hi,
+        matched_lo,
+        a_after_waits,
+        code_of(&second_set),
+        a_rc,
+        destroy_rc,
+    ]
+}
+
+/// A wait on a single-waiter flag that already has a parked waiter
+/// answers EPERM for a pattern the flag does not hold, and stores 0
+/// through the result pointer. A pattern the flag holds matches first,
+/// and the parked waiter stays parked through both
+/// [OFW-4.93 lv2_kernel a:0x80000000000334C0-0x80000000000336AC].
+#[test]
+fn a_wait_on_a_taken_single_waiter_flag_answers_as_the_console_does() {
+    let payload = console_payload(MATCH_PROBE)
+        .unwrap_or_else(|| panic!("{MATCH_PROBE}: no capture under the reference profile"));
+    assert_eq!(
+        (payload_u32(&payload, 0), payload_u32(&payload, 4)),
+        (0, 0),
+        "the probe ran every step"
+    );
+    let console: [u32; 12] = std::array::from_fn(|w| payload_u32(&payload, 8 + 4 * w));
+    assert_eq!(
+        cellgov_match_record(),
+        console,
+        "[first set rc, A returned after it, no-match rc, its result word (hi, lo), \
+         match rc, its result word (hi, lo), A returned after both waits, \
+         second set rc, A rc, destroy rc]"
+    );
 }

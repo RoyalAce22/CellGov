@@ -217,23 +217,32 @@ fn every_cond_port_queue_and_flag_field_moves_the_partial() {
         t.sync_partial()
     };
     assert_all_distinct(&[queue(4, 0x100), queue(5, 0x100), queue(4, 0x108)]);
-    let flag = |mask, mode, result_ptr, order| {
+    let flag = |mask, mode, result_ptr, order, waiter_type| {
         let mut t = EventFlagTable::new();
-        t.create_with_order(0x60, 0, order).unwrap();
+        t.create(0x60, 0, order, waiter_type).unwrap();
         t.enqueue_waiter(0x60, A, mask, mode, result_ptr).unwrap();
         t.sync_partial()
     };
     let fifo = EventFlagWakeOrder::Fifo;
+    let many = EventFlagWaiterType::Multiple;
     assert_all_distinct(&[
-        flag(1, EventFlagWaitMode::AndClear, 0x200, fifo),
-        flag(2, EventFlagWaitMode::AndClear, 0x200, fifo),
-        flag(1, EventFlagWaitMode::OrClear, 0x200, fifo),
-        flag(1, EventFlagWaitMode::AndClear, 0x208, fifo),
+        flag(1, EventFlagWaitMode::AndClear, 0x200, fifo, many),
+        flag(2, EventFlagWaitMode::AndClear, 0x200, fifo, many),
+        flag(1, EventFlagWaitMode::OrClear, 0x200, fifo, many),
+        flag(1, EventFlagWaitMode::AndClear, 0x208, fifo, many),
         flag(
             1,
             EventFlagWaitMode::AndClear,
             0x200,
             EventFlagWakeOrder::Priority,
+            many,
+        ),
+        flag(
+            1,
+            EventFlagWaitMode::AndClear,
+            0x200,
+            fifo,
+            EventFlagWaiterType::Single,
         ),
     ]);
 }

@@ -48,13 +48,13 @@ pub use request::Lv2Request;
 pub use spu_stop::{SpuThreadError, SpuThreadStop};
 pub use sync_primitives::{
     CondEntry, CondTable, DuplicateEnqueue, EventFlagCreateError, EventFlagEnqueueError,
-    EventFlagEntry, EventFlagTable, EventFlagWait, EventFlagWaiter, EventFlagWake,
-    EventFlagWakeOrder, EventPayload, EventQueueEnqueueError, EventQueueEntry, EventQueueReceive,
-    EventQueueSend, EventQueueTable, EventQueueWaiter, LwMutexAcquire, LwMutexAcquireOrEnqueue,
-    LwMutexEnqueueError, LwMutexEntry, LwMutexRelease, LwMutexTable, MutexAcquire,
-    MutexAcquireOrEnqueue, MutexAttrs, MutexCreateError, MutexEnqueueError, MutexEntry,
-    MutexRelease, MutexTable, SemaphoreCreateError, SemaphoreEnqueueError, SemaphoreEntry,
-    SemaphorePostN, SemaphoreTable, SemaphoreWait, WaiterList,
+    EventFlagEntry, EventFlagTable, EventFlagWait, EventFlagWaiter, EventFlagWaiterType,
+    EventFlagWake, EventFlagWakeOrder, EventPayload, EventQueueEnqueueError, EventQueueEntry,
+    EventQueueReceive, EventQueueSend, EventQueueTable, EventQueueWaiter, LwMutexAcquire,
+    LwMutexAcquireOrEnqueue, LwMutexEnqueueError, LwMutexEntry, LwMutexRelease, LwMutexTable,
+    MutexAcquire, MutexAcquireOrEnqueue, MutexAttrs, MutexCreateError, MutexEnqueueError,
+    MutexEntry, MutexRelease, MutexTable, SemaphoreCreateError, SemaphoreEnqueueError,
+    SemaphoreEntry, SemaphorePostN, SemaphoreTable, SemaphoreWait, WaiterList,
 };
 pub use syscall_classification::{classify as classify_syscall, SyscallClassification};
 pub use thread_group::{GroupState, ThreadGroup, ThreadGroupTable};

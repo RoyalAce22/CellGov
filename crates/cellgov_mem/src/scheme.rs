@@ -11,7 +11,7 @@
 //! version. So two changes that each add a surface never edit the tag.
 
 /// The tag that the checkpoint scheme id hashes.
-pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v43";
+pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v44";
 
 /// The version that [`CHECKPOINT_TAG`] ends with.
 pub const CHECKPOINT_VERSION: u32 = tag_version(CHECKPOINT_TAG);
@@ -49,14 +49,19 @@ pub struct HashedSurface {
 /// hypercall group declares each hypervisor surface itself.
 pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
+        name: "the waiter type of each event flag",
+        source: Some(crate::lanes::source::EVENT_FLAG),
+        stamp: Stamp::Version(44),
+    },
+    HashedSurface {
         name: "the RSX channel's flag that it executes no further method",
         source: Some(crate::lanes::source::RSX_CURSOR),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(44),
     },
     HashedSurface {
         name: "the head slot and bits of each deferred RSX driver-queue flag write",
         source: Some(crate::lanes::source::RSX_PENDING_EFFECTS),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(44),
     },
     HashedSurface {
         name: "the inputs queued for each unit's next step",
@@ -101,7 +106,7 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
     HashedSurface {
         name: "the wake order of each event flag",
         source: Some(crate::lanes::source::EVENT_FLAG),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(44),
     },
 ];
 

@@ -20,7 +20,12 @@
 //! The console captures of `tests/micro/lv2/lv2_event_flag_wake_ties`
 //! and `tests/micro/lv2/lv2_event_flag_wake_negative` pin the park-order
 //! tie-break, the rank by the priority at the time of the set, and a
-//! negative priority as the most urgent.
+//! negative priority as the most urgent. The console capture of
+//! `tests/micro/lv2/lv2_event_flag_single_waiter` pins EPERM for a
+//! second wait on a single-waiter flag. The capture of
+//! `tests/micro/lv2/lv2_event_flag_single_waiter_match` pins that a
+//! pattern the flag holds matches first, and that the refusal stores 0
+//! through the result pointer.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -32,7 +37,7 @@ use crate::dispatch::{Lv2Dispatch, PendingResponse};
 use crate::host::diagnostics::{wake_and_return, wake_or_ok};
 use crate::host::guest_struct::GuestStruct;
 use crate::host::{Lv2Host, Lv2Runtime};
-use crate::sync_primitives::EventFlagWakeOrder;
+use crate::sync_primitives::{EventFlagWaiterType, EventFlagWakeOrder};
 use cellgov_time::GuestTicks;
 
 impl Lv2Host {
@@ -112,10 +117,15 @@ impl Lv2Host {
         } else {
             EventFlagWakeOrder::Fifo
         };
+        let waiter_type = if kind == SYS_SYNC_WAITER_SINGLE {
+            EventFlagWaiterType::Single
+        } else {
+            EventFlagWaiterType::Multiple
+        };
         if self
             .state
             .event_flags
-            .create_with_order(id, init, order)
+            .create(id, init, order, waiter_type)
             .is_err()
         {
             self.release_id(id);
@@ -171,6 +181,9 @@ impl Lv2Host {
                 // above covers every non-park exit, so this one zeroes
                 // the result too.
                 return flag_refusal(errno::CELL_EFAULT.into(), result_ptr, requester, tick);
+            }
+            Err(crate::sync_primitives::EventFlagEnqueueError::SingleWaiterTaken) => {
+                return flag_refusal(errno::CELL_EPERM.into(), result_ptr, requester, tick);
             }
         }
         Lv2Dispatch::Block {

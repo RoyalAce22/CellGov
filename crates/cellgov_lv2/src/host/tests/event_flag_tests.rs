@@ -92,6 +92,58 @@ fn event_flag_create_stores_init_bits() {
 }
 
 #[test]
+fn event_flag_create_keeps_the_waiter_type_of_the_attribute_block() {
+    use crate::host::test_support::{valid_sync_attr_bytes, SYNC_ATTR_SIZE};
+    use crate::sync_primitives::EventFlagWaiterType;
+    use cellgov_ps3_abi::lv2::sync::{
+        event_flag_attribute, SYS_SYNC_WAITER_MULTIPLE, SYS_SYNC_WAITER_SINGLE,
+    };
+    for (kind, expected) in [
+        (SYS_SYNC_WAITER_MULTIPLE, EventFlagWaiterType::Multiple),
+        (SYS_SYNC_WAITER_SINGLE, EventFlagWaiterType::Single),
+    ] {
+        let mut attr = valid_sync_attr_bytes();
+        let at = event_flag_attribute::TYPE_OFFSET;
+        attr[at..at + 4].copy_from_slice(&kind.to_be_bytes());
+        let mut mem = cellgov_mem::GuestMemory::new(0x10000);
+        mem.apply_commit(
+            cellgov_mem::ByteRange::new(
+                cellgov_mem::GuestAddr::new(u64::from(VALID_SYNC_ATTR_PTR)),
+                SYNC_ATTR_SIZE as u64,
+            )
+            .unwrap(),
+            &attr,
+        )
+        .unwrap();
+        let rt = FakeRuntime::with_memory(mem);
+        let mut host = Lv2Host::new();
+        let src = UnitId::new(0);
+        seed_primary_ppu(&mut host, src);
+        let r = host.dispatch(
+            Lv2Request::EventFlagCreate {
+                id_ptr: 0x100,
+                attr_ptr: VALID_SYNC_ATTR_PTR,
+                init: 0,
+            },
+            src,
+            &rt,
+        );
+        let id = match &r {
+            Lv2Dispatch::Immediate {
+                code: 0,
+                effects: e,
+            } => extract_write_u32(&e[0]),
+            other => panic!("type {kind:#x}: expected Immediate(0), got {other:?}"),
+        };
+        assert_eq!(
+            host.event_flags().lookup(id).unwrap().waiter_type(),
+            expected,
+            "type {kind:#x}"
+        );
+    }
+}
+
+#[test]
 fn event_flag_wait_and_mode_mask_match_returns_observed_bits() {
     let mut host = Lv2Host::new();
     let rt = fake_runtime_with_valid_sync_attr(0x10000);

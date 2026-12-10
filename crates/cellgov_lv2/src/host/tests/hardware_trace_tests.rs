@@ -41,7 +41,7 @@ const ZEROED_SYNC_ATTR_PTR: u32 = 0x900;
 
 /// The event flag probes' `attr_prio` and `attr_fifo` blocks: the
 /// named protocol, process-private, and any number of waiters. The
-/// semaphore probes and the process probe use the FIFO, single-waiter
+/// semaphore probes and the process probe use the FIFO, multiple-waiter
 /// block at `VALID_SYNC_ATTR_PTR`.
 const FLAG_ATTR_PRIO_PTR: u32 = 0xA00;
 const FLAG_ATTR_FIFO_PTR: u32 = 0xA40;

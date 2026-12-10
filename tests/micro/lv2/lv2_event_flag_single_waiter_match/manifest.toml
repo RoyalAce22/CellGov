@@ -1,0 +1,16 @@
+[test]
+name = "lv2_event_flag_single_waiter_match"
+
+# A hardware probe: main waits on a single-waiter event flag that a
+# thread is already parked on, first for a pattern the flag does not
+# hold and then for one it holds. The console capture is the answer; no
+# emulator runs it.
+
+[observe]
+# 14 big-endian u32 words, 56 bytes, in the order ppu/main.c lists.
+memory_regions = [
+  { name = "result", addr = 0, size = 56 },
+]
+
+[expect]
+outcome = "completed"

@@ -219,14 +219,14 @@ pub(super) const SYNC_ATTR_SIZE: usize =
 
 /// One `sys_*_attribute_t` that both create dispatches accept:
 /// protocol = SYS_SYNC_FIFO, pshared = SYS_SYNC_NOT_PROCESS_SHARED,
-/// type = SYS_SYNC_WAITER_SINGLE, and a zeroed name.
+/// type = SYS_SYNC_WAITER_MULTIPLE, and a zeroed name.
 ///
 /// The semaphore holds padding where the event flag holds `type`, so
 /// one block with both fields set satisfies both create dispatches.
 pub(super) fn valid_sync_attr_bytes() -> [u8; SYNC_ATTR_SIZE] {
     use cellgov_ps3_abi::lv2::sync::{
         event_flag_attribute, semaphore_attribute, SYS_SYNC_FIFO, SYS_SYNC_NOT_PROCESS_SHARED,
-        SYS_SYNC_WAITER_SINGLE,
+        SYS_SYNC_WAITER_MULTIPLE,
     };
     // The one protocol and pshared writes serve both create dispatches
     // only while the two structs agree on the offsets of the fields.
@@ -241,7 +241,7 @@ pub(super) fn valid_sync_attr_bytes() -> [u8; SYNC_ATTR_SIZE] {
     let pshared = semaphore_attribute::PSHARED_OFFSET;
     attr[pshared..pshared + 4].copy_from_slice(&SYS_SYNC_NOT_PROCESS_SHARED.to_be_bytes());
     let kind = event_flag_attribute::TYPE_OFFSET;
-    attr[kind..kind + 4].copy_from_slice(&SYS_SYNC_WAITER_SINGLE.to_be_bytes());
+    attr[kind..kind + 4].copy_from_slice(&SYS_SYNC_WAITER_MULTIPLE.to_be_bytes());
     attr
 }
 
