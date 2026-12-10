@@ -1,0 +1,29 @@
+[test]
+name = "ppu_shift_sweep"
+# clean-room brief sha256 01abf2cf5184ba84cc8854ce3b5e313bde0d8f8880ea6830c3057bbb7cbdbbf7
+
+# A hardware probe of the fixed-point shift instructions over the
+# general-purpose registers: sld, srd, srad, slw, srw and sraw over the
+# single-operand value set with the count in r4 at 0, 1, 31, 32, 33, 63,
+# 64, 65, 127 and the dirty value 0xffffffffffffff81, whose low seven
+# bits are 1 with every bit above them set; and sradi with shifts 0, 1,
+# 31, 32 and 63 and srawi with shifts 0, 1, 16 and 31. Each case loads
+# its operands, runs the one instruction and records r5; XER and CR come
+# from the driver. Every case holds XER SO, OV and CA set: the logical
+# shifts must leave all three alone, and the algebraic shifts must clear
+# CA unless the source is negative and a 1 bit falls out.
+# cases.tsv lists the 1242 cases. The console capture is the answer;
+# no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case.
+memory_regions = [
+  { name = "result", addr = 0, size = 158992 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

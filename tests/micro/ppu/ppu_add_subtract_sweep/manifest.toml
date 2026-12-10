@@ -1,0 +1,26 @@
+[test]
+name = "ppu_add_subtract_sweep"
+# clean-room brief sha256 01abf2cf5184ba84cc8854ce3b5e313bde0d8f8880ea6830c3057bbb7cbdbbf7
+
+# A hardware probe of the fixed-point add and subtract instructions over
+# the general-purpose registers: addi, addis and the RA=0 forms li and
+# lis, addic and subfic, add, subf, addc, subfc, adde, subfe, addme,
+# subfme, addze and subfze. Each case loads its operands, runs the one
+# instruction and records r5; XER and CR come from the driver. Every
+# case holds XER SO and OV set, so the recorded XER shows both that the
+# carry out is right and that no form with OE=0 touched SO or OV.
+# cases.tsv lists the 1666 cases. The console capture is the answer;
+# no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case.
+memory_regions = [
+  { name = "result", addr = 0, size = 213264 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

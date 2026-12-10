@@ -1,0 +1,1393 @@
+id	asm	words	inputs	record	may_end_process
+cmpwi_cr0_z_i0	cmpwi r3, 0	0x2c030000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_z_ip1	cmpwi r3, 1	0x2c030001	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_z_im1	cmpwi r3, -1	0x2c03ffff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_z_imax	cmpwi r3, 32767	0x2c037fff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_z_imin	cmpwi r3, -32768	0x2c038000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_p1_i0	cmpwi r3, 0	0x2c030000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_p1_ip1	cmpwi r3, 1	0x2c030001	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_p1_im1	cmpwi r3, -1	0x2c03ffff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_p1_imax	cmpwi r3, 32767	0x2c037fff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_p1_imin	cmpwi r3, -32768	0x2c038000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_p7_i0	cmpwi r3, 0	0x2c030000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_p7_ip1	cmpwi r3, 1	0x2c030001	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_p7_im1	cmpwi r3, -1	0x2c03ffff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_p7_imax	cmpwi r3, 32767	0x2c037fff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_p7_imin	cmpwi r3, -32768	0x2c038000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_m1_i0	cmpwi r3, 0	0x2c030000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_m1_ip1	cmpwi r3, 1	0x2c030001	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_m1_im1	cmpwi r3, -1	0x2c03ffff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_m1_imax	cmpwi r3, 32767	0x2c037fff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_m1_imin	cmpwi r3, -32768	0x2c038000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_m7_i0	cmpwi r3, 0	0x2c030000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_m7_ip1	cmpwi r3, 1	0x2c030001	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_m7_im1	cmpwi r3, -1	0x2c03ffff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_m7_imax	cmpwi r3, 32767	0x2c037fff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_m7_imin	cmpwi r3, -32768	0x2c038000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmax_i0	cmpwi r3, 0	0x2c030000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmax_ip1	cmpwi r3, 1	0x2c030001	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmax_im1	cmpwi r3, -1	0x2c03ffff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmax_imax	cmpwi r3, 32767	0x2c037fff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmax_imin	cmpwi r3, -32768	0x2c038000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmin_i0	cmpwi r3, 0	0x2c030000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmin_ip1	cmpwi r3, 1	0x2c030001	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmin_im1	cmpwi r3, -1	0x2c03ffff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmin_imax	cmpwi r3, 32767	0x2c037fff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmin_imin	cmpwi r3, -32768	0x2c038000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmin1_i0	cmpwi r3, 0	0x2c030000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmin1_ip1	cmpwi r3, 1	0x2c030001	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmin1_im1	cmpwi r3, -1	0x2c03ffff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmin1_imax	cmpwi r3, 32767	0x2c037fff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_dmin1_imin	cmpwi r3, -32768	0x2c038000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wmax_i0	cmpwi r3, 0	0x2c030000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wmax_ip1	cmpwi r3, 1	0x2c030001	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wmax_im1	cmpwi r3, -1	0x2c03ffff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wmax_imax	cmpwi r3, 32767	0x2c037fff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wmax_imin	cmpwi r3, -32768	0x2c038000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wmin_i0	cmpwi r3, 0	0x2c030000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wmin_ip1	cmpwi r3, 1	0x2c030001	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wmin_im1	cmpwi r3, -1	0x2c03ffff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wmin_imax	cmpwi r3, 32767	0x2c037fff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wmin_imin	cmpwi r3, -32768	0x2c038000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wones_i0	cmpwi r3, 0	0x2c030000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wones_ip1	cmpwi r3, 1	0x2c030001	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wones_im1	cmpwi r3, -1	0x2c03ffff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wones_imax	cmpwi r3, 32767	0x2c037fff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_wones_imin	cmpwi r3, -32768	0x2c038000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_hizlo_i0	cmpwi r3, 0	0x2c030000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_hizlo_ip1	cmpwi r3, 1	0x2c030001	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_hizlo_im1	cmpwi r3, -1	0x2c03ffff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_hizlo_imax	cmpwi r3, 32767	0x2c037fff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_hizlo_imin	cmpwi r3, -32768	0x2c038000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_hiplo_i0	cmpwi r3, 0	0x2c030000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_hiplo_ip1	cmpwi r3, 1	0x2c030001	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_hiplo_im1	cmpwi r3, -1	0x2c03ffff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_hiplo_imax	cmpwi r3, 32767	0x2c037fff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_hiplo_imin	cmpwi r3, -32768	0x2c038000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_b80_i0	cmpwi r3, 0	0x2c030000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_b80_ip1	cmpwi r3, 1	0x2c030001	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_b80_im1	cmpwi r3, -1	0x2c03ffff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_b80_imax	cmpwi r3, 32767	0x2c037fff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_b80_imin	cmpwi r3, -32768	0x2c038000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_h8000_i0	cmpwi r3, 0	0x2c030000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_h8000_ip1	cmpwi r3, 1	0x2c030001	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_h8000_im1	cmpwi r3, -1	0x2c03ffff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_h8000_imax	cmpwi r3, 32767	0x2c037fff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_h8000_imin	cmpwi r3, -32768	0x2c038000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_b7f_i0	cmpwi r3, 0	0x2c030000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_b7f_ip1	cmpwi r3, 1	0x2c030001	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_b7f_im1	cmpwi r3, -1	0x2c03ffff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_b7f_imax	cmpwi r3, 32767	0x2c037fff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_b7f_imin	cmpwi r3, -32768	0x2c038000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_mix1_i0	cmpwi r3, 0	0x2c030000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_mix1_ip1	cmpwi r3, 1	0x2c030001	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_mix1_im1	cmpwi r3, -1	0x2c03ffff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_mix1_imax	cmpwi r3, 32767	0x2c037fff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_mix1_imin	cmpwi r3, -32768	0x2c038000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_mix2_i0	cmpwi r3, 0	0x2c030000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_mix2_ip1	cmpwi r3, 1	0x2c030001	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_mix2_im1	cmpwi r3, -1	0x2c03ffff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_mix2_imax	cmpwi r3, 32767	0x2c037fff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr0_mix2_imin	cmpwi r3, -32768	0x2c038000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_z_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_z_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_z_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_z_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_z_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_p1_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_p1_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_p1_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_p1_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_p1_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_p7_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_p7_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_p7_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_p7_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_p7_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_m1_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_m1_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_m1_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_m1_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_m1_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_m7_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_m7_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_m7_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_m7_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_m7_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmax_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmax_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmax_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmax_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmax_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmin_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmin_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmin_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmin_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmin_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmin1_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmin1_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmin1_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmin1_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_dmin1_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wmax_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wmax_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wmax_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wmax_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wmax_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wmin_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wmin_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wmin_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wmin_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wmin_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wones_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wones_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wones_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wones_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_wones_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_hizlo_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_hizlo_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_hizlo_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_hizlo_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_hizlo_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_hiplo_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_hiplo_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_hiplo_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_hiplo_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_hiplo_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_b80_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_b80_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_b80_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_b80_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_b80_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_h8000_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_h8000_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_h8000_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_h8000_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_h8000_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_b7f_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_b7f_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_b7f_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_b7f_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_b7f_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_mix1_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_mix1_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_mix1_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_mix1_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_mix1_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_mix2_i0	cmpwi cr6, r3, 0	0x2f030000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_mix2_ip1	cmpwi cr6, r3, 1	0x2f030001	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_mix2_im1	cmpwi cr6, r3, -1	0x2f03ffff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_mix2_imax	cmpwi cr6, r3, 32767	0x2f037fff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpwi_cr6_mix2_imin	cmpwi cr6, r3, -32768	0x2f038000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_z_i0	cmpdi r3, 0	0x2c230000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_z_ip1	cmpdi r3, 1	0x2c230001	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_z_im1	cmpdi r3, -1	0x2c23ffff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_z_imax	cmpdi r3, 32767	0x2c237fff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_z_imin	cmpdi r3, -32768	0x2c238000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_p1_i0	cmpdi r3, 0	0x2c230000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_p1_ip1	cmpdi r3, 1	0x2c230001	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_p1_im1	cmpdi r3, -1	0x2c23ffff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_p1_imax	cmpdi r3, 32767	0x2c237fff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_p1_imin	cmpdi r3, -32768	0x2c238000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_p7_i0	cmpdi r3, 0	0x2c230000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_p7_ip1	cmpdi r3, 1	0x2c230001	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_p7_im1	cmpdi r3, -1	0x2c23ffff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_p7_imax	cmpdi r3, 32767	0x2c237fff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_p7_imin	cmpdi r3, -32768	0x2c238000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_m1_i0	cmpdi r3, 0	0x2c230000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_m1_ip1	cmpdi r3, 1	0x2c230001	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_m1_im1	cmpdi r3, -1	0x2c23ffff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_m1_imax	cmpdi r3, 32767	0x2c237fff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_m1_imin	cmpdi r3, -32768	0x2c238000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_m7_i0	cmpdi r3, 0	0x2c230000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_m7_ip1	cmpdi r3, 1	0x2c230001	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_m7_im1	cmpdi r3, -1	0x2c23ffff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_m7_imax	cmpdi r3, 32767	0x2c237fff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_m7_imin	cmpdi r3, -32768	0x2c238000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmax_i0	cmpdi r3, 0	0x2c230000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmax_ip1	cmpdi r3, 1	0x2c230001	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmax_im1	cmpdi r3, -1	0x2c23ffff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmax_imax	cmpdi r3, 32767	0x2c237fff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmax_imin	cmpdi r3, -32768	0x2c238000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmin_i0	cmpdi r3, 0	0x2c230000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmin_ip1	cmpdi r3, 1	0x2c230001	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmin_im1	cmpdi r3, -1	0x2c23ffff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmin_imax	cmpdi r3, 32767	0x2c237fff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmin_imin	cmpdi r3, -32768	0x2c238000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmin1_i0	cmpdi r3, 0	0x2c230000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmin1_ip1	cmpdi r3, 1	0x2c230001	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmin1_im1	cmpdi r3, -1	0x2c23ffff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmin1_imax	cmpdi r3, 32767	0x2c237fff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_dmin1_imin	cmpdi r3, -32768	0x2c238000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wmax_i0	cmpdi r3, 0	0x2c230000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wmax_ip1	cmpdi r3, 1	0x2c230001	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wmax_im1	cmpdi r3, -1	0x2c23ffff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wmax_imax	cmpdi r3, 32767	0x2c237fff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wmax_imin	cmpdi r3, -32768	0x2c238000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wmin_i0	cmpdi r3, 0	0x2c230000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wmin_ip1	cmpdi r3, 1	0x2c230001	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wmin_im1	cmpdi r3, -1	0x2c23ffff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wmin_imax	cmpdi r3, 32767	0x2c237fff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wmin_imin	cmpdi r3, -32768	0x2c238000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wones_i0	cmpdi r3, 0	0x2c230000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wones_ip1	cmpdi r3, 1	0x2c230001	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wones_im1	cmpdi r3, -1	0x2c23ffff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wones_imax	cmpdi r3, 32767	0x2c237fff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_wones_imin	cmpdi r3, -32768	0x2c238000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_hizlo_i0	cmpdi r3, 0	0x2c230000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_hizlo_ip1	cmpdi r3, 1	0x2c230001	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_hizlo_im1	cmpdi r3, -1	0x2c23ffff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_hizlo_imax	cmpdi r3, 32767	0x2c237fff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_hizlo_imin	cmpdi r3, -32768	0x2c238000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_hiplo_i0	cmpdi r3, 0	0x2c230000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_hiplo_ip1	cmpdi r3, 1	0x2c230001	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_hiplo_im1	cmpdi r3, -1	0x2c23ffff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_hiplo_imax	cmpdi r3, 32767	0x2c237fff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_hiplo_imin	cmpdi r3, -32768	0x2c238000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_b80_i0	cmpdi r3, 0	0x2c230000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_b80_ip1	cmpdi r3, 1	0x2c230001	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_b80_im1	cmpdi r3, -1	0x2c23ffff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_b80_imax	cmpdi r3, 32767	0x2c237fff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_b80_imin	cmpdi r3, -32768	0x2c238000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_h8000_i0	cmpdi r3, 0	0x2c230000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_h8000_ip1	cmpdi r3, 1	0x2c230001	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_h8000_im1	cmpdi r3, -1	0x2c23ffff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_h8000_imax	cmpdi r3, 32767	0x2c237fff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_h8000_imin	cmpdi r3, -32768	0x2c238000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_b7f_i0	cmpdi r3, 0	0x2c230000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_b7f_ip1	cmpdi r3, 1	0x2c230001	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_b7f_im1	cmpdi r3, -1	0x2c23ffff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_b7f_imax	cmpdi r3, 32767	0x2c237fff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_b7f_imin	cmpdi r3, -32768	0x2c238000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_mix1_i0	cmpdi r3, 0	0x2c230000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_mix1_ip1	cmpdi r3, 1	0x2c230001	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_mix1_im1	cmpdi r3, -1	0x2c23ffff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_mix1_imax	cmpdi r3, 32767	0x2c237fff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_mix1_imin	cmpdi r3, -32768	0x2c238000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_mix2_i0	cmpdi r3, 0	0x2c230000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_mix2_ip1	cmpdi r3, 1	0x2c230001	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_mix2_im1	cmpdi r3, -1	0x2c23ffff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_mix2_imax	cmpdi r3, 32767	0x2c237fff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr0_mix2_imin	cmpdi r3, -32768	0x2c238000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_z_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_z_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_z_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_z_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_z_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_p1_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_p1_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_p1_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_p1_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_p1_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_p7_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_p7_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_p7_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_p7_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_p7_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_m1_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_m1_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_m1_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_m1_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_m1_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_m7_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_m7_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_m7_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_m7_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_m7_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmax_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmax_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmax_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmax_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmax_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmin_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmin_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmin_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmin_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmin_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmin1_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmin1_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmin1_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmin1_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_dmin1_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wmax_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wmax_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wmax_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wmax_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wmax_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wmin_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wmin_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wmin_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wmin_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wmin_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wones_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wones_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wones_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wones_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_wones_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_hizlo_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_hizlo_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_hizlo_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_hizlo_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_hizlo_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_hiplo_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_hiplo_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_hiplo_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_hiplo_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_hiplo_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_b80_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_b80_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_b80_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_b80_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_b80_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_h8000_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_h8000_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_h8000_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_h8000_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_h8000_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_b7f_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_b7f_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_b7f_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_b7f_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_b7f_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_mix1_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_mix1_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_mix1_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_mix1_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_mix1_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_mix2_i0	cmpdi cr6, r3, 0	0x2f230000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_mix2_ip1	cmpdi cr6, r3, 1	0x2f230001	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_mix2_im1	cmpdi cr6, r3, -1	0x2f23ffff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_mix2_imax	cmpdi cr6, r3, 32767	0x2f237fff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpdi_cr6_mix2_imin	cmpdi cr6, r3, -32768	0x2f238000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_z_u0	cmplwi r3, 0x0	0x28030000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_z_u1	cmplwi r3, 0x1	0x28030001	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_z_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_z_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_z_u80	cmplwi r3, 0x8000	0x28038000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_p1_u0	cmplwi r3, 0x0	0x28030000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_p1_u1	cmplwi r3, 0x1	0x28030001	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_p1_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_p1_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_p1_u80	cmplwi r3, 0x8000	0x28038000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_p7_u0	cmplwi r3, 0x0	0x28030000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_p7_u1	cmplwi r3, 0x1	0x28030001	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_p7_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_p7_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_p7_u80	cmplwi r3, 0x8000	0x28038000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_m1_u0	cmplwi r3, 0x0	0x28030000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_m1_u1	cmplwi r3, 0x1	0x28030001	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_m1_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_m1_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_m1_u80	cmplwi r3, 0x8000	0x28038000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_m7_u0	cmplwi r3, 0x0	0x28030000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_m7_u1	cmplwi r3, 0x1	0x28030001	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_m7_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_m7_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_m7_u80	cmplwi r3, 0x8000	0x28038000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmax_u0	cmplwi r3, 0x0	0x28030000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmax_u1	cmplwi r3, 0x1	0x28030001	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmax_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmax_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmax_u80	cmplwi r3, 0x8000	0x28038000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmin_u0	cmplwi r3, 0x0	0x28030000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmin_u1	cmplwi r3, 0x1	0x28030001	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmin_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmin_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmin_u80	cmplwi r3, 0x8000	0x28038000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmin1_u0	cmplwi r3, 0x0	0x28030000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmin1_u1	cmplwi r3, 0x1	0x28030001	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmin1_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmin1_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_dmin1_u80	cmplwi r3, 0x8000	0x28038000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wmax_u0	cmplwi r3, 0x0	0x28030000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wmax_u1	cmplwi r3, 0x1	0x28030001	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wmax_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wmax_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wmax_u80	cmplwi r3, 0x8000	0x28038000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wmin_u0	cmplwi r3, 0x0	0x28030000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wmin_u1	cmplwi r3, 0x1	0x28030001	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wmin_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wmin_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wmin_u80	cmplwi r3, 0x8000	0x28038000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wones_u0	cmplwi r3, 0x0	0x28030000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wones_u1	cmplwi r3, 0x1	0x28030001	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wones_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wones_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_wones_u80	cmplwi r3, 0x8000	0x28038000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_hizlo_u0	cmplwi r3, 0x0	0x28030000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_hizlo_u1	cmplwi r3, 0x1	0x28030001	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_hizlo_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_hizlo_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_hizlo_u80	cmplwi r3, 0x8000	0x28038000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_hiplo_u0	cmplwi r3, 0x0	0x28030000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_hiplo_u1	cmplwi r3, 0x1	0x28030001	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_hiplo_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_hiplo_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_hiplo_u80	cmplwi r3, 0x8000	0x28038000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_b80_u0	cmplwi r3, 0x0	0x28030000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_b80_u1	cmplwi r3, 0x1	0x28030001	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_b80_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_b80_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_b80_u80	cmplwi r3, 0x8000	0x28038000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_h8000_u0	cmplwi r3, 0x0	0x28030000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_h8000_u1	cmplwi r3, 0x1	0x28030001	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_h8000_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_h8000_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_h8000_u80	cmplwi r3, 0x8000	0x28038000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_b7f_u0	cmplwi r3, 0x0	0x28030000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_b7f_u1	cmplwi r3, 0x1	0x28030001	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_b7f_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_b7f_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_b7f_u80	cmplwi r3, 0x8000	0x28038000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_mix1_u0	cmplwi r3, 0x0	0x28030000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_mix1_u1	cmplwi r3, 0x1	0x28030001	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_mix1_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_mix1_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_mix1_u80	cmplwi r3, 0x8000	0x28038000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_mix2_u0	cmplwi r3, 0x0	0x28030000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_mix2_u1	cmplwi r3, 0x1	0x28030001	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_mix2_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_mix2_u7f	cmplwi r3, 0x7fff	0x28037fff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr0_mix2_u80	cmplwi r3, 0x8000	0x28038000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_z_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_z_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_z_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_z_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_z_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_p1_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_p1_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_p1_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_p1_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_p1_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_p7_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_p7_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_p7_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_p7_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_p7_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_m1_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_m1_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_m1_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_m1_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_m1_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_m7_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_m7_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_m7_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_m7_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_m7_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmax_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmax_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmax_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmax_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmax_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmin_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmin_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmin_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmin_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmin_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmin1_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmin1_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmin1_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmin1_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_dmin1_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wmax_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wmax_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wmax_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wmax_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wmax_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wmin_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wmin_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wmin_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wmin_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wmin_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wones_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wones_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wones_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wones_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_wones_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_hizlo_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_hizlo_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_hizlo_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_hizlo_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_hizlo_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_hiplo_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_hiplo_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_hiplo_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_hiplo_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_hiplo_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_b80_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_b80_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_b80_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_b80_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_b80_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_h8000_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_h8000_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_h8000_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_h8000_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_h8000_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_b7f_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_b7f_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_b7f_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_b7f_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_b7f_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_mix1_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_mix1_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_mix1_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_mix1_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_mix1_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_mix2_u0	cmplwi cr6, r3, 0x0	0x2b030000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_mix2_u1	cmplwi cr6, r3, 0x1	0x2b030001	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_mix2_uff	cmplwi cr6, r3, 0xffff	0x2b03ffff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_mix2_u7f	cmplwi cr6, r3, 0x7fff	0x2b037fff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmplwi_cr6_mix2_u80	cmplwi cr6, r3, 0x8000	0x2b038000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_z_u0	cmpldi r3, 0x0	0x28230000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_z_u1	cmpldi r3, 0x1	0x28230001	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_z_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_z_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_z_u80	cmpldi r3, 0x8000	0x28238000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_p1_u0	cmpldi r3, 0x0	0x28230000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_p1_u1	cmpldi r3, 0x1	0x28230001	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_p1_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_p1_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_p1_u80	cmpldi r3, 0x8000	0x28238000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_p7_u0	cmpldi r3, 0x0	0x28230000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_p7_u1	cmpldi r3, 0x1	0x28230001	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_p7_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_p7_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_p7_u80	cmpldi r3, 0x8000	0x28238000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_m1_u0	cmpldi r3, 0x0	0x28230000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_m1_u1	cmpldi r3, 0x1	0x28230001	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_m1_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_m1_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_m1_u80	cmpldi r3, 0x8000	0x28238000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_m7_u0	cmpldi r3, 0x0	0x28230000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_m7_u1	cmpldi r3, 0x1	0x28230001	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_m7_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_m7_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_m7_u80	cmpldi r3, 0x8000	0x28238000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmax_u0	cmpldi r3, 0x0	0x28230000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmax_u1	cmpldi r3, 0x1	0x28230001	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmax_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmax_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmax_u80	cmpldi r3, 0x8000	0x28238000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmin_u0	cmpldi r3, 0x0	0x28230000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmin_u1	cmpldi r3, 0x1	0x28230001	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmin_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmin_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmin_u80	cmpldi r3, 0x8000	0x28238000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmin1_u0	cmpldi r3, 0x0	0x28230000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmin1_u1	cmpldi r3, 0x1	0x28230001	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmin1_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmin1_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_dmin1_u80	cmpldi r3, 0x8000	0x28238000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wmax_u0	cmpldi r3, 0x0	0x28230000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wmax_u1	cmpldi r3, 0x1	0x28230001	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wmax_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wmax_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wmax_u80	cmpldi r3, 0x8000	0x28238000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wmin_u0	cmpldi r3, 0x0	0x28230000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wmin_u1	cmpldi r3, 0x1	0x28230001	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wmin_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wmin_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wmin_u80	cmpldi r3, 0x8000	0x28238000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wones_u0	cmpldi r3, 0x0	0x28230000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wones_u1	cmpldi r3, 0x1	0x28230001	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wones_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wones_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_wones_u80	cmpldi r3, 0x8000	0x28238000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_hizlo_u0	cmpldi r3, 0x0	0x28230000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_hizlo_u1	cmpldi r3, 0x1	0x28230001	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_hizlo_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_hizlo_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_hizlo_u80	cmpldi r3, 0x8000	0x28238000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_hiplo_u0	cmpldi r3, 0x0	0x28230000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_hiplo_u1	cmpldi r3, 0x1	0x28230001	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_hiplo_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_hiplo_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_hiplo_u80	cmpldi r3, 0x8000	0x28238000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_b80_u0	cmpldi r3, 0x0	0x28230000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_b80_u1	cmpldi r3, 0x1	0x28230001	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_b80_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_b80_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_b80_u80	cmpldi r3, 0x8000	0x28238000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_h8000_u0	cmpldi r3, 0x0	0x28230000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_h8000_u1	cmpldi r3, 0x1	0x28230001	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_h8000_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_h8000_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_h8000_u80	cmpldi r3, 0x8000	0x28238000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_b7f_u0	cmpldi r3, 0x0	0x28230000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_b7f_u1	cmpldi r3, 0x1	0x28230001	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_b7f_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_b7f_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_b7f_u80	cmpldi r3, 0x8000	0x28238000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_mix1_u0	cmpldi r3, 0x0	0x28230000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_mix1_u1	cmpldi r3, 0x1	0x28230001	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_mix1_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_mix1_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_mix1_u80	cmpldi r3, 0x8000	0x28238000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_mix2_u0	cmpldi r3, 0x0	0x28230000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_mix2_u1	cmpldi r3, 0x1	0x28230001	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_mix2_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_mix2_u7f	cmpldi r3, 0x7fff	0x28237fff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr0_mix2_u80	cmpldi r3, 0x8000	0x28238000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_z_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_z_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_z_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_z_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_z_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0x0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_p1_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_p1_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_p1_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_p1_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_p1_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0x1,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_p7_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_p7_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_p7_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_p7_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_p7_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0x7,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_m1_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_m1_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_m1_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_m1_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_m1_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_m7_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_m7_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_m7_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_m7_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_m7_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0xfffffffffffffff9,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmax_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmax_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmax_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmax_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmax_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmin_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmin_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmin_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmin_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmin_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmin1_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmin1_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmin1_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmin1_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_dmin1_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wmax_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wmax_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wmax_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wmax_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wmax_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wmin_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wmin_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wmin_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wmin_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wmin_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wones_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wones_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wones_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wones_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_wones_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_hizlo_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_hizlo_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_hizlo_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_hizlo_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_hizlo_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_hiplo_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_hiplo_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_hiplo_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_hiplo_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_hiplo_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_b80_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_b80_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_b80_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_b80_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_b80_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0x80,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_h8000_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_h8000_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_h8000_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_h8000_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_h8000_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0x8000,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_b7f_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_b7f_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_b7f_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_b7f_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_b7f_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0xffffffffffffff7f,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_mix1_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_mix1_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_mix1_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_mix1_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_mix1_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_mix2_u0	cmpldi cr6, r3, 0x0	0x2b230000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_mix2_u1	cmpldi cr6, r3, 0x1	0x2b230001	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_mix2_uff	cmpldi cr6, r3, 0xffff	0x2b23ffff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_mix2_u7f	cmpldi cr6, r3, 0x7fff	0x2b237fff	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpldi_cr6_mix2_u80	cmpldi cr6, r3, 0x8000	0x2b238000	r3=0xa5a5a5a55a5a5a5a,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_z_z	cmpw r3, r4	0x7c032000	r3=0x0,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_z_p1	cmpw r3, r4	0x7c032000	r3=0x0,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_z_m1	cmpw r3, r4	0x7c032000	r3=0x0,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_z_dmax	cmpw r3, r4	0x7c032000	r3=0x0,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_z_dmin	cmpw r3, r4	0x7c032000	r3=0x0,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_z_dmin1	cmpw r3, r4	0x7c032000	r3=0x0,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_z_wmax	cmpw r3, r4	0x7c032000	r3=0x0,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_z_wmin	cmpw r3, r4	0x7c032000	r3=0x0,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_z_wones	cmpw r3, r4	0x7c032000	r3=0x0,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_z_hizlo	cmpw r3, r4	0x7c032000	r3=0x0,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_z_hiplo	cmpw r3, r4	0x7c032000	r3=0x0,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_z_mix1	cmpw r3, r4	0x7c032000	r3=0x0,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_p1_z	cmpw r3, r4	0x7c032000	r3=0x1,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_p1_p1	cmpw r3, r4	0x7c032000	r3=0x1,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_p1_m1	cmpw r3, r4	0x7c032000	r3=0x1,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_p1_dmax	cmpw r3, r4	0x7c032000	r3=0x1,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_p1_dmin	cmpw r3, r4	0x7c032000	r3=0x1,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_p1_dmin1	cmpw r3, r4	0x7c032000	r3=0x1,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_p1_wmax	cmpw r3, r4	0x7c032000	r3=0x1,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_p1_wmin	cmpw r3, r4	0x7c032000	r3=0x1,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_p1_wones	cmpw r3, r4	0x7c032000	r3=0x1,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_p1_hizlo	cmpw r3, r4	0x7c032000	r3=0x1,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_p1_hiplo	cmpw r3, r4	0x7c032000	r3=0x1,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_p1_mix1	cmpw r3, r4	0x7c032000	r3=0x1,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_m1_z	cmpw r3, r4	0x7c032000	r3=0xffffffffffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_m1_p1	cmpw r3, r4	0x7c032000	r3=0xffffffffffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_m1_m1	cmpw r3, r4	0x7c032000	r3=0xffffffffffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_m1_dmax	cmpw r3, r4	0x7c032000	r3=0xffffffffffffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_m1_dmin	cmpw r3, r4	0x7c032000	r3=0xffffffffffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_m1_dmin1	cmpw r3, r4	0x7c032000	r3=0xffffffffffffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_m1_wmax	cmpw r3, r4	0x7c032000	r3=0xffffffffffffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_m1_wmin	cmpw r3, r4	0x7c032000	r3=0xffffffffffffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_m1_wones	cmpw r3, r4	0x7c032000	r3=0xffffffffffffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_m1_hizlo	cmpw r3, r4	0x7c032000	r3=0xffffffffffffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_m1_hiplo	cmpw r3, r4	0x7c032000	r3=0xffffffffffffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_m1_mix1	cmpw r3, r4	0x7c032000	r3=0xffffffffffffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmax_z	cmpw r3, r4	0x7c032000	r3=0x7fffffffffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmax_p1	cmpw r3, r4	0x7c032000	r3=0x7fffffffffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmax_m1	cmpw r3, r4	0x7c032000	r3=0x7fffffffffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmax_dmax	cmpw r3, r4	0x7c032000	r3=0x7fffffffffffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmax_dmin	cmpw r3, r4	0x7c032000	r3=0x7fffffffffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmax_dmin1	cmpw r3, r4	0x7c032000	r3=0x7fffffffffffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmax_wmax	cmpw r3, r4	0x7c032000	r3=0x7fffffffffffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmax_wmin	cmpw r3, r4	0x7c032000	r3=0x7fffffffffffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmax_wones	cmpw r3, r4	0x7c032000	r3=0x7fffffffffffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmax_hizlo	cmpw r3, r4	0x7c032000	r3=0x7fffffffffffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmax_hiplo	cmpw r3, r4	0x7c032000	r3=0x7fffffffffffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmax_mix1	cmpw r3, r4	0x7c032000	r3=0x7fffffffffffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin_z	cmpw r3, r4	0x7c032000	r3=0x8000000000000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin_p1	cmpw r3, r4	0x7c032000	r3=0x8000000000000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin_m1	cmpw r3, r4	0x7c032000	r3=0x8000000000000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin_dmax	cmpw r3, r4	0x7c032000	r3=0x8000000000000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin_dmin	cmpw r3, r4	0x7c032000	r3=0x8000000000000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin_dmin1	cmpw r3, r4	0x7c032000	r3=0x8000000000000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin_wmax	cmpw r3, r4	0x7c032000	r3=0x8000000000000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin_wmin	cmpw r3, r4	0x7c032000	r3=0x8000000000000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin_wones	cmpw r3, r4	0x7c032000	r3=0x8000000000000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin_hizlo	cmpw r3, r4	0x7c032000	r3=0x8000000000000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin_hiplo	cmpw r3, r4	0x7c032000	r3=0x8000000000000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin_mix1	cmpw r3, r4	0x7c032000	r3=0x8000000000000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin1_z	cmpw r3, r4	0x7c032000	r3=0x8000000000000001,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin1_p1	cmpw r3, r4	0x7c032000	r3=0x8000000000000001,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin1_m1	cmpw r3, r4	0x7c032000	r3=0x8000000000000001,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin1_dmax	cmpw r3, r4	0x7c032000	r3=0x8000000000000001,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin1_dmin	cmpw r3, r4	0x7c032000	r3=0x8000000000000001,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin1_dmin1	cmpw r3, r4	0x7c032000	r3=0x8000000000000001,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin1_wmax	cmpw r3, r4	0x7c032000	r3=0x8000000000000001,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin1_wmin	cmpw r3, r4	0x7c032000	r3=0x8000000000000001,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin1_wones	cmpw r3, r4	0x7c032000	r3=0x8000000000000001,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin1_hizlo	cmpw r3, r4	0x7c032000	r3=0x8000000000000001,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin1_hiplo	cmpw r3, r4	0x7c032000	r3=0x8000000000000001,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_dmin1_mix1	cmpw r3, r4	0x7c032000	r3=0x8000000000000001,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmax_z	cmpw r3, r4	0x7c032000	r3=0x7fffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmax_p1	cmpw r3, r4	0x7c032000	r3=0x7fffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmax_m1	cmpw r3, r4	0x7c032000	r3=0x7fffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmax_dmax	cmpw r3, r4	0x7c032000	r3=0x7fffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmax_dmin	cmpw r3, r4	0x7c032000	r3=0x7fffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmax_dmin1	cmpw r3, r4	0x7c032000	r3=0x7fffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmax_wmax	cmpw r3, r4	0x7c032000	r3=0x7fffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmax_wmin	cmpw r3, r4	0x7c032000	r3=0x7fffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmax_wones	cmpw r3, r4	0x7c032000	r3=0x7fffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmax_hizlo	cmpw r3, r4	0x7c032000	r3=0x7fffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmax_hiplo	cmpw r3, r4	0x7c032000	r3=0x7fffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmax_mix1	cmpw r3, r4	0x7c032000	r3=0x7fffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmin_z	cmpw r3, r4	0x7c032000	r3=0x80000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmin_p1	cmpw r3, r4	0x7c032000	r3=0x80000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmin_m1	cmpw r3, r4	0x7c032000	r3=0x80000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmin_dmax	cmpw r3, r4	0x7c032000	r3=0x80000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmin_dmin	cmpw r3, r4	0x7c032000	r3=0x80000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmin_dmin1	cmpw r3, r4	0x7c032000	r3=0x80000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmin_wmax	cmpw r3, r4	0x7c032000	r3=0x80000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmin_wmin	cmpw r3, r4	0x7c032000	r3=0x80000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmin_wones	cmpw r3, r4	0x7c032000	r3=0x80000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmin_hizlo	cmpw r3, r4	0x7c032000	r3=0x80000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmin_hiplo	cmpw r3, r4	0x7c032000	r3=0x80000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wmin_mix1	cmpw r3, r4	0x7c032000	r3=0x80000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wones_z	cmpw r3, r4	0x7c032000	r3=0xffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wones_p1	cmpw r3, r4	0x7c032000	r3=0xffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wones_m1	cmpw r3, r4	0x7c032000	r3=0xffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wones_dmax	cmpw r3, r4	0x7c032000	r3=0xffffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wones_dmin	cmpw r3, r4	0x7c032000	r3=0xffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wones_dmin1	cmpw r3, r4	0x7c032000	r3=0xffffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wones_wmax	cmpw r3, r4	0x7c032000	r3=0xffffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wones_wmin	cmpw r3, r4	0x7c032000	r3=0xffffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wones_wones	cmpw r3, r4	0x7c032000	r3=0xffffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wones_hizlo	cmpw r3, r4	0x7c032000	r3=0xffffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wones_hiplo	cmpw r3, r4	0x7c032000	r3=0xffffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_wones_mix1	cmpw r3, r4	0x7c032000	r3=0xffffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hizlo_z	cmpw r3, r4	0x7c032000	r3=0x1234567800000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hizlo_p1	cmpw r3, r4	0x7c032000	r3=0x1234567800000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hizlo_m1	cmpw r3, r4	0x7c032000	r3=0x1234567800000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hizlo_dmax	cmpw r3, r4	0x7c032000	r3=0x1234567800000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hizlo_dmin	cmpw r3, r4	0x7c032000	r3=0x1234567800000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hizlo_dmin1	cmpw r3, r4	0x7c032000	r3=0x1234567800000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hizlo_wmax	cmpw r3, r4	0x7c032000	r3=0x1234567800000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hizlo_wmin	cmpw r3, r4	0x7c032000	r3=0x1234567800000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hizlo_wones	cmpw r3, r4	0x7c032000	r3=0x1234567800000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hizlo_hizlo	cmpw r3, r4	0x7c032000	r3=0x1234567800000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hizlo_hiplo	cmpw r3, r4	0x7c032000	r3=0x1234567800000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hizlo_mix1	cmpw r3, r4	0x7c032000	r3=0x1234567800000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hiplo_z	cmpw r3, r4	0x7c032000	r3=0x180000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hiplo_p1	cmpw r3, r4	0x7c032000	r3=0x180000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hiplo_m1	cmpw r3, r4	0x7c032000	r3=0x180000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hiplo_dmax	cmpw r3, r4	0x7c032000	r3=0x180000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hiplo_dmin	cmpw r3, r4	0x7c032000	r3=0x180000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hiplo_dmin1	cmpw r3, r4	0x7c032000	r3=0x180000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hiplo_wmax	cmpw r3, r4	0x7c032000	r3=0x180000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hiplo_wmin	cmpw r3, r4	0x7c032000	r3=0x180000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hiplo_wones	cmpw r3, r4	0x7c032000	r3=0x180000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hiplo_hizlo	cmpw r3, r4	0x7c032000	r3=0x180000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hiplo_hiplo	cmpw r3, r4	0x7c032000	r3=0x180000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_hiplo_mix1	cmpw r3, r4	0x7c032000	r3=0x180000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_mix1_z	cmpw r3, r4	0x7c032000	r3=0x123456789abcdef0,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_mix1_p1	cmpw r3, r4	0x7c032000	r3=0x123456789abcdef0,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_mix1_m1	cmpw r3, r4	0x7c032000	r3=0x123456789abcdef0,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_mix1_dmax	cmpw r3, r4	0x7c032000	r3=0x123456789abcdef0,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_mix1_dmin	cmpw r3, r4	0x7c032000	r3=0x123456789abcdef0,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_mix1_dmin1	cmpw r3, r4	0x7c032000	r3=0x123456789abcdef0,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_mix1_wmax	cmpw r3, r4	0x7c032000	r3=0x123456789abcdef0,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_mix1_wmin	cmpw r3, r4	0x7c032000	r3=0x123456789abcdef0,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_mix1_wones	cmpw r3, r4	0x7c032000	r3=0x123456789abcdef0,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_mix1_hizlo	cmpw r3, r4	0x7c032000	r3=0x123456789abcdef0,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_mix1_hiplo	cmpw r3, r4	0x7c032000	r3=0x123456789abcdef0,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr0_mix1_mix1	cmpw r3, r4	0x7c032000	r3=0x123456789abcdef0,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_z_z	cmpd r3, r4	0x7c232000	r3=0x0,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_z_p1	cmpd r3, r4	0x7c232000	r3=0x0,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_z_m1	cmpd r3, r4	0x7c232000	r3=0x0,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_z_dmax	cmpd r3, r4	0x7c232000	r3=0x0,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_z_dmin	cmpd r3, r4	0x7c232000	r3=0x0,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_z_dmin1	cmpd r3, r4	0x7c232000	r3=0x0,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_z_wmax	cmpd r3, r4	0x7c232000	r3=0x0,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_z_wmin	cmpd r3, r4	0x7c232000	r3=0x0,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_z_wones	cmpd r3, r4	0x7c232000	r3=0x0,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_z_hizlo	cmpd r3, r4	0x7c232000	r3=0x0,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_z_hiplo	cmpd r3, r4	0x7c232000	r3=0x0,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_z_mix1	cmpd r3, r4	0x7c232000	r3=0x0,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_p1_z	cmpd r3, r4	0x7c232000	r3=0x1,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_p1_p1	cmpd r3, r4	0x7c232000	r3=0x1,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_p1_m1	cmpd r3, r4	0x7c232000	r3=0x1,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_p1_dmax	cmpd r3, r4	0x7c232000	r3=0x1,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_p1_dmin	cmpd r3, r4	0x7c232000	r3=0x1,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_p1_dmin1	cmpd r3, r4	0x7c232000	r3=0x1,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_p1_wmax	cmpd r3, r4	0x7c232000	r3=0x1,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_p1_wmin	cmpd r3, r4	0x7c232000	r3=0x1,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_p1_wones	cmpd r3, r4	0x7c232000	r3=0x1,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_p1_hizlo	cmpd r3, r4	0x7c232000	r3=0x1,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_p1_hiplo	cmpd r3, r4	0x7c232000	r3=0x1,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_p1_mix1	cmpd r3, r4	0x7c232000	r3=0x1,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_m1_z	cmpd r3, r4	0x7c232000	r3=0xffffffffffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_m1_p1	cmpd r3, r4	0x7c232000	r3=0xffffffffffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_m1_m1	cmpd r3, r4	0x7c232000	r3=0xffffffffffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_m1_dmax	cmpd r3, r4	0x7c232000	r3=0xffffffffffffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_m1_dmin	cmpd r3, r4	0x7c232000	r3=0xffffffffffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_m1_dmin1	cmpd r3, r4	0x7c232000	r3=0xffffffffffffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_m1_wmax	cmpd r3, r4	0x7c232000	r3=0xffffffffffffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_m1_wmin	cmpd r3, r4	0x7c232000	r3=0xffffffffffffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_m1_wones	cmpd r3, r4	0x7c232000	r3=0xffffffffffffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_m1_hizlo	cmpd r3, r4	0x7c232000	r3=0xffffffffffffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_m1_hiplo	cmpd r3, r4	0x7c232000	r3=0xffffffffffffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_m1_mix1	cmpd r3, r4	0x7c232000	r3=0xffffffffffffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmax_z	cmpd r3, r4	0x7c232000	r3=0x7fffffffffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmax_p1	cmpd r3, r4	0x7c232000	r3=0x7fffffffffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmax_m1	cmpd r3, r4	0x7c232000	r3=0x7fffffffffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmax_dmax	cmpd r3, r4	0x7c232000	r3=0x7fffffffffffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmax_dmin	cmpd r3, r4	0x7c232000	r3=0x7fffffffffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmax_dmin1	cmpd r3, r4	0x7c232000	r3=0x7fffffffffffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmax_wmax	cmpd r3, r4	0x7c232000	r3=0x7fffffffffffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmax_wmin	cmpd r3, r4	0x7c232000	r3=0x7fffffffffffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmax_wones	cmpd r3, r4	0x7c232000	r3=0x7fffffffffffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmax_hizlo	cmpd r3, r4	0x7c232000	r3=0x7fffffffffffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmax_hiplo	cmpd r3, r4	0x7c232000	r3=0x7fffffffffffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmax_mix1	cmpd r3, r4	0x7c232000	r3=0x7fffffffffffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin_z	cmpd r3, r4	0x7c232000	r3=0x8000000000000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin_p1	cmpd r3, r4	0x7c232000	r3=0x8000000000000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin_m1	cmpd r3, r4	0x7c232000	r3=0x8000000000000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin_dmax	cmpd r3, r4	0x7c232000	r3=0x8000000000000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin_dmin	cmpd r3, r4	0x7c232000	r3=0x8000000000000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin_dmin1	cmpd r3, r4	0x7c232000	r3=0x8000000000000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin_wmax	cmpd r3, r4	0x7c232000	r3=0x8000000000000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin_wmin	cmpd r3, r4	0x7c232000	r3=0x8000000000000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin_wones	cmpd r3, r4	0x7c232000	r3=0x8000000000000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin_hizlo	cmpd r3, r4	0x7c232000	r3=0x8000000000000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin_hiplo	cmpd r3, r4	0x7c232000	r3=0x8000000000000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin_mix1	cmpd r3, r4	0x7c232000	r3=0x8000000000000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin1_z	cmpd r3, r4	0x7c232000	r3=0x8000000000000001,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin1_p1	cmpd r3, r4	0x7c232000	r3=0x8000000000000001,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin1_m1	cmpd r3, r4	0x7c232000	r3=0x8000000000000001,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin1_dmax	cmpd r3, r4	0x7c232000	r3=0x8000000000000001,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin1_dmin	cmpd r3, r4	0x7c232000	r3=0x8000000000000001,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin1_dmin1	cmpd r3, r4	0x7c232000	r3=0x8000000000000001,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin1_wmax	cmpd r3, r4	0x7c232000	r3=0x8000000000000001,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin1_wmin	cmpd r3, r4	0x7c232000	r3=0x8000000000000001,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin1_wones	cmpd r3, r4	0x7c232000	r3=0x8000000000000001,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin1_hizlo	cmpd r3, r4	0x7c232000	r3=0x8000000000000001,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin1_hiplo	cmpd r3, r4	0x7c232000	r3=0x8000000000000001,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_dmin1_mix1	cmpd r3, r4	0x7c232000	r3=0x8000000000000001,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmax_z	cmpd r3, r4	0x7c232000	r3=0x7fffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmax_p1	cmpd r3, r4	0x7c232000	r3=0x7fffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmax_m1	cmpd r3, r4	0x7c232000	r3=0x7fffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmax_dmax	cmpd r3, r4	0x7c232000	r3=0x7fffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmax_dmin	cmpd r3, r4	0x7c232000	r3=0x7fffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmax_dmin1	cmpd r3, r4	0x7c232000	r3=0x7fffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmax_wmax	cmpd r3, r4	0x7c232000	r3=0x7fffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmax_wmin	cmpd r3, r4	0x7c232000	r3=0x7fffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmax_wones	cmpd r3, r4	0x7c232000	r3=0x7fffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmax_hizlo	cmpd r3, r4	0x7c232000	r3=0x7fffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmax_hiplo	cmpd r3, r4	0x7c232000	r3=0x7fffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmax_mix1	cmpd r3, r4	0x7c232000	r3=0x7fffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmin_z	cmpd r3, r4	0x7c232000	r3=0x80000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmin_p1	cmpd r3, r4	0x7c232000	r3=0x80000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmin_m1	cmpd r3, r4	0x7c232000	r3=0x80000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmin_dmax	cmpd r3, r4	0x7c232000	r3=0x80000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmin_dmin	cmpd r3, r4	0x7c232000	r3=0x80000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmin_dmin1	cmpd r3, r4	0x7c232000	r3=0x80000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmin_wmax	cmpd r3, r4	0x7c232000	r3=0x80000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmin_wmin	cmpd r3, r4	0x7c232000	r3=0x80000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmin_wones	cmpd r3, r4	0x7c232000	r3=0x80000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmin_hizlo	cmpd r3, r4	0x7c232000	r3=0x80000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmin_hiplo	cmpd r3, r4	0x7c232000	r3=0x80000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wmin_mix1	cmpd r3, r4	0x7c232000	r3=0x80000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wones_z	cmpd r3, r4	0x7c232000	r3=0xffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wones_p1	cmpd r3, r4	0x7c232000	r3=0xffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wones_m1	cmpd r3, r4	0x7c232000	r3=0xffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wones_dmax	cmpd r3, r4	0x7c232000	r3=0xffffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wones_dmin	cmpd r3, r4	0x7c232000	r3=0xffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wones_dmin1	cmpd r3, r4	0x7c232000	r3=0xffffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wones_wmax	cmpd r3, r4	0x7c232000	r3=0xffffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wones_wmin	cmpd r3, r4	0x7c232000	r3=0xffffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wones_wones	cmpd r3, r4	0x7c232000	r3=0xffffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wones_hizlo	cmpd r3, r4	0x7c232000	r3=0xffffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wones_hiplo	cmpd r3, r4	0x7c232000	r3=0xffffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_wones_mix1	cmpd r3, r4	0x7c232000	r3=0xffffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hizlo_z	cmpd r3, r4	0x7c232000	r3=0x1234567800000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hizlo_p1	cmpd r3, r4	0x7c232000	r3=0x1234567800000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hizlo_m1	cmpd r3, r4	0x7c232000	r3=0x1234567800000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hizlo_dmax	cmpd r3, r4	0x7c232000	r3=0x1234567800000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hizlo_dmin	cmpd r3, r4	0x7c232000	r3=0x1234567800000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hizlo_dmin1	cmpd r3, r4	0x7c232000	r3=0x1234567800000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hizlo_wmax	cmpd r3, r4	0x7c232000	r3=0x1234567800000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hizlo_wmin	cmpd r3, r4	0x7c232000	r3=0x1234567800000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hizlo_wones	cmpd r3, r4	0x7c232000	r3=0x1234567800000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hizlo_hizlo	cmpd r3, r4	0x7c232000	r3=0x1234567800000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hizlo_hiplo	cmpd r3, r4	0x7c232000	r3=0x1234567800000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hizlo_mix1	cmpd r3, r4	0x7c232000	r3=0x1234567800000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hiplo_z	cmpd r3, r4	0x7c232000	r3=0x180000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hiplo_p1	cmpd r3, r4	0x7c232000	r3=0x180000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hiplo_m1	cmpd r3, r4	0x7c232000	r3=0x180000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hiplo_dmax	cmpd r3, r4	0x7c232000	r3=0x180000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hiplo_dmin	cmpd r3, r4	0x7c232000	r3=0x180000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hiplo_dmin1	cmpd r3, r4	0x7c232000	r3=0x180000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hiplo_wmax	cmpd r3, r4	0x7c232000	r3=0x180000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hiplo_wmin	cmpd r3, r4	0x7c232000	r3=0x180000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hiplo_wones	cmpd r3, r4	0x7c232000	r3=0x180000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hiplo_hizlo	cmpd r3, r4	0x7c232000	r3=0x180000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hiplo_hiplo	cmpd r3, r4	0x7c232000	r3=0x180000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_hiplo_mix1	cmpd r3, r4	0x7c232000	r3=0x180000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_mix1_z	cmpd r3, r4	0x7c232000	r3=0x123456789abcdef0,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_mix1_p1	cmpd r3, r4	0x7c232000	r3=0x123456789abcdef0,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_mix1_m1	cmpd r3, r4	0x7c232000	r3=0x123456789abcdef0,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_mix1_dmax	cmpd r3, r4	0x7c232000	r3=0x123456789abcdef0,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_mix1_dmin	cmpd r3, r4	0x7c232000	r3=0x123456789abcdef0,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_mix1_dmin1	cmpd r3, r4	0x7c232000	r3=0x123456789abcdef0,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_mix1_wmax	cmpd r3, r4	0x7c232000	r3=0x123456789abcdef0,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_mix1_wmin	cmpd r3, r4	0x7c232000	r3=0x123456789abcdef0,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_mix1_wones	cmpd r3, r4	0x7c232000	r3=0x123456789abcdef0,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_mix1_hizlo	cmpd r3, r4	0x7c232000	r3=0x123456789abcdef0,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_mix1_hiplo	cmpd r3, r4	0x7c232000	r3=0x123456789abcdef0,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr0_mix1_mix1	cmpd r3, r4	0x7c232000	r3=0x123456789abcdef0,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_z_z	cmplw r3, r4	0x7c032040	r3=0x0,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_z_p1	cmplw r3, r4	0x7c032040	r3=0x0,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_z_m1	cmplw r3, r4	0x7c032040	r3=0x0,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_z_dmax	cmplw r3, r4	0x7c032040	r3=0x0,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_z_dmin	cmplw r3, r4	0x7c032040	r3=0x0,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_z_dmin1	cmplw r3, r4	0x7c032040	r3=0x0,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_z_wmax	cmplw r3, r4	0x7c032040	r3=0x0,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_z_wmin	cmplw r3, r4	0x7c032040	r3=0x0,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_z_wones	cmplw r3, r4	0x7c032040	r3=0x0,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_z_hizlo	cmplw r3, r4	0x7c032040	r3=0x0,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_z_hiplo	cmplw r3, r4	0x7c032040	r3=0x0,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_z_mix1	cmplw r3, r4	0x7c032040	r3=0x0,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_p1_z	cmplw r3, r4	0x7c032040	r3=0x1,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_p1_p1	cmplw r3, r4	0x7c032040	r3=0x1,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_p1_m1	cmplw r3, r4	0x7c032040	r3=0x1,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_p1_dmax	cmplw r3, r4	0x7c032040	r3=0x1,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_p1_dmin	cmplw r3, r4	0x7c032040	r3=0x1,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_p1_dmin1	cmplw r3, r4	0x7c032040	r3=0x1,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_p1_wmax	cmplw r3, r4	0x7c032040	r3=0x1,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_p1_wmin	cmplw r3, r4	0x7c032040	r3=0x1,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_p1_wones	cmplw r3, r4	0x7c032040	r3=0x1,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_p1_hizlo	cmplw r3, r4	0x7c032040	r3=0x1,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_p1_hiplo	cmplw r3, r4	0x7c032040	r3=0x1,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_p1_mix1	cmplw r3, r4	0x7c032040	r3=0x1,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_m1_z	cmplw r3, r4	0x7c032040	r3=0xffffffffffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_m1_p1	cmplw r3, r4	0x7c032040	r3=0xffffffffffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_m1_m1	cmplw r3, r4	0x7c032040	r3=0xffffffffffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_m1_dmax	cmplw r3, r4	0x7c032040	r3=0xffffffffffffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_m1_dmin	cmplw r3, r4	0x7c032040	r3=0xffffffffffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_m1_dmin1	cmplw r3, r4	0x7c032040	r3=0xffffffffffffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_m1_wmax	cmplw r3, r4	0x7c032040	r3=0xffffffffffffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_m1_wmin	cmplw r3, r4	0x7c032040	r3=0xffffffffffffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_m1_wones	cmplw r3, r4	0x7c032040	r3=0xffffffffffffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_m1_hizlo	cmplw r3, r4	0x7c032040	r3=0xffffffffffffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_m1_hiplo	cmplw r3, r4	0x7c032040	r3=0xffffffffffffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_m1_mix1	cmplw r3, r4	0x7c032040	r3=0xffffffffffffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmax_z	cmplw r3, r4	0x7c032040	r3=0x7fffffffffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmax_p1	cmplw r3, r4	0x7c032040	r3=0x7fffffffffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmax_m1	cmplw r3, r4	0x7c032040	r3=0x7fffffffffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmax_dmax	cmplw r3, r4	0x7c032040	r3=0x7fffffffffffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmax_dmin	cmplw r3, r4	0x7c032040	r3=0x7fffffffffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmax_dmin1	cmplw r3, r4	0x7c032040	r3=0x7fffffffffffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmax_wmax	cmplw r3, r4	0x7c032040	r3=0x7fffffffffffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmax_wmin	cmplw r3, r4	0x7c032040	r3=0x7fffffffffffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmax_wones	cmplw r3, r4	0x7c032040	r3=0x7fffffffffffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmax_hizlo	cmplw r3, r4	0x7c032040	r3=0x7fffffffffffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmax_hiplo	cmplw r3, r4	0x7c032040	r3=0x7fffffffffffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmax_mix1	cmplw r3, r4	0x7c032040	r3=0x7fffffffffffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin_z	cmplw r3, r4	0x7c032040	r3=0x8000000000000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin_p1	cmplw r3, r4	0x7c032040	r3=0x8000000000000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin_m1	cmplw r3, r4	0x7c032040	r3=0x8000000000000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin_dmax	cmplw r3, r4	0x7c032040	r3=0x8000000000000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin_dmin	cmplw r3, r4	0x7c032040	r3=0x8000000000000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin_dmin1	cmplw r3, r4	0x7c032040	r3=0x8000000000000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin_wmax	cmplw r3, r4	0x7c032040	r3=0x8000000000000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin_wmin	cmplw r3, r4	0x7c032040	r3=0x8000000000000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin_wones	cmplw r3, r4	0x7c032040	r3=0x8000000000000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin_hizlo	cmplw r3, r4	0x7c032040	r3=0x8000000000000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin_hiplo	cmplw r3, r4	0x7c032040	r3=0x8000000000000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin_mix1	cmplw r3, r4	0x7c032040	r3=0x8000000000000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin1_z	cmplw r3, r4	0x7c032040	r3=0x8000000000000001,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin1_p1	cmplw r3, r4	0x7c032040	r3=0x8000000000000001,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin1_m1	cmplw r3, r4	0x7c032040	r3=0x8000000000000001,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin1_dmax	cmplw r3, r4	0x7c032040	r3=0x8000000000000001,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin1_dmin	cmplw r3, r4	0x7c032040	r3=0x8000000000000001,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin1_dmin1	cmplw r3, r4	0x7c032040	r3=0x8000000000000001,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin1_wmax	cmplw r3, r4	0x7c032040	r3=0x8000000000000001,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin1_wmin	cmplw r3, r4	0x7c032040	r3=0x8000000000000001,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin1_wones	cmplw r3, r4	0x7c032040	r3=0x8000000000000001,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin1_hizlo	cmplw r3, r4	0x7c032040	r3=0x8000000000000001,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin1_hiplo	cmplw r3, r4	0x7c032040	r3=0x8000000000000001,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_dmin1_mix1	cmplw r3, r4	0x7c032040	r3=0x8000000000000001,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmax_z	cmplw r3, r4	0x7c032040	r3=0x7fffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmax_p1	cmplw r3, r4	0x7c032040	r3=0x7fffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmax_m1	cmplw r3, r4	0x7c032040	r3=0x7fffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmax_dmax	cmplw r3, r4	0x7c032040	r3=0x7fffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmax_dmin	cmplw r3, r4	0x7c032040	r3=0x7fffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmax_dmin1	cmplw r3, r4	0x7c032040	r3=0x7fffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmax_wmax	cmplw r3, r4	0x7c032040	r3=0x7fffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmax_wmin	cmplw r3, r4	0x7c032040	r3=0x7fffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmax_wones	cmplw r3, r4	0x7c032040	r3=0x7fffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmax_hizlo	cmplw r3, r4	0x7c032040	r3=0x7fffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmax_hiplo	cmplw r3, r4	0x7c032040	r3=0x7fffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmax_mix1	cmplw r3, r4	0x7c032040	r3=0x7fffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmin_z	cmplw r3, r4	0x7c032040	r3=0x80000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmin_p1	cmplw r3, r4	0x7c032040	r3=0x80000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmin_m1	cmplw r3, r4	0x7c032040	r3=0x80000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmin_dmax	cmplw r3, r4	0x7c032040	r3=0x80000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmin_dmin	cmplw r3, r4	0x7c032040	r3=0x80000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmin_dmin1	cmplw r3, r4	0x7c032040	r3=0x80000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmin_wmax	cmplw r3, r4	0x7c032040	r3=0x80000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmin_wmin	cmplw r3, r4	0x7c032040	r3=0x80000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmin_wones	cmplw r3, r4	0x7c032040	r3=0x80000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmin_hizlo	cmplw r3, r4	0x7c032040	r3=0x80000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmin_hiplo	cmplw r3, r4	0x7c032040	r3=0x80000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wmin_mix1	cmplw r3, r4	0x7c032040	r3=0x80000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wones_z	cmplw r3, r4	0x7c032040	r3=0xffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wones_p1	cmplw r3, r4	0x7c032040	r3=0xffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wones_m1	cmplw r3, r4	0x7c032040	r3=0xffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wones_dmax	cmplw r3, r4	0x7c032040	r3=0xffffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wones_dmin	cmplw r3, r4	0x7c032040	r3=0xffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wones_dmin1	cmplw r3, r4	0x7c032040	r3=0xffffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wones_wmax	cmplw r3, r4	0x7c032040	r3=0xffffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wones_wmin	cmplw r3, r4	0x7c032040	r3=0xffffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wones_wones	cmplw r3, r4	0x7c032040	r3=0xffffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wones_hizlo	cmplw r3, r4	0x7c032040	r3=0xffffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wones_hiplo	cmplw r3, r4	0x7c032040	r3=0xffffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_wones_mix1	cmplw r3, r4	0x7c032040	r3=0xffffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hizlo_z	cmplw r3, r4	0x7c032040	r3=0x1234567800000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hizlo_p1	cmplw r3, r4	0x7c032040	r3=0x1234567800000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hizlo_m1	cmplw r3, r4	0x7c032040	r3=0x1234567800000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hizlo_dmax	cmplw r3, r4	0x7c032040	r3=0x1234567800000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hizlo_dmin	cmplw r3, r4	0x7c032040	r3=0x1234567800000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hizlo_dmin1	cmplw r3, r4	0x7c032040	r3=0x1234567800000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hizlo_wmax	cmplw r3, r4	0x7c032040	r3=0x1234567800000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hizlo_wmin	cmplw r3, r4	0x7c032040	r3=0x1234567800000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hizlo_wones	cmplw r3, r4	0x7c032040	r3=0x1234567800000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hizlo_hizlo	cmplw r3, r4	0x7c032040	r3=0x1234567800000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hizlo_hiplo	cmplw r3, r4	0x7c032040	r3=0x1234567800000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hizlo_mix1	cmplw r3, r4	0x7c032040	r3=0x1234567800000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hiplo_z	cmplw r3, r4	0x7c032040	r3=0x180000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hiplo_p1	cmplw r3, r4	0x7c032040	r3=0x180000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hiplo_m1	cmplw r3, r4	0x7c032040	r3=0x180000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hiplo_dmax	cmplw r3, r4	0x7c032040	r3=0x180000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hiplo_dmin	cmplw r3, r4	0x7c032040	r3=0x180000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hiplo_dmin1	cmplw r3, r4	0x7c032040	r3=0x180000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hiplo_wmax	cmplw r3, r4	0x7c032040	r3=0x180000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hiplo_wmin	cmplw r3, r4	0x7c032040	r3=0x180000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hiplo_wones	cmplw r3, r4	0x7c032040	r3=0x180000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hiplo_hizlo	cmplw r3, r4	0x7c032040	r3=0x180000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hiplo_hiplo	cmplw r3, r4	0x7c032040	r3=0x180000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_hiplo_mix1	cmplw r3, r4	0x7c032040	r3=0x180000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_mix1_z	cmplw r3, r4	0x7c032040	r3=0x123456789abcdef0,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_mix1_p1	cmplw r3, r4	0x7c032040	r3=0x123456789abcdef0,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_mix1_m1	cmplw r3, r4	0x7c032040	r3=0x123456789abcdef0,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_mix1_dmax	cmplw r3, r4	0x7c032040	r3=0x123456789abcdef0,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_mix1_dmin	cmplw r3, r4	0x7c032040	r3=0x123456789abcdef0,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_mix1_dmin1	cmplw r3, r4	0x7c032040	r3=0x123456789abcdef0,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_mix1_wmax	cmplw r3, r4	0x7c032040	r3=0x123456789abcdef0,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_mix1_wmin	cmplw r3, r4	0x7c032040	r3=0x123456789abcdef0,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_mix1_wones	cmplw r3, r4	0x7c032040	r3=0x123456789abcdef0,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_mix1_hizlo	cmplw r3, r4	0x7c032040	r3=0x123456789abcdef0,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_mix1_hiplo	cmplw r3, r4	0x7c032040	r3=0x123456789abcdef0,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr0_mix1_mix1	cmplw r3, r4	0x7c032040	r3=0x123456789abcdef0,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_z_z	cmpld r3, r4	0x7c232040	r3=0x0,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_z_p1	cmpld r3, r4	0x7c232040	r3=0x0,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_z_m1	cmpld r3, r4	0x7c232040	r3=0x0,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_z_dmax	cmpld r3, r4	0x7c232040	r3=0x0,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_z_dmin	cmpld r3, r4	0x7c232040	r3=0x0,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_z_dmin1	cmpld r3, r4	0x7c232040	r3=0x0,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_z_wmax	cmpld r3, r4	0x7c232040	r3=0x0,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_z_wmin	cmpld r3, r4	0x7c232040	r3=0x0,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_z_wones	cmpld r3, r4	0x7c232040	r3=0x0,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_z_hizlo	cmpld r3, r4	0x7c232040	r3=0x0,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_z_hiplo	cmpld r3, r4	0x7c232040	r3=0x0,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_z_mix1	cmpld r3, r4	0x7c232040	r3=0x0,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_p1_z	cmpld r3, r4	0x7c232040	r3=0x1,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_p1_p1	cmpld r3, r4	0x7c232040	r3=0x1,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_p1_m1	cmpld r3, r4	0x7c232040	r3=0x1,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_p1_dmax	cmpld r3, r4	0x7c232040	r3=0x1,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_p1_dmin	cmpld r3, r4	0x7c232040	r3=0x1,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_p1_dmin1	cmpld r3, r4	0x7c232040	r3=0x1,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_p1_wmax	cmpld r3, r4	0x7c232040	r3=0x1,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_p1_wmin	cmpld r3, r4	0x7c232040	r3=0x1,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_p1_wones	cmpld r3, r4	0x7c232040	r3=0x1,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_p1_hizlo	cmpld r3, r4	0x7c232040	r3=0x1,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_p1_hiplo	cmpld r3, r4	0x7c232040	r3=0x1,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_p1_mix1	cmpld r3, r4	0x7c232040	r3=0x1,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_m1_z	cmpld r3, r4	0x7c232040	r3=0xffffffffffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_m1_p1	cmpld r3, r4	0x7c232040	r3=0xffffffffffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_m1_m1	cmpld r3, r4	0x7c232040	r3=0xffffffffffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_m1_dmax	cmpld r3, r4	0x7c232040	r3=0xffffffffffffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_m1_dmin	cmpld r3, r4	0x7c232040	r3=0xffffffffffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_m1_dmin1	cmpld r3, r4	0x7c232040	r3=0xffffffffffffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_m1_wmax	cmpld r3, r4	0x7c232040	r3=0xffffffffffffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_m1_wmin	cmpld r3, r4	0x7c232040	r3=0xffffffffffffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_m1_wones	cmpld r3, r4	0x7c232040	r3=0xffffffffffffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_m1_hizlo	cmpld r3, r4	0x7c232040	r3=0xffffffffffffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_m1_hiplo	cmpld r3, r4	0x7c232040	r3=0xffffffffffffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_m1_mix1	cmpld r3, r4	0x7c232040	r3=0xffffffffffffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmax_z	cmpld r3, r4	0x7c232040	r3=0x7fffffffffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmax_p1	cmpld r3, r4	0x7c232040	r3=0x7fffffffffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmax_m1	cmpld r3, r4	0x7c232040	r3=0x7fffffffffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmax_dmax	cmpld r3, r4	0x7c232040	r3=0x7fffffffffffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmax_dmin	cmpld r3, r4	0x7c232040	r3=0x7fffffffffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmax_dmin1	cmpld r3, r4	0x7c232040	r3=0x7fffffffffffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmax_wmax	cmpld r3, r4	0x7c232040	r3=0x7fffffffffffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmax_wmin	cmpld r3, r4	0x7c232040	r3=0x7fffffffffffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmax_wones	cmpld r3, r4	0x7c232040	r3=0x7fffffffffffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmax_hizlo	cmpld r3, r4	0x7c232040	r3=0x7fffffffffffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmax_hiplo	cmpld r3, r4	0x7c232040	r3=0x7fffffffffffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmax_mix1	cmpld r3, r4	0x7c232040	r3=0x7fffffffffffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin_z	cmpld r3, r4	0x7c232040	r3=0x8000000000000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin_p1	cmpld r3, r4	0x7c232040	r3=0x8000000000000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin_m1	cmpld r3, r4	0x7c232040	r3=0x8000000000000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin_dmax	cmpld r3, r4	0x7c232040	r3=0x8000000000000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin_dmin	cmpld r3, r4	0x7c232040	r3=0x8000000000000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin_dmin1	cmpld r3, r4	0x7c232040	r3=0x8000000000000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin_wmax	cmpld r3, r4	0x7c232040	r3=0x8000000000000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin_wmin	cmpld r3, r4	0x7c232040	r3=0x8000000000000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin_wones	cmpld r3, r4	0x7c232040	r3=0x8000000000000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin_hizlo	cmpld r3, r4	0x7c232040	r3=0x8000000000000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin_hiplo	cmpld r3, r4	0x7c232040	r3=0x8000000000000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin_mix1	cmpld r3, r4	0x7c232040	r3=0x8000000000000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin1_z	cmpld r3, r4	0x7c232040	r3=0x8000000000000001,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin1_p1	cmpld r3, r4	0x7c232040	r3=0x8000000000000001,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin1_m1	cmpld r3, r4	0x7c232040	r3=0x8000000000000001,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin1_dmax	cmpld r3, r4	0x7c232040	r3=0x8000000000000001,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin1_dmin	cmpld r3, r4	0x7c232040	r3=0x8000000000000001,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin1_dmin1	cmpld r3, r4	0x7c232040	r3=0x8000000000000001,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin1_wmax	cmpld r3, r4	0x7c232040	r3=0x8000000000000001,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin1_wmin	cmpld r3, r4	0x7c232040	r3=0x8000000000000001,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin1_wones	cmpld r3, r4	0x7c232040	r3=0x8000000000000001,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin1_hizlo	cmpld r3, r4	0x7c232040	r3=0x8000000000000001,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin1_hiplo	cmpld r3, r4	0x7c232040	r3=0x8000000000000001,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_dmin1_mix1	cmpld r3, r4	0x7c232040	r3=0x8000000000000001,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmax_z	cmpld r3, r4	0x7c232040	r3=0x7fffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmax_p1	cmpld r3, r4	0x7c232040	r3=0x7fffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmax_m1	cmpld r3, r4	0x7c232040	r3=0x7fffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmax_dmax	cmpld r3, r4	0x7c232040	r3=0x7fffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmax_dmin	cmpld r3, r4	0x7c232040	r3=0x7fffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmax_dmin1	cmpld r3, r4	0x7c232040	r3=0x7fffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmax_wmax	cmpld r3, r4	0x7c232040	r3=0x7fffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmax_wmin	cmpld r3, r4	0x7c232040	r3=0x7fffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmax_wones	cmpld r3, r4	0x7c232040	r3=0x7fffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmax_hizlo	cmpld r3, r4	0x7c232040	r3=0x7fffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmax_hiplo	cmpld r3, r4	0x7c232040	r3=0x7fffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmax_mix1	cmpld r3, r4	0x7c232040	r3=0x7fffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmin_z	cmpld r3, r4	0x7c232040	r3=0x80000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmin_p1	cmpld r3, r4	0x7c232040	r3=0x80000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmin_m1	cmpld r3, r4	0x7c232040	r3=0x80000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmin_dmax	cmpld r3, r4	0x7c232040	r3=0x80000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmin_dmin	cmpld r3, r4	0x7c232040	r3=0x80000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmin_dmin1	cmpld r3, r4	0x7c232040	r3=0x80000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmin_wmax	cmpld r3, r4	0x7c232040	r3=0x80000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmin_wmin	cmpld r3, r4	0x7c232040	r3=0x80000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmin_wones	cmpld r3, r4	0x7c232040	r3=0x80000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmin_hizlo	cmpld r3, r4	0x7c232040	r3=0x80000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmin_hiplo	cmpld r3, r4	0x7c232040	r3=0x80000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wmin_mix1	cmpld r3, r4	0x7c232040	r3=0x80000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wones_z	cmpld r3, r4	0x7c232040	r3=0xffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wones_p1	cmpld r3, r4	0x7c232040	r3=0xffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wones_m1	cmpld r3, r4	0x7c232040	r3=0xffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wones_dmax	cmpld r3, r4	0x7c232040	r3=0xffffffff,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wones_dmin	cmpld r3, r4	0x7c232040	r3=0xffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wones_dmin1	cmpld r3, r4	0x7c232040	r3=0xffffffff,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wones_wmax	cmpld r3, r4	0x7c232040	r3=0xffffffff,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wones_wmin	cmpld r3, r4	0x7c232040	r3=0xffffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wones_wones	cmpld r3, r4	0x7c232040	r3=0xffffffff,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wones_hizlo	cmpld r3, r4	0x7c232040	r3=0xffffffff,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wones_hiplo	cmpld r3, r4	0x7c232040	r3=0xffffffff,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_wones_mix1	cmpld r3, r4	0x7c232040	r3=0xffffffff,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hizlo_z	cmpld r3, r4	0x7c232040	r3=0x1234567800000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hizlo_p1	cmpld r3, r4	0x7c232040	r3=0x1234567800000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hizlo_m1	cmpld r3, r4	0x7c232040	r3=0x1234567800000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hizlo_dmax	cmpld r3, r4	0x7c232040	r3=0x1234567800000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hizlo_dmin	cmpld r3, r4	0x7c232040	r3=0x1234567800000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hizlo_dmin1	cmpld r3, r4	0x7c232040	r3=0x1234567800000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hizlo_wmax	cmpld r3, r4	0x7c232040	r3=0x1234567800000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hizlo_wmin	cmpld r3, r4	0x7c232040	r3=0x1234567800000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hizlo_wones	cmpld r3, r4	0x7c232040	r3=0x1234567800000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hizlo_hizlo	cmpld r3, r4	0x7c232040	r3=0x1234567800000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hizlo_hiplo	cmpld r3, r4	0x7c232040	r3=0x1234567800000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hizlo_mix1	cmpld r3, r4	0x7c232040	r3=0x1234567800000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hiplo_z	cmpld r3, r4	0x7c232040	r3=0x180000000,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hiplo_p1	cmpld r3, r4	0x7c232040	r3=0x180000000,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hiplo_m1	cmpld r3, r4	0x7c232040	r3=0x180000000,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hiplo_dmax	cmpld r3, r4	0x7c232040	r3=0x180000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hiplo_dmin	cmpld r3, r4	0x7c232040	r3=0x180000000,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hiplo_dmin1	cmpld r3, r4	0x7c232040	r3=0x180000000,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hiplo_wmax	cmpld r3, r4	0x7c232040	r3=0x180000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hiplo_wmin	cmpld r3, r4	0x7c232040	r3=0x180000000,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hiplo_wones	cmpld r3, r4	0x7c232040	r3=0x180000000,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hiplo_hizlo	cmpld r3, r4	0x7c232040	r3=0x180000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hiplo_hiplo	cmpld r3, r4	0x7c232040	r3=0x180000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_hiplo_mix1	cmpld r3, r4	0x7c232040	r3=0x180000000,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_mix1_z	cmpld r3, r4	0x7c232040	r3=0x123456789abcdef0,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_mix1_p1	cmpld r3, r4	0x7c232040	r3=0x123456789abcdef0,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_mix1_m1	cmpld r3, r4	0x7c232040	r3=0x123456789abcdef0,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_mix1_dmax	cmpld r3, r4	0x7c232040	r3=0x123456789abcdef0,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_mix1_dmin	cmpld r3, r4	0x7c232040	r3=0x123456789abcdef0,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_mix1_dmin1	cmpld r3, r4	0x7c232040	r3=0x123456789abcdef0,r4=0x8000000000000001,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_mix1_wmax	cmpld r3, r4	0x7c232040	r3=0x123456789abcdef0,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_mix1_wmin	cmpld r3, r4	0x7c232040	r3=0x123456789abcdef0,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_mix1_wones	cmpld r3, r4	0x7c232040	r3=0x123456789abcdef0,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_mix1_hizlo	cmpld r3, r4	0x7c232040	r3=0x123456789abcdef0,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_mix1_hiplo	cmpld r3, r4	0x7c232040	r3=0x123456789abcdef0,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr0_mix1_mix1	cmpld r3, r4	0x7c232040	r3=0x123456789abcdef0,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_z_z	cmpw cr6, r3, r4	0x7f032000	r3=0x0,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_z_p1	cmpw cr6, r3, r4	0x7f032000	r3=0x0,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_p1_z	cmpw cr6, r3, r4	0x7f032000	r3=0x1,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_m1_m1	cmpw cr6, r3, r4	0x7f032000	r3=0xffffffffffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_dmax_dmin	cmpw cr6, r3, r4	0x7f032000	r3=0x7fffffffffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_dmin_dmax	cmpw cr6, r3, r4	0x7f032000	r3=0x8000000000000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_m1_p1	cmpw cr6, r3, r4	0x7f032000	r3=0xffffffffffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_p1_m1	cmpw cr6, r3, r4	0x7f032000	r3=0x1,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_wmax_wmin	cmpw cr6, r3, r4	0x7f032000	r3=0x7fffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_wmin_wmax	cmpw cr6, r3, r4	0x7f032000	r3=0x80000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_wones_z	cmpw cr6, r3, r4	0x7f032000	r3=0xffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_z_wones	cmpw cr6, r3, r4	0x7f032000	r3=0x0,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_hizlo_hiplo	cmpw cr6, r3, r4	0x7f032000	r3=0x1234567800000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_hiplo_hizlo	cmpw cr6, r3, r4	0x7f032000	r3=0x180000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_mix1_mix1	cmpw cr6, r3, r4	0x7f032000	r3=0x123456789abcdef0,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpw_cr6_dmin1_dmin	cmpw cr6, r3, r4	0x7f032000	r3=0x8000000000000001,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_z_z	cmpd cr6, r3, r4	0x7f232000	r3=0x0,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_z_p1	cmpd cr6, r3, r4	0x7f232000	r3=0x0,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_p1_z	cmpd cr6, r3, r4	0x7f232000	r3=0x1,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_m1_m1	cmpd cr6, r3, r4	0x7f232000	r3=0xffffffffffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_dmax_dmin	cmpd cr6, r3, r4	0x7f232000	r3=0x7fffffffffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_dmin_dmax	cmpd cr6, r3, r4	0x7f232000	r3=0x8000000000000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_m1_p1	cmpd cr6, r3, r4	0x7f232000	r3=0xffffffffffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_p1_m1	cmpd cr6, r3, r4	0x7f232000	r3=0x1,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_wmax_wmin	cmpd cr6, r3, r4	0x7f232000	r3=0x7fffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_wmin_wmax	cmpd cr6, r3, r4	0x7f232000	r3=0x80000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_wones_z	cmpd cr6, r3, r4	0x7f232000	r3=0xffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_z_wones	cmpd cr6, r3, r4	0x7f232000	r3=0x0,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_hizlo_hiplo	cmpd cr6, r3, r4	0x7f232000	r3=0x1234567800000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_hiplo_hizlo	cmpd cr6, r3, r4	0x7f232000	r3=0x180000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_mix1_mix1	cmpd cr6, r3, r4	0x7f232000	r3=0x123456789abcdef0,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpd_cr6_dmin1_dmin	cmpd cr6, r3, r4	0x7f232000	r3=0x8000000000000001,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_z_z	cmplw cr6, r3, r4	0x7f032040	r3=0x0,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_z_p1	cmplw cr6, r3, r4	0x7f032040	r3=0x0,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_p1_z	cmplw cr6, r3, r4	0x7f032040	r3=0x1,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_m1_m1	cmplw cr6, r3, r4	0x7f032040	r3=0xffffffffffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_dmax_dmin	cmplw cr6, r3, r4	0x7f032040	r3=0x7fffffffffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_dmin_dmax	cmplw cr6, r3, r4	0x7f032040	r3=0x8000000000000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_m1_p1	cmplw cr6, r3, r4	0x7f032040	r3=0xffffffffffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_p1_m1	cmplw cr6, r3, r4	0x7f032040	r3=0x1,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_wmax_wmin	cmplw cr6, r3, r4	0x7f032040	r3=0x7fffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_wmin_wmax	cmplw cr6, r3, r4	0x7f032040	r3=0x80000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_wones_z	cmplw cr6, r3, r4	0x7f032040	r3=0xffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_z_wones	cmplw cr6, r3, r4	0x7f032040	r3=0x0,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_hizlo_hiplo	cmplw cr6, r3, r4	0x7f032040	r3=0x1234567800000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_hiplo_hizlo	cmplw cr6, r3, r4	0x7f032040	r3=0x180000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_mix1_mix1	cmplw cr6, r3, r4	0x7f032040	r3=0x123456789abcdef0,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmplw_cr6_dmin1_dmin	cmplw cr6, r3, r4	0x7f032040	r3=0x8000000000000001,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_z_z	cmpld cr6, r3, r4	0x7f232040	r3=0x0,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_z_p1	cmpld cr6, r3, r4	0x7f232040	r3=0x0,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_p1_z	cmpld cr6, r3, r4	0x7f232040	r3=0x1,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_m1_m1	cmpld cr6, r3, r4	0x7f232040	r3=0xffffffffffffffff,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_dmax_dmin	cmpld cr6, r3, r4	0x7f232040	r3=0x7fffffffffffffff,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_dmin_dmax	cmpld cr6, r3, r4	0x7f232040	r3=0x8000000000000000,r4=0x7fffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_m1_p1	cmpld cr6, r3, r4	0x7f232040	r3=0xffffffffffffffff,r4=0x1,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_p1_m1	cmpld cr6, r3, r4	0x7f232040	r3=0x1,r4=0xffffffffffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_wmax_wmin	cmpld cr6, r3, r4	0x7f232040	r3=0x7fffffff,r4=0x80000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_wmin_wmax	cmpld cr6, r3, r4	0x7f232040	r3=0x80000000,r4=0x7fffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_wones_z	cmpld cr6, r3, r4	0x7f232040	r3=0xffffffff,r4=0x0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_z_wones	cmpld cr6, r3, r4	0x7f232040	r3=0x0,r4=0xffffffff,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_hizlo_hiplo	cmpld cr6, r3, r4	0x7f232040	r3=0x1234567800000000,r4=0x180000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_hiplo_hizlo	cmpld cr6, r3, r4	0x7f232040	r3=0x180000000,r4=0x1234567800000000,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_mix1_mix1	cmpld cr6, r3, r4	0x7f232040	r3=0x123456789abcdef0,r4=0x123456789abcdef0,cr=0x12345678,xer=0x0	-	0
+cmpld_cr6_dmin1_dmin	cmpld cr6, r3, r4	0x7f232040	r3=0x8000000000000001,r4=0x8000000000000000,cr=0x12345678,xer=0x0	-	0
+so_cmpwi_z_im1	cmpwi r3, -1	0x2c03ffff	r3=0x0,cr=0x12345678,xer=0x80000000	-	0
+so_cmpwi_p1_im1	cmpwi r3, -1	0x2c03ffff	r3=0x1,cr=0x12345678,xer=0x80000000	-	0
+so_cmpwi_m1_im1	cmpwi r3, -1	0x2c03ffff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x80000000	-	0
+so_cmpwi_dmax_im1	cmpwi r3, -1	0x2c03ffff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x80000000	-	0
+so_cmpdi_z_im1	cmpdi r3, -1	0x2c23ffff	r3=0x0,cr=0x12345678,xer=0x80000000	-	0
+so_cmpdi_p1_im1	cmpdi r3, -1	0x2c23ffff	r3=0x1,cr=0x12345678,xer=0x80000000	-	0
+so_cmpdi_m1_im1	cmpdi r3, -1	0x2c23ffff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x80000000	-	0
+so_cmpdi_dmax_im1	cmpdi r3, -1	0x2c23ffff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x80000000	-	0
+so_cmplwi_z_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x0,cr=0x12345678,xer=0x80000000	-	0
+so_cmplwi_p1_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x1,cr=0x12345678,xer=0x80000000	-	0
+so_cmplwi_m1_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x80000000	-	0
+so_cmplwi_dmax_uff	cmplwi r3, 0xffff	0x2803ffff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x80000000	-	0
+so_cmpldi_z_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x0,cr=0x12345678,xer=0x80000000	-	0
+so_cmpldi_p1_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x1,cr=0x12345678,xer=0x80000000	-	0
+so_cmpldi_m1_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0xffffffffffffffff,cr=0x12345678,xer=0x80000000	-	0
+so_cmpldi_dmax_uff	cmpldi r3, 0xffff	0x2823ffff	r3=0x7fffffffffffffff,cr=0x12345678,xer=0x80000000	-	0
+so_cmpw_z_z	cmpw r3, r4	0x7c032000	r3=0x0,r4=0x0,cr=0x12345678,xer=0x80000000	-	0
+so_cmpw_z_p1	cmpw r3, r4	0x7c032000	r3=0x0,r4=0x1,cr=0x12345678,xer=0x80000000	-	0
+so_cmpw_p1_z	cmpw r3, r4	0x7c032000	r3=0x1,r4=0x0,cr=0x12345678,xer=0x80000000	-	0
+so_cmpw_m1_p1	cmpw r3, r4	0x7c032000	r3=0xffffffffffffffff,r4=0x1,cr=0x12345678,xer=0x80000000	-	0
+so_cmpd_z_z	cmpd r3, r4	0x7c232000	r3=0x0,r4=0x0,cr=0x12345678,xer=0x80000000	-	0
+so_cmpd_z_p1	cmpd r3, r4	0x7c232000	r3=0x0,r4=0x1,cr=0x12345678,xer=0x80000000	-	0
+so_cmpd_p1_z	cmpd r3, r4	0x7c232000	r3=0x1,r4=0x0,cr=0x12345678,xer=0x80000000	-	0
+so_cmpd_m1_p1	cmpd r3, r4	0x7c232000	r3=0xffffffffffffffff,r4=0x1,cr=0x12345678,xer=0x80000000	-	0
+so_cmplw_z_z	cmplw r3, r4	0x7c032040	r3=0x0,r4=0x0,cr=0x12345678,xer=0x80000000	-	0
+so_cmplw_z_p1	cmplw r3, r4	0x7c032040	r3=0x0,r4=0x1,cr=0x12345678,xer=0x80000000	-	0
+so_cmplw_p1_z	cmplw r3, r4	0x7c032040	r3=0x1,r4=0x0,cr=0x12345678,xer=0x80000000	-	0
+so_cmplw_m1_p1	cmplw r3, r4	0x7c032040	r3=0xffffffffffffffff,r4=0x1,cr=0x12345678,xer=0x80000000	-	0
+so_cmpld_z_z	cmpld r3, r4	0x7c232040	r3=0x0,r4=0x0,cr=0x12345678,xer=0x80000000	-	0
+so_cmpld_z_p1	cmpld r3, r4	0x7c232040	r3=0x0,r4=0x1,cr=0x12345678,xer=0x80000000	-	0
+so_cmpld_p1_z	cmpld r3, r4	0x7c232040	r3=0x1,r4=0x0,cr=0x12345678,xer=0x80000000	-	0
+so_cmpld_m1_p1	cmpld r3, r4	0x7c232040	r3=0xffffffffffffffff,r4=0x1,cr=0x12345678,xer=0x80000000	-	0

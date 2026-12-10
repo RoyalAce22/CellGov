@@ -36,15 +36,16 @@ fn the_converter_skips_only_other_units_and_the_cases_it_cannot_represent() {
     //   forms; and the lwz and stw cases at a null or low address. Each
     //   one ended the console run.
     // - OtherUnit: among others, the three cases of the branch probe whose
-    //   one word is a branch, and the 1153 b and bc cases of the condition
-    //   bit probe, whose first word is a branch.
+    //   one word is a branch, the 1153 b and bc cases of the condition
+    //   bit probe, whose first word is a branch, and the 95 addi cases of
+    //   the add and subtract sweep, since addi is not one of its units.
     // - Flow: the two bcctr probes that move SPRs around a branch, the six
     //   cases of the branch probe that move LR or CTR around a branch, and
     //   the bl case of the condition bit probe, which moves LR around it.
     assert_eq!(
         skipped,
         [
-            (Skip::OtherUnit, 1194),
+            (Skip::OtherUnit, 1289),
             (Skip::WritesUnrecorded, 234),
             (Skip::Ended, 11),
             (Skip::Flow, 9)

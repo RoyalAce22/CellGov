@@ -1,0 +1,31 @@
+[test]
+name = "ppu_logical_extend_sweep"
+# clean-room brief sha256 01abf2cf5184ba84cc8854ce3b5e313bde0d8f8880ea6830c3057bbb7cbdbbf7
+
+# A hardware probe of the fixed-point logical, sign-extension and
+# count-leading-zeros instructions over the general-purpose registers:
+# andi., andis., ori, oris, xori and xoris over the single-operand value
+# set, and, or, xor, nand, nor, eqv, andc and orc over every ordered
+# pair of the pair set, and extsb, extsh, extsw, cntlzw and cntlzd.
+# Each case loads its operands, runs the one instruction and records r5;
+# XER and CR come from the driver. Every case starts from the CR
+# pattern 0x12345678, which holds set and clear bits in every field;
+# only andi. and andis. may change it, and only field 0. The andi_* and
+# andis_* cases run once with XER SO clear (so0) and once with it set
+# (so1), so the recorded CR0 shows the SO copy. Every other case holds
+# XER SO, OV and CA set, which none of those forms may change.
+# cases.tsv lists the 1818 cases. The console capture is the answer;
+# no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case.
+memory_regions = [
+  { name = "result", addr = 0, size = 232720 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

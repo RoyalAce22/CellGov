@@ -13,7 +13,7 @@ use crate::ppu_documented::Set;
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/ppu_reference");
 
 /// The console vector the tests hold records against: `add`'s first.
-const ADD_VECTOR: &str = "ppu_fixed_point_arith-add_p0";
+const ADD_VECTOR: &str = "ppu_add_subtract_sweep-add_z_z";
 
 /// An inexact `fadd`: the console end sets FPSCR bits beyond FPCC.
 const FADD_VECTOR: &str = "ppu_float_edges-rn/fadd/rn0";

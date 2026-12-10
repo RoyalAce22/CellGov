@@ -1,0 +1,30 @@
+[test]
+name = "ppu_rotate_immediate_sweep"
+# clean-room brief sha256 01abf2cf5184ba84cc8854ce3b5e313bde0d8f8880ea6830c3057bbb7cbdbbf7
+
+# A hardware probe of the fixed-point rotate instructions whose rotate
+# count is an immediate: rldicl, rldicr, rldic and rldimi over the
+# single-operand value set with the shift and the mask bound each at 0,
+# 1, 32 and 63, and rlwinm and rlwimi with the shift at 0, 1, 16 and 31
+# crossed with the full word, the single high bit, the single low bit, a
+# wrapping mask and a mask inside the word. Each case loads its
+# operands, runs the one instruction and records r5; XER and CR come
+# from the driver. The insert forms rldimi and rlwimi load r5 with
+# 0x0f1e2d3c4b5a6978 first, so the recorded r5 shows the bits outside
+# the mask kept. Every case holds XER SO, OV and CA set, which no
+# rotate may change.
+# cases.tsv lists the 1872 cases. The console capture is the answer;
+# no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case.
+memory_regions = [
+  { name = "result", addr = 0, size = 239632 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

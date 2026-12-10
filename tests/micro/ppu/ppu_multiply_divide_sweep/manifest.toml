@@ -1,0 +1,28 @@
+[test]
+name = "ppu_multiply_divide_sweep"
+# clean-room brief sha256 01abf2cf5184ba84cc8854ce3b5e313bde0d8f8880ea6830c3057bbb7cbdbbf7
+
+# A hardware probe of the fixed-point multiply and divide instructions
+# over the general-purpose registers: mulli, mullw, mulld, mulhw,
+# mulhwu, mulhd, mulhdu, divw, divwu, divd and divdu. Each case loads
+# its operands, runs the one instruction and records r5; XER and CR come
+# from the driver. The pairs hold a zero divisor and the most negative
+# value over minus one, and the upper word of every word form is
+# undefined, so the recorded r5 is the console's raw answer and the two
+# runs per case show whether it repeats. Every case holds XER SO, OV
+# and CA set, which no form here may change.
+# cases.tsv lists the 1530 cases. The console capture is the answer;
+# no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case.
+memory_regions = [
+  { name = "result", addr = 0, size = 195856 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

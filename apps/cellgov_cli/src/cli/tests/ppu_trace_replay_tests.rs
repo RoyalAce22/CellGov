@@ -119,7 +119,7 @@ fn a_console_vector_under_references_turns_a_triage_exit_into_a_pass() {
     let console = console_vectors(&dir).expect("the committed references load");
     let vector = console
         .iter()
-        .find(|v| v.file == "add.json" && v.name == "ppu_fixed_point_arith-add_p0")
+        .find(|v| v.file == "add.json" && v.name == "ppu_add_subtract_sweep-add_z_z")
         .expect("add.json holds the vector");
     let target = ((vector.word >> 21) & 0x1f) as usize;
     let scratch = cellgov_testkit::scratch::scratch_labeled("cli_ppu_trace_replay_refs");

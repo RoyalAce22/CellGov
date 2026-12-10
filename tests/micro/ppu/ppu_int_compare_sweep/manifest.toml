@@ -1,0 +1,30 @@
+[test]
+name = "ppu_int_compare_sweep"
+# clean-room brief sha256 01abf2cf5184ba84cc8854ce3b5e313bde0d8f8880ea6830c3057bbb7cbdbbf7
+
+# A hardware probe of the fixed-point compare instructions over the
+# general-purpose registers: cmpwi, cmpdi, cmplwi and cmpldi over the
+# single-operand value set, and cmpw, cmpd, cmplw and cmpld over every
+# ordered pair of the pair set, each into CR field 0 and into CR field
+# 6. Each case loads its operands and runs the one compare; the result
+# is the CR the driver records, so no case records a register. Every
+# case starts from the CR pattern 0x12345678, which holds set and clear
+# bits in every field, so the recorded CR shows both the target field
+# and that no other field moved. The cases named so_* hold XER SO set
+# and show it copied into the target field's SO bit; every other case
+# holds XER clear.
+# cases.tsv lists the 1392 cases. The console capture is the answer;
+# no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case.
+memory_regions = [
+  { name = "result", addr = 0, size = 178192 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

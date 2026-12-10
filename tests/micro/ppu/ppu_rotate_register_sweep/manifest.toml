@@ -1,0 +1,29 @@
+[test]
+name = "ppu_rotate_register_sweep"
+# clean-room brief sha256 01abf2cf5184ba84cc8854ce3b5e313bde0d8f8880ea6830c3057bbb7cbdbbf7
+
+# A hardware probe of the fixed-point rotate instructions whose rotate
+# count comes from a register: rldcl and rldcr over the single-operand
+# value set with the mask bound at 0, 1, 32 and 63, and rlwnm with the
+# full word, the single high bit, the single low bit, a wrapping mask
+# and a mask inside the word. The count in r4 is 0, 1, 31, 32, 63 and
+# the dirty value 0xfffffffffffff83f, whose low six bits are 63 and low
+# five bits 31 with every bit above them set, so the recorded r5 shows
+# that only the count field counts. Each case loads its operands, runs
+# the one instruction and records r5; XER and CR come from the driver.
+# Every case holds XER SO, OV and CA set, which no rotate may change.
+# cases.tsv lists the 1404 cases. The console capture is the answer;
+# no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case.
+memory_regions = [
+  { name = "result", addr = 0, size = 179728 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
