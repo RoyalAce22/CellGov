@@ -78,13 +78,13 @@ The census read 4 title(s), 7820066 PPU word(s).
 | `instruction:fabs` | executes | yes | `fabs.json` | 58 | - | 1290 |
 | `instruction:fadd` | executes | yes | `fadd.json` | 594 | fpscr-ni | 908 |
 | `instruction:fadds` | executes | yes | `fadds.json` | 571 | fp59-wide-operand | 14527 |
-| `instruction:fcfid` | executes | yes | `fcfid.json` | 63 | - | 7787 |
+| `instruction:fcfid` | executes | yes | `fcfid.json` | 65 | - | 7787 |
 | `instruction:fcmpo` | executes | yes | `fcmpo.json` | 1172 | - | 0 |
 | `instruction:fcmpu` | executes | yes | `fcmpu.json` | 1167 | - | 25359 |
-| `instruction:fctid` | executes | yes | `fctid.json` | 74 | - | 13 |
-| `instruction:fctidz` | executes | yes | `fctidz.json` | 74 | - | 1096 |
-| `instruction:fctiw` | executes | yes | `fctiw.json` | 92 | fctiw-high-word | 0 |
-| `instruction:fctiwz` | executes | yes | `fctiwz.json` | 84 | fctiw-high-word | 2060 |
+| `instruction:fctid` | executes | yes | `fctid.json` | 85 | - | 13 |
+| `instruction:fctidz` | executes | yes | `fctidz.json` | 83 | - | 1096 |
+| `instruction:fctiw` | executes | yes | `fctiw.json` | 103 | fctiw-high-word | 0 |
+| `instruction:fctiwz` | executes | yes | `fctiwz.json` | 93 | fctiw-high-word | 2060 |
 | `instruction:fdiv` | executes | yes | `fdiv.json` | 581 | fpscr-ni | 590 |
 | `instruction:fdivs` | executes | yes | `fdivs.json` | 579 | fp59-wide-operand, fpscr-ni | 5176 |
 | `instruction:fmadd` | executes | yes | `fmadd.json` | 1057 | fpscr-ni | 411 |
@@ -101,7 +101,7 @@ The census read 4 title(s), 7820066 PPU word(s).
 | `instruction:fnmsub` | executes | yes | `fnmsub.json` | 1053 | - | 232 |
 | `instruction:fnmsubs` | executes | yes | `fnmsubs.json` | 1049 | - | 935 |
 | `instruction:fres` | executes | yes | `fres.json` | 40 | - | 0 |
-| `instruction:frsp` | executes | yes | `frsp.json` | 76 | fpscr-ni | 10251 |
+| `instruction:frsp` | executes | yes | `frsp.json` | 94 | fpscr-ni | 10251 |
 | `instruction:frsqrte` | executes | yes | `frsqrte.json` | 41 | - | 271 |
 | `instruction:fsel` | executes | yes | `fsel.json` | 1031 | - | 4289 |
 | `instruction:fsqrt` | executes | yes | `fsqrt.json` | 53 | fpscr-ni | 290 |
