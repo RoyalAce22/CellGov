@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "capture_id": "micro:spu_rsx_label_atomic#c5ba8333545d",
+  "captured_at": "2026-12-09T11:42:54Z",
+  "console": {
+    "profile": "cech20-cex-493",
+    "model": "CECH-2001A",
+    "kernel": "cex",
+    "firmware": "4.93",
+    "cfw": "EvilNAT 4.93 PEX",
+    "cobra": "8.5",
+    "webman": "1.47.48t",
+    "debugger_attached": false,
+    "load_at_start": {
+      "cpu_c": 67,
+      "rsx_c": 64,
+      "fan_percent": 38
+    }
+  },
+  "transport": {
+    "kind": "webman-filedrop"
+  },
+  "harness": {
+    "runner": "runner_ps3",
+    "revision": "7c5a297f6a9027508d7c7123c0ceda869b2b3197",
+    "link": "https://github.com/RoyalAce22/CellGov/commit/7c5a297f6a9027508d7c7123c0ceda869b2b3197"
+  },
+  "microtest": {
+    "name": "spu_rsx_label_atomic",
+    "manifest_sha256": "c0ecde5782064d2172dd20c81c1c3b0a2a38d838085ffc2b7b468bb32174ae28",
+    "sources": {
+      "../../support/common/build_microtest.sh": "c9fc18349466c716089518034d9c68a5530f9a82b7aa077a2ac8b8ff62e42139",
+      "../../support/common/cases/main.c": "e21527dac637bce332322f31a9c09b9fe87163e43f6fc85de7b72e9fda17259c",
+      "../../support/common/cgov_cases.h": "981069886434be4b80aeedb130d8c1e45efa4405433cf3df9bac3c5818e0b15a",
+      "../../support/common/cgov_lv2.h": "06612b9a66fc88b272a83db0d180b8ad481a326b83400634c0722b305e71dd26",
+      "../../support/common/cgov_lv2_syscalls.h": "fc5d78884a41ba6f0a1f14ea8157aa1c464b57b907c7ca0dc6d8725dda5ae8f6",
+      "../../support/common/cgov_out.h": "13950b2bc709fc7ef187edc29957ae4c6e9a56f010c835383f7fc9a6ce67afc6",
+      "../../support/common/cgov_ppu.h": "f7d38c5b534cbad7f2a250523541e5c9e1b45ec988764ac7b033a985b8b91cc6",
+      "../../support/common/cgov_spu_load.h": "41cf9440687ef3f88a6e99754db86aa767d940c7bfa3b38ba4bfd69adf8623f9",
+      "../../support/common/crt0.S": "a0e5c9e27431ef06df31507e0320d001b10098b154b59c3a6639b7916d76b8d9",
+      "../../support/common/package_ps3.sh": "9a7a5d435bd3a7cc99e735ea58484e001606fc15b7b64fa047ae3ecfcf88ef6c",
+      "../../support/common/param_sfo.xml": "0fe1608eeeb92cc1e033cd012a07991997cc91c7c8eac3bc8c31b212ef892c97",
+      "../../support/common/patch_ctrl_flags.py": "86a0ec46658144b0a50e9179ac3e2323b96532a89227612e6a640a469ea4bf4d",
+      "../../support/common/patch_toc.py": "6218bae28d718aeb19ab94b5fc464e526dbb46270e2614ed10922a8773edd229",
+      "../../support/common/test_patch_toc.py": "a3d0a7fbc4a930ec1ab2639100c2d7cb0900e37a20826c1cb4745accf5d10fcd",
+      "build.sh": "a7829ff05fc584e93c886293002fb6416f6100af82d1362e736f4f8e3c4c0beb",
+      "ppu/main.c": "e4650662d8e0f9ba08b48182a1263bd61575f629190792fca71b4cc9e571d10e",
+      "spu/main.c": "35a07f72bd590d9e8ad9d719b2e9a0b2b7d861a088abfc07f24fd09442ce9562"
+    }
+  },
+  "artifacts": {
+    "eboot_sha256": "f0927aff1aa2cf0f97f0b7d7b20db3cab4bd1a42f1a59a01cfc24749754dc56d",
+    "ps3_elf_sha256": "12dc1d631a96cdfa1bfc9ab00d4a9c4a36b0dd08074ca473c24e8f3c87adf4f4",
+    "reference_elf_sha256": "8203022ee1d31f07fc829a36d076888742b2cbb29709e205d93b42581b5dc767",
+    "siblings": {
+      "spu_main.elf": "51c43e43d88a032501d6ad2ffe97fd8748e299dac6e7ee357105ecac96c8b1e8"
+    },
+    "param_sfo_sha256": "5ad4fa66f9952469e0a01710912c721347be284b6d080ff7283953cc08ad2113"
+  },
+  "frame": {
+    "file": "cgov_frame.bin",
+    "sha256": "c5ba8333545d4ea8868abba7ed0538c26f807096e6c4178f5285617917f1712d",
+    "bytes": 216,
+    "result_path": "/dev_hdd0/tmp/cgov_spu_rsx_label_atomic.bin"
+  },
+  "digest": "c5ba8333545d4ea8868abba7ed0538c26f807096e6c4178f5285617917f1712d  micro:spu_rsx_label_atomic  216",
+  "recapture_reason": "the SPU program read its report address from an argument the start file does not pass; the address now rides in arg2"
+}
