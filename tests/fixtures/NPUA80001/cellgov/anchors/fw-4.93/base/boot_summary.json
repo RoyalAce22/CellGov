@@ -3,7 +3,7 @@
     "kind": "process_exit"
   },
   "outcome": "ProcessExit",
-  "steps": 6604,
+  "steps": 6578,
   "budget": 256,
   "host_invariant_breaks": 0,
   "witnesses": {
@@ -32,11 +32,11 @@
       "class": "exact"
     },
     "ldarx": {
-      "value": 1502,
+      "value": 1557,
       "class": "at-least"
     },
     "lwarx": {
-      "value": 1561,
+      "value": 1618,
       "class": "at-least"
     },
     "lwmutex_acquires": {
@@ -68,11 +68,11 @@
       "class": "absent"
     },
     "prx_load_hle_stubs": {
-      "value": 0,
-      "class": "absent"
+      "value": 1,
+      "class": "at-least"
     },
     "prx_load_not_found": {
-      "value": 1,
+      "value": 0,
       "class": "at-least"
     },
     "register_module_calls": {
@@ -108,11 +108,11 @@
       "class": "absent"
     },
     "stdcx": {
-      "value": 1502,
+      "value": 1557,
       "class": "at-least"
     },
     "stwcx": {
-      "value": 1515,
+      "value": 1570,
       "class": "at-least"
     },
     "system_ipc_cond_creates": {

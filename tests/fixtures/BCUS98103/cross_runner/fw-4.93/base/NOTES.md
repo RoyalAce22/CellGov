@@ -5,15 +5,28 @@ year: 2007
 developer: Naughty Dog
 engine: Naughty Dog proprietary
 distribution: Disc ISO
-checkpoint: FirstRsxWrite
-steps: 7119
-convergence: Yes
-byte_parity: 666 non-semantic + 56 pending
+checkpoint: FirstRsxWrite (requested; not reached)
+steps: 12432
+convergence: No (outcome: Fault vs Completed)
+byte_parity: --
 ---
 
-Reaches `FirstRsxWrite` at step 7,119 deterministically across
-two runs (`boot bench --title uncharted` matches the committed
-anchor). Both runners are sampled at the same checkpoint: CG at
+Does not converge with RPCS3 at `FirstRsxWrite`: CellGov faults at
+step 12,432 (a data-storage load at pc `0x0004b3f8` through a null
+pointer, `DAR=0`) before the first RSX put-pointer write, and RPCS3
+completes the checkpoint. Byte parity is undefined until convergence.
+The fault follows the `_sys_process_get_paramsfo` record change, which
+now writes the console's bytes (the title id, no parental level) where
+it wrote a fixed blob before. With the old blob CellGov reached the
+checkpoint at step 4,183.
+
+The sections below describe the last capture of this cell that reached
+`FirstRsxWrite`, at an earlier step count. They are kept as the
+record of what that capture showed and do not describe the current
+run.
+
+Reached `FirstRsxWrite` at step 7,119 deterministically across
+two runs in that capture. Both runners were sampled at the same checkpoint: CG at
 its `MemError::ReservedWrite` trap on the put-store, RP at the
 `CELLGOV_DUMP_PATH_RSX` trigger. The RSX1 and RSX2 dumps are
 byte-identical, so the torn-read noise floor is zero for this

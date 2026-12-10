@@ -148,6 +148,30 @@ fn bind_verified_firmware(rt: &mut Runtime, verified_firmware: Option<&VerifiedF
     rt.set_hypervisor_firmware(&fw.version);
 }
 
+/// Binds the `TITLE_ID` of the title's PARAM.SFO into the LV2 host, for
+/// `_sys_process_get_paramsfo`.
+///
+/// A title with no PARAM.SFO, or a PARAM.SFO that gives no title id,
+/// leaves the host's title id zero. Each of these is a warning, except
+/// for an executable from the firmware image, which has no PARAM.SFO.
+fn bind_title_id(rt: &mut Runtime, title: &TitleOptions<'_>, sink: &dyn crate::BootSink) {
+    let source = &title.manifest.source;
+    let elf = std::path::Path::new(title.elf_path);
+    let Some(path) = super::title_sfo::title_param_sfo_path(source, elf) else {
+        if super::title_sfo::boots_with_param_sfo(source) {
+            sink.warn(&format!(
+                "param_sfo: no PARAM.SFO found for {}; the title id stays zero",
+                title.elf_path
+            ));
+        }
+        return;
+    };
+    match super::title_sfo::read_title_id(&path) {
+        Ok(title_id) => rt.lv2_host_mut().set_title_id(&title_id),
+        Err(e) => sink.warn(&format!("param_sfo: no title id ({e})")),
+    }
+}
+
 /// Build the runtime and bind the boot's identity into its LV2 host.
 ///
 /// Runs before any `module_start` so every PRX's init runs in the same
@@ -176,6 +200,7 @@ pub(super) fn build_runtime(
     if let Some(p) = params.proc_param {
         rt.lv2_host_mut().set_sdk_version(p.sdk_version);
     }
+    bind_title_id(&mut rt, title, sink);
     // Pre-game system state: the cellSysutil slot-state shm arrives
     // seeded with one producer record per slot, applied when the
     // keyed shm is first mapped (sc 337).

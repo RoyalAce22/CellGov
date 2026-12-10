@@ -803,9 +803,9 @@ pub enum Lv2Request {
         /// Out: SDK version word.
         version_out_ptr: u32,
     },
-    /// Writes a 64-byte SFO header blob to `buf_ptr`.
+    /// Writes the title's 64-byte PARAM.SFO record to `buf_ptr`.
     ProcessGetParamsfo {
-        /// Out: SFO header buffer.
+        /// Out: PARAM.SFO record buffer.
         buf_ptr: u32,
     },
     /// `sys_process_get_ppu_guid`.

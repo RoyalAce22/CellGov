@@ -2,8 +2,8 @@
   "checkpoint": {
     "kind": "first_rsx_write"
   },
-  "outcome": "RsxWriteCheckpoint",
-  "steps": 4182,
+  "outcome": "Fault",
+  "steps": 12401,
   "budget": 256,
   "host_invariant_breaks": 0,
   "witnesses": {
@@ -12,7 +12,7 @@
       "class": "absent"
     },
     "dcbz": {
-      "value": 23,
+      "value": 1717,
       "class": "at-least"
     },
     "event_port_ipc_connect_attempts": {
@@ -32,11 +32,11 @@
       "class": "exact"
     },
     "ldarx": {
-      "value": 15,
+      "value": 46,
       "class": "at-least"
     },
     "lwarx": {
-      "value": 144,
+      "value": 44,
       "class": "at-least"
     },
     "lwmutex_acquires": {
@@ -56,8 +56,8 @@
       "class": "at-least"
     },
     "mem_fault_unmapped_routed": {
-      "value": 0,
-      "class": "absent"
+      "value": 1,
+      "class": "at-least"
     },
     "mfvrsave_executed": {
       "value": 0,
@@ -68,11 +68,11 @@
       "class": "absent"
     },
     "prx_load_hle_stubs": {
-      "value": 1,
+      "value": 3,
       "class": "at-least"
     },
     "prx_load_not_found": {
-      "value": 1,
+      "value": 0,
       "class": "at-least"
     },
     "register_module_calls": {
@@ -108,11 +108,11 @@
       "class": "absent"
     },
     "stdcx": {
-      "value": 15,
+      "value": 46,
       "class": "at-least"
     },
     "stwcx": {
-      "value": 143,
+      "value": 44,
       "class": "at-least"
     },
     "system_ipc_cond_creates": {

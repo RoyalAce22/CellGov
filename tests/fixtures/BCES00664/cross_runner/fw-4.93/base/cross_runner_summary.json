@@ -3,15 +3,53 @@
     "kind": "yes"
   },
   "byte_parity": {
-    "kind": "non_semantic",
-    "bytes": 975
+    "kind": "pending",
+    "non_semantic_bytes": 953,
+    "unclassified_bytes": 7
   },
   "per_class_bytes": {
-    "hle_opd_slot": 963,
-    "sync_primitive_id": 12
+    "hle_opd_slot": 949,
+    "sync_primitive_id": 4,
+    "unclassified": 7
   },
-  "unclassified_bytes": 0,
-  "unclassified_runs": [],
+  "unclassified_bytes": 7,
+  "unclassified_runs": [
+    {
+      "region_name": "data",
+      "offset": 806928,
+      "length": 1
+    },
+    {
+      "region_name": "data",
+      "offset": 806932,
+      "length": 1
+    },
+    {
+      "region_name": "data",
+      "offset": 806936,
+      "length": 1
+    },
+    {
+      "region_name": "data",
+      "offset": 806940,
+      "length": 1
+    },
+    {
+      "region_name": "data",
+      "offset": 806944,
+      "length": 1
+    },
+    {
+      "region_name": "data",
+      "offset": 806964,
+      "length": 1
+    },
+    {
+      "region_name": "data",
+      "offset": 806968,
+      "length": 1
+    }
+  ],
   "lowest_offset_class": [
     "hle_opd_slot",
     {

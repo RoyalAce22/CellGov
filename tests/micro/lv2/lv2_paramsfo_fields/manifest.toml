@@ -1,0 +1,44 @@
+[test]
+name = "lv2_paramsfo_fields"
+
+# A hardware probe: what _sys_process_get_paramsfo (30) writes for a title whose PARAM.SFO sets PARENTAL_LEVEL, ATTRIBUTE, APP_VER and VERSION to values that are not zero.
+# One call into a 256-byte buffer preset to 0xA5, so both what the call
+# wrote and how far it wrote are visible. The console capture is the
+# answer; no emulator runs it.
+#
+# Result layout: 288 bytes, big-endian 8-byte slots, as ppu/main.c
+# lists:
+#      0  the first step that failed, 0 = none (1 = the call)
+#      8  that step's return code
+#     16  the return code of the call
+#     24  bytes of the buffer (256)
+#     32  the 256 bytes of the buffer after the call, as 32 slots
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 288 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# One system call, no wait and no sleep; the run takes milliseconds, and
+# this leaves a wide margin.
+timeout_ms = 60000
+
+[cellgov.title]
+short_name = "psfofld"
+display_name = "CellGov PARAM.SFO query, other fields set microtest"
+eboot_candidates = ["lv2_paramsfo_fields.elf"]
+year = 2026
+developer = "CellGov"
+engine = "microtest"
+distribution = "microtest"
+
+[cellgov.source]
+kind = "manifest-relative"
+path = "build"
+
+[cellgov.checkpoint]
+kind = "process-exit"

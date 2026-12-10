@@ -176,6 +176,7 @@ impl Lv2Host {
                 released_process_windows: Vec::new(),
                 fs_mounts: FsMountTable::new(),
                 sdk_version: SYS_PROCESS_PARAM_SDK_VERSION_UNKNOWN,
+                title_id: [0; cellgov_ps3_abi::lv2::process::paramsfo::TITLE_ID_LEN],
                 firmware_exports: BTreeMap::new(),
             },
             obs: observability::Lv2Observability::default(),
@@ -189,6 +190,20 @@ impl Lv2Host {
     /// `0xFFFFFFFF` in place.
     pub fn set_sdk_version(&mut self, sdk_version: u32) {
         self.derived.sdk_version = sdk_version;
+    }
+
+    /// Set the title id that `_sys_process_get_paramsfo` writes: the
+    /// `TITLE_ID` of the booted title's PARAM.SFO.
+    ///
+    /// The record holds at most 9 bytes of the id, so the setter drops
+    /// any byte past the ninth. Callers that omit this leave the field
+    /// zero.
+    pub fn set_title_id(&mut self, title_id: &str) {
+        let mut field = [0; cellgov_ps3_abi::lv2::process::paramsfo::TITLE_ID_LEN];
+        let bytes = title_id.as_bytes();
+        let n = bytes.len().min(field.len());
+        field[..n].copy_from_slice(&bytes[..n]);
+        self.derived.title_id = field;
     }
 
     /// The value `sys_process_get_sdk_version` will write into the

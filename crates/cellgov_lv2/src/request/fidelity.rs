@@ -438,7 +438,9 @@ impl Lv2RequestKind {
             Lv2RequestKind::ProcessGetStatus => PartialState,
             // Real counts for modeled classes only.
             Lv2RequestKind::ProcessGetNumberOfObject => PartialState,
-            // Serves the no-PARAM.SFO homebrew blob for every title.
+            // Writes the console record for the title. No capture
+            // settles a title id longer than nine bytes, or a PARAM.SFO
+            // with no title id.
             Lv2RequestKind::ProcessGetParamsfo => PartialState,
             Lv2RequestKind::ProcessGetPpuGuid => AbiOnly,
             // Unmodeled address nibbles answer CELL_EINVAL where real

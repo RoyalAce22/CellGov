@@ -105,6 +105,26 @@ pub mod exit2_param {
     pub const DATA_BLOB_THRESHOLD: u32 = HEADER_SIZE + DATA_BLOB_SIZE;
 }
 
+/// The record `_sys_process_get_paramsfo` (30) writes.
+// The console capture of tests/micro/lv2/lv2_process_object_counts: the
+// call writes 64 bytes into a 256-byte buffer, 0x01 at byte 0, the
+// title id "CGOV00001" from byte 1 and zero in every other byte. The
+// capture of tests/micro/lv2/lv2_paramsfo_fields shows the same record
+// for a title whose PARAM.SFO sets PARENTAL_LEVEL 5, ATTRIBUTE 1,
+// APP_VER "02.34" and VERSION "03.45".
+pub mod paramsfo {
+    /// Bytes the call writes.
+    pub const RECORD_LEN: usize = 64;
+    /// The value of byte 0.
+    pub const LEAD_BYTE: u8 = 0x01;
+    /// Offset of the title id.
+    pub const TITLE_ID_OFFSET: usize = 1;
+    /// Bytes the title id field holds.
+    pub const TITLE_ID_LEN: usize = 9;
+    // The title id field lies inside the record, so a slice of it is total.
+    const _: () = assert!(TITLE_ID_OFFSET + TITLE_ID_LEN <= RECORD_LEN);
+}
+
 /// Every class `sys_process_get_number_of_object` counts, in numeric
 /// order. Any other class is EINVAL.
 // The console capture of tests/micro/lv2/lv2_process_classes sweeps every

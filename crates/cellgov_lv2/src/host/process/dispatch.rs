@@ -483,18 +483,18 @@ impl Lv2Host {
         }
     }
 
-    /// `sys_process_get_paramsfo`: writes a fixed 64-byte SFO blob.
+    /// `_sys_process_get_paramsfo`: writes the 64-byte PARAM.SFO record
+    /// of the booted title.
     ///
-    /// The blob holds these bytes, and every other byte is zero:
+    /// The record holds these bytes, and every other byte is zero:
     ///
-    /// - `version` = 1 at offset 0
-    /// - `parental_level` = 4 at offset 23
-    /// - `attribute` = 1 at offset 31
+    /// - 0x01 at offset 0;
+    /// - the title id from [`Lv2Host::set_title_id`], from offset 1.
     ///
-    /// The console capture of `tests/micro/lv2/lv2_process_object_counts`
-    /// shows the 64-byte span and the version byte. The console writes
-    /// the title id after the version byte and zero at offsets 23 and
-    /// 31, so the rest of this blob is CellGov's own.
+    /// The console captures of `tests/micro/lv2/lv2_process_object_counts`
+    /// and `tests/micro/lv2/lv2_paramsfo_fields` show this record. The
+    /// second title's PARAM.SFO sets `PARENTAL_LEVEL`, `ATTRIBUTE`,
+    /// `APP_VER` and `VERSION`, and the console writes none of them.
     ///
     /// # Errors
     ///
@@ -508,13 +508,14 @@ impl Lv2Host {
         if buf_ptr == 0 {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
         }
-        let mut blob = [0u8; 64];
-        blob[0] = 0x01;
-        blob[23] = 0x04;
-        blob[31] = 0x01;
+        use cellgov_ps3_abi::lv2::process::paramsfo;
+        let mut record = [0u8; paramsfo::RECORD_LEN];
+        record[0] = paramsfo::LEAD_BYTE;
+        record[paramsfo::TITLE_ID_OFFSET..paramsfo::TITLE_ID_OFFSET + paramsfo::TITLE_ID_LEN]
+            .copy_from_slice(&self.derived.title_id);
         let write = Effect::shared_write(
-            ByteRange::contiguous_u32(buf_ptr, 64),
-            WritePayload::from_slice(&blob),
+            ByteRange::contiguous_u32(buf_ptr, paramsfo::RECORD_LEN as u32),
+            WritePayload::from_slice(&record),
             source,
             tick,
         );

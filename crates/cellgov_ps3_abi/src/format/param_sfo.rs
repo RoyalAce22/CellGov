@@ -32,6 +32,9 @@ pub const PARAM_SFO_FILE: &str = "PARAM.SFO";
 /// `MM.mmmm` string (`01.5000` names firmware 1.50).
 pub const PS3_SYSTEM_VER_KEY: &str = "PS3_SYSTEM_VER";
 
+/// Key of the title id, a nine-character string such as `ABCD12345`.
+pub const TITLE_ID_KEY: &str = "TITLE_ID";
+
 /// Header magic in on-disk byte order (`\0PSF`).
 pub const SFO_MAGIC: [u8; 4] = [0x00, b'P', b'S', b'F'];
 

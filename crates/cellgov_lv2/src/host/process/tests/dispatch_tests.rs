@@ -58,6 +58,49 @@ fn dispatch_does_not_hardcode_the_sentinel() {
     assert_eq!(got, 0x0016_0008);
 }
 
+/// Title ids for `set_title_id`, sorted by id, each with the nine bytes
+/// the PARAM.SFO record holds from offset 1. The cut of the twelve-byte
+/// id is CellGov's own choice: the console writes no result for a title
+/// whose `TITLE_ID` is twelve bytes long.
+const TITLE_ID_CUTS: [(&str, &[u8; 9]); 4] = [
+    ("", b"\0\0\0\0\0\0\0\0\0"),
+    ("AB", b"AB\0\0\0\0\0\0\0"),
+    ("CGOV00001", b"CGOV00001"),
+    ("CGOV00001XYZ", b"CGOV00001"),
+];
+
+#[test]
+fn set_title_id_keeps_the_first_nine_bytes_and_cuts_the_rest() {
+    use cellgov_ps3_abi::lv2::process::paramsfo;
+    for (title_id, want) in TITLE_ID_CUTS {
+        let mut host = Lv2Host::new();
+        host.set_title_id(title_id);
+        let r = host.dispatch_process_get_paramsfo(
+            0x1000,
+            UnitId::new(0),
+            cellgov_time::GuestTicks::ZERO,
+        );
+        let Lv2Dispatch::Immediate { code: 0, effects } = &r else {
+            panic!("{title_id:?}: expected Immediate(0), got {r:?}");
+        };
+        let [Effect::SharedWriteIntent { bytes, .. }] = effects.as_slice() else {
+            panic!("{title_id:?}: one shared write, got {effects:?}");
+        };
+        let record = bytes.bytes();
+        assert_eq!(record.len(), paramsfo::RECORD_LEN, "{title_id:?}");
+        let end = paramsfo::TITLE_ID_OFFSET + paramsfo::TITLE_ID_LEN;
+        assert_eq!(
+            &record[paramsfo::TITLE_ID_OFFSET..end],
+            want,
+            "{title_id:?}"
+        );
+        assert!(
+            record[end..].iter().all(|&b| b == 0),
+            "{title_id:?}: no id byte past the ninth"
+        );
+    }
+}
+
 // ---- spawn / exit / exit2 / get_status ----
 
 const PID_OUT: u32 = 0x20;

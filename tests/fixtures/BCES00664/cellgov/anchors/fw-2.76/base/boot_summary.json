@@ -3,7 +3,7 @@
     "kind": "first_rsx_write"
   },
   "outcome": "RsxWriteCheckpoint",
-  "steps": 38206,
+  "steps": 38365,
   "budget": 256,
   "host_invariant_breaks": 0,
   "witnesses": {
@@ -32,11 +32,11 @@
       "class": "exact"
     },
     "ldarx": {
-      "value": 9821,
+      "value": 9854,
       "class": "at-least"
     },
     "lwarx": {
-      "value": 9820,
+      "value": 9848,
       "class": "at-least"
     },
     "lwmutex_acquires": {
@@ -68,11 +68,11 @@
       "class": "absent"
     },
     "prx_load_hle_stubs": {
-      "value": 0,
-      "class": "absent"
+      "value": 3,
+      "class": "at-least"
     },
     "prx_load_not_found": {
-      "value": 1,
+      "value": 0,
       "class": "at-least"
     },
     "register_module_calls": {
@@ -108,11 +108,11 @@
       "class": "at-least"
     },
     "stdcx": {
-      "value": 9821,
+      "value": 9854,
       "class": "at-least"
     },
     "stwcx": {
-      "value": 9819,
+      "value": 9848,
       "class": "at-least"
     },
     "system_ipc_cond_creates": {

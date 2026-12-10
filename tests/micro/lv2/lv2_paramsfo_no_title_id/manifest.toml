@@ -1,0 +1,34 @@
+[test]
+name = "lv2_paramsfo_no_title_id"
+
+# A hardware probe: what _sys_process_get_paramsfo (30) writes for a title whose PARAM.SFO has no TITLE_ID.
+# One call into a 256-byte buffer preset to 0xA5, so both what the call
+# wrote and how far it wrote are visible. The console capture is the
+# answer; no emulator runs it.
+#
+# Result layout: 288 bytes, big-endian 8-byte slots, as ppu/main.c
+# lists:
+#      0  the first step that failed, 0 = none (1 = the call)
+#      8  that step's return code
+#     16  the return code of the call
+#     24  bytes of the buffer (256)
+#     32  the 256 bytes of the buffer after the call, as 32 slots
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 288 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# One system call, no wait and no sleep; the run takes milliseconds, and
+# this leaves a wide margin.
+timeout_ms = 60000
+# Four runs on the reference console wrote no result file before this
+# timeout, and the console stayed up. The console leaves the XMB, so the
+# launch starts. The same reason is the test's row in
+# tests/micro/ps3_gaps.tsv.
+portable = false
+not_portable_reason = "a title whose PARAM.SFO has no TITLE_ID leaves the XMB under the runner's /play.ps3 launch and writes no result before the timeout; the console stays up and the runner's cleanup restores it"

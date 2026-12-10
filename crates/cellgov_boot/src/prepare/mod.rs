@@ -18,6 +18,7 @@ mod module_start;
 mod params;
 mod providers;
 mod stages;
+mod title_sfo;
 mod types;
 
 pub use entry::EntryError;

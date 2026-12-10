@@ -669,6 +669,49 @@ const fn process_object_counts_fields() -> [(&'static str, Expect); PO_WORDS] {
     }
     fields
 }
+
+/// Payload words of lv2_paramsfo_fields: four header slots and the
+/// 256-byte buffer, at two words a slot.
+const PF_WORDS: usize = 2 * 4 + PO_PSFO_BYTES / 4;
+
+/// lv2_paramsfo_fields's payload, in order of its manifest's layout
+/// comment: the failure record, the call's answer, the buffer size and
+/// the buffer. A title whose PARAM.SFO sets the fields other than
+/// `TITLE_ID` gets the same record as one that sets none. The reference
+/// console's capture shows it.
+static PARAMSFO_FIELDS_FIELDS: [(&str, Expect); PF_WORDS] = paramsfo_fields_fields();
+
+const fn paramsfo_fields_fields() -> [(&'static str, Expect); PF_WORDS] {
+    let mut fields = [("psfo", Exact(PO_OUT_SENTINEL)); PF_WORDS];
+    let header: [(&str, u32); 4] = [
+        ("step", 0),
+        ("rc", 0),
+        ("psfo_rc", 0),
+        ("psfo_bytes", PO_PSFO_BYTES as u32),
+    ];
+    let mut w = 0;
+    let mut i = 0;
+    while i < header.len() {
+        fields[w] = (header[i].0, Exact(0));
+        fields[w + 1] = (header[i].0, Exact(header[i].1));
+        w += 2;
+        i += 1;
+    }
+    i = 0;
+    while i < PO_PSFO_WRITTEN / 4 {
+        fields[w + i] = (
+            "psfo",
+            Exact(u32::from_be_bytes([
+                PO_PSFO[4 * i],
+                PO_PSFO[4 * i + 1],
+                PO_PSFO[4 * i + 2],
+                PO_PSFO[4 * i + 3],
+            ])),
+        );
+        i += 1;
+    }
+    fields
+}
 const EF_CANCEL_INIT: u64 = 0x20;
 /// The single bit lv2_event_flag_wake_order's two trywaiting threads
 /// race for.
@@ -1130,6 +1173,11 @@ pub const CASES: &[Case] = &[
             "race_get" => 0,
             "race_destroy" => 0,
         ],
+    },
+    Case {
+        name: "lv2_paramsfo_fields",
+        max_steps: 1_000_000,
+        fields: &PARAMSFO_FIELDS_FIELDS,
     },
     Case {
         name: "lv2_process_object_counts",

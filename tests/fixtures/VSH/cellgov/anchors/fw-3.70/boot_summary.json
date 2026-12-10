@@ -3,7 +3,7 @@
     "kind": "process_exit"
   },
   "outcome": "MaxSteps",
-  "steps": 389453,
+  "steps": 389450,
   "budget": 256,
   "host_invariant_breaks": 79,
   "witnesses": {
@@ -32,11 +32,11 @@
       "class": "exact"
     },
     "ldarx": {
-      "value": 29046,
+      "value": 29055,
       "class": "at-least"
     },
     "lwarx": {
-      "value": 69787,
+      "value": 69833,
       "class": "at-least"
     },
     "lwmutex_acquires": {
@@ -108,11 +108,11 @@
       "class": "at-least"
     },
     "stdcx": {
-      "value": 29046,
+      "value": 29055,
       "class": "at-least"
     },
     "stwcx": {
-      "value": 69786,
+      "value": 69832,
       "class": "at-least"
     },
     "system_ipc_cond_creates": {
@@ -164,7 +164,7 @@
       "class": "absent"
     },
     "timer_sleeps": {
-      "value": 10193,
+      "value": 10202,
       "class": "at-least"
     },
     "uart_cids_distinct": {
@@ -199,55 +199,55 @@
   "unsupported_syscalls": {
     "45": {
       "hits": 2,
-      "first_hit": 2213877946
+      "first_hit": 2213877293
     },
     "133": {
       "hits": 4,
-      "first_hit": 2211428875
+      "first_hit": 2211427985
     },
     "230": {
       "hits": 1,
-      "first_hit": 225640415
+      "first_hit": 225639525
     },
     "248": {
       "hits": 1,
-      "first_hit": 31946458
+      "first_hit": 31945760
     },
     "380": {
       "hits": 5,
-      "first_hit": 235051095
+      "first_hit": 235050205
     },
     "382": {
       "hits": 1,
-      "first_hit": 2182591726
+      "first_hit": 2182590836
     },
     "398": {
       "hits": 1,
-      "first_hit": 66053552690
+      "first_hit": 66053552037
     },
     "465": {
       "hits": 1,
-      "first_hit": 29967665
+      "first_hit": 29966967
     },
     "563": {
       "hits": 1,
-      "first_hit": 33395644
+      "first_hit": 33394946
     },
     "610": {
       "hits": 21,
-      "first_hit": 2213132911
+      "first_hit": 2213132258
     },
     "612": {
       "hits": 1,
-      "first_hit": 2212728272
+      "first_hit": 2212727619
     },
     "635": {
       "hits": 1,
-      "first_hit": 2299342288
+      "first_hit": 2299341586
     },
     "650": {
       "hits": 1,
-      "first_hit": 32612298
+      "first_hit": 32611600
     },
     "699": {
       "hits": 3,
@@ -255,27 +255,27 @@
     },
     "811": {
       "hits": 3,
-      "first_hit": 2214726976
+      "first_hit": 2214726330
     },
     "817": {
       "hits": 9,
-      "first_hit": 2214665673
+      "first_hit": 2214665027
     },
     "837": {
       "hits": 7,
-      "first_hit": 267264762
+      "first_hit": 267263872
     },
     "867": {
       "hits": 1,
-      "first_hit": 2298573133
+      "first_hit": 2298572431
     },
     "873": {
       "hits": 3,
-      "first_hit": 2214654405
+      "first_hit": 2214653759
     },
     "956": {
       "hits": 1,
-      "first_hit": 29982484
+      "first_hit": 29981786
     }
   },
   "firmware": {

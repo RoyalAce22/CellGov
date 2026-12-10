@@ -84,6 +84,14 @@ pub(in crate::host) struct Lv2Derived {
     /// Boot-time constant read from the title image, whose bytes are
     /// hashed in `GuestMemory`.
     pub(in crate::host) sdk_version: u32,
+    /// The title id field of the `_sys_process_get_paramsfo` record:
+    /// the `TITLE_ID` of the booted title's PARAM.SFO, zero-padded.
+    /// All zero for a boot with no PARAM.SFO, or with one that gives no
+    /// `TITLE_ID` string.
+    ///
+    /// Boot-time constant. Each query writes it into `GuestMemory`
+    /// (hashed there).
+    pub(in crate::host) title_id: [u8; cellgov_ps3_abi::lv2::process::paramsfo::TITLE_ID_LEN],
     /// Firmware library name -> NID -> OPD address, supplied at boot
     /// from the loaded firmware set. The sc 484 CoreOS branch resolves
     /// a caller's import NIDs against it under the library each import

@@ -13,7 +13,9 @@
 //!   wake keeps, what a cancel reports, and which of two trywaits takes
 //!   one bit;
 //! - `tests/micro/lv2/lv2_process_object_counts`: the object counts and
-//!   the PARAM.SFO buffer.
+//!   the PARAM.SFO buffer;
+//! - `tests/micro/lv2/lv2_paramsfo_fields`: the PARAM.SFO buffer for a
+//!   title that sets the fields other than `TITLE_ID`.
 //!
 //! A probe's layout header names every payload word a test reads. A test
 //! returns early when its probe has no capture under the reference
@@ -1163,33 +1165,75 @@ fn snapshot_count(payload: &[u8], s: usize, c: usize) -> u32 {
     payload_u32(payload, LPO_OFF_SNAP + s * 16 * LPO_CLASSES + c * 16 + 8)
 }
 
+/// The `TITLE_ID` of the PARAM.SFO the console runner installs each
+/// microtest under: the `CGOV_PS3_APPID` default of
+/// `tests/micro/support/common/package_ps3.sh`, which writes it over the
+/// template's.
+const RUNNER_TITLE_ID: &str = "CGOV00001";
+
+/// `tests/micro/lv2/lv2_paramsfo_fields`: one PARAM.SFO query under a
+/// PARAM.SFO that sets `PARENTAL_LEVEL` 5, `ATTRIBUTE` 1, `APP_VER`
+/// "02.34" and `VERSION` "03.45". Its `TITLE_ID` stays the runner's.
+const PSFO_FIELDS_PROBE: &str = "lv2_paramsfo_fields";
+
+/// One PARAM.SFO query probe: where its payload holds the call's return
+/// code (an 8-byte slot) and the 256 buffer bytes.
+struct ParamsfoProbe {
+    probe: &'static str,
+    rc_slot: usize,
+    buf: usize,
+}
+
+/// The probes, sorted by name.
+const PARAMSFO_PROBES: [ParamsfoProbe; 2] = [
+    ParamsfoProbe {
+        probe: PSFO_FIELDS_PROBE,
+        rc_slot: 16,
+        buf: 32,
+    },
+    ParamsfoProbe {
+        probe: COUNTS_PROBE,
+        rc_slot: LPO_OFF_PSFO_RC,
+        buf: LPO_OFF_PSFO_BUF,
+    },
+];
+
 #[test]
-fn process_get_paramsfo_writes_sixty_four_bytes_led_by_the_console_version_byte() {
+fn process_get_paramsfo_writes_the_console_record_for_the_title() {
     // The console writes 64 bytes and leaves the rest of the 256-byte
-    // buffer at the probe's 0xA5 preset. Byte 0 is 0x01; the title id
-    // after it and the remaining bytes are not CellGov's, and the
-    // microtest case holds that divergence.
-    let Some(payload) = console_payload(COUNTS_PROBE) else {
-        return;
-    };
-    let console = &payload[LPO_OFF_PSFO_BUF..LPO_OFF_PSFO_BUF + LPO_PSFO_BYTES];
-    let written = console
-        .iter()
-        .rposition(|&b| b != 0xA5)
-        .map_or(0, |i| i + 1);
-    let (mut host, rt, src) = fresh_host();
-    let r = host.dispatch(
-        Lv2Request::ProcessGetParamsfo { buf_ptr: OUT_PTR },
-        src,
-        &rt,
-    );
-    assert_eq!(code_of(&r), payload_u32(&payload, LPO_OFF_PSFO_RC + 4));
-    let [Effect::SharedWriteIntent { bytes, .. }] = immediate_effects(&r) else {
-        panic!("one shared write, got {r:?}");
-    };
-    let bytes = bytes.bytes();
-    assert_eq!(bytes.len(), written);
-    assert_eq!(bytes[0], console[0]);
+    // buffer at the probe's 0xA5 preset.
+    for case in &PARAMSFO_PROBES {
+        let Some(payload) = console_payload(case.probe) else {
+            continue;
+        };
+        let console = &payload[case.buf..case.buf + LPO_PSFO_BYTES];
+        let written = console
+            .iter()
+            .rposition(|&b| b != 0xA5)
+            .map_or(0, |i| i + 1);
+        let (mut host, rt, src) = fresh_host();
+        host.set_title_id(RUNNER_TITLE_ID);
+        let r = host.dispatch(
+            Lv2Request::ProcessGetParamsfo { buf_ptr: OUT_PTR },
+            src,
+            &rt,
+        );
+        let console_rc = u64::from(payload_u32(&payload, case.rc_slot)) << 32
+            | u64::from(payload_u32(&payload, case.rc_slot + 4));
+        assert_eq!(u64::from(code_of(&r)), console_rc, "{}", case.probe);
+        let [Effect::SharedWriteIntent { range, bytes, .. }] = immediate_effects(&r) else {
+            panic!("{}: one shared write, got {r:?}", case.probe);
+        };
+        assert_eq!(written, 64, "{}", case.probe);
+        // The record starts at the first byte of the caller's buffer.
+        assert_eq!(
+            *range,
+            ByteRange::contiguous_u32(OUT_PTR, 64),
+            "{}",
+            case.probe
+        );
+        assert_eq!(bytes.bytes(), &console[..written], "{}", case.probe);
+    }
 }
 
 #[test]
