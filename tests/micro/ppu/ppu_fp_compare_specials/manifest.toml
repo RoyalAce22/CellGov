@@ -1,0 +1,25 @@
+[test]
+name = "ppu_fp_compare_specials"
+# clean-room brief sha256 9e55b45a319f3af3db7e22666b89be05e16faa5e8aa3a7026d221cccf97afab0
+
+# A hardware probe of the floating-point compares fcmpu and fcmpo on the
+# operand pairs that hold a denormal or a signaling NaN, with
+# invalid-operation enabled (VE=1), and from sticky FPSCR states (FX or
+# an invalid-operation bit already set on entry). cases.tsv lists the
+# 168 cases. The console capture is the answer; no emulator runs it.
+
+[observe]
+# The cgov_cases.h frame: a 16-byte header, then two 64-byte runs per
+# case. Each run holds four unused register slots, XER, CR (whose field
+# BF is the compare result and whose other seven fields keep the preset)
+# and the mffs doubleword, whose low word is FPSCR (FPCC, the exception
+# bits, FX, VX and FEX).
+memory_regions = [
+  { name = "result", addr = 0, size = 21520 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

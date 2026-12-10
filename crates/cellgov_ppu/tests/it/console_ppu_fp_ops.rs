@@ -17,13 +17,16 @@
 //! class, in round to nearest from a cleared FPSCR. The
 //! `ppu_fp_record_cr1_copy` capture runs the arithmetic record forms
 //! into each exception state of CR field 1 that a cleared FPSCR lets
-//! them reach: FX alone, FX with OX, and FX with VX.
+//! them reach: FX alone, FX with OX, and FX with VX. The
+//! `ppu_fp_compare_specials` capture runs the compares on denormal and
+//! signaling-NaN operands, with VE set, and from sticky FPSCR states.
 
 use crate::console_cases::assert_probe_matches;
 
 /// Each probe and its case count, sorted by probe name.
-const PROBES: [(&str, usize); 16] = [
+const PROBES: [(&str, usize); 17] = [
     ("ppu_fp_arith", 266),
+    ("ppu_fp_compare_specials", 168),
     ("ppu_fp_compare_sweep", 2116),
     ("ppu_fp_double_arith_sweep", 2116),
     ("ppu_fp_fma", 360),
