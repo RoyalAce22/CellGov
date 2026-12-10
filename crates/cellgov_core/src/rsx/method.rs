@@ -235,7 +235,13 @@ pub fn register_nv406e_label_handlers(
 /// - `get` still reaches `put`.
 ///
 /// Its `rsx_channel_semaphore_rw_select` capture shows that the methods
-/// in each later flush also do not take effect.
+/// in each later flush also do not take effect. Its
+/// `rsx_channel_rw_select_other_classes` capture shows the same for the
+/// 3D class's back-end semaphore pair and a driver-queue method. Its
+/// `rsx_channel_rw_select_jump` and `rsx_channel_rw_select_flip`
+/// captures show that nothing starts the channel again. These are a
+/// JUMP, libgcm's flip sequence, and the select of
+/// [`CONTEXT_DMA_SEMAPHORE_R`] inside that sequence.
 ///
 /// Any other handle changes nothing, as for
 /// [`CONTEXT_DMA_SEMAPHORE_R`] on the console.

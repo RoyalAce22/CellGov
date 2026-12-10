@@ -1,0 +1,61 @@
+[test]
+name = "rsx_channel_rw_select_flip"
+
+# A hardware probe: after a select of the read-write semaphore DMA
+# object 0x66606660 through the channel's SET_CTX_DMA_SEMAPHORE (0x60),
+# whether a flip that libgcm's gcmSetFlip queues in a later flush still
+# completes. The test sends no semaphore acquire and no select of the
+# read-only object; the words gcmSetFlip writes hold a semaphore DMA
+# select of 0x56616661.
+# The console capture is the answer; CellGov replays the same command
+# words through its FIFO model and compares.
+#
+# Result layout: 58 big-endian u32 words, by word index:
+#
+#   w0   sysMemoryAllocate return code
+#   w1   rsxInit return code
+#   w2   gcmSetDisplayBuffer return code (-1 when the buffer failed)
+#   w3   the last step reached (1-3)
+#
+#   five words for steps 1 and 2, step k starting at w(4 + 5 * (k - 1)):
+#     +0  0 = the reference took the step's value, 1 = the poll ran out
+#     +1  the reference as read
+#     +2  the control register's get word after the poll
+#     +3  its put word
+#     +4  the poll count
+#   w4-w8    step 1, SET_REF 0x5e1e0001
+#   w9-w13   step 2, select the read-write object 0x66606660, then
+#            SET_REF 0x5e1e0002 in the same flush
+#
+#   step 3, gcmResetFlipStatus and gcmSetFlip of display buffer 0:
+#   w14  the flip status right after the reset
+#   w15  gcmSetFlip return code
+#   w16  0 = the flip status read DONE, 1 = the poll ran out
+#   w17  the last flip status read
+#   w18  get     w19  put     w20  the poll count
+#   w21  the number of command words gcmSetFlip wrote
+#   w22-w53  the first 32 of those words
+#
+#   the final drain:
+#   w54  0 = get met put, 1 = the poll ran out
+#   w55  get        w56  put
+#   w57  the poll count
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 232 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# Every poll is bounded; the flip poll at 20000000 status reads.
+timeout_ms = 60000
+# Poll counts depend on when the RSX and the display get to each step.
+volatile = [
+  { region = "result", offset = 32, size = 4, reason = "poll count: step 1, w8" },
+  { region = "result", offset = 52, size = 4, reason = "poll count: step 2, w13" },
+  { region = "result", offset = 80, size = 4, reason = "poll count: flip, w20" },
+  { region = "result", offset = 228, size = 4, reason = "poll count: final drain, w57" },
+]

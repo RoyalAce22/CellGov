@@ -1,0 +1,59 @@
+[test]
+name = "rsx_channel_rw_select_other_classes"
+
+# A hardware probe: after a select of the read-write semaphore DMA
+# object 0x66606660 through the channel's SET_CTX_DMA_SEMAPHORE (0x60),
+# whether methods of the 3D class and the driver-queue methods still
+# take effect in later flushes. Each step is one flush and ends with a
+# method the PPU can see land. The test sends no semaphore acquire, no
+# second select and no flip. The console capture is the answer; CellGov
+# replays the same command words through its FIFO model and compares.
+#
+# Result layout: 34 big-endian u32 words, by word index:
+#
+#   w0   sysMemoryAllocate return code
+#   w1   rsxInit return code
+#   w2   the last step reached (1-4)
+#   w3   label 70 as read after the PPU marked it 0xd5d5d5d5
+#   w4   the driver-info version word (0x211)
+#   w5   the driver-info hardware channel word (1)
+#
+#   six words a step; step k (1-4) starts at w(6 + 6 * (k - 1)):
+#     +0  0 = the polled word changed, 1 = the poll ran out
+#     +1  the polled word before the flush
+#     +2  the polled word as read
+#     +3  the control register's get word after the poll
+#     +4  its put word
+#     +5  the poll count
+#   w6-w11   step 1, SET_REF 0x5e1e0001 (the polled word is ref)
+#   w12-w17  step 2, select the read-write object 0x66606660, then
+#            SET_REF 0x5e1e0002 in the same flush
+#   w18-w23  step 3, back-end semaphore offset of label 70 (0x460),
+#            back-end release of 0x5e1e0003 (the polled word is label 70)
+#   w24-w29  step 4, driver-queue method of head slot 2 (0xE948),
+#            argument 5 (the polled word is head slot 2's flag word)
+#
+#   the final drain:
+#   w30  0 = get met put, 1 = the poll ran out
+#   w31  get        w32  put
+#   w33  the poll count
+
+[observe]
+memory_regions = [
+  { name = "result", addr = 0, size = 136 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# Every poll is bounded at 100000 reads; four steps and the drain.
+timeout_ms = 60000
+# Poll counts depend on when the RSX gets to each command.
+volatile = [
+  { region = "result", offset = 44, size = 4, reason = "poll count: step 1, w11" },
+  { region = "result", offset = 68, size = 4, reason = "poll count: step 2, w17" },
+  { region = "result", offset = 92, size = 4, reason = "poll count: step 3, w23" },
+  { region = "result", offset = 116, size = 4, reason = "poll count: step 4, w29" },
+  { region = "result", offset = 132, size = 4, reason = "poll count: final drain, w33" },
+]

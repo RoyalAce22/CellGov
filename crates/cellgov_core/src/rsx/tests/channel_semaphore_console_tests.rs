@@ -17,8 +17,10 @@
 use super::*;
 use crate::rsx::method::{
     CONTEXT_DMA_SEMAPHORE_R as DMA_SEMAPHORE_R, CONTEXT_DMA_SEMAPHORE_RW as DMA_SEMAPHORE_RW,
-    NV406E_SEMAPHORE_ACQUIRE, NV406E_SEMAPHORE_OFFSET, NV406E_SEMAPHORE_RELEASE,
-    NV406E_SET_CONTEXT_DMA_SEMAPHORE, NV406E_SET_REFERENCE, NV_COUNT_SHIFT,
+    GCM_DRIVER_QUEUE, NV406E_SEMAPHORE_ACQUIRE, NV406E_SEMAPHORE_OFFSET, NV406E_SEMAPHORE_RELEASE,
+    NV406E_SET_CONTEXT_DMA_SEMAPHORE, NV406E_SET_REFERENCE,
+    NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE, NV4097_NO_OPERATION, NV4097_SET_SEMAPHORE_OFFSET,
+    NV_COUNT_SHIFT, NV_FLAG_RETURN,
 };
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::rsx::LABEL_STRIDE;
@@ -202,8 +204,18 @@ struct StepResult {
 /// (`0xd0000000 | index`), take the PPU's stores before each step, then
 /// take CellGov's label writes from that step's drain.
 fn drain_steps(steps: &[Step]) -> Vec<StepResult> {
+    drain_steps_with(steps, &[])
+}
+
+/// [`drain_steps`], with each `(io_offset, word)` of `extra` laid into
+/// guest memory first.
+fn drain_steps_with(steps: &[Step], extra: &[(u32, u32)]) -> Vec<StepResult> {
     let words: Vec<u32> = steps.iter().flat_map(|s| s.words.iter().copied()).collect();
     let mut memory = GuestMemory::new(0x4000);
+    for &(at, word) in extra {
+        let range = ByteRange::new(GuestAddr::new(at as u64), 4).unwrap();
+        memory.apply_commit(range, &word.to_be_bytes()).unwrap();
+    }
     let range = ByteRange::new(GuestAddr::new(FIFO_BASE as u64), words.len() as u64 * 4).unwrap();
     let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_be_bytes()).collect();
     memory.apply_commit(range, &bytes).unwrap();
@@ -405,13 +417,11 @@ fn no_method_after_the_read_write_select_executes_as_on_the_console() {
     }
 }
 
-/// The `rsx_channel_semaphore_rw_select` probe's payload, as big-endian
-/// u32 words, or `None` when the probe has no reference capture.
-fn rw_select_console_words() -> Option<Vec<u32>> {
-    let path = cellgov_micro_suite::reference_capture!(
-        "rsx_channel_semaphore_rw_select",
-        "cgov_frame.bin"
-    )?;
+/// The payload of `probe`, a probe that sends a read-write select before
+/// its later flushes, as big-endian u32 words. The result is `None` when
+/// the probe has no reference capture.
+fn rw_select_console_words(probe: &str) -> Option<Vec<u32>> {
+    let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")?;
     let payload = cellgov_micro_suite::frame_payload(&path);
     Some(
         payload
@@ -422,12 +432,152 @@ fn rw_select_console_words() -> Option<Vec<u32>> {
 }
 
 #[test]
+fn a_jump_after_the_read_write_select_does_not_start_the_channel_as_on_the_console() {
+    // Steps record five words from w5: 0 when the reference took the
+    // step's value, the reference, get, put and the poll count. Step 3
+    // jumps over two no-op methods to a SET_REF; w3 is the jump word and
+    // w4 its IO offset.
+    let Some(words) = rw_select_console_words("rsx_channel_rw_select_jump") else {
+        return;
+    };
+    assert_eq!(words.len(), 29);
+    assert_eq!([words[0], words[1], words[2]], [0, 0, 4]);
+    let jump = Step {
+        ppu_stores: Vec::new(),
+        words: vec![words[3]],
+    }
+    .method(NV4097_NO_OPERATION, 0)
+    .method(NV4097_NO_OPERATION, 0)
+    .set_ref(0x5E1E_0003);
+    let steps = vec![
+        Step::new(&[]).set_ref(0x5E1E_0001),
+        Step::new(&[]).select(DMA_SEMAPHORE_RW).set_ref(0x5E1E_0002),
+        jump,
+        Step::new(&[]).set_ref(0x5E1E_0004),
+    ];
+    let results = drain_steps(&steps);
+    assert_eq!(results[1].put, words[4], "the jump word's IO offset");
+    let landed: Vec<u32> = (0..4).map(|k| words[5 + 5 * k]).collect();
+    assert_eq!(landed, [0, 1, 1, 1], "only step 1 landed on the console");
+    for (k, r) in results.iter().enumerate() {
+        assert_eq!(r.reference, words[5 + 5 * k + 1], "step {k} reference");
+        assert_eq!(r.get, words[5 + 5 * k + 2], "step {k} get");
+        assert_eq!(r.put, words[5 + 5 * k + 3], "step {k} put");
+        assert_eq!(r.outcome.stop, RsxAdvanceStop::Reached, "step {k}");
+    }
+    // CellGov follows the jump while the channel is stopped, so the two
+    // no-ops are never reached. The capture cannot tell a followed jump
+    // from a straight run: both end at put.
+    let skipped: Vec<u32> = results.iter().map(|r| r.outcome.methods_skipped).collect();
+    assert_eq!(skipped, [0, 1, 1, 1]);
+    assert_eq!(words[25], 0, "get met put in the final drain");
+    assert_eq!([results[3].get, results[3].put], [words[26], words[27]]);
+}
+
+#[test]
+fn a_flip_after_the_read_write_select_never_completes_as_on_the_console() {
+    // Step 3 is libgcm's gcmSetFlip: w21 counts the words it wrote and
+    // w22 on hold them. Among them are a driver-queue method, selects of
+    // 0x56616661 and of the read-only object, an acquire, a release, a
+    // CALL to IO offset 0 and the flip method of head 0. On the console
+    // the flip status stays WAITING and get reaches put, so the CALL came
+    // back; the replay lays a RETURN at IO offset 0.
+    let Some(words) = rw_select_console_words("rsx_channel_rw_select_flip") else {
+        return;
+    };
+    assert_eq!(words.len(), 58);
+    assert_eq!([words[0], words[1], words[2], words[3]], [0, 0, 0, 3]);
+    let count = words[21] as usize;
+    assert!(count <= 32, "the probe recorded every word of the flip");
+    let flip = Step {
+        ppu_stores: Vec::new(),
+        words: words[22..22 + count].to_vec(),
+    };
+    let steps = vec![
+        Step::new(&[]).set_ref(0x5E1E_0001),
+        Step::new(&[]).select(DMA_SEMAPHORE_RW).set_ref(0x5E1E_0002),
+        flip,
+    ];
+    let results = drain_steps_with(&steps, &[(0, NV_FLAG_RETURN)]);
+    let landed: Vec<u32> = (0..2).map(|k| words[4 + 5 * k]).collect();
+    assert_eq!(landed, [0, 1], "only step 1 landed on the console");
+    for (k, r) in results.iter().enumerate().take(2) {
+        assert_eq!(r.reference, words[4 + 5 * k + 1], "step {k} reference");
+        assert_eq!(r.get, words[4 + 5 * k + 2], "step {k} get");
+        assert_eq!(r.put, words[4 + 5 * k + 3], "step {k} put");
+    }
+    assert_eq!(words[15], 0, "gcmSetFlip accepted the flip");
+    assert_eq!(
+        [words[16], words[17]],
+        [1, 1],
+        "the flip status stayed WAITING"
+    );
+    let r = &results[2];
+    assert_eq!(r.outcome.stop, RsxAdvanceStop::Reached);
+    assert_eq!([r.get, r.put], [words[18], words[19]]);
+    assert_eq!(r.outcome.methods_dispatched, 0, "no flip method ran");
+    assert_eq!(words[54], 0, "get met put in the final drain");
+    assert_eq!([r.get, r.put], [words[55], words[56]]);
+}
+
+#[test]
+fn no_3d_class_or_driver_queue_method_after_the_read_write_select_takes_effect_as_on_the_console() {
+    // The probe marks label 70, reads the driver-info sanity words, then
+    // flushes four steps. Each step records six words from w6: 0 when
+    // its polled word changed, the word before the flush, the word as
+    // read, get, put and the poll count. The final drain records get and
+    // put at w31 and w32.
+    let Some(words) = rw_select_console_words("rsx_channel_rw_select_other_classes") else {
+        return;
+    };
+    assert_eq!(words.len(), 34);
+    assert_eq!(words[0], 0, "sysMemoryAllocate");
+    assert_eq!(words[1], 0, "rsxInit");
+    assert_eq!(words[2], 4, "the console reached all four steps");
+    assert_eq!(
+        [words[4], words[5]],
+        [0x211, 1],
+        "the driver-info sanity words"
+    );
+    let steps = vec![
+        Step::new(&[(LI_A, words[3])]).set_ref(0x5E1E_0001),
+        Step::new(&[]).select(DMA_SEMAPHORE_RW).set_ref(0x5E1E_0002),
+        Step::new(&[])
+            .method(
+                NV4097_SET_SEMAPHORE_OFFSET,
+                LABEL_INDEX[LI_A] * LABEL_STRIDE,
+            )
+            .method(NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE, 0x5E1E_0003),
+        Step::new(&[]).method(GCM_DRIVER_QUEUE + 4 * 2, 5),
+    ];
+    let results = drain_steps(&steps);
+    let changed: Vec<u32> = (0..4).map(|k| words[6 + 6 * k]).collect();
+    assert_eq!(changed, [0, 1, 1, 1], "only step 1 landed on the console");
+    for (k, r) in results.iter().enumerate().take(3) {
+        let polled = if k == 2 { r.labels[LI_A] } else { r.reference };
+        assert_eq!(polled, words[6 + 6 * k + 2], "step {k} polled word");
+    }
+    for (k, r) in results.iter().enumerate() {
+        assert_eq!(r.get, words[6 + 6 * k + 3], "step {k} get");
+        assert_eq!(r.put, words[6 + 6 * k + 4], "step {k} put");
+        assert_eq!(r.outcome.stop, RsxAdvanceStop::Reached, "step {k}");
+    }
+    // The driver-queue method emits no effect, so the head word keeps the
+    // value the console read before and after the flush.
+    assert_eq!(words[6 + 6 * 3 + 1], words[6 + 6 * 3 + 2]);
+    let skipped: Vec<u32> = results.iter().map(|r| r.outcome.methods_skipped).collect();
+    assert_eq!(skipped, [0, 1, 2, 1]);
+    assert_eq!(words[30], 0, "get met put in the final drain");
+    assert_eq!([results[3].get, results[3].put], [words[31], words[32]]);
+}
+
+#[test]
 fn the_channel_stays_stopped_in_later_flushes_after_the_read_write_select_as_on_the_console() {
     // The probe marks label 69 before step 1, then flushes four steps.
     // Each step records five words from w4: 0 when its method landed,
     // the polled word, get, put and the poll count. The final drain
     // records get and put at w25 and w26.
-    let Some(words) = rw_select_console_words() else {
+    let Some(words) = rw_select_console_words("rsx_channel_semaphore_rw_select") else {
         return;
     };
     assert_eq!(words.len(), 28);
