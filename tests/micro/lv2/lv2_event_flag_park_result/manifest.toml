@@ -1,0 +1,14 @@
+[test]
+name = "lv2_event_flag_park_result"
+
+# A hardware probe: the result word of an event flag wait while the waiter is parked, read from a second thread.
+# The console capture is the answer; no emulator runs it.
+
+[observe]
+# 11 big-endian u32 words, in the order ppu/main.c lists: 44 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 44 },
+]
+
+[expect]
+outcome = "completed"

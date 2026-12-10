@@ -186,6 +186,9 @@ impl Lv2Host {
                 return flag_refusal(errno::CELL_EPERM.into(), result_ptr, requester, tick);
             }
         }
+        // The park stores nothing: the result word keeps its old value
+        // until the wake. The console capture of
+        // tests/micro/lv2/lv2_event_flag_park_result shows this.
         Lv2Dispatch::Block {
             reason: crate::dispatch::Lv2BlockReason::EventFlag { id },
             pending: PendingResponse::EventFlagWake {
@@ -443,6 +446,10 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/event_flag_single_waiter_console_tests.rs"]
 mod single_waiter_console_tests;
+
+#[cfg(test)]
+#[path = "tests/event_flag_park_result_console_tests.rs"]
+mod park_result_console_tests;
 
 #[cfg(test)]
 #[path = "tests/event_flag_clear_all_tests.rs"]
