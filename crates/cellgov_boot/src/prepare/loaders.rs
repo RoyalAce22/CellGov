@@ -9,7 +9,9 @@ use std::rc::Rc;
 use cellgov_core::Runtime;
 use cellgov_ppu::shadow::PredecodedShadow;
 use cellgov_ppu::PpuExecutionUnit;
-use cellgov_ps3_abi::hw::address_space::{PS3_PRIMARY_STACK_SIZE_MAX, PS3_RSX_IOMAP_BASE};
+use cellgov_ps3_abi::hw::address_space::{
+    PS3_IMAGE_PAGE_SIZE, PS3_PRIMARY_STACK_SIZE_MAX, PS3_RSX_IOMAP_BASE,
+};
 
 use super::types::{BootDebugOptions, BootServices, TitleOptions};
 use crate::child_init::{ChildInitPlan, ChildInitPlans};
@@ -524,10 +526,12 @@ fn place_child_tls(
 /// enters when its entry returns instead of calling
 /// `sys_process_exit`.
 ///
-/// Derived from `required` (the highest PT_LOAD end), so no segment
-/// of the image can land on it: `load_ppu_elf` writes only
-/// `[p_vaddr, p_vaddr + p_memsz)` per PT_LOAD, never the segment's
-/// `p_align` padding.
+/// The stub takes the first [`PS3_IMAGE_PAGE_SIZE`] page at or past
+/// `required`, the highest PT_LOAD end. These two facts follow:
+/// - no segment of the image lands on the stub, because `load_ppu_elf`
+///   writes only `[p_vaddr, p_vaddr + p_memsz)` per PT_LOAD;
+/// - the stub is not in the page of a read-only top segment, which the
+///   loader declares read-only to its end.
 ///
 /// The floor of `STUB_MIN_ADDR` keeps address 0 out of the answer for
 /// an image whose PT_LOADs total zero bytes. Address 0 is null
@@ -542,7 +546,9 @@ fn child_exit_stub_addr(required: usize) -> u64 {
     const STUB_MIN_ADDR: u64 = 16;
     // `required_memory_size` caps every segment end at the 4 GiB EA
     // ceiling, so the round-up cannot overflow.
-    (required as u64).next_multiple_of(16).max(STUB_MIN_ADDR)
+    (required as u64)
+        .next_multiple_of(PS3_IMAGE_PAGE_SIZE)
+        .max(STUB_MIN_ADDR)
 }
 
 /// First page past a spawned child's image *and* its exit stub: the
@@ -550,7 +556,7 @@ fn child_exit_stub_addr(required: usize) -> u64 {
 /// trampolines (`patch_got_atomic` at exactly this address) are placed
 /// from.
 ///
-/// A page-aligned image end puts the stub at `required` itself, so a
+/// The stub starts the first 64 KiB page at or past `required`, so a
 /// floor rounded from `required` would let the first trampoline OPD
 /// overwrite the `li r11, 22; sc` the child returns into.
 fn spawned_child_code_floor(required: usize) -> u64 {

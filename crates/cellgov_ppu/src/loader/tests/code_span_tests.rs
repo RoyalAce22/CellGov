@@ -53,17 +53,14 @@ type Loads<'a> = &'a [(u64, u64, u32)];
 type Spans<'a> = &'a [(u64, u64)];
 
 #[test]
-fn the_pages_of_a_read_only_segment_become_read_only_up_to_the_image_end_and_around_writable_segments(
+fn the_pages_of_a_read_only_segment_become_read_only_past_the_image_end_and_around_writable_segments(
 ) {
     // (PT_LOADs, read-only spans). Sorted by the read-only segment's
     // layout: a page of its own, the top segment, a page shared with
     // writable and executable segments, the same with the segments out of
     // address order and one reaching in from the page below. The console
     // does not start a program with a shared page, so the last two cases
-    // pin what CellGov does with a layout the console refuses. The
-    // top-segment case pins a known gap: the console protects the rest of
-    // that page too, and CellGov stops at the image end, where the boot
-    // places its own code.
+    // pin what CellGov does with a layout the console refuses.
     let cases: [(Loads, Spans); 4] = [
         (
             &[
@@ -75,7 +72,7 @@ fn the_pages_of_a_read_only_segment_become_read_only_up_to_the_image_end_and_aro
         ),
         (
             &[(0x1_0000, 0x2E20, PF_X | PF_R), (0x4_0000, 0x1A0, PF_R)],
-            &[(0x4_0000, 0x4_01A0)],
+            &[(0x4_0000, 0x5_0000)],
         ),
         (
             &[

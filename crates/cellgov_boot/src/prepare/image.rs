@@ -3,9 +3,9 @@
 use std::time::{Duration, Instant};
 
 use cellgov_ps3_abi::hw::address_space::{
-    PS3_CHILD_STACKS_BASE, PS3_CHILD_STACKS_SIZE, PS3_PRIMARY_STACK_BASE, PS3_PRIMARY_STACK_SIZE,
-    PS3_RSX_BASE, PS3_RSX_IOMAP_BASE, PS3_RSX_IOMAP_SIZE, PS3_RSX_SIZE, PS3_SPU_RESERVED_BASE,
-    PS3_SPU_RESERVED_SIZE, PS3_USER_TEXT_FLOOR,
+    PS3_CHILD_STACKS_BASE, PS3_CHILD_STACKS_SIZE, PS3_IMAGE_PAGE_SIZE, PS3_PRIMARY_STACK_BASE,
+    PS3_PRIMARY_STACK_SIZE, PS3_RSX_BASE, PS3_RSX_IOMAP_BASE, PS3_RSX_IOMAP_SIZE, PS3_RSX_SIZE,
+    PS3_SPU_RESERVED_BASE, PS3_SPU_RESERVED_SIZE, PS3_USER_TEXT_FLOOR,
 };
 
 use super::types::{
@@ -37,8 +37,8 @@ pub enum ImageError {
         /// Bytes the image's PT_LOADs need.
         required_size: usize,
     },
-    /// The code floor rounded up to a page overflows `usize`.
-    #[error("required_size=0x{required_size:x} + 0xFFF overflows usize")]
+    /// The code floor rounded up to a 64 KiB page overflows `usize`.
+    #[error("required_size=0x{required_size:x} + 0xFFFF overflows usize")]
     CodeFloorOverflow {
         /// Bytes the image's PT_LOADs need.
         required_size: usize,
@@ -77,8 +77,9 @@ pub(super) struct LoadedImage {
     /// Guest address of the title's OPD entry descriptor.
     pub entry: u64,
     pub mem_size: usize,
-    /// First page past the title image: the floor the HLE trampolines
-    /// and the firmware set are placed from.
+    /// First 64 KiB page past the title image: the floor the HLE
+    /// trampolines and the firmware set are placed from. The rest of the
+    /// page of a read-only top segment is read-only, so no code goes in it.
     pub code_floor: u32,
     pub t_mem_alloc: Duration,
     pub t_elf_load: Duration,
@@ -151,13 +152,7 @@ pub(super) fn load_image(
         emit_prescan_report(elf_data, title.elf_path, sink);
     }
 
-    let code_floor = {
-        let rounded = required_size
-            .checked_add(0xFFF)
-            .ok_or(ImageError::CodeFloorOverflow { required_size })?
-            & !0xFFF;
-        narrow_u32("code_floor", rounded as u64)?
-    };
+    let code_floor = code_floor(required_size)?;
 
     Ok(LoadedImage {
         mem,
@@ -168,6 +163,19 @@ pub(super) fn load_image(
         t_mem_alloc,
         t_elf_load,
     })
+}
+
+/// The first [`PS3_IMAGE_PAGE_SIZE`] page at or past `required_size`, the
+/// end of the image's highest PT_LOAD.
+///
+/// # Errors
+///
+/// The round-up overflows `usize`, or the floor does not fit a `u32`.
+fn code_floor(required_size: usize) -> Result<u32, BootError> {
+    let rounded = required_size
+        .checked_next_multiple_of(PS3_IMAGE_PAGE_SIZE as usize)
+        .ok_or(ImageError::CodeFloorOverflow { required_size })?;
+    Ok(narrow_u32("code_floor", rounded as u64)?)
 }
 
 /// The regions of the guest address space, with `mem_size` bytes of main memory.

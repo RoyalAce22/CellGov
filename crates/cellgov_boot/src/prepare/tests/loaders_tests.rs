@@ -196,11 +196,19 @@ mod spawned_child_code_floor_tests {
     }
 
     #[test]
-    fn a_page_aligned_image_end_moves_the_floor_one_page_up() {
-        // The stub occupies [0x1001_0000, 0x1001_0008); a floor rounded
-        // from `required` alone would be 0x1001_0000.
-        assert_eq!(spawned_child_code_floor(0x1001_0000), 0x1001_1000);
-        // An unaligned end keeps the floor at the next page.
-        assert_eq!(spawned_child_code_floor(0x1001_0010), 0x1001_1000);
+    fn the_stub_takes_the_next_64k_page_and_the_floor_the_4k_page_past_the_stub() {
+        // (required, stub, code floor). Sorted by required. A 64 KiB
+        // aligned end puts the stub at `required` itself; an unaligned end
+        // moves it past the rest of the page, which a read-only top
+        // segment holds.
+        let rows = [
+            (0x1001_0000, 0x1001_0000, 0x1001_1000),
+            (0x1001_0010, 0x1002_0000, 0x1002_1000),
+            (0x1001_F000, 0x1002_0000, 0x1002_1000),
+        ];
+        for (required, stub, floor) in rows {
+            assert_eq!(child_exit_stub_addr(required), stub, "0x{required:x}");
+            assert_eq!(spawned_child_code_floor(required), floor, "0x{required:x}");
+        }
     }
 }

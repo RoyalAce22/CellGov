@@ -35,9 +35,10 @@ const EXIT_STUB: [u8; 8] = [0x39, 0x60, 0x00, 0x16, 0x44, 0x00, 0x00, 0x02];
 /// guest stack would grow down onto it.
 const STACK_TOP: u64 = (MEM_SIZE as u64) - 0x1000;
 
-/// Mirrors `child_exit_stub_addr` in the boot pipeline: the
-/// stub sits just above the image's highest PT_LOAD, so no segment can
-/// overwrite it, with 0 reserved as null.
+/// The stub sits just above the image's highest PT_LOAD, so no segment
+/// can overwrite it, with 0 reserved as null. This harness does not
+/// protect read-only pages, so the stub need not clear the rest of the
+/// image's last 64 KiB page as the boot's does.
 fn exit_stub_addr_for(required: usize) -> u64 {
     (required as u64).next_multiple_of(16).max(16)
 }

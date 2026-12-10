@@ -223,7 +223,7 @@ pub fn load_ppu_elf(
         }
         loaded.push(range);
     }
-    declare_read_only_pages(memory, &segments, max_addr);
+    declare_read_only_pages(memory, &segments);
 
     match entry_from_descriptor(memory, entry, &loaded) {
         Some((code_addr, toc)) => {
@@ -250,13 +250,12 @@ pub fn load_ppu_elf(
 }
 
 /// Record in `memory` the pages of each read-only segment: a segment with
-/// neither PF_W nor PF_X. `image_end` is the end of the highest segment.
+/// neither PF_W nor PF_X.
 ///
 /// A recorded span covers the whole [`PS3_IMAGE_PAGE_SIZE`] pages that
-/// hold the segment, with these bytes left out:
-/// - the bytes at or past `image_end`, where the boot places its own
-///   code;
-/// - the bytes of each segment with PF_W or PF_X.
+/// hold the segment, past the image end too, but not the bytes of a
+/// segment with PF_W or PF_X. The boot places its own code from the
+/// next 64 KiB page past the image.
 ///
 /// The reference console takes these accesses:
 /// - it ends the process at a PPU store to a read-only segment
@@ -267,14 +266,15 @@ pub fn load_ppu_elf(
 ///   PF_W (`ppu_code_store_text`);
 /// - it ends the process at a PPU store anywhere in the page, past the
 ///   segment's end too (`ppu_store_rodata_tail_near`,
-///   `ppu_store_rodata_tail_far`).
+///   `ppu_store_rodata_tail_far`), and when no segment lies above the
+///   read-only one (`ppu_store_rodata_top_tail`).
 ///
 /// The console does not start a program whose read-write segment shares
 /// the page of a read-only segment (`ppu_store_shared_rodata_page`, with
 /// `ppu_store_offset_rodata_page` as its control). The bytes of a writable
 /// segment that CellGov leaves out of the spans therefore serve a layout
 /// that the console refuses.
-fn declare_read_only_pages(memory: &mut GuestMemory, segments: &[LoadSegment], image_end: u64) {
+fn declare_read_only_pages(memory: &mut GuestMemory, segments: &[LoadSegment]) {
     let page = PS3_IMAGE_PAGE_SIZE;
     let mut writable: Vec<(u64, u64)> = segments
         .iter()
@@ -288,10 +288,7 @@ fn declare_read_only_pages(memory: &mut GuestMemory, segments: &[LoadSegment], i
     for seg in read_only {
         let lo = seg.vaddr & !(page - 1);
         let end = seg.vaddr.saturating_add(seg.memsz);
-        let hi = end
-            .checked_next_multiple_of(page)
-            .unwrap_or(end)
-            .min(image_end.max(end));
+        let hi = end.checked_next_multiple_of(page).unwrap_or(end);
         let mut at = lo;
         for &(start, stop) in &writable {
             if start > at {

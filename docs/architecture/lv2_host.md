@@ -375,11 +375,12 @@ its own stack inside the child space.** Its LR sentinel points at an
 8-byte exit stub (`li r11, 22; sc`) that runs if the entry point
 returns instead of calling `sys_process_exit`.
 
-**The stub sits above the loaded image, at the highest PT_LOAD end
-rather than a fixed address.**
-*Why:* no segment can land on it, and address 0 stays reserved as
-null. A stub at 0 would turn a guest branch through a null function
-pointer into a clean exit instead of a fault.
+**The stub sits above the loaded image, on the first 64 KiB page at or
+past the highest PT_LOAD end, rather than at a fixed address.**
+*Why:* no segment can land on it, it stays out of the page of a
+read-only top segment, which is read-only to its end, and address 0
+stays reserved as null. A stub at 0 would turn a guest branch through a
+null function pointer into a clean exit instead of a fault.
 
 `sys_process_exit` from a child:
 
