@@ -155,6 +155,9 @@ impl Lv2Host {
             requester,
             tick,
         );
+        // The kernel writes the seconds before the nanoseconds, and the
+        // dispatch applies the effects in this order
+        // (tests/micro/lv2/lv2_time_out_read_only).
         Lv2Dispatch::Immediate {
             code: 0,
             effects: vec![sec_write, nsec_write],

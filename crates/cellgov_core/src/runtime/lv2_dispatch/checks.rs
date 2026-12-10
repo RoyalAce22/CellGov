@@ -25,6 +25,16 @@ impl Runtime {
     }
 }
 
+/// Whether the kernel writes the outputs of `request` one at a time, in
+/// the order of the handler's effects, and returns EFAULT at the first
+/// write that a read-only page refuses.
+///
+/// Add a request to this list only when a console capture shows its order:
+/// - `sys_time_get_current_time`: tests/micro/lv2/lv2_time_out_read_only.
+pub(super) fn writes_output_in_order(request: &cellgov_lv2::Lv2Request) -> bool {
+    matches!(request, cellgov_lv2::Lv2Request::TimeGetCurrentTime { .. })
+}
+
 /// `Hypercall` and `TimerFastPath` dispositions are set by the caller
 /// (it knows LEV; the timer bypass skips classify entirely); every
 /// other variant maps here.

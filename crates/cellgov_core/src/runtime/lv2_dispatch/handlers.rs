@@ -27,6 +27,26 @@ impl Runtime {
         self.finish_all_units_for_process_exit();
     }
 
+    /// Apply the effects of a call whose kernel writes the outputs in
+    /// order.
+    ///
+    /// When a read-only page refuses a write, the call returns EFAULT.
+    /// The effects in front of that write land. The call drops the
+    /// effects from that write on.
+    pub(super) fn handle_immediate_in_order(
+        &mut self,
+        source: UnitId,
+        code: u64,
+        effects: Vec<Effect>,
+    ) {
+        let caller_space = self.spaces.space_of(source);
+        let Some(refused) = self.first_read_only_refusal(&effects, caller_space) else {
+            return self.handle_immediate(source, code, effects, false);
+        };
+        self.apply_lv2_effects(&effects[..refused], caller_space);
+        self.deliver_syscall_return(source, cellgov_ps3_abi::lv2::errno::CELL_EFAULT.into());
+    }
+
     /// Retire every unit at a process exit, and tell the LV2 host each
     /// one finished.
     fn finish_all_units_for_process_exit(&mut self) {

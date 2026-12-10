@@ -4,9 +4,7 @@
 //!
 //! The console writes the words in order, and returns EFAULT for the one
 //! that the read-only page refuses. The seconds word lands when the
-//! nanoseconds word is the one refused. CellGov refuses a write the page
-//! refuses but does not return the error: the call returns success, and
-//! the words in front of the refused one do not land either.
+//! nanoseconds word is the one refused.
 
 use cellgov_mem::{GuestMemory, PageSize, Region};
 use cellgov_ps3_abi::lv2::errno::CELL_EFAULT;
@@ -91,8 +89,7 @@ fn run(ro: [u32; 2], protected: bool) -> ([u32; 2], [u32; 4], Option<String>) {
 }
 
 #[test]
-fn a_time_query_with_an_output_in_read_only_data_returns_efault_on_the_console_but_success_in_cellgov(
-) {
+fn a_time_query_with_an_output_in_read_only_data_returns_efault_after_the_words_in_front() {
     let console = payload("lv2_time_out_read_only", 16);
     assert_eq!(console[0], DONE);
     // Calls A and B each end in EFAULT.
@@ -120,13 +117,9 @@ fn a_time_query_with_an_output_in_read_only_data_returns_efault_on_the_console_b
     assert!(break_line.is_none());
 
     let (rcs, words, break_line) = run(ro, true);
-    // The known defect: CellGov returns success, and no word of the
-    // refused call lands.
-    assert_eq!(
-        (rcs, words),
-        ([0, 0], [FILL, FILL, FILL, FILL]),
-        "the known defect changed: assert the console's EFAULT and the \
-         seconds word of call B"
-    );
-    assert!(break_line.is_some(), "the host logs the refused write");
+    assert_eq!(rcs, [CELL_EFAULT.code; 2]);
+    assert_eq!(words[..2], [FILL; 2], "call A wrote no nanoseconds");
+    assert_eq!(words[2], 0, "the seconds' high word");
+    assert_ne!(words[3], FILL, "call B wrote the seconds");
+    assert!(break_line.is_none(), "{break_line:?}");
 }

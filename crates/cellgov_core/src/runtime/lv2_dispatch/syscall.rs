@@ -11,7 +11,7 @@ use crate::runtime::{
     Runtime,
 };
 
-use super::checks::disposition_from_request;
+use super::checks::{disposition_from_request, writes_output_in_order};
 
 impl Runtime {
     /// Map the RSX context window at `base` in `source`'s space: the
@@ -265,6 +265,7 @@ impl Runtime {
                 | cellgov_lv2::Lv2Request::ProcessExit2 { .. }
         );
         let wait_timeout_usec = request.wait_timeout_usec();
+        let output_in_order = writes_output_in_order(&request);
         let memory = MemoryView {
             memory: crate::runtime::spaces::resolve_unit_memory(&self.memory, &self.spaces, source),
             registry: &self.registry,
@@ -286,6 +287,9 @@ impl Runtime {
         }
         self.remove_pending_shm_windows(source);
         match dispatch {
+            Lv2Dispatch::Immediate { code, effects } if output_in_order => {
+                self.handle_immediate_in_order(source, code, effects);
+            }
             Lv2Dispatch::Immediate { code, effects } => {
                 if is_process_exit {
                     self.step_woke_others = true;

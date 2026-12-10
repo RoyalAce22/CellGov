@@ -36,6 +36,8 @@ mod invariant_channel;
 mod large_page_area;
 #[path = "runtime_lv2_apply_tests.rs"]
 mod lv2_apply;
+#[path = "lv2_output_order_tests.rs"]
+mod lv2_output_order;
 #[path = "runtime_lv2_seam_tests.rs"]
 mod lv2_seam;
 #[path = "mmapper_code_drop_tests.rs"]

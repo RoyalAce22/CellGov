@@ -273,6 +273,32 @@ impl Runtime {
         }
     }
 
+    /// The index in `effects` of the first `SharedWriteIntent` that
+    /// `space`'s memory refuses, when a read-only page refuses it.
+    ///
+    /// The result is `None` in these cases:
+    /// - The memory takes every write.
+    /// - The first write that the memory refuses fails for another reason.
+    pub(super) fn first_read_only_refusal(
+        &self,
+        effects: &[Effect],
+        space: AddressSpaceId,
+    ) -> Option<usize> {
+        let mem = crate::runtime::spaces::resolve_space_memory(&self.memory, &self.spaces, space);
+        let (at, range) = effects
+            .iter()
+            .enumerate()
+            .find_map(|(at, effect)| match effect {
+                Effect::SharedWriteIntent { range, bytes, .. } => mem
+                    .validate_write(*range, bytes.len())
+                    .is_err()
+                    .then_some((at, *range)),
+                _ => None,
+            })?;
+        mem.read_only_byte(range.start().raw(), range.length())
+            .map(|_| at)
+    }
+
     /// Pre-validate the `SharedWriteIntent` subset of `effects`
     /// against `space`'s memory, and return the first failing intent
     /// or `None`.
