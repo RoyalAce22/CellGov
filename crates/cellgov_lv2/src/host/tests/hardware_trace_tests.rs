@@ -586,21 +586,25 @@ fn event_flag_calls_on_dead_ids_answer_as_on_the_console() {
             },
             53,
         ),
-        // Slot 76, the value word after this get, is left out: the
-        // console stores 0 there and CellGov stores nothing, and the
-        // microtest case holds that divergence.
-        (
-            Lv2Request::EventFlagGet {
-                id: 0,
-                flags_ptr: OUT_PTR,
-            },
-            75,
-        ),
     ];
     for (request, slot) in cases {
         let r = host.dispatch(request, src, &rt);
         assert_eq!(code_of(&r), rc(&slots, slot), "{request:?}");
     }
+    // Classes 27 and 28: a get on id 0 stores 0 through its value word.
+    let r = host.dispatch(
+        Lv2Request::EventFlagGet {
+            id: 0,
+            flags_ptr: OUT_PTR,
+        },
+        src,
+        &rt,
+    );
+    assert_eq!(code_of(&r), rc(&slots, 75), "get on id 0");
+    let [write] = immediate_effects(&r) else {
+        panic!("get on id 0: one store, got {r:?}");
+    };
+    assert_eq!(extract_write_u64(write), slots[76], "get on id 0");
     // Class 24: a cancel on a dead id stores 0 through its count word.
     for (id, answer, count) in [(0, 66, 67), (BAD_ID, 68, 69)] {
         let r = host.dispatch(

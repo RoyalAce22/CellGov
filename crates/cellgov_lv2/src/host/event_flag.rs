@@ -299,8 +299,11 @@ impl Lv2Host {
         requester: UnitId,
         tick: GuestTicks,
     ) -> Lv2Dispatch {
+        // An unknown id stores 0 through a non-null value pointer, as the
+        // console capture of `tests/micro/lv2/lv2_event_flag_answers`
+        // shows.
         let Some(entry) = self.state.event_flags.lookup(id) else {
-            return Lv2Dispatch::immediate(errno::CELL_ESRCH.into());
+            return flag_refusal(errno::CELL_ESRCH.into(), flags_ptr, requester, tick);
         };
         if flags_ptr == 0 {
             return Lv2Dispatch::immediate(errno::CELL_EFAULT.into());
@@ -342,7 +345,7 @@ impl FlagAnswer {
     }
 }
 
-/// A wait or trywait that returns `code` and stores 0 as the result.
+/// A wait, trywait or get that returns `code` and stores 0 as the result.
 fn flag_refusal(code: u64, result_ptr: u32, requester: UnitId, tick: GuestTicks) -> Lv2Dispatch {
     FlagAnswer::refusal(code).dispatch(result_ptr, requester, tick)
 }
