@@ -1,0 +1,30 @@
+[test]
+name = "rsx_window_block_end"
+
+# A hardware probe: where the console's backing of each RSX window block
+# ends. The program takes the reports block's first address from label
+# 0, and the driver-info block's from 0x100000 bytes below it, as
+# rsx_label_caching_extent does. For each block in turn it bisects,
+# with one aligned lwz per step in a child thread, between the block's
+# first word (backed) and its last word (not backed), then checks the
+# first word of each 4 KB page below the end it found. The console
+# capture is the answer.
+
+[rpcs3]
+binary = "build/rsx_window_block_end.elf"
+decoder = "interpreter"
+timeout_ms = 60000
+
+[observe]
+# 99 big-endian u32 words, as ppu/main.c lists: 396 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 396 },
+]
+
+[ps3]
+# Up to about 170 loads; the twenty or so that fault each wait half a
+# second; the margin is wide.
+timeout_ms = 90000
+
+[expect]
+outcome = "completed"

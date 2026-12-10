@@ -73,7 +73,7 @@ fn a_context_allocate_maps_its_window_past_the_held_granule() {
             crate::rsx::CONTEXT_REGION,
         ),
         (
-            control + u64::from(region::REPORTS_OFFSET) - 4,
+            control + u64::from(region::DRIVER_INFO_OFFSET + region::DRIVER_INFO_BACKED_SIZE) - 4,
             crate::rsx::CONTEXT_REGION,
         ),
         (
@@ -81,7 +81,7 @@ fn a_context_allocate_maps_its_window_past_the_held_granule() {
             crate::rsx::REPORTS_REGION,
         ),
         (
-            control + u64::from(region::CONTEXT_RESERVATION) - 4,
+            control + u64::from(region::REPORTS_OFFSET + region::REPORTS_BACKED_SIZE) - 4,
             crate::rsx::REPORTS_REGION,
         ),
     ];
@@ -92,9 +92,18 @@ fn a_context_allocate_maps_its_window_past_the_held_granule() {
             "0x{addr:x}"
         );
     }
-    let past = control + u64::from(region::CONTEXT_RESERVATION);
-    assert!(
-        rt.memory().containing_region(past, 4).is_none(),
-        "nothing is mapped past the window at 0x{past:x}"
-    );
+    // The first word past each block's backed storage, and past the
+    // window. Sorted by address.
+    let unmapped = [
+        region::DRIVER_INFO_OFFSET + region::DRIVER_INFO_BACKED_SIZE,
+        region::REPORTS_OFFSET + region::REPORTS_BACKED_SIZE,
+        region::CONTEXT_RESERVATION,
+    ];
+    for offset in unmapped {
+        let addr = control + u64::from(offset);
+        assert!(
+            rt.memory().containing_region(addr, 4).is_none(),
+            "nothing is mapped at 0x{addr:x}"
+        );
+    }
 }

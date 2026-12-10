@@ -62,9 +62,11 @@ block-beta
 context window, one megabyte into the lowest area granule the process
 holds nothing in (see [RSX](rsx.md)): `rsx_control`, the window's
 1 MB DMA control block, with the RSX region's access, where libgcm's
-put-pointer write trips `FirstRsxWrite`; `rsx_context`, the 1 MB
-driver-info block above it, `ReadWrite`; and `rsx_reports`, the 1 MB
-reports block above that, `ReadWrite` and caching-inhibited.
+put-pointer write trips `FirstRsxWrite`; `rsx_context`, the first
+16 KB of the 1 MB driver-info block above it, `ReadWrite`; and
+`rsx_reports`, the first 64 KB of the 1 MB reports block above that,
+`ReadWrite` and caching-inhibited. The console backs each block only
+that far.
 
 The region map does not track `main`'s internal sub-layout; the
 region stays flat. Within it:

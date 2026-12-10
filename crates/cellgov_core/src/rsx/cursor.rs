@@ -116,8 +116,8 @@ impl RsxFifoCursor {
 /// 2. `get`
 /// 3. `current_reference`
 /// 4. `methods_stopped`
-/// 5. `report_dma`: 0 when no handle was selected, else the handle
-///    with bit 32 set
+/// 5. `report_dma`: 0 before the first select, else the handle with
+///    bit 32 set
 impl LaneValue for RsxFifoCursor {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         lanes.lane(1, 0, u64::from(self.put));

@@ -37,8 +37,23 @@ pub mod region {
     pub const REPORTS_OFFSET: u32 = 0x0020_0000;
     /// Bytes of the whole window (control block, driver info, reports).
     pub const CONTEXT_RESERVATION: u32 = 0x0030_0000;
+    /// Bytes of storage that back the driver-info block, from its start.
+    /// The reference console's `rsx_window_block_end` capture completes
+    /// an aligned `lwz` at each 4 KB page below this offset, and faults
+    /// one at this offset.
+    pub const DRIVER_INFO_BACKED_SIZE: u32 = 0x4000;
+    /// Bytes of storage that back the reports block, from its start.
+    /// The reference console's `rsx_window_block_end` capture completes
+    /// an aligned `lwz` at each 4 KB page below this offset, and faults
+    /// one at this offset.
+    pub const REPORTS_BACKED_SIZE: u32 = 0x1_0000;
 
     const _: () = assert!(CONTROL_SIZE == DRIVER_INFO_OFFSET);
+    // Each block's structure fits in the storage that backs it.
+    const _: () = assert!(super::driver_info::SIZE <= DRIVER_INFO_BACKED_SIZE as usize);
+    const _: () = assert!(super::reports::SIZE <= REPORTS_BACKED_SIZE as usize);
+    const _: () = assert!(DRIVER_INFO_BACKED_SIZE <= REPORTS_OFFSET - DRIVER_INFO_OFFSET);
+    const _: () = assert!(REPORTS_BACKED_SIZE <= CONTEXT_RESERVATION - REPORTS_OFFSET);
     const _: () = assert!(
         WINDOW_OFFSET as u64 + CONTEXT_RESERVATION as u64 <= crate::lv2::memory::VM_AREA_GRANULE
     );

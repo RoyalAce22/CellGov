@@ -15,6 +15,10 @@
 //! CellGov maps the area caching-inhibited, and its PPU takes the same
 //! interrupt. After the interrupt, the console removes only the thread,
 //! and CellGov ends the run at any PPU fault.
+//!
+//! `rsx_label_caching_extent` and `rsx_window_block_end` show where the
+//! console backs the driver-info and reports blocks. CellGov backs each
+//! block from the same start to the same end.
 
 use super::driver_queue_flags::{fifo_ready, fifo_stores, hdr, slot_addr, slot_word};
 use super::rsx_write_reservation::{read_word, AtomicWordUnit};
@@ -226,7 +230,7 @@ fn a_label_word_is_caching_inhibited_and_a_driver_info_word_is_not_as_on_the_con
 }
 
 #[test]
-fn the_window_blocks_start_as_on_the_console_and_cellgov_backs_their_ends_the_console_faults_on() {
+fn the_window_blocks_start_and_end_as_on_the_console() {
     let console = console_words("rsx_label_caching_extent");
     assert_eq!(console.len(), 27, "the frame holds eight stages");
     assert_eq!(console[..2], [0, 0], "the probe ran to its end");
@@ -266,16 +270,53 @@ fn the_window_blocks_start_as_on_the_console_and_cellgov_backs_their_ends_the_co
     assert!(caching_inhibited_at(&rt, reports), "the reports start");
 
     // The ends: the console faults on the last word of each block, and
-    // CellGov backs it. When CellGov maps the blocks as far as the
-    // console does, these assertions go red and the rows above become
-    // the CellGov check.
+    // CellGov leaves it unbacked.
     let block = 0x10_0000;
-    assert!(
-        backed_at(&rt, reports - 4),
-        "CellGov now leaves the driver-info end unbacked: assert that the guest faults there"
-    );
-    assert!(
-        backed_at(&rt, reports + block - 4),
-        "CellGov now leaves the reports end unbacked: assert that the guest faults there"
-    );
+    assert!(!backed_at(&rt, reports - 4), "the driver-info end");
+    assert!(!backed_at(&rt, reports + block - 4), "the reports end");
+}
+
+// Word indices of `rsx_window_block_end`, from its `ppu/main.c`.
+const END_STATUS: usize = 0;
+const END_BLOCK: usize = 3;
+const END_BLOCK_WORDS: usize = 48;
+const END_LO: usize = 0;
+const END_HI: usize = 1;
+const END_PAGES: usize = 3;
+const END_HOLES: usize = 4;
+
+#[test]
+fn cellgov_backs_each_window_block_exactly_as_far_as_the_console() {
+    use cellgov_ps3_abi::lv2::rsx::region;
+    let console = console_words("rsx_window_block_end");
+    assert_eq!(console.len(), 99, "the frame holds both blocks");
+    assert_eq!(console[END_STATUS], 0, "the probe ran to its end");
+
+    let rt = fifo_ready();
+    let reports = rt.lv2_host().sys_rsx_context().reports_addr;
+    let driver_info = reports - region::REPORTS_OFFSET + region::DRIVER_INFO_OFFSET;
+    // (block index, what, start, CellGov's backed size). Sorted by
+    // block index.
+    let rows: [(usize, &str, u32, u32); 2] = [
+        (
+            0,
+            "driver info",
+            driver_info,
+            region::DRIVER_INFO_BACKED_SIZE,
+        ),
+        (1, "reports", reports, region::REPORTS_BACKED_SIZE),
+    ];
+    for (block, what, start, size) in rows {
+        let words = &console[END_BLOCK + END_BLOCK_WORDS * block..][..END_BLOCK_WORDS];
+        let (lo, hi) = (words[END_LO], words[END_HI]);
+        assert_eq!(hi - lo, 4, "{what}: the bisection ended one word apart");
+        assert!(words[END_PAGES] > 0, "{what}: the pages were checked");
+        assert_eq!(words[END_HOLES], 0, "{what}: no page below the end faults");
+        assert_eq!(hi, size, "{what}: the console's backed size");
+        assert!(backed_at(&rt, start + lo), "{what}: the last backed word");
+        assert!(
+            !backed_at(&rt, start + hi),
+            "{what}: the first faulting word"
+        );
+    }
 }
