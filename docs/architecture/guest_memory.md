@@ -143,10 +143,12 @@ these hypercalls:
   entries of the named address space's table, and
   `select_virtual_address_space` loads SDR1 with that table's address.
 - `construct_logical_spe` gives each logical SPE the next shadow page
-  of the shadow storage ([the shadow page](hypervisor.md#the-shadow-page)).
+  of the shadow storage; see
+  `cellgov_ps3_abi::lv1::spe::WRITE_HTAB_SHADOW_PAGE_SIZE_R3`.
 - `allocate_memory` places the pages of each region it creates in the
   allocated storage, at the first multiple of the region's page size
-  past the regions before it ([the regions](hypervisor.md#the-regions)).
+  past the regions before it; see
+  `cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_AREA_SIZE`.
 
 ### Device mappings
 
