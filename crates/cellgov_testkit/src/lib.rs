@@ -28,12 +28,12 @@
 )]
 
 pub mod assertions;
+pub mod bibliography;
 pub mod console_cases;
 pub mod fixtures;
 pub mod golden;
 pub mod param_sfo;
 pub mod paths;
-pub mod references;
 pub mod regenerate;
 pub mod runner;
 #[cfg(feature = "scratch")]

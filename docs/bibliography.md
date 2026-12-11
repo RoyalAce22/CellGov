@@ -1,4 +1,4 @@
-# References
+# Bibliography
 
 A citation tag such as `Lubachevsky1989 p:112` names a document by its
 key and a page in that document. This file gives the bibliographic

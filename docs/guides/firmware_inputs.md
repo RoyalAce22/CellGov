@@ -165,8 +165,8 @@ installed identity mismatches, and every linked installed entry verifies.
 A partial PUP set is valid input, but it is not a clean pass: leave its absent
 rows in `missing` rather than deleting archive rows to make the result green.
 
-The [generated CLI reference](cli.md#cellgov-firmware-verify-pups) owns the
-exact options and exit statuses. The [LV2 archive page](lv2/README.md#pup-provenance)
+The [generated CLI reference](../cli.md#cellgov-firmware-verify-pups) owns the
+exact options and exit statuses. The [LV2 archive page](../lv2/README.md#pup-provenance)
 owns the current table measurements and column definitions; do not copy
 those changing values into this runbook.
 

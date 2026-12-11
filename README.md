@@ -62,27 +62,17 @@ the claim that rests on that check is narrow.
 
 ## Documentation
 
-- [docs/concepts/](docs/concepts/README.md) -- observations,
-  checkpoints, the null backend, cross-runner agreement. Read first;
-  the [glossary](docs/concepts/glossary.md) sits beside it.
-- [docs/architecture/](docs/architecture/README.md) -- how the
-  runtime works, one document per subsystem.
-- [docs/cli.md](docs/cli.md) -- generated command reference: every
-  default-build command, its examples, its flags, and its exit codes.
-- [docs/firmware_inputs.md](docs/firmware_inputs.md) -- operator runbook
-  for recording and verifying an out-of-repository PUP set.
-- [docs/references.md](docs/references.md) -- the bibliography: the
-  manual or paper, and its edition, that each citation key names.
-- [docs/titles.md](docs/titles.md) -- generated compatibility
-  matrix: which titles boot, to which checkpoint, and whether they
-  converge with RPCS3. This is where current status lives.
-- [docs/lv2/](docs/lv2/README.md) -- the LV2 archive: tables of
-  the retail firmware line, every syscall slot's routing, every arm's
-  fidelity, what each modelled behaviour rests on, and every name a
-  committed source gives an ordinal, queryable through SQLite.
-- [docs/lv1/](docs/lv1/README.md) -- the LV1 archive: the lv1
-  hypercalls each kernel makes and the repository nodes it reads, with
-  CellGov's hypervisor's answer to each, queryable through SQLite.
+[docs/README.md](docs/README.md) is the map of the documentation:
+what each part holds and who reads it. The reading path:
+
+1. [docs/concepts/](docs/concepts/README.md) -- the shared
+   vocabulary. Read first.
+2. [docs/architecture/](docs/architecture/README.md) -- how the
+   runtime works, one document per subsystem.
+3. [docs/cli.md](docs/cli.md) -- the generated command reference.
+
+Outside `docs/`:
+
 - [title_manifests/](title_manifests/manifest_template.README.md) --
   the title registry: one manifest per title.
 

@@ -5,7 +5,7 @@
 //! one of the documents below and the page follows that document's
 //! own page-identifier grammar, so a reviewer can resolve any tag to
 //! its printed page without guessing which book "p:34" means. Each
-//! key has one entry in the bibliography, `docs/references.md`, which
+//! key has one entry in the bibliography, `docs/bibliography.md`, which
 //! names the document and its edition.
 //!
 //! A web page is cited as `[WEB-KEY s:SECTION]`. The key names one of
@@ -130,7 +130,7 @@ const DOCUMENTS: &[(&str, PageGrammar)] = &[
 
 /// The bibliography, relative to the workspace root. It holds one
 /// entry for each key in [`DOCUMENTS`], headed `` ### `KEY` ``.
-const BIBLIOGRAPHY: &str = "docs/references.md";
+const BIBLIOGRAPHY: &str = "docs/bibliography.md";
 
 /// The key of each entry heading in `text`, in file order.
 fn bibliography_keys(text: &str) -> Vec<&str> {
