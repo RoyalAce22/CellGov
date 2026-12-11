@@ -16,7 +16,7 @@ flowchart LR
   man["checkpoint manifest (regions, spaces)"] --> cg
   man --> br
   cg["cellgov boot run --save-observation"] --> oc["Observation JSON (CellGov)"]
-  r3["patched RPCS3, oracle-mode config"] -->|"CELLGOV_DUMP_PATH / CELLGOV_DUMP_REGIONS"| dump["binary dump at _sys_process_exit"]
+  r3["patched RPCS3, oracle-mode config"] -->|"CELLGOV_DUMP_PATH* / CELLGOV_DUMP_REGIONS"| dump["binary dump at _sys_process_exit or the first RSX put write"]
   dump --> br["rpcs3_to_observation --config-hash"]
   br --> orr["Observation JSON (RPCS3)"]
   ps3["retail PS3, CFW + webMAN, build/ps3/EBOOT.BIN"] -->|"result file in /dev_hdd0/tmp or USRDIR"| rp["runner_ps3 capture"]
@@ -80,9 +80,15 @@ RPCS3 interpreter and LLVM before declaring a CellGov divergence.
 
 For long boot snapshots, `observe_from_boot` builds observations from
 `boot run` outputs. `cellgov diff observations` reads two JSON files
-and reports MATCH or the first differing field. The determinism check
-requires two CellGov runs of the same ELF to produce byte-identical
-observations.
+and reports MATCH or the first differing field.
+
+## Determinism
+
+Two CellGov runs of the same ELF must produce byte-identical
+observations. That result shows that a run reproduces, which bisection
+and per-step divergence localization depend on. It is no evidence of
+fidelity to the console: only a comparison against a hardware capture
+gives that.
 
 ## Run identity
 
@@ -91,8 +97,7 @@ rather than beside it:
 
 - which firmware answered the run
 - which of a title's installed versions it composed
-- the boot overrides the run applied (`--skip-module-start` and its
-  siblings on `boot run` / `boot bench`)
+- the boot overrides the run applied
 
 Every comparator prints both sides' identities before its verdict and
 says out loud when the two differ.
@@ -145,12 +150,10 @@ Three shapes are refused on load rather than rendered:
 - a file whose recorded firmware differs from the cell its directory
   names
 
-A summary naming neither side makes no claim to contradict. A
-cross-firmware comparison is a legitimate experiment, but it is not a
-parity verdict, and nothing renders it as one.
-
-> **Compatibility:** a summary naming neither side predates the
-> schema.
+A summary naming neither side, written before the schema named the
+sides, makes no claim to contradict. A cross-firmware comparison is a
+legitimate experiment, but it is not a parity verdict, and nothing
+renders it as one.
 
 ## Per-step divergence localization
 
@@ -246,18 +249,42 @@ against hashes and the scan must not resume past it.
 
 ## RPCS3 bridge
 
-`bridges/rpcs3-patch/0001-cellgov-checkpoint-dump.patch` adds an
-opt-in dump hook to RPCS3's `_sys_process_exit` syscall. With
-`CELLGOV_DUMP_PATH` and `CELLGOV_DUMP_REGIONS` set, RPCS3 writes
-the configured guest memory regions (parsed as `addr:size` hex
-pairs, appended contiguously in declaration order) to a binary
-file on process exit. `bridges/rpcs3_to_observation` converts that
-dump plus a shared region manifest into the same `Observation` JSON
-`cellgov diff observations` reads.
+`bridges/rpcs3-patch/` holds opt-in hooks for a patched RPCS3 build;
+its [README](../../bridges/rpcs3-patch/README.md) lists each patch,
+its environment variables and its file format. The comparison uses the
+checkpoint dump. With `CELLGOV_DUMP_REGIONS` set, RPCS3 writes the
+configured guest memory regions (`addr:size` hex pairs, appended
+contiguously in declaration order) to a binary file at each trigger
+whose path variable is set:
+
+- `CELLGOV_DUMP_PATH`: at `_sys_process_exit`;
+- `CELLGOV_DUMP_PATH_RSX`: at the first change of the GCM put
+  register from its initial value;
+- `CELLGOV_DUMP_PATH_RSX2`: one RSX loop iteration after that, so a
+  diff against the first RSX dump bounds the torn-read noise.
+
+`bridges/rpcs3_to_observation` converts a dump plus a shared region
+manifest into the same `Observation` JSON `cellgov diff observations`
+reads. The other hooks trace HLE calls for attribution and PPU
+instructions for the differential harness.
 
 The user builds the patched RPCS3 binary; the CellGov library has no
 Cargo or runtime dependency on RPCS3, and the bridge is a
-verification-time tool. See a cell's `REPRODUCTION.md` under
+verification-time tool.
+
+**CellGov patches RPCS3 only at its edges.** Patching RPCS3's
+interpreter to emit per-step state hashes would not replace CellGov's
+own interpreter:
+
+- RPCS3 has no atomic-batch model, so it has no commit boundary to
+  hash at.
+- Its guest threads run on preemptible host threads, so its traces do
+  not reproduce from run to run, and a per-step diff has nothing
+  stable to compare.
+- One patched implementation is no second implementation. Only an
+  independent one catches RPCS3's own errors.
+
+So the hooks only dump memory and trace calls for comparison. See a cell's `REPRODUCTION.md` under
 `tests/fixtures/<content-id>/cross_runner/fw-<ver>/<game-ver>/` for the
 build commands and the build-config workarounds.
 
@@ -289,19 +316,18 @@ is a verification-time tool: no runtime crate links it.
 
 ## Oracle-mode config contract
 
-An RPCS3 observation serves as an oracle only when RPCS3 is
-configured for deterministic PPU/SPU behavior and no RSX/audio
-output:
+An RPCS3 observation serves as an oracle only when RPCS3 produces no
+host video or audio output, which per-step tracing cannot reconstruct:
 
 - `Video.Renderer = "Null"`
 - `Audio.Renderer = "Null"`
-- `Core.PPU Decoder = Recompiler (LLVM)`
-- `Core.SPU Decoder = Recompiler (LLVM)`
 
-The canonical YAML for these four fields is embedded in
-`bridges/rpcs3_to_observation/`. The adapter hashes it (FNV-1a) at
-build time and requires a matching `--config-hash` on every
-invocation. A dump produced under a different RPCS3 config is
+The canonical YAML for these fields is
+`bridges/rpcs3_to_observation/oracle_mode_config.yml`, and its hashed
+block is the authority. The adapter hashes that block (FNV-1a) and
+requires a matching `--config-hash` on every invocation. The decoder
+stays outside the hash, so the interpreter and LLVM answers of
+multi-baseline mode both qualify. A dump produced under a different RPCS3 config is
 therefore rejected at adapter entry instead of feeding a wrong-config
 observation into the comparator.
 
