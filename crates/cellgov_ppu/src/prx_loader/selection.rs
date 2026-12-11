@@ -18,6 +18,10 @@ use super::body::is_permitted_missing;
 use super::PrxLoaderError;
 
 /// Why a candidate was dropped from the selection.
+///
+/// The four relocation reasons are the shapes the relocation applier
+/// refuses. So the selection prunes a module that the load would reject,
+/// and the module does not take the firmware set down with it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PruneReason {
     /// The module imports a namespace with no surviving provider.

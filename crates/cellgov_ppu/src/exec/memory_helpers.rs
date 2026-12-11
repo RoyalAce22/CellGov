@@ -44,7 +44,10 @@ pub(crate) fn view_holding_all(views: &[RegionView<'_>], ea: u64, len: u64) -> O
 /// Linear search for the `len` bytes at `ea` in one region view.
 ///
 /// O(n) over `region_views`; n is small (single-digit) per dispatch.
-/// A hit on a provisional view is logged with that view's memory.
+/// The PS3 layout keeps the count that low: the boot regions plus one
+/// for each shared-memory mapping. At that count a linear scan is faster
+/// than a `BTreeMap` lookup. A hit on a provisional view logs that
+/// view's memory.
 #[inline]
 fn load_slice<'v, 'a>(
     region_views: &'v [RegionView<'a>],

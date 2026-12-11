@@ -1,17 +1,9 @@
 # Guest memory layout
 
-`cellgov_mem::GuestMemory` is a sorted `Vec<Region>` keyed by
-region base address. Each `Region` owns a `Vec<u8>` sized to the
-region, plus:
-
-- a label;
-- a page-size class;
-- an access mode.
-
-`containing_region(addr, length)` translates addresses by binary
-search. It returns the region entirely containing the range, or
-`None` if the access straddles a boundary, falls in an unmapped
-gap, or starts below the floor `unmap_below` sets.
+`cellgov_mem::GuestMemory` is a set of regions, each with a label, a
+page-size class and an access mode. An access resolves to the one
+region that holds all of its bytes; an access that straddles two
+regions or reaches a gap has none.
 
 Each boot builds its regions in its own layout:
 
@@ -198,44 +190,21 @@ different paths:
   within the span `GuestMemory::fetch_code` allows. A title's memory fetches only
   the code spans its loaders declare, above its text floor; a fetch
   outside them takes the instruction storage interrupt.
-- **Loads** (`ld`, `lwz`, `lfs`, `lvx`, etc.) use the `load_slice`
-  helper, which scans a region-view table.
-- **Stores** check the region-view table, then go through
+- **Loads** read the region views of the batch's frozen committed
+  memory.
+- **Stores** check the region views, then go through
   `Effect::SharedWriteIntent`. A store to a byte no region holds, or
   into a region that refuses writes, faults at the store with nothing
   staged. The one exception is a whole aligned word store to a device
   register word that the device accepts, which the commit applies
-  through the device's rule. The commit pipeline's `apply_commit` is region-aware, so
-  stores to any mapped region land correctly.
+  through the device's rule.
 
-The region-view table is built at the top of `run_until_yield`. A
-thread with no supervisor registers builds it from
-`GuestMemory::region_views()`, with one `RegionView` per region. A
-thread with supervisor registers builds it from the translations it
-made in the batch, with one `RegionView` per piece of a region a
-translation reaches, at its effective address; each translation miss
-rebuilds it. A `RegionView` contains:
-
-- the base, the address the unit's instructions use;
-- the real address of the base, which differs from the base only in a
-  translated view;
-- the bytes;
-- the memory that logs a read, at its real address, when the region
-  is `ReservedZeroReadable`.
-
-The table is an eight-slot stack table that spills to the heap when
-a guest maps more regions.
-
-Every provisional-view hit is logged. A raw-slice read of the
-reserved-zero RSX / SPU ranges therefore reaches the trace as a
-`ReservedRegionRead` record, as a host-side `GuestMemory::read`
-does.
-
-`load_slice` scans the table linearly.
-
-*Why:* linear scan beats `BTreeMap` lookup because the region count
-stays single-digit under the PS3 layout: the regions above plus one
-per shared-memory mapping.
+A thread with no supervisor registers sees one view per region. A
+thread with supervisor registers sees only the pieces of regions its
+translations reach, at their effective addresses. Every read of a
+`ReservedZeroReadable` view is logged, so a raw-slice read of the
+reserved-zero RSX / SPU ranges reaches the trace as a
+`ReservedRegionRead` record, as a host-side `GuestMemory::read` does.
 
 ## Per-process address spaces
 

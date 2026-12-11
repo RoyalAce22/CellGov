@@ -2,191 +2,53 @@
 
 ## Execution units
 
-### PPU
+Two crates hold the interpreters, and each owns its loaders:
 
-**PPU (`cellgov_ppu`)**: PPC64 interpreter with 32 GPRs, 32 FPRs, PC,
-CR, LR, CTR, XER (carry tracked), FPSCR, VRSAVE, VSCR, TB, and 32
-vector registers.
-The FPSCR move instructions read and write FPSCR, except the reserved
-bit 20 and NI, which the PPE does not implement and which read 0, so
-results always follow IEEE 754. A floating-point record form copies
-FPSCR bits 0:3 to CR1. The arithmetic instructions,
-the multiply-add forms included, and the conversions read the rounding
-mode, except that the `z` forms round toward zero. The arithmetic, conversion and estimate instructions write their
-FPSCR status, except that a convert to integer leaves FPRF unchanged; the
-compares set FPCC, VXSNAN and VXVC. The exception enables change what
-these instructions write: with VE or ZE set, an invalid operation or a
-zero divide leaves the target register and FPRF unchanged; with OE or UE
-set, an overflowed or tiny result is written with its exponent adjusted
-by 1536, or 192 for a single result.
+- **`cellgov_ppu`**: the PPC64 interpreter of the PPE, the PPU ELF64
+  loader, the SPRX parser and relocation applier for decrypted firmware
+  modules, the PRX import-table parser and the firmware-set selection.
+  The PPU coverage page, which `cellgov dev ppu-coverage-gen` writes,
+  lists the instructions it decodes and executes.
+- **`cellgov_spu`**: the SPU interpreter (128 x 128-bit registers,
+  256 KB local store, the channel file) and the SPU ELF loader.
 
-The `PpuInstruction` set covers:
+`cellgov_boot` composes them: it loads the firmware set and the title,
+binds imports and runs each module's `module_start`. The NID name
+database for diagnostics lives in `cellgov_ps3_abi::nid`.
 
-- integer arithmetic and logic;
-- D-form / DS-form / indexed loads/stores with and without update
-  (including DS-form `lwa` and the full indexed-with-update family);
-- byte-reversed indexed loads/stores (`ldbrx`, `lwbrx`, `lhbrx`,
-  `sdbrx`, `stwbrx`, `sthbrx`);
-- string moves (`lswi`, `lswx`, `stswi`, `stswx`);
-- trap (`tw`, `td`, `twi`, `tdi`);
-- `dcbz`;
-- `sc`;
-- the VMX unaligned and element-indexed load/store family (`lvlx`,
-  `lvrx`, `stvlx`, `stvrx`, `lvebx`/`lvehx`/`lvewx`,
-  `stvebx`/`stvehx`/`stvewx`, `lvxl`, `stvxl`, `lvsl`, `lvsr`);
-- conditional branches with LR/CTR/AA variants;
-- 64-bit multiply and divide families;
-- signed and unsigned multiply-high;
-- rotate and mask families (`rlwinm`, `rlwnm`, `rldicl`, `rldicr`,
-  `rldic`, `rldcl`, `rldcr`, `rldimi`);
-- floating-point arithmetic and conversion (`fmadd`, `fmul`, `fdiv`,
-  `fcmp`, `fsel`, `frsp`, `fctiwz`, `fcfid`);
-- VMX VX-form and VA-form vector ops;
-- SPR/CR moves;
-- atomic load-reserve / store-conditional pairs;
-- count-leading-zero (`cntlzd`);
-- record-form variants (`addic.`, `andis.`);
-- the defined PowerPC instructions the PPE does not implement
-  (`popcntb`, `mcrxr`, `fre`, `frsqrtes`, `eciwx`, `ecowx`, `tlbia`,
-  `mtsr`, `mtsrin`, `mfsr`, `mfsrin`), which execute to an
-  illegal-instruction fault, as does an `mfspr` or `mtspr` of a
-  reserved SPR and an `lq` whose RT is its RA;
-- the supervisor and hypervisor instructions (`rfid`, `hrfid`,
-  `mfmsr`, `mtmsr`, `mtmsrd`, `lq`, `stq`, the `slb` and `tlb`
-  families) and an `mfspr` or `mtspr` of a privileged SPR, which
-  execute to a privileged-instruction fault in problem state.
+Neither unit writes committed shared memory directly. Every
+guest-visible write leaves a unit as an effect, and each unit reads
+the frozen committed view its step was given.
 
-The variant count also includes:
+### PRX loading
 
-- the shadow's quickening rewrites (`Mr`, `Li`, `Lis`,
-  `Slwi`/`Srwi`/`Sldi`/`Srdi`, `Clrlwi`/`Clrldi`, `RlwinmMask`, `Nop`,
-  `CmpwZero`, `CmpdZero`, `Bdnz`, `BcTrue`, `BcFalse`, `Blr`);
-- the `Fused` variant, whose `FusedPair` holds the super-pair
-  fusions (`LwzCmpwi`, `LwzMtlr`, `MflrStw`, `MflrStd`, `LiStw`,
-  `CmpwiBc`, `CmpwBc`, `CmpdiBc`, `CmpdBc`, `CmplwBc`, `LdMtlr`,
-  `LdLd`, `StdStd`, `LbzuCmpwi`, `LduLdu`, `CmpdNor`, `ExtswBlr`,
-  `OrAdd`, `LisOri`, `LdRlwinm`, `AddiBc`, `OrRlwinm`, `LwzLwz`,
-  `StdLwz`, `LdLdAny`, `OrB`, `LbzLbz`, `MtlrAddi`, `RldiclRldicl`,
-  `OriAnd`, `RldicrOris`, `OrOr`, `OrBc`, `OrLwz`, `OrBctrl`,
-  `LdAddi`, `LwzOr`);
-- the `Consumed` placeholder.
+These rules hold across the parser, the selection and the load:
 
-### PPU loaders
-
-`cellgov_ppu` also owns the loaders:
-
-- PPU ELF64, with PT_LOAD and PT_TLS segment handling;
-- the SPRX parser for decrypted PS3 firmware modules, with
-  relocation appliers for the types in
-  `cellgov_ppu::sprx::APPLIER_SUPPORTED_TYPES` (the single list; the
-  firmware reloc census consults it too);
-- the PS3 PRX import-table parser.
-
-**Pointers resolve through relocations.** Both parsers read their
-pointers through the relocation that patches each slot, not from the
-file word in it. These are all `R_PPC64_ADDR32` targets:
-
-- a module's TOC;
-- its export and import ranges;
-- its per-library table pointers;
-- its exported stub vaddrs;
-- its entry-point OPDs.
-
-*Why:* an SDK is free to leave the bare addend in the slot and let
-the relocation supply the value segment's vaddr. Resolving through
-the relocation makes a parsed address agree with the one the loader
-publishes at that slot.
-
-**Segments are addressed by program-header position.** The applier
-addresses segments by program-header position, not by which two
-PT_LOADs hold bytes.
-
-*Why:* a module has two PT_LOADs with content, text and data. But a
-relocation identifies its target and value segment by PT_LOAD
-index, and some SDK versions pad the table with zero-sized
-placeholders.
-
-A placeholder supplies an index and nothing else. The applier
-refuses a relocation that:
-
-- names a segment index past the module's PT_LOAD count;
-- patches into a placeholder;
-- measures its addend from a placeholder;
-- names no value segment at all. That addend is a whole address,
-  which the applier cannot rebase under a base it chose.
-
-The selection check refuses the same four shapes the applier does.
-A module the load would reject is therefore pruned instead of
-taking the firmware set down with it.
-
-The NID lookup database lives in `cellgov_ps3_abi::nid`;
-`lookup(nid)` resolves human-readable names for fault diagnostics.
-
-### PRX import resolution
-
-The PRX loader resolves every game import to a firmware OPD where
-one exists.
-
-Firmware exports are keyed on (namespace, NID), the library name
-each import entry contains.
-
-*Why:* a NID that several modules export under different library
-names then cannot rebind across them.
-
-Imports with no matching firmware export are patched to the
-unresolved-import trampoline (see the [LV2 host](lv2_host.md)
-syscall table). Each unresolved NID is attributed to the library
-that requested it.
-
-`prx_loader::selection::select_import_closure` derives the load set
-per title:
-
-- a game loads the provider closure of the namespaces its binary
-  statically imports;
-- a firmware executable, which builds its import tables at runtime,
-  loads every viable module in the install.
-
-A module that cannot load is pruned with a typed, reported reason,
-never silently dropped. Reasons include:
-
-- unprovided import;
-- a relocation the applier cannot address;
-- duplicate module identity.
-
-The selected set loads in topological-sort order. `module_start` is
-invoked per module under a synthetic kernel-context OPD. A
-`module_start` that faults in guest code is skipped with a named
-witness instead of aborting the boot.
-
-### Boot overrides
-
-`boot run` and `boot bench` take two flags for firmware-loading
-experiments:
-
-- `--prx-base HEX` overrides the firmware PRX load address;
-- `--skip-module-start` bypasses `module_start` for a firmware PRX
-  whose initializer corrupts state under CellGov's LV2 coverage.
-
-Both are boot overrides: the run identity names them, and no anchor
-gates a run that sets one.
-
-### SPU
-
-**SPU (`cellgov_spu`)**: 128x128-bit register file, 256 KB local
-store, channel file. It implements RR / RI7 / RI10 / RI16 / RI18 /
-RRR forms covering:
-
-- constant formation;
-- integer arithmetic and logic;
-- compare;
-- branch;
-- shuffle and rotate;
-- load and store;
-- channel operations.
-
-The SPU unit communicates with the runtime only through effects. It
-never reads or writes committed shared memory directly.
-`cellgov_spu` includes an SPU ELF loader.
+- **Pointers resolve through relocations.** A module's metadata
+  pointers (its TOC, export and import ranges, per-library tables,
+  exported stubs and entry OPDs) are `R_PPC64_ADDR32` targets. Both
+  parsers read each one through the relocation that patches its slot.
+  *Why:* an SDK is free to leave the bare addend in the slot, and the
+  relocation makes a parsed address agree with the one the loader
+  publishes.
+- **Segments are addressed by program-header position.** A relocation
+  names its target and value segment by PT_LOAD index, and some SDK
+  versions pad the table with zero-sized placeholders. The selection
+  refuses the same relocation shapes the applier refuses, so a module
+  the load would reject is pruned instead of taking the firmware set
+  down with it.
+- **Exports are keyed on (namespace, NID).** *Why:* a NID that several
+  modules export under different library names then cannot rebind
+  across them. An import with no firmware export is patched to the
+  unresolved-import trampoline (see the [LV2 host](lv2_host.md)) and
+  attributed to the library that requested it.
+- **The load set follows the binary.** A game loads the provider
+  closure of the namespaces its binary statically imports. A firmware
+  executable builds its import tables at runtime, so it loads every
+  viable module in the install.
+- **Nothing drops silently.** A module that cannot load is pruned with
+  a typed, reported reason, and a `module_start` that faults in guest
+  code is skipped with a named witness.
 
 ### SPU isolation facility
 
@@ -252,109 +114,16 @@ records each barrier's location as a `Barrier` trace record.
 
 ## Predecoded instruction shadow
 
-The PPU keeps a `PredecodedShadow` over the main text region. Every
-4-byte-aligned instruction word is decoded once at ELF load time
-into a flat `Vec<Option<PpuInstruction>>` indexed by
-`(pc - base) / 4`, with `None` marking decode failure.
-
-The hot-path fetch is a bounds check plus an array index instead of
-a raw-memory read plus decode. [ErtlGregg2003 p:4 s:2] Efficient
+The PPU keeps a `PredecodedShadow` over its text: every aligned
+instruction word decoded once at load, so the hot-path fetch is a
+bounds check plus an array index. [ErtlGregg2003 p:4 s:2] Efficient
 interpreters keep a flat, sequential layout of the decoded
 operations, like machine code. [Bala2000 p:2 s:2] The cache is keyed
 by the guest binary address of the code it stands for.
 
-The run selects which of two optimization passes run at shadow build
-time:
-
-1. **Quickening.** Common idioms rewrite into specialized variants.
-   See [Quickening](#quickening).
-2. **Super-pairing.** Frequent 2-instruction sequences fuse into
-   single dispatch entries. See [Super-pairing](#super-pairing).
-
-### Quickening
-
-Common idioms rewrite into specialized variants that skip redundant
-work:
-
-- `addi rT, 0, imm` -> `Li`
-- `addis rT, 0, imm` -> `Lis`
-- `or rA, rS, rS` -> `Mr`
-- `rlwinm` subsets -> `Slwi`/`Srwi`/`Clrlwi`/`RlwinmMask`
-- `ori 0, 0, 0` -> `Nop`
-- `cmpwi crF, rA, 0` -> `CmpwZero`
-- `cmpdi crF, rA, 0` -> `CmpdZero`
-- `rldicl`/`rldicr` subsets -> `Clrldi`/`Sldi`/`Srdi`
-- `bc` subsets -> `Bdnz`/`BcTrue`/`BcFalse`
-- `bclr` subset -> `Blr`
-
-Candidates come from instruction profiling data (> 0.5% frequency
-threshold).
-
-[Brunthaler2010 p:2 s:2] Quickening rewrites an instruction from its
-generic implementation to an optimized derivative in place.
-[Brunthaler2010 p:3 s:3.2] The variants worth building are chosen
-from a frequency analysis of the executed instructions.
-
-### Super-pairing
-
-Frequent 2-instruction sequences fuse into single dispatch entries:
-
-- `lwz + cmpwi` -> `LwzCmpwi`
-- `li + stw` -> `LiStw`
-- `mflr + stw` -> `MflrStw`
-- `lwz + mtlr` -> `LwzMtlr`
-- `mflr + std` -> `MflrStd`
-- `ld + mtlr` -> `LdMtlr`
-- `ld + ld` -> `LdLd`
-- `std + std` -> `StdStd`
-- `cmpwi + bc` -> `CmpwiBc`
-- `cmpw + bc` -> `CmpwBc`
-- `cmpdi + bc` -> `CmpdiBc`
-- `cmpd + bc` -> `CmpdBc`
-- `cmplw + bc` -> `CmplwBc`
-- `lbzu + cmpwi` -> `LbzuCmpwi`
-- `ldu + ldu` -> `LduLdu`
-- `cmpd + nor` -> `CmpdNor`
-- `extsw + blr` -> `ExtswBlr`
-- `or + add` -> `OrAdd`
-- `lis + ori` -> `LisOri`
-- `ld + rlwinm` -> `LdRlwinm`
-- `addi + bc` -> `AddiBc`
-- `or + rlwinm` -> `OrRlwinm`
-- `lwz + lwz` -> `LwzLwz`
-- `std + lwz` -> `StdLwz`
-- `ld + ld` -> `LdLdAny`
-- `or + b` -> `OrB`
-- `lbz + lbz` -> `LbzLbz`
-- `mtlr + addi` -> `MtlrAddi`
-- `rldicl + rldicl` -> `RldiclRldicl`
-- `ori + and` -> `OriAnd`
-- `rldicr + oris` -> `RldicrOris`
-- `or + or` -> `OrOr`
-- `or + bc` -> `OrBc`
-- `or + lwz` -> `OrLwz`
-- `or + bcctrl` -> `OrBctrl`
-- `ld + addi` -> `LdAddi`
-- `lwz + or` -> `LwzOr`
-
-The second slot is marked `Consumed`. The fused entry retires both
-slots; a branch that reaches the second slot runs the word stored
-there.
-Candidates come from adjacent-pair profiling data (> 1% frequency
-threshold).
-
-[ErtlGregg2003 p:20 s:6.3] Combining common sequences of VM
-instructions into superinstructions reduces the number of
-dispatches executed.
-
-### Fetch loop
-
-The fetch loop resolves one instruction per iteration from the
-current PC. Batching over precomputed basic-block lengths was
-measured and rejected.
-
-*Why:* the loop-carried window state a batch must carry costs more
-than the address resolution it removes.
+At build time the shadow can quicken common idioms into specialized
+variants and fuse frequent adjacent pairs into one dispatch entry; the
+`cellgov_ppu::shadow` doc comments own both passes and their idioms.
 
 ### Invalidation and refresh
 
@@ -363,9 +132,7 @@ A write over predecoded code marks the affected slots stale via
 
 - a guest store the commit applies: `SharedWriteIntent`,
   `ConditionalStore`, an RSX label write or an RSX report timer
-  write. A bench boot reports each `SharedWriteIntent` or
-  `ConditionalStore` that lands in declared code on its
-  `BENCH_CODE_WRITE_LINES` and `BENCH_CODE_WRITE_DETAIL` lines;
+  write;
 - a host write through `Runtime::host_write`, such as a DMA transfer
   as it lands.
 
@@ -382,14 +149,12 @@ reads the old word, so the word an unsynchronized fetch runs depends
 on the batch budget. A traced run records each such fetch; see
 [synchronization](synchronization.md).
 
-The invalidation is widened to super-pair partners so both halves
+The invalidation is widened to fused-pair partners so both halves
 transition together.
 
 The runtime falls back to raw fetch + decode until
 `refresh(pc, raw)` repopulates a slot. Refresh re-applies quickening
-but not super-pairing. Fusable pairs refreshed after invalidation
-therefore run as separate dispatches until the next full shadow
-rebuild. [Bala2000 p:7 s:6 Fragment Cache Management] A flushed
+but not fusion. [Bala2000 p:7 s:6 Fragment Cache Management] A flushed
 cache entry is regenerated when its address is executed again.
 
 Slot lifecycle:

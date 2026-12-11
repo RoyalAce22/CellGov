@@ -1,4 +1,9 @@
 //! The batch loop: its entry, its tap, and the order of its steps.
+//!
+//! The loop resolves one instruction per iteration from the current PC.
+//! It does not batch over precomputed basic-block lengths: the window
+//! state that such a batch carries from one iteration to the next costs
+//! more than the address resolution it removes.
 
 use super::decode::CodeBytes;
 use super::exit::{FaultExit, Retry};

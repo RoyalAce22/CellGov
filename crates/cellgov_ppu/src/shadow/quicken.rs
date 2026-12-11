@@ -3,6 +3,9 @@
 //! the shadow's `quicken` method walks slots and applies this in
 //! place.
 //!
+//! The idioms are the ones that instruction profiling data showed above
+//! a 0.5% frequency.
+//!
 //! [Brunthaler2010 p:2 s:2] in-place specialization of decoded instructions.
 //! [Brunthaler2010 p:3 s:3.2] argument-pattern unfoldings.
 

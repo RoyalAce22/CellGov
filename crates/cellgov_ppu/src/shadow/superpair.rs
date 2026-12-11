@@ -4,6 +4,9 @@
 //! first-pair-wins: `lwz; cmpwi; bc` fuses to `LwzCmpwi + bc`, never
 //! `lwz + CmpwiBc`.
 //!
+//! The pairs are the ones that adjacent-pair profiling data showed above
+//! a 1% frequency.
+//!
 //! [ErtlGregg2003 p:20 s:6.3] super-instruction fusion eliminates one dispatch per pair.
 //! [ErtlGregg2003 p:19 s:5.2.7] empirical effectiveness of super-instructions.
 
