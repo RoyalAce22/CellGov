@@ -2,7 +2,9 @@
 //!
 //! Shared writes enter through [`StagedWrite`] batches; no direct
 //! `write_u32(addr, value)` API is exposed. Region metadata (page-size class,
-//! access mode) lives on [`Region`].
+//! access mode) lives on [`Region`]. [`GuestMemory`] keeps its regions
+//! sorted by address. The caller chooses the addresses: a title boot
+//! uses LV2 virtual addresses and a kernel boot uses real addresses.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

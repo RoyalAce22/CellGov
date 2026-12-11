@@ -4,6 +4,10 @@
 //! Tests build a [`ScenarioFixture`], hand it to [`run`], and assert on the
 //! returned [`ScenarioResult`]. No test drives a `Runtime` directly.
 //!
+//! The scratch directories come from `tempfile`, behind the default-off
+//! `scratch` feature, so `tempfile` stays out of a binary that depends
+//! on this crate at run time, such as `cellgov_cli`.
+//!
 //! # Property tests
 //!
 //! A property is a `proptest` test over generated input. The workspace

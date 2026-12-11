@@ -1,5 +1,10 @@
 //! Adapter from RPCS3 dump + manifest into `cellgov_compare::Observation` JSON.
 //!
+//! The crate is outside the workspace's `default-members`, so a plain
+//! `cargo build` does not build this adapter. Build it with
+//! `cargo build -p rpcs3_to_observation`. It pairs with the C++ patch
+//! under `bridges/rpcs3-patch/`.
+//!
 //! ```text
 //! rpcs3_to_observation (--dump <path> | --tty <path>) --manifest <path> \
 //!     --outcome <kind> \

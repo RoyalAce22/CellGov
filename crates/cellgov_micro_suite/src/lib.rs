@@ -39,7 +39,8 @@
 //! only for the reference name and the profile names.
 //! `cellgov_observation::console_profile` parses the whole file. Test
 //! crates of every layer depend on this crate, so a dependency it adds
-//! reaches all of their builds.
+//! reaches all of their builds. Their console tests find their captures
+//! through it without the serialization crates.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 

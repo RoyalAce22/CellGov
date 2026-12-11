@@ -12,6 +12,9 @@
 //! The lv1 hypercall and repository censuses are in `cellgov_lv1_archive`.
 //! That crate uses this crate's table machinery and firmware tables, and
 //! this crate never depends on it.
+//!
+//! Of the PUP material, this crate holds only the `pup.tsv` rows. The
+//! PUP container layout stays in `cellgov_ps3_abi::format::pup`.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

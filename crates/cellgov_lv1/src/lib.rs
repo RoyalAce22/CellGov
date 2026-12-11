@@ -2,6 +2,10 @@
 //! supervisor state makes. It answers them in lv1's place, and does not
 //! run or emulate lv1.
 //!
+//! The runtime in `cellgov_core` sends it each hypercall and each
+//! mediated external interrupt that a thread takes. The answers come
+//! from the `cellgov_ps3_abi::lv1` facts.
+//!
 //! Each hypercall group registers a handler for each number it answers,
 //! in the group's own module. A handler is a pure function of these
 //! inputs:

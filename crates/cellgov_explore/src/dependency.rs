@@ -14,7 +14,11 @@
 //! interact only through one of them prune when they should not:
 //!
 //! - The deadline a timer wake carries (`tests/timer_deadline.rs`,
-//!   which records that the cover stays whole anyway). The clock's
+//!   which records that the cover stays whole anyway). A wake is not a
+//!   step: it changes which unit is runnable, and each effect the woken
+//!   unit then commits is an ordinary event. The memory an expiring wait
+//!   writes, such as an event flag's pattern, lands as a host write that
+//!   [`StepFootprint::note_host_writes`] records. The clock's
 //!   other readers reach [`StepFootprint::reads_clock`] and
 //!   [`StepFootprint::inflight_dma_ranges`]. A timer wake of a PPE
 //!   thread also moves the other PPE threads' sibling count, and it
@@ -180,6 +184,27 @@ pub struct StepFootprint {
     /// step, whatever either of them touched. Where no wake reaches the
     /// reader the pair is independent, and the clause is wider than it
     /// needs to be there.
+    ///
+    /// These steps set it:
+    ///
+    /// - a PPU step whose result depends on the clock, such as one that
+    ///   reads the time base with `mftb` or `mftbu`;
+    /// - an SPU step whose result depends on the tick it ran at:
+    ///   - a read of a running decrementer;
+    ///   - a decrementer write;
+    ///   - the first step of a running count;
+    ///   - a step whose sample crosses zero;
+    ///   - a mask write or acknowledgment while the decrementer event can
+    ///     still rise;
+    ///   - an event read or interrupt check while that event is enabled
+    ///     and can still rise;
+    ///   - an acknowledgment that stops the count;
+    /// - a step during which an LV2 handler, a hypercall answer or an RSX
+    ///   report record's timer wrote guest memory
+    ///   ([`StepFootprint::note_host_writes`]).
+    ///
+    /// The clause pairs on the read. The guest can store the value
+    /// anywhere, and nothing tracks it from the register to a store.
     pub reads_clock: bool,
     /// The PPE thread that stepped, whose cost read how many other PPE
     /// threads were runnable as the step began.
@@ -635,6 +660,12 @@ impl StepFootprint {
 
     /// Bernstein's conditions over main storage, for accesses now and
     /// for transfers at completion.
+    ///
+    /// A guest load of committed memory emits `SharedReadIntent`, so a
+    /// write-read race conflicts even when the read steers a later store
+    /// to a disjoint address. A PPU block's instruction fetch from the
+    /// text region is a read too, so a fetch conflicts with another
+    /// unit's write there. Two loads of the same bytes stay independent.
     #[inline]
     fn memory_conflict(&self, other: &StepFootprint) -> bool {
         // Bernstein's three intersections; two reads are the one pairing

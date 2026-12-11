@@ -1,5 +1,33 @@
 //! `cellgov` -- install a PS3 game, boot it through the
 //! deterministic runtime, and diff the result.
+//!
+//! This crate builds the `cellgov` binary. `cli::reference`
+//! renders the command tree of `cli::parse` in three ways:
+//! - the examples that each command's help leads with;
+//! - the committed `docs/cli/` pages;
+//! - the `clap_complete` shell scripts.
+//!
+//! Thus a command that the binary accepts and a command that the
+//! reference documents cannot differ.
+//!
+//! The crate is a thin shim. It keeps four concerns:
+//! - presentation: report text, tables, JSON shaping, the progress bar,
+//!   colour and generated markdown;
+//! - process concerns: exit codes, the stdout/stderr split, signals,
+//!   child processes, and the location of the VFS root and key vault
+//!   from flags and the environment;
+//! - argument shape;
+//! - dispatch.
+//!
+//! A function lives in the library crate that owns its domain if it
+//! can move there without any of these:
+//! - an import of `clap`;
+//! - printing;
+//! - the end of the process;
+//! - a name of the CLI's own error and exit types.
+//!
+//! The anchor-fixture layout and the title-page generator stay in the
+//! CLI.
 
 #![allow(
     clippy::print_stdout,

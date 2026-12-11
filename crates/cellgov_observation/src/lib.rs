@@ -8,6 +8,12 @@
 //! `cellgov_compare` re-exports every module and adds the comparison,
 //! the runners and the classifiers; a tool that only reads and writes
 //! these records, such as the PS3 runner, depends on this crate alone.
+//!
+//! The crate depends only on `cellgov_mem`, `cellgov_trace` and
+//! `cellgov_micro_suite`, so the PS3 runner does not link the runtime.
+//! A guard fails when the PS3 runner's normal dependencies reach
+//! `cellgov_core`, `cellgov_ppu`, `cellgov_lv1`, `cellgov_lv2` or
+//! `cellgov_testkit`.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 

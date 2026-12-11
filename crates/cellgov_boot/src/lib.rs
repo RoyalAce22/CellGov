@@ -4,7 +4,9 @@
 //!
 //! The crate owns image placement, firmware PRX loading and import
 //! resolution, TLS and kernel-context setup, the `module_start` pass,
-//! and the two step loops with their fault classifiers. [`compose`]
+//! and the diagnostic and throughput step loops with their fault
+//! classifiers. [`manifest`] holds the title registry that the CLI's
+//! boot, store and doc commands read. [`compose`]
 //! resolves the store's firmware and title selections into the guest
 //! tree a boot runs against. [`kernel`] maps the selected firmware's
 //! LV2 kernel at its link address. The crate writes to no console and

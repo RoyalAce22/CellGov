@@ -10,9 +10,9 @@
 //! code and never touches the runtime.
 //!
 //! The verbs live in [`verbs`], which takes a parsed command and returns
-//! a report without printing. The `runner_ps3` binary is one front end;
-//! any other command line can link this library and drive the same
-//! verbs.
+//! a report without printing. `cellgov ps3` drives these verbs. The
+//! `runner_ps3` binary is one front end; any other command line can link
+//! this library and drive the same verbs.
 
 pub mod capture;
 pub mod captured;

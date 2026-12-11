@@ -20,6 +20,12 @@
 //! non-Java modes build on it ([`VmxMode`]). [`ppc_round`] adds the scalar
 //! unit's FR and FI bits, the scaled results of its overflow and
 //! underflow enables, and its single-precision results in double format.
+//!
+//! [`round_pack`] does every rounding, saturation and flush. The crate
+//! depends on no workspace crate. It keeps its own copy of the double
+//! format facts that `cellgov_ps3_abi` also holds, the PowerPC generated
+//! QNaN and quiet bit, and a `cellgov_ppu` test holds each copy equal to
+//! the `cellgov_ps3_abi` constant.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

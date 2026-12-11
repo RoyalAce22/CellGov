@@ -7,6 +7,31 @@
 //! `sce::decrypt_self_to_elf`
 //! (APP-keyed) or `npdrm::decrypt_self_to_elf_auto` (auto-detect
 //! APP vs NPDRM) according to the caller's declared key policy.
+//! In this crate and in the crates that link it, shipped code probes
+//! for the SCE wrapper only through [`self_image`].
+//! [`npdrm::read_rap`] is the one RAP reader, and its caller says
+//! whether the file may be absent.
+//!
+//! The crate holds these parts:
+//! - the PUP, SCE, SELF and TAR primitives;
+//! - the operator key-vault loader, [`keys`];
+//! - the firmware and game installers, which report progress through
+//!   the sink trait of `cellgov_terminal`.
+//!
+//! The `firmware` and `title` commands of `cellgov_cli` drive the
+//! installers and attach the renderer. The `keys` and `self` commands
+//! drive the key-vault loader and the SELF decrypt.
+//!
+//! Of the shipped crates, only this crate links `aes`, `cbc`, `ctr`,
+//! `hmac`, `sha1` and `flate2`. They are optional, and the `decrypt`
+//! feature links them. `sha2` hashes in every build, and other crates
+//! use it too.
+//!
+//! Firmware modules from the operator's PUP decrypt bit-identically to
+//! committed per-module reference digests. A parity gate holds this
+//! over the stems that the reference set covers. The operator supplies
+//! the PUP, because CellGov ships no firmware. Nothing in the decrypt
+//! path depends on another runner.
 //!
 //! Every key-consuming path -- the SCE decrypt pipeline, the NPDRM
 //! klicensee derivation, PKG content decryption, and PUP HMAC
