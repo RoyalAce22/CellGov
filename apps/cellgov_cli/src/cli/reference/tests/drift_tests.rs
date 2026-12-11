@@ -1,15 +1,58 @@
-//! The committed `docs/cli.md` against the generator.
+//! The committed `docs/cli/` pages against the generator.
+
+use std::collections::BTreeMap;
 
 use cellgov_testkit::paths::workspace_root;
 
 use super::normalize::{
-    normalize, FEATURE_COMMAND_HEADINGS, FEATURE_DEPENDENT, SCE_NOTE_HEADING, VFS_ROOT_ROW,
+    normalize, FEATURE_COMMAND_HEADINGS, FEATURE_DEPENDENT, FOOTER_START, SCE_NOTE_HEADING,
+    VFS_ROOT_ROW,
 };
+use super::render::FOOTER;
 use super::*;
+
+/// The whole reference as one text, page after page in name order.
+fn rendered_text() -> String {
+    joined(&render_pages(&command_tree()))
+}
+
+fn joined(pages: &[Page]) -> String {
+    pages.iter().map(|page| page.body.as_str()).collect()
+}
+
+/// Each generated page by name.
+fn generated_pages() -> BTreeMap<String, String> {
+    render_pages(&command_tree())
+        .into_iter()
+        .map(|page| (page.name, page.body))
+        .collect()
+}
+
+/// Each `.md` file of the committed `docs/cli/` by name.
+fn committed_pages() -> BTreeMap<String, String> {
+    let dir = workspace_root().join("docs/cli");
+    let entries = std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
+    let mut pages = BTreeMap::new();
+    for entry in entries {
+        let path = entry
+            .unwrap_or_else(|e| panic!("read entry of {}: {e}", dir.display()))
+            .path();
+        if path.extension().is_some_and(|ext| ext == "md") {
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+            pages.insert(name, text);
+        }
+    }
+    pages
+}
 
 #[test]
 fn normalization_removes_the_feature_only_command() {
-    let rendered = render_doc(&command_tree());
+    let rendered = rendered_text();
     for heading in FEATURE_COMMAND_HEADINGS {
         if cfg!(feature = "decrypt") {
             assert!(rendered.contains(heading));
@@ -20,35 +63,53 @@ fn normalization_removes_the_feature_only_command() {
     }
 }
 
-fn committed_doc() -> String {
-    let path = workspace_root().join("docs/cli.md");
-    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+#[test]
+fn the_normalizer_knows_the_footer_the_pages_end_with() {
+    assert_eq!(FOOTER.lines().next(), Some(FOOTER_START));
 }
 
 #[test]
-fn committed_cli_doc_matches_generator() {
+fn committed_cli_pages_match_the_generator() {
+    let committed = committed_pages();
+    let generated = generated_pages();
+    let names = |pages: &BTreeMap<String, String>| pages.keys().cloned().collect::<Vec<_>>();
     assert_eq!(
-        normalize(&committed_doc()),
-        normalize(&render_doc(&command_tree())),
-        "docs/cli.md is stale; regenerate with:\n  \
+        names(&committed),
+        names(&generated),
+        "docs/cli/ holds a missing or an extra page; regenerate with:\n  \
          cargo run --release -p cellgov_cli -- dev cli-gen"
     );
+    assert!(generated.len() > 15, "only {} pages", generated.len());
+    for (name, body) in &generated {
+        assert_eq!(
+            normalize(&committed[name]),
+            normalize(body),
+            "docs/cli/{name} is stale; regenerate with:\n  \
+             cargo run --release -p cellgov_cli -- dev cli-gen"
+        );
+    }
 }
 
-/// The committed document is generated without `decrypt`, so only a
+/// The committed pages come from a build without `decrypt`, so only a
 /// feature build needs the normalizer.
 #[cfg(not(feature = "decrypt"))]
 #[test]
-fn a_default_build_matches_the_committed_document_byte_for_byte() {
-    assert_eq!(
-        committed_doc().replace("\r\n", "\n"),
-        render_doc(&command_tree()).replace("\r\n", "\n"),
-    );
+fn a_default_build_matches_the_committed_pages_byte_for_byte() {
+    let committed = committed_pages();
+    let generated = generated_pages();
+    assert_eq!(committed.len(), generated.len());
+    for (name, body) in &generated {
+        assert_eq!(
+            committed[name].replace("\r\n", "\n"),
+            body.replace("\r\n", "\n"),
+            "docs/cli/{name}"
+        );
+    }
 }
 
 #[test]
-fn the_feature_dependent_regions_are_found_in_the_committed_document() {
-    let committed = committed_doc();
+fn the_feature_dependent_regions_are_found_in_the_committed_pages() {
+    let committed: String = committed_pages().into_values().collect();
     assert!(
         committed.contains(SCE_NOTE_HEADING),
         "{SCE_NOTE_HEADING} names no region"
@@ -67,12 +128,14 @@ fn the_feature_dependent_regions_are_found_in_the_committed_document() {
 
 #[test]
 fn drift_gate_sees_a_changed_flag_description_anywhere() {
-    let committed = normalize(&render_doc(&command_tree()));
+    let committed = normalize(&rendered_text());
     for (place, arg) in [
         ("an ordinary flag", "quiet"),
         ("a flag next to a feature-dependent region", "no_color"),
     ] {
-        let changed = render_doc(&command_tree().mut_arg(arg, |a| a.help("something else")));
+        let changed = joined(&render_pages(
+            &command_tree().mut_arg(arg, |a| a.help("something else")),
+        ));
         assert_ne!(normalize(&changed), committed, "{place}: --{arg}");
     }
 }

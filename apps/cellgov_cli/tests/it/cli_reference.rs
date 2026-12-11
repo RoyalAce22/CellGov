@@ -125,12 +125,32 @@ fn nouns() -> Vec<(Vec<String>, String)> {
         .collect()
 }
 
+/// Each `.md` file of a reference directory, by name.
+fn pages_in(dir: &std::path::Path) -> std::collections::BTreeMap<String, String> {
+    let entries = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
+    let mut pages = std::collections::BTreeMap::new();
+    for entry in entries {
+        let path = entry.expect("read a directory entry").path();
+        if path.extension().is_some_and(|ext| ext == "md") {
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+            pages.insert(name, text);
+        }
+    }
+    pages
+}
+
 /// Every command path the committed reference gives a section, as the
 /// path an operator types.
 fn documented_paths() -> Vec<Vec<String>> {
-    let doc =
-        std::fs::read_to_string(workspace_root().join("docs/cli.md")).expect("read docs/cli.md");
-    doc.lines()
+    let pages = pages_in(&workspace_root().join("docs/cli"));
+    pages
+        .values()
+        .flat_map(|page| page.lines())
         .filter(|l| l.starts_with('#'))
         .filter_map(|l| l.split('`').nth(1).map(str::to_string))
         .filter_map(|p| {
@@ -161,7 +181,7 @@ fn the_help_walk_finds_exactly_the_leaves_the_reference_documents() {
     let mut walked: Vec<Vec<String>> = leaves().into_iter().map(|(path, _)| path).collect();
     #[cfg(feature = "decrypt")]
     walked.retain(|path| {
-        let heading = format!("#### `cellgov {}`", path.join(" "));
+        let heading = format!("## `cellgov {}`", path.join(" "));
         !normalize::FEATURE_COMMAND_HEADINGS.contains(&heading.as_str())
     });
     let mut documented = documented_leaves();
@@ -264,28 +284,53 @@ fn every_example_the_help_prints_invokes_the_command_it_appears_under() {
 #[test]
 fn cli_gen_writes_the_committed_reference() {
     let out_dir = scratch_labeled("cli_gen");
-    let generated = out_dir.join("cli.md");
-
-    let out = cellgov(&[
-        "dev",
-        "cli-gen",
-        "--output",
-        &generated.display().to_string(),
-    ]);
-    assert!(
-        out.status.success(),
-        "cli-gen failed: {}",
-        String::from_utf8_lossy(&out.stderr)
+    let generated = out_dir.join("cli");
+    std::fs::create_dir_all(&generated).expect("create the output directory");
+    let stale = format!(
+        "# A page no command writes\n\n{}\n",
+        normalize::FOOTER_START
     );
+    std::fs::write(generated.join("stale.md"), stale).expect("seed a stale page");
+    let notes = "Hand-written notes that share the directory.\n";
+    std::fs::write(generated.join("notes.md"), notes).expect("seed a hand-written file");
 
-    let committed =
-        std::fs::read_to_string(workspace_root().join("docs/cli.md")).expect("read docs");
-    let written = std::fs::read_to_string(&generated).expect("read generated");
+    let mut runs = Vec::new();
+    for _ in 0..2 {
+        let out = cellgov(&[
+            "dev",
+            "cli-gen",
+            "--output",
+            &generated.display().to_string(),
+        ]);
+        assert!(
+            out.status.success(),
+            "cli-gen failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let mut pages = pages_in(&generated);
+        assert_eq!(
+            pages.remove("notes.md").as_deref(),
+            Some(notes),
+            "cli-gen removed or changed a file it did not write"
+        );
+        runs.push(pages);
+    }
+    assert_eq!(runs[0], runs[1], "two cli-gen runs wrote different pages");
+
+    let committed = pages_in(&workspace_root().join("docs/cli"));
+    let written = &runs[1];
     assert_eq!(
-        normalize(&committed),
-        normalize(&written),
-        "docs/cli.md is stale; regenerate with `cellgov dev cli-gen`"
+        committed.keys().collect::<Vec<_>>(),
+        written.keys().collect::<Vec<_>>(),
+        "docs/cli/ holds a missing or an extra page; regenerate with `cellgov dev cli-gen`"
     );
+    for (name, body) in written {
+        assert_eq!(
+            normalize(&committed[name]),
+            normalize(body),
+            "docs/cli/{name} is stale; regenerate with `cellgov dev cli-gen`"
+        );
+    }
 }
 
 #[test]

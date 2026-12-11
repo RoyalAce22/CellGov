@@ -1,0 +1,18 @@
+# JSON output
+
+{{nav}}
+
+`--format json` writes one document to stdout, with no ANSI and no
+other output on that stream.
+
+The store's read commands publish the versioned documents below. Their
+field names are stable and each document carries `format_version`,
+bumped only for a change a reader of the previous version could not
+survive -- a new field is additive and leaves it alone.
+
+`diff compare`, `diff observations` and `explore` also accept
+`--format json`. Those documents are the runtime's own observation and
+comparison records rather than a published API: they carry no
+`format_version` and are not reproduced here.
+
+{{json_documents}}

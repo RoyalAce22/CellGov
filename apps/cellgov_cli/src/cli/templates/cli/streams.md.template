@@ -1,0 +1,8 @@
+# Streams
+
+{{nav}}
+
+Results go to stdout: tables, JSON, requested data, and nothing else.
+Everything about producing the result goes to stderr: the progress bar,
+the selection banner, warnings, and errors. A `--format json` consumer
+can therefore read stdout blind.

@@ -1,4 +1,4 @@
-//! The command tree as help text and as `docs/cli.md`.
+//! The command tree as help text and as the `docs/cli/` pages.
 //!
 //! One decorated [`clap::Command`] answers both surfaces.
 
@@ -10,7 +10,7 @@ mod tree;
 #[cfg(test)]
 mod normalize;
 
-pub(crate) use render::render_doc;
+pub(crate) use render::{carries_footer, render_pages, Page};
 pub(crate) use tree::command_tree;
 
 #[cfg(test)]

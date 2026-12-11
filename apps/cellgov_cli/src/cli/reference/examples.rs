@@ -1,6 +1,6 @@
 //! The invocations every leaf command's help leads with.
 //!
-//! The same table feeds `--help` and `docs/cli.md`.
+//! The same table feeds `--help` and the `docs/cli/` pages.
 
 /// One command's example block.
 pub(crate) struct Examples {

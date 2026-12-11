@@ -1,0 +1,11 @@
+# Exit codes
+
+{{nav}}
+
+```
+{{exit_codes}}
+```
+
+A command with an outcome the contract above does not cover gives it a
+status of 10 or more and names it in its own section of its command
+page.

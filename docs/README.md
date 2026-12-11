@@ -2,7 +2,7 @@
 
 Read the [concepts](concepts/README.md) first, then the
 [architecture](architecture/README.md), then the
-[CLI reference](cli.md).
+[CLI reference](cli/README.md).
 
 ## Map
 
@@ -13,7 +13,7 @@ One row for each entry of this directory.
 | [concepts/](concepts/README.md) | The shared vocabulary: observations, checkpoints, the null backend, cross-runner agreement, and the glossary. | Every reader, first. |
 | [architecture/](architecture/README.md) | The invariants that span crates, the reason each design holds, and the facts too long for a code comment. | Contributors. |
 | [guides/](guides/) | Hand-written how-tos for operators and users. | Operators. |
-| [cli.md](cli.md) | The generated command reference: each default-build command, its examples, its flags and its exit codes. | Users of the `cellgov` command. |
+| [cli/](cli/README.md) | The generated command reference: one page for each command group, and the shared pages on exit codes, options, streams, the environment and JSON output. | Users of the `cellgov` command. |
 | [reference/](reference/) | Generated and evidence tables. | Recompiler authors and fuzz work. |
 | [titles.md](titles.md) | The generated compatibility matrix: which titles boot, to which checkpoint, and whether the runners agree there. | Anyone who asks what CellGov runs today. |
 | [titles/](titles/) | The generated page of each title in the matrix. | Readers of the matrix. |

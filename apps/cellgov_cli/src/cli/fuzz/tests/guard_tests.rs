@@ -30,7 +30,8 @@ fn no_tracked_document_invokes_the_fuzz_crate_as_a_program() {
     let mut inspected = 0usize;
     for relative in [
         "README.md",
-        "docs/cli.md",
+        "docs/cli/dev.md",
+        "docs/cli/dev_fuzz.md",
         "docs/architecture/workspace.md",
         "crates/cellgov_fuzz/src/lib.rs",
         "apps/cellgov_cli/src/cli/reference/examples.rs",
@@ -48,5 +49,5 @@ fn no_tracked_document_invokes_the_fuzz_crate_as_a_program() {
             );
         }
     }
-    assert_eq!(inspected, 5);
+    assert_eq!(inspected, 6);
 }

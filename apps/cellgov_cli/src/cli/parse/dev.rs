@@ -57,7 +57,7 @@ pub(crate) enum DevCommand {
     FixtureGen(Box<FixtureGenArgs>),
     /// Regenerate the title documents from the registry and fixtures.
     TitlesGen(TitlesGenArgs),
-    /// Regenerate `docs/cli.md` from this command tree.
+    /// Regenerate the `docs/cli/` pages from this command tree.
     CliGen(CliGenArgs),
     /// Regenerate Cargo-derived regions of `docs/architecture/workspace.md`.
     WorkspaceGen(WorkspaceGenArgs),
@@ -452,8 +452,8 @@ pub(crate) struct TitlesGenArgs {
 /// `cellgov dev cli-gen`
 #[derive(Debug, clap::Args)]
 pub(crate) struct CliGenArgs {
-    /// Document to write.
-    #[arg(long, value_name = "PATH")]
+    /// Directory to write the reference pages into.
+    #[arg(long, value_name = "DIR")]
     pub output: Option<PathBuf>,
 }
 

@@ -29,7 +29,7 @@ pub(crate) fn parse_or_exit(argv: &[String]) -> Cli {
 }
 
 /// Parse `argv` against the tree that carries each command's examples, so
-/// `--help` and `docs/cli.md` show the same invocations.
+/// `--help` and the `docs/cli/` pages show the same invocations.
 pub(crate) fn try_parse(argv: &[String]) -> Result<Cli, clap::Error> {
     let matches = crate::cli::reference::command_tree().try_get_matches_from(argv)?;
     // `Cli::from_arg_matches` raises an unformatted error: no usage

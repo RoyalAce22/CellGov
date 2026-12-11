@@ -208,7 +208,7 @@ structs that module produces.
 `cli::reference` renders that same tree three ways:
 
 - the examples each command's help leads with
-- the committed `docs/cli.md`
+- the committed `docs/cli/` pages
 - the `clap_complete` shell scripts
 
 *Why:* a command the binary accepts and a command the reference

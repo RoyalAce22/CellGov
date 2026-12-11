@@ -69,7 +69,7 @@ what each part holds and who reads it. The reading path:
    vocabulary. Read first.
 2. [docs/architecture/](docs/architecture/README.md) -- how the
    runtime works, one document per subsystem.
-3. [docs/cli.md](docs/cli.md) -- the generated command reference.
+3. [docs/cli/](docs/cli/README.md) -- the generated command reference.
 
 Outside `docs/`:
 

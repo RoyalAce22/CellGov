@@ -1,0 +1,28 @@
+# cellgov command reference
+
+`cellgov` is the one binary: it installs a PS3 game, boots it through
+the deterministic runtime, and diffs the result. These pages are the
+full reference. `cellgov --help` and `cellgov <command> --help` print
+the same descriptions, examples, and flags in terminal form.
+
+Every command accepts `-h`/`--help`, and `cellgov --version` reports the
+build. Flags take either `--flag value` or `--flag=value`. A scalar flag
+repeated at one level is refused rather than taking the last value; a
+global repeated on both sides of the command name is the one exception,
+where the spelling nearer the command wins.
+
+## Shared pages
+
+- [Exit codes](exit_codes.md): the statuses every command shares.
+- [Global options](options.md): the flags every command accepts.
+- [Streams](streams.md): what goes to stdout and what goes to stderr.
+- [Terminal behavior](terminal.md): the progress display.
+- [Environment](environment.md): the variables `cellgov` reads.
+- [JSON output](json.md): the documents `--format json` writes.
+
+## Commands
+
+| Command | Description |
+| --- | --- |
+{{command_rows}}
+{{root_section}}

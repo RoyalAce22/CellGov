@@ -1,0 +1,8 @@
+# Global options
+
+{{nav}}
+
+Accepted anywhere on the line, before or after the command. A global
+that the named command would ignore is a usage error rather than a
+silent no-op, so a flag that reached the wrong command is visible.
+{{global_options}}

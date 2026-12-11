@@ -1,10 +1,13 @@
-//! The reference body against the tree it renders.
+//! The reference pages against the tree they render.
 
 use super::*;
 use crate::cli::reference::command_tree;
 
 fn body() -> String {
-    render_doc(&command_tree())
+    render_pages(&command_tree())
+        .into_iter()
+        .map(|page| page.body)
+        .collect()
 }
 
 #[test]
