@@ -90,6 +90,10 @@ fn render_firmware(firmware: &FirmwareChoice) -> String {
 /// One line per composed entry whose declared minimum firmware the
 /// selection does not meet. The caller prints them after the banner,
 /// on the same stream.
+///
+/// A line is a warning and never a refusal: a boot under a title's
+/// floor is a supported experiment. The line tells a fault on a missing
+/// module or NID apart from a fidelity regression.
 pub(crate) fn render_firmware_notes(notes: &[UnderstatedFirmware]) -> Vec<String> {
     notes
         .iter()

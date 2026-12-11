@@ -16,7 +16,10 @@ pub const BENCH_DEFAULT_RUNS: usize = 3;
 /// The selection flags a run resolved its composition from.
 ///
 /// The parent of a run set forwards these flags to every child, so
-/// each process composes from the same store.
+/// each process composes from the same store. The parent never forwards
+/// a resolved directory: a child given one as `--firmware-dir` would
+/// read an unmanaged tree, compose no `/dev_flash` store mount, name no
+/// cell, and measure a different guest tree.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SelectionArgs<'a> {
     pub fw: Option<&'a str>,

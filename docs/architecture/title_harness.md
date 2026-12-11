@@ -116,7 +116,7 @@ checked, recorded and warned on, but it names no cell:
   that entry names warns.
 - The title index shows it in its Floor column.
 
-### Rationale now
+### Why the reference is 4.93
 
 - **End users run the newest firmware.** A console that plays a disc
   or a network title today runs 4.93. Going below a console's current
@@ -130,27 +130,6 @@ checked, recorded and warned on, but it names no cell:
   system-software revision and one sysmodule set, a bug two titles
   share presents as shared.
 
-### Rationale then (superseded)
-
-The previous rule made the floor the reference cell. It read:
-
-> The floor is the frontier map's honest surface. At the floor, the
-> title and the firmware were shipped and tested together. A divergence
-> there is CellGov's, and the syscall a `No` row names as the next
-> implementation target is one the title used on hardware.
->
-> Measured on the newest firmware instead, an early title loads a
-> sysmodule set and binds a system-software revision nobody who owned
-> the disc ever ran. A divergence there may name a syscall that is on
-> the boot path only because the title was booted years out of its era.
->
-> The cost is real and is stated rather than hidden. Each title is
-> measured against the system-software revision and sysmodule set its
-> own floor ships, so a bug shared by two titles at two floors will not
-> present as shared.
-
-That argument still holds for the floor cell, which a manifest may
-declare as a drift study; it no longer names the headline.
 
 ### Shipped firmware on a disc
 
@@ -209,33 +188,8 @@ intersection the manifest never declared.
 *Why:* rendering a hole and a boundary the same makes a coverage table
 lie about its own gaps.
 
-### Generated page set
-
-`titles-gen` owns the whole set it writes:
-
-- the title index
-- the firmware page
-- one page per title in the registry
-
-A page under `docs/reference/titles/` that no title claims is removed on the
-next run, and named as it goes.
-
-*Why:* a title dropped from the registry cannot leave a page behind
-that still appears current.
-
-The drift gate compares the set rather than each file, and fails on
-the orphan.
-
-Each committed file is checked against the cell it sits in. A summary
-is refused if it:
-
-- states a firmware or a title version other than the one its
-  directory names
-- is filed under a cell the manifest does not declare
-- is at a path no cell key names at all
-
-*Why:* the path is a claim about what a file is, and an unchecked
-claim is how a curated matrix stops being curated.
+`cellgov dev titles-gen` writes the title index, the firmware page and
+one page for each registry title, and owns that whole set.
 
 ## Title anchors and witnesses
 
@@ -260,10 +214,16 @@ The cross-runner triple is filed the same way, under
 `tests/fixtures/<content-id>/cross_runner/fw-<ver>/<game-ver>/`. The
 two schemes share one tail and one notion of which cell an artifact
 belongs to. A committed file states the firmware it was measured
-against. A file whose statement disagrees with the cell it sits in is
-refused.
+against, and is checked against the cell it sits in. A file is refused
+if it:
 
-*Why:* the directory alone is a claim nothing checks.
+- states a firmware or a title version other than the one its
+  directory names
+- is filed under a cell the manifest does not declare
+- is at a path no cell key names at all
+
+*Why:* the path is a claim about what a file is, and the directory
+alone is a claim nothing checks.
 
 ### Gated cells
 
@@ -514,36 +474,6 @@ drift rather than passing over.
 *Why:* every suite then reads one layout, and each moves with the
 artifact when an installer's target changes.
 
-### Adding a title
-
-Adding a title is a single-file TOML commit under `title_manifests/`.
-No Rust change is needed while the title fits the existing checkpoint
-kinds (`process-exit`, `first-rsx-write`, `pc`) and the standard PS3
-VFS layout.
-
-`--checkpoint <kind>` overrides the manifest default per run for
-targeted diagnostics, e.g. `--checkpoint pc=0xADDR` for
-step-count-aligned A/B measurements.
-
-### Child flags under `boot bench`
-
-`boot bench` forwards the selection flags to each child, not the paths
-they resolved to.
-
-*Why:* `boot bench` measures a set of subprocess boots. Handing a
-child a resolved directory would make it read an unmanaged tree and
-compose no store mounts, and the set would measure different guest
-trees.
-
-`boot bench` refuses by name the flags that describe a single child:
-
-- the trace and load-profile paths it writes
-- the index it reports
-
-*Why:* the two commands share one argument struct, so those flags
-parse on both and mean something on only one. One path cannot serve
-several measurements, and the set stamps each child's index itself.
-
 ## Version selection
 
 A boot identifies which firmware and which title version it runs.
@@ -694,58 +624,9 @@ flowchart TD
   sce -->|raw ELF| elf
 ```
 
-### Diagnostic commands
+## Commands and output
 
-The diagnostic surface is:
-
-- `boot run --title <name>`: fault-driven bring-up run with full
-  per-step coverage (insn tally, PC hit counts, syscall summary).
-- `boot bench --title <name>`: `--runs` subprocess-isolated boot
-  runs per invocation (default 3). The split sidesteps wall-time
-  drift from guest-memory allocation / page-commit reuse across
-  `Runtime` instances in one process. `--checkpoint pc=0xADDR`
-  stops at a specific retired PC for A/B measurements that need
-  identical step counts across runs.
-- `dev prx-imports <path>`: decodes any raw `.prx` or SCE-wrapped
-  `.sprx` (SCE wrappers auto-detected and decrypted via
-  `cellgov_install::sce`) and prints the module's internal name,
-  export namespaces, and full import table.
-
-### Output streams and progress
-
-Every boot command splits its two streams by audience:
-
-- stdout contains the run's result and the guest's own output.
-- stderr contains the selection banner, the witness lines the anchor
-  check reads, and the progress bar.
-
-The banner is followed by one warning line per composed entry (the
-base, and the selected update) whose recorded `PS3_SYSTEM_VER` names a
-newer firmware than the one selected. The line is a warning and never
-a refusal.
-
-*Why:* booting a title under its floor is a supported experiment, and
-the line is what tells a fault on a missing module or NID apart from a
-fidelity regression.
-
-The split is what lets a parent spawn a boot and parse both streams.
-The pair reads its child's result line off stdout and the same child's
-witnesses off stderr. A parent that captures either stream passes
-`--no-progress`, so a bar cannot render into a pipe.
-
-Progress reports against `cellgov_terminal`'s sink. It counts the
-steps the loop itself retires -- the count the run prints and the
-anchor records.
-
-The finish line is the step count the cell's committed anchor
-recorded. The ratio and the ETA therefore predict the anchor, and a
-run that passes it is shown as past it. Two cases differ:
-
-- A cell with no anchor, or a run an override retargets, counts steps
-  and predicts nothing.
-- A cap below the anchor is where the run ends, so the bar counts down
-  to the cap instead.
-
-A command that writes lines while it works declares that when it
-starts the bar. The renderer then reports at thresholds instead of
-redrawing a frame in place.
+The [CLI reference](../cli/boot.md) gives the boot commands, their
+flags and the `--checkpoint` override. [Streams](../cli/streams.md)
+gives what each command writes to stdout and to stderr. To add a title,
+follow [Adding a title](../guides/adding_a_title.md).
