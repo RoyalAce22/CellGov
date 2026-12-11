@@ -96,7 +96,7 @@ fn kernel_for(row: &KernelRow, fw: &str, stored: &[StoredKernel]) -> PathBuf {
 #[test]
 fn firmware_reextracts_byte_identical_census_rows() {
     let root = workspace_root();
-    let committed = root.join("docs/lv2");
+    let committed = root.join("docs/reference/lv2");
     let pup_table = archive::parse(&PUP, &read(&committed.join(PUP.file())))
         .expect("parse committed PUP table");
     let firmware_by_pup: BTreeMap<String, String> = archive::pup_rows(&pup_table)
@@ -186,8 +186,8 @@ fn firmware_reextracts_byte_identical_census_rows() {
 #[test]
 fn firmware_reextracts_byte_identical_hypercall_rows() {
     let root = workspace_root();
-    let lv2 = root.join("docs/lv2");
-    let committed = root.join("docs/lv1");
+    let lv2 = root.join("docs/reference/lv2");
+    let committed = root.join("docs/reference/lv1");
     let pup_table =
         archive::parse(&PUP, &read(&lv2.join(PUP.file()))).expect("parse committed PUP table");
     let firmware_by_pup: BTreeMap<String, String> = archive::pup_rows(&pup_table)

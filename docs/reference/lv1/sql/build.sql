@@ -1,7 +1,7 @@
 -- Rendered from cellgov_lv1_archive by
 --   CELLGOV_REGENERATE=1 cargo test -p cellgov_lv1_archive --test lv1_archive committed_archive_matches_generator
 -- Do not edit by hand: committed_archive_matches_generator fails on drift.
--- Run in docs/lv1/: sqlite3 lv1.db < sql/build.sql
+-- Run in docs/reference/lv1/: sqlite3 lv1.db < sql/build.sql
 
 .bail on
 PRAGMA foreign_keys = ON;

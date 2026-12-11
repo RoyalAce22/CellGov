@@ -6,14 +6,14 @@ use cellgov_lv2_archive::{self as archive, PupRow, PupTsvError};
 
 const PUP_TSV: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../docs/lv2/tables/pup.tsv"
+    "/../../docs/reference/lv2/tables/pup.tsv"
 ));
 
 /// The committed `kernel.tsv`, which holds the SHA-256 of each PUP's
 /// decrypted kernel ELF.
 pub(crate) const KERNEL_TSV: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../docs/lv2/tables/kernel.tsv"
+    "/../../docs/reference/lv2/tables/kernel.tsv"
 ));
 
 /// The compiled-in `pup.tsv` does not parse or breaks a row invariant.

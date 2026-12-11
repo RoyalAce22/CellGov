@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 fn archive_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/lv2")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/lv2")
 }
 
 fn table_rows(path: &Path) -> Vec<Vec<String>> {

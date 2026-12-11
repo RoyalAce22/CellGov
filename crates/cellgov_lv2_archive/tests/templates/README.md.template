@@ -4,6 +4,13 @@
 `{{regenerate}}`.
 Do not edit by hand: `{{gate}}` fails on drift. -->
 
+Most readers can skip this archive. It records the retail firmware
+line, how each LV2 kernel numbers its syscalls, and how CellGov routes
+and answers each one. LV2 and kernel work reads it, and so does anyone
+who checks a routing or fidelity claim. The drift test `{{gate}}` keeps
+each generated table equal to the code that writes it. `census/` holds
+one syscall census table for each acquired firmware.
+
 Text tables describing the LV2 syscall surface and CellGov's handling
 of it. The tables are the archive. SQLite is the query engine, built
 from them on demand by `sql/build.sql` and never committed: a binary
@@ -182,7 +189,7 @@ cross-table coverage rules.
 ## LV1 censuses
 
 The lv1 hypercalls that each kernel makes and the repository nodes that
-it reads are in the [LV1 archive](../lv1/README.md), under `docs/lv1/`.
+it reads are in the [LV1 archive](../lv1/README.md), under `docs/reference/lv1/`.
 That archive names its firmware, PUPs and kernels by the rows of
 `tables/firmware.tsv`, `tables/pup.tsv` and `tables/kernel.tsv` here.
 

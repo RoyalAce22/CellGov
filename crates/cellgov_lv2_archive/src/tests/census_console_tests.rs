@@ -35,7 +35,7 @@ fn hex(cell: &str) -> u64 {
 
 /// The 4.93 census as `(class, handler)` per slot.
 fn census_slots() -> Vec<(String, u64)> {
-    read_text("docs/lv2/census/fw-4.93.tsv")
+    read_text("docs/reference/lv2/census/fw-4.93.tsv")
         .lines()
         .skip(1)
         .enumerate()
@@ -76,7 +76,7 @@ fn the_running_4_93_table_is_the_census_on_every_slot_the_cfw_leaves() {
     let census = census_slots();
     assert_eq!(census.len() as u64, SYSCALL_TABLE_SLOTS);
     assert_eq!(probe_define("TABLE_SLOTS"), SYSCALL_TABLE_SLOTS);
-    let kernel_row = read_text("docs/lv2/tables/kernel.tsv")
+    let kernel_row = read_text("docs/reference/lv2/tables/kernel.tsv")
         .lines()
         .find(|line| line.starts_with("158471fd834f8ea8"))
         .expect("the 4.93 PUP's kernel row")

@@ -33,7 +33,7 @@ pub const TABLES: &[TableSpec] = &[
     PRIORITY,
 ];
 
-/// The files under `docs/lv2/` that are not tables; the one regenerate
+/// The files under `docs/reference/lv2/` that are not tables; the one regenerate
 /// command writes all of them.
 const FIXED_FILES: &[&str] = &["README.md", "sql/schema.sql", "sql/build.sql"];
 

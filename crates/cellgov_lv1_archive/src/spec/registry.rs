@@ -7,7 +7,7 @@ use super::repository::{REPOSITORY, REPOSITORY_READ};
 use super::schema::{GATE, REGENERATE};
 
 /// The LV2 archive's tables that the lv1 tables reference, a referenced
-/// table first. They stay under `docs/lv2/`.
+/// table first. They stay under `docs/reference/lv2/`.
 pub const SHARED_TABLES: &[TableSpec] = &[FIRMWARE, PUP];
 
 /// Every table of this archive, a referenced table before the table that
@@ -20,7 +20,7 @@ pub const TABLES: &[TableSpec] = &[
     REPOSITORY,
 ];
 
-/// The files under `docs/lv1/` that are not tables; the one regenerate
+/// The files under `docs/reference/lv1/` that are not tables; the one regenerate
 /// command writes all of them.
 const FIXED_FILES: &[&str] = &["README.md", "sql/schema.sql", "sql/build.sql"];
 

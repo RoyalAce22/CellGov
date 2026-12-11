@@ -23,6 +23,21 @@ fixtures.
 ships inside every firmware image, one row for each firmware version.
 `cellgov dev titles-gen` writes it in the same run.
 
+## lv1/
+
+[lv1/](lv1/README.md) is the LV1 archive: the lv1 hypercalls each LV2
+kernel makes and the repository nodes it reads, with the answer of
+CellGov's hypervisor to each. Hypervisor work reads it. The
+`cellgov_lv1_archive` drift tests write it and keep it true.
+
+## lv2/
+
+[lv2/](lv2/README.md) is the LV2 archive: the retail firmware line, the
+syscall census of each acquired firmware, the routing of each syscall
+slot and the fidelity of each arm. LV2 and kernel work reads it. The
+`cellgov_lv2_archive` drift test writes it and keeps it true; a few of
+its tables are curated by hand, and its README says which.
+
 ## ppu/
 
 [ppu/census.json](ppu/census.json) counts the words of each PPU

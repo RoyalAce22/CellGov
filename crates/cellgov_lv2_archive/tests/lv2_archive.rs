@@ -1,4 +1,4 @@
-//! `docs/lv2/` drift gate.
+//! `docs/reference/lv2/` drift gate.
 //!
 //! The gate renders every generated file of the archive from
 //! `cellgov_lv2_archive` and compares it to the committed copy. Under
@@ -30,7 +30,7 @@ use sha2::Digest as _;
 const README_TEMPLATE: &str = include_str!("templates/README.md.template");
 
 fn archive_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/lv2")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/lv2")
 }
 
 /// The committed `name.tsv`, loaded; the generator renders
@@ -783,7 +783,7 @@ fn committed_archive_matches_generator() {
     }
     assert!(
         stale.is_empty(),
-        "docs/lv2/ is stale in {stale:?}; regenerate with:\n  {REGENERATE}"
+        "docs/reference/lv2/ is stale in {stale:?}; regenerate with:\n  {REGENERATE}"
     );
 }
 
@@ -806,7 +806,7 @@ fn the_archive_directory_holds_exactly_the_manifest() {
     assert_eq!(
         present,
         archive::files(&census_files),
-        "docs/lv2/ and the manifest in cellgov_lv2_archive disagree"
+        "docs/reference/lv2/ and the manifest in cellgov_lv2_archive disagree"
     );
 }
 

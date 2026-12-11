@@ -4,7 +4,7 @@ use super::schema::{Column, ColumnKind, OwnerClass, TableSpec, ORDINAL_ROUTE_FK,
 
 /// Refreshes the firmware caller tables from installed modules.
 pub const CALLER_REGENERATE: &str =
-    "cargo run --release -p cellgov_cli --features decrypt -- dev caller-census --all --output-dir docs/lv2";
+    "cargo run --release -p cellgov_cli --features decrypt -- dev caller-census --all --output-dir docs/reference/lv2";
 
 /// Checks the three firmware caller tables.
 pub const CALLER_GATE: &str = "caller_rows_are_well_formed";

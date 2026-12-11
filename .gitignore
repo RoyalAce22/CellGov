@@ -70,13 +70,13 @@ fuzz/artifacts/
 fuzz/coverage/
 fuzz/target/
 
-# A database docs/lv2/sql/build.sql writes in place; the archive is the text.
-docs/lv2/*.db
-docs/lv2/*.db-journal
-docs/lv2/*.db-wal
-docs/lv2/*.db-shm
-# The same for the LV1 archive's docs/lv1/sql/build.sql.
-docs/lv1/*.db
-docs/lv1/*.db-journal
-docs/lv1/*.db-wal
-docs/lv1/*.db-shm
+# A database docs/reference/lv2/sql/build.sql writes in place; the archive is the text.
+docs/reference/lv2/*.db
+docs/reference/lv2/*.db-journal
+docs/reference/lv2/*.db-wal
+docs/reference/lv2/*.db-shm
+# The same for the LV1 archive's docs/reference/lv1/sql/build.sql.
+docs/reference/lv1/*.db
+docs/reference/lv1/*.db-journal
+docs/reference/lv1/*.db-wal
+docs/reference/lv1/*.db-shm

@@ -11,9 +11,9 @@ use cellgov_lv2_archive::{
 };
 use serde::Serialize;
 
-const NAME_TSV: &str = include_str!("../../../../../docs/lv2/tables/name.tsv");
-const GATE_TSV: &str = include_str!("../../../../../docs/lv2/tables/gate.tsv");
-const CALLER_TSV: &str = include_str!("../../../../../docs/lv2/tables/caller.tsv");
+const NAME_TSV: &str = include_str!("../../../../../docs/reference/lv2/tables/name.tsv");
+const GATE_TSV: &str = include_str!("../../../../../docs/reference/lv2/tables/gate.tsv");
+const CALLER_TSV: &str = include_str!("../../../../../docs/reference/lv2/tables/caller.tsv");
 
 #[derive(Serialize)]
 struct Name<'a> {

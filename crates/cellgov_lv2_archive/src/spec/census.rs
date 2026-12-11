@@ -7,7 +7,7 @@ use super::schema::{
 
 /// Provides the command that refreshes extracted rows for one kernel.
 pub const CENSUS_REGENERATE: &str =
-    "cargo run --release -p cellgov_cli -- dev lv2-census <ELF> --fw <VERSION> --pup-sha256 <SHA256> --output-dir docs/lv2";
+    "cargo run --release -p cellgov_cli -- dev lv2-census <ELF> --fw <VERSION> --pup-sha256 <SHA256> --output-dir docs/reference/lv2";
 
 /// Names the self-contained gate for extracted kernel census rows.
 pub const CENSUS_GATE: &str = "kernel_census_rows_are_well_formed";

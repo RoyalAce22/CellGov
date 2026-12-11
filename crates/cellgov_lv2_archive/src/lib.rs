@@ -1,4 +1,4 @@
-//! The LV2 archive: the text tables under `docs/lv2/`, the rules they
+//! The LV2 archive: the text tables under `docs/reference/lv2/`, the rules they
 //! obey, and the text form of the operator-local oracle-gap overlay.
 //!
 //! Text in, text out: nothing here opens a file. The `lv2_archive`

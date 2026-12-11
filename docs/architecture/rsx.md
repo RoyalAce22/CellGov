@@ -255,7 +255,7 @@ The init-time fill:
 caller has not set.
 
 **Archive rows.** Each of these ordinals has a row in the
-[LV2 archive](../lv2/README.md) (`route.tsv`, `arm.tsv`,
+[LV2 archive](../reference/lv2/README.md) (`route.tsv`, `arm.tsv`,
 `behavior.tsv`). The rustdoc under `crates/cellgov_lv2/src/host/rsx/`
 describes what each arm does. 677 (`sys_rsx_attribute`) dispatches
 through the routed `Unsupported` table in [LV2 host](lv2_host.md),

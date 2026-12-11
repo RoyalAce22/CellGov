@@ -128,7 +128,7 @@ fn tsv_rows(src: &str) -> Vec<Vec<&str>> {
 
 /// The source PUP digest of `FIRMWARE`, from the archive's PUP table.
 fn firmware_pup(root: &Path) -> String {
-    let pup = read(&root.join("docs/lv2/tables/pup.tsv"));
+    let pup = read(&root.join("docs/reference/lv2/tables/pup.tsv"));
     let rows: Vec<String> = tsv_rows(&pup)
         .into_iter()
         .filter(|row| row.get(1) == Some(&FIRMWARE))
@@ -141,7 +141,7 @@ fn firmware_pup(root: &Path) -> String {
 /// The dispatch-table base of the kernel in `pup`, from the archive's
 /// kernel table.
 fn table_base(root: &Path, pup: &str) -> u64 {
-    let kernel = read(&root.join("docs/lv2/tables/kernel.tsv"));
+    let kernel = read(&root.join("docs/reference/lv2/tables/kernel.tsv"));
     let bases: Vec<u64> = tsv_rows(&kernel)
         .into_iter()
         .filter(|row| row.first() == Some(&pup))
@@ -180,7 +180,7 @@ struct Tables {
 
 fn load_tables(root: &Path) -> Tables {
     let pup = firmware_pup(root);
-    let names = read(&root.join("docs/lv2/tables/name.tsv"));
+    let names = read(&root.join("docs/reference/lv2/tables/name.tsv"));
     Tables {
         base: table_base(root, &pup),
         pup_digest: digest(&pup),

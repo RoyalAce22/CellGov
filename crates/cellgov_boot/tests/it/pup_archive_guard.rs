@@ -29,7 +29,7 @@ fn find_anchor_summaries(dir: &Path, out: &mut Vec<PathBuf>) {
 #[test]
 fn committed_anchors_name_a_pup_row_with_the_same_firmware() {
     let root = workspace_root();
-    let text = std::fs::read_to_string(root.join("docs/lv2").join(PUP.file()))
+    let text = std::fs::read_to_string(root.join("docs/reference/lv2").join(PUP.file()))
         .unwrap_or_else(|error| panic!("read {}: {error}", PUP.file()));
     let table = archive::parse(&PUP, &text).unwrap_or_else(|error| panic!("{error}"));
     let pups: BTreeMap<String, (String, String)> = archive::pup_rows(&table)
@@ -88,12 +88,12 @@ fn committed_anchors_name_a_pup_row_with_the_same_firmware() {
     );
     assert!(
         missing.is_empty(),
-        "committed anchors name PUPs absent from docs/lv2/tables/pup.tsv:\n  {}",
+        "committed anchors name PUPs absent from docs/reference/lv2/tables/pup.tsv:\n  {}",
         missing.join("\n  ")
     );
     assert!(
         mismatched.is_empty(),
-        "committed anchors disagree with docs/lv2/tables/pup.tsv:\n  {}",
+        "committed anchors disagree with docs/reference/lv2/tables/pup.tsv:\n  {}",
         mismatched.join("\n  ")
     );
 }

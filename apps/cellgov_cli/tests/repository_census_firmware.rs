@@ -56,7 +56,7 @@ fn stored_kernels(root: &Path) -> BTreeMap<String, (String, PathBuf)> {
 #[test]
 fn firmware_boots_reextract_byte_identical_repository_reads() {
     let root = installed_firmware::workspace_root();
-    let committed = root.join("docs/lv1").join(REPOSITORY_READ.file());
+    let committed = root.join("docs/reference/lv1").join(REPOSITORY_READ.file());
     let stored = stored_kernels(root);
     let output = scratch_labeled("repository_census_firmware");
 

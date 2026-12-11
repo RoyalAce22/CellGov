@@ -71,7 +71,7 @@ open an installed tree are different states.
 
 ## Register one PUP
 
-`docs/lv2/tables/pup.tsv` is a hand-curated table. One row represents one exact PUP
+`docs/reference/lv2/tables/pup.tsv` is a hand-curated table. One row represents one exact PUP
 image, keyed by the SHA-256 over its file bytes. Two PUPs that declare the
 same firmware version still need separate rows when their hashes differ.
 
@@ -166,7 +166,7 @@ A partial PUP set is valid input, but it is not a clean pass: leave its absent
 rows in `missing` rather than deleting archive rows to make the result green.
 
 The [generated CLI reference](../cli/firmware.md#cellgov-firmware-verify-pups) owns the
-exact options and exit statuses. The [LV2 archive page](../lv2/README.md#pup-provenance)
+exact options and exit statuses. The [LV2 archive page](../reference/lv2/README.md#pup-provenance)
 owns the current table measurements and column definitions; do not copy
 those changing values into this runbook.
 

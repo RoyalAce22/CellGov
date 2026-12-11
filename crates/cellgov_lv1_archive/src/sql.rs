@@ -8,7 +8,7 @@ use cellgov_lv2_archive::{create_table_sql, import_sql, sql_banner};
 use super::spec::{GATE, REGENERATE, SCHEMA_VERSION, SHARED_TABLES, TABLES};
 
 /// Where `build.sql` reads the shared tables from, relative to
-/// `docs/lv1/`.
+/// `docs/reference/lv1/`.
 pub const SHARED_TABLE_DIR: &str = "../lv2";
 
 fn banner() -> String {
@@ -34,7 +34,7 @@ pub fn schema_sql() -> String {
 pub fn build_sql() -> String {
     let mut out = banner();
     out.push_str(
-        "-- Run in docs/lv1/: sqlite3 lv1.db < sql/build.sql\n\
+        "-- Run in docs/reference/lv1/: sqlite3 lv1.db < sql/build.sql\n\
          \n\
          .bail on\n\
          PRAGMA foreign_keys = ON;\n\

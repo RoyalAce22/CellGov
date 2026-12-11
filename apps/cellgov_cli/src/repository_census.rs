@@ -284,7 +284,7 @@ fn emit(args: &RepositoryCensusArgs, elf: &[u8]) -> Result<KernelRun, Repository
 /// stopped, so its rows never replace a logged boot.
 // The step cap is a deadlock bound that callers abort on (cellgov_core
 // `StepError::MaxStepsExceeded`). The archive logs each boot's reads up to
-// where CellGov's hypervisor stops it (docs/lv1/README.md, "Hypervisor
+// where CellGov's hypervisor stops it (docs/reference/lv1/README.md, "Hypervisor
 // repository"); a capped run stops where the cap fell instead.
 fn census_rows(
     pup_sha256: &str,

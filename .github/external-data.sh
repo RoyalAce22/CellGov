@@ -17,7 +17,7 @@ while IFS=$'\t' read -r pup_sha256 _; do
   if [ ! -f "$dumps_root/lv2-census/$pup_sha256/lv2_kernel.elf" ]; then
     missing_kernels=$((missing_kernels + 1))
   fi
-done < docs/lv2/tables/kernel.tsv
+done < docs/reference/lv2/tables/kernel.tsv
 if [ "$missing_kernels" -ne 0 ]; then
   echo "external-data setup: $missing_kernels required LV2 kernel fixtures are missing"
   exit 2

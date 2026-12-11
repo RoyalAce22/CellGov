@@ -201,7 +201,7 @@ pub struct TableSpec {
 }
 
 impl TableSpec {
-    /// The file name under the archive directory: `docs/lv2/` or `docs/lv1/`.
+    /// The file name under the archive directory: `docs/reference/lv2/` or `docs/reference/lv1/`.
     pub fn file(&self) -> String {
         format!("tables/{}.tsv", self.name)
     }

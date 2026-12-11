@@ -174,7 +174,7 @@ fn workspace_root() -> PathBuf {
 }
 
 fn behavior_path() -> PathBuf {
-    workspace_root().join("docs/lv2/tables/behavior.tsv")
+    workspace_root().join("docs/reference/lv2/tables/behavior.tsv")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

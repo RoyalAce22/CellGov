@@ -78,7 +78,7 @@ CellGov's.
 ## Archive rows and requests with no ordinal
 
 **Every ordinal that reaches an arm has a row in the
-[LV2 archive](../lv2/README.md).**
+[LV2 archive](../reference/lv2/README.md).**
 
 - `route.tsv` identifies the arm.
 - `arm.tsv` records its fidelity.
@@ -423,7 +423,7 @@ separate per-arm property. The levels are:
 - plausible values with no backing state
 
 **That per-arm map is code in `cellgov_lv2::request::fidelity`,**
-rendered to `arm.tsv` in the [LV2 archive](../lv2/README.md) under a
+rendered to `arm.tsv` in the [LV2 archive](../reference/lv2/README.md) under a
 drift-checked test. The map has two halves:
 
 - The typed half is an exhaustive match a new arm cannot skip.

@@ -203,8 +203,8 @@ const CORE_OS_IMAGES: &[&str] = &["lv1", "lv2_kernel"];
 /// The archive tables the guard checks a firmware citation against,
 /// relative to the workspace root: the PUP of each firmware version, and every
 /// module the extraction scanned in each PUP.
-const PUP_TABLE: &str = "docs/lv2/tables/pup.tsv";
-const MODULE_TABLE: &str = "docs/lv2/tables/caller_unresolved.tsv";
+const PUP_TABLE: &str = "docs/reference/lv2/tables/pup.tsv";
+const MODULE_TABLE: &str = "docs/reference/lv2/tables/caller_unresolved.tsv";
 
 /// Each firmware version the archive holds a PUP of, with the
 /// `dev_flash` paths of the modules that its PUPs ship.

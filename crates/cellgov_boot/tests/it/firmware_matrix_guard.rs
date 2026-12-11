@@ -24,7 +24,7 @@ fn unexplained_priority_one(firmware: &BTreeMap<String, (u64, FirmwareRole)>) ->
 #[test]
 fn the_reference_firmware_and_the_census_are_exactly_the_priority_one_rows() {
     let root = workspace_root();
-    let text = std::fs::read_to_string(root.join("docs/lv2").join(FIRMWARE.file()))
+    let text = std::fs::read_to_string(root.join("docs/reference/lv2").join(FIRMWARE.file()))
         .unwrap_or_else(|e| panic!("read {}: {e}", FIRMWARE.file()));
     let table = archive::parse(&FIRMWARE, &text).unwrap_or_else(|e| panic!("{e}"));
     let rows = archive::firmware_rows(&table);
@@ -55,25 +55,25 @@ fn the_reference_firmware_and_the_census_are_exactly_the_priority_one_rows() {
     );
     assert!(
         missing.is_empty(),
-        "title manifests declare firmware versions docs/lv2/tables/firmware.tsv has no row for:\n  {}",
+        "title manifests declare firmware versions docs/reference/lv2/tables/firmware.tsv has no row for:\n  {}",
         missing.join("\n  ")
     );
     assert_eq!(
         firmware.get(REFERENCE_FIRMWARE),
         Some(&(1, FirmwareRole::Final)),
-        "docs/lv2/tables/firmware.tsv gives the reference firmware {REFERENCE_FIRMWARE} \
+        "docs/reference/lv2/tables/firmware.tsv gives the reference firmware {REFERENCE_FIRMWARE} \
          priority 1 and the role final"
     );
     assert!(
         firmware
             .values()
             .any(|&(priority, role)| priority == 1 && role == FirmwareRole::CensusReference),
-        "docs/lv2/tables/firmware.tsv gives the census reference priority 1"
+        "docs/reference/lv2/tables/firmware.tsv gives the census reference priority 1"
     );
     let unexplained = unexplained_priority_one(&firmware);
     assert!(
         unexplained.is_empty(),
-        "docs/lv2/tables/firmware.tsv gives priority 1 only to the reference firmware and the \
+        "docs/reference/lv2/tables/firmware.tsv gives priority 1 only to the reference firmware and the \
          census reference; these rows have no such reason:\n  {}",
         unexplained.join("\n  ")
     );

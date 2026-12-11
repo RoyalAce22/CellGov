@@ -1,4 +1,4 @@
-//! `docs/lv1/` drift gate.
+//! `docs/reference/lv1/` drift gate.
 //!
 //! The gate renders every generated file of the archive from
 //! `cellgov_lv1_archive` and compares it to the committed copy. Under
@@ -9,7 +9,7 @@
 //! ```
 //!
 //! The firmware, PUP and kernel tables it reads are the LV2 archive's,
-//! under `docs/lv2/`.
+//! under `docs/reference/lv2/`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -28,12 +28,12 @@ use cellgov_ps3_abi::lv1::table::{HYPERCALL_TABLE_ENTRIES, HYPERCALL_TABLE_SITES
 const README_TEMPLATE: &str = include_str!("templates/README.md.template");
 
 fn archive_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/lv1")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/lv1")
 }
 
 /// The LV2 archive, which holds the firmware, PUP and kernel tables.
 fn lv2_archive_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/lv2")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/lv2")
 }
 
 fn committed_pups() -> Vec<PupRow> {
@@ -355,7 +355,7 @@ fn committed_archive_matches_generator() {
     }
     assert!(
         stale.is_empty(),
-        "docs/lv1/ is stale in {stale:?}; regenerate with:\n  {REGENERATE}"
+        "docs/reference/lv1/ is stale in {stale:?}; regenerate with:\n  {REGENERATE}"
     );
 }
 
@@ -388,7 +388,7 @@ fn the_archive_directory_holds_exactly_the_manifest() {
     assert_eq!(
         present,
         archive::files(),
-        "docs/lv1/ and the manifest in cellgov_lv1_archive disagree"
+        "docs/reference/lv1/ and the manifest in cellgov_lv1_archive disagree"
     );
 }
 

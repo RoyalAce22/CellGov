@@ -352,7 +352,7 @@ pub(super) fn is_date(text: &str) -> bool {
     else {
         return false;
     };
-    // docs/lv2/README.md defines release_date as a calendar day, so a
+    // docs/reference/lv2/README.md defines release_date as a calendar day, so a
     // digit-shaped but impossible date is malformed too.
     if year == 0 {
         return false;

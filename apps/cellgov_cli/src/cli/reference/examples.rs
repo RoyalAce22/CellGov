@@ -340,7 +340,7 @@ pub(crate) const EXAMPLES: &[Examples] = &[
         path: "dev caller-census",
         lines: &[
             "cellgov dev caller-census --fw 4.93 --output-dir ../caller-census",
-            "cellgov dev caller-census --all --output-dir docs/lv2",
+            "cellgov dev caller-census --all --output-dir docs/reference/lv2",
         ],
     },
     Examples {

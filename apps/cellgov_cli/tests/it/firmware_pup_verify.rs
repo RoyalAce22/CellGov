@@ -81,7 +81,7 @@ impl Fixture {
 
 const PUP_TSV: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../docs/lv2/tables/pup.tsv"
+    "/../../docs/reference/lv2/tables/pup.tsv"
 ));
 
 fn first_archive_row() -> cellgov_lv2_archive::PupRow {

@@ -4,6 +4,11 @@
 `{{regenerate}}`.
 Do not edit by hand: `{{gate}}` fails on drift. -->
 
+Most readers can skip this archive. It records the lv1 hypercalls each
+LV2 kernel makes and the repository nodes it reads, with the answer of
+CellGov's hypervisor to each. Hypervisor work reads it. The drift test
+`{{gate}}` keeps each generated table equal to the code that writes it.
+
 Text tables describing the lv1 interface that LV2 kernels use: the
 hypercalls each kernel makes and the repository nodes it reads, and
 how CellGov's hypervisor answers them. The tables are the archive.

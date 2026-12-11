@@ -9,7 +9,7 @@
 //! - a console capture under `tests/micro/*/*/ps3/`, an RPCS3 baseline
 //!   under `tests/scenario_observations/*/`, or a `.tsv` / `.csv` table
 //!   carries neither the attribute nor a named exemption;
-//! - a file in `docs/lv2/` or `docs/lv1/` disagrees with the owner class
+//! - a file in `docs/reference/lv2/` or `docs/reference/lv1/` disagrees with the owner class
 //!   its archive's README gives it: a curated or attributed table carries
 //!   the attribute, or an extracted or generated one carries no decision;
 //! - a tracked text file over [`LARGE_FILE_LINES`] lines carries no
@@ -39,7 +39,7 @@ const ATTRIBUTE: &str = "linguist-generated";
 
 /// Each archive directory, whose `README.md` file table classes every
 /// file in it, with the fewest rows that table can have.
-const ARCHIVES: &[(&str, usize)] = &[("docs/lv2", 101), ("docs/lv1", 8)];
+const ARCHIVES: &[(&str, usize)] = &[("docs/reference/lv2", 101), ("docs/reference/lv1", 8)];
 
 /// Run git in the workspace root, feeding `stdin`, and return stdout.
 fn git(root: &Path, args: &[&str], stdin: &[u8]) -> Vec<u8> {
@@ -181,16 +181,19 @@ fn the_readme_reader_takes_the_file_rows_and_their_classes_under_the_named_archi
 | Class | Meaning |
 | generated | Rendered from code. |
 ";
-    let classes = owner_classes("docs/lv2", readme);
+    let classes = owner_classes("docs/reference/lv2", readme);
     assert_eq!(classes.len(), 2);
-    assert_eq!(classes["docs/lv2/tables/behavior.tsv"], "curated");
-    assert_eq!(classes["docs/lv2/census/fw-4.93.tsv"], "extracted");
-    let lv1 = owner_classes("docs/lv1", readme);
+    assert_eq!(classes["docs/reference/lv2/tables/behavior.tsv"], "curated");
+    assert_eq!(
+        classes["docs/reference/lv2/census/fw-4.93.tsv"],
+        "extracted"
+    );
+    let lv1 = owner_classes("docs/reference/lv1", readme);
     assert_eq!(
         lv1.keys().collect::<Vec<_>>(),
         [
-            "docs/lv1/census/fw-4.93.tsv",
-            "docs/lv1/tables/behavior.tsv"
+            "docs/reference/lv1/census/fw-4.93.tsv",
+            "docs/reference/lv1/tables/behavior.tsv"
         ]
     );
 }

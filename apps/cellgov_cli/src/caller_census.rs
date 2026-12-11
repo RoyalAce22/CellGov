@@ -29,7 +29,7 @@ use cellgov_install::store::select::{select_firmware, FirmwareSelectError};
 
 const FIRMWARE_TSV: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../docs/lv2/tables/firmware.tsv"
+    "/../../docs/reference/lv2/tables/firmware.tsv"
 ));
 
 struct CensusTables {

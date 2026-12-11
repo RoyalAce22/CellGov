@@ -17,11 +17,11 @@ behaviour: step count, outcome, and witness set in
 `dev record-anchors` is its only writer.
 [title_harness.md](../architecture/title_harness.md#title-anchors-and-witnesses)
 
-**Archive** (LV2 archive). The text tables under `docs/lv2/`
+**Archive** (LV2 archive). The text tables under `docs/reference/lv2/`
 describing the LV2 syscall surface and CellGov's handling of it,
 each owned by one owner class. SQLite is built from them on demand
 and never committed.
-[lv2/README.md](../lv2/README.md)
+[lv2/README.md](../reference/lv2/README.md)
 
 **Atomic batch.** The effects one unit emits in one step, validated
 and committed together. A fault or a validation rejection discards
@@ -61,7 +61,7 @@ title's manifest declares which cells exist.
 retail firmware version read, whether the ordinal exists, whether it
 is implemented or a stub, and what gates it. Keyed by the firmware's
 PUP hash, the same measurement the install record carries.
-[lv2/README.md](../lv2/README.md)
+[lv2/README.md](../reference/lv2/README.md)
 
 **Checkpoint.** The deterministic event at which an observation
 stops. Kinds: `ProcessExit` (the guest called `sys_process_exit`),
@@ -255,7 +255,7 @@ ABI-honest, per-syscall, traced "not implemented" response
 new event receive port, irq outlet, logical SPE and virtual address
 space the lowest id that is free in it. Each id is held by an object,
 free, or released. A captured id is lv1's answer to a call only while
-every lower id is held. [lv1/README.md](../lv1/README.md)
+every lower id is held. [lv1/README.md](../reference/lv1/README.md)
 
 **Observation.** The typed, JSON-serialisable record of everything
 the guest did that is observable from outside the CPU, captured at
@@ -282,19 +282,19 @@ field convergence compares.
 **Overlay** (local overlay). Data specific to one operator or
 checkout -- key-vault coverage, anything derived from another runner
 -- kept under `vfs/.cellgov/` and never in a tracked file.
-[lv2/README.md](../lv2/README.md)
+[lv2/README.md](../reference/lv2/README.md)
 
 **Owner class.** Who writes an archive table and under what
 discipline: extracted, generated, curated or attributed. Every table
 names exactly one.
-[lv2/README.md](../lv2/README.md)
+[lv2/README.md](../reference/lv2/README.md)
 
 **Past the table.** A hypercall number at or above the entry count of
 lv1's hypercall table (`cellgov_ps3_abi::lv1::table::HYPERCALL_TABLE_ENTRIES`).
 lv1's `sc` vector answers such a call itself, with the unknown-hypercall
 status, and leaves r4 to r10 as they were. CellGov gives this answer only
 at a firmware whose lv1 image shows the entry count.
-[lv1/README.md](../lv1/README.md#kernel-hypercalls)
+[lv1/README.md](../reference/lv1/README.md#kernel-hypercalls)
 
 **Pending byte.** A divergent byte no `DivergenceClass` covers yet.
 Visible in `compare_report.txt` and `cross_runner_summary.json`
@@ -304,7 +304,7 @@ Visible in `compare_report.txt` and `cross_runner_summary.json`
 **Per-arm fidelity.** How much real LV2 behaviour each modeled
 syscall arm reproduces, tagged per arm in
 `cellgov_lv2::request::fidelity` and rendered to `arm.tsv` in the
-[LV2 archive](../lv2/README.md). Separate from the routing claim
+[LV2 archive](../reference/lv2/README.md). Separate from the routing claim
 the null backend makes.
 [README.md](README.md#the-null-backend-honest-vs-contaminating-divergence)
 
@@ -372,7 +372,7 @@ label, page-size class, and access mode (`ReadWrite`,
 lv1 frees it at a time CellGov does not know, so CellGov counts it as
 neither held nor free and refuses a captured id at or above it. The
 released ids are part of the hashed state.
-[lv1/README.md](../lv1/README.md)
+[lv1/README.md](../reference/lv1/README.md)
 
 **Reservation.** The load-reserve / store-conditional state shared
 by PPU `lwarx` / `stwcx.` and SPU `MFC_GETLLAR` / `MFC_PUTLLC`: a
@@ -430,7 +430,7 @@ calls. It calls the service through CTR, then copies the reply words in
 a loop that counts CTR down to 0. So CellGov returns from a call that
 runs it with CTR at 0, and from the other calls it answers with CTR at
 the address of the number's table entry.
-[lv1/README.md](../lv1/README.md#kernel-hypercalls)
+[lv1/README.md](../reference/lv1/README.md#kernel-hypercalls)
 
 **Shared mapping.** A cross-process segment registered as a set of
 `(space, base)` views; a committed write through one view fans out
@@ -456,7 +456,7 @@ copy, such as the LR plus 4. A GPR that holds one is lost, because a
 stepped return point is not the return point. A stepped slot is a
 stack slot at a constant offset from r1 that can hold a byte of a
 stepped copy; a load of any byte of it gives a stepped copy.
-[lv1/README.md](../lv1/README.md#kernel-hypercalls)
+[lv1/README.md](../reference/lv1/README.md#kernel-hypercalls)
 
 **Sticky scheduling.** The optional round-robin scheduler reselecting the
 previous unit while it holds an lwmutex or after a non-waking

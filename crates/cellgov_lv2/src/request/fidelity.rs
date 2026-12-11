@@ -6,7 +6,7 @@
 //!
 //! [`Lv2RequestKind::fidelity`] is an exhaustive match, so a new
 //! request variant fails to compile until it declares a tag.
-//! `cellgov_lv2_archive` renders this map into `docs/lv2/tables/arm.tsv`;
+//! `cellgov_lv2_archive` renders this map into `docs/reference/lv2/tables/arm.tsv`;
 //! its `lv2_archive` integration test fails when the committed table
 //! drifts.
 

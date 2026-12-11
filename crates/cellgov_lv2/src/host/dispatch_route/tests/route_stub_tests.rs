@@ -142,7 +142,7 @@ fn routed_unsupported_fidelity_table_matches_dispatch_exactly() {
         handled, tagged,
         "dispatch's routed-Unsupported set diverged from \
          ROUTED_UNSUPPORTED_ARMS; update the fidelity table (and \
-         regenerate docs/lv2/) to match dispatch.rs"
+         regenerate docs/reference/lv2/) to match dispatch.rs"
     );
 }
 

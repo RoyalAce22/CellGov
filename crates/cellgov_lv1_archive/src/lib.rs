@@ -1,4 +1,4 @@
-//! The LV1 archive: the text tables under `docs/lv1/` that describe the
+//! The LV1 archive: the text tables under `docs/reference/lv1/` that describe the
 //! lv1 hypercalls each LV2 kernel makes and the repository nodes it
 //! reads, and the rules they obey.
 //!

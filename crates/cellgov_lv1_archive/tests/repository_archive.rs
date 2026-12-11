@@ -15,12 +15,12 @@ use cellgov_lv2_archive::{self as lv2_archive, KERNEL, PUP};
 use cellgov_ps3_abi::lv1::repository::{NodeSource, ABSENT_NODES, NODES};
 
 fn archive_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/lv1")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/lv1")
 }
 
 /// The LV2 archive, which holds the PUP and kernel tables.
 fn lv2_archive_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/lv2")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/lv2")
 }
 
 fn read_in(dir: &Path, file: &str) -> String {
