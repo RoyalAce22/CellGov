@@ -55,7 +55,10 @@ pub struct PpuThreadAttrs {
     /// Scheduling priority, 0 the highest: the runtime gives the PPE's
     /// two hardware threads to the runnable threads it ranks first.
     pub priority: u32,
-    /// Host-chosen base of the child's per-thread TLS block.
+    /// The thread's TLS base. For a `sys_ppu_thread_create` child it is
+    /// r13: the `tls` word of the guest's thread parameter block,
+    /// installed verbatim and unvalidated. The boot primary records the
+    /// ELF's PT_TLS address, and a spawned process's primary records 0.
     pub tls_base: u32,
 }
 

@@ -125,6 +125,9 @@ pub type SpuFactory =
     Box<dyn Fn(UnitId, SpuInitState) -> Result<Box<dyn RegisteredUnit>, SpuFactoryError>>;
 
 /// Constructs a child PPU unit when `Lv2Dispatch::PpuThreadCreate` fires.
+///
+/// The CLI boot path installs it, as it installs the [`SpuFactory`], so
+/// `cellgov_core` stays independent of `cellgov_ppu`.
 pub type PpuFactory = Box<dyn Fn(UnitId, PpuThreadInitState) -> Box<dyn RegisteredUnit>>;
 
 /// Primary-thread seed a [`ProcessSpawnLoader`] reports after

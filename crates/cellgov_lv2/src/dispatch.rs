@@ -47,6 +47,26 @@ pub enum Lv2Dispatch {
         code: u64,
     },
     /// Park the caller; `pending` is applied at wake time.
+    ///
+    /// A sync-primitive wait handler returns it when its predicate
+    /// fails, after it enqueues the caller on the primitive's waiter
+    /// list. The predicate fails in these cases:
+    ///
+    /// - the mutex or lwmutex is owned;
+    /// - the semaphore count is zero or negative;
+    /// - the event queue is empty;
+    /// - the event flag mask is not satisfied;
+    /// - the call is a cond or lwcond wait whose mutex release wakes no
+    ///   waiter. A release that gives the mutex to a waiter returns
+    ///   [`Self::BlockAndWake`].
+    ///
+    /// A PPU thread join, an SPU thread group join, a blocking UART
+    /// receive and a USB driver event receive also return it;
+    /// [`Lv2BlockReason`] names each producer.
+    ///
+    /// The runtime applies `effects`, records `pending` in its syscall
+    /// response table, and moves the caller from `Runnable` to
+    /// `Blocked`.
     Block {
         /// Why the caller is being parked.
         reason: Lv2BlockReason,
@@ -86,6 +106,15 @@ pub enum Lv2Dispatch {
     /// send, event-flag set, and cond signal. `response_updates`
     /// carries per-waiter overrides for primitives whose wake payload
     /// is known only at release time.
+    ///
+    /// The runtime applies the parts in this order:
+    ///
+    /// 1. It applies `effects`.
+    /// 2. It writes `code` to the source's r3.
+    /// 3. It applies each `response_updates` entry.
+    /// 4. For each unit in `woken_unit_ids`, it takes the pending
+    ///    response, writes r3 and the out-pointer effects, and moves the
+    ///    unit from `Blocked` to `Runnable`.
     ///
     /// # Invariants
     /// - Every `response_updates` key is in `woken_unit_ids` or still

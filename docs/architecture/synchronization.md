@@ -27,73 +27,23 @@ empty table contributes nothing.
 
 ### Block / wake protocol
 
-**Park side.** A wait handler whose predicate fails parks the
-caller. The predicate fails when:
+**Parking records everything the wake needs.** A wait handler whose
+predicate fails enqueues the caller on the primitive's waiter list,
+records a `PendingResponse` for it, and returns `Lv2Dispatch::Block`.
+Continuation pointers (the event queue's out pointer, the event flag's
+result pointer) live on the waiter entry, not on the release-side
+dispatch.
+*Why:* a wake that needs nothing beyond what the park recorded rules
+out the lost-wake class of bugs.
 
-- the mutex is owned;
-- the semaphore count is zero or negative;
-- the event queue is empty;
-- the event flag mask is unsatisfied;
-- the call is a cond or lwcond wait (unconditionally).
-
-The handler then:
-
-- enqueues the caller on the primitive's waiter list;
-- records a `PendingResponse` for that unit in the runtime's
-  `SyscallResponseTable`;
-- returns `Lv2Dispatch::Block { reason, pending, effects }`.
-
-The runtime moves the unit `Runnable -> Blocked` and applies the
-effects atomically.
-
-- `reason` contains the `Lv2BlockReason` (primitive id plus, for
-  cond, the associated mutex id).
-- `pending` contains what the wake resolver needs to complete the
-  syscall: a return code, a 32-byte event payload, a u64 flag
-  observation, or a cond-reacquire marker.
-
-**Release side.** An unlock / post / send / set / signal handler
-reads the waiter list and the primitive state in one dispatch,
-decides the wake, and returns
-`Lv2Dispatch::WakeAndReturn { code, woken_unit_ids,
-response_updates, effects }`. The runtime then:
-
-1. sets the releaser's r3 to `code`;
-2. applies the per-waiter `response_updates`;
-3. walks `woken_unit_ids`: for each it takes the pending response,
-   writes the r3 / out-pointer effects, and moves the unit
-   `Blocked -> Runnable`.
-
-A response update can swap a waiter's `PendingResponse` wholesale:
-
-- event queue send uses it to deliver the payload;
-- event flag set uses it to deliver the observed bit pattern;
-- cond signal uses it to swap `CondWakeReacquire` for `ReturnCode`
-  on clean acquire.
-
-**Continuation pointers.** Continuation pointers (event queue out
-pointer, event flag result pointer) live on the primitive's waiter
-entry, not on the release-side dispatch.
-
-*Why:* parking records everything the wake needs, which rules out
-the lost-wake class of bugs.
-
-```mermaid
-sequenceDiagram
-  participant W as Waiter (PPU unit)
-  participant H as Lv2Host
-  participant R as Runtime
-  participant S as Releaser (PPU unit)
-  W->>H: wait syscall, predicate fails
-  H->>H: enqueue W on the WaiterList, record a PendingResponse
-  H-->>R: Lv2Dispatch Block (reason, pending, effects)
-  R->>W: Runnable to Blocked, effects applied atomically
-  S->>H: unlock / post / send / set / signal
-  H->>H: read the waiter list and primitive state, decide the wake
-  H-->>R: WakeAndReturn (code, woken_unit_ids, response_updates, effects)
-  R->>S: r3 = code
-  R->>W: apply the response update, write r3 and out-pointers, Blocked to Runnable
-```
+**A release decides its wakes in one dispatch.** An unlock, post,
+send, set or signal handler reads the waiter list and the primitive
+state, decides the wake, and returns `Lv2Dispatch::WakeAndReturn`. A
+response update can replace a waiter's pending response when the wake
+payload is known only at release time: an event queue's payload, an
+event flag's observed bits, or a cond waiter's clean acquire. The
+`Lv2Dispatch` variant docs give the order in which the runtime applies
+the parts.
 
 ### Process-exit purge
 
@@ -133,34 +83,15 @@ The handler returns `Lv2Dispatch::BlockAndWake`.
 transfer ownership to a parked mutex waiter. That waiter must wake
 in the same dispatch the cond caller blocks.
 
-On the signal side, the wake target has
-`PendingResponse::CondWakeReacquire { mutex_id, mutex_kind }`.
-The signal handler consults the mutex table:
-
-- Unowned: acquire on the waker's behalf, swap the pending
-  response to `ReturnCode { code: 0 }`, and include the waker
-  in `woken_unit_ids` -- a classic wake: r3 = 0, back to
-  Runnable, mutex held.
-- Held: re-park the waker on the mutex waiter list, swap the
-  pending response to `ReturnCode { code: 0 }`, and leave the
-  waker Blocked. When the holder calls `sys_mutex_unlock`, the
-  unlock-wake path transfers ownership to this waker and
-  resolves the swapped pending response.
+The cond signal either acquires the unowned mutex for the waker and
+wakes it with r3 = 0, or re-parks the waker on the held mutex's waiter
+list, where the holder's unlock hands it the mutex.
+`cellgov_lv2::host::cond` gives each case.
 
 Cond is non-sticky: a `sys_cond_signal` / `_signal_all` /
 `_signal_to` on a cond with no waiters is observably lost. No
 pending-signal counter is kept; a lost signal leaves the cond
 table's state hash unchanged.
-
-```mermaid
-stateDiagram-v2
-  state "Blocked on the cond" as OnCond
-  state "Blocked on the mutex (pending ReturnCode 0)" as OnMutex
-  Running --> OnCond : sys_cond_wait releases the mutex, BlockAndWake may hand it to a parked mutex waiter
-  OnCond --> Running : signal with the mutex unowned, acquired for the waker, r3 = 0
-  OnCond --> OnMutex : signal with the mutex held, re-parked on the mutex waiter list
-  OnMutex --> Running : holder unlocks, ownership transfers, pending response resolves
-```
 
 ### Lost-wake prevention
 
@@ -182,12 +113,6 @@ atomically within its own dispatch:
   same dispatch.
 
 The runtime commits each dispatch atomically.
-
-**Regression coverage.** One post-before-wait test per non-cond
-primitive asserts that a release scheduled before the wait
-observably unblocks the waiter. For cond the inverse holds:
-a signal-before-wait must NOT wake a later waiter, tested
-against all three signal variants.
 
 ## Atomic reservation model
 
@@ -260,26 +185,13 @@ flowchart TD
   src -->|yes| ok["Effect ConditionalStore: bytes commit, own entry dropped, clear sweep on the other entries"]
 ```
 
-**Effect vocabulary.** Two `Effect` variants drive the table:
-
-- `ReservationAcquire { line_addr, source }` inserts or replaces
-  the unit's entry. Emitted by `lwarx` / `ldarx` (PPU) and
-  `MFC_GETLLAR` (SPU). A `MFC_GETLLAR` whose line does not reach
-  local store emits none and clears the local register too, so the
-  two halves agree that the unit holds nothing.
-- `ConditionalStore { range, bytes, source, ordering,
-source_time }` commits the success path of `stwcx.` / `stdcx.`
-  / `MFC_PUTLLC`. The commit pipeline:
-  - applies the bytes through the normal staging / drain path;
-  - drops the emitter's own reservation entry;
-  - runs the clear sweep against all other entries covering the
-    line.
-
-  On the PPU side the conditional store goes through the store
-  buffer. So its effect is emitted in program order with the
-  block's plain stores and ahead of any later `ReservationAcquire`
-  in the same block. A full buffer retries the instruction next
-  block with CR0 and the reservation untouched.
+`ReservationAcquire` and `ConditionalStore` are the two `Effect`
+variants that drive the table; their docs give what each commits. On
+the PPU side the conditional store goes through the store buffer, so
+its effect is emitted in program order with the block's plain stores
+and ahead of any later `ReservationAcquire` in the same block. A full
+buffer retries the instruction in the next block with CR0 and the
+reservation untouched.
 
 **Clear-sweep contract.** Every write path that commits bytes to
 main memory fires the clear sweep. The lost-reservation
