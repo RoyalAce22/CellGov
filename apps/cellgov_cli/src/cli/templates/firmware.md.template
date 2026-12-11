@@ -2,7 +2,7 @@
 
 Boot-frontier matrix for the software that ships inside every PS3
 firmware image, measured firmware by firmware. Each row records the
-same two verdicts the [title matrix](titles.md) does -- did CellGov
+same two verdicts the [title matrix](titles/README.md) does -- did CellGov
 reach the same architectural state as RPCS3 at the checkpoint
 (Convergence), and is that state byte-identical modulo classified
 non-semantic divergences (Byte parity) -- for one firmware version.
@@ -19,7 +19,7 @@ has a page of its own rather than a row on the title index, where a
 other row.
 
 Read the Convergence and Byte parity columns through
-[concepts/](concepts/README.md), the same way as on the title matrix.
+[concepts/](../concepts/README.md), the same way as on the title matrix.
 
 Column definitions:
 

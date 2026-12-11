@@ -2,7 +2,7 @@
 
 The vocabulary you need to read the rest of CellGov's docs without
 being surprised by contradictions. Read this before
-[titles.md](../titles.md) or [architecture/](../architecture/README.md).
+[the title matrix](../reference/titles/README.md) or [architecture/](../architecture/README.md).
 For a term-by-term lookup, see the [glossary](glossary.md); this page
 is the narrative.
 
@@ -296,7 +296,7 @@ Convergence-failure reasons render inline in the matrix:
 ### Worked example: what a converged row would look like
 
 The numbers below are illustrative; the live verdicts are in
-[titles.md](../titles.md). A converged row's cross-runner fixture
+[the title matrix](../reference/titles/README.md). A converged row's cross-runner fixture
 records, for instance:
 
 ```

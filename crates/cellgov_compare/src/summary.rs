@@ -37,7 +37,7 @@ pub struct UnclassifiedRun {
 
 /// Aggregated cross-runner verdict + supporting counts. Renderers
 /// consume this to produce both the `compare_report.txt` verdict
-/// header and the `titles.md` Convergence + Byte parity columns.
+/// header and the title matrix's Convergence and Byte parity columns.
 ///
 /// A summary states a property of two runs, so it names the firmware
 /// each side ran. It is a verdict only while the two agree.
@@ -410,7 +410,7 @@ impl CrossRunnerSummary {
     }
 
     /// Render `(convergence_string, byte_parity_string)` for the
-    /// titles.md matrix and the compare_report.txt header.
+    /// title matrix and the compare_report.txt header.
     pub fn display_matrix_columns(&self) -> (String, String) {
         (
             format!("{}", self.convergence),

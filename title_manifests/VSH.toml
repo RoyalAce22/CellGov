@@ -21,7 +21,7 @@ consume = false
 
 # The system software ships inside every firmware image and states no
 # floor of its own, so every cell it is measured at is a row here; each
-# renders on docs/firmware.md. See docs/architecture/title_harness.md.
+# renders on docs/reference/firmware.md. See docs/architecture/title_harness.md.
 # The 4.93 row is the reference, the one cell the bench sweep needs an
 # anchor for, as it is for every title; the others, one per firmware a registered title's floor names, are
 # drift studies.

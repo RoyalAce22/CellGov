@@ -2,8 +2,8 @@
 //!
 //! One generator, three kinds of document:
 //!
-//! - `titles.md` renders one row per game title at its reference cell,
-//!   plus a coverage count over every cell those titles declare.
+//! - `titles/README.md` renders one row per game title at its reference
+//!   cell, plus a coverage count over every cell those titles declare.
 //! - `firmware.md` renders one row per declared cell of every title
 //!   shipped inside the firmware image.
 //! - `titles/<id>.md` renders one title's whole declared matrix as a

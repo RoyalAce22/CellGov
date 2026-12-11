@@ -132,7 +132,7 @@ fn a_firmware_shipped_titles_page_links_back_to_the_firmware_page() {
     let fixtures = Fixtures::new("page-firmware-back");
     let page = render(&load_title(&t, fixtures.path()).unwrap());
     assert!(page.contains("[firmware page](../firmware.md)"), "{page}");
-    assert!(!page.contains("../titles.md"), "{page}");
+    assert!(!page.contains("[matrix](README.md)"), "{page}");
 }
 
 #[test]
@@ -151,7 +151,7 @@ fn the_page_names_the_title_and_links_back_to_the_index() {
     let fixtures = Fixtures::new("page-header");
     let page = render(&load_title(&t, fixtures.path()).unwrap());
     assert!(page.starts_with("# Gridded (NPAA80006)"), "{page}");
-    assert!(page.contains("[matrix](../titles.md)"), "{page}");
+    assert!(page.contains("[matrix](README.md)"), "{page}");
     assert!(!page.contains("{{"), "unsubstituted token in {page}");
 }
 
@@ -177,4 +177,12 @@ fn detail_page_path_and_link_name_the_same_file() {
         detail_page_link("NPAA00002"),
         "[NPAA00002](titles/NPAA00002.md)"
     );
+    // The index sits in the page directory, beside the page it links.
+    assert_eq!(
+        std::path::Path::new(DETAIL_DIR)
+            .join(INDEX_NAME)
+            .with_file_name("NPAA00002.md"),
+        detail_page_path("NPAA00002")
+    );
+    assert_eq!(index_page_link("NPAA00002"), "[NPAA00002](NPAA00002.md)");
 }

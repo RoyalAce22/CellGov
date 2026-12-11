@@ -125,7 +125,7 @@ observations that agree.
 beside the hand-maintained `NOTES.md`. Produced by `cellgov dev
 fixture-gen`. Always written with its qualifier: a bare "triple" is
 this or the identity triple, and the two share nothing.
-[titles.md](../titles.md)
+[title matrix](../reference/titles/README.md)
 
 **Declared cell.** A cell a title's manifest names: the reference
 cell a title with a floor declares, plus every `[[bench.matrix]]` row. The

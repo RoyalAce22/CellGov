@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::detail::{detail_page_path, DETAIL_DIR};
+use super::detail::{detail_page_path, DETAIL_DIR, INDEX_NAME};
 use super::load::{load_title, SummaryLoadError};
 use super::{detail, firmware, index};
 use crate::cli::exit::{CommandError, CommandExitCode};
@@ -13,12 +13,9 @@ use crate::cli::title::DEFAULT_TITLE_REGISTRY_DIR;
 use cellgov_boot::manifest::{TitleManifest, TitleRegistry};
 
 /// Directory the generated documents are written under.
-const DEFAULT_OUTPUT_DIR: &str = "docs";
+const DEFAULT_OUTPUT_DIR: &str = "docs/reference";
 
-/// The title index, which sits at the output directory's root.
-const INDEX_FILE: &str = "titles.md";
-
-/// The firmware page, beside the index.
+/// The firmware page, at the output directory's root.
 const FIRMWARE_FILE: &str = "firmware.md";
 
 /// One generated file, at a path relative to the output directory.
@@ -113,7 +110,7 @@ pub(crate) fn render_docs<'a>(
 
     let mut out = vec![
         GeneratedDoc {
-            path: PathBuf::from(INDEX_FILE),
+            path: PathBuf::from(DETAIL_DIR).join(INDEX_NAME),
             body: index::render(&loaded),
         },
         GeneratedDoc {

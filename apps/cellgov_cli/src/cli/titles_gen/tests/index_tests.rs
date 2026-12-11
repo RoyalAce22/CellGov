@@ -24,7 +24,7 @@ fn row_with_no_summaries_renders_dashes_for_data_cells() {
     let t = title("NPAA00001", "TestTitle", 2010, "TestStudio");
     let tmp = Fixtures::new("dashes");
     let row = headline_row(&t, tmp.path());
-    assert!(row.contains("[NPAA00001](titles/NPAA00001.md)"), "{row}");
+    assert!(row.contains("[NPAA00001](NPAA00001.md)"), "{row}");
     assert!(row.contains("| TestTitle |"));
     assert!(row.contains("| 2010 |"));
     assert!(row.contains("| TestStudio |"));
@@ -372,7 +372,7 @@ const REGENERATE: &str = "regenerate with:\n  cargo run --release -p cellgov_cli
 
 #[test]
 fn committed_titles_doc_matches_generator() {
-    let root = workspace_root().join("docs");
+    let root = workspace_root().join("docs/reference");
     for doc in render_committed_docs() {
         let path = root.join(&doc.path);
         let committed = std::fs::read_to_string(&path)
@@ -388,14 +388,14 @@ fn committed_titles_doc_matches_generator() {
 
 #[test]
 fn the_committed_detail_pages_are_exactly_the_generated_set() {
-    let root = workspace_root().join("docs");
+    let root = workspace_root().join("docs/reference");
     let generated: BTreeSet<PathBuf> = render_committed_docs()
         .iter()
         .map(|d| root.join(&d.path))
         .collect();
     let committed: BTreeSet<PathBuf> = std::fs::read_dir(root.join("titles"))
-        .expect("docs/titles/ exists")
-        .map(|e| e.expect("read docs/titles/ entry").path())
+        .expect("docs/reference/titles/ exists")
+        .map(|e| e.expect("read docs/reference/titles/ entry").path())
         .filter(|p| p.extension().is_some_and(|e| e == "md"))
         .collect();
     let orphans: Vec<&PathBuf> = committed.difference(&generated).collect();
@@ -446,7 +446,7 @@ fn a_firmware_shipped_title_has_no_row_in_the_index_and_is_not_counted() {
         load_title(&game, tmp.path()).unwrap(),
         load_title(&shipped, tmp.path()).unwrap(),
     ]);
-    assert!(body.contains("[NPAA00020](titles/NPAA00020.md)"), "{body}");
+    assert!(body.contains("[NPAA00020](NPAA00020.md)"), "{body}");
     assert!(!body.contains("VSHIDX"), "{body}");
     assert!(!body.contains("389,859"), "{body}");
     assert!(

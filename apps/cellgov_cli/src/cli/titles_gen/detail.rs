@@ -1,5 +1,5 @@
-//! `docs/titles/<content-id>.md`: one title's declared matrix as a
-//! grid, firmware down the side and game version across.
+//! `docs/reference/titles/<content-id>.md`: one title's declared matrix
+//! as a grid, firmware down the side and game version across.
 //!
 //! A blank cell means out of scope. A `.` cell means declared and
 //! unmeasured.
@@ -16,20 +16,30 @@ const DETAIL_TEMPLATE: &str = include_str!("../templates/title_detail.md.templat
 /// Directory the per-title pages sit in, under the output directory.
 pub(crate) const DETAIL_DIR: &str = "titles";
 
+/// The index's file name inside [`DETAIL_DIR`].
+pub(crate) const INDEX_NAME: &str = "README.md";
+
 /// Marks the reference cell -- the one the index renders.
 const REFERENCE_MARK: &str = "*";
 
 /// The index a game title's page points back to, from inside
 /// [`DETAIL_DIR`].
-const INDEX_LINK: &str = "the [matrix](../titles.md)";
+const INDEX_LINK: &str = "the [matrix](README.md)";
 
 /// The page a firmware-shipped title's page points back to, from
 /// inside [`DETAIL_DIR`].
 const FIRMWARE_LINK: &str = "the [firmware page](../firmware.md)";
 
-/// The index's link to one title's page.
+/// The firmware page's link to one title's page, from the output
+/// directory.
 pub(crate) fn detail_page_link(content_id: &str) -> String {
     format!("[{content_id}]({DETAIL_DIR}/{content_id}.md)")
+}
+
+/// The index's link to one title's page. The index sits in
+/// [`DETAIL_DIR`] beside the page.
+pub(crate) fn index_page_link(content_id: &str) -> String {
+    format!("[{content_id}]({content_id}.md)")
 }
 
 /// Where one title's page is written, relative to the output
@@ -38,10 +48,14 @@ pub(crate) fn detail_page_path(content_id: &str) -> PathBuf {
     PathBuf::from(DETAIL_DIR).join(format!("{content_id}.md"))
 }
 
+/// Whether `content_id` names one page in [`DETAIL_DIR`] that is not
+/// the index. The index check ignores case on every host: on a
+/// case-folding filesystem `readme.md` overwrites `README.md`.
 pub(crate) fn page_name_safe(content_id: &str) -> bool {
     !content_id.is_empty()
         && content_id != "."
         && content_id != ".."
+        && !format!("{content_id}.md").eq_ignore_ascii_case(INDEX_NAME)
         && content_id
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))

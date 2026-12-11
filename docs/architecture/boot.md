@@ -332,7 +332,7 @@ Two things carry a boot past firmware init:
 
 Per-title boot trajectories, checkpoints, and cross-runner verdicts
 are data rather than architecture. The generated
-[titles.md](../titles.md) contains each title's matrix row. The
+[title matrix](../reference/titles/README.md) contains each title's matrix row. The
 cell's `NOTES.md` under
 `tests/fixtures/<content-id>/cross_runner/fw-<ver>/<game-ver>/`
 contains its narrative.

@@ -443,7 +443,7 @@ specific gap, either:
 
 The convergence sections of [concepts/](../concepts/README.md)
 define that honest / convergent / divergent vocabulary; the
-cross-runner matrix in [titles.md](../titles.md) shares it.
+cross-runner [title matrix](../reference/titles/README.md) shares it.
 
 ## In-memory filesystem
 

@@ -19,7 +19,7 @@ fn the_output_set_is_the_two_indexes_plus_one_page_per_title() {
     assert_eq!(
         paths(&docs),
         [
-            "titles.md",
+            "titles/README.md",
             "firmware.md",
             "titles/NPAA90001.md",
             "titles/NPAA90002.md"
@@ -37,7 +37,7 @@ fn the_pages_follow_content_id_order_whatever_order_the_registry_yields() {
     assert_eq!(
         paths(&docs),
         [
-            "titles.md",
+            "titles/README.md",
             "firmware.md",
             "titles/NPAA90001.md",
             "titles/NPAA90002.md",
@@ -50,7 +50,7 @@ fn the_pages_follow_content_id_order_whatever_order_the_registry_yields() {
 fn an_empty_registry_still_emits_both_indexes() {
     let fixtures = Fixtures::new("output-empty");
     let docs = render_docs(std::iter::empty(), fixtures.path()).unwrap();
-    assert_eq!(paths(&docs), ["titles.md", "firmware.md"]);
+    assert_eq!(paths(&docs), ["titles/README.md", "firmware.md"]);
 }
 
 #[test]
@@ -62,11 +62,19 @@ fn unsafe_manifest_text_is_a_typed_render_refusal() {
         Err(SummaryLoadError::UnsafeTableText { .. })
     ));
 
-    t.content_id = "../outside".to_string();
-    assert!(matches!(
-        render_docs([&t], fixtures.path()),
-        Err(SummaryLoadError::UnsafePageName { .. })
-    ));
+    t.display_name = "Fixed".to_string();
+    // A page named like the index would overwrite it in the same
+    // directory; `readme` collides on a case-folding filesystem.
+    for content_id in ["../outside", "README", "readme"] {
+        t.content_id = content_id.to_string();
+        assert!(
+            matches!(
+                render_docs([&t], fixtures.path()),
+                Err(SummaryLoadError::UnsafePageName { .. })
+            ),
+            "{content_id}"
+        );
+    }
 }
 
 #[test]
@@ -76,7 +84,7 @@ fn a_firmware_shipped_title_gets_a_detail_page_under_the_same_directory() {
     let docs = render_docs([&t], fixtures.path()).unwrap();
     assert_eq!(
         paths(&docs),
-        ["titles.md", "firmware.md", "titles/VSHTEST.md"]
+        ["titles/README.md", "firmware.md", "titles/VSHTEST.md"]
     );
 }
 

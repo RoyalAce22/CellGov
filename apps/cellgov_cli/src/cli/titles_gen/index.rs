@@ -1,6 +1,7 @@
-//! `docs/titles.md`: one row per game title at its reference cell,
-//! plus a coverage count over every cell those titles declare. The
-//! reference cell is the reference firmware times the base install.
+//! `docs/reference/titles/README.md`: one row per game title at its
+//! reference cell, plus a coverage count over every cell those titles
+//! declare. The reference cell is the reference firmware times the base
+//! install.
 //!
 //! The Config column names that cell, so a reader can tell which
 //! firmware and game version produced a step count, and the Floor
@@ -13,7 +14,7 @@ use std::collections::BTreeSet;
 use cellgov_compare::{format_with_commas, BootSummary};
 
 use super::cell::CellArtifacts;
-use super::detail::detail_page_link;
+use super::detail::index_page_link;
 use super::load::TitleDocs;
 use cellgov_boot::manifest::TitleManifest;
 
@@ -22,8 +23,8 @@ const TITLES_TEMPLATE: &str = include_str!("../templates/titles.md.template");
 /// Rendered in a table cell that has nothing to quote.
 pub(super) const NO_DATA: &str = "--";
 
-/// Render the whole `docs/titles.md` body from the game titles in
-/// `docs`.
+/// Render the whole `docs/reference/titles/README.md` body from the game
+/// titles in `docs`.
 pub(crate) fn render(docs: &[TitleDocs<'_>]) -> String {
     let games: Vec<&TitleDocs<'_>> = docs.iter().filter(|d| !d.ships_in_firmware()).collect();
     let rows: Vec<String> = games.iter().map(|d| render_row(d)).collect();
@@ -79,7 +80,7 @@ fn render_row(docs: &TitleDocs<'_>) -> String {
 
     format!(
         "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
-        detail_page_link(&title.content_id),
+        index_page_link(&title.content_id),
         title.display_name,
         title.year,
         title.developer,

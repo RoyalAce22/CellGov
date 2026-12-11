@@ -42,7 +42,7 @@ pub enum GameSource {
     },
 }
 
-/// Distribution channel for the `titles.md` Format column. Display only;
+/// Distribution channel for the title matrix's Format column. Display only;
 /// runtime mount semantics live on [`GameSource`]. Two wire forms:
 /// kebab-case (`"psn-hdd"`) in TOML, title-case (`"PSN HDD"`) in the matrix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::VariantArray)]
@@ -113,7 +113,7 @@ pub struct TitleManifest {
     pub display_name: String,
     /// Executable filenames tried in priority order under USRDIR.
     pub eboot_candidates: Vec<String>,
-    /// Year of first release; displayed in the `titles.md` matrix.
+    /// Year of first release; displayed in the title matrix.
     pub year: u16,
     /// Studio credited for the title.
     pub developer: String,

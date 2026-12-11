@@ -1,5 +1,5 @@
-//! `docs/firmware.md`: one row per declared cell of every title shipped
-//! inside the firmware image.
+//! `docs/reference/firmware.md`: one row per declared cell of every
+//! title shipped inside the firmware image.
 //!
 //! Such a title has no floor of its own -- its version axis is the
 //! firmware axis -- so it has no headline row on the title index. Its
@@ -12,8 +12,8 @@ use super::load::TitleDocs;
 
 const FIRMWARE_TEMPLATE: &str = include_str!("../templates/firmware.md.template");
 
-/// Render the whole `docs/firmware.md` body from the firmware-shipped
-/// titles in `docs`.
+/// Render the whole `docs/reference/firmware.md` body from the
+/// firmware-shipped titles in `docs`.
 pub(crate) fn render(docs: &[TitleDocs<'_>]) -> String {
     let shipped: Vec<&TitleDocs<'_>> = docs.iter().filter(|d| d.ships_in_firmware()).collect();
     let rows: Vec<String> = shipped

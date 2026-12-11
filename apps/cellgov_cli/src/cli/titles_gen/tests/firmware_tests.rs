@@ -98,5 +98,5 @@ fn the_page_is_byte_identical_across_two_renders_and_leaves_no_token_unsubstitut
     let body = render(&docs);
     assert_eq!(body, render(&docs));
     assert!(!body.contains("{{"), "unsubstituted token in {body}");
-    assert!(body.contains("[title matrix](titles.md)"), "{body}");
+    assert!(body.contains("[title matrix](titles/README.md)"), "{body}");
 }

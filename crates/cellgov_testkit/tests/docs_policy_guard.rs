@@ -2,7 +2,7 @@
 //!
 //! - The architecture and concepts documents describe mechanism. No
 //!   content id and no display name from the title registry appears in
-//!   them; per-title state lives in `docs/titles.md`.
+//!   them; per-title state lives in `docs/reference/titles/`.
 //! - Shipped Rust comments and `#[ignore = "..."]` reasons carry no
 //!   issue-tracker reference. A `#N` means nothing to a reader without
 //!   the tracker.
@@ -650,7 +650,7 @@ fn mechanism_documents_name_no_title() {
     assert!(
         violations.is_empty(),
         "architecture and concepts documents describe mechanism; per-title state lives in \
-         docs/titles.md:\n{}",
+         docs/reference/titles/:\n{}",
         violations.concat()
     );
 }

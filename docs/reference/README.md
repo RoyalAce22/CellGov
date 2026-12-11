@@ -1,9 +1,27 @@
 # Reference tables
 
-The generated and evidence tables. Most readers can skip them: they are
-the record that a recompiler author or fuzz work checks a claim against.
-A drift test keeps each one equal to the command that writes it, so
-regenerate a table with its command and never edit it by hand.
+The generated and evidence tables. The title and firmware matrices say
+what CellGov runs today. The other tables are the record that a
+recompiler author or fuzz work checks a claim against, and most readers
+can skip them. A drift test keeps each generated table equal to the
+command that writes it, so regenerate a table with its command and
+never edit it by hand.
+
+## titles/
+
+[titles/README.md](titles/README.md) is the compatibility matrix: one
+row for each game title at its reference cell, with the checkpoint it
+reaches and whether the two runners agree there. Each title has its own
+page beside it, a grid of every cell its manifest declares. Anyone who
+asks what CellGov runs today reads it. `cellgov dev titles-gen` writes
+the matrix and the title pages from `title_manifests/` and the committed
+fixtures.
+
+## firmware.md
+
+[firmware.md](firmware.md) is the same matrix for the software that
+ships inside every firmware image, one row for each firmware version.
+`cellgov dev titles-gen` writes it in the same run.
 
 ## ppu/
 

@@ -31,10 +31,10 @@ The file has one required `[title]` block, one required
 TOML parser runs with `deny_unknown_fields`; a typo in a key name
 surfaces as a load error.
 
-The matrix rendered into [../titles.md](../docs/titles.md) is
+The [title matrix](../docs/reference/titles/README.md) is
 generated from this directory plus per-title fixture summaries
 via `cellgov dev titles-gen`; the system software renders on
-[../firmware.md](../docs/firmware.md) from the same run.
+[the firmware page](../docs/reference/firmware.md) from the same run.
 
 ### `[title]` (required)
 
@@ -151,7 +151,7 @@ only a result for `(<disc serial>, fw 4.93, base)`.
 
 A title with a PARAM.SFO declares one cell without any row: firmware
 4.93, the reference firmware, times its base install. That is the
-**reference cell**, the one the headline row of `docs/titles.md`
+**reference cell**, the one the headline row of `docs/reference/titles/README.md`
 renders and the one cell `boot bench --all` requires an anchor for.
 Every title is measured there, whatever its `system_ver`: 4.93 is the
 firmware consoles run today and the one the hardware evidence was taken
@@ -345,8 +345,8 @@ is for a blob the guest opens at a path no mount serves.
 4. Run `cellgov boot run --title <short_name>` once to
    confirm the boot path resolves the EBOOT.
 5. Run `cellgov dev titles-gen` to refresh
-   [../titles.md](../docs/titles.md) and the title's own page under
-   `docs/titles/`. A title added to the registry without this step
+   [the title matrix](../docs/reference/titles/README.md) and the title's own page under
+   `docs/reference/titles/`. A title added to the registry without this step
    fails the drift gate on its missing page.
 
 ## Validation summary

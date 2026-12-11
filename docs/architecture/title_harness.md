@@ -173,7 +173,7 @@ A network title states the same floor and ships nothing to satisfy it.
 
 ### Where results render
 
-[titles.md](../titles.md) tracks per-title status, one row per game
+The [title matrix](../reference/titles/README.md) tracks per-title status, one row per game
 title at its reference cell. The status is:
 
 - boot checkpoint reached
@@ -182,11 +182,11 @@ title at its reference cell. The status is:
 A Config column names the reference cell, and a Floor column the
 title's floor. Every declared cell of one
 title, measured or not, is on that title's own page under
-`docs/titles/<content-id>.md`: a grid with firmware down the side and
+`docs/reference/titles/<content-id>.md`: a grid with firmware down the side and
 game version across.
 
 The system software has its own page,
-[firmware.md](../firmware.md). The page has one row per firmware
+[the firmware page](../reference/firmware.md). The page has one row per firmware
 version the system software's manifest declares, with the same
 verdict columns. Its 4.93 row is the reference, as it is for every
 title; the other rows are drift studies.
@@ -217,7 +217,7 @@ lie about its own gaps.
 - the firmware page
 - one page per title in the registry
 
-A page under `docs/titles/` that no title claims is removed on the
+A page under `docs/reference/titles/` that no title claims is removed on the
 next run, and named as it goes.
 
 *Why:* a title dropped from the registry cannot leave a page behind

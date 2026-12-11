@@ -1,5 +1,5 @@
 //! Boot-side summary written by `boot run --save-boot-summary` and
-//! consumed by `dev titles-gen` for the `titles.md` matrix's
+//! consumed by `dev titles-gen` for the title matrix's
 //! checkpoint / step / instruction-count columns.
 
 use cellgov_mem::GuestAddr;
@@ -259,7 +259,7 @@ pub enum CheckpointKind {
 }
 
 impl CheckpointKind {
-    /// PascalCase form used in the titles.md matrix row's
+    /// PascalCase form used in the title matrix row's
     /// `checkpoint -> outcome` cell. Distinct from the snake_case
     /// JSON form and the kebab CLI form on `cellgov_cli`'s
     /// `CheckpointTrigger`. The exhaustive match makes a new

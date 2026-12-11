@@ -52,8 +52,8 @@ flowchart LR
 Related documents outside this directory:
 
 - [concepts/](../concepts/README.md): the shared vocabulary.
-- [titles.md](../titles.md): the compatibility matrix.
-- [firmware.md](../firmware.md): the system software, measured
+- [reference/titles/](../reference/titles/README.md): the compatibility matrix.
+- [reference/firmware.md](../reference/firmware.md): the system software, measured
   firmware by firmware.
 - The generated [LV2 archive](../lv2/README.md): the drift-gated
   per-slot routing and per-arm fidelity tables.
