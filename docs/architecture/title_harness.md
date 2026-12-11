@@ -28,7 +28,7 @@ A manifest declares:
     [rsx.md](rsx.md)).
 - **`[content]` blobs.** Read-only files registered into
   `Lv2Host::fs_store` at boot by the content provider in
-  `apps/cellgov_cli/src/game/content.rs` (see
+  `crates/cellgov_boot/src/content.rs` (see
   [In-memory filesystem](lv2_host.md#in-memory-filesystem)).
 - **Checkpoint regions.** The checkpoint manifest names the memory
   regions both runners capture. An EBOOT with more loadable segments
