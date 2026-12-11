@@ -181,8 +181,17 @@ The other features (`installed-*-tests`, `*-dumps`, `*-microtests`)
 select test suites that read local dumps or built fixtures. A build
 needs none of them, and `--all-features` fails without those assets.
 
-CI runs the build, test, fmt, clippy and rustdoc commands on Windows
-and Linux, and the release tests with `--features cellgov_cli/decrypt`.
+CI runs these commands on Linux; the build and the tests also run on Windows:
+
+```bash
+cargo build --workspace
+cargo test --workspace
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items
+```
+
+It also runs the release tests with `--features cellgov_cli/decrypt`.
 Both test runs go through `cargo-nextest` with a per-test timeout, and
 both include the bounded fuzz smoke set (`cellgov dev fuzz smoke`). On
 Linux, CI also tests `cellgov_compare` with `--no-default-features`. A

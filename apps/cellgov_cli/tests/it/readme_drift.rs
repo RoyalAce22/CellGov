@@ -163,6 +163,9 @@ fn readme_and_guide_commands_parse_and_configuration_claims_hold() {
     assert!(workspace.contains("rust-version = \"1.89\""));
     assert!(readme.contains("MSRV-1.89"));
     assert!(readme.contains("Rust 1.89 or newer"));
+    assert!(readme.contains("A default build contains no decryption"));
+    assert!(readme.contains("cargo build --release -p cellgov_cli --features decrypt"));
+    assert!(readme.contains("not affiliated with or endorsed by Sony Interactive"));
 
     let compare = fs::read_to_string(root.join("crates/cellgov_compare/Cargo.toml"))
         .expect("compare manifest");

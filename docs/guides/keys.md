@@ -4,6 +4,16 @@ Every path that decrypts needs a build with the `decrypt` feature
 (`cargo build --release -p cellgov_cli --features decrypt`). The flags
 of each `keys` command are in the [CLI reference](../cli/keys.md).
 
+A default build contains no decryption. SCE/SELF, PKG and PUP
+decryption -- every path that consumes a key -- sits behind the
+default-off `decrypt` feature of `cellgov_install` and `cellgov_cli`.
+Without it the tools parse containers and boot plaintext ELFs, and an
+input whose header shows an SCE wrapper is refused with a message
+naming the missing feature. Installed firmware and titles stay
+SCE-wrapped on disk, so running retail firmware or titles always needs
+the feature. The default build serves library consumers, plaintext
+guests such as homebrew and microtests, and CI.
+
 CellGov ships no key values. Every decrypt path reads an
 operator-supplied key vault, loaded once per process on the first
 SCE-wrapped image, and a run with no vault refuses that image by
