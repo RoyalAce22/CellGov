@@ -1,7 +1,10 @@
 //! Convention guards on the documentation maps.
 //!
-//! - Every relative link in `README.md` and in the architecture index
-//!   resolves to a file or directory in the tree.
+//! - Every relative link in `README.md` and in each markdown page under
+//!   `docs/` resolves to a file or directory in the tree. The private
+//!   `docs/dev/` tree is left out: git does not track it.
+//! - The documentation map in `docs/README.md` names exactly the entries
+//!   of `docs/`: a new entry gets a row, and a removed one loses its row.
 //! - The architecture index's map names exactly the documents beside
 //!   it: a new document gets a row, and a deleted one loses its row.
 //! - The workspace document's per-crate table names exactly the
@@ -10,15 +13,18 @@
 
 mod common;
 
-use common::{read, workspace_root};
+use common::{files_under, read, workspace_root};
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// Floor on the links the resolver checks. Both documents carry a map
-/// of the tree; a collapse to a handful means the parser stopped
-/// recognising the link form.
-const MIN_LINKS: usize = 15;
+/// Floor on the links the resolver checks. The public pages hold
+/// about two hundred links; a collapse to a few dozen means the walk or
+/// the parser stopped finding them.
+const MIN_LINKS: usize = 150;
+
+/// The subtree of `docs/` that git does not track.
+const PRIVATE_DOCS: &str = "dev";
 
 /// Targets of every `[text](target)` markdown link in `text`, with the
 /// 1-based line each sits on. A target with a scheme or a bare
@@ -78,6 +84,46 @@ fn table_names_under(text: &str, heading: &str) -> Vec<String> {
     found
 }
 
+/// The public markdown pages: `README.md`, then each `.md` file under
+/// `docs/` outside the private subtree.
+fn public_pages(root: &Path) -> Vec<PathBuf> {
+    let mut pages = vec![root.join("README.md")];
+    let markdown = |p: &Path| p.extension().is_some_and(|e| e == "md");
+    for entry in docs_entries(root) {
+        let path = root.join("docs").join(&entry);
+        if path.is_dir() {
+            files_under(&path, &markdown, &mut pages);
+        } else if markdown(&path) {
+            pages.push(path);
+        }
+    }
+    pages
+}
+
+/// The names of the entries directly under `docs/`, without the
+/// private subtree.
+fn docs_entries(root: &Path) -> BTreeSet<String> {
+    let docs = root.join("docs");
+    let entries =
+        fs::read_dir(&docs).unwrap_or_else(|e| panic!("cannot read {}: {e}", docs.display()));
+    let mut names = BTreeSet::new();
+    for entry in entries {
+        let entry =
+            entry.unwrap_or_else(|e| panic!("cannot read entry under {}: {e}", docs.display()));
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name != PRIVATE_DOCS {
+            names.insert(name);
+        }
+    }
+    names
+}
+
+/// The entry of `docs/` that a link target in `docs/README.md` names:
+/// its first path component.
+fn top_entry(target: &str) -> String {
+    target.split('/').next().unwrap_or_default().to_string()
+}
+
 /// Workspace member crate names from the root manifest's `members`
 /// list: the last path component of each entry.
 fn workspace_members(root: &Path) -> BTreeSet<String> {
@@ -131,12 +177,12 @@ fn the_table_parsers_read_one_section_and_stop_at_the_next_heading() {
 }
 
 #[test]
-fn every_relative_link_in_the_readme_and_the_architecture_index_resolves() {
+fn every_relative_link_in_the_public_pages_resolves() {
     let root = workspace_root();
     let mut checked = 0usize;
     let mut dangling = Vec::new();
-    for rel in ["README.md", "docs/architecture/README.md"] {
-        let file = root.join(rel);
+    for file in public_pages(root) {
+        let rel = file.strip_prefix(root).unwrap_or(&file).display();
         let base = file.parent().expect("a file has a parent");
         for (line, target) in relative_links(&read(&file)) {
             checked += 1;
@@ -154,6 +200,26 @@ fn every_relative_link_in_the_readme_and_the_architecture_index_resolves() {
         "{} link(s) point at nothing in the tree:\n{}",
         dangling.len(),
         dangling.concat()
+    );
+}
+
+#[test]
+fn the_docs_map_names_exactly_the_entries_of_docs() {
+    let root = workspace_root();
+    let index = read(&root.join("docs").join("README.md"));
+    let mapped: BTreeSet<String> = table_links_under(&index, "## Map")
+        .iter()
+        .map(|target| top_entry(target))
+        .collect();
+    let mut present = docs_entries(root);
+    present.remove("README.md");
+    assert!(!mapped.is_empty(), "the map table lists no entry");
+    let unmapped: Vec<&String> = present.difference(&mapped).collect();
+    let missing: Vec<&String> = mapped.difference(&present).collect();
+    assert!(
+        unmapped.is_empty() && missing.is_empty(),
+        "docs/README.md's map and docs/ disagree: entries with no row {unmapped:?}; \
+         rows with no entry {missing:?}"
     );
 }
 
