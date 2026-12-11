@@ -8,6 +8,20 @@
 //! `scratch` feature, so `tempfile` stays out of a binary that depends
 //! on this crate at run time, such as `cellgov_cli`.
 //!
+//! # Test policy
+//!
+//! - Assertions run against structured trace records and state hashes,
+//!   never against text logs.
+//! - A suite that needs local PS3 data (a firmware image, an owned title
+//!   dump, compiled microtest ELFs) sits behind a cargo feature. No
+//!   environment variable selects it. With the feature off, the target is not
+//!   built. With it on, a missing fixture is a hard error.
+//! - Nothing skips silently, so `cargo test` on a fresh clone reports
+//!   green only for the gates that ran.
+//! - An external-data feature whose inputs are SCE-wrapped implies
+//!   `decrypt`. The decrypt pipeline's own synthetic-fixture tests run
+//!   with `cargo test -p cellgov_install --features decrypt`.
+//!
 //! # Property tests
 //!
 //! A property is a `proptest` test over generated input. The workspace

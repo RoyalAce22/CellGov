@@ -107,7 +107,7 @@ delete them at will.
 
 ### The console queue
 
-Only one runner may use the reference console at a time. Every verb
+Only one runner may use a console at a time. Every verb
 but `convert` waits its turn in one queue for the whole machine before
 it sends a request, and leaves the queue when it ends, on an error
 too. Use the verbs for every console access: a raw `curl` to the
@@ -147,7 +147,7 @@ page answers.
 ### The crash ledger as a stop list
 
 [`tests/micro/console_crashes.md`](../../tests/micro/console_crashes.md)
-records every call and read that took the reference console down.
+records every call and read that took a console down.
 [`tests/micro/console_crashes.tsv`](../../tests/micro/console_crashes.tsv)
 lists the ranges of its peek rows: space, first and last address, and
 status (`suspected`, `confirmed`, or `banned` for a range that an

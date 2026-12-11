@@ -139,15 +139,9 @@ Any difference in outcome, memory bytes, or event sequence produces a
 matches, it prints `MATCH`.
 
 A real console is a third runner, and where it has answered, the one
-the other two are held to. A **hardware capture** is a console's answer to one microtest,
-committed under `tests/micro/<subsystem>/<name>/ps3/<profile>/` with its
-provenance. Its `<profile>` is a **console profile**: a named hardware
-class (board family, kernel, system software, custom firmware), never
-one machine. The **reference profile** is the one the committed
-assertions are held to. Hardware evidence covers exactly the tracked
-profiles and nothing broader; the
-[README](../../README.md#hardware-evidence) states the claim and the
-current profile once.
+the other two are held to. CellGov is set up to use a real PS3 as its
+reference; [Hardware evidence](#hardware-evidence) says what that
+evidence covers.
 
 `MATCH` is strong evidence that CellGov's model is correct for the
 code path the title exercised up to that checkpoint. `DIVERGE` is
@@ -155,6 +149,37 @@ the starting point for investigation -- not a conclusion.
 [McKeeman1998 p:100 s:Differential Testing] A differing result
 between comparable systems is a candidate for a bug-exposing test,
 not yet a verdict.
+
+### Hardware evidence
+
+A **hardware capture** is a console's answer to one microtest,
+committed under `tests/micro/<subsystem>/<name>/ps3/<profile>/` (for
+one case of a family, `ps3/<profile>/<case ID>/` in the family
+directory) with its provenance. The provenance records which console
+answered; the claim that rests on a capture is narrow:
+
+- **A profile names a hardware class.** A capture's `<profile>` is a **console
+  profile** from
+  [tests/micro/console_profiles.toml](../../tests/micro/console_profiles.toml):
+  a named hardware class (board family, kernel, system software,
+  custom firmware and Cobra version), never one machine. The PS3
+  runner never reads a unit identifier, so it cannot pin one machine.
+  The **reference profile** is the one the committed assertions are
+  held to.
+- **Every capture names its profile.** Captures under different
+  profiles are not assumed comparable.
+- **A new profile widens the evidence by its class and no further.**
+  CellGov makes no claim about consoles, system software versions,
+  console generations, NAND consoles, DEX kernels or custom firmwares
+  that no profile covers.
+- **Off-profile results carry no hardware evidence.** CellGov composes
+  any installed firmware with any title. A result on a firmware no
+  profile runs, or on a title nobody ran on a profiled console, has no
+  hardware evidence behind it.
+- **No console identifiers.** A console's identifying values (IDPS,
+  PSID, MAC address, CID, board ids, root keys, flash and EEPROM
+  dumps) are private. They appear nowhere in the repository, and a
+  profile has no field for them.
 
 ### Three committed reference trees
 

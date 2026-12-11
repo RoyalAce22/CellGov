@@ -83,7 +83,7 @@ syscall, advances the epoch and emits trace records.
 console against, kept in `tests/micro/console_profiles.toml`. It holds
 only the facts that can change what a microtest observes, never names
 a unit, and has no field for a console identifier.
-[README.md](../../README.md#hardware-evidence)
+[README.md](README.md#hardware-evidence)
 
 **Contaminating divergence.** A result the runtime did not compute
 (a fabricated success) that the guest consumes as truth. The null
@@ -173,7 +173,7 @@ counted per unit from its own steps' cost. Never wall-clock time.
 **Hardware capture.** A committed answer from a console under a named
 console profile, with its observation and provenance, under
 `tests/micro/<subsystem>/<name>/ps3/<profile>/`.
-[README.md](../../README.md#hardware-evidence)
+[README.md](README.md#hardware-evidence)
 
 **Honest divergence.** A gap where CellGov reported not-implemented
 through the null backend rather than fabricating a result. It splits
@@ -272,7 +272,7 @@ floor.
 are held to, named by the `reference` key of
 `tests/micro/console_profiles.toml`. An emulator answer that differs
 from a capture under it is a peer and is never copied into CellGov.
-[README.md](../../README.md#hardware-evidence)
+[README.md](README.md#hardware-evidence)
 
 **Region.** One contiguous range of a guest address space with a
 label, page-size class, and access mode (`ReadWrite`,

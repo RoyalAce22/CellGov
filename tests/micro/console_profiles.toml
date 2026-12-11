@@ -36,6 +36,11 @@ hdd_floor_mib = 1024      # free space /dev_hdd0 must hold for a deploy
 wait_poll_s = 15          # --wait-cool: the wait between status reads
 wait_limit_s = 1800       # --wait-cool: how long it waits before refusing
 
+# A PlayStation 3 slim of the CECH-20xx / DYN-001 board family (NOR
+# flash), CEX kernel, system software 4.93, EvilNAT 4.93 PEX with Cobra
+# 8.5. The consoles behind it were converted from official firmware 4.93
+# and are managed through webMAN MOD; each capture records the model
+# string and the webMAN version, which are not part of the profile.
 [profile.cech20-cex-493]
 models = ["CECH-20"]        # a model matches when it starts with one of these
 kernel = "cex"

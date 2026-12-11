@@ -1,7 +1,7 @@
 # Microtests
 
 Each microtest is a small PS3 program with a manifest. CellGov runs it,
-and the reference console runs it through `runner_ps3`; the committed
+and a real PS3 runs it through `runner_ps3`; the committed
 console capture is the answer CellGov is checked against.
 
 ## Layout

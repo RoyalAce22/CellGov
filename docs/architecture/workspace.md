@@ -169,6 +169,27 @@ generator's layers place it above the LV2 archive. It reads
 `cellgov_lv1`'s answered numbers, and nothing in `cellgov_lv1` depends
 on it.
 
+### Features and CI
+
+The workspace has no runtime dependency on RPCS3. `cellgov_compare`
+gates its RPCS3 process-spawning runner behind the default-on
+`rpcs3-runner` feature; an importer that wants only the `Observation`
+schema and the comparison functions builds with
+`default-features = false`.
+
+The other features (`installed-*-tests`, `*-dumps`, `*-microtests`)
+select test suites that read local dumps or built fixtures. A build
+needs none of them, and `--all-features` fails without those assets.
+
+CI runs the build, test, fmt, clippy and rustdoc commands on Windows
+and Linux, and the release tests with `--features cellgov_cli/decrypt`.
+Both test runs go through `cargo-nextest` with a per-test timeout, and
+both include the bounded fuzz smoke set (`cellgov dev fuzz smoke`). On
+Linux, CI also tests `cellgov_compare` with `--no-default-features`. A
+weekly workflow runs the `cargo fuzz` targets over the ELF, PRX and SPU
+image parsers from [fuzz/](../../fuzz/README.md) on a nightly
+toolchain.
+
 ### Direct external dependencies
 
 The table below lists each crate's direct external dependencies, taken

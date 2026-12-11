@@ -3,7 +3,7 @@
 **PSL1GHT-compiled C microtests run end-to-end as LV2-driven
 scenarios from the PPU's own compiled code.** Each one is a small PS3
 program that pins one guest-visible behaviour, so CellGov's answer
-can be held to the reference console's. They live under
+can be held to a console capture under the reference profile. They live under
 `tests/micro/<subsystem>/<name>/`, each with its own `manifest.toml` and
 `build.sh`; `tests/micro/README.md` gives the placement rules, and
 `cellgov_micro_suite` resolves a test by ID. A family directory, whose
