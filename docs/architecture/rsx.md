@@ -1,5 +1,13 @@
 # RSX
 
+CellGov models what the CPU sees of the RSX, not the RSX itself. Two
+halves hold it:
+
+- the CPU-side completion state in `cellgov_core::rsx`, which the
+  commit pipeline advances;
+- the kernel-side `sys_rsx` surface in `cellgov_lv2::host::rsx`,
+  which allocates the context and lays out the blocks the guest polls.
+
 ## RSX CPU-side completion
 
 CellGov models the CPU-visible completion values a PS3 guest polls
@@ -11,176 +19,54 @@ machine at commit boundaries. The modelled values are:
 - GPU semaphore / report posts.
 
 The model lives in the commit pipeline's committed state beside the
-reservation table and folds into `sync_state_hash`.
+reservation table, and folds into `sync_state_hash`: the FIFO cursor,
+the flip state, the two semaphore offset registers, the call stack and
+the seeded label base each add their lanes at every commit boundary.
 
-**FIFO cursor.** `RsxFifoCursor` has five fields:
+Where to read: `cellgov_core::rsx::cursor` (the put / get / reference
+cursor), `method` (the header decoder and the handler table),
+`advance` (the pass and its stop words), `flip` (the flip-status
+state machine) and `call_stack`.
 
-- `put`: set only by guest writes to the control block's put slot
-  (`+0x40` from the block's base).
-- `get`: advanced only by the method-advance pass.
-- `current_reference`: the last `NV406E_SET_REFERENCE` value,
-  readable through `cellGcmGetCurrentReference`.
-- `methods_stopped`: set by a select of the read-write semaphore DMA
-  object. After it, the advance pass moves `get` over each method and
-  executes none.
-- `report_dma`: the handle the last `NV4097_SET_CONTEXT_DMA_REPORT`
-  selected; unset before the first select.
+**The method-advance pass runs at every commit boundary, after the
+reservation clear sweep,** when the title's manifest opts in. It
+catches `get` up to the control register's GET slot, never backward,
+drains from `get` to `put` in address order, and on a clean reach of
+`put` projects `(current_reference, get)` back to the control block,
+so libgcm's reference poll clears. These invariants hold:
 
-Invariant: `get <= put` modulo the FIFO size.
-
-**NV method decoder.** The decoder parses the 32-bit Fermi /
-NV4097 method header, then walks the argument list from the FIFO.
-The header forms are Increment, NonIncrement, Call, Return, Jump,
-NewJump, plus a Malformed sentinel.
-
-Registered handlers:
-
-- `NV406E_SEMAPHORE_OFFSET`
-- `NV406E_SEMAPHORE_RELEASE`
-- `NV406E_SET_REFERENCE`
-- `NV406E_SET_CONTEXT_DMA_SEMAPHORE`
-- `NV4097_GET_REPORT`
-- `NV4097_SET_CONTEXT_DMA_REPORT`
-- `GCM_FLIP_COMMAND` (Sony extension 0xFEAC)
-- `GCM_FLIP_HEAD + 4` (head 1's flip method, 0xE924)
-- `GCM_DRIVER_QUEUE + 4 * h` for head slots 0 to 7 (0xE940 to 0xE95C)
-- `NV4097_SET_SEMAPHORE_OFFSET`
-- `NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE`
-
-The decoder handles each case as follows:
-
-| Case                   | Action                                                                                                                  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Unknown method         | The fallback: advance `get` past its declared argument count, tick `methods_unknown`, emit a one-shot warning.          |
-| Call / Return          | Push and pop frames on an `RsxCallStack` bounded to CALL_STACK_DEPTH frames.                                            |
-| Jump / NewJump         | Redirect `get` to the target address.                                                                                   |
-| Malformed header       | Stop the advance with a typed stop reason instead of desynchronizing. Malformed includes, for example, an out-of-range read, an address overflow, or a wrapped cursor. |
-
-A self-jump terminator, `RSX_ADVANCE_ITERATION_CAP` (1_000_000),
-bounds runaway FIFOs. On trip, the pass emits a synthetic raw stop
-word, one of:
-
-- `CALL_STACK_OVERFLOW_RAW`
-- `RSX_ADVANCE_UNDERFLOW_RAW`
-- `RSX_ADVANCE_ITERATION_CAP_RAW`
-
-**Method-advance pass.** The `rsx_consume_fifo` runtime flag gates
-the pass. A title opts in through the manifest
-(`[rsx] consume = true`). When enabled, the pass runs at every
-commit boundary after the reservation clear-sweep:
-
-1. Catch GET up to the MMIO control-register GET slot
-   (monotonic; never pulls the cursor backward).
-2. Drain from `get` to `put`, decoding headers and invoking
-   handlers in address order.
-3. On clean reach of PUT, project `(current_reference, get)`
-   back to the control block's ref and get slots so libgcm's
-   `cellGcmGetCurrentReference` poll clears.
-
-The pass is a no-op when `get == put` and the call stack is empty.
-
-The pass lands the handler effects itself after the walk, in FIFO
-order and before the cursor mirror. Each write lands as a host
-write, which clears every reservation that covers its bytes.
-
-*Why:* on the PS3 the RSX write reaches memory before the PPU's next
-`stwcx.`, so a reservation on the written granule is lost and the
-`stwcx.` fails.
-
-The walk cannot read the writes its own handlers emit, because it
-reads memory as it stood before the walk.
-
-```mermaid
-flowchart TD
-  cb["commit boundary, after the reservation clear sweep"] --> gate{"rsx_consume_fifo?"}
-  gate -->|no| skip["no-op"]
-  gate -->|yes| catch["catch get up to the MMIO GET slot (monotonic)"]
-  catch --> idle{"get == put and call stack empty?"}
-  idle -->|yes| skip
-  idle -->|no| hdr["decode the method header at get"]
-  hdr -->|Increment / NonIncrement| reg{"handler registered?"}
-  reg -->|yes| run["run the handler; the pass lands its effects after the walk"]
-  reg -->|no| unk["advance get past the args, tick methods_unknown, one-shot warning"]
-  hdr -->|Call / Return| stack["push / pop RsxCallStack (CALL_STACK_DEPTH)"]
-  hdr -->|Jump / NewJump| jmp["redirect get to the target"]
-  hdr -->|Malformed| stop["stop with a typed reason"]
-  run --> more{"get reached put?"}
-  unk --> more
-  stack --> more
-  jmp --> more
-  more -->|"no, under RSX_ADVANCE_ITERATION_CAP"| hdr
-  more -->|"cap tripped"| word["emit a synthetic raw stop word"]
-  more -->|yes| proj["project (current_reference, get) to the ref / get slots"]
-```
-
-**Effect variants.** The handlers emit four effect variants:
-
-- `RsxLabelWrite { offset, value }` is a 32-bit big-endian write to
-  the RSX label area. It lands through the host write path, so the
-  reservation clear sweep and the memory hash cover it.
-- `RsxReportTimerWrite { offset, value }` is one word of a report
-  record's timer, which lands as `RsxLabelWrite` does. Its value
-  comes from the guest time of the commit that lands it.
-- `RsxFlipRequest { buffer_index }` drives the flip state machine.
-  Its DONE transition sets the done bit of head 1's flip-flags word
-  in the driver-info block, where libgcm reads the flip status.
-- `RsxDriverQueueFlags { slot, bits }` ORs `bits` into head slot
-  `slot`'s flag word in the driver-info block. The bits are in the
-  word when the set reference behind the method lands.
+- `get <= put` modulo the FIFO size.
+- A malformed header, a call stack overflow or underflow, or a
+  runaway FIFO stops the pass with a typed reason rather than
+  desynchronizing the cursor.
+- The walk reads memory as it stood before the walk, so it cannot read
+  the writes its own handlers emit.
+- The pass lands the handler effects after the walk, in FIFO order and
+  before the cursor mirror. Each write lands as a host write, which
+  clears every reservation that covers its bytes.
+  *Why:* on the PS3 the RSX write reaches memory before the PPU's next
+  `stwcx.`, so a reservation on the written granule is lost and the
+  `stwcx.` fails.
 
 The trace names each landed write's writer as the RSX mirror, or as
 the report timer for a timer word, so it can tell FIFO-origin writes
 from PPU / SPU / DMA writes. Schedule exploration counts a report
 timer write as a clock read.
 
-The pass resolves `offset` against the label base the LV2 RSX
-context supplies. A report offset resolves against the report block
-base, so report entry 0 and semaphore slot 0 sit at distinct
-addresses. Under a label base, a handler refuses a write outside its
-method's block (the semaphore block or the report block): it emits
-nothing, and the runtime logs the refusal.
+The pass resolves a label write's offset against the label base the
+LV2 RSX context supplies, and a report write's offset against the
+report block base, so report entry 0 and semaphore slot 0 sit at
+distinct addresses. Under a label base, a handler refuses a write
+outside its method's block: it emits nothing, and the runtime logs the
+refusal.
 
-**Flip-status state machine.** `RsxFlipState` has three fields:
+**Flip status changes only at commit boundaries.** A flip request moves
+the status to WAITING, and the next commit boundary moves it back to
+DONE, so any PPU step between the two observes WAITING. Requests before
+that DONE collapse into one transition, and the last buffer index wins. The DONE transition sets the done bit of head 1's flip-flags word in
+the driver-info block, where libgcm reads the flip status.
 
-- `status` (0 = DONE, 1 = WAITING);
-- `handler` (the callback address `cellGcmSetFlipHandler`
-  registers; recorded, not dispatched);
-- `pending`.
-
-Status starts DONE. An `RsxFlipRequest` moves it to WAITING with
-`pending = true`. The next commit boundary moves it back to
-DONE with `pending = false`. Any PPU step between the two
-boundaries observes WAITING.
-
-Multiple `RsxFlipRequest`s before the next DONE transition
-collapse:
-
-- last writer wins on `buffer_index`;
-- one WAITING-to-DONE transition follows.
-
-```mermaid
-stateDiagram-v2
-  [*] --> DONE : initial, status 0
-  DONE --> WAITING : RsxFlipRequest commit, pending = true, buffer_index recorded
-  WAITING --> WAITING : further RsxFlipRequest before the boundary, last buffer_index wins
-  WAITING --> DONE : next commit boundary, pending = false
-```
-
-**State-hash contribution.** The RSX committed state adds these
-terms to `sync_state_hash` at every commit boundary. Each term is a
-set of Multilinear-128 lanes computed on read. The terms are:
-
-- the FIFO cursor (put / get / current_reference / methods_stopped / report_dma);
-- the flip state (status / handler / pending / buffer_index);
-- the two semaphore offset registers, one for the channel class
-  (`NV406E_SEMAPHORE_OFFSET` to `NV406E_SEMAPHORE_RELEASE`) and one for
-  the 3D class (`NV4097_SET_SEMAPHORE_OFFSET` to
-  `NV4097_BACK_END_WRITE_SEMAPHORE_RELEASE`);
-- the call stack;
-- the seeded label base.
-
-**Manifest flags.** Two independent manifest flags gate
-participation:
+**Manifest flags.** Two manifest flags gate participation:
 
 - `[rsx] mirror = true` maps the RSX region and the context
   window's control block ReadWrite and enables the flip-status /
@@ -189,10 +75,7 @@ participation:
   [Guest memory layout](guest_memory.md#region-access-modes)) and
   put-pointer writes fault as `FirstRsxWrite`.
 - `[rsx] consume = true` (requires `mirror`) also enables the FIFO
-  consumer: the GET catch-up, method-advance drain, and
-  `(current_reference, get)` MMIO writeback described above.
-
-Each title's manifest records which flags it sets.
+  consumer: the method-advance pass above.
 
 **Scope boundary.** The model does not do:
 
