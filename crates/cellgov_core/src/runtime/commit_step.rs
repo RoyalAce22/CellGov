@@ -385,6 +385,12 @@ impl Runtime {
     /// for the slow path to commit, fire or advance. Trace is off in
     /// this mode.
     ///
+    /// The fast path changes no observable output. It still advances the
+    /// epoch and notifies the scheduler, and it leaves the scheduler's
+    /// view of the registry unchanged. A step that starts or observes
+    /// asynchronous work (a queued transfer, a pending wake) takes the
+    /// slow path.
+    ///
     /// The host can forbid the fast path with
     /// [`Runtime::set_trivial_commit_fast_path`].
     ///

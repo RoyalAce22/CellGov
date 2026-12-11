@@ -782,6 +782,9 @@ fn pop_slot(pops: &mut Vec<(MailboxId, usize)>, mailbox: MailboxId) -> &mut usiz
 
 /// Refuse a `DmaEnqueue` whose issuer is missing or whose inline
 /// `payload` cannot land. A payload refusal marks the issuer faulted.
+///
+/// The issuer ends on the refused step, so it cannot go on to poll a tag
+/// group that no completion will ever wake.
 fn validate_dma_enqueue(
     units: &mut UnitRegistry,
     request: &DmaRequest,

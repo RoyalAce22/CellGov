@@ -49,6 +49,11 @@ pub trait Scheduler {
 ///    not wake any other unit.
 /// 3. Otherwise: normal round-robin advance.
 ///
+/// The two exceptions match the time slicing of a real PS3. A unit whose
+/// syscall wakes another unit rotates when it holds no lwmutex, so the
+/// woken unit gets its round-robin turn. A unit that holds an lwmutex
+/// stays under exception 1, even when its syscall wakes a unit.
+///
 /// Relies on two [`UnitRegistry`] contracts:
 ///
 /// 1. `registry.iter()` yields ids in ascending order; the two-pass
@@ -70,6 +75,10 @@ pub struct RoundRobinScheduler {
 impl RoundRobinScheduler {
     /// Forces rotation after this many consecutive sticky-eligible
     /// yields; starvation guard.
+    ///
+    /// A thread that holds an lwmutex and issues only syscalls that wake
+    /// nobody thus cannot starve its peers. The limit is 8 times the
+    /// longest printf critical section that a CPU test program measured.
     const STICKY_STREAK_LIMIT: u32 = 64;
 
     /// Construct a fresh scheduler.
