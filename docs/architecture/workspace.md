@@ -239,8 +239,8 @@ CLI by decision.
 
 The table below lists each crate's direct external dependencies, taken
 from `cargo metadata`. Test-only, build-only, and target-specific
-dependencies are intentionally absent. The workspace compiles under
-`unsafe_code = "forbid"`.
+dependencies are intentionally absent. The workspace lints set
+`unsafe_code = "deny"`.
 
 <!-- workspace-gen:external:start -->
 

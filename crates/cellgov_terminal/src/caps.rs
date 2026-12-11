@@ -130,7 +130,7 @@ fn env_enables(env: &dyn TermEnv, var: &str) -> bool {
 /// Whether a Windows console processes VT sequences.
 ///
 /// `SetConsoleMode` is both the query and the switch, and it is FFI that
-/// `forbid(unsafe_code)` rules out. So this searches for markers a host
+/// the workspace `unsafe_code = "deny"` lint rules out. So this searches for markers a host
 /// left when it made escape sequences work. A bare `conhost` exports no
 /// marker, so [`ENV_FORCE_ANSI`] is how an operator answers for it.
 fn ansi_capable_console(flags: RenderFlags, env: &dyn TermEnv) -> bool {

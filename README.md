@@ -6,22 +6,26 @@
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![MSRV](https://img.shields.io/badge/MSRV-1.89-orange.svg)](https://blog.rust-lang.org/2025/08/07/Rust-1.89.0/)
 
-CellGov interprets PS3 PPU and SPU code deterministically, produces
-replayable execution traces, and validates its output against
-recorded RPCS3 observations. It is the oracle layer for static
-recompilation of PS3 games: not the recompiler, but the thing that
-tells a recompiler what the correct output is and which
-synchronization it must preserve.
+CellGov is the deterministic oracle for the static recompilation of
+PS3 games. It is not the recompiler: it tells a recompiler what the
+correct output is. It interprets PPU and SPU code and answers, byte
+for byte, what a game produces under any legal schedule and which
+synchronization a recompiled binary must preserve.
+Each title runs on the firmware's own LV2 kernel, and CellGov answers
+in the hypervisor's place.
+
+CellGov is set up to use a real PS3 as its reference. Every
+comparison names its source, console captures and recorded RPCS3
+observations alike, and where they disagree the console decides.
 
 One rule governs the design: no execution unit publishes
 guest-visible state directly. Threads propose changes as effects;
-the runtime is the only thing that applies them. The whole workspace
-compiles under `unsafe_code = "forbid"`.
-
-CellGov does not run games. There is no rasterisation, vblank,
-audio, networking, input, JIT, host-speed execution, or per-title
-compatibility hack. RPCS3 plays a game; CellGov answers, byte for
-byte, what a PS3 game would produce under any legal schedule.
+the runtime is the only thing that applies them. Every result CellGov
+records is a function of the inputs, bit-identical across hosts,
+speeds, execution tiers and thread counts. The interpreter is the oracle that every
+faster tier is checked against, and no result depends on host time or
+on a per-title compatibility hack. The workspace lints set
+`unsafe_code = "deny"`.
 
 ## Hardware evidence
 

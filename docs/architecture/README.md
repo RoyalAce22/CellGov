@@ -1,10 +1,11 @@
 # CellGov Architecture
 
 CellGov is a deterministic Rust runtime that interprets PS3 PPU and SPU
-code, produces replayable execution traces, and validates its output
-against recorded RPCS3 observations. It is the oracle layer for static
-recompilation: it does not run games, it tells the recompiler what the
-correct output is.
+code and produces replayable execution traces. It is the oracle for
+static recompilation: it tells a recompiler, and every faster
+execution tier, what the correct output is. It is set up
+to use a real PS3 as its reference, and it also compares its output
+with recorded RPCS3 observations.
 
 One rule governs the design: **no execution unit publishes
 guest-visible state directly. All state changes pass through one
@@ -40,7 +41,7 @@ flowchart LR
 | [runtime_pipeline.md](runtime_pipeline.md) | How does one step commit, roll back and trace? |
 | [execution_units.md](execution_units.md) | How do the PPU and SPU units load and run guest code? |
 | [lv2_host.md](lv2_host.md) | How does a syscall reach its handler, and what state does LV2 keep? |
-| [hypervisor.md](hypervisor.md) | Which lv1 firmware readings back the hypervisor's answers? |
+| [hypervisor.md](hypervisor.md) | How does CellGov answer in lv1's place, and which invariants hold its answers? |
 | [synchronization.md](synchronization.md) | How do sync primitives block and wake, and how do reservations work? |
 | [rsx.md](rsx.md) | How does CellGov complete RSX work on the CPU side? |
 | [boot.md](boot.md) | How does a firmware set and a title boot? |

@@ -3,9 +3,9 @@
 //! restore while the child dies the way the default action kills it.
 //!
 //! The test is Unix only. Delivering a console Ctrl-C to one child on
-//! Windows is `GenerateConsoleCtrlEvent`, FFI that `forbid(unsafe_code)`
-//! rules out, and the event reaches every process on the console
-//! besides.
+//! Windows is `GenerateConsoleCtrlEvent`, FFI that the workspace
+//! `unsafe_code = "deny"` lint rules out, and the event reaches every
+//! process on the console besides.
 
 #[cfg(unix)]
 mod parent {

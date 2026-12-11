@@ -263,9 +263,10 @@ a checkpoint: outcome, named memory regions, ordered events, optional
 state hashes, runner metadata. Runner-independent.
 [README.md](README.md#what-cellgov-produces-observations)
 
-**Oracle.** The role CellGov plays for static recompilation: the
-source of ground-truth observations a recompiler must reproduce.
-RPCS3 is the reference oracle CellGov is checked against.
+**Oracle.** The role CellGov's interpreter plays for static
+recompilation: the source of ground-truth observations that a static
+recompiler, and every faster execution tier, must reproduce. CellGov is set up to use a real PS3 as its reference, and
+it also compares with recorded RPCS3 observations.
 [README.md](README.md#why-this-matters-for-static-recomp)
 
 **Oracle-mode config.** The RPCS3 configuration (null video and

@@ -10,8 +10,8 @@ Six ideas. Thirty minutes.
 
 ## What CellGov produces: observations
 
-CellGov runs PS3 PPU and SPU code deterministically. It does not
-render, play audio, or execute at real-time speed. What it produces
+CellGov runs PS3 PPU and SPU code deterministically. Its oracle does
+not render, play audio, or execute at real-time speed. What it produces
 is a structured record of everything the guest did that is
 observable to anyone outside the CPU: memory writes, syscall
 arguments and returns, register state at chosen stopping points,
@@ -323,11 +323,13 @@ source would live in `NOTES.md`. The verdict moves to
 
 ## Why this matters for static recomp
 
-CellGov exists to be the oracle layer for static recompilation of
-PS3 games to native binaries. A static recompiler reads CellGov
+CellGov is the deterministic oracle for the static recompilation of
+PS3 games to native binaries. A static recompiler reads the oracle's
 observations as ground truth and produces a native binary whose
-execution, fed the same inputs, would produce the same
-observations.
+execution, fed the same inputs, would produce the same observations.
+The interpreter is the reference that a recompiler and every faster
+execution tier are checked against, and CellGov is set up to use a
+real PS3 as its own reference.
 
 The recompiler must distinguish:
 
@@ -349,7 +351,7 @@ which bytes must be faithful and which are observation-format
 accidents.
 
 The vocabulary is not just docs hygiene. It is the interface
-contract between CellGov (the oracle) and whatever consumes its
-observations (a static recompiler today, a differential debugger
-tomorrow, a hand-written reimplementation of a specific title
-never).
+contract between CellGov's oracle and whatever consumes its
+observations: a static recompiler, an interactive debugger, or any
+other tool that compares against them. A
+hand-written reimplementation of a specific title is never one.
