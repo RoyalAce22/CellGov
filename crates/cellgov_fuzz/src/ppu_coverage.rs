@@ -258,7 +258,7 @@ fn render_columns(out: &mut String) {
          leave open in the unit, each settled by the `ppu_reference_vectors` capture; \
          `-` when no documented set reaches the unit.",
         "- **title words**: the unit's words in the installed titles' PPU code, from \
-         `docs/ppu_census.json`.",
+         `docs/reference/ppu/census.json`.",
     ] {
         let _ = writeln!(out, "{line}");
     }

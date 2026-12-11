@@ -1,4 +1,4 @@
-//! `dev ppu-coverage-gen`: render `docs/ppu_coverage.md` from the
+//! `dev ppu-coverage-gen`: render `docs/reference/ppu/coverage.md` from the
 //! tracked PPU evidence.
 //!
 //! `cellgov_fuzz::ppu_coverage` builds and renders the table; this

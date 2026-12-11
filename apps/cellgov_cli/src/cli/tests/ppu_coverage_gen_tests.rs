@@ -9,8 +9,9 @@ const REGENERATE: &str =
 #[test]
 fn committed_ppu_coverage_doc_matches_generator() {
     let root = workspace_root();
-    let rendered = render(root, Path::new("docs/ppu_census.json")).expect("render the table");
-    let path = root.join("docs/ppu_coverage.md");
+    let rendered =
+        render(root, Path::new("docs/reference/ppu/census.json")).expect("render the table");
+    let path = root.join("docs/reference/ppu/coverage.md");
     let committed = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("read {}: {e}; {REGENERATE}", path.display()));
     assert_eq!(

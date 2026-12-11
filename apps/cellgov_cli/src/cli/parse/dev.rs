@@ -31,7 +31,7 @@ pub(crate) enum DevCommand {
     /// Count the PPU instruction words of installed titles by
     /// architectural unit and by what CellGov does with each.
     PpuCensus(PpuCensusArgs),
-    /// Regenerate `docs/ppu_coverage.md` from the tracked PPU evidence.
+    /// Regenerate `docs/reference/ppu/coverage.md` from the tracked PPU evidence.
     PpuCoverageGen(PpuCoverageGenArgs),
     /// Print a PRX or executable's import table.
     PrxImports(PrxImportsArgs),
@@ -278,7 +278,7 @@ Counts:
   set names units: implemented (it decodes and CellGov runs it), refused
   (it decodes and every execution faults, by fault class), or not
   recognized (the decoder rejects it). --format json prints the census
-  record that dev ppu-coverage-gen reads from docs/ppu_census.json.";
+  record that dev ppu-coverage-gen reads from docs/reference/ppu/census.json.";
 
 /// `cellgov dev ppu-census`
 #[derive(Debug, clap::Args)]
@@ -294,10 +294,18 @@ pub(crate) struct PpuCensusArgs {
 #[derive(Debug, clap::Args)]
 pub(crate) struct PpuCoverageGenArgs {
     /// The census record to read.
-    #[arg(long, value_name = "PATH", default_value = "docs/ppu_census.json")]
+    #[arg(
+        long,
+        value_name = "PATH",
+        default_value = "docs/reference/ppu/census.json"
+    )]
     pub census: PathBuf,
     /// The coverage table to write.
-    #[arg(long, value_name = "PATH", default_value = "docs/ppu_coverage.md")]
+    #[arg(
+        long,
+        value_name = "PATH",
+        default_value = "docs/reference/ppu/coverage.md"
+    )]
     pub output: PathBuf,
 }
 
@@ -477,7 +485,7 @@ pub(crate) struct RelationsGenArgs {
 const RELATIONS_CHECK_NOTE: &str = "Input:
   FILE holds result states. Each entry names a catalog row, a register
   assignment, a start state, and the state a fused form leaves from it;
-  docs/reference/spu_sequence_relations.md gives the form. The command
+  docs/reference/spu/sequence_relations.md gives the form. The command
   runs the row's sequence A from each start state and compares the
   complete observed state. It runs nothing from the file. A result state
   that differs gives status 4.";

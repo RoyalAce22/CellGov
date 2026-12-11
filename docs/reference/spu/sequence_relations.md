@@ -4,7 +4,7 @@ A sequence relation pairs an SPU instruction sequence, sequence A, with a
 partner that must leave the same observed state from the same start state.
 The partner is another guest sequence, or a fused form: the operation a
 recompiler emits in place of sequence A. This page lists every relation
-CellGov checks. `spu_sequence_relations.json` holds the same rows for a
+CellGov checks. `sequence_relations.json` holds the same rows for a
 program to read.
 
 ## What a row claims

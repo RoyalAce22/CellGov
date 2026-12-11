@@ -27,10 +27,10 @@ use crate::error::{FuzzError, InvariantError};
 pub(crate) const CATALOG_SCHEMA_VERSION: u32 = 1;
 
 /// File name of the catalog's Markdown page.
-pub const CATALOG_MARKDOWN: &str = "spu_sequence_relations.md";
+pub const CATALOG_MARKDOWN: &str = "sequence_relations.md";
 
 /// File name of the catalog's JSON file.
-pub const CATALOG_JSON: &str = "spu_sequence_relations.json";
+pub const CATALOG_JSON: &str = "sequence_relations.json";
 
 /// The generated catalog.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -396,7 +396,7 @@ A sequence relation pairs an SPU instruction sequence, sequence A, with a
 partner that must leave the same observed state from the same start state.
 The partner is another guest sequence, or a fused form: the operation a
 recompiler emits in place of sequence A. This page lists every relation
-CellGov checks. `spu_sequence_relations.json` holds the same rows for a
+CellGov checks. `sequence_relations.json` holds the same rows for a
 program to read.
 
 ## What a row claims
