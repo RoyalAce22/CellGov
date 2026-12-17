@@ -13,14 +13,18 @@ mod store_miss_sync_tests;
 #[path = "tests/flush_miss_sync_tests.rs"]
 mod flush_miss_sync_tests;
 
+#[cfg(test)]
+#[path = "tests/load_miss_sync_tests.rs"]
+mod load_miss_sync_tests;
+
 /// The cycle from which `barrier`, issued at `t`, holds the instructions
 /// after it.
 ///
 /// A `sync` holds them from the latest of:
 /// - `t`;
 /// - the cycle each read-and-claim machine of the L2 completes its last
-///   task: the fetch of a line that an older store found missing, or an
-///   older `dcbf` of a line the L2 did not hold.
+///   task: the fetch of a line from memory for an older store, load or
+///   touch, or an older `dcbf` of a line the L2 did not hold.
 ///
 /// An `lwsync` or an `isync` holds them from `t`. No capture times an
 /// `lwsync` after such a `dcbf`.
@@ -54,7 +58,9 @@ impl Tables {
 ///
 /// The task takes the machine that is free first. It starts at the latest
 /// of these cycles:
-/// - `last`, the last issue cycle of the instruction that sends it;
+/// - `last`, the first cycle the instruction that sends it can send it:
+///   the last issue cycle of a store or a `dcbf`, the start of a load,
+///   or the request of a touch;
 /// - the cycle that machine is free;
 /// - the cycle each other machine completes a task on a line of the same
 ///   L2 congruence class.
@@ -75,7 +81,25 @@ impl Tables {
 /// [CBE-Handbook p:143 s:6.1.5.6] the L2 has six read-and-claim state machines, and two of them never work on one congruence class at once.
 /// [CBE-Handbook p:140 s:6.1.5.1] the L2 has a real-address index.
 pub(super) fn claim_rc_machine(tables: &mut Tables, last: u64, ra: u64, cycles: u64) {
-    let class = (ra / k::PPU_CACHE_LINE_BYTES) % k::PPU_L2_SETS as u64;
+    let start = last.max(rc_free_for(tables, ra));
+    let machines = tables.rc_free.iter_mut().zip(&mut tables.classes);
+    if let Some((free, owner)) = machines.min_by_key(|(free, _)| **free) {
+        *free = start + cycles;
+        *owner = l2_class(ra);
+    }
+}
+
+/// The L2 congruence class of real address `ra`.
+fn l2_class(ra: u64) -> u64 {
+    (ra / k::PPU_CACHE_LINE_BYTES) % k::PPU_L2_SETS as u64
+}
+
+/// The first cycle a read-and-claim machine of the L2 can start a task on
+/// the line at real address `ra`: the later of the cycle the first machine
+/// is free and the cycle each machine completes a task on a line of the
+/// same congruence class. [`claim_rc_machine`] starts the task no earlier.
+pub(super) fn rc_free_for(tables: &Tables, ra: u64) -> u64 {
+    let class = l2_class(ra);
     let same_class = tables
         .rc_free
         .iter()
@@ -84,11 +108,8 @@ pub(super) fn claim_rc_machine(tables: &mut Tables, last: u64, ra: u64, cycles: 
         .map(|(&free, _)| free)
         .max()
         .unwrap_or(0);
-    let machines = tables.rc_free.iter_mut().zip(&mut tables.classes);
-    if let Some((free, owner)) = machines.min_by_key(|(free, _)| **free) {
-        *free = last.max(*free).max(same_class) + cycles;
-        *owner = class;
-    }
+    let first_free = tables.rc_free.iter().copied().min().unwrap_or(0);
+    first_free.max(same_class)
 }
 
 /// The 16-byte block that holds `ea`.

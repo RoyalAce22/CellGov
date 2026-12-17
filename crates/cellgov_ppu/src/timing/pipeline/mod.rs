@@ -42,7 +42,9 @@ use cellgov_exec::PpeIssuePressure;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_ALWAYS;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 use pressure::{divides, note_divide, note_pressure, sibling_stall, stretch_pending, weigh_over};
-use store_queue::{barrier_start, bytes_in, claim_rc_machine, queue_room, queue_store};
+use store_queue::{
+    barrier_start, bytes_in, claim_rc_machine, queue_room, queue_store, rc_free_for,
+};
 
 mod pressure;
 mod store_queue;
@@ -359,8 +361,9 @@ struct Tables {
     /// The ring index of the oldest slot, which the next new entry takes.
     next_slot: usize,
     /// The cycle each read-and-claim machine of the L2 completes its last
-    /// task, or 0. A task is the fetch of a line that a store found
-    /// missing, or a `dcbf` of a line the L2 did not hold.
+    /// task, or 0. A task is one of these:
+    /// - the fetch of a line from memory for a store, a load or a touch;
+    /// - a `dcbf` of a line the L2 did not hold.
     rc_free: [u64; k::PPU_L2_RC_MACHINES],
     /// The L2 congruence class of the line of each read-and-claim
     /// machine's last task, beside that machine's cycle in `rc_free`.
@@ -1138,7 +1141,12 @@ impl PpeTiming {
                 // memory line adds one touch interval to a later load. The
                 // thread waits for each touch's turn to send its request, so
                 // no touch runs ahead of the thread.
-                let turn = self.tables.caches.touch(t, ea, ra);
+                let machine_free = ra.map_or(0, |ra| rc_free_for(&self.tables, ra));
+                let touched = self.tables.caches.touch_after(t, ea, ra, machine_free);
+                if let (Some(sent), Some(ra)) = (touched.fetch, ra) {
+                    claim_rc_machine(&mut self.tables, sent, ra, k::PPU_LOAD_MISS_RC_CYCLES);
+                }
+                let turn = touched.turn;
                 let c = &mut self.core;
                 if turn > c.floor {
                     c.floor = turn;
@@ -1316,12 +1324,20 @@ impl PpeTiming {
     /// - the level where the load found its line;
     /// - a touch of the line still on its way;
     /// - the reloads that the L1 set of a missed line holds;
+    /// - the read-and-claim machine of the L2 that a miss to memory takes;
     /// - a flush or store-back still busy with the line;
     /// - a store to the same bytes still in the store queue.
     ///
     /// A load that waits for such a store also holds the issue of the
     /// instructions after it. The store queue and the sector check use
     /// the real address.
+    ///
+    /// A miss to memory keeps a read-and-claim machine for
+    /// [`k::PPU_LOAD_MISS_RC_CYCLES`] from its start. A load across two
+    /// lines takes one machine, in the class of its first byte, as a store
+    /// does. No capture shows the count: the console takes a full trip from
+    /// memory for each such load, so no run of them holds a second machine
+    /// (`ppu_issue_load_cross_machines`).
     ///
     /// When `inhibited` is true, the load reads no cache and changes no
     /// tag. CellGov charges it the trip of a load from memory. The
@@ -1345,9 +1361,10 @@ impl PpeTiming {
         let (level, queued) = if inhibited {
             (Level::Memory, 0)
         } else {
+            let machine_free = rc_free_for(tables, at.ra);
             tables
                 .caches
-                .load_queued(t, at, class == LoadClass::Reserve)
+                .load_after(t, at, class == LoadClass::Reserve, machine_free)
         };
         let arrival = match level {
             Level::Memory => 0,
@@ -1356,6 +1373,9 @@ impl PpeTiming {
         // The load starts when its L1 set can take its reload, and when a
         // flush or store-back still busy with its lines finishes.
         let start = t.max(queued).max(tables.caches.busy(t, at));
+        if level == Level::Memory && !inhibited {
+            claim_rc_machine(tables, start, at.ra, k::PPU_LOAD_MISS_RC_CYCLES);
+        }
         let Operand { ra, len, .. } = at;
         let hit_lat = match class {
             LoadClass::Fixed | LoadClass::Reserve => k::PPU_LOAD_FX_USE_CYCLES,

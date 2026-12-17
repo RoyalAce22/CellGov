@@ -1,0 +1,22 @@
+[test]
+name = "ppu_issue_load_miss_machines"
+
+# A hardware probe: whether load misses and touches of lines the L2 does
+# not hold share the L2's read-and-claim machines with store misses. Each
+# loop flushes its lines, runs a sync, then sends n touches or n loads of
+# lines the L2 does not hold and a stw to a line it does not hold, or m
+# such stw and a load miss whose value the chain uses. One sync and a
+# chain of dependent addi end the loop. The console capture is the
+# answer; ppu/main.c's header lists the cases and the payload layout.
+
+[observe]
+# 52 big-endian u32 words (208 bytes), as ppu/main.c lists: REPS, ITER,
+# CHAIN, X's low word, the smallest and the largest time base ticks a
+# run of each of the 23 cases, whether every stored word held after the
+# runs, and the end mark.
+memory_regions = [
+  { name = "result", addr = 0, size = 208 },
+]
+
+[expect]
+outcome = "completed"

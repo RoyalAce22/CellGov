@@ -355,6 +355,17 @@ pub const PPU_STORE_MISS_FETCH_CYCLES: u64 = PPU_MEMORY_LOAD_USE_CYCLES - PPU_L2
 /// [`PPU_DCBF_MISS_SYNC_CYCLES`].
 pub const PPU_STORE_MISS_RC_FULL_CYCLES: u64 = 80;
 
+/// The cycles a load or a touch of a line the L2 does not hold keeps a
+/// read-and-claim machine of the L2, from the cycle it sends its request.
+///
+/// [CBE-Handbook p:140 s:6.1.5] The L2's read-and-claim queue takes its reloads and its store misses.
+///
+/// CellGov takes the cycles of a store miss's fetch. In the
+/// `ppu_issue_load_miss_machines` capture, cycles an iteration:
+/// - a `sync` after 8 load misses takes about 287 more than after 6;
+/// - a load miss after 6 store misses takes about 243 more than after 5.
+pub const PPU_LOAD_MISS_RC_CYCLES: u64 = PPU_STORE_MISS_FETCH_CYCLES;
+
 /// The cycles from an `sc` to the earliest issue of the instruction
 /// after it: the LV2 round trip of `sys_time_get_timebase_frequency`,
 /// the cheapest call.

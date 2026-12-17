@@ -15,6 +15,9 @@ use cellgov_ps3_abi::hw::ppu_mmu::SMALL_PAGE_LOG2;
 #[path = "tests/cancelled_touch_tests.rs"]
 mod cancelled_touch_tests;
 #[cfg(test)]
+#[path = "tests/machine_wait_tests.rs"]
+mod machine_wait_tests;
+#[cfg(test)]
 #[path = "tests/reload_drop_tests.rs"]
 mod reload_drop_tests;
 #[cfg(test)]
@@ -36,6 +39,16 @@ pub(crate) enum Level {
     L1,
     L2,
     Memory,
+}
+
+/// What a touch did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Touched {
+    /// The cycle of the touch's turn to send its request.
+    pub(crate) turn: u64,
+    /// The cycle the touch sent its request for a line from memory, or
+    /// `None` when it fetched no line from memory.
+    pub(crate) fetch: Option<u64>,
 }
 
 /// The `len` bytes a load or store reaches from effective address `ea`
@@ -782,13 +795,22 @@ impl Caches {
     /// reach a flushed line waits for that line from memory. With the
     /// second line in the L1, an `lmw` across two lines costs what it
     /// costs on one line.
-    pub(crate) fn load_queued(&mut self, t: u64, at: Operand, skip_l1: bool) -> (Level, u64) {
+    ///
+    /// A line from memory goes no earlier than `machine_free`, the first
+    /// cycle a read-and-claim machine of the L2 can fetch it.
+    pub(crate) fn load_after(
+        &mut self,
+        t: u64,
+        at: Operand,
+        skip_l1: bool,
+        machine_free: u64,
+    ) -> (Level, u64) {
         let (first, last) = Self::lines(at);
-        let (level, queued) = self.load_line(t, first, skip_l1);
+        let (level, queued) = self.load_line(t, first, skip_l1, machine_free);
         if last == first {
             (level, queued)
         } else {
-            let (last_level, last_queued) = self.load_line(t, last, skip_l1);
+            let (last_level, last_queued) = self.load_line(t, last, skip_l1, machine_free);
             (level.max(last_level), queued.max(last_queued))
         }
     }
@@ -808,11 +830,12 @@ impl Caches {
     /// - another L1 hit waits for no set;
     /// - an L1 miss, or a load that skips the L1, waits for the reloads
     ///   that its L1 set holds, and then holds the set as a touch does.
+    ///   A miss to memory also waits until `machine_free`.
     ///
     /// A load that misses the L1 writes its line there when its reload
     /// returns. A load of a line that a touch still brings returns with
     /// that touch.
-    fn load_line(&mut self, t: u64, line: Line, skip_l1: bool) -> (Level, u64) {
+    fn load_line(&mut self, t: u64, line: Line, skip_l1: bool, machine_free: u64) -> (Level, u64) {
         let arrival = self.touched.after(t, line.real);
         let in_flight = !skip_l1 && arrival > t;
         let held = if in_flight {
@@ -845,6 +868,11 @@ impl Caches {
             self.touched.forget(line.real);
             self.held.forget(line.real);
             Level::Memory
+        };
+        let queued = if level == Level::Memory {
+            queued.max(machine_free)
+        } else {
+            queued
         };
         let back = if in_flight {
             arrival
@@ -948,17 +976,32 @@ impl Caches {
     ///
     /// [CBE-Handbook p:145 s:6.1.6.2] A touch that reloads a cache line updates the replacement information of the cache.
     ///
-    /// The result is the cycle of the touch's turn to send its request:
-    /// the first cycle at or after `t` that the touch before it lets go.
-    /// The result is `t` for a touch that sends no request.
-    pub(crate) fn touch(&mut self, t: u64, ea: u64, ra: Option<u64>) -> u64 {
+    /// A request for a line from memory goes no earlier than
+    /// `machine_free`, the first cycle a read-and-claim machine of the L2
+    /// can fetch it.
+    ///
+    /// [CBE-Handbook p:143 s:6.1.5.6] Prefetches use read-and-claim state machines, up to a configured limit.
+    ///
+    /// The turn in the result is the first cycle at or after `t` that the
+    /// touch before it lets go. It is `t` for a touch that sends no request.
+    pub(crate) fn touch_after(
+        &mut self,
+        t: u64,
+        ea: u64,
+        ra: Option<u64>,
+        machine_free: u64,
+    ) -> Touched {
+        let sent_none = Touched {
+            turn: t,
+            fetch: None,
+        };
         let Some(ra) = ra else {
-            return t;
+            return sent_none;
         };
         let line = Line::of(ea, ra);
         if self.l1.lookup(t, line) {
             self.l1.touch_present(line);
-            return t;
+            return sent_none;
         }
         let slot = t.max(self.touch_free);
         let from_memory = !self.l2.lookup(line.real);
@@ -971,10 +1014,11 @@ impl Caches {
         self.touch_free = slot + interval;
         let earlier = self.touched.after(t, line.real);
         let set = L1::set_of(line);
+        let machine = if from_memory { machine_free } else { 0 };
         let sent = if earlier > t {
-            slot
+            slot.max(machine)
         } else {
-            let sent = slot.max(self.reload_free[set]);
+            let sent = slot.max(self.reload_free[set]).max(machine);
             self.reload_free[set] = sent + trip + k::PPU_LOAD_MISS_ENTRY_REUSE_CYCLES;
             if sent > slot {
                 self.held.record(t, line.real, sent);
@@ -985,7 +1029,10 @@ impl Caches {
         let arrival = (sent + trip).max(earlier);
         self.l1.fill(t, line, arrival, 1, from_memory);
         self.touched.record(t, line.real, arrival);
-        slot
+        Touched {
+            turn: slot,
+            fetch: from_memory.then_some(sent),
+        }
     }
 
     /// The latest cycle a touched line of the bytes of `at` arrives.
@@ -1083,10 +1130,21 @@ impl Caches {
         (held, self.l2.find(line.real).is_some())
     }
 
+    /// [`Self::load_after`] with every read-and-claim machine free.
+    pub(crate) fn load_queued(&mut self, t: u64, at: Operand, skip_l1: bool) -> (Level, u64) {
+        self.load_after(t, at, skip_l1, 0)
+    }
+
     /// [`Self::load_queued`] at cycle 0, without the cycle its misses can
     /// start.
     pub(crate) fn load(&mut self, at: Operand, skip_l1: bool) -> Level {
         self.load_queued(0, at, skip_l1).0
+    }
+
+    /// The turn of [`Self::touch_after`] with every read-and-claim machine
+    /// free.
+    pub(crate) fn touch(&mut self, t: u64, ea: u64, ra: Option<u64>) -> u64 {
+        self.touch_after(t, ea, ra, 0).turn
     }
 
     /// The first cycle the next touch can send its request.
