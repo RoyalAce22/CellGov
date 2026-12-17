@@ -142,6 +142,8 @@ pub(super) fn weigh_over(share: u32, w: u64, counts: bool, window: u64) -> u32 {
 ///   leaves the store queue;
 /// - the cycle the L2 store queue gave its last request to the L2, and the
 ///   first cycle it can give the next;
+/// - the first cycle the next store, `dcbf` or `dcbz` can issue behind a request
+///   that waits for a free read-and-claim machine;
 /// - the cycle each read-and-claim machine of the L2 completes its last
 ///   task;
 /// - the cycle each task of a sibling on a read-and-claim machine
@@ -201,6 +203,7 @@ pub(super) fn stretch_pending(c: &mut Core, tables: &mut Tables, began: u64, sta
         &mut tables.flush_queued,
         &mut tables.l2_request,
         &mut tables.l2_request_free,
+        &mut tables.request_hold,
     ];
     stretch_after(queued, began, stalled);
     stretch_after(&mut tables.rc_free, began, stalled);

@@ -20,7 +20,7 @@
 //! wait of a `sync` for a sibling's tasks. Tests pin those differences.
 
 use crate::console_ppu_issue_timing::{
-    assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
+    assert_loops_within_band, replay_beside_for, replay_measured_for, Replay, Seed, Sibling,
 };
 use cellgov_ps3_abi::hw::ppu_issue::{
     PPU_CYCLES_PER_TB_TICK, PPU_STORE_MISS_FETCH_CYCLES, PPU_STORE_MISS_RC_FULL_CYCLES,
@@ -329,12 +329,11 @@ fn a_sync_waits_for_a_siblings_store_misses_on_the_console_though_the_model_wait
 }
 
 #[test]
-fn a_store_miss_waits_at_most_two_tasks_in_the_model_beside_a_sibling_whose_fetches_outrun_the_machines(
+fn a_store_miss_waits_at_most_two_tasks_in_the_model_beside_a_sibling_that_flushes_and_stores_with_no_sync(
 ) {
-    // The sibling's fetches run far past the machines' pace with no `sync`
-    // of its own. The model passes the main thread no more than one task's
-    // length of each machine, so the main thread's one store miss waits at
-    // most that long.
+    // The model passes the main thread no more than one task's length of
+    // each machine, so the main thread's one store miss waits at most that
+    // long.
     let sibling = flushing_sibling(OTHER_OFFSET, false);
     let (m_addi, m_stores) = (cellgov(1, Some(&ADDI)), cellgov(1, Some(&sibling)));
     let task = (PPU_STORE_MISS_FETCH_CYCLES + PPU_STORE_MISS_RC_FULL_CYCLES) as f64;
@@ -342,6 +341,86 @@ fn a_store_miss_waits_at_most_two_tasks_in_the_model_beside_a_sibling_whose_fetc
         m_stores <= m_addi + 2.0 * task,
         "one store miss and a sync: beside the sibling's store misses {m_stores:.0} \
          cycles an iteration in CellGov, beside addi {m_addi:.0}"
+    );
+}
+
+/// Six store misses and a barrier beside the phase 5 sibling. That
+/// sibling's stores and flushes wait for a free machine, so its tasks keep
+/// the machines busy at their pace. The model's loops stay under the
+/// console's: its sibling does not hold the machines as long.
+#[test]
+fn six_store_misses_slow_beside_a_sibling_that_flushes_and_stores_with_no_sync_and_stay_under_the_console(
+) {
+    let w = kinds();
+    let sibling = flushing_sibling(OTHER_OFFSET, false);
+    for l in [SIX_SYNC, SIX_LWSYNC] {
+        let console = fastest(&w, KINDS_FLUSH_STORES, l);
+        let (addi, stores) = (cellgov(l, Some(&ADDI)), cellgov(l, Some(&sibling)));
+        assert!(
+            addi < stores && stores < console,
+            "loop {l}: beside the sibling's store misses {stores:.0} cycles an iteration in \
+             CellGov, beside addi {addi:.0}, the console {console:.0}"
+        );
+    }
+}
+
+/// How many times the console's cycles a pass may exceed the model's, for
+/// the phase 5 sibling's loop alone. The model's pass is a third short.
+const PASS_SHORT_BY: f64 = 1.2;
+
+/// The phase 5 sibling's own loop, six `dcbf`, six `stw` and a `bdnz` with no
+/// `sync`, run as the replayed loop alone.
+fn flushing_sibling_alone() -> Replay {
+    let sibling = flushing_sibling(OTHER_OFFSET, false);
+    let seeds = vec![
+        Seed::Gpr(9, X + OTHER_OFFSET),
+        Seed::Gpr(6, V),
+        Seed::Ring(30, 0x4_0000, 0x1000, false),
+    ];
+    Replay {
+        loop_index: 0,
+        words: sibling.words,
+        seeds: Box::leak(seeds.into_boxed_slice()),
+    }
+}
+
+/// The console's cycles a pass of the phase 5 sibling's loop takes while
+/// the main thread sleeps. A round is four passes.
+fn console_flushing_pass(w: &[u64]) -> f64 {
+    let (rounds, ticks) = (
+        w[112 + 2 * KINDS_FLUSH_STORES],
+        w[113 + 2 * KINDS_FLUSH_STORES],
+    );
+    (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / rounds as f64 / 4.0
+}
+
+#[test]
+fn a_thread_that_flushes_and_stores_with_no_sync_runs_at_the_machines_pace_and_the_model_runs_its_pass_faster_than_the_console(
+) {
+    let w = kinds();
+    let alone = Sibling {
+        words: &[],
+        seeds: &[],
+    };
+    let model = replay_measured_for(&flushing_sibling_alone(), 0, &alone, 128)
+        .expect("the sibling's loop replays alone")
+        .cycles;
+    let console = console_flushing_pass(&w);
+    // The thread's tasks wait for the six machines: no pass takes less than
+    // a task of each kind, whatever the thread's clock does.
+    let task = (PPU_STORE_MISS_FETCH_CYCLES + PPU_STORE_MISS_RC_FULL_CYCLES) as f64;
+    assert!(
+        model > task,
+        "a pass of six flushes and six stores takes {model:.0} cycles in CellGov, \
+         under one task of {task:.0}"
+    );
+    // The model's known difference: its machines work a pass faster than
+    // the console's do. This assertion goes red once the model's pass
+    // reaches the console's; assert the two within the spread then.
+    assert!(
+        console > PASS_SHORT_BY * model,
+        "the model's pass now reaches the console's (CellGov {model:.0} cycles, the \
+         console {console:.0}); assert the two within the spread instead"
     );
 }
 

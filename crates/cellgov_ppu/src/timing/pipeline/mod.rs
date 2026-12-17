@@ -46,7 +46,7 @@ use cellgov_ps3_abi::hw::ppu_issue as k;
 use pressure::{divides, note_divide, note_pressure, sibling_stall, stretch_pending, weigh_over};
 use store_queue::{
     barrier_start, bytes_in, claim_rc_machine, queue_flush_miss, queue_room, queue_store,
-    reload_free_for,
+    reload_free_for, request_wait,
 };
 
 mod pressure;
@@ -101,6 +101,9 @@ struct Scheduled {
     queued: u64,
     /// The cycles of the wait the sibling's hold and stall added.
     sibling: u64,
+    /// The cycles a store, a `dcbf` or a `dcbz` waits for an older request that
+    /// waits for a free read-and-claim machine.
+    requested: u64,
     /// The sibling's stall alone.
     stalled: u64,
     /// The sibling's hold alone: the wait for its dispatch group.
@@ -384,6 +387,10 @@ struct Tables {
     l2_request_line: u64,
     /// The first cycle the L2 store queue can give the L2 its next request.
     l2_request_free: u64,
+    /// The first cycle this thread's next cacheable store, `dcbf` or `dcbz`
+    /// can issue: the start of the last task of a store or a `dcbf` that found
+    /// every read-and-claim machine busy, or 0.
+    request_hold: u64,
     /// The cycle each read-and-claim machine of the L2 completes its last
     /// task, or 0. A task is one of these:
     /// - the fetch of a line from memory for a store, a load or a touch;
@@ -591,6 +598,7 @@ impl PpeTiming {
                 l2_request: 0,
                 l2_request_line: 0,
                 l2_request_free: 0,
+                request_hold: 0,
                 rc_free: [0; k::PPU_L2_RC_MACHINES],
                 classes: [0; k::PPU_L2_RC_MACHINES],
                 tasks: [RcTask::Flush; k::PPU_L2_RC_MACHINES],
@@ -727,11 +735,11 @@ impl PpeTiming {
     /// The tasks this thread keeps on the L2's read-and-claim machines past
     /// its cycle ([`Self::now`]), longest first.
     ///
-    /// Each task's remaining cycles are at most [`LONGEST_RC_TASK`]. The
-    /// model starts a thread's tasks past the machines' pace when the
-    /// thread issues no `sync`, so a machine's time can lie many tasks
-    /// ahead. A machine works on one task at a time, so the sibling sees at
-    /// most one task's length of it.
+    /// Each task's remaining cycles are at most [`LONGEST_RC_TASK`]. A
+    /// machine works on one task at a time, so the sibling sees at most one
+    /// task's length of it. A machine's time can lie further ahead: the L2
+    /// store queue can hold the requests of a run of stores past the
+    /// thread's cycle.
     fn l2_tasks(&self) -> [L2Task; k::PPU_L2_RC_MACHINES] {
         let now = self.core.floor;
         let t = &self.tables;
@@ -929,6 +937,8 @@ impl PpeTiming {
         if let Kind::Store { ra, len, .. } = op.kind {
             t = queue_room(&self.tables, t, ra, len);
         }
+        let requested = request_wait(&self.tables, op, t);
+        t += requested;
         let s = &self.shared_stall;
         let own_vscr = op.kind == Kind::VscrWrite || (fenced && c.vsu_fence > c.floor);
         let own_wait = t.saturating_sub(floor.max(fetched));
@@ -1029,6 +1039,7 @@ impl PpeTiming {
             exec,
             queued,
             sibling: held + stalled + gated,
+            requested,
             stalled,
             held,
             began,
@@ -1076,6 +1087,7 @@ impl PpeTiming {
             exec,
             queued,
             sibling,
+            requested,
             stalled,
             held,
             began,
@@ -1121,7 +1133,7 @@ impl PpeTiming {
         note_pressure(
             c,
             op,
-            (c.floor - before).saturating_sub(sibling),
+            (c.floor - before).saturating_sub(sibling + requested),
             held,
             queued,
             head,

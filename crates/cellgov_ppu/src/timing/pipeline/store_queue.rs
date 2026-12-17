@@ -2,7 +2,7 @@
 //! for, and the bytes each entry keeps until it writes them into the
 //! cache.
 
-use super::{Barrier, Op, Operand, Queued, RcTask, Tables, PENDING_ENTRIES};
+use super::{Barrier, Kind, Op, Operand, Queued, RcTask, Tables, PENDING_ENTRIES};
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
 #[cfg(test)]
@@ -16,6 +16,10 @@ mod flush_miss_sync_tests;
 #[cfg(test)]
 #[path = "tests/load_miss_sync_tests.rs"]
 mod load_miss_sync_tests;
+
+#[cfg(test)]
+#[path = "tests/request_hold_tests.rs"]
+mod request_hold_tests;
 
 #[cfg(test)]
 #[path = "tests/shared_machines_tests.rs"]
@@ -102,7 +106,15 @@ impl Tables {
 ///
 /// [CBE-Handbook p:143 s:6.1.5.6] the L2 has six read-and-claim state machines, and two of them never work on one congruence class at once.
 /// [CBE-Handbook p:140 s:6.1.5.1] the L2 has a real-address index.
-pub(super) fn claim_rc_machine(tables: &mut Tables, last: u64, ra: u64, cycles: u64, task: RcTask) {
+///
+/// It returns the cycle the task starts.
+pub(super) fn claim_rc_machine(
+    tables: &mut Tables,
+    last: u64,
+    ra: u64,
+    cycles: u64,
+    task: RcTask,
+) -> u64 {
     let start = last.max(rc_free_for(tables, ra));
     let machines = tables
         .rc_free
@@ -113,6 +125,55 @@ pub(super) fn claim_rc_machine(tables: &mut Tables, last: u64, ra: u64, cycles: 
         *free = start + cycles;
         *owner = l2_class(ra);
         *kind = task;
+    }
+    start
+}
+
+/// Whether this thread's own tasks keep every read-and-claim machine busy
+/// at cycle `at`.
+fn own_full(tables: &Tables, at: u64) -> bool {
+    tables.rc_free.iter().all(|&free| free > at)
+}
+
+/// Holds this thread's next cacheable store, `dcbf` or `dcbz` to `start`, the
+/// cycle the task of a store or a `dcbf` starts, when `full`.
+///
+/// `full` tells whether this thread's own tasks kept every machine busy
+/// at the cycle the task could first start. Then the request waits in
+/// the L2 store queue for a free machine, and the requests behind it wait
+/// too. So a thread that stores to missing lines and flushes with no
+/// `sync` keeps no more tasks than the machines take, and runs at their
+/// pace. A sibling's tasks hold no request here: the pressure gives them
+/// at most one task's length each.
+///
+/// [CBE-Handbook p:144 s:6.1.5.7] the L2 store queue unloads first in,
+/// first out, and gives each request to a read-and-claim machine.
+fn hold_requests(tables: &mut Tables, full: bool, start: u64) {
+    if full {
+        tables.request_hold = tables.request_hold.max(start);
+    }
+}
+
+/// The cycles `op`, ready at `t`, waits for an older request of this
+/// thread that waits for a free read-and-claim machine ([`hold_requests`]).
+///
+/// A cacheable store, a `dcbf` and a `dcbz` send their requests through
+/// the L2 store queue, so each waits. Any other op waits none.
+///
+/// [CBE-Handbook p:147 s:6.1.6.4] a `dcbz` is handled like a store and bypasses none of the store queues.
+pub(super) fn request_wait(tables: &Tables, op: &Op, t: u64) -> u64 {
+    let queued = matches!(
+        op.kind,
+        Kind::Store {
+            inhibited: false,
+            ..
+        } | Kind::Flush { .. }
+            | Kind::ZeroLine { .. }
+    );
+    if queued {
+        tables.request_hold.saturating_sub(t)
+    } else {
+        0
     }
 }
 
@@ -143,12 +204,14 @@ fn send_l2_request(tables: &mut Tables, ready: u64, ra: u64, cycles: u64) -> u64
 /// address `ra`, which the L2 does not hold.
 pub(super) fn queue_flush_miss(tables: &mut Tables, t: u64, ra: u64) {
     let sent = send_l2_request(tables, t, ra, k::PPU_L2_REQUEST_CYCLES);
-    let wait = if first_free(tables) > sent {
+    let full = first_free(tables) > sent;
+    let own = own_full(tables, sent);
+    let wait = if full {
         k::PPU_DCBF_MISS_RC_FULL_CYCLES
     } else {
         0
     };
-    claim_rc_machine(
+    let start = claim_rc_machine(
         tables,
         sent,
         ra,
@@ -156,6 +219,7 @@ pub(super) fn queue_flush_miss(tables: &mut Tables, t: u64, ra: u64) {
         RcTask::Flush,
     );
     tables.flush_queued = tables.flush_queued.max(t + k::PPU_DCBF_MISS_QUEUE_CYCLES);
+    hold_requests(tables, own, start);
 }
 
 /// The cycles a store miss whose fetch can start at `at` adds to its
@@ -417,7 +481,8 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
 /// takes its data to the L2, so it is ready from `t` as the entries are.
 /// When every read-and-claim machine is busy at the cycle the fetch can
 /// start, after those load and touch fetches, the fetch takes more
-/// ([`store_miss_wait`]).
+/// ([`store_miss_wait`]), and the thread's next store or `dcbf` waits for
+/// the fetch to start ([`hold_requests`]).
 ///
 /// [`PPU_STORE_MISS_FETCH_CYCLES`]: k::PPU_STORE_MISS_FETCH_CYCLES
 ///
@@ -456,8 +521,10 @@ pub(super) fn queue_store(
         let sent = send_l2_request(tables, last, operand.ra, cycles);
         let start = fetches_done(tables, sent, RcTask::Reload);
         for ra in misses.into_iter().flatten() {
+            let own = own_full(tables, start);
             let cycles = k::PPU_STORE_MISS_FETCH_CYCLES + store_miss_wait(tables, start);
-            claim_rc_machine(tables, start, ra, cycles, RcTask::Store);
+            let began = claim_rc_machine(tables, start, ra, cycles, RcTask::Store);
+            hold_requests(tables, own, began);
         }
     }
     let Operand { ra, len, .. } = operand;
