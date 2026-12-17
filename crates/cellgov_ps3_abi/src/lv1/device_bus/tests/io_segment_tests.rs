@@ -35,5 +35,8 @@ fn the_marked_statuses_hold_their_codes_in_the_low_word() {
     assert_eq!(IO_SEGMENT_NO_SPACE_R3, 0x0000_0001_FFFF_FFFA);
     assert_eq!(IO_SEGMENT_SIZE_R3, 0x0000_0002_FFFF_FFEF);
     assert_eq!(IO_SEGMENT_PAGE_SHIFT_R3, 0x0000_0004_FFFF_FFEF);
+    assert_eq!(IO_SEGMENT_RELEASE_NO_ENTRY_R3, 0x0000_0002_FFFF_FFFA);
+    assert_eq!(IO_SEGMENT_RELEASE_RANGE_R3, 0x0000_0002_FFFF_FFEF);
     assert_eq!(io_segment_address(IO_SEGMENT_INDEX_MAX), 0x7000_0000);
+    assert_eq!(io_segment_index(0x7000_0000), IO_SEGMENT_INDEX_MAX);
 }

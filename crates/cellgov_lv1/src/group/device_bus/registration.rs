@@ -13,6 +13,7 @@ use super::dma_map::{self, DmaMapping};
 use super::dma_region::{self, DmaRegion};
 use super::dma_unmap;
 use super::io_segment::{self, IoSegment};
+use super::io_segment_release;
 use super::mmio_map::{self, MmioMapping};
 use super::mmio_unmap;
 use super::open::{self, OpenDevice, StorageBusOpen, StorageDeviceOpen};
@@ -30,6 +31,7 @@ pub(crate) const GROUP: Group = Group {
         dma_map::HYPERCALLS,
         dma_unmap::HYPERCALLS,
         io_segment::HYPERCALLS,
+        io_segment_release::HYPERCALLS,
         mmio_map::HYPERCALLS,
         mmio_unmap::HYPERCALLS,
     ],
@@ -295,6 +297,9 @@ impl DeviceBusState {
             DeviceBusChange::IoSegmentAllocated(segment) => {
                 self.io_segments.insert(segment);
             }
+            DeviceBusChange::IoSegmentReleased(segment) => {
+                self.io_segments.remove(&segment);
+            }
             DeviceBusChange::Opened(device) => {
                 self.open.insert(device);
             }
@@ -441,6 +446,8 @@ impl DeviceBusState {
 pub enum DeviceBusChange {
     /// lv1 gave the partition this I/O segment.
     IoSegmentAllocated(IoSegment),
+    /// lv1 released this I/O segment of the partition.
+    IoSegmentReleased(IoSegment),
     /// The call opened this device.
     Opened(OpenDevice),
     /// lv1 gave the partition this DMA region.

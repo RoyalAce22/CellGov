@@ -11,6 +11,14 @@
 /// form; see [`crate::lv1::device_bus::IO_SEGMENT_WORKERS`].
 pub const ALLOCATE_IO_SEGMENT: u64 = 116;
 
+/// `release_io_segment`: two inputs and no output.
+/// - r3 is the id of an I/O address space.
+/// - r4 is the bus address of a segment.
+///
+/// The lv1 worker [OFW-4.93 lv1 a:0x2D8FF4] reads the inputs in this
+/// form; see [`crate::lv1::device_bus::IO_SEGMENT_RELEASE_WORKERS`].
+pub const RELEASE_IO_SEGMENT: u64 = 117;
+
 /// `open_device`: three inputs and no output.
 /// - r3 is the id of a bus.
 /// - r4 is the id of a device on that bus.

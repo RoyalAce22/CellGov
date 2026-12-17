@@ -16,7 +16,9 @@
 //! - `unmap_device_mmio_region` and `unmap_device_dma_region` for devices
 //!   0, 1 and 2 of bus 1;
 //! - `allocate_io_segment` for each call whose size holds one page or
-//!   more, or that fails one of lv1's checks.
+//!   more, or that fails one of lv1's checks;
+//! - `release_io_segment` for segments 0 to 7, or for a call that fails
+//!   one of lv1's checks that need no state.
 //!
 //! [`DeviceBusState`] holds the state of the group.
 
@@ -26,6 +28,7 @@ mod dma_map;
 mod dma_region;
 mod dma_unmap;
 mod io_segment;
+mod io_segment_release;
 mod mmio_map;
 mod mmio_unmap;
 mod open;

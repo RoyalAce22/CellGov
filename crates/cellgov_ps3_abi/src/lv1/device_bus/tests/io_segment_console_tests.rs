@@ -1,11 +1,12 @@
-//! The worker of `allocate_io_segment` and the segment of the kernel's
-//! call, held to the console captures of the memory call table and of
-//! the segment table after boot.
+//! The workers of `allocate_io_segment` and `release_io_segment` and the
+//! segment of the kernel's call, held to the console captures of the
+//! memory call table and of the segment table after boot.
 
 use std::collections::BTreeMap;
 
 use super::*;
-use crate::lv1::call::ALLOCATE_IO_SEGMENT;
+use crate::lv1::call::{ALLOCATE_IO_SEGMENT, RELEASE_IO_SEGMENT};
+use crate::lv1::device_bus::DMA_SEGMENTS_CAPTURE;
 use crate::lv1::table::{table_entry, TableEntry, LIVE_TABLE_CAPTURE};
 
 /// The memory call thunk [OFW-4.93 lv1 a:0x2C89CC], the live 4.93 table
@@ -23,6 +24,10 @@ const TABLE_TOC_SLOT: u64 = 0x35_7F10;
 /// [OFW-4.93 lv1 a:0x2DA09C].
 const ALLOCATOR: u64 = 64;
 const CHUNKS: u64 = 24;
+
+/// The offset in an address space of the shift of its size
+/// [OFW-4.93 lv1 a:0x2D8964].
+const SIZE_SHIFT: u64 = 16;
 
 /// The offsets in a chunk of its slot stride and slot base
 /// [OFW-4.93 lv1 a:0x2DA0CC-0x2DA0D8], and of its bit words, where a set
@@ -117,23 +122,49 @@ fn space_0(words: &BTreeMap<u64, u64>) -> u64 {
 }
 
 #[test]
-fn the_4_93_worker_descriptor_is_the_captured_memory_call_entry_of_116() {
-    let worker = io_segment_worker("4.93").expect("the 4.93 worker");
-    assert_eq!(
-        table_entry("4.93", ALLOCATE_IO_SEGMENT),
-        Some(TableEntry::Handler(MEMORY_CALL_THUNK))
-    );
+fn each_4_93_worker_descriptor_is_the_captured_memory_call_entry() {
     let path = cellgov_micro_suite::required_peek!(LIVE_TABLE_CAPTURE, "memory_call_table.tsv");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
+    type Lookup = fn(&str) -> Option<&'static IoSegmentWorker>;
+    let lookups: [(u64, Lookup); 2] = [
+        (ALLOCATE_IO_SEGMENT, io_segment_worker),
+        (RELEASE_IO_SEGMENT, io_segment_release_worker),
+    ];
+    for (number, lookup) in lookups {
+        let worker = lookup("4.93").expect("the 4.93 worker");
+        assert_eq!(
+            table_entry("4.93", number),
+            Some(TableEntry::Handler(MEMORY_CALL_THUNK)),
+            "{number}"
+        );
+        let rows: Vec<Vec<&str>> = text
+            .lines()
+            .skip(1)
+            .map(|line| line.split('\t').collect())
+            .filter(|row: &Vec<&str>| row[0] == number.to_string())
+            .collect();
+        assert_eq!(rows.len(), 1, "rows for {number}");
+        assert_eq!(hex(rows[0][1]), u64::from(worker.descriptor), "{number}");
+        assert_eq!(lookup("4.92"), None, "{number}");
+    }
+}
+
+/// The word at +16 of address space 0 holds the shift of its size. The
+/// capture `lv1_device_dma_segments` read it at that address.
+#[test]
+fn the_size_shift_of_address_space_0_is_the_captured_word() {
+    let space = space_0(&words());
+    let path = cellgov_micro_suite::required_peek!(DMA_SEGMENTS_CAPTURE, "segment_words.tsv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
     let rows: Vec<Vec<&str>> = text
         .lines()
         .skip(1)
         .map(|line| line.split('\t').collect())
-        .filter(|row: &Vec<&str>| row[0] == ALLOCATE_IO_SEGMENT.to_string())
+        .filter(|row: &Vec<&str>| hex(row[0]) == space + SIZE_SHIFT)
         .collect();
-    assert_eq!(rows.len(), 1, "rows for 116");
-    assert_eq!(hex(rows[0][1]), u64::from(worker.descriptor));
-    assert_eq!(io_segment_worker("4.92"), None);
+    assert_eq!(rows.len(), 1, "rows for {:#x}", space + SIZE_SHIFT);
+    assert_eq!(rows[0][1..3], ["2", "yes"]);
+    assert_eq!(hex(rows[0][3]), u64::from(IO_ADDRESS_SPACE_SHIFT));
 }
 
 #[test]
