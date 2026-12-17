@@ -19,7 +19,8 @@
 //! - logical SPE: [`spe`];
 //! - storage: [`storage`], [`storage_read`], [`storage_status`],
 //!   [`storage_registration`], [`storage_command`], [`storage_region`],
-//!   [`storage_region_acl`], [`storage_region_acl_set`];
+//!   [`storage_region_acl`], [`storage_region_acl_set`],
+//!   [`storage_region_delete`];
 //! - GPU: [`gpu`];
 //! - network device: [`network`];
 //! - virtual UART: [`uart`].
@@ -56,6 +57,7 @@ pub mod storage_read;
 pub mod storage_region;
 pub mod storage_region_acl;
 pub mod storage_region_acl_set;
+pub mod storage_region_delete;
 pub mod storage_registration;
 pub mod storage_status;
 pub mod table;

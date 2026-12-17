@@ -71,6 +71,20 @@ pub const STORAGE_GET_ASYNC_STATUS: u64 = 249;
 /// [`crate::lv1::storage_region`].
 pub const STORAGE_CREATE_REGION: u64 = 250;
 
+/// `storage_delete_region`: two inputs and one output.
+/// - r3 is the id of a device of the storage bus, or -1 for the
+///   notification device.
+/// - r4 is the region id. Region 0 asks for the regions after the
+///   first, or after the second when the region manager's word at +16
+///   is not 0.
+/// - The output r4 is the tag of the region table write.
+///
+/// The lv1 handler [OFW-4.93 lv1 a:0x308FB4] reads the inputs in this
+/// form [OFW-4.93 lv1 a:0x308FC4] [OFW-4.93 lv1 a:0x308FE0]
+/// [OFW-4.93 lv1 a:0x309054-0x30906C]; see
+/// [`crate::lv1::storage_region_delete`].
+pub const STORAGE_DELETE_REGION: u64 = 251;
+
 /// `storage_set_region_acl`: four inputs and one output.
 /// - r3 is the id of a device of the storage bus, or -1 for the
 ///   notification device.

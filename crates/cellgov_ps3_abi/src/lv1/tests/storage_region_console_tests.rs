@@ -22,7 +22,7 @@ const RECORD_BYTES: u64 = 32;
 
 /// The global that holds the storage bus object
 /// [OFW-4.93 lv1 a:0x3544C8-0x3544CC].
-const STORAGE_BUS_GLOBAL: u64 = 0x36_8388;
+pub(crate) const STORAGE_BUS_GLOBAL: u64 = 0x36_8388;
 
 /// The offset in the storage bus object of device 0's object pointer
 /// [OFW-4.93 lv1 a:0x251AAC-0x251AB0].
