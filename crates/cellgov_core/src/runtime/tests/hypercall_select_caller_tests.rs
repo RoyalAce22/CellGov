@@ -119,6 +119,7 @@ fn runtime(translation: bool) -> (Runtime, Rc<RefCell<Seen>>) {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     };
     let constructed = rt.hypervisor.dispatch_with(&construct, &memory);
     assert!(

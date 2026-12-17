@@ -33,6 +33,7 @@ fn call(rt: &mut Runtime, number: u64, inputs: [u64; 3]) {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     };
     let storage = GuestMemory::from_regions(vec![page_table_storage()]).expect("storage");
     let disposition = rt.hypervisor.dispatch_with(&request, &storage);

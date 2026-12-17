@@ -79,6 +79,7 @@ fn kernel_call(ppe_id: u64, thread: u64, lpar: u64) -> HypercallRequest {
         thread: u8::try_from(thread).ok(),
         problem_state: false,
         tick: GuestTicks::new(0),
+        time_base: 0,
     }
 }
 

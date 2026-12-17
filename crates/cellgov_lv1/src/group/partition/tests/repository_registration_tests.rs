@@ -15,6 +15,7 @@ fn read(bus: u64, n2: u64, n3: u64) -> HypercallRequest {
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     }
 }
 

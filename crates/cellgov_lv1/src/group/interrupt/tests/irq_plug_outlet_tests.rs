@@ -51,6 +51,7 @@ fn request(plug: u64, id: u64) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(63_304),
+        time_base: 0,
     }
 }
 

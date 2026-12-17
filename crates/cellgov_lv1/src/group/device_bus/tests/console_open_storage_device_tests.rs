@@ -197,6 +197,7 @@ fn the_kernel_opens_leave_each_device_open_with_the_captured_r5() {
             thread: Some(0),
             problem_state: false,
             tick: GuestTicks::ZERO,
+            time_base: 0,
         }
     };
     let objects = device_objects();

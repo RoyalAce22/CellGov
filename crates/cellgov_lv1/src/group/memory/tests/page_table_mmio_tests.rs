@@ -50,6 +50,7 @@ fn request(d0: u64, d1: u64) -> HypercallRequest {
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::new(36_822),
+        time_base: 0,
     }
 }
 

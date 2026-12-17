@@ -1,5 +1,5 @@
 //! The address that lv1's DMA allocator gives a device's region after a
-//! free that left the partition another region of the device.
+//! free, and while the partition holds no region of the device.
 //!
 //! A close of the device and `free_device_dma_region` reach the same free
 //! method. lv1's free calls the device's method at +112 with the region's
@@ -71,6 +71,21 @@ pub(crate) const FREED_POOL_FULL: UnmodelledError = UnmodelledError::new(
     "an allocate_device_dma_region that needs a new block after lv1 freed a region of the \
      device, while each I/O segment of the device's range holds a block, whose failure answer \
      is not read",
+);
+
+/// A call of more than a segment while the partition holds no region of
+/// the device.
+pub(crate) const EMPTY_POOL_LARGE: UnmodelledError = UnmodelledError::new(
+    "an allocate_device_dma_region of more than 256 MB for a device while the partition holds \
+     no region of the device, whose block of more than one I/O segment is not modelled",
+);
+
+/// A call whose rounded size is 0 while the partition holds no region of
+/// the device.
+pub(crate) const EMPTY_POOL_ZERO: UnmodelledError = UnmodelledError::new(
+    "an allocate_device_dma_region whose size lv1 rounds to 0 at 64 bits, for a device while \
+     the partition holds no region of the device, whose search for a region of size 0 is not \
+     read",
 );
 
 /// One block of the allocator, rebuilt from the partition's regions.
@@ -216,6 +231,41 @@ pub(crate) fn refill_address(
         })
         .ok_or(FREED_POOL_FULL)?;
     Ok(allocator.bus_address(segment << DMA_SEGMENT_SHIFT))
+}
+
+/// The bus address that lv1 gives a region of `size` bytes with pages of
+/// 2^`page_shift` bytes, while the partition holds no region of the
+/// device of `allocator`.
+///
+/// The allocator then holds no block of the partition:
+/// - lv1 makes the partition's allocator on its first call, with an empty
+///   block list [OFW-4.93 lv1 a:0x22CCA8-0x22CCB0]
+///   [OFW-4.93 lv1 a:0x22CD88-0x22CD90] [OFW-4.93 lv1 a:0x22A204].
+/// - A free or a close of the last region empties each block, and lv1
+///   gives back its segment; see the module documentation.
+///
+/// So the search makes a new block of the first free segment of the
+/// range. The console capture of lv1's segment bitmap after boot holds a
+/// segment of each range only where a block of the partition lies. So
+/// the new block takes the range's first segment, whatever the size.
+///
+/// # Errors
+///
+/// - `EMPTY_POOL_ZERO` if the rounded size is 0.
+/// - `EMPTY_POOL_LARGE` if the rounded size is more than a segment.
+pub(crate) fn empty_pool_address(
+    allocator: &DmaAllocator,
+    size: u64,
+    page_shift: u64,
+) -> Result<u64, UnmodelledError> {
+    let rounded = dma_region_rounded_size(size);
+    if rounded == 0 {
+        return Err(EMPTY_POOL_ZERO);
+    }
+    if dma_block_size(rounded, page_shift, allocator.block_scale).is_none() {
+        return Err(EMPTY_POOL_LARGE);
+    }
+    Ok(allocator.bus_address(allocator.segments().start << DMA_SEGMENT_SHIFT))
 }
 
 #[cfg(test)]

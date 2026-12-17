@@ -82,6 +82,7 @@ fn kernel_request(number: u64, registers: &[u64]) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     }
 }
 

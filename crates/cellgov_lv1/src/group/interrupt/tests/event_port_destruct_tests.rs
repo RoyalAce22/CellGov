@@ -46,6 +46,7 @@ fn destruct(id: u64) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     }
 }
 

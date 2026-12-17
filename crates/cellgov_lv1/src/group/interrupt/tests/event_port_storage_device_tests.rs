@@ -120,6 +120,7 @@ fn construct(thread: u8, pc: u64) -> HypercallRequest {
         thread: Some(thread),
         problem_state: false,
         tick: GuestTicks::new(35_493),
+        time_base: 0,
     }
 }
 

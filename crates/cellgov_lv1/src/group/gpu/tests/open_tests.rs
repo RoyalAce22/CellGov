@@ -20,6 +20,7 @@ fn open_call(r3: u64) -> HypercallRequest {
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::new(49_263),
+        time_base: 0,
     }
 }
 

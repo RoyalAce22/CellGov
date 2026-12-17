@@ -54,6 +54,22 @@
 //!   [OFW-4.93 lv1 a:0x2F78F8-0x2F7914].
 //!
 //! Each status is zero-extended to 64 bits.
+//!
+//! # The clock word
+//!
+//! The clock word counts seconds from 2000-01-01 00:00:00 UTC. Linux
+//! gives both facts:
+//! - `read_rtc` in `arch/powerpc/platforms/ps3/time.c` returns the word
+//!   of `lv1_get_rtc`, and `ps3_get_boot_time` adds the os area's
+//!   `rtc_diff` to it.
+//! - `struct os_area_params` in `arch/powerpc/platforms/ps3/os-area.c`
+//!   gives `rtc_diff` as the seconds between 1970 and the word. Its
+//!   comment says that the word is read-only and approximates seconds
+//!   since 2000-01-01 00:00:00 UTC.
+//!
+//! No source gives the word at time base 0. A clock that a user sets
+//! does not change the word: Linux `drivers/rtc/rtc-ps3.c`,
+//! `ps3_set_time`, keeps the set time less the word as `rtc_diff`.
 
 use crate::hw::ppu::CELL_PPU_TIMEBASE_HZ;
 

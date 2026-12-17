@@ -62,6 +62,7 @@ fn kernel_call(number: u64, thread: Option<u8>, pc: u64, args: &[u64]) -> Hyperc
         thread,
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     }
 }
 

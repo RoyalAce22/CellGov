@@ -88,6 +88,9 @@ impl Runtime {
                 .get(source)
                 .is_some_and(|u| u.in_problem_state()),
             tick: self.time,
+            // Each step publishes the time base its unit read, so the
+            // run's time base bounds every read of the caller.
+            time_base: self.time_base,
         };
         let caller = if self
             .registry

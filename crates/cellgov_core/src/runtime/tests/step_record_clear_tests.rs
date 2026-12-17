@@ -135,6 +135,7 @@ fn refusing(refusal: StepError) -> Runtime {
                 thread: None,
                 problem_state: false,
                 tick: GuestTicks::ZERO,
+                time_base: 0,
             });
             rt
         }

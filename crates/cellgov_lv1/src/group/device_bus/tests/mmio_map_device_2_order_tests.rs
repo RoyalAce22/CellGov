@@ -35,6 +35,7 @@ fn map_device(
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::new(38_675),
+        time_base: 0,
     };
     let disposition = map_mmio(
         &call,

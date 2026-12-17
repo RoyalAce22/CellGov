@@ -21,6 +21,7 @@ fn the_answer_puts_the_partition_id_in_r4_and_zero_in_r5_to_r10() {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(0),
+        time_base: 0,
     };
     let HypercallDisposition::Answered(answer) = hv.dispatch(&request) else {
         panic!("hypercall 74 refused");

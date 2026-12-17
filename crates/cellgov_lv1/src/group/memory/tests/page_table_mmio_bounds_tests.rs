@@ -57,6 +57,7 @@ fn write(d1: u64, mappings: &[MmioMapping]) -> HypercallDisposition {
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::new(37_514),
+        time_base: 0,
     };
     write_entry(
         &request,

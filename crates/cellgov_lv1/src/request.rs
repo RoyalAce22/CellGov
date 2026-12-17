@@ -1,6 +1,7 @@
 //! The hypercall a supervisor thread yielded.
 
 use cellgov_event::UnitId;
+use cellgov_ps3_abi::hw::ppu::PPU_TIME_BASE_ORIGIN;
 use cellgov_time::GuestTicks;
 
 /// One hypercall: its number, its input registers and where it came from.
@@ -23,6 +24,9 @@ pub struct HypercallRequest {
     pub problem_state: bool,
     /// The guest time of the call.
     pub tick: GuestTicks,
+    /// The highest time base that any unit read before the call. The
+    /// caller's own reads are among them.
+    pub time_base: u64,
 }
 
 /// Whether the unit that executed `sc` takes the page table load of an
@@ -46,5 +50,15 @@ impl HypercallRequest {
     /// Panics when `reg` is outside 3 to 10.
     pub fn r(&self, reg: usize) -> u64 {
         self.inputs[reg - 3]
+    }
+
+    /// The time base that an lv1 `mftb` reads on the calling thread: the
+    /// later of these time bases:
+    /// - the time base of [`Self::tick`];
+    /// - [`Self::time_base`], so the read never trails a read before it.
+    pub fn read_time_base(&self) -> u64 {
+        PPU_TIME_BASE_ORIGIN
+            .wrapping_add(cellgov_time::ticks_to_tb(self.tick.raw()))
+            .max(self.time_base)
     }
 }

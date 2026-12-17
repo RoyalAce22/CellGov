@@ -252,6 +252,7 @@ fn a_due_put_does_not_land_while_the_hypervisor_holds_a_refusal() {
         thread: None,
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     });
     assert_eq!(
         rt.hypervisor.refusal(),

@@ -65,6 +65,7 @@ fn cellgov_registers(case: usize) -> [u64; 8] {
         thread: Some(0),
         problem_state: true,
         tick: GuestTicks::new(0),
+        time_base: 0,
     };
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");

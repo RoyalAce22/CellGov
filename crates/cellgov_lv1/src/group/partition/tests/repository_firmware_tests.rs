@@ -47,6 +47,7 @@ fn rgntotal_read() -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     }
 }
 

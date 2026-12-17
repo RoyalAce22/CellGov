@@ -28,6 +28,7 @@ fn record_call() -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(52_118),
+        time_base: 0,
     }
 }
 

@@ -146,6 +146,7 @@ fn kernel_call(number: u64, pc: u64, args: &[u64]) -> HypercallRequest {
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::new(34_296),
+        time_base: 0,
     }
 }
 

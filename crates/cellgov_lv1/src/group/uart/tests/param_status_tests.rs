@@ -50,6 +50,7 @@ fn status_call(port: u64, pc: u64) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(27_102),
+        time_base: 0,
     }
 }
 

@@ -80,6 +80,7 @@ fn received_after_write(identity: &ConsoleIdentity) -> Vec<u8> {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(0),
+        time_base: 0,
     };
     let disposition = hv.dispatch_with(&request, &storage);
     let HypercallDisposition::Answered(answer) = disposition else {

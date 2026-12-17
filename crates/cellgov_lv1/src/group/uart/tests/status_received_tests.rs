@@ -98,6 +98,7 @@ fn a_mask_call_on_a_port_whose_buffer_holds_bytes_raises_its_shadow_bit() {
             thread: Some(1),
             problem_state: false,
             tick: GuestTicks::new(1),
+            time_base: 0,
         }
     };
     let set = |uart: &UartState| {

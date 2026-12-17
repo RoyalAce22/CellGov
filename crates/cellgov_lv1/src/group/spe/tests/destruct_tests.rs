@@ -28,6 +28,7 @@ pub(super) fn request(spe_id: u64) -> HypercallRequest {
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::new(63_190),
+        time_base: 0,
     }
 }
 

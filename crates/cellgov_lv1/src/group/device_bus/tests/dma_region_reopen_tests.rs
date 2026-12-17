@@ -31,6 +31,7 @@ fn call(number: u64, registers: &[u64]) -> HypercallRequest {
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::new(38_419),
+        time_base: 0,
     }
 }
 
@@ -141,6 +142,77 @@ fn a_reopened_device_gets_its_captured_regions_again_in_order() {
             );
         }
         assert_eq!(hv.groups().device_bus().regions_of(device).count(), count);
+    }
+}
+
+/// How a case leaves the partition no region of the device.
+#[derive(Debug, Clone, Copy)]
+enum Emptied {
+    /// A close of the device, then a new open.
+    Closed,
+    /// A free of each region of the device.
+    Freed,
+}
+
+/// Opens `device`, allocates each of its captured regions, empties the
+/// allocator as `emptied` says and returns the hypervisor.
+fn emptied_after_allocating_each(device: OpenDevice, emptied: Emptied) -> Hypervisor {
+    let rows = captured(device);
+    let hv = match emptied {
+        Emptied::Closed => reopened_after_allocating(device, rows.len()),
+        Emptied::Freed => {
+            let mut hv = reopened_after_allocating(device, 0);
+            for &row in &rows {
+                dispatch_ok(&mut hv, &allocate(device, row));
+            }
+            for row in &rows {
+                let free = [row.bus, row.device, row.address];
+                dispatch_ok(&mut hv, &call(FREE_DEVICE_DMA_REGION, &free));
+            }
+            hv
+        }
+    };
+    assert_eq!(hv.groups().device_bus().regions_of(device).count(), 0);
+    assert!(!hv.groups().device_bus().pool_freed(device));
+    hv
+}
+
+/// The search of an allocator with no block makes a new block of the
+/// first free segment of the range, whatever the size
+/// [OFW-4.93 lv1 a:0x22B0B8-0x22B0E8] [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
+#[test]
+fn an_allocate_of_another_shape_after_the_last_region_leaves_takes_the_first_segment() {
+    let cases = [
+        (NETWORK_DEVICE, Emptied::Closed, 0x4_0000, 16),
+        (NETWORK_DEVICE, Emptied::Freed, 0x200_0000, 24),
+        (DEVICE_1, Emptied::Closed, 0x1000_0000, 20),
+        (DEVICE_1, Emptied::Freed, 0x1_0000, 12),
+        (DEVICE_2, Emptied::Closed, 0x100_0000, 24),
+        (DEVICE_2, Emptied::Freed, 0x8_0000, 16),
+    ];
+    assert_eq!(cases.len(), 6);
+    for (device, emptied, size, page_shift) in cases {
+        let mut hv = emptied_after_allocating_each(device, emptied);
+        let first = captured(device)[0];
+        assert_ne!((size, page_shift), (first.size, first.page_shift));
+        let region = DmaRegion {
+            size,
+            page_shift,
+            ..first
+        };
+        assert_eq!(
+            address_of(&hv.dispatch(&allocate(device, region))),
+            Some(0xC000_0000),
+            "{device:?} {emptied:?}"
+        );
+        assert_eq!(
+            hv.groups()
+                .device_bus()
+                .regions_of(device)
+                .collect::<Vec<_>>(),
+            [region],
+            "{device:?} {emptied:?}"
+        );
     }
 }
 

@@ -54,6 +54,7 @@ fn read(key: [u64; 5]) -> HypercallRequest {
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     }
 }
 

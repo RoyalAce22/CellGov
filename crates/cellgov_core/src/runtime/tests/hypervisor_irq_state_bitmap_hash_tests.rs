@@ -32,6 +32,7 @@ fn register(rt: &mut Runtime, bitmap: u64) {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     };
     let storage = GuestMemory::new(0x0037_0000);
     let disposition = rt.hypervisor.dispatch_with(&request, &storage);

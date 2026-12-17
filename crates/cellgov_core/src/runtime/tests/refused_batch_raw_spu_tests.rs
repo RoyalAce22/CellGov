@@ -196,6 +196,7 @@ fn a_batch_that_lands_while_a_refusal_is_held_latches_no_mailbox_interrupt() {
         thread: None,
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     });
     assert_eq!(rt.landed_refusal(), Some(StepError::HypercallRefused));
 

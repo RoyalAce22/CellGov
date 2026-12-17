@@ -302,7 +302,7 @@ impl DeviceBusState {
     ///
     /// A free that leaves the partition no region of the device clears
     /// the record, and so does a close of the device. After either, lv1's
-    /// pool holds the state it held before the partition's first allocate; see
+    /// allocator of the device holds no block of the partition; see
     /// [`cellgov_ps3_abi::lv1::device_bus`].
     pub fn pool_freed(&self, device: OpenDevice) -> bool {
         self.freed_pools.contains(&device)

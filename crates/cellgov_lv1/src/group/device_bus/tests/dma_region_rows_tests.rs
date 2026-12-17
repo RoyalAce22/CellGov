@@ -40,6 +40,7 @@ fn request(device: u64, size: u64, page_shift: u64) -> HypercallRequest {
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::new(38_419),
+        time_base: 0,
     }
 }
 
@@ -137,12 +138,12 @@ fn each_later_device_1_call_after_the_earlier_rows_carries_its_captured_region()
 }
 
 #[test]
-fn a_device_1_call_out_of_the_captured_order_is_a_refusal() {
+fn a_device_1_first_call_of_another_row_gets_the_first_segment_and_a_later_one_is_a_refusal() {
     let fresh = holding(&[DEVICE_1], &[]);
     let second = call(CAPTURED[1]);
     assert_eq!(
         allocate(&fresh, &second),
-        refused(&second, OTHER_SHAPE.what)
+        answered(region(1, (CAPTURED[0].0, CAPTURED[1].1, CAPTURED[1].2)))
     );
     let after_first = holding(&[DEVICE_1], &[region(1, CAPTURED[0])]);
     let third = call(CAPTURED[2]);

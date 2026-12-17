@@ -43,6 +43,7 @@ fn request(bus: u64, device: u64, size: u64, page_shift: u64, flags: u64) -> Hyp
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::new(38_360),
+        time_base: 0,
     }
 }
 
@@ -204,12 +205,19 @@ fn a_second_device_1_region_of_the_first_shape_is_a_refusal_and_a_network_region
 }
 
 #[test]
-fn a_device_2_call_out_of_its_captured_order_and_a_device_3_call_are_refusals() {
+fn a_first_device_2_call_of_another_shape_gets_the_first_segment_and_a_device_3_call_does_not() {
     let state = opened(&[DEVICE_1, DEVICE_2]);
     let device_2 = request(1, 2, 2 * KERNEL_SIZE, KERNEL_PAGE_SHIFT, KERNEL_FLAGS);
+    let region = DmaRegion {
+        device: 2,
+        size: 2 * KERNEL_SIZE,
+        ..kernel_region()
+    };
+    let mut expected = HypercallAnswer::lv1_status(0, [CAPTURED_ADDRESS, 0, 0, 0, 0, 0, 0]);
+    expected.push_change(DeviceBusChange::DmaRegionAllocated(region));
     assert_eq!(
         allocate(&state, &device_2),
-        refused(&device_2, OTHER_SHAPE.what)
+        HypercallDisposition::Answered(expected)
     );
     let device_3 = request(1, 3, KERNEL_SIZE, KERNEL_PAGE_SHIFT, KERNEL_FLAGS);
     assert_eq!(

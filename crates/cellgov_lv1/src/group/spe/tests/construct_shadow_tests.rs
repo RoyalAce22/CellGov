@@ -26,6 +26,7 @@ fn boot_call() -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(0),
+        time_base: 0,
     }
 }
 

@@ -21,6 +21,9 @@ mod return_registers;
 #[path = "hypercall_pending_hash_tests.rs"]
 mod pending_hash;
 
+#[path = "hypercall_caller_time_base_tests.rs"]
+mod caller_time_base;
+
 /// The address of the scripted `sc`.
 const PC: u64 = 0x100;
 
@@ -35,6 +38,8 @@ struct Caller {
     id: UnitId,
     args: [u64; 9],
     thread: Option<u8>,
+    /// The time base that the hypercall step reads.
+    time_base: Option<u64>,
     steps: u32,
     received: Received,
 }
@@ -53,6 +58,9 @@ impl ExecutionUnit for Caller {
     }
     fn ppe_thread(&self) -> Option<u8> {
         self.thread
+    }
+    fn time_base_read(&self) -> Option<u64> {
+        self.time_base.filter(|_| self.steps == 1)
     }
     fn system_call_save_restore(&self) -> Option<SaveRestore> {
         Some(SaveRestore {
@@ -92,6 +100,16 @@ fn runtime(number: u64, inputs: [u64; 8]) -> (Runtime, Received) {
 
 /// [`runtime`] with the caller on PPE hardware thread `thread`.
 fn runtime_on(number: u64, inputs: [u64; 8], thread: Option<u8>) -> (Runtime, Received) {
+    runtime_with(number, inputs, thread, None)
+}
+
+/// [`runtime_on`] with a caller whose hypercall step reads `time_base`.
+fn runtime_with(
+    number: u64,
+    inputs: [u64; 8],
+    thread: Option<u8>,
+    time_base: Option<u64>,
+) -> (Runtime, Received) {
     let mut rt = Runtime::new(GuestMemory::new(0x1000), Budget::new(4), 100);
     rt.set_mode(RuntimeMode::FullTrace);
     let received: Received = Rc::new(RefCell::new(None));
@@ -102,6 +120,7 @@ fn runtime_on(number: u64, inputs: [u64; 8], thread: Option<u8>) -> (Runtime, Re
         id,
         args,
         thread,
+        time_base,
         steps: 0,
         received: seen,
     });

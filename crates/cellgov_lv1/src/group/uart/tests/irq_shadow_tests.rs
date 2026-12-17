@@ -40,6 +40,7 @@ fn a_configuration_after_a_raised_port_bit_copies_the_bit_and_gives_the_outlet_a
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     };
     let outlet = game_os_virtual_uart_outlet("4.93", KERNEL_SC).expect("the kernel's outlet");
     let mut bitmap = vec![0; 32];

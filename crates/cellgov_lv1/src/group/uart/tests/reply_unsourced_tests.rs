@@ -39,6 +39,7 @@ fn write(pc: u64) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(31_050),
+        time_base: 0,
     }
 }
 

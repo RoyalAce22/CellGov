@@ -61,6 +61,7 @@ fn call(number: u64, pc: u64, thread: u8, args: &[u64]) -> HypercallRequest {
         thread: Some(thread),
         problem_state: false,
         tick: GuestTicks::new(34_217),
+        time_base: 0,
     }
 }
 

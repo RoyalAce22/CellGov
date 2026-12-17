@@ -138,6 +138,7 @@ fn the_kernel_open_leaves_the_storage_bus_open_with_the_captured_r5() {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     }) else {
         panic!("the kernel's storage bus open is refused");
     };

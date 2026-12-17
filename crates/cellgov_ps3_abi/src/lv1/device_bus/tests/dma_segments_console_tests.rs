@@ -302,8 +302,11 @@ fn the_captured_segments_of_devices_0_1_and_2_do_not_overlap_and_stay_below_the_
     }
 }
 
+/// A segment of a first range is held only where a block lies, so a new
+/// block after the partition's blocks leave takes the range's first
+/// segment.
 #[test]
-fn each_captured_block_lies_in_its_devices_first_range_and_holds_its_segments() {
+fn each_captured_block_lies_in_its_devices_first_range_and_holds_its_only_held_segments() {
     let words = words();
     let counts: Vec<usize> = DEVICES
         .iter()
@@ -330,6 +333,10 @@ fn each_captured_block_lies_in_its_devices_first_range_and_holds_its_segments() 
             }
         }
         assert_eq!(held, expected, "device {}", device.device);
+        let range_held: Vec<u64> = segments(device.first)
+            .filter(|&segment| segment_held(&words, segment))
+            .collect();
+        assert_eq!(range_held, held, "device {}", device.device);
     }
 }
 

@@ -117,6 +117,7 @@ fn request(number: u64, pc: u64, address: u64, size: u64) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(26_802),
+        time_base: 0,
     }
 }
 

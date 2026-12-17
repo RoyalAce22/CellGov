@@ -31,6 +31,7 @@ fn write_request(vas_id: u64, index: u64, d0: u64, d1: u64) -> HypercallRequest 
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(9),
+        time_base: 0,
     }
 }
 

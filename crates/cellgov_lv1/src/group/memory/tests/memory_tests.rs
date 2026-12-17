@@ -21,6 +21,7 @@ pub(super) fn request(inputs: [u64; 4]) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(7),
+        time_base: 0,
     }
 }
 

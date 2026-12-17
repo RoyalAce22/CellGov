@@ -93,6 +93,7 @@ fn kernel_call(number: u64, pc: u64, r3_to_r6: [u64; 4]) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(0),
+        time_base: 0,
     }
 }
 

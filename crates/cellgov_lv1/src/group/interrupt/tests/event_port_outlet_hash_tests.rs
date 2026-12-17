@@ -112,6 +112,7 @@ fn a_port_call_whose_id_an_outlet_holds_is_refused() {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     };
     let id = game_os_port_id("4.93", 0, r.pc).expect("the port id of thread 0's record call");
     assert_eq!(

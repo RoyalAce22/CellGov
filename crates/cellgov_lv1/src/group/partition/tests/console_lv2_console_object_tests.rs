@@ -56,6 +56,7 @@ fn kernel_call(number: u64, console: u64) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(0),
+        time_base: 0,
     }
 }
 

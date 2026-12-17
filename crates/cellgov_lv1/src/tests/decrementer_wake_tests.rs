@@ -58,6 +58,7 @@ fn pause(thread: u8, mode: u64) -> HypercallRequest {
         thread: Some(thread),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     }
 }
 

@@ -30,6 +30,7 @@ fn request(space: u64, size: u64, page_shift: u64) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(32_912),
+        time_base: 0,
     }
 }
 

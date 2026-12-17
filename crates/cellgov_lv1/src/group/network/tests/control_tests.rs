@@ -33,6 +33,7 @@ fn request(bus: u64, device: u64, code: u64, inputs: [u64; 3]) -> HypercallReque
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(32_944),
+        time_base: 0,
     }
 }
 

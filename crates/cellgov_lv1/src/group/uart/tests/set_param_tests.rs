@@ -95,6 +95,7 @@ fn request_at(port: u64, param: u64, value: u64, pc: u64) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(26_457),
+        time_base: 0,
     }
 }
 

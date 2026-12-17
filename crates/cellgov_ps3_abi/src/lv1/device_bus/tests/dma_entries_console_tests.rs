@@ -179,6 +179,28 @@ fn each_allocator_row_holds_its_captured_range_pool_base_and_block_scale() {
     }
 }
 
+/// The first call of each device met an empty allocator, whose new block
+/// takes the first segment of the range.
+#[test]
+fn each_devices_first_captured_region_is_at_the_first_segment_of_its_range() {
+    let firsts: Vec<u64> = DMA_ALLOCATORS
+        .iter()
+        .map(|allocator| {
+            let first = game_os_dma_regions("4.93", 1, allocator.device)
+                .next()
+                .expect("a captured region");
+            assert_eq!(
+                first.address,
+                allocator.bus_address(allocator.segments().start << DMA_SEGMENT_SHIFT),
+                "device {}",
+                allocator.device
+            );
+            first.address
+        })
+        .collect();
+    assert_eq!(firsts, [0xC000_0000; 3]);
+}
+
 /// Each block's entries are the captured regions in the block, in offset
 /// order, so lv1 holds no entry of its own in the partition's blocks.
 #[test]

@@ -42,6 +42,7 @@ fn request(spe_id: u64, mask: u64, port: u64) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(63_185),
+        time_base: 0,
     }
 }
 

@@ -51,6 +51,7 @@ fn request(bus: u64, device: u64, port: u64, r6: u64) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(32_908),
+        time_base: 0,
     }
 }
 

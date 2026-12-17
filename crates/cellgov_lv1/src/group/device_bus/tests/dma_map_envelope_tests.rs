@@ -57,6 +57,7 @@ fn call(m: DmaMapping, flags: u64) -> HypercallRequest {
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::new(40_737),
+        time_base: 0,
     }
 }
 

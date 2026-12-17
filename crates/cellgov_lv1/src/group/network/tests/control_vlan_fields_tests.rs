@@ -23,6 +23,7 @@ fn kernel_call(selector: u64) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(33_289),
+        time_base: 0,
     }
 }
 

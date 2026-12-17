@@ -56,6 +56,7 @@ fn request(
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(32_934),
+        time_base: 0,
     }
 }
 

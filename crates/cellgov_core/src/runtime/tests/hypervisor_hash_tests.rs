@@ -23,6 +23,7 @@ fn allocate(rt: &mut Runtime, size: u64) {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     };
     let disposition = rt.hypervisor.dispatch(&request);
     assert!(

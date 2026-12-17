@@ -13,6 +13,7 @@ fn send_request(len: u64, text: &[u8; 32]) -> HypercallRequest {
         thread: None,
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     }
 }
 

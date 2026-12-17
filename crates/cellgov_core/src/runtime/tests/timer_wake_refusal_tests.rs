@@ -217,6 +217,7 @@ fn wakes_due_while_the_hypervisor_holds_a_refusal_stay_queued_under_their_own_ke
         thread: None,
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     });
     assert_eq!(rt.landed_refusal(), Some(StepError::HypercallRefused));
     rt.time = tick;

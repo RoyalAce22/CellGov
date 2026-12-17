@@ -166,6 +166,7 @@ fn the_hypervisors_destruct_keeps_the_boot_spe_as_destroyed() {
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     };
     let HypercallDisposition::Answered(answer) = hv.dispatch(&r) else {
         panic!("54 on the boot SPE is answered");

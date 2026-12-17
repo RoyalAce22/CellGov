@@ -27,6 +27,7 @@ fn request(id: u64, class: u64, mask: u64) -> HypercallRequest {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(63_312),
+        time_base: 0,
     }
 }
 

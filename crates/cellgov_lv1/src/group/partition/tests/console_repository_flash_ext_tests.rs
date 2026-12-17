@@ -45,6 +45,7 @@ fn the_flash_ext_read_answers_status_0_and_the_captured_node_values() {
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     };
     let mut hv = Hypervisor::new();
     hv.set_firmware(&row[0]);

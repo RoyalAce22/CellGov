@@ -26,6 +26,7 @@ fn read(lpar: u64, second: &[u8], index: u64) -> HypercallRequest {
         thread: Some(1),
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     }
 }
 

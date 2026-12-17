@@ -91,6 +91,7 @@ fn request(bus: u64, device: u64, size: u64, page_shift: u64, flags: u64) -> Hyp
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(32_912),
+        time_base: 0,
     }
 }
 
@@ -227,18 +228,51 @@ fn a_second_region_of_the_device_is_a_refusal() {
     );
 }
 
+/// lv1 makes the partition's allocator on its first call with no block
+/// [OFW-4.93 lv1 a:0x22CCA8-0x22CCB0] [OFW-4.93 lv1 a:0x22A204]. So the
+/// first region takes the range's first segment, whatever its size and
+/// page shift, up to a segment.
 #[test]
-fn a_size_or_page_shift_that_no_capture_gives_is_a_refusal() {
-    let calls = [
-        request(1, 0, 0x20_0000, KERNEL_PAGE_SHIFT, 0),
-        request(1, 0, KERNEL_SIZE, 16, 0),
-        request(1, 0, (1 << 63) | 0x100_0000, 24, 0),
+fn a_first_region_of_any_size_up_to_a_segment_gets_the_first_segment() {
+    let shapes = [
+        (0x20_0000, KERNEL_PAGE_SHIFT),
+        (KERNEL_SIZE, 16),
+        (0x1000_0000, 24),
     ];
-    assert_eq!(calls.len(), 3);
-    for call in calls {
+    assert_eq!(shapes.len(), 3);
+    for (size, page_shift) in shapes {
+        let region = DmaRegion {
+            size,
+            page_shift,
+            ..kernel_region()
+        };
+        let mut expected = HypercallAnswer::lv1_status(0, [kernel_address(), 0, 0, 0, 0, 0, 0]);
+        expected.push_change(DeviceBusChange::DmaRegionAllocated(region));
+        assert_eq!(
+            allocate(&opened(), &request(1, 0, size, page_shift, 0)),
+            HypercallDisposition::Answered(expected),
+            "{size:#x} with shift {page_shift}"
+        );
+    }
+}
+
+#[test]
+fn a_first_region_of_more_than_a_segment_or_a_rounded_size_of_0_is_a_refusal() {
+    let cases = [
+        (
+            request(1, 0, 0x2000_0000, 24, 0),
+            dma_pool::EMPTY_POOL_LARGE.what,
+        ),
+        (
+            request(1, 0, (1 << 63) | 0x100_0000, 24, 0),
+            dma_pool::EMPTY_POOL_ZERO.what,
+        ),
+    ];
+    assert_eq!(cases.len(), 2);
+    for (call, what) in cases {
         assert_eq!(
             allocate(&opened(), &call),
-            refused(&call, OTHER_SHAPE.what),
+            refused(&call, what),
             "{:?}",
             call.inputs
         );

@@ -41,6 +41,7 @@ pub(in crate::group::storage) fn call(number: u64, pc: u64, args: &[u64]) -> Hyp
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::new(41_728),
+        time_base: 0,
     }
 }
 

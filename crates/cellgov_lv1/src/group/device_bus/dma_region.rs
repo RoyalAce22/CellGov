@@ -126,25 +126,29 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// 2, lv1 accepts flags 0 to 3.
 ///
 /// lv1 picks the address from a pool whose state depends on the regions
-/// that lv1 gave before. While lv1 freed no region of the device, the
-/// answer gives the device's captured regions in the order of the calls.
-/// A call gets the address of the device's next captured region when its
-/// size and page shift are that region's. After lv1 freed a region of the
-/// device while the partition holds another, the answer is the address
-/// that lv1's search gives in the blocks of the partition's regions. Each
-/// device has a pool of its own, so the regions of two devices can have
-/// the same address.
+/// that lv1 gave before. The answer is one of these:
+/// - While the partition holds no region of the device, the address is
+///   the first segment of the device's range; see
+///   [`dma_pool::empty_pool_address`].
+/// - While lv1 freed no region of the device, the answer gives the
+///   device's captured regions in the order of the calls. A call gets the
+///   address of the device's next captured region when its size and page
+///   shift are that region's.
+/// - After lv1 freed a region of the device while the partition holds
+///   another, the address is the one that lv1's search gives in the
+///   blocks of the partition's regions.
+///
+/// Each device has a pool of its own, so the regions of two devices can
+/// have the same address.
 ///
 /// The model makes these assumptions:
 /// - lv1's init leaves +120 of the device at a value other than -1, as
 ///   the captures show.
 /// - The partition's regions of the device get the captured addresses in
 ///   the captured order while lv1 freed no region of the device. For
-///   device 0, lv1's own region of the device is in the pool before the
-///   kernel's call.
-/// - No other caller claims a segment of the device's range. So after the
-///   partition frees each of its regions of the device, the next regions
-///   get the captured addresses in the captured order again.
+///   device 0, lv1's own region of the device is in lv1's own allocator,
+///   outside the partition's range.
+/// - No other caller claims a segment of the device's range.
 /// - lv1's allocation of its 80-byte region object succeeds.
 /// - For device 1 or 2, each region of the partition holds one slot, and
 ///   lv1 holds none.
@@ -154,6 +158,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - r3 is bus 2, 3 or 4;
 /// - r4 names a device of bus 1 other than devices 0, 1 and 2;
 /// - for device 1 or 2, the partition holds all six slots;
+/// - the partition holds no region of the device, and one of the
+///   refusals of [`dma_pool::empty_pool_address`] applies;
 /// - lv1 freed a region of the device while the partition holds another
 ///   region of the device, and one of the refusals of
 ///   [`dma_pool::refill_address`] applies;
@@ -207,8 +213,21 @@ pub(crate) fn allocate_region(
     if slot_device && held.len() >= DMA_SLOT_COUNT {
         return SLOTS_TAKEN.refusal(request);
     }
+    let allocator = dma_allocator(firmware, bus, device);
+    if let Some(allocator) = allocator.filter(|_| held.is_empty()) {
+        return match dma_pool::empty_pool_address(allocator, size, page_shift) {
+            Ok(address) => allocated(DmaRegion {
+                bus,
+                device,
+                address,
+                size,
+                page_shift,
+            }),
+            Err(error) => error.refusal(request),
+        };
+    }
     if state.pool_freed(open_device) {
-        let address = dma_allocator(firmware, bus, device)
+        let address = allocator
             .ok_or(dma_pool::FREED_POOL)
             .and_then(|allocator| dma_pool::refill_address(allocator, &held, size, page_shift));
         return match address {

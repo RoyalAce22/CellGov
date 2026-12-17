@@ -26,6 +26,7 @@ fn a_throw_after_a_held_refusal_sends_no_event_and_reads_no_mailbox() {
         thread: None,
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     });
     assert_eq!(rt.landed_refusal(), Some(StepError::HypercallRefused));
 

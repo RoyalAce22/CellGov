@@ -117,6 +117,7 @@ fn cellgov_answer(number: u64, sc: u64) -> (u64, ReturnRegisters) {
         thread: Some(0),
         problem_state: true,
         tick: GuestTicks::new(0),
+        time_base: 0,
     };
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");

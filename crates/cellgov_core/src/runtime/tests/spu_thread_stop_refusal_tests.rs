@@ -137,6 +137,7 @@ fn exit_after_refusal(code: u32) {
         thread: None,
         problem_state: false,
         tick: GuestTicks::ZERO,
+        time_base: 0,
     });
     assert_eq!(rt.landed_refusal(), Some(StepError::HypercallRefused));
     let stopped = rt.registry.get(spu).and_then(|u| u.stop_registers());
