@@ -30,7 +30,7 @@ const fn key_word(name: &'static str) -> Column {
     Column::req(name, ColumnKind::Hex64)
 }
 
-const LPAR: Column = Column::req("lpar", ColumnKind::Integer);
+const LPAR: Column = Column::req("lpar", ColumnKind::Hex64);
 
 const NODE: Column = Column::req("node", ColumnKind::Locator);
 

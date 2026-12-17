@@ -403,7 +403,7 @@ fn hex(value: u64) -> String {
 
 fn key_cells(key: &RepositoryKey) -> [String; 5] {
     [
-        key.lpar.to_string(),
+        hex(key.lpar),
         hex(key.n1),
         hex(key.n2),
         hex(key.n3),
@@ -472,7 +472,7 @@ pub fn repository_read_rows(table: &Table) -> Result<Vec<RepositoryReadRow>, Arc
             Ok(RepositoryReadRow {
                 pup_sha256: row.text(0)?.to_string(),
                 key: RepositoryKey {
-                    lpar: row.integer(1)?,
+                    lpar: row.hex64(1)?,
                     n1: row.hex64(2)?,
                     n2: row.hex64(3)?,
                     n3: row.hex64(4)?,
