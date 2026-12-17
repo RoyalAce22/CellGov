@@ -929,7 +929,8 @@ fn dispatch<C: ConsoleOps>(
                 &site.redeploy_with(),
                 transcript,
             )?;
-            let bytes = run::fetch_result(webman, target, timeout_ms, transcript)?;
+            let mut bytes = run::fetch_result(webman, target, timeout_ms, transcript)?;
+            capture::blank_identity(&mut bytes, site.manifest)?;
             write_local(&out, &bytes)?;
             Ok(None)
         }

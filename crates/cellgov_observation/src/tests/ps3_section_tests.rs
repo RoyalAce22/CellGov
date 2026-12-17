@@ -1,6 +1,6 @@
 //! The `[ps3]` table: the defaults with and without the table, the
 //! derived result file, and the refusals for a non-portable test with no
-//! reason and for a volatile range outside its region.
+//! reason and for a volatile or identity range outside its region.
 
 use super::*;
 
@@ -33,6 +33,7 @@ fn assert_defaults(m: &Manifest, case: &str) {
     assert_eq!(m.ps3.not_portable_reason, None, "{case}");
     assert!(m.ps3.files.is_empty(), "{case}");
     assert!(m.ps3.volatile.is_empty(), "{case}");
+    assert!(m.ps3.identity.is_empty(), "{case}");
 }
 
 #[test]
@@ -74,7 +75,7 @@ volatile = [
     assert_eq!(m.ps3.files, vec!["spu_main.elf", "child.self"]);
     assert_eq!(
         m.ps3.volatile,
-        vec![VolatileRange {
+        vec![RegionRange {
             region: "result".to_string(),
             offset: 12,
             size: 4,
@@ -103,7 +104,12 @@ volatile = [{ region = "header", offset = 0, size = 4, reason = "x" }]"#,
     )
     .expect_err("refused");
     match err {
-        ManifestError::VolatileRegionUnknown { index, region } => {
+        ManifestError::RangeRegionUnknown {
+            list,
+            index,
+            region,
+        } => {
+            assert_eq!(list, "volatile");
             assert_eq!(index, 0);
             assert_eq!(region, "header");
         }
@@ -129,13 +135,15 @@ volatile = [
     )
     .expect_err("refused");
     match err {
-        ManifestError::VolatileRangeOutsideRegion {
+        ManifestError::RangeOutsideRegion {
+            list,
             index,
             region,
             offset,
             size,
             region_size,
         } => {
+            assert_eq!(list, "volatile");
             assert_eq!(index, 1);
             assert_eq!(region, "result");
             assert_eq!(offset, 12);
@@ -156,7 +164,7 @@ volatile = [{ region = "result", offset = 18446744073709551615, size = 1, reason
     assert!(
         matches!(
             err,
-            ManifestError::VolatileRangeOutsideRegion {
+            ManifestError::RangeOutsideRegion {
                 offset: u64::MAX,
                 size: 1,
                 ..
@@ -174,9 +182,183 @@ volatile = [{ region = "result", offset = 4, size = 0, reason = "x" }]"#,
     )
     .expect_err("refused");
     assert!(
-        matches!(err, ManifestError::VolatileRangeEmpty { index: 0, .. }),
+        matches!(
+            err,
+            ManifestError::RangeEmpty {
+                list: "volatile",
+                index: 0,
+                ..
+            }
+        ),
         "{err:?}"
     );
+}
+
+/// The console view of a manifest with one 16-byte region named
+/// `result` at guest address `addr`, plus `ps3` verbatim.
+fn console_with(addr: u64, ps3: &str) -> Result<ConsoleManifest, ManifestError> {
+    parse_console(&format!(
+        r#"
+[test]
+name = "widget"
+
+[observe]
+memory_regions = [
+  {{ name = "result", addr = {addr}, size = 16 }},
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+{ps3}
+"#
+    ))
+}
+
+#[test]
+fn identity_ranges_parse_to_guest_addresses_and_each_bad_one_is_refused() {
+    type Check = fn(&ManifestError) -> bool;
+    let refusals: [(&str, u64, &str, Check); 5] = [
+        (
+            "an empty range",
+            256,
+            r#"identity = [{ region = "result", offset = 4, size = 0, reason = "x" }]"#,
+            |e| {
+                matches!(
+                    e,
+                    ManifestError::RangeEmpty {
+                        list: "identity",
+                        index: 0,
+                        ..
+                    }
+                )
+            },
+        ),
+        (
+            "a range whose end address passes u64::MAX",
+            u64::MAX - 15,
+            r#"identity = [{ region = "result", offset = 15, size = 1, reason = "x" }]"#,
+            |e| matches!(e, ManifestError::IdentityRangeAddressOverflow { index: 0 }),
+        ),
+        (
+            "a range past its region",
+            256,
+            r#"identity = [{ region = "result", offset = 12, size = 5, reason = "x" }]"#,
+            |e| {
+                matches!(
+                    e,
+                    ManifestError::RangeOutsideRegion {
+                        list: "identity",
+                        index: 0,
+                        ..
+                    }
+                )
+            },
+        ),
+        (
+            "a range of an undeclared region",
+            256,
+            r#"identity = [{ region = "header", offset = 0, size = 4, reason = "x" }]"#,
+            |e| {
+                matches!(
+                    e,
+                    ManifestError::RangeRegionUnknown {
+                        list: "identity",
+                        index: 0,
+                        ..
+                    }
+                )
+            },
+        ),
+        (
+            "two overlapping ranges",
+            256,
+            r#"identity = [
+  { region = "result", offset = 0, size = 6, reason = "mac" },
+  { region = "result", offset = 8, size = 4, reason = "x" },
+  { region = "result", offset = 5, size = 2, reason = "y" },
+]"#,
+            |e| {
+                matches!(
+                    e,
+                    ManifestError::IdentityRangesOverlap {
+                        first: 0,
+                        second: 2
+                    }
+                )
+            },
+        ),
+    ];
+    for (case, addr, ps3, check) in refusals {
+        let err = console_with(addr, ps3).expect_err(case);
+        assert!(check(&err), "{case}: {err:?}");
+    }
+
+    let m = console_with(
+        256,
+        r#"identity = [
+  { region = "result", offset = 0, size = 6, reason = "mac" },
+  { region = "result", offset = 6, size = 4, reason = "idps word" },
+]"#,
+    )
+    .expect("two adjacent ranges");
+    assert_eq!(m.identity_guest_ranges(), [256..262, 262..266]);
+    let edge = console_with(
+        u64::MAX - 16,
+        r#"identity = [{ region = "result", offset = 15, size = 1, reason = "x" }]"#,
+    )
+    .expect("a range whose end address is u64::MAX");
+    let last_byte = u64::MAX - 1..u64::MAX;
+    assert_eq!(edge.identity_guest_ranges(), [last_byte]);
+}
+
+/// Needs a second region, which `console_with` does not declare.
+#[test]
+fn an_identity_range_another_region_also_covers_is_refused() {
+    let with_second = |second: &str| {
+        parse_console(&format!(
+            r#"
+[test]
+name = "widget"
+
+[observe]
+memory_regions = [
+  {{ name = "result", addr = 256, size = 16 }},
+  {second},
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+identity = [{{ region = "result", offset = 4, size = 6, reason = "mac" }}]
+"#
+        ))
+    };
+    for (case, second) in [
+        (
+            "the same addresses in another space",
+            r#"{ name = "child", space = 1, addr = 256, size = 16 }"#,
+        ),
+        (
+            "a window over the range's last byte",
+            r#"{ name = "child", addr = 265, size = 4 }"#,
+        ),
+    ] {
+        let err = with_second(second).expect_err(case);
+        assert!(
+            matches!(
+                &err,
+                ManifestError::IdentityRangeAliased { index: 0, region } if region == "child"
+            ),
+            "{case}: {err:?}"
+        );
+    }
+    let m = with_second(r#"{ name = "child", addr = 266, size = 4 }"#)
+        .expect("a region that starts at the range's end");
+    let declared = 260..266;
+    assert_eq!(m.identity_guest_ranges(), [declared]);
 }
 
 #[test]
@@ -286,10 +468,7 @@ fn the_console_view_applies_the_same_refusals_and_defaults() {
     ))
     .expect_err("refused");
     assert!(
-        matches!(
-            err,
-            ManifestError::VolatileRangeOutsideRegion { offset: 16, .. }
-        ),
+        matches!(err, ManifestError::RangeOutsideRegion { offset: 16, .. }),
         "{err:?}"
     );
     let err = parse_console(

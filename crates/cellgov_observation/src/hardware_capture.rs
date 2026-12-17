@@ -5,7 +5,8 @@
 //! case, `ps3/<profile>/<case ID>/` in the family's directory):
 //! `observation.json` (an [`Observation`] whose runner is
 //! [`RUNNER_PS3_CEX`]), `cgov_frame.bin` (the bytes fetched from the
-//! console), `provenance.json` (a [`CaptureProvenance`]) and
+//! console, with each identity range of the manifest zeroed),
+//! `provenance.json` (a [`CaptureProvenance`]) and
 //! `transcript.log`. The capture under the reference profile is the
 //! reference for that test; where there is none, the emulator
 //! observations stand alone. A capture under another profile is never
@@ -40,7 +41,8 @@ pub use cellgov_micro_suite::CAPTURE_DIR;
 pub const CAPTURE_KERNEL: &str = "cex";
 /// The observation the runner converted from the frame.
 pub const OBSERVATION_FILE: &str = "observation.json";
-/// The bytes fetched from the console, untouched.
+/// The bytes fetched from the console, with each identity range of the
+/// manifest zeroed.
 pub const FRAME_FILE: &str = "cgov_frame.bin";
 /// The provenance record.
 pub const PROVENANCE_FILE: &str = "provenance.json";
@@ -70,7 +72,7 @@ pub struct CaptureProvenance {
     pub microtest: MicrotestFacts,
     /// Hashes of the files deployed to the console.
     pub artifacts: ArtifactHashes,
-    /// The frame as fetched.
+    /// The frame as committed.
     pub frame: FrameFacts,
     /// One line in the shape of a parity digest row,
     /// `<sha256>  <key>  <bytes>`, so an archive row can cite the
@@ -176,7 +178,8 @@ pub struct ArtifactHashes {
     pub param_sfo_sha256: String,
 }
 
-/// The frame as fetched from the console.
+/// The frame as committed: the bytes fetched from the console, with each
+/// identity range of the manifest zeroed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FrameFacts {
@@ -236,7 +239,7 @@ pub struct HardwareCapture {
     pub dir: PathBuf,
     /// The converted observation.
     pub observation: Observation,
-    /// The bytes fetched from the console.
+    /// The committed frame bytes.
     pub frame: Vec<u8>,
     /// The provenance record.
     pub provenance: CaptureProvenance,

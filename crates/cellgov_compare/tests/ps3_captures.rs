@@ -23,6 +23,7 @@ use cellgov_compare::console_profile::{ConsoleProfiles, CONSOLE_PROFILES_FILE};
 use cellgov_compare::hardware_capture::{
     self, capture_directories, CaptureProvenance, RUNNER_PS3_CEX, TRANSCRIPT_FILE,
 };
+use cellgov_compare::identity_waiver::waive_declared_identity;
 use cellgov_compare::manifest;
 use cellgov_compare::micro_suite::SuiteEntry;
 use cellgov_compare::observation::{blank_volatile, NamedMemoryRegion, Observation};
@@ -526,7 +527,9 @@ fn every_emulator_disagreement_with_hardware_is_classified() {
             };
             compared += 1;
             blank_volatile(&mut peer, &m.ps3.volatile);
-            check_peer(&name, &decoder, &console, &peer, &rows, &mut problems);
+            let mut hardware = console.clone();
+            waive_declared_identity(&mut hardware, &mut peer, &m);
+            check_peer(&name, &decoder, &hardware, &peer, &rows, &mut problems);
             decoders.push(decoder);
         }
         for orphan in rows.iter().filter(|r| !decoders.contains(&r.decoder)) {

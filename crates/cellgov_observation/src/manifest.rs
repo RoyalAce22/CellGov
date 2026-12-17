@@ -5,6 +5,7 @@
 //! expected outcome. One manifest per microtest.
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 use std::path::Path;
 
 use cellgov_micro_suite::SuiteEntry;
@@ -59,6 +60,17 @@ pub struct ConsoleManifest {
 }
 
 impl ConsoleManifest {
+    /// The guest addresses of each `[ps3] identity` range, in manifest
+    /// order. The parse checked that each one fits in `u64` and that no
+    /// two overlap.
+    pub fn identity_guest_ranges(&self) -> Vec<Range<u64>> {
+        self.ps3
+            .identity
+            .iter()
+            .filter_map(|range| guest_range(&self.observe, range))
+            .collect()
+    }
+
     /// The file name the PPU program writes its CGOV frame to on the
     /// console: `[ps3] result_file`, or `cgov_<name>.bin` from the test
     /// name.
@@ -82,9 +94,10 @@ fn is_bare_name(value: &str) -> bool {
 }
 
 /// The `[ps3]` refusals: a zero budget, a name that is not a bare
-/// file name, a non-portable test with no reason, and a volatile
-/// range that names no declared region, covers no bytes, or runs past
-/// its region.
+/// file name, a non-portable test with no reason, a volatile or
+/// identity range that names no declared region, covers no bytes, or
+/// runs past its region, an identity range that another observed
+/// region also covers, and two identity ranges that overlap.
 fn check_ps3(observe: &ObserveSection, ps3: &Ps3Section) -> Result<(), ManifestError> {
     if ps3.timeout_ms == 0 {
         return Err(ManifestError::ZeroTimeout);
@@ -103,19 +116,38 @@ fn check_ps3(observe: &ObserveSection, ps3: &Ps3Section) -> Result<(), ManifestE
     if !ps3.portable && ps3.not_portable_reason.is_none() {
         return Err(ManifestError::NotPortableWithoutReason);
     }
-    for (index, range) in ps3.volatile.iter().enumerate() {
+    check_ranges(observe, VOLATILE_LIST, &ps3.volatile)?;
+    check_ranges(observe, IDENTITY_LIST, &ps3.identity)?;
+    check_identity_disjoint(observe, &ps3.identity)
+}
+
+/// The `[ps3]` key of the volatile ranges, as a refusal names it.
+const VOLATILE_LIST: &str = "volatile";
+/// The `[ps3]` key of the identity ranges, as a refusal names it.
+const IDENTITY_LIST: &str = "identity";
+
+/// Refuse a range of `list` that names no declared region, covers no
+/// bytes, or runs past its region.
+fn check_ranges(
+    observe: &ObserveSection,
+    list: &'static str,
+    ranges: &[RegionRange],
+) -> Result<(), ManifestError> {
+    for (index, range) in ranges.iter().enumerate() {
         let Some(region) = observe
             .memory_regions
             .iter()
             .find(|r| r.name == range.region)
         else {
-            return Err(ManifestError::VolatileRegionUnknown {
+            return Err(ManifestError::RangeRegionUnknown {
+                list,
                 index,
                 region: range.region.clone(),
             });
         };
         if range.size == 0 {
-            return Err(ManifestError::VolatileRangeEmpty {
+            return Err(ManifestError::RangeEmpty {
+                list,
                 index,
                 region: range.region.clone(),
             });
@@ -123,7 +155,8 @@ fn check_ps3(observe: &ObserveSection, ps3: &Ps3Section) -> Result<(), ManifestE
         match range.offset.checked_add(range.size) {
             Some(end) if end <= region.size => {}
             _ => {
-                return Err(ManifestError::VolatileRangeOutsideRegion {
+                return Err(ManifestError::RangeOutsideRegion {
+                    list,
                     index,
                     region: range.region.clone(),
                     offset: range.offset,
@@ -134,6 +167,57 @@ fn check_ps3(observe: &ObserveSection, ps3: &Ps3Section) -> Result<(), ManifestE
         }
     }
     Ok(())
+}
+
+/// Refuse an identity range whose guest addresses do not fit in `u64`,
+/// lie in another observed region in any space, or overlap another
+/// identity range's. The classifier context that the compare step
+/// builds from them requires disjoint ranges, and it waives a
+/// difference by guest address alone, while the console runner zeroes
+/// only the declaring region's bytes.
+fn check_identity_disjoint(
+    observe: &ObserveSection,
+    identity: &[RegionRange],
+) -> Result<(), ManifestError> {
+    let mut placed: Vec<(usize, Range<u64>)> = Vec::with_capacity(identity.len());
+    for (index, range) in identity.iter().enumerate() {
+        let guest = guest_range(observe, range)
+            .ok_or(ManifestError::IdentityRangeAddressOverflow { index })?;
+        if let Some(other) = observe.memory_regions.iter().find(|r| {
+            r.name != range.region
+                && r.addr < guest.end
+                && guest.start < r.addr.saturating_add(r.size)
+        }) {
+            return Err(ManifestError::IdentityRangeAliased {
+                index,
+                region: other.name.clone(),
+            });
+        }
+        if let Some((first, _)) = placed
+            .iter()
+            .find(|(_, other)| other.start < guest.end && guest.start < other.end)
+        {
+            return Err(ManifestError::IdentityRangesOverlap {
+                first: *first,
+                second: index,
+            });
+        }
+        placed.push((index, guest));
+    }
+    Ok(())
+}
+
+/// The guest addresses of `range`: its region's `addr` plus its
+/// offset. `None` when the region is not declared or the end does not
+/// fit in `u64`.
+fn guest_range(observe: &ObserveSection, range: &RegionRange) -> Option<Range<u64>> {
+    let region = observe
+        .memory_regions
+        .iter()
+        .find(|r| r.name == range.region)?;
+    let start = region.addr.checked_add(range.offset)?;
+    let end = start.checked_add(range.size)?;
+    Some(start..end)
 }
 
 /// Top-level test identity.
@@ -197,8 +281,9 @@ pub struct ExpectSection {
 ///
 /// [`parse`] refuses a table that names a field this struct does not
 /// have, gives no time, names a file by anything but a bare name,
-/// turns portability off without a reason, or declares a volatile
-/// range outside its region.
+/// turns portability off without a reason, declares a volatile or
+/// identity range outside its region, or declares two identity ranges
+/// that overlap.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Ps3Section {
@@ -226,7 +311,13 @@ pub struct Ps3Section {
     pub files: Vec<String>,
     /// Bytes a hardware run legitimately varies. A comparison blanks
     /// them on both sides first.
-    pub volatile: Vec<VolatileRange>,
+    pub volatile: Vec<RegionRange>,
+    /// Bytes the console derives from its own identity, such as the
+    /// MAC address or IDPS-derived data. The console runner zeroes them
+    /// in the frame before it writes the capture, so no console
+    /// identity enters a committed file. A comparison classifies a
+    /// difference inside one as identity.
+    pub identity: Vec<RegionRange>,
 }
 
 impl Default for Ps3Section {
@@ -240,14 +331,16 @@ impl Default for Ps3Section {
             not_portable_reason: None,
             files: Vec::new(),
             volatile: Vec::new(),
+            identity: Vec::new(),
         }
     }
 }
 
-/// A byte range inside an observed region that a hardware run may vary.
+/// A byte range inside an observed region: a volatile range or an
+/// identity range of `[ps3]`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct VolatileRange {
+pub struct RegionRange {
     /// Name of the `[observe] memory_regions` entry the range lies in.
     pub region: String,
     /// Offset of the first byte from the region start.
@@ -375,30 +468,37 @@ pub enum ManifestError {
     /// `[ps3] portable = false` with no `not_portable_reason`.
     #[error("manifest [ps3]: portable = false needs a not_portable_reason")]
     NotPortableWithoutReason,
-    /// A volatile range names a region `[observe]` does not declare.
+    /// A volatile or identity range names a region `[observe]` does not
+    /// declare.
     #[error(
-        "manifest [ps3]: volatile range {index} names region {region:?}, which [observe] does not declare"
+        "manifest [ps3]: {list} range {index} names region {region:?}, which [observe] does not declare"
     )]
-    VolatileRegionUnknown {
-        /// Position of the range in `[ps3] volatile`.
+    RangeRegionUnknown {
+        /// The `[ps3]` key that holds the range: `volatile` or `identity`.
+        list: &'static str,
+        /// Position of the range in its list.
         index: usize,
         /// The region name the range gave.
         region: String,
     },
-    /// A volatile range covers no bytes.
-    #[error("manifest [ps3]: volatile range {index} in region {region:?} is empty")]
-    VolatileRangeEmpty {
-        /// Position of the range in `[ps3] volatile`.
+    /// A volatile or identity range covers no bytes.
+    #[error("manifest [ps3]: {list} range {index} in region {region:?} is empty")]
+    RangeEmpty {
+        /// The `[ps3]` key that holds the range: `volatile` or `identity`.
+        list: &'static str,
+        /// Position of the range in its list.
         index: usize,
         /// The region the range names.
         region: String,
     },
-    /// A volatile range runs past the end of its region.
+    /// A volatile or identity range runs past the end of its region.
     #[error(
-        "manifest [ps3]: volatile range {index} at offset {offset} of {size} bytes runs past region {region:?} of {region_size} bytes"
+        "manifest [ps3]: {list} range {index} at offset {offset} of {size} bytes runs past region {region:?} of {region_size} bytes"
     )]
-    VolatileRangeOutsideRegion {
-        /// Position of the range in `[ps3] volatile`.
+    RangeOutsideRegion {
+        /// The `[ps3]` key that holds the range: `volatile` or `identity`.
+        list: &'static str,
+        /// Position of the range in its list.
         index: usize,
         /// The region the range names.
         region: String,
@@ -408,6 +508,32 @@ pub enum ManifestError {
         size: u64,
         /// The region's byte count.
         region_size: u64,
+    },
+    /// An identity range's end guest address, one past its last byte,
+    /// does not fit in `u64`.
+    #[error("manifest [ps3]: identity range {index} has an end address past u64::MAX")]
+    IdentityRangeAddressOverflow {
+        /// Position of the range in `[ps3] identity`.
+        index: usize,
+    },
+    /// An identity range's guest bytes lie in another observed region,
+    /// in any space.
+    #[error(
+        "manifest [ps3]: identity range {index} shares guest addresses with region {region:?}"
+    )]
+    IdentityRangeAliased {
+        /// Position of the range in `[ps3] identity`.
+        index: usize,
+        /// The other region that holds some of the range's addresses.
+        region: String,
+    },
+    /// Two identity ranges share a guest address.
+    #[error("manifest [ps3]: identity ranges {first} and {second} overlap")]
+    IdentityRangesOverlap {
+        /// Position of the earlier range in `[ps3] identity`.
+        first: usize,
+        /// Position of the later range in `[ps3] identity`.
+        second: usize,
     },
 }
 

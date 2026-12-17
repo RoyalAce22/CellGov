@@ -7,6 +7,7 @@ use std::path::Path;
 use crate::baseline::{self, BaselineError};
 use crate::console_profile::{ConsoleProfileError, ConsoleProfiles};
 use crate::hardware_capture::{microtest_reference, HardwareCaptureError, MicrotestReference};
+use crate::identity_waiver::waive_declared_identity;
 use crate::manifest::{self, ManifestError};
 use crate::observation::{blank_volatile, Observation};
 use crate::{compare, compare_multi, Classification, CompareMode, CompareResult};
@@ -93,8 +94,9 @@ pub enum ReferenceCheckError {
 /// Check `cellgov` against the reference of microtest `name` in memory.
 ///
 /// - When `test_dir` holds a capture under the reference profile in
-///   `profiles_path`, the check blanks the volatile bytes of both sides
-///   and compares them.
+///   `profiles_path`, the check blanks the volatile bytes of both sides,
+///   waives each difference inside an identity range, and compares
+///   them.
 /// - Otherwise, `cellgov` must match both emulator baselines under
 ///   `scenarios_root/<name>/`.
 ///
@@ -150,6 +152,7 @@ fn check_console(
     let mut ours = cellgov.clone();
     blank_volatile(&mut console, &m.ps3.volatile);
     blank_volatile(&mut ours, &m.ps3.volatile);
+    waive_declared_identity(&mut console, &mut ours, &m);
     let result = compare(&console, &ours, CompareMode::Memory);
     if result.classification == Classification::Match {
         return Ok(());

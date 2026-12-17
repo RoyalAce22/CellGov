@@ -40,7 +40,7 @@ cobra = "8.5"
 debugger_attached = false
 "#;
 
-fn profiles() -> ConsoleProfiles {
+pub(super) fn profiles() -> ConsoleProfiles {
     ConsoleProfiles::parse(PROFILES).expect("profiles")
 }
 
@@ -58,7 +58,7 @@ fn facts() -> ConsoleFacts {
     }
 }
 
-fn plan() -> (ScratchDir, CapturePlan) {
+pub(super) fn plan() -> (ScratchDir, CapturePlan) {
     let scratch = cellgov_testkit::scratch::scratch();
     let manifest_path = package_on_disk(&scratch);
     let manifest = manifest::load_console(&manifest_path).expect("manifest");
@@ -93,7 +93,7 @@ fn status_page(mem: &str) -> Vec<u8> {
 }
 
 /// A clean console at the XMB whose started test writes `frame`.
-fn console_writing(plan: &CapturePlan, frame: &[u8]) -> MemoryConsole {
+pub(super) fn console_writing(plan: &CapturePlan, frame: &[u8]) -> MemoryConsole {
     let mut console = MemoryConsole::empty();
     console.on_start = Some((plan.target().result_path, frame.to_vec()));
     console.polls_before_result = 1;
@@ -103,7 +103,7 @@ fn console_writing(plan: &CapturePlan, frame: &[u8]) -> MemoryConsole {
     console
 }
 
-fn run_capture(
+pub(super) fn run_capture(
     console: &mut MemoryConsole,
     plan: &CapturePlan,
 ) -> Result<CaptureProvenance, RunnerPs3Error> {

@@ -61,10 +61,10 @@ capture taken under its name assumed the old value.
 | `status` | Reads the console's identity and checks it against the claimed profile, and prints its temperatures, fan and free space. |
 | `deploy` | Copies the package to the console. |
 | `run` | Starts the deployed test, waits for its result, and waits for the console to return to the XMB. |
-| `fetch` | Copies the result file to this machine. |
+| `fetch` | Copies the result file to this machine, with the manifest's `[ps3] identity` ranges zeroed. |
 | `cleanup` | Unmounts the test and removes the package and the result. |
 | `capture` | The whole loop, writing a committed capture. |
-| `convert` | Converts a fetched frame into an observation, offline. |
+| `convert` | Converts a fetched frame into an observation, offline, with the manifest's `[ps3] identity` ranges zeroed. |
 | `unlock` | Removes a stale lease from a console, whoever holds it. |
 | `peek` | Reads words of lv1 or lv2 memory through webMAN's peek pages and writes them as the TSV a peek capture commits. |
 
@@ -239,13 +239,23 @@ case:
 
 | File | What it is |
 | --- | --- |
-| `cgov_frame.bin` | The bytes fetched from the console, untouched. |
+| `cgov_frame.bin` | The bytes fetched from the console, with every byte of the manifest's `[ps3] identity` ranges zeroed. |
 | `observation.json` | The observation converted from the frame, with the regions the manifest's `[observe]` table names. |
 | `provenance.json` | The console's facts under the claimed profile and its temperatures and fan when the capture started, the runner and its revision, the hashes of the microtest's sources and build artifacts, the frame's hash and size, and the recapture reason. |
 | `transcript.log` | Every exchange with the console. |
 
 The conversion happens in a staging directory beside the capture, so a
 frame that does not convert leaves an existing capture whole.
+
+A manifest declares the bytes the console derives from its own
+identity (its MAC address, or data derived from its IDPS or PSID) as
+`[ps3] identity` ranges, in the shape of the `volatile` ranges.
+`capture`, `fetch` and `convert` zero those bytes in the frame before
+they write any file, so no console identity enters git. The frame's hash in `provenance.json`
+names the zeroed bytes, the bytes the capture commits. The replay
+refuses a committed frame with a nonzero byte in an identity range. A
+comparison against the capture classifies a difference inside an
+identity range as identity, and the difference does not fail it.
 
 ## The transcript
 

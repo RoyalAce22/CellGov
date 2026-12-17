@@ -1,11 +1,12 @@
 //! CellGov's payload against the console's: for each bootable microtest
 //! with a capture under the reference profile, the bytes CellGov emits
 //! equal the bytes the console emitted, except where the manifest
-//! declares them volatile. A microtest with a known CellGov defect
+//! declares them volatile or identity. A microtest with a known CellGov defect
 //! differs in its listed words and in no other word.
 
 use cellgov_compare::console_profile::ConsoleProfiles;
 use cellgov_compare::hardware_capture;
+use cellgov_compare::identity_waiver::waive_declared_identity;
 use cellgov_compare::manifest;
 use cellgov_compare::observation::blank_volatile;
 use cellgov_compare::runner_rpcs3::{parse_tty_frame, TtyRegion};
@@ -67,6 +68,7 @@ fn every_microtest_matches_its_hardware_capture() {
                     cellgov.memory_regions = ours;
                     blank_volatile(&mut console, &m.ps3.volatile);
                     blank_volatile(&mut cellgov, &m.ps3.volatile);
+                    waive_declared_identity(&mut console, &mut cellgov, &m);
                     let result = compare(&console, &cellgov, CompareMode::Memory);
                     (result.classification != Classification::Match).then(|| format!("{result:?}"))
                 }

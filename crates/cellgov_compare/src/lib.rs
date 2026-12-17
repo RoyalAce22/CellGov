@@ -21,6 +21,7 @@ pub mod classify;
 pub mod compare;
 pub mod diverge;
 pub mod format;
+pub mod identity_waiver;
 pub mod observation_compare;
 pub mod reference_check;
 pub mod report;

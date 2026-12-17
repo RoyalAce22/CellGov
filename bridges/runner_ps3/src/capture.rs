@@ -17,7 +17,9 @@ use cellgov_observation::hardware_capture::{
 use cellgov_observation::identity::RunIdentity;
 use cellgov_observation::manifest::{self, ConsoleManifest};
 use cellgov_observation::micro_suite::{SuiteEntry, COMMON_FROM_TEST};
-use cellgov_observation::observation::{Observation, ObservationMetadata, ObservedOutcome};
+use cellgov_observation::observation::{
+    first_unblanked, Observation, ObservationMetadata, ObservedOutcome,
+};
 
 use crate::deploy::{self, Package};
 use crate::error::{write_local, RunnerPs3Error};
@@ -52,6 +54,38 @@ pub fn check_frame(bytes: &[u8]) -> Result<(), RunnerPs3Error> {
             "the header states a {stated}-byte payload but {} bytes follow it",
             payload.len()
         )));
+    }
+    Ok(())
+}
+
+/// Zero each `[ps3] identity` range of `manifest` in `frame`, one whole
+/// CGOV frame, so that no console identity reaches a committed file.
+///
+/// # Errors
+///
+/// [`RunnerPs3Error::Frame`] for a range that the frame does not hold.
+pub fn blank_identity(frame: &mut [u8], manifest: &ConsoleManifest) -> Result<(), RunnerPs3Error> {
+    for (index, range) in manifest.ps3.identity.iter().enumerate() {
+        let span = manifest
+            .observe
+            .memory_regions
+            .iter()
+            .find(|region| region.name == range.region)
+            .and_then(|region| {
+                let start = (FRAME_HEADER as u64)
+                    .checked_add(region.payload_offset())?
+                    .checked_add(range.offset)?;
+                let end = start.checked_add(range.size)?;
+                Some(usize::try_from(start).ok()?..usize::try_from(end).ok()?)
+            })
+            .and_then(|span| frame.get_mut(span));
+        let Some(span) = span else {
+            return Err(RunnerPs3Error::Frame(format!(
+                "the frame does not hold identity range {index} of region {:?}",
+                range.region
+            )));
+        };
+        span.fill(0);
     }
     Ok(())
 }
@@ -114,14 +148,26 @@ pub fn frame_to_observation(
     manifest: &ConsoleManifest,
     firmware: &str,
 ) -> Result<Observation, RunnerPs3Error> {
-    let bytes = std::fs::read(frame_path).map_err(|source| RunnerPs3Error::LocalRead {
+    observation_of_frame(&read_frame(frame_path)?, manifest, firmware)
+}
+
+fn read_frame(frame_path: &Path) -> Result<Vec<u8>, RunnerPs3Error> {
+    std::fs::read(frame_path).map_err(|source| RunnerPs3Error::LocalRead {
         path: frame_path.to_path_buf(),
         source,
-    })?;
-    check_frame(&bytes)?;
+    })
+}
+
+/// The observation that the frame `bytes` converts to under `manifest`.
+fn observation_of_frame(
+    bytes: &[u8],
+    manifest: &ConsoleManifest,
+    firmware: &str,
+) -> Result<Observation, RunnerPs3Error> {
+    check_frame(bytes)?;
     let regions = payload_regions(manifest)?;
     let memory_regions =
-        parse_frame(&bytes, &regions).map_err(|e| RunnerPs3Error::Frame(e.to_string()))?;
+        parse_frame(bytes, &regions).map_err(|e| RunnerPs3Error::Frame(e.to_string()))?;
     Ok(Observation {
         outcome: ObservedOutcome::Completed,
         memory_regions,
@@ -175,11 +221,13 @@ pub fn profile_firmware(
 
 /// The offline `convert` verb: the observation the frame at `frame_path`
 /// converts to under the manifest at `manifest_path` and the tracked
-/// profile `claimed`.
+/// profile `claimed`. The observation holds zeros in each identity
+/// range of the manifest.
 ///
 /// # Errors
 ///
-/// A manifest, profile or [`frame_to_observation`] error.
+/// A manifest, profile, [`blank_identity`] or [`frame_to_observation`]
+/// error.
 pub fn convert(
     frame_path: &Path,
     manifest_path: &Path,
@@ -187,21 +235,27 @@ pub fn convert(
     claimed: &str,
 ) -> Result<Observation, RunnerPs3Error> {
     let manifest = manifest::load_console(manifest_path)?;
-    frame_to_observation(frame_path, &manifest, &profile_firmware(profiles, claimed)?)
+    let firmware = profile_firmware(profiles, claimed)?;
+    let mut frame = read_frame(frame_path)?;
+    check_frame(&frame)?;
+    blank_identity(&mut frame, &manifest)?;
+    observation_of_frame(&frame, &manifest, &firmware)
 }
 
 /// Reproduce the committed capture in `capture_dir` (a
 /// `ps3/<profile>/` directory, or a family case's `ps3/<profile>/<case ID>/`)
 /// under the manifest the runner reads for `entry`:
 /// the capture loads with every check the reference lookup makes, names
-/// the entry's test, and its frame converts to its committed
+/// the entry's test, its frame holds only zeros in the identity ranges,
+/// and its frame converts to its committed
 /// `observation.json` byte for byte.
 ///
 /// # Errors
 ///
 /// [`RunnerPs3Error::Capture`] for a capture that does not load,
 /// [`RunnerPs3Error::Frame`] for one whose observation does not
-/// reproduce or that names another test, and a manifest or conversion
+/// reproduce, that names another test, or whose frame holds a nonzero
+/// byte in an identity range, and a manifest or conversion
 /// error.
 pub fn replay(
     capture_dir: &Path,
@@ -223,6 +277,12 @@ pub fn replay(
         &manifest,
         &capture.provenance.console.firmware,
     )?;
+    if let Some((region, offset)) = first_unblanked(&observation, &manifest.ps3.identity) {
+        return Err(RunnerPs3Error::Frame(format!(
+            "{} holds a nonzero byte at offset {offset} of region {region:?}, inside an identity range",
+            capture_dir.join(FRAME_FILE).display()
+        )));
+    }
     let committed_path = capture_dir.join(OBSERVATION_FILE);
     let committed = std::fs::read(&committed_path).map_err(|source| RunnerPs3Error::LocalRead {
         path: committed_path.clone(),
@@ -370,10 +430,12 @@ struct Staged {
     record_json: String,
 }
 
-/// Stamp the capture with `now()`, write the frame to `staging`, and
-/// build the observation and the provenance from it.
+/// Stamp the capture with `now()`, blank the frame's identity ranges,
+/// write the frame to `staging`, and build the observation and the
+/// provenance from it. The provenance hash names the blanked bytes,
+/// the bytes the capture commits.
 fn stage(
-    frame: Vec<u8>,
+    mut frame: Vec<u8>,
     staging: &Path,
     plan: &CapturePlan,
     facts: &ConsoleFacts,
@@ -381,6 +443,7 @@ fn stage(
     now: &mut dyn FnMut() -> Result<String, RunnerPs3Error>,
 ) -> Result<Staged, RunnerPs3Error> {
     let captured_at = now()?;
+    blank_identity(&mut frame, &plan.manifest)?;
     std::fs::create_dir_all(staging).map_err(|source| RunnerPs3Error::LocalWrite {
         path: staging.to_path_buf(),
         source,
@@ -546,3 +609,7 @@ mod capture_layout_tests;
 #[cfg(test)]
 #[path = "tests/capture_shared_inputs_tests.rs"]
 mod capture_shared_inputs_tests;
+
+#[cfg(test)]
+#[path = "tests/capture_identity_tests.rs"]
+mod capture_identity_tests;

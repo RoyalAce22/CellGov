@@ -71,6 +71,19 @@ files = ["spu_main.elf"]
 /// The frame the packaged test writes: status 0, value `0x1337BAAD`.
 pub(crate) const PACKAGED_FRAME: &[u8] = b"CGOV\x00\x00\x00\x08\x00\x00\x00\x00\x13\x37\xBA\xAD";
 
+/// [`PACKAGED_FRAME`] with the identity range of [`identity_manifest`]
+/// zeroed: payload bytes 4 and 5.
+pub(crate) const BLANKED_FRAME: &[u8] = b"CGOV\x00\x00\x00\x08\x00\x00\x00\x00\x00\x00\xBA\xAD";
+
+/// [`PACKAGED_MANIFEST`] with one identity range, payload bytes 4 and 5
+/// of region `result`.
+pub(crate) fn identity_manifest() -> String {
+    PACKAGED_MANIFEST.replace(
+        "files = [\"spu_main.elf\"]",
+        "files = [\"spu_main.elf\"]\nidentity = [{ region = \"result\", offset = 4, size = 2, reason = \"synthetic identity\" }]",
+    )
+}
+
 /// `li r11, 22` then `sc`: the PPU code of a relink that sends only
 /// `sys_process_exit`.
 pub(crate) const EXIT_ONLY: [u32; 2] = [0x3960_0016, 0x4400_0002];

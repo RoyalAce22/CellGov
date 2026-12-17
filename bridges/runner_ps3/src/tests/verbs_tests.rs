@@ -44,6 +44,9 @@ mod family_case;
 #[path = "verbs_deployed_test_tests.rs"]
 mod deployed_test;
 
+#[path = "verbs_identity_tests.rs"]
+mod identity;
+
 const PAGE: &str = include_str!("fixtures/cpursx.html");
 
 const HOST: &str = "192.0.2.2";

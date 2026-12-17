@@ -2,8 +2,8 @@ use super::*;
 use crate::observation::NamedMemoryRegion;
 use crate::test_support::sample_observation;
 
-fn range(region: &str, offset: u64, size: u64) -> VolatileRange {
-    VolatileRange {
+fn range(region: &str, offset: u64, size: u64) -> RegionRange {
+    RegionRange {
         region: region.to_string(),
         offset,
         size,
@@ -43,6 +43,39 @@ fn only_the_declared_bytes_of_the_named_region_are_zeroed() {
         data(&observation),
         [vec![1, 1, 0, 0, 0, 1, 1, 0], vec![2, 2, 2, 2]]
     );
+}
+
+#[test]
+fn first_unblanked_names_the_first_nonzero_byte_inside_a_range() {
+    let observation = observation_with(&[
+        ("result", vec![9, 0, 0, 0, 0, 7, 0, 3]),
+        ("other", vec![0, 5]),
+    ]);
+    type Case<'a> = (&'a [RegionRange], Option<(&'a str, u64)>);
+    let cases: [Case; 5] = [
+        (&[range("result", 1, 4)], None),
+        (
+            &[range("result", 3, 10), range("missing", 0, 4)],
+            Some(("result", 5)),
+        ),
+        (
+            &[range("other", 0, 1), range("result", 6, 2)],
+            Some(("result", 7)),
+        ),
+        (
+            &[range("other", 1, 1), range("result", 0, 1)],
+            Some(("other", 1)),
+        ),
+        (&[range("result", u64::MAX, 2)], None),
+    ];
+    for (ranges, want) in cases {
+        let got = first_unblanked(&observation, ranges);
+        assert_eq!(
+            got,
+            want.map(|(region, offset)| (region.to_string(), offset)),
+            "{ranges:?}"
+        );
+    }
 }
 
 #[test]

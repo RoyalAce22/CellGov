@@ -20,19 +20,22 @@ fn with_byte(byte: u8) -> Observation {
     with_bytes(&[byte])
 }
 
-/// A console manifest whose region `r` has one volatile byte, at offset 2.
+/// A console manifest whose 8-byte region `r`, at the guest address the
+/// test observations use, has one volatile byte, at offset 2, and two
+/// identity bytes, at offsets 4 and 5.
 const CONSOLE_MANIFEST: &str = r#"
 [test]
 name = "t"
 
 [observe]
-memory_regions = [{ name = "r", addr = 0, size = 4 }]
+memory_regions = [{ name = "r", addr = 0x10000, size = 8 }]
 
 [expect]
 outcome = "completed"
 
 [ps3]
 volatile = [{ region = "r", offset = 2, size = 1, reason = "varies by run" }]
+identity = [{ region = "r", offset = 4, size = 2, reason = "derived from the console identity" }]
 "#;
 
 /// A scratch directory that holds `CONSOLE_MANIFEST` as `manifest.toml`.
@@ -122,43 +125,63 @@ fn a_run_that_equals_settled_baselines_meets_the_reference() {
 }
 
 #[test]
-fn a_difference_in_a_volatile_byte_is_not_a_divergence_from_the_console() {
+fn a_difference_in_a_volatile_or_identity_byte_is_not_a_divergence_from_the_console() {
+    let cases: [(&str, [u8; 8], [u8; 8]); 2] = [
+        (
+            "identity bytes",
+            [1, 2, 3, 4, 0, 0, 7, 8],
+            [1, 2, 3, 4, 0xAA, 0xBB, 7, 8],
+        ),
+        (
+            "a volatile byte",
+            [1, 2, 7, 4, 5, 6, 7, 8],
+            [1, 2, 9, 4, 5, 6, 7, 8],
+        ),
+    ];
     let dir = console_test_dir();
-    check_console(
-        "t",
-        &dir,
-        "p",
-        with_bytes(&[1, 2, 7, 4]),
-        &with_bytes(&[1, 2, 9, 4]),
-    )
-    .expect("the volatile byte is blanked on both sides");
+    for (case, console, ours) in cases {
+        check_console("t", &dir, "p", with_bytes(&console), &with_bytes(&ours))
+            .unwrap_or_else(|e| panic!("{case}: {e}"));
+    }
 }
 
 #[test]
-fn a_difference_outside_the_volatile_range_diverges_from_the_console() {
+fn a_difference_outside_the_volatile_and_identity_ranges_diverges_from_the_console() {
+    // The case, the console bytes, our bytes, and the first difference.
+    type Case = (&'static str, [u8; 8], [u8; 8], (usize, u8, u8));
+    let cases: [Case; 2] = [
+        (
+            "a run an identity range holds only in part",
+            [1, 2, 3, 4, 0, 0, 7, 8],
+            [1, 2, 3, 4, 0xAA, 0xBB, 0xCC, 8],
+            (4, 0, 0xAA),
+        ),
+        (
+            "a byte outside every range",
+            [1, 2, 3, 4, 5, 6, 7, 8],
+            [9, 2, 3, 4, 5, 6, 7, 8],
+            (0, 1, 9),
+        ),
+    ];
     let dir = console_test_dir();
-    let err = check_console(
-        "t",
-        &dir,
-        "p",
-        with_bytes(&[1, 2, 3, 4]),
-        &with_bytes(&[9, 2, 3, 4]),
-    )
-    .unwrap_err();
-    let ReferenceCheckError::Console {
-        name,
-        profile,
-        result,
-    } = err
-    else {
-        panic!("expected Console, got {err:?}");
-    };
-    assert_eq!((name.as_str(), profile.as_str()), ("t", "p"));
-    assert_eq!(
-        first_difference(&result),
-        ("r", 0, 1, 9),
-        "the error carries the run against the console"
-    );
+    for (case, console, ours, (offset, expected, actual)) in cases {
+        let err = check_console("t", &dir, "p", with_bytes(&console), &with_bytes(&ours))
+            .expect_err(case);
+        let ReferenceCheckError::Console {
+            name,
+            profile,
+            result,
+        } = err
+        else {
+            panic!("{case}: expected Console, got {err:?}");
+        };
+        assert_eq!((name.as_str(), profile.as_str()), ("t", "p"), "{case}");
+        assert_eq!(
+            first_difference(&result),
+            ("r", offset, expected, actual),
+            "{case}: the error carries the run against the console"
+        );
+    }
 }
 
 #[test]
