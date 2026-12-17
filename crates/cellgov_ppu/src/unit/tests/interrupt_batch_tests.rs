@@ -10,6 +10,7 @@
 use super::interrupt_support::*;
 use crate::exec::{PpuFault, PpuInterrupt};
 use crate::fault_codes::{FAULT_CHECKSTOP, FAULT_MACHINE_CHECK};
+use crate::unit::fetch::NO_FETCH_RUN;
 use crate::PpuExecutionUnit;
 use cellgov_effects::{Effect, FaultKind};
 use cellgov_event::UnitId;
@@ -177,8 +178,13 @@ fn interrupt_delivery_puts_back_the_batch_entry_state_and_drops_the_effects() {
         timing: Some(unit.timing.core()),
         trace: false,
     };
-    // What a faulting instruction might leave: a register and a read.
+    // What a discarded batch might leave: a register, a read, a closed
+    // fetch run and an open one.
     unit.state_mut().set_gpr(4, 0xBBBB);
+    unit.note_fetch(CODE + 0x40);
+    unit.note_fetch(CODE + 0x80);
+    assert_eq!(unit.fetch_runs.len(), 1, "one closed fetch run");
+    assert_ne!(unit.fetch_last, NO_FETCH_RUN, "one open fetch run");
     let read = cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(DATA), 4).expect("a range");
     let mut effects = vec![Effect::SharedReadIntent {
         range: read,
@@ -197,6 +203,8 @@ fn interrupt_delivery_puts_back_the_batch_entry_state_and_drops_the_effects() {
     assert_eq!(r.yield_reason, YieldReason::InterruptBoundary);
     assert_eq!(unit.state().gpr[4], 0xAAAA);
     assert!(effects.is_empty(), "{effects:?}");
+    assert!(unit.fetch_runs.is_empty(), "{:?}", unit.fetch_runs);
+    assert_eq!(unit.fetch_last, NO_FETCH_RUN, "an open fetch run survived");
     assert_eq!(unit.status(), UnitStatus::Runnable);
     assert_eq!(unit.state().pc, irq::VECTOR_INSTRUCTION_STORAGE);
 }
