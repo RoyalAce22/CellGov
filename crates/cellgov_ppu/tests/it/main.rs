@@ -108,6 +108,7 @@ mod console_ppu_issue_stall_pending;
 mod console_ppu_issue_stall_release;
 mod console_ppu_issue_stmw_barrier_words;
 mod console_ppu_issue_stmw_words;
+mod console_ppu_issue_store_class_queue;
 mod console_ppu_issue_store_cross_machines;
 mod console_ppu_issue_store_data_wait;
 mod console_ppu_issue_store_drain_distance;

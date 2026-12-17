@@ -376,6 +376,22 @@ pub const PPU_L2_REQUEST_CYCLES: u64 = 10;
 ///   other lines and the stores: 182 and 184.
 pub const PPU_L2_MISS_REQUEST_CYCLES: u64 = 24;
 
+/// The cycles the L2 store queue holds the request after a store miss
+/// that waited for a read-and-claim machine on its congruence class, past
+/// the cycle that store's machine starts.
+///
+/// [CBE-Handbook p:144 s:6.1.5.7] the L2 store queue sometimes does not
+/// dispatch until a read-and-claim machine completes a previous store,
+/// because no two machines work on one congruence class at once.
+///
+/// The documents give no time for the restart. In the
+/// `ppu_issue_store_class_queue` capture, a `sync` after two store
+/// misses in one class takes, in cycles an iteration more than after the
+/// pair alone:
+/// - 169 with a third store miss in another class behind them;
+/// - 608 with a second pair in another class behind them.
+pub const PPU_L2_CLASS_HOLD_CYCLES: u64 = 190;
+
 /// The cycles from a store to the load of the same bytes after it,
 /// while the store is still in the store queue.
 ///

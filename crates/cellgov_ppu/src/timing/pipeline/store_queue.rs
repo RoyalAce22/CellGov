@@ -185,6 +185,31 @@ fn hold_requests(tables: &mut Tables, full: bool, start: u64) {
     }
 }
 
+/// Holds the L2 store queue for [`PPU_L2_CLASS_HOLD_CYCLES`] past `start`,
+/// the cycle the task of a store miss starts, when `class` is true.
+///
+/// `class` tells whether the task waited for this thread's fetch of a
+/// line for a store in its line's L2 congruence class
+/// ([`class_store_free`]). The request waits at the head of the queue for
+/// that store, so the requests behind it wait too. A wait for a `dcbf`
+/// holds no request. In the `ppu_issue_flush_miss_machines` capture, a
+/// `sync` between six `dcbf` and six store misses to the same lines costs
+/// 260 cycles an iteration. A hold behind each `dcbf` takes the issue
+/// model's cost down to 112.
+///
+/// [`PPU_L2_CLASS_HOLD_CYCLES`]: k::PPU_L2_CLASS_HOLD_CYCLES
+///
+/// [CBE-Handbook p:144 s:6.1.5.7] the L2 store queue unloads first in,
+/// first out. It sometimes does not dispatch until a read-and-claim
+/// machine completes a previous store, because no two machines work on
+/// one congruence class at once.
+fn hold_queue(tables: &mut Tables, class: bool, start: u64) {
+    if class {
+        let resumes = start + k::PPU_L2_CLASS_HOLD_CYCLES;
+        tables.l2_request_free = tables.l2_request_free.max(resumes);
+    }
+}
+
 /// The cycles `op`, ready at `t`, waits for an older request of this
 /// thread that waits for a free read-and-claim machine ([`hold_requests`]).
 ///
@@ -214,8 +239,10 @@ pub(super) fn request_wait(tables: &Tables, op: &Op, t: u64) -> u64 {
 ///
 /// The L2 store queue unloads one request at a time, first in, first
 /// out. A request starts at the later of `ready` and the end of the
-/// request before it. A request on the line of the request before it
-/// goes with that request when it is ready before the L2 takes it.
+/// request before it, or of a hold behind a store that waited for its
+/// congruence class ([`hold_queue`]). A request on the line of the
+/// request before it goes with that request when it is ready before the
+/// L2 takes it.
 ///
 /// [CBE-Handbook p:144 s:6.1.5.7] the L2 store queue unloads first in, first out.
 fn send_l2_request(tables: &mut Tables, ready: u64, ra: u64, cycles: u64) -> u64 {
@@ -357,6 +384,24 @@ pub(super) fn rc_free_for(tables: &Tables, ra: u64) -> u64 {
         .max()
         .unwrap_or(0);
     first_free(tables).max(same_class)
+}
+
+/// The cycle each read-and-claim machine of the L2 completes its last
+/// task of this thread on a store to a line of the congruence class of
+/// real address `ra`, or 0.
+///
+/// A sibling's tasks carry no kind, so they count none.
+fn class_store_free(tables: &Tables, ra: u64) -> u64 {
+    let class = l2_class(ra);
+    let own = tables
+        .rc_free
+        .iter()
+        .zip(&tables.classes)
+        .zip(&tables.tasks);
+    own.filter(|&((_, &owner), &task)| owner == class && task == RcTask::Store)
+        .map(|((&free, _), _)| free)
+        .max()
+        .unwrap_or(0)
 }
 
 /// The first cycle a read-and-claim machine of the L2 is free.
@@ -513,7 +558,9 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
 /// When every read-and-claim machine is busy at the cycle the fetch can
 /// start, after those load and touch fetches, the fetch takes more
 /// ([`store_miss_wait`]), and the thread's next store or `dcbf` waits for
-/// the fetch to start ([`hold_requests`]).
+/// the fetch to start ([`hold_requests`]). When the fetch waits for a
+/// machine on its line's congruence class, the L2 store queue holds the
+/// requests behind it ([`hold_queue`]).
 ///
 /// [`PPU_STORE_MISS_FETCH_CYCLES`]: k::PPU_STORE_MISS_FETCH_CYCLES
 ///
@@ -553,9 +600,11 @@ pub(super) fn queue_store(
         let start = fetches_done(tables, sent, RcTask::Reload);
         for ra in misses.into_iter().flatten() {
             let own = own_full(tables, start);
+            let class = class_store_free(tables, ra) > start;
             let cycles = k::PPU_STORE_MISS_FETCH_CYCLES + store_miss_wait(tables, start);
             let began = claim_rc_machine(tables, start, ra, cycles, RcTask::Store);
             hold_requests(tables, own, began);
+            hold_queue(tables, class, began);
         }
     }
     let Operand { ra, len, .. } = operand;

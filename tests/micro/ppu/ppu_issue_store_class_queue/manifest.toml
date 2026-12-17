@@ -1,0 +1,24 @@
+[test]
+name = "ppu_issue_store_class_queue"
+
+# A hardware probe: whether a store miss that waits in the L2 store queue
+# for another store's read-and-claim machine on its congruence class
+# holds the store misses queued behind it. Each loop flushes the lines,
+# runs a pair of stw to lines of one L2 congruence class, then none, one
+# or a second such pair in another class, or four stw to four classes,
+# then one barrier and a chain of dependent addi. A sync waits for every
+# line to arrive and an lwsync does not, so a case's sync loop less the
+# same stores' lwsync loop is the wait. The console capture is the
+# answer; ppu/main.c's header lists the cases and the payload layout.
+
+[observe]
+# 22 big-endian u32 words (88 bytes), as ppu/main.c lists: REPS, ITER,
+# CHAIN, X's low word, the smallest and the largest time base ticks a
+# run of each of the eight cases, whether every stored word held after
+# the runs, and the end mark.
+memory_regions = [
+  { name = "result", addr = 0, size = 88 },
+]
+
+[expect]
+outcome = "completed"

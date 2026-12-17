@@ -14,6 +14,8 @@ use cellgov_ps3_abi::hw::ppu_issue as k;
 
 /// The line every store writes. A fresh model's L2 does not hold it.
 const LINE: u64 = 0x100_0000;
+/// The line after [`LINE`].
+const NEXT_LINE: u64 = LINE + k::PPU_CACHE_LINE_BYTES;
 /// The bytes between two lines in one L2 congruence class.
 const L2_SET_STRIDE: u64 = k::PPU_L2_SETS as u64 * k::PPU_CACHE_LINE_BYTES;
 
@@ -29,6 +31,19 @@ const STW_SAME_CLASS: I = I::Stw {
     ra: 12,
     imm: 0,
 };
+/// A store to the line after [`LINE`], in the next congruence class.
+const STW_NEXT_CLASS: I = I::Stw {
+    rs: 10,
+    ra: 13,
+    imm: 0,
+};
+/// A store to the line one L2 set stride after the line of
+/// [`STW_NEXT_CLASS`], in its congruence class.
+const STW_NEXT_SAME_CLASS: I = I::Stw {
+    rs: 10,
+    ra: 14,
+    imm: 0,
+};
 const SYNC: I = I::Sync { l: 0 };
 const LWSYNC: I = I::Sync { l: 1 };
 const ADDI: I = I::Addi {
@@ -41,14 +56,21 @@ fn state() -> PpuState {
     let mut state = PpuState::new();
     state.set_gpr(11, LINE);
     state.set_gpr(12, LINE + L2_SET_STRIDE);
+    state.set_gpr(13, NEXT_LINE);
+    state.set_gpr(14, NEXT_LINE + L2_SET_STRIDE);
     state
 }
 
 /// Retires `insns` once as straight-line code into `timing`, and returns
 /// the issue cycle of each op. The data ERAT holds the 4 KB blocks of
-/// both stored lines first, so no store waits for a translation.
+/// every stored line first, so no store waits for a translation.
 fn retire(timing: &mut PpeTiming, insns: &[I]) -> Vec<u64> {
-    for ea in [LINE, LINE + L2_SET_STRIDE] {
+    for ea in [
+        LINE,
+        LINE + L2_SET_STRIDE,
+        NEXT_LINE,
+        NEXT_LINE + L2_SET_STRIDE,
+    ] {
         timing.caches_mut().touch_translation(ea, Some(ea));
     }
     let state = state();
@@ -87,16 +109,26 @@ fn a_sync_after_store_misses_holds_until_six_machines_have_fetched_every_line() 
     //   whose fetch starts the chain that completes last;
     // - the fetches in that chain;
     // - the fetches of the chain that found every machine busy behind the
-    //   fetch of another store.
+    //   fetch of another store;
+    // - the times the L2 store queue held the chain behind a store that
+    //   waited for a machine on its congruence class.
     let rows = [
-        (store_misses(1), 0, 1, 0),
-        (vec![STW, STW_SAME_CLASS], 0, 2, 0),
-        (store_misses(6), 5, 1, 0),
-        (store_misses(7), 0, 2, 1),
-        (store_misses(12), 5, 2, 1),
-        (store_misses(13), 0, 3, 2),
+        (store_misses(1), 0, 1, 0, 0),
+        (vec![STW, STW_SAME_CLASS], 0, 2, 0, 0),
+        (vec![STW, STW_SAME_CLASS, STW_NEXT_CLASS], 0, 2, 0, 1),
+        (
+            vec![STW, STW_SAME_CLASS, STW_NEXT_CLASS, STW_NEXT_SAME_CLASS],
+            0,
+            3,
+            0,
+            1,
+        ),
+        (store_misses(6), 5, 1, 0, 0),
+        (store_misses(7), 0, 2, 1, 0),
+        (store_misses(12), 5, 2, 1, 0),
+        (store_misses(13), 0, 3, 2, 0),
     ];
-    for (mut insns, requests, fetches, full) in rows {
+    for (mut insns, requests, fetches, full, holds) in rows {
         let n = insns.len();
         insns.extend([SYNC, ADDI]);
         let cycles = issued(&insns);
@@ -107,6 +139,7 @@ fn a_sync_after_store_misses_holds_until_six_machines_have_fetched_every_line() 
                 + requests * k::PPU_L2_MISS_REQUEST_CYCLES
                 + fetches * k::PPU_STORE_MISS_FETCH_CYCLES
                 + full * k::PPU_STORE_MISS_RC_FULL_STORE_CYCLES
+                + holds * k::PPU_L2_CLASS_HOLD_CYCLES
                 + k::PPU_SYNC_CYCLES
                 + k::PPU_SYNC_STORE_CYCLES,
             "{n} store misses before the sync",
