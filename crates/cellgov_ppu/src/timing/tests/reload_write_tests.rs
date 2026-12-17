@@ -107,13 +107,21 @@ fn eight_touches_that_revisit_the_same_lines_of_one_l1_set_send_five_requests() 
     }
 }
 
+/// Line `j` of the lines outside `LINE_A`'s L1 set, from 1 up. The lines
+/// fill sets 1 to 63 in turn, and then the next line of each set.
+const fn other_set(j: u64) -> u64 {
+    let other_sets = k::PPU_L1D_SETS as u64 - 1;
+    let (round, set) = ((j - 1) / other_sets, (j - 1) % other_sets + 1);
+    LINE_A + (REVISITED + 1 + round) * SET_STRIDE + set * k::PPU_CACHE_LINE_BYTES
+}
+
 /// Where a load of line 0 of a full set finds it, after a touch of a
 /// fifth line in the set and `others` touches of lines in other sets.
 fn victim_after(others: u64) -> Level {
     let (mut caches, t) = full_set();
     caches.touch(t, in_set(4), Some(in_set(4)));
     for j in 1..=others {
-        let line = LINE_A + j * k::PPU_CACHE_LINE_BYTES;
+        let line = other_set(j);
         caches.touch(t + j, line, Some(line));
     }
     caches.load_queued(t + others + 1, at(in_set(0)), false).0
@@ -128,13 +136,13 @@ fn a_reload_past_the_tables_size_writes_the_first_returning_line_at_once() {
 #[test]
 fn a_full_reload_table_writes_the_reload_that_returns_first_not_the_oldest() {
     let (mut caches, t) = full_set();
-    let from_l2 = LINE_A + k::PPU_CACHE_LINE_BYTES;
+    let from_l2 = other_set(1);
     caches.store(t, at(from_l2));
     caches.touch(t, in_set(4), Some(in_set(4)));
     caches.touch(t + 1, from_l2, Some(from_l2));
     assert!(caches.arrival(t + 1, at(from_l2)) < caches.arrival(t + 1, at(in_set(4))));
     for j in 2..=LINE_CYCLES as u64 {
-        let line = LINE_A + j * k::PPU_CACHE_LINE_BYTES;
+        let line = other_set(j);
         caches.touch(t + j, line, Some(line));
     }
     let load = t + LINE_CYCLES as u64 + 1;

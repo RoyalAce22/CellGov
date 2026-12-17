@@ -94,41 +94,80 @@ fn an_integer_load_across_a_sector_pays_the_split_of_its_width() {
     );
 }
 
-const fn std(imm: i16) -> I {
-    I::Std { rs: 4, ra: 3, imm }
+/// A D-form store at `off`, with r7 = 0.
+fn d(insn: fn(i16) -> I) -> impl Fn(i16) -> (I, u64) {
+    move |off| (insn(off), 0)
 }
 
-/// [`use_gap`] for `stdx r4,r3,r7` with r7 = `off`.
-fn stdx_gap(off: u64) -> u64 {
-    use_gap_with(
-        I::Stdx {
-            rs: 4,
-            ra: 3,
-            rb: 7,
-        },
-        off,
-    )
+/// An X-form store at r3 + r7, with r7 = `off`.
+fn x(insn: I) -> impl Fn(i16) -> (I, u64) {
+    move |off| (insn, off as u64)
 }
 
-/// [CBE-Handbook p:730 s:A.1.3.2] the PPE splits a doubleword whose word
-/// half still crosses by word before it splits it by byte, so it pays at
-/// least the word split.
+/// The cycles from the store that `at` makes at `off` to the next
+/// instruction.
+fn store_gap(at: impl Fn(i16) -> (I, u64), off: i16) -> u64 {
+    let (insn, r7) = at(off);
+    use_gap_with(insn, r7)
+}
+
 #[test]
-fn a_doubleword_store_across_a_sector_holds_the_next_instruction_for_its_split() {
-    let aligned = use_gap(std(16));
-    assert_eq!(use_gap(std(24)), aligned, "std of bytes 24 to 31");
-    let word_split = use_gap(std(28));
-    assert_eq!(
-        word_split,
-        k::PPU_SECTOR_CROSS_STORE_CYCLES,
-        "std of bytes 28 to 35",
-    );
-    for off in [25, 26, 27, 29, 30, 31] {
-        assert!(
-            stdx_gap(off) >= word_split,
-            "stdx of bytes {off} to {}",
-            off + 7,
-        );
+fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form() {
+    let std = d(|imm| I::Std { rs: 4, ra: 3, imm });
+    let stdu = d(|imm| I::Stdu { rs: 4, ra: 3, imm });
+    let stdx = x(I::Stdx {
+        rs: 4,
+        ra: 3,
+        rb: 7,
+    });
+    let stdbrx = x(I::Sdbrx {
+        rs: 4,
+        ra: 3,
+        rb: 7,
+    });
+    let stfd = d(|imm| I::Stfd { frs: 4, ra: 3, imm });
+    let stfdx = x(I::Stfdx {
+        frs: 4,
+        ra: 3,
+        rb: 7,
+    });
+    let stfs = d(|imm| I::Stfs { frs: 4, ra: 3, imm });
+    let sth = d(|imm| I::Sth { rs: 4, ra: 3, imm });
+    let stw = d(|imm| I::Stw { rs: 4, ra: 3, imm });
+    let stwx = x(I::Stwx {
+        rs: 4,
+        ra: 3,
+        rb: 7,
+    });
+    let word_split = k::PPU_SECTOR_CROSS_STORE_CYCLES;
+    let byte_retry = word_split + k::PPU_SECTOR_CROSS_STORE_BYTE_RETRY_CYCLES;
+    let float = k::PPU_SECTOR_CROSS_FLOAT_STORE_CYCLES;
+    let half = k::PPU_SECTOR_CROSS_HALFWORD_STORE_CYCLES;
+    let word = k::PPU_SECTOR_CROSS_WORD_STORE_CYCLES;
+    let rows: [(&str, u64, u64); 20] = [
+        ("std 24", store_gap(&std, 24), store_gap(&std, 16)),
+        ("std 28", store_gap(&std, 28), word_split),
+        ("stdbrx 24", store_gap(&stdbrx, 24), store_gap(&stdbrx, 16)),
+        ("stdbrx 28", store_gap(&stdbrx, 28), byte_retry),
+        ("stdu 28", store_gap(&stdu, 28), word_split),
+        ("stdx 25", store_gap(&stdx, 25), byte_retry),
+        ("stdx 26", store_gap(&stdx, 26), byte_retry),
+        ("stdx 27", store_gap(&stdx, 27), byte_retry),
+        ("stdx 28", store_gap(&stdx, 28), word_split),
+        ("stdx 29", store_gap(&stdx, 29), byte_retry),
+        ("stdx 31", store_gap(&stdx, 31), byte_retry),
+        ("stfd 25", store_gap(&stfd, 25), store_gap(&stfd, 16)),
+        ("stfd 28", store_gap(&stfd, 28), float),
+        ("stfdx 28", store_gap(&stfdx, 28), float),
+        ("stfs 30", store_gap(&stfs, 30), store_gap(&stfs, 16)),
+        ("sth 30", store_gap(&sth, 30), store_gap(&sth, 16)),
+        ("sth 31", store_gap(&sth, 31), half),
+        ("stw 28", store_gap(&stw, 28), store_gap(&stw, 16)),
+        ("stw 30", store_gap(&stw, 30), word),
+        ("stwx 29", store_gap(&stwx, 29), word),
+    ];
+    for (store, got, want) in rows {
+        assert_eq!(got, want, "{store}: cycles to the next instruction");
     }
 }
 

@@ -1,0 +1,22 @@
+[test]
+name = "ppu_issue_sector_cross_store_width"
+
+# A hardware probe of what a store costs when its bytes cross from one
+# 32-byte L1 sector into the next inside one line, by form and width:
+# warm stwx, sthx, stfdx, stdx, stdbrx and stdu loops at an aligned
+# offset, at offsets that end at a sector's end, at offsets whose split
+# halves each stay in one sector and at offsets where a split half still
+# crosses. The console capture is the answer; ppu/main.c's header lists
+# the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 728 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 728 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 120000

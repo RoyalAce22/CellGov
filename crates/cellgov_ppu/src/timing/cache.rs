@@ -44,8 +44,8 @@ pub(crate) enum Level {
 /// What a touch did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Touched {
-    /// The cycle of the touch's turn to send its request.
-    pub(crate) turn: u64,
+    /// The cycle the touch took its request. The thread waits for it.
+    pub(crate) accepted: u64,
     /// The cycle the touch sent its request for a line from memory, or
     /// `None` when it fetched no line from memory.
     pub(crate) fetch: Option<u64>,
@@ -301,7 +301,7 @@ struct L1 {
     ///
     /// The documents give no limit for touch reloads, and a touch reload
     /// takes an entry here. The PPE's limit for the two together is not
-    /// known. CellGov uses 32, the touches that [`LINE_CYCLES`] keeps.
+    /// known. CellGov uses 64, the touches that [`LINE_CYCLES`] keeps.
     reloads: [Reload; LINE_CYCLES],
     /// How many entries of `reloads` are in use.
     pending: usize,
@@ -606,9 +606,9 @@ impl L1 {
 /// In the `ppu_issue_touch_forms` capture, a chase sends two touches to
 /// memory for each load and loses none of them. In the
 /// `ppu_issue_reload_return` capture, no touch of 33 in a pass is lost.
-/// The thread waits for each touch's turn, so a reload from memory is on
-/// its way for about 7 turns. CellGov keeps 32.
-const LINE_CYCLES: usize = 32;
+/// The thread does not wait for a touch's turn, so all 33 can be on their
+/// way at once. CellGov keeps 64.
+const LINE_CYCLES: usize = 64;
 
 /// The most recent lines with an operation still under way, each with the
 /// cycle that operation completes.
@@ -693,6 +693,10 @@ pub(crate) struct Caches {
     touched: LineCycles,
     /// The first cycle the next touch can send its request.
     touch_free: u64,
+    /// The first cycle the next touch can take its request.
+    accept_free: u64,
+    /// The turn of the last touch that sent a request.
+    last_turn: u64,
     /// The first cycle each L1 set can take the next reload.
     ///
     /// A touch that reloads a line holds its L1 set until its trip ends,
@@ -733,6 +737,8 @@ impl Caches {
             l2: Tags::new(),
             touched: LineCycles::new(),
             touch_free: 0,
+            accept_free: 0,
+            last_turn: 0,
             reload_free: [0; k::PPU_L1D_SETS],
             held: LineCycles::new(),
             busy: LineCycles::new(),
@@ -826,11 +832,13 @@ impl Caches {
     ///   than that touch's request, and no earlier than the cycle that
     ///   [`L1::behind`] gives;
     /// - an L1 hit in a set that a touch reload from memory will write waits
+    ///   for the turn of the last touch that sent a request, and then
     ///   [`k::PPU_TOUCH_SET_HIT_CYCLES`];
     /// - another L1 hit waits for no set;
-    /// - an L1 miss, or a load that skips the L1, waits for the reloads
-    ///   that its L1 set holds, and then holds the set as a touch does.
-    ///   A miss to memory also waits until `machine_free`.
+    /// - an L1 miss, or a load that skips the L1, waits for the turn of
+    ///   the last touch that sent a request and for the reloads that its
+    ///   L1 set holds. It then holds the set as a touch does. A miss to
+    ///   memory also waits until `machine_free`.
     ///
     /// A load that misses the L1 writes its line there when its reload
     /// returns. A load of a line that a touch still brings returns with
@@ -847,7 +855,7 @@ impl Caches {
             let behind = if in_flight {
                 self.l1.behind(line).unwrap_or(0)
             } else if self.l1.memory_touch_pending(line) {
-                t + k::PPU_TOUCH_SET_HIT_CYCLES
+                t.max(self.last_turn) + k::PPU_TOUCH_SET_HIT_CYCLES
             } else {
                 0
             };
@@ -856,6 +864,8 @@ impl Caches {
         let set = L1::set_of(line);
         let queued = if in_flight {
             held
+        } else if self.last_turn > t {
+            self.reload_free[set].max(self.last_turn)
         } else {
             self.reload_free[set]
         };
@@ -986,8 +996,11 @@ impl Caches {
     ///
     /// [CBE-Handbook p:143 s:6.1.5.6] Prefetches use read-and-claim state machines, up to a configured limit.
     ///
-    /// The turn in the result is the first cycle at or after `t` that the
-    /// touch before it lets go. It is `t` for a touch that sends no request.
+    /// A touch that sends a request takes it no earlier than
+    /// [`k::PPU_TOUCH_ISSUE_INTERVAL_CYCLES`] after the touch before it.
+    /// The accepted cycle in the result is the cycle it takes the request,
+    /// or `t` for a touch that sends no request. The request itself goes
+    /// at the touch's turn, which can be later.
     pub(crate) fn touch_after(
         &mut self,
         t: u64,
@@ -996,7 +1009,7 @@ impl Caches {
         machine_free: u64,
     ) -> Touched {
         let sent_none = Touched {
-            turn: t,
+            accepted: t,
             fetch: None,
         };
         let Some(ra) = ra else {
@@ -1007,7 +1020,10 @@ impl Caches {
             self.l1.touch_present(line);
             return sent_none;
         }
-        let slot = t.max(self.touch_free);
+        let accepted = t.max(self.accept_free);
+        self.accept_free = accepted + k::PPU_TOUCH_ISSUE_INTERVAL_CYCLES;
+        let slot = accepted.max(self.touch_free);
+        self.last_turn = slot;
         let from_memory = !self.l2.lookup(line.real);
         let (interval, trip) = if from_memory {
             self.fill_l2(t, line.real);
@@ -1034,7 +1050,7 @@ impl Caches {
         self.l1.fill(t, line, arrival, 1, from_memory);
         self.touched.record(t, line.real, arrival);
         Touched {
-            turn: slot,
+            accepted,
             fetch: from_memory.then_some(sent),
         }
     }
@@ -1155,10 +1171,17 @@ impl Caches {
         self.load_queued(0, at, skip_l1).0
     }
 
-    /// The turn of [`Self::touch_after`] with every read-and-claim machine
-    /// free.
+    /// [`Self::touch_after`] with every read-and-claim machine free. The
+    /// result is the first cycle at or after `t` that the touch before it
+    /// lets go, or `t` for a touch that sends no request.
     pub(crate) fn touch(&mut self, t: u64, ea: u64, ra: Option<u64>) -> u64 {
-        self.touch_after(t, ea, ra, 0).turn
+        let free = self.touch_free;
+        let accepted = self.touch_after(t, ea, ra, 0).accepted;
+        if self.touch_free == free {
+            t
+        } else {
+            accepted.max(free)
+        }
     }
 
     /// The first cycle the next touch can send its request.

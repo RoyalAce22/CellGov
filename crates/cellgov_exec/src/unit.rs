@@ -5,6 +5,7 @@ use crate::interrupt_return::{BoundaryRegisters, SaveRestore};
 use crate::step_result::ExecutionStepResult;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
+use cellgov_ps3_abi::hw::ppu_issue::PPU_L2_RC_MACHINES;
 use cellgov_time::Budget;
 
 /// Coarse runnability state queried by the scheduler.
@@ -128,12 +129,8 @@ pub struct PpeIssuePressure {
     /// of the L2 that both PPE threads share, longest first.
     ///
     /// A receiving thread has only the machines these tasks leave free.
-    pub l2_tasks: [L2Task; PPE_L2_TASKS],
+    pub l2_tasks: [L2Task; PPU_L2_RC_MACHINES],
 }
-
-/// The most read-and-claim machine tasks a [`PpeIssuePressure`] carries:
-/// one for each machine of the L2.
-pub const PPE_L2_TASKS: usize = 6;
 
 /// One task of a read-and-claim machine of the L2.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
@@ -170,7 +167,7 @@ impl PpeIssuePressure {
         kernel_share: 0,
         issue_interval: 0,
         window_cycles: 0,
-        l2_tasks: [L2Task::FREE; PPE_L2_TASKS],
+        l2_tasks: [L2Task::FREE; PPU_L2_RC_MACHINES],
     };
 
     /// The larger of each field, with the divide stall taken whole.
@@ -209,14 +206,17 @@ impl PpeIssuePressure {
     }
 }
 
-/// The [`PPE_L2_TASKS`] longest tasks of `a` and `b`, longest first.
-fn longest_tasks(a: &[L2Task; PPE_L2_TASKS], b: &[L2Task; PPE_L2_TASKS]) -> [L2Task; PPE_L2_TASKS] {
-    let mut all = [L2Task::FREE; 2 * PPE_L2_TASKS];
-    all[..PPE_L2_TASKS].copy_from_slice(a);
-    all[PPE_L2_TASKS..].copy_from_slice(b);
+/// The [`PPU_L2_RC_MACHINES`] longest tasks of `a` and `b`, longest first.
+fn longest_tasks(
+    a: &[L2Task; PPU_L2_RC_MACHINES],
+    b: &[L2Task; PPU_L2_RC_MACHINES],
+) -> [L2Task; PPU_L2_RC_MACHINES] {
+    let mut all = [L2Task::FREE; 2 * PPU_L2_RC_MACHINES];
+    all[..PPU_L2_RC_MACHINES].copy_from_slice(a);
+    all[PPU_L2_RC_MACHINES..].copy_from_slice(b);
     all.sort_unstable_by(|x, y| y.cmp(x));
-    let mut out = [L2Task::FREE; PPE_L2_TASKS];
-    out.copy_from_slice(&all[..PPE_L2_TASKS]);
+    let mut out = [L2Task::FREE; PPU_L2_RC_MACHINES];
+    out.copy_from_slice(&all[..PPU_L2_RC_MACHINES]);
     out
 }
 

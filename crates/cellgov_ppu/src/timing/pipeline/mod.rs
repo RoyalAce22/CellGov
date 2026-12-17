@@ -386,9 +386,6 @@ struct Tables {
     sibling_tasks: [L2Task; k::PPU_L2_RC_MACHINES],
 }
 
-// A sibling's pressure carries one task for each read-and-claim machine.
-const _: () = assert!(cellgov_exec::PPE_L2_TASKS == k::PPU_L2_RC_MACHINES);
-
 /// The cycles of the longest task a read-and-claim machine takes: a store
 /// miss that finds every machine busy.
 const LONGEST_RC_TASK: u64 = k::PPU_STORE_MISS_FETCH_CYCLES + k::PPU_STORE_MISS_RC_FULL_CYCLES;
@@ -1205,15 +1202,16 @@ impl PpeTiming {
                 len,
                 tail,
                 inhibited,
+                by_byte,
                 ..
             } => {
                 let at = Operand { ea, ra, len, tail };
                 queue_store(&mut self.tables, t, exec, op, at, inhibited);
                 // [CBE-Handbook p:730 s:A.1.3.2] the PPE flushes and
-                // refetches an integer store across a 32-byte sector and
-                // splits it into microcode, so the instructions after it
-                // issue again behind it.
-                let split = store_split_cycles(op, ea, len);
+                // refetches a store across a 32-byte sector and splits it
+                // into microcode, so the instructions after it issue
+                // again behind it.
+                let split = store_split_cycles(op, ea, len, by_byte);
                 let c = &mut self.core;
                 if split != 0 && exec + split > c.floor {
                     c.floor = exec + split;
@@ -1222,19 +1220,20 @@ impl PpeTiming {
             }
             Kind::ZeroLine { ra, .. } => self.tables.caches.zero(t, ra),
             Kind::Touch { ea, ra } => {
-                // In the `ppu_issue_reload_return` capture, each touch of a
-                // memory line adds one touch interval to a later load. The
-                // thread waits for each touch's turn to send its request, so
-                // no touch runs ahead of the thread.
+                // The thread waits for the touch to take its request, and
+                // not for the touch's turn to send it. A later load that
+                // misses the L1 for a line no touch still brings, or that
+                // hits a set a touch reload from memory will write, waits
+                // for the turn of the last touch that sent a request
+                // (`Caches::load_after`).
                 let machine_free = ra.map_or(0, |ra| rc_free_for(&self.tables, ra));
                 let touched = self.tables.caches.touch_after(t, ea, ra, machine_free);
                 if let (Some(sent), Some(ra)) = (touched.fetch, ra) {
                     claim_rc_machine(&mut self.tables, sent, ra, k::PPU_LOAD_MISS_RC_CYCLES);
                 }
-                let turn = touched.turn;
                 let c = &mut self.core;
-                if turn > c.floor {
-                    c.floor = turn;
+                if touched.accepted > c.floor {
+                    c.floor = touched.accepted;
                     c.older = None;
                 }
             }
@@ -1813,22 +1812,43 @@ fn sector_split_cycles(op: &Op, ea: u64, len: u8, class: LoadClass) -> u64 {
     }
 }
 
-/// The cycles of an integer store's split across an L1 sector, or 0.
+/// The cycles of a store's split across an L1 sector, or 0.
 ///
-/// Only a doubleword store has a cost. No console capture times the other
-/// widths, so they cost 0.
+/// These stores cost 0:
 ///
-/// [CBE-Handbook p:730 s:A.1.3.2] the PPE first splits a doubleword by
-/// word. If the word halves still cross, it flushes the store again and
-/// splits it by byte. No console capture times that byte
-/// retry for a store, so CellGov charges such a store the word split only.
-fn store_split_cycles(op: &Op, ea: u64, len: u8) -> u64 {
+/// - a store multiple or a store string;
+/// - a store whose bytes stay inside one sector;
+/// - a floating-point store other than a word-aligned doubleword.
+///
+/// [CBE-Handbook p:730 s:A.1.3.2] the PPE first splits a doubleword
+/// integer store by word. If a word half still crosses, the PPE flushes
+/// the store again and splits it by byte. `by_byte` marks a store that
+/// the microcode splits by byte at once.
+fn store_split_cycles(op: &Op, ea: u64, len: u8, by_byte: bool) -> u64 {
     let first = ea % k::PPU_L1_SECTOR_BYTES;
-    let integer = !op.reads().any(|(r, _)| is_fpr(r));
-    let crosses = first + u64::from(len) > k::PPU_L1_SECTOR_BYTES;
-    if integer && op.words == 0 && len == 8 && crosses {
-        k::PPU_SECTOR_CROSS_STORE_CYCLES
-    } else {
-        0
+    if op.words != 0 || first + u64::from(len) <= k::PPU_L1_SECTOR_BYTES {
+        return 0;
+    }
+    let word_aligned = first.is_multiple_of(4);
+    if op.reads().any(|(r, _)| is_fpr(r)) {
+        // [CBE-Handbook p:730 s:A.1.3.2] a floating-point doubleword
+        // that is not word-aligned takes an alignment interrupt instead.
+        // [CBE-Handbook p:725 s:A.1.3] Table A-2: so does a 4-byte
+        // floating-point store that is not word-aligned. A word-aligned
+        // 4-byte store stays inside one sector.
+        return if len == 8 && word_aligned {
+            k::PPU_SECTOR_CROSS_FLOAT_STORE_CYCLES
+        } else {
+            0
+        };
+    }
+    match len {
+        8 if by_byte || !word_aligned => {
+            k::PPU_SECTOR_CROSS_STORE_CYCLES + k::PPU_SECTOR_CROSS_STORE_BYTE_RETRY_CYCLES
+        }
+        8 => k::PPU_SECTOR_CROSS_STORE_CYCLES,
+        4 => k::PPU_SECTOR_CROSS_WORD_STORE_CYCLES,
+        2 => k::PPU_SECTOR_CROSS_HALFWORD_STORE_CYCLES,
+        _ => 0,
     }
 }

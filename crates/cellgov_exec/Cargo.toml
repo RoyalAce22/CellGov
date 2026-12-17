@@ -16,6 +16,7 @@ cellgov_dma = { path = "../cellgov_dma" }
 cellgov_effects = { path = "../cellgov_effects" }
 cellgov_event = { path = "../cellgov_event" }
 cellgov_mem = { path = "../cellgov_mem" }
+cellgov_ps3_abi = { path = "../cellgov_ps3_abi" }
 cellgov_sync = { path = "../cellgov_sync" }
 cellgov_time = { path = "../cellgov_time" }
 strum = { version = "0.26", default-features = false, features = ["derive"] }

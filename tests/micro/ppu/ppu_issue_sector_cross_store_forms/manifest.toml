@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_sector_cross_store_forms"
+
+# A hardware probe of what the byte-reversed and update store forms cost
+# when their bytes cross from one 32-byte L1 sector into the next inside
+# one line: warm stwbrx, sthbrx, stwux, sthux, stdux and stfdux loops at an
+# offset inside one sector and at offsets that cross. The console capture
+# is the answer; ppu/main.c's header lists the loops and the payload
+# layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 728 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 728 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 120000

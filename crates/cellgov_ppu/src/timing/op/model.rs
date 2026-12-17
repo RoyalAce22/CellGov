@@ -121,7 +121,8 @@ pub(crate) enum Kind {
     /// When `tail` is `Some`, the bytes from its offset on are at its real
     /// address. A conditional store's CR field waits for the line's
     /// ownership. `inhibited` is true when a byte is in caching-inhibited
-    /// storage.
+    /// storage. `by_byte` is true when the microcode splits the store by
+    /// byte at once if it crosses an L1 sector.
     Store {
         ea: u64,
         ra: u64,
@@ -129,6 +130,7 @@ pub(crate) enum Kind {
         conditional: bool,
         tail: Option<Tail>,
         inhibited: bool,
+        by_byte: bool,
     },
     /// Zeroes the line at `ra` in the L2 and drops it from the L1.
     ZeroLine { ea: u64, ra: u64 },
@@ -337,6 +339,18 @@ impl Op {
 
     pub(super) fn kind(mut self, kind: Kind) -> Self {
         self.kind = kind;
+        self
+    }
+
+    /// Marks a store that the microcode splits by byte at once when it
+    /// crosses an L1 sector. Any other op stays as it is.
+    ///
+    /// [CBE-Handbook p:731] Table A-5 gives `stdbrx` the microword count
+    /// of a `std` split by byte.
+    pub(super) fn split_by_byte(mut self) -> Self {
+        if let Kind::Store { by_byte, .. } = &mut self.kind {
+            *by_byte = true;
+        }
         self
     }
 

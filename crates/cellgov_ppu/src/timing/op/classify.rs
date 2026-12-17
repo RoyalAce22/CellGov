@@ -188,6 +188,7 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
                     conditional: true,
                     tail: None,
                     inhibited: false,
+                    by_byte: false,
                 })
                 .src(gpr(rs))
                 .base(ra)
@@ -345,12 +346,15 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
                 .base(ra)
                 .index(rb))
         }
-        I::Stdx { rs, ra, rb } | I::Sdbrx { rs, ra, rb } => {
-            one(store(INT_STORE, ea_x(state, ra, rb), 8)
-                .src(gpr(rs))
-                .base(ra)
-                .index(rb))
-        }
+        I::Stdx { rs, ra, rb } => one(store(INT_STORE, ea_x(state, ra, rb), 8)
+            .src(gpr(rs))
+            .base(ra)
+            .index(rb)),
+        I::Sdbrx { rs, ra, rb } => one(store(INT_STORE, ea_x(state, ra, rb), 8)
+            .split_by_byte()
+            .src(gpr(rs))
+            .base(ra)
+            .index(rb)),
         I::Stbx { rs, ra, rb } => one(store(INT_STORE, ea_x(state, ra, rb), 1)
             .src(gpr(rs))
             .base(ra)

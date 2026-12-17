@@ -5,8 +5,9 @@
 //! to send its request.
 //!
 //! Each touch sends its request one touch interval after the touch
-//! before it, and the thread waits for that turn. So each touch adds
-//! about one touch interval to the pass, beyond the wait.
+//! before it. The load after the touches waits for the last touch's
+//! turn. So each touch adds about one touch interval to the pass, beyond
+//! the wait.
 
 use crate::console_ppu_issue_reload_return::{
     cellgov_cycles_for, console_cycles, console_words, OTHER_TOUCHES,

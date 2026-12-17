@@ -287,6 +287,7 @@ dependencies = [
  "cellgov_effects",
  "cellgov_event",
  "cellgov_mem",
+ "cellgov_ps3_abi",
  "cellgov_sync",
  "cellgov_time",
  "strum",

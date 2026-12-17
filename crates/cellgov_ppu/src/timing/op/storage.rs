@@ -41,6 +41,7 @@ pub(super) fn store(units: u8, ea: u64, len: u8) -> Op {
         conditional: false,
         tail: None,
         inhibited: false,
+        by_byte: false,
     })
 }
 

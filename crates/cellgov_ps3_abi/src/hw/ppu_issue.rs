@@ -104,6 +104,16 @@ pub const PPU_TOUCH_INTERVAL_CYCLES: u64 = 70;
 /// chase alone takes [`PPU_L2_LOAD_USE_CYCLES`].
 pub const PPU_TOUCH_L2_INTERVAL_CYCLES: u64 = 9;
 
+/// The fewest cycles between two touches that take a request. The thread
+/// waits for a touch to take its request, and not for the touch's turn
+/// to send it.
+///
+/// In the `ppu_issue_touch_load_wait` capture, eight touches of memory
+/// lines in other L1 sets add 69 and 78 cycles to a pass that loads none
+/// of their lines: about 9 cycles for each touch after the first. One
+/// such touch adds at most 5.
+pub const PPU_TOUCH_ISSUE_INTERVAL_CYCLES: u64 = 9;
+
 /// The cycles after the last beat of a reload before its load-miss queue
 /// entry can take another request.
 ///
@@ -1438,6 +1448,56 @@ pub const PPU_SECTOR_CROSS_HALFWORD_LOAD_CYCLES: u64 = 54;
 /// 48.0 to 56.5 cycles an iteration, and an aligned `std` takes 8.0.
 /// CellGov's loop of the same `std` takes 53.0, inside that spread.
 pub const PPU_SECTOR_CROSS_STORE_CYCLES: u64 = 52;
+
+/// The cycles a doubleword integer store across an L1 sector adds to
+/// [`PPU_SECTOR_CROSS_STORE_CYCLES`] when the microcode splits it by byte.
+///
+/// The microcode splits a store by byte in these cases:
+///
+/// - A word half of the store crosses the sector too.
+/// - The store is an `stdbrx`.
+///
+/// [CBE-Handbook p:730 s:A.1.3.2] when a word of the split still
+/// crosses, the PPE flushes the store again and tries it at byte
+/// granularity. [CBE-Handbook p:731] Table A-5 gives `stdbrx` the
+/// microword count of a `std` split by byte.
+///
+/// In the `ppu_issue_sector_cross_store_width` capture, a loop of one
+/// `stdx` at sector offset 25, 26, 29 or 31 takes 60.0 cycles an
+/// iteration at its fastest. So does an `stdbrx` at sector offset 28.
+/// CellGov's loops of the same stores take 60.0 at this cost.
+pub const PPU_SECTOR_CROSS_STORE_BYTE_RETRY_CYCLES: u64 = 7;
+
+/// The cycles a word integer store across an L1 sector costs.
+///
+/// The cost delays the issue of the instructions after the store.
+///
+/// In the `ppu_issue_sector_cross_store_width` capture, a loop of one
+/// `stwx` at sector offset 29, 30 or 31 takes 52.0 cycles an iteration
+/// at its fastest, whether or not a halfword of the split crosses.
+/// CellGov's loops of the same stores take 52.0 at this cost.
+pub const PPU_SECTOR_CROSS_WORD_STORE_CYCLES: u64 = 51;
+
+/// The cycles a halfword integer store across an L1 sector costs.
+///
+/// The cost delays the issue of the instructions after the store.
+///
+/// In the `ppu_issue_sector_cross_store_width` capture, a loop of one
+/// `sthx` at sector offset 31 takes 50.0 cycles an iteration at its
+/// fastest. CellGov's loop of the same store takes 50.0 at this cost.
+pub const PPU_SECTOR_CROSS_HALFWORD_STORE_CYCLES: u64 = 49;
+
+/// The cycles a word-aligned floating-point doubleword store across an L1
+/// sector costs.
+///
+/// The cost delays the issue of the instructions after the store.
+/// [CBE-Handbook p:730 s:A.1.3.2] the microcode handles a floating-point
+/// doubleword store that is aligned to a word but not to a doubleword.
+///
+/// In the `ppu_issue_sector_cross_store_width` capture, a loop of one
+/// `stfdx` at sector offset 28 takes 50.0 cycles an iteration at its
+/// fastest. CellGov's loop of the same store takes 50.0 at this cost.
+pub const PPU_SECTOR_CROSS_FLOAT_STORE_CYCLES: u64 = 49;
 
 /// The cycles before the first microword of a microcoded instruction
 /// issues.
