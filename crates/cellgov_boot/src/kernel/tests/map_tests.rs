@@ -148,7 +148,7 @@ fn a_span_at_the_limit_maps_and_one_byte_past_it_is_refused() {
 }
 
 #[test]
-fn an_entry_in_a_data_segment_or_past_the_text_bytes_is_refused() {
+fn a_misaligned_entry_or_one_outside_the_text_bytes_is_refused() {
     let code = [0u8; 0x100];
     let segs = [
         Seg {
@@ -164,10 +164,21 @@ fn an_entry_in_a_data_segment_or_past_the_text_bytes_is_refused() {
             memsz: 0x100,
         },
     ];
-    for entry in [BASE + 0x1_0000, BASE + 0xFD] {
+    for (entry, misaligned) in [
+        (BASE + 0x2, true),
+        (BASE + 0xFD, true),
+        (BASE + 0x100, false),
+        (BASE + 0x1_0000, false),
+    ] {
         let err = map_kernel(&kernel_elf(entry, &segs)).unwrap_err();
-        assert!(
-            matches!(err, KernelMapError::EntryOutsideCode { entry: e } if e == entry),
+        let refused = match &err {
+            KernelMapError::EntryMisaligned { entry: e } => Some((*e, true)),
+            KernelMapError::EntryOutsideCode { entry: e } => Some((*e, false)),
+            _ => None,
+        };
+        assert_eq!(
+            refused,
+            Some((entry, misaligned)),
             "entry {entry:#x}: {err:?}"
         );
     }

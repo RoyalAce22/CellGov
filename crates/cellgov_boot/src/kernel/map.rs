@@ -54,6 +54,12 @@ pub enum KernelMapError {
         /// From the lowest segment start, rounded down to 64 KiB, to the highest segment end.
         span: u64,
     },
+    /// The entry is not a multiple of 4, so it is no instruction address.
+    #[error("kernel entry 0x{entry:016x} is not word aligned")]
+    EntryMisaligned {
+        /// The ELF's entry.
+        entry: u64,
+    },
     /// The entry is not in the file bytes of an executable segment.
     #[error("kernel entry 0x{entry:016x} lies in no executable segment")]
     EntryOutsideCode {
@@ -103,6 +109,10 @@ pub(crate) fn map_kernel(elf: &[u8]) -> Result<KernelImage, KernelMapError> {
         return Err(KernelMapError::SpanTooLarge { span });
     }
     let entry = read_u64(elf, ELF64_E_ENTRY);
+    // [PPC-Book3 p:13 s:2.3.1] rfid and hrfid fetch from SRR0/HSRR0 bits 0:61 || 0b00.
+    if !entry.is_multiple_of(4) {
+        return Err(KernelMapError::EntryMisaligned { entry });
+    }
     let entry_in_code = segments.iter().any(|s| {
         s.executable
             && entry >= s.vaddr
