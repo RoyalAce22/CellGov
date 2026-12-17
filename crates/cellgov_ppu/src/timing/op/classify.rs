@@ -15,12 +15,71 @@ use super::vector::{vector, vx_class};
 use crate::instruction::ops::VaOp;
 use crate::instruction::PpuInstruction as I;
 use crate::state::PpuState;
+use crate::supervisor::SupervisorState;
+use crate::timing::erat::{Context, Invalidation};
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_ALWAYS;
 use cellgov_ps3_abi::hw::ppu_issue as k;
+use cellgov_ps3_abi::hw::ppu_mmu::{SLBIE_CLASS, SLB_C, SMALL_PAGE_LOG2};
+use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, SLB_ESID};
 
 /// The model's view of `insn` at the state it executes from: one op, or
 /// two for a fused pair, in program order.
+///
+/// In a thread with supervisor registers, each op that makes a data access
+/// takes the context of that access ([`derat_context`]).
 pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
+    let (mut ops, n) = classify_insn(insn, state);
+    if let Some(s) = state.supervisor() {
+        for op in &mut ops[..n] {
+            if let Some(ea) = op.data_ea() {
+                op.derat = derat_context(s, ea);
+            }
+        }
+    }
+    (ops, n)
+}
+
+/// The context that a data access at effective address `ea` translates
+/// in under the supervisor registers `s`.
+///
+/// [CBE-Handbook p:81 s:4.2.4.1] Each ERAT entry records the MSR translation mode it was loaded in.
+/// [PPC-Book3 p:49 s:4.11.3.1] The SLB entry whose ESID is EA bits 0:35 translates the access, and its class is the C bit.
+///
+/// With MSR\[DR\] = 0, or when no valid SLB entry holds the ESID, the
+/// access has no segment class.
+fn derat_context(s: &SupervisorState, ea: u64) -> Context {
+    let class = (s.msr & MSR_DR != 0)
+        .then(|| {
+            s.slb
+                .iter()
+                .find(|e| e.valid() && e.esid_v & SLB_ESID == ea & SLB_ESID)
+        })
+        .flatten()
+        .map(|e| e.vsid_flags & SLB_C != 0);
+    Context::new(s.msr, class)
+}
+
+/// The data ERAT entries that the privileged word `raw` invalidates at
+/// `state`, or [`Kind::Plain`] for a word that invalidates none.
+///
+/// [CBE-Handbook p:723 s:A.1] `slbie`, `slbia`, `tlbie` and `tlbiel` invalidate entries of the D-ERAT.
+/// [CBE-Handbook p:82 s:4.2.4.2] With L = 0, `tlbie` and `tlbiel` invalidate the entries whose EA bits 47:51 match RB bits 47:51.
+fn erat_invalidation(raw: u32, state: &PpuState) -> Kind {
+    let rb = state.gpr[((raw >> 11) & 0x1F) as usize];
+    let large = (raw >> 21) & 1 == 1;
+    let what = match (raw >> 26, (raw >> 1) & 0x3FF) {
+        (31, 434) => Invalidation::SegmentClass(rb & SLBIE_CLASS != 0),
+        (31, 498) => Invalidation::Thread,
+        (31, 274 | 306) if large => Invalidation::All,
+        (31, 274 | 306) => {
+            Invalidation::Class(((rb >> SMALL_PAGE_LOG2) % k::PPU_DERAT_CLASSES as u64) as usize)
+        }
+        _ => return Kind::Plain,
+    };
+    Kind::EratInvalidate(what)
+}
+
+fn classify_insn(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
     let none = Op::on(0);
     let one = |op: Op| ([op, none], 1);
     match *insn {
@@ -256,10 +315,9 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         // In problem state the PPE raises an illegal- or privileged-instruction interrupt
         // for these, and the instruction reads and writes nothing. A privileged form that a
         // thread runs in supervisor state takes the same one FXU op, with no register
-        // dependence.
-        I::Popcntb { .. } | I::Mcrxr { .. } | I::PpeIllegal { .. } | I::PpePrivileged { .. } => {
-            one(Op::on(unit::FXU))
-        }
+        // dependence. An SLB or TLB invalidation also drops data ERAT entries.
+        I::Popcntb { .. } | I::Mcrxr { .. } | I::PpeIllegal { .. } => one(Op::on(unit::FXU)),
+        I::PpePrivileged { raw } => one(Op::on(unit::FXU).kind(erat_invalidation(raw, state))),
         I::Tw { ra, rb, .. } | I::Td { ra, rb, .. } => {
             one(Op::on(unit::FXU).src(gpr(ra)).src(gpr(rb)))
         }

@@ -1,6 +1,7 @@
 //! The registers the issue model tracks, the units an instruction
 //! occupies, and the [`Op`] that describes one instruction.
 
+use super::super::erat::{Context, Invalidation};
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
 /// A register the model tracks: GPRs, FPRs, VRs, the eight CR fields,
@@ -243,6 +244,9 @@ pub(crate) enum Kind {
     /// An `icbi` of effective address `ea`. The model changes no cache
     /// for it, and translates `ea` through the data ERAT.
     InstructionInvalidate { ea: u64 },
+    /// An `slbie`, `slbia`, `tlbie` or `tlbiel`, which drops the data ERAT
+    /// entries that it invalidates.
+    EratInvalidate(Invalidation),
     /// A branch with this `BO` field.
     ///
     /// `taken` is its direction from the state it executes from. A fused
@@ -300,6 +304,9 @@ pub(crate) struct Op {
     /// A divide whose back-to-back runs space a sibling's dispatch groups
     /// the divide window apart: `fdiv` or `fsqrt`.
     pub(crate) spaces_sibling: bool,
+    /// The context that the op's data access translates in through the
+    /// data ERAT.
+    pub(crate) derat: Context,
 }
 
 impl Op {
@@ -316,6 +323,22 @@ impl Op {
             words: 0,
             span: 0,
             spaces_sibling: false,
+            derat: Context::DEFAULT,
+        }
+    }
+
+    /// The effective address that the op translates through the data
+    /// ERAT, or `None` when it makes no data access.
+    pub(crate) fn data_ea(&self) -> Option<u64> {
+        match self.kind {
+            Kind::Load { ea, .. }
+            | Kind::Store { ea, .. }
+            | Kind::ZeroLine { ea, .. }
+            | Kind::Touch { ea, .. }
+            | Kind::Flush { ea, .. }
+            | Kind::StoreBack { ea, .. }
+            | Kind::InstructionInvalidate { ea } => Some(ea),
+            _ => None,
         }
     }
 

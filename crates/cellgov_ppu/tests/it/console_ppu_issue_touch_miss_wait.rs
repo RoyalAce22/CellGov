@@ -173,11 +173,13 @@ const TIMED: u64 = 32;
 /// is open work:
 /// - 0, 2, 4, 6 and 16: CellGov runs a pass with one touch 6 to 12
 ///   cycles under the console.
-/// - 1 and 7: after eight touches, CellGov is 11 and 21 cycles over the
-///   console.
-/// - 17: in CellGov each touch after the first holds the thread 8
-///   cycles, so eight touches add 56 to the pass. They add nothing to
-///   the console's pass.
+/// - 1: after eight touches, CellGov is 11 cycles over the console.
+/// - 7: eight touches add 23 cycles to the console's pass whose load
+///   comes 512 instructions after them. They add none to CellGov's pass,
+///   so CellGov is 36 cycles under the console.
+/// - 17: eight touches with no load after them add nothing to the pass,
+///   and CellGov runs the pass 6 cycles under the console, as with one
+///   touch.
 /// - 8 and 10: a load from memory costs 28 cycles more in CellGov.
 /// - 9 and 11: after eight touches, CellGov's load from memory waits for
 ///   a free read-and-claim machine, 52 cycles past the last touch's turn.
@@ -193,7 +195,7 @@ const RESIDUALS: [(usize, f64); 16] = [
     (2, -10.0),
     (4, -8.5),
     (6, -12.0),
-    (7, 21.5),
+    (7, -36.0),
     (8, 28.0),
     (9, 102.0),
     (10, 28.5),
@@ -203,7 +205,7 @@ const RESIDUALS: [(usize, f64); 16] = [
     (14, 44.0),
     (15, 12.0),
     (16, -6.5),
-    (17, 50.0),
+    (17, -6.5),
 ];
 
 /// Each body's spread row: CellGov's cycles, the console's fastest run,

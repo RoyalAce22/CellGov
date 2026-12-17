@@ -32,6 +32,7 @@ fn a_touch_from_memory_sends_its_request_when_a_machine_is_free() {
             false,
             Touched {
                 accepted: T,
+                held: T,
                 fetch: Some(FREE),
             },
             FREE + k::PPU_MEMORY_LOAD_USE_CYCLES,
@@ -40,6 +41,7 @@ fn a_touch_from_memory_sends_its_request_when_a_machine_is_free() {
             true,
             Touched {
                 accepted: T,
+                held: T,
                 fetch: None,
             },
             T + k::PPU_L2_LOAD_USE_CYCLES,

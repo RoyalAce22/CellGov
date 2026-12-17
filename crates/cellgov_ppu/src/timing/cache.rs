@@ -7,7 +7,7 @@
 //! [CBE-Handbook p:139 s:6.1.5] the L2 is inclusive of the L1 data
 //! cache, write-back, and allocates on a store miss.
 
-use super::erat::DataErat;
+use super::erat::{Context, DataErat, Invalidation};
 use super::op::Tail;
 use cellgov_exec::DeratClass;
 use cellgov_ps3_abi::hw::ppu_issue as k;
@@ -55,8 +55,12 @@ pub(crate) enum Level {
 /// What a touch did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Touched {
-    /// The cycle the touch took its request. The thread waits for it.
+    /// The cycle the touch took its request. A later load waits for it
+    /// ([`Caches::touch_taken`]).
     pub(crate) accepted: u64,
+    /// The cycle the thread waits for: the arrival of the first queued
+    /// line when the touch queue is full, else the touch's own cycle.
+    pub(crate) held: u64,
     /// The cycle the touch sent its request for a line from memory, or
     /// `None` when it fetched no line from memory.
     pub(crate) fetch: Option<u64>,
@@ -718,6 +722,8 @@ pub(crate) struct Caches {
     touch_free: u64,
     /// The first cycle the next touch can take its request.
     accept_free: u64,
+    /// The cycle the last touch that sent a request took it.
+    taken: u64,
     /// The turn of the last touch that sent a request.
     last_turn: u64,
     /// The cycle each of the last [`k::PPU_TOUCH_QUEUE_ENTRIES`] touches
@@ -767,6 +773,7 @@ impl Caches {
             touched: LineCycles::new(),
             touch_free: 0,
             accept_free: 0,
+            taken: 0,
             last_turn: 0,
             touch_queue: [0; k::PPU_TOUCH_QUEUE_ENTRIES],
             reload_free: [0; k::PPU_L1D_SETS],
@@ -1030,7 +1037,8 @@ impl Caches {
     /// lines arrives.
     /// The accepted cycle in the result is the cycle it takes the request,
     /// or `t` for a touch that sends no request. The request itself goes
-    /// at the touch's turn, which can be later.
+    /// at the touch's turn, which can be later. The thread waits only for
+    /// a full queue: the held cycle in the result.
     pub(crate) fn touch_after(
         &mut self,
         t: u64,
@@ -1040,6 +1048,7 @@ impl Caches {
     ) -> Touched {
         let sent_none = Touched {
             accepted: t,
+            held: t,
             fetch: None,
         };
         let Some(ra) = ra else {
@@ -1053,8 +1062,10 @@ impl Caches {
         let entry = (0..k::PPU_TOUCH_QUEUE_ENTRIES)
             .min_by_key(|&i| self.touch_queue[i])
             .unwrap_or(0);
-        let accepted = t.max(self.accept_free).max(self.touch_queue[entry]);
+        let held = t.max(self.touch_queue[entry]);
+        let accepted = held.max(self.accept_free);
         self.accept_free = accepted + k::PPU_TOUCH_ISSUE_INTERVAL_CYCLES;
+        self.taken = accepted;
         let slot = accepted.max(self.touch_free);
         self.last_turn = slot;
         let from_memory = !self.l2.lookup(line.real);
@@ -1085,8 +1096,15 @@ impl Caches {
         self.touch_queue[entry] = arrival;
         Touched {
             accepted,
+            held,
             fetch: from_memory.then_some(sent),
         }
+    }
+
+    /// The cycle the last touch that sent a request took it, or 0 before
+    /// any such touch.
+    pub(crate) fn touch_taken(&self) -> u64 {
+        self.taken
     }
 
     /// The cycles a touch of effective address `ea` waits for the data
@@ -1231,6 +1249,18 @@ impl Caches {
     /// ([`DataErat::share`]).
     pub(crate) fn share_erat(&mut self, sibling: &[DeratClass; k::PPU_DERAT_CLASSES]) {
         self.erat.share(sibling);
+    }
+
+    /// Sets the context of the data ERAT's next lookups
+    /// ([`DataErat::set_context`]).
+    pub(crate) fn set_erat_context(&mut self, context: Context) {
+        self.erat.set_context(context);
+    }
+
+    /// Drops the data ERAT entries that `what` invalidates
+    /// ([`DataErat::invalidate`]).
+    pub(crate) fn invalidate_erat(&mut self, what: Invalidation) {
+        self.erat.invalidate(what);
     }
 }
 

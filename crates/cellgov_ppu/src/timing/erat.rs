@@ -10,10 +10,19 @@
 //! Each thread keeps its own copy of the array. A way that holds an entry
 //! of the other PPE thread is a sibling way: it never hits, and a miss
 //! can replace it. At the start of a batch, the thread takes the other
-//! thread's entries from its issue pressure ([`DataErat::share`]). The
-//! model does not invalidate an entry and does not compare the MSR mode.
+//! thread's entries from its issue pressure ([`DataErat::share`]).
 //! Every load, store, touch and cache-block instruction loads the array,
 //! `icbi` included.
+//!
+//! An entry hits only an access whose [`Context`] has the MSR bits of the
+//! access that loaded it. The handbook does not name the D-ERAT's bits.
+//! CellGov compares the four bits that affect a data access: SF, DR, PR
+//! and HV. IR affects only an instruction fetch.
+//!
+//! A `tlbie` or `tlbiel` invalidates the other thread's entries too, but
+//! the model drops them only from this thread's copy. Each supervisor
+//! state that CellGov runs refuses both instructions, so no thread reaches
+//! the difference.
 //!
 //! In the `ppu_issue_derat_shared` capture, loads of two blocks of one
 //! class in turn miss the ERAT beside a sibling that loads a third block
@@ -32,19 +41,93 @@
 use cellgov_exec::DeratClass;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 use cellgov_ps3_abi::hw::ppu_mmu::SMALL_PAGE_LOG2;
+use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, MSR_HV, MSR_PR, MSR_SF};
+
+/// The MSR bits that an entry records, as they lie in the MSR.
+const MODE_BITS: u64 = MSR_SF | MSR_DR | MSR_PR | MSR_HV;
+
+/// The state that a data access translates in, which an entry records
+/// when the access loads it.
+///
+/// A thread with no supervisor registers has one context,
+/// [`Context::DEFAULT`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Context {
+    /// MSR\[SF\], MSR\[DR\], MSR\[PR\] and MSR\[HV\], in their MSR places.
+    mode: u64,
+    /// The class bit of the SLB entry that translates the access, or
+    /// `None` for an access in real mode.
+    segment_class: Option<bool>,
+}
+
+impl Context {
+    /// The context of every access of a thread with no supervisor
+    /// registers.
+    pub(crate) const DEFAULT: Self = Self {
+        mode: 0,
+        segment_class: None,
+    };
+
+    /// The context of an access under `msr`, which the SLB entry of
+    /// class `segment_class` translates.
+    pub(crate) fn new(msr: u64, segment_class: Option<bool>) -> Self {
+        Self {
+            mode: msr & MODE_BITS,
+            segment_class,
+        }
+    }
+}
+
+/// The entries that an `slbie`, `slbia`, `tlbie` or `tlbiel` invalidates.
+///
+/// [CBE-Handbook p:82 s:4.2.4.2] `slbia` invalidates the entries of its own thread only.
+/// [CBE-Handbook p:82 s:4.2.4.2] `slbie` invalidates the entries whose thread and SLB class match its thread and its class.
+/// [CBE-Handbook p:737 s:A.2.2.3] A `tlbie` or `tlbiel` with L = 1 invalidates every ERAT entry.
+/// [CBE-Handbook p:82 s:4.2.4.2] With L = 0, it invalidates each entry whose EA bits 47:51 match its RB bits 47:51.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Invalidation {
+    /// `slbia`: every entry of this thread.
+    Thread,
+    /// `slbie`: every entry of this thread that an SLB entry of this
+    /// class translated.
+    SegmentClass(bool),
+    /// `tlbie` or `tlbiel` with L = 0: every entry of this ERAT class.
+    /// EA bits 47:51 are the class.
+    Class(usize),
+    /// `tlbie` or `tlbiel` with L = 1: every entry.
+    All,
+}
 
 /// What one way of a class holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Way {
     Empty,
-    /// This thread's entry for an effective block number. The flag is
-    /// whether a cancelled touch loaded it.
+    /// This thread's entry for an effective block number, in the context
+    /// of the access that loaded it. The flag is whether a cancelled touch
+    /// loaded it.
     Own {
         block: u64,
+        context: Context,
         cancelled: bool,
     },
     /// An entry of the other PPE thread.
     Sibling,
+}
+
+impl Way {
+    /// Whether `what` invalidates this way.
+    fn invalidated_by(self, what: Invalidation, class: usize) -> bool {
+        match (what, self) {
+            (_, Way::Empty) => false,
+            (Invalidation::All, _) => true,
+            (Invalidation::Class(c), _) => c == class,
+            (Invalidation::Thread, Way::Own { .. }) => true,
+            (Invalidation::SegmentClass(c), Way::Own { context, .. }) => {
+                context.segment_class == Some(c)
+            }
+            (Invalidation::Thread | Invalidation::SegmentClass(_), Way::Sibling) => false,
+        }
+    }
 }
 
 /// The data ERAT's entries, by the effective 4 KB block each translates.
@@ -54,10 +137,13 @@ pub(crate) struct DataErat {
     ways: [[Way; k::PPU_DERAT_WAYS]; k::PPU_DERAT_CLASSES],
     /// The way of each class that the class used less recently.
     next: [usize; k::PPU_DERAT_CLASSES],
-    /// This thread's lookups in each class, as a count that wraps.
+    /// This thread's lookups in each class, and its invalidations of its
+    /// own entries there, as a count that wraps.
     uses: [u16; k::PPU_DERAT_CLASSES],
     /// The other thread's entries as the last [`Self::share`] took them.
     seen: [DeratClass; k::PPU_DERAT_CLASSES],
+    /// The context of the next lookup ([`Self::set_context`]).
+    context: Context,
 }
 
 impl DataErat {
@@ -73,6 +159,38 @@ impl DataErat {
             next: [0; k::PPU_DERAT_CLASSES],
             uses: [0; k::PPU_DERAT_CLASSES],
             seen: [DeratClass::EMPTY; k::PPU_DERAT_CLASSES],
+            context: Context::DEFAULT,
+        }
+    }
+
+    /// Sets the context that the lookups after it translate in, until the
+    /// next call.
+    pub(crate) fn set_context(&mut self, context: Context) {
+        self.context = context;
+    }
+
+    /// Drops the entries that `what` invalidates.
+    ///
+    /// A miss in a class then fills an empty way first. A class that loses
+    /// an entry of this thread counts one use, so that the other thread
+    /// takes the class's ways again ([`Self::share`]).
+    pub(crate) fn invalidate(&mut self, what: Invalidation) {
+        for class in 0..k::PPU_DERAT_CLASSES {
+            let mut own = false;
+            let mut empty = None;
+            for (w, way) in self.ways[class].iter_mut().enumerate() {
+                if way.invalidated_by(what, class) {
+                    own |= matches!(way, Way::Own { .. });
+                    *way = Way::Empty;
+                    empty.get_or_insert(w);
+                }
+            }
+            if let Some(w) = empty {
+                self.next[class] = w;
+            }
+            if own {
+                self.uses[class] = self.uses[class].wrapping_add(1);
+            }
         }
     }
 
@@ -181,20 +299,22 @@ impl DataErat {
     }
 
     /// The class and the way that hold the block of `ea` after a lookup,
-    /// and whether the block was there. A miss puts the block in the way
-    /// that its class used less recently. The class then points away from
-    /// that way.
+    /// and whether the block was there in the current context's MSR bits.
+    /// A miss puts the block in the way that its class used less recently.
+    /// The class then points away from that way.
     fn find(&mut self, ea: u64) -> (usize, usize, bool) {
         let block = ea >> SMALL_PAGE_LOG2;
         let class = (block % k::PPU_DERAT_CLASSES as u64) as usize;
         self.uses[class] = self.uses[class].wrapping_add(1);
-        let hit = self.ways[class]
-            .iter()
-            .position(|&w| matches!(w, Way::Own { block: b, .. } if b == block));
+        let mode = self.context.mode;
+        let hit = self.ways[class].iter().position(|&w| {
+            matches!(w, Way::Own { block: b, context, .. } if b == block && context.mode == mode)
+        });
         let way = hit.unwrap_or(self.next[class]);
         if hit.is_none() {
             self.ways[class][way] = Way::Own {
                 block,
+                context: self.context,
                 cancelled: false,
             };
         }
@@ -202,6 +322,10 @@ impl DataErat {
         (class, way, hit.is_some())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/erat_invalidate_tests.rs"]
+mod erat_invalidate_tests;
 
 #[cfg(test)]
 #[path = "tests/erat_share_tests.rs"]

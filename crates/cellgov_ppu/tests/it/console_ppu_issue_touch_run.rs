@@ -121,20 +121,19 @@ const TIMED: u64 = 4;
 
 /// The bodies whose replay lies outside the console's window, with the
 /// signed gap the model stays inside, in cycles an iteration:
-/// - 0 to 2: with 8 touches or fewer, CellGov runs the pass 7 to 19
+/// - 0 to 2: with 8 touches or fewer, CellGov runs the pass 12 to 28
 ///   cycles under the console.
 /// - 3 to 9 and 11: past the eighth touch, each touch costs CellGov
 ///   about 70 cycles, the interval of its requests to memory. It costs
 ///   the console about 44.
 /// - 10: after 8 touches, CellGov's pass with the load of the last
-///   touched line runs 4 cycles over the console. Each touch's address
-///   waits for the `addi` that forms it.
+///   touched line runs 17 cycles under the console.
 /// - 12: after 128 touches, the console's load of the last touched line
 ///   adds about 3950 cycles to the pass. CellGov's load hits the L1.
 const RESIDUALS: [(usize, f64); 13] = [
     (0, -12.5),
-    (1, -18.5),
-    (2, -7.0),
+    (1, -27.5),
+    (2, -28.0),
     (3, 75.5),
     (4, 166.0),
     (5, 178.0),
@@ -142,7 +141,7 @@ const RESIDUALS: [(usize, f64); 13] = [
     (7, 441.5),
     (8, 1742.0),
     (9, 3394.0),
-    (10, 4.0),
+    (10, -17.5),
     (11, 175.5),
     (12, -545.5),
 ];

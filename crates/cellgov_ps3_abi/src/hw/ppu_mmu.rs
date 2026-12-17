@@ -70,6 +70,14 @@ pub const SLB_N: u64 = doubleword_bit(54);
 /// The SLB's L bit: the segment's pages are large. See [`SLB_KS`].
 pub const SLB_L: u64 = doubleword_bit(55);
 
+/// The SLB's C bit: the segment's class. See [`SLB_KS`].
+pub const SLB_C: u64 = doubleword_bit(56);
+
+/// The class bit of the RB that `slbie` reads: bit 36.
+///
+/// [PPC-Book3 p:49 s:4.11.3.1] `slbie` takes the ESID from RB bits 0:35 and the class from RB bit 36.
+pub const SLBIE_CLASS: u64 = doubleword_bit(36);
+
 /// Log2 of the small page size: 4 KB.
 ///
 /// [PPC-Book3 p:33 s:4.4] The L bit selects between 4 KB pages (p = 12) and large pages.

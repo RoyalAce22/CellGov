@@ -59,7 +59,8 @@ fn a_load_of_a_touched_line_waits_no_longer_than_its_own_trip_to_memory() {
     let mut timing = PpeTiming::new();
     let mut state = PpuState::new();
     // Eight touches of eight lines queue one request every
-    // PPU_TOUCH_INTERVAL_CYCLES; the load reads the last line.
+    // PPU_TOUCH_INTERVAL_CYCLES. The load reads the last line, and starts
+    // when the last touch takes its request.
     let mut insns = Vec::new();
     for i in 0..8u8 {
         state.set_gpr(
@@ -91,5 +92,7 @@ fn a_load_of_a_touched_line_waits_no_longer_than_its_own_trip_to_memory() {
         let issued = timing.retire_instruction(at, &ops[..n], at + 4);
         cycles.extend_from_slice(&issued[..n]);
     }
-    assert_eq!(cycles[9], cycles[8] + k::PPU_MEMORY_LOAD_USE_CYCLES);
+    let taken = cycles[0] + k::PPU_TOUCH_DERAT_MISS_CYCLES + 7 * k::PPU_TOUCH_ISSUE_INTERVAL_CYCLES;
+    assert!(cycles[8] < taken);
+    assert_eq!(cycles[9], taken + k::PPU_MEMORY_LOAD_USE_CYCLES);
 }

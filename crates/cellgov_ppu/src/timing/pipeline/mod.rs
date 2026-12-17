@@ -66,6 +66,10 @@ mod kernel_share_tests;
 mod divide_window_tests;
 
 #[cfg(test)]
+#[path = "tests/erat_context_tests.rs"]
+mod erat_context_tests;
+
+#[cfg(test)]
 #[path = "tests/fenced_access_clock_tests.rs"]
 mod fenced_access_clock_tests;
 #[cfg(test)]
@@ -1245,6 +1249,7 @@ impl PpeTiming {
             c.vscr_hold = t + k::PPU_MFVSCR_YOUNGER_HOLD_CYCLES;
         }
 
+        self.tables.caches.set_erat_context(op.derat);
         match op.kind {
             Kind::Load {
                 ea,
@@ -1287,10 +1292,13 @@ impl PpeTiming {
                 self.tables.caches.zero(t, ra);
             }
             Kind::Touch { ea, ra, inhibited } => {
-                // The thread waits for the touch to take its request, and
-                // not for the touch's turn to send it. A later load waits
-                // for the turn of the last touch that sent a request
-                // (`Caches::load_line`) in two cases:
+                // The thread waits for a touch's data ERAT miss
+                // (`PPU_TOUCH_DERAT_MISS_CYCLES`), and for the first queued
+                // line when the touch queue is full. It does not wait for
+                // the touch to take its request: a later load waits for the
+                // last touch to take its request (`PpeTiming::load`). The
+                // load waits for the turn of the last touch that sent a
+                // request (`Caches::load_line`) in two cases:
                 // - it misses the L1 for a line no touch still brings;
                 // - it hits a set that a touch reload from memory will write.
                 // A touch that misses the data ERAT runs only after the
@@ -1315,8 +1323,8 @@ impl PpeTiming {
                     );
                 }
                 let c = &mut self.core;
-                if touched.accepted > c.floor {
-                    c.floor = touched.accepted;
+                if touched.held > c.floor {
+                    c.floor = touched.held;
                     c.older = None;
                 }
             }
@@ -1333,6 +1341,7 @@ impl PpeTiming {
             Kind::InstructionInvalidate { ea } => {
                 self.translate_block(t, ea);
             }
+            Kind::EratInvalidate(what) => self.tables.caches.invalidate_erat(what),
             Kind::Branch {
                 bo,
                 link,

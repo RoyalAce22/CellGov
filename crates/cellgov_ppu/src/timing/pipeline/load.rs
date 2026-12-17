@@ -51,6 +51,8 @@ impl PpeTiming {
 
     /// Sets the ready cycles of a load's targets from:
     /// - the level where the load found its line;
+    /// - the cycle the last touch took its request
+    ///   ([`k::PPU_TOUCH_ISSUE_INTERVAL_CYCLES`]);
     /// - a touch of the line still on its way;
     /// - the reloads that the L1 set of a missed line holds;
     /// - the read-and-claim machine of the L2 that a miss to memory takes;
@@ -113,7 +115,7 @@ impl PpeTiming {
             Level::Memory => (t, exec),
             Level::L1 | Level::L2 => (t + erat, exec + erat),
         };
-        let start = t.max(queued).max(busy);
+        let start = t.max(queued).max(busy).max(tables.caches.touch_taken());
         let Operand { ra, len, .. } = at;
         let hit_lat = match class {
             LoadClass::Fixed | LoadClass::Reserve => k::PPU_LOAD_FX_USE_CYCLES,

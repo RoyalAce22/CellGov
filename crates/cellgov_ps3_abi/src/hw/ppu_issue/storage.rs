@@ -57,14 +57,17 @@ pub const PPU_TOUCH_INTERVAL_CYCLES: u64 = 70;
 /// chase alone takes [`PPU_L2_LOAD_USE_CYCLES`].
 pub const PPU_TOUCH_L2_INTERVAL_CYCLES: u64 = 9;
 
-/// The fewest cycles between two touches that take a request. The thread
-/// waits for a touch to take its request, and not for the touch's turn
-/// to send it.
+/// The fewest cycles between two touches that take a request. A load
+/// after the touches waits for the last of them to take its request. The
+/// thread does not wait for it.
 ///
 /// In the `ppu_issue_touch_load_wait` capture, eight touches of memory
 /// lines in other L1 sets add 69 and 78 cycles to a pass that loads none
 /// of their lines: about 9 cycles for each touch after the first. One
 /// such touch adds at most 5.
+///
+/// In the `ppu_issue_touch_miss_wait` capture, the same eight touches
+/// with no load after them add nothing to the pass.
 pub const PPU_TOUCH_ISSUE_INTERVAL_CYCLES: u64 = 9;
 
 /// The touches whose requests can be on their way at once. A touch that
