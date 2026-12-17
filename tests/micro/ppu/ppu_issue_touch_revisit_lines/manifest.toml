@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_touch_revisit_lines"
+
+# A hardware probe of how many of the eight revisited lines of an L1 set
+# miss on each visit after a touch of the line the next load reads from
+# memory, and which of them the set holds when the pass ends: touches of
+# other lines of the set after a second touch, and a timed load of each
+# revisited line after the pass, timed with mftb. The console capture is
+# the answer; ppu/main.c's header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 800 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 800 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
