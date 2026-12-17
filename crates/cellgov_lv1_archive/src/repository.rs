@@ -23,8 +23,16 @@ pub struct RepositoryReadRow {
     /// The position of the first read of the key among the boot's reads,
     /// from 0.
     pub first: usize,
-    /// Whether CellGov's hypervisor answered the read or refused it.
-    pub answered: bool,
+    /// The r4 and r5 that CellGov's hypervisor answered the first read
+    /// with, or `None` when it refused the read.
+    pub values: Option<(u64, u64)>,
+}
+
+impl RepositoryReadRow {
+    /// Whether CellGov's hypervisor answered the read.
+    pub fn answered(&self) -> bool {
+        self.values.is_some()
+    }
 }
 
 /// One node CellGov's hypervisor serves.
@@ -120,6 +128,24 @@ pub enum RepositoryTableError {
         /// Whether the log says the hypervisor answered the read.
         answered: bool,
     },
+    /// A logged answer's values differ from the values that the node
+    /// table, the absent-key table or the storage registration give: the
+    /// log is stale.
+    #[error(
+        "repository_read.tsv logs {key} as answered with 0x{:016x} and 0x{:016x} for PUP {pup_sha256}, \
+         and CellGov now answers it with 0x{:016x} and 0x{:016x}; re-run the logged boots",
+        logged.0, logged.1, served.0, served.1
+    )]
+    ChangedValue {
+        /// The PUP of the boot.
+        pup_sha256: String,
+        /// The node.
+        key: RepositoryKey,
+        /// The r4 and r5 that the log holds.
+        logged: (u64, u64),
+        /// The r4 and r5 that CellGov answers the read with now.
+        served: (u64, u64),
+    },
     /// A logged refusal of a node whose second value no source observes.
     /// The hypervisor answers that node only at the read sites it lists,
     /// so the refusal is not by itself a stale log.
@@ -157,6 +183,8 @@ pub struct MixedRepositoryRead {
 
 /// One row per key that `reads`, one boot's reads in order, names.
 ///
+/// Each row holds the values of the key's first read.
+///
 /// # Errors
 ///
 /// Returns [`MixedRepositoryRead`] for a key that the hypervisor answers
@@ -173,9 +201,9 @@ pub fn repository_read_rows_of(
             key: read.key,
             node: read.key.path(),
             first: at,
-            answered,
+            values: read.values,
         });
-        if row.answered != answered {
+        if row.answered() != answered {
             let (answered_at, refused_at) = if answered {
                 (at, row.first)
             } else {
@@ -260,6 +288,8 @@ fn check_absent(absent: &[AbsentNode]) -> Result<(), RepositoryTableError> {
 /// - a read row that names a PUP `pups` does not hold;
 /// - a read whose state disagrees with `nodes`, `absent` and the storage
 ///   registration at the read's firmware;
+/// - an answered read whose logged values differ from the values that
+///   `nodes`, `absent` and the storage registration give;
 /// - a refused read of a node whose second value no source observes;
 /// - an absent key that names a firmware whose read rows do not name it;
 /// - a node that names a firmware whose read rows do not name it.
@@ -293,7 +323,7 @@ pub fn repository_rows(
                 v2: SecondValue::Unobserved { .. },
                 ..
             }),
-        ) = (read.answered, served)
+        ) = (read.answered(), served)
         {
             return Err(RepositoryTableError::RefusedAtUnlistedSite {
                 pup_sha256: read.pup_sha256.clone(),
@@ -309,14 +339,23 @@ pub fn repository_rows(
         } else {
             registered_values(fw, &read.key)
         };
-        if is_stale(listed, read.answered, written) {
+        if is_stale(listed, read.answered(), written) {
             return Err(RepositoryTableError::StaleRead {
                 pup_sha256: read.pup_sha256.clone(),
                 key: read.key,
-                answered: read.answered,
+                answered: read.answered(),
             });
         }
-        if let (true, Some(values)) = (read.answered, written) {
+        let now = answer_of(served, written);
+        if let Some(logged) = read.values.filter(|logged| *logged != now) {
+            return Err(RepositoryTableError::ChangedValue {
+                pup_sha256: read.pup_sha256.clone(),
+                key: read.key,
+                logged,
+                served: now,
+            });
+        }
+        if let (true, Some(values)) = (read.answered(), written) {
             registered.entry((read.key, values)).or_default().insert(fw);
         }
         read_at.insert((read.key, fw));
@@ -378,6 +417,29 @@ fn is_stale(listed: bool, answered: bool, written: Option<(u64, u64)>) -> bool {
     }
 }
 
+/// The r4 and r5 that the hypervisor answers a read of a key with, when
+/// it answers.
+///
+/// The answer takes these values:
+/// - the values of `served`, the node that `nodes` serves, with 0 for a
+///   second value no source observes: the hypervisor answers that node
+///   only at a site that discards r5, and gives r5 0 there;
+/// - `written`, the values of the storage registration, when no node is
+///   served;
+/// - 0 and 0 for an absent key.
+fn answer_of(served: Option<&RepositoryNode>, written: Option<(u64, u64)>) -> (u64, u64) {
+    match served {
+        Some(node) => (
+            node.v1,
+            match node.v2 {
+                SecondValue::Given(v2) => v2,
+                SecondValue::Unobserved { .. } => 0,
+            },
+        ),
+        None => written.unwrap_or((0, 0)),
+    }
+}
+
 /// One row for each node and value pair that a storage registration
 /// wrote, with the firmware whose answered reads gave it.
 fn registration_rows(
@@ -426,7 +488,20 @@ pub fn repository_read_tsv(rows: &[RepositoryReadRow]) -> Result<String, Archive
             cells.extend(key_cells(&row.key));
             cells.push(row.node.clone());
             cells.push(row.first.to_string());
-            cells.push(if row.answered { "answered" } else { "refused" }.to_string());
+            cells.push(
+                if row.answered() {
+                    "answered"
+                } else {
+                    "refused"
+                }
+                .to_string(),
+            );
+            let (v1, v2) = row.values.map_or_else(
+                || (NONE.to_string(), NONE.to_string()),
+                |(v1, v2)| (hex(v1), hex(v2)),
+            );
+            cells.push(v1);
+            cells.push(v2);
             cells
         })
         .collect();
@@ -469,6 +544,15 @@ pub fn repository_read_rows(table: &Table) -> Result<Vec<RepositoryReadRow>, Arc
     archive::checked_rows(&REPOSITORY_READ, table)?
         .iter()
         .map(|row| {
+            let hex_or_none = |index| row.optional(index)?.map(|_| row.hex64(index)).transpose();
+            let (v1, v2) = (hex_or_none(9)?, hex_or_none(10)?);
+            // An answered row holds both values and a refused row neither,
+            // so a state that disagrees with its values is a bad state cell.
+            let values = row.label(8, |state| match (state, v1, v2) {
+                ("answered", Some(v1), Some(v2)) => Some(Some((v1, v2))),
+                ("refused", None, None) => Some(None),
+                _ => None,
+            })?;
             Ok(RepositoryReadRow {
                 pup_sha256: row.text(0)?.to_string(),
                 key: RepositoryKey {
@@ -480,7 +564,7 @@ pub fn repository_read_rows(table: &Table) -> Result<Vec<RepositoryReadRow>, Arc
                 },
                 node: row.text(6)?.to_string(),
                 first: row.integer(7)?,
-                answered: row.text(8)? == "answered",
+                values,
             })
         })
         .collect()
@@ -516,3 +600,7 @@ mod registration_tests;
 #[cfg(test)]
 #[path = "tests/repository_absent_scope_tests.rs"]
 mod absent_scope_tests;
+
+#[cfg(test)]
+#[path = "tests/repository_read_state_tests.rs"]
+mod read_state_tests;

@@ -95,7 +95,7 @@ fn repository_rows_are_well_formed() {
         let firsts: BTreeSet<usize> = boot.iter().map(|r| r.first).collect();
         assert_eq!(firsts.len(), boot.len(), "PUP {pup} repeats a first read");
         let last = *firsts.last().expect("the boot read a node");
-        for row in boot.iter().filter(|r| !r.answered) {
+        for row in boot.iter().filter(|r| !r.answered()) {
             assert_eq!(row.first, last, "a refused read is not the last: {row:?}");
         }
     }

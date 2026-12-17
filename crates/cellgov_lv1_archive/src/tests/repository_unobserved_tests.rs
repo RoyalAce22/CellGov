@@ -52,7 +52,7 @@ fn read_row() -> RepositoryReadRow {
         key: rgntotal(),
         node: rgntotal().path(),
         first: 0,
-        answered: true,
+        values: Some((0x0f9a_0000, 0)),
     }
 }
 
@@ -87,7 +87,7 @@ fn the_v2_column_refuses_a_label_other_than_unobserved() {
 #[test]
 fn a_logged_refusal_of_a_site_gated_node_names_the_site_and_not_only_a_stale_log() {
     let refused = RepositoryReadRow {
-        answered: false,
+        values: None,
         ..read_row()
     };
     assert_eq!(

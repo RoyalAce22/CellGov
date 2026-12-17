@@ -130,6 +130,28 @@ fn the_alias_of_a_store_running_into_a_view_or_over_it_is_its_part_inside_the_vi
 }
 
 #[test]
+fn a_label_write_with_no_range_is_recorded_and_not_replicated() {
+    let mut rt = runtime();
+    let label = Effect::RsxLabelWrite {
+        offset: u32::MAX,
+        value: 0xFFFF_FFFF,
+    };
+    let cleared = rt.fanout_shared_writes(AddressSpaceId::BOOT, &[label], VIEW0_BASE as u32);
+    assert_eq!(cleared, 0);
+    let child = rt.space_memory(S1).expect("the child space exists");
+    assert_eq!(
+        child.read(range(VIEW1_BASE, SEG_SIZE)).unwrap(),
+        &[0u8; SEG_SIZE as usize][..],
+        "the sibling view is unchanged",
+    );
+    assert_eq!(
+        rt.lv2_host()
+            .invariant_break_site_count("spaces.fanout_label_write_unresolved"),
+        1,
+    );
+}
+
+#[test]
 fn a_write_from_a_view_whose_space_has_no_memory_is_recorded_and_not_replicated() {
     let mut rt = runtime();
     rt.spaces.extra.remove(&S1);

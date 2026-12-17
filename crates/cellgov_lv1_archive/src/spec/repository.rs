@@ -49,6 +49,8 @@ pub const REPOSITORY_READ: TableSpec = TableSpec {
         NODE,
         Column::req("first", ColumnKind::Integer),
         Column::req("state", ColumnKind::Enum(REPOSITORY_READ_STATES)),
+        Column::opt("v1", ColumnKind::Hex64),
+        Column::opt("v2", ColumnKind::Hex64),
     ],
     key: &["pup_sha256", "lpar", "n1", "n2", "n3", "n4"],
     regenerate: Some(REPOSITORY_REGENERATE),

@@ -4,7 +4,7 @@ use cellgov_event::UnitId;
 use cellgov_mem::{BatchDryRun, ByteRange, GuestAddr, GuestMemory, MemError, StagedWrite};
 use cellgov_trace::HostWriter;
 
-use crate::commit::{fanout_source, StagedBatch};
+use crate::commit::{fanout_source, FanoutSource, StagedBatch};
 use crate::runtime::host_write::{first_refused, HostWriteTarget};
 use crate::runtime::state::Runtime;
 use crate::runtime::UnsettledHostWrite;
@@ -67,8 +67,22 @@ impl Runtime {
                     continue;
                 }
                 _ => match fanout_source(effect, label_base) {
-                    Some(source) => source,
-                    None => continue,
+                    FanoutSource::Range(range, exempt) => (range, exempt),
+                    FanoutSource::NotReplicated => continue,
+                    // Validation refuses a label write with no range, so
+                    // only a broken commit invariant reaches here.
+                    FanoutSource::UnresolvedLabel { offset } => {
+                        self.lv2_host.log_invariant_break(
+                            "spaces.fanout_label_write_unresolved",
+                            format_args!(
+                                "a committed label write at offset 0x{offset:x} resolves \
+                                 to no range under label base 0x{label_base:x}; \
+                                 the sibling views of space {} are not written",
+                                source_space.raw(),
+                            ),
+                        );
+                        continue;
+                    }
                 },
             };
             // The storing unit keeps its reservation over every alias,

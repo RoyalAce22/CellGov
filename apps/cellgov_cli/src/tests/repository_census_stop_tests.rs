@@ -109,7 +109,7 @@ fn a_pause_that_no_wake_ends_is_a_census_end_that_keeps_its_reads() {
             key,
             node: key.path(),
             first: 0,
-            answered: true,
+            values: Some((1, 0)),
         }]
     );
 }

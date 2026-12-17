@@ -615,7 +615,7 @@ fn validate_batch(
         debug_assert!(
             batch.shared_stages().is_none()
                 || (batch.shared_count() > shared_before)
-                    == fanout_source(effect, ctx.rsx_label_base).is_some(),
+                    == fanout_source(effect, ctx.rsx_label_base).is_range(),
             "validate_batch and fanout_source disagree on {effect:?}"
         );
     }
@@ -870,9 +870,32 @@ pub(crate) fn rsx_label_address(label_base: u32, offset: u32) -> Option<u64> {
     in_area.then(|| u64::from(label_base) + u64::from(offset))
 }
 
-/// The range that a committed `effect` lands under `label_base`, with the
-/// unit whose reservation survives the write, or `None` for an effect
-/// whose write the shared-view fanout does not replicate.
+/// What the shared-view fanout replicates of one committed effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FanoutSource {
+    /// The fanout replicates `range`. The reservation of the unit in the
+    /// second field survives the write.
+    Range(ByteRange, Option<UnitId>),
+    /// The fanout does not replicate this kind of effect.
+    NotReplicated,
+    /// A label write at `offset` that resolves to no range under the
+    /// label base. Validation refuses such a write, so a committed one
+    /// is an invariant break.
+    UnresolvedLabel {
+        /// The byte offset of the write in the label area.
+        offset: u32,
+    },
+}
+
+impl FanoutSource {
+    /// Whether the fanout replicates a range.
+    fn is_range(self) -> bool {
+        matches!(self, Self::Range(..))
+    }
+}
+
+/// What the shared-view fanout replicates of a committed `effect` under
+/// `label_base`.
 ///
 /// The fanout replicates these writes into the sibling views:
 ///
@@ -881,17 +904,19 @@ pub(crate) fn rsx_label_address(label_base: u32, offset: u32) -> Option<u64> {
 ///   because the RSX has no `UnitId`.
 ///
 /// A conditional store commits to the source space only.
-pub(crate) fn fanout_source(
-    effect: &Effect,
-    label_base: u32,
-) -> Option<(ByteRange, Option<UnitId>)> {
+pub(crate) fn fanout_source(effect: &Effect, label_base: u32) -> FanoutSource {
     match effect {
-        Effect::SharedWriteIntent { range, source, .. } => Some((*range, Some(*source))),
-        Effect::RsxLabelWrite { offset, .. } | Effect::RsxReportTimerWrite { offset, .. } => {
-            let start = rsx_label_address(label_base, *offset)?;
-            Some((ByteRange::new(GuestAddr::new(start), 4)?, None))
+        Effect::SharedWriteIntent { range, source, .. } => {
+            FanoutSource::Range(*range, Some(*source))
         }
-        _ => None,
+        Effect::RsxLabelWrite { offset, .. } | Effect::RsxReportTimerWrite { offset, .. } => {
+            rsx_label_address(label_base, *offset)
+                .and_then(|start| ByteRange::new(GuestAddr::new(start), 4))
+                .map_or(FanoutSource::UnresolvedLabel { offset: *offset }, |range| {
+                    FanoutSource::Range(range, None)
+                })
+        }
+        _ => FanoutSource::NotReplicated,
     }
 }
 

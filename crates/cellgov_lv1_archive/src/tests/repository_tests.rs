@@ -65,7 +65,7 @@ fn read_row(n: u8, key: RepositoryKey, first: usize, answered: bool) -> Reposito
         key,
         node: key.path(),
         first,
-        answered,
+        values: answered.then_some((1, 0)),
     }
 }
 
@@ -74,7 +74,7 @@ fn one_boot_gives_one_row_per_key_at_its_first_read() {
     let reads = [
         read(bi(b"pun", 0), Some((1, 0))),
         read(bi(b"pu", 0), Some((1, 0))),
-        read(bi(b"pun", 0), Some((1, 0))),
+        read(bi(b"pun", 0), Some((2, 0))),
         read(bi(b"pu", 1), None),
     ];
     let rows = repository_read_rows_of(&pup(1), &reads).unwrap();
@@ -123,7 +123,10 @@ fn two_nodes_of_one_key_give_two_rows_ascending_by_firmware() {
     let pups = [pup_row(1, "1.50"), pup_row(2, "4.93")];
     let reads = [
         read_row(1, bi(b"pun", 0), 0, true),
-        read_row(2, bi(b"pun", 0), 0, true),
+        RepositoryReadRow {
+            values: Some((2, 0)),
+            ..read_row(2, bi(b"pun", 0), 0, true)
+        },
     ];
     let nodes = [
         node_at(bi(b"pun", 0), 2, &["4.93"]),
@@ -186,26 +189,49 @@ fn a_read_answered_at_a_firmware_the_node_does_not_name_is_stale() {
 }
 
 #[test]
-fn a_logged_state_the_node_table_contradicts_is_stale() {
+fn a_logged_state_or_value_the_node_table_contradicts_is_stale() {
     let pups = [pup_row(1, "1.50")];
-    let answered_without_row = [read_row(1, bi(b"pu", 0), 0, true)];
-    assert_eq!(
-        repository_rows(&[], &[], &answered_without_row, &pups),
-        Err(RepositoryTableError::StaleRead {
-            pup_sha256: pup(1),
-            key: bi(b"pu", 0),
-            answered: true,
-        })
-    );
-    let refused_with_row = [read_row(1, bi(b"pu", 0), 0, false)];
-    assert_eq!(
-        repository_rows(&[node(bi(b"pu", 0), 1)], &[], &refused_with_row, &pups),
-        Err(RepositoryTableError::StaleRead {
-            pup_sha256: pup(1),
-            key: bi(b"pu", 0),
-            answered: false,
-        })
-    );
+    let key = bi(b"pu", 0);
+    let changed = |logged| RepositoryTableError::ChangedValue {
+        pup_sha256: pup(1),
+        key,
+        logged,
+        served: (1, 0),
+    };
+    let stale = |answered| RepositoryTableError::StaleRead {
+        pup_sha256: pup(1),
+        key,
+        answered,
+    };
+    // (case, nodes, logged values, refusal)
+    let cases = [
+        ("answered with no row", vec![], Some((1, 0)), stale(true)),
+        (
+            "v1 changed",
+            vec![node(key, 1)],
+            Some((2, 0)),
+            changed((2, 0)),
+        ),
+        (
+            "v2 changed",
+            vec![node(key, 1)],
+            Some((1, 7)),
+            changed((1, 7)),
+        ),
+        ("refused with a row", vec![node(key, 1)], None, stale(false)),
+    ];
+    assert_eq!(cases.len(), 4);
+    for (case, nodes, values, refusal) in cases {
+        let reads = [RepositoryReadRow {
+            values,
+            ..read_row(1, key, 0, true)
+        }];
+        assert_eq!(
+            repository_rows(&nodes, &[], &reads, &pups),
+            Err(refusal),
+            "{case}"
+        );
+    }
 }
 
 #[test]

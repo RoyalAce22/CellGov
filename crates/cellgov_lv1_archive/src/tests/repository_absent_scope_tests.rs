@@ -28,7 +28,7 @@ fn answered(key: RepositoryKey) -> RepositoryReadRow {
         key,
         node: key.path(),
         first: 0,
-        answered: true,
+        values: Some((0, 0)),
     }
 }
 

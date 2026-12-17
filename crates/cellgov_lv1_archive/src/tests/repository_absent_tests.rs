@@ -41,7 +41,7 @@ fn read_row(n: u8, answered: bool) -> RepositoryReadRow {
         key: region_2(),
         node: region_2().path(),
         first: 0,
-        answered,
+        values: answered.then_some((0, 0)),
     }
 }
 

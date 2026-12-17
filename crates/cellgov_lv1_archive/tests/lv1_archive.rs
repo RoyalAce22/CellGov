@@ -194,7 +194,7 @@ fn readme(
                 "repository_refused",
                 repository_reads
                     .iter()
-                    .filter(|row| !row.answered)
+                    .filter(|row| !row.answered())
                     .map(|row| format!("`{}`", row.node))
                     .collect::<BTreeSet<_>>()
                     .into_iter()

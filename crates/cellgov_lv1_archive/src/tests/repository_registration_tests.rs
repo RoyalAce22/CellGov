@@ -28,13 +28,13 @@ fn device_key(device: u64, name: &[u8]) -> RepositoryKey {
     }
 }
 
-fn read_row(n: u8, key: RepositoryKey, answered: bool) -> RepositoryReadRow {
+fn read_row(n: u8, key: RepositoryKey, values: Option<(u64, u64)>) -> RepositoryReadRow {
     RepositoryReadRow {
         pup_sha256: pup(n),
         key,
         node: key.path(),
         first: 0,
-        answered,
+        values,
     }
 }
 
@@ -72,7 +72,12 @@ fn captured(key: RepositoryKey) -> (u64, u64) {
 fn an_answered_read_of_a_registration_node_gets_a_row_with_the_registration_values() {
     let key = device_key(0, b"blk_size");
     let (v1, v2) = captured(key);
-    let rows = repository_rows(&[], &[], &[read_row(1, key, true)], &[pup_row(1, "4.93")]);
+    let rows = repository_rows(
+        &[],
+        &[],
+        &[read_row(1, key, Some((v1, v2)))],
+        &[pup_row(1, "4.93")],
+    );
     assert_eq!(
         rows,
         Ok(vec![RepositoryRow {
@@ -94,8 +99,13 @@ fn an_answered_read_of_a_registration_node_gets_a_row_with_the_registration_valu
 fn an_answered_read_of_a_placeholder_node_gets_the_placeholder_values() {
     let key = device_key(5, b"type");
     let (v1, v2) = captured(key);
-    let rows = repository_rows(&[], &[], &[read_row(1, key, true)], &[pup_row(1, "4.93")])
-        .expect("the placeholder is a registration node");
+    let rows = repository_rows(
+        &[],
+        &[],
+        &[read_row(1, key, Some((v1, v2)))],
+        &[pup_row(1, "4.93")],
+    )
+    .expect("the placeholder is a registration node");
     assert_eq!(rows.len(), 1);
     assert_eq!((rows[0].v1, rows[0].v2), (v1, Some(v2)));
 }
@@ -114,7 +124,12 @@ fn an_answered_read_of_a_bus_4_key_with_no_registration_value_is_a_stale_read() 
     for &(case, name, fw) in stale_reads {
         let key = device_key(0, name);
         assert_eq!(
-            repository_rows(&[], &[], &[read_row(1, key, true)], &[pup_row(1, fw)]),
+            repository_rows(
+                &[],
+                &[],
+                &[read_row(1, key, Some((0, 0)))],
+                &[pup_row(1, fw)]
+            ),
             Err(RepositoryTableError::StaleRead {
                 pup_sha256: pup(1),
                 key,
@@ -129,7 +144,7 @@ fn an_answered_read_of_a_bus_4_key_with_no_registration_value_is_a_stale_read() 
 fn a_refused_read_of_a_registration_node_needs_no_row() {
     let key = device_key(0, b"blk_size");
     assert_eq!(
-        repository_rows(&[], &[], &[read_row(1, key, false)], &[pup_row(1, "4.93")]),
+        repository_rows(&[], &[], &[read_row(1, key, None)], &[pup_row(1, "4.93")]),
         Ok(Vec::new())
     );
 }
