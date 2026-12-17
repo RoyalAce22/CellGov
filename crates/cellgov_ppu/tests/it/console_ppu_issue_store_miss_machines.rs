@@ -11,14 +11,15 @@
 //! The L2 has six read-and-claim machines, so the fetches of a run of
 //! store misses queue past the sixth line. The hit probe's flushes queue
 //! on the same machines. A sync waits for the last task of each machine.
+//! The L2 store queue gives the L2 one request at a time, so each further
+//! line of a run adds cycles to the sync.
 //! A store miss that finds all six machines busy takes longer to fetch
 //! its line than one that finds a free machine.
 //! The cycles a miss run adds to the same hit run are the rounds of the
 //! fetches, less the rounds of the hit run's flushes.
 
 use crate::console_ppu_issue_timing::{
-    assert_known_differences, assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
-    Side,
+    assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
 };
 use cellgov_ps3_abi::hw::ppu_issue::{
     PPU_CYCLES_PER_TB_TICK, PPU_L2_RC_MACHINES, PPU_STORE_MISS_FETCH_CYCLES,
@@ -297,32 +298,14 @@ fn two_store_misses_in_one_congruence_class_wait_for_a_second_fetch() {
 /// The largest share of the console's cycles that the model may differ by.
 const BAND: f64 = 0.20;
 
-/// The loops the model holds within [`BAND`] of the console.
-fn held() -> Vec<usize> {
-    let miss = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13].map(miss_loop);
-    let hit = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(hit_loop);
-    [miss.to_vec(), hit.to_vec()].concat()
-}
-
-/// The loops the model holds below the console by more than [`BAND`]: the
-/// `lwsync` loop of twelve store misses.
-fn under() -> Vec<usize> {
-    [6].map(miss_loop).to_vec()
-}
-
 #[test]
-fn each_held_loop_comes_within_the_band_of_the_console() {
+fn each_loop_comes_within_the_band_of_the_console() {
     let (console, cellgov) = (console(), cellgov());
-    assert_loops_within_band(held(), BAND, |k| cellgov[k], |k| console[k]);
-}
-
-#[test]
-fn the_lwsync_loop_of_twelve_store_misses_takes_the_console_longer_than_cellgov() {
-    let (console, cellgov) = (console(), cellgov());
-    assert_known_differences(
-        under().into_iter().map(|k| (k, Side::Under)),
-        BAND,
-        |k| cellgov[k],
-        |k| console[k],
+    assert_eq!(
+        console.len(),
+        MISS_LOOPS + hit_cases().len(),
+        "every loop of both probes"
     );
+    assert_eq!(cellgov.len(), console.len(), "one CellGov time a loop");
+    assert_loops_within_band(0..console.len(), BAND, |k| cellgov[k], |k| console[k]);
 }

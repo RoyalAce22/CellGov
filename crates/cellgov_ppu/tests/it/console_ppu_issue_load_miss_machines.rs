@@ -8,8 +8,7 @@
 //!   does not hold whose word the chain adds.
 
 use crate::console_ppu_issue_timing::{
-    assert_known_differences, assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
-    Side,
+    assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
 };
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_LOAD_MISS_RC_CYCLES};
 
@@ -224,25 +223,8 @@ fn a_load_miss_after_six_store_misses_waits_for_a_machine() {
 /// The largest share of the console's cycles that the model may differ by.
 const BAND: f64 = 0.20;
 
-/// The cases the model times under the console by more than [`BAND`]. On
-/// the console a store miss after a few load misses takes about one fetch
-/// more than either alone, with machines free. The model overlaps the two.
-const UNDER: [Body; 2] = [Body::Loads(4, true), Body::Loads(5, true)];
-
 #[test]
-fn each_other_loop_comes_within_the_band_of_the_console() {
+fn each_loop_comes_within_the_band_of_the_console() {
     let (console, cellgov) = (console(), cellgov());
-    let held = (0..CASES.len()).filter(|&c| !UNDER.contains(&CASES[c]));
-    assert_loops_within_band(held, BAND, |c| cellgov[c], |c| console[c]);
-}
-
-#[test]
-fn a_store_miss_after_four_or_five_load_misses_takes_the_console_longer_than_cellgov() {
-    let (console, cellgov) = (console(), cellgov());
-    assert_known_differences(
-        UNDER.map(|body| (index(body), Side::Under)),
-        BAND,
-        |c| cellgov[c],
-        |c| console[c],
-    );
+    assert_loops_within_band(0..CASES.len(), BAND, |c| cellgov[c], |c| console[c]);
 }

@@ -235,10 +235,12 @@ fn each_loop_alone_replays_within_the_band_of_the_console() {
 /// sibling of `addi`.
 const CONSOLE_GROWTH: f64 = 2.0;
 
+/// The model slows the `sync` loop too, by far less than the console does.
+/// `the_model_falls_short_of_the_console_beside_a_sibling_that_misses_the_l2`
+/// pins that difference.
 #[test]
 fn a_sibling_that_flushes_lines_slows_the_console_s_two_barrier_loops_and_the_model_s_sync_loop() {
     let w = kinds();
-    let flush = flush_only_sibling();
     for l in [SIX_SYNC, SIX_LWSYNC] {
         let (console_addi, console_flush) =
             (fastest(&w, KINDS_ADDI, l), fastest(&w, KINDS_FLUSH_SYNC, l));
@@ -248,13 +250,9 @@ fn a_sibling_that_flushes_lines_slows_the_console_s_two_barrier_loops_and_the_mo
              beside addi {console_addi:.0}"
         );
     }
-    // The model's six machines serve both threads: the sibling's flushes
-    // hold them, so the six store misses of the `sync` loop wait. An
-    // `lwsync` does not wait for the lines, so that loop sees no machine
-    // held and stays at its `addi` time.
     let (addi, flushing) = (
         cellgov(SIX_SYNC, Some(&ADDI)),
-        cellgov(SIX_SYNC, Some(&flush)),
+        cellgov(SIX_SYNC, Some(&flush_only_sibling())),
     );
     assert!(
         flushing > addi,
@@ -361,22 +359,18 @@ fn a_sibling_of_six_store_misses_slows_six_store_misses_on_the_console_and_most_
         other > same,
         "other classes {other:.0}, same classes {same:.0}"
     );
-    // The model shows the sibling's hold on the machines only when the
-    // sibling's lines are in other classes; with the same classes it
-    // shows none. This assertion goes red once the model orders the
-    // sibling's two placements as the console does.
+    // The model orders the sibling's two placements as the console does.
     let (m_addi, m_other, m_same) = (
         cellgov(SIX_SYNC, Some(&ADDI)),
         cellgov(SIX_SYNC, Some(&flushing_sibling(OTHER_OFFSET, true))),
         cellgov(SIX_SYNC, Some(&flushing_sibling(SAME_OFFSET, true))),
     );
     assert!(
-        m_other > m_addi,
-        "other classes {m_other:.0}, addi {m_addi:.0}"
+        m_same > m_addi,
+        "same classes {m_same:.0}, addi {m_addi:.0}"
     );
     assert!(
-        m_same <= m_addi,
-        "the model now slows the loop beside a same-class sibling \
-         (same {m_same:.0}, addi {m_addi:.0}); assert it against the console"
+        m_other > m_same,
+        "other classes {m_other:.0}, same classes {m_same:.0}"
     );
 }

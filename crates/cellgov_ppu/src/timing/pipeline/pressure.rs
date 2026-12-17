@@ -140,6 +140,8 @@ pub(super) fn weigh_over(share: u32, w: u64, counts: bool, window: u64) -> u32 {
 /// - each queued store's write into the cache;
 /// - the cycle the request of a `dcbf` of a line the L2 did not hold
 ///   leaves the store queue;
+/// - the cycle the L2 store queue gave its last request to the L2, and the
+///   first cycle it can give the next;
 /// - the cycle each read-and-claim machine of the L2 completes its last
 ///   task;
 /// - the cycle each task of a sibling on a read-and-claim machine
@@ -195,7 +197,12 @@ pub(super) fn stretch_pending(c: &mut Core, tables: &mut Tables, began: u64, sta
     stretch_after(&mut c.unit_free, began, stalled);
     let stores = tables.stores.iter_mut().map(|s| &mut s.done);
     stretch_after(stores, began, stalled);
-    stretch_after([&mut tables.flush_queued], began, stalled);
+    let queued = [
+        &mut tables.flush_queued,
+        &mut tables.l2_request,
+        &mut tables.l2_request_free,
+    ];
+    stretch_after(queued, began, stalled);
     stretch_after(&mut tables.rc_free, began, stalled);
     stretch_after(&mut tables.sibling_rc_free, began, stalled);
 }

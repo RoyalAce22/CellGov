@@ -167,7 +167,7 @@ fn the_pressure_carries_each_pending_task_longest_first() {
         class,
     };
     let mut want = [L2Task::FREE; k::PPU_L2_RC_MACHINES];
-    want[0] = task(cycles[1], 1);
+    want[0] = task(cycles[0] + k::PPU_L2_MISS_REQUEST_CYCLES, 1);
     want[1] = task(cycles[0], 0);
     assert!(want[0] > want[1]);
     assert_eq!(timing.pressure().l2_tasks, want);

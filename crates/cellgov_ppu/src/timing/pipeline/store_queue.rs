@@ -28,7 +28,9 @@ mod shared_machines_tests;
 /// - `t`;
 /// - the cycle each read-and-claim machine of the L2 completes its last
 ///   task: the fetch of a line from memory for an older store, load or
-///   touch, or an older `dcbf` of a line the L2 did not hold.
+///   touch, or an older `dcbf` of a line the L2 did not hold;
+/// - the cycle the L2 store queue gives the L2 the request of the last
+///   older store or `dcbf` ([`send_l2_request`]).
 ///
 /// An `lwsync` or an `isync` holds them from the later of `t` and the
 /// cycle the request of an older `dcbf` of a line the L2 did not hold
@@ -54,7 +56,7 @@ mod shared_machines_tests;
 /// [`PPU_DCBF_MISS_QUEUE_CYCLES`]: k::PPU_DCBF_MISS_QUEUE_CYCLES
 pub(super) fn barrier_start(tables: &Tables, t: u64, barrier: Barrier) -> u64 {
     match barrier {
-        Barrier::Sync => t.max(tables.rc_done()),
+        Barrier::Sync => t.max(tables.rc_done()).max(tables.l2_request),
         Barrier::Lwsync | Barrier::Isync => t.max(tables.flush_queued),
     }
 }
@@ -78,8 +80,9 @@ impl Tables {
 /// the latest of these cycles ([`rc_free_for`]). The tasks of a runnable
 /// sibling thread keep machines busy too:
 /// - `last`, the first cycle the instruction that sends it can send it:
-///   the last issue cycle of a store or a `dcbf`, the start of a load,
-///   or the request of a touch;
+///   the cycle the L2 takes the request of a store or a `dcbf`
+///   ([`send_l2_request`]), the start of a load, or the request of a
+///   touch;
 /// - the cycle that machine is free;
 /// - the cycle each other machine completes a task on a line of the same
 ///   L2 congruence class.
@@ -99,12 +102,73 @@ impl Tables {
 ///
 /// [CBE-Handbook p:143 s:6.1.5.6] the L2 has six read-and-claim state machines, and two of them never work on one congruence class at once.
 /// [CBE-Handbook p:140 s:6.1.5.1] the L2 has a real-address index.
-pub(super) fn claim_rc_machine(tables: &mut Tables, last: u64, ra: u64, cycles: u64) {
+pub(super) fn claim_rc_machine(tables: &mut Tables, last: u64, ra: u64, cycles: u64, store: bool) {
     let start = last.max(rc_free_for(tables, ra));
-    let machines = tables.rc_free.iter_mut().zip(&mut tables.classes);
-    if let Some((free, owner)) = machines.min_by_key(|(free, _)| **free) {
+    let machines = tables
+        .rc_free
+        .iter_mut()
+        .zip(&mut tables.classes)
+        .zip(&mut tables.store_fetches);
+    if let Some(((free, owner), fetch)) = machines.min_by_key(|((free, _), _)| **free) {
         *free = start + cycles;
         *owner = l2_class(ra);
+        *fetch = store;
+    }
+}
+
+/// Gives the L2 the request of a store or a `dcbf` on the line at real
+/// address `ra`, and returns the cycle the L2 takes it. The request is
+/// ready at `ready`, and holds the L2 store queue for `cycles`.
+///
+/// The L2 store queue unloads one request at a time, first in, first
+/// out. A request starts at the later of `ready` and the end of the
+/// request before it. A request on the line of the request before it
+/// goes with that request when it is ready before the L2 takes it.
+///
+/// [CBE-Handbook p:144 s:6.1.5.7] the L2 store queue unloads first in, first out.
+fn send_l2_request(tables: &mut Tables, ready: u64, ra: u64, cycles: u64) -> u64 {
+    let line = ra / k::PPU_CACHE_LINE_BYTES;
+    let last = tables.l2_request;
+    if last != 0 && line == tables.l2_request_line && ready <= last {
+        return last;
+    }
+    let at = ready.max(tables.l2_request_free);
+    tables.l2_request = at;
+    tables.l2_request_line = line;
+    tables.l2_request_free = at + cycles;
+    at
+}
+
+/// Queues the request of a `dcbf` at cycle `t` of the line at real
+/// address `ra`, which the L2 does not hold.
+pub(super) fn queue_flush_miss(tables: &mut Tables, t: u64, ra: u64) {
+    let sent = send_l2_request(tables, t, ra, k::PPU_L2_REQUEST_CYCLES);
+    let wait = if first_free(tables) > sent {
+        k::PPU_DCBF_MISS_RC_FULL_CYCLES
+    } else {
+        0
+    };
+    claim_rc_machine(tables, sent, ra, k::PPU_DCBF_MISS_SYNC_CYCLES + wait, false);
+    tables.flush_queued = tables.flush_queued.max(t + k::PPU_DCBF_MISS_QUEUE_CYCLES);
+}
+
+/// The cycles a store miss whose request the L2 takes at `sent` adds to
+/// its fetch:
+/// - none while a read-and-claim machine is free at `sent`;
+/// - [`PPU_STORE_MISS_RC_FULL_CYCLES`] when every machine is busy;
+/// - [`PPU_STORE_MISS_RC_FULL_STORE_CYCLES`] when every machine is busy
+///   and the machine that is free first fetches a line for a store.
+///
+/// [`PPU_STORE_MISS_RC_FULL_CYCLES`]: k::PPU_STORE_MISS_RC_FULL_CYCLES
+/// [`PPU_STORE_MISS_RC_FULL_STORE_CYCLES`]: k::PPU_STORE_MISS_RC_FULL_STORE_CYCLES
+fn store_miss_wait(tables: &Tables, sent: u64) -> u64 {
+    if first_free(tables) <= sent {
+        return 0;
+    }
+    let first = tables.rc_free.iter().zip(&tables.store_fetches);
+    match first.min_by_key(|(free, _)| **free) {
+        Some((_, true)) => k::PPU_STORE_MISS_RC_FULL_STORE_CYCLES,
+        _ => k::PPU_STORE_MISS_RC_FULL_CYCLES,
     }
 }
 
@@ -261,21 +325,30 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
 /// [`PPU_STORE_SLOT_DRAIN_CYCLES`]: k::PPU_STORE_SLOT_DRAIN_CYCLES
 /// [`PPU_STORE_DRAIN_CYCLES`]: k::PPU_STORE_DRAIN_CYCLES
 ///
+/// The store's request is ready at its last cycle from `t`, and the L2
+/// takes it no earlier than the end of the request before it
+/// ([`send_l2_request`]). The request holds the L2 store queue for
+/// [`PPU_L2_MISS_REQUEST_CYCLES`] when the store misses the L2, and for
+/// [`PPU_L2_REQUEST_CYCLES`] when it does not.
+///
+/// [`PPU_L2_MISS_REQUEST_CYCLES`]: k::PPU_L2_MISS_REQUEST_CYCLES
+/// [`PPU_L2_REQUEST_CYCLES`]: k::PPU_L2_REQUEST_CYCLES
+///
 /// A store to a line the L2 does not hold completes when the L2 has that
-/// line from memory, [`PPU_STORE_MISS_FETCH_CYCLES`] after the store's
-/// last cycle from `t` or after a read-and-claim machine is free and no
-/// machine works on the line's L2 congruence class, whichever is later.
+/// line from memory, [`PPU_STORE_MISS_FETCH_CYCLES`] after the cycle the
+/// L2 takes the store's request or after a read-and-claim machine is free
+/// and no machine works on the line's L2 congruence class, whichever is
+/// later.
 /// A store that crosses into a second line the L2 does not hold takes a
 /// second machine, in that line's class. In the
 /// `ppu_issue_store_cross_machines` capture, a `sync` after 4 such stores
 /// waits a round more than after 3, as after 8 store misses of one line
 /// each. The entries keep their drain times. The request
-/// takes its data to the L2, so the fetch counts from `t` as the entries
-/// do. When every read-and-claim machine is busy at that last cycle, the
-/// fetch takes [`PPU_STORE_MISS_RC_FULL_CYCLES`] more.
+/// takes its data to the L2, so it is ready from `t` as the entries are.
+/// When every read-and-claim machine is busy at the cycle the L2
+/// takes the request, the fetch takes more ([`store_miss_wait`]).
 ///
 /// [`PPU_STORE_MISS_FETCH_CYCLES`]: k::PPU_STORE_MISS_FETCH_CYCLES
-/// [`PPU_STORE_MISS_RC_FULL_CYCLES`]: k::PPU_STORE_MISS_RC_FULL_CYCLES
 ///
 /// [CBE-Handbook p:144 s:6.1.5.7] A CIU store queue request goes to the L2 as its address and then its data, and the L2 store queue gives it to a read-and-claim machine.
 ///
@@ -303,19 +376,16 @@ pub(super) fn queue_store(
 ) {
     if !inhibited {
         let last = t + u64::from(op.span.saturating_sub(1));
-        for ra in tables
-            .caches
-            .store_misses(issue, operand)
-            .into_iter()
-            .flatten()
-        {
-            let wait = if first_free(tables) > last {
-                k::PPU_STORE_MISS_RC_FULL_CYCLES
-            } else {
-                0
-            };
-            let cycles = k::PPU_STORE_MISS_FETCH_CYCLES + wait;
-            claim_rc_machine(tables, last, ra, cycles);
+        let misses = tables.caches.store_misses(issue, operand);
+        let cycles = if misses.iter().any(Option::is_some) {
+            k::PPU_L2_MISS_REQUEST_CYCLES
+        } else {
+            k::PPU_L2_REQUEST_CYCLES
+        };
+        let sent = send_l2_request(tables, last, operand.ra, cycles);
+        for ra in misses.into_iter().flatten() {
+            let cycles = k::PPU_STORE_MISS_FETCH_CYCLES + store_miss_wait(tables, sent);
+            claim_rc_machine(tables, sent, ra, cycles, true);
         }
     }
     let Operand { ra, len, .. } = operand;

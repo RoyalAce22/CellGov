@@ -45,7 +45,8 @@ use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_ALWAYS;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 use pressure::{divides, note_divide, note_pressure, sibling_stall, stretch_pending, weigh_over};
 use store_queue::{
-    barrier_start, bytes_in, claim_rc_machine, queue_room, queue_store, rc_free_for,
+    barrier_start, bytes_in, claim_rc_machine, queue_flush_miss, queue_room, queue_store,
+    rc_free_for,
 };
 
 mod pressure;
@@ -365,6 +366,12 @@ struct Tables {
     /// The cycle the request of the last `dcbf` of a line the L2 did not
     /// hold leaves the store queue, or 0.
     flush_queued: u64,
+    /// The cycle the L2 store queue gave its last request to the L2, or 0.
+    l2_request: u64,
+    /// The line of that request, as its real address over the line size.
+    l2_request_line: u64,
+    /// The first cycle the L2 store queue can give the L2 its next request.
+    l2_request_free: u64,
     /// The cycle each read-and-claim machine of the L2 completes its last
     /// task, or 0. A task is one of these:
     /// - the fetch of a line from memory for a store, a load or a touch;
@@ -373,6 +380,9 @@ struct Tables {
     /// The L2 congruence class of the line of each read-and-claim
     /// machine's last task, beside that machine's cycle in `rc_free`.
     classes: [u64; k::PPU_L2_RC_MACHINES],
+    /// Whether the last task of each read-and-claim machine is the fetch
+    /// of a line for a store, beside that machine's cycle in `rc_free`.
+    store_fetches: [bool; k::PPU_L2_RC_MACHINES],
     /// The cycle each task that a runnable sibling thread keeps on a
     /// read-and-claim machine completes, or 0. [`PpeTiming::set_siblings`]
     /// sets them from [`PpeIssuePressure::l2_tasks`].
@@ -389,11 +399,13 @@ struct Tables {
 }
 
 /// The cycles of the longest task a read-and-claim machine takes: a store
-/// miss that finds every machine busy.
-const LONGEST_RC_TASK: u64 = k::PPU_STORE_MISS_FETCH_CYCLES + k::PPU_STORE_MISS_RC_FULL_CYCLES;
+/// miss that finds every machine busy behind the fetch of another store.
+const LONGEST_RC_TASK: u64 =
+    k::PPU_STORE_MISS_FETCH_CYCLES + k::PPU_STORE_MISS_RC_FULL_STORE_CYCLES;
 const _: () = assert!(
     k::PPU_LOAD_MISS_RC_CYCLES <= LONGEST_RC_TASK
-        && k::PPU_DCBF_MISS_SYNC_CYCLES <= LONGEST_RC_TASK
+        && k::PPU_STORE_MISS_RC_FULL_CYCLES <= k::PPU_STORE_MISS_RC_FULL_STORE_CYCLES
+        && k::PPU_DCBF_MISS_SYNC_CYCLES + k::PPU_DCBF_MISS_RC_FULL_CYCLES <= LONGEST_RC_TASK
         && LONGEST_RC_TASK <= u32::MAX as u64
 );
 
@@ -564,8 +576,12 @@ impl PpeTiming {
                 slots: [0; k::PPU_STORE_QUEUE_ENTRIES],
                 next_slot: 0,
                 flush_queued: 0,
+                l2_request: 0,
+                l2_request_line: 0,
+                l2_request_free: 0,
                 rc_free: [0; k::PPU_L2_RC_MACHINES],
                 classes: [0; k::PPU_L2_RC_MACHINES],
+                store_fetches: [false; k::PPU_L2_RC_MACHINES],
                 sibling_rc_free: [0; k::PPU_L2_RC_MACHINES],
                 sibling_classes: [0; k::PPU_L2_RC_MACHINES],
                 sibling_tasks: [L2Task::FREE; k::PPU_L2_RC_MACHINES],
@@ -1232,7 +1248,13 @@ impl PpeTiming {
                 let machine_free = ra.map_or(0, |ra| rc_free_for(&self.tables, ra));
                 let touched = self.tables.caches.touch_after(t, ea, ra, machine_free);
                 if let (Some(sent), Some(ra)) = (touched.fetch, ra) {
-                    claim_rc_machine(&mut self.tables, sent, ra, k::PPU_LOAD_MISS_RC_CYCLES);
+                    claim_rc_machine(
+                        &mut self.tables,
+                        sent,
+                        ra,
+                        k::PPU_LOAD_MISS_RC_CYCLES,
+                        false,
+                    );
                 }
                 let c = &mut self.core;
                 if touched.accepted > c.floor {
@@ -1242,10 +1264,7 @@ impl PpeTiming {
             }
             Kind::Flush { ra, .. } => {
                 if !self.tables.caches.flush(t, ra) {
-                    let cycles = k::PPU_DCBF_MISS_SYNC_CYCLES;
-                    claim_rc_machine(&mut self.tables, t, ra, cycles);
-                    let queued = &mut self.tables.flush_queued;
-                    *queued = (*queued).max(t + k::PPU_DCBF_MISS_QUEUE_CYCLES);
+                    queue_flush_miss(&mut self.tables, t, ra);
                 }
             }
             Kind::StoreBack { ra, .. } => self.tables.caches.store_back(t, ra),
@@ -1825,7 +1844,7 @@ fn load_lines(tables: &mut Tables, t: u64, at: Operand, skip_l1: bool, busy: u64
         let (got, goes) = tables.caches.load_line(t, line, skip_l1, machine_free);
         if got == Level::Memory {
             let start = t.max(goes).max(busy);
-            claim_rc_machine(tables, start, ra, k::PPU_LOAD_MISS_RC_CYCLES);
+            claim_rc_machine(tables, start, ra, k::PPU_LOAD_MISS_RC_CYCLES, false);
         }
         level = level.max(got);
         queued = queued.max(goes);

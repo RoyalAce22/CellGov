@@ -211,6 +211,9 @@ pub const PPU_DCBST_MODIFIED_LINE_BUSY_CYCLES: u64 = 52;
 /// the stores, a loop of seven such `dcbf` takes 110 cycles an iteration
 /// more than a loop of six, and a loop of thirteen 110 more than a loop of
 /// twelve. With an `lwsync` barrier, each of those steps is about 96 cycles.
+/// The seventh and the thirteenth `dcbf` also wait
+/// [`PPU_DCBF_MISS_RC_FULL_CYCLES`]. Each `dcbf` of a run after the first
+/// waits [`PPU_L2_REQUEST_CYCLES`] after the one before it.
 pub const PPU_DCBF_MISS_SYNC_CYCLES: u64 = 110;
 
 /// The cycles from the issue of a `dcbf` of a line the L2 does not hold
@@ -235,6 +238,39 @@ pub const PPU_DCBF_MISS_SYNC_CYCLES: u64 = 110;
 /// `isync` holds the instructions after it from the cycle this `dcbf`'s
 /// request leaves the store queue, and not for longer than that.
 pub const PPU_DCBF_MISS_QUEUE_CYCLES: u64 = 13;
+
+/// The cycles the L2 store queue takes to give the L2 one request: a store
+/// to a line the L2 holds, or a `dcbf` of a line the L2 does not hold.
+///
+/// [CBE-Handbook p:144 s:6.1.5.7] the L2 store queue unloads first in, first out.
+///
+/// The documents give no time for one unload. In the
+/// `ppu_issue_store_hit_machines` capture, each loop flushes lines the L2
+/// does not hold, runs a `sync`, and stores to lines the L2 holds. The
+/// loop of six lines takes more cycles an iteration than the loop of one:
+/// - 46 with an `lwsync` after the stores, which waits for no request;
+/// - 100 with a `sync` after the stores.
+///
+/// So each further `dcbf` adds about 9 cycles to a `sync`, and each
+/// further store about 11.
+///
+/// A `dcbf` of a line the L2 holds adds no such cycles. In the
+/// `ppu_issue_flush_miss_machines` capture, each loop first flushes the
+/// lines it stores to. With no `sync` before the stores, the loop of six
+/// lines takes 207 cycles an iteration more than the loop of one. The
+/// issue model gives 226 with no request for those `dcbf`.
+pub const PPU_L2_REQUEST_CYCLES: u64 = 10;
+
+/// The cycles the L2 store queue takes to give the L2 the request of a
+/// store to a line the L2 does not hold.
+///
+/// Cycles an iteration that a loop of six lines takes more than the loop
+/// of one, on the console and in the issue model:
+/// - `ppu_issue_store_miss_machines`, a flush of the stored lines, a
+///   `sync`, the stores and a `sync`: 127 and 134;
+/// - `ppu_issue_flush_miss_machines`, with a `sync` between the flush of
+///   other lines and the stores: 182 and 184.
+pub const PPU_L2_MISS_REQUEST_CYCLES: u64 = 24;
 
 /// The cycles from a store to the load of the same bytes after it,
 /// while the store is still in the store queue.
@@ -368,25 +404,41 @@ pub const PPU_ISYNC_STORE_CYCLES: u64 = 17;
 pub const PPU_STORE_MISS_FETCH_CYCLES: u64 = PPU_MEMORY_LOAD_USE_CYCLES - PPU_L2_LOAD_USE_CYCLES;
 
 /// The cycles a store to a line the L2 does not hold adds to its fetch
-/// when every read-and-claim machine of the L2 is busy at the store's last
-/// cycle.
+/// when every read-and-claim machine of the L2 is busy at the cycle the L2
+/// takes its request, and the machine free first does not fetch a line
+/// for a store.
 ///
 /// [CBE-Handbook p:143 s:6.1.5.6] An RC state machine does not acknowledge a miss while the castout machine is busy, and the CIU reissues the access.
 ///
 /// The documents do not say what a miss does when every RC machine is
-/// busy, and give no time for a reissue. CellGov fits these cycles to two
-/// console captures:
-/// - `ppu_issue_store_miss_machines`: a `sync` after a run of seven store
-///   misses takes about 382 cycles an iteration more than after six, less
-///   the same step of the run of hits. A fetch alone gives 304.
-/// - `ppu_issue_flush_miss_machines`: six store misses right after six
-///   `dcbf` of lines the L2 does not hold take 1632 cycles an iteration.
-///   A fetch alone gives 1553.
-///
-/// A `dcbf` of a line the L2 does not hold pays no such wait: in the
-/// `ppu_issue_store_hit_machines` capture its seventh takes about
-/// [`PPU_DCBF_MISS_SYNC_CYCLES`].
+/// busy, and give no time for a reissue. In the
+/// `ppu_issue_flush_miss_machines` capture, six store misses right after
+/// six `dcbf` of lines the L2 does not hold take 1632 cycles an iteration.
+/// The issue model gives 1648.
 pub const PPU_STORE_MISS_RC_FULL_CYCLES: u64 = 80;
+
+/// The cycles a store to a line the L2 does not hold adds to its fetch
+/// when every read-and-claim machine of the L2 is busy at the cycle the L2
+/// takes its request, and the machine free first fetches a line for a
+/// store.
+///
+/// In the `ppu_issue_store_miss_machines` capture, a `sync` after a run of
+/// seven store misses takes about 382 cycles an iteration more than after
+/// six, less the same step of the run of hits. The issue model gives 381.
+/// A store miss that waits for the fetch of an older store miss waits
+/// longer than one that waits for a `dcbf`
+/// ([`PPU_STORE_MISS_RC_FULL_CYCLES`]). The documents do not say why.
+pub const PPU_STORE_MISS_RC_FULL_STORE_CYCLES: u64 = 200;
+
+/// The cycles a `dcbf` of a line the L2 does not hold adds to its task
+/// when every read-and-claim machine of the L2 is busy at the cycle the L2
+/// takes its request.
+///
+/// In the `ppu_issue_store_hit_machines` capture, with an `lwsync` after
+/// the stores, a loop of seven such `dcbf` takes 96 cycles an iteration
+/// more than a loop of six. A loop of thirteen takes 96 more than a loop
+/// of twelve. The issue model gives 62 for each step with no wait.
+pub const PPU_DCBF_MISS_RC_FULL_CYCLES: u64 = 34;
 
 /// The cycles a load or a touch of a line the L2 does not hold keeps a
 /// read-and-claim machine of the L2, from the cycle it sends its request.

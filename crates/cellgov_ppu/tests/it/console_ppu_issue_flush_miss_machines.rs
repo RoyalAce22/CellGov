@@ -16,8 +16,7 @@
 //! cycles the overlap saves.
 
 use crate::console_ppu_issue_timing::{
-    assert_known_differences, assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
-    Side,
+    assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
 };
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_DCBF_MISS_SYNC_CYCLES};
 
@@ -187,25 +186,15 @@ const PAIRS: [(usize, bool); 5] = [(1, false), (6, false), (7, false), (1, true)
 /// differ by.
 const SYNC_COST_BAND: f64 = 0.25;
 
-/// The indices in [`PAIRS`] of the pairs of one line, whose `sync` cost the
-/// model holds within [`SYNC_COST_BAND`].
-const HELD_PAIRS: [usize; 2] = [0, 3];
-
-/// The indices in [`PAIRS`] of the pairs of six or seven lines. The model's
-/// `sync` cost for them is under the console's by more than
-/// [`SYNC_COST_BAND`]: the model times the loops with no `sync` near the
-/// console, and the loops with the `sync` about 6 percent under it.
-const UNDER_PAIRS: [usize; 3] = [1, 2, 4];
-
 /// The stores of a loop start when a machine is free. A `sync` before them
 /// holds them until every flush is done, so it costs the loop the cycles
 /// the stores' fetches overlap with the flushes. With one line, the stores
-/// take a free machine and overlap the flush fully.
+/// take a free machine and overlap the flush fully. With six or seven, the
+/// `sync` also waits for the flushes' requests, one after another.
 #[test]
-fn a_sync_before_one_store_costs_the_loop_the_cycles_the_console_does() {
+fn a_sync_before_the_stores_costs_the_loop_the_cycles_the_console_does() {
     let (console, cellgov) = (console(), cellgov());
-    let misses: Vec<String> = HELD_PAIRS
-        .map(|p| PAIRS[p])
+    let misses: Vec<String> = PAIRS
         .iter()
         .filter_map(|&(lines, same_class)| {
             let (run, model) = (
@@ -222,21 +211,6 @@ fn a_sync_before_one_store_costs_the_loop_the_cycles_the_console_does() {
         })
         .collect();
     assert!(misses.is_empty(), "{}", misses.join("\n"));
-}
-
-#[test]
-fn a_sync_before_six_or_seven_stores_costs_the_console_more_than_cellgov() {
-    let (console, cellgov) = (console(), cellgov());
-    let cost = |cycles: &[f64], p: usize| {
-        let (lines, same_class) = PAIRS[p];
-        sync_cost(cycles, lines, same_class)
-    };
-    assert_known_differences(
-        UNDER_PAIRS.map(|p| (p, Side::Under)),
-        SYNC_COST_BAND,
-        |p| cost(&cellgov, p),
-        |p| cost(&console, p),
-    );
 }
 
 /// A store miss waits for the `dcbf` of a line of its congruence class, so

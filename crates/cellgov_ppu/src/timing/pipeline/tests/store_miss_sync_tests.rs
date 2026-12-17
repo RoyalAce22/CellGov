@@ -79,9 +79,11 @@ fn a_sync_after_store_misses_holds_until_six_machines_have_fetched_every_line() 
     assert_eq!(k::PPU_L2_RC_MACHINES, 6);
     // Each row:
     // - the stores before the sync;
-    // - the store whose fetch the last fetch to complete waits behind;
+    // - the requests that leave the L2 store queue before the request
+    //   whose fetch starts the chain that completes last;
     // - the fetches in that chain;
-    // - the fetches of the chain that found every machine busy.
+    // - the fetches of the chain that found every machine busy behind the
+    //   fetch of another store.
     let rows = [
         (store_misses(1), 0, 1, 0),
         (vec![STW, STW_SAME_CLASS], 0, 2, 0),
@@ -90,16 +92,17 @@ fn a_sync_after_store_misses_holds_until_six_machines_have_fetched_every_line() 
         (store_misses(12), 5, 2, 1),
         (store_misses(13), 0, 3, 2),
     ];
-    for (mut insns, first, fetches, full) in rows {
+    for (mut insns, requests, fetches, full) in rows {
         let n = insns.len();
         insns.extend([SYNC, ADDI]);
         let cycles = issued(&insns);
         assert_eq!(cycles.len(), n + 2);
         assert_eq!(
             cycles[n + 1],
-            cycles[first]
+            cycles[0]
+                + requests * k::PPU_L2_MISS_REQUEST_CYCLES
                 + fetches * k::PPU_STORE_MISS_FETCH_CYCLES
-                + full * k::PPU_STORE_MISS_RC_FULL_CYCLES
+                + full * k::PPU_STORE_MISS_RC_FULL_STORE_CYCLES
                 + k::PPU_SYNC_CYCLES
                 + k::PPU_SYNC_STORE_CYCLES,
             "{n} store misses before the sync",
@@ -130,13 +133,24 @@ fn an_isync_after_a_store_miss_does_not_wait_for_the_line() {
 }
 
 #[test]
-fn a_sync_after_a_store_to_a_line_the_l2_holds_waits_for_no_fetch() {
-    let cycles = issued(&[STW, SYNC, STW, SYNC, ADDI]);
-    assert_eq!(cycles.len(), 5);
-    assert_eq!(
-        cycles[4] - cycles[3],
-        k::PPU_SYNC_CYCLES + k::PPU_SYNC_STORE_CYCLES
-    );
+fn a_sync_after_stores_to_lines_the_l2_holds_waits_for_their_requests_and_no_fetch() {
+    // Each row: the stores to lines the L2 holds before the sync. A
+    // first run of the same stores and a sync brings each line in.
+    for n in [1, 6] {
+        let mut insns = store_misses(n);
+        insns.push(SYNC);
+        insns.extend(store_misses(n));
+        insns.extend([SYNC, ADDI]);
+        let cycles = issued(&insns);
+        assert_eq!(cycles.len(), 2 * n + 3);
+        let (first, sync) = (n + 1, 2 * n + 1);
+        let last_request = cycles[first] + (n as u64 - 1) * k::PPU_L2_REQUEST_CYCLES;
+        assert_eq!(
+            cycles[sync + 1],
+            cycles[sync].max(last_request) + k::PPU_SYNC_CYCLES + k::PPU_SYNC_STORE_CYCLES,
+            "{n} stores to lines the L2 holds before the sync",
+        );
+    }
 }
 
 #[test]
