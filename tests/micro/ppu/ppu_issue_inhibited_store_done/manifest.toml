@@ -1,0 +1,20 @@
+[test]
+name = "ppu_issue_inhibited_store_done"
+
+# A hardware probe of what a caching-inhibited store after a
+# caching-inhibited load in RSX local memory costs, by which of the two
+# misses the data ERAT, and how long a sync or eieio after a
+# caching-inhibited store waits, timed with mftb. The console capture is
+# the answer; ppu/main.c's header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 272 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 272 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

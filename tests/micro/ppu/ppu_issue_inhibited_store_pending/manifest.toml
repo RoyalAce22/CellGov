@@ -1,0 +1,20 @@
+[test]
+name = "ppu_issue_inhibited_store_pending"
+
+# A hardware probe of how long a sync waits for a caching-inhibited
+# store that a caching-inhibited load holds, and for one on an idle bus,
+# and of what a store costs after a load whose translation a touch
+# loaded, in RSX local memory, timed with mftb. The console capture is
+# the answer; ppu/main.c's header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 240 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 240 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
