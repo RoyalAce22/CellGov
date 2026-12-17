@@ -3,6 +3,7 @@ use super::hypercall_constant_join_tests::{
     NOWHERE, WINDOW_RESOLVED,
 };
 use super::hypercall_ctr_copy_tests::mfctr;
+use super::hypercall_ctr_copy_unfollowed_tests::lost_ctr;
 use super::hypercall_ctr_decrement_tests::{bc, quiet, window, SC, VECTOR};
 use super::hypercall_entry_tests::{code, data_bytes, elf, ordinals, word};
 use super::hypercall_join_drop_tests::RAISED_LIMIT;
@@ -309,20 +310,51 @@ fn computing_words() -> Vec<(PpuInstruction, u8)> {
     ]
 }
 
+/// [`lost_ctr`], then `mfctr r3`, then `tail`. r3 holds a copy of a CTR
+/// that the scan cannot prove, and no lost mark.
+///
+/// [PPC-Book1 p:82 s:3.3.13] `mfctr`, a form of `mfspr`, copies CTR into RT.
+fn lost_ctr_copy_in_r3(tail: &[u32]) -> Vec<u32> {
+    let mut words = lost_ctr();
+    words.push(mfctr(3));
+    words.extend_from_slice(tail);
+    words
+}
+
+/// A named builder that puts a value of r3 before its `tail`.
+type Source = (&'static str, fn(&[u32]) -> Vec<u32>);
+
+/// The builders of an r3 that holds a lost GPR after the loop, or a copy
+/// of a lost CTR.
+const LOST_SOURCES: [Source; 2] = [
+    ("lost gpr", after_loop),
+    ("lost ctr copy", lost_ctr_copy_in_r3),
+];
+
+/// r3 holds a lost GPR after the loop, or a copy of a lost CTR.
+///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
-fn a_bctr_of_each_unfollowed_word_computed_from_a_lost_gpr_leaves_every_site_unresolved() {
+fn a_bctr_of_each_unfollowed_word_computed_from_a_lost_gpr_or_ctr_copy_leaves_every_site_unresolved(
+) {
     let computing = computing_words();
     assert_eq!(computing.len(), 12);
-    for (computed, result) in computing {
-        let words = after_loop(&[word(computed), mtctr(result), bctr()]);
-        assert_eq!(sites(VECTOR, &words), EVERY_UNRESOLVED, "{computed:?}");
+    for (name, source) in LOST_SOURCES {
+        for &(computed, result) in &computing {
+            let words = source(&[word(computed), mtctr(result), bctr()]);
+            assert_eq!(
+                sites(VECTOR, &words),
+                EVERY_UNRESOLVED,
+                "{name}: {computed:?}"
+            );
+        }
     }
 }
 
-/// Each word computes its result from GPRs that hold no lost mark, or
-/// loads it from storage.
+/// Each word computes its result from GPRs that hold no lost mark and no
+/// copy of CTR, or loads it from storage. r3 holds a lost GPR after the
+/// loop, or a copy of a lost CTR.
 ///
 /// [PPC-Book1 p:52 s:3.3.8] `add` places the sum of RA and RB into RT.
 /// [PPC-Book1 p:33 s:3.3.2] A load with update loads RT from storage and places the EA into RA.
@@ -339,9 +371,15 @@ fn a_bctr_of_an_unfollowed_word_with_no_lost_source_keeps_the_sites_resolved() {
         [add(3, 5, 6), mtctr(3)],
         [lwzu, mtctr(4)],
     ];
-    for case in cases {
-        let words = after_loop(&[case[0], case[1], bctr()]);
-        assert_eq!(sites(VECTOR, &words), WINDOW_RESOLVED, "{case:08x?}");
+    for (name, source) in LOST_SOURCES {
+        for case in cases {
+            let words = source(&[case[0], case[1], bctr()]);
+            assert_eq!(
+                sites(VECTOR, &words),
+                WINDOW_RESOLVED,
+                "{name}: {case:08x?}"
+            );
+        }
     }
 }
 

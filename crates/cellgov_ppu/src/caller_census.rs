@@ -1084,6 +1084,10 @@ mod hypercall_reach_tests;
 mod hypercall_skip_return_tests;
 
 #[cfg(test)]
+#[path = "tests/caller_census_hypercall_slot_base_return_tests.rs"]
+mod hypercall_slot_base_return_tests;
+
+#[cfg(test)]
 #[path = "tests/caller_census_hypercall_slot_return_tests.rs"]
 mod hypercall_slot_return_tests;
 

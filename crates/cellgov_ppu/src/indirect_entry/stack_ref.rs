@@ -1,5 +1,5 @@
 //! The GPRs and the stack doublewords that can hold an address in the
-//! stack, as an offset from r1, for the CTR flow.
+//! stack, as an offset from r1, for the CTR flow and the LR copies.
 //!
 //! A load or a store through a GPR that holds r1 plus a constant reaches
 //! the stack slot at that constant plus its displacement. A load of r1
@@ -13,7 +13,8 @@ use std::collections::btree_map::Entry;
 use std::collections::BTreeMap;
 
 use super::constants::{computed_from, gpr_bit, GprStep, Step};
-use super::stack_access::SLOT_REACH;
+use super::fp_vector::{vector_access, Access, VECTOR_SPAN};
+use super::stack_access::{r1_move, Indexed, Load, StackAccess, SLOT_REACH};
 use crate::caller_census::{surely_written_gprs, written_gprs};
 use crate::instruction::PpuInstruction;
 
@@ -127,6 +128,21 @@ pub(super) enum Place {
     Unplaced,
 }
 
+/// A load or a store of one register per slot that reaches the stack, as
+/// [`StackRefs::placed`] gives it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Placed {
+    /// Where the access reaches the stack.
+    pub(super) place: Place,
+    /// The access, with the slot of each part at its offset from the base.
+    pub(super) access: StackAccess,
+    /// Whether the word reverses the order of the bytes that it moves.
+    pub(super) reversed: bool,
+    /// The RA that an update form with a displacement writes, with the
+    /// address that it gets.
+    update: Option<(u8, StackRef)>,
+}
+
 /// What the paths to one word bring in the GPRs and in the stack
 /// doublewords that can hold an address in the stack.
 ///
@@ -154,6 +170,10 @@ pub(super) struct StackRefs {
 /// A state with more of them keeps [`StackRefs::unplaced_slot`] in their
 /// place, so a loop that moves r1 keeps a finite state.
 const SLOT_LIMIT: usize = 64;
+
+/// r0 and r3 through r12, the GPRs that a routine of the 64-bit PowerPC
+/// ELF ABI need not keep, as a mask with bit `n` set for GPR `n`.
+const VOLATILE_GPRS: u32 = 0x1FF9;
 
 impl StackRefs {
     /// The state at the start of a path, with no address in a GPR other
@@ -199,13 +219,166 @@ impl StackRefs {
         }
     }
 
+    /// The load or the store of one register per slot that `decoded`
+    /// makes in the stack, or `None` when it reaches no address in the
+    /// stack that the flow follows.
+    ///
+    /// [PPC-Book2 p:25 s:3.3] `stwcx.` and `stdcx.` store only while a reservation holds, and otherwise leave storage as it was.
+    pub(super) fn placed(&self, decoded: &PpuInstruction) -> Option<Placed> {
+        if let Some((ra, access)) = StackAccess::displaced(decoded) {
+            let place = self.place(ra, None)?;
+            let update = access
+                .moves_r1
+                .filter(|_| ra != 1)
+                .map(|by| (ra, self.gpr(ra).added(by)));
+            return Some(Placed {
+                place,
+                access,
+                reversed: false,
+                update,
+            });
+        }
+        let indexed = Indexed::of(decoded)?;
+        let place = match (decoded, self.place(indexed.ra, Some(indexed.rb))?) {
+            (PpuInstruction::Stwcx { .. } | PpuInstruction::Stdcx { .. }, Place::At { by, .. }) => {
+                Place::At { by, surely: false }
+            }
+            (_, place) => place,
+        };
+        Some(Placed {
+            place,
+            access: indexed.access,
+            reversed: indexed.reversed,
+            update: None,
+        })
+    }
+
+    /// Steps the state through the word `decoded`, and returns the
+    /// constant that the word adds to r1 when it writes r1 with an address
+    /// that the flow places.
+    ///
+    /// After a word that surely writes r1, the state moves by that
+    /// constant, or takes r1 to hold an address that it cannot place.
+    pub(super) fn step(&mut self, decoded: &PpuInstruction) -> Option<i64> {
+        let (loaded, update) = match self.placed(decoded) {
+            Some(placed) => (self.access_step(&placed), placed.update),
+            None => {
+                self.block_step(decoded);
+                (None, None)
+            }
+        };
+        let r1 = self.r1_after(decoded, loaded);
+        self.written(decoded, loaded, update);
+        if surely_written_gprs(decoded) & gpr_bit(1) != 0 {
+            match r1 {
+                Some(by) => self.moved(by),
+                None => self.unprovable(),
+            }
+        }
+        r1
+    }
+
+    /// Steps the doublewords through the access `placed`, and returns what
+    /// a load of eight bytes gives its GPR.
+    ///
+    /// A store of all eight bytes of a GPR keeps the address that the GPR
+    /// holds. Each other store keeps none.
+    fn access_step(&mut self, placed: &Placed) -> Option<(u8, StackRef)> {
+        let mut loaded = None;
+        for part in &placed.access.parts {
+            let (offset, width) = part.slot;
+            let whole = width == 8 && part.shift == 0 && !placed.reversed;
+            match (part.gpr, placed.access.load) {
+                (gpr, Load::None) => {
+                    let stored = gpr
+                        .filter(|_| whole)
+                        .map(|gpr| self.gpr(gpr))
+                        .unwrap_or_default();
+                    self.store(placed.place, offset, width, stored);
+                }
+                (Some(gpr), _) if whole => loaded = Some((gpr, self.loaded(placed.place, offset))),
+                _ => {}
+            }
+        }
+        loaded
+    }
+
+    /// Steps the doublewords through a store that can reach any byte of a
+    /// block, which writes no address in the stack.
+    ///
+    /// These words make such a store:
+    /// - a `dcbz`;
+    /// - a vector store, as [`VECTOR_SPAN`] gives its bytes;
+    /// - an `stswx`, whose bytes the flow cannot place.
+    ///
+    /// [PPC-Book2 p:20 s:3.2] `dcbz` sets each byte of the block that holds the byte at EA to 0.
+    /// [PPC-Book1 p:49 s:3.3.6] `stswx` stores the number of bytes that XER 57:63 gives, at EA = (RA|0) + (RB).
+    fn block_step(&mut self, decoded: &PpuInstruction) {
+        let (block, ra, rb) = match *decoded {
+            PpuInstruction::Dcbz { ra, rb } => (Some((-127, 255)), ra, rb),
+            PpuInstruction::Stswx { ra, rb, .. } => (None, ra, rb),
+            _ => match vector_access(decoded) {
+                Some((Access::Store, ra, rb)) => (Some(VECTOR_SPAN), ra, rb),
+                _ => return,
+            },
+        };
+        let Some(place) = self.place(ra, Some(rb)) else {
+            return;
+        };
+        match (place, block) {
+            (Place::At { by, .. }, Some((offset, width))) => {
+                let place = Place::At {
+                    by: offset + by,
+                    surely: false,
+                };
+                self.store(place, 0, width, StackRef::default());
+            }
+            _ => self.store(Place::Unplaced, 0, 1, StackRef::default()),
+        }
+    }
+
+    /// The constant that the word `decoded` adds to r1, when it writes r1
+    /// with an address that the flow places.
+    ///
+    /// `loaded` holds what a load of eight bytes gives its GPR. These words
+    /// write such an address:
+    /// - a word that moves r1 by a constant, as [`r1_move`] gives;
+    /// - a step of a GPR that holds r1 plus a constant, such as
+    ///   `mr r1,r31` or `addi r1,r31,N`;
+    /// - a load of a doubleword that holds r1 plus a constant, such as
+    ///   the back chain `ld r1,0(r1)`.
+    ///
+    /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
+    fn r1_after(&self, decoded: &PpuInstruction, loaded: Option<(u8, StackRef)>) -> Option<i64> {
+        if let Some(by) = r1_move(decoded, StackAccess::of(decoded).as_ref()) {
+            return Some(by);
+        }
+        let value = match (GprStep::of(*decoded), *decoded) {
+            (
+                Some(GprStep {
+                    rt: 1,
+                    source: Some(source),
+                    step,
+                }),
+                _,
+            ) => match step {
+                Step::Add(by) => self.gpr(source).added(by),
+                step if step.keeps_value() => self.gpr(source),
+                _ => return None,
+            },
+            (_, PpuInstruction::Mr { ra: 1, rs }) => self.gpr(rs),
+            _ => loaded.filter(|&(gpr, _)| gpr == 1)?.1,
+        };
+        value.exact()
+    }
+
     /// Whether a doubleword can hold an address in the stack.
     fn slots_hold(&self) -> bool {
         self.unplaced_slot || !self.slots.is_empty()
     }
 
     /// What a load of the eight bytes at `place` plus `offset` gets.
-    pub(super) fn loaded(&self, place: Place, offset: i64) -> StackRef {
+    fn loaded(&self, place: Place, offset: i64) -> StackRef {
         let unplaced = if self.unplaced_slot {
             StackRef::unplaced().or_other()
         } else {
@@ -230,7 +403,7 @@ impl StackRefs {
     /// Only a store of eight bytes keeps an address. A store that surely
     /// writes a doubleword removes what it held. Any other store can
     /// leave what the doubleword held.
-    pub(super) fn store(&mut self, place: Place, offset: i64, width: u8, stored: StackRef) {
+    fn store(&mut self, place: Place, offset: i64, width: u8, stored: StackRef) {
         let stored = if width == 8 {
             stored
         } else {
@@ -300,7 +473,7 @@ impl StackRefs {
     ///
     /// [PPC-Book1 p:51 s:3.3.8] `addi` and `addis` add EXTS(SI) or EXTS(SI || 0x0000) to RA, or to 0 when RA is 0.
     /// [PPC-Book1 p:67 s:3.3.11] `or` ORs RS with RB and places the result into RA.
-    pub(super) fn written(
+    fn written(
         &mut self,
         decoded: &PpuInstruction,
         loaded: Option<(u8, StackRef)>,
@@ -364,15 +537,23 @@ impl StackRefs {
     ///
     /// The routine can write each GPR. The flow takes it to keep r1 and the
     /// doublewords of the stack, as it does for the stack slots that hold a
-    /// copy of CTR.
+    /// copy of CTR. It also takes the routine to keep the GPRs that the
+    /// 64-bit PowerPC ELF ABI calls nonvolatile, r2 and r13 through r31,
+    /// when they hold an address in the stack. A GPR of [`VOLATILE_GPRS`]
+    /// can come back with another address in the stack, such as an
+    /// argument plus a constant in r3, so the flow cannot place it.
     pub(super) fn called(&mut self) {
-        for held in self.gprs.values_mut() {
-            *held = held.or_other();
+        for (&gpr, held) in &mut self.gprs {
+            *held = if VOLATILE_GPRS & gpr_bit(gpr) != 0 && held.offset.is_some() {
+                StackRef::unplaced().or_other()
+            } else {
+                held.or_other()
+            };
         }
     }
 
     /// The state after r1 moves by `by`.
-    pub(super) fn moved(&mut self, by: i64) {
+    fn moved(&mut self, by: i64) {
         let Some(back) = by.checked_neg() else {
             self.unprovable();
             return;
@@ -399,7 +580,7 @@ impl StackRefs {
 
     /// The state after a word writes r1 with a value that the flow cannot
     /// place.
-    pub(super) fn unprovable(&mut self) {
+    fn unprovable(&mut self) {
         for held in self.gprs.values_mut() {
             if held.offset.is_some() {
                 *held = StackRef {
@@ -412,6 +593,21 @@ impl StackRefs {
         if self.slots_hold() {
             self.unplace_slots();
         }
+    }
+
+    /// Joins `path`, the state that one path brings, into `self`, and
+    /// returns whether `self` changed.
+    ///
+    /// The join takes `path` as a reached state, even when no join marked it
+    /// so. The LR copies keep the state of each path from the default state.
+    pub(super) fn join_path(&mut self, path: &Self) -> bool {
+        if path.reached {
+            return self.join(path);
+        }
+        self.join(&Self {
+            reached: true,
+            ..path.clone()
+        })
     }
 
     /// Joins `other` into `self`, and returns whether `self` changed.

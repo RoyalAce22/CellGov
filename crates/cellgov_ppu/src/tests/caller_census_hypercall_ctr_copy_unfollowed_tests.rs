@@ -26,7 +26,7 @@ fn ctr_of_nowhere() -> Vec<u32> {
 /// of the taken path, and no GPR holds a lost mark.
 ///
 /// [PPC-Book1 p:20 s:2.4.1] BO 1a00t decrements CTR, then branches if CTR M:63 is not 0, with M = 0 in 64-bit mode and M = 32 in 32-bit mode.
-fn lost_ctr() -> Vec<u32> {
+pub(super) fn lost_ctr() -> Vec<u32> {
     let mut words = ctr_of_nowhere();
     words.push(bc(0b10000, 4));
     words
@@ -259,6 +259,66 @@ fn a_bctr_of_sprg0_in_a_routine_that_the_caller_wrote_from_a_lost_ctr_copy_leave
     assert_eq!(calling_a_reader_of_sprg0(&moved), EVERY_UNRESOLVED);
     assert_eq!(
         calling_a_reader_of_sprg0(&lost_copy_in_r4(&[])),
+        WINDOW_RESOLVED
+    );
+}
+
+/// `rlwinm ra,rs,0,0,31`, a word that the scan follows no constant
+/// through.
+///
+/// [PPC-Book1 p:71 s:3.3.12] A rotate or shift instruction returns its result to a GPR, RA.
+fn rlwinm(ra: u8, rs: u8) -> u32 {
+    word(PpuInstruction::Rlwinm {
+        ra,
+        rs,
+        sh: 0,
+        mb: 0,
+        me: 31,
+        rc: false,
+    })
+}
+
+/// The ordinals when a caller at [`VECTOR`] runs `before`, then
+/// `bl ROUTINE`, then `mtctr r5` and `bctr`, and the routine runs `body`.
+///
+/// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
+fn calling_before_a_bctr_of_r5(before: &[u32], body: &[u32]) -> Vec<(u64, Option<u16>)> {
+    let mut caller = before.to_vec();
+    let at = VECTOR + 4 * u64::try_from(caller.len()).expect("in reach");
+    let offset = i32::try_from(ROUTINE.wrapping_sub(at).cast_signed()).expect("in reach");
+    caller.push(word(PpuInstruction::B {
+        offset,
+        aa: false,
+        link: true,
+    }));
+    caller.extend([mtctr(5), bctr()]);
+    let segments = [
+        code(VECTOR, &caller),
+        window(&[]),
+        quiet(),
+        code(ROUTINE, body),
+    ];
+    ordinals(0, &segments)
+}
+
+/// The caller's own r5, computed from a copy of its lost CTR, keeps its
+/// mark across the call. The r5 that a routine computes from a copy of
+/// its lost CTR comes back with no mark, because a return brings none.
+///
+/// [PPC-Book1 p:71 s:3.3.12] A rotate or shift instruction returns its result to a GPR, RA.
+/// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.
+#[test]
+fn a_bctr_after_a_call_of_a_gpr_computed_from_a_lost_ctr_copy_is_lost_only_when_the_caller_computed_it(
+) {
+    let computed = lost_copy_in_r4(&[rlwinm(5, 4)]);
+    assert_eq!(
+        calling_before_a_bctr_of_r5(&computed, &[PPC_BLR]),
+        EVERY_UNRESOLVED
+    );
+    let mut in_routine = lost_ctr();
+    in_routine.extend([mfctr(4), rlwinm(5, 4), PPC_BLR]);
+    assert_eq!(
+        calling_before_a_bctr_of_r5(&[], &in_routine),
         WINDOW_RESOLVED
     );
 }
