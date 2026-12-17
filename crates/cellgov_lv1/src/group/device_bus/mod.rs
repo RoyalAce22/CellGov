@@ -18,7 +18,9 @@
 //! - `allocate_io_segment` for each call whose size holds one page or
 //!   more, or that fails one of lv1's checks;
 //! - `release_io_segment` for segments 0 to 7, or for a call that fails
-//!   one of lv1's checks that need no state.
+//!   one of lv1's checks that need no state;
+//! - `put_iopte` for I/O id 1 in segments 0 to 7, or for a call that
+//!   fails one of lv1's checks that need no state.
 //!
 //! [`DeviceBusState`] holds the state of the group.
 
@@ -29,6 +31,7 @@ mod dma_region;
 mod dma_unmap;
 mod io_segment;
 mod io_segment_release;
+mod iopte;
 mod mmio_map;
 mod mmio_unmap;
 mod open;
@@ -37,6 +40,7 @@ mod registration;
 pub use dma_map::DmaMapping;
 pub use dma_region::DmaRegion;
 pub use io_segment::IoSegment;
+pub use iopte::{IoPage, IoPageTableEntry};
 pub use mmio_map::MmioMapping;
 pub use open::{OpenDevice, StorageBusOpen, StorageDeviceOpen};
 pub(crate) use registration::GROUP;

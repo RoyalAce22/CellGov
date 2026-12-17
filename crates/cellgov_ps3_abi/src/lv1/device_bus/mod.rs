@@ -12,6 +12,7 @@ mod dma_region;
 mod dma_unmap;
 mod game_os_mmio;
 mod io_segment;
+mod iopte;
 mod mmio_map;
 mod mmio_region;
 mod mmio_unmap;
@@ -20,7 +21,7 @@ mod storage_bus;
 
 pub use self::{
     close::*, dma_free::*, dma_map::*, dma_region::*, dma_unmap::*, game_os_mmio::*, io_segment::*,
-    mmio_map::*, mmio_region::*, mmio_unmap::*, open::*, storage_bus::*,
+    iopte::*, mmio_map::*, mmio_region::*, mmio_unmap::*, open::*, storage_bus::*,
 };
 
 #[cfg(test)]

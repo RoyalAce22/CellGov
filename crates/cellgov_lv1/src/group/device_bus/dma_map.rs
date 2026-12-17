@@ -171,7 +171,7 @@ fn held_region(
 ///
 /// The partition memory that CellGov holds is the real mode region at
 /// base 0 and each region that `allocate_memory` created.
-fn in_partition_memory(
+pub(super) fn in_partition_memory(
     firmware: &str,
     memory: &MemoryState,
     lpar_address: u64,

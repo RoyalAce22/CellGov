@@ -1,6 +1,17 @@
 //! The numbers of the device bus hypercalls: open and close, the MMIO and
 //! DMA regions, the I/O segments and the IOMMU entries.
 
+/// `put_iopte`: five inputs and no output.
+/// - r3 is the id of an I/O address space.
+/// - r4 is the bus address of a page in an I/O segment.
+/// - r5 is the logical partition address of the memory.
+/// - r6 is the I/O id.
+/// - r7 is the IOPTE flags.
+///
+/// The lv1 worker [OFW-4.93 lv1 a:0x2D8328] reads the inputs in this
+/// form; see [`crate::lv1::device_bus::PUT_IOPTE_WORKERS`].
+pub const PUT_IOPTE: u64 = 15;
+
 /// `allocate_io_segment`: three inputs and one output.
 /// - r3 is the id of an I/O address space.
 /// - r4 is the size in bytes.

@@ -58,8 +58,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///   When lv1 does not find the record, it answers 0 and leaves the
 ///   segment held [OFW-4.93 lv1 a:0x2D8F60-0x2D8F64].
 ///
-/// lv1 removes the segment's I/O page table entries in the release. The
-/// state holds no I/O page table entry.
+/// lv1 removes the segment's I/O page table entries in the release, and
+/// so does the change.
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the worker for `firmware`;

@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use super::*;
-use crate::lv1::call::{ALLOCATE_IO_SEGMENT, RELEASE_IO_SEGMENT};
+use crate::lv1::call::{ALLOCATE_IO_SEGMENT, PUT_IOPTE, RELEASE_IO_SEGMENT};
 use crate::lv1::device_bus::DMA_SEGMENTS_CAPTURE;
 use crate::lv1::table::{table_entry, TableEntry, LIVE_TABLE_CAPTURE};
 
@@ -64,7 +64,7 @@ const KERNEL_SIZE: u64 = 0x2_0000;
 const KERNEL_PAGE_SHIFT: u64 = 12;
 
 /// The count of files in the capture.
-const CAPTURE_FILES: usize = 9;
+const CAPTURE_FILES: usize = 10;
 
 /// The words of every file of the capture, by address.
 ///
@@ -126,7 +126,8 @@ fn each_4_93_worker_descriptor_is_the_captured_memory_call_entry() {
     let path = cellgov_micro_suite::required_peek!(LIVE_TABLE_CAPTURE, "memory_call_table.tsv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
     type Lookup = fn(&str) -> Option<&'static IoSegmentWorker>;
-    let lookups: [(u64, Lookup); 2] = [
+    let lookups: [(u64, Lookup); 3] = [
+        (PUT_IOPTE, crate::lv1::device_bus::put_iopte_worker),
         (ALLOCATE_IO_SEGMENT, io_segment_worker),
         (RELEASE_IO_SEGMENT, io_segment_release_worker),
     ];
@@ -172,6 +173,38 @@ fn the_reference_console_holds_one_io_address_space() {
     let words = words();
     let count = word(&words, word(&words, COUNT_TOC_SLOT));
     assert_eq!(count, IO_ADDRESS_SPACE_COUNT);
+}
+
+/// Each page of the kernel's segment holds the entry of the kernel's
+/// `put_iopte` call: the flags [`KERNEL_IOPTE_FLAGS`] and
+/// the I/O id [`PUT_IOPTE_FREE_IO_ID`]
+/// [OFW-4.93 lv1 a:0x2D6478-0x2D6494].
+#[test]
+fn each_page_of_the_kernel_segment_holds_the_kernel_put_iopte_entry() {
+    use crate::lv1::device_bus::{
+        IOPTE_PP_MASK, KERNEL_IOPTE_FLAGS, PUT_IOPTE_FLAGS_MASK, PUT_IOPTE_FREE_IO_ID,
+        PUT_IOPTE_IO_ID_MAX,
+    };
+    let words = words();
+    let space = space_0(&words);
+    let chunk = word(&words, word(&words, space + ALLOCATOR + CHUNKS));
+    let segment = word(&words, word(&words, chunk + SLOT_BASE));
+    let page_table = word(&words, segment + PAGE_TABLE);
+    let pages = KERNEL_SIZE >> KERNEL_PAGE_SHIFT;
+    assert_eq!(pages, 32);
+    let entries: Vec<u64> = (0..pages)
+        .map(|n| word(&words, page_table + 8 * n))
+        .collect();
+    assert_eq!(entries.len(), 32);
+    for (n, entry) in (0u64..).zip(&entries) {
+        assert_eq!(entry & PUT_IOPTE_FLAGS_MASK, KERNEL_IOPTE_FLAGS, "page {n}");
+        assert_ne!(entry & IOPTE_PP_MASK, 0, "page {n}");
+        assert_eq!(
+            entry & PUT_IOPTE_IO_ID_MAX,
+            PUT_IOPTE_FREE_IO_ID,
+            "page {n}"
+        );
+    }
 }
 
 /// The kernel's segment is segment 0, so its bus address is 0, and the

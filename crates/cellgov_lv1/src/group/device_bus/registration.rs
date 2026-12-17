@@ -14,6 +14,7 @@ use super::dma_region::{self, DmaRegion};
 use super::dma_unmap;
 use super::io_segment::{self, IoSegment};
 use super::io_segment_release;
+use super::iopte::{self, IoPage, IoPageTableEntry};
 use super::mmio_map::{self, MmioMapping};
 use super::mmio_unmap;
 use super::open::{self, OpenDevice, StorageBusOpen, StorageDeviceOpen};
@@ -32,6 +33,7 @@ pub(crate) const GROUP: Group = Group {
         dma_unmap::HYPERCALLS,
         io_segment::HYPERCALLS,
         io_segment_release::HYPERCALLS,
+        iopte::HYPERCALLS,
         mmio_map::HYPERCALLS,
         mmio_unmap::HYPERCALLS,
     ],
@@ -92,6 +94,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(IO_SEGMENT_SOURCE),
             stamp: Stamp::Pending,
         },
+        HashedSurface {
+            name: "the I/O page table entries that lv1 wrote for the partition",
+            source: Some(IO_PAGE_TABLE_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -140,6 +147,10 @@ pub(crate) const FREED_POOL_SOURCE: u8 = 185;
 /// keyed by its index in segment order.
 pub(crate) const IO_SEGMENT_SOURCE: u8 = 186;
 
+/// The lane source of the I/O page table entries: one object for each
+/// entry, keyed by its index in segment and page order.
+pub(crate) const IO_PAGE_TABLE_SOURCE: u8 = 187;
+
 /// The event receive port that lv1 connected to the partition's slot of
 /// one storage device.
 ///
@@ -173,10 +184,12 @@ impl LaneValue for StorageDevicePort {
 /// - the event receive port that lv1 connected to each storage device;
 /// - each mapping that lv1 made in an MMIO region for the partition;
 /// - each device whose DMA regions lv1 freed;
-/// - each I/O segment that lv1 gave the partition.
+/// - each I/O segment that lv1 gave the partition;
+/// - each I/O page table entry that lv1 wrote for the partition.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DeviceBusState {
     io_segments: BTreeSet<IoSegment>,
+    io_page_table: BTreeMap<IoPage, IoPageTableEntry>,
     open: BTreeSet<OpenDevice>,
     regions: BTreeSet<DmaRegion>,
     freed_pools: BTreeSet<OpenDevice>,
@@ -197,6 +210,12 @@ impl DeviceBusState {
     /// Whether the partition holds I/O segment `index`.
     pub fn holds_io_segment(&self, index: u64) -> bool {
         self.io_segments().any(|segment| segment.index == index)
+    }
+
+    /// Each I/O page table entry of the partition, in segment and page
+    /// order.
+    pub fn io_page_table(&self) -> impl Iterator<Item = IoPageTableEntry> + '_ {
+        self.io_page_table.values().copied()
     }
 
     /// Each MMIO mapping, in bus, device, bus address, length and logical
@@ -299,6 +318,14 @@ impl DeviceBusState {
             }
             DeviceBusChange::IoSegmentReleased(segment) => {
                 self.io_segments.remove(&segment);
+                self.io_page_table
+                    .retain(|page, _| page.segment != segment.index);
+            }
+            DeviceBusChange::IoPageTableEntryWritten(entry) => {
+                self.io_page_table.insert(entry.page, entry);
+            }
+            DeviceBusChange::IoPageTableEntryCleared(page) => {
+                self.io_page_table.remove(&page);
             }
             DeviceBusChange::Opened(device) => {
                 self.open.insert(device);
@@ -390,9 +417,15 @@ impl DeviceBusState {
             .fold(0u128, |sum, (index, segment)| {
                 sum.wrapping_add(lanes::value_term(IO_SEGMENT_SOURCE, index, &segment))
             });
+        let io_page_table =
+            (0u64..)
+                .zip(self.io_page_table())
+                .fold(io_segments, |sum, (index, entry)| {
+                    sum.wrapping_add(lanes::value_term(IO_PAGE_TABLE_SOURCE, index, &entry))
+                });
         let open = (0u64..)
             .zip(self.open_devices())
-            .fold(io_segments, |sum, (index, device)| {
+            .fold(io_page_table, |sum, (index, device)| {
                 sum.wrapping_add(lanes::value_term(OPEN_DEVICE_SOURCE, index, &device))
             });
         let regions = (0u64..)
@@ -446,8 +479,15 @@ impl DeviceBusState {
 pub enum DeviceBusChange {
     /// lv1 gave the partition this I/O segment.
     IoSegmentAllocated(IoSegment),
-    /// lv1 released this I/O segment of the partition.
+    /// lv1 released this I/O segment of the partition. The change removes
+    /// each I/O page table entry of the segment, which lv1 removed
+    /// [OFW-4.93 lv1 a:0x2D5DF4-0x2D5F40].
     IoSegmentReleased(IoSegment),
+    /// lv1 wrote this I/O page table entry for the partition, in place of
+    /// the page's old entry.
+    IoPageTableEntryWritten(IoPageTableEntry),
+    /// lv1 cleared the I/O page table entry of this page.
+    IoPageTableEntryCleared(IoPage),
     /// The call opened this device.
     Opened(OpenDevice),
     /// lv1 gave the partition this DMA region.
@@ -545,3 +585,7 @@ mod freed_pool_hash_tests;
 #[cfg(test)]
 #[path = "tests/io_segment_hash_tests.rs"]
 mod io_segment_hash_tests;
+
+#[cfg(test)]
+#[path = "tests/iopte_hash_tests.rs"]
+mod iopte_hash_tests;
