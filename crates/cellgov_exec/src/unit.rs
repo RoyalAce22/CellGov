@@ -44,13 +44,15 @@ pub enum UnitStatus {
 
 /// What a PPE thread's recent work costs another PPE thread.
 ///
-/// The fields hold three kinds of cost:
+/// The fields hold four kinds of cost:
 ///
 /// - the cycles the thread's stalls at the shared issue point add to each
 ///   instruction of the other thread, past the cycle it is ready;
 /// - the interval the thread's own issues leave a thread it outranks;
 /// - the thread's share of recent cycles in LV2 calls, which slows the
-///   other thread's LV2 calls.
+///   other thread's LV2 calls;
+/// - the tasks the thread's misses keep on the read-and-claim machines of
+///   the shared L2, which the other thread's misses wait for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PpeIssuePressure {
     /// Added to each instruction other than a multiply or a VSU
@@ -122,6 +124,34 @@ pub struct PpeIssuePressure {
     /// includes [`Self::vscr_cycles`], [`Self::drain_cycles`] and the carry
     /// of [`Self::divide_fraction`].
     pub window_cycles: u32,
+    /// The tasks the thread's misses keep on the read-and-claim machines
+    /// of the L2 that both PPE threads share, longest first.
+    ///
+    /// A receiving thread has only the machines these tasks leave free.
+    pub l2_tasks: [L2Task; PPE_L2_TASKS],
+}
+
+/// The most read-and-claim machine tasks a [`PpeIssuePressure`] carries:
+/// one for each machine of the L2.
+pub const PPE_L2_TASKS: usize = 6;
+
+/// One task of a read-and-claim machine of the L2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub struct L2Task {
+    /// The cycles until the machine completes the task, counted from the
+    /// thread's next issue. Zero for a free machine.
+    pub remaining: u32,
+    /// The L2 congruence class of the task's line. Zero for a free
+    /// machine.
+    pub class: u32,
+}
+
+impl L2Task {
+    /// A free machine.
+    pub const FREE: Self = Self {
+        remaining: 0,
+        class: 0,
+    };
 }
 
 impl PpeIssuePressure {
@@ -140,12 +170,15 @@ impl PpeIssuePressure {
         kernel_share: 0,
         issue_interval: 0,
         window_cycles: 0,
+        l2_tasks: [L2Task::FREE; PPE_L2_TASKS],
     };
 
     /// The larger of each field, with the divide stall taken whole.
     ///
     /// [`Self::divide_cycles`] and [`Self::divide_fraction`] are one stall,
     /// so the two come from the pressure whose divide stall is the larger.
+    /// [`Self::l2_tasks`] keeps the longest tasks of the two, because
+    /// the L2 has no more machines than one list holds.
     #[must_use]
     pub fn max(self, other: Self) -> Self {
         // The producer splits one divide stall, in 1/256 cycle, into whole
@@ -171,8 +204,20 @@ impl PpeIssuePressure {
             kernel_share: self.kernel_share.max(other.kernel_share),
             issue_interval: self.issue_interval.max(other.issue_interval),
             window_cycles: self.window_cycles.max(other.window_cycles),
+            l2_tasks: longest_tasks(&self.l2_tasks, &other.l2_tasks),
         }
     }
+}
+
+/// The [`PPE_L2_TASKS`] longest tasks of `a` and `b`, longest first.
+fn longest_tasks(a: &[L2Task; PPE_L2_TASKS], b: &[L2Task; PPE_L2_TASKS]) -> [L2Task; PPE_L2_TASKS] {
+    let mut all = [L2Task::FREE; 2 * PPE_L2_TASKS];
+    all[..PPE_L2_TASKS].copy_from_slice(a);
+    all[PPE_L2_TASKS..].copy_from_slice(b);
+    all.sort_unstable_by(|x, y| y.cmp(x));
+    let mut out = [L2Task::FREE; PPE_L2_TASKS];
+    out.copy_from_slice(&all[..PPE_L2_TASKS]);
+    out
 }
 
 /// Canonical PPU fingerprint input set.

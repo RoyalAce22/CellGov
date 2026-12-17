@@ -1,4 +1,13 @@
-use super::PpeIssuePressure;
+use super::{L2Task, PpeIssuePressure};
+
+/// A list of tasks from `(remaining, class)` pairs, padded with free machines.
+fn tasks(list: &[(u32, u32)]) -> [L2Task; 6] {
+    let mut out = [L2Task::FREE; 6];
+    for (slot, &(remaining, class)) in out.iter_mut().zip(list) {
+        *slot = L2Task { remaining, class };
+    }
+    out
+}
 
 #[test]
 fn the_larger_of_two_pressures_takes_each_field_from_either() {
@@ -16,6 +25,7 @@ fn the_larger_of_two_pressures_takes_each_field_from_either() {
         kernel_share: 200,
         issue_interval: 700,
         window_cycles: 0,
+        l2_tasks: tasks(&[(400, 7), (300, 9), (90, 2), (10, 4)]),
     };
     let b = PpeIssuePressure {
         cycles: 3,
@@ -31,6 +41,7 @@ fn the_larger_of_two_pressures_takes_each_field_from_either() {
         kernel_share: 10,
         issue_interval: 300,
         window_cycles: 98,
+        l2_tasks: tasks(&[(350, 1), (300, 11), (200, 5), (90, 3), (20, 6)]),
     };
     let want = PpeIssuePressure {
         cycles: 3,
@@ -48,6 +59,9 @@ fn the_larger_of_two_pressures_takes_each_field_from_either() {
         kernel_share: 200,
         issue_interval: 700,
         window_cycles: 98,
+        // The six longest tasks of the nine, longest first; on equal
+        // cycles the larger class first.
+        l2_tasks: tasks(&[(400, 7), (350, 1), (300, 11), (300, 9), (200, 5), (90, 3)]),
     };
     assert_eq!(a.max(b), want);
     assert_eq!(b.max(a), want);
@@ -55,8 +69,13 @@ fn the_larger_of_two_pressures_takes_each_field_from_either() {
     // On the same whole cycles the larger fraction is the larger stall.
     let c = PpeIssuePressure {
         divide_fraction: 200,
+        l2_tasks: PpeIssuePressure::NONE.l2_tasks,
         ..b
     };
-    assert_eq!(b.max(c), c);
-    assert_eq!(c.max(b), c);
+    let want = PpeIssuePressure {
+        l2_tasks: b.l2_tasks,
+        ..c
+    };
+    assert_eq!(b.max(c), want);
+    assert_eq!(c.max(b), want);
 }

@@ -17,6 +17,10 @@ mod flush_miss_sync_tests;
 #[path = "tests/load_miss_sync_tests.rs"]
 mod load_miss_sync_tests;
 
+#[cfg(test)]
+#[path = "tests/shared_machines_tests.rs"]
+mod shared_machines_tests;
+
 /// The cycle from which `barrier`, issued at `t`, holds the instructions
 /// after it.
 ///
@@ -27,7 +31,11 @@ mod load_miss_sync_tests;
 ///   touch, or an older `dcbf` of a line the L2 did not hold.
 ///
 /// An `lwsync` or an `isync` holds them from `t`. No capture times an
-/// `lwsync` after such a `dcbf`.
+/// `lwsync` after such a `dcbf`. The model's `sync` waits only for the
+/// tasks of its own thread. On the console it waits for a sibling's tasks
+/// too: in the `ppu_issue_shared_kinds` capture a bare `sync` takes about
+/// 3 times as long beside a sibling whose stores miss the L2 as beside a
+/// sibling of `addi`, though that sibling issues no `sync`.
 ///
 /// [CBE-Handbook p:795 s:C.3.5] a `sync` or an `lwsync` at the bottom of
 /// the store queue waits for the L2's `sync_done` signal.
@@ -56,8 +64,9 @@ impl Tables {
 /// Gives the task on the line at real address `ra` to a read-and-claim
 /// machine of the L2. The task takes `cycles`.
 ///
-/// The task takes the machine that is free first. It starts at the latest
-/// of these cycles:
+/// The task takes this thread's machine that is free first. It starts at
+/// the latest of these cycles ([`rc_free_for`]), in which the tasks of a
+/// runnable sibling thread keep machines busy too:
 /// - `last`, the first cycle the instruction that sends it can send it:
 ///   the last issue cycle of a store or a `dcbf`, the start of a load,
 ///   or the request of a touch;
@@ -98,18 +107,42 @@ fn l2_class(ra: u64) -> u64 {
 /// the line at real address `ra`: the later of the cycle the first machine
 /// is free and the cycle each machine completes a task on a line of the
 /// same congruence class. [`claim_rc_machine`] starts the task no earlier.
+///
+/// The machines are those of this thread's tasks and of a runnable
+/// sibling's tasks together.
 pub(super) fn rc_free_for(tables: &Tables, ra: u64) -> u64 {
     let class = l2_class(ra);
-    let same_class = tables
-        .rc_free
-        .iter()
-        .zip(&tables.classes)
+    let own = tables.rc_free.iter().zip(&tables.classes);
+    let sibling = tables.sibling_rc_free.iter().zip(&tables.sibling_classes);
+    let same_class = own
+        .chain(sibling)
         .filter(|&(_, &owner)| owner == class)
         .map(|(&free, _)| free)
         .max()
         .unwrap_or(0);
-    let first_free = tables.rc_free.iter().copied().min().unwrap_or(0);
-    first_free.max(same_class)
+    first_free(tables).max(same_class)
+}
+
+/// The first cycle a read-and-claim machine of the L2 is free.
+///
+/// The two threads' tasks together keep no more than the L2's machines
+/// busy. So the first machine is free when the shortest of the
+/// [`PPU_L2_RC_MACHINES`] longest tasks of the two threads completes.
+///
+/// [`PPU_L2_RC_MACHINES`]: k::PPU_L2_RC_MACHINES
+fn first_free(tables: &Tables) -> u64 {
+    const N: usize = k::PPU_L2_RC_MACHINES;
+    let own = tables.rc_free.iter().copied().min().unwrap_or(0);
+    // With no sibling task past this thread's first free machine, that
+    // machine is the first free one.
+    if tables.sibling_rc_free.iter().all(|&free| free <= own) {
+        return own;
+    }
+    let mut all = [0; 2 * N];
+    all[..N].copy_from_slice(&tables.rc_free);
+    all[N..].copy_from_slice(&tables.sibling_rc_free);
+    all.sort_unstable();
+    all[N]
 }
 
 /// The 16-byte block that holds `ea`.
@@ -266,7 +299,7 @@ pub(super) fn queue_store(
             .into_iter()
             .flatten()
         {
-            let wait = if tables.rc_free.iter().all(|&free| free > last) {
+            let wait = if first_free(tables) > last {
                 k::PPU_STORE_MISS_RC_FULL_CYCLES
             } else {
                 0

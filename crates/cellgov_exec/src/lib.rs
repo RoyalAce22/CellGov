@@ -47,5 +47,8 @@ pub use step_result::{
     DataAccessFault, ExecutionStepResult, FaultRegisterDump, InterruptRecord, LocalDiagnostics,
 };
 pub use stop::{RestartError, StopRegisters};
-pub use unit::{ExecutionUnit, PpeIssuePressure, PpuFingerprint, SpuFingerprint, UnitStatus};
+pub use unit::{
+    ExecutionUnit, L2Task, PpeIssuePressure, PpuFingerprint, SpuFingerprint, UnitStatus,
+    PPE_L2_TASKS,
+};
 pub use yield_reason::YieldReason;

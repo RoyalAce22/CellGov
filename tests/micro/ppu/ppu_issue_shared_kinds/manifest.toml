@@ -1,0 +1,23 @@
+[test]
+name = "ppu_issue_shared_kinds"
+
+# A hardware probe of which work of a sibling PPE hardware thread slows
+# the other thread's sync and store misses: four timed loops (a bare
+# sync, one store miss and a sync, six store misses and a sync, six
+# store misses and an lwsync), alone and beside a sibling that runs
+# independent addi, syncs alone, stores that hit the L2, dcbf of six
+# lines and a sync, dcbf of six lines and six stores with no sync, or
+# the dcbf, a sync and six stores. The console capture is the answer;
+# ppu/main.c's header lists the phases and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 1264 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 1264 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 120000

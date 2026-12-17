@@ -25,6 +25,7 @@ const DIVIDES: PpeIssuePressure = PpeIssuePressure {
     kernel_share: 0,
     issue_interval: 0,
     window_cycles: 0,
+    l2_tasks: PpeIssuePressure::NONE.l2_tasks,
 };
 
 /// A footprint of a step PPE thread `unit` took.

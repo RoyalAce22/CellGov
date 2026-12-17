@@ -140,6 +140,8 @@ pub(super) fn weigh_over(share: u32, w: u64, counts: bool, window: u64) -> u32 {
 /// - each queued store's write into the cache;
 /// - the cycle the L2 has a line that a store found missing;
 /// - the cycle a `dcbf` of a line the L2 did not hold lets a `sync` start;
+/// - the cycle a sibling's task on a read-and-claim machine completes,
+///   as this thread's own tasks do;
 /// - each touched line's arrival;
 /// - the cycle a touched line's L1 set let its request go;
 /// - each L1 set's next free reload.
@@ -192,6 +194,7 @@ pub(super) fn stretch_pending(c: &mut Core, tables: &mut Tables, began: u64, sta
     let stores = tables.stores.iter_mut().map(|s| &mut s.done);
     stretch_after(stores, began, stalled);
     stretch_after(&mut tables.rc_free, began, stalled);
+    stretch_after(&mut tables.sibling_rc_free, began, stalled);
 }
 
 /// Adds `stalled` to each time in `times` that is later than `began`.

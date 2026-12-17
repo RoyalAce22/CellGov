@@ -38,7 +38,7 @@
 use super::cache::{Caches, Level, Operand};
 use super::op::{is_fpr, is_vr, unit, Barrier, Kind, LoadClass, Op, Target, NO_REG, REGS};
 use super::predictor::Predictor;
-use cellgov_exec::PpeIssuePressure;
+use cellgov_exec::{L2Task, PpeIssuePressure};
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_ALWAYS;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 use pressure::{divides, note_divide, note_pressure, sibling_stall, stretch_pending, weigh_over};
@@ -368,7 +368,32 @@ struct Tables {
     /// The L2 congruence class of the line of each read-and-claim
     /// machine's last task, beside that machine's cycle in `rc_free`.
     classes: [u64; k::PPU_L2_RC_MACHINES],
+    /// The cycle each task that a runnable sibling thread keeps on a
+    /// read-and-claim machine completes, or 0. [`PpeTiming::set_siblings`]
+    /// sets them from [`PpeIssuePressure::l2_tasks`].
+    ///
+    /// [CBE-Handbook p:140 s:6.1.5] the two PPE threads share the L2, and
+    /// with it its six read-and-claim machines.
+    sibling_rc_free: [u64; k::PPU_L2_RC_MACHINES],
+    /// The L2 congruence class of the line of each task in
+    /// `sibling_rc_free`.
+    sibling_classes: [u64; k::PPU_L2_RC_MACHINES],
+    /// The siblings' tasks that `sibling_rc_free` holds, as the last
+    /// pressure gave them.
+    sibling_tasks: [L2Task; k::PPU_L2_RC_MACHINES],
 }
+
+// A sibling's pressure carries one task for each read-and-claim machine.
+const _: () = assert!(cellgov_exec::PPE_L2_TASKS == k::PPU_L2_RC_MACHINES);
+
+/// The cycles of the longest task a read-and-claim machine takes: a store
+/// miss that finds every machine busy.
+const LONGEST_RC_TASK: u64 = k::PPU_STORE_MISS_FETCH_CYCLES + k::PPU_STORE_MISS_RC_FULL_CYCLES;
+const _: () = assert!(
+    k::PPU_LOAD_MISS_RC_CYCLES <= LONGEST_RC_TASK
+        && k::PPU_DCBF_MISS_SYNC_CYCLES <= LONGEST_RC_TASK
+        && LONGEST_RC_TASK <= u32::MAX as u64
+);
 
 /// The issue model of one PPU thread.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -538,6 +563,9 @@ impl PpeTiming {
                 next_slot: 0,
                 rc_free: [0; k::PPU_L2_RC_MACHINES],
                 classes: [0; k::PPU_L2_RC_MACHINES],
+                sibling_rc_free: [0; k::PPU_L2_RC_MACHINES],
+                sibling_classes: [0; k::PPU_L2_RC_MACHINES],
+                sibling_tasks: [L2Task::FREE; k::PPU_L2_RC_MACHINES],
             }),
             hold: 0,
             shared_stall: PpeIssuePressure::NONE,
@@ -547,7 +575,35 @@ impl PpeTiming {
     /// Set the number of other PPE threads runnable, and the largest
     /// [`PpeTiming::pressure`] among them as [`PpeIssuePressure::max`]
     /// gives it, for the instructions retired from here on.
+    ///
+    /// The siblings' L2 tasks start from this thread's cycle ([`Self::now`]).
+    /// When the tasks equal the last ones, no sibling ran since, so the
+    /// tasks keep the cycles they complete at.
     pub(crate) fn set_siblings(&mut self, siblings: u32, pressure: PpeIssuePressure) {
+        let tasks = if siblings == 0 {
+            PpeIssuePressure::NONE.l2_tasks
+        } else {
+            pressure.l2_tasks
+        };
+        let now = self.core.floor;
+        let t = &mut *self.tables;
+        if tasks == t.sibling_tasks {
+            return self.set_sibling_stalls(siblings, pressure);
+        }
+        t.sibling_tasks = tasks;
+        let slots = t.sibling_rc_free.iter_mut().zip(&mut t.sibling_classes);
+        for ((free, class), task) in slots.zip(tasks) {
+            *free = match task.remaining {
+                0 => 0,
+                cycles => now + u64::from(cycles),
+            };
+            *class = u64::from(task.class);
+        }
+        self.set_sibling_stalls(siblings, pressure);
+    }
+
+    /// The part of [`Self::set_siblings`] past the siblings' L2 tasks.
+    fn set_sibling_stalls(&mut self, siblings: u32, pressure: PpeIssuePressure) {
         if siblings == 0 {
             self.hold = 0;
             self.shared_stall = PpeIssuePressure::NONE;
@@ -633,7 +689,32 @@ impl PpeTiming {
             } else {
                 0
             },
+            l2_tasks: self.l2_tasks(),
         }
+    }
+
+    /// The tasks this thread keeps on the L2's read-and-claim machines past
+    /// its cycle ([`Self::now`]), longest first.
+    ///
+    /// Each task's remaining cycles are at most [`LONGEST_RC_TASK`]. The
+    /// model starts a thread's tasks past the machines' pace when the
+    /// thread issues no `sync`, so a machine's time can lie many tasks
+    /// ahead. A machine works on one task at a time, so the sibling sees at
+    /// most one task's length of it.
+    fn l2_tasks(&self) -> [L2Task; k::PPU_L2_RC_MACHINES] {
+        let now = self.core.floor;
+        let t = &self.tables;
+        let mut out = [L2Task::FREE; k::PPU_L2_RC_MACHINES];
+        for (slot, (&free, &class)) in out.iter_mut().zip(t.rc_free.iter().zip(&t.classes)) {
+            if free > now {
+                *slot = L2Task {
+                    remaining: (free - now).min(LONGEST_RC_TASK) as u32,
+                    class: u32::try_from(class).unwrap_or(u32::MAX),
+                };
+            }
+        }
+        out.sort_unstable_by(|a, b| b.cmp(a));
+        out
     }
 
     /// The thread's cycle: the earliest the next instruction can issue.
