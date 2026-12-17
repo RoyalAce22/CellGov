@@ -139,6 +139,7 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
         rb: 7,
     });
     let stfd = d(|imm| I::Stfd { frs: 4, ra: 3, imm });
+    let stfdu = d(|imm| I::Stfdu { frs: 4, ra: 3, imm });
     let stfdux = x(I::Stfdux {
         frs: 4,
         ra: 3,
@@ -151,12 +152,14 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
     });
     let stfs = d(|imm| I::Stfs { frs: 4, ra: 3, imm });
     let sth = d(|imm| I::Sth { rs: 4, ra: 3, imm });
+    let sthu = d(|imm| I::Sthu { rs: 4, ra: 3, imm });
     let sthux = x(I::Sthux {
         rs: 4,
         ra: 3,
         rb: 7,
     });
     let stw = d(|imm| I::Stw { rs: 4, ra: 3, imm });
+    let stwu = d(|imm| I::Stwu { rs: 4, ra: 3, imm });
     let stwux = x(I::Stwux {
         rs: 4,
         ra: 3,
@@ -177,8 +180,9 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
     let stdux_more = k::PPU_SECTOR_CROSS_STDUX_CYCLES;
     let stfdux_more = k::PPU_SECTOR_CROSS_STFDUX_CYCLES;
     let sthux_more = k::PPU_SECTOR_CROSS_STHUX_CYCLES;
+    let stwu_more = k::PPU_SECTOR_CROSS_STWU_CYCLES;
     let stwux_more = k::PPU_SECTOR_CROSS_STWUX_CYCLES;
-    let rows: [(&str, u64, u64); 30] = [
+    let rows: [(&str, u64, u64); 33] = [
         ("std 24", store_gap(&std, 24), store_gap(&std, 16)),
         ("std 25", store_gap_based(&std, 24, 1), byte_retry),
         ("std 28", store_gap(&std, 28), word_split),
@@ -202,15 +206,18 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
         ("stdx 31", store_gap(&stdx, 31), byte_retry + indexed),
         ("stfd 25", store_gap(&stfd, 25), store_gap(&stfd, 16)),
         ("stfd 28", store_gap(&stfd, 28), float),
+        ("stfdu 28", store_gap(&stfdu, 28), float),
         ("stfdux 25", store_gap(&stfdux, 25), store_gap(&stfdux, 16)),
         ("stfdux 28", store_gap(&stfdux, 28), float + stfdux_more),
         ("stfdx 28", store_gap(&stfdx, 28), float),
         ("stfs 30", store_gap(&stfs, 30), store_gap(&stfs, 16)),
         ("sth 30", store_gap(&sth, 30), store_gap(&sth, 16)),
         ("sth 31", store_gap(&sth, 31), half),
+        ("sthu 31", store_gap(&sthu, 31), half),
         ("sthux 31", store_gap(&sthux, 31), half + sthux_more),
         ("stw 28", store_gap(&stw, 28), store_gap(&stw, 16)),
         ("stw 30", store_gap(&stw, 30), word),
+        ("stwu 29", store_gap(&stwu, 29), word + stwu_more),
         ("stwux 29", store_gap(&stwux, 29), word + stwux_more),
         ("stwx 29", store_gap(&stwx, 29), word),
     ];

@@ -131,10 +131,7 @@ pub(crate) enum StoreSplit {
     /// Each other store that no variant names also takes this value, and
     /// the pipeline charges it by its width alone. [CBE-Handbook p:731]
     /// and [CBE-Handbook p:732] Table A-5 has the PPE handle `sth` and
-    /// `stw` by byte. `stwu`, `sthu` and `stfdu` take the cost of their
-    /// plain forms. In the `ppu_issue_sector_cross_store_dforms` capture,
-    /// a loop of each with its `addi` across a sector takes more cycles
-    /// than the loop of its plain form.
+    /// `stw` by byte. `sthu` and `stfdu` take this value too.
     Word,
     /// As [`StoreSplit::Word`], with the cost of an X-form: `stdx`.
     Indexed,
@@ -142,6 +139,14 @@ pub(crate) enum StoreSplit {
     Byte,
     /// As [`StoreSplit::Word`], with 3 more microwords: `stdu`.
     Stdu,
+    /// As [`StoreSplit::Word`], with a cost over the split of `stwx`:
+    /// `stwu` only. [CBE-Handbook p:732] Table A-5 gives `stwu` 11
+    /// microwords and `stwux` 10, but `sthu` 7, as `sthux`.
+    ///
+    /// The console capture of `stwu` times it with an `addi` that reads the
+    /// updated RA. So the cost can be the store's issue or the update's
+    /// latency to the `addi`; the model charges it as issue.
+    Stwu,
     /// As [`StoreSplit::Word`], with a cost for each width: `stwux`,
     /// `sthux`, `stdux` and `stfdux`.
     ///

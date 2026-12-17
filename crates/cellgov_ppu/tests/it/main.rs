@@ -90,6 +90,7 @@ mod console_ppu_issue_sector_cross_store;
 mod console_ppu_issue_sector_cross_store_dforms;
 mod console_ppu_issue_sector_cross_store_forms;
 mod console_ppu_issue_sector_cross_store_width;
+mod console_ppu_issue_sector_cross_stwu_follow;
 mod console_ppu_issue_set_retention;
 mod console_ppu_issue_shared;
 mod console_ppu_issue_shared_machines;

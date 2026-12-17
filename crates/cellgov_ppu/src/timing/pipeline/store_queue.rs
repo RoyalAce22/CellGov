@@ -2,7 +2,7 @@
 //! for, and the bytes each entry keeps until it writes them into the
 //! cache.
 
-use super::{Barrier, Kind, Op, Operand, Queued, RcTask, Tables, PENDING_ENTRIES};
+use super::{Barrier, Core, Kind, Op, Operand, Queued, RcTask, Tables, NO_REG, PENDING_ENTRIES};
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
 #[cfg(test)]
@@ -28,6 +28,18 @@ mod request_hold_tests;
 #[cfg(test)]
 #[path = "tests/shared_machines_tests.rs"]
 mod shared_machines_tests;
+
+/// Holds the register an `stwu` across a sector updates
+/// [`k::PPU_SECTOR_CROSS_STWU_ADDRESS_CYCLES`] past the end of its split
+/// as an address, and leaves it ready as data.
+pub(super) fn hold_stwu_address(c: &mut Core, op: &Op, split_end: u64) {
+    for &(r, _) in &op.dsts {
+        if r != NO_REG {
+            let held = split_end + k::PPU_SECTOR_CROSS_STWU_ADDRESS_CYCLES;
+            c.addr_ready[r as usize] = c.addr_ready[r as usize].max(held);
+        }
+    }
+}
 
 /// The cycle from which `barrier`, issued at `t`, holds the instructions
 /// after it.

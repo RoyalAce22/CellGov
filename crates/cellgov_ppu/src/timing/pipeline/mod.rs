@@ -46,8 +46,8 @@ use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_ALWAYS;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 use pressure::{divides, note_divide, note_pressure, sibling_stall, stretch_pending, weigh_over};
 use store_queue::{
-    barrier_start, bytes_in, claim_rc_machine, queue_flush_miss, queue_room, queue_store,
-    reload_free_for, request_wait,
+    barrier_start, bytes_in, claim_rc_machine, hold_stwu_address, queue_flush_miss, queue_room,
+    queue_store, reload_free_for, request_wait,
 };
 
 mod pressure;
@@ -1252,7 +1252,7 @@ impl PpeTiming {
                 len,
                 tail,
                 inhibited,
-                split,
+                split: form,
                 ..
             } => {
                 let at = Operand { ea, ra, len, tail };
@@ -1261,11 +1261,14 @@ impl PpeTiming {
                 // refetches a store across a 32-byte sector and splits it
                 // into microcode, so the instructions after it issue
                 // again behind it.
-                let split = store_split_cycles(op, ea, len, split);
+                let split = store_split_cycles(op, ea, len, form);
                 let c = &mut self.core;
                 if split != 0 && exec + split > c.floor {
                     c.floor = exec + split;
                     c.older = None;
+                }
+                if split != 0 && form == StoreSplit::Stwu {
+                    hold_stwu_address(c, op, exec + split);
                 }
             }
             Kind::ZeroLine { ra, .. } => self.tables.caches.zero(t, ra),
@@ -1979,9 +1982,12 @@ fn store_width_split_cycles(len: u8, word_aligned: bool, split: StoreSplit) -> u
             let form = match split {
                 StoreSplit::Indexed | StoreSplit::Byte => k::PPU_SECTOR_CROSS_INDEXED_STORE_CYCLES,
                 StoreSplit::Stdu => k::PPU_SECTOR_CROSS_STDU_CYCLES,
-                StoreSplit::Word | StoreSplit::IndexedUpdate => 0,
+                StoreSplit::Word | StoreSplit::Stwu | StoreSplit::IndexedUpdate => 0,
             };
             k::PPU_SECTOR_CROSS_STORE_CYCLES + retry + form
+        }
+        4 if split == StoreSplit::Stwu => {
+            k::PPU_SECTOR_CROSS_WORD_STORE_CYCLES + k::PPU_SECTOR_CROSS_STWU_CYCLES
         }
         4 => k::PPU_SECTOR_CROSS_WORD_STORE_CYCLES,
         2 => k::PPU_SECTOR_CROSS_HALFWORD_STORE_CYCLES,

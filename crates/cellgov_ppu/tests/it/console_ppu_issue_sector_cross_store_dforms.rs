@@ -218,12 +218,10 @@ fn cellgov(l: usize, line: u64) -> f64 {
 const AGREE: f64 = 0.5;
 
 /// The loops that lie further from the console's fastest run, each with
-/// the signed gap it stays inside, in cycles:
-/// - the `stw`, `sth` and `stfd` loops take the split that the model
-///   fitted on their X-forms, which the console charges 2 cycles more;
-/// - the `stwu` loop takes the split of an `stw`, and the console takes 2
-///   cycles more than the model.
-const RESIDUALS: [(usize, f64); 4] = [(12, 2.5), (14, -2.5), (15, 2.5), (18, 2.5)];
+/// the signed gap it stays inside, in cycles. The `stw`, `sth` and `stfd`
+/// loops take the split that the model fitted on their X-forms, 2 cycles
+/// more than the console takes.
+const RESIDUALS: [(usize, f64); 3] = [(12, 2.5), (15, 2.5), (18, 2.5)];
 
 #[test]
 fn the_issue_model_times_each_store_form_within_half_a_cycle_of_the_console() {

@@ -60,6 +60,7 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
             .base(ra)),
         I::Stwu { rs, ra, imm } => one(update(
             store(INT_STORE, ea_d(state, ra, imm), 4)
+                .split(StoreSplit::Stwu)
                 .src(gpr(rs))
                 .base(ra),
             ra,
