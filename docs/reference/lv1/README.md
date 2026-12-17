@@ -30,7 +30,7 @@ The firmware, PUP and kernel tables are the LV2 archive's:
 from there. Run the SQLite build command from this directory so its
 relative paths resolve.
 
-Archive schema version: **4**. `sql/schema.sql` records the
+Archive schema version: **5**. `sql/schema.sql` records the
 same value in SQLite's `user_version`, so a column change cannot pass as
 an unchanged archive.
 
@@ -182,9 +182,27 @@ that the table calls `answered` when no handler answers it.
 that each logged firmware's kernel makes when it boots from its entry
 under CellGov's hypervisor: 1.50, 1.94, 3.70, 4.93. Each row is
 one key of one boot: the partition and the four raw key words, the key
-as text, the position of the boot's first read of it, and whether the
-hypervisor answered or refused it. `v1` and `v2` hold the r4 and r5 of
-the first answer, and read `none` for a refused key. In the text, a
+as text, the position of the boot's first read of it, the read site of
+that first read (`pc`, the address of its `sc`, and `lr`, its link
+register), and whether the hypervisor answered or refused it. `basis`
+names what gave the first read's answer, or why the hypervisor refused
+it:
+
+- `node`: a source gives both values of the node;
+- `site`: no source observes the second value, and the node lists the
+  read site as one that discards it, so r5 is 0;
+- `absent`: a walk of the whole repository shows the key names no node;
+- `registration`: lv1's storage registration wrote the node;
+- `unsourced`: a refusal, because no source gives the node and no
+  registration wrote it;
+- `unlisted_site`: a refusal, because no source observes the second
+  value and the node does not list the read site;
+- `return_refused`: a refusal, because lv1's return path to the caller
+  refused the call after the node table or a registration answered the
+  read. The gate accepts it wherever the hypervisor answers the read.
+
+`v1` and `v2` hold the r4 and r5 of the first answer, and read `none`
+for a refused key. In the text, a
 named word's index follows a `+` and a numeric word reads in hex, so
 `bi.pu+1` and `bi.pu.0x1` are two keys. A refused read stops the boot,
 so it is the boot's last; the refused nodes are `bi.rgntotal`.
@@ -227,12 +245,13 @@ from any other site is a refusal. These cases fail the generator:
 - an absent key of a bus or a partition whose nodes the walk's capture
   does not keep;
 - an absent key that lv1's storage registration writes;
-- a logged read that the table no longer agrees with;
+- a logged read whose state or basis the table no longer agrees with,
+  at the read's firmware and site;
 - a logged answer whose values differ from the values that the
   hypervisor answers the key with now;
-- a logged refusal of a node that the hypervisor answers only at the
-  read sites it lists: the read's site is not one of them, or the log is
-  stale.
+- a logged `unlisted_site` refusal that the hypervisor still makes: the
+  node lists no site at the logged `pc` and `lr` that discards its
+  second value.
 
 `cellgov dev repository-census` refuses a boot that answers one key at
 one read and refuses it at another, because one row holds one state per
