@@ -56,7 +56,8 @@ pub struct RegDiff {
     /// `resv_held` (0/1), `resv_line` (line address; emitted only when
     /// both sides hold a reservation), `fpscr`, `vrsave`, `fpr0..fpr31`,
     /// `vr0..vr31`, `vscr`, `supervisor` (the supervisor registers'
-    /// digest).
+    /// digest, or for a thread with no supervisor registers the MSR bits
+    /// FP and VXU that the thread set by use).
     pub field: &'static str,
     /// Value from side A.
     pub a: u128,

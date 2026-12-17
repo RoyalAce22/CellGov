@@ -182,8 +182,8 @@ pub enum TraceRecord {
         vr: [u128; 32],
         /// Vector status and control register.
         vscr: u32,
-        /// The supervisor registers' digest, or 0 for a thread with no
-        /// supervisor registers.
+        /// The supervisor registers' digest. For a thread with no supervisor
+        /// registers, the MSR bits FP and VXU that the thread set by use.
         supervisor: u64,
     },
     /// Host-side invariant break observed during `Lv2Host::dispatch`.
