@@ -10,6 +10,7 @@
 //! at. A batch charges the cycles its instructions advance that cycle.
 
 mod cache;
+mod erat;
 mod op;
 mod pipeline;
 mod predictor;

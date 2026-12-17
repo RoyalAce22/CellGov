@@ -141,23 +141,23 @@ pub const PPU_LOAD_MISS_ENTRY_REUSE_CYCLES: u64 = 7;
 /// line in the L1 set does not count.
 pub const PPU_L1_SET_TOUCH_LIMIT: usize = 8;
 
-/// The cycles that a load waits when it hits the L1 in a set that a
-/// touch reload from memory will write.
+/// The cycles that a touch whose effective address misses the data ERAT
+/// holds the thread.
 ///
-/// The documents do not say what such a hit waits for. In cycles a pass
-/// of an L1-hit chain, against the same pass with no touch:
-/// - `ppu_issue_touch_load_wait`: a touch of a memory line in another
-///   set adds at most 5, or 8 with 8 independent `addi` after it, and a
-///   touch in the load's set adds 81;
-/// - `ppu_issue_touch_set_hit_wait`: a touch of a memory line in the
-///   load's set adds 28 to 43, whether the load comes at once or up to
-///   16 multiplies later. Two hits after the touch add 64.
+/// [CBE-Handbook p:82 s:4.2.4.2] A load or store that misses the ERAT flushes all later instructions while the ERAT reloads the translation.
 ///
-/// A touch of an L2 line in the load's set adds 27 in the
-/// `ppu_issue_touch_set_hit_wait` capture. In the `ppu_issue_touch_queue`
-/// capture, 7 such touches add only their turns to a hit. CellGov adds no
-/// wait for a touch of an L2 line.
-pub const PPU_TOUCH_SET_HIT_CYCLES: u64 = 43;
+/// The documents do not give the cycles for a data access. In the
+/// `ppu_issue_touch_page` capture, in cycles a pass of an L1-hit chain:
+/// - a touch of a memory line in a 4 KB block that no touch before used
+///   adds 30, in the chain's L1 set or in a set that no load uses;
+/// - a touch of a memory line 256 bytes after the touch before adds 4;
+/// - a load of an L2 line in a new 4 KB block takes 24 more than in a
+///   block that the ERAT holds.
+///
+/// In the `ppu_issue_victim_choice` capture, a touch of a memory line in
+/// a new block adds 32, and a load that hits the touch's L1 set before
+/// the reload returns adds 1.
+pub const PPU_TOUCH_DERAT_MISS_CYCLES: u64 = 32;
 
 /// The cycles from a `dcbf` to a load of the same line that can start.
 ///
@@ -1840,6 +1840,17 @@ pub const PPU_L1D_WAYS: usize = 4;
 /// The sets of the L1 data cache: 32 KB over four ways of 128-byte
 /// lines.
 pub const PPU_L1D_SETS: usize = 64;
+
+/// The ways of the data ERAT.
+///
+/// [CBE-Handbook p:79 s:4.2.1] Table 4-1: the D-ERAT has 64 entries, 2 ways of 32.
+pub const PPU_DERAT_WAYS: usize = 2;
+
+/// The congruence classes of the data ERAT. The low bits of the number
+/// of the 4 KB block of an effective address pick the class.
+///
+/// [CBE-Handbook p:762 s:A.7.4] Data addresses 128 KB apart collide in the 2-way D-ERAT of 32 classes of 4 KB entries.
+pub const PPU_DERAT_CLASSES: usize = 32;
 
 /// The ways of the L2 cache.
 ///

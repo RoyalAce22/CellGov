@@ -12,14 +12,17 @@
 //!
 //! The `console_ppu_issue_touch_turn` tests assert what each touch of
 //! loops 1 to 6 adds to the pass. A load of B0 right after B4's touch
-//! hits a set that B4's reload from memory will write, so it waits
-//! `PPU_TOUCH_SET_HIT_CYCLES`. The tests assert loop 0 within the chase
+//! hits a set that B4's reload from memory will write, so it waits for
+//! the turn of the last touch. The tests assert loop 0 within the chase
 //! spread.
 //!
-//! The tests do not assert the cycles of loops 7 to 9. CellGov is 10% to
-//! 19% faster in them, and 10% in loop 9, which has no touch. The load of
-//! B0 after B4's touch makes the console's pass 76 cycles longer (loop 8
-//! against loop 7), and CellGov's 44 cycles longer.
+//! The tests do not assert the cycles of loops 7 to 9. The console's runs
+//! of them do not repeat: the `ppu_issue_victim_layout` capture times
+//! loops 7 and 8 at 1091 cycles each, against 1171 and 1247 here, and
+//! the `ppu_issue_victim_hit` capture times the body of loop 9, as its
+//! loops 5 and 31, at 827, against 896 here. The
+//! `console_ppu_issue_victim_layout` test asserts loops 7 and 8 against
+//! that capture.
 
 use crate::console_ppu_issue_timing::{replay, replay_beside_for, Replay, Seed, Sibling};
 use crate::console_ppu_issue_touch_reload::{assert_within, IN_ORDER_CHASE_GAP};

@@ -14,12 +14,11 @@
 //! R3, and loops 39 to 42 hit the line a pass loaded last, right after a
 //! touch.
 //!
-//! The tests assert only the loops with no touch. The console's cycles
-//! for a hit before the touch's reload returns change with the buffer
-//! that holds the set's lines, and CellGov's do not:
-//!
-//! - on B0 to B3, a load of B0 adds no cycles (loop 10 against loop 9);
-//! - on R0 to R3, a load of R0 adds 196 cycles (loop 33 against 32).
+//! The tests assert only the loops with no touch. In this capture, a hit
+//! on B0 before the touch's reload returns adds no cycles (loop 10
+//! against loop 9), and a hit on R0 adds 196 (loop 33 against 32). The
+//! `ppu_issue_victim_layout` capture repeats both layouts in two rounds,
+//! and there the hit adds none in each.
 //!
 //! CellGov's link of a load and an `add` takes 4 cycles. The console's
 //! takes 7: 2 from the load to the `add`, and 5 from the `add` to the

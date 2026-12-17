@@ -65,8 +65,10 @@ const fn stw(i: u8) -> I {
 }
 
 /// Retires `insns` once as straight-line code into `timing`, and returns
-/// the issue cycle of each op.
+/// the issue cycle of each op. The data ERAT holds [`LINE`]'s 4 KB block
+/// first, so no touch waits for a translation.
 fn retire(timing: &mut PpeTiming, insns: &[I]) -> Vec<u64> {
+    timing.caches_mut().touch_translation(LINE, Some(LINE));
     let mut state = PpuState::new();
     state.set_gpr(11, LINE);
     for i in 0..8u8 {
@@ -99,7 +101,7 @@ fn a_sync_waits_for_the_machine_of_a_load_or_touch_that_misses_the_l2() {
     let load = k::PPU_LOAD_MISS_RC_CYCLES;
     let flush = k::PPU_DCBF_MISS_SYNC_CYCLES;
     let store = k::PPU_STORE_MISS_FETCH_CYCLES;
-    let rows: [(Vec<I>, usize, u64); 6] = [
+    let rows: [(Vec<I>, usize, u64); 7] = [
         // A touch miss alone.
         (vec![dcbt(0)], 0, load),
         // The touch waits for the first `dcbf`'s machine, and the `sync`
@@ -117,8 +119,25 @@ fn a_sync_waits_for_the_machine_of_a_load_or_touch_that_misses_the_l2() {
         // The store's fetch waits for the last load's fetch, and then finds
         // a machine free.
         ((1..7).map(lwz).chain([stw(0)]).collect(), 5, load + store),
-        // The load's fetch waits for the store's fetch.
-        (vec![stw(0), lwz(1)], 0, store + load),
+        // The load's fetch waits for the store's fetch, and the `sync`
+        // waits for the load's data.
+        (
+            vec![stw(0), lwz(1)],
+            0,
+            store + k::PPU_MEMORY_LOAD_USE_CYCLES,
+        ),
+        // Six store misses keep every machine busy, each request leaving
+        // the L2 store queue one miss interval after the one before it. The
+        // load's fetch waits for the last store's fetch, and then for the
+        // wait of a load that finds every machine busy behind a store.
+        (
+            (0..6).map(stw).chain([lwz(6)]).collect(),
+            0,
+            5 * k::PPU_L2_MISS_REQUEST_CYCLES
+                + store
+                + k::PPU_LOAD_MISS_RC_FULL_STORE_CYCLES
+                + k::PPU_MEMORY_LOAD_USE_CYCLES,
+        ),
     ];
     for (body, waited, wait) in rows {
         let insns: Vec<I> = body.into_iter().chain([SYNC, ADDI]).collect();

@@ -767,6 +767,12 @@ impl PpeTiming {
         &self.tables.caches
     }
 
+    /// The tag-only caches, for a test to set them up.
+    #[cfg(test)]
+    pub(crate) fn caches_mut(&mut self) -> &mut super::cache::Caches {
+        &mut self.tables.caches
+    }
+
     /// The scalar state, for a batch to restore after a fault.
     pub(crate) fn core(&self) -> Core {
         self.core
@@ -1269,6 +1275,9 @@ impl PpeTiming {
                 // (`Caches::load_line`) in two cases:
                 // - it misses the L1 for a line no touch still brings;
                 // - it hits a set that a touch reload from memory will write.
+                // A touch that misses the data ERAT runs only after the
+                // ERAT reloads the translation.
+                let t = t + self.tables.caches.touch_translation(ea, ra);
                 let machine_free = ra.map_or(0, |ra| reload_free_for(&self.tables, t, ra));
                 let touched = self.tables.caches.touch_after(t, ea, ra, machine_free);
                 if let (Some(sent), Some(ra)) = (touched.fetch, ra) {

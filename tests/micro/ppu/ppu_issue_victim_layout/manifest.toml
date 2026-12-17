@@ -1,0 +1,20 @@
+[test]
+name = "ppu_issue_victim_layout"
+
+# A hardware probe of whether what a touch of a memory line and a hit on
+# the line its reload will evict cost changes with the buffer that holds
+# the set's lines, with their L2 sets, or from one round of the loops to
+# the next, timed with mftb. The console capture is the answer;
+# ppu/main.c's header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 544 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 544 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

@@ -1,0 +1,19 @@
+[test]
+name = "ppu_issue_touch_page"
+
+# A hardware probe of whether what a touch of a memory line costs follows
+# its L1 set or its page, and of what a load of an L2 line in a new page
+# costs, timed with mftb. The console capture is the answer; ppu/main.c's
+# header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 144 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 144 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

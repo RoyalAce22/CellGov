@@ -7,6 +7,7 @@
 //! [CBE-Handbook p:139 s:6.1.5] the L2 is inclusive of the L1 data
 //! cache, write-back, and allocates on a store miss.
 
+use super::erat::DataErat;
 use super::op::Tail;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 use cellgov_ps3_abi::hw::ppu_mmu::SMALL_PAGE_LOG2;
@@ -278,8 +279,9 @@ const PAGE_LINES: usize = (1 << SMALL_PAGE_LOG2) / k::PPU_CACHE_LINE_BYTES as us
 /// takes at the miss or at the return. A reload takes its way when it
 /// queues, and the tree then points away from that way. A hit on the
 /// line in that way before the reload returns does not keep the line.
-/// In the `ppu_issue_reload_return` capture, such a hit does not make a
-/// later load of the line faster.
+/// In the `ppu_issue_victim_choice` capture, a load after a touch reload
+/// returns misses only the line the touch chose, with or without a hit
+/// on a line of the set before the return.
 ///
 /// The line that the way holds leaves the L1 at a different cycle for
 /// each kind of reload:
@@ -733,6 +735,9 @@ pub(crate) struct Caches {
     held: LineCycles,
     /// The cycle each flush or store-back finishes with its real line.
     busy: LineCycles,
+    /// The data ERAT. Cacheable loads and stores and the touches that run
+    /// fill it; only a touch that misses it waits.
+    erat: DataErat,
 }
 
 impl Caches {
@@ -747,6 +752,7 @@ impl Caches {
             reload_free: [0; k::PPU_L1D_SETS],
             held: LineCycles::new(),
             busy: LineCycles::new(),
+            erat: DataErat::new(),
         }
     }
 
@@ -820,8 +826,7 @@ impl Caches {
     ///   than that touch's request, and no earlier than the cycle that
     ///   [`L1::behind`] gives;
     /// - an L1 hit in a set that a touch reload from memory will write waits
-    ///   for the turn of the last touch that sent a request, and then
-    ///   [`k::PPU_TOUCH_SET_HIT_CYCLES`];
+    ///   for the turn of the last touch that sent a request;
     /// - another L1 hit waits for no set;
     /// - an L1 miss, or a load that skips the L1, waits for the turn of
     ///   the last touch that sent a request and for the reloads that its
@@ -839,6 +844,7 @@ impl Caches {
         skip_l1: bool,
         machine_free: u64,
     ) -> (Level, u64) {
+        self.erat.translate(line.index * k::PPU_CACHE_LINE_BYTES);
         let arrival = self.touched.after(t, line.real);
         let in_flight = !skip_l1 && arrival > t;
         let held = if in_flight {
@@ -850,7 +856,7 @@ impl Caches {
             let behind = if in_flight {
                 self.l1.behind(line).unwrap_or(0)
             } else if self.l1.memory_touch_pending(line) {
-                t.max(self.last_turn) + k::PPU_TOUCH_SET_HIT_CYCLES
+                self.last_turn
             } else {
                 0
             };
@@ -927,6 +933,7 @@ impl Caches {
     /// congruence class on an access. CellGov applies that rule to a store,
     /// without the reload.
     fn store_line(&mut self, t: u64, line: Line) -> Level {
+        self.erat.translate(line.index * k::PPU_CACHE_LINE_BYTES);
         self.l1.drop_alias(t, line);
         let level = if self.l2.lookup(line.real) {
             Level::L2
@@ -1047,6 +1054,17 @@ impl Caches {
         Touched {
             accepted,
             fetch: from_memory.then_some(sent),
+        }
+    }
+
+    /// The cycles a touch of effective address `ea` waits for the data
+    /// ERAT: [`k::PPU_TOUCH_DERAT_MISS_CYCLES`] on a miss, else 0. A
+    /// touch with no real address `ra` sends nothing and waits for none.
+    pub(crate) fn touch_translation(&mut self, ea: u64, ra: Option<u64>) -> u64 {
+        if ra.is_none() || self.erat.translate(ea) {
+            0
+        } else {
+            k::PPU_TOUCH_DERAT_MISS_CYCLES
         }
     }
 
