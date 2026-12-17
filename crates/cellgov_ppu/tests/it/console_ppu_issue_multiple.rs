@@ -6,11 +6,12 @@
 //! store multiple left in the store queue waits until the 16-byte entry
 //! that holds them writes into the cache, and a recycled `lmw` runs its
 //! microcode again. The pair on two lines pays no such wait. The replay
-//! holds each loop's cycles an iteration no farther from the fastest run
-//! than the slowest run is, except the loops `RESIDUALS` names.
+//! holds each loop's cycles an iteration no more than the capture's
+//! resolution below the fastest run and no farther above it than the
+//! slowest run, except the loops `RESIDUALS` names.
 
 use crate::console_ppu_issue_timing::{
-    assert_within_spread_or_residual, replay, Replay, Seed, ONE_LINE,
+    assert_within_spread_or_residual, replay, tick_per, Replay, Seed, ONE_LINE,
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
@@ -63,11 +64,13 @@ const LOOPS: [&[u32]; 11] = [
     &[0xbf08_0000, 0x8128_0000, 0x7d4a_4a14, 0x4200_fff4],
 ];
 
-/// The loops the model times outside the console's spread, each with the
-/// cycles an iteration it may stay apart by.
+/// The loops the model times outside the console's window, each with the
+/// signed gap from the fastest run it stays inside, in cycles an
+/// iteration: negative below the window, positive above it.
 ///
 /// Alone, `stmw` and `lmw` take longer on the console than the model
-/// gives, so the single loops and the pair on two lines run short. The
+/// gives, so the single loops, the 4-word pair on one line and the pair
+/// on two lines run short. The
 /// `stmw` hold fits the short loops of the `ppu_issue_stmw_words`
 /// capture. There, the loops of one 4- and 8-word `stmw` run 0.5 and 1.8
 /// cycles an iteration faster than in this probe. The drain interval fits
@@ -76,14 +79,16 @@ const LOOPS: [&[u32]; 11] = [
 /// pair only 35 more than the 8-word one, which no one interval gives.
 /// The `stmw` of the `ppu_issue_store_data_wait` capture waits for no
 /// `lwz` of its first source.
-const RESIDUALS: [(usize, f64); 8] = [
-    (0, 3.0),
-    (1, 4.0),
-    (2, 11.0),
-    (4, 7.0),
-    (5, 3.0),
-    (6, 20.0),
-    (7, 6.0),
+const RESIDUALS: [(usize, f64); 10] = [
+    (0, -3.0),
+    (1, -4.0),
+    (2, -11.0),
+    (3, -5.0),
+    (4, -7.0),
+    (5, -3.0),
+    (6, -20.0),
+    (7, -6.0),
+    (8, -4.0),
     (9, 24.0),
 ];
 
@@ -100,7 +105,13 @@ fn the_issue_model_times_each_multiple_loop_within_the_console_s_spread() {
         };
         let cellgov = replay(&r, 0).expect("the loop replays");
         let (fastest, slowest) = console_cycles(&w, k);
-        rows.push((k, cellgov, fastest, slowest - fastest));
+        rows.push((
+            k,
+            cellgov,
+            fastest,
+            slowest - fastest,
+            tick_per((1u64 << ITERATIONS_LOG2[k]) as f64),
+        ));
     }
     assert_within_spread_or_residual(&rows, &RESIDUALS);
 }

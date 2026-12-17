@@ -7,7 +7,9 @@
 //! rate. The replay runs each loop beside as many PPU units as the
 //! probe created siblings, and the model charges each running thread the
 //! two-thread rate whatever the count. It holds each loop's cycles an
-//! iteration no farther from the fastest run than the slowest run is.
+//! iteration no more than the capture's resolution below the fastest run
+//! and no farther above it than the slowest run, except the loops
+//! `RESIDUALS` names.
 //!
 //! Loops 2 and 3, a not-taken `bne` paired with an `addi`, are not
 //! replayed. Alone, that loop's fastest run took 41.9, 45.0 and 51.5
@@ -15,7 +17,7 @@
 //! not answer the same way twice.
 
 use crate::console_ppu_issue_timing::{
-    assert_within_spread_or_residual, replay, replay_of, Replay, Seed, BDNZ_8, ONE_LINE,
+    assert_within_spread_or_residual, replay, replay_of, tick_per, Replay, Seed, BDNZ_8, ONE_LINE,
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
@@ -109,7 +111,13 @@ fn the_issue_model_times_each_smt_loop_within_the_console_s_spread() {
     for (k, r, siblings) in loops {
         let cellgov = replay(r, siblings).expect("the loop replays");
         let (fastest, slowest) = console_cycles(&w, k);
-        rows.push((k, cellgov, fastest, slowest - fastest));
+        rows.push((
+            k,
+            cellgov,
+            fastest,
+            slowest - fastest,
+            tick_per((1u64 << ITERATIONS_LOG2[k]) as f64),
+        ));
     }
     assert_within_spread_or_residual(&rows, &RESIDUALS);
 }
@@ -133,11 +141,23 @@ fn a_busy_sibling_holds_issue_after_the_instruction_after_each_microcoded_lha() 
     );
 }
 
-/// The loop the model times outside the console's spread: dependent
-/// `add` beside two siblings at the main thread's priority. Its fastest
-/// run takes 23.93 cycles an iteration, 0.6 more than the same body
-/// beside two lower-priority siblings, which the model times at 23 like
-/// the two-thread loop. CellGov does not model what LV2 does among
-/// threads of one priority. The model may lie less than a cycle from the
-/// fastest run.
-const RESIDUALS: [(usize, f64); 1] = [(7, 1.0)];
+/// The loops the model times outside the console's window, each with the
+/// signed gap from the fastest run it stays inside, in cycles an
+/// iteration: negative below the window, positive above it.
+///
+/// - Loop 7: dependent `add` beside two siblings at the main thread's
+///   priority. Its fastest run takes 23.93 cycles an iteration, 0.6 more
+///   than the same body beside two lower-priority siblings, which the
+///   model times at 23 like the two-thread loop. CellGov does not model
+///   what LV2 does among threads of one priority.
+/// - The other loops: the whole-cycle latencies the model charges come to
+///   0.6 to 1.7 percent less than the console's fastest run. This gap is
+///   open work.
+const RESIDUALS: [(usize, f64); 6] = [
+    (0, -2.0),
+    (1, -1.0),
+    (4, -0.5),
+    (5, -0.5),
+    (6, -0.5),
+    (7, -1.0),
+];

@@ -9,11 +9,12 @@
 //! - 32 or 16 stores with one or three independent `addi` after each.
 //!
 //! It also times the 96 `addi` alone. The replay holds each loop's cycles
-//! an iteration no farther from the fastest run than the slowest run is,
-//! except the loops `RESIDUALS` names.
+//! an iteration no more than the capture's resolution below the fastest
+//! run and no farther above it than the slowest run, except the loops
+//! `RESIDUALS` names.
 
 use crate::console_ppu_issue_timing::{
-    assert_within_spread_or_residual, replay_beside_for, Replay, Seed, Sibling, ONE_LINE,
+    assert_within_spread_or_residual, replay_beside_for, tick_per, Replay, Seed, Sibling, ONE_LINE,
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
@@ -181,8 +182,9 @@ fn cellgov_cycles() -> Vec<f64> {
     (0..LOOP_COUNT).map(cellgov_loop_cycles).collect()
 }
 
-/// The loops the model times outside the console's spread, each with the
-/// cycles an iteration it may stay apart by.
+/// The loops the model times outside the console's window, each with the
+/// signed gap from the fastest run it stays inside, in cycles an
+/// iteration: negative below the window, positive above it.
 ///
 /// - Loops 2 to 9 and 12 to 14 run more stores than the queue holds. The
 ///   console then drains about one store every 8 cycles, or one every 14
@@ -191,19 +193,25 @@ fn cellgov_cycles() -> Vec<f64> {
 /// - Loop 11 runs two stores to each block. The model gathers each pair
 ///   into one entry, and the console takes 37 cycles more than the model
 ///   gives.
-const RESIDUALS: [(usize, f64); 12] = [
-    (2, 20.0),
-    (3, 67.0),
-    (4, 77.0),
-    (5, 143.0),
-    (6, 154.0),
-    (7, 151.0),
-    (8, 156.0),
-    (9, 309.0),
-    (11, 38.0),
-    (12, 354.0),
-    (13, 156.0),
-    (14, 124.0),
+/// - Loops 0, 1, 10 and 16: the model gives 1 to 22 percent less than the
+///   console's fastest run. This gap is open work.
+const RESIDUALS: [(usize, f64); 16] = [
+    (0, -1.0),
+    (1, -16.0),
+    (2, -20.0),
+    (3, -67.0),
+    (4, -77.0),
+    (5, -143.0),
+    (6, -154.0),
+    (7, -151.0),
+    (8, -156.0),
+    (9, -309.0),
+    (10, -6.0),
+    (11, -38.0),
+    (12, -354.0),
+    (13, -156.0),
+    (14, -124.0),
+    (16, -2.0),
 ];
 
 #[test]
@@ -216,7 +224,13 @@ fn the_issue_model_times_each_store_queue_drain_loop_within_the_console_s_spread
         .enumerate()
         .map(|(k, &cellgov)| {
             let (fastest, slowest) = console_cycles(&w, k);
-            (k, cellgov, fastest, slowest - fastest)
+            (
+                k,
+                cellgov,
+                fastest,
+                slowest - fastest,
+                tick_per((1u64 << ITERATIONS_LOG2) as f64),
+            )
         })
         .collect();
     assert_within_spread_or_residual(&rows, &RESIDUALS);

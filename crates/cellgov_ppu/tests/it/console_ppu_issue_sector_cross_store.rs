@@ -31,6 +31,8 @@ struct Console {
     fastest: f64,
     /// The slowest run, in core cycles an iteration.
     slowest: f64,
+    /// One timebase tick over the loop's iterations, in cycles an iteration.
+    tick: f64,
     /// The effective address of the loop's line.
     line: u64,
 }
@@ -54,6 +56,7 @@ fn console() -> Vec<Console> {
             Console {
                 fastest: per(w[2 * l]),
                 slowest: per(w[2 * l + 1]),
+                tick: per(1),
                 line: w[8 + l],
             }
         })
@@ -154,7 +157,7 @@ fn the_issue_model_times_each_store_loop_within_the_console_s_spread() {
     let spread: Vec<SpreadRow> = rows()
         .iter()
         .enumerate()
-        .map(|(l, (cellgov, c))| (l, *cellgov, c.fastest, c.slowest - c.fastest))
+        .map(|(l, (cellgov, c))| (l, *cellgov, c.fastest, c.slowest - c.fastest, c.tick))
         .collect();
     assert_within_spread_or_residual_labelled(&spread, &[], |l| {
         format!("the std at sector offset {}", OFFSETS[l] % 32)

@@ -6,9 +6,10 @@
 //! constant of `cellgov_ps3_abi::hw::ppu_issue` that is a fastest run of
 //! this capture. `the_issue_model_times_each_loop_within_the_console_s_spread`
 //! runs loops 0 to 19 through the execution unit and its issue model. It
-//! holds each loop's cycles an iteration no farther from the fastest run
-//! than the slowest run is. Loops 20 to 22 run beside a busy second
-//! hardware thread. `the_issue_model_times_each_loop_beside_a_busy_sibling_within_the_console_s_spread`
+//! holds each loop's cycles an iteration no more than the capture's
+//! resolution below the fastest run and no farther above it than the
+//! slowest run, except the loops `RESIDUALS` names. Loops 20 to 22 run
+//! beside a busy second hardware thread. `the_issue_model_times_each_loop_beside_a_busy_sibling_within_the_console_s_spread`
 //! replays them beside a second PPU unit that runs the probe's sibling
 //! loop.
 //!
@@ -67,6 +68,11 @@ fn console_cycles(words: &[u64], k: usize) -> f64 {
 /// Loop `k`'s slowest run, in core cycles an iteration.
 fn console_slowest(words: &[u64], k: usize) -> f64 {
     (words[2 * k + 1] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2[k]) as f64
+}
+
+/// One timebase tick over loop `k`'s iterations, in cycles an iteration.
+fn loop_tick(k: usize) -> f64 {
+    tick_per((1u64 << ITERATIONS_LOG2[k]) as f64)
 }
 
 /// The cycles the handbook's divide formula gives the probe's `divd` of
@@ -1045,13 +1051,87 @@ pub(crate) fn assert_known_differences(
     assert!(checked > 0, "the check has no rows");
 }
 
-/// One loop of a spread check: the loop, CellGov's cycles an iteration,
-/// the console's fastest run and the console's spread over its runs.
-pub(crate) type SpreadRow = (usize, f64, f64, f64);
+/// One loop of a spread check:
+///
+/// - the loop;
+/// - CellGov's cycles an iteration;
+/// - the console's fastest run;
+/// - the console's spread over its runs;
+/// - one timebase tick over the loop's console iterations, in cycles an
+///   iteration.
+pub(crate) type SpreadRow = (usize, f64, f64, f64, f64);
 
-/// Asserts that each loop of `rows` lies within the console's spread of
-/// its fastest run, or lies outside it by less than the bound its
-/// `residuals` entry names.
+/// One timebase tick over `iterations`, in cycles an iteration.
+pub(crate) fn tick_per(iterations: f64) -> f64 {
+    PPU_CYCLES_PER_TB_TICK as f64 / iterations
+}
+
+/// The capture's resolution below a fastest run, in timebase ticks over
+/// the loop's iterations.
+///
+/// Each run's `mftb` pair reads the timebase to one tick, and the timed
+/// window holds the loop's entry and exit, which a steady-state replay
+/// leaves out. In the captures this check replays, each loop the model
+/// times below the fastest run lies less than 8 ticks below it, or 35
+/// ticks or more below it.
+const RESOLUTION_TICKS: f64 = 8.0;
+
+/// Whether `model` lies in the console's window: at most the capture's
+/// resolution below its fastest run, and at most `spread` above it.
+///
+/// No console run is faster than the fastest run, so only the capture's
+/// resolution supports a model below it.
+pub(crate) fn within_spread(model: f64, fastest: f64, spread: f64, tick: f64) -> bool {
+    model >= fastest - RESOLUTION_TICKS * tick && model <= fastest + spread
+}
+
+#[cfg(test)]
+mod spread_window_tests {
+    use super::{assert_within_spread_or_residual, within_spread};
+
+    #[test]
+    #[should_panic(expected = "no longer lies on the side")]
+    fn a_residual_below_the_window_refuses_a_model_above_it() {
+        // A fastest run of 50 cycles and a spread of 0.5; the residual
+        // holds a model up to 2.5 cycles below the window, and the model
+        // lies 2 cycles above the fastest run.
+        assert_within_spread_or_residual(&[(0, 52.0, 50.0, 0.5, 0.01)], &[(0, -2.5)]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the residual of loop 1 names no row")]
+    fn a_residual_of_a_loop_no_row_times_is_refused() {
+        assert_within_spread_or_residual(&[(0, 50.0, 50.0, 0.5, 0.01)], &[(1, -2.5)]);
+    }
+
+    #[test]
+    fn the_window_reaches_the_resolution_below_the_fastest_run_and_the_spread_above_it() {
+        // A fastest run of 50 cycles, a spread of 20 and a resolution of
+        // 8 ticks of 0.01 cycles.
+        let cases = [
+            (29.9, false),
+            (49.9, false),
+            (49.95, true),
+            (50.0, true),
+            (70.0, true),
+            (70.1, false),
+        ];
+        for (model, within) in cases {
+            assert_eq!(
+                within_spread(model, 50.0, 20.0, 0.01),
+                within,
+                "model {model}"
+            );
+        }
+    }
+}
+
+/// Asserts that each loop of `rows` lies within the console's window of
+/// [`within_spread`], or lies outside it on the side its `residuals`
+/// entry names. An entry's bound is the signed gap from the fastest run
+/// that the model stays inside, in cycles an iteration: negative for a
+/// model below the window, positive for one above it. So a bound sized
+/// for a gap below the window fails a model that moves above it.
 pub(crate) fn assert_within_spread_or_residual(rows: &[SpreadRow], residuals: &[(usize, f64)]) {
     assert_within_spread_or_residual_labelled(rows, residuals, |k| format!("loop {k}"));
 }
@@ -1063,10 +1143,16 @@ pub(crate) fn assert_within_spread_or_residual_labelled(
     label: impl Fn(usize) -> String,
 ) {
     assert!(!rows.is_empty(), "the check has no rows");
-    for &(k, model, fastest, spread) in rows {
+    for &(k, _) in residuals {
+        assert!(
+            rows.iter().any(|r| r.0 == k),
+            "the residual of {} names no row: {rows:?}",
+            label(k),
+        );
+    }
+    for &(k, model, fastest, spread, tick) in rows {
         let name = label(k);
-        let apart = (model - fastest).abs();
-        let within = apart <= spread;
+        let within = within_spread(model, fastest, spread, tick);
         match residuals.iter().find(|r| r.0 == k) {
             Some(&(_, bound)) => {
                 assert!(
@@ -1074,16 +1160,19 @@ pub(crate) fn assert_within_spread_or_residual_labelled(
                     "{name} now lands within the console's spread; drop it from the \
                      residuals: {rows:?}",
                 );
+                let gap = model - fastest;
                 assert!(
-                    apart < bound,
+                    gap * bound > 0.0 && gap.abs() < bound.abs(),
                     "{name}: CellGov {model:.3} cycles an iteration, the console's fastest \
-                     {fastest:.3}, more than {bound} apart: {rows:?}",
+                     {fastest:.3}; the gap {gap:.3} no longer lies on the side of {bound} \
+                     within it: {rows:?}",
                 );
             }
             None => assert!(
                 within,
                 "{name}: CellGov {model:.3} cycles an iteration, the console's fastest \
-                 {fastest:.3} with a spread of {spread:.3}: {rows:?}",
+                 {fastest:.3} with a spread of {spread:.3} and a tick of {tick:.5}: \
+                 {rows:?}",
             ),
         }
     }
@@ -1226,11 +1315,12 @@ fn the_issue_model_times_each_table_loop_within_the_console_s_spread() {
             .unwrap_or_else(|| panic!("table loop {} faults in the interpreter", r.loop_index));
         let fastest = cycles(r.loop_index, 2 * r.loop_index);
         let spread = cycles(r.loop_index, 2 * r.loop_index + 1) - fastest;
-        rows.push((r.loop_index, cellgov, fastest, spread));
+        let tick = tick_per((1u64 << TABLE_ITERATIONS_LOG2[r.loop_index]) as f64);
+        rows.push((r.loop_index, cellgov, fastest, spread, tick));
     }
     assert_eq!(rows.len(), 21, "every table loop replays");
-    for &(k, cellgov, fastest, spread) in &rows {
-        let within = (cellgov - fastest).abs() <= spread;
+    for &(k, cellgov, fastest, spread, tick) in &rows {
+        let within = within_spread(cellgov, fastest, spread, tick);
         match TABLE_RESIDUALS.iter().find(|r| r.0 == k) {
             Some(&(_, below)) => {
                 assert!(
@@ -1255,29 +1345,72 @@ fn the_issue_model_times_each_table_loop_within_the_console_s_spread() {
 }
 
 /// The `ppu_issue_table` loops the model times below the console's
-/// spread, each with the cycles an iteration it may fall short by.
+/// window, each with the cycles an iteration it may fall short by.
 ///
-/// The dependent `mulli` and `mullw` loops take 65.76 and 90.83 cycles
-/// an iteration. Like the dependent `add` loop, each multiply takes a
-/// fraction of a cycle more than its whole latency of 8 or 11, an
-/// accepted gap from the `ppu_issue_chain` capture
-/// (`console_ppu_issue_chain.rs`). The
-/// `stmw` and `lmw` pair to one line takes 138.8; the model's drain of
-/// the store queue's 16-byte entries gives 118, as it does for the same
-/// loop of the `ppu_issue_multiple` capture
-/// (`console_ppu_issue_multiple.rs`). The `stmw` waits for none of the
-/// `lmw` targets it stores, as it waits for no `lwz` of its first source
-/// in the `ppu_issue_store_data_wait` capture.
-const TABLE_RESIDUALS: [(usize, f64); 3] = [(1, 2.0), (2, 3.0), (17, 21.0)];
+/// - Loops 1 and 2: the dependent `mulli` and `mullw` loops take 65.76
+///   and 90.83 cycles an iteration. Like the dependent `add` loop, each
+///   multiply takes a fraction of a cycle more than its whole latency of
+///   8 or 11, an accepted gap from the `ppu_issue_chain` capture
+///   (`console_ppu_issue_chain.rs`).
+/// - Loop 17: the `stmw` and `lmw` pair to one line takes 138.8. The
+///   model's drain of the store queue's 16-byte entries gives 118, as it
+///   does for the same loop of the `ppu_issue_multiple` capture
+///   (`console_ppu_issue_multiple.rs`). The `stmw` waits for none of the
+///   `lmw` targets it stores, as it waits for no `lwz` of its first
+///   source in the `ppu_issue_store_data_wait` capture.
+/// - The other loops: the whole-cycle latencies the model charges come to
+///   0.07 to 8.5 percent less than the console's fastest run. This gap is
+///   open work.
+const TABLE_RESIDUALS: [(usize, f64); 18] = [
+    (0, 0.5),
+    (1, 2.0),
+    (2, 3.0),
+    (3, 4.0),
+    (4, 8.0),
+    (5, 28.0),
+    (6, 17.0),
+    (8, 2.0),
+    (10, 0.5),
+    (12, 0.5),
+    (13, 1.0),
+    (14, 2.0),
+    (15, 2.0),
+    (16, 2.0),
+    (17, 21.0),
+    (18, 2.0),
+    (19, 1.0),
+    (20, 0.5),
+];
 
-/// The loop the model times outside the console's spread: eight
-/// dependent `add`. The model's 16 cycles an iteration is the add's
-/// latency eight times; the console's fastest run takes 16.28 and its
-/// slowest 16.41. The excess is an accepted gap from the
-/// `ppu_issue_chain` capture, where the same loop's fastest run takes
-/// 16.51. A move farther than a cycle from the console's fastest run is a
-/// regression.
-const RESIDUALS: [(usize, f64); 1] = [(2, 1.0)];
+/// The loops the model times below the console's window, each with the
+/// signed gap from the fastest run it stays inside, in cycles an
+/// iteration.
+///
+/// - Loop 2: eight dependent `add`. The model's 16 cycles an iteration is
+///   the add's latency eight times; the console's fastest run takes 16.28
+///   and its slowest 16.41. The excess is an accepted gap from the
+///   `ppu_issue_chain` capture, where the same loop's fastest run takes
+///   16.51.
+/// - The other loops: the whole-cycle latencies the model charges come to
+///   0.1 to 3.5 percent less than the console's fastest run. This gap is
+///   open work.
+const RESIDUALS: [(usize, f64); 15] = [
+    (0, -0.5),
+    (1, -0.5),
+    (2, -1.0),
+    (3, -2.0),
+    (4, -1.0),
+    (5, -2.0),
+    (6, -4.0),
+    (7, -3.0),
+    (8, -0.5),
+    (9, -0.5),
+    (10, -0.5),
+    (11, -0.5),
+    (12, -2.0),
+    (16, -2.0),
+    (17, -0.5),
+];
 
 #[test]
 fn the_issue_model_times_each_loop_within_the_console_s_spread() {
@@ -1289,7 +1422,8 @@ fn the_issue_model_times_each_loop_within_the_console_s_spread() {
         };
         let fastest = console_cycles(&w, r.loop_index);
         let spread = console_slowest(&w, r.loop_index) - fastest;
-        rows.push((r.loop_index, cellgov, fastest, spread));
+        let tick = loop_tick(r.loop_index);
+        rows.push((r.loop_index, cellgov, fastest, spread, tick));
     }
     assert_eq!(rows.len(), 20, "every loop replays");
     assert_within_spread_or_residual(&rows, &RESIDUALS);
@@ -1298,6 +1432,13 @@ fn the_issue_model_times_each_loop_within_the_console_s_spread() {
 /// The loops the probe times beside its busy sibling, each with the loop
 /// whose body it repeats.
 const SIBLING_LOOPS: [(usize, usize); 3] = [(20, 1), (21, 2), (22, 11)];
+
+/// The loops beside the busy sibling that the model times below the
+/// console's window, each with the signed gap from the fastest run it
+/// stays inside, in cycles an iteration. The whole-cycle latencies the
+/// model charges come to 1.2 to 1.5 percent less than the console's
+/// fastest run. This gap is open work.
+const SIBLING_RESIDUALS: [(usize, f64); 3] = [(20, -0.5), (21, -0.5), (22, -1.0)];
 
 /// The `REPLAYS` entry for loop `k`.
 pub(crate) fn replay_of(k: usize) -> &'static Replay {
@@ -1321,7 +1462,7 @@ fn the_issue_model_times_each_loop_beside_a_busy_sibling_within_the_console_s_sp
         let cellgov = replay(&r, 1).expect("the loop replays");
         let fastest = console_cycles(&w, k);
         let spread = console_slowest(&w, k) - fastest;
-        rows.push((k, cellgov, fastest, spread));
+        rows.push((k, cellgov, fastest, spread, loop_tick(k)));
     }
-    assert_within_spread_or_residual(&rows, &[]);
+    assert_within_spread_or_residual(&rows, &SIBLING_RESIDUALS);
 }

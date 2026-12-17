@@ -195,9 +195,10 @@ const AGREE: f64 = 0.5;
 /// The loops CellGov times too far from the console's fastest run, each
 /// with the signed gap it stays inside: CellGov's cycles an iteration less
 /// the console's. Each is an update form that crosses a sector: the
-/// console's loop takes 1 to 5 cycles more or fewer than CellGov's, whose
+/// console's loop takes 1 to 5 cycles more than CellGov's, whose
 /// model gives an update form the cost of its indexed form.
-const UPDATE_RESIDUALS: [(usize, f64); 5] = [(5, -5.5), (6, -3.5), (8, 2.5), (9, -1.5), (11, -3.5)];
+const UPDATE_RESIDUALS: [(usize, f64); 5] =
+    [(5, -5.5), (6, -3.5), (8, -1.5), (9, -1.5), (11, -3.5)];
 
 /// CellGov's loop `l` less the console's fastest run, in cycles.
 fn gap(rows: &[(f64, Console)], l: usize) -> f64 {

@@ -1439,15 +1439,13 @@ pub const PPU_SECTOR_CROSS_HALFWORD_LOAD_CYCLES: u64 = 54;
 /// [CBE-Handbook p:730 s:A.1.3.2] the PPE flushes and refetches such a
 /// store and splits it into microcode, as it does a load.
 ///
-/// In the `ppu_issue_page_cross_store` capture, a loop of a `dcbf`, a
-/// `sync`, an `std` at sector offset 28 and a `sync` takes 634.8 cycles
-/// an iteration. With an aligned `stw` in place of the `std`, it takes
-/// 583.1. That `std` is at the last 4 bytes of a page, so it also
-/// crosses a line and a page. In the `ppu_issue_sector_cross_store`
-/// capture, a loop of one `std` across a sector inside one line takes
-/// 48.0 to 56.5 cycles an iteration, and an aligned `std` takes 8.0.
-/// CellGov's loop of the same `std` takes 53.0, inside that spread.
-pub const PPU_SECTOR_CROSS_STORE_CYCLES: u64 = 52;
+/// In the `ppu_issue_sector_cross_store_width` capture, a loop of one
+/// `stdx` at sector offset 28 takes 50.0 cycles an iteration at its
+/// fastest, as does an `stfdx` at the same offset. CellGov's loop of the
+/// same `stdx` takes 50.0 at this cost. In the `ppu_issue_page_cross_store`
+/// capture, an `std` at sector offset 28 between two `sync`s adds 51.7
+/// cycles over an aligned `stw`. That `std` also crosses a line and a page.
+pub const PPU_SECTOR_CROSS_STORE_CYCLES: u64 = 49;
 
 /// The cycles a doubleword integer store across an L1 sector adds to
 /// [`PPU_SECTOR_CROSS_STORE_CYCLES`] when the microcode splits it by byte.
@@ -1465,8 +1463,9 @@ pub const PPU_SECTOR_CROSS_STORE_CYCLES: u64 = 52;
 /// In the `ppu_issue_sector_cross_store_width` capture, a loop of one
 /// `stdx` at sector offset 25, 26, 29 or 31 takes 60.0 cycles an
 /// iteration at its fastest. So does an `stdbrx` at sector offset 28.
-/// CellGov's loops of the same stores take 60.0 at this cost.
-pub const PPU_SECTOR_CROSS_STORE_BYTE_RETRY_CYCLES: u64 = 7;
+/// CellGov's loops of the same stores take 60.0 at this cost and the word
+/// split of [`PPU_SECTOR_CROSS_STORE_CYCLES`].
+pub const PPU_SECTOR_CROSS_STORE_BYTE_RETRY_CYCLES: u64 = 10;
 
 /// The cycles a word integer store across an L1 sector costs.
 ///

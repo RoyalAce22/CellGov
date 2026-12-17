@@ -78,6 +78,8 @@ struct Console {
     fastest: f64,
     /// The slowest run, in core cycles an iteration.
     slowest: f64,
+    /// One timebase tick over the loop's iterations, in cycles an iteration.
+    tick: f64,
     /// The effective address of the loop's slot.
     slot: u64,
 }
@@ -101,6 +103,7 @@ fn console() -> Vec<Console> {
             Console {
                 fastest: per(w[2 * l]),
                 slowest: per(w[2 * l + 1]),
+                tick: per(1),
                 slot: w[28 + l],
             }
         })
@@ -263,8 +266,9 @@ fn rows() -> Vec<(f64, Console)> {
         .collect()
 }
 
-/// The loops the model times outside the console's spread, each with the
-/// cycles an iteration it may stay apart by.
+/// The loops the model times outside the console's window, each with the
+/// signed gap from the fastest run it stays inside, in cycles an
+/// iteration: negative below the window, positive above it.
 ///
 /// - Loops 5 and 7: each loop chases an `ld` across two 32-byte sectors
 ///   into a flushed line. Over loop 6's trip to memory, the console adds
@@ -275,16 +279,20 @@ fn rows() -> Vec<(f64, Console)> {
 ///   split into microcode.
 /// - Loops 6 and 11: the model's trip to memory comes from a shuffled
 ///   chase, and this probe chases its nodes in address order.
-/// - Loops 8 and 10: `lmw` takes a few cycles more on the console than the
+/// - Loops 8 and 9: `lmw` takes a few cycles more on the console than the
 ///   handbook's microword counts give, as in the `ppu_issue_multiple`
-///   capture.
-const RESIDUALS: [(usize, f64); 6] = [
-    (5, 31.0),
+///   capture. Loop 10, the `lmw` at 96 with its second line cold, takes 3.2
+///   cycles more, which lies inside the resolution of its few iterations.
+/// - Loop 13: the `stmw` at offset 120 takes the console 0.09 cycles an
+///   iteration more than the model gives. This gap is open work.
+const RESIDUALS: [(usize, f64); 7] = [
+    (5, -31.0),
     (6, 43.0),
     (7, 14.0),
-    (8, 3.0),
-    (10, 4.0),
+    (8, -3.0),
+    (9, -3.0),
     (11, 30.0),
+    (13, -0.5),
 ];
 
 #[test]
@@ -293,7 +301,7 @@ fn the_issue_model_times_each_line_cross_loop_within_the_console_s_spread() {
     let spread: Vec<SpreadRow> = rows
         .iter()
         .enumerate()
-        .map(|(l, (cellgov, c))| (l, *cellgov, c.fastest, c.slowest - c.fastest))
+        .map(|(l, (cellgov, c))| (l, *cellgov, c.fastest, c.slowest - c.fastest, c.tick))
         .collect();
     assert_within_spread_or_residual(&spread, &RESIDUALS);
 }
