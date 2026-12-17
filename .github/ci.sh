@@ -98,6 +98,10 @@ rustdoc_lint() {
 #   test        both platforms: the external-data check, the debug
 #               workspace tests, and the release workspace tests with
 #               `cellgov_cli/decrypt`
+#   test-debug  the first half of `test` (external-data check, debug
+#               tests, doctests); the blocking job's debug leg
+#   test-release the second half of `test` (release tests with
+#               `cellgov_cli/decrypt`); the blocking job's release leg
 #   test-linux  the Linux stable leg: builds with no platform dependence
 #   local       the pre-push gate only: the decrypt-off release tests and
 #               the decrypt-on debug tests of the two crates that declare
@@ -110,14 +114,28 @@ rustdoc_lint() {
 # and `ci-release` profiles of .config/nextest.toml, with a per-test
 # timeout. nextest runs no doctests, so `cargo test --doc` runs them.
 test_suite() {
+    test_debug_half
+    test_release_half
+}
+
+# The two halves of test_suite. The blocking test job runs them as two
+# legs per runner: each half builds every workspace crate cold in its own
+# profile, and the two in series passed the 40-minute timeout on Windows.
+test_debug_half() {
     timed check-external-data cargo check --workspace --all-targets --locked --features "$external_data_features"
     if [ "${CELLGOV_TEST_RUNNER:-cargo}" = nextest ]; then
         timed test-debug cargo nextest run --workspace --locked --profile ci
         timed test-doc cargo test --workspace --locked --doc
+    else
+        timed test-debug cargo test --workspace --locked
+    fi
+}
+
+test_release_half() {
+    if [ "${CELLGOV_TEST_RUNNER:-cargo}" = nextest ]; then
         timed test-release-decrypt cargo nextest run --workspace --release --locked \
             --features cellgov_cli/decrypt --profile ci-release
     else
-        timed test-debug cargo test --workspace --locked
         timed test-release-decrypt cargo test --workspace --release --locked --features cellgov_cli/decrypt
     fi
 }
@@ -534,6 +552,8 @@ case "${1:-full}" in
     lint) run_group lint lint ;;
     check) run_group check check ;;
     test) run_group test test_suite ;;
+    test-debug) run_group test-debug test_debug_half ;;
+    test-release) run_group test-release test_release_half ;;
     test-linux) run_group test-linux test_linux ;;
     local) run_group local test_local ;;
     smoke-artifacts) run_group smoke-artifacts smoke_artifacts ;;

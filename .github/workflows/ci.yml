@@ -186,8 +186,14 @@ jobs:
   # Both runners: the project is developed on Windows and ships for
   # Windows and Linux, and a path, line-ending, console or file-locking
   # assumption only fails on the other one.
+  #
+  # Each runner runs two legs, one per half of `ci.sh test`: the debug
+  # half (external-data check, debug tests, doctests) and the release
+  # half (release tests with decrypt). Each builds every workspace crate
+  # cold in its own profile; in one job the two passed the 40-minute
+  # timeout on Windows (main 0a8ad5a0d).
   test:
-    name: test (stable, ${{ matrix.os }}, blocking)
+    name: test (stable, ${{ matrix.os }}, ${{ matrix.half }}, blocking)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     # nextest gives each test a timeout and records its duration; the
@@ -198,6 +204,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        half: [debug, release]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -214,15 +221,17 @@ jobs:
       # rust-cache drops them, incremental output and stale files before
       # it saves, and sets CARGO_INCREMENTAL=0. GitHub keeps 10 GB per
       # repository and evicts the least recently used entry, so only a
-      # run on main saves, and only from the pinned lint leg and the two
-      # stable test legs: three entries. The key names the OS, the
+      # run on main saves, and only from the pinned lint leg and the four
+      # stable test legs: five entries. The key names the OS, the
       # toolchain, Cargo.lock and the CARGO*/RUST* environment.
-      # `shared-key` drops the job name, so `fuzz.yml` restores the
-      # stable entry by the same key and saves nothing.
+      # `shared-key` drops the job name, so `fuzz.yml`, `sweeps.yml` and
+      # the microtests job restore the debug half's entry (`test`) by the
+      # same key and save nothing. The release half builds the release
+      # profile's dependencies, so it keeps an entry of its own.
       - name: Cache cargo
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
-          shared-key: test
+          shared-key: ${{ matrix.half == 'debug' && 'test' || 'test-release' }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install cargo-nextest
@@ -232,21 +241,21 @@ jobs:
 
       - name: repository tests
         id: tests
-        run: bash .github/ci.sh test
+        run: bash .github/ci.sh test-${{ matrix.half }}
 
       # Every test's duration, on a red run too.
       - name: Upload test durations
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: junit-stable-${{ matrix.os }}
+          name: junit-stable-${{ matrix.os }}-${{ matrix.half }}
           path: target/nextest/*/junit.xml
           if-no-files-found: warn
 
       # Builds whose result does not depend on the platform or the
       # toolchain run once, on one leg.
       - name: repository tests (Linux-only builds)
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.os == 'ubuntu-latest' && matrix.half == 'debug'
         run: bash .github/ci.sh test-linux
 
       # A red test step may be the fuzz smoke set. Its finding artifacts
@@ -262,7 +271,7 @@ jobs:
         if: failure() && steps.tests.outcome == 'failure'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: fuzz-smoke-stable-${{ matrix.os }}
+          name: fuzz-smoke-stable-${{ matrix.os }}-${{ matrix.half }}
           path: target/fuzz-smoke/
           if-no-files-found: ignore
 
