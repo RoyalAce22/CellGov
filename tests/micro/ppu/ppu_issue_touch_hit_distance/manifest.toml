@@ -1,0 +1,20 @@
+[test]
+name = "ppu_issue_touch_hit_distance"
+
+# A hardware probe of whether an L1 hit right after a touch of a memory
+# line in its set waits longer than one a nop or a multiply later,
+# whether a second hit or a touch of an L2 line waits too, in two rounds
+# in opposite orders, timed with mftb. The console capture is the
+# answer; ppu/main.c's header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 416 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 416 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

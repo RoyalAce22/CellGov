@@ -110,6 +110,7 @@ mod console_ppu_issue_touch_again;
 mod console_ppu_issue_touch_flush;
 mod console_ppu_issue_touch_forms;
 mod console_ppu_issue_touch_hit_count;
+mod console_ppu_issue_touch_hit_distance;
 mod console_ppu_issue_touch_load_wait;
 mod console_ppu_issue_touch_page;
 mod console_ppu_issue_touch_queue;
