@@ -1,0 +1,20 @@
+[test]
+name = "ppu_issue_dcbf_miss_sync"
+
+# A hardware probe: loops of a dcbf of a line the L2 does not hold, one
+# barrier (sync, lwsync or isync) and a chain of dependent addi, beside the
+# loops without the dcbf. The cases cover the dcbfl form, two flushed
+# lines, and addi between the dcbf and the sync. The console capture is the
+# answer; ppu/main.c's header lists the cases and the payload layout.
+
+[observe]
+# 30 big-endian u32 words (120 bytes), as ppu/main.c lists: REPS, ITER,
+# CHAIN, X's low word, the smallest and the largest time base ticks a
+# run of each of the twelve cases, whether every loop counted its addi,
+# and the end mark.
+memory_regions = [
+  { name = "result", addr = 0, size = 120 },
+]
+
+[expect]
+outcome = "completed"

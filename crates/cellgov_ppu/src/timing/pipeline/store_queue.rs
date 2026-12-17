@@ -9,11 +9,21 @@ use cellgov_ps3_abi::hw::ppu_issue as k;
 #[path = "tests/store_miss_sync_tests.rs"]
 mod store_miss_sync_tests;
 
+#[cfg(test)]
+#[path = "tests/flush_miss_sync_tests.rs"]
+mod flush_miss_sync_tests;
+
 /// The cycle from which `barrier`, issued at `t`, holds the instructions
 /// after it.
 ///
-/// A `sync` holds them from the cycle the L2 has each line that an older
-/// store found missing. An `lwsync` or an `isync` holds them from `t`.
+/// A `sync` holds them from the latest of:
+/// - `t`;
+/// - the cycle the L2 has each line that an older store found missing;
+/// - the cycle each older `dcbf` of a line the L2 did not hold lets it
+///   start ([`k::PPU_DCBF_MISS_SYNC_CYCLES`]).
+///
+/// An `lwsync` or an `isync` holds them from `t`. No capture times an
+/// `lwsync` after such a `dcbf`.
 ///
 /// [CBE-Handbook p:795 s:C.3.5] a `sync` or an `lwsync` at the bottom of
 /// the store queue waits for the L2's `sync_done` signal.
@@ -26,7 +36,7 @@ mod store_miss_sync_tests;
 /// about 325 cycles to a `sync` and none to an `lwsync`.
 pub(super) fn barrier_start(tables: &Tables, t: u64, barrier: Barrier) -> u64 {
     match barrier {
-        Barrier::Sync => t.max(tables.line_fetched()),
+        Barrier::Sync => t.max(tables.line_fetched()).max(tables.flushed),
         Barrier::Lwsync | Barrier::Isync => t,
     }
 }

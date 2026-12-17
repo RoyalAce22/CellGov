@@ -296,7 +296,7 @@ const BAND: f64 = 0.20;
 /// The loops the model holds within [`BAND`] of the console.
 fn held() -> Vec<usize> {
     let miss = [0, 1, 2, 3, 5, 7, 9, 10, 11, 12, 13].map(miss_loop);
-    let hit = [0, 1, 2, 3].map(hit_loop);
+    let hit = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(hit_loop);
     [miss.to_vec(), hit.to_vec()].concat()
 }
 
@@ -305,7 +305,7 @@ fn held() -> Vec<usize> {
 /// issue than CellGov's.
 fn under() -> Vec<usize> {
     let miss = [4, 6, 8].map(miss_loop);
-    let hit = [4, 5, 6, 7, 8, 9].map(hit_loop);
+    let hit = [9].map(hit_loop);
     [miss.to_vec(), hit.to_vec()].concat()
 }
 

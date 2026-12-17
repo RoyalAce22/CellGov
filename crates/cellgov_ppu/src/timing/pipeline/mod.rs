@@ -364,6 +364,9 @@ struct Tables {
     /// The L2 congruence class of the last line each read-and-claim
     /// machine fetched, beside that machine's cycle in `fetched`.
     classes: [u64; k::PPU_L2_RC_MACHINES],
+    /// The latest cycle a `dcbf` of a line the L2 did not hold lets a
+    /// `sync` start its hold, or 0.
+    flushed: u64,
 }
 
 /// The issue model of one PPU thread.
@@ -534,6 +537,7 @@ impl PpeTiming {
                 next_slot: 0,
                 fetched: [0; k::PPU_L2_RC_MACHINES],
                 classes: [0; k::PPU_L2_RC_MACHINES],
+                flushed: 0,
             }),
             hold: 0,
             shared_stall: PpeIssuePressure::NONE,
@@ -1134,7 +1138,12 @@ impl PpeTiming {
                     c.older = None;
                 }
             }
-            Kind::Flush { ra, .. } => self.tables.caches.flush(t, ra),
+            Kind::Flush { ra, .. } => {
+                if !self.tables.caches.flush(t, ra) {
+                    let tables = &mut self.tables;
+                    tables.flushed = tables.flushed.max(t + k::PPU_DCBF_MISS_SYNC_CYCLES);
+                }
+            }
             Kind::StoreBack { ra, .. } => self.tables.caches.store_back(t, ra),
             Kind::Branch {
                 bo,

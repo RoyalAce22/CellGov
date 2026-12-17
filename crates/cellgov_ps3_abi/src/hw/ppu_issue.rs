@@ -161,6 +161,20 @@ pub const PPU_DCBF_MODIFIED_LINE_BUSY_CYCLES: u64 = 341;
 /// takes 58 cycles a load. With no `dcbst` it takes 14.
 pub const PPU_DCBST_MODIFIED_LINE_BUSY_CYCLES: u64 = 52;
 
+/// The cycles from a `dcbf` of a line the L2 does not hold to the first
+/// cycle a later `sync` can start its hold.
+///
+/// [CBE-Handbook p:147 s:6.1.6.5] A `dcbf` makes all caches of all
+/// processor elements write a modified copy of the line back and
+/// invalidate it.
+///
+/// In the `ppu_issue_page_cross_alias` capture, a loop of `sync` and a
+/// load takes 270.9 cycles an iteration. With a `dcbf` of a line that no
+/// access of the loop reaches before the `sync`, it takes 381.1. A `dcbf`
+/// of a line the L2 holds adds no such wait in the same capture. The
+/// documents do not say why the two differ.
+pub const PPU_DCBF_MISS_SYNC_CYCLES: u64 = 110;
+
 /// The cycles from a store to the load of the same bytes after it,
 /// while the store is still in the store queue.
 ///

@@ -1009,8 +1009,11 @@ impl Caches {
     ///
     /// [CBE-Handbook p:147 s:6.1.6.5] `dcbf` writes a modified line back
     /// and invalidates it in all caches.
-    pub(crate) fn flush(&mut self, t: u64, ra: u64) {
+    ///
+    /// The result is whether the L2 held the line.
+    pub(crate) fn flush(&mut self, t: u64, ra: u64) -> bool {
         let line = Self::line(ra);
+        let held = self.l2.find(line).is_some();
         let cycles = if self.l2.is_modified(line) {
             k::PPU_DCBF_MODIFIED_LINE_BUSY_CYCLES
         } else {
@@ -1021,6 +1024,7 @@ impl Caches {
         self.touched.forget(line);
         self.held.forget(line);
         self.busy.record(t, line, t + cycles);
+        held
     }
 
     /// A `dcbst` at cycle `t`: the line at real address `ra` stays valid.
