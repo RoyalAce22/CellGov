@@ -30,7 +30,7 @@ The firmware, PUP and kernel tables are the LV2 archive's:
 from there. Run the SQLite build command from this directory so its
 relative paths resolve.
 
-Archive schema version: **3**. `sql/schema.sql` records the
+Archive schema version: **4**. `sql/schema.sql` records the
 same value in SQLite's `user_version`, so a column change cannot pass as
 an unchanged archive.
 
@@ -183,17 +183,19 @@ that each logged firmware's kernel makes when it boots from its entry
 under CellGov's hypervisor: 1.50, 1.94, 3.70, 4.93. Each row is
 one key of one boot: the partition and the four raw key words, the key
 as text, the position of the boot's first read of it, and whether the
-hypervisor answered or refused it. In the text, a named word's index
-follows a `+` and a numeric word reads in hex, so `bi.pu+1` and
-`bi.pu.0x1` are two keys. A refused read stops the boot, so it is the
-boot's last; the refused nodes are `bi.rgntotal`.
+hypervisor answered or refused it. `v1` and `v2` hold the r4 and r5 of
+the first answer, and read `none` for a refused key. In the text, a
+named word's index follows a `+` and a numeric word reads in hex, so
+`bi.pu+1` and `bi.pu.0x1` are two keys. A refused read stops the boot,
+so it is the boot's last; the refused nodes are `bi.rgntotal`.
 
 `cellgov dev repository-census` writes one kernel's rows.
 `CELLGOV_REGENERATE=1 cargo test -p cellgov_cli --features installed-firmware-tests --test repository_census_firmware` boots every logged firmware's stored kernel
 and rewrites the table; without that flag the same test fails when a
 re-extraction differs. `repository_rows_are_well_formed` checks the logged set, the
-text of each key, the order of each boot's reads and the source of each
-served node without reading external data.
+text of each key, the order of each boot's reads, the values of each
+key's first answer and the source of each served node without reading
+external data.
 
 `tables/repository.tsv` has 136 rows. Each row holds a
 node's key, its two values, the firmware CellGov serves its values to
@@ -226,6 +228,8 @@ from any other site is a refusal. These cases fail the generator:
   does not keep;
 - an absent key that lv1's storage registration writes;
 - a logged read that the table no longer agrees with;
+- a logged answer whose values differ from the values that the
+  hypervisor answers the key with now;
 - a logged refusal of a node that the hypervisor answers only at the
   read sites it lists: the read's site is not one of them, or the log is
   stale.
