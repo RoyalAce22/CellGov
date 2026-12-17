@@ -3,6 +3,9 @@ use crate::lv1::storage_region::{
     region_managers, RegionCreation, CREATE_REGION_POLICY_COMMAND, CREATE_REGION_POLICY_INDEX,
     CREATE_REGION_POLICY_RIGHT,
 };
+use crate::lv1::storage_region_acl_set::{
+    SET_REGION_ACL_POLICY_COMMAND, SET_REGION_ACL_POLICY_INDEX, SET_REGION_ACL_POLICY_RIGHT,
+};
 
 /// The 4.93 access lists of the device `id`.
 fn device(id: u64) -> &'static DeviceAccess {
@@ -110,18 +113,35 @@ fn each_device_with_a_region_manager_has_an_access_list_per_region() {
 /// game OS partition.
 #[test]
 fn the_policy_query_is_the_query_of_storage_create_region() {
-    assert_eq!(
-        [
-            REGION_ACL_POLICY_INDEX,
-            REGION_ACL_POLICY_COMMAND,
-            REGION_ACL_POLICY_RIGHT
-        ],
-        [
-            CREATE_REGION_POLICY_INDEX,
-            CREATE_REGION_POLICY_COMMAND,
-            CREATE_REGION_POLICY_RIGHT
-        ]
-    );
+    let cases: &[(&str, [u64; 3])] = &[
+        (
+            "get",
+            [
+                REGION_ACL_POLICY_INDEX,
+                REGION_ACL_POLICY_COMMAND,
+                REGION_ACL_POLICY_RIGHT,
+            ],
+        ),
+        (
+            "set",
+            [
+                SET_REGION_ACL_POLICY_INDEX,
+                SET_REGION_ACL_POLICY_COMMAND,
+                SET_REGION_ACL_POLICY_RIGHT,
+            ],
+        ),
+    ];
+    for &(name, query) in cases {
+        assert_eq!(
+            query,
+            [
+                CREATE_REGION_POLICY_INDEX,
+                CREATE_REGION_POLICY_COMMAND,
+                CREATE_REGION_POLICY_RIGHT
+            ],
+            "{name}"
+        );
+    }
 }
 
 #[test]

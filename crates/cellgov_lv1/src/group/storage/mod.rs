@@ -7,11 +7,13 @@
 //! - `storage_get_async_status` (hypercall 249), which gives the
 //!   partition a completed request.
 //!
-//! It also answers three calls to storage devices:
+//! It also answers four calls to storage devices:
 //! - `storage_send_device_command` (hypercall 248), which starts a
 //!   command on a storage device;
 //! - `storage_create_region` (hypercall 250), whose checks of a new
 //!   region it answers;
+//! - `storage_set_region_acl` (hypercall 252), whose checks of a change
+//!   of an access entry it answers;
 //! - `storage_get_region_acl` (hypercall 253), which gives an access
 //!   entry of a region.
 //!
@@ -29,6 +31,7 @@ pub(crate) mod device_registration;
 mod read;
 mod region;
 mod region_acl;
+mod region_acl_set;
 mod registration;
 mod status;
 mod write;
