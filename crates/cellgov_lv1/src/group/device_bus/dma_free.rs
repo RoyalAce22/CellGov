@@ -66,8 +66,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// that lv1 finds.
 ///
 /// After a free that leaves the partition another region of the device,
-/// the next allocate for the device gets the refusal for a freed pool. No
-/// source gives the address that lv1's pool gives then. After a free that
+/// the next allocate for the device gets the address that lv1's search
+/// gives in the blocks of the partition's regions, or a named refusal when
+/// that address depends on a fact the regions do not give. After a free that
 /// leaves the partition no region of the device, the next allocate gets
 /// the device's first captured region again.
 ///

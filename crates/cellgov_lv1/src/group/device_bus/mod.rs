@@ -27,6 +27,7 @@
 mod close;
 mod dma_free;
 mod dma_map;
+mod dma_pool;
 mod dma_region;
 mod dma_unmap;
 mod io_segment;

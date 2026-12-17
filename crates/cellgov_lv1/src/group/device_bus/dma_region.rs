@@ -8,14 +8,15 @@
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::ALLOCATE_DEVICE_DMA_REGION;
 use cellgov_ps3_abi::lv1::device_bus::{
-    dma_region_handler, dma_region_shape_r3, game_os_dma_regions, DMA_REGION_BUS_RANGE_R3,
-    DMA_REGION_FLAGS_MAX, DMA_REGION_FLAGS_R3, DMA_REGION_FLAGS_RANGE_R3, DMA_REGION_NOT_OPEN_R3,
-    DMA_REGION_NO_BUS_R3, DMA_SLOT_COUNT, DMA_SLOT_DEVICES, OPEN_DEVICE_BUS_MAX,
+    dma_allocator, dma_region_handler, dma_region_shape_r3, game_os_dma_regions,
+    DMA_REGION_BUS_RANGE_R3, DMA_REGION_FLAGS_MAX, DMA_REGION_FLAGS_R3, DMA_REGION_FLAGS_RANGE_R3,
+    DMA_REGION_NOT_OPEN_R3, DMA_REGION_NO_BUS_R3, DMA_SLOT_COUNT, DMA_SLOT_DEVICES,
+    OPEN_DEVICE_BUS_MAX,
 };
 use cellgov_ps3_abi::lv1::network::{STATUS_INDICATOR_BUS, STATUS_INDICATOR_DEVICE};
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
-use super::{DeviceBusChange, DeviceBusState, OpenDevice};
+use super::{dma_pool, DeviceBusChange, DeviceBusState, OpenDevice};
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
@@ -102,50 +103,6 @@ const OTHER_HELD: UnmodelledError = UnmodelledError::new(
      pool state",
 );
 
-/// A call for a device after lv1 freed one of its regions while the
-/// partition holds another region of the device.
-///
-/// A close of the device and `free_device_dma_region` reach the same
-/// free method. lv1's free calls the device's method at +112 with the
-/// region's address [OFW-4.93 lv1 a:0x2276C8-0x2276E4]. That method reaches the pool's
-/// release [OFW-4.93 lv1 a:0x22D918-0x22D924]
-/// [OFW-4.93 lv1 a:0x22CEE0-0x22CEE4]. The release passes the address to
-/// the free function of the object that the pool's word at +160 selects
-/// [OFW-4.93 lv1 a:0x22CA78-0x22CB08]. That function removes the region's
-/// entry from its block [OFW-4.93 lv1 a:0x22AB28-0x22AB70].
-///
-/// A block that keeps another entry of the partition stays in the
-/// object. The next search tries the gap that the free left in that
-/// block [OFW-4.93 lv1 a:0x22ADC4-0x22AE34]. The fit depends on the
-/// entries' offsets in the block, and no capture reads them. So no source
-/// shows the address of that call.
-///
-/// A free that leaves the partition no region of the device clears the
-/// record. lv1's free then gives back each segment of each emptied block
-/// [OFW-4.93 lv1 a:0x22AC18-0x22AC3C] [OFW-4.93 lv1 a:0x2D8AA8-0x2D8AB4].
-/// The free's two checks fail only after lv1 destroys the owner of the
-/// partition's blocks [OFW-4.93 lv1 a:0x2D7658-0x2D7680]
-/// [OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC] [OFW-4.93 lv1 a:0x3049C8].
-/// The pick of a new range takes the first free segment of the device's
-/// own range in ascending order [OFW-4.93 lv1 a:0x2D9634-0x2D96A8]. So
-/// the pool is again in its state before the partition's first allocate.
-///
-/// The refusal holds for the device of the freed region alone. lv1's init
-/// gives the word at +160 the value 2 for device 0, 8 for device 1 and 9
-/// for device 2 [OFW-4.93 lv1 a:0x3A9924-0x3A9938]
-/// [OFW-4.93 lv1 a:0x3A9A4C-0x3A9A5C] [OFW-4.93 lv1 a:0x3A9AA0-0x3A9AB0].
-/// Each value selects an allocator with ranges of its own
-/// [OFW-4.93 lv1 a:0x22CD58-0x22CD90] [OFW-4.93 lv1 a:0x22A1F0-0x22A214],
-/// and the ranges of two devices do not overlap. A free gives back only
-/// the segment of the freed address [OFW-4.93 lv1 a:0x2D8974-0x2D8990],
-/// and the segment pick stays in the caller's range. So a free in one
-/// device leaves the next address of each other device, as the console
-/// capture of the allocators and the segment table shows.
-const FREED_POOL: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region for a device after lv1 freed one of its regions while the \
-     partition holds another, whose address depends on the gap that lv1's free leaves",
-);
-
 /// A call for device 1 or 2 after the partition holds all of its slots.
 const SLOTS_TAKEN: UnmodelledError = UnmodelledError::new(
     "an allocate_device_dma_region for device 1 or 2 of bus 1 after the partition holds all six \
@@ -168,12 +125,15 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// lv1 checks that the flags are 0 for device 0 alone. For devices 1 and
 /// 2, lv1 accepts flags 0 to 3.
 ///
-/// lv1 picks the address from a pool whose state CellGov does not model.
-/// The pool's state depends on the regions that lv1 gave before, so the
+/// lv1 picks the address from a pool whose state depends on the regions
+/// that lv1 gave before. While lv1 freed no region of the device, the
 /// answer gives the device's captured regions in the order of the calls.
 /// A call gets the address of the device's next captured region when its
-/// size and page shift are that region's. Each device has a pool of its
-/// own, so the regions of two devices can have the same address.
+/// size and page shift are that region's. After lv1 freed a region of the
+/// device while the partition holds another, the answer is the address
+/// that lv1's search gives in the blocks of the partition's regions. Each
+/// device has a pool of its own, so the regions of two devices can have
+/// the same address.
 ///
 /// The model makes these assumptions:
 /// - lv1's init leaves +120 of the device at a value other than -1, as
@@ -193,9 +153,10 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r3 is bus 2, 3 or 4;
 /// - r4 names a device of bus 1 other than devices 0, 1 and 2;
-/// - lv1 freed a region of the device while the partition holds another
-///   region of the device;
 /// - for device 1 or 2, the partition holds all six slots;
+/// - lv1 freed a region of the device while the partition holds another
+///   region of the device, and one of the refusals of
+///   [`dma_pool::refill_address`] applies;
 /// - the partition holds regions of the device other than its first
 ///   captured regions;
 /// - the partition holds each captured region of the device;
@@ -242,12 +203,24 @@ pub(crate) fn allocate_region(
     if let Some(r3) = dma_region_shape_r3(size, page_shift) {
         return lv1_answer(r3);
     }
-    if state.pool_freed(open_device) {
-        return FREED_POOL.refusal(request);
-    }
     let held: Vec<DmaRegion> = state.regions_of(open_device).collect();
     if slot_device && held.len() >= DMA_SLOT_COUNT {
         return SLOTS_TAKEN.refusal(request);
+    }
+    if state.pool_freed(open_device) {
+        let address = dma_allocator(firmware, bus, device)
+            .ok_or(dma_pool::FREED_POOL)
+            .and_then(|allocator| dma_pool::refill_address(allocator, &held, size, page_shift));
+        return match address {
+            Ok(address) => allocated(DmaRegion {
+                bus,
+                device,
+                address,
+                size,
+                page_shift,
+            }),
+            Err(error) => error.refusal(request),
+        };
     }
     let captured: Vec<DmaRegion> = game_os_dma_regions(firmware, bus, device)
         .map(|row| DmaRegion {
@@ -265,6 +238,12 @@ pub(crate) fn allocate_region(
     if (region.size, region.page_shift) != (size, page_shift) {
         return OTHER_SHAPE.refusal(request);
     }
+    allocated(region)
+}
+
+/// The answer that gives the partition `region`: 0 in r3 and the bus
+/// address in r4.
+fn allocated(region: DmaRegion) -> HypercallDisposition {
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), [region.address]);
     answer.push_change(DeviceBusChange::DmaRegionAllocated(region));
     HypercallDisposition::Answered(answer)

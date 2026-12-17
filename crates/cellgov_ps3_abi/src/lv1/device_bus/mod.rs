@@ -6,6 +6,7 @@
 //! these facts.
 
 mod close;
+mod dma_block;
 mod dma_free;
 mod dma_map;
 mod dma_region;
@@ -20,8 +21,8 @@ mod open;
 mod storage_bus;
 
 pub use self::{
-    close::*, dma_free::*, dma_map::*, dma_region::*, dma_unmap::*, game_os_mmio::*, io_segment::*,
-    iopte::*, mmio_map::*, mmio_region::*, mmio_unmap::*, open::*, storage_bus::*,
+    close::*, dma_block::*, dma_free::*, dma_map::*, dma_region::*, dma_unmap::*, game_os_mmio::*,
+    io_segment::*, iopte::*, mmio_map::*, mmio_region::*, mmio_unmap::*, open::*, storage_bus::*,
 };
 
 #[cfg(test)]
@@ -63,6 +64,10 @@ mod dma_device_2_console_tests;
 #[cfg(test)]
 #[path = "tests/dma_segments_console_tests.rs"]
 mod dma_segments_console_tests;
+
+#[cfg(test)]
+#[path = "tests/dma_entries_console_tests.rs"]
+mod dma_entries_console_tests;
 
 #[cfg(test)]
 #[path = "tests/dma_map_tests.rs"]

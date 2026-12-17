@@ -2,7 +2,6 @@
 //! device, through the hypervisor's own handlers.
 
 use super::*;
-use crate::answer::HypercallRefusal;
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{CLOSE_DEVICE, FREE_DEVICE_DMA_REGION, OPEN_DEVICE};
@@ -87,15 +86,6 @@ fn address_of(disposition: &HypercallDisposition) -> Option<u64> {
     }
 }
 
-fn freed_pool_refusal(request: &HypercallRequest) -> HypercallDisposition {
-    HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
-        number: ALLOCATE_DEVICE_DMA_REGION,
-        unit: request.unit,
-        pc: request.pc,
-        what: FREED_POOL.what,
-    })
-}
-
 fn open(hv: &mut Hypervisor, device: OpenDevice) {
     dispatch_ok(hv, &call(OPEN_DEVICE, &[device.bus, device.device, 0]));
 }
@@ -155,10 +145,10 @@ fn a_reopened_device_gets_its_captured_regions_again_in_order() {
 }
 
 /// A free that leaves the partition another region of the device leaves
-/// a gap whose fit no capture gives [OFW-4.93 lv1 a:0x22ADC4-0x22AE34].
+/// a gap that the next search tries [OFW-4.93 lv1 a:0x22ADC4-0x22AE34].
 /// A free of the last region gives back the emptied blocks.
 #[test]
-fn a_free_with_another_region_held_refuses_and_a_free_of_the_last_clears_the_record() {
+fn a_free_with_another_region_held_refills_its_gap_and_a_free_of_the_last_clears_the_record() {
     let mut hv = hypervisor();
     open(&mut hv, DEVICE_1);
     let rows = captured(DEVICE_1);
@@ -176,9 +166,13 @@ fn a_free_with_another_region_held_refuses_and_a_free_of_the_last_clears_the_rec
     };
     dispatch_ok(&mut hv, &free(rows[1]));
     assert!(hv.groups().device_bus().pool_freed(DEVICE_1));
-    let request = allocate(DEVICE_1, rows[1]);
-    assert_eq!(hv.dispatch(&request), freed_pool_refusal(&request));
+    assert_eq!(
+        address_of(&hv.dispatch(&allocate(DEVICE_1, rows[1]))),
+        Some(rows[1].address)
+    );
+    assert!(hv.groups().device_bus().pool_freed(DEVICE_1));
 
+    dispatch_ok(&mut hv, &free(rows[1]));
     dispatch_ok(&mut hv, &free(rows[0]));
     assert!(!hv.groups().device_bus().pool_freed(DEVICE_1));
     assert_eq!(
