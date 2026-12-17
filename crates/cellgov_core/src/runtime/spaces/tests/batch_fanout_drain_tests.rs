@@ -15,7 +15,7 @@ use crate::runtime::{StepError, UnsettledHostWrite};
 
 /// As [`record`] for a store of 1. Any other store clears the record
 /// words, so no later write ends a recorded generation.
-fn record_or_clear(
+pub(super) fn record_or_clear(
     words: &mut [RegisterWord],
     index: usize,
     store: RegisterStore,
@@ -70,4 +70,33 @@ fn a_batch_the_drain_settles_but_no_file_settles_together_stops_at_its_refused_s
         })
     );
     assert_eq!(rt.step().err(), Some(StepError::HostWriteUnsettled));
+}
+
+#[test]
+fn a_same_space_sibling_after_a_store_that_clears_the_record_lands_with_no_stop() {
+    let mut boot = GuestMemory::new(0x100);
+    record_windows_with(&mut boot, &[W1], record_or_clear, refuse_any);
+    let mut rt = Runtime::new(boot, Budget::new(100), 100);
+    let (view, sibling) = (W1.real + 0x100, 0x3000);
+    rt.register_shared_mapping(
+        1,
+        SEG_SIZE,
+        &[
+            (AddressSpaceId::BOOT, view),
+            (AddressSpaceId::BOOT, sibling),
+        ],
+    )
+    .expect("two views of one fresh key");
+    let boot = rt.space_memory(AddressSpaceId::BOOT).expect("space 0");
+    assert_eq!(
+        boot.unsettled_by(&[range(sibling, 4), range(WORD, 4), range(view, 4)], &[]),
+        Some(WORD),
+        "the writes judged together"
+    );
+
+    commit_writes(&mut rt, vec![WORD, view]).expect("the batch commits");
+
+    assert_eq!(rt.unsettled_host_write(), None);
+    assert_eq!(bytes_in(&rt, AddressSpaceId::BOOT, view), [7; 4]);
+    assert_eq!(bytes_in(&rt, AddressSpaceId::BOOT, sibling), [7; 4]);
 }

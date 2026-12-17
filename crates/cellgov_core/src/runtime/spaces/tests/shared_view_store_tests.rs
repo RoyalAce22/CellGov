@@ -1,9 +1,11 @@
-//! A store through one view spares its own reservation over the others.
+//! A store through one view reaches every view of its segment, and a
+//! shared write spares its own reservation over the others.
 //!
 //! Every view of a shared segment names one reservation granule, so the
 //! split the commit pipeline applies in the view a store lands in is
 //! the split the replicated writes carry into the siblings: the storing
-//! unit keeps its reservation, every other holder loses theirs.
+//! unit keeps its reservation, every other holder loses theirs. A label
+//! write spares no unit.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -43,10 +45,22 @@ fn range(addr: u64) -> ByteRange {
     ByteRange::new(GuestAddr::new(addr), LEN).expect("a 4-byte range")
 }
 
+/// The effect that lands [`MARK`] at [`OFFSET`] in view 0.
+#[derive(Clone, Copy, Debug)]
+enum Store {
+    /// An `RsxLabelWrite` at [`OFFSET`] above a label base of view 0.
+    Label,
+    /// An `RsxReportTimerWrite` at [`OFFSET`] above a label base of view 0.
+    ReportTimer,
+    /// A `SharedWriteIntent` that the writer emits.
+    Shared,
+}
+
 /// Writes [`MARK`] once through view 0 and finishes.
 #[derive(Clone)]
 struct ViewWriter {
     id: UnitId,
+    store: Store,
     done: bool,
 }
 
@@ -72,21 +86,28 @@ impl ExecutionUnit for ViewWriter {
         effects: &mut Vec<Effect>,
     ) -> ExecutionStepResult {
         self.done = true;
-        effects.push(Effect::shared_write(
-            range(VIEW0_BASE + OFFSET),
-            WritePayload::new(vec![MARK; LEN as usize]),
-            self.id,
-            GuestTicks::ZERO,
-        ));
+        let offset = OFFSET as u32;
+        let value = u32::from_be_bytes([MARK; LEN as usize]);
+        effects.push(match self.store {
+            Store::Label => Effect::RsxLabelWrite { offset, value },
+            Store::ReportTimer => Effect::RsxReportTimerWrite { offset, value },
+            Store::Shared => Effect::shared_write(
+                range(VIEW0_BASE + OFFSET),
+                WritePayload::new(vec![MARK; LEN as usize]),
+                self.id,
+                GuestTicks::ZERO,
+            ),
+        });
         ExecutionStepResult::spent(YieldReason::Finished, budget)
     }
 
     fn snapshot(&self) {}
 }
 
-/// One segment in three views, with the writer registered.
-fn segment_with_writer() -> Runtime {
+/// One segment in three views, with the writer of `store` registered.
+fn segment_with_writer(store: Store) -> Runtime {
     let mut rt = Runtime::new(GuestMemory::new(0x100), Budget::new(4), 100);
+    rt.set_rsx_label_base(GuestAddr::new(VIEW0_BASE));
     rt.create_address_space(S1).expect("a fresh space id");
     rt.register_shared_mapping(
         KEY,
@@ -98,9 +119,11 @@ fn segment_with_writer() -> Runtime {
         ],
     )
     .expect("three non-overlapping views of one fresh key");
-    let id = rt
-        .registry_mut()
-        .register_with(|id| ViewWriter { id, done: false });
+    let id = rt.registry_mut().register_with(|id| ViewWriter {
+        id,
+        store,
+        done: false,
+    });
     assert_eq!(id, WRITER, "registration order moved the writer");
     rt
 }
@@ -114,55 +137,80 @@ fn commit_the_store(rt: &mut Runtime) -> CommitOutcome {
 /// The premise: the store reaches all three views, so a reservation
 /// over any of them covers bytes the store replaced.
 #[test]
-fn the_store_reaches_every_view_of_the_segment() {
-    let mut rt = segment_with_writer();
-    commit_the_store(&mut rt);
+fn each_store_kind_reaches_every_view_of_the_segment() {
+    for store in [Store::Label, Store::ReportTimer, Store::Shared] {
+        let mut rt = segment_with_writer(store);
+        commit_the_store(&mut rt);
 
-    let want = Some(vec![MARK; LEN as usize]);
-    assert_eq!(
-        rt.memory()
-            .read(range(VIEW0_BASE + OFFSET))
-            .map(std::borrow::Cow::into_owned),
-        want,
-        "the view the store landed in",
-    );
-    assert_eq!(
-        rt.memory()
-            .read(range(ALIAS_BASE + OFFSET))
-            .map(std::borrow::Cow::into_owned),
-        want,
-        "the repeat map in the same space",
-    );
-    let child = rt.space_memory(S1).expect("the child space exists");
-    assert_eq!(
-        child
-            .read(range(VIEW1_BASE + OFFSET))
-            .map(std::borrow::Cow::into_owned),
-        want,
-        "and the view in the child space",
-    );
+        let want = Some(vec![MARK; LEN as usize]);
+        assert_eq!(
+            rt.memory()
+                .read(range(VIEW0_BASE + OFFSET))
+                .map(std::borrow::Cow::into_owned),
+            want,
+            "{store:?}: the view the store landed in",
+        );
+        assert_eq!(
+            rt.memory()
+                .read(range(ALIAS_BASE + OFFSET))
+                .map(std::borrow::Cow::into_owned),
+            want,
+            "{store:?}: the repeat map in the same space",
+        );
+        let child = rt.space_memory(S1).expect("the child space exists");
+        assert_eq!(
+            child
+                .read(range(VIEW1_BASE + OFFSET))
+                .map(std::borrow::Cow::into_owned),
+            want,
+            "{store:?}: the view in the child space",
+        );
+    }
 }
 
-/// The storing unit keeps its reservation over the alias it did not
-/// store through.
+/// One store kind, and whether the committing unit keeps its reservation
+/// over the alias it did not store through.
+struct SpareCase {
+    store: Store,
+    kept: bool,
+}
+
+/// A shared write spares its emitter over every view. A label write spares
+/// no unit, because the RSX has no `UnitId`.
 #[test]
-fn a_store_spares_its_own_reservation_over_a_sibling_view() {
-    let mut rt = segment_with_writer();
-    rt.reservations_mut()
-        .insert_or_replace(WRITER, ReservedLine::containing(ALIAS_BASE + OFFSET));
+fn only_a_shared_write_spares_the_committing_units_reservation_over_a_sibling_view() {
+    let cases = [
+        SpareCase {
+            store: Store::Label,
+            kept: false,
+        },
+        SpareCase {
+            store: Store::ReportTimer,
+            kept: false,
+        },
+        SpareCase {
+            store: Store::Shared,
+            kept: true,
+        },
+    ];
+    for SpareCase { store, kept } in cases {
+        let mut rt = segment_with_writer(store);
+        rt.reservations_mut()
+            .insert_or_replace(WRITER, ReservedLine::containing(ALIAS_BASE + OFFSET));
 
-    let outcome = commit_the_store(&mut rt);
+        let outcome = commit_the_store(&mut rt);
 
-    assert_eq!(
-        rt.reservations().get(WRITER),
-        Some(ReservedLine::containing(ALIAS_BASE + OFFSET)),
-        "one granule backs every view, and a unit's own store does not \
-         clear its own reservation over it",
-    );
-    assert_eq!(
-        outcome.reservations_cleared, 0,
-        "the only holder was the storing unit, so nothing was swept",
-    );
+        assert_eq!(
+            rt.reservations().get(WRITER),
+            kept.then(|| ReservedLine::containing(ALIAS_BASE + OFFSET)),
+            "{store:?}: the reservation over the alias",
+        );
+        assert_eq!(
+            outcome.reservations_cleared,
+            usize::from(!kept),
+            "{store:?}: the committing unit is the only holder",
+        );
+    }
 }
 
 /// Every other holder loses theirs, in both spaces.
@@ -171,7 +219,7 @@ fn a_store_spares_its_own_reservation_over_a_sibling_view() {
 /// swept nothing at all.
 #[test]
 fn a_store_sweeps_every_other_holder_over_every_view() {
-    let mut rt = segment_with_writer();
+    let mut rt = segment_with_writer(Store::Shared);
     rt.reservations_mut().insert_or_replace(
         OTHER_SAME_SPACE,
         ReservedLine::containing(ALIAS_BASE + OFFSET),

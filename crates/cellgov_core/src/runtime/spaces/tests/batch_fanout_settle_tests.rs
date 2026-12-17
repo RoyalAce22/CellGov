@@ -1,6 +1,6 @@
 //! A guest batch into shared views lands no part of itself when a register
-//! file cannot settle the sibling writes of the whole batch, judged
-//! together and with the batch's own writes in the same space.
+//! file cannot settle the sibling writes of the batch. A file judges a
+//! sibling in the source space with its source write, in stage order.
 
 use cellgov_effects::{Effect, WritePayload};
 use cellgov_event::UnitId;
@@ -168,50 +168,95 @@ pub(super) fn commit_writes(rt: &mut Runtime, to: Vec<u64>) -> Result<(), Commit
     rt.commit_step(&mut step).map(|_| ())
 }
 
+/// Settles the first write that ends a window and sets the second record
+/// word to 1. Settles no later such write.
+fn settle_once(words: &mut [RegisterWord], change: &cellgov_mem::RegisterChange<'_>) -> bool {
+    if change.ended.is_empty() {
+        return true;
+    }
+    if words[2] == RegisterWord::known(1) {
+        return false;
+    }
+    words[2] = RegisterWord::known(1);
+    true
+}
+
+/// A batch of writes at `writes` in space 0, through the views of
+/// `mappings`. A file of space 1 refuses the sibling at `refused`.
+struct LaterSiblingCase {
+    name: &'static str,
+    expiry: RegisterExpiry,
+    mappings: Vec<Vec<(AddressSpaceId, u64)>>,
+    writes: Vec<u64>,
+    refused: u64,
+}
+
 #[test]
 fn a_batch_whose_later_write_has_a_sibling_no_file_settles_lands_no_write() {
-    let mut rt = Runtime::new(GuestMemory::new(0x100), Budget::new(100), 100);
-    let mut child = GuestMemory::from_regions(Vec::new()).expect("an empty region set");
-    record_windows(&mut child, &[W1], refuse_any);
-    rt.create_address_space_with(S1, child)
-        .expect("a fresh space id");
-    rt.create_address_space(S2).expect("a fresh space id");
-    rt.register_shared_mapping(
-        1,
-        SEG_SIZE,
-        &[(AddressSpaceId::BOOT, 0x2_0000), (S2, 0x5000)],
-    )
-    .expect("two views of one fresh key");
-    let inside = W1.real + 0x100;
-    rt.register_shared_mapping(
-        2,
-        SEG_SIZE,
-        &[(AddressSpaceId::BOOT, 0x1_0000), (S1, inside), (S2, 0x3000)],
-    )
-    .expect("three views of one fresh key");
+    let (first, second) = (W1.real + 0x100, W1.real + 0x200);
+    let cases = [
+        LaterSiblingCase {
+            name: "a file settles no sibling of the later write",
+            expiry: refuse_any,
+            mappings: vec![
+                vec![(AddressSpaceId::BOOT, 0x2_0000), (S2, 0x5000)],
+                vec![(AddressSpaceId::BOOT, 0x1_0000), (S1, first), (S2, 0x3000)],
+            ],
+            writes: vec![0x2_0000, 0x1_0000],
+            refused: first,
+        },
+        LaterSiblingCase {
+            name: "a file settles the first sibling and not the second",
+            expiry: settle_once,
+            mappings: vec![
+                vec![(AddressSpaceId::BOOT, 0x2_0000), (S1, first)],
+                vec![(AddressSpaceId::BOOT, 0x3_0000), (S1, second)],
+            ],
+            writes: vec![0x2_0000, 0x3_0000],
+            refused: second,
+        },
+    ];
+    for case in cases {
+        let mut rt = Runtime::new(GuestMemory::new(0x100), Budget::new(100), 100);
+        let mut child = GuestMemory::from_regions(Vec::new()).expect("an empty region set");
+        record_windows(&mut child, &[W1], case.expiry);
+        rt.create_address_space_with(S1, child)
+            .expect("a fresh space id");
+        rt.create_address_space(S2).expect("a fresh space id");
+        for (key, views) in (1..).zip(&case.mappings) {
+            rt.register_shared_mapping(key, SEG_SIZE, views)
+                .expect("views of one fresh key");
+        }
 
-    commit_writes(&mut rt, vec![0x2_0000, 0x1_0000]).expect("the batch commits nothing");
+        commit_writes(&mut rt, case.writes).expect("the batch commits nothing");
 
-    for (space, addr) in [
-        (AddressSpaceId::BOOT, 0x2_0000),
-        (S2, 0x5000),
-        (AddressSpaceId::BOOT, 0x1_0000),
-        (S1, inside),
-        (S2, 0x3000),
-    ] {
-        assert_eq!(bytes_in(&rt, space, addr), [0; 4], "{space:?} 0x{addr:x}");
+        for &(space, addr) in case.mappings.iter().flatten() {
+            assert_eq!(
+                bytes_in(&rt, space, addr),
+                [0; 4],
+                "{}: {space:?} 0x{addr:x}",
+                case.name
+            );
+        }
+        assert_eq!(
+            rt.unsettled_host_write(),
+            Some(UnsettledHostWrite {
+                writer: HostWriter::SharedViewFanout,
+                space: S1,
+                addr: case.refused,
+                register_file: WORD,
+                owners: 1,
+            }),
+            "{}",
+            case.name
+        );
+        assert_eq!(
+            rt.step().err(),
+            Some(StepError::HostWriteUnsettled),
+            "{}",
+            case.name
+        );
     }
-    assert_eq!(
-        rt.unsettled_host_write(),
-        Some(UnsettledHostWrite {
-            writer: HostWriter::SharedViewFanout,
-            space: S1,
-            addr: inside,
-            register_file: WORD,
-            owners: 1,
-        })
-    );
-    assert_eq!(rt.step().err(), Some(StepError::HostWriteUnsettled));
 }
 
 #[test]
@@ -240,6 +285,46 @@ fn a_same_space_sibling_that_no_file_settles_with_the_source_write_lands_no_writ
             writer: HostWriter::SharedViewFanout,
             space: AddressSpaceId::BOOT,
             addr: view_b,
+            register_file: WORD,
+            owners: 1,
+        })
+    );
+}
+
+#[test]
+fn a_same_space_stop_names_the_sibling_no_file_settles_and_not_an_earlier_one() {
+    let mut boot = GuestMemory::new(0x100);
+    record_windows(&mut boot, &[W1], refuse_any);
+    let mut rt = Runtime::new(boot, Budget::new(100), 100);
+    let (first, settled) = (0x5000, 0x6000);
+    let (second, refused) = (0x7000, W1.real + 0x100);
+    for (key, views) in [(1, [first, settled]), (2, [second, refused])] {
+        rt.register_shared_mapping(
+            key,
+            SEG_SIZE,
+            &[
+                (AddressSpaceId::BOOT, views[0]),
+                (AddressSpaceId::BOOT, views[1]),
+            ],
+        )
+        .expect("two views of one fresh key");
+    }
+
+    commit_writes(&mut rt, vec![first, second]).expect("the batch commits nothing");
+
+    for addr in [first, settled, second, refused] {
+        assert_eq!(
+            bytes_in(&rt, AddressSpaceId::BOOT, addr),
+            [0; 4],
+            "0x{addr:x}"
+        );
+    }
+    assert_eq!(
+        rt.unsettled_host_write(),
+        Some(UnsettledHostWrite {
+            writer: HostWriter::SharedViewFanout,
+            space: AddressSpaceId::BOOT,
+            addr: refused,
             register_file: WORD,
             owners: 1,
         })

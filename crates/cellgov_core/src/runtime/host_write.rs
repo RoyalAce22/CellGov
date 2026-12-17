@@ -153,35 +153,62 @@ pub(in crate::runtime) fn unsettled_target(
     spaces: &SpaceTable,
     targets: &[HostWriteTarget],
 ) -> Option<UnsettledHostWrite> {
+    let (named, (register_file, owners)) = first_refused(
+        targets,
+        |t| (t.space, t.range),
+        |space, ranges| {
+            let mem = super::spaces::resolve_space_memory(memory, spaces, space);
+            mem.unsettled_by(ranges, &[])
+                .map(|file| (file, refusing_files(mem, ranges, file)))
+        },
+    )?;
+    Some(UnsettledHostWrite {
+        writer: named.writer,
+        space: named.space,
+        addr: named.range.start().raw(),
+        register_file,
+        owners,
+    })
+}
+
+/// The target of `targets` that a stop names, with its refusal, or `None`
+/// when `judge` refuses no space's targets.
+///
+/// This is the one rule that names the write of a refused set. `key`
+/// gives the space and the range of a target. The rule takes the spaces
+/// in the order of their first target, and for each space:
+///
+/// - `judge` gets the ranges of all targets in that space together;
+/// - on a refusal, the result is the first target of that space that
+///   `judge` refuses alone;
+/// - when `judge` refuses no target alone, the result is the first
+///   target of that space, with the joint refusal.
+pub(in crate::runtime) fn first_refused<T, R>(
+    targets: &[T],
+    key: impl Fn(&T) -> (AddressSpaceId, ByteRange),
+    mut judge: impl FnMut(AddressSpaceId, &[ByteRange]) -> Option<R>,
+) -> Option<(&T, R)> {
     let mut judged: Vec<AddressSpaceId> = Vec::new();
     for first in targets {
-        if judged.contains(&first.space) {
+        let (space, _) = key(first);
+        if judged.contains(&space) {
             continue;
         }
-        judged.push(first.space);
-        let ranges: Vec<ByteRange> = targets
+        judged.push(space);
+        let in_space: Vec<(&T, ByteRange)> = targets
             .iter()
-            .filter(|t| t.space == first.space)
-            .map(|t| t.range)
+            .map(|t| (t, key(t)))
+            .filter(|&(_, (s, _))| s == space)
+            .map(|(t, (_, range))| (t, range))
             .collect();
-        let mem = super::spaces::resolve_space_memory(memory, spaces, first.space);
-        if let Some(joint) = mem.unsettled_by(&ranges, &[]) {
-            let (named, register_file, named_ranges) = targets
-                .iter()
-                .filter(|t| t.space == first.space)
-                .find_map(|t| {
-                    mem.unsettled_by(&[t.range], &[])
-                        .map(|file| (t, file, std::slice::from_ref(&t.range)))
-                })
-                .unwrap_or((first, joint, &ranges[..]));
-            return Some(UnsettledHostWrite {
-                writer: named.writer,
-                space: named.space,
-                addr: named.range.start().raw(),
-                register_file,
-                owners: refusing_files(mem, named_ranges, register_file),
-            });
-        }
+        let ranges: Vec<ByteRange> = in_space.iter().map(|&(_, range)| range).collect();
+        let Some(joint) = judge(space, &ranges) else {
+            continue;
+        };
+        let alone = in_space
+            .iter()
+            .find_map(|&(t, range)| judge(space, &[range]).map(|refusal| (t, refusal)));
+        return Some(alone.unwrap_or((first, joint)));
     }
     None
 }
@@ -283,7 +310,7 @@ impl Runtime {
         bytes: &[u8],
         exempt: Option<UnitId>,
     ) -> Result<usize, MemError> {
-        let (mem, reservations) = super::spaces::resolve_commit_targets(
+        let (mem, _) = super::spaces::resolve_commit_targets(
             &mut self.memory,
             &mut self.reservations,
             &mut self.spaces,
@@ -319,6 +346,35 @@ impl Runtime {
             });
         }
         mem.apply_commit(range, bytes)?;
+        let cleared = self.record_host_write(writer, space, range, exempt);
+        if let Some(tap) = self.tap.as_deref_mut() {
+            tap.write(space.raw(), range.start().raw(), bytes);
+        }
+        Ok(cleared)
+    }
+
+    /// Runs the steps of [`Self::host_write`] that follow the landing of
+    /// its bytes, except the tap, and returns the count of reservations
+    /// the clear sweep dropped.
+    ///
+    /// The caller landed the bytes over `range` in `space` itself, and
+    /// reports them to the tap where they land. The steps are the clear
+    /// sweep, the drop of predecoded code, the observation and the trace
+    /// record.
+    pub(super) fn record_host_write(
+        &mut self,
+        writer: HostWriter,
+        space: AddressSpaceId,
+        range: ByteRange,
+        exempt: Option<UnitId>,
+    ) -> usize {
+        let (_, reservations) = super::spaces::resolve_commit_targets(
+            &mut self.memory,
+            &mut self.reservations,
+            &mut self.spaces,
+            space,
+        );
+        let (addr, len) = (range.start().raw(), range.length());
         let cleared = reservations.clear_covering(addr, len, exempt);
         // A write by another mechanism changes what the next fetch must
         // see once the modification sequence runs, as a store does.
@@ -335,14 +391,11 @@ impl Runtime {
                 range,
             });
         }
-        if let Some(tap) = self.tap.as_deref_mut() {
-            tap.write(space.raw(), addr, bytes);
-        }
         if self.mode != RuntimeMode::FaultDriven {
-            // Both casts narrow to the record's u32 fields:
-            // `apply_commit` proved the range lies inside one region,
-            // a region spans a 32-bit guest address space, and the
-            // table holds one entry per registered unit.
+            // Both casts narrow to the record's u32 fields: the landed
+            // range lies inside one region, a region spans a 32-bit
+            // guest address space, and the table holds one entry per
+            // registered unit.
             debug_assert!(
                 len <= u64::from(u32::MAX) && cleared <= u32::MAX as usize,
                 "host write at {addr:#x}+{len:#x} clearing {cleared} reservations \
@@ -356,7 +409,7 @@ impl Runtime {
                 reservations_cleared: cleared as u32,
             });
         }
-        Ok(cleared)
+        cleared
     }
 
     /// Drops every unit's predecoded code over `[addr, addr + len)`.
@@ -428,6 +481,10 @@ mod settle_tests;
 #[cfg(test)]
 #[path = "tests/host_write_all_or_none_tests.rs"]
 mod all_or_none_tests;
+
+#[cfg(test)]
+#[path = "tests/host_write_first_refused_tests.rs"]
+mod first_refused_tests;
 
 #[cfg(test)]
 #[path = "tests/place_bytes_tests.rs"]

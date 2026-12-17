@@ -1533,11 +1533,11 @@ mod register_written_settle_tests;
 
 #[path = "guest_register.rs"]
 mod register;
-pub(crate) use register::{ChangeSettlement, RegisterSettlement};
 pub use register::{
-    Line, OwnedBytes, RegisterChange, RegisterExpiry, RegisterLine, RegisterOwned,
+    BatchDryRun, Line, OwnedBytes, RegisterChange, RegisterExpiry, RegisterLine, RegisterOwned,
     RegisterPassBack, RegisterRule, RegisterStore, RegisterWord,
 };
+pub(crate) use register::{ChangeSettlement, RegisterSettlement};
 use register::{RegisterFile, RegisterReader, RegisterWriter};
 
 #[cfg(test)]
@@ -1611,6 +1611,10 @@ mod register_line_tests;
 #[cfg(test)]
 #[path = "tests/register_line_refusal_tests.rs"]
 mod register_line_refusal_tests;
+
+#[cfg(test)]
+#[path = "tests/alias_timeline_tests.rs"]
+mod alias_timeline_tests;
 
 #[cfg(test)]
 #[path = "tests/owned_bytes_tests.rs"]

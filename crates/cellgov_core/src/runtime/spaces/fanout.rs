@@ -1,12 +1,13 @@
 //! Replicating committed writes across the views of a shared segment.
 
 use cellgov_event::UnitId;
-use cellgov_mem::{ByteRange, GuestAddr};
+use cellgov_mem::{BatchDryRun, ByteRange, GuestAddr, GuestMemory, MemError, StagedWrite};
 use cellgov_trace::HostWriter;
 
-use crate::commit::StagedBatch;
-use crate::runtime::host_write::HostWriteTarget;
+use crate::commit::{fanout_source, StagedBatch};
+use crate::runtime::host_write::{first_refused, HostWriteTarget};
 use crate::runtime::state::Runtime;
+use crate::runtime::UnsettledHostWrite;
 
 use super::table::{AddressSpaceId, SpaceTable};
 
@@ -14,24 +15,28 @@ impl Runtime {
     /// Replicate the committed writes that landed in a shared view into
     /// every sibling view, and return the reservations that cleared.
     ///
-    /// Runs after a successful commit, inside the same batch boundary;
-    /// mappings in key order, views in registration order. Each write
-    /// spares its emitter's reservation; see
+    /// Runs after a successful commit, inside the same batch boundary. It
+    /// visits mappings in key order and views in registration order. The
+    /// writes are those that [`crate::commit::fanout_source`] names under
+    /// `label_base`, and each spares the unit that it names; see
     /// [`Runtime::fanout_committed_range`].
+    ///
+    /// The drain landed each sibling in `source_space` with its source
+    /// write ([`Runtime::latch_unsettled_batch_fanout`]), and the tap got
+    /// it there. For those siblings, the fanout runs only the other steps
+    /// of a host write after its bytes land ([`Runtime::record_host_write`]).
     pub(in crate::runtime) fn fanout_shared_writes(
         &mut self,
         source_space: AddressSpaceId,
         effects: &[cellgov_effects::Effect],
+        label_base: u32,
     ) -> usize {
         if self.spaces.shared.is_empty() {
             return 0;
         }
         let mut cleared = 0usize;
         for effect in effects {
-            let (range, source) = match effect {
-                cellgov_effects::Effect::SharedWriteIntent { range, source, .. } => {
-                    (*range, *source)
-                }
+            let (range, exempt) = match effect {
                 // A conditional store commits to the source space only,
                 // so one through a shared view leaves the siblings
                 // incoherent. No producer does that yet; the assertion
@@ -61,91 +66,84 @@ impl Runtime {
                     }
                     continue;
                 }
-                _ => continue,
+                _ => match fanout_source(effect, label_base) {
+                    Some(source) => source,
+                    None => continue,
+                },
             };
-            // The storing unit keeps its reservation over every alias;
-            // see the doc on `Runtime::fanout_committed_range`.
+            // The storing unit keeps its reservation over every alias,
+            // and a label write spares no unit; see the doc on
+            // `Runtime::fanout_committed_range`.
             // [PPC-Book2 p:10 s:1.7.3.1] the granule holds the real
             // address an effective address maps to, and only another
             // processor's store clears it.
-            cleared += self.fanout_committed_range(source_space, range, Some(source));
+            cleared += self.fanout_range(source_space, range, exempt, true);
         }
         cleared
     }
 
-    /// Checks the sibling writes of the validated batch `effects` before
-    /// any of the batch lands. Returns whether a register file cannot
-    /// settle them, in which case the caller lands none of the batch.
+    /// Checks the sibling writes of the validated `batch` before any of
+    /// the batch lands. Returns the writes that the drain lands with each
+    /// staged write, or `None` when a register file cannot settle the
+    /// siblings. On `None`, the caller lands none of the batch.
     ///
-    /// `batch` is what the commit pipeline staged from `effects`. The
-    /// check judges:
+    /// The sources are the writes whose stage `batch` records
+    /// ([`StagedBatch::shared_stages`]). A view aliases its sibling, so a
+    /// sibling in `source_space` lands with its source write, in stage
+    /// order. The returned writes are those siblings
+    /// ([`crate::commit::CommitPipeline::land`]). The files judge the
+    /// siblings in two steps:
     ///
-    /// - the siblings of every `SharedWriteIntent` together;
-    /// - a sibling in `source_space` together with every staged write.
+    /// - first the siblings in `source_space`, in the drain;
+    /// - then each sibling in another space, where the fanout lands it
+    ///   after the drain ([`Runtime::fanout_shared_writes`]).
     ///
     /// A refusal latches the stop
     /// ([`crate::runtime::UnsettledHostWrite`]), which names a sibling
     /// write.
     ///
-    /// A batch that the drain refuses passes this check. The commit
-    /// pipeline then refuses the batch with its own memory error.
+    /// When the drain refuses the batch without its siblings, the result
+    /// holds no write. The commit pipeline then refuses the batch with its
+    /// own memory error.
     pub(in crate::runtime) fn latch_unsettled_batch_fanout(
         &mut self,
         source_space: AddressSpaceId,
-        effects: &[cellgov_effects::Effect],
         batch: &StagedBatch,
-    ) -> bool {
+    ) -> Option<Vec<Vec<StagedWrite>>> {
         if self.spaces.shared.is_empty() {
-            return false;
+            return Some(Vec::new());
         }
-        let Some(staged) = batch.ranges() else {
-            return false;
+        let Some(shared) = batch.shared_stages() else {
+            return Some(Vec::new());
         };
         let own = super::resolve_space_memory(&self.memory, &self.spaces, source_space);
-        if batch.check_drain(own).is_err() {
-            return false;
+        if batch.check_drain_with_aliases(own, &[]).is_err() {
+            return Some(Vec::new());
         }
-        let sources: Vec<ByteRange> = effects
-            .iter()
-            .filter_map(|effect| match effect {
-                cellgov_effects::Effect::SharedWriteIntent { range, .. } => Some(*range),
-                _ => None,
-            })
-            .collect();
-        let targets: Vec<HostWriteTarget> = sources
-            .iter()
-            .flat_map(|&range| fanout_targets(&self.spaces, source_space, range))
-            .map(|(space, range)| HostWriteTarget {
-                writer: HostWriter::SharedViewFanout,
-                space,
-                range,
-            })
-            .collect();
-        if self.latch_unsettled(&targets).is_some() {
-            return true;
-        }
-        let Some(named) = targets.iter().find(|t| t.space == source_space) else {
-            return false;
+        let aliases = same_space_aliases(&self.spaces, source_space, batch, shared);
+        let stop = match batch.check_drain_with_aliases(own, &aliases) {
+            Err(refusal) if file_refusal(refusal).is_some() => {
+                same_space_stop(batch, own, source_space, &aliases)
+            }
+            // The drain lands the siblings, so the commit pipeline refuses
+            // the batch with any other refusal.
+            Err(_) => None,
+            Ok(()) => {
+                // In range: `StagedBatch::stage_shared` records the index
+                // of its one push just before it pushes, and no write
+                // leaves a batch before it lands.
+                let sources: Vec<ByteRange> = shared
+                    .iter()
+                    .map(|&stage| batch.writes()[stage].range)
+                    .collect();
+                fanout_stop(&self.memory, &self.spaces, source_space, &sources)
+            }
         };
-        let mem = super::resolve_space_memory(&self.memory, &self.spaces, source_space);
-        let joint: Vec<ByteRange> = targets
-            .iter()
-            .filter(|t| t.space == source_space)
-            .map(|t| t.range)
-            .chain(staged.iter().copied())
-            .collect();
-        let Some(register_file) = mem.unsettled_by(&joint, &[]) else {
-            return false;
-        };
-        let stop = crate::runtime::UnsettledHostWrite {
-            writer: named.writer,
-            space: named.space,
-            addr: named.range.start().raw(),
-            register_file,
-            owners: crate::runtime::host_write::refusing_files(mem, &joint, register_file),
+        let Some(stop) = stop else {
+            return Some(aliases);
         };
         self.unsettled_host_write.get_or_insert(stop);
-        true
+        None
     }
 
     /// Replicate one committed range from `source_space` into every
@@ -153,8 +151,8 @@ impl Runtime {
     /// reservations that cleared.
     ///
     /// `exempt` is the one unit whose reservation survives the
-    /// replicated write: [`Runtime::fanout_shared_writes`] passes the
-    /// store's emitter, a DMA landing its issuer. A unit belongs to one
+    /// replicated write: [`Runtime::fanout_shared_writes`] passes a shared
+    /// write's emitter and `None` for a label write. A unit belongs to one
     /// space, so the id matches a holder in one table and nothing in
     /// every other.
     /// [PPC-Book2 p:10 s:1.7.3.1] a reservation granule holds the real
@@ -174,6 +172,19 @@ impl Runtime {
         source_space: AddressSpaceId,
         range: ByteRange,
         exempt: Option<UnitId>,
+    ) -> usize {
+        self.fanout_range(source_space, range, exempt, false)
+    }
+
+    /// As [`Runtime::fanout_committed_range`]. With `same_space_landed`
+    /// set, the caller landed each sibling in `source_space` already, so
+    /// the fanout runs only [`Runtime::record_host_write`] for it.
+    fn fanout_range(
+        &mut self,
+        source_space: AddressSpaceId,
+        range: ByteRange,
+        exempt: Option<UnitId>,
+        same_space_landed: bool,
     ) -> usize {
         if self.spaces.shared.is_empty() {
             return 0;
@@ -227,12 +238,30 @@ impl Runtime {
                     .expect("replication range mirrors a validated committed range"),
             })
             .collect();
+        debug_assert!(
+            !same_space_landed
+                || names_same_space_siblings(&self.spaces, source_space, range, &targets),
+            "the drain and the fanout name different siblings of the write at {:#x}",
+            range.start().raw(),
+        );
+        let landed = |target: &HostWriteTarget| same_space_landed && target.space == source_space;
+        let unlanded: Vec<HostWriteTarget> =
+            targets.iter().filter(|t| !landed(t)).copied().collect();
         // The views stay coherent at a stop only when no sibling lands, so
         // every sibling is checked before the first one lands.
-        if self.latch_unsettled(&targets).is_some() {
+        if self.latch_unsettled(&unlanded).is_some() {
             return 0;
         }
         for ((bytes, _, _), target) in replications.iter().zip(targets) {
+            if landed(&target) {
+                cleared += self.record_host_write(
+                    HostWriter::SharedViewFanout,
+                    target.space,
+                    target.range,
+                    exempt,
+                );
+                continue;
+            }
             let written = self.host_write(
                 HostWriter::SharedViewFanout,
                 target.space,
@@ -257,23 +286,251 @@ pub(in crate::runtime) fn fanout_targets(
     source_space: AddressSpaceId,
     range: ByteRange,
 ) -> Vec<(AddressSpaceId, ByteRange)> {
+    fanout_pieces(spaces, source_space, range)
+        .into_iter()
+        .map(|(space, sibling, _)| (space, sibling))
+        .collect()
+}
+
+/// Whether the siblings in `source_space` among `targets` are those that
+/// [`same_space_aliases`] gives the drain for a write over `range`, which
+/// the fanout then takes as landed.
+fn names_same_space_siblings(
+    spaces: &SpaceTable,
+    source_space: AddressSpaceId,
+    range: ByteRange,
+    targets: &[HostWriteTarget],
+) -> bool {
+    let named = fanout_targets(spaces, source_space, range)
+        .into_iter()
+        .filter(|&(space, _)| space == source_space)
+        .map(|(_, sibling)| sibling);
+    targets
+        .iter()
+        .filter(|target| target.space == source_space)
+        .map(|target| target.range)
+        .eq(named)
+}
+
+/// As [`fanout_targets`], with the offset in `range` of the bytes that
+/// each sibling-view range takes.
+fn fanout_pieces(
+    spaces: &SpaceTable,
+    source_space: AddressSpaceId,
+    range: ByteRange,
+) -> Vec<(AddressSpaceId, ByteRange, usize)> {
     let mut out = Vec::new();
     for mapping in spaces.shared.values() {
         for (source_base, piece) in
             super::shared::pieces_in_views(range, source_space, &mapping.views, mapping.size)
         {
             let offset = piece.start().raw() - source_base;
+            let taken = (piece.start().raw() - range.start().raw()) as usize;
             out.extend(
                 super::shared::sibling_views(&mapping.views, source_space, source_base).filter_map(
                     |(dst_space, dst_base)| {
                         ByteRange::new(GuestAddr::new(dst_base + offset), piece.length())
-                            .map(|dst| (dst_space, dst))
+                            .map(|dst| (dst_space, dst, taken))
                     },
                 ),
             );
         }
     }
     out
+}
+
+/// The sibling writes in `source_space` of each staged write of `batch`,
+/// in stage order, for [`crate::commit::StagedBatch::check_drain_with_aliases`].
+///
+/// `shared` holds the stage index of each write that
+/// [`crate::commit::fanout_source`] names, in ascending order. Only those
+/// writes have siblings; any other staged write gets none, whatever its
+/// range.
+fn same_space_aliases(
+    spaces: &SpaceTable,
+    source_space: AddressSpaceId,
+    batch: &StagedBatch,
+    shared: &[usize],
+) -> Vec<Vec<StagedWrite>> {
+    let mut next = shared.iter().peekable();
+    batch
+        .writes()
+        .iter()
+        .enumerate()
+        .map(|(stage, write)| {
+            if next.next_if(|&&source| source == stage).is_none() {
+                return Vec::new();
+            }
+            // The caller's drain dry run accepted `write`, so its bytes span
+            // its range; each piece lies inside that range.
+            let bytes = write.bytes.as_slice();
+            fanout_pieces(spaces, source_space, write.range)
+                .into_iter()
+                .filter(|&(space, _, _)| space == source_space)
+                .map(|(_, sibling, taken)| {
+                    let length = sibling.length() as usize;
+                    StagedWrite::new(sibling, &bytes[taken..taken + length])
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// The register file and the count of refusing files of a refusal that
+/// stops the run, or `None` for any other refusal.
+///
+/// Only a register file stops the run ([`crate::runtime::UnsettledHostWrite`]).
+fn file_refusal(refusal: MemError) -> Option<(u64, u32)> {
+    match refusal {
+        MemError::RegisterChangeUnsettled { real, .. } => Some((real, 1)),
+        MemError::OwnedByDevice { real, owners, .. } => Some((real, owners)),
+        _ => None,
+    }
+}
+
+/// The stop that the fanout latches when it lands the siblings of
+/// `sources` in other spaces after the drain, or `None` when every such
+/// sibling lands.
+///
+/// The drain lands the siblings in `source_space`, and changes no other
+/// space. The dry run takes the sources in order, as
+/// [`Runtime::fanout_shared_writes`] lands them:
+///
+/// - the files of each space judge the source's siblings in that space
+///   together, and the stop names a sibling by
+///   [`crate::runtime::host_write::first_refused`];
+/// - then each sibling lands alone ([`Runtime::host_write`]).
+fn fanout_stop(
+    memory: &GuestMemory,
+    spaces: &SpaceTable,
+    source_space: AddressSpaceId,
+    sources: &[ByteRange],
+) -> Option<UnsettledHostWrite> {
+    let mut runs: Vec<(AddressSpaceId, BatchDryRun<'_>)> = Vec::new();
+    let stop =
+        |space: AddressSpaceId, sibling: ByteRange, (register_file, owners)| UnsettledHostWrite {
+            writer: HostWriter::SharedViewFanout,
+            space,
+            addr: sibling.start().raw(),
+            register_file,
+            owners,
+        };
+    for &source in sources {
+        let mut targets = fanout_targets(spaces, source_space, source);
+        targets.retain(|&(space, _)| space != source_space);
+        let refused = first_refused(
+            &targets,
+            |&t| t,
+            |space, siblings| {
+                let run = dry_run_of(&mut runs, memory, spaces, space);
+                run.judge(siblings).err().and_then(file_refusal)
+            },
+        );
+        if let Some((&(space, named), refusal)) = refused {
+            return Some(stop(space, named, refusal));
+        }
+        for &(space, sibling) in &targets {
+            let run = dry_run_of(&mut runs, memory, spaces, space);
+            if let Some(refusal) = run.write(sibling).err().and_then(file_refusal) {
+                return Some(stop(space, sibling, refusal));
+            }
+        }
+    }
+    None
+}
+
+/// The dry run of `space` in `runs`. When `runs` holds none, it starts one
+/// from the memory of `space` as it is now.
+///
+/// # Panics
+///
+/// Panics if `space` does not exist.
+fn dry_run_of<'r, 'a>(
+    runs: &'r mut Vec<(AddressSpaceId, BatchDryRun<'a>)>,
+    memory: &'a GuestMemory,
+    spaces: &'a SpaceTable,
+    space: AddressSpaceId,
+) -> &'r mut BatchDryRun<'a> {
+    let at = match runs.iter().position(|&(s, _)| s == space) {
+        Some(at) => at,
+        None => {
+            let mem = super::resolve_space_memory(memory, spaces, space);
+            runs.push((space, mem.dry_run()));
+            runs.len() - 1
+        }
+    };
+    &mut runs[at].1
+}
+
+/// The stop for the same-space siblings `aliases` of `batch` in
+/// `source_space`, judged with their source writes in stage order, or
+/// `None` when the files settle them.
+fn same_space_stop(
+    batch: &StagedBatch,
+    mem: &GuestMemory,
+    source_space: AddressSpaceId,
+    aliases: &[Vec<StagedWrite>],
+) -> Option<UnsettledHostWrite> {
+    let first = aliases.iter().flatten().next()?.range;
+    let (refused, register_file, owners) = refused_sibling(batch, mem, aliases)?;
+    Some(UnsettledHostWrite {
+        writer: HostWriter::SharedViewFanout,
+        space: source_space,
+        addr: refused.unwrap_or(first).start().raw(),
+        register_file,
+        owners,
+    })
+}
+
+/// The file that refuses the same-space siblings `aliases` of `batch`,
+/// and the count of refusing files, or `None` when the files settle them.
+///
+/// Only a register file refuses a sibling. The drain lands the siblings,
+/// so the commit pipeline refuses the batch with any other refusal.
+fn sibling_refusal(
+    batch: &StagedBatch,
+    mem: &GuestMemory,
+    aliases: &[Vec<StagedWrite>],
+) -> Option<(u64, u32)> {
+    batch
+        .check_drain_with_aliases(mem, aliases)
+        .err()
+        .and_then(file_refusal)
+}
+
+/// The refusal of the same-space siblings `aliases` of `batch`, with the
+/// sibling that the stop names, or `None` when the files settle them.
+///
+/// The stop names a sibling as [`crate::runtime::host_write::unsettled_target`]
+/// does, in stage order. It names the first sibling that a file refuses
+/// together with its source write and the earlier stages. Else it names
+/// the first sibling of the first stage that a file refuses. The file and
+/// the count come from that judgement. When no stage alone shows the
+/// refusal, the sibling is `None`, and the file and the count are those of
+/// the whole batch.
+fn refused_sibling(
+    batch: &StagedBatch,
+    mem: &GuestMemory,
+    aliases: &[Vec<StagedWrite>],
+) -> Option<(Option<ByteRange>, u64, u32)> {
+    let (whole_file, whole_owners) = sibling_refusal(batch, mem, aliases)?;
+    let mut judged: Vec<Vec<StagedWrite>> = Vec::with_capacity(aliases.len());
+    for siblings in aliases {
+        for sibling in siblings {
+            judged.push(vec![sibling.clone()]);
+            if let Some((file, owners)) = sibling_refusal(batch, mem, &judged) {
+                return Some((Some(sibling.range), file, owners));
+            }
+            judged.pop();
+        }
+        judged.push(siblings.clone());
+        if let (Some((file, owners)), Some(first)) =
+            (sibling_refusal(batch, mem, &judged), siblings.first())
+        {
+            return Some((Some(first.range), file, owners));
+        }
+    }
+    Some((None, whole_file, whole_owners))
 }
 
 #[cfg(test)]
@@ -285,8 +542,16 @@ mod batch_settle_tests;
 mod batch_drain_tests;
 
 #[cfg(test)]
+#[path = "tests/batch_fanout_joint_tests.rs"]
+mod batch_joint_tests;
+
+#[cfg(test)]
 #[path = "tests/batch_fanout_order_tests.rs"]
 mod batch_order_tests;
+
+#[cfg(test)]
+#[path = "tests/shared_view_store_order_console_tests.rs"]
+mod shared_view_store_order_console_tests;
 
 impl Runtime {
     /// Whether `range` lies inside any shared view of `space`.

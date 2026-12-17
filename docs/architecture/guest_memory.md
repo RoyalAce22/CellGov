@@ -243,8 +243,8 @@ Cross-process shared memory is an explicit registration. A shared
 mapping specifies a segment size and a set of `(space, base)` views,
 installed all-or-nothing.
 
-The fanout covers two writers: the committed store and the DMA
-landing.
+The fanout covers three writers: the committed store, the RSX label
+write and the DMA landing.
 
 A committed write through one view:
 
@@ -253,8 +253,9 @@ A committed write through one view:
 - clears reservations on covered lines in the sibling spaces;
 - invalidates predecoded code at the translated alias ranges.
 
-The storing unit keeps its own reservation over those lines, as it
-keeps it over the view it stored through.
+The storing unit of a committed store keeps its own reservation over
+those lines, as it keeps it over the view it stored through. A label
+write spares no unit.
 
 *Why:* every view identifies one reservation granule.
 

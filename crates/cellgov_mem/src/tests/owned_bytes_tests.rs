@@ -130,7 +130,6 @@ fn the_file_cannot_settle_a_host_write_of_an_owned_byte() {
     assert_eq!(mem.unsettled_by(&[range(OWNED_AT - 1, 1)], &[]), None);
 }
 
-/// Drain `writes` as one staging batch.
 fn drain_batch(mem: &mut GuestMemory, writes: &[StagedWrite]) -> Result<usize, MemError> {
     let mut staging = StagingMemory::new();
     for write in writes {

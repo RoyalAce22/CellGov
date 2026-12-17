@@ -18,7 +18,7 @@
 //! before draining when the originating step yielded a fault.
 
 use crate::guest::RegisterSettlement;
-use crate::guest::{GuestMemory, MemError};
+use crate::guest::{BatchDryRun, GuestMemory, MemError};
 use crate::range::ByteRange;
 
 const INLINE_BYTES: usize = 16;
@@ -157,6 +157,45 @@ impl StagingMemory {
         self.validate_pending(target).map(drop)
     }
 
+    /// Run the check of [`Self::check_drain`] as though the writes of
+    /// `aliases[i]` landed at the same time as the staged write at index
+    /// `i`. The check changes neither the staging buffer nor `target`.
+    ///
+    /// An alias is a write that the drain does not make, such as a sibling
+    /// view of a staged write. The check judges each staged write together
+    /// with its aliases, in stage order. A register store sees the bytes of
+    /// the earlier aliases.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`MemError`] of [`Self::check_drain`]. An alias gives
+    /// [`MemError::OwnedByDevice`] and [`MemError::RegisterChangeUnsettled`]
+    /// as a staged write does.
+    pub fn check_drain_with_aliases(
+        &self,
+        target: &GuestMemory,
+        aliases: &[Vec<StagedWrite>],
+    ) -> Result<(), MemError> {
+        target.settle_batch_with(&self.pending, aliases).map(drop)
+    }
+
+    /// Run the check of [`Self::check_drain`], and return the register
+    /// files and the DMA windows of `target` as the drain leaves them.
+    /// The check changes neither the staging buffer nor `target`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`MemError`] of [`Self::check_drain`].
+    pub fn dry_run_drain<'a>(&self, target: &'a GuestMemory) -> Result<BatchDryRun<'a>, MemError> {
+        target.dry_run_after(&self.pending)
+    }
+
+    /// The staged writes, in stage order.
+    #[inline]
+    pub fn writes(&self) -> &[StagedWrite] {
+        &self.pending
+    }
+
     /// Apply every staged write to `target` in stage order, draining the buffer.
     ///
     /// Atomic: validation runs once over the whole batch via
@@ -191,16 +230,48 @@ impl StagingMemory {
     pub fn drain_into_observed(
         &mut self,
         target: &mut GuestMemory,
+        observe: impl FnMut(ByteRange, &[u8]),
+    ) -> Result<usize, MemError> {
+        self.drain_with_aliases_observed(target, &[], observe)
+    }
+
+    /// Drain like [`Self::drain_into_observed`], and land the writes of
+    /// `aliases[i]` just after the staged write at index `i`.
+    ///
+    /// The check is [`Self::check_drain_with_aliases`], and the regions
+    /// must accept each alias under [`GuestMemory::validate_write`]. A
+    /// write and its aliases land at one time, so a later write sees the
+    /// bytes of both. `observe` gets each staged write and each alias, in
+    /// the order that they land.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`MemError`] of [`Self::check_drain_with_aliases`], or
+    /// of [`GuestMemory::validate_write`] for an alias. On an error, the
+    /// drain lands nothing and calls `observe` for no write.
+    pub fn drain_with_aliases_observed(
+        &mut self,
+        target: &mut GuestMemory,
+        aliases: &[Vec<StagedWrite>],
         mut observe: impl FnMut(ByteRange, &[u8]),
     ) -> Result<usize, MemError> {
-        let settled = self.validate_pending(target)?;
+        let settled = target.settle_batch_with(&self.pending, aliases)?;
+        for alias in aliases.iter().flatten() {
+            target.validate_write(alias.range, alias.bytes.len())?;
+        }
         let count = self.pending.len();
-        for w in self.pending.drain(..) {
+        for (at, w) in self.pending.drain(..).enumerate() {
             target.apply_settled(&w).expect(
                 "settle_batch ran validate_write on each write that apply_settled writes, \
                  so this Err path is structurally unreachable",
             );
             observe(w.range, w.bytes.as_slice());
+            for alias in aliases.get(at).into_iter().flatten() {
+                target
+                    .apply_validated(alias.range, alias.bytes.as_slice())
+                    .expect("the drain ran validate_write on each alias before the first write");
+                observe(alias.range, alias.bytes.as_slice());
+            }
         }
         target.install_settlement(settled);
         Ok(count)

@@ -14,6 +14,8 @@
 //!   `RsxReportTimerWrite`, with no unit exempt.
 //! - The pipeline bounds-checks both label effects against the resolved
 //!   label base before it stages the write.
+//! - The runtime replicates each write that `fanout_source` names into
+//!   the sibling views of a shared segment.
 
 use crate::registry::UnitRegistry;
 use cellgov_dma::{DmaCompletion, DmaDirection, DmaLatencyModel, DmaQueue, DmaRequest};
@@ -341,7 +343,7 @@ impl CommitPipeline {
     ) -> Result<CommitOutcome, CommitError> {
         match Self::validate(result, effects, ctx, false) {
             Validated::Done(outcome) => outcome,
-            Validated::Staged(batch) => Self::land(batch, effects, ctx),
+            Validated::Staged(batch) => Self::land(batch, &[], effects, ctx),
         }
     }
 
@@ -349,14 +351,15 @@ impl CommitPipeline {
     /// batch and stage its memory writes. Nothing lands.
     ///
     /// The batch ends here when the step faulted, when it has no
-    /// effects, or when an effect is refused. With `record_ranges` set,
-    /// the staged batch also keeps the range of each staged write;
-    /// otherwise validation allocates no range list.
+    /// effects, or when an effect is refused. With `record_shared` set,
+    /// the staged batch also keeps the stage index of each write that
+    /// [`fanout_source`] names; otherwise validation allocates no index
+    /// list.
     pub(crate) fn validate(
         result: &ExecutionStepResult,
         effects: &[Effect],
         ctx: &mut CommitContext<'_>,
-        record_ranges: bool,
+        record_shared: bool,
     ) -> Validated {
         if result.yield_reason == YieldReason::Fault {
             return Validated::Done(Ok(CommitOutcome {
@@ -372,7 +375,7 @@ impl CommitPipeline {
 
         let mut batch = StagedBatch {
             staging: StagingMemory::new(),
-            ranges: record_ranges.then(Vec::new),
+            shared_stages: record_shared.then(Vec::new),
             outcome: CommitOutcome::default(),
         };
         match validate_batch(result, effects, ctx, &mut batch) {
@@ -384,10 +387,14 @@ impl CommitPipeline {
     /// The second half of [`Self::process`]: drain the staged writes of
     /// `batch`, then apply every other effect of `effects`.
     ///
-    /// `effects` is the batch that [`Self::validate`] staged `batch`
-    /// from, and `ctx` targets the same space.
+    /// The drain lands the writes of `aliases[i]` together with the staged
+    /// write at index `i` ([`StagingMemory::drain_with_aliases_observed`]).
+    /// The tap gets each write and each alias where it lands. `effects` is
+    /// the batch that [`Self::validate`] staged `batch` from, and `ctx`
+    /// targets the same space.
     pub(crate) fn land(
         mut batch: StagedBatch,
+        aliases: &[Vec<StagedWrite>],
         effects: &[Effect],
         ctx: &mut CommitContext<'_>,
     ) -> Result<CommitOutcome, CommitError> {
@@ -398,7 +405,7 @@ impl CommitPipeline {
         let tap = &mut ctx.tap;
         batch
             .staging
-            .drain_into_observed(ctx.memory, |range, bytes| {
+            .drain_with_aliases_observed(ctx.memory, aliases, |range, bytes| {
                 if let Some(tap) = tap.as_deref_mut() {
                     tap.write(ctx.space, range.start().raw(), bytes);
                 }
@@ -424,29 +431,49 @@ pub(crate) enum Validated {
 /// Dropping a batch before [`CommitPipeline::land`] lands nothing.
 pub(crate) struct StagedBatch {
     staging: StagingMemory,
-    ranges: Option<Vec<ByteRange>>,
+    shared_stages: Option<Vec<usize>>,
     outcome: CommitOutcome,
 }
 
 impl StagedBatch {
-    /// The range of each staged write, in stage order, or `None` when
-    /// [`CommitPipeline::validate`] did not record them.
-    pub(crate) fn ranges(&self) -> Option<&[ByteRange]> {
-        self.ranges.as_deref()
+    /// The stage index of each write that [`fanout_source`] names, in
+    /// ascending order, or `None` when [`CommitPipeline::validate`] did
+    /// not record them.
+    pub(crate) fn shared_stages(&self) -> Option<&[usize]> {
+        self.shared_stages.as_deref()
     }
 
-    /// The refusal that [`CommitPipeline::land`] gives the staged writes
-    /// when it drains them into `memory`, or `Ok` when the drain takes
-    /// them. Nothing lands.
-    pub(crate) fn check_drain(&self, memory: &GuestMemory) -> Result<(), MemError> {
-        self.staging.check_drain(memory)
+    /// The count of stage indexes the batch records.
+    fn shared_count(&self) -> usize {
+        self.shared_stages.as_ref().map_or(0, Vec::len)
+    }
+
+    /// The staged writes, in stage order.
+    pub(crate) fn writes(&self) -> &[StagedWrite] {
+        self.staging.writes()
+    }
+
+    /// Judges the drain of [`CommitPipeline::land`] with `aliases`.
+    /// Nothing lands.
+    pub(crate) fn check_drain_with_aliases(
+        &self,
+        memory: &GuestMemory,
+        aliases: &[Vec<StagedWrite>],
+    ) -> Result<(), MemError> {
+        self.staging.check_drain_with_aliases(memory, aliases)
     }
 
     fn stage(&mut self, range: ByteRange, bytes: &[u8]) {
         self.staging.stage(StagedWrite::new(range, bytes));
-        if let Some(ranges) = &mut self.ranges {
-            ranges.push(range);
+    }
+
+    /// As [`Self::stage`] for a write that [`fanout_source`] names, whose
+    /// stage index the batch records when it records any.
+    fn stage_shared(&mut self, range: ByteRange, bytes: &[u8]) {
+        if let Some(stages) = &mut self.shared_stages {
+            stages.push(self.staging.writes().len());
         }
+        self.stage(range, bytes);
     }
 }
 
@@ -473,10 +500,11 @@ fn validate_batch(
     // from the same mailbox names the message after them.
     let mut pops: Vec<(MailboxId, usize)> = Vec::new();
     for (idx, effect) in effects.iter().enumerate() {
+        let shared_before = batch.shared_count();
         match effect {
             Effect::SharedWriteIntent { range, bytes, .. } => {
                 check_write_target(ctx.memory, range, bytes.len(), idx)?;
-                batch.stage(*range, bytes.bytes());
+                batch.stage_shared(*range, bytes.bytes());
                 batch.outcome.writes_committed += 1;
             }
             Effect::MailboxSend { mailbox, .. } => {
@@ -560,7 +588,7 @@ fn validate_batch(
             Effect::RsxLabelWrite { offset, value }
             | Effect::RsxReportTimerWrite { offset, value } => {
                 let range = validate_rsx_label_write(ctx, *offset, idx)?;
-                batch.stage(range, &value.to_be_bytes());
+                batch.stage_shared(range, &value.to_be_bytes());
                 batch.outcome.writes_committed += 1;
             }
             Effect::FaultRaised { kind, source } => {
@@ -581,6 +609,15 @@ fn validate_batch(
                 batch.outcome.effects_deferred += 1;
             }
         }
+        // The shared-view fanout lands the siblings of the writes that
+        // `fanout_source` names, so those are the writes staged with a
+        // recorded stage.
+        debug_assert!(
+            batch.shared_stages().is_none()
+                || (batch.shared_count() > shared_before)
+                    == fanout_source(effect, ctx.rsx_label_base).is_some(),
+            "validate_batch and fanout_source disagree on {effect:?}"
+        );
     }
     Ok(())
 }
@@ -831,6 +868,31 @@ pub(crate) fn rsx_label_address(label_base: u32, offset: u32) -> Option<u64> {
         label_base == 0 || u64::from(offset) + 4 <= cellgov_ps3_abi::lv2::rsx::reports::SIZE as u64;
     // Two u32s widened to u64: the sum cannot wrap.
     in_area.then(|| u64::from(label_base) + u64::from(offset))
+}
+
+/// The range that a committed `effect` lands under `label_base`, with the
+/// unit whose reservation survives the write, or `None` for an effect
+/// whose write the shared-view fanout does not replicate.
+///
+/// The fanout replicates these writes into the sibling views:
+///
+/// - a `SharedWriteIntent`, which spares its emitter;
+/// - an `RsxLabelWrite` or `RsxReportTimerWrite`, which spares no unit,
+///   because the RSX has no `UnitId`.
+///
+/// A conditional store commits to the source space only.
+pub(crate) fn fanout_source(
+    effect: &Effect,
+    label_base: u32,
+) -> Option<(ByteRange, Option<UnitId>)> {
+    match effect {
+        Effect::SharedWriteIntent { range, source, .. } => Some((*range, Some(*source))),
+        Effect::RsxLabelWrite { offset, .. } | Effect::RsxReportTimerWrite { offset, .. } => {
+            let start = rsx_label_address(label_base, *offset)?;
+            Some((ByteRange::new(GuestAddr::new(start), 4)?, None))
+        }
+        _ => None,
+    }
 }
 
 /// The 4-byte range a label write (`RsxLabelWrite` or

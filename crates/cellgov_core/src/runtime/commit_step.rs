@@ -129,7 +129,8 @@ impl Runtime {
         let code_events = self.code_coherence.take(source);
         let code_event_old_words = self.code_event_old_words(source_space, &code_events);
         // A batch has siblings to check only while a shared segment is
-        // mapped, so only then does the validation record the staged ranges.
+        // mapped, so only then does the validation record the stage of
+        // each shared write.
         let has_siblings = !self.spaces.shared.is_empty();
         let validated = CommitPipeline::validate(
             result,
@@ -144,15 +145,16 @@ impl Runtime {
         let mut outcome = match validated {
             Validated::Done(outcome) => outcome,
             Validated::Staged(batch) => {
-                fanout_refused = self.latch_unsettled_batch_fanout(source_space, effects, &batch);
-                if fanout_refused {
-                    Ok(CommitOutcome::default())
-                } else {
-                    CommitPipeline::land(
+                let aliases = self.latch_unsettled_batch_fanout(source_space, &batch);
+                fanout_refused = aliases.is_none();
+                match aliases {
+                    None => Ok(CommitOutcome::default()),
+                    Some(aliases) => CommitPipeline::land(
                         batch,
+                        &aliases,
                         effects,
                         &mut self.commit_context(source_space, rsx_label_base),
-                    )
+                    ),
                 }
             }
         };
@@ -171,7 +173,7 @@ impl Runtime {
             self.apply_code_events(source, source_space, &code_events, &code_event_old_words);
             // Same batch boundary: writes landing in a shared view
             // replicate to sibling views before any checkpoint hashes.
-            let fanout_cleared = self.fanout_shared_writes(source_space, effects);
+            let fanout_cleared = self.fanout_shared_writes(source_space, effects, rsx_label_base);
             if let Ok(ref mut o) = outcome {
                 o.reservations_cleared += fanout_cleared;
             }

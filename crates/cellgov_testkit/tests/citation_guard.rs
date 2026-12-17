@@ -21,7 +21,7 @@
 //! `cellgov dev disasm` prints for that image, and it lies in one of the
 //! image's loaded segments.
 //!
-//! A firmware fact in prose is checked one paragraph at a time, so a
+//! The guard checks a firmware fact in prose one paragraph at a time, so a
 //! fact that wraps onto a second comment line is still found.
 
 mod common;
@@ -332,8 +332,8 @@ fn check_firmware_tag(body: &str) -> Option<Fault> {
 /// as `(vaddr, memsz)` pairs.
 ///
 /// `cellgov dev disasm <image> --vaddr 0xFFFFFFFFFFFFFFFC` prints these
-/// pairs, because the address is in no segment. Only the segment bounds
-/// are in git, and no byte of an image. A citation of an image that has
+/// pairs, because the address is in no segment. Git holds the segment
+/// bounds and no byte of an image. A citation of an image that has
 /// no row here is a fault, so a new row comes with its first citation.
 const IMAGE_SEGMENTS: &[(&str, &str, Segments)] = &[
     ("1.02", "lv1", LV1_1_02),
@@ -662,8 +662,8 @@ const IMAGE_WORDS: &[&str] = &[
     "image",
 ];
 
-/// The image words that the "image at address" form looks for. These
-/// [`IMAGE_WORDS`] are left out:
+/// The words of [`IMAGE_WORDS`] that the "image at address" form looks
+/// for. It leaves out:
 /// - `image`, because a PUP's `image 0x...` version word is no address;
 /// - the file names `lv1.self` and `lv2_kernel.self`, because the number
 ///   after a file name is a size or an offset in the file.
@@ -732,9 +732,8 @@ fn named_image(word: &str) -> Option<&'static str> {
 }
 
 /// Whether `address` can lie in the image that `image_word` names in
-/// firmware `version`: it lies in one of the image's segments, or
-/// [`IMAGE_SEGMENTS`] has no row for the image, so no address is ruled
-/// out.
+/// firmware `version`. It can when it lies in a segment of the image. It
+/// can also when [`IMAGE_SEGMENTS`] has no row for the image.
 fn in_named_image(version: &str, image_word: &str, address: &str) -> bool {
     let (Some(image), Some(a)) = (named_image(image_word), parse_address(address)) else {
         return false;
@@ -955,9 +954,9 @@ fn plain_firmware_citations(source: &str, markdown: bool) -> Vec<(usize, String)
 
 /// The files, relative to the workspace root, whose firmware readings
 /// still wait for their tags. The readings are of `vsh.self`, which the
-/// image list cannot name yet, and their addresses need a disassembly
-/// that the operator has not yet allowed. The tree scan reports no plain
-/// citation in these files, and it reports a row whose file has none left.
+/// image list cannot name yet. Their addresses need a disassembly that
+/// the operator has not allowed yet. The tree scan reports no plain
+/// citation in these files. It reports a row whose file has none left.
 const OWED_FIRMWARE_READINGS: &[&str] = &["crates/cellgov_ps3_abi/src/lv2/uart.rs"];
 
 /// The guards whose own subject is a rule over source text. Each one

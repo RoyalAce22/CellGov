@@ -221,11 +221,19 @@ impl GuestMemory {
         range: ByteRange,
     ) -> Vec<u64> {
         let (start, length) = (range.start().raw(), range.length());
+        Self::renew_generations_where(generations, clock, |w| w.written_by(start, length))
+    }
+
+    /// Give each window of `generations` that `written` accepts the next
+    /// generation of `clock`. Returns the generations that the write
+    /// ended, in the order of the windows.
+    pub(crate) fn renew_generations_where(
+        generations: &mut BTreeMap<DmaWindow, u64>,
+        clock: &mut u64,
+        written: impl Fn(&DmaWindow) -> bool,
+    ) -> Vec<u64> {
         let mut ended = Vec::new();
-        for (_, generation) in generations
-            .iter_mut()
-            .filter(|(w, _)| w.written_by(start, length))
-        {
+        for (_, generation) in generations.iter_mut().filter(|(w, _)| written(w)) {
             ended.push(*generation);
             *clock += 1;
             *generation = *clock;

@@ -851,64 +851,161 @@ impl GuestMemory {
         &self,
         pending: &[StagedWrite],
     ) -> Result<RegisterSettlement, MemError> {
-        let mut words: Vec<Option<Vec<RegisterWord>>> = vec![None; self.register_files.len()];
-        // The window generations after the earlier writes, copied at the
-        // first write that renews a window.
-        let mut generations: Option<BTreeMap<DmaWindow, u64>> = None;
-        let mut clock = self.dma_clock;
+        self.settle_batch_with(pending, &[])
+    }
+
+    /// Check a staged batch as [`Self::settle_batch`] does, as though the
+    /// writes of `aliases[i]` landed at the same time as `pending[i]`.
+    ///
+    /// The check judges each write together with its aliases, in stage
+    /// order. A register store sees the bytes of the earlier aliases, as it
+    /// sees the bytes of the earlier writes. The check does not validate an
+    /// alias against the regions. A write with no entry in `aliases` has no
+    /// aliases.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::settle_batch`]. An alias gives
+    /// [`MemError::OwnedByDevice`] and [`MemError::RegisterChangeUnsettled`]
+    /// as a write does.
+    pub(crate) fn settle_batch_with(
+        &self,
+        pending: &[StagedWrite],
+        aliases: &[Vec<StagedWrite>],
+    ) -> Result<RegisterSettlement, MemError> {
+        self.shadow_after(pending, aliases)
+            .map(|shadow| RegisterSettlement {
+                words: shadow.words,
+            })
+    }
+
+    /// The register files and the DMA windows as the check of
+    /// [`Self::settle_batch_with`] leaves them after the whole batch.
+    fn shadow_after(
+        &self,
+        pending: &[StagedWrite],
+        aliases: &[Vec<StagedWrite>],
+    ) -> Result<BatchShadow, MemError> {
+        let mut shadow = BatchShadow::new(self);
+        // A batch with no aliases needs no copy of its writes.
+        let timeline = aliases
+            .iter()
+            .any(|a| !a.is_empty())
+            .then(|| AliasTimeline::new(pending, aliases));
         let mut stored = false;
         for (at, w) in pending.iter().enumerate() {
             let addr = w.range.start().raw();
-            if let Some((f, index, value)) = self.register_store_of(w) {
+            let also = aliases.get(at).map_or(&[][..], Vec::as_slice);
+            let store = self.register_store_of(w);
+            if store.is_none() {
+                self.validate_write(w.range, w.bytes.len())?;
+            }
+            if let Some((f, index, value)) = store {
                 if stored {
                     return Err(MemError::SecondRegisterStore { real: addr });
                 }
                 stored = true;
                 let file = &self.register_files[f];
-                let current = words[f].take().unwrap_or_else(|| file.words.clone());
-                let current_generations = generations.as_ref().unwrap_or(&self.dma_windows);
-                let view = self.dma_view_after(&pending[..at], current_generations);
+                let current = shadow.words[f].take().unwrap_or_else(|| file.words.clone());
+                let current_generations = shadow.generations.as_ref().unwrap_or(&self.dma_windows);
+                let earlier = timeline.as_ref().map_or(&pending[..at], |t| t.before(at));
+                let view = self.dma_view_after(earlier, current_generations);
                 let after = file
                     .after_store(current, index, value, view)
                     .ok_or(MemError::RegisterStoreRefused { real: addr })?;
-                words[f] = Some(after);
-                continue;
+                shadow.words[f] = Some(after);
             }
-            self.validate_write(w.range, w.bytes.len())?;
-            let (start, length) = (addr, w.range.length());
-            if let Some(owned) = self.batch_owned_error(&words, start, length) {
-                return Err(owned);
-            }
-            if !self
-                .dma_windows
-                .keys()
-                .any(|win| win.written_by(start, length))
-            {
-                continue;
-            }
-            let shadow = generations.get_or_insert_with(|| self.dma_windows.clone());
-            let ended = Self::renew_generations(shadow, &mut clock, w.range);
-            let change = RegisterChange {
-                ended: &ended,
-                written: &[w.range],
-                remapped: &[],
-            };
-            for (f, file) in self.register_files.iter().enumerate() {
-                if file.expiry.is_none() {
-                    continue;
+            // The plain write alone needs no allocation, so the drain of a
+            // batch with no aliases allocates no range list.
+            let alias_ranges = also.iter().map(|a| a.range);
+            match (store, also.is_empty()) {
+                (Some(_), true) => self.settle_joint_write(&mut shadow, &[], addr)?,
+                (Some(_), false) => {
+                    let joint: Vec<ByteRange> = alias_ranges.collect();
+                    self.settle_joint_write(&mut shadow, &joint, addr)?;
                 }
-                let current = words[f].take().unwrap_or_else(|| file.words.clone());
-                let (after, settled) = file.expired(current, &change);
-                if !settled {
-                    return Err(MemError::RegisterChangeUnsettled {
-                        real: file.reals.first().copied().unwrap_or_default(),
-                        addr,
-                    });
+                (None, true) => {
+                    self.settle_joint_write(&mut shadow, std::slice::from_ref(&w.range), addr)?;
                 }
-                words[f] = Some(after);
+                (None, false) => {
+                    let joint: Vec<ByteRange> =
+                        std::iter::once(w.range).chain(alias_ranges).collect();
+                    self.settle_joint_write(&mut shadow, &joint, addr)?;
+                }
             }
         }
-        Ok(RegisterSettlement { words })
+        Ok(shadow)
+    }
+
+    /// The dry run of host writes after the drain of `pending`, or the
+    /// refusal of [`Self::settle_batch`].
+    pub(crate) fn dry_run_after(
+        &self,
+        pending: &[StagedWrite],
+    ) -> Result<BatchDryRun<'_>, MemError> {
+        Ok(BatchDryRun {
+            mem: self,
+            shadow: self.shadow_after(pending, &[])?,
+        })
+    }
+
+    /// The dry run of host writes against this memory as it is now.
+    pub fn dry_run(&self) -> BatchDryRun<'_> {
+        BatchDryRun {
+            mem: self,
+            shadow: BatchShadow::new(self),
+        }
+    }
+
+    /// Judge the ranges of `joint`, written at one time after the earlier
+    /// writes of a batch, against the register files, and update `shadow`.
+    ///
+    /// `addr` is the address that a [`MemError::RegisterChangeUnsettled`]
+    /// names.
+    fn settle_joint_write(
+        &self,
+        shadow: &mut BatchShadow,
+        joint: &[ByteRange],
+        addr: u64,
+    ) -> Result<(), MemError> {
+        let written_by = |win: &DmaWindow| {
+            joint
+                .iter()
+                .any(|r| win.written_by(r.start().raw(), r.length()))
+        };
+        if let Some(owned) = joint
+            .iter()
+            .find_map(|r| self.batch_owned_error(&shadow.words, r.start().raw(), r.length()))
+        {
+            return Err(owned);
+        }
+        if !self.dma_windows.keys().any(&written_by) {
+            return Ok(());
+        }
+        let generations = shadow
+            .generations
+            .get_or_insert_with(|| self.dma_windows.clone());
+        let ended = Self::renew_generations_where(generations, &mut shadow.clock, written_by);
+        let change = RegisterChange {
+            ended: &ended,
+            written: joint,
+            remapped: &[],
+        };
+        for (f, file) in self.register_files.iter().enumerate() {
+            if file.expiry.is_none() {
+                continue;
+            }
+            let current = shadow.words[f].take().unwrap_or_else(|| file.words.clone());
+            let (after, settled) = file.expired(current, &change);
+            if !settled {
+                return Err(MemError::RegisterChangeUnsettled {
+                    real: file.reals.first().copied().unwrap_or_default(),
+                    addr,
+                });
+            }
+            shadow.words[f] = Some(after);
+        }
+        Ok(())
     }
 
     /// The register file, the word index and the stored value of `write`,
@@ -1067,6 +1164,110 @@ fn first_owned(ranges: &[(u64, u64, u64)], addr: u64, length: u64) -> Option<(u6
         .filter(|&&(start, stop, _)| addr < end && start < end && addr < stop)
         .map(|&(start, _, owner)| (start.max(addr), owner))
         .min()
+}
+
+/// The state of the register files and the DMA windows after the earlier
+/// writes of a batch, as [`GuestMemory::settle_batch_with`] keeps it.
+#[derive(Debug, Clone)]
+struct BatchShadow {
+    /// The words of each file that the batch changed, or `None` for a
+    /// file that it did not change.
+    words: Vec<Option<Vec<RegisterWord>>>,
+    /// The window generations, copied at the first write that renews a
+    /// window.
+    generations: Option<BTreeMap<DmaWindow, u64>>,
+    /// The DMA clock after the earlier writes.
+    clock: u64,
+}
+
+impl BatchShadow {
+    /// The state of `mem` before any write of a batch.
+    fn new(mem: &GuestMemory) -> Self {
+        Self {
+            words: vec![None; mem.register_files.len()],
+            generations: None,
+            clock: mem.dma_clock,
+        }
+    }
+}
+
+/// The writes of a batch with the aliases of each write after it, for the
+/// view of a register store.
+struct AliasTimeline {
+    /// Each staged write, then its aliases, in stage order.
+    writes: Vec<StagedWrite>,
+    /// The index in `writes` of each staged write.
+    starts: Vec<usize>,
+}
+
+impl AliasTimeline {
+    fn new(pending: &[StagedWrite], aliases: &[Vec<StagedWrite>]) -> Self {
+        let mut writes = Vec::new();
+        let mut starts = Vec::with_capacity(pending.len());
+        for (at, w) in pending.iter().enumerate() {
+            starts.push(writes.len());
+            writes.push(w.clone());
+            writes.extend(aliases.get(at).into_iter().flatten().cloned());
+        }
+        Self { writes, starts }
+    }
+
+    /// The writes and the aliases before the staged write at `at`.
+    fn before(&self, at: usize) -> &[StagedWrite] {
+        // `new` keeps one start per staged write, each at most `writes.len()`,
+        // and the one caller takes `at` from the batch the timeline holds.
+        &self.writes[..self.starts[at]]
+    }
+}
+
+/// The register files and the DMA windows of a memory. The dry run judges
+/// and lands host writes one at a time, and it writes no byte.
+///
+/// A host write lands on its own ([`GuestMemory::apply_commit`]). A caller
+/// that lands several host writes after a batch judges them first, in its
+/// own order.
+#[derive(Debug, Clone)]
+pub struct BatchDryRun<'a> {
+    mem: &'a GuestMemory,
+    shadow: BatchShadow,
+}
+
+impl BatchDryRun<'_> {
+    /// The refusal that a register file gives `ranges` written at one
+    /// time, or `Ok`. The dry run does not change.
+    ///
+    /// # Errors
+    ///
+    /// - [`MemError::OwnedByDevice`] when a device owns a byte of a range;
+    /// - [`MemError::RegisterChangeUnsettled`] when a register file cannot
+    ///   settle the DMA windows that the ranges change. Its `addr` is the
+    ///   start of the first range.
+    pub fn judge(&self, ranges: &[ByteRange]) -> Result<(), MemError> {
+        let addr = ranges.first().map_or(0, |r| r.start().raw());
+        self.mem
+            .settle_joint_write(&mut self.shadow.clone(), ranges, addr)
+    }
+
+    /// Land a host write over `range` in the dry run, as
+    /// [`GuestMemory::apply_commit`] lands it. A refused write changes
+    /// nothing.
+    ///
+    /// # Errors
+    ///
+    /// - each error of [`GuestMemory::validate_write`];
+    /// - each error of [`Self::judge`].
+    pub fn write(&mut self, range: ByteRange) -> Result<(), MemError> {
+        let length = usize::try_from(range.length()).map_err(|_| MemError::LengthMismatch)?;
+        self.mem.validate_write(range, length)?;
+        let mut after = self.shadow.clone();
+        self.mem.settle_joint_write(
+            &mut after,
+            std::slice::from_ref(&range),
+            range.start().raw(),
+        )?;
+        self.shadow = after;
+        Ok(())
+    }
 }
 
 /// The number of ranges of `ranges` that hold the byte at `byte`.
