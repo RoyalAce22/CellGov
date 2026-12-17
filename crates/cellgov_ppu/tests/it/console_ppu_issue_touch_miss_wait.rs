@@ -172,7 +172,10 @@ const TIMED: u64 = 32;
 /// signed gap the model stays inside, in cycles an iteration. Each gap
 /// is open work:
 /// - 0, 2, 4, 6, 12, 14 and 16: CellGov runs a pass with one touch 4 to
-///   12 cycles under the console.
+///   12 cycles under the console. The touch does not make the gap. In the
+///   `ppu_issue_touch_block_load` capture, the same pass with a `nop` for
+///   the touch takes the console 7 cycles more than CellGov, and the
+///   touch adds 31 cycles on the console and 32 in CellGov.
 /// - 1: after eight touches, CellGov is 11 cycles over the console.
 /// - 7: eight touches add 23 cycles to the console's pass whose load
 ///   comes 512 instructions after them. They add none to CellGov's pass,
@@ -180,25 +183,25 @@ const TIMED: u64 = 32;
 /// - 17: eight touches with no load after them add nothing to the pass,
 ///   and CellGov runs the pass 6 cycles under the console, as with one
 ///   touch.
-/// - 8 and 10: a load from memory costs 28 cycles more in CellGov.
+/// - 10: a load from memory 128 instructions after the touch returns 2
+///   cycles late in CellGov.
 /// - 9 and 11: after eight touches, CellGov's load from memory waits for
-///   a free read-and-claim machine, 52 cycles past the last touch's turn.
-///   On the console it waits for the turn, as the load of an L2 line
-///   does.
+///   a free read-and-claim machine past the last touch's turn, and
+///   CellGov is 68 to 76 cycles over the console. On the console the
+///   load waits for the turn, as the load of an L2 line does.
 /// - 13 and 15: after eight touches, a load in the first touch's set
 ///   waits for the last touch's turn, and CellGov is 12 cycles over the
 ///   console, as in 1.
-const RESIDUALS: [(usize, f64); 16] = [
+const RESIDUALS: [(usize, f64); 15] = [
     (0, -6.5),
     (1, 11.5),
     (2, -10.0),
     (4, -8.5),
     (6, -12.0),
     (7, -36.0),
-    (8, 28.0),
-    (9, 102.0),
-    (10, 28.5),
-    (11, 94.5),
+    (9, 76.5),
+    (10, 2.5),
+    (11, 69.0),
     (12, -5.5),
     (13, 13.0),
     (14, -5.0),

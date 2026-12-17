@@ -887,13 +887,15 @@ impl Caches {
     ///
     /// `skip_l1` misses the L1 and leaves it as it was. A load that misses
     /// the L1 writes its line there when its reload returns. A load of a
-    /// line that a touch still brings returns with that touch.
+    /// line that a touch still brings returns with that touch. A reload
+    /// from memory returns `memory_trip` cycles after it starts.
     pub(crate) fn load_line(
         &mut self,
         t: u64,
         line: Line,
         skip_l1: bool,
         machine_free: u64,
+        memory_trip: u64,
     ) -> (Level, u64) {
         let arrival = self.touched.after(t, line.real);
         let in_flight = !skip_l1 && arrival > t;
@@ -945,7 +947,7 @@ impl Caches {
             arrival
         } else {
             let trip = match level {
-                Level::Memory => k::PPU_MEMORY_LOAD_USE_CYCLES,
+                Level::Memory => memory_trip,
                 Level::L1 | Level::L2 => k::PPU_L2_LOAD_USE_CYCLES,
             };
             let back = t.max(queued) + trip;
@@ -1319,7 +1321,10 @@ impl Caches {
     }
 
     /// A load at cycle `t` of the bytes of `at`, each line of it read with
-    /// [`Self::load_line`]. It returns:
+    /// [`Self::load_line`] with the mean trip of the `ppu_issue_timing`
+    /// chase, [`k::PPU_MEMORY_LOAD_USE_CYCLES`]. It models no data ERAT,
+    /// so the trip is neither [`k::PPU_MEMORY_LOAD_ERAT_HIT_CYCLES`] nor
+    /// [`k::PPU_MEMORY_LOAD_ERAT_MISS_CYCLES`]. It returns:
     /// - the level of the farthest line it reads;
     /// - the first cycle its L1 misses can go to the L2, or 0.
     pub(crate) fn load_after(
@@ -1330,7 +1335,13 @@ impl Caches {
         machine_free: u64,
     ) -> (Level, u64) {
         Self::load_lines(at).fold((Level::L1, 0), |(level, queued), line| {
-            let (l, q) = self.load_line(t, line, skip_l1, machine_free);
+            let (l, q) = self.load_line(
+                t,
+                line,
+                skip_l1,
+                machine_free,
+                k::PPU_MEMORY_LOAD_USE_CYCLES,
+            );
             (level.max(l), queued.max(q))
         })
     }

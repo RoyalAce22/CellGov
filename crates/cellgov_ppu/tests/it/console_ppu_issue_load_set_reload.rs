@@ -137,9 +137,9 @@ const TIMED: u64 = 32;
 ///   cycles under the console's, and 7 under its own load in another
 ///   set. The load does not return early, as one after a memory touch
 ///   does.
-/// - 2: the memory load alone costs 14 cycles more in CellGov.
-/// - 3 and 4: a load of an L2 line in another set, 5 and 13 cycles over.
-const RESIDUALS: [(usize, f64); 4] = [(0, -14.5), (2, 14.5), (3, 5.0), (4, 13.5)];
+/// - 2: the memory load alone costs 15 cycles more in CellGov.
+/// - 3 and 4: a load of an L2 line in another set, 6 and 14 cycles over.
+const RESIDUALS: [(usize, f64); 4] = [(0, -14.5), (2, 16.0), (3, 6.5), (4, 14.5)];
 
 /// Each body's spread row: CellGov's cycles, the console's fastest run,
 /// and the gap to the slower round's fastest run.

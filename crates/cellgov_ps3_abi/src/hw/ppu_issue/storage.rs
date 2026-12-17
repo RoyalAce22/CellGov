@@ -169,14 +169,42 @@ pub const PPU_TOUCH_DERAT_MISS_CYCLES: u64 = 32;
 /// - a store to a line no cache holds: 28.
 ///
 /// A load that misses the L2 does not take these cycles after its trip.
-/// In the `ppu_issue_timing` capture, a chase over a shuffled 8 MB ring
-/// takes [`PPU_MEMORY_LOAD_USE_CYCLES`] a load, though nearly every load
-/// misses the 64-entry ERAT. With these cycles after the trip of each
-/// such load, the replays of the `ppu_issue_line_cross`,
-/// `ppu_issue_touch_flush` and `ppu_issue_vscr_miss` chases through
-/// memory take 30 to 163 cycles an iteration more than the console. The
-/// documents do not say why the miss costs such a load nothing.
+/// Its trip holds them instead:
+/// - [`PPU_MEMORY_LOAD_ERAT_MISS_CYCLES`] when the ERAT misses;
+/// - [`PPU_MEMORY_LOAD_ERAT_HIT_CYCLES`], these cycles fewer, when the
+///   ERAT holds the load's block.
+///
+/// With these cycles after the trip of each such load, the replays of
+/// the `ppu_issue_line_cross`, `ppu_issue_touch_flush` and
+/// `ppu_issue_vscr_miss` chases through memory take 30 to 163 cycles an
+/// iteration more than the console.
 pub const PPU_DERAT_MISS_CYCLES: u64 = 27;
+
+/// The cycles from a load that misses the L2 and the data ERAT to a load
+/// that uses its result as an address.
+///
+/// In the `ppu_issue_timing` capture, a chase over a shuffled 8 MB ring
+/// takes 443.1 cycles a load ([`PPU_MEMORY_LOAD_USE_CYCLES`]). The
+/// 64-entry ERAT holds 64 of the ring's 2048 4 KB blocks, so about one
+/// load in 32 hits it and takes [`PPU_DERAT_MISS_CYCLES`] fewer. A load
+/// that misses then takes 443.1 + 27 / 32, about 444.
+pub const PPU_MEMORY_LOAD_ERAT_MISS_CYCLES: u64 = PPU_MEMORY_LOAD_USE_CYCLES + 1;
+
+/// The cycles from a load that misses the L2 to a load that uses its
+/// result as an address, when the data ERAT holds the load's 4 KB block.
+///
+/// The documents do not give the cycles. In the
+/// `ppu_issue_touch_block_load` capture, a load of a memory line costs a
+/// pass with an L1 hit and a multiply chain these cycles more than the
+/// same pass with no such load:
+/// - 433 to 439 in a block that the ERAT does not hold;
+/// - 408 to 411 after a touch or a `dcbz` of another line of its block;
+/// - 409 to 411 in the block that the touch of the pass before used.
+///
+/// So the trip of a load whose block the ERAT holds is shorter by about
+/// [`PPU_DERAT_MISS_CYCLES`].
+pub const PPU_MEMORY_LOAD_ERAT_HIT_CYCLES: u64 =
+    PPU_MEMORY_LOAD_ERAT_MISS_CYCLES - PPU_DERAT_MISS_CYCLES;
 
 /// The cycles that a cacheable load or store across a 4 KB block boundary
 /// holds itself and the instructions after it, for each of its two blocks
@@ -221,9 +249,10 @@ pub const PPU_CACHE_OP_DERAT_MISS_CYCLES: u64 = 32;
 /// operation it causes completes.
 ///
 /// In the `ppu_issue_touch_flush` capture a chase through a 16 KB ring
-/// that flushes each line before its load takes 471 cycles a load. A load
-/// from memory takes [`PPU_MEMORY_LOAD_USE_CYCLES`].
-pub const PPU_DCBF_LINE_BUSY_CYCLES: u64 = 28;
+/// that flushes each line before its load takes 471 cycles a load. Each
+/// load hits the data ERAT and reaches memory, which takes
+/// [`PPU_MEMORY_LOAD_ERAT_HIT_CYCLES`].
+pub const PPU_DCBF_LINE_BUSY_CYCLES: u64 = 54;
 
 /// The cycles from a `dcbst` to a load of the same line that can start.
 ///
@@ -237,8 +266,8 @@ pub const PPU_DCBST_LINE_BUSY_CYCLES: u64 = 3;
 ///
 /// In the `ppu_issue_touch_forms` capture a chase through a 16 KB ring
 /// that stores to each line and then flushes it before its load takes
-/// 785 cycles a load.
-pub const PPU_DCBF_MODIFIED_LINE_BUSY_CYCLES: u64 = 341;
+/// 785 cycles a load. Each load hits the data ERAT and reaches memory.
+pub const PPU_DCBF_MODIFIED_LINE_BUSY_CYCLES: u64 = 367;
 
 /// The cycles from a `dcbst` of a line a store modified to a load of the
 /// same line that can start.

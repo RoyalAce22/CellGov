@@ -120,6 +120,7 @@ mod console_ppu_issue_store_queue_full;
 mod console_ppu_issue_sync_sibling;
 mod console_ppu_issue_timing;
 mod console_ppu_issue_touch_again;
+mod console_ppu_issue_touch_block_load;
 mod console_ppu_issue_touch_flush;
 mod console_ppu_issue_touch_forms;
 mod console_ppu_issue_touch_hit_count;

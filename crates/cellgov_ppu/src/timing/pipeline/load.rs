@@ -94,8 +94,12 @@ impl PpeTiming {
     ///
     /// A load that misses the data ERAT ([`Self::translate`]) starts that
     /// many cycles later when the L1 or the L2 holds its line. A load that
-    /// misses the L2 starts on time. [`k::PPU_DERAT_MISS_CYCLES`] gives
-    /// the evidence.
+    /// misses the L2 starts on time, and its trip holds the ERAT miss:
+    /// - [`k::PPU_MEMORY_LOAD_ERAT_MISS_CYCLES`] when the ERAT misses;
+    /// - [`k::PPU_MEMORY_LOAD_ERAT_HIT_CYCLES`] when the ERAT holds the
+    ///   load's block.
+    ///
+    /// [`k::PPU_DERAT_MISS_CYCLES`] gives the evidence.
     pub(super) fn load(
         &mut self,
         t: u64,
@@ -106,6 +110,13 @@ impl PpeTiming {
         inhibited: bool,
     ) {
         let erat = self.translate(t, at, inhibited);
+        let memory_trip = if inhibited {
+            k::PPU_MEMORY_LOAD_USE_CYCLES
+        } else if erat == 0 {
+            k::PPU_MEMORY_LOAD_ERAT_HIT_CYCLES
+        } else {
+            k::PPU_MEMORY_LOAD_ERAT_MISS_CYCLES
+        };
         let tables = &mut *self.tables;
         // The load starts when its L1 set can take its reload, and when a
         // flush or store-back still busy with its lines finishes.
@@ -113,7 +124,8 @@ impl PpeTiming {
         let (level, queued) = if inhibited {
             (Level::Memory, 0)
         } else {
-            load_lines(tables, t, at, class == LoadClass::Reserve, busy)
+            let reserve = class == LoadClass::Reserve;
+            load_lines(tables, t, at, reserve, busy, memory_trip)
         };
         let arrival = match level {
             Level::Memory => 0,
@@ -138,7 +150,7 @@ impl PpeTiming {
         let miss_lat = match level {
             Level::L1 => None,
             Level::L2 => Some(k::PPU_L2_LOAD_USE_CYCLES),
-            Level::Memory => Some(k::PPU_MEMORY_LOAD_USE_CYCLES),
+            Level::Memory => Some(memory_trip),
         };
         let end = ra.wrapping_add(u64::from(len.max(1)));
         // [CBE-Handbook p:762 s:A.7.4] a load that hits a store still in
@@ -293,12 +305,21 @@ fn is_update_target(op: &Op, r: u8) -> bool {
 /// line in the L2, only a load in the second line's class does.
 ///
 /// [CBE-Handbook p:140 s:6.1.5.1] Each entry of the L2's read-and-claim queue holds one 128-byte cache line.
-fn load_lines(tables: &mut Tables, t: u64, at: Operand, skip_l1: bool, busy: u64) -> (Level, u64) {
+fn load_lines(
+    tables: &mut Tables,
+    t: u64,
+    at: Operand,
+    skip_l1: bool,
+    busy: u64,
+    memory_trip: u64,
+) -> (Level, u64) {
     let (mut level, mut queued) = (Level::L1, 0);
     for line in Caches::load_lines(at) {
         let ra = line.address();
         let machine_free = reload_free_for(tables, t, ra);
-        let (got, goes) = tables.caches.load_line(t, line, skip_l1, machine_free);
+        let (got, goes) = tables
+            .caches
+            .load_line(t, line, skip_l1, machine_free, memory_trip);
         if got == Level::Memory {
             let start = t.max(goes).max(busy);
             claim_rc_machine(

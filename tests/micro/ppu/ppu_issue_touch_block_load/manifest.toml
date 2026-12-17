@@ -1,0 +1,22 @@
+[test]
+name = "ppu_issue_touch_block_load"
+
+# A hardware probe of what a load from memory costs after a touch of
+# another line of its 4 KB block: the same load with no touch, after a
+# touch, after a dcbz of that line, and after a touch of its block in the
+# pass before, beside the passes with one touch or one dcbz and no load
+# and with a load of an L2 line, in four rounds of two run lengths, timed
+# with mftb. The console capture is the answer; ppu/main.c's header lists
+# the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 616 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 616 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

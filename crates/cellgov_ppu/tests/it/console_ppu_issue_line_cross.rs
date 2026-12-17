@@ -277,11 +277,14 @@ fn rows() -> Vec<(f64, Console)> {
 ///   `PPU_SECTOR_CROSS_LOAD_CYCLES` and
 ///   `PPU_SECTOR_CROSS_MISS_REFETCH_CYCLES`, and the loop's own
 ///   instructions issue behind the hold. Loop 6 shows that this trip runs
-///   43 cycles high.
+///   17 cycles high. CellGov lies 15 cycles under the console in loop 5
+///   and 25 over it in loop 7.
 ///   [CBE-Handbook p:730 s:A.1.3.2] such a load is flushed, refetched and
 ///   split into microcode.
 /// - Loops 6 and 11: the model's trip to memory comes from a shuffled
-///   chase, and this probe chases its nodes in address order.
+///   chase, and this probe chases its nodes in address order. Most of
+///   those loads hit the data ERAT, and the model's trip of such a load
+///   runs 6 to 17 cycles high.
 /// - Loop 8: the warm `lmw` at 96 takes the model 1 cycle an iteration
 ///   more than the console's fastest run. Its `mr` forms the next `lmw`'s
 ///   address, which waits `PPU_ADDRESS_USE_EXTRA_CYCLES` past the `mr`'s
@@ -291,11 +294,11 @@ fn rows() -> Vec<(f64, Console)> {
 /// - Loop 13: the `stmw` at offset 120 takes the console 0.09 cycles an
 ///   iteration more than the model gives.
 const RESIDUALS: [(usize, f64); 6] = [
-    (5, 12.0),
-    (6, 43.0),
-    (7, 52.0),
+    (5, -15.0),
+    (6, 17.5),
+    (7, 25.5),
     (8, 1.5),
-    (11, 33.0),
+    (11, 7.0),
     (13, -0.5),
 ];
 

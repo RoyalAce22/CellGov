@@ -154,7 +154,7 @@ fn an_indexed_load_with_update_into_its_index_register_waits_for_the_miss() {
             },
         ],
     );
-    assert_eq!(cycles[1], cycles[0] + k::PPU_MEMORY_LOAD_USE_CYCLES);
+    assert_eq!(cycles[1], cycles[0] + k::PPU_MEMORY_LOAD_ERAT_MISS_CYCLES);
 }
 
 #[test]

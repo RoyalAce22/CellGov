@@ -108,11 +108,11 @@ fn a_sync_waits_for_the_machine_of_a_load_or_touch_that_misses_the_l2() {
         // waits for the touch's own task.
         ((1..7).map(dcbf).chain([dcbt(0)]).collect(), 0, flush + load),
         // The load waits for the first `dcbf`'s machine, and the `sync`
-        // waits for the load's data.
+        // waits for the load's data, whose block the data ERAT holds.
         (
             (1..7).map(dcbf).chain([lwz(0)]).collect(),
             0,
-            flush + k::PPU_MEMORY_LOAD_USE_CYCLES,
+            flush + k::PPU_MEMORY_LOAD_ERAT_HIT_CYCLES,
         ),
         // The store's fetch waits for the load's fetch.
         (vec![lwz(1), stw(0)], 0, load + store),
@@ -120,11 +120,11 @@ fn a_sync_waits_for_the_machine_of_a_load_or_touch_that_misses_the_l2() {
         // a machine free.
         ((1..7).map(lwz).chain([stw(0)]).collect(), 5, load + store),
         // The load's fetch waits for the store's fetch, and the `sync`
-        // waits for the load's data.
+        // waits for the load's data, whose block the data ERAT holds.
         (
             vec![stw(0), lwz(1)],
             0,
-            store + k::PPU_MEMORY_LOAD_USE_CYCLES,
+            store + k::PPU_MEMORY_LOAD_ERAT_HIT_CYCLES,
         ),
         // Six store misses keep every machine busy. Each request leaves
         // the L2 store queue one miss interval after the one before it. The
@@ -136,7 +136,7 @@ fn a_sync_waits_for_the_machine_of_a_load_or_touch_that_misses_the_l2() {
             5 * k::PPU_L2_MISS_REQUEST_CYCLES
                 + store
                 + k::PPU_LOAD_MISS_RC_FULL_STORE_CYCLES
-                + k::PPU_MEMORY_LOAD_USE_CYCLES,
+                + k::PPU_MEMORY_LOAD_ERAT_HIT_CYCLES,
         ),
     ];
     for (body, waited, wait) in rows {

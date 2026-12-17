@@ -350,7 +350,9 @@ fn an_l2_eviction_drops_the_line_from_the_l1_set_of_its_effective_line() {
     before.extend(std::iter::repeat_n((add_to_r9(), 0), DRAIN));
     let evicted = reload_gap(ADJACENT_RA, &before, SKEW_EA);
     let cold = reload_gap(ADJACENT_RA, &before, COLD_EA);
-    assert_eq!(evicted, cold);
+    // No access before the cold load used its 4 KB block, so its trip
+    // also holds a data ERAT miss.
+    assert_eq!(evicted + k::PPU_DERAT_MISS_CYCLES, cold);
 }
 
 /// [CBE-Handbook p:147 s:6.1.6.5] `dcbf` invalidates the line in all caches.

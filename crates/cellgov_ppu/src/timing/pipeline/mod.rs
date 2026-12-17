@@ -79,6 +79,9 @@ mod inhibited_access_tests;
 #[path = "tests/inhibited_erat_tests.rs"]
 mod inhibited_erat_tests;
 #[cfg(test)]
+#[path = "tests/memory_trip_erat_tests.rs"]
+mod memory_trip_erat_tests;
+#[cfg(test)]
 #[path = "tests/preempted_call_tests.rs"]
 mod preempted_call_tests;
 #[cfg(test)]
