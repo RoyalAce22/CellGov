@@ -4,7 +4,7 @@ use cellgov_ps3_abi::hw::ppu_interrupt::VECTOR_DATA_STORAGE;
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
 use cellgov_ps3_abi::lv1::repository::lookup;
 
-use super::super::from_entry::real_mode_partition;
+use super::super::from_entry::{real_mode_offset, real_mode_partition};
 use super::super::kernel_partition;
 use super::*;
 
@@ -75,6 +75,7 @@ fn the_floor_kernel_partitions_keep_the_floor_rows_rm_size() {
     for fw in FLOORS {
         let partition = kernel_partition(fw).unwrap_or_else(|e| panic!("{fw}: {e}"));
         assert_eq!(partition.rm_limit(), RM_SIZE_FLOOR, "{fw}");
+        assert_eq!(partition.rm_offset(), 0, "{fw}");
     }
 }
 
@@ -102,11 +103,33 @@ fn a_firmware_with_no_real_mode_size_row_gets_no_partition_and_no_run() {
     );
 }
 
+#[test]
+fn only_a_real_mode_address_of_0_gives_a_real_mode_offset() {
+    let rows: [(Option<u64>, Option<u64>); 3] =
+        [(None, None), (Some(0), Some(0)), (Some(RM_SIZE_4_93), None)];
+    for (addr, offset) in rows {
+        match real_mode_offset("4.93", addr) {
+            Ok(got) => assert_eq!(Some(got), offset, "{addr:?}"),
+            Err(error) => assert!(
+                offset.is_none()
+                    && match addr {
+                        None => matches!(&error, KernelRunError::NoRealModeAddress { firmware }
+                            if firmware == "4.93"),
+                        Some(a) => matches!(&error, KernelRunError::RealModeAddress {
+                            firmware, addr
+                        } if firmware == "4.93" && *addr == a),
+                    },
+                "{addr:?}: {error}"
+            ),
+        }
+    }
+}
+
 /// [CBE-Handbook p:336 s:11.2] Table 11-1 has no 512 MB, 2 GB or 4 KB limit.
 #[test]
 fn a_real_mode_size_that_no_rmls_value_selects_is_refused() {
     for size in [512 << 20, 2 << 30, 1 << 12, RM_SIZE_4_93 + 0x1000] {
-        let error = real_mode_partition("4.93", size).unwrap_err();
+        let error = real_mode_partition("4.93", size, 0).unwrap_err();
         assert!(
             matches!(&error, KernelRunError::RealModeSize { firmware, size: s }
                 if firmware == "4.93" && *s == size),
@@ -126,7 +149,7 @@ fn a_real_mode_size_past_the_page_table_storage_is_refused() {
     ];
     const { assert!(PAGE_TABLE_STORAGE_BASE == 1 << 28) };
     for (size, refused) in rows {
-        match real_mode_partition("4.93", size) {
+        match real_mode_partition("4.93", size, 0) {
             Ok(partition) => {
                 assert!(!refused, "{size:#x} accepted");
                 assert_eq!(partition.rm_limit(), size);

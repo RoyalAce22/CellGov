@@ -2,6 +2,7 @@ use cellgov_effects::FaultKind;
 use cellgov_ppu::exec::PpuFault;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, SLB_VALID};
 
+use super::super::from_entry::real_mode_partition;
 use super::page_table::{li, lis, ori, oris, DATA_PAGE, ESID_EA, VSID};
 use super::*;
 
@@ -45,4 +46,12 @@ fn a_translated_load_before_any_address_space_is_selected_stops_the_run_unmodell
             pc: Some(load),
         }
     );
+}
+
+#[test]
+fn the_real_mode_partition_holds_no_page_table_and_the_real_mode_offset_it_is_given() {
+    let size = 1 << 28;
+    let partition = real_mode_partition("4.93", size, size).expect("an offset of one size");
+    assert_eq!(partition.sdr1(), None);
+    assert_eq!((partition.rm_limit(), partition.rm_offset()), (size, size));
 }

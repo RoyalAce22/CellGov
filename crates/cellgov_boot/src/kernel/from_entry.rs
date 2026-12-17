@@ -26,6 +26,8 @@ use cellgov_ps3_abi::hw::ppu_spr::{
     CTRL_CT_THREAD0, CTRL_CT_THREAD1, CTRL_TE_THREAD0, CTRL_TE_THREAD1,
 };
 use cellgov_ps3_abi::hw::ppu_supervisor::MSR_SF;
+use cellgov_ps3_abi::lv1::partition::LPAR_ID_GAME_OS;
+use cellgov_ps3_abi::lv1::repository::{field, first_field, lookup, RepositoryKey};
 use cellgov_time::Budget;
 
 use super::device_mmio::{
@@ -307,6 +309,26 @@ pub enum KernelRunError {
         /// The real address of the lowest storage window of the hypervisor.
         storage: u64,
     },
+    /// No repository row gives the partition address of the real mode
+    /// region at the firmware.
+    #[error("no repository row gives the real mode address at firmware {firmware}")]
+    NoRealModeAddress {
+        /// The firmware version.
+        firmware: String,
+    },
+    /// The real mode region starts at a partition address other than 0.
+    /// CellGov takes a real address as a partition address, so it models
+    /// only the real mode offset 0.
+    #[error(
+        "real mode address 0x{addr:x} at firmware {firmware} is not 0, the only real mode \
+         offset CellGov models"
+    )]
+    RealModeAddress {
+        /// The firmware version.
+        firmware: String,
+        /// The address that the repository row gives.
+        addr: u64,
+    },
     /// The PPU refused the partition's resources.
     #[error("kernel partition: {source}")]
     Partition {
@@ -399,8 +421,9 @@ fn route_device_lines(rt: &mut Runtime, firmware: &str) -> Result<(), KernelRunE
 /// The partition that the kernel's threads hold at entry at `firmware`.
 ///
 /// - The real mode limit is `bi.pu.1.rm_size` from the repository rows.
-/// - The real mode offset is 0, the partition address of the region,
-///   `bi.pu.1.rm_addr`. A CellGov real address is a partition address.
+/// - The real mode offset is the partition address of the region,
+///   `bi.pu.1.rm_addr` from the repository rows. A CellGov real address
+///   is a partition address, so only the offset 0 is modelled.
 /// - HID6\[LB\] is that of [`Partition::INITIAL`].
 /// - The partition holds no page table. Until the kernel selects an
 ///   address space, lv1's page table for the PPE is in lv1's own memory.
@@ -421,21 +444,65 @@ fn route_device_lines(rt: &mut Runtime, firmware: &str) -> Result<(), KernelRunE
 /// - no repository row gives the real mode size at `firmware`;
 /// - no RMLS value selects that size;
 /// - that size reaches past the lowest storage window of the hypervisor;
+/// - no repository row gives the real mode address at `firmware`;
+/// - that address is not 0;
 /// - the PPU refuses the resources.
 pub fn kernel_partition(firmware: &str) -> Result<Partition, KernelRunError> {
     let size = real_mode_size(firmware).ok_or_else(|| KernelRunError::NoRealModeSize {
         firmware: firmware.to_owned(),
     })?;
-    real_mode_partition(firmware, size)
+    let offset = real_mode_offset(firmware, real_mode_address(firmware))?;
+    real_mode_partition(firmware, size, offset)
+}
+
+/// The GameOS partition's `bi.pu.<id>.rm_addr` at `firmware`, with `<id>`
+/// from `bi.pu`, or `None` when no repository row gives either value.
+fn real_mode_address(firmware: &str) -> Option<u64> {
+    let node = |n3: u64, n4: u64| {
+        let key = RepositoryKey {
+            lpar: LPAR_ID_GAME_OS,
+            n1: first_field(b"bi", 0),
+            n2: field(b"pu", 0),
+            n3,
+            n4,
+        };
+        lookup(&key, firmware).map(|node| node.v1)
+    };
+    let pu = node(0, 0)?;
+    node(pu, field(b"rm_addr", 0))
+}
+
+/// The real mode offset at `firmware` when the region starts at the
+/// partition address `addr`.
+///
+/// # Errors
+///
+/// Returns [`KernelRunError::NoRealModeAddress`] when `addr` is `None`,
+/// and [`KernelRunError::RealModeAddress`] when `addr` is not 0.
+pub(super) fn real_mode_offset(firmware: &str, addr: Option<u64>) -> Result<u64, KernelRunError> {
+    match addr {
+        None => Err(KernelRunError::NoRealModeAddress {
+            firmware: firmware.to_owned(),
+        }),
+        Some(0) => Ok(0),
+        Some(addr) => Err(KernelRunError::RealModeAddress {
+            firmware: firmware.to_owned(),
+            addr,
+        }),
+    }
 }
 
 /// The partition of [`kernel_partition`] with the real mode size `size`
-/// at `firmware`.
+/// and the real mode offset `offset` at `firmware`.
 ///
 /// The region at real address 0 ends at `size`. So a size past
 /// [`HYPERVISOR_STORAGE_FLOOR`] would let a real mode store write the
 /// hypervisor's own storage, outside the effects path.
-pub(super) fn real_mode_partition(firmware: &str, size: u64) -> Result<Partition, KernelRunError> {
+pub(super) fn real_mode_partition(
+    firmware: &str,
+    size: u64,
+    offset: u64,
+) -> Result<Partition, KernelRunError> {
     if rmls_of_limit(size).is_none() {
         return Err(KernelRunError::RealModeSize {
             firmware: firmware.to_owned(),
@@ -449,7 +516,7 @@ pub(super) fn real_mode_partition(firmware: &str, size: u64) -> Result<Partition
             storage: HYPERVISOR_STORAGE_FLOOR,
         });
     }
-    Partition::without_page_table(size, 0, Partition::INITIAL.lb())
+    Partition::without_page_table(size, offset, Partition::INITIAL.lb())
         .map_err(|source| KernelRunError::Partition { source })
 }
 
