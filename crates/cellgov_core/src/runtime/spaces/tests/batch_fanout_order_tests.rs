@@ -96,29 +96,58 @@ fn refusing_sibling_in_space_1(rt: &mut Runtime, boot_view: u64) -> u64 {
     inside
 }
 
+/// One batch through a view in space 0 that the drain refuses, beside a
+/// sibling in space 1 that no register file settles.
+struct OwnRefusalCase {
+    name: &'static str,
+    view: u64,
+    stores: Vec<Store>,
+    refusal: MemError,
+}
+
 #[test]
-fn an_own_write_no_file_settles_beats_a_refused_sibling_in_another_space() {
-    let mut boot = GuestMemory::new(0x100);
-    record_windows(&mut boot, &[W1], refuse_any);
-    let mut rt = Runtime::new(boot, Budget::new(100), 100);
-    let own = W1.real + 0x100;
-    let sibling = refusing_sibling_in_space_1(&mut rt, own);
-
-    let refused = commit_stores(&mut rt, vec![Store::Shared(own)]);
-
-    assert!(
-        matches!(
-            refused,
-            Err(CommitError::Memory(MemError::RegisterChangeUnsettled {
+fn an_own_drain_refusal_beats_a_refused_sibling_in_another_space() {
+    let (in_w1, outside) = (W1.real + 0x100, 0x2_0000);
+    let cases = [
+        OwnRefusalCase {
+            name: "a refused register store",
+            view: outside,
+            stores: vec![Store::Shared(outside), Store::Shared(WORD)],
+            refusal: MemError::RegisterStoreRefused { real: WORD },
+        },
+        OwnRefusalCase {
+            name: "a write no file settles",
+            view: in_w1,
+            stores: vec![Store::Shared(in_w1)],
+            refusal: MemError::RegisterChangeUnsettled {
                 real: WORD,
-                ..
-            }))
-        ),
-        "{refused:?}"
-    );
-    assert_eq!(rt.unsettled_host_write(), None);
-    assert_eq!(bytes_in(&rt, AddressSpaceId::BOOT, own), [0; 4]);
-    assert_eq!(bytes_in(&rt, S1, sibling), [0; 4]);
+                addr: in_w1,
+            },
+        },
+    ];
+    for case in cases {
+        let mut boot = GuestMemory::new(0x100);
+        record_windows(&mut boot, &[W1], refuse_any);
+        let mut rt = Runtime::new(boot, Budget::new(100), 100);
+        let sibling = refusing_sibling_in_space_1(&mut rt, case.view);
+
+        let refused = commit_stores(&mut rt, case.stores);
+
+        assert_eq!(
+            refused,
+            Err(CommitError::Memory(case.refusal)),
+            "{}",
+            case.name
+        );
+        assert_eq!(rt.unsettled_host_write(), None, "{}", case.name);
+        assert_eq!(
+            bytes_in(&rt, AddressSpaceId::BOOT, case.view),
+            [0; 4],
+            "{}",
+            case.name
+        );
+        assert_eq!(bytes_in(&rt, S1, sibling), [0; 4], "{}", case.name);
+    }
 }
 
 #[test]

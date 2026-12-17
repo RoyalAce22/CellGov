@@ -87,13 +87,15 @@ fn drain_into_empty_is_ok_and_noop() {
 }
 
 #[test]
-fn drain_into_length_mismatch_rejects_whole_batch_with_neighbors_intact() {
+fn check_drain_and_drain_into_refuse_a_length_mismatch_with_neighbors_intact() {
     let mut mem = GuestMemory::new(12);
     let mut s = StagingMemory::new();
     // good, bad, good: validator must stop on the first offender.
     s.stage(staged(0, &[1, 1, 1, 1]));
     s.stage(StagedWrite::new(range(4, 4), &[9, 9]));
     s.stage(staged(8, &[2, 2, 2, 2]));
+    assert_eq!(s.check_drain(&mem), Err(MemError::LengthMismatch));
+    assert_eq!(s.len(), 3);
     let err = s.drain_into(&mut mem).unwrap_err();
     assert_eq!(err, MemError::LengthMismatch);
     assert_eq!(mem.read(range(0, 12)).as_deref().unwrap(), &[0; 12]);

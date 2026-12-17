@@ -4,6 +4,7 @@ use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr};
 use cellgov_trace::HostWriter;
 
+use crate::commit::StagedBatch;
 use crate::runtime::host_write::HostWriteTarget;
 use crate::runtime::state::Runtime;
 
@@ -76,8 +77,8 @@ impl Runtime {
     /// any of the batch lands. Returns whether a register file cannot
     /// settle them, in which case the caller lands none of the batch.
     ///
-    /// `staged` is the range of each write that the commit pipeline
-    /// staged from `effects`. The check judges:
+    /// `batch` is what the commit pipeline staged from `effects`. The
+    /// check judges:
     ///
     /// - the siblings of every `SharedWriteIntent` together;
     /// - a sibling in `source_space` together with every staged write.
@@ -86,22 +87,22 @@ impl Runtime {
     /// ([`crate::runtime::UnsettledHostWrite`]), which names a sibling
     /// write.
     ///
-    /// A batch whose staged writes a file cannot settle passes this
-    /// check. The commit pipeline then refuses the batch with its own
-    /// memory error.
+    /// A batch that the drain refuses passes this check. The commit
+    /// pipeline then refuses the batch with its own memory error.
     pub(in crate::runtime) fn latch_unsettled_batch_fanout(
         &mut self,
         source_space: AddressSpaceId,
         effects: &[cellgov_effects::Effect],
-        staged: &[ByteRange],
+        batch: &StagedBatch,
     ) -> bool {
         if self.spaces.shared.is_empty() {
             return false;
         }
-        let own_unsettled = super::resolve_space_memory(&self.memory, &self.spaces, source_space)
-            .unsettled_by(staged, &[])
-            .is_some();
-        if own_unsettled {
+        let Some(staged) = batch.ranges() else {
+            return false;
+        };
+        let own = super::resolve_space_memory(&self.memory, &self.spaces, source_space);
+        if batch.check_drain(own).is_err() {
             return false;
         }
         let sources: Vec<ByteRange> = effects
@@ -278,6 +279,10 @@ pub(in crate::runtime) fn fanout_targets(
 #[cfg(test)]
 #[path = "tests/batch_fanout_settle_tests.rs"]
 mod batch_settle_tests;
+
+#[cfg(test)]
+#[path = "tests/batch_fanout_drain_tests.rs"]
+mod batch_drain_tests;
 
 #[cfg(test)]
 #[path = "tests/batch_fanout_order_tests.rs"]

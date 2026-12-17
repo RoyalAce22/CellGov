@@ -146,6 +146,17 @@ impl StagingMemory {
         target.settle_batch(&self.pending)
     }
 
+    /// Run the check of [`Self::drain_into`] against `target` without the
+    /// drain. The check changes neither the staging buffer nor `target`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`MemError`] that [`Self::drain_into`] returns for the
+    /// same buffer and `target`.
+    pub fn check_drain(&self, target: &GuestMemory) -> Result<(), MemError> {
+        self.validate_pending(target).map(drop)
+    }
+
     /// Apply every staged write to `target` in stage order, draining the buffer.
     ///
     /// Atomic: validation runs once over the whole batch via

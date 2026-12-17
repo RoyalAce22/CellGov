@@ -144,9 +144,7 @@ impl Runtime {
         let mut outcome = match validated {
             Validated::Done(outcome) => outcome,
             Validated::Staged(batch) => {
-                fanout_refused = batch.ranges().is_some_and(|staged| {
-                    self.latch_unsettled_batch_fanout(source_space, effects, staged)
-                });
+                fanout_refused = self.latch_unsettled_batch_fanout(source_space, effects, &batch);
                 if fanout_refused {
                     Ok(CommitOutcome::default())
                 } else {

@@ -435,6 +435,13 @@ impl StagedBatch {
         self.ranges.as_deref()
     }
 
+    /// The refusal that [`CommitPipeline::land`] gives the staged writes
+    /// when it drains them into `memory`, or `Ok` when the drain takes
+    /// them. Nothing lands.
+    pub(crate) fn check_drain(&self, memory: &GuestMemory) -> Result<(), MemError> {
+        self.staging.check_drain(memory)
+    }
+
     fn stage(&mut self, range: ByteRange, bytes: &[u8]) {
         self.staging.stage(StagedWrite::new(range, bytes));
         if let Some(ranges) = &mut self.ranges {

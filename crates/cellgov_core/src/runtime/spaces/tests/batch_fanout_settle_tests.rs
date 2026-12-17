@@ -7,7 +7,7 @@ use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_mem::{
     ByteRange, DmaView, DmaWindow, DmaWindowChange, GuestAddr, GuestMemory, MemError,
-    RegisterExpiry, RegisterStore, RegisterWord, StagedWrite, StagingMemory,
+    RegisterExpiry, RegisterRule, RegisterStore, RegisterWord, StagedWrite, StagingMemory,
 };
 use cellgov_time::{Budget, GuestTicks};
 use cellgov_trace::HostWriter;
@@ -44,7 +44,7 @@ pub(super) fn range(addr: u64, len: u64) -> ByteRange {
 
 /// A rule that takes a store of 1 only: it records the generation of
 /// each window of `W1` and `W2` that is mapped.
-fn record(
+pub(super) fn record(
     words: &mut [RegisterWord],
     _index: usize,
     store: RegisterStore,
@@ -87,13 +87,24 @@ pub(super) fn refuse_both(
 /// Maps each window of `windows` in `mem`, declares one register file
 /// with `expiry`, and records the windows with a store of 1.
 pub(super) fn record_windows(mem: &mut GuestMemory, windows: &[DmaWindow], expiry: RegisterExpiry) {
+    record_windows_with(mem, windows, record, expiry);
+}
+
+/// As [`record_windows`], with `rule` in place of [`record`]. `rule`
+/// must take a store of 1.
+pub(super) fn record_windows_with(
+    mem: &mut GuestMemory,
+    windows: &[DmaWindow],
+    rule: RegisterRule,
+    expiry: RegisterExpiry,
+) {
     for &window in windows {
         mem.apply_dma_window_change(DmaWindowChange::Map(window))
             .expect("no register file is declared yet");
     }
     mem.declare_unmodelled(SPAN.0, SPAN.1)
         .expect("a span outside every region");
-    mem.declare_registers_with_record(&[(WORD, RegisterWord::UNKNOWN)], 2, record, Some(expiry))
+    mem.declare_registers_with_record(&[(WORD, RegisterWord::UNKNOWN)], 2, rule, Some(expiry))
         .expect("an aligned word of the span");
     let mut store = StagingMemory::new();
     store.stage(StagedWrite::new(range(WORD, 4), &1u32.to_be_bytes()));
@@ -151,7 +162,7 @@ impl ExecutionUnit for Writer {
 }
 
 /// Steps the one writer of `to` and commits its batch.
-fn commit_writes(rt: &mut Runtime, to: Vec<u64>) -> Result<(), CommitError> {
+pub(super) fn commit_writes(rt: &mut Runtime, to: Vec<u64>) -> Result<(), CommitError> {
     rt.register_unit_with(|id| Writer { id, to });
     let mut step = rt.step().expect("the writer's step");
     rt.commit_step(&mut step).map(|_| ())
