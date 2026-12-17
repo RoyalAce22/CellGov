@@ -92,6 +92,54 @@ fn prose_list(items: &[String]) -> String {
     }
 }
 
+/// The firmware versions whose kernel boot stops before its first
+/// repository read, so the repository read log holds no read of theirs.
+///
+/// The 1.50, 1.94 and 3.70 kernels call the console construct before
+/// their first repository read, and CellGov refuses that call there.
+/// `repository_rows` checks a node's reads only at a logged firmware, so
+/// this list is the one other firmware that a node or an absent key can
+/// name.
+const REPOSITORY_UNLOGGED_FIRMWARE: &[&str] = &["1.50", "1.94", "3.70"];
+
+/// Checks the firmware that the repository nodes and absent keys name.
+///
+/// # Panics
+///
+/// Panics when one of these is true:
+/// - a firmware of [`REPOSITORY_UNLOGGED_FIRMWARE`] is also logged, or no
+///   committed PUP row names it;
+/// - a node or an absent key names a firmware that is neither logged nor
+///   unlogged.
+fn check_repository_firmware(pups: &[PupRow]) {
+    let known: BTreeSet<&str> = pups.iter().map(|row| row.fw.as_str()).collect();
+    for fw in REPOSITORY_UNLOGGED_FIRMWARE {
+        assert!(
+            !REPOSITORY_LOGGED_FIRMWARE.contains(fw),
+            "firmware {fw} is both logged and unlogged"
+        );
+        assert!(
+            known.contains(fw),
+            "no committed PUP row names firmware {fw}"
+        );
+    }
+    let named = NODES
+        .iter()
+        .flat_map(|node| node.firmware)
+        .chain(ABSENT_NODES.iter().flat_map(|absent| absent.firmware));
+    let undeclared: BTreeSet<&str> = named
+        .copied()
+        .filter(|fw| {
+            !REPOSITORY_LOGGED_FIRMWARE.contains(fw) && !REPOSITORY_UNLOGGED_FIRMWARE.contains(fw)
+        })
+        .collect();
+    assert!(
+        undeclared.is_empty(),
+        "a repository node or absent key names firmware {undeclared:?}, which is neither \
+         logged nor unlogged"
+    );
+}
+
 /// The refused nodes of `reads` as a comma list, or `none` when every
 /// read was answered.
 fn refused_nodes(reads: &[archive::RepositoryReadRow]) -> String {
@@ -258,6 +306,7 @@ fn rendered() -> BTreeMap<String, String> {
     )
     .expect("every committed hypercall site row names a committed PUP");
     let repository_reads = committed_repository_reads();
+    check_repository_firmware(&pups);
     let repository = archive::repository_rows(NODES, ABSENT_NODES, &repository_reads, &pups)
         .unwrap_or_else(|e| panic!("{e}; regenerate with:\n  {REPOSITORY_REGENERATE}"));
     let mut files = BTreeMap::new();
