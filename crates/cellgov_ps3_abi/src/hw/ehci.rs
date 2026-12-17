@@ -513,13 +513,17 @@ pub struct EhciController {
     /// The offset of the operational registers from the region: the
     /// capability length.
     pub operational: u64,
+    /// The Port Power Control bit of the controller's HCSPARAMS, or
+    /// `None` when no source gives it.
+    pub port_power_control: Option<bool>,
 }
 
 /// The EHCI controllers whose registers the kernel's reset accesses.
 ///
 /// The capture [`super::device_register::DEVICE_REGISTER_CAPTURE`] gives
 /// the capability length 0x10 of each controller as the offset that the
-/// kernel keeps.
+/// kernel keeps. The capture [`EHCI_HCSPARAMS_CAPTURE`] gives PPC = 1 for
+/// the controller of device 1. No source gives PPC for device 2.
 pub const EHCI_CONTROLLERS: &[EhciController] = &[
     EhciController {
         firmware: "4.93",
@@ -527,6 +531,7 @@ pub const EHCI_CONTROLLERS: &[EhciController] = &[
         device: 1,
         region: 0x381_0000,
         operational: 0x10,
+        port_power_control: Some(true),
     },
     EhciController {
         firmware: "4.93",
@@ -534,8 +539,21 @@ pub const EHCI_CONTROLLERS: &[EhciController] = &[
         device: 2,
         region: 0x382_0000,
         operational: 0x10,
+        port_power_control: None,
     },
 ];
+
+/// The Port Power Control bit of HCSPARAMS.
+///
+/// [EHCI p:15 s:2.2.3] Bit 4 of HCSPARAMS is Port Power Control (PPC). At 1 the ports have power switches, and at 0 they have none.
+pub const HCSPARAMS_PPC: u32 = 1 << 4;
+
+/// The console capture of the capability registers word that holds
+/// HCSPARAMS, of the controller of device 1 of bus 1.
+///
+/// The value is the capture's ID in the microtest suite. Its README gives
+/// the method.
+pub const EHCI_HCSPARAMS_CAPTURE: &str = "lv2_ehci_hcsparams";
 
 /// A load of an operational register by one kernel instruction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -821,3 +839,7 @@ mod bit_set_tests;
 #[cfg(test)]
 #[path = "tests/ehci_port_tests.rs"]
 mod port_tests;
+
+#[cfg(test)]
+#[path = "tests/ehci_hcsparams_console_tests.rs"]
+mod hcsparams_console_tests;

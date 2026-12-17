@@ -6,9 +6,9 @@ use cellgov_mem::{
     StagingMemory,
 };
 use cellgov_ps3_abi::hw::ehci::{
-    CONFIGFLAG, EHCI_CONTROLLERS, EHCI_PORTS, EHCI_PORT_POWER_SETS, EHCI_PORT_READERS, PORTSC,
-    PORTSC_CSC, PORTSC_LINE_STATUS, PORTSC_OCC, PORTSC_PEC, PORTSC_PO, PORTSC_PP, PORTSC_PR,
-    USBCMD,
+    EhciController, CONFIGFLAG, EHCI_CONTROLLERS, EHCI_PORTS, EHCI_PORT_POWER_SETS,
+    EHCI_PORT_READERS, PORTSC, PORTSC_CSC, PORTSC_LINE_STATUS, PORTSC_OCC, PORTSC_PEC, PORTSC_PO,
+    PORTSC_PP, PORTSC_PR, USBCMD,
 };
 use cellgov_ps3_abi::lv1::device_bus::MMIO_REAL_BASE;
 
@@ -33,7 +33,7 @@ const ATTACHED: PortState = PortState {
 /// PORTSC after the reset and the Configure Flag store, with Port Power
 /// as `power`: `None` unknown, else that known value.
 fn word(power: Option<bool>) -> RegisterWord {
-    let mut word = port_after_reset(MACHINE.ports);
+    let mut word = port_after_reset(MACHINE.ports, None);
     word.value &= !PORTSC_PO;
     if let Some(on) = power {
         word.known |= PORTSC_PP;
@@ -196,14 +196,16 @@ fn a_firmware_with_no_power_row_takes_no_portsc_store() {
     assert_eq!(words[PORT], held);
 }
 
-/// The real address of the operational base of the first 4.93
-/// controller.
-fn base() -> u64 {
-    let c = EHCI_CONTROLLERS
+/// The 4.93 controllers, with the real address of the operational base
+/// of each.
+fn controllers() -> Vec<(EhciController, u64)> {
+    let found: Vec<_> = EHCI_CONTROLLERS
         .iter()
-        .find(|c| c.firmware == "4.93")
-        .expect("a 4.93 controller");
-    MMIO_REAL_BASE + c.region + c.operational
+        .filter(|c| c.firmware == "4.93")
+        .map(|c| (*c, MMIO_REAL_BASE + c.region + c.operational))
+        .collect();
+    assert_eq!(found.len(), 2);
+    found
 }
 
 /// Commits a store of `value` to the register at `real` through the
@@ -217,16 +219,25 @@ fn commit(mem: &mut GuestMemory, real: u64, value: u32) -> Result<(), MemError> 
     drained
 }
 
-/// A 4.93 memory with the device MMIO declared and the first controller
+/// A 4.93 memory with the device MMIO declared and each controller
 /// halted and reset by stores, then its Configure Flag set.
 fn configured_memory() -> GuestMemory {
     let mut mem = GuestMemory::new(0x1000);
     declare_device_mmio(&mut mem, "4.93").unwrap();
-    commit(&mut mem, base() + USBCMD, 0).unwrap();
-    commit(&mut mem, base() + USBCMD, HCRESET).unwrap();
-    assert!(mem.register_store_accepted(base() + CONFIGFLAG, 1, CFG_STORE));
-    commit(&mut mem, base() + CONFIGFLAG, 1).unwrap();
+    for (_, base) in controllers() {
+        commit(&mut mem, base + USBCMD, 0).unwrap();
+        commit(&mut mem, base + USBCMD, HCRESET).unwrap();
+        assert!(mem.register_store_accepted(base + CONFIGFLAG, 1, CFG_STORE));
+        commit(&mut mem, base + CONFIGFLAG, 1).unwrap();
+    }
     mem
+}
+
+/// The bits of the word at `real` that the load at `reader` gets, of
+/// `kept`, or `None` when the load stops.
+fn loaded(mem: &GuestMemory, real: u64, reader: u64, kept: u32) -> Option<u32> {
+    mem.register_read(real, reader)
+        .map(|(_, bytes)| u32::from_be_bytes(bytes.try_into().unwrap()) & kept)
 }
 
 #[test]
@@ -261,24 +272,31 @@ fn the_device_mmio_declares_the_power_load_and_store_on_each_portsc_word() {
 }
 
 #[test]
-fn the_kernels_power_store_after_the_reset_lets_the_port_status_load_read() {
+fn after_the_reset_the_loads_read_port_power_0_with_ppc_1_and_1_after_the_power_store() {
     let mut mem = configured_memory();
     let status_load = EHCI_PORT_READERS[0].reader;
-    for port in 0..EHCI_PORTS as u64 {
-        let real = base() + PORTSC + 4 * port;
-        assert_eq!(mem.register_read(real, POWER_LOAD), None, "{port}");
-        assert_eq!(mem.register_read(real, status_load), None, "{port}");
-        let value = PORTSC_PP;
-        assert!(
-            mem.register_store_accepted(real, value, POWER_STORE),
-            "{port}"
-        );
-        commit(&mut mem, real, value).unwrap();
-        let after = mem.register_word(real).expect("a PORTSC word");
-        assert_eq!(after.known & PORTSC_PP, PORTSC_PP, "{port}");
-        assert_eq!(after.value & PORTSC_PP, PORTSC_PP, "{port}");
-        assert_eq!(after.known & PORTSC_LINE_STATUS, 0, "{port}");
-        assert!(mem.register_read(real, POWER_LOAD).is_some(), "{port}");
-        assert!(mem.register_read(real, status_load).is_some(), "{port}");
+    // (device, Port Power that both loads read before the power store)
+    let cases = [(1, Some(0)), (2, None)];
+    assert_eq!(cases.len(), 2);
+    for ((c, base), (device, before)) in controllers().into_iter().zip(cases) {
+        assert_eq!(c.device, device);
+        for port in 0..EHCI_PORTS as u64 {
+            let real = base + PORTSC + 4 * port;
+            for reader in [POWER_LOAD, status_load] {
+                let got = loaded(&mem, real, reader, PORTSC_PP);
+                assert_eq!(got, before, "{device} {port} {reader:x}");
+            }
+            assert!(
+                mem.register_store_accepted(real, PORTSC_PP, POWER_STORE),
+                "{device} {port}"
+            );
+            commit(&mut mem, real, PORTSC_PP).unwrap();
+            let after = mem.register_word(real).expect("a PORTSC word");
+            assert_eq!(after.known & PORTSC_LINE_STATUS, 0, "{device} {port}");
+            for reader in [POWER_LOAD, status_load] {
+                let got = loaded(&mem, real, reader, PORTSC_PP);
+                assert_eq!(got, Some(PORTSC_PP), "{device} {port} {reader:x}");
+            }
+        }
     }
 }

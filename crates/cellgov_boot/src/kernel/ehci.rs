@@ -29,7 +29,8 @@
 //!   ends at the store. It sets USBCMD, USBSTS, USBINTR and CONFIGFLAG to
 //!   their initial values. It sets PERIODICLISTBASE, ASYNCLISTADDR and the
 //!   setup registers to unknown values. It sets each PORTSC word to its
-//!   default under the machine configuration ([`port_after_reset`]);
+//!   default under the machine configuration and the controller's PPC
+//!   ([`port_after_reset`]);
 //! - a store to CONFIGFLAG of 0 or of the Configure Flag alone. The
 //!   register then holds the stored word, and the Port Owner bit of each
 //!   PORTSC follows it ([`port_owner_after`]). No other word changes;
@@ -490,7 +491,10 @@ fn apply_store(
     };
     expire_record(words, memory);
     match index {
-        CMD => store_usbcmd(words, store, memory),
+        CMD => {
+            let ppc = port_power_control(firmware, memory.bus, memory.device);
+            store_usbcmd(words, store, memory, ppc)
+        }
         INTR => store_usbintr(words, store),
         INSN01 | INSN03 => store_setup(firmware, setup, words, index, store),
         INSN02 => store_setup_bits(firmware, bit_sets, words, index, store),
@@ -523,6 +527,9 @@ fn apply_store(
 /// store passes back keeps its state, so an unknown bit stays unknown.
 /// With idle ports, power to a port connects no device, so no status or
 /// change bit moves.
+///
+/// The result is the same under each PPC, so the rule does not read the
+/// controller's PPC.
 ///
 /// [EHCI p:27 s:2.3.9] Port Power is a read-only 1 when PPC = 0, and the port's power switch when PPC = 1. A store of 1 leaves it 1 under either PPC.
 /// [EHCI p:29 s:2.3.9] Port Enable/Disable Change and Over-current Change are R/WC: a write of 1 clears them.
@@ -928,31 +935,42 @@ fn port_owner_after(before: RegisterWord, flag: u32, port: RegisterWord) -> Regi
 }
 
 /// PORTSC of each port after a host controller reset while each port is
-/// in the state `ports`.
+/// in the state `ports`, on a controller whose PPC is `ppc`.
 ///
-/// The word gets its default value with Port Power 0. These bits stay
-/// unknown:
-/// - Port Power, the inverse of PPC. No source gives PPC: the kernel
-///   keeps only bits 3:0 of HCSPARAMS;
+/// The word gets its default value. Port Power is the inverse of `ppc`,
+/// and it is unknown when `ppc` is `None`. These bits stay unknown too:
 /// - Line Status, which follows the signal lines;
 /// - while `ports` is not idle, each status and change bit of a
-///   device or an over-current. Only Port Reset and Port Owner stay
-///   known.
+///   device or an over-current. Only Port Reset, Port Owner and a
+///   Port Power that `ppc` gives stay known.
 ///
 /// With idle ports, no device connects, so no port enables or suspends,
 /// and no over-current occurs.
 ///
 /// [EHCI p:26 s:2.3.9] A host controller reset resets PORTSC: no device connected and the port disabled. Its default is 00002000h with PPC = 1 and 00003000h with PPC = 0.
-fn port_after_reset(ports: PortState) -> RegisterWord {
-    let known = if ports.is_idle() {
+fn port_after_reset(ports: PortState, ppc: Option<bool>) -> RegisterWord {
+    let mut known = if ports.is_idle() {
         !(PORTSC_PP | PORTSC_LINE_STATUS)
     } else {
         PORTSC_PR | PORTSC_PO
     };
-    RegisterWord {
-        value: PORTSC_RESET_VALUE & known,
-        known,
+    let mut value = PORTSC_RESET_VALUE & known;
+    if let Some(switched) = ppc {
+        known |= PORTSC_PP;
+        if !switched {
+            value |= PORTSC_PP;
+        }
     }
+    RegisterWord { value, known }
+}
+
+/// The PPC of the controller of [`EHCI_CONTROLLERS`] at `firmware` that
+/// is device `device` of bus `bus`, or `None` when no row gives it.
+fn port_power_control(firmware: &str, bus: u64, device: u64) -> Option<bool> {
+    EHCI_CONTROLLERS
+        .iter()
+        .find(|c| (c.firmware, c.bus, c.device) == (firmware, bus, device))
+        .and_then(|c| c.port_power_control)
 }
 
 /// A store to USBCMD.
@@ -969,6 +987,9 @@ fn port_after_reset(ports: PortState) -> RegisterWord {
 /// - unknown;
 /// - of another value.
 ///
+/// A reset sets each PORTSC word to its default on a controller whose
+/// PPC is `ppc` ([`port_after_reset`]).
+///
 /// [EHCI p:20 s:2.3.1] The controller halts within 16 micro-frames after Run/Stop clears.
 /// The model starts the controller only with a schedule that holds no
 /// active descriptor, so no transaction is in flight, and it halts at
@@ -979,6 +1000,7 @@ fn store_usbcmd(
     words: &mut [RegisterWord; WORDS],
     store: RegisterStore,
     memory: ControllerMemory<'_>,
+    ppc: Option<bool>,
 ) -> bool {
     let cmd = words[CMD];
     if store.own & store.value & USBCMD_RS != 0 {
@@ -1016,7 +1038,7 @@ fn store_usbcmd(
         words[INSN01] = RegisterWord::UNKNOWN;
         words[INSN02] = RegisterWord::UNKNOWN;
         words[INSN03] = RegisterWord::UNKNOWN;
-        words[PORT..REGISTER_COUNT].fill(port_after_reset(MACHINE.ports));
+        words[PORT..REGISTER_COUNT].fill(port_after_reset(MACHINE.ports, ppc));
         clear_record(words);
         return true;
     }
@@ -1101,8 +1123,9 @@ const WALK_LIMIT: usize = 64;
 /// - Port Change Detect needs a change on a port with Port Owner 0, or a
 ///   store that sets the Port Owner bit of a connected port. The machine
 ///   configuration declares each port idle ([`MACHINE`]), so no port
-///   changes ([`store_configflag`]). The rule refuses each store to
-///   PORTSC;
+///   changes ([`store_configflag`]). The only PORTSC store that the rules
+///   accept sets Port Power on an idle port, which changes no status
+///   ([`store_port_bits`]);
 /// - Interrupt on Async Advance needs the doorbell, which the rules
 ///   refuse.
 ///
