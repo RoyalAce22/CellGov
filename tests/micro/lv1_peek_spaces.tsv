@@ -152,6 +152,7 @@ lv1_storage_device_port_ids/peek/cech20-cex-493/port.tsv	lv1
 lv1_storage_device_port_ids/peek/cech20-cex-493/slots.tsv	lv1
 lv1_storage_device_port_ids/peek/cech20-cex-493/table.tsv	lv1
 lv1_storage_get_region_acl/peek/cech20-cex-493/acl.tsv	lv1
+lv1_storage_get_region_acl/peek/cech20-cex-493/empty_list.tsv	lv1
 lv1_storage_notify_request/peek/cech20-cex-493/bus.tsv	lv1
 lv1_storage_notify_request/peek/cech20-cex-493/entries.tsv	lv1
 lv1_storage_notify_request/peek/cech20-cex-493/list.tsv	lv1
