@@ -180,7 +180,10 @@ that the table calls `answered` when no handler answers it.
 
 `tables/repository_read.tsv` logs the repository reads, hypercall 91,
 that each logged firmware's kernel makes when it boots from its entry
-under CellGov's hypervisor: 1.50, 1.94, 3.70, 4.93. Each row is
+under CellGov's hypervisor: 4.93. The 1.50,
+1.94 and 3.70 kernels call the console construct, hypercall 105, before
+their first read. Their lv1 images do not give its answer, so CellGov
+refuses it there and those boots log no read. Each row is
 one key of one boot: the partition and the four raw key words, the key
 as text, the position of the boot's first read of it, the read site of
 that first read (`pc`, the address of its `sc`, and `lr`, its link
@@ -207,7 +210,7 @@ it:
 for a refused key. In the text, a
 named word's index follows a `+` and a numeric word reads in hex, so
 `bi.pu+1` and `bi.pu.0x1` are two keys. A refused read stops the boot,
-so it is the boot's last; the refused nodes are `bi.rgntotal`.
+so it is the boot's last. The refused nodes: none.
 
 `cellgov dev repository-census` writes one kernel's rows.
 `CELLGOV_REGENERATE=1 cargo test -p cellgov_cli --features installed-firmware-tests --test repository_census_firmware` boots every logged firmware's stored kernel
@@ -244,8 +247,8 @@ value. The hypervisor answers such a node only at the read sites that a
 static analysis of the kernel shows discard the second value. A read
 from any other site is a refusal. These cases fail the generator:
 
-- a row that names a firmware whose logged boot does not read the node;
-- an absent key for a firmware whose logged boot does not read it;
+- a row that names a logged firmware whose boot does not read the node;
+- an absent key for a logged firmware whose boot does not read it;
 - an absent key of a bus or a partition whose nodes the walk's capture
   does not keep;
 - an absent key that lv1's storage registration writes;
