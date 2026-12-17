@@ -30,9 +30,9 @@ const PENDING: [Pending; 6] = [
         get: |t| t.core.addr_ready[3],
     },
     Pending {
-        name: "line_fetched",
-        set: |t, v| t.tables.line_fetched = v,
-        get: |t| t.tables.line_fetched,
+        name: "fetched",
+        set: |t, v| t.tables.fetched[3] = v,
+        get: |t| t.tables.fetched[3],
     },
     Pending {
         name: "miss",

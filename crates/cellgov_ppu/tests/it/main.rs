@@ -87,6 +87,7 @@ mod console_ppu_issue_store_drain_distance;
 mod console_ppu_issue_store_gather_hit;
 mod console_ppu_issue_store_miss_barriers;
 mod console_ppu_issue_store_miss_eieio;
+mod console_ppu_issue_store_miss_machines;
 mod console_ppu_issue_store_queue_drain;
 mod console_ppu_issue_store_queue_full;
 mod console_ppu_issue_timing;

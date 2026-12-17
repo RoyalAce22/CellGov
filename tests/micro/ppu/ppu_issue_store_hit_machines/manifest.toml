@@ -1,0 +1,22 @@
+[test]
+name = "ppu_issue_store_hit_machines"
+
+# A hardware probe: the loops of ppu_issue_store_miss_machines, a run of
+# one to thirteen stw, one barrier and a chain of dependent addi, with
+# the dcbf on lines the stw do not write. Each stw finds its line in the
+# L2, so the loops show what the run's length costs with no line to
+# fetch, beside the loops that flush the stored lines. The console
+# capture is the answer; ppu/main.c's header lists the cases and the
+# payload layout.
+
+[observe]
+# 26 big-endian u32 words (104 bytes), as ppu/main.c lists: REPS, ITER,
+# CHAIN, X's low word, the smallest and the largest time base ticks a
+# run of each of the ten cases, whether every stored word held after the
+# runs, and the end mark.
+memory_regions = [
+  { name = "result", addr = 0, size = 104 },
+]
+
+[expect]
+outcome = "completed"

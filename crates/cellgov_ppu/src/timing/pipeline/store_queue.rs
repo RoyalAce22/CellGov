@@ -26,8 +26,48 @@ mod store_miss_sync_tests;
 /// about 325 cycles to a `sync` and none to an `lwsync`.
 pub(super) fn barrier_start(tables: &Tables, t: u64, barrier: Barrier) -> u64 {
     match barrier {
-        Barrier::Sync => t.max(tables.line_fetched),
+        Barrier::Sync => t.max(tables.line_fetched()),
         Barrier::Lwsync | Barrier::Isync => t,
+    }
+}
+
+impl Tables {
+    /// The latest cycle the L2 has from memory a line that a store found
+    /// missing, or 0.
+    pub(super) fn line_fetched(&self) -> u64 {
+        self.fetched.iter().copied().max().unwrap_or(0)
+    }
+}
+
+/// Starts the fetch of the line at real address `ra` that a store found
+/// missing.
+///
+/// The fetch takes the read-and-claim machine that is free first. It
+/// starts at the latest of `last`, the store's last issue cycle, the
+/// cycle that machine is free, and the cycle each other machine has a
+/// line of the same L2 congruence class. So the seventh fetch of a run
+/// waits for the first, and so does a fetch one L2 set stride after the
+/// one before it. The `ppu_issue_store_miss_machines` console capture
+/// shows both waits: a sync after the seventh and the thirteenth line of
+/// a run takes one more fetch, and after a pair in one class it takes one
+/// more than after a pair in two.
+///
+/// [CBE-Handbook p:143 s:6.1.5.6] the L2 has six read-and-claim state machines, and two of them never work on one congruence class at once.
+/// [CBE-Handbook p:140 s:6.1.5.1] the L2 has a real-address index.
+fn fetch_line(tables: &mut Tables, last: u64, ra: u64) {
+    let class = (ra / k::PPU_CACHE_LINE_BYTES) % k::PPU_L2_SETS as u64;
+    let same_class = tables
+        .fetched
+        .iter()
+        .zip(&tables.classes)
+        .filter(|&(_, &owner)| owner == class)
+        .map(|(&free, _)| free)
+        .max()
+        .unwrap_or(0);
+    let machines = tables.fetched.iter_mut().zip(&mut tables.classes);
+    if let Some((free, owner)) = machines.min_by_key(|(free, _)| **free) {
+        *free = last.max(*free).max(same_class) + k::PPU_STORE_MISS_FETCH_CYCLES;
+        *owner = class;
     }
 }
 
@@ -139,7 +179,10 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
 ///
 /// A store to a line the L2 does not hold completes when the L2 has that
 /// line from memory, [`PPU_STORE_MISS_FETCH_CYCLES`] after the store's
-/// last cycle from `t`. The entries keep their drain times. The request
+/// last cycle from `t` or after a read-and-claim machine is free and no
+/// machine works on the line's L2 congruence class, whichever is later.
+/// A store that crosses into a second line takes one machine, in the
+/// class of its first byte. The entries keep their drain times. The request
 /// takes its data to the L2, so the fetch counts from `t` as the entries
 /// do.
 ///
@@ -170,10 +213,7 @@ pub(super) fn queue_store(
     inhibited: bool,
 ) {
     if !inhibited && tables.caches.store(issue, operand) == Level::Memory {
-        let last = t + u64::from(op.span.saturating_sub(1));
-        tables.line_fetched = tables
-            .line_fetched
-            .max(last + k::PPU_STORE_MISS_FETCH_CYCLES);
+        fetch_line(tables, t + u64::from(op.span.saturating_sub(1)), operand.ra);
     }
     let Operand { ra, len, .. } = operand;
     // [CBE-Handbook p:134 s:6.1.2.2] the CIU store queue holds

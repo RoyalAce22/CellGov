@@ -358,9 +358,12 @@ struct Tables {
     slots: [u64; k::PPU_STORE_QUEUE_ENTRIES],
     /// The ring index of the oldest slot, which the next new entry takes.
     next_slot: usize,
-    /// The latest cycle the L2 has from memory a line that a store found
-    /// missing, or 0.
-    line_fetched: u64,
+    /// The cycle each read-and-claim machine of the L2 has from memory
+    /// the last line that a store found missing, or 0.
+    fetched: [u64; k::PPU_L2_RC_MACHINES],
+    /// The L2 congruence class of the last line each read-and-claim
+    /// machine fetched, beside that machine's cycle in `fetched`.
+    classes: [u64; k::PPU_L2_RC_MACHINES],
 }
 
 /// The issue model of one PPU thread.
@@ -529,7 +532,8 @@ impl PpeTiming {
                 next_store: 0,
                 slots: [0; k::PPU_STORE_QUEUE_ENTRIES],
                 next_slot: 0,
-                line_fetched: 0,
+                fetched: [0; k::PPU_L2_RC_MACHINES],
+                classes: [0; k::PPU_L2_RC_MACHINES],
             }),
             hold: 0,
             shared_stall: PpeIssuePressure::NONE,

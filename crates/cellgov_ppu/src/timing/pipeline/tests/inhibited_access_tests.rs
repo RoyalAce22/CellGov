@@ -56,7 +56,7 @@ fn a_caching_inhibited_store_leaves_no_line_in_the_caches_and_fetches_none() {
     let mut timing = PpeTiming::new();
     retire(&mut timing, &[(STW, true)]);
     assert_eq!(timing.tables.caches.holds(LINE, LINE), (false, false));
-    assert_eq!(timing.tables.line_fetched, 0);
+    assert_eq!(timing.tables.line_fetched(), 0);
 }
 
 #[test]

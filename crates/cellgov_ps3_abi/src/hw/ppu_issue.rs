@@ -1527,6 +1527,12 @@ pub const PPU_L2_WAYS: usize = 8;
 /// The sets of the L2 cache: 512 KB over eight ways of 128-byte lines.
 pub const PPU_L2_SETS: usize = 512;
 
+/// The read-and-claim (RC) state machines of the L2. Each one works on
+/// one reload or store miss at a time.
+///
+/// [CBE-Handbook p:143 s:6.1.5.6] the L2 has six RC state machines.
+pub const PPU_L2_RC_MACHINES: usize = 6;
+
 /// The bytes of one cache line.
 ///
 /// [CBE-Handbook p:135 s:6.1] 128-byte cache-line size.

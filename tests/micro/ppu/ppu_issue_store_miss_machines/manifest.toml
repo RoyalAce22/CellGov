@@ -1,0 +1,24 @@
+[test]
+name = "ppu_issue_store_miss_machines"
+
+# A hardware probe: how long a sync waits after a run of stw to lines the
+# L2 does not hold, as the run grows from one line past the six
+# read-and-claim machines the L2 has, and whether two stw to lines of one
+# L2 congruence class wait longer than two to lines of two classes. Each
+# loop flushes the lines, runs the stw, one barrier and a chain of
+# dependent addi. A sync waits for every line to arrive and an lwsync
+# does not, so a case's sync loop less the same run's lwsync loop is the
+# wait. The console capture is the answer; ppu/main.c's header lists the
+# cases and the payload layout.
+
+[observe]
+# 34 big-endian u32 words (136 bytes), as ppu/main.c lists: REPS, ITER,
+# CHAIN, X's low word, the smallest and the largest time base ticks a
+# run of each of the fourteen cases, whether every stored word held after
+# the runs, and the end mark.
+memory_regions = [
+  { name = "result", addr = 0, size = 136 },
+]
+
+[expect]
+outcome = "completed"

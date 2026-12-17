@@ -14,10 +14,19 @@ use cellgov_ps3_abi::hw::ppu_issue as k;
 
 /// The line every store writes. A fresh model's L2 does not hold it.
 const LINE: u64 = 0x100_0000;
+/// The bytes between two lines in one L2 congruence class.
+const L2_SET_STRIDE: u64 = k::PPU_L2_SETS as u64 * k::PPU_CACHE_LINE_BYTES;
 
 const STW: I = I::Stw {
     rs: 10,
     ra: 11,
+    imm: 0,
+};
+/// A store to the line one L2 set stride after [`LINE`], in its
+/// congruence class.
+const STW_SAME_CLASS: I = I::Stw {
+    rs: 10,
+    ra: 12,
     imm: 0,
 };
 const SYNC: I = I::Sync { l: 0 };
@@ -31,6 +40,7 @@ const ADDI: I = I::Addi {
 fn state() -> PpuState {
     let mut state = PpuState::new();
     state.set_gpr(11, LINE);
+    state.set_gpr(12, LINE + L2_SET_STRIDE);
     state
 }
 
@@ -52,14 +62,45 @@ fn issued(insns: &[I]) -> Vec<u64> {
     retire(&mut PpeTiming::new(), insns)
 }
 
+/// `n` stores, each to the next line after [`LINE`].
+fn store_misses(n: usize) -> Vec<I> {
+    (0..n)
+        .map(|i| I::Stw {
+            rs: 10,
+            ra: 11,
+            imm: (i as i16) * k::PPU_CACHE_LINE_BYTES as i16,
+        })
+        .collect()
+}
+
+/// [CBE-Handbook p:143 s:6.1.5.6] the L2 has six read-and-claim state machines, and two of them never work on one congruence class at once.
 #[test]
-fn a_sync_after_a_store_miss_holds_from_the_cycle_the_l2_has_the_line() {
-    let cycles = issued(&[STW, SYNC, ADDI]);
-    assert_eq!(cycles.len(), 3);
-    assert_eq!(
-        cycles[2],
-        cycles[0] + k::PPU_STORE_MISS_FETCH_CYCLES + k::PPU_SYNC_CYCLES + k::PPU_SYNC_STORE_CYCLES
-    );
+fn a_sync_after_store_misses_holds_until_six_machines_have_fetched_every_line() {
+    assert_eq!(k::PPU_L2_RC_MACHINES, 6);
+    // Each row: the stores before the sync, the store whose fetch the
+    // last fetch to complete waits behind, and the fetches in that chain.
+    let rows = [
+        (store_misses(1), 0, 1),
+        (vec![STW, STW_SAME_CLASS], 0, 2),
+        (store_misses(6), 5, 1),
+        (store_misses(7), 0, 2),
+        (store_misses(12), 5, 2),
+        (store_misses(13), 0, 3),
+    ];
+    for (mut insns, first, fetches) in rows {
+        let n = insns.len();
+        insns.extend([SYNC, ADDI]);
+        let cycles = issued(&insns);
+        assert_eq!(cycles.len(), n + 2);
+        assert_eq!(
+            cycles[n + 1],
+            cycles[first]
+                + fetches * k::PPU_STORE_MISS_FETCH_CYCLES
+                + k::PPU_SYNC_CYCLES
+                + k::PPU_SYNC_STORE_CYCLES,
+            "{n} store misses before the sync",
+        );
+    }
 }
 
 #[test]
@@ -109,7 +150,7 @@ fn a_microcoded_store_miss_has_its_line_fetch_cycles_after_its_last_issue_cycle(
     let cycles = retire(&mut timing, &[stmw]);
     assert_eq!(cycles.len(), 1);
     assert_eq!(
-        timing.tables.line_fetched,
+        timing.tables.line_fetched(),
         cycles[0] + span - 1 + k::PPU_STORE_MISS_FETCH_CYCLES
     );
 }
@@ -119,7 +160,7 @@ fn a_siblings_stall_delays_the_cycle_the_l2_has_a_store_missed_line() {
     let mut timing = PpeTiming::new();
     let cycles = retire(&mut timing, &[STW]);
     let fetched = cycles[0] + k::PPU_STORE_MISS_FETCH_CYCLES;
-    assert_eq!(timing.tables.line_fetched, fetched);
+    assert_eq!(timing.tables.line_fetched(), fetched);
     stretch_pending(&mut timing.core, &mut timing.tables, cycles[0], 100);
-    assert_eq!(timing.tables.line_fetched, fetched + 100);
+    assert_eq!(timing.tables.line_fetched(), fetched + 100);
 }
