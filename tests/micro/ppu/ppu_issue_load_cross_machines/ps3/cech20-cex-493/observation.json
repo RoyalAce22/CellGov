@@ -1,0 +1,22 @@
+{
+  "outcome": "Completed",
+  "memory_regions": [
+    {
+      "name": "result",
+      "addr": 0,
+      "data_hex": [
+        "00000008 00000040 00000100 10010080 00000868 00000904 0000115c 00002462",
+        "00001466 000033a8 00001ca3 00002937 00001fc0 00002054 00000b22 00000b2d",
+        "00000d56 00000d5e 00000d50 00000d74 504c434d"
+      ]
+    }
+  ],
+  "events": [],
+  "state_hashes": null,
+  "metadata": {
+    "runner": "ps3-cex",
+    "steps": null
+  },
+  "tty_log": [],
+  "runner_firmware": "4.93"
+}
