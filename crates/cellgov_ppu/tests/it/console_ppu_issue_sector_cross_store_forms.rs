@@ -1,6 +1,8 @@
 //! CellGov's PPU timing against the `ppu_issue_sector_cross_store_forms`
-//! console capture: the byte-reversed and update stores whose bytes cross
-//! from one 32-byte L1 sector into the next inside one line.
+//! console captures: the byte-reversed and update stores whose bytes cross
+//! from one 32-byte L1 sector into the next inside one line. The
+//! `ppu_issue_sector_cross_store_forms_offsets` capture adds an `stwux`
+//! and an `stdux` at the sector offsets the first capture did not time.
 
 use cellgov_core::Runtime;
 use cellgov_exec::UnitStatus;
@@ -8,15 +10,6 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::PpuExecutionUnit;
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 use cellgov_time::Budget;
-
-/// The probe whose console capture this file replays.
-const PROBE_NAME: &str = "ppu_issue_sector_cross_store_forms";
-
-/// The payload's word 90 when the probe wrote every word.
-const DONE: u64 = 0x5050_5366;
-
-/// The probe's loops.
-const LOOPS: usize = 12;
 
 /// The store in a loop's body. r3 holds the line, r5 the integer data,
 /// f1 the floating-point data and r6 the offset. After an update form, the
@@ -37,20 +30,51 @@ enum Store {
     Stfdux,
 }
 
-/// Each loop's store and offset into the line, in the probe's order.
-const PROBE: [(Store, u16); LOOPS] = [
-    (Store::Stwbrx, 16),
-    (Store::Stwbrx, 29),
-    (Store::Sthbrx, 16),
-    (Store::Sthbrx, 31),
-    (Store::Stwux, 16),
-    (Store::Stwux, 29),
-    (Store::Sthux, 31),
-    (Store::Stdux, 16),
-    (Store::Stdux, 28),
-    (Store::Stdux, 25),
-    (Store::Stfdux, 16),
-    (Store::Stfdux, 28),
+/// One console capture: its probe, the payload's word 90 when the probe
+/// wrote every word, and each loop's store and offset into the line, in
+/// the probe's order.
+struct Capture {
+    /// The probe whose console capture the row replays.
+    probe: &'static str,
+    /// The payload's word 90 when the probe wrote every word.
+    done: u64,
+    /// Each loop's store and offset into the line.
+    loops: &'static [(Store, u16)],
+}
+
+/// The captures, sorted by probe name.
+const CAPTURES: [Capture; 2] = [
+    Capture {
+        probe: "ppu_issue_sector_cross_store_forms",
+        done: 0x5050_5366,
+        loops: &[
+            (Store::Stwbrx, 16),
+            (Store::Stwbrx, 29),
+            (Store::Sthbrx, 16),
+            (Store::Sthbrx, 31),
+            (Store::Stwux, 16),
+            (Store::Stwux, 29),
+            (Store::Sthux, 31),
+            (Store::Stdux, 16),
+            (Store::Stdux, 28),
+            (Store::Stdux, 25),
+            (Store::Stfdux, 16),
+            (Store::Stfdux, 28),
+        ],
+    },
+    Capture {
+        probe: "ppu_issue_sector_cross_store_forms_offsets",
+        done: 0x5050_5367,
+        loops: &[
+            (Store::Stwux, 30),
+            (Store::Stwux, 31),
+            (Store::Stdux, 26),
+            (Store::Stdux, 27),
+            (Store::Stdux, 29),
+            (Store::Stdux, 30),
+            (Store::Stdux, 31),
+        ],
+    },
 ];
 
 /// One loop of the console's payload.
@@ -63,8 +87,8 @@ struct Console {
 }
 
 /// The console's loops.
-fn console() -> Vec<Console> {
-    let path = cellgov_micro_suite::required_capture!(PROBE_NAME, "observation.json");
+fn console(capture: &Capture) -> Vec<Console> {
+    let path = cellgov_micro_suite::required_capture!(capture.probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -73,8 +97,12 @@ fn console() -> Vec<Console> {
         .chunks_exact(8)
         .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
         .collect();
-    assert_eq!(w[90], DONE, "the probe wrote every word");
-    (0..LOOPS)
+    assert_eq!(
+        w[90], capture.done,
+        "{}: the probe wrote every word",
+        capture.probe
+    );
+    (0..capture.loops.len())
         .map(|l| {
             let n = w[64 + l] as f64;
             let per = |ticks: u64| (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / n;
@@ -120,9 +148,10 @@ fn program(store: Store) -> (Vec<u32>, usize) {
     (w, head)
 }
 
-/// CellGov's core cycles an iteration for loop `l` with its line at `line`.
-fn cellgov(l: usize, line: u64) -> f64 {
-    let (store, offset) = PROBE[l];
+/// CellGov's core cycles an iteration for loop `l` of `capture` with its
+/// line at `line`.
+fn cellgov(capture: &Capture, l: usize, line: u64) -> f64 {
+    let (store, offset) = capture.loops[l];
     let (words, head) = program(store);
     let mut mem = GuestMemory::new((line + 0x1_0000) as usize);
     for (i, w) in words.iter().enumerate() {
@@ -179,11 +208,11 @@ fn cellgov(l: usize, line: u64) -> f64 {
 }
 
 /// Each loop's (CellGov, console) cycles an iteration.
-fn rows() -> Vec<(f64, Console)> {
-    console()
+fn rows(capture: &Capture) -> Vec<(f64, Console)> {
+    console(capture)
         .into_iter()
         .enumerate()
-        .map(|(l, c)| (cellgov(l, line_at(c.line)), c))
+        .map(|(l, c)| (cellgov(capture, l, line_at(c.line)), c))
         .collect()
 }
 
@@ -192,58 +221,21 @@ fn rows() -> Vec<(f64, Console)> {
 /// loop repeat to within 0.01 cycles at their fastest.
 const AGREE: f64 = 0.5;
 
-/// The loops CellGov times too far from the console's fastest run, each
-/// with the signed gap it stays inside: CellGov's cycles an iteration less
-/// the console's. Each is an update form that crosses a sector: the
-/// console's loop takes 1 to 5 cycles more than CellGov's, whose
-/// model gives an update form the cost of its indexed form.
-const UPDATE_RESIDUALS: [(usize, f64); 5] =
-    [(5, -5.5), (6, -3.5), (8, -1.5), (9, -1.5), (11, -3.5)];
-
-/// CellGov's loop `l` less the console's fastest run, in cycles.
-fn gap(rows: &[(f64, Console)], l: usize) -> f64 {
-    rows[l].0 - rows[l].1.fastest
-}
-
 #[test]
-fn the_issue_model_times_each_loop_that_is_no_update_residual_as_the_console_does() {
-    let rows = rows();
-    for (l, (cellgov, c)) in rows.iter().enumerate() {
-        if UPDATE_RESIDUALS.iter().any(|r| r.0 == l) {
-            continue;
+fn the_issue_model_times_each_loop_as_the_console_does() {
+    for capture in &CAPTURES {
+        let rows = rows(capture);
+        assert_eq!(rows.len(), capture.loops.len(), "{}", capture.probe);
+        for (l, (cellgov, c)) in rows.iter().enumerate() {
+            assert!(
+                (cellgov - c.fastest).abs() <= AGREE,
+                "{}: loop {l} ({:?} at {}): CellGov {cellgov:.3} cycles an iteration, the \
+                 console's fastest {:.3}",
+                capture.probe,
+                capture.loops[l].0,
+                capture.loops[l].1,
+                c.fastest,
+            );
         }
-        assert!(
-            gap(&rows, l).abs() <= AGREE,
-            "loop {l} ({:?} at {}): CellGov {cellgov:.3} cycles an iteration, the console's \
-             fastest {:.3}",
-            PROBE[l].0,
-            PROBE[l].1,
-            c.fastest,
-        );
-    }
-}
-
-#[test]
-fn the_issue_model_times_an_update_store_across_a_sector_away_from_the_console() {
-    let rows = rows();
-    for &(l, bound) in &UPDATE_RESIDUALS {
-        let gap = gap(&rows, l);
-        assert!(
-            gap.abs() > AGREE,
-            "loop {l} ({:?} at {}) now agrees with the console's fastest run {:.3}; drop it \
-             from the residuals",
-            PROBE[l].0,
-            PROBE[l].1,
-            rows[l].1.fastest,
-        );
-        assert!(
-            gap * bound > 0.0 && gap.abs() < bound.abs(),
-            "loop {l} ({:?} at {}): CellGov {:.3}, the console's fastest {:.3}, not on the \
-             side of it that {bound} names or more than {bound} apart",
-            PROBE[l].0,
-            PROBE[l].1,
-            rows[l].0,
-            rows[l].1.fastest,
-        );
     }
 }

@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_sector_cross_store_forms_offsets"
+
+# A hardware probe of what an stwux and an stdux cost when their bytes
+# cross from one 32-byte L1 sector into the next inside one line, at the
+# sector offsets ppu_issue_sector_cross_store_forms did not time: warm
+# stwux loops at offsets 30 and 31 and stdux loops at offsets 26, 27, 29,
+# 30 and 31. The console capture is the answer; ppu/main.c's header lists
+# the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 728 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 728 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 120000

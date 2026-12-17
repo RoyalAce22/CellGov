@@ -1825,25 +1825,44 @@ fn sector_split_cycles(op: &Op, ea: u64, len: u8, class: LoadClass) -> u64 {
 /// [CBE-Handbook p:730 s:A.1.3.2] the PPE first splits a doubleword
 /// integer store by word. If a word half still crosses, the PPE flushes
 /// the store again and splits it by byte. `split` is how the microcode
-/// splits a doubleword.
+/// splits the store.
 fn store_split_cycles(op: &Op, ea: u64, len: u8, split: StoreSplit) -> u64 {
     let first = ea % k::PPU_L1_SECTOR_BYTES;
     if op.words != 0 || first + u64::from(len) <= k::PPU_L1_SECTOR_BYTES {
         return 0;
     }
     let word_aligned = first.is_multiple_of(4);
-    if op.reads().any(|(r, _)| is_fpr(r)) {
+    let float = op.reads().any(|(r, _)| is_fpr(r));
+    let update = if split != StoreSplit::IndexedUpdate {
+        0
+    } else if float {
+        k::PPU_SECTOR_CROSS_STFDUX_CYCLES
+    } else {
+        match len {
+            8 => k::PPU_SECTOR_CROSS_STDUX_CYCLES,
+            4 => k::PPU_SECTOR_CROSS_STWUX_CYCLES,
+            2 => k::PPU_SECTOR_CROSS_STHUX_CYCLES,
+            _ => 0,
+        }
+    };
+    if float {
         // [CBE-Handbook p:730 s:A.1.3.2] a floating-point doubleword
         // that is not word-aligned takes an alignment interrupt instead.
         // [CBE-Handbook p:725 s:A.1.3] Table A-2: so does a 4-byte
         // floating-point store that is not word-aligned. A word-aligned
         // 4-byte store stays inside one sector.
         return if len == 8 && word_aligned {
-            k::PPU_SECTOR_CROSS_FLOAT_STORE_CYCLES
+            k::PPU_SECTOR_CROSS_FLOAT_STORE_CYCLES + update
         } else {
             0
         };
     }
+    update + store_width_split_cycles(len, word_aligned, split)
+}
+
+/// The cycles of an integer store's split across an L1 sector, by its
+/// width, when its bytes cross the sector.
+fn store_width_split_cycles(len: u8, word_aligned: bool, split: StoreSplit) -> u64 {
     match len {
         8 => {
             let retry = if split == StoreSplit::Byte || !word_aligned {

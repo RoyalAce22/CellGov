@@ -138,7 +138,17 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
         ra: 3,
         rb: 7,
     });
+    let stdux = x(I::Stdux {
+        rs: 4,
+        ra: 3,
+        rb: 7,
+    });
     let stfd = d(|imm| I::Stfd { frs: 4, ra: 3, imm });
+    let stfdux = x(I::Stfdux {
+        frs: 4,
+        ra: 3,
+        rb: 7,
+    });
     let stfdx = x(I::Stfdx {
         frs: 4,
         ra: 3,
@@ -146,7 +156,17 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
     });
     let stfs = d(|imm| I::Stfs { frs: 4, ra: 3, imm });
     let sth = d(|imm| I::Sth { rs: 4, ra: 3, imm });
+    let sthux = x(I::Sthux {
+        rs: 4,
+        ra: 3,
+        rb: 7,
+    });
     let stw = d(|imm| I::Stw { rs: 4, ra: 3, imm });
+    let stwux = x(I::Stwux {
+        rs: 4,
+        ra: 3,
+        rb: 7,
+    });
     let stwx = x(I::Stwx {
         rs: 4,
         ra: 3,
@@ -158,7 +178,11 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
     let half = k::PPU_SECTOR_CROSS_HALFWORD_STORE_CYCLES;
     let word = k::PPU_SECTOR_CROSS_WORD_STORE_CYCLES;
     let stdu_more = k::PPU_SECTOR_CROSS_STDU_CYCLES;
-    let rows: [(&str, u64, u64); 22] = [
+    let stdux_more = k::PPU_SECTOR_CROSS_STDUX_CYCLES;
+    let stfdux_more = k::PPU_SECTOR_CROSS_STFDUX_CYCLES;
+    let sthux_more = k::PPU_SECTOR_CROSS_STHUX_CYCLES;
+    let stwux_more = k::PPU_SECTOR_CROSS_STWUX_CYCLES;
+    let rows: [(&str, u64, u64); 28] = [
         ("std 24", store_gap(&std, 24), store_gap(&std, 16)),
         ("std 28", store_gap(&std, 28), word_split),
         ("stdbrx 24", store_gap(&stdbrx, 24), store_gap(&stdbrx, 16)),
@@ -170,6 +194,8 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
             store_gap_based(&stdu, 28, 1),
             byte_retry + stdu_more,
         ),
+        ("stdux 25", store_gap(&stdux, 25), byte_retry + stdux_more),
+        ("stdux 28", store_gap(&stdux, 28), word_split + stdux_more),
         ("stdx 25", store_gap(&stdx, 25), byte_retry),
         ("stdx 26", store_gap(&stdx, 26), byte_retry),
         ("stdx 27", store_gap(&stdx, 27), byte_retry),
@@ -178,12 +204,16 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
         ("stdx 31", store_gap(&stdx, 31), byte_retry),
         ("stfd 25", store_gap(&stfd, 25), store_gap(&stfd, 16)),
         ("stfd 28", store_gap(&stfd, 28), float),
+        ("stfdux 25", store_gap(&stfdux, 25), store_gap(&stfdux, 16)),
+        ("stfdux 28", store_gap(&stfdux, 28), float + stfdux_more),
         ("stfdx 28", store_gap(&stfdx, 28), float),
         ("stfs 30", store_gap(&stfs, 30), store_gap(&stfs, 16)),
         ("sth 30", store_gap(&sth, 30), store_gap(&sth, 16)),
         ("sth 31", store_gap(&sth, 31), half),
+        ("sthux 31", store_gap(&sthux, 31), half + sthux_more),
         ("stw 28", store_gap(&stw, 28), store_gap(&stw, 16)),
         ("stw 30", store_gap(&stw, 30), word),
+        ("stwux 29", store_gap(&stwux, 29), word + stwux_more),
         ("stwx 29", store_gap(&stwx, 29), word),
     ];
     for (store, got, want) in rows {

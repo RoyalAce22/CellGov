@@ -64,19 +64,31 @@ pub(crate) enum LoadClass {
     Reserve,
 }
 
-/// How the microcode splits a doubleword integer store across an L1
-/// sector.
+/// How the microcode splits a store across an L1 sector.
 ///
 /// [CBE-Handbook p:731] Table A-5 gives the microword counts of each form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StoreSplit {
-    /// By word, then by byte when a word half still crosses: `std`,
-    /// `stdx` and `stdux`.
+    /// By word, then by byte when a word half still crosses: `std` and
+    /// `stdx`.
+    ///
+    /// Each other store that no variant names also takes this value, and
+    /// the pipeline charges it by its width alone. [CBE-Handbook p:731]
+    /// and [CBE-Handbook p:732] Table A-5 has the PPE handle `sth` and
+    /// `stw` by byte. No capture times `stwu`, `sthu` or `stfdu` across a
+    /// sector, so they take the cost of their plain forms.
     Word,
     /// By byte at once: `stdbrx`.
     Byte,
     /// As [`StoreSplit::Word`], with 3 more microwords: `stdu`.
     Stdu,
+    /// As [`StoreSplit::Word`], with a cost for each width: `stwux`,
+    /// `sthux`, `stdux` and `stfdux`.
+    ///
+    /// The console capture of these forms times each store with a `subf`
+    /// that reads the updated RA. So the cost can be the store's issue or
+    /// the update's latency to the `subf`; the model charges it as issue.
+    IndexedUpdate,
 }
 
 /// Where a branch takes its target from.

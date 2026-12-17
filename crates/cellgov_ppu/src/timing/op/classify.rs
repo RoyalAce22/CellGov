@@ -370,6 +370,7 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         }
         I::Stdux { rs, ra, rb } => one(update(
             store(INT_STORE, ea_x(state, ra, rb), 8)
+                .split(StoreSplit::IndexedUpdate)
                 .src(gpr(rs))
                 .base(ra)
                 .index(rb),
@@ -377,6 +378,7 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         )),
         I::Stwux { rs, ra, rb } => one(update(
             store(INT_STORE, ea_x(state, ra, rb), 4)
+                .split(StoreSplit::IndexedUpdate)
                 .src(gpr(rs))
                 .base(ra)
                 .index(rb),
@@ -384,6 +386,7 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         )),
         I::Sthux { rs, ra, rb } => one(update(
             store(INT_STORE, ea_x(state, ra, rb), 2)
+                .split(StoreSplit::IndexedUpdate)
                 .src(gpr(rs))
                 .base(ra)
                 .index(rb),
@@ -615,6 +618,7 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         )),
         I::Stfdux { frs, ra, rb } => one(update(
             store(VSU_MEM, ea_x(state, ra, rb), 8)
+                .split(StoreSplit::IndexedUpdate)
                 .src(fpr(frs))
                 .base(ra)
                 .index(rb),

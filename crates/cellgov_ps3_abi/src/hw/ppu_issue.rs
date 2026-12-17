@@ -1479,6 +1479,57 @@ pub const PPU_SECTOR_CROSS_STORE_BYTE_RETRY_CYCLES: u64 = 10;
 /// loops of the same stores take 56.0 and 66.0 at this cost.
 pub const PPU_SECTOR_CROSS_STDU_CYCLES: u64 = 5;
 
+/// The cycles an `stdux` across an L1 sector adds to the split of an
+/// `stdx` at the same offset.
+///
+/// [CBE-Handbook p:731] Table A-5 gives `stdux` the microword count of
+/// `std`, so the count does not account for the cost.
+///
+/// In the `ppu_issue_sector_cross_store_forms` capture, a loop of
+/// `stdux; subf` takes 52.0 cycles an iteration at its fastest at sector
+/// offset 28, and 62.0 at sector offset 25. CellGov's loops of the same
+/// words take 52.0 and 62.0 at this cost. In the
+/// `ppu_issue_sector_cross_store_forms_offsets` capture, the loop takes 62.0
+/// at sector offsets 26, 27, 29, 30 and 31 as well.
+pub const PPU_SECTOR_CROSS_STDUX_CYCLES: u64 = 1;
+
+/// The cycles an `stwux` across an L1 sector adds to the split of an
+/// `stwx` at the same offset.
+///
+/// [CBE-Handbook p:732] Table A-5 gives `stwux` and `stwbrx` 10
+/// microwords each, so the count does not account for the cost.
+///
+/// In the `ppu_issue_sector_cross_store_forms` capture, a loop of
+/// `stwux; subf` at sector offset 29 takes 58.0 cycles an iteration at its
+/// fastest, and a loop of one `stwbrx` takes 52.0. CellGov's loop of the
+/// same `stwux` takes 58.0 at this cost. In the
+/// `ppu_issue_sector_cross_store_forms_offsets` capture, the loop takes 58.0
+/// at sector offsets 30 and 31 as well.
+pub const PPU_SECTOR_CROSS_STWUX_CYCLES: u64 = 5;
+
+/// The cycles an `sthux` across an L1 sector adds to the split of an
+/// `sthx` at the same offset.
+///
+/// [CBE-Handbook p:732] Table A-5 gives `sthux` 1 microword more than
+/// `sthx`.
+///
+/// In the `ppu_issue_sector_cross_store_forms` capture, a loop of
+/// `sthux; subf` at sector offset 31 takes 54.0 cycles an iteration at its
+/// fastest, and a loop of one `sthbrx` takes 50.0. CellGov's loop of the
+/// same `sthux` takes 54.0 at this cost.
+pub const PPU_SECTOR_CROSS_STHUX_CYCLES: u64 = 3;
+
+/// The cycles an `stfdux` across an L1 sector adds to the split of an
+/// `stfdx` at the same offset.
+///
+/// [CBE-Handbook p:731] Table A-5 gives `stfdux` and `stfdx` 5
+/// microwords each, so the count does not account for the cost.
+///
+/// In the `ppu_issue_sector_cross_store_forms` capture, a loop of
+/// `stfdux; subf` at sector offset 28 takes 54.0 cycles an iteration at
+/// its fastest. CellGov's loop of the same words takes 54.0 at this cost.
+pub const PPU_SECTOR_CROSS_STFDUX_CYCLES: u64 = 3;
+
 /// The cycles a word integer store across an L1 sector costs.
 ///
 /// The cost delays the issue of the instructions after the store.
