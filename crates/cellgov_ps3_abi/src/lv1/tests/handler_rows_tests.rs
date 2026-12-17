@@ -2,7 +2,7 @@ use crate::lv1::call::*;
 use crate::lv1::table::{table_entry, TableEntry};
 use crate::lv1::{
     address_space, dabr, device_bus, end_of_interrupt, event_port, gpu, interrupt, interrupt_mask,
-    io_irq_outlet, irq_plug, network, page_table, pause, ppe, send_event, spe, storage,
+    io_irq_outlet, irq_plug, network, page_table, pause, ppe, rtc, send_event, spe, storage,
     storage_command, storage_read, storage_region, storage_region_acl, storage_region_acl_set,
     storage_region_delete, storage_status, uart,
 };
@@ -93,6 +93,7 @@ fn handler_rows() -> Vec<HandlerRow> {
         row!(DISCONNECT_INTERRUPT_EVENT_RECEIVE_PORT, network::DISCONNECT_PORT_HANDLERS, network::disconnect_port_handler, handler, 0x305B8C),
         row!(ENABLE_LOGICAL_SPE, spe::ENABLE_LOGICAL_SPE_HANDLERS, spe::enable_logical_spe_handler, handler, 0x2FD394),
         row!(GPU_OPEN, gpu::GPU_OPEN_HANDLERS, gpu::gpu_open_handler, handler, 0x20E908),
+        row!(GET_RTC, rtc::GET_RTC_HANDLERS, rtc::get_rtc_handler, handler, 0x2F75B8),
         row!(STORAGE_READ, storage_read::STORAGE_READ_HANDLERS, storage_read::storage_read_handler, handler, 0x308B88),
         row!(STORAGE_WRITE, storage::STORAGE_WRITE_HANDLERS, storage::storage_write_handler, handler, 0x308A08),
         row!(STORAGE_SEND_DEVICE_COMMAND, storage_command::STORAGE_COMMAND_HANDLERS, storage_command::storage_command_handler, handler, 0x3094E4),

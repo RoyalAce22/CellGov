@@ -82,6 +82,17 @@ pub const LOGICAL_CONSOLE_FLUSH: u64 = 109;
 /// [`crate::lv1::console_try_flush`].
 pub const LOGICAL_CONSOLE_TRY_FLUSH: u64 = 231;
 
+/// `get_rtc`: no input, the real-time clock in r4 and the time base of
+/// its read in r5.
+///
+/// lv1's handler [OFW-4.93 lv1 a:0x2F75B8] writes the two return slots
+/// that the vector loads into r4 and r5
+/// [OFW-4.93 lv1 a:0x2F7934-0x2F7944] [OFW-4.93 lv1 a:0x1044-0x1048]; see
+/// [`crate::lv1::rtc`]. The kernel's caller
+/// [OFW-4.93 lv2_kernel a:0x8000000000022F70-0x8000000000022F80] keeps r4
+/// alone.
+pub const GET_RTC: u64 = 232;
+
 /// The most bytes one [`LOGICAL_CONSOLE_SEND`] carries: the four
 /// doublewords r5 to r8.
 pub const LOGICAL_CONSOLE_SEND_MAX: usize = 32;

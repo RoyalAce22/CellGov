@@ -92,12 +92,12 @@ pub(crate) const GROUP: Group = Group {
         HashedSurface {
             name: "the I/O segments that lv1 gave the partition",
             source: Some(IO_SEGMENT_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(49),
         },
         HashedSurface {
             name: "the I/O page table entries that lv1 wrote for the partition",
             source: Some(IO_PAGE_TABLE_SOURCE),
-            stamp: Stamp::Pending,
+            stamp: Stamp::Version(49),
         },
     ],
 };

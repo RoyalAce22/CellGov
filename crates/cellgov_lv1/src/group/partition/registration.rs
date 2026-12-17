@@ -4,7 +4,7 @@
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 
 use super::dabr::{self, DabrSetting, DabrState};
-use super::{console, partition_id, ppe, repository, shutdown};
+use super::{console, partition_id, ppe, repository, rtc, shutdown};
 use crate::group::state::StateChange;
 use crate::group::table::Group;
 
@@ -17,13 +17,14 @@ pub(crate) const GROUP: Group = Group {
         repository::HYPERCALLS,
         dabr::HYPERCALLS,
         console::HYPERCALLS,
+        rtc::HYPERCALLS,
         shutdown::HYPERCALLS,
     ],
     lanes: &[160..=175],
     hashed_surfaces: &[HashedSurface {
         name: "the DABR and DABRX values that set_dabr set for each PPE hardware thread",
         source: Some(DABR_SOURCE),
-        stamp: Stamp::Pending,
+        stamp: Stamp::Version(49),
     }],
 };
 
@@ -32,7 +33,8 @@ pub(crate) const GROUP: Group = Group {
 pub(crate) const DABR_SOURCE: u8 = 160;
 
 /// The partition group's state: the DABR and DABRX values of each
-/// thread. The repository and the logical console keep no guest state.
+/// thread. The repository, the logical console and the real-time clock
+/// keep no guest state.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PartitionState {
     dabrs: DabrState,
