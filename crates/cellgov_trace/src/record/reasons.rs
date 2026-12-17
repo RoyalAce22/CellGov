@@ -312,4 +312,9 @@ pub enum TracedHypercallDisposition {
     /// A handler refused inputs the model does not cover, and the run
     /// stops.
     Refused = 2,
+    /// A handler accepted a request to end the caller's partition, and
+    /// the run stops. The caller gets no return, so no
+    /// [`TraceRecord::HypercallReturned`](super::TraceRecord::HypercallReturned)
+    /// record follows.
+    PartitionShutdown = 3,
 }

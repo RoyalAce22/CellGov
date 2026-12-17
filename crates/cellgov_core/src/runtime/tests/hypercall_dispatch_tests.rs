@@ -164,42 +164,61 @@ fn an_answered_hypercall_hands_r3_and_its_outputs_to_the_callers_next_step() {
 }
 
 #[test]
-fn an_unmodelled_hypercall_answers_nothing_and_stops_the_run() {
-    // Neither copy of lv1call.h lists 5.
-    let (mut rt, received) = runtime_on(5, [1, 2, 3, 4, 5, 6, 7, 8], Some(1));
-    step(&mut rt).expect("the hypercall step");
-    for _ in 0..2 {
-        assert_eq!(step(&mut rt), Err(StepError::HypercallRefused));
-    }
-    assert_eq!(*received.borrow(), None, "the caller never ran again");
+fn an_unmodelled_hypercall_or_a_shutdown_answers_nothing_and_stops_the_run() {
     let unit = UnitId::new(0);
-    assert_eq!(
-        rt.hypervisor().refusal(),
-        Some(HypercallRefusal::Unmodelled {
-            number: 5,
-            unit,
-            pc: PC
-        })
-    );
-    assert_eq!(
-        rt.hypervisor().witnesses().get(&5),
-        Some(&HypercallWitness {
-            hits: 1,
-            first_tick: GuestTicks::new(3)
-        })
-    );
-    assert_eq!(
-        records(&rt),
-        vec![TraceRecord::HypercallEntered {
-            unit,
-            number: 5,
-            args: [1, 2, 3, 4, 5, 6, 7, 8],
-            pc: PC,
-            thread: Some(1),
-            disposition: TracedHypercallDisposition::Unmodelled,
-            time: GuestTicks::new(3),
-        }]
-    );
+    let witness = HypercallWitness {
+        hits: 1,
+        first_tick: GuestTicks::new(3),
+    };
+    let rows = [
+        // Neither copy of lv1call.h lists 5.
+        (
+            5,
+            HypercallRefusal::Unmodelled {
+                number: 5,
+                unit,
+                pc: PC,
+            },
+            TracedHypercallDisposition::Unmodelled,
+            Some(witness),
+        ),
+        (
+            44,
+            HypercallRefusal::PartitionShutdown {
+                unit,
+                pc: PC,
+                command: 1,
+            },
+            TracedHypercallDisposition::PartitionShutdown,
+            None,
+        ),
+    ];
+    for (number, refusal, disposition, witness) in rows {
+        let (mut rt, received) = runtime_on(number, [1, 2, 3, 4, 5, 6, 7, 8], Some(1));
+        step(&mut rt).expect("the hypercall step");
+        for _ in 0..2 {
+            assert_eq!(step(&mut rt), Err(StepError::HypercallRefused), "{number}");
+        }
+        assert_eq!(
+            *received.borrow(),
+            None,
+            "{number}: the caller never ran again"
+        );
+        assert_eq!(rt.hypervisor().refusal(), Some(refusal));
+        assert_eq!(rt.hypervisor().witnesses().get(&number), witness.as_ref());
+        assert_eq!(
+            records(&rt),
+            vec![TraceRecord::HypercallEntered {
+                unit,
+                number,
+                args: [1, 2, 3, 4, 5, 6, 7, 8],
+                pc: PC,
+                thread: Some(1),
+                disposition,
+                time: GuestTicks::new(3),
+            }]
+        );
+    }
 }
 
 #[test]

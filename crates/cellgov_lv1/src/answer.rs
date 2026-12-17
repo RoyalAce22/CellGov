@@ -227,7 +227,8 @@ impl HypercallAnswer {
 ///
 /// A hypercall refusal answers nothing: the caller sees no r3 and does
 /// not step past `sc`. A take refusal stops the run after the thread
-/// entered the vector.
+/// entered the vector. A partition shutdown is a call that lv1 accepts,
+/// and CellGov stops the run at it as at a refusal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum HypercallRefusal {
     /// No handler answers the number: the null backend.
@@ -360,6 +361,24 @@ pub enum HypercallRefusal {
         /// The part of the reply that no source gives.
         part: &'static str,
     },
+    /// lv1 accepted a request to end the caller's partition.
+    ///
+    /// lv1 returns `LV1_SUCCESS` to the caller, and the partition ends
+    /// after the return, at a time that CellGov does not model. So
+    /// CellGov ends the run at the call.
+    #[error(
+        "hypercall {} from {unit:?} at pc 0x{pc:016x}: the partition ends, with command \
+         0x{command:x}",
+        cellgov_ps3_abi::lv1::call::SHUTDOWN_LOGICAL_PARTITION
+    )]
+    PartitionShutdown {
+        /// The unit that made the call.
+        unit: UnitId,
+        /// The address of its `sc`.
+        pc: u64,
+        /// The command that the call gives in r3.
+        command: u64,
+    },
     /// A thread took a mediated external interrupt in a case that the
     /// model of lv1's handler does not cover.
     #[error(
@@ -399,6 +418,9 @@ impl HypercallRefusal {
             }
             Self::SystemManagerRequest { .. } | Self::DispatcherRequest { .. } => {
                 Some(cellgov_ps3_abi::lv1::call::WRITE_VIRTUAL_UART)
+            }
+            Self::PartitionShutdown { .. } => {
+                Some(cellgov_ps3_abi::lv1::call::SHUTDOWN_LOGICAL_PARTITION)
             }
             Self::MediatedExternal { .. } | Self::DeviceInterrupt { .. } => None,
         }

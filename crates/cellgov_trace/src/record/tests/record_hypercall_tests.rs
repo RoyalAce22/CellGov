@@ -79,10 +79,11 @@ fn every_hypercall_record_decodes_to_itself_at_its_encoded_length() {
 #[test]
 fn the_hypercall_disposition_values_are_locked() {
     use strum::VariantArray;
-    assert_eq!(TracedHypercallDisposition::VARIANTS.len(), 3);
+    assert_eq!(TracedHypercallDisposition::VARIANTS.len(), 4);
     assert_eq!(TracedHypercallDisposition::Answered as u8, 0);
     assert_eq!(TracedHypercallDisposition::Unmodelled as u8, 1);
     assert_eq!(TracedHypercallDisposition::Refused as u8, 2);
+    assert_eq!(TracedHypercallDisposition::PartitionShutdown as u8, 3);
 }
 
 #[test]
@@ -92,10 +93,10 @@ fn an_entry_record_with_an_unknown_disposition_does_not_decode() {
     // The disposition byte follows the tag, unit, number, eight args, pc
     // and the two thread bytes.
     let at = 1 + 8 + 8 + 64 + 8 + 2;
-    buf[at] = 3;
+    buf[at] = 4;
     assert_eq!(
         TraceRecord::decode(&buf),
-        Err(DecodeError::UnknownHypercallDisposition(3))
+        Err(DecodeError::UnknownHypercallDisposition(4))
     );
 }
 

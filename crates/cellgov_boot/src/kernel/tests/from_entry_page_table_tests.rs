@@ -47,9 +47,12 @@ pub(super) fn mr(ra: u32, rs: u32) -> u32 {
     0x7C00_0378 | (rs << 21) | (ra << 16) | (rs << 11)
 }
 
-/// The hypercall that ends a test program: `shutdown_logical_partition`,
-/// which the hypervisor does not answer, so the run stops refused.
-pub(super) const STOP_CALL: u64 = 44;
+/// The hypercall that ends a test program, so the run stops refused.
+///
+/// lv1's live 4.93 hypercall table holds a handler for 124, so the vector
+/// does not answer it. The 4.93 kernel never makes the call, so CellGov
+/// registers no handler for it.
+pub(super) const STOP_CALL: u64 = 124;
 
 pub(super) fn hypercall(number: u64) -> [u32; 2] {
     [li(11, number as u32), SC_1]
@@ -77,7 +80,7 @@ pub(super) fn read_and_send() -> Vec<u32> {
 /// 3. reads the entry and sends its low halfword;
 /// 4. loads and stores the data page with data translation on;
 /// 5. reads the entry and sends its low halfword again;
-/// 6. stops at hypercall 3, which CellGov does not answer.
+/// 6. stops at [`STOP_CALL`], which CellGov does not answer.
 fn program() -> Vec<u32> {
     let mut code = vec![li(3, 0), li(4, 2), lis(5, 0x1014), SLDI_R5_32];
     code.extend(hypercall(CONSTRUCT_VIRTUAL_ADDRESS_SPACE));

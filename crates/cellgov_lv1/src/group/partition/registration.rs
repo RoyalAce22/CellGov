@@ -1,7 +1,7 @@
 //! The partition group's registration, its state and the changes an
 //! answer carries to it.
 
-use super::{console, partition_id, ppe, repository};
+use super::{console, partition_id, ppe, repository, shutdown};
 use crate::group::state::StateChange;
 use crate::group::table::Group;
 
@@ -13,6 +13,7 @@ pub(crate) const GROUP: Group = Group {
         partition_id::HYPERCALLS,
         repository::HYPERCALLS,
         console::HYPERCALLS,
+        shutdown::HYPERCALLS,
     ],
     lanes: &[160..=175],
     hashed_surfaces: &[],

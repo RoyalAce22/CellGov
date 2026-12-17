@@ -1,6 +1,15 @@
 //! The numbers of the partition, logical PPE, repository, logical
 //! console and time hypercalls.
 
+/// `shutdown_logical_partition`: a command in r3, and no output.
+///
+/// The kernel's wrapper [OFW-4.93 lv2_kernel a:0x8000000000261620-0x800000000026163C]
+/// puts 0 in r3. lv1's handler [OFW-4.93 lv1 a:0x2EBF5C-0x2EC080] passes
+/// the command to the partition's state change, which keeps it and does
+/// not check it [OFW-4.93 lv1 a:0x2CBCBC-0x2CBF68]; see
+/// [`crate::lv1::partition`].
+pub const SHUTDOWN_LOGICAL_PARTITION: u64 = 44;
+
 /// `get_logical_ppe_id`: no input, and the id of the caller's logical
 /// PPE in r4.
 ///

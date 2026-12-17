@@ -29,6 +29,9 @@ mod position;
 #[path = "from_entry_threads_tests.rs"]
 mod threads;
 
+#[path = "from_entry_shutdown_tests.rs"]
+mod shutdown;
+
 #[path = "from_entry_start_msr_tests.rs"]
 mod start_msr;
 
