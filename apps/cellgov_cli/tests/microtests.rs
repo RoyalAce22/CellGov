@@ -419,13 +419,30 @@ fn run_observation(case: &Case, run: Run<'_>) -> Boot {
     }
 }
 
+/// The length of a `CGOV` frame's header: the 4 magic bytes and the
+/// big-endian `u32` payload length.
+const CGOV_HEADER: usize = 8;
+
 /// The `u32` words of the guest's `CGOV` frame.
-///
-/// The frame is 4 magic bytes, a big-endian `u32` length, then that
-/// many payload bytes. It is located by scanning rather than read at
-/// offset 0: the RSX microtests emit a human-readable PASS/FAIL line
-/// ahead of the struct.
 fn cgov_words(case: &Case, tty: &[u8]) -> Vec<u32> {
+    payload_words(&cgov_frame(case, tty)[CGOV_HEADER..])
+}
+
+/// The big-endian `u32` words of a whole-word `payload`.
+fn payload_words(payload: &[u8]) -> Vec<u32> {
+    payload
+        .chunks_exact(4)
+        .map(|c| u32::from_be_bytes(c.try_into().unwrap()))
+        .collect()
+}
+
+/// The guest's whole `CGOV` frame in `tty`: the header, then the
+/// payload of whole `u32` words that the header states.
+///
+/// The function scans for the frame instead of reading offset 0: the
+/// RSX microtests emit a human-readable PASS/FAIL line ahead of the
+/// struct.
+fn cgov_frame<'a>(case: &Case, tty: &'a [u8]) -> &'a [u8] {
     let start = tty
         .windows(4)
         .position(|w| w == b"CGOV")
@@ -438,7 +455,7 @@ fn cgov_words(case: &Case, tty: &[u8]) -> Vec<u32> {
             )
         });
     let len_at = start + 4;
-    let body_at = len_at + 4;
+    let body_at = start + CGOV_HEADER;
     assert!(
         body_at <= tty.len(),
         "{}: CGOV frame truncated before its length field",
@@ -456,10 +473,7 @@ fn cgov_words(case: &Case, tty: &[u8]) -> Vec<u32> {
         "{}: CGOV payload {len} bytes is not a whole number of u32 words",
         case.name
     );
-    tty[body_at..body_at + len]
-        .chunks_exact(4)
-        .map(|c| u32::from_be_bytes(c.try_into().unwrap()))
-        .collect()
+    &tty[start..body_at + len]
 }
 
 /// Check one case's payload `words` against the table.
@@ -523,10 +537,7 @@ fn console_words(case: &Case, capture: &std::path::Path) -> Vec<u32> {
         case.name,
         payload.len()
     );
-    payload
-        .chunks_exact(4)
-        .map(|c| u32::from_be_bytes(c.try_into().unwrap()))
-        .collect()
+    payload_words(&payload)
 }
 
 /// The payload byte ranges the manifest declares volatile.
@@ -603,6 +614,9 @@ mod hardware_match_tests;
 
 #[path = "microtests/capture_gaps.rs"]
 mod capture_gaps;
+
+#[path = "microtests/capture_identity_tests.rs"]
+mod capture_identity_tests;
 
 #[path = "microtests/expectation_authority_tests.rs"]
 mod expectation_authority_tests;

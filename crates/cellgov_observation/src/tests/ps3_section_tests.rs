@@ -304,6 +304,15 @@ fn identity_ranges_parse_to_guest_addresses_and_each_bad_one_is_refused() {
     )
     .expect("two adjacent ranges");
     assert_eq!(m.identity_guest_ranges(), [256..262, 262..266]);
+    let descending = console_with(
+        256,
+        r#"identity = [
+  { region = "result", offset = 6, size = 4, reason = "idps word" },
+  { region = "result", offset = 0, size = 6, reason = "mac" },
+]"#,
+    )
+    .expect("two adjacent ranges declared in descending order");
+    assert_eq!(descending.identity_guest_ranges(), [262..266, 256..262]);
     let edge = console_with(
         u64::MAX - 16,
         r#"identity = [{ region = "result", offset = 15, size = 1, reason = "x" }]"#,
@@ -355,10 +364,20 @@ identity = [{{ region = "result", offset = 4, size = 6, reason = "mac" }}]
             "{case}: {err:?}"
         );
     }
-    let m = with_second(r#"{ name = "child", addr = 266, size = 4 }"#)
-        .expect("a region that starts at the range's end");
-    let declared = 260..266;
-    assert_eq!(m.identity_guest_ranges(), [declared]);
+    for (case, second) in [
+        (
+            "a region that ends at the range's start",
+            r#"{ name = "child", addr = 256, size = 4 }"#,
+        ),
+        (
+            "a region that starts at the range's end",
+            r#"{ name = "child", addr = 266, size = 4 }"#,
+        ),
+    ] {
+        let m = with_second(second).expect(case);
+        let declared = 260..266;
+        assert_eq!(m.identity_guest_ranges(), [declared], "{case}");
+    }
 }
 
 #[test]

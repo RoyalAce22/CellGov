@@ -123,6 +123,24 @@ fn a_prx_base_that_is_not_hex_is_a_usage_error() {
 }
 
 #[test]
+fn a_console_identity_that_does_not_parse_is_a_usage_error() {
+    for value in [
+        "",
+        "0x84,0x8",
+        "0x84,0x8,02:00:00:00:00",
+        "zzz,0x8,02:00:00:00:00:ab",
+    ] {
+        assert_eq!(
+            parse(&["boot", "run", "--title", "t", "--console-identity", value])
+                .expect_err(value)
+                .kind(),
+            clap::error::ErrorKind::ValueValidation,
+            "--console-identity {value:?}"
+        );
+    }
+}
+
+#[test]
 fn the_override_heading_lists_the_override_flags_and_nothing_else() {
     let cli = <Cli as clap::CommandFactory>::command();
     let boot = cli.find_subcommand("boot").expect("boot is a subcommand");

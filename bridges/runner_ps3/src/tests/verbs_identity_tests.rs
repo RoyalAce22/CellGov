@@ -35,4 +35,6 @@ fn fetch_and_convert_zero_the_identity_ranges_of_the_frame() {
 
     let raw = converted(&mut bench, PACKAGED_FRAME);
     assert_eq!(raw, converted(&mut bench, BLANKED_FRAME));
+    // Payload bytes 4 and 5 are zero, the rest of the frame stays.
+    assert!(raw.contains("00000000 0000baad"), "{raw}");
 }

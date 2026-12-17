@@ -1,6 +1,7 @@
 use super::*;
 use crate::group::storage::StorageChange;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, READ_WRAPPER_SC_4_93};
+use cellgov_ps3_abi::lv1::storage_registration::registration;
 use cellgov_time::GuestTicks;
 
 /// The return address of the 4.93 kernel's `bi.rgntotal` accessor
@@ -102,6 +103,37 @@ fn the_record_names_the_read_site_and_the_basis_of_the_answer_or_refusal() {
         assert_eq!(record.basis, basis, "{name}");
         assert_eq!((record.pc, record.lr), (r.pc, r.lr), "{name}");
         assert_eq!(record.values.is_some(), basis.answered(), "{name}");
+        let refused_return = HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
+            number: r.number,
+            unit: r.unit,
+            pc: r.pc,
+            what: "a refused return",
+        });
+        let returned = read_record(&r, Some("4.93"), &storage, &refused_return);
+        let expected = if basis.answered() {
+            ReadBasis::ReturnRefused
+        } else {
+            basis
+        };
+        assert_eq!(returned.basis, expected, "{name} with a refused return");
+        assert_eq!(returned.values, None, "{name} with a refused return");
+    }
+}
+
+#[test]
+fn a_read_basis_is_an_answer_unless_it_is_a_refusal() {
+    let cases = [
+        (ReadBasis::Absent, true),
+        (ReadBasis::Node, true),
+        (ReadBasis::Registration, true),
+        (ReadBasis::ReturnRefused, false),
+        (ReadBasis::Site, true),
+        (ReadBasis::UnlistedSite, false),
+        (ReadBasis::Unsourced, false),
+    ];
+    assert_eq!(cases.len(), 7);
+    for (basis, answered) in cases {
+        assert_eq!(basis.answered(), answered, "{basis:?}");
     }
 }
 
@@ -110,13 +142,19 @@ fn the_record_holds_the_devices_registered_at_the_read() {
     // The initializer's placeholder of port is (0, 0xDEADBEEF)
     // [OFW-4.93 lv1 a:0x252130-0x25238C].
     let dev_3_port = bus(4, field(b"dev", 3), field(b"port", 0));
+    // The port of device 3 comes from the 4.93 registration source, which
+    // the console capture of the registration gives.
+    let device_3_port = registration("4.93")
+        .and_then(|source| source.device(3))
+        .expect("device 3 of the 4.93 table")
+        .port;
     let mut both = registered(4);
     both.apply(StorageChange::DeviceRegistered(0));
     let cases = [
         ("before", StorageState::default(), 0, None),
         ("device 4", registered(4), 0x10, Some((0, 0xDEAD_BEEF))),
         ("devices 0 and 4", both, 0x11, Some((0, 0xDEAD_BEEF))),
-        ("device 3", registered(3), 0x8, Some((2, 0))),
+        ("device 3", registered(3), 0x8, Some((device_3_port, 0))),
     ];
     for (name, storage, mask, values) in cases {
         let disposition = read_node_after_registrations(&dev_3_port, Some("4.93"), &storage);

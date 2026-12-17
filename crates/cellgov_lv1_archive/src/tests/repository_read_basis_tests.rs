@@ -4,7 +4,8 @@ use super::*;
 use crate::REPOSITORY_READ_BASES;
 
 /// A first read of `bi.pu` with `basis`, from a site in the kernel's
-/// address range, so `pc` and `lr` have bit 63 set and differ.
+/// address range, so `pc` and `lr` have bit 63 set and differ, with a
+/// device mask that differs from both.
 fn read_row(basis: ReadBasis) -> RepositoryReadRow {
     let key = RepositoryKey {
         lpar: 2,
@@ -20,7 +21,7 @@ fn read_row(basis: ReadBasis) -> RepositoryReadRow {
         first: 0,
         pc: 0x8000_0000_0000_ce3c,
         lr: 0x8000_0000_0000_c85c,
-        registered: 0,
+        registered: 0x1f,
         basis,
         values: basis.answered().then_some((1, 0)),
     }

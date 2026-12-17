@@ -273,3 +273,31 @@ fn the_hypervisor_answers_194_after_the_open_without_a_state_change() {
     );
     assert_eq!(hv, before);
 }
+
+#[test]
+fn the_hypervisor_gives_the_mac_address_of_the_identity_it_was_set_to_serve() {
+    let other = ConsoleIdentity {
+        mac_address: OTHER_MAC,
+        ..SYNTHETIC_CONSOLE_IDENTITY
+    };
+    let mut hv = Hypervisor::new();
+    hv.set_firmware("4.93");
+    hv.set_console_identity(other);
+    assert_eq!(hv.console_identity(), &other);
+    let open = HypercallRequest {
+        number: OPEN_DEVICE,
+        ..request(1, 0, 0, [0; 3])
+    };
+    let HypercallDisposition::Answered(opened) = hv.dispatch(&open) else {
+        panic!("open_device refused");
+    };
+    assert_eq!(opened.r3, 0);
+    let HypercallDisposition::Answered(answer) = hv.dispatch(&kernel_call()) else {
+        panic!("net_control refused");
+    };
+    assert_eq!(answer.r3, 0);
+    assert_eq!(
+        answer.outputs().map(|registers| registers[0]),
+        Some(OTHER_MAC)
+    );
+}

@@ -255,6 +255,7 @@ fn a_device_mask_holds_each_registered_id_of_every_registration() {
     }
     assert_eq!(device_mask([0, 3, 63]), 0x8000_0000_0000_0009);
     assert_eq!(device_mask([64, u64::MAX]), 0);
+    assert_eq!(device_mask([3, 3]), 0x8, "a repeated id sets its bit once");
     assert_eq!(
         mask_devices(0x8000_0000_0000_0009).collect::<Vec<_>>(),
         [0, 3, 63]

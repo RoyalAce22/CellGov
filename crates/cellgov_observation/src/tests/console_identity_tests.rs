@@ -14,7 +14,7 @@ fn the_text_form_round_trips_and_spells_the_mac_address_with_colons() {
 }
 
 #[test]
-fn a_code_parses_in_decimal_or_with_a_0x_prefix() {
+fn decimal_codes_and_an_upper_case_mac_address_parse() {
     assert_eq!("132,8,02:00:00:00:00:AB".parse(), Ok(OVERRIDE));
 }
 
@@ -70,5 +70,11 @@ fn the_wire_form_is_the_text_form() {
         serde_json::from_str::<ConsoleIdentityOverride>(&json).unwrap(),
         OVERRIDE
     );
-    assert!(serde_json::from_str::<ConsoleIdentityOverride>(r#""0x84,8""#).is_err());
+    let refused = serde_json::from_str::<ConsoleIdentityOverride>(r#""0x84,8""#).unwrap_err();
+    assert!(
+        refused
+            .to_string()
+            .starts_with(r#""0x84,8" is not <product code>,"#),
+        "{refused}"
+    );
 }

@@ -148,6 +148,48 @@ fn render_summary_section_pending_enumerates_runs_with_bytes() {
 }
 
 #[test]
+fn render_summary_section_pending_names_console_identity_bytes_only_when_present() {
+    let a = obs(
+        ObservedOutcome::Completed,
+        vec![
+            region("data", 0x80000, vec![0u8; 4]),
+            region("ident", 0x90000, vec![0u8; 2]),
+        ],
+    );
+    let b = obs(
+        ObservedOutcome::Completed,
+        vec![
+            region("data", 0x80000, vec![0xAA, 0, 0, 0]),
+            region("ident", 0x90000, vec![0x11, 0x22]),
+        ],
+    );
+    let result = compare_observations(&a, &b);
+    let with_identity = summarize(
+        &result,
+        &[DivergenceClass::Unclassified, DivergenceClass::Identity],
+    );
+    let section = render_summary_section(&with_identity, &a, &b);
+    assert!(
+        section.contains("Console-identity bytes: 2\n"),
+        "section missing the identity count: {section}"
+    );
+    assert!(
+        section.contains("Pending bytes: 1 across 1 run(s)"),
+        "identity bytes must stay out of the pending count: {section}"
+    );
+
+    let without_identity = summarize(
+        &result,
+        &[DivergenceClass::Unclassified, DivergenceClass::Unclassified],
+    );
+    let section = render_summary_section(&without_identity, &a, &b);
+    assert!(
+        !section.contains("Console-identity"),
+        "a zero identity count is not printed: {section}"
+    );
+}
+
+#[test]
 fn render_summary_section_diverge_explains_undefined_byte_parity() {
     let a = obs(ObservedOutcome::Fault, vec![region("r", 0, vec![0u8; 4])]);
     let b = obs(

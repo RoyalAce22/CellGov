@@ -1,6 +1,6 @@
-//! The identity ranges of a capture: zeroed in the frame before the
-//! capture is written, hashed as zeroed, and refused by the replay when
-//! a committed frame holds a nonzero byte in one.
+//! The identity ranges of a capture. The capture zeroes them in the frame
+//! before it writes the frame, and hashes the zeroed bytes. The replay
+//! refuses a committed frame with a nonzero byte in one.
 
 use super::tests::{console_writing, plan, profiles, run_capture};
 use super::*;
@@ -61,9 +61,9 @@ fn blank_identity_refuses_a_range_the_frame_does_not_hold() {
     .expect("parses");
     let mut frame = PACKAGED_FRAME.to_vec();
     match blank_identity(&mut frame, &manifest) {
-        Err(RunnerPs3Error::Frame(message)) => assert!(
-            message.contains("does not hold identity range 0"),
-            "{message}"
+        Err(RunnerPs3Error::Frame(message)) => assert_eq!(
+            message,
+            "the frame does not hold identity range 0 of region \"result\""
         ),
         other => panic!("{other:?}"),
     }

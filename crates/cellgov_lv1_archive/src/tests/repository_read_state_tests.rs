@@ -40,13 +40,13 @@ fn a_read_row_whose_state_or_basis_disagrees_with_its_values_is_refused() {
             "basis",
             "unsourced",
         ),
-        ("answered with one value", one_value, "state", "answered"),
         (
             "answered with no values",
             refused.replace("\trefused\t", "\tanswered\t"),
             "state",
             "answered",
         ),
+        ("answered with one value", one_value, "state", "answered"),
         (
             "refused as a node",
             refused.replace("\trefused\tunsourced\t", "\trefused\tnode\t"),

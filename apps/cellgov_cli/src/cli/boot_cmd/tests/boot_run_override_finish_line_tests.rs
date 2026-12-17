@@ -21,7 +21,8 @@ fn run_args(extra: &[&str]) -> BootRunArgs {
 #[test]
 fn every_boot_override_retargets_the_finish_line() {
     for extra in [
-        &["--skip-module-start"][..],
+        &["--console-identity", "0x84,0x8,02:00:00:00:00:ab"][..],
+        &["--skip-module-start"],
         &["--force-system-authid"],
         &["--prx-base", "0x30000000"],
         &["--disable-module-start-hle-stubs"],

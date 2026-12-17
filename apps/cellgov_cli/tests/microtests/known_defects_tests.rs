@@ -1,14 +1,15 @@
 //! The shape of `KNOWN_DEFECTS`, and how the payload and capture checks
 //! hold a case's listed words.
 
-use super::hardware_match_tests::capture_word_problems;
+use super::hardware_match_tests::{capture_word_problems, unjudged_payload_ranges};
 use super::*;
 
 /// Each row names a case of the table, lists at least one word, and
 /// lists each word once, inside the payload. The issues of a row are
 /// sorted, so two fixes edit different lines. Each listed word is one a
 /// check can see right: the table pins it, or the case has a capture
-/// that does not declare it volatile.
+/// that judges it, because the word is not volatile and no identity
+/// range covers it whole.
 #[test]
 fn every_known_defect_lists_words_of_its_payload() {
     let suite = cellgov_micro_suite::micro_suite!();
@@ -18,13 +19,13 @@ fn every_known_defect_lists_words_of_its_payload() {
             .iter()
             .find(|case| case.name == defect.case)
             .unwrap_or_else(|| panic!("{}: no case of that name", defect.case));
-        let volatile = suite
+        let unjudged = suite
             .reference_capture_dir(case.name)
             .unwrap_or_else(|e| panic!("{e}"))
             .map(|_| {
                 let m = cellgov_compare::manifest::load_console(&manifest_path(case.name))
                     .expect("manifest");
-                volatile_payload_ranges(&m)
+                unjudged_payload_ranges(&m, case.fields.len())
             });
         assert!(!defect.words.is_empty(), "{}: no listed word", case.name);
         let issues: Vec<u32> = defect.words.iter().map(|(issue, _)| *issue).collect();
@@ -51,9 +52,9 @@ fn every_known_defect_lists_words_of_its_payload() {
                 case.fields.len()
             );
             assert!(index != 0, "{}: the status word is listed", case.name);
-            let capture_judges = volatile
+            let capture_judges = unjudged
                 .as_ref()
-                .is_some_and(|volatile| !word_is_volatile(index, volatile));
+                .is_some_and(|unjudged| !word_is_volatile(index, unjudged));
             assert!(
                 table_pins(case, index) || capture_judges,
                 "{}: word {index} ({}) is one neither check can see right, so its fix \

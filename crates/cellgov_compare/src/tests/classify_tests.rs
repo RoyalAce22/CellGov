@@ -75,25 +75,112 @@ fn divergence_class_is_non_semantic_for_four_known_classes_only() {
 }
 
 #[test]
-fn identity_range_classifies_before_the_kernel_handle_scan() {
-    // The word holds each runner's kernel-id shape, which classifies
-    // SyncPrimitiveId with no populated range.
-    let a = region_with_word(0x860000, 0x40, CELLGOV_MUTEX_ID);
-    let b = region_with_word(0x860000, 0x40, RUNNER_MUTEX_ID);
-    let identity: Range<u64> = 0x860040..0x860044;
-    let ctx = ClassifierContext {
-        identity_ranges: vec![identity],
-        ..ClassifierContext::default()
+fn identity_ranges_classify_before_every_non_semantic_class() {
+    // The word at 0x40 holds each runner's kernel-id shape, which
+    // classifies SyncPrimitiveId with no populated range. Each context
+    // has overlapping ranges, as a release build can, and the test does
+    // not call the debug-only disjointness check.
+    // The OPD slots at 0x0 and 0x4 hold in-window pointers, so a run
+    // there classifies HleOpdSlot with no identity range.
+    let mut a = region_with_word(0x860000, 0x40, CELLGOV_MUTEX_ID);
+    let mut b = region_with_word(0x860000, 0x40, RUNNER_MUTEX_ID);
+    for r in [&mut a, &mut b] {
+        r.data[0..4].copy_from_slice(&0x0100_0000u32.to_be_bytes());
+        r.data[4..8].copy_from_slice(&0x0100_0010u32.to_be_bytes());
+    }
+    let opd: Range<u64> = 0x860000..0x860010;
+    let handle: Range<u64> = 0x860020..0x860024;
+    let base = ClassifierContext {
+        elf_header_range: Some(0x860080..0x8600c0),
+        sys_proc_param_range: Some(0x8600c0..0x860100),
+        hle_opd_ranges: vec![opd],
+        sync_primitive_id_ranges: vec![handle],
+        identity_ranges: Vec::new(),
     };
-    assert_eq!(
-        classify(&div(0x40, 4), a.addr, &ctx, &a.data, &b.data),
-        DivergenceClass::Identity,
-    );
-    assert_eq!(
-        classify(&div(0x40, 5), a.addr, &ctx, &a.data, &b.data),
-        DivergenceClass::Unclassified,
-        "a run that leaves the identity range is not contained"
-    );
+    // (name, identity range, run offset, run length, expected class)
+    let cases: [(&str, Range<u64>, u64, u64, DivergenceClass); 10] = [
+        (
+            "elf header holds a run inside identity",
+            0x860090..0x860098,
+            0x90,
+            4,
+            DivergenceClass::Identity,
+        ),
+        (
+            "elf header holds a run part in identity",
+            0x860090..0x860098,
+            0x94,
+            8,
+            DivergenceClass::Unclassified,
+        ),
+        (
+            "hle opd holds a run inside identity",
+            0x860000..0x860008,
+            0x0,
+            4,
+            DivergenceClass::Identity,
+        ),
+        (
+            "hle opd holds a run part in identity",
+            0x860004..0x860008,
+            0x0,
+            8,
+            DivergenceClass::Unclassified,
+        ),
+        (
+            "kernel handle word inside identity",
+            0x860040..0x860044,
+            0x40,
+            4,
+            DivergenceClass::Identity,
+        ),
+        (
+            "kernel handle word part in identity",
+            0x860042..0x860048,
+            0x40,
+            4,
+            DivergenceClass::Unclassified,
+        ),
+        (
+            "run leaves identity",
+            0x860040..0x860044,
+            0x40,
+            5,
+            DivergenceClass::Unclassified,
+        ),
+        (
+            "sync id range part in identity",
+            0x860022..0x860028,
+            0x20,
+            4,
+            DivergenceClass::Unclassified,
+        ),
+        (
+            "sys proc param holds a run inside identity",
+            0x8600c0..0x8600c8,
+            0xc0,
+            8,
+            DivergenceClass::Identity,
+        ),
+        (
+            "sys proc param holds a run part in identity",
+            0x8600c4..0x8600c8,
+            0xc0,
+            8,
+            DivergenceClass::Unclassified,
+        ),
+    ];
+    for (name, identity, offset, length, expected) in cases {
+        let ctx = ClassifierContext {
+            identity_ranges: vec![identity],
+            ..base.clone()
+        };
+        assert_eq!(
+            classify(&div(offset, length), a.addr, &ctx, &a.data, &b.data),
+            expected,
+            "{name}",
+        );
+    }
 }
 
 #[test]

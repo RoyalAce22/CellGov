@@ -27,8 +27,8 @@ pub struct RepositoryReadRow {
     pub pc: u64,
     /// The link register at the first read's `sc`.
     pub lr: u64,
-    /// The storage devices that lv1 had registered at the first read, as
-    /// a device mask of
+    /// The storage devices that lv1 registers before the first read, as
+    /// a device mask from
     /// [`device_mask`](cellgov_ps3_abi::lv1::storage_registration::device_mask).
     pub registered: u64,
     /// What gave the first read's answer, or why the hypervisor refused
@@ -194,8 +194,8 @@ pub enum RepositoryTableError {
     },
 }
 
-/// Two reads of one key in one boot that disagree, which one
-/// `repository_read.tsv` row cannot hold.
+/// Two reads of one key in one boot that disagree. One
+/// `repository_read.tsv` row cannot hold both.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum MixedRepositoryRead {
     /// The hypervisor answered one read of the key and refused another.

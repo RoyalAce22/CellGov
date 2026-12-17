@@ -11,6 +11,7 @@ use cellgov_compare::manifest;
 use cellgov_compare::observation::blank_volatile;
 use cellgov_compare::runner_rpcs3::{parse_tty_frame, TtyRegion};
 use cellgov_compare::{compare, Classification, CompareMode};
+use runner_ps3::capture::blank_identity;
 
 use super::*;
 
@@ -102,44 +103,99 @@ fn held_capture_problems(
     if let Some(problem) = check_outcome(case, booted) {
         return vec![problem];
     }
-    let ours = cgov_words(case, &booted.tty_log);
-    capture_word_problems(
+    capture_frame_problems(
         case,
         defect.words,
-        &ours,
+        cgov_frame(case, &booted.tty_log),
         console,
-        &volatile_payload_ranges(m),
+        m,
     )
+}
+
+/// The capture check's problems for the boot's CGOV `frame` against the
+/// `console`'s payload words, with the identity ranges of `m` zeroed in
+/// the frame as the console runner zeroed them in the capture.
+///
+/// The result is the problems of [`capture_word_problems`], with the
+/// volatile words of `m` and each word that an identity range covers
+/// whole unjudged.
+pub(super) fn capture_frame_problems(
+    case: &Case,
+    listed: &[(u32, &[usize])],
+    frame: &[u8],
+    console: &[u32],
+    m: &manifest::ConsoleManifest,
+) -> Vec<String> {
+    let mut frame = frame.to_vec();
+    if let Err(e) = blank_identity(&mut frame, m) {
+        return vec![e.to_string()];
+    }
+    let ours = payload_words(&frame[CGOV_HEADER..]);
+    let unjudged = unjudged_payload_ranges(m, ours.len());
+    capture_word_problems(case, listed, &ours, console, &unjudged)
+}
+
+/// The payload byte ranges that a capture of `words` payload words
+/// cannot judge under `m`:
+///
+/// - each volatile range;
+/// - each word that an identity range covers whole, because the
+///   console runner zeroed that word in the capture.
+///
+/// # Panics
+///
+/// When an identity range of `m` lies past the payload.
+pub(super) fn unjudged_payload_ranges(
+    m: &manifest::ConsoleManifest,
+    words: usize,
+) -> Vec<std::ops::Range<u64>> {
+    // blank_identity zeroes the identity ranges of a whole frame, so the
+    // words it zeroes in a frame of non-zero bytes are the covered ones.
+    let mut probe = vec![0xFF; CGOV_HEADER + 4 * words];
+    blank_identity(&mut probe, m).unwrap_or_else(|e| {
+        panic!(
+            "{}: a {words}-word payload against the manifest: {e}",
+            m.test.name
+        )
+    });
+    let mut unjudged = volatile_payload_ranges(m);
+    for (index, word) in probe[CGOV_HEADER..].chunks_exact(4).enumerate() {
+        if word == [0; 4] {
+            let at = 4 * index as u64;
+            unjudged.push(at..at + 4);
+        }
+    }
+    unjudged
 }
 
 /// The capture check's problems for `case`'s payload `ours` once its
 /// `listed` words are allowed: the length error, or each unlisted word
 /// that differs from the `console`'s and each listed word outside the
-/// `volatile` byte ranges that no longer differs.
+/// `unjudged` byte ranges that no longer differs.
 pub(super) fn capture_word_problems(
     case: &Case,
     listed: &[(u32, &[usize])],
     ours: &[u32],
     console: &[u32],
-    volatile: &[std::ops::Range<u64>],
+    unjudged: &[std::ops::Range<u64>],
 ) -> Vec<String> {
-    match words_against_console(case, ours, console, volatile) {
+    match words_against_console(case, ours, console, unjudged) {
         Err(problem) => vec![problem],
         Ok(mismatches) => unlisted_and_stale(case, listed, &mismatches, |index| {
-            !word_is_volatile(index, volatile)
+            !word_is_volatile(index, unjudged)
         }),
     }
 }
 
 /// Each of the boot's payload words `ours` that differs from the
-/// console's word, outside the `volatile` byte ranges.
+/// console's word, outside the `unjudged` byte ranges.
 ///
 /// The result is the error when the two payloads differ in length.
 fn words_against_console(
     case: &Case,
     ours: &[u32],
     console: &[u32],
-    volatile: &[std::ops::Range<u64>],
+    unjudged: &[std::ops::Range<u64>],
 ) -> Result<Vec<WordMismatch>, String> {
     if ours.len() != console.len() {
         return Err(format!(
@@ -152,7 +208,7 @@ fn words_against_console(
         .iter()
         .zip(console)
         .enumerate()
-        .filter(|&(index, (ours, console))| ours != console && !word_is_volatile(index, volatile))
+        .filter(|&(index, (ours, console))| ours != console && !word_is_volatile(index, unjudged))
         .map(|(index, (ours, console))| WordMismatch {
             index,
             problem: format!(

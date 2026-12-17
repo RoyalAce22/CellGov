@@ -105,32 +105,13 @@ fn the_gate_tells_a_site_refusal_from_a_stale_log_by_the_logged_site_and_basis()
     let pup = || PUP.to_string();
     let cases = [
         (
-            "refused at an unlisted site",
-            logged(ReadBasis::UnlistedSite, None, 0x48),
-            Err(RepositoryTableError::RefusedAtUnlistedSite {
-                pup_sha256: pup(),
-                key,
-                pc: 0x40,
-                lr: 0x48,
-            }),
-        ),
-        (
-            "refused at a site the node now lists",
-            logged(ReadBasis::UnlistedSite, None, 0x44),
-            Err(RepositoryTableError::StaleRead {
-                pup_sha256: pup(),
-                key,
-                answered: false,
-            }),
-        ),
-        (
-            "refused as unsourced at an unlisted site",
-            logged(ReadBasis::Unsourced, None, 0x48),
+            "answered as a source-given node",
+            logged(ReadBasis::Node, Some((0x0f9a_0000, 0)), 0x44),
             Err(RepositoryTableError::ChangedBasis {
                 pup_sha256: pup(),
                 key,
-                logged: ReadBasis::Unsourced,
-                now: ReadBasis::UnlistedSite,
+                logged: ReadBasis::Node,
+                now: ReadBasis::Site,
             }),
         ),
         (
@@ -144,13 +125,32 @@ fn the_gate_tells_a_site_refusal_from_a_stale_log_by_the_logged_site_and_basis()
             }),
         ),
         (
-            "answered as a source-given node",
-            logged(ReadBasis::Node, Some((0x0f9a_0000, 0)), 0x44),
+            "refused as unsourced at an unlisted site",
+            logged(ReadBasis::Unsourced, None, 0x48),
             Err(RepositoryTableError::ChangedBasis {
                 pup_sha256: pup(),
                 key,
-                logged: ReadBasis::Node,
-                now: ReadBasis::Site,
+                logged: ReadBasis::Unsourced,
+                now: ReadBasis::UnlistedSite,
+            }),
+        ),
+        (
+            "refused at a site the node now lists",
+            logged(ReadBasis::UnlistedSite, None, 0x44),
+            Err(RepositoryTableError::StaleRead {
+                pup_sha256: pup(),
+                key,
+                answered: false,
+            }),
+        ),
+        (
+            "refused at an unlisted site",
+            logged(ReadBasis::UnlistedSite, None, 0x48),
+            Err(RepositoryTableError::RefusedAtUnlistedSite {
+                pup_sha256: pup(),
+                key,
+                pc: 0x40,
+                lr: 0x48,
             }),
         ),
         (

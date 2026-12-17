@@ -50,7 +50,7 @@ fn converged(byte_parity: ByteParity, per_class: &[(DivergenceClass, u64)]) -> C
 }
 
 #[test]
-fn identity_bytes_alone_yield_pending_with_their_own_count() {
+fn identity_bytes_with_no_unclassified_bytes_yield_pending_with_their_own_count() {
     let s = summarize_two_runs(DivergenceClass::ElfHeader, DivergenceClass::Identity);
     assert_eq!(
         s.byte_parity,

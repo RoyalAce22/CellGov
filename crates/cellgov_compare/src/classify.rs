@@ -95,7 +95,6 @@ impl DivergenceClass {
         self.parity_bucket() == ParityBucket::NonSemantic
     }
 
-    /// The byte-parity counter that holds this class's bytes.
     pub(crate) fn parity_bucket(&self) -> ParityBucket {
         match self {
             Self::ElfHeader | Self::SysProcParam | Self::HleOpdSlot | Self::SyncPrimitiveId => {
@@ -121,8 +120,10 @@ pub(crate) enum ParityBucket {
 /// Pre-computed guest-address ranges the classifier checks for
 /// containment.
 ///
-/// All entries must be pairwise non-overlapping; checked by
-/// [`debug_assert_disjoint`](Self::debug_assert_disjoint).
+/// All entries must be pairwise non-overlapping;
+/// [`debug_assert_disjoint`](Self::debug_assert_disjoint) checks this
+/// in debug builds only. [`classify`] does not depend on that check for
+/// the identity ranges.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ClassifierContext {
     /// Guest-address range of the loaded ELF header, or `None` until
@@ -140,8 +141,7 @@ pub struct ClassifierContext {
     /// of the sync-primitive struct. Empty until a populator slice
     /// fills it in.
     pub sync_primitive_id_ranges: Vec<Range<u64>>,
-    /// Guest-address ranges that hold console-identity bytes. Empty
-    /// until a populator slice fills it in.
+    /// Guest-address ranges that hold console-identity bytes.
     pub identity_ranges: Vec<Range<u64>>,
 }
 
@@ -289,6 +289,12 @@ fn hle_opd_slots_equivalent(start: u64, end: u64, region_addr: u64, a: &[u8], b:
 /// Classify a single byte-divergence run by full containment in one
 /// of `ctx`'s named ranges. Partial overlap returns `Unclassified`.
 ///
+/// The identity ranges take precedence over every other class:
+///
+/// - A run that one identity range holds whole is `Identity`.
+/// - A run that shares only some of its bytes with an identity range is
+///   `Unclassified`.
+///
 /// `region_addr` is the `addr` field of the [`NamedMemoryRegion`] the
 /// divergence belongs to; `a_data` / `b_data` are the two
 /// observations' byte images of that region. The `HleOpdSlot` class
@@ -316,6 +322,23 @@ pub fn classify(
         .checked_add(div.length)
         .expect("div range end overflows u64");
 
+    // Identity ranges go first, so an overlap that the debug-only
+    // disjointness check misses never counts identity bytes as
+    // non-semantic.
+    if ctx
+        .identity_ranges
+        .iter()
+        .any(|r| r.start <= start && end <= r.end)
+    {
+        return DivergenceClass::Identity;
+    }
+    if ctx
+        .identity_ranges
+        .iter()
+        .any(|r| r.start < end && start < r.end)
+    {
+        return DivergenceClass::Unclassified;
+    }
     for (range, class) in [
         (&ctx.elf_header_range, DivergenceClass::ElfHeader),
         (&ctx.sys_proc_param_range, DivergenceClass::SysProcParam),
@@ -338,11 +361,6 @@ pub fn classify(
     for r in &ctx.sync_primitive_id_ranges {
         if r.start <= start && end <= r.end {
             return DivergenceClass::SyncPrimitiveId;
-        }
-    }
-    for r in &ctx.identity_ranges {
-        if r.start <= start && end <= r.end {
-            return DivergenceClass::Identity;
         }
     }
     if let Some((a, b)) = word_pair_containing(start, end, region_addr, a_data, b_data) {

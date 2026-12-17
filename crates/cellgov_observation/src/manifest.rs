@@ -93,11 +93,14 @@ fn is_bare_name(value: &str) -> bool {
     !value.is_empty() && value != "." && value != ".." && !value.contains(['/', '\\'])
 }
 
-/// The `[ps3]` refusals: a zero budget, a name that is not a bare
-/// file name, a non-portable test with no reason, a volatile or
-/// identity range that names no declared region, covers no bytes, or
-/// runs past its region, an identity range that another observed
-/// region also covers, and two identity ranges that overlap.
+/// The `[ps3]` refusals:
+/// - a zero budget,
+/// - a name that is not a bare file name,
+/// - a non-portable test with no reason,
+/// - a volatile or identity range that names no declared region,
+///   covers no bytes, or runs past its region,
+/// - an identity range that another observed region also covers,
+/// - two identity ranges that overlap.
 fn check_ps3(observe: &ObserveSection, ps3: &Ps3Section) -> Result<(), ManifestError> {
     if ps3.timeout_ms == 0 {
         return Err(ManifestError::ZeroTimeout);
@@ -169,12 +172,14 @@ fn check_ranges(
     Ok(())
 }
 
-/// Refuse an identity range whose guest addresses do not fit in `u64`,
-/// lie in another observed region in any space, or overlap another
-/// identity range's. The classifier context that the compare step
-/// builds from them requires disjoint ranges, and it waives a
-/// difference by guest address alone, while the console runner zeroes
-/// only the declaring region's bytes.
+/// Refuse an identity range that:
+/// - has guest addresses that do not fit in `u64`,
+/// - lies in another observed region, in any space, or
+/// - overlaps another identity range.
+///
+/// The compare step needs disjoint ranges and waives a difference by
+/// guest address alone. The console runner zeroes only the bytes of the
+/// declaring region.
 fn check_identity_disjoint(
     observe: &ObserveSection,
     identity: &[RegionRange],

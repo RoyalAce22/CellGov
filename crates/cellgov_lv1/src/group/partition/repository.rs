@@ -42,9 +42,9 @@ pub struct RepositoryRead {
     pub pc: u64,
     /// The link register at the `sc`. With `pc`, it names the read site.
     pub lr: u64,
-    /// The storage devices that lv1 had registered for the partition at
+    /// The storage devices that lv1 registered for the partition before
     /// the read, as a device mask of
-    /// [`device_mask`](cellgov_ps3_abi::lv1::storage_registration::device_mask).
+    /// [`device_mask`].
     pub registered: u64,
 }
 
@@ -199,8 +199,8 @@ fn unsourced(key: RepositoryKey, request: &HypercallRequest) -> (HypercallDispos
     )
 }
 
-/// The record of the read `request` made, which the hypervisor disposed
-/// of with `disposition`.
+/// The record of the read `request` made, which the hypervisor answered
+/// or refused as `disposition` says.
 ///
 /// The basis is the one of [`read_node_after_registrations`] at
 /// `firmware` after the registrations of `storage`. When that answers and

@@ -127,6 +127,14 @@ fn the_console_identity_override_moves_the_run_identity_and_the_served_bytes_tog
         SYNTHETIC_CONSOLE_IDENTITY.mac_address
     );
     assert_eq!(served_mac(&overridden_rt), OVERRIDE.mac_address);
+    assert_eq!(
+        *overridden_rt.hypervisor().console_identity(),
+        cellgov_lv1::ConsoleIdentity {
+            product_code: OVERRIDE.product_code,
+            product_sub_code: OVERRIDE.product_sub_code,
+            mac_address: OVERRIDE.mac_address,
+        }
+    );
 
     let header = |rt: &Runtime| trace_identity(rt.trace().bytes()).expect("a trace header");
     assert_eq!(header(&committed_rt).overrides, 0);

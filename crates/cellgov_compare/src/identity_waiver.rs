@@ -1,9 +1,9 @@
-//! The compare step for a console capture's identity ranges. The
-//! console runner zeroes those bytes before it commits the capture, so
-//! the other side differs there by construction. Each differing run
-//! that one identity range, or one span of touching ranges, wholly
-//! holds classifies as
-//! [`DivergenceClass::Identity`] and leaves the comparison.
+//! Waives the identity ranges of a console capture before the compare.
+//! The console runner zeroes those bytes before it commits the capture,
+//! so the other side differs there by construction. A differing run that
+//! one identity range, or one span of touching ranges, holds whole
+//! classifies as [`DivergenceClass::Identity`]. The waiver zeroes that
+//! run on both sides.
 
 use std::ops::Range;
 

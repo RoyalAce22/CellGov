@@ -86,10 +86,25 @@ fn read_row(n: u8, key: RepositoryKey, first: usize, answered: bool) -> Reposito
 
 #[test]
 fn one_boot_gives_one_row_per_key_at_its_first_read() {
+    // The second read of `pun` differs from the first in every field
+    // but the key and the answer, so a row that took any of them from it
+    // would show.
+    let first_of_pun = RepositoryRead {
+        lr: 0x44,
+        registered: 0x1f,
+        ..read(bi(b"pun", 0), Some((1, 0)))
+    };
+    let later_of_pun = RepositoryRead {
+        basis: ReadBasis::Site,
+        pc: 0x80,
+        lr: 0x88,
+        registered: 0x3f,
+        ..read(bi(b"pun", 0), Some((1, 0)))
+    };
     let reads = [
-        read(bi(b"pun", 0), Some((1, 0))),
+        first_of_pun,
         read(bi(b"pu", 0), Some((1, 0))),
-        read(bi(b"pun", 0), Some((1, 0))),
+        later_of_pun,
         read(bi(b"pu", 1), None),
     ];
     let rows = repository_read_rows_of(&pup(1), &reads).unwrap();
@@ -98,7 +113,11 @@ fn one_boot_gives_one_row_per_key_at_its_first_read() {
         vec![
             read_row(1, bi(b"pu", 0), 1, true),
             read_row(1, bi(b"pu", 1), 3, false),
-            read_row(1, bi(b"pun", 0), 0, true),
+            RepositoryReadRow {
+                lr: 0x44,
+                registered: 0x1f,
+                ..read_row(1, bi(b"pun", 0), 0, true)
+            },
         ]
     );
 }

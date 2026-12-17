@@ -128,14 +128,14 @@ fn a_run_that_equals_settled_baselines_meets_the_reference() {
 fn a_difference_in_a_volatile_or_identity_byte_is_not_a_divergence_from_the_console() {
     let cases: [(&str, [u8; 8], [u8; 8]); 2] = [
         (
-            "identity bytes",
-            [1, 2, 3, 4, 0, 0, 7, 8],
-            [1, 2, 3, 4, 0xAA, 0xBB, 7, 8],
-        ),
-        (
             "a volatile byte",
             [1, 2, 7, 4, 5, 6, 7, 8],
             [1, 2, 9, 4, 5, 6, 7, 8],
+        ),
+        (
+            "identity bytes",
+            [1, 2, 3, 4, 0, 0, 7, 8],
+            [1, 2, 3, 4, 0xAA, 0xBB, 7, 8],
         ),
     ];
     let dir = console_test_dir();
@@ -151,16 +151,16 @@ fn a_difference_outside_the_volatile_and_identity_ranges_diverges_from_the_conso
     type Case = (&'static str, [u8; 8], [u8; 8], (usize, u8, u8));
     let cases: [Case; 2] = [
         (
-            "a run an identity range holds only in part",
-            [1, 2, 3, 4, 0, 0, 7, 8],
-            [1, 2, 3, 4, 0xAA, 0xBB, 0xCC, 8],
-            (4, 0, 0xAA),
-        ),
-        (
             "a byte outside every range",
             [1, 2, 3, 4, 5, 6, 7, 8],
             [9, 2, 3, 4, 5, 6, 7, 8],
             (0, 1, 9),
+        ),
+        (
+            "a run an identity range holds only in part",
+            [1, 2, 3, 4, 0, 0, 7, 8],
+            [1, 2, 3, 4, 0xAA, 0xBB, 0xCC, 8],
+            (4, 0, 0xAA),
         ),
     ];
     let dir = console_test_dir();
