@@ -16,8 +16,9 @@ fn vas_id() -> u64 {
 /// The bytes of real mode memory the test storage holds.
 const REAL_MODE_HELD: u64 = 0x20_0000;
 
-/// A valid doubleword 0 with software bit 0x40, as the 4.93 kernel's
-/// insert routine makes it.
+/// A valid doubleword 0 with software bit 0x40 set, as the 4.93 kernel's
+/// insert routine can build it [OFW-4.93 lv2_kernel a:0x800000000005d58c-0x800000000005d5b0].
+/// A write stores doubleword 0 unchanged.
 const D0: u64 = 0x0000_0012_3456_7841;
 
 fn write_request(vas_id: u64, index: u64, d0: u64, d1: u64) -> HypercallRequest {

@@ -14,8 +14,9 @@ const FIRST_PORT_ID: u64 = 3;
 /// [OFW-4.93 lv2_kernel a:0x8000000000007d8c].
 const RECORD_SC: u64 = 0x8000_0000_0000_7d8c;
 
-/// The bitmap of the 4.93 kernel's thread 0: +0x1C0 of its record, which
-/// the capture `lv2_logical_ppe_record` places at 0x8000000000368f80.
+/// The bitmap of kernel thread 0 under firmware 4.93: +0x1C0 of its
+/// record, which the console capture `lv2_logical_ppe_record` places at
+/// 0x8000000000368f80.
 const THREAD_0_BITMAP: u64 = 0x0036_9140;
 
 fn storage() -> GuestMemory {

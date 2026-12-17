@@ -17,8 +17,9 @@ const PPE_ID: u64 = 1;
 /// thread 0 in the capture `lv2_logical_ppe_record`.
 const FIRST_PORT_ID: u64 = 3;
 
-/// The bitmap of the 4.93 kernel's thread 0: +0x1C0 of its record, which
-/// the capture `lv2_logical_ppe_record` places at 0x8000000000368f80.
+/// The bitmap of kernel thread 0 under firmware 4.93: +0x1C0 of its
+/// record, which the console capture `lv2_logical_ppe_record` places at
+/// 0x8000000000368f80.
 const THREAD_0_BITMAP: u64 = 0x0036_9140;
 
 /// The class 0 outlet of the 4.93 kernel's boot SPE, which the capture

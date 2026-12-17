@@ -37,8 +37,8 @@ that copy: a read of that object stopped the console (see
 ## The kernel's calls
 
 The shipped 4.93 `lv2_kernel.self`, decrypted offline and read with
-`cellgov dev disasm`, gives these steps of the function at
-0x80000000000a28a8:
+`cellgov dev disasm`, gives these steps of the function that starts at
+[OFW-4.93 lv2_kernel a:0x80000000000a28a8]:
 
 - The network driver's `net_set_interrupt_status_indicator` success
   path calls the function with the network device object

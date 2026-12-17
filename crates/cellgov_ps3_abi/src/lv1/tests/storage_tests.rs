@@ -18,7 +18,8 @@ fn each_refusal_status_keeps_its_linux_value() {
 
 #[test]
 fn the_write_flag_and_the_skip_bits_are_not_reserved() {
-    // The 4.93 kernel's storage wrappers set request flag 0x8 for a write.
+    // The shared write method's flag check refuses neither request flag
+    // 0x8 nor a skip bit.
     assert_eq!(STORAGE_WRITE_RESERVED_FLAGS & 0x8, 0);
     assert_eq!(
         STORAGE_WRITE_RESERVED_FLAGS & STORAGE_WRITE_SKIP_ACCESS_CHECK_FLAGS,

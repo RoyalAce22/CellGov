@@ -18,7 +18,11 @@
 //! the archive's PUP table. The image is `lv1`, `lv2_kernel`, or the
 //! `dev_flash` path of a module that the version's PUP ships, such as
 //! `sys/external/liblv2.sprx`. The address is the one
-//! `cellgov dev disasm` prints for that image.
+//! `cellgov dev disasm` prints for that image, and it lies in one of the
+//! image's loaded segments.
+//!
+//! A firmware fact in prose is checked one paragraph at a time, so a
+//! fact that wraps onto a second comment line is still found.
 
 mod common;
 
@@ -309,7 +313,197 @@ fn check_firmware_tag(body: &str) -> Option<Fault> {
     if end < start {
         return Some(Fault::BackwardWindow(window.to_string()));
     }
+    let Some(segments) = image_segments(version, image) else {
+        return Some(Fault::UnrangedImage {
+            firmware: version.to_string(),
+            image: image.to_string(),
+        });
+    };
+    if !in_one_segment(segments, start, end) {
+        return Some(Fault::OutsideImage {
+            image: image.to_string(),
+            window: window.to_string(),
+        });
+    }
     None
+}
+
+/// The `PT_LOAD` segments of each firmware image that a citation names,
+/// as `(vaddr, memsz)` pairs.
+///
+/// `cellgov dev disasm <image> --vaddr 0xFFFFFFFFFFFFFFFC` prints these
+/// pairs, because the address is in no segment. Only the segment bounds
+/// are in git, and no byte of an image. A citation of an image that has
+/// no row here is a fault, so a new row comes with its first citation.
+const IMAGE_SEGMENTS: &[(&str, &str, Segments)] = &[
+    ("1.02", "lv1", LV1_1_02),
+    ("1.02", "lv2_kernel", &[(0x8000_0000_0000_0000, 0x49_2BC8)]),
+    ("1.10", "lv1", LV1_1_10),
+    ("1.11", "lv1", LV1_1_10),
+    ("1.30", "lv1", LV1_1_30),
+    ("1.31", "lv1", LV1_1_30),
+    ("1.32", "lv1", LV1_1_30),
+    ("1.50", "lv1", LV1_1_50),
+    ("1.51", "lv1", LV1_1_50),
+    ("1.54", "lv1", LV1_1_54),
+    ("1.60", "lv1", LV1_1_60),
+    ("1.70", "lv1", LV1_1_60),
+    ("1.80", "lv1", LV1_1_80),
+    ("1.81", "lv1", LV1_1_80),
+    ("1.82", "lv1", LV1_1_80),
+    ("1.90", "lv1", LV1_1_90),
+    ("1.92", "lv1", LV1_1_92),
+    ("1.93", "lv1", LV1_1_92),
+    ("1.94", "lv1", LV1_1_92),
+    ("2.00", "lv1", LV1_2_00),
+    ("2.01", "lv1", LV1_2_00),
+    ("2.10", "lv1", LV1_2_10),
+    ("2.17", "lv1", LV1_2_10),
+    ("2.20", "lv1", LV1_2_20),
+    ("2.43", "lv2_kernel", &[(0x8000_0000_0000_0000, 0x43_F3D8)]),
+    ("3.15", "lv1", LV1_3_15),
+    ("3.41", "lv1", LV1_3_41),
+    ("3.70", "lv1", LV1_3_70),
+    ("4.92", "lv2_kernel", LV2_KERNEL_4_92),
+    ("4.93", "lv1", LV1_4_93),
+    ("4.93", "lv2_kernel", LV2_KERNEL_4_92),
+    (
+        "4.93",
+        "sys/external/libio.sprx",
+        &[(0x0, 0xCCF0), (0xCCF0, 0xF48)],
+    ),
+];
+
+/// The `(vaddr, memsz)` pairs of an image's `PT_LOAD` segments.
+type Segments = &'static [(u64, u64)];
+
+// The lv1 layouts that more than one version shares, or that are too long
+// for one row, named by the first version that has each.
+const LV1_1_02: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1E_FCD0),
+    (0x3E_FCD0, 0x1_1590),
+    (0x50_0000, 0x30_0000),
+    (0x80_0000, 0x1030),
+];
+const LV1_1_10: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1F_0950),
+    (0x3F_0950, 0x1_1590),
+    (0x50_0000, 0x30_0000),
+    (0x80_0000, 0x1030),
+];
+const LV1_1_30: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1F_55B0),
+    (0x3F_55B0, 0x1_1590),
+    (0x50_0000, 0x30_0000),
+    (0x80_0000, 0x1030),
+];
+const LV1_1_50: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1F_5980),
+    (0x3F_5980, 0x1_1610),
+    (0x50_0000, 0x30_0000),
+    (0x80_0000, 0x1030),
+];
+const LV1_1_54: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1F_2100),
+    (0x3F_2100, 0x1_1610),
+    (0x50_0000, 0x30_0000),
+    (0x80_0000, 0x1030),
+];
+const LV1_1_60: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1A_F9E0),
+    (0x3A_F9E0, 0x1_1800),
+    (0x40_0000, 0x30_0000),
+    (0x70_0000, 0x1050),
+];
+const LV1_1_80: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1B_2CE0),
+    (0x3B_2CE0, 0x1_1810),
+    (0x40_0000, 0x30_0000),
+    (0x70_0000, 0x1050),
+];
+const LV1_1_90: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1A_DAE0),
+    (0x3A_DAE0, 0x1_16E0),
+    (0x40_0000, 0x30_0000),
+    (0x70_0000, 0x1050),
+];
+const LV1_1_92: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1A_DB60),
+    (0x3A_DB60, 0x1_16E0),
+    (0x40_0000, 0x30_0000),
+    (0x70_0000, 0x1050),
+];
+const LV1_2_00: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1E_C7D0),
+    (0x40_0000, 0x30_0000),
+    (0x70_0000, 0x1050),
+];
+const LV1_2_10: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1E_07C0),
+    (0x40_0000, 0x30_0000),
+    (0x70_0000, 0x1050),
+];
+const LV1_2_20: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1E_2A20),
+    (0x40_0000, 0x30_0000),
+    (0x70_0000, 0x1050),
+];
+const LV1_3_15: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1B_D730),
+    (0x40_0000, 0x20_0000),
+    (0x60_0000, 0x1050),
+];
+const LV1_3_41: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1B_D5B0),
+    (0x40_0000, 0x20_0000),
+    (0x60_0000, 0x1050),
+];
+const LV1_3_70: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1C_C8B0),
+    (0x40_0000, 0x20_0000),
+    (0x60_0000, 0x1050),
+];
+const LV1_4_93: Segments = &[
+    (0x0, 0x4400),
+    (0x20_0000, 0x1E_6C00),
+    (0x40_0000, 0x20_0000),
+    (0x60_0000, 0x1050),
+];
+const LV2_KERNEL_4_92: Segments = &[
+    (0x8000_0000_0000_0000, 0x35_2230),
+    (0x8000_0000_0035_2280, 0x13_F940),
+];
+
+/// Whether one of the `(vaddr, memsz)` `segments` holds every address
+/// from `start` to `end`. The caller passes `start <= end`.
+fn in_one_segment(segments: &[(u64, u64)], start: u64, end: u64) -> bool {
+    segments
+        .iter()
+        .any(|&(base, size)| base <= start && end - base < size)
+}
+
+/// The segments of `image` in firmware `version`, or `None` when
+/// [`IMAGE_SEGMENTS`] has no row for them.
+fn image_segments(version: &str, image: &str) -> Option<Segments> {
+    IMAGE_SEGMENTS
+        .iter()
+        .find(|(v, i, _)| *v == version && *i == image)
+        .map(|(_, _, segments)| *segments)
 }
 
 /// Floor on the population the guard validates. The tree carries
@@ -373,6 +567,8 @@ enum Fault {
     UnknownImage { firmware: String, image: String },
     BadAddress(String),
     BackwardWindow(String),
+    UnrangedImage { firmware: String, image: String },
+    OutsideImage { image: String, window: String },
     PlainFirmwareCitation(String),
 }
 
@@ -466,9 +662,11 @@ const IMAGE_WORDS: &[&str] = &[
     "image",
 ];
 
-/// The image words that the "image at address" form looks for. `image`
-/// is left out, because a PUP's `image 0x...` version word is no
-/// address.
+/// The image words that the "image at address" form looks for. These
+/// [`IMAGE_WORDS`] are left out:
+/// - `image`, because a PUP's `image 0x...` version word is no address;
+/// - the file names `lv1.self` and `lv2_kernel.self`, because the number
+///   after a file name is a size or an offset in the file.
 const CODE_IMAGE_WORDS: &[&str] = &[
     "lv1",
     "lv1's",
@@ -510,19 +708,60 @@ fn bare(word: &str) -> &str {
     })
 }
 
-/// A firmware fact cited in prose rather than by a tag: the form that
-/// matched, or `None`. The forms are the ones the tag replaced:
+/// How far apart the words of the "version and image" form may sit from
+/// the address that completes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Reach {
+    /// One line: any prose address on the line completes the form.
+    Line,
+    /// One sentence across lines: only an address in a segment of the
+    /// named image completes the form, so a register value or a bus
+    /// address in a long sentence does not. An image with no
+    /// [`IMAGE_SEGMENTS`] row rules out no address.
+    Sentence,
+}
+
+/// The [`IMAGE_SEGMENTS`] image that an image word names, or `None` for
+/// the word `image`, which names no one image.
+fn named_image(word: &str) -> Option<&'static str> {
+    match bare(word) {
+        "lv1" | "lv1's" | "lv1.self" | "hypervisor" | "hypervisor's" => Some("lv1"),
+        "lv2_kernel" | "lv2_kernel.self" | "kernel" | "kernel's" => Some("lv2_kernel"),
+        _ => None,
+    }
+}
+
+/// Whether `address` can lie in the image that `image_word` names in
+/// firmware `version`: it lies in one of the image's segments, or
+/// [`IMAGE_SEGMENTS`] has no row for the image, so no address is ruled
+/// out.
+fn in_named_image(version: &str, image_word: &str, address: &str) -> bool {
+    let (Some(image), Some(a)) = (named_image(image_word), parse_address(address)) else {
+        return false;
+    };
+    image_segments(version, image).is_none_or(|segments| in_one_segment(segments, a, a))
+}
+
+/// A firmware fact cited in prose text rather than by a tag: the form
+/// that matched, or `None`. The forms are the ones the tag replaced:
 /// - `stock <version> <image>`;
-/// - `Firmware reading` on a line that names a version;
-/// - `<version> <image>` or `<image> <version>` on a line with a prose
-///   address;
+/// - `Firmware reading` in text that names a version;
+/// - `<version> <image>` or `<image> <version>` in text with a prose
+///   address, which `reach` limits;
 /// - `<image> <address>` or `<image> at <address>`;
 /// - `at <version> <address>`.
 ///
 /// An address is `0x` and at least four hexadecimal digits that are not
 /// an offset (`+0x1C0`, `HSPRG0 - 0x6A80`).
-fn plain_firmware_citation(line: &str) -> Option<String> {
-    let prose = without_firmware_tags(line);
+fn plain_firmware_citation(text: &str, reach: Reach) -> Option<String> {
+    // Each form needs an address, `Firmware` or `stock`; most text has none.
+    let may_cite = text.contains("0x")
+        || text.contains("Firmware")
+        || text.to_ascii_lowercase().contains("stock");
+    if !may_cite {
+        return None;
+    }
+    let prose = without_firmware_tags(text);
     let words: Vec<&str> = prose.split_whitespace().collect();
     let versions = firmware_modules();
     let is_version = |w: &str| versions.contains_key(bare(w));
@@ -549,9 +788,19 @@ fn plain_firmware_citation(line: &str) -> Option<String> {
         if *word == "Firmware" && bare(next(1)) == "reading" && has_version {
             return Some(shown(i, 2));
         }
-        let paired =
-            (is_version(word) && is_image(next(1))) || (is_image(word) && is_version(next(1)));
-        if paired && has_address {
+        let pair = if is_version(word) && is_image(next(1)) {
+            Some((bare(word), next(1)))
+        } else if is_image(word) && is_version(next(1)) {
+            Some((bare(next(1)), *word))
+        } else {
+            None
+        };
+        let completed = pair.is_some_and(|(version, image)| match reach {
+            Reach::Line => has_address,
+            Reach::Sentence => (0..words.len())
+                .any(|j| is_address(j) && in_named_image(version, image, bare(words[j]))),
+        });
+        if completed {
             return Some(shown(i, 2));
         }
         if is_code_image(word)
@@ -580,9 +829,6 @@ fn scan_line(line: &str) -> (usize, Vec<Fault>) {
     if let Some(host) = ALIASED_HOSTS.iter().find(|host| line.contains(*host)) {
         faults.push(Fault::RawWebLink((*host).to_string()));
     }
-    if let Some(form) = plain_firmware_citation(line) {
-        faults.push(Fault::PlainFirmwareCitation(form));
-    }
     let mut rest = line;
     while let Some(open) = rest.find('[') {
         let after = &rest[open + 1..];
@@ -599,6 +845,120 @@ fn scan_line(line: &str) -> (usize, Vec<Fault>) {
     }
     (valid, faults)
 }
+
+/// The comment marker that opens `line`: `//!`, `///` or `//`, or `""`
+/// for a line that no Rust comment opens.
+fn comment_marker(line: &str) -> &'static str {
+    let s = line.trim_start();
+    ["//!", "///", "//"]
+        .into_iter()
+        .find(|m| s.starts_with(m))
+        .unwrap_or("")
+}
+
+/// The prose paragraphs of `source`.
+///
+/// A paragraph is a run of lines that share one comment marker and carry
+/// text after it. A blank line or a bare marker ends the run. In Rust, a
+/// line that no comment opens is a paragraph of its own. In Markdown,
+/// every line has the empty marker, so a paragraph runs to a blank line.
+fn prose_paragraphs(source: &str, markdown: bool) -> Vec<Paragraph> {
+    let mut paragraphs: Vec<Paragraph> = Vec::new();
+    let mut open: Option<&str> = None;
+    for (n, line) in source.lines().enumerate() {
+        let marker = if markdown { "" } else { comment_marker(line) };
+        let text = line.trim_start()[marker.len()..].trim();
+        let code_line = !markdown && marker.is_empty();
+        if text.is_empty() {
+            open = None;
+            continue;
+        }
+        match paragraphs.last_mut() {
+            Some(p) if open == Some(marker) && !code_line => {
+                p.last = n + 1;
+                p.text.push(' ');
+                p.text.push_str(text);
+            }
+            _ => paragraphs.push(Paragraph {
+                first: n + 1,
+                last: n + 1,
+                text: text.to_string(),
+            }),
+        }
+        open = Some(marker);
+    }
+    paragraphs
+}
+
+/// One paragraph of [`prose_paragraphs`].
+struct Paragraph {
+    /// The 1-based first line.
+    first: usize,
+    /// The 1-based last line.
+    last: usize,
+    /// The text of the lines, without their comment markers, joined by
+    /// single spaces.
+    text: String,
+}
+
+/// The sentences of `paragraph`. A sentence ends at a word that ends
+/// with a full stop.
+fn sentences(paragraph: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
+    for word in paragraph.split_whitespace() {
+        current.push(word);
+        if word.ends_with('.') {
+            found.push(current.join(" "));
+            current.clear();
+        }
+    }
+    if !current.is_empty() {
+        found.push(current.join(" "));
+    }
+    found
+}
+
+/// Each firmware fact that `source` cites in prose: a 1-based line and
+/// the form that matched.
+///
+/// The scan reads each paragraph in two steps:
+/// 1. It matches each line alone, and reports a match at its line.
+/// 2. When no line matches, it matches each sentence of the joined
+///    paragraph, and reports a match at the paragraph's first line. It
+///    skips a sentence that carries a firmware tag, because the tag names
+///    the source of the numbers beside it.
+fn plain_firmware_citations(source: &str, markdown: bool) -> Vec<(usize, String)> {
+    let lines: Vec<&str> = source.lines().collect();
+    let mut found = Vec::new();
+    for paragraph in prose_paragraphs(source, markdown) {
+        let before = found.len();
+        for n in paragraph.first..=paragraph.last {
+            if let Some(form) = plain_firmware_citation(lines[n - 1], Reach::Line) {
+                found.push((n, form));
+            }
+        }
+        if found.len() > before {
+            continue;
+        }
+        for sentence in sentences(&paragraph.text) {
+            let tagged = without_firmware_tags(&sentence) != sentence;
+            if let Some(form) =
+                plain_firmware_citation(&sentence, Reach::Sentence).filter(|_| !tagged)
+            {
+                found.push((paragraph.first, form));
+            }
+        }
+    }
+    found
+}
+
+/// The files, relative to the workspace root, whose firmware readings
+/// still wait for their tags. The readings are of `vsh.self`, which the
+/// image list cannot name yet, and their addresses need a disassembly
+/// that the operator has not yet allowed. The tree scan reports no plain
+/// citation in these files, and it reports a row whose file has none left.
+const OWED_FIRMWARE_READINGS: &[&str] = &["crates/cellgov_ps3_abi/src/lv2/uart.rs"];
 
 /// The guards whose own subject is a rule over source text. Each one
 /// spells out the shapes it rejects, so the rule it defines does not
@@ -1090,6 +1450,10 @@ fn a_firmware_tag_needs_a_known_version_a_shipped_image_and_a_forward_address() 
         assert!(faults.len() <= 1, "{line}: {faults:?}");
         (valid, faults.into_iter().next())
     };
+    let outside = |image: &str, window: &str| Fault::OutsideImage {
+        image: image.to_string(),
+        window: window.to_string(),
+    };
     // Each rule: one line that passes it and one that fails it.
     let cases: &[(&str, &str, Option<Fault>)] = &[
         ("version", "/// [OFW-1.50 lv1 a:0x2B9CE0]", None),
@@ -1113,7 +1477,7 @@ fn a_firmware_tag_needs_a_known_version_a_shipped_image_and_a_forward_address() 
         ),
         (
             "module",
-            "/// [OFW-1.50 vsh/module/game_plugin.sprx a:0x0]",
+            "/// [OFW-4.93 sys/external/libio.sprx a:0x524C]",
             None,
         ),
         (
@@ -1182,6 +1546,62 @@ fn a_firmware_tag_needs_a_known_version_a_shipped_image_and_a_forward_address() 
                 "OFW-4.93 lv1 a:0x2EA35C s:handler".to_string(),
             )),
         ),
+        ("lv1 range", "/// [OFW-4.93 lv1 a:0x5FFFFC]", None),
+        ("lv1 range", "/// [OFW-4.93 lv1 a:0x200000-0x3E6BFF]", None),
+        (
+            "lv1 range",
+            "/// [OFW-4.93 lv1 a:0x200000-0x3E6C00]",
+            Some(outside("lv1", "0x200000-0x3E6C00")),
+        ),
+        (
+            "lv1 range",
+            "/// [OFW-4.93 lv1 a:0x8000000000007D2C]",
+            Some(outside("lv1", "0x8000000000007D2C")),
+        ),
+        (
+            "lv1 range",
+            "/// [OFW-4.93 lv1 a:0x4400]",
+            Some(outside("lv1", "0x4400")),
+        ),
+        (
+            "lv1 range",
+            "/// [OFW-4.93 lv1 a:0x43FC-0x200000]",
+            Some(outside("lv1", "0x43FC-0x200000")),
+        ),
+        (
+            "kernel range",
+            "/// [OFW-4.93 lv2_kernel a:0x8000000000491BBC]",
+            None,
+        ),
+        (
+            "kernel range",
+            "/// [OFW-4.93 lv2_kernel a:0x8000000000491BC0]",
+            Some(outside("lv2_kernel", "0x8000000000491BC0")),
+        ),
+        (
+            "kernel range",
+            "/// [OFW-4.93 lv2_kernel a:0x7D2C]",
+            Some(outside("lv2_kernel", "0x7D2C")),
+        ),
+        (
+            "module range",
+            "/// [OFW-4.93 sys/external/libio.sprx a:0xDC34]",
+            None,
+        ),
+        (
+            "module range",
+            "/// [OFW-4.93 sys/external/libio.sprx a:0xDC38]",
+            Some(outside("sys/external/libio.sprx", "0xDC38")),
+        ),
+        ("range row", "/// [OFW-1.11 lv1 a:0xA98]", None),
+        (
+            "range row",
+            "/// [OFW-4.92 lv1 a:0x2EA35C]",
+            Some(Fault::UnrangedImage {
+                firmware: "4.92".to_string(),
+                image: "lv1".to_string(),
+            }),
+        ),
     ];
     for rule in [
         "version",
@@ -1190,6 +1610,10 @@ fn a_firmware_tag_needs_a_known_version_a_shipped_image_and_a_forward_address() 
         "address",
         "window",
         "shape",
+        "lv1 range",
+        "kernel range",
+        "module range",
+        "range row",
     ] {
         let rows: Vec<_> = cases.iter().filter(|(r, _, _)| *r == rule).collect();
         assert!(
@@ -1288,6 +1712,56 @@ fn a_firmware_fact_cited_in_prose_is_a_fault_and_its_tag_form_is_not() {
             "/// 1. the size, at 4.93 0x2DEF60;",
             plain("at 4.93 0x2DEF60;"),
         ),
+        (
+            "split lines",
+            "/// The 4.93 kernel's `sc`\n///\n/// at 0x800000000005dcf4 passes r5.",
+            None,
+        ),
+        (
+            "split lines",
+            "// The 4.93 kernel's `sc` passes r5.\nlet sc = 0x800000000005dcf4;",
+            None,
+        ),
+        (
+            "split lines",
+            "//! The 4.93 kernel's `sc`\n/// at 0x800000000005dcf4 passes r5.",
+            None,
+        ),
+        (
+            "split lines",
+            "/// The 4.93 kernel reads the region\n/// at the bus address 0x3810000.",
+            None,
+        ),
+        (
+            "split lines",
+            "/// The 4.93 kernel's `sc` passes r5.\n/// A record sits at 0x8000000000368f80.",
+            None,
+        ),
+        (
+            "split lines",
+            "/// The 4.93 kernel's r2\n/// is 0x800000000034fbb0 [OFW-4.93 lv2_kernel a:0x8000000000003000].",
+            None,
+        ),
+        (
+            "split lines",
+            "/// The 3.55 kernel's `sc`\n/// at 0x800000000005dcf4 passes r5.",
+            plain("3.55 kernel's"),
+        ),
+        (
+            "split lines",
+            "/// The 4.93 kernel's `sc`\n/// at 0x800000000005dcf4 passes r5.",
+            plain("4.93 kernel's"),
+        ),
+        (
+            "split lines",
+            "/// The bitmap of the 4.93 kernel's thread 0 is at\n/// 0x8000000000369140.",
+            plain("4.93 kernel's"),
+        ),
+        (
+            "split lines",
+            "    // Firmware reading: the wrapper\n    // passes r3 in 4.93.",
+            plain("Firmware reading:"),
+        ),
     ];
     for form in [
         "stock",
@@ -1295,6 +1769,7 @@ fn a_firmware_fact_cited_in_prose_is_a_fault_and_its_tag_form_is_not() {
         "version and image",
         "image and address",
         "at version",
+        "split lines",
     ] {
         let rows: Vec<_> = cases.iter().filter(|(f, _, _)| *f == form).collect();
         assert!(
@@ -1306,18 +1781,27 @@ fn a_firmware_fact_cited_in_prose_is_a_fault_and_its_tag_form_is_not() {
             "{form} has no fail"
         );
     }
-    for (form, line, expected) in cases {
-        let (_, faults) = scan_line(line);
-        let got: Vec<_> = faults
+    for (form, source, expected) in cases {
+        let got: Vec<_> = plain_firmware_citations(source, false)
             .into_iter()
-            .filter(|f| matches!(f, Fault::PlainFirmwareCitation(_)))
+            .map(|(_, form)| Fault::PlainFirmwareCitation(form))
             .collect();
         assert_eq!(
             got,
             expected.iter().cloned().collect::<Vec<_>>(),
-            "{form}: {line}"
+            "{form}: {source}"
         );
     }
+}
+
+#[test]
+fn a_markdown_paragraph_joins_its_lines_and_a_rust_code_line_stands_alone() {
+    let source = "intro\n\nThe 4.93 kernel's `sc`\nat 0x800000000005dcf4 passes r5.\n";
+    assert_eq!(
+        plain_firmware_citations(source, true),
+        [(3, "4.93 kernel's".to_string())]
+    );
+    assert!(plain_firmware_citations(source, false).is_empty());
 }
 
 #[test]
@@ -1379,19 +1863,42 @@ fn every_citation_names_a_known_document_and_a_page_in_its_grammar() {
     let root = workspace_root();
     let files = scanned_files(root);
     let mut valid = 0usize;
+    let mut owed_seen = 0usize;
     let mut violations = Vec::new();
     for file in &files {
         let source = fs::read_to_string(file)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", file.display()));
+        let shown = file.strip_prefix(root).unwrap_or(file);
         for (n, line) in source.lines().enumerate() {
             let (ok, faults) = scan_line(line);
             valid += ok;
             for fault in faults {
-                let shown = file.strip_prefix(root).unwrap_or(file);
                 violations.push(format!("  {}:{}  {fault:?}\n", shown.display(), n + 1));
             }
         }
+        let markdown = file.extension().is_some_and(|e| e == "md");
+        let plain = plain_firmware_citations(&source, markdown);
+        if OWED_FIRMWARE_READINGS.iter().any(|f| shown == Path::new(f)) {
+            owed_seen += 1;
+            if plain.is_empty() {
+                violations.push(format!(
+                    "  {}  has no plain firmware citation left; remove its \
+                     OWED_FIRMWARE_READINGS row\n",
+                    shown.display()
+                ));
+            }
+            continue;
+        }
+        for (n, form) in plain {
+            let fault = Fault::PlainFirmwareCitation(form);
+            violations.push(format!("  {}:{n}  {fault:?}\n", shown.display()));
+        }
     }
+    assert_eq!(
+        owed_seen,
+        OWED_FIRMWARE_READINGS.len(),
+        "an OWED_FIRMWARE_READINGS row names no scanned file"
+    );
     violations.sort();
     assert!(
         valid >= MIN_VALID_CITATIONS,
@@ -1406,7 +1913,8 @@ fn every_citation_names_a_known_document_and_a_page_in_its_grammar() {
          for the AltiVec manuals; I/II/III/App-prefixed for the Power ISA), \
          `[WEB-KEY s:SECTION]` with a web source alias in place of a raw psdevwiki or \
          Wayback link, or `[OFW-<version> <image> a:<addr>[-<addr>]]` with a version of \
-         {PUP_TABLE}, an image that version ships, and a forward hexadecimal window:\n{}",
+         {PUP_TABLE}, an image that version ships, and a forward hexadecimal window inside \
+         one segment of that image's IMAGE_SEGMENTS row:\n{}",
         violations.len(),
         violations.concat()
     );
