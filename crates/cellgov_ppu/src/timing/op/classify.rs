@@ -3,7 +3,9 @@
 use super::fixed::{add_form, branch, branches, cmp, cr_logical, divide, logical, multiply};
 use super::float::{fp59, fp63, fp_load};
 use super::fused::classify_fused;
-use super::model::{crf, fpr, gpr, unit, vr, Barrier, Kind, LoadClass, Op, Target, CTR, LR, XER};
+use super::model::{
+    crf, fpr, gpr, unit, vr, Barrier, Kind, LoadClass, Op, StoreSplit, Target, CTR, LR, XER,
+};
 use super::storage::{
     ea_d, ea_x, fx, int_load, load, load_algebraic, multiple, store, update, INT_STORE, VSU_MEM,
 };
@@ -74,6 +76,7 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         )),
         I::Stdu { rs, ra, imm } => one(update(
             store(INT_STORE, ea_d(state, ra, imm), 8)
+                .split(StoreSplit::Stdu)
                 .src(gpr(rs))
                 .base(ra),
             ra,
@@ -188,7 +191,7 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
                     conditional: true,
                     tail: None,
                     inhibited: false,
-                    by_byte: false,
+                    split: StoreSplit::Word,
                 })
                 .src(gpr(rs))
                 .base(ra)
@@ -351,7 +354,7 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
             .base(ra)
             .index(rb)),
         I::Sdbrx { rs, ra, rb } => one(store(INT_STORE, ea_x(state, ra, rb), 8)
-            .split_by_byte()
+            .split(StoreSplit::Byte)
             .src(gpr(rs))
             .base(ra)
             .index(rb)),

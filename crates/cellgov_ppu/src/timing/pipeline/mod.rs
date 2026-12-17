@@ -36,7 +36,9 @@
 //! [`PPU_FETCH_AHEAD_INSTRUCTIONS`]: k::PPU_FETCH_AHEAD_INSTRUCTIONS
 
 use super::cache::{Caches, Level, Operand};
-use super::op::{is_fpr, is_vr, unit, Barrier, Kind, LoadClass, Op, Target, NO_REG, REGS};
+use super::op::{
+    is_fpr, is_vr, unit, Barrier, Kind, LoadClass, Op, StoreSplit, Target, NO_REG, REGS,
+};
 use super::predictor::Predictor;
 use cellgov_exec::{L2Task, PpeIssuePressure};
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_ALWAYS;
@@ -1202,7 +1204,7 @@ impl PpeTiming {
                 len,
                 tail,
                 inhibited,
-                by_byte,
+                split,
                 ..
             } => {
                 let at = Operand { ea, ra, len, tail };
@@ -1211,7 +1213,7 @@ impl PpeTiming {
                 // refetches a store across a 32-byte sector and splits it
                 // into microcode, so the instructions after it issue
                 // again behind it.
-                let split = store_split_cycles(op, ea, len, by_byte);
+                let split = store_split_cycles(op, ea, len, split);
                 let c = &mut self.core;
                 if split != 0 && exec + split > c.floor {
                     c.floor = exec + split;
@@ -1822,9 +1824,9 @@ fn sector_split_cycles(op: &Op, ea: u64, len: u8, class: LoadClass) -> u64 {
 ///
 /// [CBE-Handbook p:730 s:A.1.3.2] the PPE first splits a doubleword
 /// integer store by word. If a word half still crosses, the PPE flushes
-/// the store again and splits it by byte. `by_byte` marks a store that
-/// the microcode splits by byte at once.
-fn store_split_cycles(op: &Op, ea: u64, len: u8, by_byte: bool) -> u64 {
+/// the store again and splits it by byte. `split` is how the microcode
+/// splits a doubleword.
+fn store_split_cycles(op: &Op, ea: u64, len: u8, split: StoreSplit) -> u64 {
     let first = ea % k::PPU_L1_SECTOR_BYTES;
     if op.words != 0 || first + u64::from(len) <= k::PPU_L1_SECTOR_BYTES {
         return 0;
@@ -1843,10 +1845,19 @@ fn store_split_cycles(op: &Op, ea: u64, len: u8, by_byte: bool) -> u64 {
         };
     }
     match len {
-        8 if by_byte || !word_aligned => {
-            k::PPU_SECTOR_CROSS_STORE_CYCLES + k::PPU_SECTOR_CROSS_STORE_BYTE_RETRY_CYCLES
+        8 => {
+            let retry = if split == StoreSplit::Byte || !word_aligned {
+                k::PPU_SECTOR_CROSS_STORE_BYTE_RETRY_CYCLES
+            } else {
+                0
+            };
+            let stdu = if split == StoreSplit::Stdu {
+                k::PPU_SECTOR_CROSS_STDU_CYCLES
+            } else {
+                0
+            };
+            k::PPU_SECTOR_CROSS_STORE_CYCLES + retry + stdu
         }
-        8 => k::PPU_SECTOR_CROSS_STORE_CYCLES,
         4 => k::PPU_SECTOR_CROSS_WORD_STORE_CYCLES,
         2 => k::PPU_SECTOR_CROSS_HALFWORD_STORE_CYCLES,
         _ => 0,

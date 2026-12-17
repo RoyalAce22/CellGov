@@ -1,6 +1,6 @@
 //! The builders for loads, stores, the multiples and the strings.
 
-use super::model::{gpr, unit, Kind, LoadClass, Op, Reg};
+use super::model::{gpr, unit, Kind, LoadClass, Op, Reg, StoreSplit};
 use crate::state::PpuState;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
@@ -41,7 +41,7 @@ pub(super) fn store(units: u8, ea: u64, len: u8) -> Op {
         conditional: false,
         tail: None,
         inhibited: false,
-        by_byte: false,
+        split: StoreSplit::Word,
     })
 }
 

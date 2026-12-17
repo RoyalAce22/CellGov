@@ -19,8 +19,13 @@ fn use_gap(load: I) -> u64 {
 
 /// [`use_gap`] with r7 = `r7`.
 fn use_gap_with(load: I, r7: u64) -> u64 {
+    use_gap_at(load, LINE, r7)
+}
+
+/// [`use_gap_with`] with r3 = `r3`.
+fn use_gap_at(load: I, r3: u64, r7: u64) -> u64 {
     let mut state = PpuState::new();
-    state.set_gpr(3, LINE);
+    state.set_gpr(3, r3);
     state.set_gpr(7, r7);
     let warm = I::Lwz {
         rt: 6,
@@ -107,8 +112,13 @@ fn x(insn: I) -> impl Fn(i16) -> (I, u64) {
 /// The cycles from the store that `at` makes at `off` to the next
 /// instruction.
 fn store_gap(at: impl Fn(i16) -> (I, u64), off: i16) -> u64 {
+    store_gap_based(at, off, 0)
+}
+
+/// [`store_gap`] with r3 = [`LINE`] + `skew`.
+fn store_gap_based(at: impl Fn(i16) -> (I, u64), off: i16, skew: u64) -> u64 {
     let (insn, r7) = at(off);
-    use_gap_with(insn, r7)
+    use_gap_at(insn, LINE + skew, r7)
 }
 
 /// [CBE-Handbook p:730 s:A.1.3.2] the PPE splits a doubleword whose word
@@ -147,12 +157,19 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
     let float = k::PPU_SECTOR_CROSS_FLOAT_STORE_CYCLES;
     let half = k::PPU_SECTOR_CROSS_HALFWORD_STORE_CYCLES;
     let word = k::PPU_SECTOR_CROSS_WORD_STORE_CYCLES;
-    let rows: [(&str, u64, u64); 20] = [
+    let stdu_more = k::PPU_SECTOR_CROSS_STDU_CYCLES;
+    let rows: [(&str, u64, u64); 22] = [
         ("std 24", store_gap(&std, 24), store_gap(&std, 16)),
         ("std 28", store_gap(&std, 28), word_split),
         ("stdbrx 24", store_gap(&stdbrx, 24), store_gap(&stdbrx, 16)),
         ("stdbrx 28", store_gap(&stdbrx, 28), byte_retry),
-        ("stdu 28", store_gap(&stdu, 28), word_split),
+        ("stdu 24", store_gap(&stdu, 24), store_gap(&stdu, 16)),
+        ("stdu 28", store_gap(&stdu, 28), word_split + stdu_more),
+        (
+            "stdu 29",
+            store_gap_based(&stdu, 28, 1),
+            byte_retry + stdu_more,
+        ),
         ("stdx 25", store_gap(&stdx, 25), byte_retry),
         ("stdx 26", store_gap(&stdx, 26), byte_retry),
         ("stdx 27", store_gap(&stdx, 27), byte_retry),

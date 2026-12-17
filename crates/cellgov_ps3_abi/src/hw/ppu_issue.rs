@@ -1467,6 +1467,18 @@ pub const PPU_SECTOR_CROSS_STORE_CYCLES: u64 = 49;
 /// split of [`PPU_SECTOR_CROSS_STORE_CYCLES`].
 pub const PPU_SECTOR_CROSS_STORE_BYTE_RETRY_CYCLES: u64 = 10;
 
+/// The cycles an `stdu` across an L1 sector adds to the split of an
+/// `stdx` at the same offset.
+///
+/// [CBE-Handbook p:731] Table A-5 gives `stdu` 3 more microwords than
+/// `std`, split by word or by byte. It gives `stdux` the count of `std`.
+///
+/// In the `ppu_issue_sector_cross_stdu` capture, a loop of
+/// `stdu; addi` takes 56.0 cycles an iteration at its fastest at sector
+/// offset 28. At sector offset 25, 29, 30 or 31 it takes 66.0. CellGov's
+/// loops of the same stores take 56.0 and 66.0 at this cost.
+pub const PPU_SECTOR_CROSS_STDU_CYCLES: u64 = 5;
+
 /// The cycles a word integer store across an L1 sector costs.
 ///
 /// The cost delays the issue of the instructions after the store.

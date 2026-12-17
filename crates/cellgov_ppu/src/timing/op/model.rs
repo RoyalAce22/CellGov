@@ -64,6 +64,21 @@ pub(crate) enum LoadClass {
     Reserve,
 }
 
+/// How the microcode splits a doubleword integer store across an L1
+/// sector.
+///
+/// [CBE-Handbook p:731] Table A-5 gives the microword counts of each form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StoreSplit {
+    /// By word, then by byte when a word half still crosses: `std`,
+    /// `stdx` and `stdux`.
+    Word,
+    /// By byte at once: `stdbrx`.
+    Byte,
+    /// As [`StoreSplit::Word`], with 3 more microwords: `stdu`.
+    Stdu,
+}
+
 /// Where a branch takes its target from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Target {
@@ -121,8 +136,8 @@ pub(crate) enum Kind {
     /// When `tail` is `Some`, the bytes from its offset on are at its real
     /// address. A conditional store's CR field waits for the line's
     /// ownership. `inhibited` is true when a byte is in caching-inhibited
-    /// storage. `by_byte` is true when the microcode splits the store by
-    /// byte at once if it crosses an L1 sector.
+    /// storage. `split` is how the microcode splits the store if it
+    /// crosses an L1 sector.
     Store {
         ea: u64,
         ra: u64,
@@ -130,7 +145,7 @@ pub(crate) enum Kind {
         conditional: bool,
         tail: Option<Tail>,
         inhibited: bool,
-        by_byte: bool,
+        split: StoreSplit,
     },
     /// Zeroes the line at `ra` in the L2 and drops it from the L1.
     ZeroLine { ea: u64, ra: u64 },
@@ -342,14 +357,11 @@ impl Op {
         self
     }
 
-    /// Marks a store that the microcode splits by byte at once when it
-    /// crosses an L1 sector. Any other op stays as it is.
-    ///
-    /// [CBE-Handbook p:731] Table A-5 gives `stdbrx` the microword count
-    /// of a `std` split by byte.
-    pub(super) fn split_by_byte(mut self) -> Self {
-        if let Kind::Store { by_byte, .. } = &mut self.kind {
-            *by_byte = true;
+    /// Sets how the microcode splits a store across an L1 sector. Any
+    /// other op stays as it is.
+    pub(super) fn split(mut self, how: StoreSplit) -> Self {
+        if let Kind::Store { split, .. } = &mut self.kind {
+            *split = how;
         }
         self
     }

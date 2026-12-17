@@ -200,11 +200,6 @@ fn rows() -> Vec<(f64, Console)> {
         .collect()
 }
 
-/// The loop the model times below the console's window, with the signed
-/// gap from the fastest run it stays inside, in cycles an iteration: the
-/// `stdu` at offset 28, which `RESIDUALS` names as 5 cycles short.
-const BELOW_WINDOW: [(usize, f64); 1] = [(18, -5.5)];
-
 #[test]
 fn the_issue_model_times_each_store_form_loop_within_the_console_s_spread() {
     let rows = rows();
@@ -213,7 +208,7 @@ fn the_issue_model_times_each_store_form_loop_within_the_console_s_spread() {
         .enumerate()
         .map(|(l, (cellgov, c))| (l, *cellgov, c.fastest, c.slowest - c.fastest, c.tick))
         .collect();
-    assert_within_spread_or_residual_labelled(&spread, &BELOW_WINDOW, |l| {
+    assert_within_spread_or_residual_labelled(&spread, &[], |l| {
         format!("loop {l} ({:?} at {})", PROBE[l].0, PROBE[l].1)
     });
 }
@@ -223,32 +218,17 @@ fn the_issue_model_times_each_store_form_loop_within_the_console_s_spread() {
 /// loops are within 0.005 cycles of whole numbers.
 const NEAR: f64 = 0.5;
 
-/// The loop that lies further from the console's fastest run, with the
-/// signed gap it stays inside, in cycles: an `stdu` at offset 28 takes the
-/// model 5 cycles less.
-const RESIDUALS: [(usize, f64); 1] = [(18, -5.5)];
-
 #[test]
-fn the_issue_model_times_each_store_form_loop_within_half_a_cycle_of_the_console_but_one() {
+fn the_issue_model_times_each_store_form_loop_within_half_a_cycle_of_the_console() {
     let rows = rows();
     assert_eq!(rows.len(), LOOPS);
     for (l, (model, c)) in rows.iter().enumerate() {
         let (store, offset) = PROBE[l];
-        let gap = model - c.fastest;
-        match RESIDUALS.iter().find(|r| r.0 == l) {
-            Some(&(_, bound)) => assert!(
-                gap.abs() > NEAR && gap * bound > 0.0 && gap.abs() < bound.abs(),
-                "loop {l} ({store:?} at {offset}): CellGov {model:.3} cycles an iteration, the \
-                 console's fastest {:.3}; the gap {gap:.3} no longer lies beyond {NEAR} and on \
-                 the side of {bound} within it",
-                c.fastest,
-            ),
-            None => assert!(
-                gap.abs() <= NEAR,
-                "loop {l} ({store:?} at {offset}): CellGov {model:.3} cycles an iteration, the \
-                 console's fastest {:.3}, more than {NEAR} apart",
-                c.fastest,
-            ),
-        }
+        assert!(
+            (model - c.fastest).abs() <= NEAR,
+            "loop {l} ({store:?} at {offset}): CellGov {model:.3} cycles an iteration, the \
+             console's fastest {:.3}, more than {NEAR} apart",
+            c.fastest,
+        );
     }
 }

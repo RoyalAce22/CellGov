@@ -80,6 +80,7 @@ mod console_ppu_issue_quickened_forms;
 mod console_ppu_issue_range_registers;
 mod console_ppu_issue_reload_return;
 mod console_ppu_issue_sector_cross;
+mod console_ppu_issue_sector_cross_stdu;
 mod console_ppu_issue_sector_cross_store;
 mod console_ppu_issue_sector_cross_store_forms;
 mod console_ppu_issue_sector_cross_store_width;
