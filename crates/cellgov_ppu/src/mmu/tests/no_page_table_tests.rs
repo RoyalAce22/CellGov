@@ -49,6 +49,9 @@ fn a_translated_access_with_no_loaded_page_table_stops_unmodelled_and_reads_no_g
     assert_eq!(reads.get(), 0, "a thread with no page table searched one");
 }
 
+/// [PPC-Book3 p:68 s:5.5.4] A data access with data address translation enabled and an EA with no virtual address takes the Data Segment interrupt.
+/// [PPC-Book3 p:29 s:4.2.6] A fetch with instruction address translation disabled is in real addressing mode, and with MSR\[HV\] = 0 and LPES1 = 1 the offset real mode mechanism controls it.
+/// [PPC-Book3 p:30 s:4.2.6.2] Below the RMLR limit, offset real mode ORs EA bits 2:63 with the RMOR offset, which is 0 here.
 #[test]
 fn with_no_loaded_page_table_an_slb_miss_and_real_mode_still_translate_as_the_architecture_says() {
     let s = thread(MSR_DR);
