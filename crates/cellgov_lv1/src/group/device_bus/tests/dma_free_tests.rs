@@ -126,35 +126,28 @@ fn a_free_of_the_unmapped_network_region_gets_0_and_carries_the_free() {
     );
 }
 
-/// A close and a free reach the same free method
-/// [OFW-4.93 lv1 a:0x227650], so the next allocate gets the freed-pool
-/// refusal.
+/// The free of the partition's only region of the device gives back the
+/// segments of its emptied block [OFW-4.93 lv1 a:0x22AC18-0x22AC3C], and
+/// the pick takes the first free segment in ascending order
+/// [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
 #[test]
-fn after_the_free_the_region_is_gone_and_the_next_allocate_is_refused() {
+fn after_a_free_of_the_only_region_the_next_allocate_gets_it_again() {
     let mut state = held(&[]);
     state.apply(DeviceBusChange::DmaRegionFreed(network_region()));
     assert_eq!(state.regions_of(NETWORK).count(), 0);
-    assert_eq!(state.freed_pools().collect::<Vec<_>>(), [NETWORK]);
+    assert_eq!(state.freed_pools().count(), 0);
     let again = request(
         ALLOCATE_DEVICE_DMA_REGION,
         &[1, 0, network_region().size, network_region().page_shift, 0],
     );
-    let disposition = allocate_region(&again, Some("4.93"), &state);
-    assert!(
-        matches!(
-            disposition,
-            HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
-                number: ALLOCATE_DEVICE_DMA_REGION,
-                ..
-            })
-        ),
-        "{disposition:?}"
-    );
-    let mut never_freed = DeviceBusState::default();
-    never_freed.apply(DeviceBusChange::Opened(NETWORK));
+    let HypercallDisposition::Answered(answer) = allocate_region(&again, Some("4.93"), &state)
+    else {
+        panic!("{again:?}");
+    };
+    assert_eq!(answer.r3, 0);
     assert_eq!(
-        r3_of(&allocate_region(&again, Some("4.93"), &never_freed)),
-        Some(0)
+        answer.outputs().map(|out| out[0]),
+        Some(network_region().address)
     );
 }
 
@@ -193,11 +186,17 @@ fn each_captured_region_with_no_mapping_frees_and_leaves_the_others() {
         );
         state.apply(DeviceBusChange::DmaRegionFreed(*held_region));
         assert_eq!(state.dma_regions().count(), regions.len() - freed - 1);
+        let device = OpenDevice {
+            bus: held_region.bus,
+            device: held_region.device,
+        };
+        assert_eq!(
+            state.pool_freed(device),
+            state.regions_of(device).next().is_some(),
+            "{held_region:?}"
+        );
     }
-    assert_eq!(
-        state.freed_pools().collect::<Vec<_>>(),
-        [NETWORK, DEVICE_1, DEVICE_2]
-    );
+    assert_eq!(state.freed_pools().count(), 0);
 }
 
 /// The free method reads the mapping list at +72 of the region
@@ -405,7 +404,7 @@ fn a_free_at_a_firmware_with_no_read_handler_is_a_refusal() {
 }
 
 #[test]
-fn the_hypervisor_answers_175_and_the_free_moves_the_sync_term_off_a_fresh_open() {
+fn the_hypervisor_answers_175_and_the_free_of_the_only_region_restores_the_open_sync_term() {
     assert!(answered_numbers().contains(&FREE_DEVICE_DMA_REGION));
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
@@ -422,6 +421,6 @@ fn the_hypervisor_answers_175_and_the_free_moves_the_sync_term_off_a_fresh_open(
     };
     assert_eq!(outputs, Some([0; 7]));
     assert_eq!(hv.groups().device_bus().regions_of(NETWORK).count(), 0);
-    assert!(hv.groups().device_bus().pool_freed(NETWORK));
-    assert_ne!(hv.sync_term(), opened);
+    assert!(!hv.groups().device_bus().pool_freed(NETWORK));
+    assert_eq!(hv.sync_term(), opened);
 }

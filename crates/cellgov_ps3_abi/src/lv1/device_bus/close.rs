@@ -204,10 +204,48 @@
 //! makes the call again on each new head until the list is empty
 //! [OFW-4.93 lv1 a:0x2D72D4-0x2D7308]. The allocate links each segment's
 //! object into that list [OFW-4.93 lv1 a:0x2D9F7C-0x2D9F98]. So event 3
-//! makes both conditions of the free fail. No read shows which code sends
-//! event 3 to the owner's listeners, or whether it can come before a close.
-//! So no source shows the address of a region after a close frees the last
-//! entry of a block.
+//! makes both conditions of the free fail.
+//!
+//! Event 3 comes only when lv1 destroys the owner:
+//! - The listener node keeps the listener object at +56 and the next node
+//!   at +48 [OFW-4.93 lv1 a:0x2D5BDC-0x2D5C20]. The listener object's
+//!   method at +16 calls the listener with the event in r5
+//!   [OFW-4.93 lv1 a:0x2D3E40-0x2D3E88].
+//! - One function calls the listeners of an owner's list at +128 with
+//!   event 3. It sends event 2 and then event 3, each to that list and to
+//!   a global list [OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC].
+//! - Its one caller is the owner's stop function. That function calls it
+//!   unless the owner's state word at +144 is 0, 1 or 4. For a state word
+//!   of 2, it stores 3 first [OFW-4.93 lv1 a:0x2CC554-0x2CC5C4]
+//!   [OFW-4.93 lv1 a:0x2CC580-0x2CC590] [OFW-4.93 lv1 a:0x2CC620-0x2CC62C].
+//! - The stop function's one caller is a destroy function
+//!   [OFW-4.93 lv1 a:0x3049C8]. The destroy function finds the owner by
+//!   its id in the table that the allocate's owner lookup reads
+//!   [OFW-4.93 lv1 a:0x304814-0x304844] [OFW-4.93 lv1 a:0x2DA2D4-0x2DA2E8]
+//!   [OFW-4.93 lv1 a:0x357F50-0x357F54] [OFW-4.93 lv1 a:0x358FE8-0x358FEC].
+//! - The destroy function's two callers are handlers of lv1's request
+//!   dispatcher [OFW-4.93 lv1 a:0x29922C] [OFW-4.93 lv1 a:0x29929C]
+//!   [OFW-4.93 lv1 a:0x35F740-0x35F74C] [OFW-4.93 lv1 a:0x299F18-0x299F70].
+//!
+//! No word of the image holds the address of these functions' descriptors,
+//! so no other code calls them. The close and the free reach none of
+//! them. The owner's id is the word at +80 of the caller's current
+//! object, which the search keys its blocks by
+//! [OFW-4.93 lv1 a:0x22CF5C-0x22CF7C] [OFW-4.93 lv1 a:0x22D1B8-0x22D208].
+//! So both conditions hold while the caller's owner lives, and the free
+//! gives back each segment of an emptied block.
+//!
+//! The pick of a new range tries each segment of the object's range in
+//! ascending order and takes the first that it can claim
+//! [OFW-4.93 lv1 a:0x2D9634-0x2D96A8]. So the pick depends only on which
+//! segments are free. After the partition frees each of its regions of a
+//! device, these hold:
+//! - each block that only the partition's regions used has left the
+//!   object, and its segments are free again;
+//! - a block that also holds an entry of lv1 holds that entry alone.
+//!
+//! So the device's pool is in its state before the partition's first
+//! allocate, and the next allocates give the same addresses again.
 //!
 //! The entry at +120 gave each mapping of the partition its I/O address
 //! when `map_device_dma_region` made the mapping. It used the same bus

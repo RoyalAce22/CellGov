@@ -5,7 +5,7 @@ use super::*;
 use crate::answer::HypercallRefusal;
 use crate::Hypervisor;
 use cellgov_event::UnitId;
-use cellgov_ps3_abi::lv1::call::{CLOSE_DEVICE, OPEN_DEVICE};
+use cellgov_ps3_abi::lv1::call::{CLOSE_DEVICE, FREE_DEVICE_DMA_REGION, OPEN_DEVICE};
 use cellgov_time::GuestTicks;
 
 /// The `sc` of the 4.93 kernel's wrapper
@@ -130,27 +130,61 @@ fn reopened_after_allocating(device: OpenDevice, count: usize) -> Hypervisor {
     hv
 }
 
+/// The close frees each region of the partition, and only lv1's destroy
+/// of the blocks' owner keeps the free from giving back a segment
+/// [OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC] [OFW-4.93 lv1 a:0x3049C8]. The pick
+/// of a new range takes the first free segment in ascending order
+/// [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
 #[test]
-fn a_reopened_device_1_gets_the_freed_pool_refusal_for_each_captured_shape() {
-    let mut hv = reopened_after_allocating(DEVICE_1, 2);
-    assert_eq!(hv.groups().device_bus().dma_regions().count(), 0);
-    assert!(hv.groups().device_bus().pool_freed(DEVICE_1));
-    let rows = captured(DEVICE_1);
-    assert_eq!(rows.len(), 5);
-    for row in rows {
-        let request = allocate(DEVICE_1, row);
-        assert_eq!(hv.dispatch(&request), freed_pool_refusal(&request));
+fn a_reopened_device_gets_its_captured_regions_again_in_order() {
+    for (device, allocated, count) in [(NETWORK_DEVICE, 1, 1), (DEVICE_1, 2, 5)] {
+        let mut hv = reopened_after_allocating(device, allocated);
+        assert_eq!(hv.groups().device_bus().dma_regions().count(), 0);
+        assert!(!hv.groups().device_bus().pool_freed(device));
+        let rows = captured(device);
+        assert_eq!(rows.len(), count, "{device:?}");
+        for row in &rows {
+            assert_eq!(
+                address_of(&hv.dispatch(&allocate(device, *row))),
+                Some(row.address),
+                "{device:?}"
+            );
+        }
+        assert_eq!(hv.groups().device_bus().regions_of(device).count(), count);
     }
-    assert_eq!(hv.groups().device_bus().dma_regions().count(), 0);
 }
 
+/// A free that leaves the partition another region of the device leaves
+/// a gap whose fit no capture gives [OFW-4.93 lv1 a:0x22ADC4-0x22AE34].
+/// A free of the last region gives back the emptied blocks.
 #[test]
-fn a_reopened_network_device_gets_the_freed_pool_refusal() {
-    let mut hv = reopened_after_allocating(NETWORK_DEVICE, 1);
-    let rows = captured(NETWORK_DEVICE);
-    assert_eq!(rows.len(), 1);
-    let request = allocate(NETWORK_DEVICE, rows[0]);
+fn a_free_with_another_region_held_refuses_and_a_free_of_the_last_clears_the_record() {
+    let mut hv = hypervisor();
+    open(&mut hv, DEVICE_1);
+    let rows = captured(DEVICE_1);
+    for &row in &rows[..2] {
+        assert_eq!(
+            address_of(&hv.dispatch(&allocate(DEVICE_1, row))),
+            Some(row.address)
+        );
+    }
+    let free = |region: DmaRegion| {
+        call(
+            FREE_DEVICE_DMA_REGION,
+            &[region.bus, region.device, region.address],
+        )
+    };
+    dispatch_ok(&mut hv, &free(rows[1]));
+    assert!(hv.groups().device_bus().pool_freed(DEVICE_1));
+    let request = allocate(DEVICE_1, rows[1]);
     assert_eq!(hv.dispatch(&request), freed_pool_refusal(&request));
+
+    dispatch_ok(&mut hv, &free(rows[0]));
+    assert!(!hv.groups().device_bus().pool_freed(DEVICE_1));
+    assert_eq!(
+        address_of(&hv.dispatch(&allocate(DEVICE_1, rows[0]))),
+        Some(rows[0].address)
+    );
 }
 
 /// The pool function takes each device's pool by the device's index
@@ -168,10 +202,7 @@ fn a_close_that_freed_device_1_regions_leaves_device_2_its_first_captured_region
         address_of(&hv.dispatch(&allocate(DEVICE_2, first))),
         Some(first.address)
     );
-    assert_eq!(
-        hv.groups().device_bus().freed_pools().collect::<Vec<_>>(),
-        [DEVICE_1]
-    );
+    assert_eq!(hv.groups().device_bus().freed_pools().count(), 0);
 }
 
 /// The close calls the free method only for each region of the caller

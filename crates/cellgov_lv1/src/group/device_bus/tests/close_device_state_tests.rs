@@ -1,10 +1,8 @@
 use super::*;
-use crate::answer::HypercallRefusal;
 use crate::group::device_bus::{DmaMapping, DmaRegion, StorageBusOpen};
 use crate::group::network::NetworkState;
 use crate::{answered_numbers, Hypervisor};
 use cellgov_event::UnitId;
-use cellgov_mem::lanes;
 use cellgov_ps3_abi::lv1::call::{
     ALLOCATE_DEVICE_DMA_REGION, CONNECT_INTERRUPT_EVENT_RECEIVE_PORT, CONSTRUCT_EVENT_RECEIVE_PORT,
     MAP_DEVICE_DMA_REGION, NET_SET_INTERRUPT_MASK, NET_SET_INTERRUPT_STATUS_INDICATOR, OPEN_DEVICE,
@@ -76,14 +74,13 @@ fn state_with(changes: &[DeviceBusChange]) -> DeviceBusState {
     state
 }
 
-/// The close calls the device's method at +112 with the region's address
-/// [OFW-4.93 lv1 a:0x2276C8-0x2276E4]. That path returns the range through
-/// a method [OFW-4.93 lv1 a:0x22AC18-0x22AC3C] that passes it to a
-/// function on a global table that CellGov does not hold
-/// [OFW-4.93 lv1 a:0x22A5B4-0x22A62C]. So the state records the device's
-/// pool as freed.
+/// The close frees each region of the partition
+/// [OFW-4.93 lv1 a:0x2295E8-0x22960C], and the free gives back each
+/// segment of an emptied block while the owner lives
+/// [OFW-4.93 lv1 a:0x22AC18-0x22AC3C] [OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC].
+/// So the close leaves no record of the device's pool.
 #[test]
-fn a_close_removes_the_device_and_its_regions_and_mappings_records_its_pool_and_keeps_the_rest() {
+fn a_close_removes_the_device_and_its_regions_and_mappings_and_keeps_the_rest() {
     let others = [
         DeviceBusChange::Opened(DEVICE_1),
         DeviceBusChange::DmaRegionAllocated(DEVICE_1_REGION),
@@ -98,13 +95,9 @@ fn a_close_removes_the_device_and_its_regions_and_mappings_records_its_pool_and_
     state.apply(DeviceBusChange::DmaRegionMapped(MAPPING));
     assert_ne!(state.sync_term(), kept.sync_term());
     state.apply(DeviceBusChange::Closed(NETWORK_DEVICE));
-    assert_ne!(state, kept);
-    assert_eq!(state.freed_pools().collect::<Vec<_>>(), [NETWORK_DEVICE]);
-    assert_eq!(
-        state.sync_term(),
-        kept.sync_term()
-            .wrapping_add(lanes::value_term(185, 0, &NETWORK_DEVICE))
-    );
+    assert_eq!(state, kept);
+    assert_eq!(state.freed_pools().count(), 0);
+    assert_eq!(state.sync_term(), kept.sync_term());
     assert_eq!(state.open_devices().collect::<Vec<_>>(), [DEVICE_1]);
     assert_eq!(state.storage_bus_open(), kept.storage_bus_open());
     assert_eq!(state.storage_bus_port(), kept.storage_bus_port());
@@ -241,13 +234,13 @@ fn construct_port(hv: &mut Hypervisor) -> u64 {
 /// zero-extended [OFW-4.93 lv1 a:0x236534-0x236538]
 /// [OFW-4.93 lv1 a:0x237520-0x23752C]; the teardown stores 0 in the mask
 /// and 3 in the state word [OFW-4.93 lv1 a:0x23E048-0x23E060]
-/// [OFW-4.93 lv1 a:0x23E0F8-0x23E108]. The close frees the region through
-/// a method [OFW-4.93 lv1 a:0x22AC18-0x22AC3C] that passes the range to a
-/// function on a global table that CellGov does not hold
-/// [OFW-4.93 lv1 a:0x22A5B4-0x22A62C]. So the reopen's allocate is an
-/// unmodelled input.
+/// [OFW-4.93 lv1 a:0x23E0F8-0x23E108]. The close frees the partition's
+/// only region, and the free gives back the segments of its emptied block
+/// [OFW-4.93 lv1 a:0x22AC18-0x22AC3C] [OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC].
+/// So the reopen's allocate gets the captured region again.
 #[test]
-fn the_hypervisor_close_tears_the_network_device_down_and_a_reopen_sets_it_up_without_a_region() {
+fn the_hypervisor_close_tears_the_network_device_down_and_a_reopen_gets_the_captured_region_again()
+{
     assert!(answered_numbers().contains(&CLOSE_DEVICE));
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
@@ -270,7 +263,7 @@ fn the_hypervisor_close_tears_the_network_device_down_and_a_reopen_sets_it_up_wi
     assert_eq!(devices.open_devices().count(), 0);
     assert_eq!(devices.dma_regions().count(), 0);
     assert_eq!(devices.dma_mappings().count(), 0);
-    assert_eq!(devices.freed_pools().collect::<Vec<_>>(), [NETWORK_DEVICE]);
+    assert_eq!(devices.freed_pools().count(), 0);
     let mut torn_down = NetworkState::default();
     torn_down.apply(NetworkChange::TornDown);
     assert_eq!(*hv.groups().network(), torn_down);
@@ -288,18 +281,15 @@ fn the_hypervisor_close_tears_the_network_device_down_and_a_reopen_sets_it_up_wi
 
     open_network_device(&mut hv, port);
     let request = call(ALLOCATE_DEVICE_DMA_REGION, &[1, 0, REGION.size, 20, 0]);
-    let allocate = hv.dispatch(&request);
-    let HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
-        number, unit, pc, ..
-    }) = &allocate
-    else {
-        panic!("{allocate:?}");
+    let HypercallDisposition::Answered(allocate) = hv.dispatch(&request) else {
+        panic!("{request:?}");
     };
+    assert_eq!(allocate.r3, 0);
+    assert_eq!(allocate.outputs().map(|out| out[0]), Some(REGION.address));
     assert_eq!(
-        (number, unit, pc),
-        (&ALLOCATE_DEVICE_DMA_REGION, &request.unit, &request.pc)
+        hv.groups().device_bus().dma_regions().collect::<Vec<_>>(),
+        [REGION]
     );
-    assert_eq!(hv.groups().device_bus().dma_regions().count(), 0);
     assert_eq!(
         hv.groups().network().status_indicator(),
         Some(KERNEL_INDICATOR)

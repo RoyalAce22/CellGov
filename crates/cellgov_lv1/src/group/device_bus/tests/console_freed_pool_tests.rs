@@ -1,11 +1,9 @@
-//! The scope of the refusal for a device whose DMA regions a close freed,
-//! held to the console captures of the pools of devices 0, 1 and 2 of
-//! bus 1.
+//! The scope of a close's free of a device's DMA regions, held to the
+//! console captures of the pools of devices 0, 1 and 2 of bus 1.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
-use crate::answer::HypercallRefusal;
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{CLOSE_DEVICE, OPEN_DEVICE};
@@ -204,19 +202,12 @@ fn address_of(disposition: &HypercallDisposition) -> Option<u64> {
     }
 }
 
-fn freed_pool_refusal(request: &HypercallRequest) -> HypercallDisposition {
-    HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
-        number: ALLOCATE_DEVICE_DMA_REGION,
-        unit: request.unit,
-        pc: request.pc,
-        what: FREED_POOL.what,
-    })
-}
-
 /// The three captured pools share one backend and hold three different
-/// allocator words, so each takes an allocator of its own.
+/// allocator words, so each takes an allocator of its own. A close gives
+/// the closed device its first captured region again and leaves the
+/// other devices' answers.
 #[test]
-fn a_freed_pool_refuses_its_own_device_alone_as_the_captured_allocator_words_differ() {
+fn a_close_resets_its_own_device_alone_as_the_captured_allocator_words_differ() {
     let pools = captured_pools();
     let backends: BTreeSet<u64> = pools.iter().map(|&(_, backend, _)| backend).collect();
     assert_eq!(backends.len(), 1, "{pools:X?}");
@@ -250,8 +241,11 @@ fn a_freed_pool_refuses_its_own_device_alone_as_the_captured_allocator_words_dif
                 Some(kept.address),
                 "{other:?} after a close of {closed:?}"
             );
-            let again = allocate(closed, freed);
-            assert_eq!(hv.dispatch(&again), freed_pool_refusal(&again));
+            assert_eq!(
+                address_of(&hv.dispatch(&allocate(closed, freed))),
+                Some(freed.address),
+                "{closed:?} after its close"
+            );
         }
     }
     assert_eq!(pairs, 6);

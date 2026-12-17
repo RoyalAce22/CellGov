@@ -102,7 +102,8 @@ const OTHER_HELD: UnmodelledError = UnmodelledError::new(
      pool state",
 );
 
-/// A call for a device after lv1 freed one of its regions.
+/// A call for a device after lv1 freed one of its regions while the
+/// partition holds another region of the device.
 ///
 /// A close of the device and `free_device_dma_region` reach the same
 /// free method. lv1's free calls the device's method at +112 with the
@@ -110,24 +111,24 @@ const OTHER_HELD: UnmodelledError = UnmodelledError::new(
 /// release [OFW-4.93 lv1 a:0x22D918-0x22D924]
 /// [OFW-4.93 lv1 a:0x22CEE0-0x22CEE4]. The release passes the address to
 /// the free function of the object that the pool's word at +160 selects
-/// [OFW-4.93 lv1 a:0x22CA78-0x22CB08]. When a block of the object holds
-/// no other entry, that function returns the block's range through the
-/// method at +32 of the object [OFW-4.93 lv1 a:0x22AC18-0x22AC3C]. That
-/// method passes each I/O segment of the range to a function that works
-/// on lv1's global segment table [OFW-4.93 lv1 a:0x22A660-0x22A684]
-/// [OFW-4.93 lv1 a:0x2D890C-0x2D8990].
+/// [OFW-4.93 lv1 a:0x22CA78-0x22CB08]. That function removes the region's
+/// entry from its block [OFW-4.93 lv1 a:0x22AB28-0x22AB70].
 ///
-/// The next search that finds no gap takes the first free segment of the
-/// device's own range [OFW-4.93 lv1 a:0x22B0B8-0x22B0E8]
-/// [OFW-4.93 lv1 a:0x2D9680-0x2D96A8]. The free gives back a segment only
-/// when a call on the segment's object returns 0
-/// [OFW-4.93 lv1 a:0x2D8AA8-0x2D8AB4]. For a segment that has an owner,
-/// a lookup of that owner must also succeed [OFW-4.93 lv1 a:0x2D8A50]
-/// [OFW-4.93 lv1 a:0x2D8C18-0x2D8C44]. Each condition fails after the
-/// owner's listeners get event 3 [OFW-4.93 lv1 a:0x2D7658-0x2D7680]
-/// [OFW-4.93 lv1 a:0x2D76A4-0x2D772C] [OFW-4.93 lv1 a:0x2D714C-0x2D7178]
-/// [OFW-4.93 lv1 a:0x2D72D4-0x2D7308]. No read shows which code sends that
-/// event. So no source shows the address after the free.
+/// A block that keeps another entry of the partition stays in the
+/// object. The next search tries the gap that the free left in that
+/// block [OFW-4.93 lv1 a:0x22ADC4-0x22AE34]. The fit depends on the
+/// entries' offsets in the block, and no capture reads them. So no source
+/// shows the address of that call.
+///
+/// A free that leaves the partition no region of the device clears the
+/// record. lv1's free then gives back each segment of each emptied block
+/// [OFW-4.93 lv1 a:0x22AC18-0x22AC3C] [OFW-4.93 lv1 a:0x2D8AA8-0x2D8AB4].
+/// The free's two checks fail only after lv1 destroys the owner of the
+/// partition's blocks [OFW-4.93 lv1 a:0x2D7658-0x2D7680]
+/// [OFW-4.93 lv1 a:0x2CBF6C-0x2CC0FC] [OFW-4.93 lv1 a:0x3049C8].
+/// The pick of a new range takes the first free segment of the device's
+/// own range in ascending order [OFW-4.93 lv1 a:0x2D9634-0x2D96A8]. So
+/// the pool is again in its state before the partition's first allocate.
 ///
 /// The refusal holds for the device of the freed region alone. lv1's init
 /// gives the word at +160 the value 2 for device 0, 8 for device 1 and 9
@@ -141,8 +142,8 @@ const OTHER_HELD: UnmodelledError = UnmodelledError::new(
 /// device leaves the next address of each other device, as the console
 /// capture of the allocators and the segment table shows.
 const FREED_POOL: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region for a device after lv1 freed one of its regions, whose \
-     address depends on the pool state that lv1's free leaves",
+    "an allocate_device_dma_region for a device after lv1 freed one of its regions while the \
+     partition holds another, whose address depends on the gap that lv1's free leaves",
 );
 
 /// A call for device 1 or 2 after the partition holds all of its slots.
@@ -181,6 +182,9 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 ///   the captured order while lv1 freed no region of the device. For
 ///   device 0, lv1's own region of the device is in the pool before the
 ///   kernel's call.
+/// - No other caller claims a segment of the device's range. So after the
+///   partition frees each of its regions of the device, the next regions
+///   get the captured addresses in the captured order again.
 /// - lv1's allocation of its 80-byte region object succeeds.
 /// - For device 1 or 2, each region of the partition holds one slot, and
 ///   lv1 holds none.
@@ -189,7 +193,8 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r3 is bus 2, 3 or 4;
 /// - r4 names a device of bus 1 other than devices 0, 1 and 2;
-/// - lv1 freed a region of the device;
+/// - lv1 freed a region of the device while the partition holds another
+///   region of the device;
 /// - for device 1 or 2, the partition holds all six slots;
 /// - the partition holds regions of the device other than its first
 ///   captured regions;

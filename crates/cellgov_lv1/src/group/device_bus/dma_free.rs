@@ -65,8 +65,11 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// addresses. So a region of the partition that holds r5 is the region
 /// that lv1 finds.
 ///
-/// After the free, the next allocate for the device gets the refusal for
-/// a freed pool. No source gives the address that lv1's pool gives then.
+/// After a free that leaves the partition another region of the device,
+/// the next allocate for the device gets the refusal for a freed pool. No
+/// source gives the address that lv1's pool gives then. After a free that
+/// leaves the partition no region of the device, the next allocate gets
+/// the device's first captured region again.
 ///
 /// The model makes these assumptions:
 /// - The device's region list holds lv1's own captured regions of the
