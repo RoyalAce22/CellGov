@@ -120,8 +120,16 @@ pub enum PpuInterrupt {
     /// A thread with supervisor registers also stops, because the 4.93
     /// kernel's machine check vector loops on itself.
     ///
+    /// lv1 sets HID0 with en_prec_mchk = 0 [OFW-4.93 lv1 a:0x2C7664-0x2C766C],
+    /// so the machine check is the imprecise form:
+    /// - both hardware threads take it, and neither thread can recover;
+    /// - the thread that made the load sees an interrupt that the load
+    ///   caused.
+    ///
     /// [PPC-Book3 p:66 s:5.5.2] An access to a storage location that does not exist causes a machine check, or the checkstop state when MSR\[ME\] = 0.
     /// [CBE-Handbook p:247 s:9.5.2] The PPE takes the machine check for a data error on a caching-inhibited load, such as one to a nonexistent memory address.
+    /// [CBE-Handbook p:305 s:10.4.2] HID0 bit 26 is en_prec_mchk.
+    /// [CBE-Handbook p:248 s:9.5.2] With HID0\[en_prec_mchk\] = 0, both threads take the machine check, it is not recoverable, and the thread that issued the load sees it as instruction-caused.
     #[error("PPU machine check: the access reaches a real address no storage holds")]
     MachineCheck,
     /// A load or store whose address no region holds, that a region

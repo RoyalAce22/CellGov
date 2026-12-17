@@ -457,6 +457,10 @@ impl PpuExecutionUnit {
             })));
         }
         let inhibited = held.is_some_and(|t| t.inhibited);
+        // [CBE-Handbook p:247 s:9.5.2] The PPE checkstops on a machine check when either thread has MSR[ME] = 0.
+        // This thread's ME is the ME of both threads: the kernel's two
+        // threads start with one MSR, and a thread with HV = 0 never
+        // changes ME.
         let checks = self
             .state
             .supervisor()
