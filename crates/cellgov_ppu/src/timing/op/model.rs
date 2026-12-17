@@ -64,6 +64,22 @@ pub(crate) enum LoadClass {
     Reserve,
 }
 
+/// How the microcode splits a doubleword integer load across an L1 sector.
+///
+/// [CBE-Handbook p:731] Table A-5 gives the microword counts of each form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LoadSplit {
+    /// By word, then by byte when a word half still crosses: `ld` and
+    /// `ldx`.
+    ///
+    /// Each other load also takes this value, and the pipeline charges it
+    /// by its width alone.
+    Word,
+    /// By byte at once: `ldbrx`, which Table A-5 gives the microword
+    /// count of an `ldx` split by byte.
+    Byte,
+}
+
 /// How the microcode splits a store across an L1 sector.
 ///
 /// [CBE-Handbook p:731] Table A-5 gives the microword counts of each form.
@@ -135,7 +151,8 @@ pub(crate) enum Kind {
     /// Reads `len` bytes at effective address `ea` and real address `ra`.
     /// When `tail` is `Some`, the bytes from its offset on are at its real
     /// address. `inhibited` is true when a byte is in caching-inhibited
-    /// storage.
+    /// storage. `split` is how the microcode splits the load if it
+    /// crosses an L1 sector.
     Load {
         ea: u64,
         ra: u64,
@@ -143,6 +160,7 @@ pub(crate) enum Kind {
         class: LoadClass,
         tail: Option<Tail>,
         inhibited: bool,
+        split: LoadSplit,
     },
     /// Writes `len` bytes at effective address `ea` and real address `ra`.
     /// When `tail` is `Some`, the bytes from its offset on are at its real
@@ -373,6 +391,15 @@ impl Op {
     /// other op stays as it is.
     pub(super) fn split(mut self, how: StoreSplit) -> Self {
         if let Kind::Store { split, .. } = &mut self.kind {
+            *split = how;
+        }
+        self
+    }
+
+    /// Sets how the microcode splits a load across an L1 sector. Any
+    /// other op stays as it is.
+    pub(super) fn load_split(mut self, how: LoadSplit) -> Self {
+        if let Kind::Load { split, .. } = &mut self.kind {
             *split = how;
         }
         self

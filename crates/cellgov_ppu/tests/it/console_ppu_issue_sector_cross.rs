@@ -1,6 +1,7 @@
 //! CellGov's PPU timing against the `ppu_issue_sector_cross` console
-//! capture: integer loads whose bytes cross from one 32-byte L1 sector
-//! into the next inside one line.
+//! captures: integer loads whose bytes cross from one 32-byte L1 sector
+//! into the next inside one line. The `ppu_issue_sector_cross_ldbrx`
+//! capture adds an `ldbrx` beside an `ldx` at the same offsets.
 
 use crate::console_ppu_issue_timing::{assert_within_spread_or_residual_labelled, SpreadRow};
 use cellgov_core::Runtime;
@@ -9,15 +10,6 @@ use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ppu::PpuExecutionUnit;
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CACHE_LINE_BYTES, PPU_CYCLES_PER_TB_TICK};
 use cellgov_time::Budget;
-
-/// The probe whose console capture this file replays.
-const PROBE_NAME: &str = "ppu_issue_sector_cross";
-
-/// The payload's word 66 when the probe wrote every word.
-const DONE: u64 = 0x5050_5358;
-
-/// The probe's loops.
-const LOOPS: usize = 16;
 
 /// The bytes of one node: one line.
 const NODE: u64 = PPU_CACHE_LINE_BYTES;
@@ -30,6 +22,8 @@ const NODES: u64 = 64;
 enum Load {
     /// `ldx r9,r9,r5`.
     Ldx,
+    /// `ldbrx r9,r9,r5`, whose ring holds each link little-endian.
+    Ldbrx,
     /// `lwzx r9,r9,r5`.
     Lwzx,
     /// `lhzx r8,r9,r5; add r9,r3,r8`.
@@ -40,31 +34,107 @@ impl Load {
     /// The bytes the load reads.
     const fn bytes(self) -> usize {
         match self {
-            Load::Ldx => 8,
+            Load::Ldx | Load::Ldbrx => 8,
             Load::Lwzx => 4,
             Load::Lhzx => 2,
         }
     }
 }
 
-/// Each loop's load and offset into the node, in the probe's order.
-const PROBE: [(Load, u16); LOOPS] = [
-    (Load::Ldx, 80),
-    (Load::Ldx, 88),
-    (Load::Ldx, 92),
-    (Load::Ldx, 89),
-    (Load::Ldx, 90),
-    (Load::Ldx, 93),
-    (Load::Ldx, 95),
-    (Load::Lwzx, 80),
-    (Load::Lwzx, 90),
-    (Load::Lwzx, 94),
-    (Load::Lwzx, 93),
-    (Load::Lwzx, 95),
-    (Load::Lhzx, 80),
-    (Load::Lhzx, 94),
-    (Load::Lhzx, 95),
-    (Load::Lhzx, 93),
+/// One console capture and the loop indices each test compares.
+struct Capture {
+    /// The probe whose console capture the row replays.
+    probe: &'static str,
+    /// The payload's word 66 when the probe wrote every word.
+    done: u64,
+    /// Each loop's load and offset into the node, in the probe's order.
+    loops: &'static [(Load, u16)],
+    /// The loops the model times outside the console's window, each with
+    /// the signed gap from the fastest run it stays inside, in cycles an
+    /// iteration: negative below the window, positive above it.
+    residuals: &'static [(usize, f64)],
+    /// Each loop whose load crosses a sector, with the loop of the same
+    /// load at an offset in one sector.
+    cross_pairs: &'static [(usize, usize)],
+    /// Each loop whose load ends at its sector's end or is misaligned
+    /// inside one sector, with the aligned loop of the same load.
+    in_sector_pairs: &'static [(usize, usize)],
+    /// The `ldx` loop whose word halves each stay in one sector.
+    word_split: usize,
+    /// The doubleword loops that pay the byte retry.
+    byte_retry: &'static [usize],
+}
+
+/// The captures, sorted by probe name.
+///
+/// In both captures, the `ldx` loop at the word-aligned offset 92 has a
+/// residual: the console takes 56.0 cycles an iteration and the model 54.
+/// This gap is open work.
+///
+/// In the first capture, loops 12, 13 and 15 are an `lhzx` inside one
+/// sector whose result an `add` uses to form the next address. The
+/// console runs the chase in 8 cycles an iteration, as it runs an `lwzx`
+/// chase. The model gives the load's result to the `add` and the `add`'s
+/// result to the next load 2 cycles later than that.
+const CAPTURES: [Capture; 2] = [
+    Capture {
+        probe: "ppu_issue_sector_cross",
+        done: 0x5050_5358,
+        loops: &[
+            (Load::Ldx, 80),
+            (Load::Ldx, 88),
+            (Load::Ldx, 92),
+            (Load::Ldx, 89),
+            (Load::Ldx, 90),
+            (Load::Ldx, 93),
+            (Load::Ldx, 95),
+            (Load::Lwzx, 80),
+            (Load::Lwzx, 90),
+            (Load::Lwzx, 94),
+            (Load::Lwzx, 93),
+            (Load::Lwzx, 95),
+            (Load::Lhzx, 80),
+            (Load::Lhzx, 94),
+            (Load::Lhzx, 95),
+            (Load::Lhzx, 93),
+        ],
+        residuals: &[(2, -3.0), (12, 2.5), (13, 2.5), (15, 2.5)],
+        cross_pairs: &[
+            (2, 0),
+            (3, 0),
+            (4, 0),
+            (5, 0),
+            (6, 0),
+            (9, 7),
+            (10, 7),
+            (11, 7),
+            (14, 12),
+        ],
+        in_sector_pairs: &[(1, 0), (8, 7), (13, 12), (15, 12)],
+        word_split: 2,
+        byte_retry: &[3, 4, 5, 6],
+    },
+    Capture {
+        probe: "ppu_issue_sector_cross_ldbrx",
+        done: 0x5050_5362,
+        loops: &[
+            (Load::Ldbrx, 80),
+            (Load::Ldbrx, 88),
+            (Load::Ldbrx, 92),
+            (Load::Ldbrx, 89),
+            (Load::Ldbrx, 90),
+            (Load::Ldbrx, 93),
+            (Load::Ldbrx, 95),
+            (Load::Ldx, 80),
+            (Load::Ldx, 92),
+            (Load::Ldx, 89),
+        ],
+        residuals: &[(8, -3.0)],
+        cross_pairs: &[(2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (8, 7), (9, 7)],
+        in_sector_pairs: &[(1, 0)],
+        word_split: 8,
+        byte_retry: &[2, 3, 4, 5, 6, 9],
+    },
 ];
 
 /// One loop of the console's payload.
@@ -81,8 +151,8 @@ struct Console {
 }
 
 /// The console's loops.
-fn console() -> Vec<Console> {
-    let path = cellgov_micro_suite::required_capture!(PROBE_NAME, "observation.json");
+fn console(capture: &Capture) -> Vec<Console> {
+    let path = cellgov_micro_suite::required_capture!(capture.probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
@@ -91,8 +161,12 @@ fn console() -> Vec<Console> {
         .chunks_exact(8)
         .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
         .collect();
-    assert_eq!(w[66], DONE, "the probe wrote every word");
-    (0..LOOPS)
+    assert_eq!(
+        w[66], capture.done,
+        "{}: the probe wrote every word",
+        capture.probe
+    );
+    (0..capture.loops.len())
         .map(|l| {
             let n = w[48 + l] as f64;
             let per = |ticks: u64| (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / n;
@@ -126,6 +200,7 @@ fn program(load: Load) -> (Vec<u32>, usize) {
     let head = w.len();
     match load {
         Load::Ldx => w.push(0x7d29_282a),
+        Load::Ldbrx => w.push(0x7d29_2c28),
         Load::Lwzx => w.push(0x7d29_282e),
         Load::Lhzx => w.extend([0x7d09_2a2e, 0x7d23_4214]),
     }
@@ -134,29 +209,35 @@ fn program(load: Load) -> (Vec<u32>, usize) {
     (w, head)
 }
 
-/// Writes the ring at `slot`: each node holds, at `at`, the next node's
-/// address, or for a halfword its offset from the slot.
-fn link_ring(mem: &mut GuestMemory, slot: u64, at: u64, bytes: usize) {
+/// Writes the ring of `load` at `slot`: each node holds, at `at`, the
+/// next node's address, or for a halfword its offset from the slot.
+fn link_ring(mem: &mut GuestMemory, slot: u64, at: u64, load: Load) {
+    let bytes = load.bytes();
     for i in 0..NODES {
         let next = (i + 1) % NODES * NODE;
         let link = if bytes == 2 { next } else { slot + next };
-        let be = link.to_be_bytes();
+        let data = if load == Load::Ldbrx {
+            link.to_le_bytes()
+        } else {
+            link.to_be_bytes()
+        };
         let range =
             ByteRange::new(GuestAddr::new(slot + i * NODE + at), bytes as u64).expect("range");
-        mem.apply_commit(range, &be[8 - bytes..]).expect("mapped");
+        mem.apply_commit(range, &data[8 - bytes..]).expect("mapped");
     }
 }
 
-/// CellGov's core cycles an iteration for loop `l` with its slot at `slot`.
-fn cellgov(l: usize, slot: u64) -> f64 {
-    let (load, off) = PROBE[l];
+/// CellGov's core cycles an iteration for loop `l` of `capture` with its
+/// slot at `slot`.
+fn cellgov(capture: &Capture, l: usize, slot: u64) -> f64 {
+    let (load, off) = capture.loops[l];
     let (words, head) = program(load);
     let mut mem = GuestMemory::new((slot + 0x1_0000) as usize);
     for (i, w) in words.iter().enumerate() {
         let range = ByteRange::new(GuestAddr::new(CODE + 4 * i as u64), 4).expect("range");
         mem.apply_commit(range, &w.to_be_bytes()).expect("mapped");
     }
-    link_ring(&mut mem, slot, u64::from(off), load.bytes());
+    link_ring(&mut mem, slot, u64::from(off), load);
     let count = 2 * ITERATIONS;
     let head = CODE + 4 * head as u64;
     let exit = CODE + 4 * words.len() as u64;
@@ -205,108 +286,90 @@ fn cellgov(l: usize, slot: u64) -> f64 {
 }
 
 /// Each loop's (CellGov, console) cycles an iteration.
-fn rows() -> Vec<(f64, Console)> {
-    console()
+fn rows(capture: &Capture) -> Vec<(f64, Console)> {
+    console(capture)
         .into_iter()
         .enumerate()
-        .map(|(l, c)| (cellgov(l, slot_at(c.slot)), c))
+        .map(|(l, c)| (cellgov(capture, l, slot_at(c.slot)), c))
         .collect()
 }
 
-/// The loops the model times outside the console's window, each with the
-/// signed gap from the fastest run it stays inside, in cycles an
-/// iteration: negative below the window, positive above it.
-///
-/// - Loop 2: an `ldx` across a sector at the word-aligned offset 92. The
-///   console takes 56.0 cycles an iteration and the model 54. This gap is
-///   open work.
-/// - Loops 12, 13 and 15: an `lhzx` inside one sector whose result an
-///   `add` uses to form the next address. The console runs the chase in 8
-///   cycles an iteration, as it runs an `lwzx` chase. The model gives the
-///   load's result to the `add` and the `add`'s result to the next load
-///   2 cycles later than that.
-const RESIDUALS: [(usize, f64); 4] = [(2, -3.0), (12, 2.5), (13, 2.5), (15, 2.5)];
+/// CellGov's and the console's fastest cycles an iteration of each loop,
+/// each with the name of who took them.
+fn sides(rows: &[(f64, Console)]) -> [(&'static str, Vec<f64>); 2] {
+    [
+        ("CellGov", rows.iter().map(|r| r.0).collect()),
+        ("console", rows.iter().map(|r| r.1.fastest).collect()),
+    ]
+}
 
 #[test]
 fn the_issue_model_times_each_sector_cross_loop_within_the_console_s_spread() {
-    let rows = rows();
-    let spread: Vec<SpreadRow> = rows
-        .iter()
-        .enumerate()
-        .map(|(l, (cellgov, c))| (l, *cellgov, c.fastest, c.slowest - c.fastest, c.tick))
-        .collect();
-    assert_within_spread_or_residual_labelled(&spread, &RESIDUALS, |l| {
-        format!("loop {l} ({:?} at {})", PROBE[l].0, PROBE[l].1)
-    });
+    for capture in &CAPTURES {
+        let rows = rows(capture);
+        let spread: Vec<SpreadRow> = rows
+            .iter()
+            .enumerate()
+            .map(|(l, (cellgov, c))| (l, *cellgov, c.fastest, c.slowest - c.fastest, c.tick))
+            .collect();
+        assert_within_spread_or_residual_labelled(&spread, capture.residuals, |l| {
+            let (load, off) = capture.loops[l];
+            format!("{}: loop {l} ({load:?} at {off})", capture.probe)
+        });
+    }
 }
-
-/// Each loop whose load crosses a sector, with the loop of the same load
-/// at an offset in one sector.
-const CROSS_PAIRS: [(usize, usize); 9] = [
-    (2, 0),
-    (3, 0),
-    (4, 0),
-    (5, 0),
-    (6, 0),
-    (9, 7),
-    (10, 7),
-    (11, 7),
-    (14, 12),
-];
-
-/// Each loop whose load ends at its sector's end or is misaligned inside
-/// one sector, with the aligned loop of the same load.
-const IN_SECTOR_PAIRS: [(usize, usize); 4] = [(1, 0), (8, 7), (13, 12), (15, 12)];
 
 #[test]
 fn a_load_pays_the_split_only_when_its_bytes_cross_a_sector() {
-    let rows = rows();
-    for (who, cycles) in [
-        ("CellGov", rows.iter().map(|r| r.0).collect::<Vec<_>>()),
-        ("console", rows.iter().map(|r| r.1.fastest).collect()),
-    ] {
-        for (inside, aligned) in IN_SECTOR_PAIRS {
-            let spread = rows[aligned].1.slowest - rows[aligned].1.fastest;
-            assert!(
-                (cycles[inside] - cycles[aligned]).abs() <= spread,
-                "{who}: loop {inside} at {:.2} cycles, aligned loop {aligned} at {:.2}",
-                cycles[inside],
-                cycles[aligned],
-            );
-        }
-        for (across, aligned) in CROSS_PAIRS {
-            assert!(
-                cycles[across] > 4.0 * cycles[aligned],
-                "{who}: loop {across} at {:.2} cycles pays the split over loop {aligned} \
-                 at {:.2}",
-                cycles[across],
-                cycles[aligned],
-            );
+    for capture in &CAPTURES {
+        let rows = rows(capture);
+        for (who, cycles) in sides(&rows) {
+            for &(inside, aligned) in capture.in_sector_pairs {
+                let spread = rows[aligned].1.slowest - rows[aligned].1.fastest;
+                assert!(
+                    (cycles[inside] - cycles[aligned]).abs() <= spread,
+                    "{} {who}: loop {inside} at {:.2} cycles, aligned loop {aligned} at {:.2}",
+                    capture.probe,
+                    cycles[inside],
+                    cycles[aligned],
+                );
+            }
+            for &(across, aligned) in capture.cross_pairs {
+                assert!(
+                    cycles[across] > 4.0 * cycles[aligned],
+                    "{} {who}: loop {across} at {:.2} cycles pays the split over loop \
+                     {aligned} at {:.2}",
+                    capture.probe,
+                    cycles[across],
+                    cycles[aligned],
+                );
+            }
         }
     }
 }
 
-/// The `ldx` loop whose word halves each stay in one sector.
-const WORD_SPLIT: usize = 2;
-
-/// The `ldx` loops where a word half crosses the sector too.
-const BYTE_RETRY: [usize; 4] = [3, 4, 5, 6];
-
 #[test]
-fn a_doubleword_whose_word_half_still_crosses_pays_the_byte_retry() {
-    let rows = rows();
-    for (who, cycles) in [
-        ("CellGov", rows.iter().map(|r| r.0).collect::<Vec<_>>()),
-        ("console", rows.iter().map(|r| r.1.fastest).collect()),
-    ] {
-        for retry in BYTE_RETRY {
-            assert!(
-                cycles[retry] > cycles[WORD_SPLIT] + 10.0,
-                "{who}: loop {retry} at {:.2} cycles, the word split of loop {WORD_SPLIT} \
-                 at {:.2}",
-                cycles[retry],
-                cycles[WORD_SPLIT],
-            );
+fn a_doubleword_split_by_byte_pays_the_byte_retry() {
+    for capture in &CAPTURES {
+        let rows = rows(capture);
+        let word_split = capture.word_split;
+        assert_eq!(
+            capture.loops[word_split],
+            (Load::Ldx, 92),
+            "{}",
+            capture.probe
+        );
+        for (who, cycles) in sides(&rows) {
+            for &retry in capture.byte_retry {
+                assert!(
+                    cycles[retry] > cycles[word_split] + 10.0,
+                    "{} {who}: loop {retry} at {:.2} cycles, the word split of loop \
+                     {word_split} at {:.2}",
+                    capture.probe,
+                    cycles[retry],
+                    cycles[word_split],
+                );
+            }
         }
     }
 }

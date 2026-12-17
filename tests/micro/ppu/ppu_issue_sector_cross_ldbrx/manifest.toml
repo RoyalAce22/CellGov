@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_sector_cross_ldbrx"
+
+# A hardware probe of what an ldbrx costs when its bytes cross from one
+# 32-byte L1 sector into the next inside one line, beside an ldx at the
+# same offsets: warm chases at offsets inside one sector, at an offset
+# whose word halves each stay in one sector and at offsets where a word
+# half still crosses. The console capture is the answer; ppu/main.c's
+# header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 536 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 536 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 120000

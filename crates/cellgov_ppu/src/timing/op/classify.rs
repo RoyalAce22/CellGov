@@ -4,7 +4,8 @@ use super::fixed::{add_form, branch, branches, cmp, cr_logical, divide, logical,
 use super::float::{fp59, fp63, fp_load};
 use super::fused::classify_fused;
 use super::model::{
-    crf, fpr, gpr, unit, vr, Barrier, Kind, LoadClass, Op, StoreSplit, Target, CTR, LR, XER,
+    crf, fpr, gpr, unit, vr, Barrier, Kind, LoadClass, LoadSplit, Op, StoreSplit, Target, CTR, LR,
+    XER,
 };
 use super::storage::{
     ea_d, ea_x, fx, int_load, load, load_algebraic, multiple, store, update, INT_STORE, VSU_MEM,
@@ -306,9 +307,11 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         I::Lhzx { rt, ra, rb } | I::Lhbrx { rt, ra, rb } => {
             one(int_load(ea_x(state, ra, rb), 2, rt).base(ra).index(rb))
         }
-        I::Ldx { rt, ra, rb } | I::Ldbrx { rt, ra, rb } => {
-            one(int_load(ea_x(state, ra, rb), 8, rt).base(ra).index(rb))
-        }
+        I::Ldx { rt, ra, rb } => one(int_load(ea_x(state, ra, rb), 8, rt).base(ra).index(rb)),
+        I::Ldbrx { rt, ra, rb } => one(int_load(ea_x(state, ra, rb), 8, rt)
+            .load_split(LoadSplit::Byte)
+            .base(ra)
+            .index(rb)),
         I::Lwzux { rt, ra, rb } => one(update(
             int_load(ea_x(state, ra, rb), 4, rt).base(ra).index(rb),
             ra,

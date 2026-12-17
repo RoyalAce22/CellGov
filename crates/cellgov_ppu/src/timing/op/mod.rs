@@ -19,5 +19,5 @@ pub(crate) use classify::classify;
 pub(super) use model::XER;
 pub(super) use model::{is_fpr, is_vr};
 pub(crate) use model::{
-    unit, Barrier, Kind, LoadClass, Op, StoreSplit, Tail, Target, NO_REG, REGS,
+    unit, Barrier, Kind, LoadClass, LoadSplit, Op, StoreSplit, Tail, Target, NO_REG, REGS,
 };

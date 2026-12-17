@@ -37,7 +37,7 @@
 
 use super::cache::{Caches, Level, Operand};
 use super::op::{
-    is_fpr, is_vr, unit, Barrier, Kind, LoadClass, Op, StoreSplit, Target, NO_REG, REGS,
+    is_fpr, is_vr, unit, Barrier, Kind, LoadClass, LoadSplit, Op, StoreSplit, Target, NO_REG, REGS,
 };
 use super::predictor::Predictor;
 use cellgov_exec::{L2Task, PpeIssuePressure};
@@ -1197,6 +1197,7 @@ impl PpeTiming {
                 class,
                 tail,
                 inhibited,
+                ..
             } => self.load(t, exec, op, Operand { ea, ra, len, tail }, class, inhibited),
             Kind::Store {
                 ea,
@@ -1792,6 +1793,8 @@ fn barrier_cycles(barrier: Barrier, queued: bool) -> u64 {
 /// The cycles of an integer load's split across an L1 sector, or 0.
 ///
 /// A load multiple, and a load whose bytes stay inside one sector, cost 0.
+/// A doubleword pays the byte retry when a word half crosses too, or when
+/// the op's split is [`LoadSplit::Byte`].
 ///
 /// [CBE-Handbook p:730 s:A.1.3.2] a misaligned integer load that stays
 /// inside one 32-byte sector performs as an aligned one.
@@ -1803,9 +1806,16 @@ fn sector_split_cycles(op: &Op, ea: u64, len: u8, class: LoadClass) -> u64 {
     {
         return 0;
     }
+    let by_byte = matches!(
+        op.kind,
+        Kind::Load {
+            split: LoadSplit::Byte,
+            ..
+        }
+    );
     match len {
         // A word half crosses unless the sector ends between the halves.
-        8 if !first.is_multiple_of(4) => {
+        8 if by_byte || !first.is_multiple_of(4) => {
             k::PPU_SECTOR_CROSS_LOAD_CYCLES + k::PPU_SECTOR_CROSS_BYTE_RETRY_CYCLES
         }
         4 => k::PPU_SECTOR_CROSS_WORD_LOAD_CYCLES,

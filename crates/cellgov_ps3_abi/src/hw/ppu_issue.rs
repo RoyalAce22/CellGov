@@ -1399,15 +1399,20 @@ pub const PPU_SECTOR_CROSS_LOAD_CYCLES: u64 = 49;
 
 /// The cycles a doubleword integer load across an L1 sector adds to
 /// [`PPU_SECTOR_CROSS_LOAD_CYCLES`] when one of its word halves also
-/// crosses the sector.
+/// crosses the sector, or when the load is an `ldbrx`.
 ///
 /// [CBE-Handbook p:730 s:A.1.3.2] when a word of the split load still
 /// crosses, the load is flushed again and tried at byte granularity.
+/// [CBE-Handbook p:731] Table A-5 gives `ldbrx` the microword count of an
+/// `ldx` split by byte.
 ///
 /// In the `ppu_issue_sector_cross` capture, a warm chase of `ldx` at
 /// sector offset 25, 26, 29 or 31 takes 70 cycles an iteration. At
 /// sector offset 28 it takes 56. The replay of that chase through the
-/// issue model takes the console's 70 cycles at this cost.
+/// issue model takes the console's 70 cycles at this cost. In the
+/// `ppu_issue_sector_cross_ldbrx` capture, a chase of `ldbrx` takes 70
+/// cycles an iteration at sector offset 28 as well as at 25, 26, 29 and
+/// 31. The replay of that chase takes 70 at this cost.
 pub const PPU_SECTOR_CROSS_BYTE_RETRY_CYCLES: u64 = 16;
 
 /// The cycles a word integer load across an L1 sector costs.
