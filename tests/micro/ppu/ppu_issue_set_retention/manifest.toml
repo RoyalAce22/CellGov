@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_set_retention"
+
+# A hardware probe of which lines of one L1 data cache set the L1 keeps
+# from one pass to the next: loads that cycle 1 to 8 lines through a
+# set, a pattern that tells a true LRU from a tree pseudo-LRU, and a
+# miss or a touch beside loads of its victim, timed with mftb. The
+# console capture is the answer; ppu/main.c's header lists the loops and
+# the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 384 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 384 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

@@ -66,11 +66,11 @@ const TOUCH_A: I = I::Dcbt {
     th: 0,
 };
 
-/// `lwz r5,0(r15)`: a load of line E.
-const LOAD_E: I = I::Lwz {
-    rt: 5,
-    ra: 15,
-    imm: 0,
+/// `dcbt 0,r15`: a touch of line E.
+const TOUCH_E: I = I::Dcbt {
+    ra: 0,
+    rb: 15,
+    th: 0,
 };
 
 /// The instructions that put line E in the L2 alone and lines A to D in
@@ -79,7 +79,8 @@ const LOAD_E: I = I::Lwz {
 /// - a load of each of A to D and a use of its result make its reload
 ///   write.
 ///
-/// A [`LOAD_E`] after them hits the L2, and its reload takes A's way.
+/// A [`TOUCH_E`] after them hits the L2, and its reload takes A's way.
+/// A stays in the L1 until that reload writes.
 fn set_filled() -> Vec<I> {
     let mut insns = vec![I::Dcbz { ra: 0, rb: 15 }];
     for ra in 11..=14 {
@@ -106,41 +107,42 @@ fn retire(timing: &mut PpeTiming, insns: &[I]) -> Vec<u64> {
     cycles
 }
 
-/// Retires [`set_filled`], an `mtvscr`, [`LOAD_E`], `access` and a touch
-/// of A. The `mtvscr` waits for older results, so it comes before the
-/// load of E.
+/// Retires [`set_filled`], an `mtvscr`, [`TOUCH_E`], `access` and a
+/// touch of A. The `mtvscr` waits for older results, so it comes before
+/// the touch of E.
 ///
-/// Returns whether the touch sent a request. Before it returns, it checks
-/// these:
-/// - the touch issues before the reload of E can return from the L2;
-/// - in the end, the L1 holds B to E, so the touch brought no copy of A.
-fn touch_sends_request_after_fenced(access: I) -> bool {
+/// Returns which of A to E the L1 holds after each reload writes. A
+/// touch of A that sends a request brings A back. Before it returns, it
+/// checks that the touch of A issues before the reload of E can return
+/// from the L2.
+fn lines_held_after_fenced(access: I) -> Vec<bool> {
     let mut insns = set_filled();
-    insns.extend([MTVSCR, LOAD_E, access, TOUCH_A]);
+    insns.extend([MTVSCR, TOUCH_E, access, TOUCH_A]);
     let mut timing = PpeTiming::new();
     let cycles = retire(&mut timing, &insns);
     assert_eq!(cycles.len(), insns.len());
     let gap = cycles[insns.len() - 1] - cycles[insns.len() - 3];
     assert!(
         gap < k::PPU_L2_LOAD_USE_CYCLES,
-        "the touch issues {gap} cycles after the load of E, after its reload"
+        "the touch of A issues {gap} cycles after the touch of E, after its reload"
     );
-    let held: Vec<bool> = SET_LINES
+    SET_LINES
         .iter()
         .map(|line| timing.tables.caches.holds(*line, *line).0)
-        .collect();
-    assert_eq!(held, [false, true, true, true, true]);
-    timing.tables.caches.touch_free() != 0
+        .collect()
 }
+
+/// The L1 holds B to E: the touch of A sent no request.
+const A_NOT_BROUGHT_BACK: [bool; 5] = [false, true, true, true, true];
 
 #[test]
 fn a_touch_after_a_fenced_fp_load_finds_the_line_that_a_later_reload_evicts() {
-    assert!(!touch_sends_request_after_fenced(LFD));
+    assert_eq!(lines_held_after_fenced(LFD), A_NOT_BROUGHT_BACK);
 }
 
 #[test]
 fn a_touch_after_a_fenced_fp_store_finds_the_line_that_a_later_reload_evicts() {
-    assert!(!touch_sends_request_after_fenced(STFD));
+    assert_eq!(lines_held_after_fenced(STFD), A_NOT_BROUGHT_BACK);
 }
 
 #[test]

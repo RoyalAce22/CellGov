@@ -17,11 +17,14 @@
 //! After T, no reload takes the ways of H1, H2 and H3. After T and
 //! S(3), the reloads take each way of the set.
 //!
-//! The tests do not assert how close loops 0, 9, 10, 14 and 15 are.
-//! CellGov is 10% to 23% faster in them. In loop 0, L adds about 240
-//! cycles on the console and about 65 in CellGov. So the console's L1
-//! keeps fewer of the four lines from one pass through a set to the
-//! next. Which lines it keeps is not known.
+//! A load that misses the L1 drops the line in the way it takes at once.
+//! So after a pass that brings a fifth line to the set, each of L's
+//! misses drops the next line that L loads. In loop 0, L adds about 240
+//! cycles.
+//!
+//! The tests do not assert how close loops 14 and 15 are. CellGov is
+//! 10% and 11% faster in them. Each ends in a second T, after 8 and 7
+//! touches that count.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_set_pressure::{
@@ -161,7 +164,7 @@ const EIGHT_WITH_HITS: [usize; 6] = [5, 7, 11, 15, 16, 17];
 const WAIT_MARGIN: f64 = 96.0;
 
 /// The loops whose cycles CellGov replays within the chase spread.
-const WITHIN_SPREAD: [usize; 13] = [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 16, 17];
+const WITHIN_SPREAD: [usize; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17];
 
 #[test]
 fn a_load_after_eight_touches_that_partly_hit_its_set_waits_for_their_reloads() {

@@ -1,5 +1,5 @@
 //! A reload writes its line into the L1 when its data returns. Until
-//! then, the line that it will evict stays in the L1.
+//! then, the line that a touch's reload will evict stays in the L1.
 //!
 //! [CBE-Handbook p:137 s:6.1.3.7] The DCache tag array is updated after the reload is written to the DCache.
 
@@ -42,16 +42,41 @@ fn full_set() -> (Caches, u64) {
     (caches, t)
 }
 
+/// A touch of a fifth line of the set at cycle `t`.
+fn touch_fifth(caches: &mut Caches, t: u64) {
+    caches.touch(t, in_set(4), Some(in_set(4)));
+}
+
+/// A load of a fifth line of the set at cycle `t`.
+fn load_fifth(caches: &mut Caches, t: u64) {
+    caches.load_queued(t, at(in_set(4)), false);
+}
+
+/// The `ppu_issue_set_retention` capture: a chain of loads of 4 lines of
+/// a set misses about 5 times a pass after a load of a fifth line, and
+/// about 2 times after a touch of it.
 #[test]
-fn a_line_stays_in_the_l1_until_the_reload_that_evicts_it_writes() {
-    let (mut early, t) = full_set();
-    early.touch(t, in_set(4), Some(in_set(4)));
-    let mut late = early.clone();
-    assert_eq!(early.load_queued(t + 1, at(in_set(0)), false).0, Level::L1);
-    assert_eq!(
-        late.load_queued(t + SETTLED, at(in_set(0)), false).0,
-        Level::L2
-    );
+fn a_victim_line_leaves_the_l1_when_a_load_reload_queues_or_a_touch_reload_writes() {
+    type Fifth = fn(&mut Caches, u64);
+    let rows: [(&str, Fifth, Level); 2] = [
+        ("load", load_fifth, Level::L2),
+        ("touch", touch_fifth, Level::L1),
+    ];
+    for (who, fifth, before_return) in rows {
+        let (mut early, t) = full_set();
+        fifth(&mut early, t);
+        let mut late = early.clone();
+        assert_eq!(
+            early.load_queued(t + 1, at(in_set(0)), false).0,
+            before_return,
+            "{who}: line 0 before the reload returns",
+        );
+        assert_eq!(
+            late.load_queued(t + SETTLED, at(in_set(0)), false).0,
+            Level::L2,
+            "{who}: line 0 after the reload returns",
+        );
+    }
 }
 
 /// The requests that the `REVISITED` touches of the last of `passes`

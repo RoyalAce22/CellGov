@@ -252,7 +252,7 @@ const PAGE_LINES: usize = (1 << SMALL_PAGE_LOG2) / k::PPU_CACHE_LINE_BYTES as us
 /// [CBE-Handbook p:137 s:6.1.3.10] Data that two effective addresses alias can be in any of four ways at each of two congruence classes.
 ///
 /// A reload writes its line when its data returns. Until then, the line
-/// counts as present, and the line that it will evict stays.
+/// counts as present.
 ///
 /// [CBE-Handbook p:137 s:6.1.3.7] The DCache tag array is updated after the reload is written to the DCache.
 ///
@@ -262,6 +262,17 @@ const PAGE_LINES: usize = (1 << SMALL_PAGE_LOG2) / k::PPU_CACHE_LINE_BYTES as us
 /// line in that way before the reload returns does not keep the line.
 /// In the `ppu_issue_reload_return` capture, such a hit does not make a
 /// later load of the line faster.
+///
+/// The line in that way leaves the L1 at a different cycle for each kind
+/// of reload:
+/// - a load's reload drops the line when the reload queues;
+/// - a touch's reload drops the line when the reload writes.
+///
+/// In the `ppu_issue_set_retention` capture, a chain of loads of 4 lines
+/// of a set misses about 5 times a pass after a load of a fifth line,
+/// and about 2 times a pass after a touch of a fifth line. 4 loads that
+/// do not wait for each other miss in turn after a pass that brings a
+/// fifth line: each miss drops the next line that the pass loads.
 ///
 /// In the `ppu_issue_touch_reload` capture, 8 touches visit the same 8
 /// lines of one L1 set on each pass. Their checks of the L1 come before
@@ -449,7 +460,9 @@ impl L1 {
 
     /// Queues at cycle `t` a reload of `line` that writes the line at
     /// cycle `at`, and that `touches` touches wait for. The L1 drops at
-    /// once the copy of its real line that another set holds.
+    /// once the copy of its real line that another set holds. A load's
+    /// reload (`touches` is 0) also drops at once the line in the way
+    /// that it takes.
     ///
     /// [CBE-Handbook p:138 s:6.1.3.10] The copy at the other congruence class is invalidated, and then the data comes in from the L2.
     ///
@@ -467,7 +480,11 @@ impl L1 {
             let early = self.take(first);
             self.write_reload(early);
         }
-        let way = self.claim_way(Self::set_of(line));
+        let set = Self::set_of(line);
+        let way = self.claim_way(set);
+        if touches == 0 {
+            self.tags.drop_way(set, way);
+        }
         self.reloads[self.pending] = Reload {
             line,
             at,
