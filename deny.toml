@@ -23,6 +23,25 @@ multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
 highlight = "all"
+# No crate that reads a host input device: a game controller, a HID or
+# USB device, or window-system input. A guest's controller state comes
+# only from the deterministic devices below the kernel and the input log.
+deny = [
+    { crate = "device_query", reason = "reads host keyboard and mouse state" },
+    { crate = "evdev", reason = "reads host input devices" },
+    { crate = "gilrs", reason = "reads host game controllers" },
+    { crate = "gilrs-core", reason = "reads host game controllers" },
+    { crate = "hidapi", reason = "reads host HID devices" },
+    { crate = "input", reason = "reads host input devices through libinput" },
+    { crate = "libusb1-sys", reason = "reads host USB devices" },
+    { crate = "nusb", reason = "reads host USB devices" },
+    { crate = "rdev", reason = "reads host keyboard and mouse events" },
+    { crate = "rusb", reason = "reads host USB devices" },
+    { crate = "sdl2", reason = "reads host game controllers and window input" },
+    { crate = "sdl2-sys", reason = "reads host game controllers and window input" },
+    { crate = "winit", reason = "reads host window input" },
+    { crate = "xinput", reason = "reads host game controllers" },
+]
 
 # Every dependency's declared license has to be one of these. The
 # workspace itself is MIT OR Apache-2.0; nothing copyleft is

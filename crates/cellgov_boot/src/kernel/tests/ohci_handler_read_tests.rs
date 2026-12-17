@@ -56,9 +56,6 @@ fn a_controller_before_the_halt_answers_neither_handler_load() {
     }
 }
 
-/// Once the reclaim store sets SF enable, the status load waits for a known
-/// SF bit. The handler's SF disable store makes SF enable a known 0 again,
-/// and the status load is then answered with SF unknown.
 #[test]
 fn the_status_load_keeps_sf_only_while_sf_enable_is_not_a_known_zero() {
     let (mut mem, base) = started();

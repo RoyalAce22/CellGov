@@ -3,6 +3,7 @@
 //! process.
 
 pub mod address_space;
+pub mod controller_input;
 pub mod device_register;
 pub mod ehci;
 pub mod mfc_timing;

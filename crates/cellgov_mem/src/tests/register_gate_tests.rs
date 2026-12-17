@@ -89,8 +89,6 @@ fn a_gated_reader_keeps_a_gated_bit_only_while_the_gate_bit_is_not_a_known_zero(
     }
 }
 
-/// A bit that the reader both keeps and gates is kept, whatever the gate
-/// word holds: the gate adds bits and never drops a kept one.
 #[test]
 fn a_gated_bit_that_the_reader_also_keeps_stays_kept_while_the_gate_bit_is_unknown() {
     // (known bits of the loaded word, answered)
@@ -111,8 +109,6 @@ fn a_gated_bit_that_the_reader_also_keeps_stays_kept_while_the_gate_bit_is_unkno
     }
 }
 
-/// While the gate bit is a known 0, the load answers with the gated bit
-/// unknown. So a store back of that bit as 0 is not the code's own.
 #[test]
 fn a_gated_reader_passes_back_its_gated_bits() {
     let mut mem = memory();

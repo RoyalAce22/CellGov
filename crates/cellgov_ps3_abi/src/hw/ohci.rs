@@ -199,6 +199,14 @@ pub const HC_RH_DESCRIPTOR_A: u64 = 0x48;
 /// The offset of HcRhDescriptorB from the register base.
 pub const HC_RH_DESCRIPTOR_B: u64 = 0x4C;
 
+/// The offset of HcRhPortStatus of port 1 from the register base. The
+/// word of port n is at this offset plus 4 times (n - 1). The kernel's walk
+/// of the root ports computes that offset from the port number
+/// [OFW-4.93 lv2_kernel a:0x800000000024AD48-0x800000000024AD68].
+///
+/// [OHCI p:109 s:7] Table 7-1 puts HcRhPortStatus\[1\] at 54h and prints HcRhPortStatus\[NDP\] at 54h + 4*NDP, 4 bytes past the word that one word per port from 54h gives.
+pub const HC_RH_PORT_STATUS: u64 = 0x54;
+
 /// The NumberDownstreamPorts field of HcRhDescriptorA, bits 7 to 0. Software
 /// can only read it, and its value is specific to the implementation.
 ///
@@ -438,8 +446,7 @@ pub struct OhciRegisterRead {
 pub struct OhciReadGate {
     /// The offset of the other register from the register base.
     pub register: u64,
-    /// The bits of the loaded word that the code uses only while the same
-    /// bit of the other register is not 0.
+    /// The gated bits of the loaded word.
     pub bits: u32,
 }
 
@@ -787,9 +794,8 @@ pub const OHCI_ENABLE_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
 /// descriptor. It enables SF so that the handler runs at the next frame.
 /// [OHCI p:58 s:5.2.7.1.2] A driver that removes an endpoint descriptor queues it, unmasks the start-of-frame interrupt, and frees the descriptor in the handler of that interrupt.
 ///
-/// It takes the register base from the
-/// doubleword at offset 136 of that record
-/// [OFW-4.93 lv2_kernel a:0x800000000024F114].
+/// The function takes the register base from the doubleword at offset 136
+/// of that record [OFW-4.93 lv2_kernel a:0x800000000024F114].
 pub const OHCI_RECLAIM_ENABLE_STORES: &[OhciRegisterStore] = &[OhciRegisterStore {
     firmware: "4.93",
     register: HC_INTERRUPT_ENABLE,
