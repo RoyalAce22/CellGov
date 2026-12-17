@@ -1,6 +1,7 @@
 //! Interrupt delivery against the batch:
 //! - the instructions ahead of a fault commit;
-//! - the instruction that faults leaves nothing;
+//! - the instruction that faults leaves no state, and publishes only the
+//!   fetch of its word;
 //! - the reservation stays;
 //! - a machine check, a checkstop and a CellGov stop end the thread;
 //! - `sc` with LEV = 1 yields a hypercall from either processor state,
@@ -14,7 +15,7 @@ use cellgov_effects::{Effect, FaultKind};
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionUnit, UnitStatus, YieldReason};
 use cellgov_ps3_abi::hw::ppu_interrupt as irq;
-use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, MSR_ME, MSR_PR};
+use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, MSR_IR, MSR_ME, MSR_PR};
 use cellgov_sync::{ReservationTable, ReservedLine};
 use cellgov_time::Budget;
 
@@ -31,8 +32,24 @@ fn writes(effects: &[Effect]) -> Vec<(u64, Vec<u8>)> {
         .collect()
 }
 
+/// The page table: 2^11 groups of 128 bytes at [`HTAB`].
+const HTAB_END: u64 = HTAB + (1 << 11) * 128;
+
+/// The reads `effects` carries outside the page table, as (address,
+/// length).
+fn reads_outside_the_page_table(effects: &[Effect]) -> Vec<(u64, u64)> {
+    effects
+        .iter()
+        .filter_map(|e| match e {
+            Effect::SharedReadIntent { range, .. } => Some((range.start().raw(), range.length())),
+            _ => None,
+        })
+        .filter(|&(at, _)| !(HTAB..HTAB_END).contains(&at))
+        .collect()
+}
+
 #[test]
-fn the_instructions_ahead_of_a_fault_commit_and_the_faulting_one_leaves_nothing() {
+fn the_instructions_ahead_of_a_fault_commit_and_the_faulting_one_publishes_only_its_fetch() {
     // li r3,7; stw r3,0(r6); lwarx r4,0,r5 with r5 unaligned.
     let mem = memory(&[addi(3, 0, 7), stw(3, 0, 6), lwarx(4, 0, 5)]);
     let mut unit = kernel_unit(KERNEL_MSR);
@@ -53,10 +70,95 @@ fn the_instructions_ahead_of_a_fault_commit_and_the_faulting_one_leaves_nothing(
         (record.vector, record.srr0),
         (irq::VECTOR_ALIGNMENT, CODE + 8)
     );
-    assert!(effects.is_empty(), "the faulting lwarx left {effects:?}");
+    assert_eq!(effects.len(), 1, "the faulting lwarx left {effects:?}");
+    assert_eq!(reads_outside_the_page_table(&effects), vec![(CODE + 8, 4)]);
     assert_eq!(unit.retired_instructions(), 2, "the lwarx did not retire");
     assert_eq!(unit.state().gpr[4], 0xAAAA);
     assert_eq!(unit.state().reservation(), None);
+}
+
+/// [FlanaganGodefroid2005 p:3 s:2.2] Two transitions are independent only if they commute. The interrupt depends on the fetched word, so the step publishes that fetch.
+#[test]
+fn a_delivered_interrupt_publishes_the_fetch_of_its_word_unless_the_fetch_was_refused() {
+    let cases = [
+        (
+            "alignment",
+            lwarx(4, 0, 5),
+            KERNEL_MSR,
+            CODE,
+            DATA + 2,
+            irq::VECTOR_ALIGNMENT,
+            vec![(CODE, 4)],
+        ),
+        (
+            "data segment",
+            lwz(4, 0, 5),
+            KERNEL_MSR | MSR_DR,
+            CODE,
+            NO_SEGMENT,
+            irq::VECTOR_DATA_SEGMENT,
+            vec![(CODE, 4)],
+        ),
+        (
+            "data storage",
+            lwz(4, 0, 5),
+            KERNEL_MSR | MSR_DR,
+            CODE,
+            SEGMENT + 0x3000,
+            irq::VECTOR_DATA_STORAGE,
+            vec![(CODE, 4)],
+        ),
+        (
+            "data storage, fetched through the page table",
+            lwz(4, 0, 5),
+            KERNEL_MSR | MSR_IR | MSR_DR,
+            SEGMENT + 0x1000,
+            SEGMENT + 0x3000,
+            irq::VECTOR_DATA_STORAGE,
+            vec![(CODE, 4)],
+        ),
+        (
+            "instruction segment",
+            NOP,
+            KERNEL_MSR | MSR_IR,
+            NO_SEGMENT,
+            0,
+            irq::VECTOR_INSTRUCTION_SEGMENT,
+            vec![],
+        ),
+        (
+            "instruction storage",
+            NOP,
+            KERNEL_MSR | MSR_IR,
+            SEGMENT + 0x3000,
+            0,
+            irq::VECTOR_INSTRUCTION_STORAGE,
+            vec![],
+        ),
+        (
+            "program",
+            ILLEGAL,
+            KERNEL_MSR,
+            CODE,
+            0,
+            irq::VECTOR_PROGRAM,
+            vec![(CODE, 4)],
+        ),
+    ];
+    assert_eq!(cases.len(), 7);
+    for (name, insn, msr, pc, r5, vector, fetches) in cases {
+        let mut mem = memory(&[insn]);
+        // Page 1 of the segment holds the code, so a fetch with IR = 1
+        // publishes the real address of its word.
+        map_page(&mut mem, 1, CODE, 0b10);
+        let mut unit = kernel_unit(msr);
+        unit.state_mut().pc = pc;
+        unit.state_mut().set_gpr(5, r5);
+        let (r, effects) = run(&mut unit, &mem, 1);
+        assert_eq!(r.yield_reason, YieldReason::InterruptBoundary, "{name}");
+        assert_eq!(unit.state().pc, vector, "{name}");
+        assert_eq!(reads_outside_the_page_table(&effects), fetches, "{name}");
+    }
 }
 
 #[test]
@@ -86,13 +188,17 @@ fn interrupt_delivery_puts_back_the_batch_entry_state_and_drops_the_effects() {
         &entry,
         &mut effects,
         CODE,
-        &PpuInterrupt::Program(crate::exec::ProgramCause::Trap { to: 31 }),
+        // The fetch refused the word, so the step publishes no fetch.
+        &PpuInterrupt::InstructionStorage {
+            no_execute: false,
+            protection: false,
+        },
     );
     assert_eq!(r.yield_reason, YieldReason::InterruptBoundary);
     assert_eq!(unit.state().gpr[4], 0xAAAA);
     assert!(effects.is_empty(), "{effects:?}");
     assert_eq!(unit.status(), UnitStatus::Runnable);
-    assert_eq!(unit.state().pc, irq::VECTOR_PROGRAM);
+    assert_eq!(unit.state().pc, irq::VECTOR_INSTRUCTION_STORAGE);
 }
 
 #[test]

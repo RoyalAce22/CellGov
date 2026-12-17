@@ -184,7 +184,12 @@ impl PpuExecutionUnit {
     /// state at batch entry, so the instruction leaves no state. The
     /// reservation stays. The instruction's only effects are:
     /// - the page table reads and the R and C writes of its table searches;
-    /// - the time base read of the boundary test.
+    /// - the time base read of the boundary test;
+    /// - the fetch of the word at `pc`, when the fetch read it.
+    ///
+    /// The vector and the SRR1 cause bits depend on the fetched word. The
+    /// step publishes that fetch, as a retired instruction does. A write
+    /// to the word by another unit then does not commute with the step.
     ///
     /// [PPC-Book3 p:63 s:5.4] Interrupts do not clear reservations.
     pub(super) fn interrupt_yield(
@@ -203,6 +208,9 @@ impl PpuExecutionUnit {
         let clock = (self.state.clock_read, self.state.tb);
         self.rewind_batch(entry, effects);
         (self.state.clock_read, self.state.tb) = clock;
+        if interrupt.fetched_word() {
+            self.note_fetch(pc);
+        }
         self.hand_back_break_skip(pc);
         self.note_entry_context_sync(entry);
         let record = interrupt.record(pc);

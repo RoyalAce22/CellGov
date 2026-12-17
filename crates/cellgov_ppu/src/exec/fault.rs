@@ -287,6 +287,16 @@ impl PpuInterrupt {
         })
     }
 
+    /// Whether the fetch of the instruction that caused the interrupt
+    /// read its word. Only the instruction storage and instruction
+    /// segment interrupts refuse the fetch itself.
+    pub(crate) fn fetched_word(&self) -> bool {
+        !matches!(
+            self,
+            Self::InstructionStorage { .. } | Self::InstructionSegment
+        )
+    }
+
     /// The effective address of the interrupt vector.
     fn vector(&self) -> u64 {
         match self {
