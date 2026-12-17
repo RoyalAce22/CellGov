@@ -194,23 +194,45 @@ fn boot_read(values: Option<(u64, u64)>) -> cellgov_lv1::RepositoryRead {
 }
 
 #[test]
-fn a_key_answered_at_one_site_and_refused_at_another_is_refused_and_never_logged_as_answered() {
-    let reads = [boot_read(Some((0x0f9a_0000, 0))), boot_read(None)];
-    assert_eq!(
-        repository_read_rows_of(PUP, &reads),
-        Err(MixedRepositoryRead {
-            key: rgntotal(),
-            answered_at: 0,
-            refused_at: 1,
-        })
-    );
-    let reads = [boot_read(None), boot_read(Some((0x0f9a_0000, 0)))];
-    assert_eq!(
-        repository_read_rows_of(PUP, &reads),
-        Err(MixedRepositoryRead {
-            key: rgntotal(),
-            answered_at: 1,
-            refused_at: 0,
-        })
-    );
+fn two_reads_of_one_key_that_disagree_are_refused_and_never_logged() {
+    let answer = Some((0x0f9a_0000, 0));
+    let cases = [
+        (
+            "answered, then answered with other values",
+            [boot_read(answer), boot_read(Some((0x0f9a_0000, 1)))],
+            MixedRepositoryRead::ChangedAnswer {
+                key: rgntotal(),
+                first_at: 0,
+                later_at: 1,
+                first: (0x0f9a_0000, 0),
+                later: (0x0f9a_0000, 1),
+            },
+        ),
+        (
+            "answered, then refused",
+            [boot_read(answer), boot_read(None)],
+            MixedRepositoryRead::AnsweredAndRefused {
+                key: rgntotal(),
+                answered_at: 0,
+                refused_at: 1,
+            },
+        ),
+        (
+            "refused, then answered",
+            [boot_read(None), boot_read(answer)],
+            MixedRepositoryRead::AnsweredAndRefused {
+                key: rgntotal(),
+                answered_at: 1,
+                refused_at: 0,
+            },
+        ),
+    ];
+    assert_eq!(cases.len(), 3);
+    for (case, reads, expected) in cases {
+        assert_eq!(
+            repository_read_rows_of(PUP, &reads),
+            Err(expected),
+            "{case}"
+        );
+    }
 }

@@ -190,23 +190,45 @@ pub enum RepositoryTableError {
     },
 }
 
-/// A key that one boot's reads both answered and refused, which one
+/// Two reads of one key in one boot that disagree, which one
 /// `repository_read.tsv` row cannot hold.
-///
-/// The hypervisor answers an unobserved second value at some read sites
-/// and refuses it at others, so two reads of one key can disagree.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error(
-    "the boot answered read {answered_at} of {key} and refused read {refused_at}; \
-     repository_read.tsv holds one state per key"
-)]
-pub struct MixedRepositoryRead {
-    /// The key.
-    pub key: RepositoryKey,
-    /// The position of a read of the key that the hypervisor answered.
-    pub answered_at: usize,
-    /// The position of a read of the key that the hypervisor refused.
-    pub refused_at: usize,
+pub enum MixedRepositoryRead {
+    /// The hypervisor answered one read of the key and refused another.
+    ///
+    /// The hypervisor answers an unobserved second value at some read
+    /// sites and refuses it at others.
+    #[error(
+        "the boot answered read {answered_at} of {key} and refused read {refused_at}; \
+         repository_read.tsv holds one state per key"
+    )]
+    AnsweredAndRefused {
+        /// The key.
+        key: RepositoryKey,
+        /// The position of a read of the key that the hypervisor answered.
+        answered_at: usize,
+        /// The position of a read of the key that the hypervisor refused.
+        refused_at: usize,
+    },
+    /// The hypervisor answered a later read of the key with values that
+    /// differ from the first answer.
+    #[error(
+        "the boot answered read {first_at} of {key} with 0x{:016x} and 0x{:016x} and read \
+         {later_at} with 0x{:016x} and 0x{:016x}; repository_read.tsv holds one answer per key",
+        first.0, first.1, later.0, later.1
+    )]
+    ChangedAnswer {
+        /// The key.
+        key: RepositoryKey,
+        /// The position of the key's first read.
+        first_at: usize,
+        /// The position of the read whose answer differs.
+        later_at: usize,
+        /// The r4 and r5 of the first answer.
+        first: (u64, u64),
+        /// The r4 and r5 of the later answer.
+        later: (u64, u64),
+    },
 }
 
 /// One row per key that `reads`, one boot's reads in order, names.
@@ -215,15 +237,16 @@ pub struct MixedRepositoryRead {
 ///
 /// # Errors
 ///
-/// Returns [`MixedRepositoryRead`] for a key that the hypervisor answers
-/// at one read and refuses at another.
+/// Returns [`MixedRepositoryRead`] for a key that has one of these
+/// pairs of reads:
+/// - one answered read and one refused read;
+/// - two answered reads with different values.
 pub fn repository_read_rows_of(
     pup_sha256: &str,
     reads: &[RepositoryRead],
 ) -> Result<Vec<RepositoryReadRow>, MixedRepositoryRead> {
     let mut rows: BTreeMap<RepositoryKey, RepositoryReadRow> = BTreeMap::new();
     for (at, read) in reads.iter().enumerate() {
-        let answered = read.values.is_some();
         let row = rows.entry(read.key).or_insert_with(|| RepositoryReadRow {
             pup_sha256: pup_sha256.to_string(),
             key: read.key,
@@ -234,20 +257,42 @@ pub fn repository_read_rows_of(
             basis: read.basis,
             values: read.values,
         });
-        if row.answered() != answered {
-            let (answered_at, refused_at) = if answered {
-                (at, row.first)
-            } else {
-                (row.first, at)
-            };
-            return Err(MixedRepositoryRead {
-                key: read.key,
-                answered_at,
-                refused_at,
-            });
-        }
+        check_agrees(row, at, read.values)?;
     }
     Ok(rows.into_values().collect())
+}
+
+/// Checks that the read at position `at`, answered with `values`, agrees
+/// with `row`, the row of the key's first read.
+///
+/// # Errors
+///
+/// Returns the [`MixedRepositoryRead`] that names the disagreement.
+fn check_agrees(
+    row: &RepositoryReadRow,
+    at: usize,
+    values: Option<(u64, u64)>,
+) -> Result<(), MixedRepositoryRead> {
+    match (row.values, values) {
+        (Some(first), Some(later)) if first != later => Err(MixedRepositoryRead::ChangedAnswer {
+            key: row.key,
+            first_at: row.first,
+            later_at: at,
+            first,
+            later,
+        }),
+        (Some(_), None) => Err(MixedRepositoryRead::AnsweredAndRefused {
+            key: row.key,
+            answered_at: row.first,
+            refused_at: at,
+        }),
+        (None, Some(_)) => Err(MixedRepositoryRead::AnsweredAndRefused {
+            key: row.key,
+            answered_at: at,
+            refused_at: row.first,
+        }),
+        _ => Ok(()),
+    }
 }
 
 /// The source class of a node that lv1's storage registration writes: the

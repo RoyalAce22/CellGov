@@ -87,7 +87,7 @@ fn one_boot_gives_one_row_per_key_at_its_first_read() {
     let reads = [
         read(bi(b"pun", 0), Some((1, 0))),
         read(bi(b"pu", 0), Some((1, 0))),
-        read(bi(b"pun", 0), Some((2, 0))),
+        read(bi(b"pun", 0), Some((1, 0))),
         read(bi(b"pu", 1), None),
     ];
     let rows = repository_read_rows_of(&pup(1), &reads).unwrap();
