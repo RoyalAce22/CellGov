@@ -18,7 +18,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             // [PPC-Book1 p:24 s:2.4] Branch I-form: NIA <- EXTS(LI||0b00) when AA, else CIA+EXTS(LI||0b00); LR<-CIA+4 when LK.
             let target = branch_target(state.pc, offset, aa);
             if link {
-                state.set_lr(state.pc + 4);
+                state.set_lr(state.pc.wrapping_add(4));
             }
             state.pc = target;
             ExecuteVerdict::Branch
@@ -33,7 +33,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             // [PPC-Book1 p:24 s:2.4] Branch Conditional B-form: target is EXTS(BD||0b00); LR is written under LK regardless of taken.
             let cond = branch_condition(state, bo, bi);
             if link {
-                state.set_lr(state.pc + 4);
+                state.set_lr(state.pc.wrapping_add(4));
             }
             if cond {
                 state.pc = branch_target(state.pc, i32::from(offset), aa);
@@ -53,7 +53,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             let target = state.lr() & !3;
             let cond = branch_condition(state, bo, bi);
             if link {
-                state.set_lr(state.pc + 4);
+                state.set_lr(state.pc.wrapping_add(4));
             }
             if cond {
                 state.pc = target;
@@ -71,7 +71,7 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
             let target = state.ctr() & !3;
             let cond = branch_condition(state, bo, bi);
             if link {
-                state.set_lr(state.pc + 4);
+                state.set_lr(state.pc.wrapping_add(4));
             }
             if cond {
                 state.pc = target;

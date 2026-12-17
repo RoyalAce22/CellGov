@@ -68,17 +68,17 @@ pub struct PpuExecutionUnit {
     /// it: a committed write there drives `invalidate_code` over the
     /// slot, so the next fetch takes the new bytes. Fetch is the
     /// highest-frequency read a boot has, so a straight run costs one
-    /// compare and one add per instruction here and one read intent at
+    /// compare and one store per instruction here and one read intent at
     /// the block boundary.
     pub(super) fetch_start: u64,
-    /// End of that run, or [`NO_FETCH_RUN`] when the block has none.
+    /// Address of the last word of that run, or [`NO_FETCH_RUN`] when
+    /// the block has none.
     ///
-    /// A fetch that continues the run is one compare against this and
-    /// one store back, which is what keeps the highest-frequency read
-    /// in a boot off the profile.
-    pub(super) fetch_end: u64,
+    /// A run that holds the last word of the effective space ends at
+    /// 2^64, which no `u64` holds, so the run keeps its last word.
+    pub(super) fetch_last: u64,
     /// Runs this block finished before the one `fetch_start` and
-    /// `fetch_end` hold.
+    /// `fetch_last` hold: the first byte and the last word of each.
     ///
     /// A branch closes a run and opens another. Past
     /// [`FETCH_RUNS_MAX`](super::fetch::FETCH_RUNS_MAX) the block stops
@@ -142,7 +142,7 @@ impl PpuExecutionUnit {
             shadow_hits: 0,
             shadow_misses: 0,
             fetch_start: 0,
-            fetch_end: NO_FETCH_RUN,
+            fetch_last: NO_FETCH_RUN,
             fetch_runs: Vec::new(),
             store_buf: StoreBuffer::new(),
             translations: crate::mmu::TranslationCache::default(),
@@ -291,7 +291,7 @@ impl PpuExecutionUnit {
             shadow_misses: _,
             // Batch-local: each batch entry clears them.
             fetch_start: _,
-            fetch_end: _,
+            fetch_last: _,
             fetch_runs: _,
             store_buf: _,
             table_reads: _,

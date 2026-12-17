@@ -75,7 +75,7 @@ impl ExecutionUnit for PpuExecutionUnit {
             shadow_misses: _,
             // Batch-local: each batch entry clears them.
             fetch_start: _,
-            fetch_end: _,
+            fetch_last: _,
             fetch_runs: _,
             store_buf: _,
             table_reads: _,

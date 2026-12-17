@@ -9,7 +9,7 @@ use cellgov_effects::Effect;
 /// span.
 pub(super) const FETCH_RUNS_MAX: usize = 8;
 
-/// [`PpuExecutionUnit::fetch_end`] when no run is open.
+/// [`PpuExecutionUnit::fetch_last`] when no run is open.
 ///
 /// The value is odd and every branch form writes a word-aligned
 /// target, so no pc reaches it from an aligned entry.
@@ -36,23 +36,25 @@ impl PpuExecutionUnit {
         } else {
             self.store_buf.flush(effects, self.id);
         }
-        if self.fetch_end != NO_FETCH_RUN {
-            self.fetch_runs.push((self.fetch_start, self.fetch_end));
-            self.fetch_end = NO_FETCH_RUN;
-        }
-        let fetches_from = effects.len();
-        for (start, end) in self.fetch_runs.drain(..) {
-            let range =
-                cellgov_mem::ByteRange::new(cellgov_mem::GuestAddr::new(start), end - start)
-                    .expect("a run ends above its start, so its end is the u64 the range needs");
-            effects.push(Effect::SharedReadIntent {
-                range,
-                source: self.id,
-            });
+        if self.fetch_last != NO_FETCH_RUN {
+            self.fetch_runs.push((self.fetch_start, self.fetch_last));
+            self.fetch_last = NO_FETCH_RUN;
         }
         if translates {
-            self.real_fetches(effects, fetches_from);
+            self.publish_real_fetches(effects);
             self.publish_table_reads(effects);
+        } else {
+            for (start, last) in self.fetch_runs.drain(..) {
+                let range = cellgov_mem::ByteRange::new(
+                    cellgov_mem::GuestAddr::new(start),
+                    last - start + 4,
+                )
+                .expect("the memory holds the run's last word, so its end is a u64");
+                effects.push(Effect::SharedReadIntent {
+                    range,
+                    source: self.id,
+                });
+            }
         }
         if self.state.clock_read {
             effects.push(Effect::ClockRead { source: self.id });
@@ -61,21 +63,17 @@ impl PpuExecutionUnit {
 
     /// Extend the run in flight, or start another.
     ///
-    /// `pc` names a word the unit fetched, so `pc + 4` cannot overflow
-    /// here or in [`Self::start_fetch_run`]. On a thread that does not
-    /// translate, `pc + 4` is at most the memory's length. On a thread
-    /// that translates, `pc` is an effective address, and the fetch
-    /// refuses the last word of the effective space, so `pc + 4` is at
-    /// most `u64::MAX - 3`. A pc that names no word faults in the
-    /// fetch, before any run records it.
+    /// A run continues only at the word after its last word. The word
+    /// after the last word of the effective space is at 0, and a fetch
+    /// there starts another run.
     #[inline(always)]
     pub(super) fn note_fetch(&mut self, pc: u64) {
         // Every branch form writes a target with the low two bits
         // clear, so the sentinel's odd address names no fetch. The
         // assertion pins that rather than trusting it.
         debug_assert_ne!(pc, NO_FETCH_RUN, "a fetch at the no-run sentinel address");
-        if self.fetch_end == pc {
-            self.fetch_end = pc + 4;
+        if self.fetch_last.checked_add(4) == Some(pc) {
+            self.fetch_last = pc;
         } else {
             self.start_fetch_run(pc);
         }
@@ -88,7 +86,7 @@ impl PpuExecutionUnit {
     /// publish at the next block's boundary, naming addresses that
     /// block never fetched.
     pub(super) fn drop_fetch_runs(&mut self) {
-        self.fetch_end = NO_FETCH_RUN;
+        self.fetch_last = NO_FETCH_RUN;
         self.fetch_runs.clear();
     }
 
@@ -107,44 +105,44 @@ impl PpuExecutionUnit {
     /// costs no run per iteration.
     #[cold]
     fn start_fetch_run(&mut self, pc: u64) {
-        if self.fetch_end == NO_FETCH_RUN {
+        if self.fetch_last == NO_FETCH_RUN {
             self.fetch_start = pc;
-            self.fetch_end = pc + 4;
+            self.fetch_last = pc;
             return;
         }
-        let run = (self.fetch_start, self.fetch_end);
+        let run = (self.fetch_start, self.fetch_last);
         if self.fetch_runs.len() >= FETCH_RUNS_MAX {
-            let (start, end) = self
+            let (start, last) = self
                 .fetch_runs
                 .iter()
-                .fold((run.0.min(pc), run.1.max(pc + 4)), |(s, e), &(rs, re)| {
-                    (s.min(rs), e.max(re))
+                .fold((run.0.min(pc), run.1.max(pc)), |(s, l), &(rs, rl)| {
+                    (s.min(rs), l.max(rl))
                 });
-            if self.one_fetch_span(start, end) {
+            if self.one_fetch_span(start, last) {
                 self.fetch_runs.clear();
                 self.fetch_start = start;
-                self.fetch_end = end;
+                self.fetch_last = last;
                 return;
             }
             if self.fetch_runs.contains(&run) {
                 self.fetch_start = pc;
-                self.fetch_end = pc + 4;
+                self.fetch_last = pc;
                 return;
             }
         }
         self.fetch_runs.push(run);
         self.fetch_start = pc;
-        self.fetch_end = pc + 4;
+        self.fetch_last = pc;
     }
 
-    /// Whether the block can report `[start, end)` as one span: the
-    /// thread does not translate, or one fetch translation holds the
-    /// whole span.
-    fn one_fetch_span(&self, start: u64, end: u64) -> bool {
+    /// Whether the block can report the span from `start` through the
+    /// word at `last` as one span: the thread does not translate, or
+    /// one fetch translation holds the whole span.
+    fn one_fetch_span(&self, start: u64, last: u64) -> bool {
         !self.translates()
             || self
                 .translations
                 .lookup(Access::Fetch, start)
-                .is_some_and(|t| t.real(end - 1).is_some())
+                .is_some_and(|t| t.real(last + 3).is_some())
     }
 }

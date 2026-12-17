@@ -608,42 +608,20 @@ const ISYNC: u32 = 0x4C00_012C;
 /// `ori r0,r0,0`.
 const NOP: u32 = 0x6000_0000;
 
-/// `ba -4`: a branch to the last word of the effective space.
-const BA_LAST_WORD: u32 = 0x4BFF_FFFE;
-
+/// [PPC-Book1 p:15 s:1.12.2] In 64-bit mode the effective address arithmetic wraps from 2^64 - 1 to 0, so the last word of the effective space is a word like any other.
 #[test]
-fn a_branch_to_the_last_word_of_the_effective_space_stops_as_unmodelled() {
-    // The word's next address wraps to 0, which CellGov does not model.
-    let mut mem = memory(&[BA_LAST_WORD]);
-    let mut unit = kernel_unit(MSR_SF | MSR_IR | MSR_DR);
-    map_top_page(&mut unit, &mut mem);
-    put(&mut mem, TOP_RA + 0xFFC, &NOP.to_be_bytes());
-    let (mut r, _) = run(&mut unit, &mem, 3);
-    // The batch may end at the branch; the next one fetches its target.
-    for _ in 0..1 {
-        if r.fault.is_some() {
-            break;
-        }
-        r = run(&mut unit, &mem, 3).0;
-    }
-    assert_eq!(stop(&r), (Some(FAULT_UNMODELLED), None));
-    assert_eq!(unit.retired_instructions(), 1, "the branch retires");
-    assert_eq!(unit.state().pc, u64::MAX - 3);
-}
-
-#[test]
-fn the_fetch_window_of_the_last_page_ends_at_the_word_before_the_last() {
+fn the_fetch_window_of_the_last_page_ends_at_the_last_word() {
     let mut mem = memory(&[]);
     let mut unit = kernel_unit(MSR_SF | MSR_IR | MSR_DR);
     map_top_page(&mut unit, &mut mem);
     let ((start, last), _) = unit
         .translated_fetch(&mem, TOP_PAGE)
         .expect("the last page fetches");
-    assert_eq!((start, last), (TOP_PAGE, u64::MAX - 7));
+    assert_eq!((start, last), (TOP_PAGE, u64::MAX - 3));
     let ((_, last), _) = unit
-        .translated_fetch(&mem, u64::MAX - 7)
-        .expect("the word before the last fetches");
-    assert_eq!(last, u64::MAX - 7);
+        .translated_fetch(&mem, u64::MAX - 3)
+        .expect("the last word fetches");
+    assert_eq!(last, u64::MAX - 3);
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! A translating thread's access to the last page of the 64-bit effective
 //! space reaches its storage, and an access that runs past 2^64 - 1
-//! wraps to the page at 0.
+//! wraps to the page at 0. The same holds for the fetch of the next
+//! instruction.
 //!
 //! [PPC-Book1 p:15 s:1.12.2] In 64-bit mode the effective address arithmetic wraps from 2^64 - 1 to 0.
 
@@ -242,6 +243,159 @@ fn an_lmw_from_the_last_word_of_the_effective_space_loads_its_next_word_from_0()
         (0x0102_0304, 0x0506_0708)
     );
     assert_eq!(reads(&effects), vec![(TOP_RA + 0xFFC, 4), (LOW_RA, 4)]);
+}
+
+fn li(rt: u32, imm: u16) -> u32 {
+    (14 << 26) | (rt << 21) | u32::from(imm)
+}
+
+const LAST_WORD: u64 = u64::MAX - 3;
+
+#[test]
+fn the_last_word_of_the_effective_space_runs_and_its_next_instruction_is_at_0() {
+    let mut mem = memory(&[], Some(LOW_RA | RW));
+    put(&mut mem, TOP_RA + 0xFFC, &li(6, 0x11).to_be_bytes());
+    put(&mut mem, LOW_RA, &li(7, 0x22).to_be_bytes());
+    let mut unit = kernel_unit(MSR_SF | MSR_IR | MSR_DR);
+    unit.state_mut().pc = LAST_WORD;
+    let (r, effects) = run(&mut unit, &mem, 2);
+    assert_ran(&r);
+    let gpr = &unit.state().gpr;
+    assert_eq!((gpr[6], gpr[7], unit.state().pc), (0x11, 0x22, 4));
+    assert_eq!(reads(&effects), vec![(TOP_RA + 0xFFC, 4), (LOW_RA, 4)]);
+}
+
+/// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to the address of the next instruction.
+#[test]
+fn a_branch_and_link_at_the_last_word_of_the_effective_space_links_to_0() {
+    // Each branch is unconditional (BO = 20). `bl` and `bcl` go to +8,
+    // which is 4 past the wrap; `bclrl` and `bcctrl` go to the LR and the
+    // CTR as they were before the link.
+    const LR_BEFORE: u64 = 0xAAAA_0000;
+    const BO_ALWAYS: u32 = 20;
+    // (mnemonic, word, LR before, CTR before, target)
+    let cases: [(&str, u32, u64, u64, u64); 4] = [
+        (
+            "bcctrl",
+            (19 << 26) | (BO_ALWAYS << 21) | (528 << 1) | 1,
+            LR_BEFORE,
+            0x40,
+            0x40,
+        ),
+        (
+            "bcl",
+            (16 << 26) | (BO_ALWAYS << 21) | 8 | 1,
+            LR_BEFORE,
+            0,
+            4,
+        ),
+        (
+            "bclrl",
+            (19 << 26) | (BO_ALWAYS << 21) | (16 << 1) | 1,
+            0x20,
+            0,
+            0x20,
+        ),
+        ("bl", (18 << 26) | 8 | 1, LR_BEFORE, 0, 4),
+    ];
+    for (mnemonic, word, lr, ctr, target) in cases {
+        let mut mem = memory(&[], Some(LOW_RA | RW));
+        put(&mut mem, TOP_RA + 0xFFC, &word.to_be_bytes());
+        let mut unit = kernel_unit(MSR_SF | MSR_IR | MSR_DR);
+        unit.state_mut().pc = LAST_WORD;
+        unit.state_mut().set_lr(lr);
+        unit.state_mut().set_ctr(ctr);
+        let (r, _) = run(&mut unit, &mem, 1);
+        assert_ran(&r);
+        assert_eq!(
+            (unit.state().lr(), unit.state().pc),
+            (0, target),
+            "{mnemonic}"
+        );
+    }
+}
+
+/// A block of nine `b +8` runs and a tenth word is past the run limit.
+/// The runs merge into one span only when one page holds the whole span.
+#[test]
+fn a_block_past_the_run_limit_reports_one_span_only_where_one_translation_holds_it() {
+    const B_PLUS_8: u32 = 0x4800_0008;
+    const B_NEXT_PAGE: u32 = 0x4800_0FC0;
+    const NEXT_PAGE_RA: u64 = 0x5000;
+    // (name, the ninth word, where the tenth word sits, the fetch reads)
+    let cases: [(&str, u32, u64, Vec<(u64, u64)>); 2] = [
+        (
+            "a span inside one page",
+            B_PLUS_8,
+            CODE_RA + 0x48,
+            vec![(CODE_RA, 0x4C)],
+        ),
+        (
+            "a span across two pages",
+            B_NEXT_PAGE,
+            NEXT_PAGE_RA,
+            (0..=8)
+                .map(|k| (CODE_RA + 8 * k, 4))
+                .chain([(NEXT_PAGE_RA, 4)])
+                .collect(),
+        ),
+    ];
+    for (name, ninth, tenth_at, expected) in cases {
+        let mut mem = memory(&[], None);
+        map(&mut mem, CODE_VSID, 1, NEXT_PAGE_RA | RW);
+        for k in 0..8 {
+            put(&mut mem, CODE_RA + 8 * k, &B_PLUS_8.to_be_bytes());
+        }
+        put(&mut mem, CODE_RA + 0x40, &ninth.to_be_bytes());
+        put(&mut mem, tenth_at, &B_PLUS_8.to_be_bytes());
+        let mut unit = kernel_unit(MSR_SF | MSR_IR | MSR_DR);
+        let (r, effects) = run(&mut unit, &mem, 10);
+        assert_ran(&r);
+        let fetches: Vec<(u64, u64)> = effects
+            .iter()
+            .filter_map(|e| match e {
+                Effect::SharedReadIntent { range, .. } => {
+                    Some((range.start().raw(), range.length()))
+                }
+                _ => None,
+            })
+            .filter(|&(at, _)| at < HTAB)
+            .collect();
+        assert_eq!(fetches, expected, "{name}");
+    }
+}
+
+/// [PPC-Book3 p:12 s:2.3.1] `sc` with LEV = 1 invokes the hypervisor.
+#[test]
+fn an_sc_1_at_the_last_word_of_the_effective_space_resumes_at_0_after_its_return() {
+    let mut mem = memory(&[], Some(LOW_RA | RW));
+    put(&mut mem, TOP_RA + 0xFFC, &0x4400_0022u32.to_be_bytes());
+    put(&mut mem, LOW_RA, &li(7, 0x22).to_be_bytes());
+    let mut unit = kernel_unit(MSR_SF | MSR_IR | MSR_DR);
+    unit.state_mut().pc = LAST_WORD;
+    let (r, _) = run(&mut unit, &mem, 1);
+    assert_eq!(r.yield_reason, YieldReason::Syscall);
+    assert_eq!(unit.state().pc, LAST_WORD);
+    let mut effects = Vec::new();
+    let ctx = ExecutionContext::with_syscall_return(&mem, &[], 0x77);
+    let r = unit.run_until_yield(Budget::new(1), &ctx, &mut effects);
+    assert_ran(&r);
+    let gpr = &unit.state().gpr;
+    assert_eq!((gpr[3], gpr[7], unit.state().pc), (0x77, 0x22, 4));
+}
+
+/// [PPC-Book3 p:73 s:5.5.13] A system call interrupt sets SRR0 to the effective address of the instruction after `sc`.
+#[test]
+fn an_sc_at_the_last_word_of_the_effective_space_sets_srr0_to_0() {
+    let mut mem = memory(&[], Some(LOW_RA | RW));
+    put(&mut mem, TOP_RA + 0xFFC, &0x4400_0002u32.to_be_bytes());
+    let mut unit = kernel_unit(MSR_SF | MSR_IR | MSR_DR);
+    unit.state_mut().pc = LAST_WORD;
+    let (r, effects) = run(&mut unit, &mem, 1);
+    assert_eq!(stop(&r), (None, Some(irq::VECTOR_SYSTEM_CALL)));
+    assert_eq!(srr0_and_dar(&r), Some((0, None)));
+    assert_eq!(unit.retired_instructions(), 1, "the sc retires");
+    assert_eq!(reads(&effects), vec![(TOP_RA + 0xFFC, 4)]);
 }
 
 /// The guest fault code of a run's terminal stop, and the vector of the

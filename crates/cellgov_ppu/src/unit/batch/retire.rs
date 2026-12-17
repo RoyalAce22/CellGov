@@ -93,7 +93,8 @@ impl PpuExecutionUnit {
         // call, the next batch applies the return value and the
         // step past it, and charges the call's round trip.
         self.note_fetch(step_pc);
-        self.timing.retire_instruction(step_pc, ops, step_pc + 4);
+        self.timing
+            .retire_instruction(step_pc, ops, step_pc.wrapping_add(4));
         if self.profile_mode {
             self.operand_profile.record(step_pc);
         }
@@ -151,7 +152,7 @@ impl PpuExecutionUnit {
 
         if let Some(code) = ctx.syscall_return() {
             self.state.set_gpr(3, code);
-            self.state.pc += 4;
+            self.state.pc = self.state.pc.wrapping_add(4);
             self.timing.note_syscall_return(code);
         }
         if let Some(kind) = ctx.resumed() {

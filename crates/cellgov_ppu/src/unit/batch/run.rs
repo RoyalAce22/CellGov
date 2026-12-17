@@ -178,7 +178,8 @@ impl PpuExecutionUnit {
                 &mut self.store_buf,
             ) {
                 ExecuteVerdict::Continue => {
-                    self.state.pc += if attempt.pair { 8 } else { 4 };
+                    // [PPC-Book1 p:15 s:1.12.2] In 64-bit mode the effective address arithmetic wraps from 2^64 - 1 to 0, so the word after the last word of the effective space is at 0.
+                    self.state.pc = self.state.pc.wrapping_add(if attempt.pair { 8 } else { 4 });
                     None
                 }
                 ExecuteVerdict::Branch => None,

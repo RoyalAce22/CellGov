@@ -152,10 +152,6 @@ fn is_store(e: &Effect) -> bool {
     )
 }
 
-/// The last word a translating thread runs: the word after it is the
-/// last word of the effective space, whose next address wraps to 0.
-const LAST_RUNNABLE_WORD: u64 = u64::MAX - 7;
-
 /// The zero bytes that stand in for a page no storage holds while
 /// [`PpuExecutionUnit::unbacked_access`] asks whether the PPE performs
 /// the access at all.
@@ -1449,8 +1445,7 @@ impl PpuExecutionUnit {
     ///   translation's end, or of a region that holds no code;
     /// - the unmodelled stop of a real address that an unmodelled span
     ///   holds;
-    /// - the checkstop of a real address no storage holds;
-    /// - the unmodelled stop of the last word of the effective space.
+    /// - the checkstop of a real address no storage holds.
     pub(super) fn translated_fetch<'m>(
         &mut self,
         mem: &'m GuestMemory,
@@ -1479,13 +1474,6 @@ impl PpuExecutionUnit {
         if t.len - (ra - t.ra) < 4 {
             return Err(not_found);
         }
-        // The next instruction address after the last word of the
-        // effective space wraps to 0. CellGov does not model that.
-        if pc > LAST_RUNNABLE_WORD {
-            return Err(PpuFault::Unmodelled(
-                "a fetch of the last word of the effective address space",
-            ));
-        }
         // A fetch from a real address no storage holds checkstops: only a
         // caching-inhibited load takes the machine check. A fetch from an
         // unmodelled span takes the unmodelled stop. A region that holds
@@ -1506,7 +1494,7 @@ impl PpuExecutionUnit {
         let hi = (base + bytes.len() as u64).min(t.ra + t.len);
         let piece = &bytes[(lo - base) as usize..(hi - base) as usize];
         let to_ea = |a: u64| t.ea + (a - t.ra);
-        let last = to_ea(last.min(t.ra + (t.len - 4))).min(LAST_RUNNABLE_WORD);
+        let last = to_ea(last.min(t.ra + (t.len - 4)));
         Ok(((to_ea(start.max(t.ra)), last), (to_ea(lo), piece)))
     }
 
@@ -1599,23 +1587,24 @@ impl PpuExecutionUnit {
         });
     }
 
-    /// Move the read intents of the text runs in `effects[from..]` from
-    /// effective to real addresses, one read intent per real piece.
-    pub(super) fn real_fetches(&self, effects: &mut Vec<Effect>, from: usize) {
-        let tail: Vec<Effect> = effects.drain(from..).collect();
-        for e in tail {
-            let Effect::SharedReadIntent { range, source } = e else {
-                effects.push(e);
-                continue;
-            };
-            // A translated piece ends below 2^43: the translation masks its
-            // RA to `PPE_PTE_RPN` or to the 42 bits of a real address. An
-            // untranslated piece is a suffix of `range`.
-            for (ra, _, n) in self.real_pieces(Access::Fetch, range.start().raw(), range.length()) {
+    /// Publish the block's text runs at real addresses, one read intent
+    /// per real piece.
+    ///
+    /// A run ends at 2^64 at most, which no `ByteRange` at its effective
+    /// address can hold. The run goes to its real pieces first.
+    pub(super) fn publish_real_fetches(&mut self, effects: &mut Vec<Effect>) {
+        for (start, last) in self.fetch_runs.drain(..) {
+            // A run never crosses 2^64, so `last - start + 4` is at most
+            // 2^64 - `start`. A translated piece ends below 2^43: the
+            // translation masks its RA to `PPE_PTE_RPN` or to the 42
+            // bits of a real address. An untranslated piece is a suffix
+            // of the run.
+            let len = last - start + 4;
+            for (ra, _, n) in real_pieces(&self.translations, Access::Fetch, start, len) {
                 effects.push(Effect::SharedReadIntent {
                     range: ByteRange::new(GuestAddr::new(ra), n)
                         .expect("a translated piece lies inside the 62-bit real space"),
-                    source,
+                    source: self.id,
                 });
             }
         }
