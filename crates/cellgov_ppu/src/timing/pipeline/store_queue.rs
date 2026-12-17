@@ -2,7 +2,7 @@
 //! for, and the bytes each entry keeps until it writes them into the
 //! cache.
 
-use super::{Barrier, Level, Op, Operand, Queued, Tables, PENDING_ENTRIES};
+use super::{Barrier, Op, Operand, Queued, Tables, PENDING_ENTRIES};
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
 #[cfg(test)]
@@ -222,8 +222,11 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
 /// line from memory, [`PPU_STORE_MISS_FETCH_CYCLES`] after the store's
 /// last cycle from `t` or after a read-and-claim machine is free and no
 /// machine works on the line's L2 congruence class, whichever is later.
-/// A store that crosses into a second line takes one machine, in the
-/// class of its first byte. The entries keep their drain times. The request
+/// A store that crosses into a second line the L2 does not hold takes a
+/// second machine, in that line's class. In the
+/// `ppu_issue_store_cross_machines` capture, a `sync` after 4 such stores
+/// waits a round more than after 3, as after 8 store misses of one line
+/// each. The entries keep their drain times. The request
 /// takes its data to the L2, so the fetch counts from `t` as the entries
 /// do. When every read-and-claim machine is busy at that last cycle, the
 /// fetch takes [`PPU_STORE_MISS_RC_FULL_CYCLES`] more.
@@ -255,15 +258,22 @@ pub(super) fn queue_store(
     operand: Operand,
     inhibited: bool,
 ) {
-    if !inhibited && tables.caches.store(issue, operand) == Level::Memory {
+    if !inhibited {
         let last = t + u64::from(op.span.saturating_sub(1));
-        let wait = if tables.rc_free.iter().all(|&free| free > last) {
-            k::PPU_STORE_MISS_RC_FULL_CYCLES
-        } else {
-            0
-        };
-        let cycles = k::PPU_STORE_MISS_FETCH_CYCLES + wait;
-        claim_rc_machine(tables, last, operand.ra, cycles);
+        for ra in tables
+            .caches
+            .store_misses(issue, operand)
+            .into_iter()
+            .flatten()
+        {
+            let wait = if tables.rc_free.iter().all(|&free| free > last) {
+                k::PPU_STORE_MISS_RC_FULL_CYCLES
+            } else {
+                0
+            };
+            let cycles = k::PPU_STORE_MISS_FETCH_CYCLES + wait;
+            claim_rc_machine(tables, last, ra, cycles);
+        }
     }
     let Operand { ra, len, .. } = operand;
     // [CBE-Handbook p:134 s:6.1.2.2] the CIU store queue holds

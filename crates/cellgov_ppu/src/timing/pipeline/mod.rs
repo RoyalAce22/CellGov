@@ -1334,8 +1334,8 @@ impl PpeTiming {
     ///
     /// A miss to memory keeps a read-and-claim machine for
     /// [`k::PPU_LOAD_MISS_RC_CYCLES`] from its start. A load across two
-    /// lines takes one machine, in the class of its first byte, as a store
-    /// does. No capture shows the count: the console takes a full trip from
+    /// lines takes one machine, in the class of its first byte. No capture
+    /// shows the count: the console takes a full trip from
     /// memory for each such load, so no run of them holds a second machine
     /// (`ppu_issue_load_cross_machines`).
     ///

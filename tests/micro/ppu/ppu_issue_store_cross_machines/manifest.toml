@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_store_cross_machines"
+
+# A hardware probe: whether a store whose bytes cross from one line the L2
+# does not hold into a second such line takes one read-and-claim machine
+# of the L2 or two. Each loop flushes 16 lines, runs a sync, then sends n
+# stores that each cross two of those lines, or n stores to one line each,
+# and ends with a sync and a chain of dependent addi. The console capture
+# is the answer; ppu/main.c's header lists the cases and the payload
+# layout.
+
+[observe]
+# 25 big-endian u32 words (100 bytes), as ppu/main.c lists: REPS, ITER,
+# CHAIN, F's low word, the smallest and the largest time base ticks a
+# run of each of the 10 cases, and the end mark.
+memory_regions = [
+  { name = "result", addr = 0, size = 100 },
+]
+
+[expect]
+outcome = "completed"

@@ -894,17 +894,21 @@ impl Caches {
     /// A store at cycle `t` of the bytes of `at`: the L1 keeps its copy
     /// of each line current, and the L2 allocates each line it misses.
     ///
-    /// The result is [`Level::Memory`] when the L2 did not hold a line of
-    /// the bytes, and [`Level::L2`] otherwise. The tags take each line at
-    /// once, so a later load finds it in the L2.
-    pub(crate) fn store(&mut self, t: u64, at: Operand) -> Level {
+    /// The result holds the real address of each line that the L2 did not
+    /// hold, the first byte's line first. The tags take each line at once,
+    /// so a later load finds it in the L2.
+    pub(crate) fn store_misses(&mut self, t: u64, at: Operand) -> [Option<u64>; 2] {
         let (first, last) = Self::lines(at);
-        let level = self.store_line(t, first);
-        if last == first {
-            level
+        let missed = |line: Line, level: Level| {
+            (level == Level::Memory).then_some(line.real * k::PPU_CACHE_LINE_BYTES)
+        };
+        let first_miss = missed(first, self.store_line(t, first));
+        let last_miss = if last == first {
+            None
         } else {
-            level.max(self.store_line(t, last))
-        }
+            missed(last, self.store_line(t, last))
+        };
+        [first_miss, last_miss]
     }
 
     /// A store to `line` at cycle `t`, and where the L2 found the line.
@@ -1128,6 +1132,16 @@ impl Caches {
         l1.settle(u64::MAX);
         let held = l1.tags.way_of(L1::set_of(line), line.real).is_some();
         (held, self.l2.find(line.real).is_some())
+    }
+
+    /// [`Self::store_misses`] as [`Level::Memory`] when the L2 did not
+    /// hold a line of the bytes, and [`Level::L2`] otherwise.
+    pub(crate) fn store(&mut self, t: u64, at: Operand) -> Level {
+        if self.store_misses(t, at).iter().any(Option::is_some) {
+            Level::Memory
+        } else {
+            Level::L2
+        }
     }
 
     /// [`Self::load_after`] with every read-and-claim machine free.

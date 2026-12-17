@@ -3,6 +3,7 @@
 //! [CBE-Handbook p:139 s:6.1.5] the L2 allocates on a store miss.
 
 use super::{Caches, Level, Operand};
+use crate::timing::Tail;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
 /// A line no test loads before it starts.
@@ -53,4 +54,64 @@ fn a_store_across_two_lines_finds_memory_when_the_l2_lacks_either_line() {
     caches.load(at(LINE_A), false);
     caches.load(at(LINE_B), false);
     assert_eq!(caches.store(0, at(ACROSS)), Level::L2);
+}
+
+/// The last 4 bytes of a small page, and the real addresses of that page's
+/// last line and of the next page's first line.
+const PAGE_END_EA: u64 = 0x1000_0FFC;
+const PAGE_END_RA: u64 = 0x2000_0FFC;
+const TAIL_RA: u64 = 0x5000_0000;
+
+/// The case, the lines loaded first, the store, and the real lines it
+/// misses.
+type MissRow = (&'static str, &'static [u64], Operand, [Option<u64>; 2]);
+
+#[test]
+fn a_store_reports_the_real_line_of_each_line_the_l2_does_not_hold() {
+    let across_pages = Operand {
+        ea: PAGE_END_EA,
+        ra: PAGE_END_RA,
+        len: 8,
+        tail: Some(Tail { at: 4, ra: TAIL_RA }),
+    };
+    let last_line = PAGE_END_RA - 124;
+    let rows: [MissRow; 5] = [
+        (
+            "across lines, both held",
+            &[LINE_A, LINE_B],
+            at(ACROSS),
+            [None, None],
+        ),
+        (
+            "across lines, first held",
+            &[LINE_A],
+            at(ACROSS),
+            [None, Some(LINE_B)],
+        ),
+        (
+            "across lines, none held",
+            &[],
+            at(ACROSS),
+            [Some(LINE_A), Some(LINE_B)],
+        ),
+        (
+            "across lines, second held",
+            &[LINE_B],
+            at(ACROSS),
+            [Some(LINE_A), None],
+        ),
+        (
+            "across pages, none held",
+            &[],
+            across_pages,
+            [Some(last_line), Some(TAIL_RA)],
+        ),
+    ];
+    for (case, held, store, misses) in rows {
+        let mut caches = Caches::new();
+        for &line in held {
+            caches.load(at(line), false);
+        }
+        assert_eq!(caches.store_misses(0, store), misses, "{case}");
+    }
 }
