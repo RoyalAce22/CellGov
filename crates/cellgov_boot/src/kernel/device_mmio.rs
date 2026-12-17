@@ -95,6 +95,10 @@ mod device_owned_overlap_tests;
 mod ohci_cross_controller_tests;
 
 #[cfg(test)]
+#[path = "tests/ehci_companion_owned_tests.rs"]
+mod ehci_companion_owned_tests;
+
+#[cfg(test)]
 #[path = "tests/ohci_root_hub_tests.rs"]
 mod ohci_root_hub_tests;
 

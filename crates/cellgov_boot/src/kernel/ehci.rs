@@ -443,9 +443,15 @@ struct ControllerMemory<'a> {
 }
 
 impl ControllerMemory<'_> {
-    /// The big-endian word at `bus_address`, or `None` when no DMA window
-    /// of the controller holds it. The real address of a word that the
-    /// call reads goes into `read`.
+    /// The big-endian word at `bus_address`. The real address of a word
+    /// that the call reads goes into `read`.
+    ///
+    /// The call returns `None` when one of these holds:
+    /// - no DMA window of the controller holds the word;
+    /// - a device owns a byte of the word.
+    ///
+    /// A device writes its owned bytes with no write that the memory
+    /// sees, so no write would expire a record of such a word.
     ///
     /// The kernel writes each word of its schedule with a big-endian
     /// `stw` [OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8].
@@ -453,8 +459,11 @@ impl ControllerMemory<'_> {
     /// big-endian.
     fn word(&self, bus_address: u64) -> Option<u32> {
         let dma = self.dma;
-        let word = dma.read_be_u32(self.bus, self.device, bus_address)?;
         let real = dma.real_address(self.bus, self.device, bus_address)?;
+        if dma.owned(real, 4) {
+            return None;
+        }
+        let word = dma.read_be_u32(self.bus, self.device, bus_address)?;
         self.read.borrow_mut().insert(real);
         Some(word)
     }
@@ -1167,6 +1176,7 @@ fn store_start(
 /// gives `false` when one of these holds:
 /// - `list` has a bit that is not known;
 /// - a word of a queue head is outside the controller's DMA windows;
+/// - a device owns a byte of a word of a queue head;
 /// - a queue head is not idle ([`idle_queue_head`]);
 /// - a link does not reference a queue head;
 /// - the list holds more than [`WALK_LIMIT`] queue heads.
@@ -1260,6 +1270,7 @@ fn store_periodic_enable(
 /// - the Frame List Size field holds the reserved value 11b;
 /// - a bit of 31:12 of `base` is not known;
 /// - an entry is outside the controller's DMA windows;
+/// - a device owns a byte of an entry;
 /// - an entry reaches an element that is not idle ([`periodic_links_idle`]);
 /// - the entries reach more than [`PERIODIC_WALK_LIMIT`] elements.
 fn periodic_schedule_idle(
