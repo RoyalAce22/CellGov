@@ -1,0 +1,20 @@
+[test]
+name = "ppu_issue_touch_inhibited_wait"
+
+# A hardware probe of what a caching-inhibited load of RSX local memory
+# waits for after eight touches of memory lines, against a cacheable load
+# after the same touches and against each load with nops for the touches,
+# timed with mftb. The console capture is the answer; ppu/main.c's header
+# lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 144 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 144 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

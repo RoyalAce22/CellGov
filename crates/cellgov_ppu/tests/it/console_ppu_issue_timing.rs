@@ -22,7 +22,7 @@
 
 use cellgov_core::Runtime;
 use cellgov_exec::UnitStatus;
-use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
+use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize};
 use cellgov_ppu::PpuExecutionUnit;
 use cellgov_ps3_abi::hw::ppu_issue::*;
 use cellgov_time::Budget;
@@ -167,6 +167,10 @@ pub(crate) enum Seed {
     /// The GPR that counts the loop's iterations down, for a loop that
     /// does not count in CTR.
     Counter(usize),
+    /// A zero-filled caching-inhibited region of `bytes` at `base`, as
+    /// RSX local memory is for a game process. It lies above the ring
+    /// and the loop.
+    Inhibited(u64, usize),
 }
 
 const ONE: u64 = 0x3FF0_0000_0000_0000;
@@ -799,7 +803,7 @@ fn loop_overlap(at: u64, words: usize, seeds: &[Seed], sibling_words: usize) -> 
             Seed::Links(_, lines) => {
                 regions.extend(lines.iter().map(|&l| (Region::Link(l), l, LINE)));
             }
-            Seed::Gpr(..) | Seed::Fpr(..) | Seed::Counter(_) => {}
+            Seed::Gpr(..) | Seed::Fpr(..) | Seed::Counter(_) | Seed::Inhibited(..) => {}
         }
     }
     // Two half-open ranges meet only when the later start is below the
@@ -910,6 +914,13 @@ fn replay_window(
         })
         .fold(L1_RING, u64::max);
     let mut mem = GuestMemory::new(ring_end as usize);
+    for seed in r.seeds {
+        if let Seed::Inhibited(base, bytes) = *seed {
+            assert!(base >= ring_end, "the inhibited region lies above the ring");
+            mem.install_caching_inhibited_region(base, bytes, "local", PageSize::Page64K)
+                .expect("the region installs");
+        }
+    }
     for (i, w) in words.iter().enumerate() {
         let range = ByteRange::new(GuestAddr::new(at + 4 * i as u64), 4).expect("range");
         mem.apply_commit(range, &w.to_be_bytes()).expect("mapped");
@@ -957,7 +968,7 @@ fn replay_window(
             match *seed {
                 Seed::Gpr(k, v) => state.set_gpr(k, v),
                 Seed::Fpr(k, v) => state.set_fpr(k, v),
-                Seed::Ring(..) | Seed::Links(..) | Seed::Counter(_) => {}
+                Seed::Ring(..) | Seed::Links(..) | Seed::Counter(_) | Seed::Inhibited(..) => {}
             }
         }
         for &(k, v) in &gprs {
@@ -976,7 +987,10 @@ fn replay_window(
                     match *seed {
                         Seed::Gpr(k, v) => state.set_gpr(k, v),
                         Seed::Fpr(k, v) => state.set_fpr(k, v),
-                        Seed::Ring(..) | Seed::Links(..) | Seed::Counter(_) => {}
+                        Seed::Ring(..)
+                        | Seed::Links(..)
+                        | Seed::Counter(_)
+                        | Seed::Inhibited(..) => {}
                     }
                 }
                 ppu

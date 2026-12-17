@@ -70,6 +70,14 @@ impl PpeTiming {
     /// tag. CellGov charges it the trip of a load from memory. The
     /// documents do not give the trip of a caching-inhibited load.
     ///
+    /// A caching-inhibited load also waits for the last line that a touch
+    /// brings. In the `ppu_issue_touch_inhibited_count` capture, a load of
+    /// RSX local memory costs 489 to 523 cycles more after 1, 2 or 4
+    /// touches of memory lines, and 940 after 8. After 8 touches and 200
+    /// independent instructions it costs 727 more. A cacheable load of a
+    /// line in another set waits for none of them
+    /// (`ppu_issue_touch_inhibited_wait`).
+    ///
     /// [CBE-Handbook p:134 s:6.1.2.2] The CIU sends an access to the NCU or to the L2 by the page's I bit.
     /// [CBE-Handbook p:208 s:8.4.1.1] A caching-inhibited load is an EIB operation of the instruction's own length.
     ///
@@ -116,6 +124,11 @@ impl PpeTiming {
             Level::L1 | Level::L2 => (t + erat, exec + erat),
         };
         let start = t.max(queued).max(busy).max(tables.caches.touch_taken());
+        let start = if inhibited {
+            start.max(tables.caches.touch_arrived())
+        } else {
+            start
+        };
         let Operand { ra, len, .. } = at;
         let hit_lat = match class {
             LoadClass::Fixed | LoadClass::Reserve => k::PPU_LOAD_FX_USE_CYCLES,

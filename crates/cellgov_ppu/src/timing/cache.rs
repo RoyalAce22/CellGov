@@ -1107,6 +1107,12 @@ impl Caches {
         self.taken
     }
 
+    /// The cycle the last line that a touch brings arrives, or 0 before
+    /// any such touch. A caching-inhibited load waits for it.
+    pub(crate) fn touch_arrived(&self) -> u64 {
+        self.touch_queue.iter().copied().max().unwrap_or(0)
+    }
+
     /// The cycles a touch of effective address `ea` waits for the data
     /// ERAT: [`k::PPU_TOUCH_DERAT_MISS_CYCLES`] on a miss, else 0. A
     /// cancelled touch (`ra` is `None`) misses an entry that a cancelled
