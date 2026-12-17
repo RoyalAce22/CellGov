@@ -102,7 +102,7 @@ Column definitions:
 
 | Serial | Title | Year | Developer | Engine | Format | Config | Floor | Checkpoint | Steps | Insns | Convergence | Byte parity |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: | ---: | --- | --- |
-| [BCES00664](BCES00664.md) | WipEout HD Fury | 2009 | Sony Liverpool | Studio Liverpool proprietary | Disc ISO | fw 4.93 x base | 2.76 | FirstRsxWrite -> RsxWriteCheckpoint | 38,426 | 9,837,056 | Yes | 953 non-semantic + 7 pending |
+| [BCES00664](BCES00664.md) | WipEout HD Fury | 2009 | Sony Liverpool | Studio Liverpool proprietary | Disc ISO | fw 4.93 x base | 2.76 | FirstRsxWrite -> RsxWriteCheckpoint | 38,425 | 9,836,800 | Yes | 953 non-semantic + 7 pending |
 | [BCUS98103](BCUS98103.md) | Uncharted: Drake's Fortune | 2007 | Naughty Dog | Naughty Dog proprietary | Disc ISO | fw 4.93 x base | 1.94 | FirstRsxWrite -> Fault | 12,432 | 3,182,592 | -- | -- |
 | [NPUA80001](NPUA80001.md) | flOw | 2007 | thatgamecompany | PhyreEngine | PSN HDD | fw 4.93 x base | 1.50 | ProcessExit -> ProcessExit | 6,579 | 1,684,224 | -- | -- |
 | [NPUA80068](NPUA80068.md) | Super Stardust HD | 2007 | Housemarque | Housemarque proprietary | PSN HDD | fw 4.93 x base | 3.70 | FirstRsxWrite -> MaxSteps | 390,427 | 99,949,312 | No (outcome: Timeout vs Completed) | -- |
