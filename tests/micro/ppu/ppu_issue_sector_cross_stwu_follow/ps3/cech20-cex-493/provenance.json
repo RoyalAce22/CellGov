@@ -44,7 +44,7 @@
       "../../support/common/patch_toc.py": "6218bae28d718aeb19ab94b5fc464e526dbb46270e2614ed10922a8773edd229",
       "../../support/common/test_patch_toc.py": "a3d0a7fbc4a930ec1ab2639100c2d7cb0900e37a20826c1cb4745accf5d10fcd",
       "build.sh": "9eb89238f88e7b179e826cc785126600bc53d8451f6399a6cda3fcba3e006398",
-      "ppu/main.c": "b385e2f093b1766a107ad96c0f9eb9899b26bdf17de99c93dcef60363dfab561"
+      "ppu/main.c": "73196b5cd4ee2560a73bb3805d21034d1afc3f8d3ea08ec7557ec79fe255ff35"
     }
   },
   "artifacts": {
