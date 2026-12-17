@@ -247,6 +247,8 @@ value. The hypervisor answers such a node only at the read sites that a
 static analysis of the kernel shows discard the second value. A read
 from any other site is a refusal. These cases fail the generator:
 
+- a row or an absent key that names a firmware that is neither logged
+  nor one of the 1.50, 1.94 and 3.70 kernels;
 - a row that names a logged firmware whose boot does not read the node;
 - an absent key for a logged firmware whose boot does not read it;
 - an absent key of a bus or a partition whose nodes the walk's capture
