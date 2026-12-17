@@ -331,6 +331,18 @@ pub(crate) struct RegisterReader {
     /// The store that writes the loaded word back, with the bits it can
     /// pass back unknown.
     pass_back: Option<RegisterPassBack>,
+    /// The gate of the load ([`GuestMemory::declare_register_reader_gated`]).
+    gate: Option<ReaderGate>,
+}
+
+/// The register word that decides which gated bits a reader keeps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ReaderGate {
+    /// The real address of the gate word.
+    word: u64,
+    /// The bits that the reader keeps while the same bit of the gate word
+    /// is not a known 0.
+    bits: u32,
 }
 
 /// A store instruction that a register word takes a store from.
@@ -637,6 +649,54 @@ impl GuestMemory {
         kept: u32,
         pass_back: Option<RegisterPassBack>,
     ) -> Result<(), MemError> {
+        self.insert_register_reader(real, reader, kept, pass_back, None)
+    }
+
+    /// Declare the instruction at `reader` a reader of the register word at
+    /// `real`, as [`Self::declare_register_reader`] does, with a gate.
+    ///
+    /// `gate` holds the real address of the gate word and the gated bits.
+    /// The word answers the load while these bits are known:
+    /// - each bit of `kept`;
+    /// - each gated bit that is not a known 0 in the gate word.
+    ///
+    /// The memory reads the gate word at the load. The caller must make sure
+    /// that no store sets a gated bit of the gate word between the load and
+    /// the code's use of the loaded word. `pass_back` keeps its gated bits:
+    /// while the gate bit is a known 0, the load can read a gated bit as a
+    /// 0 that it does not know ([`RegisterStore::own`]).
+    ///
+    /// # Errors
+    ///
+    /// Declares nothing on an error. Returns one of these:
+    /// - [`MemError::NoRegisterWord`] when the memory holds no register
+    ///   word at `real` or at the gate word;
+    /// - [`MemError::RegisterReaderRepeated`] when `reader` is a reader of
+    ///   the word already.
+    pub fn declare_register_reader_gated(
+        &mut self,
+        real: u64,
+        reader: u64,
+        kept: u32,
+        pass_back: Option<RegisterPassBack>,
+        gate: (u64, u32),
+    ) -> Result<(), MemError> {
+        let (word, bits) = gate;
+        self.register_at(word)
+            .ok_or(MemError::NoRegisterWord { real: word })?;
+        let gate = ReaderGate { word, bits };
+        self.insert_register_reader(real, reader, kept, pass_back, Some(gate))
+    }
+
+    /// Insert a reader of the register word at `real` in its sorted place.
+    fn insert_register_reader(
+        &mut self,
+        real: u64,
+        reader: u64,
+        kept: u32,
+        pass_back: Option<RegisterPassBack>,
+        gate: Option<ReaderGate>,
+    ) -> Result<(), MemError> {
         let (file, index) = self
             .register_at(real)
             .ok_or(MemError::NoRegisterWord { real })?;
@@ -658,6 +718,7 @@ impl GuestMemory {
             reader,
             kept,
             pass_back,
+            gate,
         };
         self.register_readers.insert(at, reader);
         let passed = pass_back.map_or(0, |p| p.bits);
@@ -787,8 +848,20 @@ impl GuestMemory {
             .binary_search_by_key(&(word_real, reader), |r| (r.real, r.reader))
             .ok()?;
         let file = &self.register_files[file];
-        let kept = self.register_readers[declared].kept;
+        let kept = self.kept_by(&self.register_readers[declared])?;
         (kept & !file.words[index].known == 0).then(|| (word_real, &file.bytes[index][..]))
+    }
+
+    /// The bits that `reader` keeps now: its kept bits, and each gated bit
+    /// that is not a known 0 in the gate word. Returns `None` when the
+    /// memory holds no register word at the gate.
+    fn kept_by(&self, reader: &RegisterReader) -> Option<u32> {
+        let Some(gate) = reader.gate else {
+            return Some(reader.kept);
+        };
+        let word = self.register_word(gate.word)?;
+        let known_zero = word.known & !word.value;
+        Some(reader.kept | (gate.bits & !known_zero))
     }
 
     /// The bytes of the register word at `real`, or `None` when the memory

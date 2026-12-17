@@ -1545,6 +1545,10 @@ use register::{RegisterFile, RegisterReader, RegisterWriter};
 mod register_tests;
 
 #[cfg(test)]
+#[path = "tests/register_gate_tests.rs"]
+mod register_gate_tests;
+
+#[cfg(test)]
 #[path = "tests/register_writer_tests.rs"]
 mod register_writer_tests;
 

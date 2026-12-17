@@ -31,7 +31,7 @@ fn line(mem: &cellgov_mem::GuestMemory, base: u64) -> Option<Line> {
 }
 
 #[test]
-fn the_kernel_s_enable_store_is_the_only_declared_writer() {
+fn the_kernel_s_setup_enable_store_is_its_table_s_only_row_and_a_declared_writer() {
     assert_eq!(OHCI_ENABLE_STORES.len(), 1);
     assert_eq!(OHCI_ENABLE_STORES[0].store, ENABLE_STORE);
     assert_eq!(OHCI_ENABLE_STORES[0].register, HC_INTERRUPT_ENABLE);
