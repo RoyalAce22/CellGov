@@ -14,6 +14,10 @@ mod store_miss_sync_tests;
 mod flush_miss_sync_tests;
 
 #[cfg(test)]
+#[path = "tests/l2_request_tests.rs"]
+mod l2_request_tests;
+
+#[cfg(test)]
 #[path = "tests/load_miss_sync_tests.rs"]
 mod load_miss_sync_tests;
 
@@ -34,21 +38,27 @@ mod shared_machines_tests;
 ///   task: the fetch of a line from memory for an older store, load or
 ///   touch, or an older `dcbf` of a line the L2 did not hold;
 /// - the cycle the L2 store queue gives the L2 the request of the last
-///   older store or `dcbf` ([`send_l2_request`]).
+///   older store or `dcbf` ([`send_l2_request`]);
+/// - the cycle each task of a runnable sibling thread on a read-and-claim
+///   machine completes.
 ///
 /// An `lwsync` or an `isync` holds them from the later of `t` and the
 /// cycle the request of an older `dcbf` of a line the L2 did not hold
 /// leaves the store queue ([`PPU_DCBF_MISS_QUEUE_CYCLES`]). It does not
 /// wait for that `dcbf`'s read-and-claim machine.
 ///
-/// The model's `sync` waits only for the tasks of its own thread. On the
-/// console it waits for a sibling's tasks too. In the
-/// `ppu_issue_shared_kinds` capture, a bare `sync` takes about 3 times as
-/// long beside a sibling whose stores miss the L2 as beside a sibling of
-/// `addi`. That sibling issues no `sync`.
-///
 /// [CBE-Handbook p:795 s:C.3.5] a `sync` or an `lwsync` at the bottom of
 /// the store queue waits for the L2's `sync_done` signal.
+///
+/// The `ppu_issue_sync_sibling` capture shows the wait for the sibling's
+/// tasks. Its timed thread does no load or store. In cycles an iteration:
+/// - a `sync` and 256 `addi` take 3072 beside a sibling whose `dcbf` and
+///   stores miss the L2, and 963 beside a sibling of `addi`;
+/// - the 256 `addi` with no `sync` take 723 and 738 beside the same
+///   siblings.
+///
+/// The model sees at most one task of each machine of the sibling, so
+/// its `sync` waits less than the console's.
 ///
 /// [CBE-Handbook p:144 s:6.1.5.7] a store that the L2 store queue gives
 /// to a read-and-claim state machine is complete when that machine
@@ -60,7 +70,10 @@ mod shared_machines_tests;
 /// [`PPU_DCBF_MISS_QUEUE_CYCLES`]: k::PPU_DCBF_MISS_QUEUE_CYCLES
 pub(super) fn barrier_start(tables: &Tables, t: u64, barrier: Barrier) -> u64 {
     match barrier {
-        Barrier::Sync => t.max(tables.rc_done()).max(tables.l2_request),
+        Barrier::Sync => t
+            .max(tables.rc_done())
+            .max(tables.l2_request)
+            .max(tables.sibling_rc_done()),
         Barrier::Lwsync | Barrier::Isync => t.max(tables.flush_queued),
     }
 }
@@ -74,6 +87,12 @@ impl Tables {
     /// last task, or 0.
     pub(super) fn rc_done(&self) -> u64 {
         self.rc_free.iter().copied().max().unwrap_or(0)
+    }
+
+    /// The latest cycle a task of a runnable sibling thread on a
+    /// read-and-claim machine completes, or 0.
+    fn sibling_rc_done(&self) -> u64 {
+        self.sibling_rc_free.iter().copied().max().unwrap_or(0)
     }
 }
 

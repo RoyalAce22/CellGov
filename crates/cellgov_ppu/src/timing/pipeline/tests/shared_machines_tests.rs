@@ -116,12 +116,12 @@ fn a_store_miss_waits_for_a_machine_the_siblings_tasks_hold() {
                 assert!(timing.now() > arrival);
                 timing.set_siblings(siblings, pressure);
             }
-            let cycles = retire(&mut timing, own_line, &[STW_R12, SYNC, ADDI]);
-            (arrival, cycles)
+            let cycles = retire(&mut timing, own_line, &[STW_R12]);
+            (arrival, cycles, timing.tables.rc_done())
         };
-        let (arrival, cycles) = run(p);
-        let (_, free) = run(without_tasks(p));
-        assert_eq!(cycles.len(), 3);
+        let (arrival, cycles, done) = run(p);
+        let (_, free, free_done) = run(without_tasks(p));
+        assert_eq!(cycles.len(), 1);
         assert_eq!(cycles[0], free[0]);
         let wait = if held {
             (arrival + shortest(&p)).saturating_sub(cycles[0])
@@ -130,8 +130,8 @@ fn a_store_miss_waits_for_a_machine_the_siblings_tasks_hold() {
         };
         assert_eq!(wait > 0, held);
         assert_eq!(
-            cycles[2],
-            free[2] + wait + u64::from(full) * k::PPU_STORE_MISS_RC_FULL_CYCLES,
+            done,
+            free_done + wait + u64::from(full) * k::PPU_STORE_MISS_RC_FULL_CYCLES,
             "{misses} sibling store misses, {siblings} siblings, line {own_line:#x}",
         );
     }
@@ -146,14 +146,36 @@ fn without_tasks(p: PpeIssuePressure) -> PpeIssuePressure {
 }
 
 #[test]
-fn a_sync_waits_for_no_task_of_a_sibling() {
+fn a_sync_waits_for_the_longest_task_of_a_runnable_sibling() {
     let p = sibling(6);
-    let run = |pressure| {
-        let mut timing = PpeTiming::new();
-        timing.set_siblings(1, pressure);
-        retire(&mut timing, OTHER_CLASS, &[SYNC, ADDI])
-    };
-    assert_eq!(run(p), run(without_tasks(p)));
+    let longest = p.l2_tasks.iter().map(|t| u64::from(t.remaining)).max();
+    let longest = longest.expect("the sibling keeps six tasks");
+    // Each row: the runnable siblings when the sync retires, after one
+    // sibling's tasks arrived; and whether the sync waits for them.
+    let rows = [(0, false), (1, true)];
+    for (siblings, waits) in rows {
+        let run = |pressure| {
+            let mut timing = PpeTiming::new();
+            let arrival = timing.now();
+            timing.set_siblings(1, pressure);
+            timing.set_siblings(siblings, pressure);
+            (arrival, retire(&mut timing, OTHER_CLASS, &[SYNC, ADDI]))
+        };
+        let (arrival, held) = run(p);
+        let (_, free) = run(without_tasks(p));
+        assert_eq!(held.len(), 2);
+        assert_eq!(held[0], free[0]);
+        assert!(
+            arrival + longest > free[0],
+            "the task outlasts the sync's issue"
+        );
+        let wait = if waits {
+            arrival + longest - free[0]
+        } else {
+            0
+        };
+        assert_eq!(held[1], free[1] + wait, "{siblings} siblings");
+    }
 }
 
 #[test]

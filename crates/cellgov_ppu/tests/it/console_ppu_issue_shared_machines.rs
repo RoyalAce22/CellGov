@@ -16,8 +16,8 @@
 //! main thread's misses wait for.
 //!
 //! The model gives the main thread's misses the machines the sibling's
-//! tasks leave. It falls well short of the console's cost, and it has no
-//! wait of a `sync` for a sibling's tasks. Tests pin those differences.
+//! tasks leave, and its `sync` waits for the sibling's tasks. It falls
+//! well short of the console's cost. Tests pin that difference.
 
 use crate::console_ppu_issue_timing::{
     assert_loops_within_band, replay_beside_for, replay_measured_for, Replay, Seed, Sibling,
@@ -303,7 +303,7 @@ fn the_model_falls_short_of_the_console_beside_a_sibling_that_misses_the_l2() {
 const SYNC_GROWTH: f64 = 2.5;
 
 #[test]
-fn a_sync_waits_for_a_siblings_store_misses_on_the_console_though_the_model_waits_for_none() {
+fn a_sync_waits_for_a_siblings_store_misses_on_the_console_longer_than_in_the_model() {
     let w = kinds();
     // The sibling of phase 5 issues no `sync` of its own: a bare `sync` of
     // the main thread slows only for the sibling's fetches.
@@ -316,15 +316,16 @@ fn a_sync_waits_for_a_siblings_store_misses_on_the_console_though_the_model_wait
         "a bare sync: beside the sibling's store misses {stores:.0} cycles an iteration, \
          beside addi {addi:.0}"
     );
-    // The model's `sync` waits for no task of the sibling, so the loop
-    // keeps its time beside `addi`. This assertion goes red once the
-    // model's `sync` waits for the sibling.
+    // The model's `sync` waits for the sibling's tasks too. It sees at most
+    // one task of each machine, so it waits less than the console's. This
+    // assertion goes red once the model reaches the console; assert the
+    // two within a band then.
     let sibling = flushing_sibling(OTHER_OFFSET, false);
     let (m_addi, m_stores) = (cellgov(0, Some(&ADDI)), cellgov(0, Some(&sibling)));
     assert!(
-        m_stores <= m_addi * (1.0 + BAND),
+        m_addi * (1.0 + BAND) < m_stores && m_stores < stores,
         "a bare sync: beside the sibling's store misses {m_stores:.0} cycles an \
-         iteration in CellGov, beside addi {m_addi:.0}; assert it against the console"
+         iteration in CellGov, beside addi {m_addi:.0}, the console {stores:.0}"
     );
 }
 
@@ -444,17 +445,7 @@ fn a_sibling_of_six_store_misses_slows_six_store_misses_on_the_console_and_most_
         cellgov(SIX_SYNC, Some(&flushing_sibling(SAME_OFFSET, true))),
     );
     assert!(
-        m_same > m_addi && m_other > m_addi,
+        m_other > m_same && m_same > m_addi,
         "same classes {m_same:.0}, other classes {m_other:.0}, addi {m_addi:.0}"
-    );
-    // The model's known difference: it orders the sibling's two placements
-    // the other way. Each `dcbf` of the sibling waits for the `addi` that
-    // forms its address, which spaces the sibling's flushes. This
-    // assertion goes red once the model orders the placements as the
-    // console does; assert `m_other > m_same` then.
-    assert!(
-        m_same > m_other,
-        "the model now orders the placements as the console does (other classes \
-         {m_other:.0}, same classes {m_same:.0}); assert other above same instead"
     );
 }

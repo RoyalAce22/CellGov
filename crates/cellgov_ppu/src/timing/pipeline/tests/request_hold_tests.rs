@@ -49,6 +49,7 @@ fn a_thread_that_flushes_and_stores_with_no_sync_keeps_its_tasks_within_a_round_
     // most the longest task.
     let requests = 6 * (k::PPU_L2_REQUEST_CYCLES + k::PPU_L2_MISS_REQUEST_CYCLES);
     let bound = requests + super::super::LONGEST_RC_TASK;
+    let mut peak = 0u64;
     for r in 0..ROUNDS {
         for (i, insn) in insns.iter().enumerate() {
             let at = 0x1000 + 4 * i as u64;
@@ -56,11 +57,16 @@ fn a_thread_that_flushes_and_stores_with_no_sync_keeps_its_tasks_within_a_round_
             timing.retire_instruction(at, &ops[..n], at + 4 * n.max(1) as u64);
         }
         let ahead = timing.tables.rc_done().saturating_sub(timing.now());
+        peak = peak.max(ahead);
         assert!(
             ahead <= bound,
             "round {r}: the machines' last task completes {ahead} cycles past the thread's clock"
         );
     }
+    assert!(
+        peak > 0,
+        "the machines' tasks never lasted past the thread's clock"
+    );
 }
 
 /// [CBE-Handbook p:147 s:6.1.6.4] a `dcbz` is handled like a store and
