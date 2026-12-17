@@ -137,9 +137,9 @@ fn a_set_on_a_device_that_the_partition_did_not_open_is_not_ready() {
     );
 }
 
-/// Each call is a named refusal, and no later get sees a change.
 #[test]
-fn a_set_that_passes_each_check_or_is_unsourced_is_a_refusal_that_changes_no_entry() {
+fn a_set_for_the_open_bus_or_past_each_check_or_at_an_unread_firmware_is_a_refusal_that_changes_no_entry(
+) {
     let memory = GuestMemory::new(0x1000);
     let mut hv = opened(true, &[1, 3], &memory);
     let cases: &[(&str, [u64; 4], UnmodelledError)] = &[

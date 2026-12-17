@@ -27,6 +27,13 @@ pub const GET_LOGICAL_PARTITION_ID: u64 = 74;
 /// r7. On success, r4 and r5 hold the node's two values.
 pub const READ_REPOSITORY_NODE: u64 = 91;
 
+/// `set_dabr`: the DABR value in r3, the DABRX value in r4, and no
+/// output.
+///
+/// lv1's handler [OFW-4.93 lv1 a:0x2EB4C8] checks r4 and sets both
+/// registers of the calling thread; see [`crate::lv1::dabr`].
+pub const SET_DABR: u64 = 96;
+
 /// `lv1_comm_dev_logical_console_construct`, by the name psdevwiki
 /// gives 105 [PS3DEVWIKI-HV-SYSCALLS s:HV_Syscalls]. The headers call it
 /// `undocumented_function_105`.

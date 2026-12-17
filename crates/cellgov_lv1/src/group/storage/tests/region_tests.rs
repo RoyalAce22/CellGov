@@ -162,6 +162,12 @@ fn a_device_that_the_partition_did_not_open_is_not_ready() {
         hv.dispatch_with(&create([u64::MAX, 0x7E01, 1, 0, LAID]), &memory),
         status(CREATE_REGION_NOT_READY_STATUS)
     );
+    // The ready check comes before slot 42 [OFW-4.93 lv1 a:0x251AC4-0x251AF8]
+    // [OFW-4.93 lv1 a:0x254A88-0x254AB4].
+    assert_eq!(
+        hv.dispatch_with(&create([0, 0x7E01, 1, 0, LAID]), &memory),
+        status(CREATE_REGION_NOT_READY_STATUS)
+    );
 }
 
 /// Device 4 holds one free region object, so a free gap passes the
@@ -199,8 +205,6 @@ fn a_call_at_an_unread_firmware_is_a_refusal() {
     );
 }
 
-/// No call of this module changes a hashed surface: a refused check
-/// keeps no region.
 #[test]
 fn an_answered_check_carries_no_change() {
     let memory = GuestMemory::new(0x1000);

@@ -179,6 +179,8 @@ fn each_captured_region_with_no_mapping_frees_and_leaves_the_others() {
     let mut state = held(&[]);
     let regions: Vec<DmaRegion> = state.dma_regions().collect();
     assert_eq!(regions.len(), GAME_OS_DMA_REGIONS.len());
+    assert!(regions.len() > 1);
+    let mut recorded = 0;
     for (freed, held_region) in regions.iter().enumerate() {
         assert_eq!(
             free(&state, &free_of(*held_region)),
@@ -195,7 +197,9 @@ fn each_captured_region_with_no_mapping_frees_and_leaves_the_others() {
             state.regions_of(device).next().is_some(),
             "{held_region:?}"
         );
+        recorded += usize::from(state.pool_freed(device));
     }
+    assert!(recorded > 0);
     assert_eq!(state.freed_pools().count(), 0);
 }
 

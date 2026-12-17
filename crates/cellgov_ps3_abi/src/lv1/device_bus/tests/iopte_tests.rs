@@ -46,9 +46,12 @@ fn the_put_iopte_statuses_mark_their_registers() {
     assert_eq!(PUT_IOPTE_IO_ID_R3, 0x0000_0008_FFFF_FFEF);
     assert_eq!(PUT_IOPTE_FLAGS_R3, 0x0000_0010_FFFF_FFEF);
     assert_eq!(PUT_IOPTE_NO_ENTRY_R3, 0x0000_0002_FFFF_FFFA);
+}
+
+#[test]
+fn the_put_iopte_flags_mask_is_the_dma_map_mask_and_holds_the_kernel_flags() {
     // map_device_dma_region's handler repeats the same flags check.
     assert_eq!(PUT_IOPTE_FLAGS_MASK, DMA_MAP_FLAGS_MASK);
     assert_eq!(KERNEL_IOPTE_FLAGS & !PUT_IOPTE_FLAGS_MASK, 0);
     assert_ne!(KERNEL_IOPTE_FLAGS & IOPTE_PP_MASK, 0);
-    assert_eq!(put_iopte_worker("4.92"), None);
 }

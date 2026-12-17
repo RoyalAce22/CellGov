@@ -258,7 +258,7 @@ fn each_failed_check_answers_its_marked_r3_in_lv1_order() {
 }
 
 #[test]
-fn a_long_range_or_a_table_with_no_storage_refuses() {
+fn a_long_range_or_a_table_with_no_storage_refuses_and_a_size_of_0_reads_no_entry() {
     let no_storage = GuestMemory::new(0);
     assert_eq!(
         invalidate(&no_storage, &invalidate_request(0, ADDRESS, 0, 12)),

@@ -31,7 +31,7 @@ fn each_check_gets_its_marked_status_in_lv1_order() {
 }
 
 #[test]
-fn the_marked_statuses_hold_their_codes_in_the_low_word() {
+fn the_marked_statuses_hold_their_codes_and_segment_7_sits_at_0x7000_0000() {
     assert_eq!(IO_SEGMENT_NO_SPACE_R3, 0x0000_0001_FFFF_FFFA);
     assert_eq!(IO_SEGMENT_SIZE_R3, 0x0000_0002_FFFF_FFEF);
     assert_eq!(IO_SEGMENT_PAGE_SHIFT_R3, 0x0000_0004_FFFF_FFEF);

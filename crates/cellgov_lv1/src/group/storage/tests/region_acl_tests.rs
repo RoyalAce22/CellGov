@@ -143,6 +143,12 @@ fn a_device_that_the_partition_did_not_open_is_not_ready() {
         hv.dispatch_with(&acl([u64::MAX, 0, 0]), &memory),
         status(CREATE_REGION_NOT_READY_STATUS)
     );
+    // The ready check comes before slot 42 [OFW-4.93 lv1 a:0x251654-0x251748]
+    // [OFW-4.93 lv1 a:0x2538EC-0x253928].
+    assert_eq!(
+        hv.dispatch_with(&acl([0, 0, 0]), &memory),
+        status(CREATE_REGION_NOT_READY_STATUS)
+    );
     assert_eq!(hv.dispatch_with(&acl([3, 0, 0]), &memory), entry(FIRST, 3));
 }
 
@@ -164,7 +170,6 @@ fn a_call_for_the_open_storage_bus_or_at_an_unread_firmware_is_a_refusal() {
     );
 }
 
-/// The call changes no hashed surface.
 #[test]
 fn an_answered_entry_carries_no_change() {
     let memory = GuestMemory::new(0x1000);

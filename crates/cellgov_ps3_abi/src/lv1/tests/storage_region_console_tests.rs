@@ -207,11 +207,15 @@ fn the_captured_policy_entry_4_passes_the_call_of_the_game_os_partition() {
 #[test]
 fn the_captured_devices_have_the_method_tables_that_give_slot_42() {
     let words = captured();
+    let managers = region_managers("4.93").expect("the 4.93 managers");
+    let modelled: Vec<u64> = managers.devices.iter().map(|device| device.id).collect();
+    assert_eq!(modelled, METHOD_TABLES.map(|(id, _)| id));
     for (id, table) in METHOD_TABLES {
         assert_eq!(read(&words, device(&words, id)), table, "device {id}");
     }
     for id in [5, 6] {
         assert_eq!(device(&words, id), 0, "device {id}");
+        assert!(managers.device(id).is_none(), "device {id}");
     }
     assert_eq!(
         read(&words, device(&words, 3) + DEVICE_3_BYTE_OFFSET),
@@ -226,11 +230,13 @@ fn each_captured_region_manager_is_the_modelled_manager() {
     let managers = region_managers("4.93").expect("the 4.93 managers");
     let table = registration("4.93").expect("the 4.93 registration");
     assert_eq!(managers.devices.len(), table.devices.len());
+    let mut checked = 0;
     for modelled in managers.devices {
         let object = device(&words, modelled.id);
         let RegionCreation::Manager(manager) = modelled.creation else {
             continue;
         };
+        checked += 1;
         let captured_manager = read(&words, object + MANAGER_OFFSET);
         assert_eq!(
             read(&words, captured_manager + MANAGER_DEVICE_OFFSET),
@@ -256,6 +262,7 @@ fn each_captured_region_manager_is_the_modelled_manager() {
             modelled.id
         );
     }
+    assert_eq!(checked, 3, "devices 1, 3 and 4 hold a manager");
 }
 
 /// lv1 uses the storage bus object as the device for -1

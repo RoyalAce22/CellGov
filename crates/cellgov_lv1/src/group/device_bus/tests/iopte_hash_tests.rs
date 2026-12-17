@@ -52,8 +52,6 @@ fn io_page_table_sync_term_lane_vector_golden() {
     assert_eq!(state.sync_term(), sum);
 }
 
-/// A clear and a release of the segment each remove the entries that
-/// the write added, so the term goes back to the empty state's.
 #[test]
 fn a_clear_or_a_release_removes_the_entries_from_the_sync_term() {
     let segment = |index| IoSegment {

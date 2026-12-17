@@ -69,6 +69,7 @@ fn r7_selects_small_pages_or_the_first_equal_page_shift_within_the_count() {
 fn the_match_holds_the_low_16_high_bits_then_address_bits_0_to_40() {
     let cases = [
         (0, ADDRESS, false, 0x0000_0000_0012_3401),
+        (0, ADDRESS | 0x80_0000, false, 0x0000_0000_0012_3481),
         (5, ADDRESS, true, 0x0005_0000_0012_3405),
         (0x1_0005, ADDRESS | 0x7F_FFFF, false, 0x0005_0000_0012_3401),
     ];
@@ -108,10 +109,19 @@ fn the_primary_group_xors_the_segment_page_index_with_the_vsid() {
 }
 
 #[test]
+fn the_search_ignores_the_software_bits_57_to_60() {
+    let software =
+        doubleword_bit(57) | doubleword_bit(58) | doubleword_bit(59) | doubleword_bit(60);
+    assert_eq!(INVALIDATE_IGNORED, software);
+}
+
+#[test]
 fn a_large_entry_matches_the_size_index_of_its_lowest_clear_field_bit() {
     let mut cases = vec![
+        (0, 0, true),
         (0x0010_0000, 0, true),
         (0x0010_0000, 1, false),
+        (LARGE_PAGE_FIELD | 0x0010_0000, 7, false),
         (0x0010_0000 | PPE_PTE_LP, 0, false),
         (0x0010_0000 | PPE_PTE_LP, 1, true),
     ];

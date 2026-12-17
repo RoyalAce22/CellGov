@@ -385,7 +385,7 @@ pub const fn regions_overlap(new: ManagedRegion, old: ManagedRegion) -> bool {
 pub enum CreateCheck {
     /// lv1 returns this status.
     Refused(i64),
-    /// The call passes each check, and lv1 goes on to write the region
+    /// The call passes each check, and lv1 continues to write the region
     /// table.
     Passed,
     /// lv1's function reads a value that no source gives: the device's

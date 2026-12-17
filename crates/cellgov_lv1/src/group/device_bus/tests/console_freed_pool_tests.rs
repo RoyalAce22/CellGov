@@ -205,7 +205,7 @@ fn address_of(disposition: &HypercallDisposition) -> Option<u64> {
 /// The three captured pools share one backend and hold three different
 /// allocator words, so each takes an allocator of its own. A close gives
 /// the closed device its first captured region again and leaves the
-/// other devices' answers.
+/// other devices' regions.
 #[test]
 fn a_close_resets_its_own_device_alone_as_the_captured_allocator_words_differ() {
     let pools = captured_pools();
@@ -226,21 +226,28 @@ fn a_close_resets_its_own_device_alone_as_the_captured_allocator_words_differ() 
             let open = |device: OpenDevice| call(OPEN_DEVICE, &[device.bus, device.device, 0]);
             let freed = first_region(closed);
             dispatch_ok(&mut hv, &open(closed));
+            dispatch_ok(&mut hv, &open(other));
+            let kept = first_region(other);
             assert_eq!(
                 address_of(&hv.dispatch(&allocate(closed, freed))),
                 Some(freed.address),
                 "{closed:?}"
             );
-            dispatch_ok(&mut hv, &call(CLOSE_DEVICE, &[closed.bus, closed.device]));
-            dispatch_ok(&mut hv, &open(closed));
-            dispatch_ok(&mut hv, &open(other));
-
-            let kept = first_region(other);
             assert_eq!(
                 address_of(&hv.dispatch(&allocate(other, kept))),
                 Some(kept.address),
+                "{other:?}"
+            );
+            dispatch_ok(&mut hv, &call(CLOSE_DEVICE, &[closed.bus, closed.device]));
+            dispatch_ok(&mut hv, &open(closed));
+
+            let devices = hv.groups().device_bus();
+            assert_eq!(
+                devices.regions_of(other).collect::<Vec<_>>(),
+                [kept],
                 "{other:?} after a close of {closed:?}"
             );
+            assert!(!devices.pool_freed(other));
             assert_eq!(
                 address_of(&hv.dispatch(&allocate(closed, freed))),
                 Some(freed.address),

@@ -122,7 +122,7 @@ fn space_0(words: &BTreeMap<u64, u64>) -> u64 {
 }
 
 #[test]
-fn each_4_93_worker_descriptor_is_the_captured_memory_call_entry() {
+fn each_4_93_worker_descriptor_is_the_captured_memory_call_entry_and_4_92_has_no_worker() {
     let path = cellgov_micro_suite::required_peek!(LIVE_TABLE_CAPTURE, "memory_call_table.tsv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
     type Lookup = fn(&str) -> Option<&'static IoSegmentWorker>;

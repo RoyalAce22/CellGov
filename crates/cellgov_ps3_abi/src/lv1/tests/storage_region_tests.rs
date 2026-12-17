@@ -151,6 +151,17 @@ fn regions_overlap_wraps_each_end() {
         size: u64::MAX,
     };
     assert!(!regions_overlap(wrapping, old));
+    let wrapping_old = ManagedRegion {
+        start: u64::MAX - 0x10,
+        size: 0x20,
+    };
+    assert!(!regions_overlap(
+        ManagedRegion {
+            start: u64::MAX - 8,
+            size: 1
+        },
+        wrapping_old
+    ));
     assert!(regions_overlap(
         ManagedRegion {
             start: 0xF0,

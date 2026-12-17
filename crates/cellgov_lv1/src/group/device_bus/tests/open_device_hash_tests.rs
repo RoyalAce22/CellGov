@@ -69,9 +69,10 @@ fn a_second_open_of_one_device_leaves_the_state_and_term() {
 
 #[test]
 fn the_group_surface_is_on_its_own_lane_source() {
-    let rows: [(&str, u8, u8); 2] = [
+    let rows: [(&str, u8, u8); 3] = [
         ("open device", OPEN_DEVICE_SOURCE, 176),
         ("io segment", IO_SEGMENT_SOURCE, 186),
+        ("io page table", IO_PAGE_TABLE_SOURCE, 187),
     ];
     for (name, source, expected) in rows {
         let surfaces: Vec<_> = GROUP
