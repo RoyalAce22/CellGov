@@ -5,6 +5,7 @@
 use cellgov_event::UnitId;
 use cellgov_lv1::HypercallRefusal;
 use cellgov_ps3_abi::lv1::call::GET_RTC;
+use cellgov_ps3_abi::lv1::rtc::{lv1_milliseconds, GET_RTC_KEPT_MS};
 
 use super::{runtime_with, step, PC};
 use crate::runtime::types::StepError;
@@ -18,7 +19,12 @@ const LAST_KEPT_TIME_BASE: u64 = 100 * 79_800 - 1;
 /// caller read in millisecond 100 makes lv1 ask the system controller
 /// [OFW-4.93 lv1 a:0x2F7688-0x2F77AC].
 #[test]
-fn a_get_rtc_after_the_caller_read_millisecond_100_is_refused() {
+fn a_get_rtc_is_answered_to_the_callers_millisecond_99_and_refused_from_its_millisecond_100() {
+    assert_eq!(lv1_milliseconds(LAST_KEPT_TIME_BASE), GET_RTC_KEPT_MS);
+    assert_eq!(
+        lv1_milliseconds(LAST_KEPT_TIME_BASE + 1),
+        GET_RTC_KEPT_MS + 1
+    );
     let rows = [
         (None, true),
         (Some(LAST_KEPT_TIME_BASE), true),

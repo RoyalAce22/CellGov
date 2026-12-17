@@ -4,7 +4,9 @@ use crate::group::memory::address_space::AddressSpaceState;
 use crate::group::spe::{LogicalSpe, LogicalSpeState};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::event_port::game_os_port_id;
-use cellgov_ps3_abi::lv1::spe::{game_os_spe_call, GameOsSpeCall};
+use cellgov_ps3_abi::lv1::spe::{
+    game_os_spe_call, GameOsSpeCall, LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_2,
+};
 use cellgov_time::GuestTicks;
 
 /// The 4.93 kernel's boot SPE construct
@@ -148,18 +150,53 @@ fn port_0_removes_the_notifier_whatever_the_mask() {
     }
 }
 
+/// The +184 doubleword of a new type 0 or type 2 SPE passes lv1's call
+/// function [OFW-4.93 lv1 a:0x2FB7B8-0x2FB7D8]
+/// [OFW-4.93 lv1 a:0x318750-0x318770] [OFW-4.93 lv1 a:0x2F9A98-0x2F9AE8].
 #[test]
-fn port_0_on_an_spe_of_another_type_removes_the_notifier() {
+fn port_0_on_a_type_0_or_type_2_spe_removes_the_notifier() {
+    for spe_type in [LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_2] {
+        let mut held = LogicalSpeState::default();
+        held.construct(spe(boot_spe_id(), spe_type));
+        assert_eq!(
+            call(
+                &request(boot_spe_id(), 0, 0),
+                Some("4.93"),
+                &held,
+                &EventReceivePortState::default(),
+            ),
+            answered(0, &[SpeChange::NotifierCleared(boot_spe_id())]),
+            "type {spe_type}"
+        );
+    }
+}
+
+/// lv1 has no worker for a type above 2, so no read gives the +184
+/// doubleword of such an SPE. lv1 checks r5 before its call function
+/// tests +184 [OFW-4.93 lv1 a:0x2FCC60-0x2FCEC4], so an r5 that names the
+/// SPE itself still gets -6 marked for r5.
+#[test]
+fn an_spe_of_a_type_with_no_read_flags_is_refused_after_the_port_checks() {
+    let what =
+        "an SPE transition notifier call on an SPE whose type's +184 doubleword no read gives clear of the call function's busy bits";
     let mut held = LogicalSpeState::default();
-    held.construct(spe(boot_spe_id(), 2));
+    held.construct(spe(boot_spe_id(), 3));
+    for port in [0, boot_port_id()] {
+        let r = request(boot_spe_id(), BOOT_MASK, port);
+        assert_eq!(
+            call(&r, Some("4.93"), &held, &ports(boot_port_id())),
+            refused(&r, what),
+            "port {port}"
+        );
+    }
     assert_eq!(
         call(
-            &request(boot_spe_id(), 0, 0),
+            &request(boot_spe_id(), BOOT_MASK, boot_spe_id()),
             Some("4.93"),
             &held,
-            &EventReceivePortState::default(),
+            &ports(boot_port_id())
         ),
-        answered(0, &[SpeChange::NotifierCleared(boot_spe_id())])
+        answered(0x0000_0004_FFFF_FFFA, &[])
     );
 }
 

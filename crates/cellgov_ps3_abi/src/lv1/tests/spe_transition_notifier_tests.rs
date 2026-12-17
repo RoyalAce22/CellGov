@@ -27,6 +27,38 @@ fn the_class_failures_are_minus_6_marked_for_r3_and_for_r5() {
     );
 }
 
+/// The call function tests bits 25 to 27 of +184
+/// [OFW-4.93 lv1 a:0x2F9A98-0x2F9AE8]. The type 0 worker passes
+/// 0x0001000000000000 [OFW-4.93 lv1 a:0x2FB7B8-0x2FB7D8], the type 1
+/// worker 0x0002000000000000 [OFW-4.93 lv1 a:0x315928-0x315948] and the
+/// type 2 worker 0x0003000000000000 [OFW-4.93 lv1 a:0x318750-0x318770].
+#[test]
+fn a_new_spe_of_each_type_passes_the_call_function() {
+    assert_eq!(SPE_CALL_BUSY_BITS, 0x0000_0070_0000_0000);
+    let flags: Vec<Option<u64>> = (0..=3)
+        .map(|spe_type| logical_spe_constructed_flags("4.93", spe_type))
+        .collect();
+    assert_eq!(
+        flags,
+        [
+            Some(0x0001_0000_0000_0000),
+            Some(0x0002_0000_0000_0000),
+            Some(0x0003_0000_0000_0000),
+            None
+        ]
+    );
+    for value in flags.into_iter().flatten() {
+        assert_eq!(value & SPE_CALL_BUSY_BITS, 0, "{value:#x}");
+    }
+    for spe_type in [LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_1, LOGICAL_SPE_TYPE_2] {
+        assert_eq!(
+            logical_spe_constructed_flags("4.92", spe_type),
+            None,
+            "type {spe_type}"
+        );
+    }
+}
+
 /// The 4.93 kernel's boot call passes the mask 1
 /// [OFW-4.93 lv2_kernel a:0x800000000004f22c].
 #[test]

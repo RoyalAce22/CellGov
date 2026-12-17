@@ -69,9 +69,8 @@ fn only_a_running_type_1_spe_holds_the_active_bit() {
 /// one of them.
 #[test]
 fn no_type_1_value_holds_a_busy_bit() {
-    const BUSY_BITS: u64 = 0x0000_0070_0000_0000;
     assert_eq!(
-        BUSY_BITS & DESTRUCT_LOGICAL_SPE_BUSY_BIT,
+        SPE_CALL_BUSY_BITS & DESTRUCT_LOGICAL_SPE_BUSY_BIT,
         DESTRUCT_LOGICAL_SPE_BUSY_BIT
     );
     for flags in [
@@ -79,6 +78,6 @@ fn no_type_1_value_holds_a_busy_bit() {
         LOGICAL_SPE_TYPE_1_STARTED_FLAGS,
         LOGICAL_SPE_TYPE_1_RUNNING_FLAGS,
     ] {
-        assert_eq!(flags & BUSY_BITS, 0, "{flags:#x}");
+        assert_eq!(flags & SPE_CALL_BUSY_BITS, 0, "{flags:#x}");
     }
 }

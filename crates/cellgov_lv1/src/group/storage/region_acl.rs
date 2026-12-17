@@ -48,20 +48,11 @@ const UNSOURCED_STATE: UnmodelledError = UnmodelledError::new(
 /// bus.
 ///
 /// No read covers slot 42 of the storage bus object. Its region list is
-/// empty, so lv1's manager function loads a link from lv1 address 8 or
-/// 24 [OFW-4.93 lv1 a:0x25B564-0x25B5A0].
+/// empty, so lv1's manager function reads a region at address 0
+/// [OFW-4.93 lv1 a:0x25B564-0x25B598].
 const NOTIFICATION_DEVICE: UnmodelledError = UnmodelledError::new(
-    "a storage_get_region_acl for the notification device, whose region manager holds no region",
+    "a storage_get_region_acl for the notification device, whose slot 42 answer no read gives",
 );
-
-/// The call for a region of a device whose region list is empty.
-///
-/// lv1's manager function then loads a link from its own address 8 or
-/// 24, and no source gives that memory; see [`region_acl`]. No device
-/// of [`region_access_lists`] has an empty list, so no call reaches
-/// this refusal today.
-const EMPTY_REGION_LIST: UnmodelledError =
-    UnmodelledError::new("a storage_get_region_acl for a device whose region list is empty");
 
 /// Hypercall 253: the access entry r5 of the region r4 of the storage
 /// device r3.
@@ -90,8 +81,7 @@ const EMPTY_REGION_LIST: UnmodelledError =
 /// - no lv1 image read shows the handler for `firmware`;
 /// - no source gives the bus table, the region managers or the access
 ///   entries for `firmware`;
-/// - r3 is -1, and the partition opened the storage bus;
-/// - the device's region list is empty.
+/// - r3 is -1, and the partition opened the storage bus.
 pub(crate) fn storage_get_region_acl(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -137,7 +127,6 @@ pub(crate) fn storage_get_region_acl(
     };
     match region_acl(access, request.r(4), request.r(5)) {
         RegionAcl::Refused(status) => lv1_answer(status),
-        RegionAcl::Unsourced => EMPTY_REGION_LIST.refusal(request),
         RegionAcl::Entry(entry) => HypercallDisposition::Answered(HypercallAnswer::lv1_status(
             zero_extended(LV1_SUCCESS),
             [entry.laid, entry.rights],

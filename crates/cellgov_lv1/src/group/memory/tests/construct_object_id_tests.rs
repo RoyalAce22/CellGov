@@ -100,6 +100,10 @@ fn layout(first_object_id: u64) -> Option<HeldIdLayout> {
     })
 }
 
+/// lv1 gives a new object the lowest free id of the table
+/// [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C]. The boot vas id 2 is its answer
+/// only while ids 0 and 1 are held. A port holds an id here, or an
+/// object below the first port call's id.
 #[test]
 fn the_boot_vas_id_is_the_answer_only_while_each_lower_id_is_held() {
     // (first_object_id, held port ids, expected refusal)

@@ -627,11 +627,11 @@ pub(in crate::runtime) fn saved_msrs(registry: &UnitRegistry) -> SavedMsrs {
     msrs
 }
 
-/// The registers of each PPE hardware thread whose unit runs at an
-/// instruction boundary.
+/// The registers of each runnable PPE hardware thread.
 ///
-/// The unit's pc and MSR are those at the start of its next step, at its
-/// own clock. Its decrementer reads the latest of these times:
+/// The unit's MSR is the one at the start of its next step, at its own
+/// clock. Its pc is that step's pc, or the SRR0 of its `sc` when the unit
+/// is returning. Its decrementer reads the latest of these times:
 /// - `tick`, the guest tick of the call;
 /// - the unit's own clock, as its boundary test does at the step's start;
 /// - `time_base`, the run's time base, as the unit's next read does.

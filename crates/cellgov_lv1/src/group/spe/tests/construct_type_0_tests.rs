@@ -40,6 +40,19 @@ fn type_0_call() -> HypercallRequest {
     }
 }
 
+/// The logical SPE that the hypervisor holds after `call`, with no
+/// regions.
+fn held_spe(call: &GameOsSpeCall) -> LogicalSpe {
+    LogicalSpe {
+        id: call.id,
+        spe_type: call.spe_type,
+        vas_id: VAS_ID,
+        area: 0,
+        shadow: 0,
+        shadow_real: 0,
+    }
+}
+
 /// The region counter value of the first type 0 SPE's area in the
 /// capture.
 fn first_area_counter() -> u64 {
@@ -97,10 +110,11 @@ fn the_kernels_six_type_0_calls_get_the_captured_ids_areas_and_second_areas() {
         }
         let spe = hv.groups().spe().spes().spe(id).expect("the SPE");
         assert_eq!(spe.spe_type, 0, "SPE {n}");
-        for outlet in [id + 1, id + 2, id + 3] {
+        for class in 0..3 {
+            let outlet = captured(&format!("spe_{n}_outlet_{class}"));
             assert!(
                 hv.groups().interrupt().ports().outlet(outlet).is_some(),
-                "SPE {n}: outlet {outlet}"
+                "SPE {n}: class {class} outlet {outlet}"
             );
         }
     }
@@ -123,6 +137,38 @@ fn a_type_0_call_after_the_six_is_refused_for_a_held_spe_id() {
             what: "a logical SPE construct whose spe id the hypervisor already holds",
         })
     );
+}
+
+/// The kernel destroys a type 0 SPE with hypercall 54 on its id
+/// [OFW-4.93 lv2_kernel a:0x80000000000362d4-0x8000000000036324], and
+/// lv1 releases the id. A construct after the six then checks the
+/// destroyed call, whose released id gives the released refusal.
+#[test]
+fn a_type_0_call_after_a_destroy_checks_the_destroyed_call() {
+    let mut spes = LogicalSpeState::default();
+    let calls: Vec<&GameOsSpeCall> = game_os_spe_calls_at("4.93", TYPE_0_SC).collect();
+    assert_eq!(calls.len(), 6);
+    for call in &calls {
+        spes.construct(held_spe(call));
+    }
+    assert_eq!(next_call("4.93", TYPE_0_SC, &spes), calls.last().copied());
+    spes.destruct(calls[1].id);
+    spes.destruct(calls[3].id);
+    assert_eq!(next_call("4.93", TYPE_0_SC, &spes), Some(calls[1]));
+}
+
+/// A destroyed call is not the next call while a later call is still
+/// unmade: the next call is the first that the hypervisor neither holds
+/// nor destroyed.
+#[test]
+fn a_type_0_call_after_a_destroy_with_a_call_unmade_gets_the_first_unmade_call() {
+    let mut spes = LogicalSpeState::default();
+    let calls: Vec<&GameOsSpeCall> = game_os_spe_calls_at("4.93", TYPE_0_SC).collect();
+    assert_eq!(calls.len(), 6);
+    spes.construct(held_spe(calls[0]));
+    spes.construct(held_spe(calls[1]));
+    spes.destruct(calls[0].id);
+    assert_eq!(next_call("4.93", TYPE_0_SC, &spes), Some(calls[2]));
 }
 
 /// The kernel's io irq outlets hold ids 28 to 31, below the first type 0

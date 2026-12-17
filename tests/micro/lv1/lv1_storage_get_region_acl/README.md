@@ -12,8 +12,9 @@ CellGov's hypervisor answers the call through
 this capture.
 
 No probe runs, so this directory has no manifest and no runner frame.
-The file under `peek/cech20-cex-493/` holds the words that the reads
-returned, as `cellgov ps3 peek` wrote them.
+The two files under `peek/cech20-cex-493/` hold the words that the
+reads returned: `acl.tsv` as `cellgov ps3 peek` wrote it, and
+`empty_list.tsv` as `runner_ps3 peek` wrote it.
 
 ## Method
 
@@ -34,14 +35,27 @@ returned, as `cellgov ps3 peek` wrote them.
   No address is MMIO. No row of `tests/micro/console_crashes.tsv` covers
   these addresses.
 
+- On 2026-12-16, `runner_ps3 peek --space lv1 --width 8 --reads 2` read
+  lv1 addresses 0x8 and 0x18 the same way, with the console booted. Both
+  reads of each word agree. The two addresses are lv1 RAM below the
+  recorded end, and no row of `tests/micro/console_crashes.tsv` covers
+  them.
+
 ## The reads
 
-`acl.tsv`: for each of the 15 region objects, the 24 doublewords from
-+88 to +272. Each access entry is 24 bytes: the `ss.laid` value at +0,
-the rights at +8, and the used byte as the first byte of the doubleword
-at +16.
+- `acl.tsv`: for each of the 15 region objects, the 24 doublewords from
+  +88 to +272. Each access entry is 24 bytes: the `ss.laid` value at +0,
+  the rights at +8, and the used byte as the first byte of the
+  doubleword at +16.
+- `empty_list.tsv`: the doublewords at lv1 addresses 0x8 and 0x18. The
+  manager's function loads them for a device with an empty region list:
+  the link at +8 and the region object at +24 of a head of 0.
 
 ## What the capture shows
+
+- lv1 holds 0 at addresses 0x8 and 0x18. So for a device with an empty
+  region list, the manager's function returns -6 for each region id up
+  to 7.
 
 - 92 of the 120 entries are used.
 - Each region names the `ss.laid` value 0x1070000001000001 in entry 0

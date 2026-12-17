@@ -17,7 +17,8 @@ const POOL_INDEXES: [u64; 3] = [0, 3, 4];
 
 /// The offsets in a pool of its allocator index k
 /// [OFW-4.93 lv1 a:0x22CA84], and of the two words that the address step
-/// subtracts [OFW-4.93 lv1 a:0x22D584-0x22D598].
+/// subtracts [OFW-4.93 lv1 a:0x22D584-0x22D598]
+/// [OFW-4.93 lv1 a:0x22D6B8-0x22D6CC].
 const POOL_KIND: u64 = 160;
 const POOL_BASE_WORDS: [u64; 2] = [168, 176];
 
@@ -165,6 +166,13 @@ fn each_allocator_row_holds_its_captured_range_pool_base_and_block_scale() {
             .map(|offset| word(&words, pool + offset))
             .sum();
         let [base, size] = FIRST_RANGE.map(|offset| word(&words, object + offset));
+        // The cap on the end is above the end of each captured range.
+        assert_eq!(
+            allocator.segments(),
+            (base >> DMA_SEGMENT_SHIFT)..((base + size) >> DMA_SEGMENT_SHIFT),
+            "device {}",
+            allocator.device
+        );
         assert_eq!(
             (base, size, pool_base, word(&words, object + BLOCK_SCALE)),
             (
@@ -203,8 +211,9 @@ fn each_devices_first_captured_region_is_at_the_first_segment_of_its_range() {
 
 /// Each block's entries are the captured regions in the block, in offset
 /// order, so lv1 holds no entry of its own in the partition's blocks.
+/// Each block's page shift is the page shift of its regions' rows.
 #[test]
-fn each_captured_block_holds_the_captured_regions_in_offset_order() {
+fn each_captured_block_holds_the_captured_regions_in_offset_order_at_their_page_shift() {
     let words = words();
     let mut counts = Vec::new();
     for allocator in DMA_ALLOCATORS {
@@ -212,19 +221,25 @@ fn each_captured_block_holds_the_captured_regions_in_offset_order() {
         let mut found = Vec::new();
         for block in list(&words, word(&words, object + BLOCK_HEAD), BLOCK_NEXT) {
             let start = word(&words, block + BLOCK_START);
+            let shift = word(&words, block + BLOCK_SHIFT);
             let entries = entries(&words, block);
             assert!(
                 entries.windows(2).all(|pair| pair[0].0 < pair[1].0),
                 "{entries:x?}"
             );
-            found.extend(entries.iter().map(|&(offset, size)| (start + offset, size)));
+            found.extend(
+                entries
+                    .iter()
+                    .map(|&(offset, size)| (start + offset, size, shift)),
+            );
         }
         found.sort_unstable();
-        let mut expected: Vec<(u64, u64)> = game_os_dma_regions("4.93", 1, allocator.device)
+        let mut expected: Vec<(u64, u64, u64)> = game_os_dma_regions("4.93", 1, allocator.device)
             .map(|row| {
                 (
                     allocator.found_address(row.address),
                     dma_region_rounded_size(row.size),
+                    row.page_shift,
                 )
             })
             .collect();

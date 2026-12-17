@@ -180,6 +180,8 @@ fn emptied_after_allocating_each(device: OpenDevice, emptied: Emptied) -> Hyperv
 /// The search of an allocator with no block makes a new block of the
 /// first free segment of the range, whatever the size
 /// [OFW-4.93 lv1 a:0x22B0B8-0x22B0E8] [OFW-4.93 lv1 a:0x2D9634-0x2D96A8].
+/// The kernel's own first call of each device took that segment in the
+/// captures, so the address is the first captured region's.
 #[test]
 fn an_allocate_of_another_shape_after_the_last_region_leaves_takes_the_first_segment() {
     let cases = [
@@ -202,7 +204,7 @@ fn an_allocate_of_another_shape_after_the_last_region_leaves_takes_the_first_seg
         };
         assert_eq!(
             address_of(&hv.dispatch(&allocate(device, region))),
-            Some(0xC000_0000),
+            Some(first.address),
             "{device:?} {emptied:?}"
         );
         assert_eq!(

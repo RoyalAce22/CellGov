@@ -13,9 +13,10 @@ use std::collections::BTreeMap;
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::SET_SPE_TRANSITION_NOTIFIER;
 use cellgov_ps3_abi::lv1::spe::{
-    spe_transition_notifier_handler, LOGICAL_SPE_TYPE_1, LOGICAL_SPE_TYPE_1_TRANSITION_MASK,
-    SET_SPE_TRANSITION_NOTIFIER_MASK_R3, SET_SPE_TRANSITION_NOTIFIER_PORT_NO_ENTRY_R3,
-    SET_SPE_TRANSITION_NOTIFIER_SPE_NO_ENTRY_R3,
+    logical_spe_constructed_flags, spe_transition_notifier_handler, LOGICAL_SPE_TYPE_1,
+    LOGICAL_SPE_TYPE_1_TRANSITION_MASK, SET_SPE_TRANSITION_NOTIFIER_MASK_R3,
+    SET_SPE_TRANSITION_NOTIFIER_PORT_NO_ENTRY_R3, SET_SPE_TRANSITION_NOTIFIER_SPE_NO_ENTRY_R3,
+    SPE_CALL_BUSY_BITS,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
@@ -131,9 +132,11 @@ fn no_entry(r3: u64) -> HypercallDisposition {
 ///   [`SET_SPE_TRANSITION_NOTIFIER_MASK_R3`].
 /// - otherwise: success, and the SPE keeps the notifier.
 ///
-/// No failure changes the notifier. No call that CellGov answers changes
-/// the doubleword at +184 of an SPE. So each SPE passes the check of
-/// lv1's call function.
+/// No failure changes the notifier. lv1's call function calls the method
+/// only when the SPE's doubleword at +184 has no bit of
+/// `SPE_CALL_BUSY_BITS`. The handler reads the value that the SPE's type
+/// worker gives it from `logical_spe_constructed_flags`. No call that
+/// CellGov answers changes that value afterwards.
 ///
 /// Each event receive port that the hypervisor holds passes lv1's two
 /// state checks on r5 [OFW-4.93 lv1 a:0x2FCDE4-0x2FCE34]:
@@ -152,6 +155,8 @@ fn no_entry(r3: u64) -> HypercallDisposition {
 /// - no lv1 image read shows the handler for `firmware`;
 /// - r3 names no object that CellGov holds;
 /// - r5 is not 0 and names no object that CellGov holds;
+/// - r5 is 0 or names a port, and the SPE's type has no +184 doubleword
+///   that a read gives;
 /// - r5 is not 0 and the SPE is not type 1, whose accepted mask no read
 ///   gives.
 pub(crate) fn set_notifier(
@@ -175,8 +180,21 @@ pub(crate) fn set_notifier(
             )
         }
     };
+    // lv1 tests +184 in its call function, after the r5 checks.
+    let unread_gate = logical_spe_constructed_flags(firmware, spe.spe_type)
+        .filter(|flags| flags & SPE_CALL_BUSY_BITS == 0)
+        .is_none();
+    let gate_refusal = || {
+        refuse(
+            request,
+            "an SPE transition notifier call on an SPE whose type's +184 doubleword no read gives clear of the call function's busy bits",
+        )
+    };
     let port = request.r(5);
     if port == 0 {
+        if unread_gate {
+            return gate_refusal();
+        }
         let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []);
         answer.push_change(SpeChange::NotifierCleared(spe.id));
         return HypercallDisposition::Answered(answer);
@@ -190,6 +208,9 @@ pub(crate) fn set_notifier(
                 "an SPE transition notifier call whose port id names no object CellGov holds",
             )
         }
+    }
+    if unread_gate {
+        return gate_refusal();
     }
     if spe.spe_type != LOGICAL_SPE_TYPE_1 {
         return refuse(

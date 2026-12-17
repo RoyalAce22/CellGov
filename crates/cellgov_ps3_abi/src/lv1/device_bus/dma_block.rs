@@ -27,7 +27,7 @@
 //! # The search
 //!
 //! The search [OFW-4.93 lv1 a:0x22AC9C] gets the key, the size that
-//! [`dma_region_rounded_size`] gives and the page shift
+//! [`dma_region_rounded_size`](super::dma_region::dma_region_rounded_size) gives and the page shift
 //! [OFW-4.93 lv1 a:0x22CFDC-0x22CFF0]. The alignment is the larger of the
 //! size and the block's page size [OFW-4.93 lv1 a:0x22AD60-0x22AD70]. It
 //! walks the blocks in list order. It skips a block whose key or page
@@ -140,7 +140,7 @@ impl DmaAllocator {
 /// The allocator of each device of bus 1 whose partition calls lv1
 /// answers.
 ///
-/// The ranges come from the allocator's k
+/// The first ranges come from the allocator's own setup in lv1
 /// [OFW-4.93 lv1 a:0x22CD9C-0x22CDAC] [OFW-4.93 lv1 a:0x22CDE4-0x22CDF8]
 /// [OFW-4.93 lv1 a:0x22CDFC-0x22CE10]. The capture
 /// [`DMA_SEGMENTS_CAPTURE`](super::DMA_SEGMENTS_CAPTURE) reads the pool's
@@ -220,19 +220,23 @@ pub const fn dma_page_size(page_shift: u64) -> u64 {
 ///
 /// `None` if the size is above [`DMA_BLOCK_SIZE_MAX`]. lv1 then gives one
 /// 256 MB segment for each started 256 MB, so the block takes more than
-/// one segment [OFW-4.93 lv1 a:0x22A42C-0x22A45C]. A size of exactly
-/// [`DMA_BLOCK_SIZE_MAX`] gets one whole segment there, the size that the
-/// rule above also gives.
+/// one segment [OFW-4.93 lv1 a:0x22A42C-0x22A45C]. lv1 takes that path
+/// for a size of exactly [`DMA_BLOCK_SIZE_MAX`] too, so that size gets one
+/// whole segment and is never multiplied by `scale`.
 pub const fn dma_block_size(size: u64, page_shift: u64, scale: u64) -> Option<u64> {
     if size > DMA_BLOCK_SIZE_MAX {
         return None;
+    }
+    if size == DMA_BLOCK_SIZE_MAX {
+        return Some(DMA_BLOCK_SIZE_MAX);
     }
     let page = dma_page_size(page_shift);
     let unit = if size > page { size } else { page };
     if scale == 0 {
         return Some(unit);
     }
-    let scaled = unit.saturating_mul(scale);
+    // lv1's `mulld` keeps the low 64 bits of the product.
+    let scaled = unit.wrapping_mul(scale);
     Some(if scaled > DMA_BLOCK_SIZE_MAX {
         DMA_BLOCK_SIZE_MAX
     } else {

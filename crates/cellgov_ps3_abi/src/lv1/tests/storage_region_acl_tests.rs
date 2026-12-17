@@ -29,13 +29,13 @@ fn device(id: u64) -> &'static DeviceAccess {
 
 const BAD_REGION: RegionAcl = RegionAcl::Refused(REGION_ACL_BAD_REGION_STATUS);
 const NO_ENTRY: RegionAcl = RegionAcl::Refused(REGION_ACL_NO_ENTRY_STATUS);
-const UNSOURCED: RegionAcl = RegionAcl::Unsourced;
 
 /// Device 1 lists 4 regions. Its region 1 uses entry 0 only, and its
 /// region 2 uses all 8 entries. lv1 compares all 64 bits of the region
 /// id and the entry index [OFW-4.93 lv1 a:0x25B54C]
-/// [OFW-4.93 lv1 a:0x25D480]. For an empty list, lv1 loads from the
-/// zero head [OFW-4.93 lv1 a:0x25B564-0x25B5A0].
+/// [OFW-4.93 lv1 a:0x25D480]. For an empty list, lv1 loads 0 from the
+/// zero head [OFW-4.93 lv1 a:0x25B564-0x25B5A0], as `empty_list.tsv` of
+/// the console capture shows.
 #[test]
 fn region_acl_runs_the_managers_checks_in_lv1s_order() {
     let cases: &[(&str, u64, [u64; 2], RegionAcl)] = &[
@@ -91,8 +91,8 @@ fn region_acl_runs_the_managers_checks_in_lv1s_order() {
             }),
         ),
         ("device 4, region 7", 4, [7, 0], NO_ENTRY),
-        ("an empty list, region 0", u64::MAX, [0, 0], UNSOURCED),
-        ("an empty list, region 7", u64::MAX, [7, 0], UNSOURCED),
+        ("an empty list, region 0", u64::MAX, [0, 0], NO_ENTRY),
+        ("an empty list, region 7", u64::MAX, [7, 0], NO_ENTRY),
         ("an empty list, region 8", u64::MAX, [8, 0], BAD_REGION),
     ];
     for &(name, id, [region, index], expected) in cases {

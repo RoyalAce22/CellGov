@@ -158,6 +158,6 @@ fn a_device_2_call_out_of_the_captured_order_is_a_refusal() {
     let second = call(2, CAPTURED[1]);
     assert_eq!(
         allocate(&skipped, &second),
-        refused(&second, OTHER_HELD.what)
+        refused(&second, dma_pool::FREED_POOL.what)
     );
 }

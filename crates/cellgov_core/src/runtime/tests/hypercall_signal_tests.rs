@@ -25,6 +25,9 @@ use crate::registry::UnitRegistry;
 use crate::runtime::types::{RuntimeMode, StepError};
 use crate::runtime::Runtime;
 
+#[path = "hypercall_signal_return_pc_tests.rs"]
+mod return_pc;
+
 #[path = "hypercall_signal_time_base_tests.rs"]
 mod time_base;
 

@@ -82,6 +82,13 @@ const OTHER_DEVICE: UnmodelledError = UnmodelledError::new(
      lv1 path is not read",
 );
 
+/// A call for a device whose address allocator no lv1 read gives at the
+/// firmware.
+const NO_ALLOCATOR: UnmodelledError = UnmodelledError::new(
+    "an allocate_device_dma_region for a device whose lv1 address allocator is not read at the \
+     firmware",
+);
+
 /// A call after the partition holds each captured region of the device.
 const NEXT_REGION: UnmodelledError = UnmodelledError::new(
     "an allocate_device_dma_region after the partition holds each region of the device that a \
@@ -93,14 +100,6 @@ const NEXT_REGION: UnmodelledError = UnmodelledError::new(
 const OTHER_SHAPE: UnmodelledError = UnmodelledError::new(
     "an allocate_device_dma_region whose size and page shift no console capture gives for the \
      device's next region, whose address depends on lv1's pool state",
-);
-
-/// A call after the partition holds regions of the device other than
-/// its first captured regions.
-const OTHER_HELD: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region after the partition holds regions of the device other than \
-     the first regions of the console capture in their order, whose address depends on lv1's \
-     pool state",
 );
 
 /// A call for device 1 or 2 after the partition holds all of its slots.
@@ -130,13 +129,14 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - While the partition holds no region of the device, the address is
 ///   the first segment of the device's range; see
 ///   [`dma_pool::empty_pool_address`].
-/// - While lv1 freed no region of the device, the answer gives the
-///   device's captured regions in the order of the calls. A call gets the
-///   address of the device's next captured region when its size and page
-///   shift are that region's.
-/// - After lv1 freed a region of the device while the partition holds
-///   another, the address is the one that lv1's search gives in the
-///   blocks of the partition's regions.
+/// - While the partition holds the device's first captured regions and
+///   lv1 freed none, the answer gives the device's captured regions in
+///   the order of the calls. A call gets the address of the device's next
+///   captured region when its size and page shift are that region's.
+/// - In each other state with a region of the device held, the address
+///   is the one that lv1's search gives in the blocks of the partition's
+///   regions. Such a state follows a free, or a first region that no
+///   capture gives. A partition region then made each block.
 ///
 /// Each device has a pool of its own, so the regions of two devices can
 /// have the same address.
@@ -158,13 +158,11 @@ fn lv1_answer(r3: u64) -> HypercallDisposition {
 /// - r3 is bus 2, 3 or 4;
 /// - r4 names a device of bus 1 other than devices 0, 1 and 2;
 /// - for device 1 or 2, the partition holds all six slots;
+/// - no lv1 read gives the device's address allocator at `firmware`;
 /// - the partition holds no region of the device, and one of the
 ///   refusals of [`dma_pool::empty_pool_address`] applies;
-/// - lv1 freed a region of the device while the partition holds another
-///   region of the device, and one of the refusals of
+/// - the answer comes from lv1's search, and one of the refusals of
 ///   [`dma_pool::refill_address`] applies;
-/// - the partition holds regions of the device other than its first
-///   captured regions;
 /// - the partition holds each captured region of the device;
 /// - no console capture gives the size and the page shift of the
 ///   device's next region.
@@ -213,24 +211,11 @@ pub(crate) fn allocate_region(
     if slot_device && held.len() >= DMA_SLOT_COUNT {
         return SLOTS_TAKEN.refusal(request);
     }
-    let allocator = dma_allocator(firmware, bus, device);
-    if let Some(allocator) = allocator.filter(|_| held.is_empty()) {
+    let Some(allocator) = dma_allocator(firmware, bus, device) else {
+        return NO_ALLOCATOR.refusal(request);
+    };
+    if held.is_empty() {
         return match dma_pool::empty_pool_address(allocator, size, page_shift) {
-            Ok(address) => allocated(DmaRegion {
-                bus,
-                device,
-                address,
-                size,
-                page_shift,
-            }),
-            Err(error) => error.refusal(request),
-        };
-    }
-    if state.pool_freed(open_device) {
-        let address = allocator
-            .ok_or(dma_pool::FREED_POOL)
-            .and_then(|allocator| dma_pool::refill_address(allocator, &held, size, page_shift));
-        return match address {
             Ok(address) => allocated(DmaRegion {
                 bus,
                 device,
@@ -250,9 +235,20 @@ pub(crate) fn allocate_region(
             page_shift: row.page_shift,
         })
         .collect();
-    let region = match next_captured_region(&captured, &held) {
-        Ok(region) => region,
-        Err(error) => return error.refusal(request),
+    if state.pool_freed(open_device) || !holds_captured_prefix(&captured, &held) {
+        return match dma_pool::refill_address(allocator, &held, size, page_shift) {
+            Ok(address) => allocated(DmaRegion {
+                bus,
+                device,
+                address,
+                size,
+                page_shift,
+            }),
+            Err(error) => error.refusal(request),
+        };
+    }
+    let Some(&region) = captured.get(held.len()) else {
+        return NEXT_REGION.refusal(request);
     };
     if (region.size, region.page_shift) != (size, page_shift) {
         return OTHER_SHAPE.refusal(request);
@@ -268,35 +264,19 @@ fn allocated(region: DmaRegion) -> HypercallDisposition {
     HypercallDisposition::Answered(answer)
 }
 
-/// The device's next captured region after the partition's regions
-/// `held`.
+/// Whether the partition's regions `held` are the device's first captured
+/// regions.
 ///
 /// `captured` holds the device's captured regions in the order of the
 /// calls. `held` holds the partition's regions of the device in address
 /// order.
-///
-/// # Errors
-///
-/// - `OTHER_HELD` if `held` is not the set of the first captured regions.
-/// - `OTHER_SHAPE` if `captured` and `held` are empty.
-/// - `NEXT_REGION` if no captured region follows a nonempty `held`.
-fn next_captured_region(
-    captured: &[DmaRegion],
-    held: &[DmaRegion],
-) -> Result<DmaRegion, UnmodelledError> {
+fn holds_captured_prefix(captured: &[DmaRegion], held: &[DmaRegion]) -> bool {
     let Some(earlier) = captured.get(..held.len()) else {
-        return Err(OTHER_HELD);
+        return false;
     };
     let mut earlier = earlier.to_vec();
     earlier.sort_unstable();
-    if earlier != held {
-        return Err(OTHER_HELD);
-    }
-    match captured.get(held.len()) {
-        Some(&next) => Ok(next),
-        None if held.is_empty() => Err(OTHER_SHAPE),
-        None => Err(NEXT_REGION),
-    }
+    earlier == held
 }
 
 #[cfg(test)]

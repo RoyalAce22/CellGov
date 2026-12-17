@@ -78,6 +78,24 @@ fn each_call_with_an_spe_id_passes_type_0_or_type_1() {
     }
 }
 
+/// The partition's object table gives each object its own id, so no two
+/// SPEs or outlets of one boot share an id.
+#[test]
+fn each_firmwares_spe_and_outlet_ids_are_distinct() {
+    let mut firmwares: Vec<&str> = GAME_OS_SPE_CALLS.iter().map(|c| c.firmware).collect();
+    firmwares.dedup();
+    assert!(!firmwares.is_empty());
+    for firmware in firmwares {
+        let ids: Vec<u64> = calls_of(GAME_OS_SPE_CALLS, firmware)
+            .flat_map(|call| std::iter::once(call.id).chain(call.outlets))
+            .collect();
+        let mut distinct = ids.clone();
+        distinct.sort_unstable();
+        distinct.dedup();
+        assert_eq!(distinct.len(), ids.len(), "{firmware}: {ids:?}");
+    }
+}
+
 /// The kernel's type 2 call [OFW-4.93 lv2_kernel a:0x8000000000036358].
 #[test]
 fn only_the_captured_calls_have_an_spe_id() {

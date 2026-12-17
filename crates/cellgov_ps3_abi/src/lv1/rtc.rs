@@ -57,8 +57,8 @@
 //!
 //! # The clock word
 //!
-//! The clock word counts seconds from 2000-01-01 00:00:00 UTC. Linux
-//! gives both facts:
+//! The clock word counts seconds, from about 2000-01-01 00:00:00 UTC.
+//! Linux gives both facts:
 //! - `read_rtc` in `arch/powerpc/platforms/ps3/time.c` returns the word
 //!   of `lv1_get_rtc`, and `ps3_get_boot_time` adds the os area's
 //!   `rtc_diff` to it.
@@ -67,9 +67,10 @@
 //!   comment says that the word is read-only and approximates seconds
 //!   since 2000-01-01 00:00:00 UTC.
 //!
-//! No source gives the word at time base 0. A clock that a user sets
-//! does not change the word: Linux `drivers/rtc/rtc-ps3.c`,
-//! `ps3_set_time`, keeps the set time less the word as `rtc_diff`.
+//! No source gives the word at time base 0. Linux's rtc driver does not
+//! change the word: `drivers/rtc/rtc-ps3.c`, `ps3_set_time`, keeps the
+//! set time less the word as `rtc_diff`. No source shows what GameOS's
+//! set path does to it.
 
 use crate::hw::ppu::CELL_PPU_TIMEBASE_HZ;
 

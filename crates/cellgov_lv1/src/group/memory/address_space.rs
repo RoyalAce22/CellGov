@@ -272,7 +272,7 @@ fn lv1_argument_check(exp: u64, count: u64, shifts: u64) -> Option<u64> {
 /// The refusal text when the boot vas id `vas_id` is not lv1's answer in
 /// the held-id layout `layout`, or `None` when it is.
 ///
-/// The vas id must be free, and each lower id must be held; see
+/// The vas id must be free, and an object must hold each lower id. See
 /// [`ObjectTable::check_captured_in`].
 fn vas_id_refusal(
     table: ObjectTable<'_>,

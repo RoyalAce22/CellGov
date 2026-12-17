@@ -163,10 +163,23 @@ fn each_failed_check_answers_its_marked_r3_in_lv1_order() {
     }
 }
 
+/// A 1 in bit 15, the first AVPN bit [CBE-Handbook p:86 s:4.2.6.2],
+/// gives a count of 15, and 79 less 15 is below 65
+/// [OFW-4.93 lv1 a:0x2ED4A8-0x2ED4BC].
 #[test]
-fn a_small_page_with_the_large_page_field_full_passes_the_doubleword_1_check() {
+fn a_small_page_with_the_large_page_field_full_or_doubleword_0_bit_15_set_passes_its_checks() {
     let d1 = 0x0000_0000_0007_F000;
-    assert_eq!(write(D0, d1, 0, &storage()), written(0, D0, d1 | PTE_M));
+    let bit_15_d0 = D0 | doubleword_bit(15);
+    // (doubleword 0, doubleword 1)
+    let cases = [(D0, d1), (bit_15_d0, d1)];
+    assert_eq!(cases.len(), 2);
+    for (d0, d1) in cases {
+        assert_eq!(
+            write(d0, d1, 0, &storage()),
+            written(0, d0, d1 | PTE_M),
+            "d0 {d0:#x} d1 {d1:#x}"
+        );
+    }
 }
 
 #[test]

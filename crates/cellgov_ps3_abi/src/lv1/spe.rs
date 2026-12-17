@@ -19,7 +19,8 @@
 //! - `construct_logical_spe` (57): [`CONSTRUCT_LOGICAL_SPE_HANDLERS`],
 //!   [`CONSTRUCT_LOGICAL_SPE_WORKERS`], [`LOGICAL_SPE_TYPE_0`],
 //!   [`LOGICAL_SPE_TYPE_1`], [`LOGICAL_SPE_TYPE_2`],
-//!   [`LOGICAL_SPE_TYPE_0_STATE`], and the area from
+//!   [`LOGICAL_SPE_TYPE_0_STATE`], [`LOGICAL_SPE_TYPE_2_STATE`], and the
+//!   area from
 //!   [`LOGICAL_SPE_AREA_SIZE`].
 //! - The shadow page in `write_htab_entry` (1):
 //!   [`WRITE_HTAB_SHADOW_PAGE_SIZE_R3`],
@@ -28,7 +29,8 @@
 //! - `get_spe_irq_outlet` (78): [`SPE_IRQ_OUTLET_HANDLERS`] and
 //!   [`SPE_IRQ_CLASSES`].
 //! - `set_spe_transition_notifier` (64):
-//!   [`SPE_TRANSITION_NOTIFIER_HANDLERS`],
+//!   [`SPE_TRANSITION_NOTIFIER_HANDLERS`], [`SPE_CALL_BUSY_BITS`],
+//!   [`logical_spe_constructed_flags`],
 //!   [`LOGICAL_SPE_TYPE_1_TRANSITION_MASK`],
 //!   [`SET_SPE_TRANSITION_NOTIFIER_MASK_R3`],
 //!   [`SET_SPE_TRANSITION_NOTIFIER_SPE_NO_ENTRY_R3`] and
@@ -315,6 +317,14 @@ pub fn construct_logical_spe_worker(
 /// and +184 [OFW-4.93 lv1 a:0x2FA638-0x2FA6B4].
 pub const LOGICAL_SPE_TYPE_0_STATE: u64 = 0x0001_0000_0000_0000;
 
+/// The doubleword at +192 and at +184 of a type 2 SPE after
+/// `construct_logical_spe`.
+///
+/// The type 2 worker gives this value twice to 0x2FB284
+/// [OFW-4.93 lv1 a:0x318750-0x318770], which stores both as it does for
+/// [`LOGICAL_SPE_TYPE_0_STATE`].
+pub const LOGICAL_SPE_TYPE_2_STATE: u64 = 0x0003_0000_0000_0000;
+
 /// The size in bytes of the area that lv1 creates for a type 1 SPE
 /// [OFW-4.93 lv1 a:0x2FED4C]: 512 KB.
 ///
@@ -567,8 +577,9 @@ pub struct SpeTransitionNotifierHandler {
 /// Both calls go through the call function of `get_spe_irq_outlet`, with
 /// the method in the TOC slot at r2 - 4672. That slot holds the function
 /// descriptor [OFW-4.93 lv1 a:0x34AAD8] of the method
-/// [OFW-4.93 lv1 a:0x2FA4E8]. A new SPE passes the check of the call
-/// function on its doubleword at +184.
+/// [OFW-4.93 lv1 a:0x2FA4E8]. A new SPE of each type passes the
+/// check of the call function on its doubleword at +184; see
+/// [`logical_spe_constructed_flags`] and [`SPE_CALL_BUSY_BITS`].
 ///
 /// # The objects that the notifier accepts
 ///
@@ -1196,6 +1207,31 @@ pub const LOGICAL_SPE_TYPE_1_STARTED_FLAGS: u64 = 0x0002_0002_0000_0000;
 /// [OFW-4.93 lv1 a:0x315854] [OFW-4.93 lv1 a:0x317A08-0x317B50].
 pub const LOGICAL_SPE_TYPE_1_RUNNING_FLAGS: u64 = 0x0002_0003_0000_0000;
 
+/// Bits 25 to 27 of the doubleword at +184 of an SPE. lv1's call function
+/// calls an SPE method only when these bits are 0
+/// [OFW-4.93 lv1 a:0x2F9A98-0x2F9AE8].
+///
+/// [PPC-Book1 p:2] The architecture numbers a register's bits from 0 at the most significant end, so bit 25 here is 1 << 38.
+pub const SPE_CALL_BUSY_BITS: u64 = 0x0000_0070_0000_0000;
+
+/// The doubleword at +184 of a new SPE of the type `spe_type` at the
+/// firmware version `firmware`, or `None` when no read gives it.
+///
+/// The values come from the 4.93 worker of each type:
+/// - type 0: [`LOGICAL_SPE_TYPE_0_STATE`];
+/// - type 1: [`LOGICAL_SPE_TYPE_1_FLAGS`];
+/// - type 2: [`LOGICAL_SPE_TYPE_2_STATE`].
+///
+/// No read gives the value at another firmware.
+pub fn logical_spe_constructed_flags(firmware: &str, spe_type: u64) -> Option<u64> {
+    match (firmware, spe_type) {
+        ("4.93", LOGICAL_SPE_TYPE_0) => Some(LOGICAL_SPE_TYPE_0_STATE),
+        ("4.93", LOGICAL_SPE_TYPE_1) => Some(LOGICAL_SPE_TYPE_1_FLAGS),
+        ("4.93", LOGICAL_SPE_TYPE_2) => Some(LOGICAL_SPE_TYPE_2_STATE),
+        _ => None,
+    }
+}
+
 /// One `construct_logical_spe` call of the GameOS kernel, with the spe id
 /// and the outlet ids that lv1 gave its SPE on the console.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1269,7 +1305,7 @@ const fn type_0_call(id: u64) -> GameOsSpeCall {
 ///   the outlet ids that `get_spe_irq_outlet` returns for each SPE
 ///   [OFW-4.93 lv2_kernel a:0x8000000000035770-0x800000000003579c]. Each
 ///   call took four ids: the SPE's and its three outlets'. See
-///   [`type_0_call`].
+///   `type_0_call`.
 pub const GAME_OS_SPE_CALLS: &[GameOsSpeCalls] = &[GameOsSpeCalls {
     firmware: "4.93",
     calls: &[
@@ -1300,22 +1336,30 @@ pub fn game_os_spe_calls_at(
     firmware: &str,
     sc: u64,
 ) -> impl Iterator<Item = &'static GameOsSpeCall> + '_ {
-    GAME_OS_SPE_CALLS
-        .iter()
-        .filter(move |calls| calls.firmware == firmware)
-        .flat_map(|calls| calls.calls)
-        .filter(move |call| call.sc == sc)
+    calls_of(GAME_OS_SPE_CALLS, firmware).filter(move |call| call.sc == sc)
 }
 
 /// The kernel's call that got the spe id `id` at the firmware version
 /// `firmware`, or `None` when no source gives that id.
 pub fn game_os_spe_by_id(firmware: &str, id: u64) -> Option<&'static GameOsSpeCall> {
-    GAME_OS_SPE_CALLS
+    by_id_in(GAME_OS_SPE_CALLS, firmware, id)
+}
+
+/// The call of `table` at `firmware` that got the spe id `id`, from every
+/// row of that firmware.
+fn by_id_in<'a>(table: &'a [GameOsSpeCalls], firmware: &str, id: u64) -> Option<&'a GameOsSpeCall> {
+    calls_of(table, firmware).find(|call| call.id == id)
+}
+
+/// Each call of every row of `table` at `firmware`, in table order.
+fn calls_of<'a, 'f>(
+    table: &'a [GameOsSpeCalls],
+    firmware: &'f str,
+) -> impl Iterator<Item = &'a GameOsSpeCall> + use<'a, 'f> {
+    table
         .iter()
-        .find(|calls| calls.firmware == firmware)?
-        .calls
-        .iter()
-        .find(|call| call.id == id)
+        .filter(move |calls| calls.firmware == firmware)
+        .flat_map(|calls| calls.calls)
 }
 
 #[cfg(test)]

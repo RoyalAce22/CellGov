@@ -272,14 +272,16 @@ fn the_device_mmio_declares_the_power_load_and_store_on_each_portsc_word() {
 }
 
 #[test]
-fn after_the_reset_the_loads_read_port_power_0_with_ppc_1_and_1_after_the_power_store() {
+fn the_loads_read_port_power_0_with_ppc_1_stop_with_no_ppc_and_read_1_after_the_power_store() {
     let mut mem = configured_memory();
     let status_load = EHCI_PORT_READERS[0].reader;
-    // (device, Port Power that both loads read before the power store)
-    let cases = [(1, Some(0)), (2, None)];
+    // [EHCI p:26 s:2.3.9] After the reset Port Power is the inverse of
+    // PPC. (device, PPC, the Port Power that both loads read before the
+    // power store: none when the load stops)
+    let cases = [(1, Some(true), Some(0)), (2, None, None)];
     assert_eq!(cases.len(), 2);
-    for ((c, base), (device, before)) in controllers().into_iter().zip(cases) {
-        assert_eq!(c.device, device);
+    for ((c, base), (device, ppc, before)) in controllers().into_iter().zip(cases) {
+        assert_eq!((c.device, c.port_power_control), (device, ppc));
         for port in 0..EHCI_PORTS as u64 {
             let real = base + PORTSC + 4 * port;
             for reader in [POWER_LOAD, status_load] {

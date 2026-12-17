@@ -29,7 +29,8 @@
 //!    that number of links from the head. A list that ends after the
 //!    head gives [`REGION_ACL_NO_ENTRY_STATUS`]
 //!    [OFW-4.93 lv1 a:0x25B564-0x25B5A0]. The function does not check
-//!    the head for zero; see [`region_acl`].
+//!    the head for zero, and an empty list gives the same status; see
+//!    [`region_acl`].
 //!    The function does not pass the caller's partition on.
 //! 5. The entry function [OFW-4.93 lv1 a:0x25D478] refuses an entry
 //!    index above [`ACCESS_ENTRIES`] - 1, and an entry whose used byte is
@@ -342,24 +343,23 @@ pub enum RegionAcl {
     Refused(i64),
     /// lv1 returns 0 with this entry.
     Entry(AccessEntry),
-    /// The device's region list is empty, so lv1 loads a link from its
-    /// own address 8 or 24. No source gives the content of that memory.
-    Unsourced,
 }
 
 /// The answer for the entry `index` of the region `region` of `device`.
 ///
 /// The manager's function does not check the list head for zero. For
 /// region 0 it loads the region object from +24 of the head. For the
-/// other regions it loads the next link from +8 of the head
-/// [OFW-4.93 lv1 a:0x25B564-0x25B5A0]. So an empty list gives
-/// [`RegionAcl::Unsourced`] for each region id up to [`REGION_ID_MAX`].
+/// other regions it loads the next link from +8 of the head. A load of 0
+/// gives [`REGION_ACL_NO_ENTRY_STATUS`] [OFW-4.93 lv1 a:0x25B564-0x25B5A0].
+/// The file `empty_list.tsv` of [`REGION_ACL_CAPTURE`] shows 0 at lv1
+/// addresses 8 and 24. So an empty list gives that status for each region
+/// id up to [`REGION_ID_MAX`].
 pub fn region_acl(device: &DeviceAccess, region: u64, index: u64) -> RegionAcl {
     if region > REGION_ID_MAX {
         return RegionAcl::Refused(REGION_ACL_BAD_REGION_STATUS);
     }
     if device.regions.is_empty() {
-        return RegionAcl::Unsourced;
+        return RegionAcl::Refused(REGION_ACL_NO_ENTRY_STATUS);
     }
     let used = usize::try_from(region)
         .ok()

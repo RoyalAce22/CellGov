@@ -72,6 +72,7 @@ fn a_later_call_or_one_at_an_unread_firmware_is_refused() {
         (0, LAST_KEPT_TIME_BASE + 1),
         (LAST_KEPT_TICK, LAST_KEPT_TIME_BASE + 1),
         (LAST_KEPT_TICK + 1, 0),
+        (LAST_KEPT_TICK + 1, LAST_KEPT_TIME_BASE),
         (u64::MAX, 0),
     ];
     for (tick, time_base) in rows {

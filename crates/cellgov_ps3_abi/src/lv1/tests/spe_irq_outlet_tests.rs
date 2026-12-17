@@ -41,3 +41,21 @@ fn the_boot_call_is_found_by_its_spe_id_alone() {
     assert_eq!(game_os_spe_by_id("4.93", call.id + 1), None);
     assert_eq!(game_os_spe_by_id("4.92", call.id), None);
 }
+
+#[test]
+fn a_call_in_a_firmwares_second_row_is_found_by_its_spe_id() {
+    const FIRST: GameOsSpeCall = GAME_OS_SPE_CALLS[0].calls[0];
+    const SECOND: GameOsSpeCall = GameOsSpeCall { id: 99, ..FIRST };
+    const TABLE: &[GameOsSpeCalls] = &[
+        GameOsSpeCalls {
+            firmware: "4.93",
+            calls: &[FIRST],
+        },
+        GameOsSpeCalls {
+            firmware: "4.93",
+            calls: &[SECOND],
+        },
+    ];
+    assert_eq!(by_id_in(TABLE, "4.93", 99), Some(&SECOND));
+    assert_eq!(by_id_in(TABLE, "4.93", FIRST.id), Some(&FIRST));
+}

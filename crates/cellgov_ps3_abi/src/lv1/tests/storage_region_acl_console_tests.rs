@@ -60,3 +60,25 @@ fn each_captured_access_list_is_the_modelled_list() {
     let entry_words = objects * ACCESS_ENTRIES * 3;
     assert_eq!(acl.len(), entry_words, "acl.tsv holds only entry words");
 }
+
+/// The manager's function loads the region object at +24 of a zero head
+/// for region 0 and the link at +8 for the others, and a load of 0 gives
+/// the no-entry status [OFW-4.93 lv1 a:0x25B564-0x25B5A0].
+#[test]
+fn an_empty_region_list_gives_no_entry_where_lv1_loads_zero() {
+    let empty = words(REGION_ACL_CAPTURE, &["empty_list.tsv"]);
+    assert_eq!(empty.keys().copied().collect::<Vec<u64>>(), [8, 24]);
+    let device = DeviceAccess {
+        id: crate::lv1::storage::STORAGE_NOTIFICATION_DEVICE_ID,
+        regions: &[],
+    };
+    for region in 0..=REGION_ID_MAX {
+        let loaded = read(&empty, if region == 0 { 24 } else { 8 });
+        assert_eq!(loaded, 0, "region {region}: the load");
+        assert_eq!(
+            region_acl(&device, region, 0),
+            RegionAcl::Refused(REGION_ACL_NO_ENTRY_STATUS),
+            "region {region}"
+        );
+    }
+}

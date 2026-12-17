@@ -1,5 +1,12 @@
-//! The address that lv1's DMA allocator gives a device's region after a
-//! free, and while the partition holds no region of the device.
+//! The address that lv1's DMA allocator gives a device's region in these
+//! states:
+//! - after a free;
+//! - after a first region that no console capture gives;
+//! - while the partition holds no region of the device.
+//!
+//! After a first region of the empty-pool answer and no free, a region of
+//! the partition made each block, so the search runs on the same rebuilt
+//! blocks as after a free.
 //!
 //! A close of the device and `free_device_dma_region` reach the same free
 //! method. lv1's free calls the device's method at +112 with the region's
@@ -11,7 +18,9 @@
 //! region's entry from its block [OFW-4.93 lv1 a:0x22AB28-0x22AB70]:
 //! - A block that keeps another entry stays in the allocator, with a gap
 //!   where the entry was. The next search tries that gap
-//!   [OFW-4.93 lv1 a:0x22ADC4-0x22AE34].
+//!   [OFW-4.93 lv1 a:0x22ADC4-0x22AE34], unless the entry was the
+//!   block's head. The search starts at the end of the head entry
+//!   [OFW-4.93 lv1 a:0x22AD74-0x22ADC0].
 //! - An emptied block leaves the allocator and gives back its segment
 //!   [OFW-4.93 lv1 a:0x22AC18-0x22AC3C] [OFW-4.93 lv1 a:0x2D8AA8-0x2D8AB4].
 //!   The free's two checks fail only after lv1 destroys the owner of the
@@ -53,24 +62,31 @@ use crate::answer::UnmodelledError;
 /// A call whose answer depends on a block size or a block order that the
 /// partition's regions do not give.
 pub(crate) const FREED_POOL: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region for a device after lv1 freed one of its regions while the \
-     partition holds another, whose address depends on the size of a block whose first region \
-     is freed, or on the order of two blocks that both fit",
+    "an allocate_device_dma_region whose address comes from lv1's search of the partition's \
+     blocks of the device and depends on the size of a block whose first region is freed, or \
+     on the order of two blocks that both fit",
 );
 
-/// A call of more than a segment after a free.
+/// A call of more than a segment that the search answers.
 pub(crate) const FREED_POOL_LARGE: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region of more than 256 MB for a device after lv1 freed one of its \
-     regions while the partition holds another, whose block of more than one I/O segment is \
-     not modelled",
+    "an allocate_device_dma_region of more than 256 MB whose address comes from lv1's search of \
+     the partition's blocks of the device, whose block of more than one I/O segment is not \
+     modelled",
 );
 
 /// A call that needs a new block when each segment of the range holds a
 /// block.
 pub(crate) const FREED_POOL_FULL: UnmodelledError = UnmodelledError::new(
-    "an allocate_device_dma_region that needs a new block after lv1 freed a region of the \
-     device, while each I/O segment of the device's range holds a block, whose failure answer \
-     is not read",
+    "an allocate_device_dma_region that needs a new block in lv1's search of the partition's \
+     blocks of the device, while each I/O segment of the device's range holds a block, whose \
+     failure answer is not read",
+);
+
+/// A call whose rounded size is 0 that the search answers.
+pub(crate) const FREED_POOL_ZERO: UnmodelledError = UnmodelledError::new(
+    "an allocate_device_dma_region whose size lv1 rounds to 0 at 64 bits and whose address \
+     comes from lv1's search of the partition's blocks of the device, whose search for a \
+     region of size 0 is not read",
 );
 
 /// A call of more than a segment while the partition holds no region of
@@ -194,6 +210,7 @@ fn blocks(allocator: &DmaAllocator, held: &[DmaRegion]) -> Result<Vec<Block>, Un
 ///
 /// # Errors
 ///
+/// - `FREED_POOL_ZERO` if the rounded size is 0.
 /// - `FREED_POOL_LARGE` if the rounded size is more than a segment.
 /// - `FREED_POOL` if the answer depends on a block size or a block order
 ///   that `held` does not give.
@@ -206,6 +223,9 @@ pub(crate) fn refill_address(
     page_shift: u64,
 ) -> Result<u64, UnmodelledError> {
     let rounded = dma_region_rounded_size(size);
+    if rounded == 0 {
+        return Err(FREED_POOL_ZERO);
+    }
     if dma_block_size(rounded, page_shift, allocator.block_scale).is_none() {
         return Err(FREED_POOL_LARGE);
     }

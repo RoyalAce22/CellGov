@@ -70,6 +70,10 @@ mod dma_segments_console_tests;
 mod dma_entries_console_tests;
 
 #[cfg(test)]
+#[path = "tests/dma_block_tests.rs"]
+mod dma_block_tests;
+
+#[cfg(test)]
 #[path = "tests/dma_map_tests.rs"]
 mod dma_map_tests;
 

@@ -56,6 +56,8 @@ impl HypercallRequest {
     /// later of these time bases:
     /// - the time base of [`Self::tick`];
     /// - [`Self::time_base`], so the read never trails a read before it.
+    ///
+    /// [CBE-Handbook p:376 s:13.2.2] A value read from the TB register is never below an earlier read, except at the wrap from 2^64 - 1 to 0.
     pub fn read_time_base(&self) -> u64 {
         PPU_TIME_BASE_ORIGIN
             .wrapping_add(cellgov_time::ticks_to_tb(self.tick.raw()))

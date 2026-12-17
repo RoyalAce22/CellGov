@@ -25,6 +25,7 @@ fn type_0_calls() -> Vec<&'static GameOsSpeCall> {
 fn each_type_0_call_has_the_captured_spe_id_in_loop_order() {
     assert_eq!(captured("array"), 0x8000_0000_003d_e0c8, "stock slot");
     let calls = type_0_calls();
+    assert!(!calls.is_empty());
     assert_eq!(calls.len() as u64, captured("counts") >> 32, "bi.spun");
     for (n, call) in calls.iter().enumerate() {
         assert_eq!(call.spe_type, LOGICAL_SPE_TYPE_0);
@@ -42,7 +43,8 @@ fn each_type_0_call_has_the_captured_spe_id_in_loop_order() {
 #[test]
 fn each_type_0_calls_outlets_have_the_captured_ids_after_its_spe_id() {
     let calls = type_0_calls();
-    assert_eq!(calls.len(), 6);
+    assert!(!calls.is_empty());
+    assert_eq!(calls.len() as u64, captured("counts") >> 32, "bi.spun");
     for (n, call) in calls.iter().enumerate() {
         let captured_outlets = [0, 1, 2].map(|class| captured(&format!("spe_{n}_outlet_{class}")));
         assert_eq!(call.outlets, captured_outlets, "SPE {n}");
@@ -56,7 +58,10 @@ fn each_type_0_calls_outlets_have_the_captured_ids_after_its_spe_id() {
 
 #[test]
 fn each_type_0_area_takes_a_counter_value_and_its_second_area_the_next() {
-    for n in 0..type_0_calls().len() {
+    let calls = type_0_calls();
+    assert!(!calls.is_empty());
+    assert_eq!(calls.len() as u64, captured("counts") >> 32, "bi.spun");
+    for n in 0..calls.len() {
         let area = captured(&format!("spe_{n}_area"));
         assert_eq!(
             area >> REGION_SIZE_EXP_SHIFT,

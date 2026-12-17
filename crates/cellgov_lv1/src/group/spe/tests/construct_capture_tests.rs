@@ -21,7 +21,7 @@ pub(super) fn captured(field: &str) -> u64 {
 }
 
 /// The value of the field `field` in the file `file` of the peek capture
-/// `capture`. Both reads of the word must agree.
+/// `capture`. The two reads of the word in the file must agree.
 pub(super) fn peek_field(capture: &str, file: &str, field: &str) -> u64 {
     let path = cellgov_micro_suite::required_peek!(capture, file);
     let name = path.display().to_string();

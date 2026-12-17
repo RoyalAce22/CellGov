@@ -1123,8 +1123,8 @@ const WALK_LIMIT: usize = 64;
 /// - Port Change Detect needs a change on a port with Port Owner 0, or a
 ///   store that sets the Port Owner bit of a connected port. The machine
 ///   configuration declares each port idle ([`MACHINE`]), so no port
-///   changes ([`store_configflag`]). The only PORTSC store that the rules
-///   accept sets Port Power on an idle port, which changes no status
+///   changes ([`store_configflag`]). The only PORTSC store that the rule
+///   accepts sets Port Power on an idle port, which changes no status
 ///   ([`store_port_bits`]);
 /// - Interrupt on Async Advance needs the doorbell, which the rules
 ///   refuse.

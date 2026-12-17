@@ -243,14 +243,16 @@ fn object_id_refusal(
 /// The 4.93 kernel's type 0 calls share one `sc`; see
 /// [`game_os_spe_calls_at`]. The answer is the first of them whose spe
 /// id the hypervisor neither holds nor destroyed. When each id is held or
-/// destroyed, the answer is the last call, and its id checks refuse the
-/// construct.
+/// destroyed, the id checks of one of the calls refuse the construct:
+/// - the first destroyed call, whose released id gives the released
+///   refusal;
+/// - else the last call, whose held id gives the held refusal.
 fn next_call(firmware: &str, sc: u64, spes: &LogicalSpeState) -> Option<&'static GameOsSpeCall> {
-    let constructed = |call: &&GameOsSpeCall| {
-        spes.spe(call.id).is_some() || spes.destroyed().contains_key(&call.id)
-    };
+    let destroyed = |call: &&GameOsSpeCall| spes.destroyed().contains_key(&call.id);
+    let constructed = |call: &&GameOsSpeCall| spes.spe(call.id).is_some() || destroyed(call);
     game_os_spe_calls_at(firmware, sc)
         .find(|call| !constructed(call))
+        .or_else(|| game_os_spe_calls_at(firmware, sc).find(destroyed))
         .or_else(|| game_os_spe_calls_at(firmware, sc).last())
 }
 

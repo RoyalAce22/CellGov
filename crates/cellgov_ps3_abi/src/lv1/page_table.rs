@@ -164,8 +164,10 @@ pub const WRITE_HTAB_DOUBLEWORD0_R3: u64 = 0x0000_0004_FFFF_FFEF;
 
 /// The bits of doubleword 0 that `write_htab_entry` refuses: bits 0:14.
 ///
-/// lv1 refuses when the signed word 79 less the count is greater than or
-/// equal to 65, so a 1 in bit 14 alone is refused [OFW-4.93 lv1 a:0x2ED4B8-0x2ED4BC].
+/// lv1 counts the leading zeros of doubleword 0 with its low 7 bits
+/// cleared. It refuses when the signed word 79 less the count is greater
+/// than or equal to 65, so a 1 in bit 14 alone is refused
+/// [OFW-4.93 lv1 a:0x2B9CE8] [OFW-4.93 lv1 a:0x2ED4A8-0x2ED4BC].
 pub const WRITE_HTAB_DOUBLEWORD0_RESERVED: u64 = 0xFFFE_0000_0000_0000;
 
 /// The r3 of `write_htab_entry` for a large page whose page size index

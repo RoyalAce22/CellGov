@@ -48,9 +48,12 @@ fn the_captured_word_holds_the_capability_length_and_port_count_the_model_keeps(
 #[test]
 fn each_controllers_port_power_control_is_the_captured_bit_or_unknown() {
     let (_, hcsparams) = captured_words();
+    // [EHCI p:15 s:2.2.3] PPC is bit 4. The captured word also holds bits
+    // 1, 9 and 12, so only this check tells bit 4 from them.
+    assert_eq!(HCSPARAMS_PPC, 0x10);
     // (device, PPC that the model declares)
     let cases = [(1, Some(hcsparams & HCSPARAMS_PPC != 0)), (2, None)];
-    assert_eq!(cases.len(), 2);
+    assert_eq!(cases.len(), EHCI_CONTROLLERS.len());
     for (device, ppc) in cases {
         assert_eq!(controller(device).port_power_control, ppc, "{device}");
     }
