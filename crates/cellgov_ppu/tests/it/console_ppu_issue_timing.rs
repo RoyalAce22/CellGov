@@ -746,8 +746,9 @@ pub(crate) fn replay_warmed_for(r: &Replay, warm: u64, timed: u64) -> Option<f64
 /// and the one data line.
 const LONG_CODE: u64 = 0x4000;
 
-/// [`replay_warmed_for`], with the loop at `LONG_CODE`. A loop of more
-/// than 512 words at `CODE` runs into the sibling's code.
+/// [`replay_warmed_for`], with the loop at `LONG_CODE`. A replay refuses
+/// a loop of more than 512 words at `CODE`, because the loop overlaps the
+/// sibling's code.
 pub(crate) fn replay_long_for(r: &Replay, warm: u64, timed: u64) -> Option<f64> {
     replay_window(r, 0, &PROBE_SIBLING, warm, timed, false, LONG_CODE).map(|m| m.cycles)
 }
@@ -766,7 +767,122 @@ fn replay_counted(
     replay_window(r, siblings, sibling, iterations, iterations, shadowed, at)
 }
 
+/// A region of guest memory that a replay writes or that its loop reads
+/// as data. Each variant holds the region's first address.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Region {
+    /// The siblings' loop at [`SIBLING_CODE`].
+    Sibling(u64),
+    /// The one data line at [`ONE_LINE`].
+    OneLine(u64),
+    /// A [`Seed::Ring`].
+    Ring(u64),
+    /// One line of a [`Seed::Links`].
+    Link(u64),
+}
+
+/// The first region that overlaps a loop of `words` words at `at`, or
+/// `None` when the loop overlaps no region.
+fn loop_overlap(at: u64, words: usize, seeds: &[Seed], sibling_words: usize) -> Option<Region> {
+    let end = at + 4 * words as u64;
+    let mut regions = vec![
+        (
+            Region::Sibling(SIBLING_CODE),
+            SIBLING_CODE,
+            4 * sibling_words as u64,
+        ),
+        (Region::OneLine(ONE_LINE), ONE_LINE, LINE),
+    ];
+    for seed in seeds {
+        match *seed {
+            Seed::Ring(_, base, bytes, _) => regions.push((Region::Ring(base), base, bytes)),
+            Seed::Links(_, lines) => {
+                regions.extend(lines.iter().map(|&l| (Region::Link(l), l, LINE)));
+            }
+            Seed::Gpr(..) | Seed::Fpr(..) | Seed::Counter(_) => {}
+        }
+    }
+    // Two half-open ranges meet only when the later start is below the
+    // earlier end, so an empty region, such as a sibling with no words
+    // that the replay never writes, meets no loop.
+    regions
+        .into_iter()
+        .find_map(|(region, base, bytes)| (at.max(base) < end.min(base + bytes)).then_some(region))
+}
+
+#[cfg(test)]
+mod placement_tests {
+    use super::{loop_overlap, replay_warmed_for, Region, Replay, Seed, CODE, LONG_CODE};
+
+    const LINKS: [u64; 2] = [0x3000, 0x3100];
+
+    /// The loop's address and words, the sibling's words, the seeds, and
+    /// the region the loop overlaps.
+    type Row = (u64, usize, usize, &'static [Seed], Option<Region>);
+
+    #[test]
+    fn a_loop_overlaps_the_first_region_its_words_reach() {
+        let rows: [Row; 9] = [
+            (CODE, 512, 17, &[], None),
+            (CODE, 513, 0, &[], None),
+            (CODE, 513, 17, &[], Some(Region::Sibling(0x1800))),
+            (CODE + 0xF80, 64, 17, &[], Some(Region::OneLine(0x2000))),
+            (CODE + 0x1080, 64, 17, &[], None),
+            (
+                CODE + 0x2000,
+                64,
+                17,
+                &[Seed::Links(12, &LINKS)],
+                Some(Region::Link(0x3000)),
+            ),
+            (
+                CODE + 0x2080,
+                33,
+                17,
+                &[Seed::Links(12, &LINKS)],
+                Some(Region::Link(0x3100)),
+            ),
+            (LONG_CODE, 610, 17, &[], None),
+            (
+                LONG_CODE,
+                610,
+                17,
+                &[Seed::Ring(9, 0x4900, 128, false)],
+                Some(Region::Ring(0x4900)),
+            ),
+        ];
+        for (at, words, sibling_words, seeds, overlap) in rows {
+            assert_eq!(
+                loop_overlap(at, words, seeds, sibling_words),
+                overlap,
+                "{words} words at {at:#x} beside {sibling_words} sibling words"
+            );
+        }
+    }
+
+    /// Five hundred and twenty `nop`s: the sibling's words would replace
+    /// the last eight, and the loop would still run to its exit.
+    static NOPS: [u32; 520] = [0x6000_0000; 520];
+
+    #[test]
+    #[should_panic(expected = "overlaps Sibling(1800)")]
+    fn a_replay_of_a_loop_over_the_sibling_s_code_panics() {
+        let r = Replay {
+            loop_index: 99,
+            words: &NOPS,
+            seeds: &[],
+        };
+        replay_warmed_for(&r, 0, 1);
+    }
+}
+
 /// [`replay_counted`], with `warm` iterations before the `timed` ones.
+///
+/// # Panics
+///
+/// Panics when the loop overlaps a region the replay writes or the one
+/// data line. Data that only a [`Seed::Gpr`] points at is not checked.
+/// Place a longer loop with [`replay_long_for`].
 fn replay_window(
     r: &Replay,
     siblings: usize,
@@ -777,6 +893,13 @@ fn replay_window(
     at: u64,
 ) -> Option<Measured> {
     let words = r.words;
+    if let Some(region) = loop_overlap(at, words.len(), r.seeds, sibling.words.len()) {
+        panic!(
+            "loop {} of {} words at {at:#x} overlaps {region:x?}",
+            r.loop_index,
+            words.len()
+        );
+    }
     let ring_end = r
         .seeds
         .iter()
