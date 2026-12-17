@@ -62,6 +62,7 @@ fn read(key: RepositoryKey, values: Option<(u64, u64)>) -> RepositoryRead {
         unit: UnitId::new(1),
         pc: 0x40,
         lr: 0,
+        registered: 0,
     }
 }
 
@@ -73,6 +74,7 @@ fn read_row(n: u8, key: RepositoryKey, first: usize, answered: bool) -> Reposito
         first,
         pc: 0x40,
         lr: 0,
+        registered: 0,
         basis: if answered {
             ReadBasis::Node
         } else {

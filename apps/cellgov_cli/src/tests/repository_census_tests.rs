@@ -128,6 +128,7 @@ fn boot_stopped_by(stop: KernelRunStop) -> KernelRun {
             unit: cellgov_event::UnitId::new(1),
             pc: 0x8000_0000_0000_ce3c,
             lr: 0x8000_0000_0000_c85c,
+            registered: 0,
         }],
         console: Vec::new(),
         thread0: None,

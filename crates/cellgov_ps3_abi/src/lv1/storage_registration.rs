@@ -34,6 +34,39 @@ use super::repository::{field, first_field, RepositoryKey};
 /// registration's nodes, its device table and the device objects.
 pub const REGISTRATION_CAPTURE: &str = "lv1_storage_registration";
 
+/// The ID in the microtest suite of the console capture of the `bus.4`
+/// nodes that [`REGISTRATION_CAPTURE`] holds no value for: the placeholder
+/// nodes of the ids that no device registration overwrote.
+pub const PLACEHOLDER_CAPTURE: &str = "lv1_storage_placeholder_nodes";
+
+/// The lv1 writer that gave a node its values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum NodeWriter {
+    /// The registration of a device, from [`registration_nodes`].
+    Registration,
+    /// The one-time initializer, from [`placeholder_nodes`].
+    Initializer,
+}
+
+/// The device mask of `ids`: bit n is set for the device id n.
+///
+/// An id of 64 or more sets no bit. Each device id of [`REGISTRATIONS`]
+/// is below 64, and lv1's model registers only those ids.
+pub fn device_mask(ids: impl IntoIterator<Item = u64>) -> u64 {
+    ids.into_iter().fold(0, |mask, id| {
+        let bit = u32::try_from(id)
+            .ok()
+            .and_then(|id| 1u64.checked_shl(id))
+            .unwrap_or(0);
+        mask | bit
+    })
+}
+
+/// The device ids of the device mask `mask`, ascending.
+pub fn mask_devices(mask: u64) -> impl Iterator<Item = u64> {
+    (0u64..64).filter(move |id| mask & (1u64 << id) != 0)
+}
+
 /// The bus index of the storage bus in lpar 1's repository keys.
 ///
 /// lv1 passes 4 as the bus index of each node write
@@ -145,6 +178,17 @@ impl StorageRegistration {
         registered: impl IntoIterator<Item = u64>,
         key: &RepositoryKey,
     ) -> Option<(u64, u64)> {
+        self.written(registered, key).map(|(values, _)| values)
+    }
+
+    /// The value of the node `key` after lv1 registered each device of
+    /// `registered`, and the writer that gave it, as [`Self::node`] gives
+    /// the value.
+    pub fn written(
+        &self,
+        registered: impl IntoIterator<Item = u64>,
+        key: &RepositoryKey,
+    ) -> Option<((u64, u64), NodeWriter)> {
         let devices: Vec<&StorageDevice> = registered
             .into_iter()
             .filter_map(|id| self.device(id))
@@ -152,17 +196,54 @@ impl StorageRegistration {
         if devices.is_empty() {
             return None;
         }
-        let written = devices
+        let by_registration = devices
             .into_iter()
             .flat_map(|device| registration_nodes(self, device))
-            .find(|node| node.key == *key);
-        written
+            .find(|node| node.key == *key)
+            .map(|node| (node, NodeWriter::Registration));
+        by_registration
             .or_else(|| {
                 placeholder_nodes()
                     .into_iter()
                     .find(|node| node.key == *key)
+                    .map(|node| (node, NodeWriter::Initializer))
             })
-            .map(|node| (node.v1, node.v2))
+            .map(|(node, writer)| ((node.v1, node.v2), writer))
+    }
+
+    /// The ID of the console capture that shows the value `writer` gives
+    /// the node `key`.
+    ///
+    /// [`REGISTRATION_CAPTURE`] shows each registration write. It also
+    /// holds two kinds of placeholder that no registration overwrote:
+    /// `type`, `blk_size` and `n_regs` of each id with no device in the
+    /// table, and the first region of each device past the regions that
+    /// it counts. [`PLACEHOLDER_CAPTURE`] shows each other placeholder.
+    pub fn capture(&self, key: &RepositoryKey, writer: NodeWriter) -> &'static str {
+        let in_registration_capture = match writer {
+            NodeWriter::Registration => true,
+            NodeWriter::Initializer => self.registration_capture_holds(key),
+        };
+        if in_registration_capture {
+            REGISTRATION_CAPTURE
+        } else {
+            PLACEHOLDER_CAPTURE
+        }
+    }
+
+    /// Whether [`REGISTRATION_CAPTURE`] holds the placeholder node `key`.
+    fn registration_capture_holds(&self, key: &RepositoryKey) -> bool {
+        let unlisted = (0..PLACEHOLDER_DEVICES)
+            .filter(|id| self.device(*id).is_none())
+            .flat_map(|id| {
+                [&b"type"[..], b"blk_size", b"n_regs"].map(|name| device_key(id, name, 0, None))
+            });
+        let past_count = self.devices.iter().flat_map(|device| {
+            let index = u64::try_from(device.regions.len()).unwrap_or(u64::MAX);
+            [&b"id"[..], b"start", b"size", b"crypto"]
+                .map(|sub| device_key(device.id, b"region", index, Some(sub)))
+        });
+        unlisted.chain(past_count).any(|held| held == *key)
     }
 }
 

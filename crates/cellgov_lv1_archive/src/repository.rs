@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cellgov_lv1::{ReadBasis, RepositoryRead};
 use cellgov_ps3_abi::lv1::repository::{AbsentNode, RepositoryKey, RepositoryNode, SecondValue};
-use cellgov_ps3_abi::lv1::storage_registration::{registration, REGISTRATION_CAPTURE};
+use cellgov_ps3_abi::lv1::storage_registration::{mask_devices, registration};
 
 use cellgov_lv2_archive::{self as archive, ArchiveError, PupRow, Table, NONE};
 
@@ -27,6 +27,10 @@ pub struct RepositoryReadRow {
     pub pc: u64,
     /// The link register at the first read's `sc`.
     pub lr: u64,
+    /// The storage devices that lv1 had registered at the first read, as
+    /// a device mask of
+    /// [`device_mask`](cellgov_ps3_abi::lv1::storage_registration::device_mask).
+    pub registered: u64,
     /// What gave the first read's answer, or why the hypervisor refused
     /// it. It is an answer exactly when `values` is `Some`.
     pub basis: ReadBasis,
@@ -254,6 +258,7 @@ pub fn repository_read_rows_of(
             first: at,
             pc: read.pc,
             lr: read.lr,
+            registered: read.registered,
             basis: read.basis,
             values: read.values,
         });
@@ -295,8 +300,8 @@ fn check_agrees(
     }
 }
 
-/// The source class of a node that lv1's storage registration writes: the
-/// registration's console capture gives its values.
+/// The source class of a node that lv1's storage registration writes: a
+/// console capture of the writer gives its values.
 const REGISTRATION_SOURCE: &str = "console";
 
 /// The two values of the node `key` that lv1's storage registrations
@@ -308,6 +313,24 @@ const REGISTRATION_SOURCE: &str = "console";
 fn registered_values(fw: &str, key: &RepositoryKey) -> Option<(u64, u64)> {
     let registration = registration(fw)?;
     registration.node(registration.devices.iter().map(|device| device.id), key)
+}
+
+/// The two values of the node `key` at the firmware `fw` after lv1
+/// registered the devices of the device mask `registered`, and the ID of
+/// the console capture that shows them.
+///
+/// Before a device registers, a read of its nodes gets the initializer's
+/// placeholders. The answer is `None` when no device of the mask is a
+/// device of the registration, or at a firmware whose registration no
+/// source gives.
+fn written_at(
+    fw: &str,
+    key: &RepositoryKey,
+    registered: u64,
+) -> Option<((u64, u64), &'static str)> {
+    let registration = registration(fw)?;
+    let (values, writer) = registration.written(mask_devices(registered), key)?;
+    Some((values, registration.capture(key, writer)))
 }
 
 /// Checks each entry of `absent` against its walk and the storage
@@ -352,8 +375,10 @@ fn check_absent(absent: &[AbsentNode]) -> Result<(), RepositoryTableError> {
 /// The hypervisor answers a key that neither `nodes` nor `absent` lists
 /// only after lv1's storage registration wrote it. So the hypervisor
 /// answers a read of that key only when the registration of the read's
-/// firmware writes the key, and the row takes the registration's values.
-/// A refused read of that key is a read before the registration.
+/// firmware writes the key. The row takes the values after the
+/// registrations of the devices that the read logs as registered. Before
+/// a device registers, those values are the initializer's placeholders. A
+/// refused read of that key is a read before the first registration.
 ///
 /// # Errors
 ///
@@ -365,7 +390,8 @@ fn check_absent(absent: &[AbsentNode]) -> Result<(), RepositoryTableError> {
 /// - a refused read of a node whose second value no source observes, from
 ///   a read site that the node does not list;
 /// - a read whose state or basis disagrees with `nodes`, `absent` and the
-///   storage registration at the read's firmware and site;
+///   storage registration at the read's firmware, site and registered
+///   devices;
 /// - an answered read whose logged values differ from the values that
 ///   `nodes`, `absent` and the storage registration give;
 /// - an absent key that names a firmware whose read rows do not name it;
@@ -382,7 +408,7 @@ pub fn repository_rows(
         .map(|row| (row.pup_sha256.as_str(), row.fw.as_str()))
         .collect();
     let mut read_at: BTreeSet<(RepositoryKey, &str)> = BTreeSet::new();
-    let mut registered: BTreeMap<(RepositoryKey, (u64, u64)), BTreeSet<&str>> = BTreeMap::new();
+    let mut registered: WrittenReads = BTreeMap::new();
     for read in reads {
         let fw = fw_of.get(read.pup_sha256.as_str()).ok_or_else(|| {
             RepositoryTableError::UnknownPup {
@@ -395,11 +421,12 @@ pub fn repository_rows(
         let shown_absent = absent
             .iter()
             .any(|absent| absent.key == read.key && absent.firmware.contains(fw));
-        let written = if served.is_some() || shown_absent {
+        let by_capture = if served.is_some() || shown_absent {
             None
         } else {
-            registered_values(fw, &read.key)
+            written_at(fw, &read.key, read.registered)
         };
+        let written = by_capture.map(|(values, _)| values);
         check_basis(read, basis_now(read, fw, served, shown_absent, written))?;
         let now = answer_of(served, written);
         if let Some(logged) = read.values.filter(|logged| *logged != now) {
@@ -410,8 +437,11 @@ pub fn repository_rows(
                 served: now,
             });
         }
-        if let (true, Some(values)) = (read.answered(), written) {
-            registered.entry((read.key, values)).or_default().insert(fw);
+        if let (true, Some((values, capture))) = (read.answered(), by_capture) {
+            registered
+                .entry((read.key, values, capture))
+                .or_default()
+                .insert(fw);
         }
         read_at.insert((read.key, fw));
     }
@@ -467,10 +497,9 @@ pub fn repository_rows(
 ///   given second value, and otherwise [`ReadBasis::Site`] or
 ///   [`ReadBasis::UnlistedSite`] by the read's site;
 /// - `shown_absent`, a key of `absent`: [`ReadBasis::Absent`];
-/// - `written`, the values of the storage registration:
-///   [`ReadBasis::Registration`] unless the log names the read
-///   [`ReadBasis::Unsourced`]. The log does not say whether the read came
-///   before the registration, so that refusal stands;
+/// - `written`, the values of the storage registration after the
+///   registrations of the devices that the read logs:
+///   [`ReadBasis::Registration`];
 /// - else [`ReadBasis::Unsourced`].
 ///
 /// The answer for a logged [`ReadBasis::ReturnRefused`] is the basis of
@@ -495,8 +524,8 @@ fn basis_now(
         return ReadBasis::Absent;
     }
     match written {
-        Some(_) if read.basis != ReadBasis::Unsourced => ReadBasis::Registration,
-        _ => ReadBasis::Unsourced,
+        Some(_) => ReadBasis::Registration,
+        None => ReadBasis::Unsourced,
     }
 }
 
@@ -567,21 +596,23 @@ fn answer_of(served: Option<&RepositoryNode>, written: Option<(u64, u64)>) -> (u
     }
 }
 
-/// One row for each node and value pair that a storage registration
-/// wrote, with the firmware whose answered reads gave it.
-fn registration_rows(
-    registered: BTreeMap<(RepositoryKey, (u64, u64)), BTreeSet<&str>>,
-) -> impl Iterator<Item = RepositoryRow> + '_ {
+/// The firmware of the answered reads of each node, value pair and capture
+/// of lv1's storage registration.
+type WrittenReads<'a> = BTreeMap<(RepositoryKey, (u64, u64), &'static str), BTreeSet<&'a str>>;
+
+/// One row for each node, value pair and capture of lv1's storage
+/// registration, with the firmware whose answered reads gave it.
+fn registration_rows(registered: WrittenReads<'_>) -> impl Iterator<Item = RepositoryRow> + '_ {
     registered
         .into_iter()
-        .map(|((key, (v1, v2)), firmware)| RepositoryRow {
+        .map(|((key, (v1, v2), citation), firmware)| RepositoryRow {
             key,
             node: key.path(),
             v1,
             v2: Some(v2),
             fw: firmware.into_iter().map(str::to_string).collect(),
             source: REGISTRATION_SOURCE,
-            citation: REGISTRATION_CAPTURE,
+            citation,
             section: None,
         })
 }
@@ -647,6 +678,7 @@ pub fn repository_read_tsv(rows: &[RepositoryReadRow]) -> Result<String, Archive
             cells.push(row.first.to_string());
             cells.push(hex(row.pc));
             cells.push(hex(row.lr));
+            cells.push(hex(row.registered));
             cells.push(
                 if row.answered() {
                     "answered"
@@ -705,16 +737,16 @@ pub fn repository_read_rows(table: &Table) -> Result<Vec<RepositoryReadRow>, Arc
         .iter()
         .map(|row| {
             let hex_or_none = |index| row.optional(index)?.map(|_| row.hex64(index)).transpose();
-            let (v1, v2) = (hex_or_none(12)?, hex_or_none(13)?);
+            let (v1, v2) = (hex_or_none(13)?, hex_or_none(14)?);
             // An answered row holds both values and a refused row neither,
             // so a state that disagrees with its values is a bad state cell.
-            let values = row.label(10, |state| match (state, v1, v2) {
+            let values = row.label(11, |state| match (state, v1, v2) {
                 ("answered", Some(v1), Some(v2)) => Some(Some((v1, v2))),
                 ("refused", None, None) => Some(None),
                 _ => None,
             })?;
             // A basis that disagrees with the state is a bad basis cell.
-            let basis = row.label(11, |label| {
+            let basis = row.label(12, |label| {
                 basis_of_label(label).filter(|basis| basis.answered() == values.is_some())
             })?;
             Ok(RepositoryReadRow {
@@ -730,6 +762,7 @@ pub fn repository_read_rows(table: &Table) -> Result<Vec<RepositoryReadRow>, Arc
                 first: row.integer(7)?,
                 pc: row.hex64(8)?,
                 lr: row.hex64(9)?,
+                registered: row.hex64(10)?,
                 basis,
                 values,
             })

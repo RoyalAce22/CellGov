@@ -20,6 +20,7 @@ fn read_row(basis: ReadBasis) -> RepositoryReadRow {
         first: 0,
         pc: 0x8000_0000_0000_ce3c,
         lr: 0x8000_0000_0000_c85c,
+        registered: 0,
         basis,
         values: basis.answered().then_some((1, 0)),
     }

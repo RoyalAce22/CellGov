@@ -2,7 +2,7 @@
 --   CELLGOV_REGENERATE=1 cargo test -p cellgov_lv1_archive --test lv1_archive committed_archive_matches_generator
 -- Do not edit by hand: committed_archive_matches_generator fails on drift.
 
-PRAGMA user_version = 5;
+PRAGMA user_version = 6;
 
 CREATE TABLE firmware (
     "fw" TEXT NOT NULL,
@@ -62,6 +62,7 @@ CREATE TABLE repository_read (
     "first" INTEGER NOT NULL,
     "pc" TEXT NOT NULL,
     "lr" TEXT NOT NULL,
+    "registered" TEXT NOT NULL,
     "state" TEXT NOT NULL CHECK ("state" IN ('answered', 'refused')),
     "basis" TEXT NOT NULL CHECK ("basis" IN ('node', 'site', 'absent', 'registration', 'unsourced', 'unlisted_site', 'return_refused')),
     "v1" TEXT,

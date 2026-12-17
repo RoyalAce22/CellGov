@@ -54,6 +54,7 @@ fn read_row() -> RepositoryReadRow {
         first: 0,
         pc: 0x40,
         lr: 0x44,
+        registered: 0,
         basis: ReadBasis::Site,
         values: Some((0x0f9a_0000, 0)),
     }
@@ -190,6 +191,7 @@ fn boot_read(values: Option<(u64, u64)>) -> cellgov_lv1::RepositoryRead {
         unit: cellgov_event::UnitId::new(1),
         pc: 0x40,
         lr: 0x44,
+        registered: 0,
     }
 }
 

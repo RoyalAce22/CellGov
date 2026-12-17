@@ -17,6 +17,7 @@ fn read_row(values: Option<(u64, u64)>) -> RepositoryReadRow {
         first: 0,
         pc: 0x40,
         lr: 0,
+        registered: 0,
         basis: if values.is_some() {
             ReadBasis::Node
         } else {

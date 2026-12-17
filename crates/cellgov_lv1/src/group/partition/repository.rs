@@ -6,6 +6,7 @@ use cellgov_ps3_abi::lv1::call::READ_REPOSITORY_NODE;
 use cellgov_ps3_abi::lv1::repository::{
     lookup, lookup_absent, RepositoryKey, SecondValue, NO_NODE_R3,
 };
+use cellgov_ps3_abi::lv1::storage_registration::device_mask;
 
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
@@ -41,6 +42,10 @@ pub struct RepositoryRead {
     pub pc: u64,
     /// The link register at the `sc`. With `pc`, it names the read site.
     pub lr: u64,
+    /// The storage devices that lv1 had registered for the partition at
+    /// the read, as a device mask of
+    /// [`device_mask`](cellgov_ps3_abi::lv1::storage_registration::device_mask).
+    pub registered: u64,
 }
 
 /// What gave the answer of a repository read, or why the hypervisor
@@ -222,6 +227,7 @@ pub(crate) fn read_record(
         unit: request.unit,
         pc: request.pc,
         lr: request.lr,
+        registered: device_mask(storage.registered_devices()),
     }
 }
 

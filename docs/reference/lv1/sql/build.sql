@@ -42,10 +42,10 @@ SELECT CAST("number" AS INTEGER), NULLIF("name", 'none'), NULLIF("name_source", 
 FROM staging_hypercall;
 DROP TABLE staging_hypercall;
 
-CREATE TEMP TABLE staging_repository_read ("pup_sha256" TEXT, "lpar" TEXT, "n1" TEXT, "n2" TEXT, "n3" TEXT, "n4" TEXT, "node" TEXT, "first" TEXT, "pc" TEXT, "lr" TEXT, "state" TEXT, "basis" TEXT, "v1" TEXT, "v2" TEXT);
+CREATE TEMP TABLE staging_repository_read ("pup_sha256" TEXT, "lpar" TEXT, "n1" TEXT, "n2" TEXT, "n3" TEXT, "n4" TEXT, "node" TEXT, "first" TEXT, "pc" TEXT, "lr" TEXT, "registered" TEXT, "state" TEXT, "basis" TEXT, "v1" TEXT, "v2" TEXT);
 .import --ascii --colsep "\t" --rowsep "\n" --skip 1 tables/repository_read.tsv staging_repository_read
-INSERT INTO repository_read ("pup_sha256", "lpar", "n1", "n2", "n3", "n4", "node", "first", "pc", "lr", "state", "basis", "v1", "v2")
-SELECT "pup_sha256", "lpar", "n1", "n2", "n3", "n4", "node", CAST("first" AS INTEGER), "pc", "lr", "state", "basis", NULLIF("v1", 'none'), NULLIF("v2", 'none')
+INSERT INTO repository_read ("pup_sha256", "lpar", "n1", "n2", "n3", "n4", "node", "first", "pc", "lr", "registered", "state", "basis", "v1", "v2")
+SELECT "pup_sha256", "lpar", "n1", "n2", "n3", "n4", "node", CAST("first" AS INTEGER), "pc", "lr", "registered", "state", "basis", NULLIF("v1", 'none'), NULLIF("v2", 'none')
 FROM staging_repository_read;
 DROP TABLE staging_repository_read;
 

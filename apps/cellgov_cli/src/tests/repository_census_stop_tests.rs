@@ -98,6 +98,7 @@ fn a_pause_that_no_wake_ends_is_a_census_end_that_keeps_its_reads() {
             unit: cellgov_event::UnitId::new(1),
             pc: 0x8000_0000_0000_ce3c,
             lr: 0x8000_0000_0000_c94c,
+            registered: 0,
         }],
         console: Vec::new(),
         thread0: Some(parked_at(0x100)),
@@ -113,6 +114,7 @@ fn a_pause_that_no_wake_ends_is_a_census_end_that_keeps_its_reads() {
             first: 0,
             pc: 0x8000_0000_0000_ce3c,
             lr: 0x8000_0000_0000_c94c,
+            registered: 0,
             basis: cellgov_lv1::ReadBasis::Node,
             values: Some((1, 0)),
         }]

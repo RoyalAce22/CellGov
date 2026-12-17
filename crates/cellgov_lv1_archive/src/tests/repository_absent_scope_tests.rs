@@ -30,6 +30,7 @@ fn answered(key: RepositoryKey) -> RepositoryReadRow {
         first: 0,
         pc: 0x40,
         lr: 0,
+        registered: 0,
         basis: ReadBasis::Absent,
         values: Some((0, 0)),
     }

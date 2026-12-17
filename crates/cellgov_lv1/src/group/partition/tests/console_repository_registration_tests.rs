@@ -3,15 +3,13 @@
 //! `tests/micro/lv1/lv1_storage_registration` and
 //! `tests/micro/lv1/lv1_storage_placeholder_nodes` with the captured values.
 
-use cellgov_ps3_abi::lv1::storage_registration::{registration, REGISTRATION_CAPTURE};
+use cellgov_ps3_abi::lv1::storage_registration::{
+    registration, PLACEHOLDER_CAPTURE, REGISTRATION_CAPTURE,
+};
 use cellgov_time::GuestTicks;
 
 use super::*;
 use crate::group::storage::device_registration::register_device;
-
-/// The console capture of the `bus.4` nodes that [`REGISTRATION_CAPTURE`]
-/// holds no value for.
-const PLACEHOLDER_CAPTURE: &str = "lv1_storage_placeholder_nodes";
 
 const NODE_HEADER: &str = "fw\tlpar\tn1\tn2\tn3\tn4\taddress\treads\tagree\tv1\tv2";
 

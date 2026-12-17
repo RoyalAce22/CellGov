@@ -43,6 +43,7 @@ fn read_row(n: u8, answered: bool) -> RepositoryReadRow {
         first: 0,
         pc: 0x40,
         lr: 0,
+        registered: 0,
         basis: if answered {
             ReadBasis::Absent
         } else {

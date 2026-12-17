@@ -158,6 +158,7 @@ fn a_read_of_a_node_with_no_row_stops_the_kernel_at_a_refusal_that_names_the_key
                 unit: UnitId::new(0),
                 pc: ENTRY + 4 * 6,
                 lr: 0,
+                registered: 0,
             },
             RepositoryRead {
                 key: bare_bi,
@@ -167,6 +168,7 @@ fn a_read_of_a_node_with_no_row_stops_the_kernel_at_a_refusal_that_names_the_key
                 pc: second_sc,
                 // The first read returns through `hrfid`, which leaves lv1's LR.
                 lr: HRFID_EARLY_LR,
+                registered: 0,
             },
         ]
     );

@@ -1,4 +1,5 @@
 use cellgov_ps3_abi::lv1::repository::{field, first_field, RepositoryKey};
+use cellgov_ps3_abi::lv1::storage_registration::{PLACEHOLDER_CAPTURE, REGISTRATION_CAPTURE};
 
 use super::*;
 
@@ -36,6 +37,7 @@ fn read_row(n: u8, key: RepositoryKey, values: Option<(u64, u64)>) -> Repository
         first: 0,
         pc: 0x40,
         lr: 0,
+        registered: 0x1f,
         basis: if values.is_some() {
             ReadBasis::Registration
         } else {
@@ -115,6 +117,7 @@ fn an_answered_read_of_a_placeholder_node_gets_the_placeholder_values() {
     .expect("the placeholder is a registration node");
     assert_eq!(rows.len(), 1);
     assert_eq!((rows[0].v1, rows[0].v2), (v1, Some(v2)));
+    assert_eq!(rows[0].citation, REGISTRATION_CAPTURE);
 }
 
 #[test]
@@ -151,7 +154,7 @@ fn an_answered_read_of_a_bus_4_key_with_no_registration_value_is_a_stale_read() 
 type RowsOrRefusal = Result<Vec<RepositoryRow>, RepositoryTableError>;
 
 #[test]
-fn a_refused_read_of_a_registration_node_needs_no_row() {
+fn the_gate_checks_a_refused_registration_read_against_the_devices_it_logs() {
     let changed = |key: RepositoryKey| {
         Err(RepositoryTableError::ChangedBasis {
             pup_sha256: pup(1),
@@ -160,31 +163,46 @@ fn a_refused_read_of_a_registration_node_needs_no_row() {
             now: ReadBasis::Unsourced,
         })
     };
-    // (case, device 0 key name, logged basis, expected)
-    let cases: &[(&str, &[u8], ReadBasis, RowsOrRefusal)] = &[
+    // (case, device 0 key name, logged basis, logged device mask, expected)
+    let cases: &[(&str, &[u8], ReadBasis, u64, RowsOrRefusal)] = &[
         (
             "return refused where no registration answers",
             b"color",
             ReadBasis::ReturnRefused,
+            0x1f,
             changed(device_key(0, b"color")),
         ),
         (
             "return refused where the registration answers",
             b"blk_size",
             ReadBasis::ReturnRefused,
+            0x1f,
             Ok(Vec::new()),
         ),
         (
-            "unsourced",
+            "unsourced after a registration",
             b"blk_size",
             ReadBasis::Unsourced,
+            0x10,
+            Err(RepositoryTableError::StaleRead {
+                pup_sha256: pup(1),
+                key: device_key(0, b"blk_size"),
+                answered: false,
+            }),
+        ),
+        (
+            "unsourced before the first registration",
+            b"blk_size",
+            ReadBasis::Unsourced,
+            0,
             Ok(Vec::new()),
         ),
     ];
-    for (case, name, basis, expected) in cases {
+    for (case, name, basis, registered, expected) in cases {
         let key = device_key(0, name);
         let read = RepositoryReadRow {
             basis: *basis,
+            registered: *registered,
             ..read_row(1, key, None)
         };
         assert_eq!(
@@ -193,4 +211,38 @@ fn a_refused_read_of_a_registration_node_needs_no_row() {
             "{case}"
         );
     }
+}
+
+#[test]
+fn an_answered_read_before_its_device_registers_gets_the_placeholder_values() {
+    // The initializer's placeholder of blk_size is (0, 0xDEADBEEF)
+    // [OFW-4.93 lv1 a:0x252130-0x25238C].
+    let key = device_key(0, b"blk_size");
+    let placeholder = (0, 0xDEAD_BEEF);
+    let read = |registered| RepositoryReadRow {
+        registered,
+        ..read_row(1, key, Some(placeholder))
+    };
+    assert_eq!(
+        repository_rows(&[], &[], &[read(0x10)], &[pup_row(1, "4.93")]),
+        Ok(vec![RepositoryRow {
+            key,
+            node: key.path(),
+            v1: 0,
+            v2: Some(0xDEAD_BEEF),
+            fw: vec!["4.93".to_string()],
+            source: "console",
+            citation: PLACEHOLDER_CAPTURE,
+            section: None,
+        }])
+    );
+    assert_eq!(
+        repository_rows(&[], &[], &[read(0x11)], &[pup_row(1, "4.93")]),
+        Err(RepositoryTableError::ChangedValue {
+            pup_sha256: pup(1),
+            key,
+            logged: placeholder,
+            served: captured(key),
+        })
+    );
 }

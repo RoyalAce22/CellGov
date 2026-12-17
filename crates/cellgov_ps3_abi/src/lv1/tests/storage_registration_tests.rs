@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::placeholder_console_tests::{hex, nodes as capture_nodes, PLACEHOLDER_CAPTURE};
+use super::placeholder_console_tests::{hex, nodes as capture_nodes};
 use super::*;
 
 const PEEK_HEADER: &str = "address\treads\tagree\tdoubleword";
@@ -201,6 +201,64 @@ fn a_registration_overwrites_only_its_own_device_and_the_bus_nodes() {
     );
     assert_eq!(at(device_key(7, b"port", 0, None)), None);
     assert_eq!(at(bus_key(b"intr")), None);
+}
+
+#[test]
+fn a_written_node_names_the_writer_whose_capture_shows_its_values() {
+    let reg = registration_4_93();
+    let port_3 = device_key(3, b"port", 0, None);
+    let port_4 = device_key(4, b"port", 0, None);
+    assert_eq!(
+        reg.written([3], &port_3),
+        Some((captured(&port_3), NodeWriter::Registration))
+    );
+    assert_eq!(
+        reg.written([3], &port_4),
+        Some(((0, PLACEHOLDER_V2), NodeWriter::Initializer))
+    );
+    assert_eq!(reg.written([], &port_3), None);
+    assert_eq!(
+        reg.capture(&port_3, NodeWriter::Registration),
+        REGISTRATION_CAPTURE
+    );
+    // Each placeholder that a capture holds after every device registered
+    // cites that capture: 26 in the registration capture, 152 in the
+    // placeholder capture. Their READMEs give the split.
+    let all = || reg.devices.iter().map(|device| device.id);
+    for (capture, files, held) in [
+        (REGISTRATION_CAPTURE, &["node.tsv", "region.tsv"][..], 26),
+        (PLACEHOLDER_CAPTURE, &["node.tsv"][..], 152),
+    ] {
+        let mut placeholders = 0;
+        for (key, v1, v2) in files.iter().flat_map(|name| capture_nodes(capture, name)) {
+            if let Some((values, NodeWriter::Initializer)) = reg.written(all(), &key) {
+                assert_eq!(values, (v1, v2), "{}", key.path());
+                assert_eq!(
+                    reg.capture(&key, NodeWriter::Initializer),
+                    capture,
+                    "{}",
+                    key.path()
+                );
+                placeholders += 1;
+            }
+        }
+        assert_eq!(placeholders, held, "{capture}");
+    }
+}
+
+#[test]
+fn a_device_mask_holds_each_registered_id_of_every_registration() {
+    for reg in REGISTRATIONS {
+        let ids: Vec<u64> = reg.devices.iter().map(|device| device.id).collect();
+        let mask = device_mask(ids.iter().copied());
+        assert_eq!(mask_devices(mask).collect::<Vec<_>>(), ids);
+    }
+    assert_eq!(device_mask([0, 3, 63]), 0x8000_0000_0000_0009);
+    assert_eq!(device_mask([64, u64::MAX]), 0);
+    assert_eq!(
+        mask_devices(0x8000_0000_0000_0009).collect::<Vec<_>>(),
+        [0, 3, 63]
+    );
 }
 
 #[test]

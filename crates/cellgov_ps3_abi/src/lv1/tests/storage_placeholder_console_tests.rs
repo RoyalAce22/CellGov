@@ -2,10 +2,6 @@ use std::collections::BTreeSet;
 
 use super::*;
 
-/// The console capture of the `bus.4` nodes that [`REGISTRATION_CAPTURE`]
-/// holds no value for.
-pub(super) const PLACEHOLDER_CAPTURE: &str = "lv1_storage_placeholder_nodes";
-
 const NODE_HEADER: &str = "fw\tlpar\tn1\tn2\tn3\tn4\taddress\treads\tagree\tv1\tv2";
 
 pub(super) fn hex(cell: &str) -> u64 {

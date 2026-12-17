@@ -55,6 +55,7 @@ fn the_log_holds_each_repository_read_in_order_with_its_answer_or_refusal() {
                 unit: UnitId::new(3),
                 pc: 0x10,
                 lr: 0x110,
+                registered: 0,
             },
             RepositoryRead {
                 key: key(b"pu", 1),
@@ -63,6 +64,7 @@ fn the_log_holds_each_repository_read_in_order_with_its_answer_or_refusal() {
                 unit: UnitId::new(3),
                 pc: 0x18,
                 lr: 0x118,
+                registered: 0,
             },
         ]
     );

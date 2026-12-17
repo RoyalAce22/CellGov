@@ -62,6 +62,7 @@ pub const REPOSITORY_READ: TableSpec = TableSpec {
         Column::req("first", ColumnKind::Integer),
         Column::req("pc", ColumnKind::Hex64),
         Column::req("lr", ColumnKind::Hex64),
+        Column::req("registered", ColumnKind::Hex64),
         Column::req("state", ColumnKind::Enum(REPOSITORY_READ_STATES)),
         Column::req("basis", ColumnKind::Enum(REPOSITORY_READ_BASES)),
         Column::opt("v1", ColumnKind::Hex64),
