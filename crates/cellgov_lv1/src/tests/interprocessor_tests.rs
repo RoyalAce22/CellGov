@@ -117,12 +117,19 @@ fn booted(storage: &GuestMemory) -> Hypervisor {
 
 /// Thread 1 running at [`TARGET_PC`] with `msr` and [`DEC`].
 fn running(msr: u64) -> RunningThreads {
+    running_or_returning(msr, false)
+}
+
+/// Thread 1 at [`TARGET_PC`] with `msr` and [`DEC`], returning from lv1
+/// when `returning` holds.
+fn running_or_returning(msr: u64, returning: bool) -> RunningThreads {
     RunningThreads([
         None,
         Some(RunningThread {
             pc: TARGET_PC,
             msr,
             decrementer: DEC,
+            returning,
         }),
     ])
 }
@@ -226,21 +233,95 @@ fn a_send_on_a_running_thread_s_masked_plug_signals_it_and_its_handler_raises_no
     );
 }
 
+/// Plug 10, whose bit thread 1's shadow holds before the send in the rows
+/// of [`a_send_on_a_thread_outside_the_partition_waits_for_its_return_or_is_a_refusal`].
+const OTHER_PLUG_BIT: u64 = 1 << 53;
+
+/// lv1 sends the interrupt with no test of where the thread runs
+/// [OFW-4.93 lv1 a:0x2C663C-0x2C6650] [OFW-4.93 lv1 a:0x2C2D24-0x2C2D44].
+/// A returning thread takes it at its return. With EE clear, or with no
+/// bit that its mask holds, the handler's answer is the same whatever its
+/// own return raised, whose shadow may hold [`OTHER_PLUG_BIT`]. With EE
+/// set and a bit, it is a refusal. A refused send changes nothing.
 #[test]
-fn a_send_on_a_thread_that_gives_no_running_registers_is_a_refusal_and_changes_nothing() {
-    let storage = storage(PLUG_BIT);
-    let mut hv = booted(&storage);
-    let before = hv.clone();
+fn a_send_on_a_thread_outside_the_partition_waits_for_its_return_or_is_a_refusal() {
+    const NO_REGISTERS: &str =
+        "an interprocessor interrupt to a thread whose unit gives no running registers";
+    const OWN_RETURN_UNRECORDED: &str = "an interprocessor interrupt that raises an external \
+                                         interrupt on a returning thread with EE set, whose \
+                                         own return CellGov does not record";
+    let both = PLUG_BIT | OTHER_PLUG_BIT;
+    // Thread 1's registers, its mask, whether its shadow held a bit before
+    // the send, and the handler's raise or the refusal.
+    type Row = (
+        RunningThreads,
+        u64,
+        bool,
+        Result<Option<ExternalRaise>, &'static str>,
+    );
+    let rows: [Row; 8] = [
+        (RunningThreads::default(), both, false, Err(NO_REGISTERS)),
+        (running(EE_SET_MSR), both, true, Ok(Some(DELIVERY))),
+        (
+            running_or_returning(EE_CLEAR_MSR, true),
+            both,
+            false,
+            Ok(Some(ExternalRaise::Mediated)),
+        ),
+        (
+            running_or_returning(EE_CLEAR_MSR, true),
+            both,
+            true,
+            Ok(Some(ExternalRaise::Mediated)),
+        ),
+        (running_or_returning(EE_SET_MSR, true), 0, false, Ok(None)),
+        (running_or_returning(EE_SET_MSR, true), 0, true, Ok(None)),
+        (
+            running_or_returning(EE_SET_MSR, true),
+            both,
+            false,
+            Err(OWN_RETURN_UNRECORDED),
+        ),
+        (
+            running_or_returning(EE_SET_MSR, true),
+            both,
+            true,
+            Err(OWN_RETURN_UNRECORDED),
+        ),
+    ];
     let send = call(SEND_EVENT_LOCALLY, &[PORT], Some(0));
     let msrs = SavedMsrs([Some(EE_SET_MSR); 2]);
-    assert_eq!(
-        hv.dispatch_signalling(&send, LOADS, &storage, &msrs, &RunningThreads::default()),
-        refused(
-            &send,
-            "an interprocessor interrupt to a thread whose unit gives no running registers"
-        )
-    );
-    assert_eq!(hv.groups(), before.groups());
+    for (running, mask, raised, expected) in rows {
+        let storage = storage(mask);
+        let mut hv = booted(&storage);
+        if raised {
+            hv.apply_change_unchecked(
+                InterruptChange::StatusShadow(StatusShadowWrite {
+                    key: thread_1(),
+                    index: 0,
+                    value: OTHER_PLUG_BIT,
+                })
+                .into(),
+            );
+        }
+        let before = hv.clone();
+        let disposition = hv.dispatch_signalling(&send, LOADS, &storage, &msrs, &running);
+        let row = format!("{running:?} mask {mask:#x} raised {raised}");
+        match expected {
+            Ok(external) => assert_eq!(
+                answered(disposition).interrupted,
+                vec![ThreadInterrupt {
+                    thread: 1,
+                    external
+                }],
+                "{row}"
+            ),
+            Err(what) => {
+                assert_eq!(disposition, refused(&send, what), "{row}");
+                assert_eq!(hv.groups(), before.groups(), "{row}");
+            }
+        }
+    }
 }
 
 /// lv1 compares the plug's thread with the thread that runs the call
@@ -274,6 +355,7 @@ fn handler(msr: u64, pc: u64, decrementer: u32) -> Result<Option<ExternalRaise>,
         pc,
         msr,
         decrementer,
+        returning: false,
     };
     handler_raise(&after, thread_1(), &storage, Some(running))
 }

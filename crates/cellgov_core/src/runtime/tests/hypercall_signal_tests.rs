@@ -51,6 +51,9 @@ const EE_SET_MSR: u64 = 0x8000_0000_0000_8032;
 /// Thread 1's pc and MSR at the kernel's send to it, in the 4.93 kernel
 /// census.
 const TARGET_PC: u64 = 0x8000_0000_0007_e8c4;
+
+/// The SRR0 of a scripted thread's `sc`, where its return goes.
+const RETURN_PC: u64 = TARGET_PC + 4;
 const EE_CLEAR_MSR: u64 = EE_SET_MSR & !MSR_EE;
 
 /// A scripted thread's decrementer at tick 0. It counts down by one for
@@ -135,7 +138,7 @@ impl ExecutionUnit for Thread {
     }
     fn system_call_save_restore(&self) -> Option<SaveRestore> {
         Some(SaveRestore {
-            srr0: 0,
+            srr0: RETURN_PC,
             srr1: self.msr,
         })
     }
@@ -450,6 +453,7 @@ fn registers_at(tick: u32) -> Option<RunningThread> {
         pc: TARGET_PC,
         msr: EE_CLEAR_MSR,
         decrementer: DEC_AT_ZERO - tick,
+        returning: false,
     })
 }
 
@@ -462,14 +466,20 @@ fn each_runnable_thread_gives_its_registers() {
     );
 }
 
-/// A unit that holds a syscall return still stands at its `sc`.
+/// A unit that holds a syscall return still stands at its `sc`, and
+/// lv1's return takes it to the `sc`'s SRR0.
 #[test]
-fn a_thread_that_holds_a_syscall_return_gives_no_registers() {
+fn a_thread_that_holds_a_syscall_return_gives_the_registers_of_its_return() {
     let (mut registry, ids) = registry();
     registry.set_syscall_return(ids[1], 0);
+    let returning = RunningThread {
+        pc: RETURN_PC,
+        returning: true,
+        ..registers().expect("registers")
+    };
     assert_eq!(
         running_threads(&registry, GuestTicks::ZERO, 0),
-        RunningThreads([registers(), None])
+        RunningThreads([registers(), Some(returning)])
     );
 }
 

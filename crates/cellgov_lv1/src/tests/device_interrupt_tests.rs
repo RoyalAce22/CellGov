@@ -72,6 +72,7 @@ fn a_high_line_signals_a_running_plug_thread_which_takes_the_interrupt() {
             pc: 0x8000_0000_0000_1000,
             msr: KERNEL_MSR,
             decrementer: 0x1000,
+            returning: false,
         }),
     ]);
     let event = entry(
@@ -222,6 +223,7 @@ fn a_signal_at_a_firmware_with_no_logical_ppe_id_is_a_refusal() {
             pc: 0x8000_0000_0000_1000,
             msr: KERNEL_MSR,
             decrementer: 0x1000,
+            returning: false,
         }),
     ]);
     let event = device_entry(

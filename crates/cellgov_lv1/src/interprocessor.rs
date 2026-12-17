@@ -6,6 +6,10 @@
 //! thread takes the interrupt into lv1 at its next instruction boundary.
 //! lv1's handler then tests the thread's status shadow against its mask;
 //! see [`cellgov_ps3_abi::lv1::interrupt_mask`].
+//!
+//! lv1 sends the interrupt also to a thread that is in lv1 itself
+//! [OFW-4.93 lv1 a:0x2C663C-0x2C6650] [OFW-4.93 lv1 a:0x2C2D24-0x2C2D44].
+//! The interrupt then waits until the thread's return to the partition.
 
 use cellgov_mem::GuestMemory;
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_EE, MSR_HV};
@@ -28,6 +32,9 @@ pub struct RunningThread {
     pub msr: u64,
     /// The thread's decrementer at the time of the call.
     pub decrementer: u32,
+    /// Whether the thread is in lv1 after the answer of its own call.
+    /// Its return then goes to `pc` with `msr`.
+    pub returning: bool,
 }
 
 /// The registers of each PPE hardware thread, by thread, or `None` for a
@@ -44,6 +51,15 @@ impl RunningThreads {
 
 /// The external interrupt that lv1's handler raises for the running
 /// thread `key`, or `None` when the handler raises none.
+///
+/// A returning thread takes the interrupt at its return, where
+/// MSR\[HV\] = 0 enables it. The handler's answer for it does not depend
+/// on what that return raised in these cases:
+/// - `MSR[EE]` = 0: the return raised at most LPCR\[MER\], which the
+///   handler's LPCR reload clears [OFW-4.93 lv1 a:0x1A5C];
+/// - the shadow test finds no bit: the handler raises nothing.
+///
+/// [CBEA p:311 s:E.2] With LPCR\[LPES0\] = 0, a thread outside hypervisor state takes a direct external interrupt whatever its MSR\[EE\]; in hypervisor state it needs MSR\[EE\] = 1.
 ///
 /// The handler reads the interrupt state `after`, the masks in `storage`
 /// and the thread's registers `running`. It does these steps:
@@ -67,6 +83,11 @@ impl RunningThreads {
 ///   and then to 0 [OFW-4.93 lv1 a:0x2C636C-0x2C637C]
 ///   [OFW-4.93 lv1 a:0x1B88-0x1BA0];
 /// - the shadow test refuses; see [`unmasked`];
+/// - the shadow test finds a bit for a returning thread with `MSR[EE]`
+///   set. Its own return entered its external vector
+///   [OFW-4.93 lv1 a:0x0FC4-0x101C] when it found a bit too, and the
+///   handler then runs there with `MSR[EE]` = 0. CellGov does not record
+///   what that return raised;
 /// - a set `MSR[EE]` and a pc of [`MEDIATED_UNDELIVERED_PC`], for which
 ///   the handler enters no vector [OFW-4.93 lv1 a:0x188C-0x18A8];
 /// - [`external_raise`] refuses the MSR.
@@ -93,6 +114,12 @@ pub(crate) fn handler_raise(
     }
     if !unmasked(after.bitmaps(), key, storage)? {
         return Ok(None);
+    }
+    if running.returning && running.msr & MSR_EE != 0 {
+        return Err(UnmodelledError::new(
+            "an interprocessor interrupt that raises an external interrupt on a returning \
+             thread with EE set, whose own return CellGov does not record",
+        ));
     }
     if running.msr & MSR_EE != 0 && running.pc == MEDIATED_UNDELIVERED_PC {
         return Err(UnmodelledError::new(

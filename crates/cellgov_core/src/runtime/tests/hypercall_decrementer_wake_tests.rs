@@ -34,7 +34,10 @@ fn a_decrementer_wake_writes_dec_0_at_its_deadline() {
 /// runs from tick 4 to tick 14. lv1's timer ends the pause at tick 8
 /// [OFW-4.93 lv1 a:0x2C5CC8-0x2C5D3C], so the send at tick 14 raises the
 /// plug of a thread that is no longer paused. That thread has not run
-/// from tick 8, so lv1's interprocessor interrupt to it is a refusal.
+/// from tick 8, so it is still in lv1. lv1's interprocessor interrupt
+/// [OFW-4.93 lv1 a:0x2C6720-0x2C672C] waits for its return, where the
+/// thread runs with EE set and its mask holds the bit. CellGov does not
+/// record what that return raised, so the send is a refusal.
 #[test]
 fn a_decrementer_deadline_inside_a_raising_step_wakes_the_thread_before_the_raise() {
     let mut rt = runtime(PLUG_BIT);
@@ -55,7 +58,8 @@ fn a_decrementer_deadline_inside_a_raising_step_wakes_the_thread_before_the_rais
                 number: SEND_EVENT_LOCALLY,
                 unit,
                 pc: SEND_SC,
-                what: "an interprocessor interrupt to a thread whose unit gives no running registers",
+                what: "an interprocessor interrupt that raises an external interrupt on a \
+                       returning thread with EE set, whose own return CellGov does not record",
             }) if unit == sender
         ),
         "{:?}",

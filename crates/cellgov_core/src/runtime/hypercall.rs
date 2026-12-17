@@ -633,10 +633,14 @@ pub(in crate::runtime) fn saved_msrs(registry: &UnitRegistry) -> SavedMsrs {
 /// - the unit's own clock, as its boundary test does at the step's start;
 /// - `time_base`, the run's time base, as the unit's next read does.
 ///
+/// A unit that holds a syscall return is still in lv1, and its next step
+/// steps past `sc`. Its slot is returning, with the SRR0 of its `sc` as
+/// the pc. lv1's return through `hrfid` keeps the MSR.
+///
 /// A thread gets no slot in these cases:
 /// - its unit is not runnable;
-/// - its unit holds a syscall return, so its next step steps past `sc`;
-/// - its unit holds no supervisor registers.
+/// - its unit holds no supervisor registers;
+/// - its unit holds a syscall return and gives no SRR0.
 pub(in crate::runtime) fn running_threads(
     registry: &UnitRegistry,
     tick: GuestTicks,
@@ -644,8 +648,7 @@ pub(in crate::runtime) fn running_threads(
 ) -> RunningThreads {
     let mut running = RunningThreads::default();
     for (id, unit) in registry.iter() {
-        let runnable = registry.effective_status(id) == Some(UnitStatus::Runnable);
-        if !runnable || registry.has_syscall_return(id) {
+        if registry.effective_status(id) != Some(UnitStatus::Runnable) {
             continue;
         }
         let at = tick.max(registry.clock(id));
@@ -654,13 +657,21 @@ pub(in crate::runtime) fn running_threads(
         else {
             continue;
         };
-        if let Some(slot) = running.0.get_mut(usize::from(thread)) {
-            *slot = Some(RunningThread {
-                pc: regs.pc,
-                msr: regs.msr,
-                decrementer: regs.dec,
-            });
-        }
+        let returning = registry.has_syscall_return(id);
+        let pc = if returning {
+            unit.system_call_save_restore().map(|save| save.srr0)
+        } else {
+            Some(regs.pc)
+        };
+        let (Some(pc), Some(slot)) = (pc, running.0.get_mut(usize::from(thread))) else {
+            continue;
+        };
+        *slot = Some(RunningThread {
+            pc,
+            msr: regs.msr,
+            decrementer: regs.dec,
+            returning,
+        });
     }
     running
 }
