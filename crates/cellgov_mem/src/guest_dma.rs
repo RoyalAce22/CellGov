@@ -160,6 +160,17 @@ impl DmaView<'_> {
         self.earlier.iter().any(|w| w.range.overlaps(range))
     }
 
+    /// Whether a device owns a byte of the `length` bytes at the real
+    /// address `real` ([`crate::RegisterOwned`]).
+    ///
+    /// A device writes its owned bytes with no write that ends a window's
+    /// generation. So a rule cannot rest a fact on the value of such a byte.
+    /// The view reads the owned ranges of the words that the last commit
+    /// installed.
+    pub fn owned(&self, real: u64, length: u64) -> bool {
+        self.mem.owned_in(real, length).is_some()
+    }
+
     /// The windows of the device, with their generations.
     fn device_windows(
         &self,

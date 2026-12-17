@@ -1633,6 +1633,10 @@ mod owned_overlap_tests;
 mod owned_overlap_count_tests;
 
 #[cfg(test)]
+#[path = "tests/owned_claim_settle_tests.rs"]
+mod owned_claim_settle_tests;
+
+#[cfg(test)]
 #[path = "tests/committed_overlap_end_tests.rs"]
 mod committed_overlap_end_tests;
 

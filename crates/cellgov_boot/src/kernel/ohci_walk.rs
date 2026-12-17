@@ -49,6 +49,9 @@ pub(super) enum WalkRefusal {
     /// A DMA window maps the word at `bus_address` to `real`, but no
     /// `ReadWrite` region holds all 4 bytes there.
     Unbacked { bus_address: u64, real: u64 },
+    /// A DMA window maps the word at `bus_address` to `real`, and a device
+    /// owns a byte of it.
+    Owned { bus_address: u64, real: u64 },
     /// The ED at `ed` can retire a TD.
     ActiveEd { ed: u32 },
     /// One path of the schedule reaches the ED at `ed` a second time.
@@ -71,6 +74,7 @@ pub(super) enum WalkRefusal {
 /// - a bit of 31:8 of `hcca` is not known;
 /// - a word is outside the device's DMA windows;
 /// - a word that a window maps has no `ReadWrite` backing;
+/// - a device owns a byte of a word that a window maps;
 /// - an ED is not idle ([`idle_ed`]);
 /// - one path reaches an ED a second time;
 /// - the walk reaches more than [`ED_WALK_LIMIT`] EDs.
@@ -136,7 +140,12 @@ pub(super) fn walk_periodic(
 /// - [`WalkRefusal::OutsideWindows`] when no DMA window of the device
 ///   holds the word;
 /// - [`WalkRefusal::Unbacked`] when a window maps the word, but no
-///   `ReadWrite` region holds it.
+///   `ReadWrite` region holds it;
+/// - [`WalkRefusal::Owned`] when a device owns a byte of the word. That
+///   device writes the byte with no write that expires the walk, so the
+///   word does not stay as the walk read it.
+///
+/// [OHCI p:35 s:4.4.2.2] At each frame the controller writes HccaFrameNumber before it reads an ED.
 fn word(
     memory: CompanionMemory<'_>,
     bus_address: u64,
@@ -146,6 +155,9 @@ fn word(
     let real = dma
         .real_address(memory.bus, memory.device, bus_address)
         .ok_or(WalkRefusal::OutsideWindows { bus_address })?;
+    if dma.owned(real, 4) {
+        return Err(WalkRefusal::Owned { bus_address, real });
+    }
     let value = dma
         .read_be_u32(memory.bus, memory.device, bus_address)
         .ok_or(WalkRefusal::Unbacked { bus_address, real })?;
@@ -165,8 +177,9 @@ fn word(
 /// # Errors
 ///
 /// Returns one of these:
-/// - [`WalkRefusal::OutsideWindows`] or [`WalkRefusal::Unbacked`] when a
-///   word of the ED is unreadable ([`word`]);
+/// - [`WalkRefusal::OutsideWindows`], [`WalkRefusal::Unbacked`] or
+///   [`WalkRefusal::Owned`] when the reader refuses a word of the ED
+///   ([`word`]);
 /// - [`WalkRefusal::ActiveEd`] when the ED is not idle.
 ///
 /// [OHCI p:18 s:4.2.3] When sKip or Halted is set, HC advances to the next ED. Otherwise it compares HeadP to TailP, and a difference names a TD to process.

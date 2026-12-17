@@ -171,7 +171,8 @@ pub type RegisterLine = fn(words: &[RegisterWord]) -> Line;
 /// The memory refuses each change of the words that gives
 /// [`OwnedBytes::Unnamed`]. It also refuses each change that releases or
 /// moves a named range of one or more bytes. So such a range stays owned
-/// until a reset of the whole memory.
+/// until a reset of the whole memory. A register store that names a new
+/// range gives that range as a write to the expiry of each other file.
 pub type RegisterOwned = fn(words: &[RegisterWord]) -> OwnedBytes;
 
 /// The bytes of guest memory that the words of a register file give to
@@ -282,6 +283,20 @@ impl RegisterFile {
                 after == OwnedBytes::Range(range)
             }
             _ => true,
+        }
+    }
+
+    /// The range of one or more bytes that the owner names for `after`
+    /// and not for `before`, or `None` when the change claims no byte.
+    fn claimed(&self, before: &[RegisterWord], after: &[RegisterWord]) -> Option<ByteRange> {
+        let owned = self.owned?;
+        match owned(after) {
+            OwnedBytes::Range(range)
+                if !range.is_empty() && owned(before) != OwnedBytes::Range(range) =>
+            {
+                Some(range)
+            }
+            _ => None,
         }
     }
 
@@ -791,24 +806,85 @@ impl GuestMemory {
     ///   `value` and that the store of any reader passes back;
     /// - the word has no declared writer, or `store` is one
     ///   ([`Self::declare_register_writer`]);
-    /// - the rule accepts the store.
+    /// - the rule accepts the store;
+    /// - each other register file settles the bytes that the store makes
+    ///   the device own ([`Self::settle_claim`]).
     ///
     /// The commit gives the rule each such bit as passed back, whichever
     /// instruction made the store. The first condition makes the rule judge
     /// the bits that `store` itself owns, except the bits that its
     /// declaration overwrites ([`Self::declare_register_overwriter`]).
     pub fn register_store_accepted(&self, real: u64, value: u32, store: u64) -> bool {
-        self.register_at(real).is_some_and(|(file, index)| {
-            let file = &self.register_files[file];
+        self.register_at(real).is_some_and(|(f, index)| {
+            let file = &self.register_files[f];
             let unknown_zeros = !file.words[index].known & !value;
             let taken = unknown_zeros & file.passed[index];
             let passed = self.passed_by(real, store) | self.overwritten_by(real, store);
-            taken & !passed == 0
-                && self.writer_allowed(real, store)
-                && file
-                    .after_store(file.words.clone(), index, value, self.dma_view())
-                    .is_some()
+            if taken & !passed != 0 || !self.writer_allowed(real, store) {
+                return false;
+            }
+            let Some(after) = file.after_store(file.words.clone(), index, value, self.dma_view())
+            else {
+                return false;
+            };
+            let Some(claimed) = file.claimed(&file.words, &after) else {
+                return true;
+            };
+            let mut words = vec![None; self.register_files.len()];
+            self.settle_claim(&mut words, &self.dma_windows, f, claimed)
+                .is_ok()
         })
+    }
+
+    /// Run the expiry of each register file other than `claimant` for the
+    /// bytes of `claimed`, which a store makes the claimant's device own.
+    ///
+    /// The device writes its owned bytes with no write that the memory
+    /// sees. So a fact of another file that rests on such a byte holds only
+    /// until the claim, and the claim is a write of `claimed` to that
+    /// file's expiry. The change ends the generation in `generations` of
+    /// each window that overlaps `claimed`, and it gives no window a new
+    /// generation. When no window overlaps `claimed`, no device reads the
+    /// bytes, so no file rests on them and the claim settles.
+    ///
+    /// `words[f]` holds the words of file `f` after the earlier changes of
+    /// the batch, or `None` for its installed words. The claimant's own rule
+    /// judged its own facts when it accepted the store.
+    ///
+    /// # Errors
+    ///
+    /// Returns the real address of the first word of the first file that
+    /// cannot settle the claim.
+    fn settle_claim(
+        &self,
+        words: &mut [Option<Vec<RegisterWord>>],
+        generations: &BTreeMap<DmaWindow, u64>,
+        claimant: usize,
+        claimed: ByteRange,
+    ) -> Result<(), u64> {
+        let (start, length) = (claimed.start().raw(), claimed.length());
+        let ended: Vec<u64> = generations
+            .iter()
+            .filter(|(w, _)| w.written_by(start, length))
+            .map(|(_, &generation)| generation)
+            .collect();
+        let change = RegisterChange {
+            ended: &ended,
+            written: std::slice::from_ref(&claimed),
+            remapped: &[],
+        };
+        for (f, file) in self.register_files.iter().enumerate() {
+            if f == claimant || file.expiry.is_none() {
+                continue;
+            }
+            let current = words[f].take().unwrap_or_else(|| file.words.clone());
+            let (after, settled) = file.expired(current, &change);
+            if !settled {
+                return Err(file.reals.first().copied().unwrap_or_default());
+            }
+            words[f] = Some(after);
+        }
+        Ok(())
     }
 
     /// Whether `[addr, addr + length)` is one register word.
@@ -824,7 +900,9 @@ impl GuestMemory {
     /// each DMA window as the drain will leave them:
     /// - a store to a register word goes through the device's rule. The
     ///   rule gets a view that holds the earlier writes and the
-    ///   generations that they give the windows;
+    ///   generations that they give the windows. When the store makes the
+    ///   device own bytes, the expiry of each other file gets them as a
+    ///   write ([`Self::settle_claim`]);
     /// - each other write must land in `ReadWrite` regions. It gives each
     ///   window that it overlaps a new generation. Then the expiry of each
     ///   file gets the generations that the write ended and the range of
@@ -846,7 +924,8 @@ impl GuestMemory {
     /// - [`MemError::OwnedByDevice`] when a device owns a byte of the
     ///   write after the earlier writes of the batch ([`RegisterOwned`]);
     /// - [`MemError::RegisterChangeUnsettled`] when a register file cannot
-    ///   settle the DMA windows that the write changes.
+    ///   settle the DMA windows that the write changes, or the bytes that
+    ///   a register store makes its device own ([`Self::settle_claim`]).
     pub(crate) fn settle_batch(
         &self,
         pending: &[StagedWrite],
@@ -910,10 +989,17 @@ impl GuestMemory {
                 let current_generations = shadow.generations.as_ref().unwrap_or(&self.dma_windows);
                 let earlier = timeline.as_ref().map_or(&pending[..at], |t| t.before(at));
                 let view = self.dma_view_after(earlier, current_generations);
+                let before = file.owned.map(|_| current.clone());
                 let after = file
                     .after_store(current, index, value, view)
                     .ok_or(MemError::RegisterStoreRefused { real: addr })?;
+                let claimed = before.and_then(|before| file.claimed(&before, &after));
                 shadow.words[f] = Some(after);
+                if let Some(claimed) = claimed {
+                    let generations = shadow.generations.as_ref().unwrap_or(&self.dma_windows);
+                    self.settle_claim(&mut shadow.words, generations, f, claimed)
+                        .map_err(|real| MemError::RegisterChangeUnsettled { real, addr })?;
+                }
             }
             // The plain write alone needs no allocation, so the drain of a
             // batch with no aliases allocates no range list.

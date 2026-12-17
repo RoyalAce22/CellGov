@@ -45,7 +45,8 @@
 //!
 //! After the registers, each file holds a walk record: the bytes that a
 //! walk of the periodic schedule read. A write that changes a recorded
-//! byte, or a change to the device's DMA windows, forgets the walk. A
+//! byte, a start of another controller that makes it own a recorded byte,
+//! or a change to the device's DMA windows, forgets the walk. A
 //! software reset, or a store that sets USBRESET, empties the record.
 //!
 //! After the record, two words name the HCCA of a running controller. The
@@ -1060,9 +1061,9 @@ fn known_zero(word: RegisterWord, bits: u32) -> bool {
 /// - the functional state is a known USBRESET;
 /// - each bit that the store sets itself outside the list bits and the
 ///   functional state is 0;
-/// - the walk of the periodic schedule finds each ED idle
-///   ([`walk::walk_periodic`]), and the walk record can hold each word
-///   that the walk read;
+/// - the walk of the periodic schedule finds each ED idle and reads no
+///   byte that a device owns ([`walk::walk_periodic`]), and the walk
+///   record can hold each word that the walk read;
 /// - the device's DMA windows map the owned HCCA bytes after the HCCA
 ///   ([`hcca_real`]);
 /// - no word that the walk read is an owned HCCA byte

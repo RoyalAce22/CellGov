@@ -29,25 +29,36 @@ const START_BITS: u32 = 0xBF;
 
 /// The bus address of the HCCA. The window maps it to real address 0, and
 /// the zeroed memory holds an interrupt table of empty lists.
-const HCCA_BUS: u32 = 0xC000_0000;
+pub(super) const HCCA_BUS: u32 = 0xC000_0000;
 
 /// Maps the window of the 4.93 controller `index` of [`bases`] onto real
 /// address 0, then makes the controller store its HCCA and its enables
 /// after the software reset. Returns the controller's register base.
 pub(super) fn prepare(mem: &mut GuestMemory, index: usize) -> u64 {
-    let base = bases()[index];
+    prepare_at(mem, index, 0, 0x1000)
+}
+
+/// The DMA window of `length` bytes from [`HCCA_BUS`] to the real address
+/// `real`, for the 4.93 controller `index` of [`bases`].
+pub(super) fn window_at(index: usize, real: u64, length: u64) -> DmaWindow {
     let controller = OHCI_CONTROLLERS
         .iter()
         .filter(|c| c.firmware == "4.93")
         .nth(index)
         .unwrap();
-    let window = DmaWindow {
+    DmaWindow {
         bus: controller.bus,
         device: controller.device,
         bus_address: u64::from(HCCA_BUS),
-        real: 0,
-        length: 0x1000,
-    };
+        real,
+        length,
+    }
+}
+
+/// As [`prepare`], with the window of [`window_at`].
+pub(super) fn prepare_at(mem: &mut GuestMemory, index: usize, real: u64, length: u64) -> u64 {
+    let base = bases()[index];
+    let window = window_at(index, real, length);
     mem.apply_dma_window_change(DmaWindowChange::Map(window))
         .unwrap();
     let reset = HC_COMMAND_STATUS_HCR;

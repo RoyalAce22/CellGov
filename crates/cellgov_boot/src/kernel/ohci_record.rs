@@ -125,7 +125,8 @@ pub(super) fn expire_record(words: &mut [RegisterWord; WORDS], dma: DmaView<'_>)
 /// The expiry of the register file of the controller at index `C` of
 /// [`OHCI_CONTROLLERS`]. It runs [`forget_walk`] when the walk record
 /// holds a range and one of these holds:
-/// - a write of `change` writes a recorded byte;
+/// - a write of `change` writes a recorded byte. The memory also gives
+///   the bytes that another device starts to own as a write;
 /// - the hypervisor changed the DMA windows of the controller's device,
 ///   so a bus address that the walk read can map to other memory.
 ///
