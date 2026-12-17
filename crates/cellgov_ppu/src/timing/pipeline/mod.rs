@@ -1221,11 +1221,11 @@ impl PpeTiming {
             Kind::ZeroLine { ra, .. } => self.tables.caches.zero(t, ra),
             Kind::Touch { ea, ra } => {
                 // The thread waits for the touch to take its request, and
-                // not for the touch's turn to send it. A later load that
-                // misses the L1 for a line no touch still brings, or that
-                // hits a set a touch reload from memory will write, waits
+                // not for the touch's turn to send it. A later load waits
                 // for the turn of the last touch that sent a request
-                // (`Caches::load_after`).
+                // (`Caches::load_after`) in two cases:
+                // - it misses the L1 for a line no touch still brings;
+                // - it hits a set that a touch reload from memory will write.
                 let machine_free = ra.map_or(0, |ra| rc_free_for(&self.tables, ra));
                 let touched = self.tables.caches.touch_after(t, ea, ra, machine_free);
                 if let (Some(sent), Some(ra)) = (touched.fetch, ra) {
@@ -1420,10 +1420,10 @@ impl PpeTiming {
     ///
     /// A miss to memory keeps a read-and-claim machine for
     /// [`k::PPU_LOAD_MISS_RC_CYCLES`] from its start. A load across two
-    /// lines takes one machine, in the class of its first byte. No capture
-    /// shows the count: the console takes a full trip from
-    /// memory for each such load, so no run of them holds a second machine
-    /// (`ppu_issue_load_cross_machines`).
+    /// lines takes one machine, in the class of its first byte. In the
+    /// `ppu_issue_load_cross_machines` capture, the console takes a full
+    /// trip from memory for each such load, so no run of them holds a
+    /// second machine.
     ///
     /// When `inhibited` is true, the load reads no cache and changes no
     /// tag. CellGov charges it the trip of a load from memory. The

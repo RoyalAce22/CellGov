@@ -31,7 +31,8 @@ fn cases() -> Vec<Case> {
 }
 
 /// The largest share of the console's cycles that the model may differ by.
-const BAND: f64 = 0.05;
+/// CellGov is within 0.7% of the console in every loop.
+const BAND: f64 = 0.015;
 
 /// The most cycles the model's addition of the `dcbf` may differ from the
 /// console's: the console's time base resolves 0.6 cycles an iteration.
@@ -48,6 +49,8 @@ fn each_loop_comes_within_the_band_of_the_console() {
 fn a_dcbf_adds_to_an_lwsync_the_cycles_its_request_still_has_in_the_store_queue() {
     let console = added_by_dcbf(&console_cycles(PROBE, DONE));
     let cellgov = added_by_dcbf(&cellgov_cycles(&cases()));
+    assert_eq!(console.len(), GAPS.len(), "an addition for each gap");
+    assert_eq!(cellgov.len(), GAPS.len(), "an addition for each gap");
     assert!(
         console[0] > 6.0 && console[2] < 2.0,
         "the capture's additions {console:?}"

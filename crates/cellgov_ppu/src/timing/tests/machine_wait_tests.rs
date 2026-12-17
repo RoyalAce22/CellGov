@@ -56,6 +56,36 @@ fn a_touch_from_memory_sends_its_request_when_a_machine_is_free() {
     }
 }
 
+/// The lines of `count` touches, each from memory in an L1 set of its
+/// own, none of them [`LINE`]'s set.
+fn touched_lines(count: u64) -> impl Iterator<Item = u64> {
+    (1..=count).map(|j| LINE + 0x1_0000 + j * k::PPU_CACHE_LINE_BYTES)
+}
+
+#[test]
+fn a_load_that_misses_the_l1_waits_for_the_turn_of_the_last_touch_that_sent_a_request() {
+    // Each row: the cycle of the load, and whether the touches' turns still
+    // lie past it.
+    let rows = [(T + 8, true), (u64::MAX / 2, false)];
+    for (load_at, waits) in rows {
+        let mut caches = caches(true);
+        for (j, line) in touched_lines(8).enumerate() {
+            caches.touch(T + j as u64, line, Some(line));
+        }
+        let turns_end = caches.touch_free();
+        let (level, goes) = caches.load_after(load_at, Operand::untranslated(LINE, 4), false, 0);
+        assert_eq!(level, Level::L2);
+        if waits {
+            assert!(
+                load_at < goes && goes <= turns_end,
+                "the load at {load_at} goes at {goes}, the touches' turns end at {turns_end}",
+            );
+        } else {
+            assert_eq!(goes, 0, "the load at {load_at} waits for no turn");
+        }
+    }
+}
+
 #[test]
 fn a_load_from_memory_goes_when_a_machine_is_free() {
     let rows = [(false, (Level::Memory, FREE)), (true, (Level::L2, 0))];

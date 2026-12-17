@@ -76,8 +76,10 @@ const MACHINES_SAME: usize = 3;
 const SIX_SYNC: usize = 2;
 const SIX_LWSYNC: usize = 3;
 
-/// The console's payload of `probe` as big-endian words.
-fn console_words(probe: &str, words: usize, done: u64) -> Vec<u64> {
+/// The console's payload of `probe` as big-endian words. The `phases`
+/// words from `reported` hold 1 for each phase whose sibling reported it
+/// ran, and 0 for phase 0, which runs none.
+fn console_words(probe: &str, words: usize, done: u64, reported: usize, phases: usize) -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!(probe, "observation.json");
     let observation = cellgov_compare::baseline::load(&path)
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -89,16 +91,24 @@ fn console_words(probe: &str, words: usize, done: u64) -> Vec<u64> {
         .collect();
     assert_eq!(w[words - 1], done, "{probe}: the probe wrote every word");
     assert_eq!(w[words - 3], 8, "{probe}: eight runs a loop");
+    assert_eq!(w[reported], 0, "{probe}: phase 0 runs no sibling");
+    for phase in 1..phases {
+        assert_eq!(
+            w[reported + phase],
+            1,
+            "{probe}: the sibling of phase {phase} reported it ran"
+        );
+    }
     w
 }
 
 /// The kinds probe's payload, and the machines probe's.
 fn kinds() -> Vec<u64> {
-    console_words(KINDS, KINDS_WORDS, KINDS_DONE)
+    console_words(KINDS, KINDS_WORDS, KINDS_DONE, 147, 7)
 }
 
 fn machines() -> Vec<u64> {
-    console_words(MACHINES, MACHINES_WORDS, MACHINES_DONE)
+    console_words(MACHINES, MACHINES_WORDS, MACHINES_DONE, 84, 4)
 }
 
 /// Loop `LOOPS * phase + l`'s cycles an iteration in its fastest run, on
@@ -221,11 +231,12 @@ fn each_loop_alone_replays_within_the_band_of_the_console() {
 }
 
 /// The least that a loop's fastest run on the console grows when its
-/// sibling runs `dcbf` and a `sync`, over beside a sibling of `addi`.
+/// sibling runs `dcbf` and a `sync`, against the same loop beside a
+/// sibling of `addi`.
 const CONSOLE_GROWTH: f64 = 2.0;
 
 #[test]
-fn a_sibling_that_flushes_lines_slows_six_store_misses_on_the_console_and_in_the_model() {
+fn a_sibling_that_flushes_lines_slows_the_console_s_two_barrier_loops_and_the_model_s_sync_loop() {
     let w = kinds();
     let flush = flush_only_sibling();
     for l in [SIX_SYNC, SIX_LWSYNC] {
@@ -317,10 +328,16 @@ fn a_sync_waits_for_a_siblings_store_misses_on_the_console_though_the_model_wait
         "a bare sync: beside the sibling's store misses {m_stores:.0} cycles an \
          iteration in CellGov, beside addi {m_addi:.0}; assert it against the console"
     );
+}
+
+#[test]
+fn a_store_miss_waits_at_most_two_tasks_in_the_model_beside_a_sibling_whose_fetches_outrun_the_machines(
+) {
     // The sibling's fetches run far past the machines' pace with no `sync`
     // of its own. The model passes the main thread no more than one task's
     // length of each machine, so the main thread's one store miss waits at
     // most that long.
+    let sibling = flushing_sibling(OTHER_OFFSET, false);
     let (m_addi, m_stores) = (cellgov(1, Some(&ADDI)), cellgov(1, Some(&sibling)));
     let task = (PPU_STORE_MISS_FETCH_CYCLES + PPU_STORE_MISS_RC_FULL_CYCLES) as f64;
     assert!(

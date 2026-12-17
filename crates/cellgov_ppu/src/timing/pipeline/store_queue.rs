@@ -36,10 +36,10 @@ mod shared_machines_tests;
 /// wait for that `dcbf`'s read-and-claim machine.
 ///
 /// The model's `sync` waits only for the tasks of its own thread. On the
-/// console it waits for a sibling's tasks too: in the
-/// `ppu_issue_shared_kinds` capture a bare `sync` takes about 3 times as
+/// console it waits for a sibling's tasks too. In the
+/// `ppu_issue_shared_kinds` capture, a bare `sync` takes about 3 times as
 /// long beside a sibling whose stores miss the L2 as beside a sibling of
-/// `addi`, though that sibling issues no `sync`.
+/// `addi`. That sibling issues no `sync`.
 ///
 /// [CBE-Handbook p:795 s:C.3.5] a `sync` or an `lwsync` at the bottom of
 /// the store queue waits for the L2's `sync_done` signal.
@@ -75,8 +75,8 @@ impl Tables {
 /// machine of the L2. The task takes `cycles`.
 ///
 /// The task takes this thread's machine that is free first. It starts at
-/// the latest of these cycles ([`rc_free_for`]), in which the tasks of a
-/// runnable sibling thread keep machines busy too:
+/// the latest of these cycles ([`rc_free_for`]). The tasks of a runnable
+/// sibling thread keep machines busy too:
 /// - `last`, the first cycle the instruction that sends it can send it:
 ///   the last issue cycle of a store or a `dcbf`, the start of a load,
 ///   or the request of a touch;
@@ -87,15 +87,15 @@ impl Tables {
 /// So the seventh task of a run waits for the first, and so does a task
 /// one L2 set stride after the one before it. The
 /// `ppu_issue_store_miss_machines` console capture shows both waits for
-/// store misses. A sync after the seventh and the thirteenth line of a
+/// store misses. A `sync` after the seventh and the thirteenth line of a
 /// run takes one more fetch. After a pair in one class it takes one more
 /// than after a pair in two. The `ppu_issue_store_hit_machines` capture
 /// shows the same step at the seventh and the thirteenth `dcbf` of a line
 /// the L2 does not hold. The `ppu_issue_flush_miss_machines` capture shows
-/// that a store miss waits for the machine of such a `dcbf` before it,
-/// with no `sync` between, when the store's line is in the `dcbf`'s
-/// congruence class, and that it waits for a free machine when the
-/// `dcbf` hold all six.
+/// two more waits of a store miss, with no `sync` between:
+/// - it waits for the machine of such a `dcbf` before it, when the store's
+///   line is in the `dcbf`'s congruence class;
+/// - it waits for a free machine when the `dcbf` instructions hold all six.
 ///
 /// [CBE-Handbook p:143 s:6.1.5.6] the L2 has six read-and-claim state machines, and two of them never work on one congruence class at once.
 /// [CBE-Handbook p:140 s:6.1.5.1] the L2 has a real-address index.
@@ -118,8 +118,8 @@ fn l2_class(ra: u64) -> u64 {
 /// is free and the cycle each machine completes a task on a line of the
 /// same congruence class. [`claim_rc_machine`] starts the task no earlier.
 ///
-/// The machines are those of this thread's tasks and of a runnable
-/// sibling's tasks together.
+/// The machines count the tasks of this thread and the tasks of a
+/// runnable sibling together.
 pub(super) fn rc_free_for(tables: &Tables, ra: u64) -> u64 {
     let class = l2_class(ra);
     let own = tables.rc_free.iter().zip(&tables.classes);

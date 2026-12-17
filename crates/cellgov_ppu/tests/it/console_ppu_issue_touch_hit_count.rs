@@ -28,8 +28,8 @@
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_set_pressure::{
-    looped, CONFLICT, DCBT_R10, GROUP_BITS, IN_BUFFER, IN_GROUP, IN_ORDER_CHASE_GAP, LD, MEM_RING,
-    NEXT_IN_SET, SET_BITS,
+    looped, CONFLICT, DCBT_R10, GROUP_BITS, IN_BUFFER, IN_GROUP, LD, MEM_RING, NEXT_IN_SET,
+    SET_BITS,
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
@@ -166,6 +166,10 @@ const WAIT_MARGIN: f64 = 96.0;
 /// The loops whose cycles CellGov replays within the chase spread.
 const WITHIN_SPREAD: [usize; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17];
 
+/// The most those loops lie from the console's fastest run, as a share of
+/// it. CellGov is within 5.1% of the console in them.
+const WITHIN_SPREAD_GAP: f64 = 0.06;
+
 #[test]
 fn a_load_after_eight_touches_that_partly_hit_its_set_waits_for_their_reloads() {
     let w = console_words();
@@ -190,9 +194,9 @@ fn a_load_after_touches_of_its_set_replays_within_the_chase_spread() {
     for k in WITHIN_SPREAD {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k));
         assert!(
-            (console - cellgov).abs() / console <= IN_ORDER_CHASE_GAP,
+            (console - cellgov).abs() / console <= WITHIN_SPREAD_GAP,
             "loop {k}: CellGov {cellgov:.2} cycles a load, the console's fastest {console:.2}, \
-             more than {IN_ORDER_CHASE_GAP} of it apart",
+             more than {WITHIN_SPREAD_GAP} of it apart",
         );
     }
 }

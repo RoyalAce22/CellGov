@@ -140,10 +140,10 @@ pub(super) fn weigh_over(share: u32, w: u64, counts: bool, window: u64) -> u32 {
 /// - each queued store's write into the cache;
 /// - the cycle the request of a `dcbf` of a line the L2 did not hold
 ///   leaves the store queue;
-/// - the cycle the L2 has a line that a store found missing;
-/// - the cycle a `dcbf` of a line the L2 did not hold lets a `sync` start;
-/// - the cycle a sibling's task on a read-and-claim machine completes,
-///   as this thread's own tasks do;
+/// - the cycle each read-and-claim machine of the L2 completes its last
+///   task;
+/// - the cycle each task of a sibling on a read-and-claim machine
+///   completes;
 /// - each touched line's arrival;
 /// - the cycle a touched line's L1 set let its request go;
 /// - each L1 set's next free reload.

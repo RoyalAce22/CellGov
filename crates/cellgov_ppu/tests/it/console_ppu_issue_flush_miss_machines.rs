@@ -11,10 +11,9 @@
 //! finds missing does. With no `sync` between, a store miss waits for a
 //! free machine and for the machine of a `dcbf` of a line in its own
 //! congruence class. When the flushes hold every machine, the store miss
-//! also takes longer to fetch its line. A `sync` between the two lets the
-//! stores start after
-//! every flush, so the loop with the `sync` shows the cycles the overlap
-//! saves.
+//! also takes longer to fetch its line. A `sync` between the two holds the
+//! stores until every flush is done, so the loop with the `sync` shows the
+//! cycles the overlap saves.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
@@ -245,8 +244,15 @@ fn a_sync_before_six_or_seven_stores_costs_the_console_more_than_cellgov() {
 /// loop whose second flush covers another line.
 #[test]
 fn a_store_miss_waits_for_the_flush_of_a_line_of_its_class() {
-    let wait = PPU_DCBF_MISS_SYNC_CYCLES as f64 / 4.0;
-    for (who, cycles) in [("console", console()), ("CellGov", cellgov())] {
+    let later = |cycles: &[f64]| cycles[index(1, true, false)] - cycles[index(1, false, false)];
+    let console = console();
+    // Half of the console's wait, which no model constant sets.
+    let wait = later(&console) / 2.0;
+    assert!(
+        wait > PPU_DCBF_MISS_SYNC_CYCLES as f64 / 4.0,
+        "the capture's wait {wait:.0}"
+    );
+    for (who, cycles) in [("console", console), ("CellGov", cellgov())] {
         let (same, other) = (
             cycles[index(1, true, false)],
             cycles[index(1, false, false)],

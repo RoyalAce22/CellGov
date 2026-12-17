@@ -111,6 +111,9 @@ fn store_gap(at: impl Fn(i16) -> (I, u64), off: i16) -> u64 {
     use_gap_with(insn, r7)
 }
 
+/// [CBE-Handbook p:730 s:A.1.3.2] the PPE splits a doubleword whose word
+/// half still crosses by word before it splits it by byte, so it pays at
+/// least the word split.
 #[test]
 fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form() {
     let std = d(|imm| I::Std { rs: 4, ra: 3, imm });

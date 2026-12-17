@@ -1492,7 +1492,8 @@ pub const PPU_SECTOR_CROSS_HALFWORD_STORE_CYCLES: u64 = 49;
 ///
 /// The cost delays the issue of the instructions after the store.
 /// [CBE-Handbook p:730 s:A.1.3.2] the microcode handles a floating-point
-/// doubleword store that is aligned to a word but not to a doubleword.
+/// doubleword store whose address is word-aligned but not
+/// doubleword-aligned.
 ///
 /// In the `ppu_issue_sector_cross_store_width` capture, a loop of one
 /// `stfdx` at sector offset 28 takes 50.0 cycles an iteration at its

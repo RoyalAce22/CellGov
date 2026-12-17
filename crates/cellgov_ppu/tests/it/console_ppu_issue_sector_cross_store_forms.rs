@@ -19,8 +19,8 @@ const DONE: u64 = 0x5050_5366;
 const LOOPS: usize = 12;
 
 /// The store in a loop's body. r3 holds the line, r5 the integer data,
-/// f1 the floating-point data and r6 the offset. An update form is followed
-/// by `subf r3,r6,r3`, which returns r3 to the line.
+/// f1 the floating-point data and r6 the offset. After an update form, the
+/// loop runs `subf r3,r6,r3`, which returns r3 to the line.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Store {
     /// `stwbrx r5,r3,r6`.
@@ -190,28 +190,29 @@ fn rows() -> Vec<(f64, Console)> {
 /// How far CellGov's loop may lie from the console's fastest run and
 /// still agree with it, in cycles an iteration. The console's runs of one
 /// loop repeat to within 0.01 cycles at their fastest.
-const AGREE: f64 = 1.5;
+const AGREE: f64 = 0.5;
 
-/// The loops CellGov times too far from the console's fastest run, and the
-/// bound on how far. Each is an update form that crosses a sector: the
-/// console's loop takes 2 to 5 cycles more or fewer than CellGov's, whose
+/// The loops CellGov times too far from the console's fastest run, each
+/// with the signed gap it stays inside: CellGov's cycles an iteration less
+/// the console's. Each is an update form that crosses a sector: the
+/// console's loop takes 1 to 5 cycles more or fewer than CellGov's, whose
 /// model gives an update form the cost of its indexed form.
-const UPDATE_RESIDUALS: [(usize, f64); 4] = [(5, 8.0), (6, 8.0), (8, 8.0), (11, 8.0)];
+const UPDATE_RESIDUALS: [(usize, f64); 5] = [(5, -5.5), (6, -3.5), (8, 2.5), (9, -1.5), (11, -3.5)];
 
-/// The distance of CellGov's loop `l` from the console's fastest run.
-fn apart(rows: &[(f64, Console)], l: usize) -> f64 {
-    (rows[l].0 - rows[l].1.fastest).abs()
+/// CellGov's loop `l` less the console's fastest run, in cycles.
+fn gap(rows: &[(f64, Console)], l: usize) -> f64 {
+    rows[l].0 - rows[l].1.fastest
 }
 
 #[test]
-fn the_issue_model_times_the_byte_reversed_and_in_line_loops_as_the_console_does() {
+fn the_issue_model_times_each_loop_that_is_no_update_residual_as_the_console_does() {
     let rows = rows();
     for (l, (cellgov, c)) in rows.iter().enumerate() {
         if UPDATE_RESIDUALS.iter().any(|r| r.0 == l) {
             continue;
         }
         assert!(
-            apart(&rows, l) <= AGREE,
+            gap(&rows, l).abs() <= AGREE,
             "loop {l} ({:?} at {}): CellGov {cellgov:.3} cycles an iteration, the console's \
              fastest {:.3}",
             PROBE[l].0,
@@ -225,9 +226,9 @@ fn the_issue_model_times_the_byte_reversed_and_in_line_loops_as_the_console_does
 fn the_issue_model_times_an_update_store_across_a_sector_away_from_the_console() {
     let rows = rows();
     for &(l, bound) in &UPDATE_RESIDUALS {
-        let apart = apart(&rows, l);
+        let gap = gap(&rows, l);
         assert!(
-            apart > AGREE,
+            gap.abs() > AGREE,
             "loop {l} ({:?} at {}) now agrees with the console's fastest run {:.3}; drop it \
              from the residuals",
             PROBE[l].0,
@@ -235,9 +236,9 @@ fn the_issue_model_times_an_update_store_across_a_sector_away_from_the_console()
             rows[l].1.fastest,
         );
         assert!(
-            apart < bound,
-            "loop {l} ({:?} at {}): CellGov {:.3}, the console's fastest {:.3}, more than \
-             {bound} apart",
+            gap * bound > 0.0 && gap.abs() < bound.abs(),
+            "loop {l} ({:?} at {}): CellGov {:.3}, the console's fastest {:.3}, not on the \
+             side of it that {bound} names or more than {bound} apart",
             PROBE[l].0,
             PROBE[l].1,
             rows[l].0,

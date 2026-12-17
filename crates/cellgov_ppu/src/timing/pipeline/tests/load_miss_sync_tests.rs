@@ -84,6 +84,12 @@ fn retire(timing: &mut PpeTiming, insns: &[I]) -> Vec<u64> {
 }
 
 #[test]
+fn a_touch_that_takes_its_request_at_once_lets_the_next_instruction_issue_beside_it() {
+    let cycles = retire(&mut PpeTiming::new(), &[dcbt(0), ADDI]);
+    assert_eq!(cycles, [cycles[0]; 2]);
+}
+
+#[test]
 fn a_sync_waits_for_the_machine_of_a_load_or_touch_that_misses_the_l2() {
     // Each row: the instructions before the last `sync` and its `addi`,
     // the index of the instruction the `sync` waits for, and the cycles
@@ -91,9 +97,12 @@ fn a_sync_waits_for_the_machine_of_a_load_or_touch_that_misses_the_l2() {
     let load = k::PPU_LOAD_MISS_RC_CYCLES;
     let flush = k::PPU_DCBF_MISS_SYNC_CYCLES;
     let store = k::PPU_STORE_MISS_FETCH_CYCLES + k::PPU_STORE_MISS_RC_FULL_CYCLES;
-    let rows: [(Vec<I>, usize, u64); 3] = [
+    let rows: [(Vec<I>, usize, u64); 4] = [
         // A touch miss alone.
         (vec![dcbt(0)], 0, load),
+        // The touch waits for the first `dcbf`'s machine, and the `sync`
+        // waits for the touch's own task.
+        ((1..7).map(dcbf).chain([dcbt(0)]).collect(), 0, flush + load),
         // The load waits for the first `dcbf`'s machine, and the `sync`
         // waits for the load's data.
         (

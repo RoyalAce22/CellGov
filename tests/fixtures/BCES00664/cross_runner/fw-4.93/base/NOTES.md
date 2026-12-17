@@ -7,12 +7,12 @@ engine: Studio Liverpool proprietary
 distribution: Disc ISO
 cell: fw 4.93 x base
 checkpoint: FirstRsxWrite
-steps: 38422
+steps: 38424
 convergence: Yes
 byte_parity: 953 non-semantic + 7 pending
 ---
 
-WipEout HD Fury converges with RPCS3 at `FirstRsxWrite` (step 38,422,
+WipEout HD Fury converges with RPCS3 at `FirstRsxWrite` (step 38,424,
 matching this cell's committed anchor) and every divergent byte but
 seven classifies. Both runners are sampled at the same checkpoint: CG at its
 `MemError::ReservedWrite` trap on the put-store, RP at the

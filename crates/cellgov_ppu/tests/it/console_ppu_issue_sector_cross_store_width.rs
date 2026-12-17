@@ -209,3 +209,39 @@ fn the_issue_model_times_each_store_form_loop_within_the_console_s_spread() {
         format!("loop {l} ({:?} at {})", PROBE[l].0, PROBE[l].1)
     });
 }
+
+/// The most a loop's cycles an iteration in CellGov may lie from the
+/// console's fastest run, in cycles. The console's fastest runs of the
+/// loops are within 0.005 cycles of whole numbers.
+const NEAR: f64 = 0.5;
+
+/// The loops that lie further from the console's fastest run, each with
+/// the signed gap it stays inside, in cycles: an `stdx` at offset 28 takes
+/// the model 3 cycles more, and an `stdu` at offset 28 takes it 2 cycles
+/// less.
+const RESIDUALS: [(usize, f64); 2] = [(10, 3.5), (18, -2.5)];
+
+#[test]
+fn the_issue_model_times_each_store_form_loop_within_half_a_cycle_of_the_console_but_two() {
+    let rows = rows();
+    assert_eq!(rows.len(), LOOPS);
+    for (l, (model, c)) in rows.iter().enumerate() {
+        let (store, offset) = PROBE[l];
+        let gap = model - c.fastest;
+        match RESIDUALS.iter().find(|r| r.0 == l) {
+            Some(&(_, bound)) => assert!(
+                gap.abs() > NEAR && gap * bound > 0.0 && gap.abs() < bound.abs(),
+                "loop {l} ({store:?} at {offset}): CellGov {model:.3} cycles an iteration, the \
+                 console's fastest {:.3}; the gap {gap:.3} no longer lies beyond {NEAR} and on \
+                 the side of {bound} within it",
+                c.fastest,
+            ),
+            None => assert!(
+                gap.abs() <= NEAR,
+                "loop {l} ({store:?} at {offset}): CellGov {model:.3} cycles an iteration, the \
+                 console's fastest {:.3}, more than {NEAR} apart",
+                c.fastest,
+            ),
+        }
+    }
+}

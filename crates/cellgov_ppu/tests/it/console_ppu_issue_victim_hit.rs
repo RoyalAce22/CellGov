@@ -212,15 +212,15 @@ fn cellgov_cycles(k: usize) -> f64 {
 /// The loops with no touch: nops before or after a multiply chain.
 const NO_TOUCH: [usize; 10] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 31];
 
+/// The most the loops with no touch lie from the console's fastest run,
+/// as a share of it. CellGov is 1.8% to 2.4% under the console in them.
+const NO_TOUCH_GAP: f64 = 0.03;
+
 #[test]
 fn a_multiply_chain_after_nops_and_four_hits_replays_within_the_chase_spread() {
+    const _: () = assert!(NO_TOUCH_GAP < IN_ORDER_CHASE_GAP);
     let w = console_words();
     for k in NO_TOUCH {
-        assert_within(
-            k,
-            cellgov_cycles(k),
-            console_cycles(&w, k),
-            IN_ORDER_CHASE_GAP,
-        );
+        assert_within(k, cellgov_cycles(k), console_cycles(&w, k), NO_TOUCH_GAP);
     }
 }

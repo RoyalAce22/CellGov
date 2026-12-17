@@ -80,6 +80,13 @@ fn a_caching_inhibited_load_leaves_no_line_in_the_caches() {
     assert_eq!(timing.tables.caches.holds(LINE, LINE), (false, false));
 }
 
+#[test]
+fn a_caching_inhibited_load_takes_no_read_and_claim_machine_of_the_l2() {
+    let mut timing = PpeTiming::new();
+    retire(&mut timing, &[(LWZ, true)]);
+    assert_eq!(timing.tables.rc_done(), 0);
+}
+
 /// The cycles from the first of two loads of [`LINE`] to the use of its
 /// result, and the same for the second load.
 fn load_use_gaps(inhibited: bool) -> (u64, u64) {

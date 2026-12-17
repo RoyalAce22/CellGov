@@ -155,7 +155,7 @@ fn index(body: Body) -> usize {
 }
 
 #[test]
-fn loads_of_one_line_replay_within_the_band_of_the_console() {
+fn each_loop_without_a_crossing_load_comes_within_the_band_of_the_console() {
     let (console, cellgov) = (console(), cellgov());
     let held = (0..CASES.len()).filter(|&c| !CROSS.contains(&CASES[c]));
     assert_loops_within_band(held, BAND, |c| cellgov[c], |c| console[c]);

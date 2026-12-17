@@ -194,11 +194,13 @@ fn step(cycles: &[f64], more: Body, fewer: Body) -> f64 {
 /// for the first ones' fetches.
 #[test]
 fn a_seventh_load_miss_waits_for_a_machine() {
-    for (who, cycles) in [("console", console()), ("CellGov", cellgov())] {
-        let more = step(&cycles, Body::Loads(8, false), Body::Loads(6, false));
+    let (console, cellgov) = (console(), cellgov());
+    let seen = step(&console, Body::Loads(8, false), Body::Loads(6, false));
+    for (who, cycles) in [("console", &console), ("CellGov", &cellgov)] {
+        let more = step(cycles, Body::Loads(8, false), Body::Loads(6, false));
         assert!(
-            more > MACHINE_WAIT,
-            "{who}: 8 load misses take {more:.0} cycles more than 6",
+            more > MACHINE_WAIT && more > seen / 2.0,
+            "{who}: 8 load misses take {more:.0} cycles more than 6, the console {seen:.0}",
         );
     }
 }
@@ -207,11 +209,14 @@ fn a_seventh_load_miss_waits_for_a_machine() {
 /// for the first one's fetch. After five, a machine is free.
 #[test]
 fn a_load_miss_after_six_store_misses_waits_for_a_machine() {
-    for (who, cycles) in [("console", console()), ("CellGov", cellgov())] {
-        let more = step(&cycles, Body::Stores(6), Body::Stores(5));
+    let (console, cellgov) = (console(), cellgov());
+    let seen = step(&console, Body::Stores(6), Body::Stores(5));
+    for (who, cycles) in [("console", &console), ("CellGov", &cellgov)] {
+        let more = step(cycles, Body::Stores(6), Body::Stores(5));
         assert!(
-            more > MACHINE_WAIT,
-            "{who}: a load miss after 6 store misses takes {more:.0} cycles more than after 5",
+            more > MACHINE_WAIT && more > seen / 2.0,
+            "{who}: a load miss after 6 store misses takes {more:.0} cycles more than after 5, \
+             the console {seen:.0}",
         );
     }
 }
@@ -225,7 +230,7 @@ const BAND: f64 = 0.20;
 const UNDER: [Body; 2] = [Body::Loads(4, true), Body::Loads(5, true)];
 
 #[test]
-fn each_loop_comes_within_the_band_of_the_console() {
+fn each_other_loop_comes_within_the_band_of_the_console() {
     let (console, cellgov) = (console(), cellgov());
     let held = (0..CASES.len()).filter(|&c| !UNDER.contains(&CASES[c]));
     assert_loops_within_band(held, BAND, |c| cellgov[c], |c| console[c]);
