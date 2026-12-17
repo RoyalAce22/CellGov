@@ -72,7 +72,7 @@ pub use decrementer_wake::DecrementerWake;
 pub use device_interrupt::{DeviceInterrupt, DeviceInterruptAnswer};
 pub use device_line::DeviceLines;
 pub use group::device_bus::{
-    DeviceBusChange, DeviceBusState, DmaMapping, DmaRegion, MmioMapping, OpenDevice,
+    DeviceBusChange, DeviceBusState, DmaMapping, DmaRegion, IoSegment, MmioMapping, OpenDevice,
     StorageBusOpen, StorageDeviceOpen, StorageDevicePort,
 };
 pub use group::gpu::{GpuChange, GpuOpen, GpuState};

@@ -14,7 +14,9 @@
 //! - `map_device_mmio_region` for devices 0 and 1 of bus 1, and for
 //!   device 2 of bus 1 that the partition does not hold open;
 //! - `unmap_device_mmio_region` and `unmap_device_dma_region` for devices
-//!   0, 1 and 2 of bus 1.
+//!   0, 1 and 2 of bus 1;
+//! - `allocate_io_segment` for each call whose size holds one page or
+//!   more, or that fails one of lv1's checks.
 //!
 //! [`DeviceBusState`] holds the state of the group.
 
@@ -23,6 +25,7 @@ mod dma_free;
 mod dma_map;
 mod dma_region;
 mod dma_unmap;
+mod io_segment;
 mod mmio_map;
 mod mmio_unmap;
 mod open;
@@ -30,6 +33,7 @@ mod registration;
 
 pub use dma_map::DmaMapping;
 pub use dma_region::DmaRegion;
+pub use io_segment::IoSegment;
 pub use mmio_map::MmioMapping;
 pub use open::{OpenDevice, StorageBusOpen, StorageDeviceOpen};
 pub(crate) use registration::GROUP;

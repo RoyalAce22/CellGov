@@ -69,11 +69,17 @@ fn a_second_open_of_one_device_leaves_the_state_and_term() {
 
 #[test]
 fn the_group_surface_is_on_its_own_lane_source() {
-    let surfaces: Vec<_> = GROUP
-        .hashed_surfaces
-        .iter()
-        .filter(|surface| surface.source == Some(OPEN_DEVICE_SOURCE))
-        .collect();
-    assert_eq!(surfaces.len(), 1);
-    assert_eq!(OPEN_DEVICE_SOURCE, 176);
+    let rows: [(&str, u8, u8); 2] = [
+        ("open device", OPEN_DEVICE_SOURCE, 176),
+        ("io segment", IO_SEGMENT_SOURCE, 186),
+    ];
+    for (name, source, expected) in rows {
+        let surfaces: Vec<_> = GROUP
+            .hashed_surfaces
+            .iter()
+            .filter(|surface| surface.source == Some(source))
+            .collect();
+        assert_eq!(surfaces.len(), 1, "{name}: surfaces on the source");
+        assert_eq!(source, expected, "{name}: source number");
+    }
 }

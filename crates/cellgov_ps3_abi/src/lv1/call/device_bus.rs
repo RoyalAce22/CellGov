@@ -1,6 +1,16 @@
 //! The numbers of the device bus hypercalls: open and close, the MMIO and
 //! DMA regions, the I/O segments and the IOMMU entries.
 
+/// `allocate_io_segment`: three inputs and one output.
+/// - r3 is the id of an I/O address space.
+/// - r4 is the size in bytes.
+/// - r5 is the base-2 logarithm of the page size.
+/// - The output r4 is the bus address of the segment.
+///
+/// The lv1 worker [OFW-4.93 lv1 a:0x2DA1F0] reads the inputs in this
+/// form; see [`crate::lv1::device_bus::IO_SEGMENT_WORKERS`].
+pub const ALLOCATE_IO_SEGMENT: u64 = 116;
+
 /// `open_device`: three inputs and no output.
 /// - r3 is the id of a bus.
 /// - r4 is the id of a device on that bus.

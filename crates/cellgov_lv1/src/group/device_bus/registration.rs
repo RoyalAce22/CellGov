@@ -12,6 +12,7 @@ use super::dma_free;
 use super::dma_map::{self, DmaMapping};
 use super::dma_region::{self, DmaRegion};
 use super::dma_unmap;
+use super::io_segment::{self, IoSegment};
 use super::mmio_map::{self, MmioMapping};
 use super::mmio_unmap;
 use super::open::{self, OpenDevice, StorageBusOpen, StorageDeviceOpen};
@@ -28,6 +29,7 @@ pub(crate) const GROUP: Group = Group {
         dma_free::HYPERCALLS,
         dma_map::HYPERCALLS,
         dma_unmap::HYPERCALLS,
+        io_segment::HYPERCALLS,
         mmio_map::HYPERCALLS,
         mmio_unmap::HYPERCALLS,
     ],
@@ -83,6 +85,11 @@ pub(crate) const GROUP: Group = Group {
             source: Some(FREED_POOL_SOURCE),
             stamp: Stamp::Version(36),
         },
+        HashedSurface {
+            name: "the I/O segments that lv1 gave the partition",
+            source: Some(IO_SEGMENT_SOURCE),
+            stamp: Stamp::Pending,
+        },
     ],
 };
 
@@ -127,6 +134,10 @@ pub(crate) const MMIO_PAGE_SHIFT_SOURCE: u8 = 184;
 /// object for each device, keyed by its index in bus and device order.
 pub(crate) const FREED_POOL_SOURCE: u8 = 185;
 
+/// The lane source of the I/O segments: one object for each segment,
+/// keyed by its index in segment order.
+pub(crate) const IO_SEGMENT_SOURCE: u8 = 186;
+
 /// The event receive port that lv1 connected to the partition's slot of
 /// one storage device.
 ///
@@ -159,9 +170,11 @@ impl LaneValue for StorageDevicePort {
 /// - each storage device open that the partition holds;
 /// - the event receive port that lv1 connected to each storage device;
 /// - each mapping that lv1 made in an MMIO region for the partition;
-/// - each device whose DMA regions lv1 freed.
+/// - each device whose DMA regions lv1 freed;
+/// - each I/O segment that lv1 gave the partition.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DeviceBusState {
+    io_segments: BTreeSet<IoSegment>,
     open: BTreeSet<OpenDevice>,
     regions: BTreeSet<DmaRegion>,
     freed_pools: BTreeSet<OpenDevice>,
@@ -174,6 +187,16 @@ pub struct DeviceBusState {
 }
 
 impl DeviceBusState {
+    /// Each I/O segment of the partition, in segment order.
+    pub fn io_segments(&self) -> impl Iterator<Item = IoSegment> + '_ {
+        self.io_segments.iter().copied()
+    }
+
+    /// Whether the partition holds I/O segment `index`.
+    pub fn holds_io_segment(&self, index: u64) -> bool {
+        self.io_segments().any(|segment| segment.index == index)
+    }
+
     /// Each MMIO mapping, in bus, device, bus address, length and logical
     /// partition address order.
     pub fn mmio_mappings(&self) -> impl Iterator<Item = MmioMapping> + '_ {
@@ -269,6 +292,9 @@ impl DeviceBusState {
     /// Applies `change` to the state.
     pub(crate) fn apply(&mut self, change: DeviceBusChange) {
         match change {
+            DeviceBusChange::IoSegmentAllocated(segment) => {
+                self.io_segments.insert(segment);
+            }
             DeviceBusChange::Opened(device) => {
                 self.open.insert(device);
             }
@@ -354,9 +380,14 @@ impl DeviceBusState {
     ///
     /// A state that holds no value adds no term.
     pub fn sync_term(&self) -> u128 {
+        let io_segments = (0u64..)
+            .zip(self.io_segments())
+            .fold(0u128, |sum, (index, segment)| {
+                sum.wrapping_add(lanes::value_term(IO_SEGMENT_SOURCE, index, &segment))
+            });
         let open = (0u64..)
             .zip(self.open_devices())
-            .fold(0u128, |sum, (index, device)| {
+            .fold(io_segments, |sum, (index, device)| {
                 sum.wrapping_add(lanes::value_term(OPEN_DEVICE_SOURCE, index, &device))
             });
         let regions = (0u64..)
@@ -408,6 +439,8 @@ impl DeviceBusState {
 /// A change to the device bus group's state that an answer carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DeviceBusChange {
+    /// lv1 gave the partition this I/O segment.
+    IoSegmentAllocated(IoSegment),
     /// The call opened this device.
     Opened(OpenDevice),
     /// lv1 gave the partition this DMA region.
@@ -501,3 +534,7 @@ mod storage_close_state_tests;
 #[cfg(test)]
 #[path = "tests/freed_pool_hash_tests.rs"]
 mod freed_pool_hash_tests;
+
+#[cfg(test)]
+#[path = "tests/io_segment_hash_tests.rs"]
+mod io_segment_hash_tests;
