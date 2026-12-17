@@ -140,6 +140,7 @@ mod console_ppu_issue_touch_set_forms;
 mod console_ppu_issue_touch_set_hit_wait;
 mod console_ppu_issue_touch_set_holds;
 mod console_ppu_issue_touch_set_pressure;
+mod console_ppu_issue_touch_set_run;
 mod console_ppu_issue_touch_set_split;
 mod console_ppu_issue_touch_turn;
 mod console_ppu_issue_units;

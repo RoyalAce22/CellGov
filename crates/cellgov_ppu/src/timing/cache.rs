@@ -1080,6 +1080,10 @@ impl Caches {
     ///   [`k::PPU_TOUCH_FULL_INTERVAL_CYCLES`] after that touch's hold;
     /// - takes its request at its turn.
     ///
+    /// The hold is the same when the touches share one L1 set, whose
+    /// lines arrive one trip apart. In the `ppu_issue_touch_set_run`
+    /// capture, 16 touches in one set add about 340 cycles to a pass of 8.
+    ///
     /// A touch that finds the queue full after a touch that also found it
     /// full leaves the next load a wait ([`Self::touch_wait`]).
     ///
