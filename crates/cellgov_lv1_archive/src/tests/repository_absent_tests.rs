@@ -41,6 +41,13 @@ fn read_row(n: u8, answered: bool) -> RepositoryReadRow {
         key: region_2(),
         node: region_2().path(),
         first: 0,
+        pc: 0x40,
+        lr: 0,
+        basis: if answered {
+            ReadBasis::Absent
+        } else {
+            ReadBasis::Unsourced
+        },
         values: answered.then_some((0, 0)),
     }
 }

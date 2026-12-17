@@ -1,7 +1,8 @@
 use cellgov_event::UnitId;
-use cellgov_lv1::{HypercallRefusal, RepositoryRead};
+use cellgov_lv1::{HypercallRefusal, ReadBasis, RepositoryRead};
 use cellgov_ps3_abi::format::core_os::LV2_KERNEL_LINK_BASE;
 use cellgov_ps3_abi::hw::ppu::CELL_BP_VR;
+use cellgov_ps3_abi::lv1::dispatch::HRFID_EARLY_LR;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, RepositoryKey};
 
 use super::map::KERNEL_SPAN_LIMIT;
@@ -153,14 +154,19 @@ fn a_read_of_a_node_with_no_row_stops_the_kernel_at_a_refusal_that_names_the_key
                     ..bare_bi
                 },
                 values: Some((1, 0)),
+                basis: ReadBasis::Node,
                 unit: UnitId::new(0),
                 pc: ENTRY + 4 * 6,
+                lr: 0,
             },
             RepositoryRead {
                 key: bare_bi,
                 values: None,
+                basis: ReadBasis::Unsourced,
                 unit: UnitId::new(0),
                 pc: second_sc,
+                // The first read returns through `hrfid`, which leaves lv1's LR.
+                lr: HRFID_EARLY_LR,
             },
         ]
     );

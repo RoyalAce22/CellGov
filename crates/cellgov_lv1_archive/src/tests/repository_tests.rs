@@ -54,8 +54,14 @@ fn read(key: RepositoryKey, values: Option<(u64, u64)>) -> RepositoryRead {
     RepositoryRead {
         key,
         values,
+        basis: if values.is_some() {
+            ReadBasis::Node
+        } else {
+            ReadBasis::Unsourced
+        },
         unit: UnitId::new(1),
         pc: 0x40,
+        lr: 0,
     }
 }
 
@@ -65,6 +71,13 @@ fn read_row(n: u8, key: RepositoryKey, first: usize, answered: bool) -> Reposito
         key,
         node: key.path(),
         first,
+        pc: 0x40,
+        lr: 0,
+        basis: if answered {
+            ReadBasis::Node
+        } else {
+            ReadBasis::Unsourced
+        },
         values: answered.then_some((1, 0)),
     }
 }
@@ -224,7 +237,7 @@ fn a_logged_state_or_value_the_node_table_contradicts_is_stale() {
     for (case, nodes, values, refusal) in cases {
         let reads = [RepositoryReadRow {
             values,
-            ..read_row(1, key, 0, true)
+            ..read_row(1, key, 0, values.is_some())
         }];
         assert_eq!(
             repository_rows(&nodes, &[], &reads, &pups),

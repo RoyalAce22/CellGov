@@ -1,15 +1,16 @@
 use crate::return_path::{ExternalDelivery, ExternalRaise, ReturnPair, SavedMsrs};
 use crate::{
     HypercallAnswer, HypercallDisposition, HypercallRefusal, HypercallRequest, Hypervisor,
-    IrqStateBitmapKey, ReturnPath, ThreadResume,
+    IrqStateBitmapKey, ReadBasis, ReturnPath, ThreadResume,
 };
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
 use cellgov_ps3_abi::lv1::call::{
     CONFIGURE_IRQ_STATE_BITMAP, CONNECT_IRQ_PLUG_EXT, CONSTRUCT_EVENT_RECEIVE_PORT, PAUSE,
-    SEND_EVENT_LOCALLY,
+    READ_REPOSITORY_NODE, SEND_EVENT_LOCALLY,
 };
 use cellgov_ps3_abi::lv1::interrupt::IRQ_MASK_OFFSET;
+use cellgov_ps3_abi::lv1::repository::{field, first_field};
 use cellgov_ps3_abi::lv1::table::HYPERCALL_TABLE_ENTRIES;
 use cellgov_time::GuestTicks;
 
@@ -249,6 +250,29 @@ fn a_delivery_to_a_caller_with_no_saved_msr_is_a_refusal() {
             &send,
             "an external interrupt on the return to a thread whose unit gives no saved MSR"
         )
+    );
+}
+
+#[test]
+fn a_repository_read_whose_return_is_refused_is_logged_as_a_return_refusal() {
+    let storage = storage(PLUG_BIT);
+    let mut hv = booted(&storage);
+    let send = call(SEND_EVENT_LOCALLY, &[PORT], 1);
+    let ee_clear = msrs(None, Some(KERNEL_MSR & !0x8000));
+    answered(hv.dispatch_returning(&send, &storage, &ee_clear));
+    let bus_4_type = [1, first_field(b"bus", 4), field(b"type", 0), 0, 0];
+    let read = call(READ_REPOSITORY_NODE, &bus_4_type, 1);
+    assert_eq!(
+        hv.dispatch_with(&read, &storage),
+        refused(
+            &read,
+            "an external interrupt on the return to a thread whose unit gives no saved MSR"
+        )
+    );
+    let logged = hv.repository_reads().last().expect("the read is logged");
+    assert_eq!(
+        (logged.values, logged.basis),
+        (None, ReadBasis::ReturnRefused)
     );
 }
 

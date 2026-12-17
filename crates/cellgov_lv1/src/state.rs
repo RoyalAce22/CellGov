@@ -212,8 +212,12 @@ impl Hypervisor {
         if request.number == READ_REPOSITORY_NODE
             && vector::vector_disposition(request, self.firmware.as_deref()).is_none()
         {
-            self.repository_reads
-                .push(read_record(request, &disposition));
+            self.repository_reads.push(read_record(
+                request,
+                self.firmware.as_deref(),
+                self.groups.storage(),
+                &disposition,
+            ));
         }
         if !answers(request.number) {
             self.witnesses

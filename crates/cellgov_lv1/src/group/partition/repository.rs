@@ -3,7 +3,9 @@
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::READ_REPOSITORY_NODE;
-use cellgov_ps3_abi::lv1::repository::{lookup, lookup_absent, RepositoryKey, NO_NODE_R3};
+use cellgov_ps3_abi::lv1::repository::{
+    lookup, lookup_absent, RepositoryKey, SecondValue, NO_NODE_R3,
+};
 
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
@@ -22,6 +24,8 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
 }];
 
 /// One repository read the kernel made.
+///
+/// `values` is `Some` exactly when `basis` is an answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RepositoryRead {
     /// The partition and the raw key words of the read.
@@ -29,10 +33,48 @@ pub struct RepositoryRead {
     /// The r4 and r5 of the answer, or `None` when the hypervisor refused
     /// the read. A read of an absent key answers 0 and 0.
     pub values: Option<(u64, u64)>,
+    /// What gave the answer or caused the refusal.
+    pub basis: ReadBasis,
     /// The unit that made the call.
     pub unit: UnitId,
     /// The address of its `sc`.
     pub pc: u64,
+    /// The link register at the `sc`. With `pc`, it names the read site.
+    pub lr: u64,
+}
+
+/// What gave the answer of a repository read, or why the hypervisor
+/// refused it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ReadBasis {
+    /// A source gives both values of the node.
+    Node,
+    /// No source observes the second value, and the node lists the read
+    /// site as one that discards it. r5 is 0.
+    Site,
+    /// A walk of the whole repository shows that the key names no node.
+    Absent,
+    /// lv1's storage registration wrote the node.
+    Registration,
+    /// A refusal: no source gives the node, and no registration wrote it.
+    Unsourced,
+    /// A refusal: no source observes the second value, and the node does
+    /// not list the read site.
+    UnlistedSite,
+    /// A refusal: the node table, the absent keys or a registration
+    /// answered the read, and lv1's return path to the caller then
+    /// refused the call.
+    ReturnRefused,
+}
+
+impl ReadBasis {
+    /// Whether the hypervisor answered the read.
+    pub const fn answered(self) -> bool {
+        !matches!(
+            self,
+            Self::Unsourced | Self::UnlistedSite | Self::ReturnRefused
+        )
+    }
 }
 
 /// The partition and the raw key words that r3 to r7 of `request` name.
@@ -49,29 +91,48 @@ fn key_of(request: &HypercallRequest) -> RepositoryKey {
 /// Answers the node that r3 to r7 name, after the storage device
 /// registrations of `storage`.
 ///
-/// A key that [`read_node`] refuses as unsourced gets the two values of
+/// A key that [`node_read`] refuses as unsourced gets the two values of
 /// the node that a registration wrote. Each other read gets the answer
-/// of [`read_node`].
+/// of [`node_read`].
 pub(crate) fn read_node_after_registrations(
     request: &HypercallRequest,
     firmware: Option<&str>,
     storage: &StorageState,
 ) -> HypercallDisposition {
-    let disposition = read_node(request, firmware);
-    if !matches!(
-        disposition,
-        HypercallDisposition::Refused(HypercallRefusal::RepositoryNode { .. })
-    ) {
-        return disposition;
+    served_read(request, firmware, storage).0
+}
+
+/// The disposition of [`read_node_after_registrations`] and its basis.
+fn served_read(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+    storage: &StorageState,
+) -> (HypercallDisposition, ReadBasis) {
+    let (disposition, basis) = node_read(request, firmware);
+    if basis != ReadBasis::Unsourced {
+        return (disposition, basis);
     }
     match registered_node(storage, firmware, &key_of(request)) {
-        Some((v1, v2)) => HypercallDisposition::Answered(HypercallAnswer::success([v1, v2])),
-        None => disposition,
+        Some((v1, v2)) => (
+            HypercallDisposition::Answered(HypercallAnswer::success([v1, v2])),
+            ReadBasis::Registration,
+        ),
+        None => (disposition, basis),
     }
 }
 
+/// The disposition of [`node_read`].
+#[cfg(test)]
+pub(crate) fn read_node(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+) -> HypercallDisposition {
+    node_read(request, firmware).0
+}
+
 /// Answers the node that r3 to r7 name at the firmware version
-/// `firmware`, with its two values in r4 and r5.
+/// `firmware`, with its two values in r4 and r5, and gives the basis of
+/// the answer or the refusal.
 ///
 /// The key compares as raw words, the partition included. A key that a
 /// walk of the whole repository shows absent gets [`NO_NODE_R3`] with r4
@@ -83,55 +144,84 @@ pub(crate) fn read_node_after_registrations(
 ///   discards it has the read's firmware, `sc` and link register.
 ///
 /// At a site that discards an unobserved second value, r5 gets 0.
-pub(crate) fn read_node(
+fn node_read(
     request: &HypercallRequest,
     firmware: Option<&str>,
-) -> HypercallDisposition {
+) -> (HypercallDisposition, ReadBasis) {
     let key = key_of(request);
     let Some(firmware) = firmware else {
         return unsourced(key, request);
     };
     let Some(node) = lookup(&key, firmware) else {
         if lookup_absent(&key, firmware).is_some() {
-            return HypercallDisposition::Answered(HypercallAnswer::lv1_status(NO_NODE_R3, []));
+            return (
+                HypercallDisposition::Answered(HypercallAnswer::lv1_status(NO_NODE_R3, [])),
+                ReadBasis::Absent,
+            );
         }
         return unsourced(key, request);
     };
+    let basis = match node.v2 {
+        SecondValue::Given(_) => ReadBasis::Node,
+        SecondValue::Unobserved { .. } => ReadBasis::Site,
+    };
     match node.v2.at(firmware, request.pc, request.lr) {
-        Some(v2) => HypercallDisposition::Answered(HypercallAnswer::success([node.v1, v2])),
-        None => HypercallDisposition::Refused(HypercallRefusal::RepositorySecondValueUnobserved {
-            key,
-            unit: request.unit,
-            pc: request.pc,
-            lr: request.lr,
-        }),
+        Some(v2) => (
+            HypercallDisposition::Answered(HypercallAnswer::success([node.v1, v2])),
+            basis,
+        ),
+        None => (
+            HypercallDisposition::Refused(HypercallRefusal::RepositorySecondValueUnobserved {
+                key,
+                unit: request.unit,
+                pc: request.pc,
+                lr: request.lr,
+            }),
+            ReadBasis::UnlistedSite,
+        ),
     }
 }
 
 /// The refusal of the read of `key` that `request` made.
-fn unsourced(key: RepositoryKey, request: &HypercallRequest) -> HypercallDisposition {
-    HypercallDisposition::Refused(HypercallRefusal::RepositoryNode {
-        key,
-        unit: request.unit,
-        pc: request.pc,
-    })
+fn unsourced(key: RepositoryKey, request: &HypercallRequest) -> (HypercallDisposition, ReadBasis) {
+    (
+        HypercallDisposition::Refused(HypercallRefusal::RepositoryNode {
+            key,
+            unit: request.unit,
+            pc: request.pc,
+        }),
+        ReadBasis::Unsourced,
+    )
 }
 
-/// The record of the read `request` made, which
-/// [`read_node_after_registrations`] answered with `disposition`.
+/// The record of the read `request` made, which the hypervisor disposed
+/// of with `disposition`.
+///
+/// The basis is the one of [`read_node_after_registrations`] at
+/// `firmware` after the registrations of `storage`. When that answers and
+/// `disposition` is a refusal, lv1's return path refused the call, and
+/// the basis is [`ReadBasis::ReturnRefused`].
 pub(crate) fn read_record(
     request: &HypercallRequest,
+    firmware: Option<&str>,
+    storage: &StorageState,
     disposition: &HypercallDisposition,
 ) -> RepositoryRead {
-    let values = match disposition {
-        HypercallDisposition::Answered(answer) => answer.outputs().map(|[v1, v2, ..]| (v1, v2)),
-        HypercallDisposition::Refused(_) => None,
+    let (_, served) = served_read(request, firmware, storage);
+    let (values, basis) = match disposition {
+        HypercallDisposition::Answered(answer) => {
+            (answer.outputs().map(|[v1, v2, ..]| (v1, v2)), served)
+        }
+        HypercallDisposition::Refused(_) if served.answered() => (None, ReadBasis::ReturnRefused),
+        HypercallDisposition::Refused(_) => (None, served),
     };
     RepositoryRead {
         key: key_of(request),
         values,
+        basis,
         unit: request.unit,
         pc: request.pc,
+        lr: request.lr,
     }
 }
 
@@ -198,3 +288,7 @@ mod registration_tests;
 #[cfg(test)]
 #[path = "tests/console_repository_registration_tests.rs"]
 mod console_registration_tests;
+
+#[cfg(test)]
+#[path = "tests/repository_record_tests.rs"]
+mod record_tests;

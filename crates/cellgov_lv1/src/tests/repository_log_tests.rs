@@ -1,4 +1,5 @@
 use super::*;
+use crate::group::partition::repository::ReadBasis;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, RepositoryKey};
 
@@ -8,7 +9,7 @@ fn request(number: u64, pc: u64, inputs: [u64; 8]) -> HypercallRequest {
         number,
         inputs,
         pc,
-        lr: 0,
+        lr: pc + 0x100,
         thread: Some(0),
         problem_state: false,
         tick: GuestTicks::ZERO,
@@ -50,14 +51,18 @@ fn the_log_holds_each_repository_read_in_order_with_its_answer_or_refusal() {
             RepositoryRead {
                 key: key(b"pun", 0),
                 values: Some((1, 0)),
+                basis: ReadBasis::Node,
                 unit: UnitId::new(3),
                 pc: 0x10,
+                lr: 0x110,
             },
             RepositoryRead {
                 key: key(b"pu", 1),
                 values: None,
+                basis: ReadBasis::Unsourced,
                 unit: UnitId::new(3),
                 pc: 0x18,
+                lr: 0x118,
             },
         ]
     );

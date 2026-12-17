@@ -15,45 +15,73 @@ fn read_row(values: Option<(u64, u64)>) -> RepositoryReadRow {
         key,
         node: key.path(),
         first: 0,
+        pc: 0x40,
+        lr: 0,
+        basis: if values.is_some() {
+            ReadBasis::Node
+        } else {
+            ReadBasis::Unsourced
+        },
         values,
     }
 }
 
 #[test]
-fn a_read_row_whose_state_disagrees_with_its_values_is_refused() {
+fn a_read_row_whose_state_or_basis_disagrees_with_its_values_is_refused() {
     let answered = repository_read_tsv(&[read_row(Some((1, 0)))]).unwrap();
     let refused = repository_read_tsv(&[read_row(None)]).unwrap();
     let one_value = answered.replace("\t0x0000000000000000\n", "\tnone\n");
-    // (case, text, the state cell)
+    // (case, text, the bad column, its cell)
     let cases = [
         (
-            "refused with values",
-            answered.replace("\tanswered\t", "\trefused\t"),
-            "refused",
+            "answered as unsourced",
+            answered.replace("\tanswered\tnode\t", "\tanswered\tunsourced\t"),
+            "basis",
+            "unsourced",
+        ),
+        ("answered with one value", one_value, "state", "answered"),
+        (
+            "answered with no values",
+            refused.replace("\trefused\t", "\tanswered\t"),
+            "state",
+            "answered",
+        ),
+        (
+            "refused as a node",
+            refused.replace("\trefused\tunsourced\t", "\trefused\tnode\t"),
+            "basis",
+            "node",
         ),
         (
             "refused with one value",
             refused.replace("\tnone\n", "\t0x0000000000000000\n"),
+            "state",
             "refused",
         ),
         (
-            "answered with no values",
-            refused.replace("\trefused\t", "\tanswered\t"),
-            "answered",
+            "refused with values",
+            answered.replace("\tanswered\t", "\trefused\t"),
+            "state",
+            "refused",
         ),
-        ("answered with one value", one_value, "answered"),
     ];
-    assert_eq!(cases.len(), 4);
-    for (case, text, state) in cases {
+    assert_eq!(cases.len(), 6);
+    for (case, text, column, cell) in cases {
         let table = archive::parse(&REPOSITORY_READ, &text).unwrap();
+        let kind = REPOSITORY_READ
+            .columns
+            .iter()
+            .find(|c| c.name == column)
+            .expect("a column of the table")
+            .kind;
         assert_eq!(
             repository_read_rows(&table),
             Err(ArchiveError::BadCell {
                 table: "repository_read",
                 line: 2,
-                column: "state",
-                cell: state.to_string(),
-                expected: REPOSITORY_READ.columns[8].kind.describe(),
+                column,
+                cell: cell.to_string(),
+                expected: kind.describe(),
             }),
             "{case}"
         );

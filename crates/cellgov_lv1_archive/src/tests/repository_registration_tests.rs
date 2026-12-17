@@ -34,6 +34,13 @@ fn read_row(n: u8, key: RepositoryKey, values: Option<(u64, u64)>) -> Repository
         key,
         node: key.path(),
         first: 0,
+        pc: 0x40,
+        lr: 0,
+        basis: if values.is_some() {
+            ReadBasis::Registration
+        } else {
+            ReadBasis::Unsourced
+        },
         values,
     }
 }
@@ -140,11 +147,50 @@ fn an_answered_read_of_a_bus_4_key_with_no_registration_value_is_a_stale_read() 
     }
 }
 
+/// The rows of `repository_rows`, or its refusal.
+type RowsOrRefusal = Result<Vec<RepositoryRow>, RepositoryTableError>;
+
 #[test]
 fn a_refused_read_of_a_registration_node_needs_no_row() {
-    let key = device_key(0, b"blk_size");
-    assert_eq!(
-        repository_rows(&[], &[], &[read_row(1, key, None)], &[pup_row(1, "4.93")]),
-        Ok(Vec::new())
-    );
+    let changed = |key: RepositoryKey| {
+        Err(RepositoryTableError::ChangedBasis {
+            pup_sha256: pup(1),
+            key,
+            logged: ReadBasis::ReturnRefused,
+            now: ReadBasis::Unsourced,
+        })
+    };
+    // (case, device 0 key name, logged basis, expected)
+    let cases: &[(&str, &[u8], ReadBasis, RowsOrRefusal)] = &[
+        (
+            "return refused where no registration answers",
+            b"color",
+            ReadBasis::ReturnRefused,
+            changed(device_key(0, b"color")),
+        ),
+        (
+            "return refused where the registration answers",
+            b"blk_size",
+            ReadBasis::ReturnRefused,
+            Ok(Vec::new()),
+        ),
+        (
+            "unsourced",
+            b"blk_size",
+            ReadBasis::Unsourced,
+            Ok(Vec::new()),
+        ),
+    ];
+    for (case, name, basis, expected) in cases {
+        let key = device_key(0, name);
+        let read = RepositoryReadRow {
+            basis: *basis,
+            ..read_row(1, key, None)
+        };
+        assert_eq!(
+            &repository_rows(&[], &[], &[read], &[pup_row(1, "4.93")]),
+            expected,
+            "{case}"
+        );
+    }
 }

@@ -52,6 +52,9 @@ fn read_row() -> RepositoryReadRow {
         key: rgntotal(),
         node: rgntotal().path(),
         first: 0,
+        pc: 0x40,
+        lr: 0x44,
+        basis: ReadBasis::Site,
         values: Some((0x0f9a_0000, 0)),
     }
 }
@@ -84,27 +87,109 @@ fn the_v2_column_refuses_a_label_other_than_unobserved() {
     ));
 }
 
-#[test]
-fn a_logged_refusal_of_a_site_gated_node_names_the_site_and_not_only_a_stale_log() {
-    let refused = RepositoryReadRow {
-        values: None,
+/// The read of [`read_row`] logged with `basis` and `values` from the
+/// site at `lr`.
+fn logged(basis: ReadBasis, values: Option<(u64, u64)>, lr: u64) -> RepositoryReadRow {
+    RepositoryReadRow {
+        basis,
+        values,
+        lr,
         ..read_row()
-    };
-    assert_eq!(
-        repository_rows(&[captured_node()], &[], &[refused], &[pup_row()]),
-        Err(RepositoryTableError::RefusedAtUnlistedSite {
-            pup_sha256: PUP.to_string(),
-            key: rgntotal(),
-        })
-    );
+    }
+}
+
+#[test]
+fn the_gate_tells_a_site_refusal_from_a_stale_log_by_the_logged_site_and_basis() {
+    let key = rgntotal();
+    let pup = || PUP.to_string();
+    let cases = [
+        (
+            "refused at an unlisted site",
+            logged(ReadBasis::UnlistedSite, None, 0x48),
+            Err(RepositoryTableError::RefusedAtUnlistedSite {
+                pup_sha256: pup(),
+                key,
+                pc: 0x40,
+                lr: 0x48,
+            }),
+        ),
+        (
+            "refused at a site the node now lists",
+            logged(ReadBasis::UnlistedSite, None, 0x44),
+            Err(RepositoryTableError::StaleRead {
+                pup_sha256: pup(),
+                key,
+                answered: false,
+            }),
+        ),
+        (
+            "refused as unsourced at an unlisted site",
+            logged(ReadBasis::Unsourced, None, 0x48),
+            Err(RepositoryTableError::ChangedBasis {
+                pup_sha256: pup(),
+                key,
+                logged: ReadBasis::Unsourced,
+                now: ReadBasis::UnlistedSite,
+            }),
+        ),
+        (
+            "answered at a site the node no longer lists",
+            logged(ReadBasis::Site, Some((0x0f9a_0000, 0)), 0x48),
+            Err(RepositoryTableError::ChangedBasis {
+                pup_sha256: pup(),
+                key,
+                logged: ReadBasis::Site,
+                now: ReadBasis::UnlistedSite,
+            }),
+        ),
+        (
+            "answered as a source-given node",
+            logged(ReadBasis::Node, Some((0x0f9a_0000, 0)), 0x44),
+            Err(RepositoryTableError::ChangedBasis {
+                pup_sha256: pup(),
+                key,
+                logged: ReadBasis::Node,
+                now: ReadBasis::Site,
+            }),
+        ),
+        (
+            "return refused at a listed site",
+            logged(ReadBasis::ReturnRefused, None, 0x44),
+            Ok(()),
+        ),
+        (
+            "return refused at an unlisted site",
+            logged(ReadBasis::ReturnRefused, None, 0x48),
+            Err(RepositoryTableError::ChangedBasis {
+                pup_sha256: pup(),
+                key,
+                logged: ReadBasis::ReturnRefused,
+                now: ReadBasis::UnlistedSite,
+            }),
+        ),
+    ];
+    assert_eq!(cases.len(), 7);
+    for (case, read, expected) in cases {
+        assert_eq!(
+            repository_rows(&[captured_node()], &[], &[read], &[pup_row()]).map(|_| ()),
+            expected,
+            "{case}"
+        );
+    }
 }
 
 fn boot_read(values: Option<(u64, u64)>) -> cellgov_lv1::RepositoryRead {
     cellgov_lv1::RepositoryRead {
         key: rgntotal(),
         values,
+        basis: if values.is_some() {
+            ReadBasis::Site
+        } else {
+            ReadBasis::UnlistedSite
+        },
         unit: cellgov_event::UnitId::new(1),
         pc: 0x40,
+        lr: 0x44,
     }
 }
 

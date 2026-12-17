@@ -28,6 +28,9 @@ fn answered(key: RepositoryKey) -> RepositoryReadRow {
         key,
         node: key.path(),
         first: 0,
+        pc: 0x40,
+        lr: 0,
+        basis: ReadBasis::Absent,
         values: Some((0, 0)),
     }
 }

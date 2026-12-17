@@ -124,8 +124,10 @@ fn boot_stopped_by(stop: KernelRunStop) -> KernelRun {
         repository_reads: vec![cellgov_lv1::RepositoryRead {
             key: bi_rgntotal(),
             values: None,
+            basis: cellgov_lv1::ReadBasis::UnlistedSite,
             unit: cellgov_event::UnitId::new(1),
             pc: 0x8000_0000_0000_ce3c,
+            lr: 0x8000_0000_0000_c85c,
         }],
         console: Vec::new(),
         thread0: None,

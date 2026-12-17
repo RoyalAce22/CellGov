@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use cellgov_lv1::RepositoryRead;
+use cellgov_lv1::{ReadBasis, RepositoryRead};
 use cellgov_ps3_abi::lv1::repository::{AbsentNode, RepositoryKey, RepositoryNode, SecondValue};
 use cellgov_ps3_abi::lv1::storage_registration::{registration, REGISTRATION_CAPTURE};
 
@@ -23,6 +23,13 @@ pub struct RepositoryReadRow {
     /// The position of the first read of the key among the boot's reads,
     /// from 0.
     pub first: usize,
+    /// The address of the first read's `sc`.
+    pub pc: u64,
+    /// The link register at the first read's `sc`.
+    pub lr: u64,
+    /// What gave the first read's answer, or why the hypervisor refused
+    /// it. It is an answer exactly when `values` is `Some`.
+    pub basis: ReadBasis,
     /// The r4 and r5 that CellGov's hypervisor answered the first read
     /// with, or `None` when it refused the read.
     pub values: Option<(u64, u64)>,
@@ -146,19 +153,40 @@ pub enum RepositoryTableError {
         /// The r4 and r5 that CellGov answers the read with now.
         served: (u64, u64),
     },
-    /// A logged refusal of a node whose second value no source observes.
-    /// The hypervisor answers that node only at the read sites it lists,
-    /// so the refusal is not by itself a stale log.
+    /// A logged basis that differs from the basis the hypervisor gives
+    /// the read now, while both answer or both refuse, or while the
+    /// hypervisor now refuses the read at its site: the log is stale.
     #[error(
-        "repository_read.tsv logs {key} as refused for PUP {pup_sha256}; the node table serves \
-         it at that PUP's firmware only at the read sites it lists, so the read's site is not \
-         one of them, or the log is stale"
+        "repository_read.tsv logs {key} as {} for PUP {pup_sha256}, and CellGov now gives it as \
+         {}; re-run the logged boots",
+        basis_label(*logged), basis_label(*now)
+    )]
+    ChangedBasis {
+        /// The PUP of the boot.
+        pup_sha256: String,
+        /// The node.
+        key: RepositoryKey,
+        /// The basis that the log holds.
+        logged: ReadBasis,
+        /// The basis that the hypervisor gives the read now.
+        now: ReadBasis,
+    },
+    /// A logged refusal of a node whose second value no source observes,
+    /// from a read site that the node does not list.
+    #[error(
+        "repository_read.tsv logs {key} as refused for PUP {pup_sha256} at sc 0x{pc:016x} with \
+         link register 0x{lr:016x}; no source observes the node's second value, and the node \
+         lists no site there that discards it"
     )]
     RefusedAtUnlistedSite {
         /// The PUP of the boot.
         pup_sha256: String,
         /// The node.
         key: RepositoryKey,
+        /// The address of the read's `sc`.
+        pc: u64,
+        /// The link register at the read's `sc`.
+        lr: u64,
     },
 }
 
@@ -201,6 +229,9 @@ pub fn repository_read_rows_of(
             key: read.key,
             node: read.key.path(),
             first: at,
+            pc: read.pc,
+            lr: read.lr,
+            basis: read.basis,
             values: read.values,
         });
         if row.answered() != answered {
@@ -286,11 +317,12 @@ fn check_absent(absent: &[AbsentNode]) -> Result<(), RepositoryTableError> {
 /// - an absent key that the storage registration writes at a firmware of
 ///   the entry;
 /// - a read row that names a PUP `pups` does not hold;
-/// - a read whose state disagrees with `nodes`, `absent` and the storage
-///   registration at the read's firmware;
+/// - a refused read of a node whose second value no source observes, from
+///   a read site that the node does not list;
+/// - a read whose state or basis disagrees with `nodes`, `absent` and the
+///   storage registration at the read's firmware and site;
 /// - an answered read whose logged values differ from the values that
 ///   `nodes`, `absent` and the storage registration give;
-/// - a refused read of a node whose second value no source observes;
 /// - an absent key that names a firmware whose read rows do not name it;
 /// - a node that names a firmware whose read rows do not name it.
 pub fn repository_rows(
@@ -315,37 +347,15 @@ pub fn repository_rows(
         let served = nodes
             .iter()
             .find(|node| node.key == read.key && node.firmware.contains(fw));
-        // crates/cellgov_lv1 `read_node` refuses an unobserved
-        // second value at every read site the node does not list.
-        if let (
-            false,
-            Some(RepositoryNode {
-                v2: SecondValue::Unobserved { .. },
-                ..
-            }),
-        ) = (read.answered(), served)
-        {
-            return Err(RepositoryTableError::RefusedAtUnlistedSite {
-                pup_sha256: read.pup_sha256.clone(),
-                key: read.key,
-            });
-        }
         let shown_absent = absent
             .iter()
             .any(|absent| absent.key == read.key && absent.firmware.contains(fw));
-        let listed = served.is_some() || shown_absent;
-        let written = if listed {
+        let written = if served.is_some() || shown_absent {
             None
         } else {
             registered_values(fw, &read.key)
         };
-        if is_stale(listed, read.answered(), written) {
-            return Err(RepositoryTableError::StaleRead {
-                pup_sha256: read.pup_sha256.clone(),
-                key: read.key,
-                answered: read.answered(),
-            });
-        }
+        check_basis(read, basis_now(read, fw, served, shown_absent, written))?;
         let now = answer_of(served, written);
         if let Some(logged) = read.values.filter(|logged| *logged != now) {
             return Err(RepositoryTableError::ChangedValue {
@@ -404,17 +414,89 @@ pub fn repository_rows(
     Ok(rows)
 }
 
-/// Whether a read's answer disagrees with the state of its key.
+/// The basis that CellGov's hypervisor gives `read` at the firmware `fw`
+/// now.
 ///
-/// The hypervisor answers each key that `nodes` or `absent` lists. It
-/// answers a key that neither lists only when the storage registration
-/// wrote it.
-fn is_stale(listed: bool, answered: bool, written: Option<(u64, u64)>) -> bool {
-    if listed {
-        !answered
-    } else {
-        answered && written.is_none()
+/// The hypervisor takes the first of these that holds:
+/// - `served`, the node that `nodes` serves: [`ReadBasis::Node`] for a
+///   given second value, and otherwise [`ReadBasis::Site`] or
+///   [`ReadBasis::UnlistedSite`] by the read's site;
+/// - `shown_absent`, a key of `absent`: [`ReadBasis::Absent`];
+/// - `written`, the values of the storage registration:
+///   [`ReadBasis::Registration`] unless the log names the read
+///   [`ReadBasis::Unsourced`]. The log does not say whether the read came
+///   before the registration, so that refusal stands;
+/// - else [`ReadBasis::Unsourced`].
+///
+/// The answer for a logged [`ReadBasis::ReturnRefused`] is the basis of
+/// the hypervisor's answer before lv1's return path refused the call.
+fn basis_now(
+    read: &RepositoryReadRow,
+    fw: &str,
+    served: Option<&RepositoryNode>,
+    shown_absent: bool,
+    written: Option<(u64, u64)>,
+) -> ReadBasis {
+    if let Some(node) = served {
+        return match node.v2 {
+            SecondValue::Given(_) => ReadBasis::Node,
+            SecondValue::Unobserved { .. } if node.v2.at(fw, read.pc, read.lr).is_some() => {
+                ReadBasis::Site
+            }
+            SecondValue::Unobserved { .. } => ReadBasis::UnlistedSite,
+        };
     }
+    if shown_absent {
+        return ReadBasis::Absent;
+    }
+    match written {
+        Some(_) if read.basis != ReadBasis::Unsourced => ReadBasis::Registration,
+        _ => ReadBasis::Unsourced,
+    }
+}
+
+/// Checks the logged basis of `read` against `now`, the basis that the
+/// hypervisor gives the read now.
+///
+/// # Errors
+///
+/// Returns the first [`RepositoryTableError`]:
+/// - [`RepositoryTableError::RefusedAtUnlistedSite`] for a site refusal
+///   that the hypervisor still makes;
+/// - [`RepositoryTableError::StaleRead`] for a read that the hypervisor
+///   now answers, or now refuses for want of a source;
+/// - [`RepositoryTableError::ChangedBasis`] for any other change of basis.
+///
+/// A logged [`ReadBasis::ReturnRefused`] agrees with any `now` that
+/// answers: the node table cannot show the return path's refusal.
+fn check_basis(read: &RepositoryReadRow, now: ReadBasis) -> Result<(), RepositoryTableError> {
+    if read.basis == ReadBasis::ReturnRefused && now.answered() {
+        return Ok(());
+    }
+    if (read.basis, now) == (ReadBasis::UnlistedSite, ReadBasis::UnlistedSite) {
+        return Err(RepositoryTableError::RefusedAtUnlistedSite {
+            pup_sha256: read.pup_sha256.clone(),
+            key: read.key,
+            pc: read.pc,
+            lr: read.lr,
+        });
+    }
+    if read.basis == now {
+        return Ok(());
+    }
+    if read.answered() != now.answered() && now != ReadBasis::UnlistedSite {
+        return Err(RepositoryTableError::StaleRead {
+            pup_sha256: read.pup_sha256.clone(),
+            key: read.key,
+            answered: read.answered(),
+        });
+    }
+    Err(RepositoryTableError::ChangedBasis {
+        pup_sha256: read.pup_sha256.clone(),
+        key: read.key,
+        logged: read.basis,
+        now,
+    })
 }
 
 /// The r4 and r5 that the hypervisor answers a read of a key with, when
@@ -473,6 +555,36 @@ fn key_cells(key: &RepositoryKey) -> [String; 5] {
     ]
 }
 
+/// Every basis, in the order of
+/// [`REPOSITORY_READ_BASES`](super::spec::REPOSITORY_READ_BASES).
+const BASES: [ReadBasis; 7] = [
+    ReadBasis::Node,
+    ReadBasis::Site,
+    ReadBasis::Absent,
+    ReadBasis::Registration,
+    ReadBasis::Unsourced,
+    ReadBasis::UnlistedSite,
+    ReadBasis::ReturnRefused,
+];
+
+/// The basis whose `repository_read.basis` label is `label`.
+fn basis_of_label(label: &str) -> Option<ReadBasis> {
+    BASES.into_iter().find(|basis| basis_label(*basis) == label)
+}
+
+/// The `repository_read.basis` label of `basis`.
+fn basis_label(basis: ReadBasis) -> &'static str {
+    match basis {
+        ReadBasis::Node => "node",
+        ReadBasis::Site => "site",
+        ReadBasis::Absent => "absent",
+        ReadBasis::Registration => "registration",
+        ReadBasis::Unsourced => "unsourced",
+        ReadBasis::UnlistedSite => "unlisted_site",
+        ReadBasis::ReturnRefused => "return_refused",
+    }
+}
+
 /// Renders `repository_read.tsv`, sorted by PUP and then by key.
 ///
 /// # Errors
@@ -488,6 +600,8 @@ pub fn repository_read_tsv(rows: &[RepositoryReadRow]) -> Result<String, Archive
             cells.extend(key_cells(&row.key));
             cells.push(row.node.clone());
             cells.push(row.first.to_string());
+            cells.push(hex(row.pc));
+            cells.push(hex(row.lr));
             cells.push(
                 if row.answered() {
                     "answered"
@@ -496,6 +610,7 @@ pub fn repository_read_tsv(rows: &[RepositoryReadRow]) -> Result<String, Archive
                 }
                 .to_string(),
             );
+            cells.push(basis_label(row.basis).to_string());
             let (v1, v2) = row.values.map_or_else(
                 || (NONE.to_string(), NONE.to_string()),
                 |(v1, v2)| (hex(v1), hex(v2)),
@@ -545,13 +660,17 @@ pub fn repository_read_rows(table: &Table) -> Result<Vec<RepositoryReadRow>, Arc
         .iter()
         .map(|row| {
             let hex_or_none = |index| row.optional(index)?.map(|_| row.hex64(index)).transpose();
-            let (v1, v2) = (hex_or_none(9)?, hex_or_none(10)?);
+            let (v1, v2) = (hex_or_none(12)?, hex_or_none(13)?);
             // An answered row holds both values and a refused row neither,
             // so a state that disagrees with its values is a bad state cell.
-            let values = row.label(8, |state| match (state, v1, v2) {
+            let values = row.label(10, |state| match (state, v1, v2) {
                 ("answered", Some(v1), Some(v2)) => Some(Some((v1, v2))),
                 ("refused", None, None) => Some(None),
                 _ => None,
+            })?;
+            // A basis that disagrees with the state is a bad basis cell.
+            let basis = row.label(11, |label| {
+                basis_of_label(label).filter(|basis| basis.answered() == values.is_some())
             })?;
             Ok(RepositoryReadRow {
                 pup_sha256: row.text(0)?.to_string(),
@@ -564,6 +683,9 @@ pub fn repository_read_rows(table: &Table) -> Result<Vec<RepositoryReadRow>, Arc
                 },
                 node: row.text(6)?.to_string(),
                 first: row.integer(7)?,
+                pc: row.hex64(8)?,
+                lr: row.hex64(9)?,
+                basis,
                 values,
             })
         })
@@ -604,3 +726,7 @@ mod absent_scope_tests;
 #[cfg(test)]
 #[path = "tests/repository_read_state_tests.rs"]
 mod read_state_tests;
+
+#[cfg(test)]
+#[path = "tests/repository_read_basis_tests.rs"]
+mod read_basis_tests;

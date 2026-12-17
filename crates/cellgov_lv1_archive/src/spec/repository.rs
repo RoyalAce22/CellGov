@@ -18,6 +18,18 @@ pub const REPOSITORY_LOGGED_FIRMWARE: &[&str] = &["1.50", "1.94", "3.70", "4.93"
 /// Labels of `repository_read.state`.
 pub const REPOSITORY_READ_STATES: &[&str] = &["answered", "refused"];
 
+/// Labels of `repository_read.basis`: what gave the first read's answer,
+/// or why the hypervisor refused it.
+pub const REPOSITORY_READ_BASES: &[&str] = &[
+    "node",
+    "site",
+    "absent",
+    "registration",
+    "unsourced",
+    "unlisted_site",
+    "return_refused",
+];
+
 /// Labels of `repository.source`: the classes of source a node value may
 /// cite.
 pub const REPOSITORY_SOURCES: &[&str] = &["cellgov", "console", "linux", "psdevwiki"];
@@ -48,7 +60,10 @@ pub const REPOSITORY_READ: TableSpec = TableSpec {
         key_word("n4"),
         NODE,
         Column::req("first", ColumnKind::Integer),
+        Column::req("pc", ColumnKind::Hex64),
+        Column::req("lr", ColumnKind::Hex64),
         Column::req("state", ColumnKind::Enum(REPOSITORY_READ_STATES)),
+        Column::req("basis", ColumnKind::Enum(REPOSITORY_READ_BASES)),
         Column::opt("v1", ColumnKind::Hex64),
         Column::opt("v2", ColumnKind::Hex64),
     ],

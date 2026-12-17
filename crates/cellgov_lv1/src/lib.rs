@@ -94,7 +94,7 @@ pub use group::memory::storage::{
 };
 pub use group::memory::{MemoryChange, MemoryGroupState};
 pub use group::network::{NetworkChange, NetworkState};
-pub use group::partition::repository::RepositoryRead;
+pub use group::partition::repository::{ReadBasis, RepositoryRead};
 pub use group::partition::{PartitionChange, PartitionState};
 pub use group::spe::{
     shadow_storage, InterruptMask, InterruptMaskState, LogicalSpe, LogicalSpeState, RunTimeout,
