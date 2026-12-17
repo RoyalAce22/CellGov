@@ -3,6 +3,7 @@ use cellgov_time::GuestTicks;
 
 use super::*;
 use crate::group::interrupt::event_port::EventReceivePort;
+use crate::group::interrupt::object_table::support::BootObjects;
 use crate::group::interrupt::InterruptChange;
 use crate::group::spe::{LogicalSpe, SpeChange};
 use crate::group::state::StateChange;
@@ -64,31 +65,79 @@ fn holding_spe(id: u64) -> Hypervisor {
     }))
 }
 
-fn assert_refused_as_held(mut hv: Hypervisor) {
-    let r = kernel_call();
+const HELD: &str = "an address space construction whose boot vas id an object already holds, so lv1 would give it another id";
+const LOWER_FREE: &str =
+    "an address space construction while a lower object id is free, so lv1 would give it that id";
+const RELEASED: &str = "an address space construction at or above a released object id, which lv1 frees at an unknown time";
+
+#[test]
+fn a_4_93_construction_whose_boot_vas_id_is_not_lv1s_answer_is_refused_and_keeps_no_address_space()
+{
+    let rows = [
+        ("outlet holds the vas id", holding_outlet(BOOT_VAS_ID), HELD),
+        ("port holds the vas id", holding_port(BOOT_VAS_ID), HELD),
+        (
+            "id 1 released",
+            holding(InterruptChange::IdReleased(1)),
+            RELEASED,
+        ),
+        ("spe holds the vas id", holding_spe(BOOT_VAS_ID), HELD),
+    ];
+    for (name, mut hv, what) in rows {
+        let r = kernel_call();
+        assert_eq!(hv.dispatch(&r), refuse(&r, what), "{name}");
+        assert!(hv.groups().memory().spaces().spaces().is_empty(), "{name}");
+    }
+}
+
+/// A held-id layout with the boot vas id `BOOT_VAS_ID`, the first port
+/// call's id `first_object_id` and no unnamed held id.
+fn layout(first_object_id: u64) -> Option<HeldIdLayout> {
+    Some(HeldIdLayout {
+        first_object_id,
+        boot_vas_id: BOOT_VAS_ID,
+        unnamed_held_ids: &[],
+    })
+}
+
+#[test]
+fn the_boot_vas_id_is_the_answer_only_while_each_lower_id_is_held() {
+    // (first_object_id, held port ids, expected refusal)
+    let rows: [(u64, &[u64], Option<&str>); 7] = [
+        (0, &[], Some(LOWER_FREE)),
+        (0, &[0], Some(LOWER_FREE)),
+        (0, &[0, 1], None),
+        (1, &[], Some(LOWER_FREE)),
+        (1, &[1], None),
+        (2, &[], None),
+        (3, &[], None),
+    ];
+    for (first_object_id, held, expected) in rows {
+        let mut objects = BootObjects::default();
+        for &id in held {
+            objects.ports.construct(EventReceivePort::new(id));
+        }
+        assert_eq!(
+            vas_id_refusal(objects.table(), layout(first_object_id), BOOT_VAS_ID),
+            expected,
+            "first object id {first_object_id}, held {held:?}"
+        );
+    }
+}
+
+#[test]
+fn a_construction_with_no_held_id_layout_is_a_refusal() {
     assert_eq!(
-        hv.dispatch(&r),
-        refuse(
-            &r,
-            "an address space construction whose boot vas id an object already holds, so lv1 would give it another id"
-        )
+        vas_id_refusal(BootObjects::default().table(), None, BOOT_VAS_ID),
+        Some("an address space construction at a firmware whose held object ids no source gives")
     );
-    assert!(hv.groups().memory().spaces().spaces().is_empty());
 }
 
 #[test]
-fn a_construction_while_a_port_holds_the_boot_vas_id_is_refused_and_keeps_no_address_space() {
-    assert_refused_as_held(holding_port(BOOT_VAS_ID));
-}
-
-#[test]
-fn a_construction_while_an_outlet_holds_the_boot_vas_id_is_refused_and_keeps_no_address_space() {
-    assert_refused_as_held(holding_outlet(BOOT_VAS_ID));
-}
-
-#[test]
-fn a_construction_while_an_spe_holds_the_boot_vas_id_is_refused_and_keeps_no_address_space() {
-    assert_refused_as_held(holding_spe(BOOT_VAS_ID));
+fn the_4_93_held_id_layout_puts_the_boot_vas_id_below_the_first_object_id() {
+    let layout = HeldIdLayout::at("4.93").expect("the 4.93 layout");
+    assert_eq!(layout.boot_vas_id, BOOT_VAS_ID);
+    assert!(layout.first_object_id > layout.boot_vas_id);
 }
 
 #[test]

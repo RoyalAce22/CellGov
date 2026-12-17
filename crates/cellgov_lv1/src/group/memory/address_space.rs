@@ -22,7 +22,7 @@ use super::{
 };
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
-use crate::group::interrupt::object_table::ObjectTable;
+use crate::group::interrupt::object_table::{CapturedIdRefusal, HeldIdLayout, ObjectTable};
 use crate::request::{CallerTranslation, HypercallRequest};
 
 /// The hypercalls this module answers.
@@ -269,6 +269,33 @@ fn lv1_argument_check(exp: u64, count: u64, shifts: u64) -> Option<u64> {
     }
 }
 
+/// The refusal text when the boot vas id `vas_id` is not lv1's answer in
+/// the held-id layout `layout`, or `None` when it is.
+///
+/// The vas id must be free, and each lower id must be held; see
+/// [`ObjectTable::check_captured_in`].
+fn vas_id_refusal(
+    table: ObjectTable<'_>,
+    layout: Option<HeldIdLayout>,
+    vas_id: u64,
+) -> Option<&'static str> {
+    match table.check_captured_in(layout, vas_id) {
+        Ok(()) => None,
+        Err(CapturedIdRefusal::NoHeldIdSource) => Some(
+            "an address space construction at a firmware whose held object ids no source gives",
+        ),
+        Err(CapturedIdRefusal::Held) => Some(
+            "an address space construction whose boot vas id an object already holds, so lv1 would give it another id",
+        ),
+        Err(CapturedIdRefusal::LowerFree) => Some(
+            "an address space construction while a lower object id is free, so lv1 would give it that id",
+        ),
+        Err(CapturedIdRefusal::Released) => Some(
+            "an address space construction at or above a released object id, which lv1 frees at an unknown time",
+        ),
+    }
+}
+
 /// Hypercall 2: a new virtual address space.
 ///
 /// A call that fails one of lv1's argument checks gets lv1's own r3,
@@ -284,8 +311,7 @@ fn lv1_argument_check(exp: u64, count: u64, shifts: u64) -> Option<u64> {
 /// - the hypervisor already constructed an address space, so no source
 ///   gives the vas id;
 /// - no source gives the boot vas id for `firmware`;
-/// - a port, an irq outlet or a logical SPE holds the boot vas id, so
-///   lv1 would give the address space another id.
+/// - the boot vas id is not lv1's answer; see [`vas_id_refusal`].
 pub(crate) fn construct(
     request: &HypercallRequest,
     firmware: Option<&str>,
@@ -332,11 +358,8 @@ pub(crate) fn construct(
             "an address space construction at a firmware whose boot vas id no source gives",
         );
     };
-    if table.holds(vas_id) {
-        return refuse(
-            request,
-            "an address space construction whose boot vas id an object already holds, so lv1 would give it another id",
-        );
+    if let Some(what) = vas_id_refusal(table, HeldIdLayout::at(firmware), vas_id) {
+        return refuse(request, what);
     }
     let outputs = [vas_id, htab_size(htab_size_exp)];
     let mut answer = HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), outputs);

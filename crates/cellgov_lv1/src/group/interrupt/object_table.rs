@@ -4,9 +4,9 @@
 //! lv1 gives a new object the lowest free id of the table
 //! [OFW-4.93 lv1 a:0x2CA3DC-0x2CA42C]. Console captures give the id of
 //! each port, outlet and SPE call of the GameOS kernel's boot. A captured
-//! id is lv1's answer only while each lower id is held. So hypercalls 18,
-//! 57 and 120 and the virtual UART irq configure check the captured id
-//! here.
+//! id is lv1's answer only while each lower id is held. So hypercalls 2,
+//! 18, 57 and 120 and the virtual UART irq configure check the captured
+//! id here.
 
 use cellgov_ps3_abi::lv1::address_space::game_os_boot_vas_id;
 use cellgov_ps3_abi::lv1::io_irq_outlet::GAME_OS_IO_IRQ_OUTLETS;
@@ -97,7 +97,13 @@ impl ObjectTable<'_> {
     }
 
     /// `Ok` when lv1 gives a new object the captured id `id` at the
-    /// firmware version `firmware`.
+    /// firmware version `firmware`; see [`Self::check_captured_in`].
+    pub(crate) fn check_captured(&self, firmware: &str, id: u64) -> Result<(), CapturedIdRefusal> {
+        self.check_captured_in(HeldIdLayout::at(firmware), id)
+    }
+
+    /// `Ok` when lv1 gives a new object the captured id `id` in the
+    /// held-id layout `layout`.
     ///
     /// A lower id is free when all of these are true:
     /// - no port, irq outlet, logical SPE or address space of the
@@ -110,12 +116,14 @@ impl ObjectTable<'_> {
     /// The ids below the first port call's id other than the boot vas id
     /// are held by objects that CellGov does not construct. A released id
     /// at or below `id` is neither held nor free, so it gives
-    /// [`CapturedIdRefusal::Released`].
-    pub(crate) fn check_captured(&self, firmware: &str, id: u64) -> Result<(), CapturedIdRefusal> {
-        let source = GAME_OS_IO_IRQ_OUTLETS
-            .iter()
-            .find(|source| source.firmware == firmware);
-        let (Some(source), Some(boot_vas_id)) = (source, game_os_boot_vas_id(firmware)) else {
+    /// [`CapturedIdRefusal::Released`]. A `layout` of `None` gives
+    /// [`CapturedIdRefusal::NoHeldIdSource`].
+    pub(crate) fn check_captured_in(
+        &self,
+        layout: Option<HeldIdLayout>,
+        id: u64,
+    ) -> Result<(), CapturedIdRefusal> {
+        let Some(layout) = layout else {
             return Err(CapturedIdRefusal::NoHeldIdSource);
         };
         if self.holds(id) {
@@ -124,14 +132,46 @@ impl ObjectTable<'_> {
         if self.ports.released().range(..=id).next().is_some() {
             return Err(CapturedIdRefusal::Released);
         }
-        let unnamed = |lower: u64| {
-            (lower < source.first_object_id && lower != boot_vas_id)
-                || source.unnamed_held_ids.contains(&lower)
-        };
-        if (0..id).any(|lower| !self.holds(lower) && !unnamed(lower)) {
+        if (0..id).any(|lower| !self.holds(lower) && !layout.unnamed_held(lower)) {
             return Err(CapturedIdRefusal::LowerFree);
         }
         Ok(())
+    }
+}
+
+/// The ids that objects CellGov does not construct hold in the partition's
+/// object table at one firmware version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct HeldIdLayout {
+    /// The id that lv1 gave the kernel's first port call.
+    pub first_object_id: u64,
+    /// The vas id of the kernel's boot address space.
+    pub boot_vas_id: u64,
+    /// The ids that objects hold on the console, where no source names
+    /// the object.
+    pub unnamed_held_ids: &'static [u64],
+}
+
+impl HeldIdLayout {
+    /// The layout at the firmware version `firmware`, or `None` when no
+    /// source gives the first port call's id or the boot vas id.
+    pub(crate) fn at(firmware: &str) -> Option<Self> {
+        let source = GAME_OS_IO_IRQ_OUTLETS
+            .iter()
+            .find(|source| source.firmware == firmware)?;
+        Some(Self {
+            first_object_id: source.first_object_id,
+            boot_vas_id: game_os_boot_vas_id(firmware)?,
+            unnamed_held_ids: source.unnamed_held_ids,
+        })
+    }
+
+    /// Whether an object that CellGov does not construct holds the id `id`.
+    ///
+    /// Each id below the first port call's id holds such an object, except
+    /// the boot vas id. Each unnamed held id also holds one.
+    fn unnamed_held(&self, id: u64) -> bool {
+        (id < self.first_object_id && id != self.boot_vas_id) || self.unnamed_held_ids.contains(&id)
     }
 }
 
