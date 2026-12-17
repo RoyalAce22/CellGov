@@ -47,7 +47,7 @@ const PENDING: [Pending; 4] = [
     },
 ];
 
-/// The array's time after a stall at [`BEGAN`], having held `time`.
+/// The array's time after a stall at [`BEGAN`], when it held `time` before.
 fn stretched(array: &Pending, time: u64) -> u64 {
     let mut caches = Caches::new();
     (array.set)(&mut caches, time);

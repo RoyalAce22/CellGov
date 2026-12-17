@@ -207,7 +207,7 @@ const NEAR: f64 = 0.5;
 
 /// The loops that lie further from the console's fastest run, each with
 /// the signed gap it stays inside, in cycles: each `std` across a sector
-/// takes the model the 2 cycles more of an `stdx` at its offset.
+/// takes the 2 cycles more that the model gives an `stdx` at its offset.
 const RESIDUALS: [(usize, f64); 3] = [(7, 2.5), (8, 2.5), (9, 2.5)];
 
 #[test]

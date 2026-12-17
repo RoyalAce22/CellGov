@@ -225,8 +225,8 @@ const FREED_MARGIN: f64 = 48.0;
 ///
 /// Loops 9 and 26 are left out: with no touch of the set, the load
 /// takes about the time of the loop it is timed against. Loop 17 is left
-/// out: 10 touches count, but in this capture its fastest run is 84
-/// cycles a load above loop 0's, past [`FREED_MARGIN`].
+/// out: 10 touches count, but its fastest run in this capture is 84
+/// cycles a load above loop 0's. That is past [`FREED_MARGIN`].
 const COUNTED: [(usize, usize, bool); 13] = [
     (12, 0, false),
     (13, 0, false),

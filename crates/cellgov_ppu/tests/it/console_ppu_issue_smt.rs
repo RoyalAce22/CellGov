@@ -146,10 +146,10 @@ fn a_busy_sibling_holds_issue_after_the_instruction_after_each_microcoded_lha() 
 /// iteration: negative below the window, positive above it.
 ///
 /// - Loop 7: dependent `add` beside two siblings at the main thread's
-///   priority. Its fastest run takes 23.93 cycles an iteration, 0.6 more
-///   than the same body beside two lower-priority siblings, which the
-///   model times at 23 like the two-thread loop. CellGov does not model
-///   what LV2 does among threads of one priority.
+///   priority. Its fastest run takes 23.93 cycles an iteration. That is
+///   0.6 more than the same body beside two lower-priority siblings, and
+///   the model times that body at 23 like the two-thread loop. CellGov
+///   does not model what LV2 does among threads of one priority.
 /// - The other loops: the whole-cycle latencies the model charges come to
 ///   0.6 to 1.7 percent less than the console's fastest run. This gap is
 ///   open work.

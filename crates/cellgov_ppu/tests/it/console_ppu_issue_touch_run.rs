@@ -11,8 +11,8 @@
 //!
 //! On the console, 8 touches add less than 100 cycles to the pass, and
 //! 10 touches about 370 more: the ninth touch waits for a free entry
-//! until the first touch's line arrives. CellGov's touch waits for the line of
-//! the touch [`PPU_TOUCH_QUEUE_ENTRIES`] touches back.
+//! until the first touch's line arrives. CellGov's touch waits for the
+//! line of the touch [`PPU_TOUCH_QUEUE_ENTRIES`] touches back.
 //!
 //! [`PPU_TOUCH_QUEUE_ENTRIES`]: cellgov_ps3_abi::hw::ppu_issue::PPU_TOUCH_QUEUE_ENTRIES
 
@@ -120,8 +120,7 @@ const WARM: u64 = 2;
 const TIMED: u64 = 4;
 
 /// The bodies whose replay lies outside the console's window, with the
-/// signed gap the model stays inside, in cycles an iteration. Each gap
-/// is open work:
+/// signed gap the model stays inside, in cycles an iteration:
 /// - 0 to 2: with 8 touches or fewer, CellGov runs the pass 7 to 19
 ///   cycles under the console.
 /// - 3 to 9 and 11: past the eighth touch, each touch costs CellGov

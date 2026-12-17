@@ -1861,10 +1861,9 @@ fn barrier_cycles(barrier: Barrier, queued: bool) -> u64 {
 /// Each line the L2 does not hold waits for a read-and-claim machine in
 /// its own L2 congruence class, and for each fetch for a store that
 /// started by the cycle a machine can take it ([`reload_free_for`]). An
-/// older store's fetch that starts later holds no load. It then takes
-/// that machine from the
-/// later of its own start and `busy`, the cycle a flush or store-back of
-/// the load's lines finishes. So a load across two such lines takes two
+/// older store's fetch that starts later holds no load. The load then
+/// takes that machine from the later of its own start and `busy`, the
+/// cycle a flush or store-back of the load's lines finishes. So a load across two such lines takes two
 /// machines, and a first line the L2 holds takes none.
 ///
 /// The `ppu_issue_load_cross_class` capture shows each wait. A load of a

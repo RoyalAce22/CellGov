@@ -74,7 +74,7 @@ fn a_sync_after_a_dcbf_waits_for_the_flush_only_when_the_l2_did_not_hold_the_lin
     // from that `dcbf` before the last `sync` can start its hold. Each
     // later request leaves the L2 store queue one interval after the one
     // before it. The seventh `dcbf` of seven lines waits for the first
-    // one's machine, which every machine being busy makes longer.
+    // one's machine, and finds every machine busy, which adds a wait.
     let (wait, request) = (k::PPU_DCBF_MISS_SYNC_CYCLES, k::PPU_L2_REQUEST_CYCLES);
     let rows = [
         (vec![DCBF, SYNC, ADDI], 0, wait),

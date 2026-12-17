@@ -137,7 +137,7 @@ fn cellgov_cycles() -> Vec<f64> {
 ///   runs 29 cycles faster than the pair alone. The model gives both the
 ///   same time.
 /// - Loops 3, 9, 10 and 11: the model gives 0.01 to 5.5 percent less than
-///   the console's fastest run. This gap is open work.
+///   the console's fastest run.
 const RESIDUALS: [(usize, f64); 6] = [
     (3, -1.0),
     (6, -17.0),

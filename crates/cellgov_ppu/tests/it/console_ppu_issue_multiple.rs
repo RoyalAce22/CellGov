@@ -70,9 +70,8 @@ const LOOPS: [&[u32]; 11] = [
 ///
 /// Alone, `stmw` and `lmw` take longer on the console than the model
 /// gives, so the single loops, the 4-word pair on one line and the pair
-/// on two lines run short. The
-/// `stmw` hold fits the short loops of the `ppu_issue_stmw_words`
-/// capture. There, the loops of one 4- and 8-word `stmw` run 0.5 and 1.8
+/// on two lines run short. The `stmw` hold fits the short loops of the
+/// `ppu_issue_stmw_words` capture. There, the loops of one 4- and 8-word `stmw` run 0.5 and 1.8
 /// cycles an iteration faster than in this probe. The drain interval fits
 /// the 8- and 16-word pairs to within 23 cycles either side: the console's
 /// 8-word pair takes 53 cycles more than the 4-word one and its 16-word

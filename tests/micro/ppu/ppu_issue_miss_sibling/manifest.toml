@@ -1,0 +1,25 @@
+[test]
+name = "ppu_issue_miss_sibling"
+
+# A hardware probe of whether a sibling PPE hardware thread slows the
+# other thread's L2 misses by the read-and-claim machines its own misses
+# keep, or by its own sync: six timed loops (256 dependent addi; a sync
+# and the addi; six dcbf, a sync and the addi; six dcbf, a sync, six
+# stw, a sync or an lwsync and the addi; six dcbf and six stw with no
+# barrier), alone and beside a sibling that runs independent addi, dcbf
+# misses with or without a sync, a sync spaced by 256 dependent addi, or
+# dcbf and store misses with or without a sync. The console capture is
+# the answer; ppu/main.c's header lists the phases and the payload
+# layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 2192 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 2192 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 120000

@@ -74,6 +74,7 @@ mod console_ppu_issue_mfvscr_younger;
 mod console_ppu_issue_mfxer;
 mod console_ppu_issue_miss;
 mod console_ppu_issue_miss_chain;
+mod console_ppu_issue_miss_sibling;
 mod console_ppu_issue_mix_switch;
 mod console_ppu_issue_multiple;
 mod console_ppu_issue_multiple_pair_addi;

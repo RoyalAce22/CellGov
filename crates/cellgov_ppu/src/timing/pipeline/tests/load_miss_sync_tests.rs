@@ -126,7 +126,7 @@ fn a_sync_waits_for_the_machine_of_a_load_or_touch_that_misses_the_l2() {
             0,
             store + k::PPU_MEMORY_LOAD_USE_CYCLES,
         ),
-        // Six store misses keep every machine busy, each request leaving
+        // Six store misses keep every machine busy. Each request leaves
         // the L2 store queue one miss interval after the one before it. The
         // load's fetch waits for the last store's fetch, and then for the
         // wait of a load that finds every machine busy behind a store.

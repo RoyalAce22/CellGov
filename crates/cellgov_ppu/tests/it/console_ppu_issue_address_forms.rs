@@ -12,7 +12,8 @@
 //!   the wait: the operation's own work bounds it.
 //! - `ppu_issue_address_flush`: each loop is one pair, then a chain of
 //!   128 dependent `addi` that outlasts a `dcbf`, `dcbst` or `dcbz`. The
-//!   pass that waits takes 262 cycles, and the pass that does not 257.
+//!   pass that waits takes 262 cycles, and the pass that does not wait
+//!   takes 257.
 
 use crate::console_ppu_issue_timing::{replay_warmed_for, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_CACHE_LINE_BYTES, PPU_CYCLES_PER_TB_TICK};
@@ -52,8 +53,6 @@ struct Capture {
 ///   operation bounds;
 /// - the odd loops. On the console an access that does not wait still
 ///   costs 2.09 to 3.88 cycles a pair, and the model gives 2.
-///
-/// The model's gaps in those loops are open work.
 const CAPTURES: [Capture; 2] = [
     Capture {
         probe: "ppu_issue_address_flush",

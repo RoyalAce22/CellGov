@@ -199,7 +199,7 @@ fn cellgov_cycles(k: usize) -> f64 {
 
 /// The loops the model times outside the console's window, each with
 /// the signed gap from the fastest run it stays inside, in cycles a pass.
-/// Each gap is open work:
+///
 /// - loop 3: eight independent `std` to an L1 line take the console 3.1
 ///   cycles each, and the model 2.1;
 /// - loops 10 to 18: a chain of L2 hits in one L1 set takes the console

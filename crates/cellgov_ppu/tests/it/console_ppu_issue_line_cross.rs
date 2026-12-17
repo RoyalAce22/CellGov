@@ -289,7 +289,7 @@ fn rows() -> Vec<(f64, Console)> {
 ///   Loop 10, the `lmw` at 96 with its second line cold, lies within the
 ///   console's window.
 /// - Loop 13: the `stmw` at offset 120 takes the console 0.09 cycles an
-///   iteration more than the model gives. This gap is open work.
+///   iteration more than the model gives.
 const RESIDUALS: [(usize, f64); 6] = [
     (5, 12.0),
     (6, 43.0),
