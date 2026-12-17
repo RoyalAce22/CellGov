@@ -700,6 +700,8 @@ impl Runtime {
     /// Write `value` big-endian to the label at `offset` from
     /// `label_base`, as a host write by `writer`.
     ///
+    /// A write that lands inside a shared view reaches every sibling view.
+    ///
     /// The write counts in `rsx_label_writes_committed` before the
     /// address checks. When the label is outside the label area or
     /// guest memory, the pass drops the write and logs an invariant
@@ -731,18 +733,24 @@ impl Runtime {
                     &value.to_be_bytes(),
                     None,
                 )
-                .map(drop)
+                .map(|_| range)
                 .map_err(|err| err.to_string()),
             None => Err("the range overflows".to_owned()),
         };
-        if let Err(why) = landed {
-            self.lv2_host.log_invariant_break(
+        match landed {
+            // A label inside a shared view names the bytes of every sibling
+            // view, so the write reaches them as a committed label write
+            // does. The RSX has no `UnitId`, so no reservation is spared.
+            Ok(range) => {
+                self.fanout_committed_range(AddressSpaceId::BOOT, range, None);
+            }
+            Err(why) => self.lv2_host.log_invariant_break(
                 "dispatch.rsx_label_write_failed",
                 format_args!(
                     "RSX label write at offset {offset:#x} from base {label_base:#010x} \
                      (address {addr:#x}) failed: {why}; value {value:#010x} dropped",
                 ),
-            );
+            ),
         }
     }
 
