@@ -13,8 +13,8 @@ use cellgov_time::GuestTicks;
 const FILE: u64 = 0x240_0381_0010;
 /// The bytes the device owns from the address its word holds.
 const OWNED_LEN: u64 = 8;
-/// A valid doubleword 0 with software bit 0x40, as the 4.93 kernel's
-/// insert routine makes it.
+/// A valid doubleword 0 with software bit 0x40 set, as the 4.93 kernel's
+/// insert routine can build it [OFW-4.93 lv2_kernel a:0x800000000005d58c-0x800000000005d5b0].
 const D0: u64 = 0x0000_0012_3456_7841;
 /// A small page in real mode memory.
 const D1: u64 = 0x0000_0000_0012_3000 | PTE_PP;
