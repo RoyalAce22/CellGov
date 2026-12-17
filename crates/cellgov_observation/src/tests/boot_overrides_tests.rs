@@ -24,6 +24,15 @@ fn every_override() -> BootOverrides {
         force_system_authid: true,
         prx_base: Some(0x3000_0000),
         disable_module_start_hle_stubs: true,
+        console_identity: Some(console(0x0200_0000_00AB)),
+    }
+}
+
+fn console(mac_address: u64) -> ConsoleIdentityOverride {
+    ConsoleIdentityOverride {
+        product_code: 0x84,
+        product_sub_code: 8,
+        mac_address,
     }
 }
 
@@ -56,7 +65,7 @@ fn the_override_set_is_spelled_on_the_wire_by_its_field_names() {
         ..RunIdentity::default()
     };
     let line = format!(
-        r#"{RUN_IDENTITY_SENTINEL} {{"overrides":{{"skip_module_start":true,"force_system_authid":true,"prx_base":805306368,"disable_module_start_hle_stubs":true}}}}"#
+        r#"{RUN_IDENTITY_SENTINEL} {{"overrides":{{"skip_module_start":true,"force_system_authid":true,"prx_base":805306368,"disable_module_start_hle_stubs":true,"console_identity":"0x84,0x8,02:00:00:00:00:ab"}}}}"#
     );
     assert_eq!(id.render_sentinel_line().unwrap(), line);
     assert_eq!(RunIdentity::parse_sentinel_lines(&line).unwrap(), Some(id));
@@ -116,6 +125,14 @@ fn each_override_fingerprints_apart() {
         }),
         one(BootOverrides {
             disable_module_start_hle_stubs: true,
+            ..BootOverrides::default()
+        }),
+        one(BootOverrides {
+            console_identity: Some(console(0x0200_0000_00AB)),
+            ..BootOverrides::default()
+        }),
+        one(BootOverrides {
+            console_identity: Some(console(0x0200_0000_00AC)),
             ..BootOverrides::default()
         }),
         one(every_override()),
@@ -219,7 +236,7 @@ fn the_report_names_the_overrides_only_when_the_run_applied_some() {
         lines.last().map(String::as_str),
         Some(
             "override skip_module_start force_system_authid prx_base=0x30000000 \
-             disable_module_start_hle_stubs"
+             disable_module_start_hle_stubs console_identity=0x84,0x8,02:00:00:00:00:ab"
         ),
         "{lines:?}"
     );

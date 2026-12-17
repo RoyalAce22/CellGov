@@ -1,4 +1,5 @@
 use super::*;
+use crate::identity::SYNTHETIC_CONSOLE_IDENTITY;
 
 /// The dispatcher manager's port [OFW-4.93 lv1 a:0x5B7E7C-0x5B7E80].
 const PORT: u64 = 10;

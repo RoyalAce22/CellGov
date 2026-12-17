@@ -108,6 +108,7 @@ pub use group::uart::{
     VirtualUartShadowWrite, UART_SHADOW_DOUBLEWORDS,
 };
 pub use handlers::{answer, answered_numbers, answers};
+pub use identity::{ConsoleIdentity, SYNTHETIC_CONSOLE_IDENTITY};
 pub use interprocessor::{RunningThread, RunningThreads};
 pub use mediated::{MediatedEntry, MediatedTake};
 pub use request::{CallerTranslation, HypercallRequest};

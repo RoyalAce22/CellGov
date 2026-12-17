@@ -586,6 +586,26 @@ fn the_identifier_scan_finds_ids_and_macs_and_spares_redactions() {
     );
     assert_eq!(identifier_leaks("MAC 02:00:5e:10:00:01\n").len(), 1);
     assert_eq!(identifier_leaks("mac 02-00-5E-10-00-01\n").len(), 1);
+    let overridden = cellgov_compare::RunIdentity {
+        overrides: cellgov_compare::BootOverrides {
+            console_identity: Some(
+                "0x84,0x8,02:00:5e:10:00:01"
+                    .parse()
+                    .expect("a console identity"),
+            ),
+            ..cellgov_compare::BootOverrides::default()
+        },
+        ..cellgov_compare::RunIdentity::default()
+    };
+    assert_eq!(
+        identifier_leaks(
+            &overridden
+                .render_sentinel_line()
+                .expect("the identity serializes")
+        )
+        .len(),
+        1
+    );
     assert!(
         identifier_leaks("IDPS: <id>\nMAC <mac>\nsha256 0123456789abcdef0123456789abcdef01\n")
             .is_empty()

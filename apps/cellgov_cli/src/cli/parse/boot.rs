@@ -6,7 +6,7 @@ use super::value;
 use crate::cli::args::CliArgError;
 use cellgov_boot::manifest::CheckpointTrigger;
 use cellgov_boot::prepare::{EngineOptions, PpuShadow};
-use cellgov_compare::BootOverrides;
+use cellgov_compare::{BootOverrides, ConsoleIdentityOverride};
 
 /// Ceiling on `boot bench --runs`. Each run is a whole boot, and the
 /// throughput estimator gains nothing past a handful of samples.
@@ -82,6 +82,11 @@ pub(crate) struct BootOverrideArgs {
     /// Run the LLE path of each module_start the boot stubs to CELL_OK.
     #[arg(long)]
     pub disable_module_start_hle_stubs: bool,
+    /// Serve this console identity instead of the committed synthetic
+    /// one: product code, product sub code and MAC address, such as
+    /// 0x84,0x8,02:00:00:00:00:01. Never commit an artifact of such a run.
+    #[arg(long, value_name = "CODE,SUB_CODE,MAC")]
+    pub console_identity: Option<ConsoleIdentityOverride>,
 }
 
 impl BootOverrideArgs {
@@ -92,6 +97,7 @@ impl BootOverrideArgs {
             force_system_authid: self.force_system_authid,
             prx_base: self.prx_base,
             disable_module_start_hle_stubs: self.disable_module_start_hle_stubs,
+            console_identity: self.console_identity,
         }
     }
 }
@@ -103,6 +109,7 @@ pub(crate) fn override_flags(overrides: &BootOverrides) -> Vec<(&'static str, Op
         force_system_authid,
         prx_base,
         disable_module_start_hle_stubs,
+        console_identity,
     } = *overrides;
     let mut out = Vec::new();
     if skip_module_start {
@@ -116,6 +123,9 @@ pub(crate) fn override_flags(overrides: &BootOverrides) -> Vec<(&'static str, Op
     }
     if disable_module_start_hle_stubs {
         out.push(("--disable-module-start-hle-stubs", None));
+    }
+    if let Some(identity) = console_identity {
+        out.push(("--console-identity", Some(identity.to_string())));
     }
     out
 }

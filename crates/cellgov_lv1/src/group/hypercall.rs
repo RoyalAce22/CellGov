@@ -6,6 +6,7 @@ use cellgov_time::GuestTicks;
 use super::state::GroupStates;
 use crate::answer::HypercallDisposition;
 use crate::device_line::DeviceLines;
+use crate::identity::ConsoleIdentity;
 use crate::request::{CallerTranslation, HypercallRequest};
 
 /// What a handler reads besides the request.
@@ -21,6 +22,8 @@ pub(crate) struct HandlerInput<'a> {
     pub(crate) caller: CallerTranslation,
     /// The device interrupt id of each routed register file line.
     pub(crate) lines: &'a DeviceLines,
+    /// The console identity the hypervisor serves.
+    pub(crate) identity: &'a ConsoleIdentity,
 }
 
 /// A handler: the disposition of a request from its input.

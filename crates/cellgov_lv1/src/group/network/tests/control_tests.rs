@@ -2,6 +2,7 @@ use super::*;
 use crate::answer::HypercallRefusal;
 use crate::group::device_bus::{DeviceBusChange, OpenDevice};
 use crate::group::network::indicator::NETWORK_DEVICE;
+use crate::identity::SYNTHETIC_CONSOLE_IDENTITY;
 use crate::{answered_numbers, Hypervisor};
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::OPEN_DEVICE;

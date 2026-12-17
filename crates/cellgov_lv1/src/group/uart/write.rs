@@ -41,6 +41,7 @@ use crate::group::hypercall::Hypercall;
 use crate::group::interrupt::raise::RaiseState;
 use crate::group::interrupt::InterruptGroupState;
 use crate::group::memory::region::{self as memory, MemoryState};
+use crate::identity::ConsoleIdentity;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -57,6 +58,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
                 uart: input.groups.uart(),
                 interrupt: input.groups.interrupt(),
                 storage: input.storage,
+                identity: input.identity,
             },
         )
     },
@@ -74,6 +76,9 @@ pub(crate) struct WriteInput<'a> {
     pub(crate) interrupt: &'a InterruptGroupState,
     /// The caller's real address space, which holds the bytes to send.
     pub(crate) storage: &'a GuestMemory,
+    /// The console identity whose data bytes a reply of the identity
+    /// table holds.
+    pub(crate) identity: &'a ConsoleIdentity,
 }
 
 impl WriteInput<'_> {
@@ -351,7 +356,7 @@ fn dispatcher_write(
 /// - the status step for the filled buffer; see [`shadow::status_step`].
 ///
 /// The call is a refusal in these cases, in this order:
-/// - [`reply::dispatcher_reply`] gives no reply;
+/// - [`reply::dispatcher_reply_with`] gives no reply;
 /// - the reply is more than the free bytes of the port's receive buffer;
 /// - the status step refuses.
 fn completing_write(
@@ -362,7 +367,7 @@ fn completing_write(
     pending: &PendingRequest,
     bytes: &[u8],
 ) -> HypercallDisposition {
-    let reply = match reply::dispatcher_reply(firmware, pending, bytes) {
+    let reply = match reply::dispatcher_reply_with(firmware, input.identity, pending, bytes) {
         Ok(reply) => reply,
         Err(no_reply) => return no_reply.refusal(request),
     };
@@ -409,3 +414,7 @@ mod reply_tests;
 #[cfg(test)]
 #[path = "tests/write_real_mode_size_tests.rs"]
 mod real_mode_size_tests;
+
+#[cfg(test)]
+#[path = "tests/write_identity_tests.rs"]
+mod identity_tests;

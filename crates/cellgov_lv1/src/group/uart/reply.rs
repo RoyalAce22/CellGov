@@ -17,13 +17,14 @@ use cellgov_ps3_abi::lv1::uart::{
     dispatcher_header_tag, dispatcher_reply_header, game_os_dispatcher_reply,
     game_os_identity_dispatcher_request, game_os_random_dispatcher_request,
     DISPATCHER_HEADER_BYTES, DISPATCHER_RANDOM_DATA_BYTES, DISPATCHER_REPLY_DATA_OFFSET,
-    DISPATCHER_REPLY_STATUS_OFFSET, GAME_OS_FIRST_DISPATCHER_SERVICE,
+    DISPATCHER_REPLY_STATUS_OFFSET, GAME_OS_FIRST_DISPATCHER_REQUEST,
+    GAME_OS_FIRST_DISPATCHER_SERVICE,
 };
 
 use super::request::{PendingRequest, REQUEST_PREFIX_BYTES};
 use super::write::refuse;
 use crate::answer::{HypercallDisposition, HypercallRefusal};
-use crate::identity::{ConsoleIdentity, SYNTHETIC_CONSOLE_IDENTITY};
+use crate::identity::ConsoleIdentity;
 use crate::request::HypercallRequest;
 
 const HEADER: usize = DISPATCHER_HEADER_BYTES as usize;
@@ -37,6 +38,11 @@ pub(super) const SERVICE_REQUEST_PART: &str =
 /// a reply of.
 pub(super) const REQUEST_PART: &str = "a reply of this service, which the dispatcher manager \
                                        relays from the service or gives from its own state";
+
+/// The part of the reply to request 0x19002 under a console identity
+/// whose product code is not the device type that a source gives.
+pub(super) const DEVICE_TYPE_PART: &str =
+    "a device type for the product code of the served console identity";
 
 /// The part of the reply to a request whose sizes are not the sizes of
 /// the reply that a source gives.
@@ -62,29 +68,42 @@ struct ServedReply {
 
 /// The reply that CellGov builds for request `request` of service
 /// `service` at `firmware`, with the data bytes of `identity` for a
-/// request of the identity table. The value is `None` when no table gives
-/// the request.
+/// request of the identity table.
+///
+/// # Errors
+///
+/// Returns the part of the reply that no source gives in these cases:
+/// - no table gives the request;
+/// - the request is 0x19002, and the product code of `identity` is not
+///   the device type of the reply's row.
 fn served_reply(
     firmware: &str,
     identity: &ConsoleIdentity,
     service: u32,
     request: u64,
-) -> Option<ServedReply> {
+) -> Result<ServedReply, &'static str> {
     if let Some(random) = game_os_random_dispatcher_request(firmware, service, request) {
-        return Some(ServedReply {
+        return Ok(ServedReply {
             bytes: random.bytes,
             status: random.status,
             data: SYNTHETIC_RANDOM_DATA.to_vec(),
         });
     }
     if let Some(row) = game_os_identity_dispatcher_request(firmware, service, request) {
-        return Some(ServedReply {
+        return Ok(ServedReply {
             bytes: row.bytes,
             status: row.status,
             data: identity.dispatcher_data().to_vec(),
         });
     }
-    game_os_dispatcher_reply(firmware, service, request).map(|reply| ServedReply {
+    let reply = game_os_dispatcher_reply(firmware, service, request)
+        .ok_or_else(|| unserved_part(service))?;
+    let first =
+        service == GAME_OS_FIRST_DISPATCHER_SERVICE && request == GAME_OS_FIRST_DISPATCHER_REQUEST;
+    if first && !identity.has_device_type(&reply.data) {
+        return Err(DEVICE_TYPE_PART);
+    }
+    Ok(ServedReply {
         bytes: reply.bytes,
         status: reply.status,
         data: reply.data.to_vec(),
@@ -168,17 +187,23 @@ impl NoReply {
 
 /// The bytes that the dispatcher manager writes to its port when the
 /// partition's write of `last` completes `pending`, with the data bytes
-/// of [`SYNTHETIC_CONSOLE_IDENTITY`]; see [`dispatcher_reply_with`].
+/// of [`SYNTHETIC_CONSOLE_IDENTITY`](crate::SYNTHETIC_CONSOLE_IDENTITY); see [`dispatcher_reply_with`].
 ///
 /// # Errors
 ///
 /// Returns the [`NoReply`] of [`dispatcher_reply_with`].
+#[cfg(test)]
 pub(super) fn dispatcher_reply(
     firmware: &str,
     pending: &PendingRequest,
     last: &[u8],
 ) -> Result<Vec<u8>, NoReply> {
-    dispatcher_reply_with(firmware, &SYNTHETIC_CONSOLE_IDENTITY, pending, last)
+    dispatcher_reply_with(
+        firmware,
+        &crate::identity::SYNTHETIC_CONSOLE_IDENTITY,
+        pending,
+        last,
+    )
 }
 
 /// The bytes that the dispatcher manager writes to its port when the
@@ -194,6 +219,8 @@ pub(super) fn dispatcher_reply(
 /// - `last` holds bytes past the end of the request;
 /// - no table that CellGov builds a reply from gives the header's service
 ///   and the request id at `firmware`;
+/// - the request is 0x19002, and the product code of `identity` is not
+///   the device type that its table row gives;
 /// - the header's counts are not the counts of that reply.
 pub(super) fn dispatcher_reply_with(
     firmware: &str,
@@ -230,9 +257,8 @@ pub(super) fn dispatcher_reply_with(
         })
     };
     let reply_bytes = dispatcher_header_reply_bytes(&header);
-    let reply = id
-        .and_then(|id| served_reply(firmware, identity, service, id))
-        .ok_or_else(|| unsourced(unserved_part(service)))?;
+    let id_known = id.ok_or_else(|| unsourced(unserved_part(service)))?;
+    let reply = served_reply(firmware, identity, service, id_known).map_err(unsourced)?;
     if request_bytes != reply.bytes as usize || reply_bytes != reply.bytes {
         return Err(unsourced(SIZE_PART));
     }

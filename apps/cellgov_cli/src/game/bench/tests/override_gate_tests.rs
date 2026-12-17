@@ -14,10 +14,15 @@ fn every_override() -> BootOverrides {
         force_system_authid: true,
         prx_base: Some(0x3000_0000),
         disable_module_start_hle_stubs: true,
+        console_identity: Some(
+            "0x84,0x8,02:00:00:00:00:ab"
+                .parse()
+                .expect("a console identity"),
+        ),
     }
 }
 
-fn one_of_each() -> [(&'static str, BootOverrides); 4] {
+fn one_of_each() -> [(&'static str, BootOverrides); 5] {
     [
         (
             "--skip-module-start",
@@ -44,6 +49,13 @@ fn one_of_each() -> [(&'static str, BootOverrides); 4] {
             "--disable-module-start-hle-stubs",
             BootOverrides {
                 disable_module_start_hle_stubs: true,
+                ..BootOverrides::default()
+            },
+        ),
+        (
+            "--console-identity 0x84,0x8,02:00:00:00:00:ab",
+            BootOverrides {
+                console_identity: every_override().console_identity,
                 ..BootOverrides::default()
             },
         ),
@@ -83,7 +95,7 @@ fn a_run_under_every_override_names_each_one() {
     let mut opts = bench_options(&title, Some(&cell), &[]);
     opts.identity = &identity;
     let reasons = incomparable_reasons(&opts);
-    assert_eq!(reasons.len(), 4, "{reasons:?}");
+    assert_eq!(reasons.len(), 5, "{reasons:?}");
     for (label, _) in one_of_each() {
         assert!(
             reasons.iter().any(|r| r.contains(label)),

@@ -33,6 +33,11 @@ fn an_overridden_run_names_every_override_in_the_banner() {
             force_system_authid: true,
             prx_base: Some(0x3000_0000),
             disable_module_start_hle_stubs: true,
+            console_identity: Some(
+                "0x84,0x8,02:00:00:00:00:ab"
+                    .parse()
+                    .expect("a console identity"),
+            ),
         },
         ..RunIdentity::default()
     };
@@ -51,7 +56,8 @@ fn an_overridden_run_names_every_override_in_the_banner() {
             "title    synthetic  TEST00001  Synthetic Title",
             "game     no store entry  (content resolved from the VFS root)",
             "firmware none  (imports answer through trampolines)",
-            "override skip_module_start force_system_authid prx_base=0x30000000 disable_module_start_hle_stubs",
+            "override skip_module_start force_system_authid prx_base=0x30000000 \
+             disable_module_start_hle_stubs console_identity=0x84,0x8,02:00:00:00:00:ab",
         ]
     );
 }

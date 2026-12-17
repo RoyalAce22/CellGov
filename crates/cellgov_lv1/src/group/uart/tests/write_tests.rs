@@ -84,6 +84,7 @@ fn write_at(
             uart: &UartState::default(),
             interrupt: &InterruptGroupState::default(),
             storage: &storage(),
+            identity: &crate::identity::SYNTHETIC_CONSOLE_IDENTITY,
         },
     )
 }

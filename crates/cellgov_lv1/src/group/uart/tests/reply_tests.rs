@@ -1,4 +1,5 @@
 use super::*;
+use crate::identity::SYNTHETIC_CONSOLE_IDENTITY;
 
 /// The dispatcher manager's port [OFW-4.93 lv1 a:0x5B7E7C-0x5B7E80].
 const PORT: u64 = 10;
@@ -149,15 +150,44 @@ fn counts_other_than_the_reply_s_are_a_refusal() {
 
 #[test]
 fn a_request_with_no_source_for_its_reply_gets_the_reason_for_its_service() {
+    let product_0x82 = ConsoleIdentity {
+        product_code: 0x82,
+        ..SYNTHETIC_CONSOLE_IDENTITY
+    };
+    let product_0x184 = ConsoleIdentity {
+        product_code: 0x184,
+        ..SYNTHETIC_CONSOLE_IDENTITY
+    };
     let cases = [
-        ("4.93", 0x19000, 0x19005, SERVICE_REQUEST_PART),
-        ("4.92", 0x19000, 0x19002, SERVICE_REQUEST_PART),
-        ("4.93", 0x9000, 0x19002, REQUEST_PART),
+        (
+            "4.93",
+            0x19000,
+            0x19005,
+            SYNTHETIC_CONSOLE_IDENTITY,
+            SERVICE_REQUEST_PART,
+        ),
+        ("4.93", 0x19000, 0x19002, product_0x82, DEVICE_TYPE_PART),
+        ("4.93", 0x19000, 0x19002, product_0x184, DEVICE_TYPE_PART),
+        (
+            "4.92",
+            0x19000,
+            0x19002,
+            SYNTHETIC_CONSOLE_IDENTITY,
+            SERVICE_REQUEST_PART,
+        ),
+        (
+            "4.93",
+            0x9000,
+            0x19002,
+            SYNTHETIC_CONSOLE_IDENTITY,
+            REQUEST_PART,
+        ),
     ];
-    for (firmware, service, id, part) in cases {
+    for (firmware, service, id, identity, part) in cases {
         assert_eq!(
-            dispatcher_reply(
+            dispatcher_reply_with(
                 firmware,
+                &identity,
                 &after_header(header(0, service, 0x38, 0x38)),
                 &body(id, 0)
             ),
@@ -166,7 +196,7 @@ fn a_request_with_no_source_for_its_reply_gets_the_reason_for_its_service() {
                 request: Some(id),
                 part,
             })),
-            "{firmware} {service:#x} {id:#x}"
+            "{firmware} {service:#x} {id:#x} {identity:?}"
         );
     }
 }

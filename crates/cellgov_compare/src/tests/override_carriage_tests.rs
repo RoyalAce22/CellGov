@@ -20,6 +20,11 @@ fn every_override() -> BootOverrides {
         force_system_authid: true,
         prx_base: Some(0x3000_0000),
         disable_module_start_hle_stubs: true,
+        console_identity: Some(crate::ConsoleIdentityOverride {
+            product_code: 0x84,
+            product_sub_code: 8,
+            mac_address: 0x0200_0000_00AB,
+        }),
     }
 }
 

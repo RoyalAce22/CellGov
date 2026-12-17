@@ -46,6 +46,7 @@ fn write_from(
             uart: &UartState::default(),
             interrupt: &InterruptGroupState::default(),
             storage: &GuestMemory::new(0x2_0000),
+            identity: &crate::identity::SYNTHETIC_CONSOLE_IDENTITY,
         },
         real_mode_size,
     )
@@ -68,6 +69,7 @@ fn a_real_mode_write_buffer_passes_the_region_checks_with_the_repository_real_mo
                 uart: &UartState::default(),
                 interrupt: &InterruptGroupState::default(),
                 storage: &GuestMemory::new(0x2_0000),
+                identity: &crate::identity::SYNTHETIC_CONSOLE_IDENTITY,
             },
         ),
         wrote_0_bytes

@@ -1,6 +1,7 @@
 use super::*;
 use crate::group::device_bus::DeviceBusChange;
 use crate::group::network::indicator::NETWORK_DEVICE;
+use crate::identity::SYNTHETIC_CONSOLE_IDENTITY;
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::OPEN_DEVICE;

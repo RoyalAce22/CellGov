@@ -8,6 +8,7 @@ use super::device_line::DeviceLines;
 use super::group::hypercall::HandlerInput;
 use super::group::state::GroupStates;
 use super::group::table;
+use super::identity::{ConsoleIdentity, SYNTHETIC_CONSOLE_IDENTITY};
 use super::request::{CallerTranslation, HypercallRequest};
 use super::vector;
 
@@ -37,7 +38,8 @@ pub fn answers(number: u64) -> bool {
 /// 2. the handler that a group registers for the number;
 /// 3. the null backend.
 ///
-/// This function routes no device register file line to an interrupt id.
+/// This function routes no device register file line to an interrupt id,
+/// and it serves [`SYNTHETIC_CONSOLE_IDENTITY`].
 pub fn answer(
     request: &HypercallRequest,
     caller: CallerTranslation,
@@ -46,11 +48,20 @@ pub fn answer(
     storage: &GuestMemory,
 ) -> HypercallDisposition {
     let lines = DeviceLines::default();
-    dispatch(request, caller, firmware, groups, storage, &lines)
+    dispatch(
+        request,
+        caller,
+        firmware,
+        groups,
+        storage,
+        &lines,
+        &SYNTHETIC_CONSOLE_IDENTITY,
+    )
 }
 
 /// The disposition of `request`, as [`answer`] gives it, with the device
-/// interrupt id of each register file line in `lines`.
+/// interrupt id of each register file line in `lines` and the console
+/// identity `identity`.
 pub(crate) fn dispatch(
     request: &HypercallRequest,
     caller: CallerTranslation,
@@ -58,6 +69,7 @@ pub(crate) fn dispatch(
     groups: &GroupStates,
     storage: &GuestMemory,
     lines: &DeviceLines,
+    identity: &ConsoleIdentity,
 ) -> HypercallDisposition {
     if let Some(disposition) = vector::vector_disposition(request, firmware) {
         return disposition;
@@ -71,6 +83,7 @@ pub(crate) fn dispatch(
                 storage,
                 caller,
                 lines,
+                identity,
             },
         ),
         None => vector::null_backend(request, firmware),

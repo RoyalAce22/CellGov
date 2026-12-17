@@ -15,6 +15,7 @@ use super::device_interrupt::{device_entry, DeviceInterrupt, DeviceInterruptAnsw
 use super::device_line::DeviceLines;
 use super::external::returns;
 use super::handlers::{answers, dispatch};
+use super::identity::ConsoleIdentity;
 use super::interprocessor::RunningThreads;
 use super::mediated::{take_entry, MediatedEntry, MediatedTake};
 use super::request::{CallerTranslation, HypercallRequest};
@@ -75,11 +76,13 @@ pub struct HypercallWitness {
 /// the allocations and the address space calls answer. The answers
 /// depend on the group states, so the group states are guest state, and
 /// [`Self::sync_term`] hashes them. No answer depends on the records.
-/// The device lines are configuration, as the firmware version is.
+/// The device lines and the console identity are configuration, as the
+/// firmware version is.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Hypervisor {
     firmware: Option<String>,
     lines: DeviceLines,
+    identity: ConsoleIdentity,
     groups: GroupStates,
     witnesses: BTreeMap<u64, HypercallWitness>,
     console: Vec<u8>,
@@ -105,6 +108,22 @@ impl Hypervisor {
     /// before the first step; see [`DeviceLines::route`].
     pub fn route_device_line(&mut self, base: u64, interrupt: u64) {
         self.lines.route(base, interrupt);
+    }
+
+    /// Makes the hypervisor serve `identity` in place of
+    /// [`SYNTHETIC_CONSOLE_IDENTITY`](crate::SYNTHETIC_CONSOLE_IDENTITY).
+    /// Call it before the first step.
+    ///
+    /// No source gives the device type of a console whose product code
+    /// is not the served device type. The hypervisor refuses request
+    /// 0x19002 under such an identity.
+    pub fn set_console_identity(&mut self, identity: ConsoleIdentity) {
+        self.identity = identity;
+    }
+
+    /// The console identity the hypervisor serves.
+    pub fn console_identity(&self) -> &ConsoleIdentity {
+        &self.identity
     }
 
     /// The device interrupt id of each routed register file line.
@@ -190,6 +209,7 @@ impl Hypervisor {
             &self.groups,
             storage,
             &self.lines,
+            &self.identity,
         );
         let disposition = match disposition {
             HypercallDisposition::Answered(answer) => {

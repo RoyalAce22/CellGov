@@ -124,6 +124,12 @@ impl Runtime {
         self.hypervisor.set_firmware(version);
     }
 
+    /// Makes CellGov's hypervisor serve the console identity `identity`.
+    /// Call it before the first step.
+    pub fn set_hypervisor_console_identity(&mut self, identity: cellgov_lv1::ConsoleIdentity) {
+        self.hypervisor.set_console_identity(identity);
+    }
+
     /// Routes the line of the register file whose lowest word is at the
     /// real address `base` to the device interrupt `interrupt`. Call it
     /// before the first step.

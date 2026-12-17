@@ -86,6 +86,7 @@ fn write_after(pending: PendingRequest, bytes: &[u8]) -> HypercallDisposition {
             uart: &uart,
             interrupt: &InterruptGroupState::default(),
             storage: &storage(bytes),
+            identity: &crate::identity::SYNTHETIC_CONSOLE_IDENTITY,
         },
     )
 }

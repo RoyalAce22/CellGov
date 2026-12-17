@@ -75,6 +75,11 @@ fn the_composed_identity_carries_the_override_set_the_command_was_given() {
             force_system_authid: true,
             prx_base: Some(0x3000_0000),
             disable_module_start_hle_stubs: true,
+            console_identity: Some(
+                "0x84,0x8,02:00:00:00:00:ab"
+                    .parse()
+                    .expect("a console identity"),
+            ),
         },
     ] {
         let composition = try_resolve_composition(&selection, &vfs, &title, overrides)

@@ -120,6 +120,7 @@ pub(super) fn bench_options<'a>(
                 force_system_authid: false,
                 prx_base: None,
                 disable_module_start_hle_stubs: false,
+                console_identity: None,
             },
         },
         selection: SelectionArgs::default(),

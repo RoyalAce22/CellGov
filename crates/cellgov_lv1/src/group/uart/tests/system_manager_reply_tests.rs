@@ -143,6 +143,7 @@ fn write_from(uart: &UartState, bytes: &[u8]) -> HypercallDisposition {
             uart,
             interrupt: &InterruptGroupState::default(),
             storage: &storage(bytes),
+            identity: &crate::identity::SYNTHETIC_CONSOLE_IDENTITY,
         },
     )
 }

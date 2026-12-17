@@ -20,6 +20,11 @@ fn every_printed_localization_argv_parses_back_into_the_run() {
             force_system_authid: true,
             prx_base: Some(0x3000_0000),
             disable_module_start_hle_stubs: true,
+            console_identity: Some(
+                "0x84,0x8,02:00:00:00:00:ab"
+                    .parse()
+                    .expect("a console identity"),
+            ),
         },
         ..RunIdentity::default()
     };

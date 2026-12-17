@@ -178,6 +178,7 @@ fn complete(uart: &UartState) -> HypercallDisposition {
             uart,
             interrupt: &InterruptGroupState::default(),
             storage: &storage,
+            identity: &crate::identity::SYNTHETIC_CONSOLE_IDENTITY,
         },
     )
 }
@@ -282,6 +283,7 @@ fn write_after(uart: &UartState, bytes: &[u8]) -> HypercallDisposition {
             uart,
             interrupt: &InterruptGroupState::default(),
             storage: &storage,
+            identity: &crate::identity::SYNTHETIC_CONSOLE_IDENTITY,
         },
     )
 }

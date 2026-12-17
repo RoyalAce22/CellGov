@@ -177,6 +177,7 @@ fn write_with(
             uart,
             interrupt: &InterruptGroupState::default(),
             storage,
+            identity: &crate::identity::SYNTHETIC_CONSOLE_IDENTITY,
         },
     )
 }

@@ -13,6 +13,11 @@ use serde::{Deserialize, Serialize};
 use cellgov_mem::Fnv1aHasher;
 use cellgov_trace::{TraceReader, TraceRecord};
 
+#[path = "console_identity.rs"]
+mod console;
+
+pub use console::{ConsoleIdentityOverride, ConsoleIdentityParseError};
+
 /// Prefix of the one-line, machine-readable form a boot prints on
 /// stderr, from which a parent process recovers the identity triple
 /// and the boot overrides of its child's run.
@@ -186,6 +191,14 @@ pub struct BootOverrides {
     /// path instead.
     #[serde(default, skip_serializing_if = "is_false")]
     pub disable_module_start_hle_stubs: bool,
+    /// The hypervisor serves this console identity in place of the
+    /// committed synthetic identity.
+    ///
+    /// The repository revision keys the committed identity, so a run
+    /// that serves it names no identity. A run under this override names
+    /// it in every artifact it writes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub console_identity: Option<ConsoleIdentityOverride>,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -206,6 +219,7 @@ impl BootOverrides {
             force_system_authid,
             prx_base,
             disable_module_start_hle_stubs,
+            console_identity,
         } = *self;
         let mut out = Vec::new();
         if skip_module_start {
@@ -219,6 +233,9 @@ impl BootOverrides {
         }
         if disable_module_start_hle_stubs {
             out.push("disable_module_start_hle_stubs".to_string());
+        }
+        if let Some(identity) = console_identity {
+            out.push(format!("console_identity={identity}"));
         }
         out
     }

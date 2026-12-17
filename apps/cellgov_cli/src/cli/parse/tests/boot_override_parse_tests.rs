@@ -18,6 +18,11 @@ fn every_override() -> BootOverrides {
         force_system_authid: true,
         prx_base: Some(0x3000_0000),
         disable_module_start_hle_stubs: true,
+        console_identity: Some(
+            "0x84,0x8,02:00:00:00:00:ab"
+                .parse()
+                .expect("a console identity"),
+        ),
     }
 }
 
@@ -68,6 +73,10 @@ fn the_spelled_flags_parse_back_into_the_same_set_on_every_boot_command() {
         },
         BootOverrides {
             disable_module_start_hle_stubs: true,
+            ..BootOverrides::default()
+        },
+        BootOverrides {
+            console_identity: every_override().console_identity,
             ..BootOverrides::default()
         },
         every_override(),
@@ -128,6 +137,7 @@ fn the_override_heading_lists_the_override_flags_and_nothing_else() {
         assert_eq!(
             under,
             [
+                "console_identity",
                 "disable_module_start_hle_stubs",
                 "force_system_authid",
                 "prx_base",

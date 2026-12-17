@@ -4,7 +4,8 @@
 //! The handler answers these requests; see
 //! [`cellgov_ps3_abi::lv1::network`]:
 //! - request 1, which gives the device's MAC address. CellGov serves the
-//!   MAC address of its synthetic console identity, so no answer holds a
+//!   MAC address of the console identity that the hypervisor serves. By
+//!   default that is the synthetic identity, so no answer holds a
 //!   console's address.
 //! - request 4, which gives the VLAN id of a selector.
 
@@ -21,7 +22,7 @@ use super::NetworkState;
 use crate::answer::{HypercallAnswer, HypercallDisposition, UnmodelledError};
 use crate::group::device_bus::DeviceBusState;
 use crate::group::hypercall::Hypercall;
-use crate::identity::{ConsoleIdentity, SYNTHETIC_CONSOLE_IDENTITY};
+use crate::identity::ConsoleIdentity;
 use crate::request::HypercallRequest;
 
 /// The hypercalls this module answers.
@@ -35,7 +36,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
             input.firmware,
             input.groups.device_bus(),
             input.groups.network(),
-            &SYNTHETIC_CONSOLE_IDENTITY,
+            input.identity,
             CONSOLE_VLAN_FIELDS,
         )
     },

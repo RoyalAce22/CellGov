@@ -148,6 +148,23 @@ fn bind_verified_firmware(rt: &mut Runtime, verified_firmware: Option<&VerifiedF
     rt.set_hypervisor_firmware(&fw.version);
 }
 
+/// Binds the console identity of the boot overrides `overrides` into the
+/// hypervisor of `rt`.
+///
+/// With no `console_identity` override, the hypervisor keeps the
+/// committed synthetic identity. The run identity names the override, so
+/// the run identity and the served bytes change together.
+fn bind_console_identity(rt: &mut Runtime, overrides: &cellgov_compare::BootOverrides) {
+    let Some(identity) = overrides.console_identity else {
+        return;
+    };
+    rt.set_hypervisor_console_identity(cellgov_lv1::ConsoleIdentity {
+        product_code: identity.product_code,
+        product_sub_code: identity.product_sub_code,
+        mac_address: identity.mac_address,
+    });
+}
+
 /// Binds the `TITLE_ID` of the title's PARAM.SFO into the LV2 host, for
 /// `_sys_process_get_paramsfo`.
 ///
@@ -193,6 +210,7 @@ pub(super) fn build_runtime(
     rt.use_measured_dma_latency();
     rt.lv2_host_mut().set_mem_alloc_base(alloc_base);
     bind_verified_firmware(&mut rt, verified_firmware);
+    bind_console_identity(&mut rt, &title.identity.overrides);
     // Plumb the title's recorded SDK version into the LV2 host so
     // `sys_process_get_sdk_version` reports the value cellSysutil's
     // SDK-keyed init dispatcher gates on. An absent param segment
@@ -335,3 +353,7 @@ mod run_trace_tests;
 #[cfg(test)]
 #[path = "tests/hypervisor_firmware_tests.rs"]
 mod hypervisor_firmware_tests;
+
+#[cfg(test)]
+#[path = "tests/console_identity_override_tests.rs"]
+mod console_identity_override_tests;

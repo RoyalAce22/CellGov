@@ -290,6 +290,14 @@ pub const DISPATCHER_REPLY_DATA_OFFSET: usize = 40;
 /// [OFW-4.93 lv1 a:0x56D244].
 pub const DISPATCHER_REPLY_DATA_BYTES: usize = 16;
 
+/// The offset in the data bytes of the reply to request 0x19002 of the
+/// big-endian doubleword that the kernel compares with the product codes
+/// [OFW-4.93 lv2_kernel a:0x8000000000229fb0-0x800000000022a008]
+/// [OFW-4.93 lv2_kernel a:0x800000000022a024-0x800000000022a07c].
+///
+/// The data bytes end with this doubleword.
+pub const DISPATCHER_DEVICE_TYPE_OFFSET: usize = 8;
+
 /// The console capture of the reply that the 4.93 kernel kept from its
 /// first dispatcher manager request.
 ///
