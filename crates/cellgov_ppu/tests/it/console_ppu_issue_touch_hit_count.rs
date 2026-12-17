@@ -24,7 +24,8 @@
 //!
 //! The tests do not assert how close loops 14 and 15 are. CellGov is
 //! 10% and 11% faster in them. Each ends in a second T, after 8 and 7
-//! touches that count.
+//! touches that count. The `ppu_issue_touch_again` capture times the
+//! same bodies 9 times each, and CellGov is within 3% of it there.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_set_pressure::{
@@ -51,10 +52,10 @@ const T: u32 = 0x7c00_222c;
 const NOP: u32 = 0x6000_0000;
 /// `rlwinm r22, r4, 0, 19, 24`, `add r22, r22, r21`: the hit buffer's
 /// first line in the L1 set of r4's line.
-const HIT_SET: [u32; 2] = [0x5496_04f0, 0x7ed6_aa14];
+pub(crate) const HIT_SET: [u32; 2] = [0x5496_04f0, 0x7ed6_aa14];
 /// `ld r26, 0(r22)` to `ld r29, 24576(r22)`, then `add r26, r26, r27`
 /// and `add r28, r28, r29`, which wait for the four loads.
-const HIT_LOADS: [u32; 6] = [
+pub(crate) const HIT_LOADS: [u32; 6] = [
     0xeb56_0000,
     0xeb76_2000,
     0xeb96_4000,
@@ -64,10 +65,10 @@ const HIT_LOADS: [u32; 6] = [
 ];
 /// `dcbt 0, r22`, `dcbt r22, r23`, `dcbt r22, r24`, `dcbt r22, r25`:
 /// a touch of the hit buffer's line k in r4's set.
-const H: [u32; 4] = [0x7c00_b22c, 0x7c16_ba2c, 0x7c16_c22c, 0x7c16_ca2c];
+pub(crate) const H: [u32; 4] = [0x7c00_b22c, 0x7c16_ba2c, 0x7c16_c22c, 0x7c16_ca2c];
 
 /// Where the replay places the 32 KB hit buffer.
-const HIT: u64 = 0xc0_0000;
+pub(crate) const HIT: u64 = 0xc0_0000;
 
 const SEEDS: &[Seed] = &[
     Seed::Ring(4, MEM_RING, 8 * 1024 * 1024, false),

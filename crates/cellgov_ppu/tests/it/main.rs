@@ -106,6 +106,7 @@ mod console_ppu_issue_store_miss_machines;
 mod console_ppu_issue_store_queue_drain;
 mod console_ppu_issue_store_queue_full;
 mod console_ppu_issue_timing;
+mod console_ppu_issue_touch_again;
 mod console_ppu_issue_touch_flush;
 mod console_ppu_issue_touch_forms;
 mod console_ppu_issue_touch_hit_count;
