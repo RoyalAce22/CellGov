@@ -229,12 +229,20 @@ pub(crate) enum Kind {
     /// Zeroes the line at `ra` in the L2 and drops it from the L1.
     ZeroLine { ea: u64, ra: u64 },
     /// Reloads the line at `ra` into the L2, and into the L1 set of `ea`.
-    /// `ra` is `None` for a touch that the PPE cancels.
-    Touch { ea: u64, ra: Option<u64> },
+    /// `ra` is `None` for a touch that the PPE cancels. `inhibited` is
+    /// true when a caching-inhibited page cancels it.
+    Touch {
+        ea: u64,
+        ra: Option<u64>,
+        inhibited: bool,
+    },
     /// Drops the line at `ra` from the L1 and the L2.
     Flush { ea: u64, ra: u64 },
     /// Writes the line at `ra` back and keeps it valid.
     StoreBack { ea: u64, ra: u64 },
+    /// An `icbi` of effective address `ea`. The model changes no cache
+    /// for it, and translates `ea` through the data ERAT.
+    InstructionInvalidate { ea: u64 },
     /// A branch with this `BO` field.
     ///
     /// `taken` is its direction from the state it executes from. A fused
@@ -326,7 +334,9 @@ impl Op {
             Kind::Store {
                 ea, ra, len, tail, ..
             } => (*ra, *tail) = to(*ea, *len, true),
-            Kind::Touch { ea, ra: Some(ra) } => *ra = to(*ea, 1, false).0,
+            Kind::Touch {
+                ea, ra: Some(ra), ..
+            } => *ra = to(*ea, 1, false).0,
             Kind::Flush { ea, ra } | Kind::StoreBack { ea, ra } => {
                 *ra = to(*ea, 1, false).0;
             }
@@ -358,7 +368,11 @@ impl Op {
                 inhibited: i,
                 ..
             } => *i = inhibited(*ea, *len),
-            Kind::Touch { ea, ra } if inhibited(*ea, 1) => *ra = None,
+            Kind::Touch {
+                ea,
+                ra,
+                inhibited: i,
+            } if inhibited(*ea, 1) => (*ra, *i) = (None, true),
             _ => {}
         }
     }
@@ -367,7 +381,9 @@ impl Op {
     /// no touch or a cancelled touch.
     pub(crate) fn touch_ea(&self) -> Option<u64> {
         match self.kind {
-            Kind::Touch { ea, ra: Some(_) } => Some(ea),
+            Kind::Touch {
+                ea, ra: Some(_), ..
+            } => Some(ea),
             _ => None,
         }
     }

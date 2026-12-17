@@ -72,6 +72,9 @@ mod fenced_access_clock_tests;
 #[path = "tests/inhibited_access_tests.rs"]
 mod inhibited_access_tests;
 #[cfg(test)]
+#[path = "tests/inhibited_erat_tests.rs"]
+mod inhibited_erat_tests;
+#[cfg(test)]
 #[path = "tests/preempted_call_tests.rs"]
 mod preempted_call_tests;
 #[cfg(test)]
@@ -1273,8 +1276,11 @@ impl PpeTiming {
                     hold_stwu_address(c, op, exec + split);
                 }
             }
-            Kind::ZeroLine { ra, .. } => self.tables.caches.zero(t, ra),
-            Kind::Touch { ea, ra } => {
+            Kind::ZeroLine { ea, ra } => {
+                let t = t + self.translate_block(t, ea);
+                self.tables.caches.zero(t, ra);
+            }
+            Kind::Touch { ea, ra, inhibited } => {
                 // The thread waits for the touch to take its request, and
                 // not for the touch's turn to send it. A later load waits
                 // for the turn of the last touch that sent a request
@@ -1282,8 +1288,15 @@ impl PpeTiming {
                 // - it misses the L1 for a line no touch still brings;
                 // - it hits a set that a touch reload from memory will write.
                 // A touch that misses the data ERAT runs only after the
-                // ERAT reloads the translation.
-                let t = t + self.tables.caches.touch_translation(ea, ra);
+                // ERAT reloads the translation. A touch that a fault or a
+                // guarded page cancels uses no ERAT entry: no capture
+                // times one.
+                let erat = if ra.is_some() || inhibited {
+                    self.tables.caches.touch_translation(ea, ra)
+                } else {
+                    0
+                };
+                let t = t + erat;
                 let machine_free = ra.map_or(0, |ra| reload_free_for(&self.tables, t, ra));
                 let touched = self.tables.caches.touch_after(t, ea, ra, machine_free);
                 if let (Some(sent), Some(ra)) = (touched.fetch, ra) {
@@ -1301,12 +1314,19 @@ impl PpeTiming {
                     c.older = None;
                 }
             }
-            Kind::Flush { ra, .. } => {
+            Kind::Flush { ea, ra } => {
+                let t = t + self.translate_block(t, ea);
                 if !self.tables.caches.flush(t, ra) {
                     queue_flush_miss(&mut self.tables, t, ra);
                 }
             }
-            Kind::StoreBack { ra, .. } => self.tables.caches.store_back(t, ra),
+            Kind::StoreBack { ea, ra } => {
+                let t = t + self.translate_block(t, ea);
+                self.tables.caches.store_back(t, ra);
+            }
+            Kind::InstructionInvalidate { ea } => {
+                self.translate_block(t, ea);
+            }
             Kind::Branch {
                 bo,
                 link,

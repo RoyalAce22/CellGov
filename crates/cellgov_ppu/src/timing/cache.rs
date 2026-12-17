@@ -16,6 +16,9 @@ use cellgov_ps3_abi::hw::ppu_mmu::SMALL_PAGE_LOG2;
 #[path = "tests/cancelled_touch_tests.rs"]
 mod cancelled_touch_tests;
 #[cfg(test)]
+#[path = "tests/erat_users_tests.rs"]
+mod erat_users_tests;
+#[cfg(test)]
 #[path = "tests/erat_warm_tests.rs"]
 mod erat_warm_tests;
 #[cfg(test)]
@@ -750,8 +753,8 @@ pub(crate) struct Caches {
     held: LineCycles,
     /// The cycle each flush or store-back finishes with its real line.
     busy: LineCycles,
-    /// The data ERAT. Cacheable loads and stores and the touches that run
-    /// fill it, and each of them waits when it misses.
+    /// The data ERAT. Each load, store, touch and cache-block instruction
+    /// fills it, and waits when it misses.
     erat: DataErat,
 }
 
@@ -1087,12 +1090,28 @@ impl Caches {
 
     /// The cycles a touch of effective address `ea` waits for the data
     /// ERAT: [`k::PPU_TOUCH_DERAT_MISS_CYCLES`] on a miss, else 0. A
-    /// touch with no real address `ra` sends nothing and waits for none.
+    /// cancelled touch (`ra` is `None`) misses an entry that a cancelled
+    /// touch loaded ([`DataErat::translate_cancelled`]).
     pub(crate) fn touch_translation(&mut self, ea: u64, ra: Option<u64>) -> u64 {
-        if ra.is_none() || self.erat.translate(ea) {
+        let hit = match ra {
+            Some(_) => self.erat.translate(ea),
+            None => self.erat.translate_cancelled(ea),
+        };
+        if hit {
             0
         } else {
             k::PPU_TOUCH_DERAT_MISS_CYCLES
+        }
+    }
+
+    /// The cycles that a cache-block instruction or a caching-inhibited
+    /// access at effective address `ea` waits for the data ERAT:
+    /// [`k::PPU_CACHE_OP_DERAT_MISS_CYCLES`] on a miss, else 0.
+    pub(crate) fn block_translation(&mut self, ea: u64) -> u64 {
+        if self.erat.translate(ea) {
+            0
+        } else {
+            k::PPU_CACHE_OP_DERAT_MISS_CYCLES
         }
     }
 
@@ -1264,6 +1283,11 @@ impl Caches {
         } else {
             accepted.max(free)
         }
+    }
+
+    /// Loads the data ERAT with the translation of effective address `ea`.
+    pub(crate) fn warm_translation(&mut self, ea: u64) {
+        self.erat.translate(ea);
     }
 
     /// The first cycle the next touch can send its request.

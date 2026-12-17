@@ -1,0 +1,23 @@
+[test]
+name = "ppu_issue_derat_cancelled_mixed"
+
+# A hardware probe of whether a caching-inhibited store to a 4 KB block
+# of RSX local memory lets a later touch of the block, which a
+# caching-inhibited page cancels, skip the data ERAT wait after an
+# earlier cancelled touch of the block loaded the entry. A cancelled
+# touch, a store and a cancelled touch of one block run in blocks the
+# ERAT does not hold and in blocks it holds, timed with mftb. The console
+# capture is the answer; ppu/main.c's header lists the loops and the
+# payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 144 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 144 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

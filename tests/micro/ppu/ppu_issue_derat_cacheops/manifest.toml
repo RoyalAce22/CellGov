@@ -1,0 +1,20 @@
+[test]
+name = "ppu_issue_derat_cacheops"
+
+# A hardware probe of what dcbz, dcbf, dcbst and icbi cost in 4 KB blocks
+# that the data ERAT does not hold, against the same instruction in
+# blocks it holds, and what a touch of the same block right after each
+# costs, timed with mftb. The console capture is the answer; ppu/main.c's
+# header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 352 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 352 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

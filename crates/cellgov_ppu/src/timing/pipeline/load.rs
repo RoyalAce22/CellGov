@@ -15,13 +15,32 @@ impl PpeTiming {
     ///
     /// [CBE-Handbook p:82 s:4.2.4.2] A load or store that misses the ERAT flushes all later instructions while the ERAT reloads the translation.
     ///
-    /// The wait is [`Caches::access_translation`]'s. A caching-inhibited
-    /// access does not read the ERAT in the model and waits for none.
+    /// The wait is [`Caches::access_translation`]'s for a cacheable
+    /// access, and [`Caches::block_translation`]'s for the first byte of a
+    /// caching-inhibited access.
     pub(super) fn translate(&mut self, t: u64, at: Operand, inhibited: bool) -> u64 {
-        if inhibited {
-            return 0;
-        }
-        let wait = self.tables.caches.access_translation(at);
+        let wait = if inhibited {
+            self.tables.caches.block_translation(at.ea)
+        } else {
+            self.tables.caches.access_translation(at)
+        };
+        self.hold_translation(t, wait)
+    }
+
+    /// The cycles that a `dcbz`, `dcbf`, `dcbst` or `icbi` of effective
+    /// address `ea`, issued at cycle `t`, waits for the data ERAT. The
+    /// instructions after it issue no earlier than `t` plus that wait.
+    ///
+    /// The wait is [`Caches::block_translation`]'s.
+    pub(super) fn translate_block(&mut self, t: u64, ea: u64) -> u64 {
+        let wait = self.tables.caches.block_translation(ea);
+        self.hold_translation(t, wait)
+    }
+
+    /// Holds the instructions after an access issued at cycle `t` until
+    /// `t` plus `wait`, the access's wait for the data ERAT, and returns
+    /// `wait`.
+    fn hold_translation(&mut self, t: u64, wait: u64) -> u64 {
         let c = &mut self.core;
         if wait != 0 && t + wait > c.floor {
             c.floor = t + wait;

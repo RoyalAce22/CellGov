@@ -48,8 +48,10 @@ fn flush_lines(lines: u8) -> Vec<I> {
 }
 
 /// Retires `insns` once as straight-line code into `timing`, and returns
-/// the issue cycle of each op.
+/// the issue cycle of each op. The data ERAT holds the block of [`LINE`]
+/// first, so no `dcbf` waits for it.
 fn retire(timing: &mut PpeTiming, insns: &[I]) -> Vec<u64> {
+    timing.tables.caches.warm_translation(LINE);
     let mut state = PpuState::new();
     state.set_gpr(11, LINE);
     for i in 0..8u8 {

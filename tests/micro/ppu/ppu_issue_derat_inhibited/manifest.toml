@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_derat_inhibited"
+
+# A hardware probe of what a caching-inhibited load, a caching-inhibited
+# store and a touch that a caching-inhibited page cancels cost in 4 KB
+# blocks of RSX local memory that the data ERAT does not hold, against
+# the same access in blocks it holds, timed with mftb. The console
+# capture is the answer; ppu/main.c's header lists the loops and the
+# payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 240 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 240 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

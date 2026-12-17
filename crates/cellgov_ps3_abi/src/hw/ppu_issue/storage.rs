@@ -123,6 +123,27 @@ pub const PPU_L1_SET_TOUCH_LIMIT: usize = 8;
 /// In the `ppu_issue_victim_choice` capture, a touch of a memory line in
 /// a new block adds 32, and a load that hits the touch's L1 set before
 /// the reload returns adds 1.
+///
+/// A touch that a caching-inhibited page cancels waits the same way. In
+/// the `ppu_issue_derat_inhibited` and `ppu_issue_derat_inhibited_pairs`
+/// captures, in cycles a pass of an L1-hit chain:
+/// - a cancelled touch adds 30, also in a block that the touch of an
+///   earlier pass used;
+/// - two cancelled touches of one block add 61;
+/// - a cancelled touch after a caching-inhibited store to its block adds
+///   nothing;
+/// - a cancelled touch and then a store to its block add 30.
+///
+/// In the `ppu_issue_derat_cancelled_touch` capture, two cancelled
+/// touches of one block add 60 and three add 91, whether or not earlier
+/// passes used the block. A store and then two cancelled touches of its
+/// block add 30 when the ERAT does not hold the block, and nothing when
+/// it does. In the `ppu_issue_derat_cancelled_mixed` capture, a cancelled
+/// touch, a store and a cancelled touch of one block add 30, as a
+/// cancelled touch and a store do.
+///
+/// So an ERAT entry that a cancelled touch loads serves a later load or
+/// store of its block, and not a later touch.
 pub const PPU_TOUCH_DERAT_MISS_CYCLES: u64 = 32;
 
 /// The cycles that a cacheable load or store whose effective address
@@ -168,6 +189,28 @@ pub const PPU_DERAT_MISS_CYCLES: u64 = 27;
 /// console overlaps ERAT misses that follow each other closely, and
 /// CellGov does not.
 pub const PPU_DERAT_CROSS_MISS_CYCLES: u64 = 60;
+
+/// The cycles that a `dcbz`, `dcbf`, `dcbst` or `icbi`, or a
+/// caching-inhibited load or store, whose effective address misses the
+/// data ERAT holds itself and the instructions after it. Each of them
+/// loads the translation into the ERAT.
+///
+/// [CBE-Handbook p:81 s:4.2.4.1] Each main-storage access passes through an ERAT.
+/// [CBE-Handbook p:145 s:6.1.6.1] The load-store unit translates the address of an `icbi` through the data ERAT.
+///
+/// The documents do not give the cycles. In the `ppu_issue_derat_cacheops`
+/// capture, each of `dcbz`, `dcbf`, `dcbst` and `icbi` in a 4 KB block
+/// that the ERAT does not hold adds 32 to a pass of an L1-hit chain,
+/// against the same instruction in a block that the ERAT holds. A touch
+/// of the same block right after it adds nothing more.
+///
+/// The `ppu_issue_derat_inhibited` and `ppu_issue_derat_inhibited_pairs`
+/// captures time accesses to RSX local memory, which is
+/// caching-inhibited, in the same way:
+/// - a store adds 31, and a second store to its block adds nothing more;
+/// - a load whose result nothing uses adds 27. A load there takes about
+///   1000 cycles, and its time moves by tens of cycles with the address.
+pub const PPU_CACHE_OP_DERAT_MISS_CYCLES: u64 = 32;
 
 /// The cycles from a `dcbf` to a load of the same line that can start.
 ///

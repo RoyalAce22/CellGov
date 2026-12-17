@@ -678,7 +678,11 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         I::Dcbt { ra, rb, th } if th & 0b1000 == 0 => {
             let ea = ea_x(state, ra, rb);
             one(Op::on(unit::LSU)
-                .kind(Kind::Touch { ea, ra: Some(ea) })
+                .kind(Kind::Touch {
+                    ea,
+                    ra: Some(ea),
+                    inhibited: false,
+                })
                 .base(ra)
                 .index(rb))
         }
@@ -688,7 +692,11 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         I::Dcbtst { ra, rb, .. } => {
             let ea = ea_x(state, ra, rb);
             one(Op::on(unit::LSU)
-                .kind(Kind::Touch { ea, ra: Some(ea) })
+                .kind(Kind::Touch {
+                    ea,
+                    ra: Some(ea),
+                    inhibited: false,
+                })
                 .base(ra)
                 .index(rb))
         }
@@ -706,10 +714,16 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
                 .base(ra)
                 .index(rb))
         }
-        I::Icbi { ra, rb }
-        | I::Dcbt { ra, rb, .. }
-        | I::Dst { ra, rb, .. }
-        | I::Dstst { ra, rb, .. } => one(Op::on(unit::LSU).base(ra).index(rb)),
+        I::Icbi { ra, rb } => {
+            let ea = ea_x(state, ra, rb);
+            one(Op::on(unit::LSU)
+                .kind(Kind::InstructionInvalidate { ea })
+                .base(ra)
+                .index(rb))
+        }
+        I::Dcbt { ra, rb, .. } | I::Dst { ra, rb, .. } | I::Dstst { ra, rb, .. } => {
+            one(Op::on(unit::LSU).base(ra).index(rb))
+        }
         I::Dss { .. } => one(Op::on(unit::LSU)),
         I::Sc { lev } => one(Op::on(0).kind(Kind::Syscall {
             number: (lev == 0).then_some(state.gpr[11]),
