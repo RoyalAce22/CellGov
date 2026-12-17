@@ -30,7 +30,7 @@ const DEVICES_OFFSET: u64 = 3816;
 
 /// The offset in a device object of its region manager pointer
 /// [OFW-4.93 lv1 a:0x254AE4].
-const MANAGER_OFFSET: u64 = 144;
+pub(crate) const MANAGER_OFFSET: u64 = 144;
 
 /// The offset in a device object of its block size
 /// [OFW-4.93 lv1 a:0x25C5AC].
@@ -72,7 +72,7 @@ const METHOD_TABLES: [(u64, u64); 5] = [
 ///
 /// Panics on a malformed file, on two reads that disagree, or on two
 /// files that give one address different values.
-fn words(capture: &str, names: &[&str]) -> BTreeMap<u64, u64> {
+pub(crate) fn words(capture: &str, names: &[&str]) -> BTreeMap<u64, u64> {
     let mut words = BTreeMap::new();
     for name in names {
         let path = cellgov_micro_suite::required_peek!(capture, name);
@@ -107,7 +107,7 @@ fn hex(cell: &str) -> u64 {
 }
 
 /// Every word of [`CREATE_REGION_CAPTURE`].
-fn captured() -> BTreeMap<u64, u64> {
+pub(crate) fn captured() -> BTreeMap<u64, u64> {
     words(
         CREATE_REGION_CAPTURE,
         &[
@@ -125,7 +125,7 @@ fn captured() -> BTreeMap<u64, u64> {
 }
 
 /// The word at `address`.
-fn read(words: &BTreeMap<u64, u64>, address: u64) -> u64 {
+pub(crate) fn read(words: &BTreeMap<u64, u64>, address: u64) -> u64 {
     *words
         .get(&address)
         .unwrap_or_else(|| panic!("no captured word at {address:#x}"))
@@ -150,26 +150,34 @@ fn game_os_laid() -> u64 {
 }
 
 /// The object of device `id`.
-fn device(words: &BTreeMap<u64, u64>, id: u64) -> u64 {
+pub(crate) fn device(words: &BTreeMap<u64, u64>, id: u64) -> u64 {
     let bus = read(words, STORAGE_BUS_GLOBAL);
     read(words, bus + DEVICES_OFFSET + 8 * id)
 }
 
-/// The regions of the list of the manager at `manager`, in list order.
-fn listed_regions(words: &BTreeMap<u64, u64>, manager: u64) -> Vec<ManagedRegion> {
+/// The region objects of the list of the manager at `manager`, in list
+/// order.
+pub(crate) fn region_objects(words: &BTreeMap<u64, u64>, manager: u64) -> Vec<u64> {
     let count = read(words, manager + LIST_COUNT_OFFSET);
-    let mut regions = Vec::new();
+    let mut objects = Vec::new();
     let mut node = read(words, manager + LIST_HEAD_OFFSET);
     for _ in 0..count {
-        let object = read(words, node + OWNER_OFFSET);
-        regions.push(ManagedRegion {
-            start: read(words, object + START_OFFSET),
-            size: read(words, object + SIZE_OFFSET),
-        });
+        objects.push(read(words, node + OWNER_OFFSET));
         node = read(words, node + NEXT_OFFSET);
     }
     assert_eq!(node, 0, "the list ends after {count} regions");
-    regions
+    objects
+}
+
+/// The regions of the list of the manager at `manager`, in list order.
+fn listed_regions(words: &BTreeMap<u64, u64>, manager: u64) -> Vec<ManagedRegion> {
+    region_objects(words, manager)
+        .into_iter()
+        .map(|object| ManagedRegion {
+            start: read(words, object + START_OFFSET),
+            size: read(words, object + SIZE_OFFSET),
+        })
+        .collect()
 }
 
 /// The check walks the records of the entry in order, and the first

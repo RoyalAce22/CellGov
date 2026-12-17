@@ -29,7 +29,7 @@ const KERNEL_OPEN_R5: u64 = 0x8000_0000_0000_0000;
 /// The laid of the game OS partition, which the kernel passes in r7.
 const LAID: u64 = 0x1070_0000_0200_0001;
 
-fn call(number: u64, pc: u64, args: &[u64]) -> HypercallRequest {
+pub(in crate::group::storage) fn call(number: u64, pc: u64, args: &[u64]) -> HypercallRequest {
     let mut inputs = [0; 8];
     inputs[..args.len()].copy_from_slice(args);
     HypercallRequest {
@@ -50,7 +50,11 @@ fn create(args: [u64; 5]) -> HypercallRequest {
 
 /// A 4.93 hypervisor after the kernel's opens of the storage bus, when
 /// `bus` is set, and of each device of `devices`.
-fn opened(bus: bool, devices: &[u64], memory: &GuestMemory) -> Hypervisor {
+pub(in crate::group::storage) fn opened(
+    bus: bool,
+    devices: &[u64],
+    memory: &GuestMemory,
+) -> Hypervisor {
     let mut hv = Hypervisor::new();
     hv.set_firmware("4.93");
     if bus {
@@ -64,7 +68,7 @@ fn opened(bus: bool, devices: &[u64], memory: &GuestMemory) -> Hypervisor {
     hv
 }
 
-fn answered(disposition: HypercallDisposition) -> HypercallAnswer {
+pub(in crate::group::storage) fn answered(disposition: HypercallDisposition) -> HypercallAnswer {
     match disposition {
         HypercallDisposition::Answered(answer) => answer,
         refused => panic!("{refused:?}"),
@@ -72,8 +76,9 @@ fn answered(disposition: HypercallDisposition) -> HypercallAnswer {
 }
 
 /// lv1's `status` in r3, zero-extended as the handler returns it
-/// [OFW-4.93 lv1 a:0x309240], with r4 to r10 cleared.
-fn status(status: i64) -> HypercallDisposition {
+/// [OFW-4.93 lv1 a:0x309240] [OFW-4.93 lv1 a:0x308F90], with r4 to r10
+/// cleared.
+pub(in crate::group::storage) fn status(status: i64) -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(zero_extended(status), []))
 }
 

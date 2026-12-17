@@ -434,4 +434,4 @@ mod tests;
 
 #[cfg(test)]
 #[path = "tests/storage_region_console_tests.rs"]
-mod console_tests;
+pub(crate) mod console_tests;

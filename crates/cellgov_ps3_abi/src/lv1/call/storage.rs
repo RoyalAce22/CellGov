@@ -70,3 +70,16 @@ pub const STORAGE_GET_ASYNC_STATUS: u64 = 249;
 /// form [OFW-4.93 lv1 a:0x30912C-0x3091D8]; see
 /// [`crate::lv1::storage_region`].
 pub const STORAGE_CREATE_REGION: u64 = 250;
+
+/// `storage_get_region_acl`: three inputs and two outputs.
+/// - r3 is the id of a device of the storage bus, or -1 for the
+///   notification device.
+/// - r4 is the region id.
+/// - r5 is the index of the region's access entry.
+/// - The output r4 is the `ss.laid` value that the entry names.
+/// - The output r5 is the entry's rights.
+///
+/// The lv1 handler [OFW-4.93 lv1 a:0x308E5C] reads the inputs in this
+/// form [OFW-4.93 lv1 a:0x308E6C-0x308F28]; see
+/// [`crate::lv1::storage_region_acl`].
+pub const STORAGE_GET_REGION_ACL: u64 = 253;

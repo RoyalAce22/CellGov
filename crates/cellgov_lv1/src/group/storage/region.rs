@@ -142,4 +142,4 @@ pub(crate) fn storage_create_region(
 
 #[cfg(test)]
 #[path = "tests/region_tests.rs"]
-mod tests;
+pub(super) mod tests;
