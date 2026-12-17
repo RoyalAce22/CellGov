@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_touch_load_wait"
+
+# A hardware probe of what a load right after a memory touch waits for:
+# an L1 hit after 0 to 8 independent instructions, an L2 hit, a multiply
+# chain with no load, a touch of an L2 line, a touch in the load's own
+# L1 set, and eight touches with and without an addi between one touch's
+# address and the next, timed with mftb. The console capture is the
+# answer; ppu/main.c's header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 288 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 288 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

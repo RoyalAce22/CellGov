@@ -294,6 +294,8 @@ struct Reload {
     /// The touches that wait for this reload: 0 for a load's reload, and
     /// 1 for a touch's reload, plus 1 for each later touch of its line.
     touches: usize,
+    /// Whether the line comes from memory, and not from the L2.
+    from_memory: bool,
 }
 
 impl Reload {
@@ -302,6 +304,7 @@ impl Reload {
         at: 0,
         way: 0,
         touches: 0,
+        from_memory: false,
     };
 }
 
@@ -397,12 +400,26 @@ impl L1 {
     /// - a hit and 7 touches that miss cost what the 7 misses cost;
     /// - 3 hits and 5 misses cost more than 4 misses and less than 7
     ///   misses cost;
-    /// - 4 hits on lines whose ways reloads have taken, after 4 misses,
-    ///   cost about what the 4 misses cost.
+    /// - 4 hits on lines whose ways a reload took, after 4 misses, cost
+    ///   about what the 4 misses cost.
     fn touch_present(&mut self, line: Line) {
         if let Some(i) = self.reload_of(line) {
             self.reloads[i].touches += 1;
         }
+    }
+
+    /// Whether a touch reload of another line from memory will write a
+    /// way of the set of `line`'s effective line. The result is false
+    /// while a reload brings `line` to that set.
+    ///
+    /// A reload counts as a touch reload when a touch waits for it. That
+    /// includes a load's reload that a later touch of its line finds.
+    fn memory_touch_pending(&self, line: Line) -> bool {
+        let set = Self::set_of(line);
+        self.reload_of(line).is_none()
+            && self.reloads[..self.pending]
+                .iter()
+                .any(|r| r.touches > 0 && r.from_memory && Self::set_of(r.line) == set)
     }
 
     /// The cycle that the last reload queued in `line`'s set after the
@@ -438,7 +455,7 @@ impl L1 {
     ///
     /// When the table of reloads is full, the reload that returns first
     /// writes its line at once.
-    fn fill(&mut self, t: u64, line: Line, at: u64, touches: usize) {
+    fn fill(&mut self, t: u64, line: Line, at: u64, touches: usize, from_memory: bool) {
         self.drop_alias(t, line);
         self.forget(line.real);
         if at <= t {
@@ -456,6 +473,7 @@ impl L1 {
             at,
             way,
             touches,
+            from_memory,
         };
         self.pending += 1;
     }
@@ -768,7 +786,9 @@ impl Caches {
     /// - a load of a line that a touch still brings starts no earlier
     ///   than that touch's request, and no earlier than the cycle that
     ///   [`L1::behind`] gives;
-    /// - an L1 hit waits for no set;
+    /// - an L1 hit in a set that a touch reload from memory will write waits
+    ///   [`k::PPU_TOUCH_SET_HIT_CYCLES`];
+    /// - another L1 hit waits for no set;
     /// - an L1 miss, or a load that skips the L1, waits for the reloads
     ///   that its L1 set holds, and then holds the set as a touch does.
     ///
@@ -786,6 +806,8 @@ impl Caches {
         if !skip_l1 && self.l1.lookup(t, line) {
             let behind = if in_flight {
                 self.l1.behind(line).unwrap_or(0)
+            } else if self.l1.memory_touch_pending(line) {
+                t + k::PPU_TOUCH_SET_HIT_CYCLES
             } else {
                 0
             };
@@ -819,7 +841,7 @@ impl Caches {
             back
         };
         if !skip_l1 {
-            self.l1.fill(t, line, back, 0);
+            self.l1.fill(t, line, back, 0, level == Level::Memory);
         }
         (level, queued)
     }
@@ -922,11 +944,12 @@ impl Caches {
             return t;
         }
         let slot = t.max(self.touch_free);
-        let (interval, trip) = if self.l2.lookup(line.real) {
-            (k::PPU_TOUCH_L2_INTERVAL_CYCLES, k::PPU_L2_LOAD_USE_CYCLES)
-        } else {
+        let from_memory = !self.l2.lookup(line.real);
+        let (interval, trip) = if from_memory {
             self.fill_l2(t, line.real);
             (k::PPU_TOUCH_INTERVAL_CYCLES, k::PPU_MEMORY_LOAD_USE_CYCLES)
+        } else {
+            (k::PPU_TOUCH_L2_INTERVAL_CYCLES, k::PPU_L2_LOAD_USE_CYCLES)
         };
         self.touch_free = slot + interval;
         let earlier = self.touched.after(t, line.real);
@@ -943,7 +966,7 @@ impl Caches {
         };
         // [CBE-Handbook p:138 s:6.1.3.10] A copy in the other congruence class is reloaded from the L2, so it arrives no earlier than an earlier touch brings the line there.
         let arrival = (sent + trip).max(earlier);
-        self.l1.fill(t, line, arrival, 1);
+        self.l1.fill(t, line, arrival, 1, from_memory);
         self.touched.record(t, line.real, arrival);
         slot
     }

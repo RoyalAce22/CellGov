@@ -131,6 +131,24 @@ pub const PPU_LOAD_MISS_ENTRY_REUSE_CYCLES: u64 = 7;
 /// line in the L1 set does not count.
 pub const PPU_L1_SET_TOUCH_LIMIT: usize = 8;
 
+/// The cycles that a load waits when it hits the L1 in a set that a
+/// touch reload from memory will write.
+///
+/// The documents do not say what such a hit waits for. In cycles a pass
+/// of an L1-hit chain, against the same pass with no touch:
+/// - `ppu_issue_touch_load_wait`: a touch of a memory line in another
+///   set adds at most 5, or 8 with 8 independent `addi` after it, and a
+///   touch in the load's set adds 81;
+/// - `ppu_issue_touch_set_hit_wait`: a touch of a memory line in the
+///   load's set adds 28 to 43, whether the load comes at once or up to
+///   16 multiplies later. Two hits after the touch add 64.
+///
+/// A touch of an L2 line in the load's set adds 27 in the
+/// `ppu_issue_touch_set_hit_wait` capture. In the `ppu_issue_touch_queue`
+/// capture, 7 such touches add only their turns to a hit. CellGov adds no
+/// wait for a touch of an L2 line.
+pub const PPU_TOUCH_SET_HIT_CYCLES: u64 = 43;
+
 /// The cycles from a `dcbf` to a load of the same line that can start.
 ///
 /// [CBE-Handbook p:147 s:6.1.6.5] `dcbf` can complete before the
@@ -1346,8 +1364,8 @@ pub const PPU_SECTOR_CROSS_HALFWORD_LOAD_CYCLES: u64 = 54;
 ///
 /// The cost is that of a store whose word halves each stay inside one
 /// sector. It delays the issue of the instructions after the store.
-/// [CBE-Handbook p:730 s:A.1.3.2] such a store is flushed, refetched and
-/// split into microcode, as a load is.
+/// [CBE-Handbook p:730 s:A.1.3.2] the PPE flushes and refetches such a
+/// store and splits it into microcode, as it does a load.
 ///
 /// In the `ppu_issue_page_cross_store` capture, a loop of a `dcbf`, a
 /// `sync`, an `std` at sector offset 28 and a `sync` takes 634.8 cycles

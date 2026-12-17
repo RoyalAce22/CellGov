@@ -110,8 +110,8 @@ fn stdx_gap(off: u64) -> u64 {
     )
 }
 
-/// [CBE-Handbook p:730 s:A.1.3.2] a doubleword whose word half still
-/// crosses is split by word before it is split by byte, so it pays at
+/// [CBE-Handbook p:730 s:A.1.3.2] the PPE splits a doubleword whose word
+/// half still crosses by word before it splits it by byte, so it pays at
 /// least the word split.
 #[test]
 fn a_doubleword_store_across_a_sector_holds_the_next_instruction_for_its_split() {

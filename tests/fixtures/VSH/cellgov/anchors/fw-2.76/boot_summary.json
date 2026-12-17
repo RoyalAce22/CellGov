@@ -32,11 +32,11 @@
       "class": "exact"
     },
     "ldarx": {
-      "value": 35647,
+      "value": 35648,
       "class": "at-least"
     },
     "lwarx": {
-      "value": 65635,
+      "value": 65636,
       "class": "at-least"
     },
     "lwmutex_acquires": {
@@ -108,11 +108,11 @@
       "class": "at-least"
     },
     "stdcx": {
-      "value": 35647,
+      "value": 35648,
       "class": "at-least"
     },
     "stwcx": {
-      "value": 65634,
+      "value": 65635,
       "class": "at-least"
     },
     "system_ipc_cond_creates": {
@@ -227,7 +227,7 @@
     },
     "635": {
       "hits": 1,
-      "first_hit": 2431049559
+      "first_hit": 2431049850
     },
     "650": {
       "hits": 1,
@@ -251,7 +251,7 @@
     },
     "867": {
       "hits": 1,
-      "first_hit": 2430290587
+      "first_hit": 2430290878
     },
     "873": {
       "hits": 3,

@@ -4,7 +4,6 @@
 //! delays the `sync` after it, and that a `dcbf` of a line the L2 holds
 //! does not.
 
-use super::super::pressure::stretch_pending;
 use crate::instruction::PpuInstruction as I;
 use crate::state::PpuState;
 use crate::timing::{classify, PpeTiming};
@@ -65,14 +64,4 @@ fn a_sync_after_a_dcbf_waits_for_the_flush_only_when_the_l2_did_not_hold_the_lin
             "the sync after the dcbf at index {dcbf} of {n} instructions",
         );
     }
-}
-
-#[test]
-fn a_siblings_stall_delays_the_cycle_a_dcbf_miss_lets_a_sync_start() {
-    let mut timing = PpeTiming::new();
-    let cycles = retire(&mut timing, &[DCBF]);
-    let flushed = cycles[0] + k::PPU_DCBF_MISS_SYNC_CYCLES;
-    assert_eq!(timing.tables.flushed, flushed);
-    stretch_pending(&mut timing.core, &mut timing.tables, cycles[0], 100);
-    assert_eq!(timing.tables.flushed, flushed + 100);
 }

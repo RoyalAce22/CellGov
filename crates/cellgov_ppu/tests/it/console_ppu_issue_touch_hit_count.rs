@@ -14,8 +14,8 @@
 //! - loops 13 to 17: L, T, then S(3), S(6), H3 and S(5), H3 H2 H1 and
 //!   S(3), or S(3) and H0 H1 H2, then a second T, the load.
 //!
-//! After T, no reload has taken the ways of H1, H2 and H3. After T and
-//! S(3), a reload has taken each way of the set.
+//! After T, no reload takes the ways of H1, H2 and H3. After T and
+//! S(3), the reloads take each way of the set.
 //!
 //! The tests do not assert how close loops 0, 9, 10, 14 and 15 are.
 //! CellGov is 10% to 23% faster in them. In loop 0, L adds about 240
@@ -182,7 +182,7 @@ fn a_load_after_eight_touches_that_partly_hit_its_set_waits_for_their_reloads() 
 }
 
 #[test]
-fn a_load_after_touches_that_partly_hit_its_set_replays_within_the_chase_spread() {
+fn a_load_after_touches_of_its_set_replays_within_the_chase_spread() {
     let w = console_words();
     for k in WITHIN_SPREAD {
         let (cellgov, console) = (cellgov_cycles(k), console_cycles(&w, k));

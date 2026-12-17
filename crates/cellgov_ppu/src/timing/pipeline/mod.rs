@@ -1124,10 +1124,10 @@ impl PpeTiming {
             } => {
                 let at = Operand { ea, ra, len, tail };
                 queue_store(&mut self.tables, t, exec, op, at, inhibited);
-                // [CBE-Handbook p:730 s:A.1.3.2] an integer store across a
-                // 32-byte sector is flushed, refetched and split into
-                // microcode, so the instructions after it issue again
-                // behind it.
+                // [CBE-Handbook p:730 s:A.1.3.2] the PPE flushes and
+                // refetches an integer store across a 32-byte sector and
+                // splits it into microcode, so the instructions after it
+                // issue again behind it.
                 let split = store_split_cycles(op, ea, len);
                 let c = &mut self.core;
                 if split != 0 && exec + split > c.floor {
@@ -1714,9 +1714,9 @@ fn sector_split_cycles(op: &Op, ea: u64, len: u8, class: LoadClass) -> u64 {
 /// Only a doubleword store has a cost. No console capture times the other
 /// widths, so they cost 0.
 ///
-/// [CBE-Handbook p:730 s:A.1.3.2] a doubleword whose word halves still
-/// cross is first split by word, as one whose halves do not, and is then
-/// flushed again and split by byte. No console capture times that byte
+/// [CBE-Handbook p:730 s:A.1.3.2] the PPE first splits a doubleword by
+/// word. If the word halves still cross, it flushes the store again and
+/// splits it by byte. No console capture times that byte
 /// retry for a store, so CellGov charges such a store the word split only.
 fn store_split_cycles(op: &Op, ea: u64, len: u8) -> u64 {
     let first = ea % k::PPU_L1_SECTOR_BYTES;

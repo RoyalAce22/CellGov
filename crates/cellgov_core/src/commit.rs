@@ -881,14 +881,10 @@ pub(crate) enum FanoutSource {
     /// A label write at `offset` that resolves to no range under the
     /// label base. Validation refuses such a write, so a committed one
     /// is an invariant break.
-    UnresolvedLabel {
-        /// The byte offset of the write in the label area.
-        offset: u32,
-    },
+    UnresolvedLabel { offset: u32 },
 }
 
 impl FanoutSource {
-    /// Whether the fanout replicates a range.
     fn is_range(self) -> bool {
         matches!(self, Self::Range(..))
     }

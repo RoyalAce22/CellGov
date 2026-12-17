@@ -300,8 +300,8 @@ fn held() -> Vec<usize> {
     [miss.to_vec(), hit.to_vec()].concat()
 }
 
-/// The loops the model holds below the console by more than [`BAND`]: a
-/// run of seven or more lines, whose stores take the console longer to
+/// The loops the model holds below the console by more than [`BAND`]: some
+/// runs of seven or more lines, whose stores take the console longer to
 /// issue than CellGov's.
 fn under() -> Vec<usize> {
     let miss = [4, 6, 8].map(miss_loop);
@@ -316,7 +316,7 @@ fn each_held_loop_comes_within_the_band_of_the_console() {
 }
 
 #[test]
-fn the_runs_of_seven_or_more_stores_take_the_console_longer_than_cellgov() {
+fn some_runs_of_seven_or_more_stores_take_the_console_longer_than_cellgov() {
     let (console, cellgov) = (console(), cellgov());
     assert_known_differences(
         under().into_iter().map(|k| (k, Side::Under)),

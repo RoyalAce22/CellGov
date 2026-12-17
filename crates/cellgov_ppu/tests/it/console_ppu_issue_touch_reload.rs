@@ -132,8 +132,7 @@ pub(crate) fn assert_within(k: usize, cellgov: f64, console: f64, gap: f64) {
 }
 
 #[test]
-fn a_load_after_its_touch_and_eight_touches_that_partly_hit_its_set_waits_within_the_chase_spread()
-{
+fn a_touched_load_replays_within_the_chase_spread_alone_and_after_eight_touches_in_its_set() {
     let w = console_words();
     for k in [0, 1] {
         assert_within(

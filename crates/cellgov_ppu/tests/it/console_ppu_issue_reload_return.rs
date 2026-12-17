@@ -11,12 +11,18 @@
 //! - loop 9: loop 7 with no touch.
 //!
 //! The `console_ppu_issue_touch_turn` tests assert what each touch of
-//! loops 1 to 6 adds to the pass. The tests do not assert the cycles of
-//! loops 0 to 8. A load of B0 right after B4's touch makes the console's
-//! pass about 76 cycles longer (loop 8 against loop 7). It makes CellGov's
-//! pass 1 cycle longer.
+//! loops 1 to 6 adds to the pass. A load of B0 right after B4's touch
+//! hits a set that B4's reload from memory will write, so it waits
+//! `PPU_TOUCH_SET_HIT_CYCLES`. The tests assert loop 0 within the chase
+//! spread.
+//!
+//! The tests do not assert the cycles of loops 7 to 9. CellGov is 10% to
+//! 19% faster in them, and 10% in loop 9, which has no touch. The load of
+//! B0 after B4's touch makes the console's pass 76 cycles longer (loop 8
+//! against loop 7), and CellGov's 44 cycles longer.
 
 use crate::console_ppu_issue_timing::{replay, replay_beside_for, Replay, Seed, Sibling};
+use crate::console_ppu_issue_touch_reload::{assert_within, IN_ORDER_CHASE_GAP};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
 /// The probe whose console capture this file replays.
@@ -154,6 +160,20 @@ const ALONE: Sibling = Sibling {
 /// after as many that warm the loop.
 pub(crate) fn cellgov_cycles_for(k: usize, iterations: u64) -> f64 {
     replay_beside_for(&loop_replay(k), 0, &ALONE, iterations).expect("the loop replays")
+}
+
+/// The loop that loads B0 right after B4's touch, with no other touch.
+const RIGHT_AFTER_TOUCH: usize = 0;
+
+#[test]
+fn a_hit_right_after_a_memory_touch_of_its_set_replays_within_the_chase_spread() {
+    let w = console_words();
+    assert_within(
+        RIGHT_AFTER_TOUCH,
+        cellgov_cycles(RIGHT_AFTER_TOUCH),
+        console_cycles(&w, RIGHT_AFTER_TOUCH),
+        IN_ORDER_CHASE_GAP,
+    );
 }
 
 /// The loop that loads B0 only after B4's reload returns.
