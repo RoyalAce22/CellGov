@@ -115,6 +115,33 @@ fn a_real_mode_size_that_no_rmls_value_selects_is_refused() {
     }
 }
 
+/// [CBE-Handbook p:336 s:11.2] Table 11-1 has the limits 256 MB, 1 GB, 16 GB and 256 GB.
+#[test]
+fn a_real_mode_size_past_the_page_table_storage_is_refused() {
+    let rows: [(u64, bool); 4] = [
+        (1 << 28, false),
+        (1 << 30, true),
+        (1 << 34, true),
+        (1 << 38, true),
+    ];
+    const { assert!(PAGE_TABLE_STORAGE_BASE == 1 << 28) };
+    for (size, refused) in rows {
+        match real_mode_partition("4.93", size) {
+            Ok(partition) => {
+                assert!(!refused, "{size:#x} accepted");
+                assert_eq!(partition.rm_limit(), size);
+            }
+            Err(error) => assert!(
+                refused
+                    && matches!(&error, KernelRunError::RealModeOverStorage {
+                        firmware, size: s, storage
+                    } if firmware == "4.93" && *s == size && *storage == PAGE_TABLE_STORAGE_BASE),
+                "{size:#x}: {error}"
+            ),
+        }
+    }
+}
+
 #[test]
 fn a_real_mode_store_to_the_page_table_storage_takes_the_data_storage_interrupt_on_both_threads() {
     const { assert!(PAGE_TABLE_STORAGE_BASE >= RM_SIZE_4_93) };

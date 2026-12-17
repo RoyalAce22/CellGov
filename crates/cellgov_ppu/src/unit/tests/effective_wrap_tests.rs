@@ -315,15 +315,14 @@ fn a_branch_and_link_at_the_last_word_of_the_effective_space_links_to_0() {
     }
 }
 
-/// A block of nine `b +8` runs and a tenth word is past the run limit.
-/// The runs merge into one span only when one page holds the whole span.
 #[test]
 fn a_block_past_the_run_limit_reports_one_span_only_where_one_translation_holds_it() {
     const B_PLUS_8: u32 = 0x4800_0008;
     const B_NEXT_PAGE: u32 = 0x4800_0FC0;
     const NEXT_PAGE_RA: u64 = 0x5000;
-    // (name, the ninth word, where the tenth word sits, the fetch reads)
-    let cases: [(&str, u32, u64, Vec<(u64, u64)>); 2] = [
+    /// (name, the ninth word, where the tenth word sits, the fetch reads)
+    type Case = (&'static str, u32, u64, Vec<(u64, u64)>);
+    let cases: [Case; 2] = [
         (
             "a span inside one page",
             B_PLUS_8,

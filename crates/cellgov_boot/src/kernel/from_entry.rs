@@ -12,7 +12,8 @@ use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionStepResult, UnitStatus};
 use cellgov_lv1::{
     allocated_storage, page_table_storage, real_mode_size, shadow_storage, HypercallRefusal,
-    PausedThread, RepositoryRead,
+    PausedThread, RepositoryRead, ALLOCATED_STORAGE_BASE, PAGE_TABLE_STORAGE_BASE,
+    SHADOW_STORAGE_BASE,
 };
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, MemError, PageSize, Region};
 use cellgov_ppu::loader::checked_pt_loads;
@@ -36,6 +37,19 @@ use crate::diag::is_hypercall;
 
 /// The budget of one step of either unit.
 const STEP_BUDGET: u64 = 256;
+
+/// The real address of the lowest storage window of CellGov's hypervisor:
+/// its page table storage, its shadow storage or its allocated storage.
+const HYPERVISOR_STORAGE_FLOOR: u64 = {
+    let mut floor = PAGE_TABLE_STORAGE_BASE;
+    if SHADOW_STORAGE_BASE < floor {
+        floor = SHADOW_STORAGE_BASE;
+    }
+    if ALLOCATED_STORAGE_BASE < floor {
+        floor = ALLOCATED_STORAGE_BASE;
+    }
+    floor
+};
 
 /// How many step-end pcs of each hardware thread a run keeps.
 pub const RECENT_PCS: usize = 8;
@@ -278,6 +292,21 @@ pub enum KernelRunError {
         /// The size that the repository row gives.
         size: u64,
     },
+    /// The partition's real mode size reaches past the lowest storage
+    /// window of CellGov's hypervisor, so a real mode store would write
+    /// hypervisor state.
+    #[error(
+        "real mode size 0x{size:x} at firmware {firmware} reaches the hypervisor storage \
+         at real address 0x{storage:x}"
+    )]
+    RealModeOverStorage {
+        /// The firmware version.
+        firmware: String,
+        /// The size that the repository row gives.
+        size: u64,
+        /// The real address of the lowest storage window of the hypervisor.
+        storage: u64,
+    },
     /// The PPU refused the partition's resources.
     #[error("kernel partition: {source}")]
     Partition {
@@ -391,6 +420,7 @@ fn route_device_lines(rt: &mut Runtime, firmware: &str) -> Result<(), KernelRunE
 /// Returns a [`KernelRunError`] in these cases:
 /// - no repository row gives the real mode size at `firmware`;
 /// - no RMLS value selects that size;
+/// - that size reaches past the lowest storage window of the hypervisor;
 /// - the PPU refuses the resources.
 pub fn kernel_partition(firmware: &str) -> Result<Partition, KernelRunError> {
     let size = real_mode_size(firmware).ok_or_else(|| KernelRunError::NoRealModeSize {
@@ -401,11 +431,22 @@ pub fn kernel_partition(firmware: &str) -> Result<Partition, KernelRunError> {
 
 /// The partition of [`kernel_partition`] with the real mode size `size`
 /// at `firmware`.
+///
+/// The region at real address 0 ends at `size`. So a size past
+/// [`HYPERVISOR_STORAGE_FLOOR`] would let a real mode store write the
+/// hypervisor's own storage, outside the effects path.
 pub(super) fn real_mode_partition(firmware: &str, size: u64) -> Result<Partition, KernelRunError> {
     if rmls_of_limit(size).is_none() {
         return Err(KernelRunError::RealModeSize {
             firmware: firmware.to_owned(),
             size,
+        });
+    }
+    if size > HYPERVISOR_STORAGE_FLOOR {
+        return Err(KernelRunError::RealModeOverStorage {
+            firmware: firmware.to_owned(),
+            size,
+            storage: HYPERVISOR_STORAGE_FLOOR,
         });
     }
     let initial = Partition::INITIAL;
