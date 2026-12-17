@@ -1,14 +1,15 @@
 use super::tests::{after_boot_ports, memory, request};
 use super::*;
-use cellgov_ps3_abi::lv1::spe::LOGICAL_SPE_TYPE_1;
+use cellgov_ps3_abi::lv1::spe::{LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_1};
 
-/// The `sc` of the 4.93 kernel's type 0 call
-/// [OFW-4.93 lv2_kernel a:0x80000000000356dc].
-const TYPE_0_SC: u64 = 0x8000_0000_0003_56dc;
+/// The `sc` of the 4.93 kernel's type 2 call
+/// [OFW-4.93 lv2_kernel a:0x8000000000036358], for which no source gives
+/// a spe id.
+const UNCAPTURED_SC: u64 = 0x8000_0000_0003_6358;
 
 fn refusal_of(spe_type: u64) -> HypercallDisposition {
     let mut r = request();
-    r.pc = TYPE_0_SC;
+    r.pc = UNCAPTURED_SC;
     r.inputs[6] = spe_type;
     construct(
         &r,
@@ -40,9 +41,12 @@ fn a_type_with_no_lv1_worker_is_refused_for_the_unread_checks() {
 }
 
 #[test]
-fn a_type_1_call_at_an_uncaptured_address_is_refused_for_its_spe_id() {
-    assert_eq!(
-        what(&refusal_of(LOGICAL_SPE_TYPE_1)),
-        "a logical SPE construct whose spe id no source gives for its address"
-    );
+fn a_type_0_or_type_1_call_at_an_uncaptured_address_is_refused_for_its_spe_id() {
+    for spe_type in [LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_1] {
+        assert_eq!(
+            what(&refusal_of(spe_type)),
+            "a logical SPE construct whose spe id no source gives for its address",
+            "{spe_type}"
+        );
+    }
 }

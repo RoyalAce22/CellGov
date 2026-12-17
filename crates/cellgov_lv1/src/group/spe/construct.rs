@@ -4,13 +4,13 @@
 //! lv1 gives a new SPE an id in the partition's object table and two
 //! regions: an area and a shadow page; see [`cellgov_ps3_abi::lv1::spe`].
 //! Later SPE calls find the SPE by its id, so the hypervisor keeps each
-//! SPE and hashes it. lv1 also gives a type 1 SPE three irq outlets,
-//! which `connect_irq_plug_ext` connects as ports. So the answer gives the
-//! interrupt group each outlet, and that group keeps it.
+//! SPE and hashes it. lv1 also gives a type 0 or type 1 SPE three irq
+//! outlets, which `connect_irq_plug_ext` connects as ports. So the answer
+//! gives the interrupt group each outlet, and that group keeps it.
 //!
 //! lv1 gives the SPE the first free id of the partition's object table,
-//! so the partition's other objects decide that id. A console capture
-//! gives the spe id of the GameOS kernel's boot call by its `sc` address.
+//! so the partition's other objects decide that id. Console captures give
+//! the spe ids of the GameOS kernel's boot calls by their `sc` address.
 //! So the handler reads [`HypercallRequest::pc`], although lv1 does not
 //! read it.
 
@@ -20,8 +20,8 @@ use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_ps3_abi::lv1::call::CONSTRUCT_LOGICAL_SPE;
 use cellgov_ps3_abi::lv1::spe::{
     construct_logical_spe_handler, construct_logical_spe_worker, game_os_spe_by_id,
-    game_os_spe_call, GameOsSpeCall, LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_PRIV2_OFFSET,
-    LOGICAL_SPE_PROBLEM_OFFSET, LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_2,
+    game_os_spe_calls_at, GameOsSpeCall, LOGICAL_SPE_AREA_SIZE, LOGICAL_SPE_PRIV2_OFFSET,
+    LOGICAL_SPE_PROBLEM_OFFSET, LOGICAL_SPE_TYPE_2,
 };
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
 
@@ -57,12 +57,14 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[Hypercall {
     },
 }];
 
-/// The page shift that the 4.93 kernel's boot call passes in each of r3
-/// to r7 [OFW-4.93 lv2_kernel a:0x800000000004f158-0x800000000004f168].
+/// The page shift that each of the 4.93 kernel's boot calls passes in
+/// each of r3 to r7:
+/// - the type 1 call [OFW-4.93 lv2_kernel a:0x800000000004f158-0x800000000004f168];
+/// - the type 0 call [OFW-4.93 lv2_kernel a:0x80000000000356a8-0x80000000000356d0].
 const KERNEL_PAGE_SHIFT: u64 = 12;
 
 /// Log2 of the size of each shadow page: the page shift in r7 of the
-/// kernel's call, the only call that the construct answers.
+/// kernel's calls, the only calls that the construct answers.
 pub(super) const SHADOW_PAGE_SHIFT: u32 = KERNEL_PAGE_SHIFT as u32;
 
 /// One logical SPE that the hypervisor constructed.
@@ -235,21 +237,33 @@ fn object_id_refusal(
     None
 }
 
+/// The kernel's call at the `sc` address `sc` that the construct answers
+/// next, or `None` when no source gives a spe id for that address.
+///
+/// The 4.93 kernel's type 0 calls share one `sc`; see
+/// [`game_os_spe_calls_at`]. The answer is the first of them whose spe
+/// id the hypervisor neither holds nor destroyed. When each id is held or
+/// destroyed, the answer is the last call, and its id checks refuse the
+/// construct.
+fn next_call(firmware: &str, sc: u64, spes: &LogicalSpeState) -> Option<&'static GameOsSpeCall> {
+    let constructed = |call: &&GameOsSpeCall| {
+        spes.spe(call.id).is_some() || spes.destroyed().contains_key(&call.id)
+    };
+    game_os_spe_calls_at(firmware, sc)
+        .find(|call| !constructed(call))
+        .or_else(|| game_os_spe_calls_at(firmware, sc).last())
+}
+
 /// The refusal text for a call whose spe id no source gives, by the SPE
 /// type `spe_type` in r9.
 ///
 /// The text names what CellGov does not know:
-/// - type 0: the ids that the object table holds at the call, which
-///   decide the spe id (the worker takes the first free id, as the type 1
-///   worker does), and the worker's outlet ids and output registers;
 /// - type 2: the whole worker;
+/// - type 0 or 1: the spe id at the call's address;
 /// - a type with no worker: whether each check before the type test
 ///   passes, because only then does lv1 return its type error.
 fn uncaptured_call(firmware: &str, spe_type: u64) -> &'static str {
     match construct_logical_spe_worker(firmware, spe_type).map(|worker| worker.spe_type) {
-        Some(LOGICAL_SPE_TYPE_0) => {
-            "a type 0 logical SPE construct, whose first free object id no source gives, and whose outlet ids and outputs no lv1 read gives"
-        }
         Some(LOGICAL_SPE_TYPE_2) => "a type 2 logical SPE construct, whose lv1 worker is not read",
         Some(_) => "a logical SPE construct whose spe id no source gives for its address",
         None => {
@@ -264,7 +278,7 @@ fn kernel_inputs(request: &HypercallRequest, spe_type: u64) -> bool {
     (3..=7).all(|reg| request.r(reg) == KERNEL_PAGE_SHIFT) && request.r(9) == spe_type
 }
 
-/// Hypercall 57: a new type 1 logical SPE.
+/// Hypercall 57: a new type 0 or type 1 logical SPE.
 ///
 /// The answer gives these outputs:
 /// - r4 to r6: the priv2 area, the problem state area and the local
@@ -283,7 +297,9 @@ fn kernel_inputs(request: &HypercallRequest, spe_type: u64) -> bool {
 /// - the SPE;
 /// - the shadow page's counter value;
 /// - the SPE's irq outlets of classes 0 to 2, unconnected, with the ids
-///   that the console capture gives.
+///   of the kernel's call in [`GAME_OS_SPE_CALLS`].
+///
+/// [`GAME_OS_SPE_CALLS`]: cellgov_ps3_abi::lv1::spe::GAME_OS_SPE_CALLS
 ///
 /// The call is a refusal in these cases:
 /// - no lv1 image read shows the handler for `firmware`;
@@ -315,7 +331,7 @@ pub(crate) fn construct(
             "a logical SPE construct at a firmware whose lv1 handler is not read",
         );
     };
-    let Some(call) = game_os_spe_call(firmware, request.pc) else {
+    let Some(call) = next_call(firmware, request.pc, spes) else {
         return refuse(request, uncaptured_call(firmware, request.r(9)));
     };
     if !kernel_inputs(request, call.spe_type) {
@@ -415,3 +431,7 @@ mod destroyed_tests;
 #[cfg(test)]
 #[path = "tests/construct_type_tests.rs"]
 mod type_tests;
+
+#[cfg(test)]
+#[path = "tests/construct_type_0_tests.rs"]
+mod type_0_tests;

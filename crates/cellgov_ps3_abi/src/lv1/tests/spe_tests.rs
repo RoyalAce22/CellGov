@@ -8,7 +8,13 @@ const KERNEL_SHADOW_BYTES: u64 = 0x1000;
 /// The value of the field `field` in the capture file. Both reads of the
 /// word must agree.
 pub(super) fn captured(field: &str) -> u64 {
-    let path = cellgov_micro_suite::required_peek!(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv");
+    peek_field(LOGICAL_SPE_OBJECT_CAPTURE, "spe_object.tsv", field)
+}
+
+/// The value of the field `field` in the file `file` of the peek capture
+/// `capture`. Both reads of the word must agree.
+pub(super) fn peek_field(capture: &str, file: &str, field: &str) -> u64 {
+    let path = cellgov_micro_suite::required_peek!(capture, file);
     let name = path.display().to_string();
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
     let mut lines = text.lines();
@@ -56,25 +62,29 @@ fn the_captured_shadow_is_the_4_kb_region_of_the_value_after_the_areas() {
 }
 
 #[test]
-fn each_call_with_an_spe_id_passes_the_type_whose_worker_is_read() {
+fn each_call_with_an_spe_id_passes_type_0_or_type_1() {
     let calls: Vec<&GameOsSpeCall> = GAME_OS_SPE_CALLS
         .iter()
         .flat_map(|calls| calls.calls)
         .collect();
     assert!(!calls.is_empty());
     for call in calls {
-        assert_eq!(call.spe_type, LOGICAL_SPE_TYPE_1, "0x{:016x}", call.sc);
+        assert!(
+            [LOGICAL_SPE_TYPE_0, LOGICAL_SPE_TYPE_1].contains(&call.spe_type),
+            "0x{:016x}: type {}",
+            call.sc,
+            call.spe_type
+        );
     }
 }
 
-/// The kernel's type 0 call [OFW-4.93 lv2_kernel a:0x80000000000356dc]
-/// and type 2 call [OFW-4.93 lv2_kernel a:0x8000000000036358].
+/// The kernel's type 2 call [OFW-4.93 lv2_kernel a:0x8000000000036358].
 #[test]
-fn only_the_captured_call_has_an_spe_id() {
+fn only_the_captured_calls_have_an_spe_id() {
     let uncaptured = [
-        ("4.93", 0x8000_0000_0003_56dc),
         ("4.93", 0x8000_0000_0003_6358),
         ("4.92", 0x8000_0000_0004_f188),
+        ("4.92", 0x8000_0000_0003_56dc),
     ];
     for (firmware, sc) in uncaptured {
         assert_eq!(

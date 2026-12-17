@@ -52,7 +52,8 @@
 //!   [`LOGICAL_SPE_TYPE_1_FLAGS`], [`LOGICAL_SPE_TYPE_1_STARTED_FLAGS`]
 //!   and [`LOGICAL_SPE_TYPE_1_RUNNING_FLAGS`].
 //! - The GameOS kernel's boot: the spe id and the outlet ids in
-//!   [`GAME_OS_SPE_CALLS`].
+//!   [`GAME_OS_SPE_CALLS`], from [`LOGICAL_SPE_OBJECT_CAPTURE`] and
+//!   [`LOGICAL_SPE_TYPE_0_CAPTURE`].
 //!
 //! The facts come from the 4.93 `lv1.self` and `lv2_kernel.self`, read
 //! with `cellgov dev disasm`, and from console captures. The item docs
@@ -215,7 +216,9 @@ pub struct ConstructLogicalSpeWorker {
 ///   [OFW-4.93 lv1 a:0x2FB94C-0x2FB968] [OFW-4.93 lv1 a:0x3188F0-0x31890C].
 ///   Each holds a child object of 120 bytes for type 0
 ///   [OFW-4.93 lv1 a:0x2FB8BC] or 152 bytes for type 2
-///   [OFW-4.93 lv1 a:0x318854].
+///   [OFW-4.93 lv1 a:0x318854]. The type 0 worker constructs each
+///   160-byte object as an irq outlet [OFW-4.93 lv1 a:0x2FB90C], so each
+///   takes an id; see [`SPE_IRQ_OUTLET_HANDLERS`].
 /// - On success, a worker writes five values through its pointer arguments
 ///   [OFW-4.93 lv1 a:0x2FBA28-0x2FBA2C] [OFW-4.93 lv1 a:0x2FBAB0-0x2FBADC]
 ///   [OFW-4.93 lv1 a:0x318A60-0x318A90]: r6 gets the id (+72), r7 gets the
@@ -228,6 +231,18 @@ pub struct ConstructLogicalSpeWorker {
 ///   [OFW-4.93 lv1 a:0x31A794-0x31A7EC] [OFW-4.93 lv1 a:0x31A738-0x31A790],
 ///   and the caller copies the cells to a block at r13 - 28544
 ///   [OFW-4.93 lv1 a:0x31AC68-0x31ACA4].
+/// - The capture [`LOGICAL_SPE_TYPE_0_CAPTURE`] shows where a type 0
+///   call returns the values. Each is in the register of the type 1
+///   answer below:
+///   - r4: the area + 0x60000;
+///   - r5: the area + 0x40000;
+///   - r6: the area;
+///   - r7: 0;
+///   - r8: the second area;
+///   - r9: the id.
+///
+///   The area takes a value of the partition's region counter, and the
+///   second area takes the next value, as the type 1 regions do.
 ///
 /// # The type 1 worker
 ///
@@ -1211,35 +1226,85 @@ pub struct GameOsSpeCalls {
 /// method and the kernel addresses.
 pub const LOGICAL_SPE_OBJECT_CAPTURE: &str = "lv2_logical_spe_object";
 
+/// The console capture of the 4.93 kernel's type 0 logical SPE objects.
+///
+/// The value is the capture's ID in the microtest suite. Its README gives the
+/// method and the kernel addresses.
+pub const LOGICAL_SPE_TYPE_0_CAPTURE: &str = "lv2_logical_spe_type_0_objects";
+
+/// The `sc` address of the 4.93 kernel's type 0 construct
+/// [OFW-4.93 lv2_kernel a:0x80000000000356dc].
+const TYPE_0_SC: u64 = 0x8000_0000_0003_56dc;
+
+/// The 4.93 kernel's type 0 call that got the spe id `id`, whose outlets
+/// took the next three ids.
+///
+/// The type 0 worker constructs the SPE object, which takes its id
+/// [OFW-4.93 lv1 a:0x2FB7D8]. Its loop then makes one outlet per class
+/// in class order: it allocates a 160-byte object and constructs it with
+/// the outlet constructor [OFW-4.93 lv1 a:0x2FB8E8-0x2FB90C], as the
+/// type 1 worker does; see [`SPE_IRQ_OUTLET_HANDLERS`].
+const fn type_0_call(id: u64) -> GameOsSpeCall {
+    GameOsSpeCall {
+        sc: TYPE_0_SC,
+        spe_type: LOGICAL_SPE_TYPE_0,
+        id,
+        outlets: [id + 1, id + 2, id + 3],
+    }
+}
+
 /// The spe id and the outlet ids of each `construct_logical_spe` call of
 /// the GameOS kernel's boot, for each firmware that a source gives the
-/// ids for.
+/// ids for, in the boot's order.
 ///
 /// The partition's other objects decide each id, so no image read gives
-/// it. The capture [`LOGICAL_SPE_OBJECT_CAPTURE`] reads the ids of the
-/// 4.93 kernel's boot call [OFW-4.93 lv2_kernel a:0x800000000004f188],
-/// which passes type 1. The kernel keeps the outlet ids that
-/// `get_spe_irq_outlet` returns for classes 0 to 2
-/// [OFW-4.93 lv2_kernel a:0x800000000004f1e4-0x800000000004f210].
+/// it. Two captures give the 4.93 ids:
+/// - [`LOGICAL_SPE_OBJECT_CAPTURE`] reads the ids of the boot's type 1
+///   call [OFW-4.93 lv2_kernel a:0x800000000004f188]. The kernel keeps the
+///   outlet ids that `get_spe_irq_outlet` returns for classes 0 to 2
+///   [OFW-4.93 lv2_kernel a:0x800000000004f1e4-0x800000000004f210].
+/// - [`LOGICAL_SPE_TYPE_0_CAPTURE`] reads the spe ids of the boot's six
+///   type 0 calls, which one `sc` makes in a loop
+///   [OFW-4.93 lv2_kernel a:0x8000000000038794-0x80000000000387c8], and
+///   the outlet ids that `get_spe_irq_outlet` returns for each SPE
+///   [OFW-4.93 lv2_kernel a:0x8000000000035770-0x800000000003579c]. Each
+///   call took four ids: the SPE's and its three outlets'. See
+///   [`type_0_call`].
 pub const GAME_OS_SPE_CALLS: &[GameOsSpeCalls] = &[GameOsSpeCalls {
     firmware: "4.93",
-    calls: &[GameOsSpeCall {
-        sc: 0x8000_0000_0004_f188,
-        spe_type: LOGICAL_SPE_TYPE_1,
-        id: 11,
-        outlets: [13, 14, 15],
-    }],
+    calls: &[
+        GameOsSpeCall {
+            sc: 0x8000_0000_0004_f188,
+            spe_type: LOGICAL_SPE_TYPE_1,
+            id: 11,
+            outlets: [13, 14, 15],
+        },
+        type_0_call(32),
+        type_0_call(36),
+        type_0_call(40),
+        type_0_call(44),
+        type_0_call(48),
+        type_0_call(52),
+    ],
 }];
 
-/// The kernel's call at the `sc` address `sc` at the firmware version
-/// `firmware`, or `None` when no source gives its spe id.
+/// The first of the kernel's calls at the `sc` address `sc` at the
+/// firmware version `firmware`, or `None` when no source gives its spe id.
 pub fn game_os_spe_call(firmware: &str, sc: u64) -> Option<&'static GameOsSpeCall> {
+    game_os_spe_calls_at(firmware, sc).next()
+}
+
+/// Each of the kernel's calls at the `sc` address `sc` at the firmware
+/// version `firmware`, in the boot's order.
+pub fn game_os_spe_calls_at(
+    firmware: &str,
+    sc: u64,
+) -> impl Iterator<Item = &'static GameOsSpeCall> + '_ {
     GAME_OS_SPE_CALLS
         .iter()
-        .find(|calls| calls.firmware == firmware)?
-        .calls
-        .iter()
-        .find(|call| call.sc == sc)
+        .filter(move |calls| calls.firmware == firmware)
+        .flat_map(|calls| calls.calls)
+        .filter(move |call| call.sc == sc)
 }
 
 /// The kernel's call that got the spe id `id` at the firmware version
@@ -1288,3 +1353,7 @@ mod interrupt_mask_console_tests;
 #[cfg(test)]
 #[path = "tests/spe_construct_worker_tests.rs"]
 mod construct_worker_tests;
+
+#[cfg(test)]
+#[path = "tests/spe_type_0_console_tests.rs"]
+mod type_0_console_tests;
