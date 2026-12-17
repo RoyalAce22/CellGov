@@ -81,7 +81,26 @@ pub const PPU_TOUCH_ISSUE_INTERVAL_CYCLES: u64 = 9;
 /// - with N of 4 or 8, less than 100 cycles more than with no touch;
 /// - with N of 10, about 370 cycles more than with N of 8: the ninth
 ///   touch waits for the first touch's line from memory.
+///
+/// A touch after that waits [`PPU_TOUCH_FULL_INTERVAL_CYCLES`] instead.
 pub const PPU_TOUCH_QUEUE_ENTRIES: usize = 8;
+
+/// The cycles from one touch that a full touch queue held to the next
+/// such touch.
+///
+/// The documents do not say what holds a touch past a full queue. The
+/// captures time a pass of N touches of memory lines in a row, in each
+/// round's fastest run:
+/// - `ppu_issue_touch_run`: 4942 cycles more with N of 128 than with N of
+///   10, about 42 a touch;
+/// - `ppu_issue_touch_run_loads`: 3995 cycles more with N of 128 than
+///   with N of 32, about 42 a touch.
+///
+/// The touches' requests still go [`PPU_TOUCH_INTERVAL_CYCLES`] apart. In
+/// `ppu_issue_touch_run_loads`, a load after 128 touches adds about 3790
+/// cycles to the pass, an L1 hit as well: it waits for the last touch's
+/// request.
+pub const PPU_TOUCH_FULL_INTERVAL_CYCLES: u64 = 42;
 
 /// The cycles after the last beat of a reload before its load-miss queue
 /// entry can take another request.

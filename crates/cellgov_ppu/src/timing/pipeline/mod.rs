@@ -1296,10 +1296,11 @@ impl PpeTiming {
             }
             Kind::Touch { ea, ra, inhibited } => {
                 // The thread waits for a touch's data ERAT miss
-                // (`PPU_TOUCH_DERAT_MISS_CYCLES`), and for the first queued
-                // line when the touch queue is full. It does not wait for
+                // (`PPU_TOUCH_DERAT_MISS_CYCLES`), and for a full touch queue
+                // (`Caches::touch_after`). It does not wait for
                 // the touch to take its request: a later load waits for the
-                // last touch to take its request (`PpeTiming::load`). The
+                // last touch to take its request, and for what a run past a
+                // full touch queue still owes (`Caches::touch_wait`). The
                 // load waits for the turn of the last touch that sent a
                 // request (`Caches::load_line`) in two cases:
                 // - it misses the L1 for a line no touch still brings;

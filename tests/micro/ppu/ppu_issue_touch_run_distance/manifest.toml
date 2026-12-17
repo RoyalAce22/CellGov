@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_touch_run_distance"
+
+# A hardware probe of how long a load of an L1 line waits after a long
+# run of touches of memory lines, with a dependent multiply chain or a
+# run of no-ops of each of several lengths between the run and the load,
+# in two rounds in opposite orders, timed with mftb. The console capture
+# is the answer; ppu/main.c's header lists the loops and the payload
+# layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 544 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 544 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

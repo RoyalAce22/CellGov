@@ -133,6 +133,8 @@ mod console_ppu_issue_touch_queue;
 mod console_ppu_issue_touch_reload;
 mod console_ppu_issue_touch_revisit;
 mod console_ppu_issue_touch_run;
+mod console_ppu_issue_touch_run_distance;
+mod console_ppu_issue_touch_run_loads;
 mod console_ppu_issue_touch_set_forms;
 mod console_ppu_issue_touch_set_hit_wait;
 mod console_ppu_issue_touch_set_holds;

@@ -41,6 +41,9 @@ mod store_miss_tests;
 #[path = "tests/stretch_touches_tests.rs"]
 mod stretch_touches_tests;
 #[cfg(test)]
+#[path = "tests/touch_full_queue_tests.rs"]
+mod touch_full_queue_tests;
+#[cfg(test)]
 #[path = "tests/touch_queue_tests.rs"]
 mod touch_queue_tests;
 
@@ -56,7 +59,7 @@ pub(crate) enum Level {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Touched {
     /// The cycle the touch took its request. A later load waits for it
-    /// ([`Caches::touch_taken`]).
+    /// ([`Caches::touch_wait`]).
     pub(crate) accepted: u64,
     /// The cycle the thread waits for: the arrival of the first queued
     /// line when the touch queue is full, else the touch's own cycle.
@@ -729,6 +732,14 @@ pub(crate) struct Caches {
     /// The cycle each of the last [`k::PPU_TOUCH_QUEUE_ENTRIES`] touches
     /// that sent a request lets go of its entry: the cycle its line arrives.
     touch_queue: [u64; k::PPU_TOUCH_QUEUE_ENTRIES],
+    /// The cycle a full touch queue let go of the last touch that sent a
+    /// request, or 0 when that touch found the queue with a free entry.
+    full_hold: u64,
+    /// The cycles from the hold of the last touch that sent a request to
+    /// its turn, when that touch and the touch before it found the touch
+    /// queue full, else 0. The next load waits as long after it issues,
+    /// however late it comes ([`Self::touch_wait`]).
+    owed: u64,
     /// The first cycle each L1 set can take the next reload.
     ///
     /// A touch that reloads a line holds its L1 set until its trip ends,
@@ -788,6 +799,8 @@ impl Caches {
             taken: 0,
             last_turn: 0,
             touch_queue: [0; k::PPU_TOUCH_QUEUE_ENTRIES],
+            full_hold: 0,
+            owed: 0,
             reload_free: [0; k::PPU_L1D_SETS],
             reload_from_memory: [false; k::PPU_L1D_SETS],
             held: LineCycles::new(),
@@ -1059,8 +1072,15 @@ impl Caches {
     /// A touch that sends a request takes it no earlier than
     /// [`k::PPU_TOUCH_ISSUE_INTERVAL_CYCLES`] after the touch before it.
     /// When the lines of [`k::PPU_TOUCH_QUEUE_ENTRIES`] touches are on
-    /// their way, it takes the request no earlier than the first of those
-    /// lines arrives.
+    /// their way, the queue is full. A touch that finds it full:
+    /// - holds the thread until the first of those lines arrives, or, when
+    ///   the touch before it also found the queue full, no later than
+    ///   [`k::PPU_TOUCH_FULL_INTERVAL_CYCLES`] after that touch's hold;
+    /// - takes its request at its turn.
+    ///
+    /// A touch that finds the queue full after a touch that also found it
+    /// full leaves the next load a wait ([`Self::touch_wait`]).
+    ///
     /// The accepted cycle in the result is the cycle it takes the request,
     /// or `t` for a touch that sends no request. The request itself goes
     /// at the touch's turn, which can be later. The thread waits only for
@@ -1088,12 +1108,22 @@ impl Caches {
         let entry = (0..k::PPU_TOUCH_QUEUE_ENTRIES)
             .min_by_key(|&i| self.touch_queue[i])
             .unwrap_or(0);
-        let held = t.max(self.touch_queue[entry]);
+        let free = self.touch_queue[entry];
+        let full = free > t;
+        let full_run = full && self.full_hold != 0;
+        let held = match (full, self.full_hold) {
+            (false, _) => t,
+            (true, 0) => free,
+            (true, last) => free.min(last + k::PPU_TOUCH_FULL_INTERVAL_CYCLES).max(t),
+        };
+        self.full_hold = if full { held } else { 0 };
         let accepted = held.max(self.accept_free);
+        let slot = accepted.max(self.touch_free);
+        let accepted = if full { slot } else { accepted };
         self.accept_free = accepted + k::PPU_TOUCH_ISSUE_INTERVAL_CYCLES;
         self.taken = accepted;
-        let slot = accepted.max(self.touch_free);
         self.last_turn = slot;
+        self.owed = if full_run { slot - held } else { 0 };
         let from_memory = !self.l2.lookup(line.real);
         let (interval, trip) = if from_memory {
             self.fill_l2(t, line.real);
@@ -1128,10 +1158,33 @@ impl Caches {
         }
     }
 
-    /// The cycle the last touch that sent a request took it, or 0 before
-    /// any such touch.
-    pub(crate) fn touch_taken(&self) -> u64 {
-        self.taken
+    /// The first cycle a load issued at cycle `t` can start, for the
+    /// touches before it. The load waits for each of these:
+    /// - the cycle the last touch that sent a request took it;
+    /// - the cycles from the hold of the last touch to its turn, counted
+    ///   from `t`, when that touch and the touch before it found the
+    ///   touch queue full.
+    ///
+    /// The load then owes nothing, and the next load waits only for the
+    /// last touch's request.
+    ///
+    /// In the `ppu_issue_touch_run_distance` capture, a load of a line
+    /// that the L1 holds after a run of 128 touches adds about 4000
+    /// cycles to the pass. It adds as much whether 0 or 800 dependent
+    /// `mulld`, or 2000 no-ops, come between the run and the load. After
+    /// 32 touches the load adds 335 to 470 cycles at each distance. In
+    /// the `ppu_issue_touch_run` capture, a load of the last touched line
+    /// after the 800 `mulld` costs about what a load of an L1 line costs
+    /// there, so the run's lines arrive during the chain.
+    ///
+    /// No capture times a load long after a run with only one touch that
+    /// found the queue full. In the `ppu_issue_reload_return` capture, a
+    /// load right after such a run of 9 touches costs the console less
+    /// than it costs CellGov, so CellGov leaves that run nothing to owe.
+    pub(crate) fn touch_wait(&mut self, t: u64) -> u64 {
+        let wait = self.taken.max(t + self.owed);
+        self.owed = 0;
+        wait
     }
 
     /// The cycle the last line that a touch brings arrives, or 0 before
@@ -1216,12 +1269,16 @@ impl Caches {
     /// - a touched line's arrival;
     /// - the cycle a touched line's L1 set let its request go;
     /// - an L1 set's next free reload;
-    /// - the cycle a reload writes its line into the L1.
+    /// - the cycle a reload writes its line into the L1;
+    /// - the cycle a full touch queue let go of the last touch.
     pub(crate) fn stretch_touches(&mut self, began: u64, stalled: u64) {
         for free in &mut self.touch_queue {
             if *free > began {
                 *free += stalled;
             }
+        }
+        if self.full_hold > began {
+            self.full_hold += stalled;
         }
         self.touched.stretch(began, stalled);
         self.held.stretch(began, stalled);

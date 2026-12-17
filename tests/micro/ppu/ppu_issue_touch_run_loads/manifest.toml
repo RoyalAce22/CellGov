@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_touch_run_loads"
+
+# A hardware probe of a long run of touches of memory lines: a load of
+# one of its lines right after the run, a load of an L1 line after each
+# touch, and a load of the line touched eight touches before after each
+# touch, beside the runs with no load, in two rounds in opposite orders,
+# timed with mftb. The console capture is the answer; ppu/main.c's
+# header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 512 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 512 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

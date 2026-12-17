@@ -24,7 +24,12 @@ struct Pending {
 
 /// Every array of `Caches` that `stretch_touches` moves and a test can
 /// reach, in name order.
-const PENDING: [Pending; 4] = [
+const PENDING: [Pending; 5] = [
+    Pending {
+        name: "full_hold",
+        set: |c, v| c.full_hold = v,
+        get: |c| c.full_hold,
+    },
     Pending {
         name: "held",
         set: |c, v| c.held.record(0, LINE, v),

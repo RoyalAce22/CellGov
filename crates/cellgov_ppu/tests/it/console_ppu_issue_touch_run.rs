@@ -11,10 +11,10 @@
 //!
 //! On the console, 8 touches add less than 100 cycles to the pass, and
 //! 10 touches about 370 more: the ninth touch waits for a free entry
-//! until the first touch's line arrives. CellGov's touch waits for the
-//! line of the touch [`PPU_TOUCH_QUEUE_ENTRIES`] touches back.
+//! until the first touch's line arrives. Each touch after it adds about
+//! [`PPU_TOUCH_FULL_INTERVAL_CYCLES`].
 //!
-//! [`PPU_TOUCH_QUEUE_ENTRIES`]: cellgov_ps3_abi::hw::ppu_issue::PPU_TOUCH_QUEUE_ENTRIES
+//! [`PPU_TOUCH_FULL_INTERVAL_CYCLES`]: cellgov_ps3_abi::hw::ppu_issue::PPU_TOUCH_FULL_INTERVAL_CYCLES
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay_long_for, tick_per, Replay, Seed, SpreadRow,
@@ -123,27 +123,26 @@ const TIMED: u64 = 4;
 /// signed gap the model stays inside, in cycles an iteration:
 /// - 0 to 2: with 8 touches or fewer, CellGov runs the pass 12 to 28
 ///   cycles under the console.
-/// - 3 to 9 and 11: past the eighth touch, each touch costs CellGov
-///   about 70 cycles, the interval of its requests to memory. It costs
-///   the console about 44.
+/// - 3 to 7: with 10 to 32 touches, CellGov runs the pass from 203
+///   cycles under to 82 over the console.
 /// - 10: after 8 touches, CellGov's pass with the load of the last
 ///   touched line runs 17 cycles under the console.
-/// - 12: after 128 touches, the console's load of the last touched line
-///   adds about 3950 cycles to the pass. CellGov's load hits the L1.
-const RESIDUALS: [(usize, f64); 13] = [
+/// - 11 and 12: after 32 and 128 touches, the console's load of the
+///   last touched line adds about 280 and 3950 cycles to the pass.
+///   CellGov's load waits as long as one right after the run waits, so
+///   CellGov runs the pass 281 cycles over and 437 under the console.
+const RESIDUALS: [(usize, f64); 11] = [
     (0, -12.5),
     (1, -27.5),
     (2, -28.0),
-    (3, 75.5),
-    (4, 166.0),
-    (5, 178.0),
-    (6, 395.5),
-    (7, 441.5),
-    (8, 1742.0),
-    (9, 3394.0),
+    (3, 50.0),
+    (4, 85.0),
+    (5, -20.0),
+    (6, -27.0),
+    (7, -205.0),
     (10, -17.5),
-    (11, 175.5),
-    (12, -545.5),
+    (11, 282.0),
+    (12, -437.5),
 ];
 
 /// Each body's spread row: CellGov's cycles, the console's fastest run,
