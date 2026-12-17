@@ -31,6 +31,11 @@ lv1_device_bus_open/peek/cech20-cex-493/device2_walk.tsv	lv1
 lv1_device_bus_open/peek/cech20-cex-493/open_flag.tsv	lv1
 lv1_device_bus_open/peek/cech20-cex-493/partition.tsv	lv1
 lv1_device_bus_open/peek/cech20-cex-493/walk.tsv	lv1
+lv1_device_dma_entries/peek/cech20-cex-493/allocator_fields.tsv	lv1
+lv1_device_dma_entries/peek/cech20-cex-493/allocators.tsv	lv1
+lv1_device_dma_entries/peek/cech20-cex-493/block_links.tsv	lv1
+lv1_device_dma_entries/peek/cech20-cex-493/entries.tsv	lv1
+lv1_device_dma_entries/peek/cech20-cex-493/globals.tsv	lv1
 lv1_device_dma_map/peek/cech20-cex-493/dma_map.tsv	lv1
 lv1_device_dma_mappings/peek/cech20-cex-493/device_160.tsv	lv1
 lv1_device_dma_mappings/peek/cech20-cex-493/devices.tsv	lv1
