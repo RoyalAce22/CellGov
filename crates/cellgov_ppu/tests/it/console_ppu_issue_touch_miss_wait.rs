@@ -20,7 +20,7 @@
 //! cycles, 23 more than with one touch. A load from memory or in the
 //! first touch's set also waits until a fixed cycle. CellGov's load
 //! waits for the turn of the last touch that sent a request, and lands
-//! 11 to 17 cycles after the console's fixed cycle.
+//! 11 to 24 cycles after the console's fixed cycle.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay_long_for, tick_per, Replay, Seed, SpreadRow,
@@ -185,10 +185,10 @@ const TIMED: u64 = 32;
 ///   touch.
 /// - 10: a load from memory 128 instructions after the touch returns 2
 ///   cycles late in CellGov.
-/// - 9 and 11: after eight touches, CellGov's load from memory waits for
-///   a free read-and-claim machine past the last touch's turn, and
-///   CellGov is 68 to 76 cycles over the console. On the console the
-///   load waits for the turn, as the load of an L2 line does.
+/// - 9 and 11: after eight touches, CellGov is 16 to 24 cycles over the
+///   console with a load from memory. The load waits for no
+///   read-and-claim machine, since the touches keep more of them busy
+///   than their limit.
 /// - 13 and 15: after eight touches, a load in the first touch's set
 ///   waits for the last touch's turn, and CellGov is 12 cycles over the
 ///   console, as in 1.
@@ -199,9 +199,9 @@ const RESIDUALS: [(usize, f64); 15] = [
     (4, -8.5),
     (6, -12.0),
     (7, -36.0),
-    (9, 76.5),
+    (9, 24.0),
     (10, 2.5),
-    (11, 69.0),
+    (11, 16.5),
     (12, -5.5),
     (13, 13.0),
     (14, -5.0),

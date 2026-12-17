@@ -355,8 +355,10 @@ enum RcTask {
     /// A `dcbf` of a line the L2 does not hold, or no task.
     #[default]
     Flush,
-    /// The fetch of a line from memory for a load or a touch.
+    /// The fetch of a line from memory for a load.
     Reload,
+    /// The fetch of a line from memory for a touch.
+    Touch,
     /// The fetch of a line from memory for a store.
     Store,
 }
@@ -413,6 +415,13 @@ struct Tables {
     /// The kind of the last task of each read-and-claim machine, beside
     /// that machine's cycle in `rc_free`.
     tasks: [RcTask; k::PPU_L2_RC_MACHINES],
+    /// The cycle the last load's fetch that took the machine this thread's
+    /// touches leave free past their limit completes, or 0
+    /// ([`store_queue::claim_rc_machine`]). The sibling thread's pressure
+    /// leaves this task out.
+    spare_free: u64,
+    /// The L2 congruence class of the line of the task in `spare_free`.
+    spare_class: u64,
     /// The cycle each task that a runnable sibling thread keeps on a
     /// read-and-claim machine completes, or 0. [`PpeTiming::set_siblings`]
     /// sets them from [`PpeIssuePressure::l2_tasks`].
@@ -613,6 +622,8 @@ impl PpeTiming {
                 rc_free: [0; k::PPU_L2_RC_MACHINES],
                 classes: [0; k::PPU_L2_RC_MACHINES],
                 tasks: [RcTask::Flush; k::PPU_L2_RC_MACHINES],
+                spare_free: 0,
+                spare_class: 0,
                 sibling_rc_free: [0; k::PPU_L2_RC_MACHINES],
                 sibling_classes: [0; k::PPU_L2_RC_MACHINES],
                 sibling_tasks: [L2Task::FREE; k::PPU_L2_RC_MACHINES],
@@ -1315,7 +1326,8 @@ impl PpeTiming {
                     0
                 };
                 let t = t + erat;
-                let machine_free = ra.map_or(0, |ra| reload_free_for(&self.tables, t, ra));
+                let machine_free =
+                    ra.map_or(0, |ra| reload_free_for(&self.tables, t, ra, RcTask::Touch));
                 let touched = self.tables.caches.touch_after(t, ea, ra, machine_free);
                 if let (Some(sent), Some(ra)) = (touched.fetch, ra) {
                     claim_rc_machine(
@@ -1323,7 +1335,7 @@ impl PpeTiming {
                         sent,
                         ra,
                         k::PPU_LOAD_MISS_RC_CYCLES,
-                        RcTask::Reload,
+                        RcTask::Touch,
                     );
                 }
                 let c = &mut self.core;

@@ -85,6 +85,21 @@ pub const PPU_TOUCH_ISSUE_INTERVAL_CYCLES: u64 = 9;
 /// A touch after that waits [`PPU_TOUCH_FULL_INTERVAL_CYCLES`] instead.
 pub const PPU_TOUCH_QUEUE_ENTRIES: usize = 8;
 
+/// The read-and-claim machines of the L2 that one thread's touches keep
+/// busy before a load's fetch from memory stops waiting for them.
+///
+/// [CBE-Handbook p:143 s:6.1.5.6] The PR field of the CIU_ModeSetup register limits the read-and-claim machines that prefetches use.
+///
+/// The documents do not give the limit the console sets. In the
+/// `ppu_issue_touch_miss_wait` capture, eight touches of memory lines add
+/// about the same cycles to a pass whose load from memory follows them as
+/// to a pass whose load of an L2 line does. So the touches leave the load
+/// a free machine, and the limit is below [`PPU_L2_RC_MACHINES`]. CellGov
+/// takes the highest such limit.
+///
+/// [`PPU_L2_RC_MACHINES`]: super::PPU_L2_RC_MACHINES
+pub const PPU_TOUCH_RC_MACHINES: usize = 5;
+
 /// The cycles from one touch that a full touch queue held to the next
 /// such touch.
 ///

@@ -23,7 +23,7 @@ struct Pending {
 }
 
 /// Every array `stretch_pending` moves, in name order.
-const PENDING: [Pending; 11] = [
+const PENDING: [Pending; 12] = [
     Pending {
         name: "addr_ready",
         set: |t, v| t.core.addr_ready[3] = v,
@@ -68,6 +68,11 @@ const PENDING: [Pending; 11] = [
         name: "sibling_rc_free",
         set: |t, v| t.tables.sibling_rc_free[3] = v,
         get: |t| t.tables.sibling_rc_free[3],
+    },
+    Pending {
+        name: "spare_free",
+        set: |t, v| t.tables.spare_free = v,
+        get: |t| t.tables.spare_free,
     },
     Pending {
         name: "store_done",

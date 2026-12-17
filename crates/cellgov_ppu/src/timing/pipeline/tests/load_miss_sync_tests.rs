@@ -101,7 +101,7 @@ fn a_sync_waits_for_the_machine_of_a_load_or_touch_that_misses_the_l2() {
     let load = k::PPU_LOAD_MISS_RC_CYCLES;
     let flush = k::PPU_DCBF_MISS_SYNC_CYCLES;
     let store = k::PPU_STORE_MISS_FETCH_CYCLES;
-    let rows: [(Vec<I>, usize, u64); 7] = [
+    let rows: [(Vec<I>, usize, u64); 8] = [
         // A touch miss alone.
         (vec![dcbt(0)], 0, load),
         // The touch waits for the first `dcbf`'s machine, and the `sync`
@@ -116,6 +116,13 @@ fn a_sync_waits_for_the_machine_of_a_load_or_touch_that_misses_the_l2() {
         ),
         // The store's fetch waits for the load's fetch.
         (vec![lwz(1), stw(0)], 0, load + store),
+        // The store's fetch waits for the touch's fetch. No load holds the
+        // `sync`, so it issues while the store is in the store queue.
+        (
+            vec![dcbt(1), stw(0)],
+            0,
+            load + store + k::PPU_SYNC_STORE_CYCLES,
+        ),
         // The store's fetch waits for the last load's fetch, and then finds
         // a machine free.
         ((1..7).map(lwz).chain([stw(0)]).collect(), 5, load + store),

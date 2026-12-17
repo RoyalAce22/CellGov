@@ -29,6 +29,10 @@ mod request_hold_tests;
 #[path = "tests/shared_machines_tests.rs"]
 mod shared_machines_tests;
 
+#[cfg(test)]
+#[path = "tests/touch_machine_limit_tests.rs"]
+mod touch_machine_limit_tests;
+
 /// Holds the register an `stwu` across a sector updates
 /// [`k::PPU_SECTOR_CROSS_STWU_ADDRESS_CYCLES`] past the end of its split
 /// as an address, and leaves it ready as data.
@@ -98,7 +102,12 @@ impl Tables {
     /// The latest cycle a read-and-claim machine of the L2 completes its
     /// last task, or 0.
     pub(super) fn rc_done(&self) -> u64 {
-        self.rc_free.iter().copied().max().unwrap_or(0)
+        self.rc_free
+            .iter()
+            .copied()
+            .max()
+            .unwrap_or(0)
+            .max(self.spare_free)
     }
 
     /// The latest cycle a task of a runnable sibling thread on a
@@ -121,6 +130,11 @@ impl Tables {
 /// - the cycle that machine is free;
 /// - the cycle each other machine completes a task on a line of the same
 ///   L2 congruence class.
+///
+/// A load's fetch while this thread's touches keep more machines busy
+/// than their limit ([`touches_past_limit`]) takes the machine the limit
+/// leaves free instead. That machine's task is kept apart from the six
+/// records (`spare_free`), so each touch still running keeps its record.
 ///
 /// So the seventh task of a run waits for the first, and so does a task
 /// one L2 set stride after the one before it. The
@@ -146,7 +160,12 @@ pub(super) fn claim_rc_machine(
     cycles: u64,
     task: RcTask,
 ) -> u64 {
-    let start = last.max(rc_free_for(tables, ra));
+    let start = last.max(rc_free_for(tables, last, ra, task));
+    if task == RcTask::Reload && touches_past_limit(tables, last) {
+        tables.spare_free = start + cycles;
+        tables.spare_class = l2_class(ra);
+        return start;
+    }
     let machines = tables
         .rc_free
         .iter_mut()
@@ -161,9 +180,11 @@ pub(super) fn claim_rc_machine(
 }
 
 /// Whether this thread's own tasks keep every read-and-claim machine busy
-/// at cycle `at`.
+/// at cycle `at`. The task of the spare machine (`spare_free`) counts as
+/// one of them.
 fn own_full(tables: &Tables, at: u64) -> bool {
-    tables.rc_free.iter().all(|&free| free > at)
+    let busy = tables.rc_free.iter().filter(|&&free| free > at).count();
+    busy + usize::from(tables.spare_free > at) >= k::PPU_L2_RC_MACHINES
 }
 
 /// Holds this thread's next cacheable store, `dcbf` or `dcbz` to `start`, the
@@ -314,8 +335,8 @@ fn full_behind(tables: &Tables, at: u64) -> Option<RcTask> {
     first.min_by_key(|(free, _)| **free).map(|(_, &task)| task)
 }
 
-/// The later of `at` and the cycle each fetch of kind `kind` that started
-/// by `at` completes.
+/// The later of `at` and the cycle each fetch of a kind in `kinds` that
+/// started by `at` completes.
 ///
 /// A fetch of a line from memory for a store waits for each fetch for a
 /// load or a touch that started before it, and the other way round. A
@@ -332,33 +353,81 @@ fn full_behind(tables: &Tables, at: u64) -> Option<RcTask> {
 /// - a load miss alone takes 1762, and after 5 store misses 1987.
 ///
 /// [`PPU_STORE_MISS_FETCH_CYCLES`]: k::PPU_STORE_MISS_FETCH_CYCLES
-fn fetches_done(tables: &Tables, at: u64, kind: RcTask) -> u64 {
+fn fetches_done(tables: &Tables, at: u64, kinds: &[RcTask]) -> u64 {
+    let spare = (&tables.spare_free, &RcTask::Reload);
     tables
         .rc_free
         .iter()
         .zip(&tables.tasks)
-        .filter(|&(&free, &task)| {
-            task == kind && free.saturating_sub(k::PPU_STORE_MISS_FETCH_CYCLES) <= at
+        .chain([spare])
+        .filter(|&(&free, task)| {
+            kinds.contains(task) && free.saturating_sub(k::PPU_STORE_MISS_FETCH_CYCLES) <= at
         })
         .map(|(&free, _)| free)
         .fold(at, u64::max)
 }
 
-/// The first cycle the fetch of the line at real address `ra` for a load
-/// or a touch at cycle `t` can start: once a read-and-claim machine can
-/// take it ([`rc_free_for`]), and each fetch for a store that started by
-/// then completes ([`fetches_done`]). When every machine is busy at `t`
-/// and the machine free first fetches a line for a store, the fetch starts
+/// The first cycle the fetch of the line at real address `ra` for a task
+/// of kind `task` at cycle `t` can start. `task` is a load's or a touch's
+/// fetch. The fetch starts once both hold:
+/// - a read-and-claim machine can take it ([`rc_free_for`]);
+/// - each fetch for a store that started by then completes
+///   ([`fetches_done`]).
+///
+/// When every machine is busy for the fetch at `t` and the machine free
+/// first fetches a line for a store, the fetch starts
 /// [`PPU_LOAD_MISS_RC_FULL_STORE_CYCLES`] later still.
 ///
 /// [`PPU_LOAD_MISS_RC_FULL_STORE_CYCLES`]: k::PPU_LOAD_MISS_RC_FULL_STORE_CYCLES
-pub(super) fn reload_free_for(tables: &Tables, t: u64, ra: u64) -> u64 {
-    let start = fetches_done(tables, t.max(rc_free_for(tables, ra)), RcTask::Store);
-    if full_behind(tables, t) == Some(RcTask::Store) {
+pub(super) fn reload_free_for(tables: &Tables, t: u64, ra: u64, task: RcTask) -> u64 {
+    let start = fetches_done(
+        tables,
+        t.max(rc_free_for(tables, t, ra, task)),
+        &[RcTask::Store],
+    );
+    let full = first_free_for(tables, t, task) > t;
+    if full && full_behind(tables, t) == Some(RcTask::Store) {
         start + k::PPU_LOAD_MISS_RC_FULL_STORE_CYCLES
     } else {
         start
     }
+}
+
+/// The first cycle a read-and-claim machine of the L2 is free for a task
+/// of kind `task` at cycle `at`.
+///
+/// A load's fetch while this thread's touches keep more machines busy
+/// than their limit ([`touches_past_limit`]) waits only for the machine
+/// the limit leaves free (`spare_free`). Every other task waits for the
+/// first free machine ([`first_free`]).
+fn first_free_for(tables: &Tables, at: u64, task: RcTask) -> u64 {
+    if task == RcTask::Reload && touches_past_limit(tables, at) {
+        tables.spare_free
+    } else {
+        first_free(tables)
+    }
+}
+
+/// Whether this thread's touches keep more than [`PPU_TOUCH_RC_MACHINES`]
+/// read-and-claim machines busy at cycle `at`.
+///
+/// [CBE-Handbook p:143 s:6.1.5.6] The CIU_ModeSetup register limits the read-and-claim machines that prefetches use.
+///
+/// CellGov still lets the touches take all six machines: their own
+/// timing fits the `ppu_issue_touch_run_loads` and
+/// `ppu_issue_touch_flush` captures only so. In the
+/// `ppu_issue_touch_miss_wait` capture, a load from memory after eight
+/// touches of memory lines waits for no machine.
+///
+/// [`PPU_TOUCH_RC_MACHINES`]: k::PPU_TOUCH_RC_MACHINES
+fn touches_past_limit(tables: &Tables, at: u64) -> bool {
+    let touches = tables
+        .rc_free
+        .iter()
+        .zip(&tables.tasks)
+        .filter(|&(&free, &kind)| kind == RcTask::Touch && free > at)
+        .count();
+    touches > k::PPU_TOUCH_RC_MACHINES
 }
 
 /// The L2 congruence class of real address `ra`.
@@ -366,24 +435,28 @@ fn l2_class(ra: u64) -> u64 {
     (ra / k::PPU_CACHE_LINE_BYTES) % k::PPU_L2_SETS as u64
 }
 
-/// The first cycle a read-and-claim machine of the L2 can start a task on
-/// the line at real address `ra`: the later of the cycle the first machine
-/// is free and the cycle each machine completes a task on a line of the
-/// same congruence class. [`claim_rc_machine`] starts the task no earlier.
+/// The first cycle a read-and-claim machine of the L2 can start a task of
+/// kind `task` at cycle `at` on the line at real address `ra`. It is the
+/// later of these:
+/// - the cycle a machine is free for the task ([`first_free_for`]);
+/// - the cycle each machine completes a task on a line of the same
+///   congruence class.
 ///
-/// The machines count the tasks of this thread and the tasks of a
-/// runnable sibling together.
-pub(super) fn rc_free_for(tables: &Tables, ra: u64) -> u64 {
+/// [`claim_rc_machine`] starts the task no earlier. The machines count the
+/// tasks of this thread and the tasks of a runnable sibling together.
+pub(super) fn rc_free_for(tables: &Tables, at: u64, ra: u64, task: RcTask) -> u64 {
     let class = l2_class(ra);
     let own = tables.rc_free.iter().zip(&tables.classes);
+    let spare = (&tables.spare_free, &tables.spare_class);
     let sibling = tables.sibling_rc_free.iter().zip(&tables.sibling_classes);
     let same_class = own
+        .chain([spare])
         .chain(sibling)
         .filter(|&(_, &owner)| owner == class)
         .map(|(&free, _)| free)
         .max()
         .unwrap_or(0);
-    first_free(tables).max(same_class)
+    first_free_for(tables, at, task).max(same_class)
 }
 
 /// The cycle each read-and-claim machine of the L2 completes its last
@@ -410,20 +483,27 @@ fn class_store_free(tables: &Tables, ra: u64) -> u64 {
 /// busy. So the first machine is free when the shortest of the
 /// [`PPU_L2_RC_MACHINES`] longest tasks of the two threads completes.
 ///
+/// The task of the spare machine (`spare_free`) counts as one more task
+/// on the same machines. So once the touches fall back to their limit, a
+/// new task waits until no more than five of this thread's tasks run.
+///
 /// [`PPU_L2_RC_MACHINES`]: k::PPU_L2_RC_MACHINES
 fn first_free(tables: &Tables) -> u64 {
     const N: usize = k::PPU_L2_RC_MACHINES;
-    let own = tables.rc_free.iter().copied().min().unwrap_or(0);
+    let mut own = [0; N + 1];
+    own[..N].copy_from_slice(&tables.rc_free);
+    own[N] = tables.spare_free;
+    own.sort_unstable();
     // With no sibling task past this thread's first free machine, that
     // machine is the first free one.
-    if tables.sibling_rc_free.iter().all(|&free| free <= own) {
-        return own;
+    if tables.sibling_rc_free.iter().all(|&free| free <= own[1]) {
+        return own[1];
     }
-    let mut all = [0; 2 * N];
-    all[..N].copy_from_slice(&tables.rc_free);
-    all[N..].copy_from_slice(&tables.sibling_rc_free);
+    let mut all = [0; 2 * N + 1];
+    all[..=N].copy_from_slice(&own);
+    all[N + 1..].copy_from_slice(&tables.sibling_rc_free);
     all.sort_unstable();
-    all[N]
+    all[N + 1]
 }
 
 /// The 16-byte block that holds `ea`.
@@ -597,7 +677,7 @@ pub(super) fn queue_store(
             k::PPU_L2_REQUEST_CYCLES
         };
         let sent = send_l2_request(tables, last, operand.ra, cycles);
-        let start = fetches_done(tables, sent, RcTask::Reload);
+        let start = fetches_done(tables, sent, &[RcTask::Reload, RcTask::Touch]);
         for ra in misses.into_iter().flatten() {
             let own = own_full(tables, start);
             let class = class_store_free(tables, ra) > start;

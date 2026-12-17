@@ -318,7 +318,7 @@ fn load_lines(
     let (mut level, mut queued) = (Level::L1, 0);
     for line in Caches::load_lines(at) {
         let ra = line.address();
-        let machine_free = reload_free_for(tables, t, ra);
+        let machine_free = reload_free_for(tables, t, ra, RcTask::Reload);
         let (got, goes) = tables
             .caches
             .load_line(t, line, skip_l1, machine_free, memory_trip);

@@ -204,6 +204,7 @@ pub(super) fn stretch_pending(c: &mut Core, tables: &mut Tables, began: u64, sta
         &mut tables.l2_request,
         &mut tables.l2_request_free,
         &mut tables.request_hold,
+        &mut tables.spare_free,
     ];
     stretch_after(queued, began, stalled);
     stretch_after(&mut tables.rc_free, began, stalled);
