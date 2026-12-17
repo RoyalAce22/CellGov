@@ -7,7 +7,7 @@ use crate::lv2::{errno, memory, syscall};
 /// after it: the LV2 round trip of `sys_time_get_timebase_frequency`,
 /// the cheapest call.
 ///
-/// The probe's loop of these calls takes 949 cycles an iteration. The
+/// The probe's loop of these calls takes 949 cycles per iteration. The
 /// replay of that loop through the issue model takes the console's
 /// cycles at this round trip. Each capture of LV2 calls also times a loop
 /// of this call. Its other entries exclude the cycles that loop runs past

@@ -176,15 +176,17 @@ const TIMED: u64 = 32;
 ///   `ppu_issue_touch_block_load` capture, the same pass with a `nop` for
 ///   the touch takes the console 7 cycles more than CellGov, and the
 ///   touch adds 31 cycles on the console and 32 in CellGov.
-/// - 1: after eight touches, CellGov is 11 cycles over the console.
+/// - 1, 3 and 5: after eight touches, CellGov is 11 to 17 cycles over the
+///   console.
 /// - 7: eight touches add 23 cycles to the console's pass whose load
 ///   comes 512 instructions after them. They add none to CellGov's pass,
 ///   so CellGov is 36 cycles under the console.
 /// - 17: eight touches with no load after them add nothing to the pass,
 ///   and CellGov runs the pass 6 cycles under the console, as with one
 ///   touch.
-/// - 10: a load from memory 128 instructions after the touch returns 2
-///   cycles late in CellGov.
+/// - 8 and 10: a load from memory whose block the touch put in the data
+///   ERAT returns 2 cycles late in CellGov, as in bodies 3 and 8 of the
+///   `ppu_issue_touch_block_load` capture.
 /// - 9 and 11: after eight touches, CellGov is 16 to 24 cycles over the
 ///   console with a load from memory. The load waits for no
 ///   read-and-claim machine, since the touches keep more of them busy
@@ -192,13 +194,16 @@ const TIMED: u64 = 32;
 /// - 13 and 15: after eight touches, a load in the first touch's set
 ///   waits for the last touch's turn, and CellGov is 12 cycles over the
 ///   console, as in 1.
-const RESIDUALS: [(usize, f64); 15] = [
+const RESIDUALS: [(usize, f64); 18] = [
     (0, -6.5),
     (1, 11.5),
     (2, -10.0),
+    (3, 17.0),
     (4, -8.5),
+    (5, 13.5),
     (6, -12.0),
     (7, -36.0),
+    (8, 2.0),
     (9, 24.0),
     (10, 2.5),
     (11, 16.5),
@@ -210,18 +215,35 @@ const RESIDUALS: [(usize, f64); 15] = [
     (17, -6.5),
 ];
 
+/// The bodies whose slower round a disturbance slowed, so their window
+/// holds the faster round only.
+///
+/// - 3 and 5: the slower round takes 104 and 109 cycles more than the
+///   faster. The rounds of body 1, the same pass at distance 0, lie 3
+///   cycles apart.
+/// - 8: the rounds lie 6 cycles apart. The same pass in the four rounds
+///   of bodies 3 and 8 of the `ppu_issue_touch_block_load` capture lies
+///   within 1 cycle of body 8's faster round.
+const DISTURBED: [usize; 3] = [3, 5, 8];
+
 /// Each body's spread row: CellGov's cycles, the console's fastest run,
-/// and the gap to the slower round's fastest run.
+/// and the gap to the slower round's fastest run, or 0 for a body of
+/// [`DISTURBED`].
 fn rows() -> Vec<SpreadRow> {
     let w = console_words();
     (0..BODIES)
         .map(|b| {
             let (fastest, slower) = console_cycles(&w, b);
+            let spread = if DISTURBED.contains(&b) {
+                0.0
+            } else {
+                slower - fastest
+            };
             (
                 b,
                 cellgov_cycles(b),
                 fastest,
-                slower - fastest,
+                spread,
                 tick_per((1u64 << ITERATIONS_LOG2) as f64),
             )
         })

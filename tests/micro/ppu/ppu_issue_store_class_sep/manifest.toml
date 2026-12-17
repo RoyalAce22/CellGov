@@ -1,0 +1,20 @@
+[test]
+name = "ppu_issue_store_class_sep"
+
+# A hardware probe of whether the cost of the store misses behind a pair
+# of store misses in one L2 congruence class depends on what runs between
+# the flush's sync and the stores. The loops are those of
+# ppu_issue_store_class_queue (a pair in one class, the pair and a line in
+# another class, two pairs; a sync or an lwsync after the stores), each
+# with nothing, one mftb, two mftb or four nops between the flush's sync
+# and the first store. The console capture is the answer; ppu/main.c's
+# header lists the cases and the payload layout.
+
+[observe]
+# 54 big-endian u32 words (216 bytes), as ppu/main.c lists.
+memory_regions = [
+  { name = "result", addr = 0, size = 216 },
+]
+
+[expect]
+outcome = "completed"

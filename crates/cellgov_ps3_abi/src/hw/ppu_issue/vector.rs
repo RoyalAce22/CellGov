@@ -1,4 +1,5 @@
-//! The VMX latencies, the VSCR moves and the microcode ROM.
+//! The VMX latencies other than `vaddfp`'s, the VSCR moves, and the
+//! microcode ROM's start cost, which every microcoded instruction pays.
 
 /// The cycles before the first microword of a microcoded instruction
 /// issues.
@@ -44,7 +45,7 @@ pub const PPU_VMX_SIMPLE_LATENCY_CYCLES: u64 = 4;
 /// [CBE-Handbook p:742 s:A.3.2] Table A-8 gives `mfvscr` no latency.
 ///
 /// In the `ppu_issue_vscr` capture a loop of one `mfvscr` takes 40.25
-/// cycles an iteration. The next `mfvscr` waits at issue for the older one
+/// cycles per iteration. The next `mfvscr` waits at issue for the older one
 /// to complete.
 pub const PPU_MFVSCR_LATENCY_CYCLES: u64 = 40;
 
@@ -53,7 +54,7 @@ pub const PPU_MFVSCR_LATENCY_CYCLES: u64 = 40;
 /// [CBE-Handbook p:742 s:A.3.2] Table A-8 gives `mfvscr` no latency.
 ///
 /// In the `ppu_issue_vscr` capture an `mfvscr v1` and a dependent
-/// `vaddubm v2, v1, v1` take 44.31 cycles an iteration. The `vaddubm`
+/// `vaddubm v2, v1, v1` take 44.31 cycles per iteration. The `vaddubm`
 /// runs 23 cycles after the `mfvscr`, and the next `mfvscr` issues
 /// [`PPU_MFVSCR_VSU_COMPLETE_CYCLES`] after it.
 pub const PPU_MFVSCR_RESULT_CYCLES: u64 = 23;
@@ -65,8 +66,8 @@ pub const PPU_MFVSCR_RESULT_CYCLES: u64 = 23;
 /// older instruction completes.
 ///
 /// In the `ppu_issue_mfvscr_younger` capture an `mfvscr` and 32, 48 and
-/// 64 independent `li` take 53.00, 70.92 and 86.17 cycles an iteration.
-/// The `li` issue one a cycle, from about 20 cycles after the `mfvscr`.
+/// 64 independent `li` take 53.00, 70.92 and 86.17 cycles per iteration.
+/// The `li` issue one per cycle, from about 20 cycles after the `mfvscr`.
 pub const PPU_MFVSCR_YOUNGER_HOLD_CYCLES: u64 = 20;
 
 /// The cycles from the cycle a vector-scalar op runs to the cycle it
@@ -76,7 +77,7 @@ pub const PPU_MFVSCR_YOUNGER_HOLD_CYCLES: u64 = 20;
 /// older instruction completes.
 ///
 /// In the `ppu_issue_mfvscr_gap` capture an `mfvscr` alone takes 40.00
-/// cycles an iteration. With an independent `fadd` it takes 41.00, and
+/// cycles per iteration. With an independent `fadd` it takes 41.00, and
 /// with an independent `vaddubm` it takes 41.03. The younger op runs
 /// [`PPU_MFVSCR_YOUNGER_HOLD_CYCLES`] after the `mfvscr`, and the next
 /// `mfvscr` issues 21 cycles after it.
@@ -89,7 +90,7 @@ pub const PPU_MFVSCR_VSU_COMPLETE_CYCLES: u64 = 21;
 /// older instruction completes.
 ///
 /// In the `ppu_issue_store_drain_distance` capture an `mfvscr`, 16 `li`
-/// and an `std`, `stw` or `stb` take 48.00 cycles an iteration, 8 more
+/// and an `std`, `stw` or `stb` take 48.00 cycles per iteration, 8 more
 /// than with no store. With 4 or 8 `li` after the `std` the loop still
 /// takes 48.00; with 16 or 32 it costs what the `li` cost.
 pub const PPU_MFVSCR_STORE_WAIT_CYCLES: u64 = 12;
@@ -98,7 +99,7 @@ pub const PPU_MFVSCR_STORE_WAIT_CYCLES: u64 = 12;
 /// completes, for a younger `mfvscr`.
 ///
 /// In the `ppu_issue_store_drain_distance` capture an `mfvscr`, 16 `li`
-/// and an `stvx` take 56.00 cycles an iteration. The model gives 56.
+/// and an `stvx` take 56.00 cycles per iteration. The model gives 56.
 pub const PPU_MFVSCR_VECTOR_STORE_WAIT_CYCLES: u64 = 21;
 
 /// The cycles from the cycle a floating-point store issues to the cycle
@@ -120,8 +121,8 @@ pub const PPU_MFVSCR_STORE_GAP_CYCLES: u64 = 1;
 ///
 /// In the `ppu_issue_mfvscr_stores` capture an `mfvscr`, 16 `li` and 1,
 /// 2, 3, 4, 5, 6 or 8 `std` to other doublewords take 48.00, 52.00,
-/// 53.00, 54.26, 55.00, 56.00 and 58.00 cycles an iteration. The stores
-/// issue one a cycle, and the last one completes 15 cycles after it
+/// 53.00, 54.26, 55.00, 56.00 and 58.00 cycles per iteration. The stores
+/// issue one per cycle, and the last one completes 15 cycles after it
 /// issues, against 12 for a store alone
 /// ([`PPU_MFVSCR_STORE_WAIT_CYCLES`]).
 pub const PPU_MFVSCR_QUEUED_STORE_CYCLES: u64 = 3;
@@ -131,7 +132,7 @@ pub const PPU_MFVSCR_QUEUED_STORE_CYCLES: u64 = 3;
 /// doubleword the older store wrote.
 ///
 /// In the `ppu_issue_mfvscr_stores` capture an `mfvscr`, 16 `li` and two
-/// `std` to one doubleword take 56.14 cycles an iteration, and two `stw`
+/// `std` to one doubleword take 56.14 cycles per iteration, and two `stw`
 /// to one doubleword 56.06. Two `std` to two doublewords take 52.00.
 pub const PPU_MFVSCR_SAME_DOUBLEWORD_CYCLES: u64 = 4;
 
@@ -141,7 +142,7 @@ pub const PPU_MFVSCR_SAME_DOUBLEWORD_CYCLES: u64 = 4;
 /// [CBE-Handbook p:742 s:A.3.2] Table A-8 gives `mtvscr` no latency.
 ///
 /// In the `ppu_issue_vscr` capture a loop of one `mtvscr` takes 42.54
-/// cycles an iteration, and 42.23 with four `addi` after it.
+/// cycles per iteration, and 42.23 with four `addi` after it.
 pub const PPU_MTVSCR_HOLD_CYCLES: u64 = 42;
 
 /// The cycles from an `mtvscr` to the first younger vector-scalar
@@ -150,7 +151,7 @@ pub const PPU_MTVSCR_HOLD_CYCLES: u64 = 42;
 /// [CBE-Handbook p:742 s:A.3.2] After `mtvscr` issues, every younger vector-scalar instruction stalls until it completes.
 ///
 /// In the `ppu_issue_vscr` capture an `mtvscr` and four independent
-/// `vaddubm` take 63.40 cycles an iteration. The last `vaddubm`'s result
+/// `vaddubm` take 63.40 cycles per iteration. The last `vaddubm`'s result
 /// is ready seven cycles after the first one issues, so the fence takes
 /// the other 56.
 pub const PPU_MTVSCR_YOUNGER_VSU_CYCLES: u64 = 56;

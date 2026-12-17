@@ -269,18 +269,22 @@ const AGAIN: [usize; 26] = [
 
 /// The loops of [`AGAIN`] that CellGov times below the console's window,
 /// each with the signed bound of its gap in cycles a load:
+/// - loop 9: the load takes its own ERAT-held trip, 3 cycles under the
+///   console's fastest run;
 /// - loops 13 and 14: the load after 6 and 7 counted touches waits less
 ///   than on the console;
 /// - loops 15 to 17: the console's fastest run of these freed loops is
 ///   12 to 60 cycles slower than in the probe's two earlier runs;
-/// - loops 28 to 34: a load after L is 0.4% to 4% faster than on the
+/// - loops 26 to 34: a load after L is 0.4% to 4% faster than on the
 ///   console with or without a second touch.
-const RESIDUALS: [(usize, f64); 10] = [
+const RESIDUALS: [(usize, f64); 12] = [
+    (9, -5.0),
     (13, -30.0),
     (14, -55.0),
     (15, -20.0),
     (16, -30.0),
     (17, -70.0),
+    (26, -30.0),
     (28, -45.0),
     (29, -15.0),
     (30, -10.0),

@@ -65,7 +65,7 @@ fn half_iterations(w: &[u64]) -> u64 {
     w[434]
 }
 
-/// Half `h` of each run that counts in phase `p`, in cycles an iteration.
+/// Half `h` of each run that counts in phase `p`, in cycles per iteration.
 fn console_runs(w: &[u64], p: usize, h: usize) -> Vec<f64> {
     (0..REPS)
         .map(|r| {
@@ -257,7 +257,7 @@ const ONE: u64 = 0x3ff0_0000_0000_0000;
 const STEP_LIMIT: usize = 5_000_000;
 
 /// Phase `p`'s run on the runtime at `budget` instructions a step: each
-/// half's cycles an iteration.
+/// half's cycles per iteration.
 pub(crate) fn replay(p: usize, iterations: u64, budget: Budget) -> [f64; 2] {
     let (main, spin) = main_thread();
     let mut mem = GuestMemory::new(0x1_0000);
@@ -323,7 +323,7 @@ const ADDI_TO_FDIV: usize = 4;
 const FDIV_THEN_ADDI: usize = 5;
 
 /// How far the slowest run of half `h` of phase `p` sits past the mean
-/// of its runs on the console, in cycles an iteration.
+/// of its runs on the console, in cycles per iteration.
 fn console_slowest_past_mean(w: &[u64], p: usize, h: usize) -> f64 {
     let runs = console_runs(w, p, h);
     runs.iter().copied().fold(0.0, f64::max) - mean(&runs)
@@ -394,7 +394,7 @@ const STEADY_FDIV_BAND: f64 = 0.20;
 #[test]
 fn beside_a_steady_fdiv_sibling_the_model_times_the_loop_near_this_console_capture() {
     // Beside the steady `fdiv` sibling the console's median run takes
-    // about 800 cycles an iteration. The sibling's divides stall the shared
+    // about 800 cycles per iteration. The sibling's divides stall the shared
     // issue point back to back, and the model holds each pair of `addi` the
     // divide window past the one before. The `ppu_issue_shared` capture's sibling
     // runs the same divides in a C loop, and there the same loop takes
@@ -415,10 +415,11 @@ fn beside_a_steady_fdiv_sibling_the_model_times_the_loop_near_this_console_captu
 }
 
 /// The share of the console's mean the loop beside a sibling of `fdiv`
-/// and then `addi` may lie from it. The console's runs there spread 0.4%.
+/// and then `addi` may lie over it. The console's runs there spread 0.4%.
 ///
-/// CellGov lies 1.7 to 3.1% over the console's mean. At the runtime's
-/// step, half 0 moves by a few tenths of a cycle an iteration when a
+/// CellGov lies 1.7 to 3.1% over the console's mean, and never under it.
+/// The check holds the loop on that side. At the runtime's
+/// step, half 0 moves by a few tenths of a cycle per iteration when a
 /// load from memory returns sooner: 40.25 with every such trip taking the
 /// chase's cycles, and 40.47 with the shorter trip of a load whose block
 /// the data ERAT holds.
@@ -437,10 +438,11 @@ fn beside_a_sibling_of_fdiv_then_addi_the_model_times_the_loop_near_the_console(
     for h in 0..2 {
         let console = mean(&console_runs(&w, FDIV_THEN_ADDI, h));
         for (at, cellgov) in [("one instruction", one[h]), ("the runtime's", step[h])] {
+            let over = (cellgov - console) / console;
             assert!(
-                (cellgov - console).abs() / console <= FDIV_THEN_ADDI_BAND,
+                over > 0.0 && over <= FDIV_THEN_ADDI_BAND,
                 "half {h} at {at} step: CellGov {cellgov:.2} cycles an iteration, the \
-                 console {console:.2}",
+                 console's mean {console:.2}; the model no longer lies over it within the band",
             );
         }
     }

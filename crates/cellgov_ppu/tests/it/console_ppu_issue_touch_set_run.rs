@@ -12,8 +12,14 @@
 //!
 //! On the console, 9, 12 and 16 touches in one set add about 60, 160 and
 //! 340 cycles to the pass of 8 touches in that set. Spread over sets,
-//! they add about 350, 420 and 680 to the pass of 8. A touch past the
-//! eighth in one set does not hold the thread for a memory trip.
+//! they add about 350, 420 and 680 to the pass of 8.
+//!
+//! 64 steps of the ring end 8192 bytes past where they began. So a
+//! pass's same-set touches revisit the lines of the pass 64 steps
+//! before, which the L2 still holds. In the timed runs, all but one of
+//! them find their line in the L2. The capture therefore does not show
+//! what a run of touches in one set costs from memory. The replay runs
+//! past those 64 passes before it times any, to time the same state.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay_long_for, tick_per, Replay, Seed, SpreadRow,
@@ -111,25 +117,30 @@ fn cellgov_cycles(b: usize) -> f64 {
     replay_long_for(&r, WARM, TIMED).expect("the loop replays")
 }
 
-/// The passes a replay runs before it times any.
-const WARM: u64 = 2;
+/// The passes a replay runs before it times any: past the 64 passes
+/// after which a pass's same-set touches revisit lines that an earlier
+/// pass left in the L2.
+const WARM: u64 = 66;
 
 /// The passes a replay times.
 const TIMED: u64 = 4;
 
 /// The bodies whose replay lies outside the console's window, with the
 /// signed gap the model stays inside, in cycles an iteration:
-/// - 0, 1, 5 and 8: CellGov runs the pass 12 to 50 cycles under the
+/// - 0 to 6 and 8: CellGov runs the pass 5 to 79 cycles under the
 ///   console.
-/// - 4 and 7: with 16 touches in one set and 12 spread over sets,
-///   CellGov runs the pass 116 and 67 cycles over the console.
-const RESIDUALS: [(usize, f64); 6] = [
-    (0, -12.5),
-    (1, -21.0),
-    (4, 116.0),
-    (5, -50.0),
-    (7, 67.0),
-    (8, -30.5),
+/// - 7: with 12 touches spread over sets, CellGov runs the pass 55
+///   cycles over the console.
+const RESIDUALS: [(usize, f64); 9] = [
+    (0, -24.5),
+    (1, -33.5),
+    (2, -55.5),
+    (3, -48.0),
+    (4, -78.5),
+    (5, -62.0),
+    (6, -5.0),
+    (7, 55.0),
+    (8, -42.5),
 ];
 
 /// Each body's spread row: CellGov's cycles, the console's fastest run,

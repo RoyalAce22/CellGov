@@ -85,8 +85,8 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it: eight rounds
-/// of the 8 lines of N or M.
+/// The iterations that each replay times: eight rounds of the 8 lines of
+/// N or M. The same number of iterations runs first, to warm the caches.
 const ITERATIONS: u64 = 64;
 
 /// The console's payload as big-endian words.
@@ -109,12 +109,12 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Loop `k`'s fastest run, in core cycles an iteration.
+/// Loop `k`'s fastest run, in core cycles per iteration.
 fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// CellGov's cycles an iteration for loop `k`.
+/// CellGov's cycles per iteration for loop `k`.
 fn cellgov_cycles(k: usize) -> f64 {
     let mut words = [&P[..], ACCESSES[k], &P, &[MULLD; 40]].concat();
     words.push(0x4200_0000 | ((4 * words.len() as u32).wrapping_neg() & 0xfffc));

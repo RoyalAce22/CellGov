@@ -223,6 +223,10 @@ impl ExecutionUnit for PpuExecutionUnit {
         self.timing.pressure()
     }
 
+    fn ppe_derat_source(&self) -> Option<cellgov_event::UnitId> {
+        self.timing.derat_source()
+    }
+
     fn shadow_stats(&self) -> (u64, u64) {
         (self.shadow_hits, self.shadow_misses)
     }

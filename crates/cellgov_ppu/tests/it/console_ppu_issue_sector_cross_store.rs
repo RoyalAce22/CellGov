@@ -27,11 +27,11 @@ const OFFSETS: [u16; LOOPS] = [16, 24, 28];
 /// One loop of the console's payload.
 #[derive(Clone, Copy, Debug)]
 struct Console {
-    /// The fastest run, in core cycles an iteration.
+    /// The fastest run, in core cycles per iteration.
     fastest: f64,
-    /// The slowest run, in core cycles an iteration.
+    /// The slowest run, in core cycles per iteration.
     slowest: f64,
-    /// One timebase tick over the loop's iterations, in cycles an iteration.
+    /// One timebase tick over the loop's iterations, in cycles per iteration.
     tick: f64,
     /// The effective address of the loop's line.
     line: u64,
@@ -72,14 +72,17 @@ fn line_at(console_line: u64) -> u64 {
     0x10_0000 + console_line % 0x1_0000
 }
 
-/// Iterations the replay times. It runs as many before them, which leave
-/// the line in the L1 as the probe's earlier runs do.
+/// The iterations that the replay times. The same number runs first and
+/// leaves the line in the L1, as the probe's earlier runs do.
 const ITERATIONS: u64 = 512;
 
 /// The words of a loop, and the index of its timed loop's head. r3 holds
 /// the line, r4 the count and r5 the stored doubleword.
 fn program(offset: u16) -> (Vec<u32>, usize) {
     let mut w = vec![0x7c89_03a6]; // mtctr r4
+                                   // No-ops place the head on a 32-byte boundary, as the probe's
+                                   // `.p2align 5` does.
+    w.resize(8, 0x6000_0000); // nop
     let head = w.len();
     w.push(0xf8a3_0000 | u32::from(offset)); // std r5,offset(r3)
     let disp = (head as i64 - w.len() as i64) * 4;
@@ -87,7 +90,7 @@ fn program(offset: u16) -> (Vec<u32>, usize) {
     (w, head)
 }
 
-/// CellGov's core cycles an iteration for the loop that stores at `offset`
+/// CellGov's core cycles per iteration for the loop that stores at `offset`
 /// in the line at `line`.
 fn cellgov(offset: u16, line: u64) -> f64 {
     let (words, head) = program(offset);
@@ -143,7 +146,7 @@ fn cellgov(offset: u16, line: u64) -> f64 {
     (rt.registry().clock(unit).raw() - start) as f64 / ITERATIONS as f64
 }
 
-/// Each loop's (CellGov, console) cycles an iteration.
+/// Each loop's (CellGov, console) cycles per iteration.
 fn rows() -> Vec<(f64, Console)> {
     console()
         .into_iter()

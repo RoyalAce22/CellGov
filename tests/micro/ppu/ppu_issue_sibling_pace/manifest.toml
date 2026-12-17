@@ -1,0 +1,26 @@
+[test]
+name = "ppu_issue_sibling_pace"
+
+# A hardware probe of how a sync, an lwsync and a store burst of one PPE
+# thread wait for a sibling thread that runs dcbf of lines the L2 does
+# not hold with 0, 4, 16 or 64 dependent addi between them, and which
+# thread keeps the L2 when both stream dcbf and stw misses. Five timed
+# loops (256 dependent addi alone, after a sync, after an lwsync, after
+# a sync, six stw and a sync, and six dcbf with six stw and no barrier)
+# run alone and beside each sibling. The sibling starts anew for each
+# run, 40 time-base ticks (about 1600 cycles) before or after the main thread's loop.
+# Every run is recorded with the sibling's rounds in it. The console
+# capture is the answer; ppu/main.c's header lists the configs and the
+# payload layout.
+
+[observe]
+# 1522 big-endian u32 words (6088 bytes), as ppu/main.c lists.
+memory_regions = [
+  { name = "result", addr = 0, size = 6088 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 120000

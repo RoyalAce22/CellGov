@@ -25,7 +25,7 @@ const PROBLEM: Context = Context {
 /// The kernel's context in real mode.
 const REAL: Context = Context {
     mode: MSR_SF,
-    segment_class: None,
+    segment_class: Some(false),
 };
 
 /// One step of a row.
@@ -39,7 +39,7 @@ enum Step {
     Drop(Invalidation),
     /// The sibling's entries in one class: the class, its ways and its use
     /// count.
-    Share(usize, u8, u16),
+    Share(usize, u8, u32),
     /// The number of sibling ways in a class.
     Siblings(usize, usize),
 }
@@ -48,9 +48,10 @@ enum Step {
 fn an_invalidation_drops_the_entries_it_names_and_a_lookup_hits_only_in_its_entry_s_msr_mode() {
     use Invalidation::{All, Class, SegmentClass, Thread};
     use Step::{Drop, In, Look, Share, Siblings};
-    // Blocks 0, 32 and 64 are in class 0, block 1 in class 1. Each row: its
-    // name and its steps. Rows are sorted by name.
-    let rows: [(&str, &[Step]); 7] = [
+    // Blocks 0, 32 and 64 are in class 0, block 1 in class 1 and block 31
+    // in class 31. Each row: its name and its steps. Rows are sorted by
+    // name.
+    let rows: [(&str, &[Step]); 9] = [
         (
             "a lookup in another MSR mode misses and loads a second entry",
             &[
@@ -90,6 +91,10 @@ fn an_invalidation_drops_the_entries_it_names_and_a_lookup_hits_only_in_its_entr
                 Look(0, false),
                 Look(32, false),
             ],
+        ),
+        (
+            "an slbia drops an entry of the last class",
+            &[In(KERNEL), Look(31, false), Drop(Thread), Look(31, false)],
         ),
         (
             "an slbia drops the thread's entries and keeps a sibling way",
@@ -133,6 +138,19 @@ fn an_invalidation_drops_the_entries_it_names_and_a_lookup_hits_only_in_its_entr
                 Look(64, true),
             ],
         ),
+        (
+            "the miss after an slbie fills the way it emptied",
+            &[
+                In(KERNEL),
+                Look(0, false),
+                In(KERNEL_C1),
+                Look(32, false),
+                Drop(SegmentClass(true)),
+                Look(64, false),
+                In(KERNEL),
+                Look(0, true),
+            ],
+        ),
     ];
     for (name, steps) in rows {
         let mut erat = DataErat::new();
@@ -146,8 +164,12 @@ fn an_invalidation_drops_the_entries_it_names_and_a_lookup_hits_only_in_its_entr
                 }
                 Drop(what) => erat.invalidate(what),
                 Share(class, ways, uses) => {
-                    sibling[class] = DeratClass { ways, uses };
-                    erat.share(&sibling);
+                    sibling[class] = DeratClass {
+                        ways,
+                        uses,
+                        ..DeratClass::EMPTY
+                    };
+                    erat.share(&sibling, None);
                 }
                 Siblings(class, n) => {
                     let got = erat.ways[class]
@@ -162,18 +184,25 @@ fn an_invalidation_drops_the_entries_it_names_and_a_lookup_hits_only_in_its_entr
 }
 
 #[test]
-fn an_invalidation_counts_a_use_only_of_each_class_that_loses_an_entry_of_the_thread() {
+fn an_invalidation_counts_a_drop_only_of_each_class_that_loses_an_entry_of_the_thread() {
     let mut erat = DataErat::new();
     erat.translate(0);
     erat.translate(1 << 12);
-    erat.share(&std::array::from_fn(|c| DeratClass {
+    let sibling = std::array::from_fn(|c| DeratClass {
         ways: u8::from(c == 2),
-        uses: u16::from(c == 2),
-    }));
+        uses: u32::from(c == 2),
+        drops: 0,
+    });
+    erat.share(&sibling, None);
     erat.invalidate(Invalidation::All);
     let published = erat.published();
-    assert_eq!(published[0], DeratClass { ways: 0, uses: 2 });
-    assert_eq!(published[1], DeratClass { ways: 0, uses: 2 });
+    let dropped = DeratClass {
+        ways: 0,
+        uses: 1,
+        drops: 1,
+    };
+    assert_eq!(published[0], dropped);
+    assert_eq!(published[1], dropped);
     assert_eq!(published[2], DeratClass::EMPTY);
 }
 

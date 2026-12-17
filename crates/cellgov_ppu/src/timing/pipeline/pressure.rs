@@ -209,6 +209,9 @@ pub(super) fn stretch_pending(c: &mut Core, tables: &mut Tables, began: u64, sta
     stretch_after(queued, began, stalled);
     stretch_after(&mut tables.rc_free, began, stalled);
     stretch_after(&mut tables.sibling_rc_free, began, stalled);
+    for record in &mut tables.class_busy {
+        stretch_after([&mut record.from, &mut record.until], began, stalled);
+    }
 }
 
 /// Adds `stalled` to each time in `times` that is later than `began`.

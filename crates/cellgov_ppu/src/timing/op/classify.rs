@@ -45,16 +45,18 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
 /// [CBE-Handbook p:81 s:4.2.4.1] Each ERAT entry records the MSR translation mode it was loaded in.
 /// [PPC-Book3 p:49 s:4.11.3.1] The SLB entry whose ESID is EA bits 0:35 translates the access, and its class is the C bit.
 ///
-/// With MSR\[DR\] = 0, or when no valid SLB entry holds the ESID, the
-/// access has no segment class.
+/// [CBE-Handbook p:99 s:4.2.8.1] An access in real mode (MSR\[DR\] = 0) has class 0.
+///
+/// With MSR\[DR\] = 1 and no valid SLB entry for the ESID, the access has
+/// no segment class.
 fn derat_context(s: &SupervisorState, ea: u64) -> Context {
-    let class = (s.msr & MSR_DR != 0)
-        .then(|| {
-            s.slb
-                .iter()
-                .find(|e| e.valid() && e.esid_v & SLB_ESID == ea & SLB_ESID)
-        })
-        .flatten()
+    if s.msr & MSR_DR == 0 {
+        return Context::new(s.msr, Some(false));
+    }
+    let class = s
+        .slb
+        .iter()
+        .find(|e| e.valid() && e.esid_v & SLB_ESID == ea & SLB_ESID)
         .map(|e| e.vsid_flags & SLB_C != 0);
     Context::new(s.msr, class)
 }
@@ -794,7 +796,7 @@ fn classify_insn(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         // `ppu_issue_store_miss_eieio` capture, a store miss adds 2 cycles to
         // a loop with an `eieio` after the store, and 324 to the same loop
         // with a `sync`.
-        I::Eieio => one(Op::on(unit::LSU)),
+        I::Eieio => one(Op::on(unit::LSU).kind(Kind::Eieio)),
         I::Isync => one(Op::on(unit::LSU).kind(Kind::Barrier(Barrier::Isync))),
     }
 }

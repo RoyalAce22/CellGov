@@ -83,7 +83,7 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Body `b`'s fastest run in each round, faster first, in core cycles an
+/// Body `b`'s fastest run in each round, faster first, in core cycles per
 /// iteration.
 fn console_cycles(words: &[u64], b: usize) -> (f64, f64) {
     let per =
@@ -112,7 +112,7 @@ fn body(b: usize) -> Vec<u32> {
     .concat()
 }
 
-/// CellGov's cycles an iteration for body `b`.
+/// CellGov's cycles per iteration for body `b`.
 fn cellgov_cycles(b: usize) -> f64 {
     let r = Replay {
         loop_index: b,
@@ -130,8 +130,8 @@ const WARM: u64 = 32;
 const TIMED: u64 = 32;
 
 /// The bodies whose replay lies outside the console's window, with the
-/// signed gap the model stays inside, in cycles an iteration. Each gap
-/// is open work:
+/// signed gap the model stays inside, in cycles per iteration. Each gap
+/// is a difference that the model does not yet close:
 /// - 0: a load of an L2 line in the memory load's set takes 19 cycles
 ///   longer than one in another set on the console. CellGov's takes 14
 ///   cycles under the console's, and 7 under its own load in another

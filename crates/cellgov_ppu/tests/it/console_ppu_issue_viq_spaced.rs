@@ -155,8 +155,8 @@ fn beside_a_sibling_of_spaced_divides_the_model_times_the_loop_near_the_console(
 /// The model times the row of 4 `addi` after each divide 4 to 8 percent
 /// fast of the console. The replay times how the loop lines up with the
 /// sibling's rounds, so a shift of either thread's first cycles moves a
-/// cell. The data ERAT misses of the threads' first accesses move the
-/// 5-divide cell from 6.4 to 7.9 percent fast.
+/// cell. The data ERAT misses of the threads' first accesses put the
+/// 5-divide cell farther below the console than [`BAND`] allows.
 const BELOW_BAND: [((usize, usize), f64); 1] = [((5, 4), 0.085)];
 
 #[test]

@@ -2,7 +2,7 @@
 //! next L1 sector.
 
 use super::{classify, PpeTiming};
-use crate::instruction::PpuInstruction as I;
+use crate::instruction::{FusedPair, PpuInstruction as I};
 use crate::state::PpuState;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
@@ -239,6 +239,27 @@ fn ldu_split(imm: i16, skew: u64) -> u64 {
     use_gap_at(ldu(imm), LINE + skew, 0) - use_gap(ldu(16))
 }
 
+/// [`use_gap`] for the fused `ldu r6,8(r3); ldu r4,d(r3)` whose second
+/// `ldu` reads at line offset `off`, less the gap of the pair whose second
+/// `ldu` reads at the aligned offset 16.
+///
+/// [PPC-Book1 p:39 s:3.3] an `ldu` writes its effective address to RA, so
+/// the second `ldu` adds `d` to the first one's address: `d` is `off` - 8.
+/// A nonzero first displacement keeps that chained base visible.
+fn ldu_pair_split(off: i16) -> u64 {
+    let pair = |off: i16| {
+        I::Fused(FusedPair::LduLdu {
+            rt1: 6,
+            ra1: 3,
+            off1: 8,
+            rt2: 4,
+            ra2: 3,
+            off2: off - 8,
+        })
+    };
+    use_gap(pair(off)) - use_gap(pair(16))
+}
+
 /// [`use_gap`] for the X-form load `insn` with r7 = `off`, less its gap
 /// at the aligned offset 16.
 fn x_split(insn: I, off: u64) -> u64 {
@@ -261,13 +282,14 @@ fn a_doubleword_load_across_a_sector_pays_the_split_of_its_form() {
     let indexed = split + k::PPU_SECTOR_CROSS_INDEXED_LOAD_CYCLES;
     let ldu = split + k::PPU_SECTOR_CROSS_LDU_CYCLES;
     let retry = k::PPU_SECTOR_CROSS_BYTE_RETRY_CYCLES;
-    let rows: [(&str, u64, u64); 15] = [
+    let rows: [(&str, u64, u64); 16] = [
         ("ld 25", ld_split(24, 1), split + retry),
         ("ld 28", ld_split(28, 0), split),
         ("ld 29", ld_split(28, 1), split + retry),
         ("ldbrx 28", x_split(ldbrx, 28), indexed + retry),
         ("ldu 25", ldu_split(24, 1), ldu + retry),
         ("ldu 28", ldu_split(28, 0), ldu),
+        ("ldu ldu 28", ldu_pair_split(28), ldu),
         ("ldux 28", x_split(ldux, 28), split),
         ("ldux 29", x_split(ldux, 29), split + retry),
         ("ldx 25", x_split(ldx(), 25), indexed + retry),

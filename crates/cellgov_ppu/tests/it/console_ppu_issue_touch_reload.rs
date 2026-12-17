@@ -131,16 +131,19 @@ pub(crate) fn assert_within(k: usize, cellgov: f64, console: f64, gap: f64) {
     );
 }
 
+/// The gap of loop 0, the touch and then the load. The ERAT holds the
+/// load's block, and the load takes 420.2 cycles on the console. A load
+/// that waited for a touch's trip of
+/// [`PPU_MEMORY_LOAD_USE_CYCLES`](cellgov_ps3_abi::hw::ppu_issue::PPU_MEMORY_LOAD_USE_CYCLES)
+/// would lie 5.7% above it.
+const TOUCH_THEN_LOAD_GAP: f64 = 0.01;
+
 #[test]
-fn a_touched_load_replays_within_the_chase_spread_alone_and_after_eight_touches_in_its_set() {
+fn a_touched_load_replays_within_one_percent_alone_and_within_the_chase_spread_after_eight_touches_in_its_set(
+) {
     let w = console_words();
-    for k in [0, 1] {
-        assert_within(
-            k,
-            cellgov_cycles(k),
-            console_cycles(&w, k),
-            IN_ORDER_CHASE_GAP,
-        );
+    for (k, gap) in [(0, TOUCH_THEN_LOAD_GAP), (1, IN_ORDER_CHASE_GAP)] {
+        assert_within(k, cellgov_cycles(k), console_cycles(&w, k), gap);
     }
 }
 

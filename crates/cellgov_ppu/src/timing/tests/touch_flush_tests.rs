@@ -54,12 +54,13 @@ fn a_demand_reload_from_memory_ends_the_touch_of_its_line() {
     assert_eq!(caches.arrival(100, Operand::untranslated(LINE_A, 8)), 0);
 }
 
-#[test]
-fn a_load_of_a_touched_line_waits_no_longer_than_its_own_trip_to_memory() {
+/// The cycles each of eight `dcbt` of eight lines, `load` of the last
+/// line, and an `add` of the load's result issue at.
+fn touched_load_cycles(load: I) -> Vec<u64> {
     let mut timing = PpeTiming::new();
     let mut state = PpuState::new();
     // Eight touches of eight lines queue one request every
-    // PPU_TOUCH_INTERVAL_CYCLES. The load reads the last line, and starts
+    // PPU_TOUCH_INTERVAL_CYCLES. The load reads the last line. It starts
     // when the last touch takes its request.
     let mut insns = Vec::new();
     for i in 0..8u8 {
@@ -73,11 +74,7 @@ fn a_load_of_a_touched_line_waits_no_longer_than_its_own_trip_to_memory() {
             th: 0,
         });
     }
-    insns.push(I::Ld {
-        rt: 20,
-        ra: 17,
-        imm: 0,
-    });
+    insns.push(load);
     insns.push(I::Add {
         rt: 21,
         ra: 20,
@@ -92,7 +89,36 @@ fn a_load_of_a_touched_line_waits_no_longer_than_its_own_trip_to_memory() {
         let issued = timing.retire_instruction(at, &ops[..n], at + 4);
         cycles.extend_from_slice(&issued[..n]);
     }
+    cycles
+}
+
+#[test]
+fn a_load_of_a_touched_line_waits_no_longer_than_its_own_trip_to_memory() {
+    let cycles = touched_load_cycles(I::Ld {
+        rt: 20,
+        ra: 17,
+        imm: 0,
+    });
     let taken = cycles[0] + k::PPU_TOUCH_DERAT_MISS_CYCLES + 7 * k::PPU_TOUCH_ISSUE_INTERVAL_CYCLES;
     assert!(cycles[8] < taken);
-    assert_eq!(cycles[9], taken + k::PPU_MEMORY_LOAD_USE_CYCLES);
+    assert_eq!(cycles[9], taken + k::PPU_MEMORY_LOAD_ERAT_HIT_CYCLES);
+}
+
+#[test]
+fn a_word_load_across_a_sector_takes_at_least_its_split_cycles_more_than_one_within_it() {
+    let load = |imm| I::Lwz {
+        rt: 20,
+        ra: 17,
+        imm,
+    };
+    // The word at offset 30 of the touched line crosses a 32-byte sector,
+    // and the word at offset 28 does not.
+    let across = touched_load_cycles(load(30));
+    let within = touched_load_cycles(load(28));
+    assert!(
+        across[9] >= within[9] + k::PPU_SECTOR_CROSS_WORD_LOAD_CYCLES,
+        "{} cycles across, {} within",
+        across[9],
+        within[9]
+    );
 }

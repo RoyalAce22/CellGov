@@ -40,13 +40,14 @@ use super::op::{
     address_extra, is_fpr, is_vr, unit, Barrier, Kind, Op, StoreSplit, Target, NO_REG, REGS,
 };
 use super::predictor::Predictor;
-use cellgov_exec::{L2Task, PpeIssuePressure};
+use cellgov_event::UnitId;
+use cellgov_exec::{L2Task, L2TaskKind, PpeIssuePressure};
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_ALWAYS;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 use pressure::{divides, note_divide, note_pressure, sibling_stall, stretch_pending, weigh_over};
 use store_queue::{
-    barrier_start, claim_rc_machine, hold_stwu_address, queue_flush_miss, queue_room, queue_store,
-    reload_free_for, request_wait,
+    barrier_start, claim_rc_machine, close_flushed_classes, hold_stwu_address, note_sync_flush,
+    queue_flush_miss, queue_room, queue_store, reload_free_for, request_wait,
 };
 
 mod load;
@@ -68,6 +69,9 @@ mod divide_window_tests;
 #[cfg(test)]
 #[path = "tests/erat_context_tests.rs"]
 mod erat_context_tests;
+#[cfg(test)]
+#[path = "tests/erat_idle_sibling_tests.rs"]
+mod erat_idle_sibling_tests;
 
 #[cfg(test)]
 #[path = "tests/fenced_access_clock_tests.rs"]
@@ -90,6 +94,12 @@ mod resumed_call_tests;
 #[cfg(test)]
 #[path = "tests/sized_call_tests.rs"]
 mod sized_call_tests;
+#[cfg(test)]
+#[path = "tests/store_done_order_tests.rs"]
+mod store_done_order_tests;
+#[cfg(test)]
+#[path = "tests/store_erat_drain_tests.rs"]
+mod store_erat_drain_tests;
 #[cfg(test)]
 #[path = "tests/stretch_pending_tests.rs"]
 mod stretch_pending_tests;
@@ -349,20 +359,6 @@ const PRESSURE_WINDOW_INSTRUCTIONS: u32 = 8;
 /// the cache.
 const PENDING_ENTRIES: usize = k::PPU_STORE_QUEUE_ENTRIES + k::PPU_STORE_WRITE_BACK_ENTRIES;
 
-/// The kind of task a read-and-claim machine of the L2 does.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-enum RcTask {
-    /// A `dcbf` of a line the L2 does not hold, or no task.
-    #[default]
-    Flush,
-    /// The fetch of a line from memory for a load.
-    Reload,
-    /// The fetch of a line from memory for a touch.
-    Touch,
-    /// The fetch of a line from memory for a store.
-    Store,
-}
-
 /// One pending store entry: the bytes stores wrote to one 16-byte block.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Queued {
@@ -375,10 +371,53 @@ struct Queued {
     done: u64,
 }
 
+/// The most `dcbf` that a [`Tables`] records between two `sync`.
+const SYNC_FLUSHES: usize = 8;
+
+/// The L2 congruence classes a [`Tables`] keeps closed at once after
+/// their `dcbf` ([`ClassBusy`]).
+///
+/// [CBE-Handbook p:143 s:6.1.5.5] the L2 castout queue holds six lines.
+const CLASS_BUSY_RECORDS: usize = 6;
+
+// A `sync` closes at most one class per two `dcbf` that it records. Its
+// own cycles outlast the window of the `sync` before it. So
+// `close_flushed_classes` finds room for each record without ending an
+// open window.
+const _: () = assert!(
+    CLASS_BUSY_RECORDS > 0
+        && SYNC_FLUSHES / 2 <= CLASS_BUSY_RECORDS
+        && k::PPU_DCBF_CLASS_PAIR_BUSY_CYCLES < k::PPU_SYNC_CYCLES
+);
+
+/// An L2 congruence class closed to a store miss after two `dcbf` of
+/// modified lines in it and a `sync` ([`k::PPU_DCBF_CLASS_PAIR_BUSY_CYCLES`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct ClassBusy {
+    /// The class.
+    class: u64,
+    /// The first issue cycle of a store miss that waits for the class.
+    /// A store miss that issues earlier takes the class, and ends the
+    /// record.
+    from: u64,
+    /// The cycle the class opens, or 0 for no record.
+    until: u64,
+}
+
 /// The tables a faulted batch keeps: the caches, the predictor and the
 /// store queue. They advance on instructions the batch retires again.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Tables {
+    /// The `dcbf` since the last `sync`, oldest first, as each line's L2
+    /// congruence class and whether a store modified the line. The first
+    /// [`SYNC_FLUSHES`] keep an entry. Later ones only count.
+    sync_flushes: [(u64, bool); SYNC_FLUSHES],
+    /// How many `dcbf` the thread issued since the last `sync`, with the
+    /// dropped ones. The first `min(sync_flush_count, SYNC_FLUSHES)`
+    /// entries of `sync_flushes` hold a `dcbf`.
+    sync_flush_count: usize,
+    /// The classes the last `sync`s closed ([`ClassBusy`]).
+    class_busy: [ClassBusy; CLASS_BUSY_RECORDS],
     caches: Caches,
     predictor: Predictor,
     /// The pending store entries, a ring in the order the stores queued
@@ -414,11 +453,11 @@ struct Tables {
     classes: [u64; k::PPU_L2_RC_MACHINES],
     /// The kind of the last task of each read-and-claim machine, beside
     /// that machine's cycle in `rc_free`.
-    tasks: [RcTask; k::PPU_L2_RC_MACHINES],
+    tasks: [L2TaskKind; k::PPU_L2_RC_MACHINES],
     /// The cycle the last load's fetch that took the machine this thread's
     /// touches leave free past their limit completes, or 0
     /// ([`store_queue::claim_rc_machine`]). The sibling thread's pressure
-    /// leaves this task out.
+    /// counts it among this thread's tasks ([`PpeTiming::l2_tasks`]).
     spare_free: u64,
     /// The L2 congruence class of the line of the task in `spare_free`.
     spare_class: u64,
@@ -432,6 +471,8 @@ struct Tables {
     /// The L2 congruence class of the line of each task in
     /// `sibling_rc_free`.
     sibling_classes: [u64; k::PPU_L2_RC_MACHINES],
+    /// The kind of each task in `sibling_rc_free`.
+    sibling_kinds: [L2TaskKind; k::PPU_L2_RC_MACHINES],
     /// The siblings' tasks that `sibling_rc_free` holds, as the last
     /// pressure gave them.
     sibling_tasks: [L2Task; k::PPU_L2_RC_MACHINES],
@@ -611,6 +652,9 @@ impl PpeTiming {
                 group_open: 0,
             },
             tables: Box::new(Tables {
+                sync_flushes: [(0, false); SYNC_FLUSHES],
+                sync_flush_count: 0,
+                class_busy: [ClassBusy::default(); CLASS_BUSY_RECORDS],
                 caches: Caches::new(),
                 predictor: Predictor::new(),
                 stores: [Queued::default(); PENDING_ENTRIES],
@@ -624,11 +668,12 @@ impl PpeTiming {
                 request_hold: 0,
                 rc_free: [0; k::PPU_L2_RC_MACHINES],
                 classes: [0; k::PPU_L2_RC_MACHINES],
-                tasks: [RcTask::Flush; k::PPU_L2_RC_MACHINES],
+                tasks: [L2TaskKind::Flush; k::PPU_L2_RC_MACHINES],
                 spare_free: 0,
                 spare_class: 0,
                 sibling_rc_free: [0; k::PPU_L2_RC_MACHINES],
                 sibling_classes: [0; k::PPU_L2_RC_MACHINES],
+                sibling_kinds: [L2TaskKind::Flush; k::PPU_L2_RC_MACHINES],
                 sibling_tasks: [L2Task::FREE; k::PPU_L2_RC_MACHINES],
                 sibling_epoch: 0,
             }),
@@ -644,12 +689,21 @@ impl PpeTiming {
     /// The siblings' L2 tasks start from this thread's cycle ([`Self::now`]).
     /// When the tasks and their [`PpeIssuePressure::l2_epoch`] equal the
     /// last ones, no sibling ran since, so the tasks keep the cycles they
-    /// complete at. A runnable sibling's data ERAT entries take ways of
-    /// this thread's data ERAT. With no sibling runnable, the entries the
-    /// last one left keep their ways.
+    /// complete at.
+    ///
+    /// This thread's data ERAT takes the entries in `pressure` as sibling
+    /// ways in these cases:
+    /// - a sibling is runnable;
+    /// - no sibling is runnable, and `pressure` names the blocked thread
+    ///   whose entries this thread took last ([`Self::derat_source`]).
+    ///
+    /// A lookup that the sibling made before it blocked counts before this
+    /// thread's lookups. A lookup that it makes after it wakes counts after
+    /// them.
     pub(crate) fn set_siblings(&mut self, siblings: u32, pressure: PpeIssuePressure) {
-        if siblings > 0 {
-            self.tables.caches.share_erat(&pressure.derat);
+        if siblings > 0 || pressure.derat_source.is_some() {
+            let (derat, source) = (&pressure.derat, pressure.derat_source);
+            self.tables.caches.share_erat(derat, source);
         }
         let (tasks, epoch) = if siblings == 0 {
             (
@@ -666,13 +720,18 @@ impl PpeTiming {
         }
         t.sibling_tasks = tasks;
         t.sibling_epoch = epoch;
-        let slots = t.sibling_rc_free.iter_mut().zip(&mut t.sibling_classes);
-        for ((free, class), task) in slots.zip(tasks) {
+        let slots = t
+            .sibling_rc_free
+            .iter_mut()
+            .zip(&mut t.sibling_classes)
+            .zip(&mut t.sibling_kinds);
+        for (((free, class), kind), task) in slots.zip(tasks) {
             *free = match task.remaining {
                 0 => 0,
                 cycles => now + u64::from(cycles),
             };
             *class = u64::from(task.class);
+            *kind = task.kind;
         }
         self.set_sibling_stalls(siblings, pressure);
     }
@@ -696,6 +755,12 @@ impl PpeTiming {
             let c = &mut self.core;
             c.gate = c.gate.min(c.floor.saturating_mul(256));
         }
+    }
+
+    /// The PPE thread whose data ERAT entries the last
+    /// [`Self::set_siblings`] took, or `None`.
+    pub(crate) fn derat_source(&self) -> Option<UnitId> {
+        self.tables.caches.erat_source()
     }
 
     /// What this thread's recent stalls at the shared issue point add to
@@ -767,6 +832,8 @@ impl PpeTiming {
             l2_tasks: self.l2_tasks(),
             l2_epoch: self.l2_epoch(),
             derat: self.tables.caches.erat_entries(),
+            // The runtime names the thread (`Runtime::ppe_siblings`).
+            derat_source: None,
         }
     }
 
@@ -774,10 +841,11 @@ impl PpeTiming {
     /// [`LONGEST_RC_TASK`], or 0.
     fn l2_epoch(&self) -> u64 {
         let now = self.core.floor;
-        let cut = self
-            .tables
+        let t = &self.tables;
+        let cut = t
             .rc_free
             .iter()
+            .chain([&t.spare_free])
             .any(|&free| free.saturating_sub(now) > LONGEST_RC_TASK);
         if cut {
             now
@@ -787,7 +855,8 @@ impl PpeTiming {
     }
 
     /// The tasks this thread keeps on the L2's read-and-claim machines past
-    /// its cycle ([`Self::now`]), longest first.
+    /// its cycle ([`Self::now`]), longest first. The spare machine's load
+    /// (`spare_free`) is one of them, and the shortest of the seven drops.
     ///
     /// Each task's remaining cycles are at most [`LONGEST_RC_TASK`]. A
     /// machine works on one task at a time, so the sibling sees at most one
@@ -795,18 +864,24 @@ impl PpeTiming {
     /// store queue can hold the requests of a run of stores past the
     /// thread's cycle.
     fn l2_tasks(&self) -> [L2Task; k::PPU_L2_RC_MACHINES] {
+        const N: usize = k::PPU_L2_RC_MACHINES;
         let now = self.core.floor;
         let t = &self.tables;
-        let mut out = [L2Task::FREE; k::PPU_L2_RC_MACHINES];
-        for (slot, (&free, &class)) in out.iter_mut().zip(t.rc_free.iter().zip(&t.classes)) {
+        let own = t.rc_free.iter().zip(&t.classes).zip(&t.tasks);
+        let spare = ((&t.spare_free, &t.spare_class), &L2TaskKind::Reload);
+        let mut all = [L2Task::FREE; N + 1];
+        for (slot, ((&free, &class), &task)) in all.iter_mut().zip(own.chain([spare])) {
             if free > now {
                 *slot = L2Task {
                     remaining: (free - now).min(LONGEST_RC_TASK) as u32,
                     class: u32::try_from(class).unwrap_or(u32::MAX),
+                    kind: task,
                 };
             }
         }
-        out.sort_unstable_by(|a, b| b.cmp(a));
+        all.sort_unstable_by(|a, b| b.cmp(a));
+        let mut out = [L2Task::FREE; N];
+        out.copy_from_slice(&all[..N]);
         out
     }
 
@@ -1247,6 +1322,30 @@ impl PpeTiming {
             }
             c.vsu_fence = t + k::PPU_MTVSCR_YOUNGER_VSU_CYCLES;
         }
+        // [CBE-Handbook p:319 s:10.7.2.3] on a load or store D-ERAT miss, the thread's younger instructions flush and its dispatch stalls until the D-ERAT holds the translation.
+        // The page says nothing of the store's own completion. CellGov has
+        // the store complete no earlier than the ERAT's wait, since it has
+        // no real address before then. A floating-point store's data and
+        // completion for a drain run beside the translation. In the
+        // `ppu_issue_derat_store_drain` capture an `mfvscr` or a `sync`
+        // after an `stfd` in a block the ERAT does not hold takes 5 and 2
+        // cycles more than after one in a block it holds, and after an
+        // `std` 25 and 24 more ([`note_store_done`]). A younger `mffs`
+        // takes 20 and 24 more, which CellGov leaves to its `fp_store_read`
+        // and the dispatch stall (a gap, in the capture's test).
+        self.tables.caches.set_erat_context(op.derat);
+        let erat = match op.kind {
+            Kind::Store {
+                ea,
+                ra,
+                len,
+                tail,
+                inhibited,
+                ..
+            } => self.translate(t, Operand { ea, ra, len, tail }, inhibited),
+            _ => 0,
+        };
+        let c = &mut self.core;
         // [CBE-Handbook p:720 s:A.1.2] a floating-point store goes to the
         // FPU as well as the LSU.
         // A drain that uses the VSU, other than an `mffs`, waits for its data
@@ -1275,7 +1374,7 @@ impl PpeTiming {
             c.fp_store_data = c.fp_store_data.max(sent + k::PPU_FP_STORE_DATA_CYCLES);
             c.fp_store_done = c.fp_store_done.max(sent + k::PPU_FP_STORE_COMPLETE_CYCLES);
         }
-        note_store_done(c, op, t, last);
+        note_store_done(c, op, t + erat, last, erat);
         c.fpscr_partner = None;
         if op.is_fpscr_read() {
             c.status_read = exec + k::PPU_MFFS_LATENCY_CYCLES;
@@ -1289,7 +1388,6 @@ impl PpeTiming {
             c.vscr_hold = t + k::PPU_MFVSCR_YOUNGER_HOLD_CYCLES;
         }
 
-        self.tables.caches.set_erat_context(op.derat);
         match op.kind {
             Kind::Load {
                 ea,
@@ -1310,7 +1408,6 @@ impl PpeTiming {
                 ..
             } => {
                 let at = Operand { ea, ra, len, tail };
-                let erat = self.translate(t, at, inhibited);
                 let (t, exec) = (t + erat, exec + erat);
                 queue_store(&mut self.tables, t, exec, op, at, inhibited);
                 // [CBE-Handbook p:730 s:A.1.3.2] the PPE flushes and
@@ -1333,7 +1430,7 @@ impl PpeTiming {
             }
             Kind::Touch { ea, ra, inhibited } => {
                 // The thread waits for a touch's data ERAT miss
-                // (`PPU_TOUCH_DERAT_MISS_CYCLES`), and for a full touch queue
+                // (`Caches::touch_translation`), and for a full touch queue
                 // (`Caches::touch_after`). It does not wait for
                 // the touch to take its request: a later load waits for the
                 // last touch to take its request, and for what a run past a
@@ -1343,17 +1440,21 @@ impl PpeTiming {
                 // - it misses the L1 for a line no touch still brings;
                 // - it hits a set that a touch reload from memory will write.
                 // A touch that misses the data ERAT runs only after the
-                // ERAT reloads the translation. A touch that a fault or a
-                // guarded page cancels uses no ERAT entry: no capture
-                // times one.
+                // ERAT reloads the translation. A touch that a fault
+                // cancels uses no ERAT entry: no capture times one.
+                // [CBE-Handbook p:145 s:6.1.6.2] a caching-inhibited page and a guarded page each cancel a touch, as separate conditions.
+                // No capture times a touch that a guarded, cacheable page
+                // cancels. CellGov has it wait as one that a
+                // caching-inhibited page cancels.
                 let erat = if ra.is_some() || inhibited {
                     self.tables.caches.touch_translation(ea, ra)
                 } else {
                     0
                 };
                 let t = t + erat;
-                let machine_free =
-                    ra.map_or(0, |ra| reload_free_for(&self.tables, t, ra, RcTask::Touch));
+                let machine_free = ra.map_or(0, |ra| {
+                    reload_free_for(&self.tables, t, ra, L2TaskKind::Touch)
+                });
                 let touched = self.tables.caches.touch_after(t, ea, ra, machine_free);
                 if let (Some(sent), Some(ra)) = (touched.fetch, ra) {
                     claim_rc_machine(
@@ -1361,7 +1462,7 @@ impl PpeTiming {
                         sent,
                         ra,
                         k::PPU_LOAD_MISS_RC_CYCLES,
-                        RcTask::Touch,
+                        L2TaskKind::Touch,
                     );
                 }
                 let c = &mut self.core;
@@ -1372,9 +1473,11 @@ impl PpeTiming {
             }
             Kind::Flush { ea, ra } => {
                 let t = t + self.translate_block(t, ea);
-                if !self.tables.caches.flush(t, ra) {
+                let (held, modified) = self.tables.caches.flush(t, ra);
+                if !held {
                     queue_flush_miss(&mut self.tables, t, ra);
                 }
+                note_sync_flush(&mut self.tables, ra, modified);
             }
             Kind::StoreBack { ea, ra } => {
                 let t = t + self.translate_block(t, ea);
@@ -1393,12 +1496,16 @@ impl PpeTiming {
                 self.branch(pc, t, bo, link, target, taken, next_pc);
                 return t;
             }
+            Kind::Eieio => self.tables.caches.ncu.eieio(t),
             Kind::Barrier(barrier) => {
                 // [CBE-Handbook p:722 s:A.1.2] after a `sync` or `lwsync`
                 // issues, it forces older stores out of the store queue.
                 let queued = self.tables.stores.iter().any(|s| s.done > t);
                 let back =
                     barrier_start(&self.tables, t, barrier) + barrier_cycles(barrier, queued);
+                if barrier == Barrier::Sync {
+                    close_flushed_classes(&mut self.tables, back);
+                }
                 let c = &mut self.core;
                 c.floor = c.floor.max(back);
                 // The next instruction issues no earlier than `back`, so it
@@ -1686,9 +1793,14 @@ fn store_wait(op: &Op) -> u64 {
 }
 
 /// Records the cycle the store `op`, issued from `t` to `last`, completes
-/// for a younger `mfvscr`.
+/// for a younger `mfvscr`. `erat` is the wait for the store's translation.
+///
+/// The store completes `store_wait` after `last`. It completes no earlier
+/// than the translation wait plus the wait of a store of a general
+/// register. A floating-point or vector store's data path outlasts that
+/// wait, so the two run side by side.
 #[inline]
-fn note_store_done(c: &mut Core, op: &Op, t: u64, last: u64) {
+fn note_store_done(c: &mut Core, op: &Op, t: u64, last: u64, erat: u64) {
     let Kind::Store { ra, len, .. } = op.kind else {
         return;
     };
@@ -1700,8 +1812,8 @@ fn note_store_done(c: &mut Core, op: &Op, t: u64, last: u64) {
         (true, false) => k::PPU_MFVSCR_QUEUED_STORE_CYCLES,
         (true, true) => k::PPU_MFVSCR_QUEUED_STORE_CYCLES + k::PPU_MFVSCR_SAME_DOUBLEWORD_CYCLES,
     };
-    c.store_done =
-        (last + store_wait(op) + queued).max(c.store_done + k::PPU_MFVSCR_STORE_GAP_CYCLES);
+    let wait = store_wait(op).max(erat + k::PPU_MFVSCR_STORE_WAIT_CYCLES);
+    c.store_done = (last + wait + queued).max(c.store_done + k::PPU_MFVSCR_STORE_GAP_CYCLES);
     c.store_dwords = dwords;
 }
 

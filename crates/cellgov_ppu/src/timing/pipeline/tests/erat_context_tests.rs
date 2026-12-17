@@ -42,11 +42,12 @@ const TLBIE_LARGE: u32 = x_word(306, 1);
 const TLBIEL: u32 = x_word(274, 0);
 
 /// The cycles from the second of two loads of [`LINE`] to the `addi`
-/// after it. Between the loads runs the privileged word `between` with
-/// `rb` in r12, and the MSR then becomes `msr`.
-fn gap(between: u32, rb: u64, msr: u64) -> u64 {
+/// after it. The first load runs under MSR `first`. Between the loads
+/// runs the privileged word `between` with `rb` in r12, and the MSR then
+/// becomes `msr`.
+fn gap(first: u64, between: u32, rb: u64, msr: u64) -> u64 {
     let mut timing = PpeTiming::new();
-    let mut supervisor = SupervisorState::new(KERNEL);
+    let mut supervisor = SupervisorState::new(first);
     supervisor.slb[0] = SlbEntry {
         esid_v: (LINE & SLB_ESID) | SLB_VALID,
         vsid_flags: SLB_C,
@@ -73,13 +74,14 @@ fn gap(between: u32, rb: u64, msr: u64) -> u64 {
 
 #[test]
 fn a_load_after_an_invalidation_of_its_entry_or_a_change_of_msr_mode_waits_for_the_erat() {
-    let hit = gap(MFMSR, 0, KERNEL);
-    // Each row: its name, the word between the loads, its RB, the MSR of
-    // the second load, and whether that load misses. Rows are sorted by
-    // name.
-    let rows: [(&str, u32, u64, u64, bool); 10] = [
+    let hit = gap(KERNEL, MFMSR, 0, KERNEL);
+    // Each row: its name, the MSR of the first load, the word between the
+    // loads, its RB, the MSR of the second load, and whether that load
+    // misses. Rows are sorted by name.
+    let rows: [(&str, u64, u32, u64, u64, bool); 11] = [
         (
             "a tlbie of a large page",
+            KERNEL,
             TLBIE_LARGE,
             OTHER_CLASS,
             KERNEL,
@@ -87,32 +89,64 @@ fn a_load_after_an_invalidation_of_its_entry_or_a_change_of_msr_mode_waits_for_t
         ),
         (
             "a tlbie of another class",
+            KERNEL,
             TLBIE,
             OTHER_CLASS,
             KERNEL,
             false,
         ),
-        ("a tlbie of the block's class", TLBIE, LINE, KERNEL, true),
-        ("a tlbiel of the block's class", TLBIEL, LINE, KERNEL, true),
-        ("an mfmsr", MFMSR, 0, KERNEL, false),
-        ("an slbia", SLBIA, 0, KERNEL, true),
-        ("an slbie of the other class", SLBIE, LINE, KERNEL, false),
+        (
+            "a tlbie of the block's class",
+            KERNEL,
+            TLBIE,
+            LINE,
+            KERNEL,
+            true,
+        ),
+        (
+            "a tlbiel of the block's class",
+            KERNEL,
+            TLBIEL,
+            LINE,
+            KERNEL,
+            true,
+        ),
+        ("an mfmsr", KERNEL, MFMSR, 0, KERNEL, false),
+        ("an slbia", KERNEL, SLBIA, 0, KERNEL, true),
+        // [CBE-Handbook p:99 s:4.2.8.1] An access in real mode has class 0.
+        (
+            "an slbie of class 0 after loads in real mode",
+            MSR_SF,
+            SLBIE,
+            LINE,
+            MSR_SF,
+            true,
+        ),
+        (
+            "an slbie of the other class",
+            KERNEL,
+            SLBIE,
+            LINE,
+            KERNEL,
+            false,
+        ),
         (
             "an slbie of the segment's class",
+            KERNEL,
             SLBIE,
             LINE | SLBIE_CLASS,
             KERNEL,
             true,
         ),
-        ("problem state", MFMSR, 0, KERNEL | MSR_PR, true),
-        ("real mode", MFMSR, 0, MSR_SF, true),
+        ("problem state", KERNEL, MFMSR, 0, KERNEL | MSR_PR, true),
+        ("real mode", KERNEL, MFMSR, 0, MSR_SF, true),
     ];
-    for (name, between, rb, msr, misses) in rows {
+    for (name, first, between, rb, msr, misses) in rows {
         let want = if misses {
             hit + k::PPU_DERAT_MISS_CYCLES
         } else {
             hit
         };
-        assert_eq!(gap(between, rb, msr), want, "{name}");
+        assert_eq!(gap(first, between, rb, msr), want, "{name}");
     }
 }

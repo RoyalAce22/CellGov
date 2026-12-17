@@ -70,7 +70,7 @@ fn a_touch_in_another_set_waits_only_for_the_touch_spacing() {
 }
 
 #[test]
-fn a_load_from_memory_behind_a_reload_from_memory_starts_when_the_set_frees_and_one_from_the_l2_returns_with_a_touch_s_reload_but_waits_for_a_load_s(
+fn a_load_from_memory_behind_a_reload_from_memory_starts_when_the_set_frees_and_one_from_the_l2_returns_with_a_memory_touch_s_reload_but_waits_for_a_load_s(
 ) {
     // A load of an L2 line after a demand load from memory in its set
     // waits for the set: the `ppu_issue_load_set_reload` capture shows
@@ -80,10 +80,11 @@ fn a_load_from_memory_behind_a_reload_from_memory_starts_when_the_set_frees_and_
     const fn returns_with_memory(sent: u64) -> u64 {
         sent + k::PPU_MEMORY_LOAD_USE_CYCLES - k::PPU_L2_LOAD_USE_CYCLES
     }
-    // Each row: what reloads LINE_A from memory at cycle 10, whether the
-    // L2 holds LINE_B, and what a load of LINE_B at cycle 11 returns.
+    // Each row: what reloads LINE_A at cycle 10, from memory unless the
+    // row's name says otherwise, whether the L2 holds LINE_B, and what a
+    // load of LINE_B at cycle 11 returns.
     type Row = (&'static str, fn(&mut Caches), bool, (Level, u64));
-    let rows: [Row; 4] = [
+    let rows: [Row; 5] = [
         (
             "load",
             |c| {
@@ -115,6 +116,18 @@ fn a_load_from_memory_behind_a_reload_from_memory_starts_when_the_set_frees_and_
             },
             true,
             (Level::L2, returns_with_memory(10)),
+        ),
+        (
+            "touch of an L2 line",
+            |c| {
+                assert_eq!(c.store_misses(0, at(LINE_A)), [Some(LINE_A), None]);
+                c.touch(10, LINE_A, Some(LINE_A));
+            },
+            true,
+            (
+                Level::L2,
+                10 + k::PPU_L2_LOAD_USE_CYCLES + k::PPU_LOAD_MISS_ENTRY_REUSE_CYCLES,
+            ),
         ),
     ];
     for (name, reload, in_l2, expected) in rows {
@@ -204,7 +217,10 @@ fn a_load_that_misses_the_l1_and_hits_the_l2_holds_its_set_for_its_trip_from_the
         caches.load_queued(10, at(LINE_A + i * SET_STRIDE), false);
     }
     let free = caches.reload_free(LINE_A);
-    assert_eq!(caches.load_queued(free, at(LINE_A), false).0, Level::L2);
+    assert_eq!(
+        caches.load_queued(free, at(LINE_A), false),
+        (Level::L2, free)
+    );
     assert_eq!(
         caches.reload_free(LINE_A),
         free + k::PPU_L2_LOAD_USE_CYCLES + k::PPU_LOAD_MISS_ENTRY_REUSE_CYCLES

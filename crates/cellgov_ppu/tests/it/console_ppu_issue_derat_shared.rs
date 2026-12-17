@@ -96,7 +96,8 @@ const SEEDS: &[Seed] = &[
     Seed::Ring(31, C + 0x8_0000, 128, false),
 ];
 
-/// Iterations each replay times, after as many that warm it.
+/// The iterations that each replay times. The same number of iterations
+/// runs first, to warm the caches.
 const ITERATIONS: u64 = 32;
 
 /// The console's payload as big-endian words.
@@ -131,7 +132,7 @@ fn console() -> Vec<u64> {
     w
 }
 
-/// Loop `l`'s cycles an iteration in its fastest run beside the sibling of
+/// Loop `l`'s cycles per iteration in its fastest run beside the sibling of
 /// `phase`, on the console.
 fn fastest(w: &[u64], phase: usize, l: usize) -> f64 {
     (w[2 * (LOOPS * phase + l)] * PPU_CYCLES_PER_TB_TICK) as f64 / ITER
@@ -178,7 +179,7 @@ fn sibling(phase: usize) -> Sibling {
     }
 }
 
-/// Loop `l`'s cycles an iteration in CellGov beside the sibling of
+/// Loop `l`'s cycles per iteration in CellGov beside the sibling of
 /// `phase`, or alone for phase 0.
 fn cellgov(phase: usize, l: usize) -> f64 {
     let beside = usize::from(phase != ALONE);

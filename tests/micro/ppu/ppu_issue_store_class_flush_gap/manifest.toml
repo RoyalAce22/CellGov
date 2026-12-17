@@ -1,0 +1,22 @@
+[test]
+name = "ppu_issue_store_class_flush_gap"
+
+# A hardware probe of why a store miss behind a pair of store misses in
+# one L2 congruence class adds a class hold in one shape and not in
+# another: the stores run right after their lines' dcbf and sync, or
+# long after, and the dcbf finds the lines dirty or already written
+# back with dcbst. The flush and the stores are timed apart. The console
+# capture is the answer; ppu/main.c's header lists the loops and the
+# payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 504 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 504 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 90000

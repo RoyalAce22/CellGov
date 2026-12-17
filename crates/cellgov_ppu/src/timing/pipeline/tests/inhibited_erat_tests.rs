@@ -4,15 +4,15 @@
 //! a fault cancels does not.
 //!
 //! The `ppu_issue_derat_inhibited` and `ppu_issue_derat_inhibited_pairs`
-//! captures give the cost, which [`k::PPU_CACHE_OP_DERAT_MISS_CYCLES`]
-//! describes.
+//! captures give the costs, which [`k::PPU_CACHE_OP_DERAT_MISS_CYCLES`]
+//! and [`k::PPU_CANCELLED_TOUCH_DERAT_MISS_CYCLES`] describe.
 
 use crate::instruction::PpuInstruction as I;
 use crate::state::PpuState;
 use crate::timing::{classify, PpeTiming};
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
-/// The address every access reaches.
+/// The address that every access reaches.
 const LINE: u64 = 0x100_0000;
 
 const STW: I = I::Stw {
@@ -48,7 +48,7 @@ fn gap(access: I, warm: bool, fault: bool) -> u64 {
         let (mut ops, n) = classify(insn, &state);
         for op in &mut ops[..n] {
             if fault {
-                op.cancel_touch();
+                op.cancel_touch(false);
             } else {
                 op.mark_inhibited(|_, _| true);
             }
@@ -61,12 +61,11 @@ fn gap(access: I, warm: bool, fault: bool) -> u64 {
 
 #[test]
 fn a_caching_inhibited_access_holds_the_next_instruction_for_an_erat_miss() {
-    for (name, access) in [("lwz", LWZ), ("stw", STW)] {
-        assert_eq!(
-            gap(access, false, false),
-            k::PPU_CACHE_OP_DERAT_MISS_CYCLES,
-            "{name}, cold"
-        );
+    for (name, access, miss) in [
+        ("lwz", LWZ, k::PPU_DERAT_MISS_CYCLES),
+        ("stw", STW, k::PPU_CACHE_OP_DERAT_MISS_CYCLES),
+    ] {
+        assert_eq!(gap(access, false, false), miss, "{name}, cold");
         assert!(gap(access, true, false) <= 1, "{name}, warm");
     }
 }
@@ -80,7 +79,7 @@ fn only_a_touch_that_a_caching_inhibited_page_cancels_waits_for_the_erat() {
     };
     assert_eq!(
         gap(DCBT, false, false),
-        k::PPU_TOUCH_DERAT_MISS_CYCLES,
+        k::PPU_CANCELLED_TOUCH_DERAT_MISS_CYCLES,
         "a caching-inhibited page"
     );
     assert!(gap(DCBT, false, true) <= 1, "a fault");

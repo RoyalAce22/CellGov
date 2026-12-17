@@ -2,9 +2,12 @@
 //! and waits when the ERAT does not hold that block. A later touch or
 //! access of that block pays no ERAT miss.
 //!
-//! The costs of a miss are [`k::PPU_TOUCH_DERAT_MISS_CYCLES`] and
-//! [`k::PPU_DERAT_MISS_CYCLES`], from the `ppu_issue_touch_page` and
-//! `ppu_issue_derat_access` captures, which the constants' docs describe.
+//! The costs of a miss are [`k::PPU_TOUCH_DERAT_MISS_CYCLES`],
+//! [`k::PPU_DERAT_MISS_CYCLES`] and, for each block of an access across two
+//! blocks, [`k::PPU_DERAT_CROSS_MISS_CYCLES`]. They come from the
+//! `ppu_issue_touch_page`, `ppu_issue_derat_access`,
+//! `ppu_issue_derat_memory` and `ppu_issue_derat_cross` captures, which the
+//! constants' docs describe.
 
 use super::{Caches, Operand};
 use cellgov_ps3_abi::hw::ppu_issue as k;
@@ -48,20 +51,27 @@ fn an_access_fills_the_erat_with_its_block_and_no_other() {
 }
 
 #[test]
-fn an_access_across_two_blocks_waits_for_each_block_the_erat_misses() {
-    let mut caches = Caches::new();
-    let across = at(BLOCK_B - 4);
-    assert_eq!(
-        caches.access_translation(across),
-        2 * k::PPU_DERAT_CROSS_MISS_CYCLES
-    );
-    assert_eq!(caches.access_translation(across), 0);
-    let mut caches = Caches::new();
-    caches.access_translation(at(BLOCK_B));
-    assert_eq!(
-        caches.access_translation(across),
-        k::PPU_DERAT_CROSS_MISS_CYCLES
-    );
+fn an_access_across_two_lines_waits_for_each_block_the_erat_misses() {
+    let cross = k::PPU_DERAT_CROSS_MISS_CYCLES;
+    // The access's address, the blocks an access warms first, and the wait.
+    let rows: [(u64, &[u64], u64); 5] = [
+        (BLOCK_A + 0x7C, &[], k::PPU_DERAT_MISS_CYCLES),
+        (BLOCK_B - 4, &[], 2 * cross),
+        (BLOCK_B - 4, &[BLOCK_A], cross),
+        (BLOCK_B - 4, &[BLOCK_A, BLOCK_B], 0),
+        (BLOCK_B - 4, &[BLOCK_B], cross),
+    ];
+    for (ea, warmed, wait) in rows {
+        let mut caches = Caches::new();
+        for &block in warmed {
+            caches.access_translation(at(block));
+        }
+        assert_eq!(
+            caches.access_translation(at(ea)),
+            wait,
+            "an access at {ea:#x} after {warmed:#x?}"
+        );
+    }
 }
 
 #[test]

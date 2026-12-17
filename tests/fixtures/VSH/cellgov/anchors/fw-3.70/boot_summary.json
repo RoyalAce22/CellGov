@@ -3,7 +3,7 @@
     "kind": "process_exit"
   },
   "outcome": "MaxSteps",
-  "steps": 389434,
+  "steps": 389433,
   "budget": 256,
   "host_invariant_breaks": 79,
   "witnesses": {
@@ -199,83 +199,83 @@
   "unsupported_syscalls": {
     "45": {
       "hits": 2,
-      "first_hit": 2214013237
+      "first_hit": 2214001141
     },
     "133": {
       "hits": 4,
-      "first_hit": 2211543048
+      "first_hit": 2211530558
     },
     "230": {
       "hits": 1,
-      "first_hit": 225712831
+      "first_hit": 225708031
     },
     "248": {
       "hits": 1,
-      "first_hit": 32013234
+      "first_hit": 32008783
     },
     "380": {
       "hits": 5,
-      "first_hit": 235162002
+      "first_hit": 235149696
     },
     "382": {
       "hits": 1,
-      "first_hit": 2182704239
+      "first_hit": 2182691840
     },
     "398": {
       "hits": 1,
-      "first_hit": 66053688363
+      "first_hit": 66053676213
     },
     "465": {
       "hits": 1,
-      "first_hit": 29977166
+      "first_hit": 29975992
     },
     "563": {
       "hits": 1,
-      "first_hit": 33466788
+      "first_hit": 33461980
     },
     "610": {
       "hits": 21,
-      "first_hit": 2213267800
+      "first_hit": 2213255676
     },
     "612": {
       "hits": 1,
-      "first_hit": 2212862767
+      "first_hit": 2212850643
     },
     "635": {
       "hits": 1,
-      "first_hit": 2300900373
+      "first_hit": 2300884211
     },
     "650": {
       "hits": 1,
-      "first_hit": 32682046
+      "first_hit": 32677339
     },
     "699": {
       "hits": 3,
-      "first_hit": 29873461
+      "first_hit": 29873000
     },
     "811": {
       "hits": 3,
-      "first_hit": 2214863603
+      "first_hit": 2214851223
     },
     "817": {
       "hits": 9,
-      "first_hit": 2214801743
+      "first_hit": 2214789519
     },
     "837": {
       "hits": 7,
-      "first_hit": 267377269
+      "first_hit": 267364870
     },
     "867": {
       "hits": 1,
-      "first_hit": 2300129758
+      "first_hit": 2300115848
     },
     "873": {
       "hits": 3,
-      "first_hit": 2214790350
+      "first_hit": 2214778186
     },
     "956": {
       "hits": 1,
-      "first_hit": 29992456
+      "first_hit": 29991259
     }
   },
   "firmware": {

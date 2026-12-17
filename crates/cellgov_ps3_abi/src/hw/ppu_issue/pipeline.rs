@@ -46,7 +46,7 @@ pub const PPU_BRANCH_UNIT_LATENCY_CYCLES: u64 = 1;
 /// The latency of a `mulli`, and the cycles it holds the fixed-point unit.
 ///
 /// The handbook gives 6; eight dependent `mulli` and their `bdnz` take
-/// 65.8 cycles an iteration on the console.
+/// 65.8 cycles per iteration on the console.
 ///
 /// [CBE-Handbook p:718 s:A.1.2] `mulli`: latency 6; the FXU stalls 6
 /// cycles after issue.
@@ -56,7 +56,7 @@ pub const PPU_MULLI_LATENCY_CYCLES: u64 = 8;
 /// fixed-point unit.
 ///
 /// The handbook gives 9; eight dependent `mullw` and their `bdnz` take
-/// 90.8 cycles an iteration on the console.
+/// 90.8 cycles per iteration on the console.
 ///
 /// [CBE-Handbook p:718 s:A.1.2] `mullw mulhw mulhwu mullwo`: latency 9;
 /// the FXU stalls 9 cycles after issue.
@@ -99,7 +99,7 @@ pub const PPU_FP_LOAD_LATENCY_CYCLES: u64 = 1;
 ///
 /// In the `ppu_issue_vscr_mem` and `ppu_issue_vscr_mem_forms` captures,
 /// a loop of an `mtvscr` and an `stfd`, `stfs` or `stfiwx` takes 70.62 to
-/// 71.34 cycles an iteration. That is 11.1 to 11.8 more than the 59.55
+/// 71.34 cycles per iteration. That is 11.1 to 11.8 more than the 59.55
 /// with an `stvx`. The `mtvscr` waits for the older FP store's data.
 pub const PPU_FP_STORE_DATA_CYCLES: u64 = 13;
 
@@ -107,7 +107,7 @@ pub const PPU_FP_STORE_DATA_CYCLES: u64 = 13;
 /// the cycle the store completes, for a drain that does not use the VSU.
 ///
 /// In the `ppu_issue_fp_store_drain` capture, a `sync`, `lwsync`, `isync`
-/// or `sc` after an `stfd` takes 19 to 23 cycles an iteration more than
+/// or `sc` after an `stfd` takes 19 to 23 cycles per iteration more than
 /// after an `std`. An `mfvscr` takes 13 more.
 pub const PPU_FP_STORE_COMPLETE_CYCLES: u64 = 24;
 
@@ -130,12 +130,12 @@ pub const PPU_SMT_OWN_ISSUE_CYCLES: u64 = 2;
 ///
 /// In the `ppu_issue_viq_depth` capture a sibling runs N dependent `fdiv`
 /// and then 256 independent `addi` each round. Beside it a loop of 16
-/// independent `addi` takes 34.5 to 35.5 cycles an iteration for N from 1
+/// independent `addi` takes 34.5 to 35.5 cycles per iteration for N from 1
 /// to 7, 40.1 for N = 8, 48.2 for 10 and 75.8 for 16. Past 7 each divide
 /// adds about one divide latency to the sibling's round. One divide runs
 /// and six wait in the queue. In the `ppu_issue_viq_spaced` capture an
 /// `addi` after each `fdiv` takes a stage. The loop then slows from N = 5,
-/// at 39.25 cycles an iteration, and by about 4.5 cycles for each divide
+/// at 39.25 cycles per iteration, and by about 4.5 cycles for each divide
 /// more.
 ///
 /// [CBE-Handbook p:301 s:10.2.3.1] a stall at the VSU issue queue stalls
@@ -164,7 +164,7 @@ pub const PPU_FSQRT_CYCLES: u64 = 84;
 /// beyond its result.
 ///
 /// The handbook gives 17. Eight dependent `fadd.`, each of which writes
-/// CR1 again, and their `bdnz` take 238.9 cycles an iteration on the
+/// CR1 again, and their `bdnz` take 238.9 cycles per iteration on the
 /// console: 30 cycles each.
 ///
 /// [CBE-Handbook p:721 s:A.1.2] +17 (cr).
@@ -187,10 +187,10 @@ pub const PPU_MFFS_LATENCY_CYCLES: u64 = 31;
 /// vector-scalar operations complete.
 ///
 /// In the `ppu_issue_mffs_gap` capture an `mffs`, 16 `li` and an `fadd`
-/// take 44.00 cycles an iteration, and 16 `li`, an `fadd` and an `mffs`
+/// take 44.00 cycles per iteration, and 16 `li`, an `fadd` and an `mffs`
 /// take 42.00: the `mffs` waits past the `fadd` result. In the
 /// `ppu_issue_mffs_stfd` and `ppu_issue_mffs_far` captures an `stfd` in
-/// place of the `fadd` takes the same cycles an iteration.
+/// place of the `fadd` takes the same cycles per iteration.
 pub const PPU_MFFS_VSU_COMPLETE_CYCLES: u64 = 28;
 
 /// The cycles from the cycle an `mffs` runs to the earliest cycle a
@@ -212,7 +212,7 @@ pub const PPU_MFFS_ODD_TARGET_VSU_CYCLES: u64 = 12;
 ///
 /// The `ppu_issue_mffs_gap` and `ppu_issue_mffs_odd_target` captures time
 /// an `mffs` and an `fadd` or a `vaddubm` two or three instructions after
-/// it. Each loop takes 32.00 or 33.00 cycles an iteration. The op then
+/// it. Each loop takes 32.00 or 33.00 cycles per iteration. The op then
 /// runs 4 or 5 cycles after the `mffs`, and the next `mffs` waits
 /// [`PPU_MFFS_VSU_COMPLETE_CYCLES`] past it.
 pub const PPU_MFFS_YOUNGER_VSU_CYCLES: u64 = 4;
@@ -220,7 +220,7 @@ pub const PPU_MFFS_YOUNGER_VSU_CYCLES: u64 = 4;
 /// The cycles a move from the CR takes and holds the branch unit.
 ///
 /// The handbook gives about 34; eight `mfcr` to one register and their
-/// `bdnz` take 212.6 cycles an iteration on the console.
+/// `bdnz` take 212.6 cycles per iteration on the console.
 ///
 /// [CBE-Handbook p:720 s:A.1.2] `mfcr`, `mfocrf`: about 34, one per 34
 /// cycles.
@@ -229,7 +229,7 @@ pub const PPU_MFCR_CYCLES: u64 = 27;
 /// The cycles a move from the XER takes and holds the fixed-point unit.
 ///
 /// In the `ppu_issue_mfxer` capture, eight `mfxer` and their `bdnz` take
-/// 219.44 cycles an iteration. An `mfxer` and eight `li` take 34.77
+/// 219.44 cycles per iteration. An `mfxer` and eight `li` take 34.77
 /// cycles: the `li` wait for the `mfxer`.
 ///
 /// [CBE-Handbook p:720 s:A.1.2] `mfspr` of an SPR other than LR and CTR:
@@ -240,7 +240,7 @@ pub const PPU_MFXER_CYCLES: u64 = 27;
 /// The cycles from a move from the time base to a dependent instruction.
 ///
 /// The handbook gives about 40; eight `mftb` to one register and their
-/// `bdnz` take 365.6 cycles an iteration on the console.
+/// `bdnz` take 365.6 cycles per iteration on the console.
 ///
 /// [CBE-Handbook p:720 s:A.1.2] `mftb`: about 40.
 pub const PPU_MFTB_LATENCY_CYCLES: u64 = 46;
@@ -256,7 +256,7 @@ pub const PPU_MFTB_ISSUE_CYCLES: u64 = PPU_CYCLES_PER_TB_TICK;
 /// The microwords of an `lha`.
 ///
 /// The handbook gives 7. Four independent `lha` from one L1 line and
-/// their `bdnz` take 86.6 cycles an iteration on the console: 21 cycles
+/// their `bdnz` take 86.6 cycles per iteration on the console: 21 cycles
 /// each, the microcode ROM's 11 and 10 microwords.
 ///
 /// [CBE-Handbook p:729 s:A.1.3.1] `lha`: 7 microwords.
@@ -274,7 +274,7 @@ pub const PPU_STORE_SOURCE_LEAD_MICROWORDS: u8 = 2;
 ///
 /// [CBE-Handbook p:729 s:A.1.3.1] gives `stmw` 2 + 1 x words microwords.
 /// In the `ppu_issue_stmw_words` capture, a loop of one `stmw` of 1, 2, 4
-/// or 8 words takes 18.0, 19.1, 21.7 and 26.1 cycles an iteration. The
+/// or 8 words takes 18.0, 19.1, 21.7 and 26.1 cycles per iteration. The
 /// replay of each loop through the issue model lies within the console's
 /// spread at this hold.
 pub const PPU_STORE_MULTIPLE_EXTRA_CYCLES: u8 = 3;

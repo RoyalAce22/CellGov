@@ -3,6 +3,7 @@
 //! from one 32-byte L1 sector into the next inside one line, each at the
 //! same offsets.
 
+use crate::console_ppu_issue_timing::{assert_within_spread_or_residual_labelled, SpreadRow};
 use cellgov_core::Runtime;
 use cellgov_exec::UnitStatus;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
@@ -82,8 +83,12 @@ const PROBE: [(Store, u16, u16); LOOPS] = [
 /// One loop of the console's payload.
 #[derive(Clone, Copy, Debug)]
 struct Console {
-    /// The fastest run, in core cycles an iteration.
+    /// The fastest run, in core cycles per iteration.
     fastest: f64,
+    /// The slowest run, in core cycles per iteration.
+    slowest: f64,
+    /// One timebase tick over the loop's iterations, in cycles per iteration.
+    tick: f64,
     /// The effective address of the loop's line.
     line: u64,
 }
@@ -103,8 +108,11 @@ fn console() -> Vec<Console> {
     (0..LOOPS)
         .map(|l| {
             let n = w[72 + l] as f64;
+            let per = |ticks: u64| (ticks * PPU_CYCLES_PER_TB_TICK) as f64 / n;
             Console {
-                fastest: (w[2 * l] * PPU_CYCLES_PER_TB_TICK) as f64 / n,
+                fastest: per(w[2 * l]),
+                slowest: per(w[2 * l + 1]),
+                tick: per(1),
                 line: w[48 + l],
             }
         })
@@ -120,8 +128,8 @@ fn line_at(console_line: u64) -> u64 {
     0x10_0000 + console_line % 0x1_0000
 }
 
-/// Iterations the replay times. It runs as many before them, which leave
-/// the line in the L1 as the probe's earlier runs do.
+/// The iterations that the replay times. The same number runs first and
+/// leaves the line in the L1, as the probe's earlier runs do.
 const ITERATIONS: u64 = 512;
 
 /// `subf r3,r6,r3`.
@@ -133,6 +141,9 @@ fn program(store: Store, disp: u16) -> (Vec<u32>, usize) {
     let d = u32::from(disp);
     let addi = 0x3863_0000 | u32::from(disp.wrapping_neg());
     let mut w = vec![0x7c89_03a6]; // mtctr r4
+                                   // No-ops place the head on a 32-byte boundary, as the probe's
+                                   // `.p2align 5` does.
+    w.resize(8, 0x6000_0000); // nop
     let head = w.len();
     match store {
         Store::Std => w.push(0xf8a3_0000 | d),
@@ -154,7 +165,7 @@ fn program(store: Store, disp: u16) -> (Vec<u32>, usize) {
     (w, head)
 }
 
-/// CellGov's core cycles an iteration for loop `l` with its line at `line`.
+/// CellGov's core cycles per iteration for loop `l` with its line at `line`.
 fn cellgov(l: usize, line: u64) -> f64 {
     let (store, disp, skew) = PROBE[l];
     let (words, head) = program(store, disp);
@@ -212,38 +223,58 @@ fn cellgov(l: usize, line: u64) -> f64 {
     (rt.registry().clock(unit).raw() - start) as f64 / ITERATIONS as f64
 }
 
-/// How far CellGov's loop may lie from the console's fastest run and
-/// still agree with it, in cycles an iteration. The console's fastest
+/// How far above the console's fastest run CellGov's loop may lie and
+/// still agree with it, in cycles per iteration. The console's fastest
 /// runs of the loops are within 0.01 cycles of whole numbers.
 const AGREE: f64 = 0.5;
 
-/// The loops that lie further from the console's fastest run, each with
-/// the signed gap it stays inside, in cycles. The `stw`, `sth` and `stfd`
-/// loops take the split that the model fitted on their X-forms, 2 cycles
-/// more than the console takes.
+/// The loops that lie more than [`AGREE`] above the console's fastest
+/// run, each with the signed gap it stays inside, in cycles. The `stw`,
+/// `sth` and `stfd` loops take the split that the model fitted on their
+/// X-forms, 2 cycles more than the console takes.
 const RESIDUALS: [(usize, f64); 3] = [(12, 2.5), (15, 2.5), (18, 2.5)];
 
-#[test]
-fn the_issue_model_times_each_store_form_within_half_a_cycle_of_the_console() {
+/// The loops that lie outside the console's spread, each with the signed
+/// gap it stays inside, in cycles. The `stfd` loop's 2 cycles over the
+/// console exceed its spread; the `stw` and `sth` loops' spreads hold
+/// theirs.
+const SPREAD_RESIDUALS: [(usize, f64); 1] = [(18, 2.5)];
+
+/// Each loop's CellGov cycles per iteration beside its console loop.
+fn rows() -> Vec<(f64, Console)> {
     let console = console();
     assert_eq!(console.len(), LOOPS);
-    let mut disagree = Vec::new();
-    for (l, c) in console.iter().enumerate() {
-        let (store, disp, skew) = PROBE[l];
-        let model = cellgov(l, line_at(c.line));
-        let gap = model - c.fastest;
-        let agrees = match RESIDUALS.iter().find(|r| r.0 == l) {
-            Some(&(_, bound)) => gap.abs() > AGREE && gap * bound > 0.0 && gap.abs() < bound.abs(),
-            None => gap.abs() <= AGREE,
-        };
-        if !agrees {
-            disagree.push(format!(
-                "loop {l} ({store:?} at sector offset {}): CellGov {model:.3} cycles an \
-                 iteration, the console's fastest {:.3}",
-                disp + skew,
-                c.fastest,
-            ));
-        }
-    }
-    assert!(disagree.is_empty(), "{}", disagree.join("\n"));
+    console
+        .into_iter()
+        .enumerate()
+        .map(|(l, c)| (cellgov(l, line_at(c.line)), c))
+        .collect()
+}
+
+/// The name of loop `l` in a failure message.
+fn label(l: usize) -> String {
+    let (store, disp, skew) = PROBE[l];
+    format!("loop {l} ({store:?} at sector offset {})", disp + skew)
+}
+
+#[test]
+fn the_issue_model_times_each_store_form_at_most_half_a_cycle_over_the_console_but_stw_sth_stfd() {
+    // The window takes AGREE in place of the console's spread, so a loop
+    // may lie no farther below the fastest run than the capture resolves.
+    let rows: Vec<SpreadRow> = rows()
+        .iter()
+        .enumerate()
+        .map(|(l, (model, c))| (l, *model, c.fastest, AGREE, c.tick))
+        .collect();
+    assert_within_spread_or_residual_labelled(&rows, &RESIDUALS, label);
+}
+
+#[test]
+fn the_issue_model_times_each_store_form_within_the_console_s_spread_but_stfd() {
+    let rows: Vec<SpreadRow> = rows()
+        .iter()
+        .enumerate()
+        .map(|(l, (model, c))| (l, *model, c.fastest, c.slowest - c.fastest, c.tick))
+        .collect();
+    assert_within_spread_or_residual_labelled(&rows, &SPREAD_RESIDUALS, label);
 }

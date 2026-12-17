@@ -16,9 +16,12 @@
 //! - loops 43 to 45: R(k), the load, for k of 4, 5 and 7;
 //! - loops 46 and 47: T, R, the load, without and then with a second T.
 //!
-//! On the console, a second T frees the load once it and enough touches
-//! of other lines follow R(k). CellGov frees the load one touch later for
-//! each k, so it keeps one more revisited line of the set at each visit.
+//! On the console, a second T and S(n) after R(k) free the load for one
+//! n of each k. With one or two touches more, the load costs more again.
+//! CellGov frees the load from one touch later for each k, and keeps it
+//! freed with a touch or two more. The capture does not settle the
+//! cause. Either the console misses one more revisited line at each
+//! visit, or it counts one more touch.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_set_pressure::{
@@ -172,6 +175,9 @@ const FREED_MARGIN: f64 = 48.0;
 
 /// For each k of R(k) from 4 to 8, the loops of T, R(k), T, S(n), the
 /// load, by n from 0.
+///
+/// For k of 8, the loop for n of 0 is loop 47: T, R, T, the load. It
+/// has no S(0) set-up and no `nop` before the load.
 const BY_TOUCHES: [&[usize]; 5] = [
     &[1, 2, 3, 4, 5],
     &[6, 7, 8, 9, 10],
@@ -180,23 +186,31 @@ const BY_TOUCHES: [&[usize]; 5] = [
     &[47, 21, 22],
 ];
 
-/// For each k of R(k) from 4 to 8, the fewest touches after the second
-/// touch that free the console's load.
+/// For each k of R(k) from 4 to 8, the one count of touches after the
+/// second touch that frees the console's load.
 const CONSOLE_FREED_AT: [usize; 5] = [2, 2, 1, 1, 0];
 
-/// The fewest touches after the second touch that free a load, from the
-/// cycles of the loops of one k of [`BY_TOUCHES`].
-fn freed_at(alone: f64, cycles: impl Iterator<Item = f64>) -> Option<usize> {
+/// For each k of R(k) from 4 to 8, each count of touches after the
+/// second touch that frees CellGov's load. CellGov frees it one touch
+/// later than the console, and keeps it freed with one or two touches
+/// more, where the console's load costs more again.
+const CELLGOV_FREED_AT: [&[usize]; 5] = [&[3, 4], &[3, 4], &[2, 3, 4], &[2, 3], &[1, 2]];
+
+/// Each count of touches after the second touch that frees a load, from
+/// the cycles of the loops of one k of [`BY_TOUCHES`].
+fn freed_at(alone: f64, cycles: impl Iterator<Item = f64>) -> Vec<usize> {
     cycles
         .enumerate()
-        .find(|&(_, c)| c <= alone + FREED_MARGIN)
+        .filter(|&(_, c)| c <= alone + FREED_MARGIN)
         .map(|(n, _)| n)
+        .collect()
 }
 
 #[test]
-fn a_second_touch_after_r_of_k_frees_the_console_load_one_touch_before_cellgovs() {
+fn a_second_touch_after_r_of_k_frees_the_console_load_at_one_count_and_cellgovs_from_one_touch_later(
+) {
     let w = console_words();
-    let console: Vec<Option<usize>> = BY_TOUCHES
+    let console: Vec<Vec<usize>> = BY_TOUCHES
         .iter()
         .map(|ks| {
             freed_at(
@@ -207,18 +221,21 @@ fn a_second_touch_after_r_of_k_frees_the_console_load_one_touch_before_cellgovs(
         .collect();
     assert_eq!(
         console,
-        CONSOLE_FREED_AT.map(Some),
+        CONSOLE_FREED_AT.map(|n| vec![n]),
         "console: the touches after the second touch that free the load, k = 4 to 8"
     );
     let alone = cellgov_cycles(0);
-    let cellgov: Vec<Option<usize>> = BY_TOUCHES
+    let cellgov: Vec<Vec<usize>> = BY_TOUCHES
         .iter()
         .map(|ks| freed_at(alone, ks.iter().map(|&k| cellgov_cycles(k))))
         .collect();
     assert_eq!(
         cellgov,
-        CONSOLE_FREED_AT.map(|n| Some(n + 1)),
+        CELLGOV_FREED_AT.map(<[usize]>::to_vec),
         "CellGov: the touches after the second touch that free the load, k = 4 to 8, \
-         now differ from one more than the console's; assert them against the console"
+         changed; assert them against the console's"
     );
+    for (k, (cellgov, console)) in CELLGOV_FREED_AT.iter().zip(CONSOLE_FREED_AT).enumerate() {
+        assert_eq!(cellgov[0], console + 1, "k = {}: one touch later", k + 4);
+    }
 }

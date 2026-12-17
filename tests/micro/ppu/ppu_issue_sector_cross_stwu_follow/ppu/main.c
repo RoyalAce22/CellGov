@@ -23,14 +23,14 @@
  *   loop  body   sector offset  stores an iteration  bytes
  *   0     CHAIN  16             8                    one sector
  *   1     CHAIN  29             8                    two sectors, a halfword across both
- *   2     CHAIN  30             8                    two sectors, a halfword across both
+ *   2     CHAIN  30             8                    two sectors, each halfword in one
  *   3     CHAIN  31             8                    two sectors, a halfword across both
  *   4     INDEX  16             8                    one sector
  *   5     INDEX  29             8                    two sectors, a halfword across both
- *   6     INDEX  30             8                    two sectors, a halfword across both
+ *   6     INDEX  30             8                    two sectors, each halfword in one
  *   7     INDEX  31             8                    two sectors, a halfword across both
  *   8     DU     16             1                    one sector
- *   9     DU     30             1                    two sectors, a halfword across both
+ *   9     DU     30             1                    two sectors, each halfword in one
  *   10    DU     31             1                    two sectors, a halfword across both
  *
  * Payload: big-endian u64 words. For loop L:

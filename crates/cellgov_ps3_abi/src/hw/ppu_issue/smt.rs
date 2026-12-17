@@ -1,14 +1,14 @@
 //! The costs that one hardware thread of the PPE puts on the other.
 
-/// Eight independent `addi` and their `bdnz`, in cycles an iteration, with
+/// Eight independent `addi` and their `bdnz`, in cycles per iteration, with
 /// the other hardware thread idle and then busy on independent `addi`.
 pub const PPU_SMT_INDEPENDENT_ADDI_CYCLES: (u64, u64) = (12, 19);
 
-/// Eight dependent `add` and their `bdnz`, in cycles an iteration, with
+/// Eight dependent `add` and their `bdnz`, in cycles per iteration, with
 /// the other hardware thread idle and then busy.
 pub const PPU_SMT_DEPENDENT_ADD_CYCLES: (u64, u64) = (16, 23);
 
-/// Eight dependent L1 loads and their `bdnz`, in cycles an iteration,
+/// Eight dependent L1 loads and their `bdnz`, in cycles per iteration,
 /// with the other hardware thread idle and then busy.
 pub const PPU_SMT_L1_CHASE_CYCLES: (u64, u64) = (40, 42);
 
@@ -23,7 +23,7 @@ pub const PPU_SMT_L1_CHASE_CYCLES: (u64, u64) = (40, 42);
 /// is near the nine holds, 18 cycles, that the model takes.
 ///
 /// With this hold, the issue model times the three busy-sibling loops
-/// of `ppu_issue_timing` at 19, 23 and 41 cycles an iteration against
+/// of `ppu_issue_timing` at 19, 23 and 41 cycles per iteration against
 /// the console's 19.24, 23.34 and 41.52: each inside the console's
 /// spread.
 ///
@@ -67,7 +67,7 @@ pub const PPU_SMT_SHARED_STALL_CYCLES: u64 = 13;
 /// The `ppu_issue_fdiv_window` capture times loops of K independent
 /// `addi` and a `bdnz` beside a lower-priority sibling. The sibling runs
 /// back-to-back dependent `fdiv` and never waits for a divide's result.
-/// Most runs of each loop take one of these intervals an iteration for
+/// Most runs of each loop take one of these intervals per iteration for
 /// each dispatch group. In divide periods, an iteration of most runs
 /// takes:
 ///
@@ -155,11 +155,11 @@ pub const PPU_SMT_MTVSCR_STORE_STALL_SHARE: (u64, u64) = (1, 2);
 ///
 /// The `ppu_issue_vscr_smt` capture fixes the share: beside a sibling of an
 /// `mtvscr` and seven `vaddubm`, 16 independent `addi` take 98.79 cycles
-/// an iteration on the mean of five runs. With a quarter the model gives
+/// per iteration on the mean of five runs. With a quarter the model gives
 /// 102, and with none 47.
 ///
 /// A store waits all of this share. In the `ppu_issue_vscr_smt_drain`
-/// capture, 8 `stw` beside that sibling take 47.8 cycles an iteration on
+/// capture, 8 `stw` beside that sibling take 47.8 cycles per iteration on
 /// the mean of five runs. The model gives 52.8 with all of the share, and
 /// 30.7 with [`PPU_SMT_MTVSCR_STORE_STALL_SHARE`] of it.
 pub const PPU_SMT_MTVSCR_DRAIN_STALL_SHARE: (u64, u64) = (1, 4);

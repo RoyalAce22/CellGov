@@ -187,3 +187,65 @@ fn a_load_after_a_touch_run_replays_within_the_console_s_window_or_on_the_side_i
 ) {
     assert_within_spread_or_residual(&rows(), &RESIDUALS);
 }
+
+/// The no-load body each load body is measured from.
+fn base(b: usize) -> usize {
+    match b {
+        3..=9 => 2,
+        10..=13 => 1,
+        _ => panic!("body {b} has no load after a touch run"),
+    }
+}
+
+/// The load bodies whose load cost lies outside the console's window of
+/// [`distance_rows`], with the signed gap the model stays inside, in
+/// cycles an iteration:
+/// - 3 to 9: after 128 touches, CellGov's load adds 3440 to 3452 cycles
+///   at each distance, and the console's at least 3809 to 4097. CellGov
+///   sends the run's requests 70 cycles apart, and the console about 76
+///   apart past the sixth.
+/// - 10 to 13: after 32 touches, CellGov's load adds 752 to 764 cycles
+///   at each distance, and the console's at least 240 to 375.
+const DISTANCE_RESIDUALS: [(usize, f64); 11] = [
+    (3, -645.5),
+    (4, -656.0),
+    (5, -588.5),
+    (6, -386.5),
+    (7, -369.0),
+    (8, -557.0),
+    (9, -618.0),
+    (10, 389.5),
+    (11, 475.0),
+    (12, 415.5),
+    (13, 523.5),
+];
+
+/// Each load body's spread row for what the load adds to its no-load
+/// body: CellGov's cost, the console's smallest cost, and the console's
+/// range of costs over its rounds.
+///
+/// The console's cost lies between the load body's faster round less
+/// the no-load body's slower round, and its slower round less the
+/// no-load body's faster round.
+fn distance_rows() -> Vec<SpreadRow> {
+    let w = console_words();
+    (3..=13)
+        .map(|b| {
+            let (fast, slow) = console_cycles(&w, b);
+            let (base_fast, base_slow) = console_cycles(&w, base(b));
+            let least = fast - base_slow;
+            (
+                b,
+                cellgov_cycles(b) - cellgov_cycles(base(b)),
+                least,
+                (slow - base_fast) - least,
+                tick_per((1u64 << ITERATIONS_LOG2) as f64),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_load_after_a_touch_run_adds_its_console_cost_at_each_distance_or_its_named_residual() {
+    assert_within_spread_or_residual(&distance_rows(), &DISTANCE_RESIDUALS);
+}

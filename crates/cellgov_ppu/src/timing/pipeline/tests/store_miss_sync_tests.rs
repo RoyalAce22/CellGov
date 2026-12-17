@@ -105,30 +105,29 @@ fn a_sync_after_store_misses_holds_until_six_machines_have_fetched_every_line() 
     assert_eq!(k::PPU_L2_RC_MACHINES, 6);
     // Each row:
     // - the stores before the sync;
-    // - the requests that leave the L2 store queue before the request
-    //   whose fetch starts the chain that completes last;
+    // - the request steps the chain that completes last waits: the
+    //   requests that leave the L2 store queue before its first request,
+    //   or the request behind a store that waited for a machine on its
+    //   congruence class;
     // - the fetches in that chain;
     // - the fetches of the chain that found every machine busy behind the
-    //   fetch of another store;
-    // - the times the L2 store queue held the chain behind a store that
-    //   waited for a machine on its congruence class.
+    //   fetch of another store.
     let rows = [
-        (store_misses(1), 0, 1, 0, 0),
-        (vec![STW, STW_SAME_CLASS], 0, 2, 0, 0),
-        (vec![STW, STW_SAME_CLASS, STW_NEXT_CLASS], 0, 2, 0, 1),
+        (store_misses(1), 0, 1, 0),
+        (vec![STW, STW_SAME_CLASS], 0, 2, 0),
+        (vec![STW, STW_SAME_CLASS, STW_NEXT_CLASS], 1, 2, 0),
         (
             vec![STW, STW_SAME_CLASS, STW_NEXT_CLASS, STW_NEXT_SAME_CLASS],
-            0,
+            1,
             3,
             0,
-            1,
         ),
-        (store_misses(6), 5, 1, 0, 0),
-        (store_misses(7), 0, 2, 1, 0),
-        (store_misses(12), 5, 2, 1, 0),
-        (store_misses(13), 0, 3, 2, 0),
+        (store_misses(6), 5, 1, 0),
+        (store_misses(7), 0, 2, 1),
+        (store_misses(12), 5, 2, 1),
+        (store_misses(13), 0, 3, 2),
     ];
-    for (mut insns, requests, fetches, full, holds) in rows {
+    for (mut insns, requests, fetches, full) in rows {
         let n = insns.len();
         insns.extend([SYNC, ADDI]);
         let cycles = issued(&insns);
@@ -139,7 +138,6 @@ fn a_sync_after_store_misses_holds_until_six_machines_have_fetched_every_line() 
                 + requests * k::PPU_L2_MISS_REQUEST_CYCLES
                 + fetches * k::PPU_STORE_MISS_FETCH_CYCLES
                 + full * k::PPU_STORE_MISS_RC_FULL_STORE_CYCLES
-                + holds * k::PPU_L2_CLASS_HOLD_CYCLES
                 + k::PPU_SYNC_CYCLES
                 + k::PPU_SYNC_STORE_CYCLES,
             "{n} store misses before the sync",

@@ -1,0 +1,23 @@
+[test]
+name = "ppu_issue_store_class_lockstep"
+
+# A hardware probe of whether a store miss that waits for the sibling
+# thread's store miss in its L2 congruence class holds the L2 store
+# queue. The two threads hand off each iteration through a flag, so the
+# sibling's one store miss, to a line in the main thread's class, to a
+# line in another class, or none, always starts just before the main
+# thread's timed stores and sync. Two store sets end with a line in the
+# class next to the main thread's class. The console capture is the answer;
+# ppu/main.c's header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 568 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 568 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 90000

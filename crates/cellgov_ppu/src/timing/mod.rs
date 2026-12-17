@@ -11,6 +11,7 @@
 
 mod cache;
 mod erat;
+mod ncu;
 mod op;
 mod pipeline;
 mod predictor;

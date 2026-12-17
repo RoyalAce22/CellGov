@@ -111,8 +111,8 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it. Each pass
-/// reaches its steady state within a few iterations.
+/// The iterations that each replay times, after as many iterations that
+/// warm it. Each pass reaches its steady state within a few iterations.
 const ITERATIONS: u64 = 32;
 
 /// CellGov's cycles an iteration for the loop `body`.
@@ -125,10 +125,11 @@ fn cellgov_cycles(index: usize, body: &[u32]) -> f64 {
     replay_beside_for(&r, 0, &ALONE, ITERATIONS).expect("the loop replays")
 }
 
-/// A loop of the first capture: `touches` of 8, then the load `after`.
+/// A loop of the first capture: 8 touches or `nop`, then a load of local
+/// memory, or in loops 2 and 3 none, before the load of H.
 fn wait_body(k: usize) -> Vec<u32> {
     let touch = k % 2 == 1;
-    let after: &[u32] = if matches!(k, 2 | 3) { &P } else { &ILD };
+    let after: &[u32] = if matches!(k, 2 | 3) { &[] } else { &ILD };
     [&P[..], &touches(8, touch), after, &P, &[MULLD; 80]].concat()
 }
 
@@ -148,9 +149,13 @@ fn count_body(k: usize) -> Vec<u32> {
 }
 
 /// One case: its name, the capture's name, loop count and done word, the
-/// loop with `nop`, the loop with touches, and the most cycles an
-/// iteration by which CellGov's extra may lie from the console's.
+/// loop with `nop`, the loop with touches, and CellGov's extra less the
+/// console's, in cycles an iteration.
 type Row<'a> = (&'a str, &'a str, usize, u64, usize, usize, f64);
+
+/// The most cycles an iteration by which CellGov's extra less the
+/// console's may lie from its row's value.
+const SLACK: f64 = 3.0;
 
 /// The cycles an iteration that the touches add to the loop, in CellGov
 /// and on the console.
@@ -173,54 +178,51 @@ const COUNT: &str = "ppu_issue_touch_inhibited_count";
 const WAIT_DONE: u64 = 0x5050_4957;
 const COUNT_DONE: u64 = 0x5050_4943;
 
-/// The rows whose extra CellGov charges within the gap of the console's.
-/// Rows are sorted by name.
+/// The rows of a load of local memory. Rows are sorted by name.
 ///
 /// The console's load costs 498, 489, 523 and 940 cycles more after 1, 2,
-/// 4 and 8 touches. CellGov's costs 442, 512, 652 and 932 more: the load
-/// waits for the last line to arrive, and CellGov spaces the requests of
-/// the touches by their interval to memory. The two differ by:
-/// - 1 touch: CellGov is 56 cycles under;
-/// - 2 touches: 23 over;
-/// - 4 touches: 129 over, since the console's four lines arrive about
-///   together and its second four follow the first;
-/// - 8 touches: within 10.
+/// 4 and 8 touches. CellGov's load waits for the last line to arrive.
+/// CellGov spaces the requests of the touches by their interval to
+/// memory. With 4 touches CellGov is far over. The console's four lines
+/// arrive about together, and its second four follow the first.
 const ROWS: [Row; 6] = [
-    ("1 touch", COUNT, 8, COUNT_DONE, 0, 1, 60.0),
-    ("2 touches", COUNT, 8, COUNT_DONE, 2, 3, 30.0),
-    ("4 touches", COUNT, 8, COUNT_DONE, 4, 5, 135.0),
-    ("8 touches", WAIT, 6, WAIT_DONE, 0, 1, 15.0),
-    ("8 touches and 200 addi", COUNT, 8, COUNT_DONE, 6, 7, 15.0),
-    ("8 touches, repeated", WAIT, 6, WAIT_DONE, 4, 5, 15.0),
+    ("1 touch", COUNT, 8, COUNT_DONE, 0, 1, -56.0),
+    ("2 touches", COUNT, 8, COUNT_DONE, 2, 3, 23.0),
+    ("4 touches", COUNT, 8, COUNT_DONE, 4, 5, 129.0),
+    ("8 touches", WAIT, 6, WAIT_DONE, 0, 1, -8.0),
+    ("8 touches and 200 addi", COUNT, 8, COUNT_DONE, 6, 7, 5.0),
+    ("8 touches, repeated", WAIT, 6, WAIT_DONE, 4, 5, 3.0),
 ];
 
-#[test]
-fn a_load_of_local_memory_waits_for_the_lines_that_touches_bring() {
+/// The rows of a load of the L1-held line H after the touches. The
+/// console's touches add 44 cycles, and CellGov's 62.
+const CACHEABLE_ROWS: [Row; 1] = [("8 touches", WAIT, 6, WAIT_DONE, 2, 3, 18.0)];
+
+/// The rows of `rows` whose CellGov extra less the console's lies more
+/// than [`SLACK`] from the row's value, one message each.
+fn misses(rows: &[Row]) -> Vec<String> {
     let mut misses = Vec::new();
-    for (name, probe, loops, done, nop, touch, gap) in ROWS {
+    for &(name, probe, loops, done, nop, touch, residual) in rows {
         let (cellgov, console) = extras(probe, loops, done, nop, touch);
-        if (cellgov - console).abs() > gap {
+        let off = cellgov - console - residual;
+        if off.is_nan() || off.abs() > SLACK {
             misses.push(format!(
                 "{name}: touches add {console:.1} cycles to the console's pass and \
-                 {cellgov:.1} to CellGov's, more than {gap} apart",
+                 {cellgov:.1} to CellGov's, {off:.1} from the residual {residual}",
             ));
         }
     }
+    misses
+}
+
+#[test]
+fn a_load_of_local_memory_waits_for_the_lines_that_touches_bring() {
+    let misses = misses(&ROWS);
     assert!(misses.is_empty(), "{}", misses.join("\n"));
 }
 
-/// The most cycles a touch sequence may add to a pass that loads a
-/// cacheable line after it.
-const CACHEABLE_MARGIN: f64 = 70.0;
-
 #[test]
 fn a_load_of_a_cacheable_line_waits_only_for_the_last_touch_to_take_its_request() {
-    let (cellgov, console) = extras(WAIT, 6, WAIT_DONE, 2, 3);
-    for (who, extra) in [("CellGov", cellgov), ("console", console)] {
-        assert!(
-            (0.0..=CACHEABLE_MARGIN).contains(&extra),
-            "{who}: 8 touches add {extra:.1} cycles to a pass that loads a cacheable line, \
-             outside 0 to {CACHEABLE_MARGIN}",
-        );
-    }
+    let misses = misses(&CACHEABLE_ROWS);
+    assert!(misses.is_empty(), "{}", misses.join("\n"));
 }

@@ -1,0 +1,22 @@
+[test]
+name = "ppu_issue_store_class_fill_gap"
+
+# A hardware probe of what a dcbf of lines a store just filled costs the
+# flush and the store misses after it: dependent addi of four lengths
+# after the last iteration's stores, then a timed dcbf of the set's lines
+# and a sync, then the set's timed stores and a sync, for five store
+# sets (one line, two classes, a class pair, a class pair and a line,
+# four classes). The console capture is the answer; ppu/main.c's header
+# lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 664 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 664 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 90000

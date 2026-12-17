@@ -3,7 +3,7 @@
     "kind": "process_exit"
   },
   "outcome": "MaxSteps",
-  "steps": 389742,
+  "steps": 389744,
   "budget": 256,
   "host_invariant_breaks": 72,
   "witnesses": {
@@ -16,11 +16,11 @@
       "class": "absent"
     },
     "event_port_ipc_connect_attempts": {
-      "value": 7446,
+      "value": 7445,
       "class": "at-least"
     },
     "event_port_ipc_connect_bound": {
-      "value": 7446,
+      "value": 7445,
       "class": "at-least"
     },
     "event_port_keyed_queues": {
@@ -32,11 +32,11 @@
       "class": "exact"
     },
     "ldarx": {
-      "value": 35539,
+      "value": 35537,
       "class": "at-least"
     },
     "lwarx": {
-      "value": 65353,
+      "value": 65349,
       "class": "at-least"
     },
     "lwmutex_acquires": {
@@ -108,11 +108,11 @@
       "class": "at-least"
     },
     "stdcx": {
-      "value": 35539,
+      "value": 35537,
       "class": "at-least"
     },
     "stwcx": {
-      "value": 65352,
+      "value": 65348,
       "class": "at-least"
     },
     "system_ipc_cond_creates": {
@@ -199,63 +199,63 @@
   "unsupported_syscalls": {
     "45": {
       "hits": 2,
-      "first_hit": 2355842191
+      "first_hit": 2355830563
     },
     "133": {
       "hits": 4,
-      "first_hit": 2353370123
+      "first_hit": 2353358747
     },
     "380": {
       "hits": 5,
-      "first_hit": 376988744
+      "first_hit": 376977309
     },
     "382": {
       "hits": 1,
-      "first_hit": 2324531570
+      "first_hit": 2324520270
     },
     "563": {
       "hits": 1,
-      "first_hit": 176065954
+      "first_hit": 176061849
     },
     "610": {
       "hits": 21,
-      "first_hit": 2355096172
+      "first_hit": 2355084490
     },
     "612": {
       "hits": 1,
-      "first_hit": 2354690744
+      "first_hit": 2354679115
     },
     "635": {
       "hits": 1,
-      "first_hit": 2432651567
+      "first_hit": 2432636391
     },
     "650": {
       "hits": 1,
-      "first_hit": 174626036
+      "first_hit": 174622082
     },
     "699": {
       "hits": 3,
-      "first_hit": 29873404
+      "first_hit": 29872970
     },
     "811": {
       "hits": 3,
-      "first_hit": 2356691926
+      "first_hit": 2356680045
     },
     "817": {
       "hits": 9,
-      "first_hit": 2356629085
+      "first_hit": 2356617331
     },
     "837": {
       "hits": 7,
-      "first_hit": 409204690
+      "first_hit": 409193390
     },
     "867": {
       "hits": 1,
-      "first_hit": 2431891229
+      "first_hit": 2431877915
     },
     "873": {
       "hits": 3,
-      "first_hit": 2356616976
+      "first_hit": 2356605308
     }
   },
   "firmware": {

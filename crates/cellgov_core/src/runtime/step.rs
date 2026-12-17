@@ -17,8 +17,12 @@ use crate::runtime::types::{RuntimeMode, RuntimeStep, StepError};
 /// its start.
 struct PpeSiblings {
     count: u32,
-    /// Their largest issue pressure, field by field, with the issue
-    /// interval only from those created before the stepping thread.
+    /// Their issue pressures merged by
+    /// [`cellgov_exec::PpeIssuePressure::max`], with the issue interval
+    /// only from those created before the thread that steps. With none
+    /// runnable, only the data ERAT entries of the blocked thread that
+    /// the thread that steps took entries from last
+    /// ([`Runtime::blocked_derat`]).
     pressure: cellgov_exec::PpeIssuePressure,
     /// Whether one of them precedes the stepping thread in creation order.
     older: bool,
@@ -546,6 +550,7 @@ impl Runtime {
             };
             view.count = view.count.saturating_add(1);
             let mut p = sibling.ppe_issue_pressure();
+            p.derat_source = Some(id);
             // Units take ids in the order they are created.
             if id > unit {
                 p.issue_interval = 0;
@@ -554,7 +559,39 @@ impl Runtime {
             }
             view.pressure = view.pressure.max(p);
         }
+        if view.count == 0 {
+            view.pressure = self.blocked_derat(unit);
+        }
         view
+    }
+
+    /// The data ERAT entries of the PPE thread that `unit` took entries
+    /// from last, now that no sibling is runnable; no entries when that
+    /// thread is not a registered PPE thread.
+    ///
+    /// [CBE-Handbook p:82 s:4.2.4.2] the ERATs replace by a 1-bit least
+    /// recently used policy. A blocked thread's entries stay in the shared
+    /// data ERAT. The receiving thread takes the lookups of the blocked
+    /// thread's last step now, so the change it sees when that thread wakes
+    /// holds only later lookups.
+    fn blocked_derat(&self, unit: UnitId) -> cellgov_exec::PpeIssuePressure {
+        let blocked = self
+            .registry
+            .get(unit)
+            .and_then(|u| u.ppe_derat_source())
+            .filter(|&id| id != unit)
+            .and_then(|id| {
+                let sibling = self.registry.get(id).filter(|u| u.shares_ppe_issue())?;
+                Some((id, sibling.ppe_issue_pressure().derat))
+            });
+        match blocked {
+            Some((id, derat)) => cellgov_exec::PpeIssuePressure {
+                derat,
+                derat_source: Some(id),
+                ..cellgov_exec::PpeIssuePressure::NONE
+            },
+            None => cellgov_exec::PpeIssuePressure::NONE,
+        }
     }
 
     /// Empty every record a step and its commit publish about that step,
@@ -629,6 +666,10 @@ mod ppe_order_tests;
 #[cfg(test)]
 #[path = "tests/ppe_older_sibling_tests.rs"]
 mod ppe_older_sibling_tests;
+
+#[cfg(test)]
+#[path = "tests/ppe_blocked_sibling_tests.rs"]
+mod ppe_blocked_sibling_tests;
 
 #[cfg(test)]
 #[path = "tests/time_overflow_tests.rs"]

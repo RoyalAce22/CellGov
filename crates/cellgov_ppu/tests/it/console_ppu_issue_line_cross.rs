@@ -74,11 +74,11 @@ const PROBE: [(Access, u16, Kind); LOOPS] = [
 /// One loop of the console's payload.
 #[derive(Clone, Copy, Debug)]
 struct Console {
-    /// The fastest run, in core cycles an iteration.
+    /// The fastest run, in core cycles per iteration.
     fastest: f64,
-    /// The slowest run, in core cycles an iteration.
+    /// The slowest run, in core cycles per iteration.
     slowest: f64,
-    /// One timebase tick over the loop's iterations, in cycles an iteration.
+    /// One timebase tick over the loop's iterations, in cycles per iteration.
     tick: f64,
     /// The effective address of the loop's slot.
     slot: u64,
@@ -119,9 +119,9 @@ fn slot_at(console_slot: u64) -> u64 {
     0x10_0000 + console_slot % 0x1_0000
 }
 
-/// Iterations a warm or store replay times. It runs as many before them,
-/// which leave the loop's lines in the caches as the probe's earlier runs
-/// do.
+/// The iterations that a warm or store replay times. The same number runs
+/// first and leaves the loop's lines in the caches, as the probe's earlier
+/// runs do.
 const WARM_ITERATIONS: u64 = 512;
 
 fn bdnz_to(from: usize, to: usize) -> u32 {
@@ -188,7 +188,7 @@ fn link_ring(mem: &mut GuestMemory, slot: u64, nodes: u64, at: u64, bytes: usize
     }
 }
 
-/// CellGov's core cycles an iteration for loop `l` with its slot at
+/// CellGov's core cycles per iteration for loop `l` with its slot at
 /// `slot`.
 fn cellgov(l: usize, slot: u64) -> f64 {
     let (access, off, kind) = PROBE[l];
@@ -257,7 +257,7 @@ fn cellgov(l: usize, slot: u64) -> f64 {
     (rt.registry().clock(unit).raw() - start) as f64 / timed as f64
 }
 
-/// Each loop's (CellGov, console) cycles an iteration.
+/// Each loop's (CellGov, console) cycles per iteration.
 fn rows() -> Vec<(f64, Console)> {
     console()
         .into_iter()
@@ -267,7 +267,7 @@ fn rows() -> Vec<(f64, Console)> {
 }
 
 /// The loops the model times outside the console's window, each with the
-/// signed gap from the fastest run it stays inside, in cycles an
+/// signed gap from the fastest run it stays inside, in cycles per
 /// iteration: negative below the window, positive above it.
 ///
 /// - Loops 5 and 7: each loop chases an `ld` across two 32-byte sectors
@@ -279,19 +279,27 @@ fn rows() -> Vec<(f64, Console)> {
 ///   instructions issue behind the hold. Loop 6 shows that this trip runs
 ///   17 cycles high. CellGov lies 15 cycles under the console in loop 5
 ///   and 25 over it in loop 7.
+///
+///   The cause of both gaps is one cost for two cases. The console's
+///   cross into a flushed line costs 40 cycles more when the first line
+///   hits the L1 (loop 5) than when it misses the L1 (loop 7). CellGov
+///   adds 88 in each case. In loop 5, its 88 lie 32 under the console's
+///   120, and the trip's 17 high cycles make that gap 15. No document
+///   names the part of the split load that the console holds longer when
+///   its first part hits, so CellGov does not model the difference.
 ///   [CBE-Handbook p:730 s:A.1.3.2] such a load is flushed, refetched and
 ///   split into microcode.
 /// - Loops 6 and 11: the model's trip to memory comes from a shuffled
 ///   chase, and this probe chases its nodes in address order. Most of
 ///   those loads hit the data ERAT, and the model's trip of such a load
 ///   runs 6 to 17 cycles high.
-/// - Loop 8: the warm `lmw` at 96 takes the model 1 cycle an iteration
+/// - Loop 8: the warm `lmw` at 96 takes the model 1 cycle per iteration
 ///   more than the console's fastest run. Its `mr` forms the next `lmw`'s
 ///   address, which waits `PPU_ADDRESS_USE_EXTRA_CYCLES` past the `mr`'s
 ///   latency. Loop 9, the `lmw` at 120, lies within its wide spread.
 ///   Loop 10, the `lmw` at 96 with its second line cold, lies within the
 ///   console's window.
-/// - Loop 13: the `stmw` at offset 120 takes the console 0.09 cycles an
+/// - Loop 13: the `stmw` at offset 120 takes the console 0.09 cycles per
 ///   iteration more than the model gives.
 const RESIDUALS: [(usize, f64); 6] = [
     (5, -15.0),
@@ -314,7 +322,7 @@ fn the_issue_model_times_each_line_cross_loop_within_the_console_s_spread() {
 }
 
 /// The loop that chases nodes whose lines are both flushed, one line an
-/// access: one trip to memory an iteration.
+/// access: one trip to memory per iteration.
 const MEMORY_CHASE: usize = 6;
 
 /// Each chase across two lines with its second line flushed, with the

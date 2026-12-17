@@ -1,0 +1,24 @@
+[test]
+name = "ppu_issue_flush_push_window"
+
+# A hardware probe: how long a stw to a line waits after a dcbf of that
+# line when the L2 held it modified and a sync comes between the two.
+# Each sweep loop flushes a line, runs a sync and N dependent addi, then
+# stores to the line it flushed or to a line flushed a chain earlier,
+# for N from 0 to 384. Three pass loops flush six stored lines and store
+# to them with no barrier, with a sync after the dcbf run, or with a
+# second dcbf run of lines the L2 does not hold. The console capture is
+# the answer; ppu/main.c's header lists the cases and the payload
+# layout.
+
+[observe]
+# 160 big-endian u32 words (640 bytes), as ppu/main.c lists: REPS, ITER,
+# CHAIN, A's low word, ITER5, the time base ticks of each of the nine
+# timed runs of each of the 17 cases, whether every stored word held
+# after the runs, and the end mark.
+memory_regions = [
+  { name = "result", addr = 0, size = 640 },
+]
+
+[expect]
+outcome = "completed"

@@ -80,7 +80,7 @@ const CAPTURES: [Capture; 2] = [
 /// One loop of the console's payload.
 #[derive(Clone, Copy, Debug)]
 struct Console {
-    /// The fastest run, in core cycles an iteration.
+    /// The fastest run, in core cycles per iteration.
     fastest: f64,
     /// The effective address of the loop's line.
     line: u64,
@@ -123,8 +123,8 @@ fn line_at(console_line: u64) -> u64 {
     0x10_0000 + console_line % 0x1_0000
 }
 
-/// Iterations the replay times. It runs as many before them, which leave
-/// the line in the L1 as the probe's earlier runs do.
+/// The iterations that the replay times. The same number runs first and
+/// leaves the line in the L1, as the probe's earlier runs do.
 const ITERATIONS: u64 = 512;
 
 /// `subf r3,r6,r3`.
@@ -134,6 +134,9 @@ const SUBF: u32 = 0x7c66_1850;
 /// the count.
 fn program(store: Store) -> (Vec<u32>, usize) {
     let mut w = vec![0x7c89_03a6]; // mtctr r4
+                                   // No-ops place the head on a 32-byte boundary, as the probe's
+                                   // `.p2align 5` does.
+    w.resize(8, 0x6000_0000); // nop
     let head = w.len();
     match store {
         Store::Stwbrx => w.push(0x7ca3_352c),
@@ -148,7 +151,7 @@ fn program(store: Store) -> (Vec<u32>, usize) {
     (w, head)
 }
 
-/// CellGov's core cycles an iteration for loop `l` of `capture` with its
+/// CellGov's core cycles per iteration for loop `l` of `capture` with its
 /// line at `line`.
 fn cellgov(capture: &Capture, l: usize, line: u64) -> f64 {
     let (store, offset) = capture.loops[l];
@@ -207,7 +210,7 @@ fn cellgov(capture: &Capture, l: usize, line: u64) -> f64 {
     (rt.registry().clock(unit).raw() - start) as f64 / ITERATIONS as f64
 }
 
-/// Each loop's (CellGov, console) cycles an iteration.
+/// Each loop's (CellGov, console) cycles per iteration.
 fn rows(capture: &Capture) -> Vec<(f64, Console)> {
     console(capture)
         .into_iter()
@@ -217,7 +220,7 @@ fn rows(capture: &Capture) -> Vec<(f64, Console)> {
 }
 
 /// How far CellGov's loop may lie from the console's fastest run and
-/// still agree with it, in cycles an iteration. The console's runs of one
+/// still agree with it, in cycles per iteration. The console's runs of one
 /// loop repeat to within 0.01 cycles at their fastest.
 const AGREE: f64 = 0.5;
 

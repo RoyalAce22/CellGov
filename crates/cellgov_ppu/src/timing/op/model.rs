@@ -132,7 +132,10 @@ pub(crate) enum StoreSplit {
     /// Each other store that no variant names also takes this value, and
     /// the pipeline charges it by its width alone. [CBE-Handbook p:731]
     /// and [CBE-Handbook p:732] Table A-5 has the PPE handle `sth` and
-    /// `stw` by byte. `sthu` and `stfdu` take this value too.
+    /// `stw` by byte. `sthu` and `stfdu` take this value too, so the model
+    /// charges each the width cost of its plain form. Table A-5 gives each
+    /// more microwords than its plain form: `sthu` 7 against `sth` 5, and
+    /// `stfdu` 5 against `stfd` 3.
     Word,
     /// As [`StoreSplit::Word`], with the cost of an X-form: `stdx`.
     Indexed,
@@ -144,16 +147,17 @@ pub(crate) enum StoreSplit {
     /// `stwu` only. [CBE-Handbook p:732] Table A-5 gives `stwu` 11
     /// microwords and `stwux` 10, but `sthu` 7, as `sthux`.
     ///
-    /// The console capture of `stwu` times it with an `addi` that reads the
-    /// updated RA. So the cost can be the store's issue or the update's
-    /// latency to the `addi`; the model charges it as issue.
+    /// The model charges the cost at issue. The pipeline also holds RA as
+    /// an address for `PPU_SECTOR_CROSS_STWU_ADDRESS_CYCLES` past the end of
+    /// the split. The `ppu_issue_sector_cross_stwu_follow` capture fits
+    /// both, with an `addi` of another register after each `stwu`.
     Stwu,
     /// As [`StoreSplit::Word`], with a cost for each width: `stwux`,
     /// `sthux`, `stdux` and `stfdux`.
     ///
     /// The console capture of these forms times each store with a `subf`
     /// that reads the updated RA. So the cost can be the store's issue or
-    /// the update's latency to the `subf`; the model charges it as issue.
+    /// the update's latency to the `subf`. The model charges it as issue.
     IndexedUpdate,
 }
 
@@ -231,7 +235,7 @@ pub(crate) enum Kind {
     ZeroLine { ea: u64, ra: u64 },
     /// Reloads the line at `ra` into the L2, and into the L1 set of `ea`.
     /// `ra` is `None` for a touch that the PPE cancels. `inhibited` is
-    /// true when a caching-inhibited page cancels it.
+    /// true when a caching-inhibited or guarded page cancels it.
     Touch {
         ea: u64,
         ra: Option<u64>,
@@ -263,6 +267,9 @@ pub(crate) enum Kind {
     /// after it for the barrier's cost, which is larger while a store is
     /// still in the store queue. An `isync` then refetches.
     Barrier(Barrier),
+    /// An `eieio`. It holds a later caching-inhibited load while an older
+    /// one is still out (`Ncu::eieio`), and nothing else.
+    Eieio,
     /// An `mtvscr`: drains, then holds its units for
     /// `PPU_MTVSCR_HOLD_CYCLES` and the younger vector-scalar
     /// instructions for `PPU_MTVSCR_YOUNGER_VSU_CYCLES`.
@@ -411,11 +418,16 @@ impl Op {
         }
     }
 
-    /// Cancel the op's touch, so that it reloads no line. An op that is no
-    /// touch stays as it is.
-    pub(crate) fn cancel_touch(&mut self) {
-        if let Kind::Touch { ra, .. } = &mut self.kind {
+    /// Cancel the op's touch, so that it reloads no line. `inhibited` is
+    /// true when a caching-inhibited or guarded page cancels it, and false
+    /// when a fault cancels it. An op that is no touch stays as it is.
+    pub(crate) fn cancel_touch(&mut self, inhibited: bool) {
+        if let Kind::Touch {
+            ra, inhibited: i, ..
+        } = &mut self.kind
+        {
             *ra = None;
+            *i |= inhibited;
         }
     }
 

@@ -1,0 +1,22 @@
+[test]
+name = "ppu_issue_touch_set_run_memory"
+
+# A hardware probe of whether a run of 9, 12 or 16 touches of memory
+# lines in one L1 set holds the thread about one memory trip per touch
+# past the eighth, against the same count spread over consecutive L1
+# sets, in four rounds in alternating orders, timed with mftb. The
+# rings never bring a touch back to a line the L2 still holds. The
+# console capture is the answer; ppu/main.c's header lists the loops
+# and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 616 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 616 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

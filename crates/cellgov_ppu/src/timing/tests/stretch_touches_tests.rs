@@ -22,8 +22,8 @@ struct Pending {
     get: fn(&Caches) -> u64,
 }
 
-/// Every array of `Caches` that `stretch_touches` moves and a test can
-/// reach, in name order.
+/// Every array or field of `Caches` that `stretch_touches` moves and a
+/// test can reach, in name order.
 const PENDING: [Pending; 5] = [
     Pending {
         name: "full_hold",

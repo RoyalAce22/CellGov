@@ -1,0 +1,19 @@
+[test]
+name = "ppu_issue_store_class_race"
+
+# A hardware probe of why the loop that flushes a pair of lines of one L2
+# congruence class, syncs and stores to them at once runs faster than the
+# same loop with any instruction before the stores or a third flushed
+# line: the pair with nops after its stores, with a store to a line it
+# never flushes, with a third line flushed between the pair's flushes,
+# with nops or dependent addi before its stores. The console capture is
+# the answer; ppu/main.c's header lists the cases and the payload layout.
+
+[observe]
+# 66 big-endian u32 words (264 bytes), as ppu/main.c lists.
+memory_regions = [
+  { name = "result", addr = 0, size = 264 },
+]
+
+[expect]
+outcome = "completed"

@@ -14,7 +14,7 @@
 //! and two of 1024.
 
 use crate::console_ppu_issue_timing::{
-    assert_within_spread_or_residual, replay_long_for, tick_per, Replay, Seed, SpreadRow,
+    agreeing, assert_within_spread_or_residual, replay_long_for, tick_per, Replay, Seed, SpreadRow,
 };
 use crate::console_ppu_issue_touch_set_hit_wait::{looped, MULLD, P};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
@@ -141,12 +141,13 @@ fn cellgov_cycles(b: usize) -> f64 {
 /// is open work:
 /// - 0, 1, 5, 6 and 7: a pass with no load from memory takes the console
 ///   6 to 7 cycles more than CellGov, with a `nop`, a touch or a `dcbz`.
-/// - 3 and 8: a load from memory whose block the data ERAT holds costs
-///   the console 409 to 411 cycles, and CellGov 418.
-const RESIDUALS: [(usize, f64); 7] = [
+/// - 3, 4 and 8: a load from memory whose block the data ERAT holds costs
+///   the console 408 to 411 cycles, and CellGov 418.
+const RESIDUALS: [(usize, f64); 8] = [
     (0, -7.5),
     (1, -6.5),
     (3, 3.0),
+    (4, 3.5),
     (5, -6.5),
     (6, -6.5),
     (7, -6.5),
@@ -154,19 +155,19 @@ const RESIDUALS: [(usize, f64); 7] = [
 ];
 
 /// Each body's spread row: CellGov's cycles, the console's fastest run
-/// over the four rounds, and the gap to the slowest round's fastest run.
+/// over the four rounds, and the spread of the rounds that agree
+/// ([`agreeing`]). In body 4, one round takes 1635 cycles and the other
+/// three 1585 to 1586.
 fn rows() -> Vec<SpreadRow> {
     let w = console_words();
     (0..BODIES)
         .map(|b| {
-            let rounds = console_cycles(&w, b);
-            let fastest = rounds.into_iter().fold(f64::INFINITY, f64::min);
-            let slowest = rounds.into_iter().fold(0.0, f64::max);
+            let (fastest, spread) = agreeing(&console_cycles(&w, b));
             (
                 b,
                 cellgov_cycles(b),
                 fastest,
-                slowest - fastest,
+                spread,
                 tick_per((1u64 << SHORT_LOG2) as f64),
             )
         })

@@ -7,6 +7,7 @@ use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::hw::ppu_issue::{PPU_DERAT_CLASSES, PPU_L2_RC_MACHINES};
 use cellgov_time::Budget;
+use std::cmp::Reverse;
 
 /// Coarse runnability state queried by the scheduler.
 ///
@@ -146,6 +147,12 @@ pub struct PpeIssuePressure {
     /// A receiving thread cannot hit on these entries, but they take ways
     /// of the class from its own entries.
     pub derat: [DeratClass; PPU_DERAT_CLASSES],
+    /// The thread whose entries [`Self::derat`] holds, or `None` when the
+    /// runtime names no thread.
+    ///
+    /// The receiving thread compares use counts only with the counts the
+    /// same thread gave it last.
+    pub derat_source: Option<UnitId>,
 }
 
 /// A PPE thread's entries in one class of the shared data ERAT.
@@ -157,12 +164,25 @@ pub struct DeratClass {
     ///
     /// When the count changes, the thread used the class after the
     /// receiving thread last saw it, so its entries are the more recent.
-    pub uses: u16,
+    /// This holds while one thread's pressure gives the receiving thread
+    /// its counts ([`PpeIssuePressure::max`]).
+    pub uses: u32,
+    /// The thread's invalidations of its own entries in the class, as a
+    /// count that wraps.
+    ///
+    /// When only this count changes, the thread's entries left ways of the
+    /// class with no lookup, and the receiving thread can fill them. The
+    /// thread's surviving entries do not become the more recent.
+    pub drops: u32,
 }
 
 impl DeratClass {
     /// A class that holds none of the thread's entries.
-    pub const EMPTY: Self = Self { ways: 0, uses: 0 };
+    pub const EMPTY: Self = Self {
+        ways: 0,
+        uses: 0,
+        drops: 0,
+    };
 }
 
 /// One task of a read-and-claim machine of the L2.
@@ -174,6 +194,8 @@ pub struct L2Task {
     /// The L2 congruence class of the task's line. Zero for a free
     /// machine.
     pub class: u32,
+    /// What the task does. [`L2TaskKind::Flush`] for a free machine.
+    pub kind: L2TaskKind,
 }
 
 impl L2Task {
@@ -181,7 +203,25 @@ impl L2Task {
     pub const FREE: Self = Self {
         remaining: 0,
         class: 0,
+        kind: L2TaskKind::Flush,
     };
+}
+
+/// What a task of a read-and-claim machine of the L2 does.
+///
+/// A receiving thread counts the other thread's touches against the limit
+/// that the L2 sets for the machines that touches use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub enum L2TaskKind {
+    /// A `dcbf` of a line the L2 does not hold, or no task.
+    #[default]
+    Flush,
+    /// The fetch of a line from memory for a load.
+    Reload,
+    /// The fetch of a line from memory for a touch.
+    Touch,
+    /// The fetch of a line from memory for a store.
+    Store,
 }
 
 impl PpeIssuePressure {
@@ -203,9 +243,11 @@ impl PpeIssuePressure {
         l2_tasks: [L2Task::FREE; PPU_L2_RC_MACHINES],
         l2_epoch: 0,
         derat: [DeratClass::EMPTY; PPU_DERAT_CLASSES],
+        derat_source: None,
     };
 
-    /// The larger of each field, with the divide stall taken whole.
+    /// The larger of each field, with the divide stall taken whole and the
+    /// L2 epochs summed.
     ///
     /// [`Self::divide_cycles`] and [`Self::divide_fraction`] are one stall,
     /// so the two come from the pressure whose divide stall is the larger.
@@ -215,17 +257,23 @@ impl PpeIssuePressure {
     /// [`Self::l2_epoch`] is the wrapping sum of the two. Each thread's
     /// cycle only grows, so the sum changes when either thread steps with a
     /// task cut. The larger of the two would miss a step of the thread with
-    /// the smaller cycle. A thread with a task cut that blocks or wakes
-    /// changes the sum as well, and the receiving thread then counts the
-    /// tasks from its own cycle again. Two changes between two reads can
-    /// cancel: one thread's cycle grows by the cycle another drops to 0.
+    /// the smaller cycle. Two changes between two reads can cancel: one
+    /// thread's cycle grows by the cycle that another drops to 0.
     ///
-    /// [`Self::derat`] comes whole from one pressure: the one whose entries
-    /// take more ways, and on a tie the larger array. The PPE has one other
-    /// hardware thread, so one thread's entries stand for it. A sum or a
-    /// mix of several threads' use counts would change when a thread
-    /// blocks or wakes, and the receiving thread would read that change as
-    /// a lookup.
+    /// [`Self::derat`] and [`Self::derat_source`] come whole from one
+    /// pressure, chosen by `larger_erat`. The PPE has one other hardware
+    /// thread, so one thread's entries stand for it. A sum of the use
+    /// counts of several threads would change whenever a thread blocks or
+    /// wakes. The thread that gives [`Self::derat`] changes in these cases:
+    ///
+    /// - It blocks while another thread is runnable.
+    /// - Another thread wakes.
+    /// - Another thread's entries come to take more ways.
+    ///
+    /// With no other thread runnable it does not change
+    /// ([`ExecutionUnit::ppe_derat_source`]). The receiving thread takes a
+    /// new thread's counts as seen, and reads no class as a lookup
+    /// ([`Self::derat_source`]).
     #[must_use]
     pub fn max(self, other: Self) -> Self {
         // The producer splits one divide stall, in 1/256 cycle, into whole
@@ -237,6 +285,7 @@ impl PpeIssuePressure {
         } else {
             self
         };
+        let erat = larger_erat(self, other);
         Self {
             cycles: self.cycles.max(other.cycles),
             vsu_cycles: self.vsu_cycles.max(other.vsu_cycles),
@@ -253,19 +302,21 @@ impl PpeIssuePressure {
             window_cycles: self.window_cycles.max(other.window_cycles),
             l2_tasks: longest_tasks(&self.l2_tasks, &other.l2_tasks),
             l2_epoch: self.l2_epoch.wrapping_add(other.l2_epoch),
-            derat: larger_erat(self.derat, other.derat),
+            derat: erat.derat,
+            derat_source: erat.derat_source,
         }
     }
 }
 
-/// Of `a` and `b`, the entries that take more ways of the data ERAT, and
-/// on a tie the larger array.
-fn larger_erat(
-    a: [DeratClass; PPU_DERAT_CLASSES],
-    b: [DeratClass; PPU_DERAT_CLASSES],
-) -> [DeratClass; PPU_DERAT_CLASSES] {
-    let ways = |e: &[DeratClass]| e.iter().map(|c| u32::from(c.ways)).sum::<u32>();
-    if (ways(&b), b) > (ways(&a), a) {
+/// Of `a` and `b`, the pressure whose entries take more ways of the data
+/// ERAT. A tie goes to the one with a named thread, then the lower thread
+/// id, then the larger array.
+fn larger_erat(a: PpeIssuePressure, b: PpeIssuePressure) -> PpeIssuePressure {
+    let key = |p: &PpeIssuePressure| {
+        let ways: u32 = p.derat.iter().map(|c| u32::from(c.ways)).sum();
+        (ways, p.derat_source.map(Reverse), p.derat)
+    };
+    if key(&b) > key(&a) {
         b
     } else {
         a
@@ -620,6 +671,16 @@ pub trait ExecutionUnit {
     /// the issue interval only from siblings that outrank it.
     fn ppe_issue_pressure(&self) -> PpeIssuePressure {
         PpeIssuePressure::NONE
+    }
+
+    /// The PPE thread whose [`PpeIssuePressure::derat`] entries this
+    /// thread's last step took, or `None`.
+    ///
+    /// While no other PPE thread is runnable, the runtime gives this
+    /// thread the entries of the named thread. This thread then reads as
+    /// new only the lookups that the named thread makes after it wakes.
+    fn ppe_derat_source(&self) -> Option<UnitId> {
+        None
     }
 
     /// Hash of the unit's private memory the guest reads back, or `None`

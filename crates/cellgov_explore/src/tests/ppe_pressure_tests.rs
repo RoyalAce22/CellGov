@@ -28,6 +28,7 @@ const DIVIDES: PpeIssuePressure = PpeIssuePressure {
     l2_tasks: PpeIssuePressure::NONE.l2_tasks,
     l2_epoch: 0,
     derat: PpeIssuePressure::NONE.derat,
+    derat_source: None,
 };
 
 /// A footprint of a step PPE thread `unit` took.

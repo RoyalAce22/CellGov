@@ -38,8 +38,9 @@ pub(super) enum TouchStep {
 enum TouchLookup {
     /// The touch reloads its line.
     Reload,
-    /// The PPE cancels the touch.
-    Cancel,
+    /// The PPE cancels the touch. The flag is true when a caching-inhibited
+    /// or guarded page cancels it, and false when a fault cancels it.
+    Cancel { inhibited: bool },
     /// The batch ends before the touch.
     EndBatch,
 }
@@ -63,7 +64,7 @@ impl PpuExecutionUnit {
             };
             match self.touch_lookup(mem, regions, ea) {
                 TouchLookup::Reload => {}
-                TouchLookup::Cancel => op.cancel_touch(),
+                TouchLookup::Cancel { inhibited } => op.cancel_touch(inhibited),
                 TouchLookup::EndBatch => return TouchStep::EndBatch,
             }
         }
@@ -99,7 +100,7 @@ impl PpuExecutionUnit {
             None => {
                 let t = match self.refill_for(mem, ea, Access::Load) {
                     Ok(t) => t,
-                    Err(RefillStop::Fault(_)) => return TouchLookup::Cancel,
+                    Err(RefillStop::Fault(_)) => return TouchLookup::Cancel { inhibited: false },
                     Err(RefillStop::AfterStores) => return TouchLookup::EndBatch,
                 };
                 if !self.take_refill(mem, regions, &t) {
@@ -109,7 +110,7 @@ impl PpuExecutionUnit {
             }
         };
         if t.inhibited || t.guarded {
-            TouchLookup::Cancel
+            TouchLookup::Cancel { inhibited: true }
         } else {
             TouchLookup::Reload
         }

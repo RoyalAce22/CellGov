@@ -4,7 +4,7 @@
 //! capture adds an `ldbrx` beside an `ldx` at the same offsets, the
 //! `ppu_issue_sector_cross_ldux` capture an `ldux` beside an `ldx`, and the
 //! `ppu_issue_sector_cross_load_forms` capture an `ld` and an `ldu`. The
-//! `ppu_issue_sector_cross_ldu_offsets` capture an `ld` and an `ldu` at the
+//! `ppu_issue_sector_cross_ldu_offsets` capture adds an `ld` and an `ldu` at the
 //! sector offsets that capture did not send an `ldu` to.
 
 use crate::console_ppu_issue_timing::{assert_within_spread_or_residual_labelled, SpreadRow};
@@ -108,7 +108,7 @@ struct Capture {
     /// Each loop's load and offset into the node, in the probe's order.
     loops: &'static [(Load, u16)],
     /// The loops the model times outside the console's window, each with
-    /// the signed gap from the fastest run it stays inside, in cycles an
+    /// the signed gap from the fastest run it stays inside, in cycles per
     /// iteration: negative below the window, positive above it.
     residuals: &'static [(usize, f64)],
     /// Each loop whose load crosses a sector, with the loop of the same
@@ -130,23 +130,6 @@ struct Capture {
 }
 
 /// The captures, sorted by probe name.
-///
-/// The `ppu_issue_sector_cross_load_forms` capture has these residuals,
-/// which are open work:
-/// - Loops 10 and 11 are an `ld` or `ldu` inside one sector whose result
-///   an `mr` moves to the next load's base. The console runs the chase in
-///   8 cycles an iteration, and the model in 10.
-///
-/// In the first capture, loops 12, 13 and 15 are an `lhzx` inside one
-/// sector whose result an `add` uses to form the next address. The
-/// console runs the chase in 8 cycles an iteration, as it runs an `lwzx`
-/// chase. The model gives the load's result to the `add` and the `add`'s
-/// result to the next load 2 cycles later than that.
-///
-/// In the `ppu_issue_sector_cross_ldux` capture, loops 0 and 1 are an
-/// `ldx` or `ldux` inside one sector whose result an `mr` moves to the
-/// next load's base. The console runs the chase in 8 cycles an iteration,
-/// and the model in 10.
 const CAPTURES: [Capture; 5] = [
     Capture {
         probe: "ppu_issue_sector_cross",
@@ -170,7 +153,7 @@ const CAPTURES: [Capture; 5] = [
             (Load::Lhzx, 95),
             (Load::Lhzx, 93),
         ],
-        residuals: &[(12, 2.5), (13, 2.5), (15, 2.5)],
+        residuals: &[],
         cross_pairs: &[
             (2, 0),
             (3, 0),
@@ -234,7 +217,17 @@ const CAPTURES: [Capture; 5] = [
         word_split: None,
         byte_retry: &[],
         wide: &[],
-        gaps: &[(1, 0), (3, 2), (5, 4), (7, 6), (9, 8)],
+        gaps: &[
+            (1, 0),
+            (2, 0),
+            (3, 2),
+            (4, 0),
+            (5, 4),
+            (6, 0),
+            (7, 6),
+            (8, 0),
+            (9, 8),
+        ],
     },
     Capture {
         probe: "ppu_issue_sector_cross_ldux",
@@ -250,7 +243,7 @@ const CAPTURES: [Capture; 5] = [
             (Load::LdxMr, 93),
             (Load::LduxMr, 93),
         ],
-        residuals: &[(0, 2.5), (1, 2.5)],
+        residuals: &[],
         cross_pairs: &[(2, 0), (3, 1), (4, 0), (5, 1), (6, 0), (7, 1)],
         in_sector_pairs: &[],
         word_split: Some(2),
@@ -280,7 +273,7 @@ const CAPTURES: [Capture; 5] = [
             (Load::LdMr, 89),
             (Load::LduMr, 89),
         ],
-        residuals: &[(10, 2.5), (11, 2.5)],
+        residuals: &[],
         cross_pairs: &[
             (2, 0),
             (3, 1),
@@ -306,6 +299,7 @@ const CAPTURES: [Capture; 5] = [
             (6, 2),
             (7, 6),
             (9, 8),
+            (12, 2),
             (13, 12),
             (14, 12),
             (15, 14),
@@ -316,11 +310,11 @@ const CAPTURES: [Capture; 5] = [
 /// One loop of the console's payload.
 #[derive(Clone, Copy, Debug)]
 struct Console {
-    /// The fastest run, in core cycles an iteration.
+    /// The fastest run, in core cycles per iteration.
     fastest: f64,
-    /// The slowest run, in core cycles an iteration.
+    /// The slowest run, in core cycles per iteration.
     slowest: f64,
-    /// One timebase tick over the loop's iterations, in cycles an iteration.
+    /// One timebase tick over the loop's iterations, in cycles per iteration.
     tick: f64,
     /// The effective address of the loop's slot.
     slot: u64,
@@ -367,15 +361,19 @@ fn slot_at(console_slot: u64) -> u64 {
     0x10_0000 + console_slot % 0x1_0000
 }
 
-/// Iterations the replay times. It runs as many before them, which leave
-/// the ring in the L1 as the probe's earlier runs do.
+/// The iterations that the replay times. The same number runs first and
+/// leaves the ring in the L1, as the probe's earlier runs do.
 const ITERATIONS: u64 = 512;
 
 /// The words of a loop at offset `off`, and the index of its timed loop's
 /// head. r3 holds the slot plus the load's skew, r4 the count and r5 the
 /// offset.
+///
+/// No-ops place the head on a 32-byte boundary, as the probes'
+/// `.p2align 5` does.
 fn program(load: Load, off: u16) -> (Vec<u32>, usize) {
     let mut w = vec![0x7c69_1b78, 0x7c89_03a6]; // mr r9,r3; mtctr r4
+    w.resize(8, 0x6000_0000); // nop
     let head = w.len();
     let d = u32::from(off) - load.skew(off) as u32;
     match load {
@@ -420,7 +418,7 @@ fn link_ring(mem: &mut GuestMemory, slot: u64, node: u64, at: u16, load: Load) {
     }
 }
 
-/// CellGov's core cycles an iteration for loop `l` of `capture` with its
+/// CellGov's core cycles per iteration for loop `l` of `capture` with its
 /// slot at `slot`.
 fn cellgov(capture: &Capture, l: usize, slot: u64) -> f64 {
     let (load, off) = capture.loops[l];
@@ -483,7 +481,7 @@ fn cellgov(capture: &Capture, l: usize, slot: u64) -> f64 {
     (rt.registry().clock(unit).raw() - start) as f64 / ITERATIONS as f64
 }
 
-/// Each loop's (CellGov, console) cycles an iteration.
+/// Each loop's (CellGov, console) cycles per iteration.
 fn rows(capture: &Capture) -> Vec<(f64, Console)> {
     console(capture)
         .into_iter()
@@ -492,7 +490,7 @@ fn rows(capture: &Capture) -> Vec<(f64, Console)> {
         .collect()
 }
 
-/// CellGov's and the console's fastest cycles an iteration of each loop,
+/// CellGov's and the console's fastest cycles per iteration of each loop,
 /// each with the name of who took them.
 fn sides(rows: &[(f64, Console)]) -> [(&'static str, Vec<f64>); 2] {
     [

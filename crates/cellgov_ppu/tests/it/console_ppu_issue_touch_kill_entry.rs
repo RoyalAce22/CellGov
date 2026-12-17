@@ -131,14 +131,20 @@ const TIMED: u64 = 4;
 
 /// The bodies whose replay lies outside the console's window, with the
 /// signed gap the model stays inside, in cycles an iteration:
-/// - 0 to 3, 5, 6, 7 and 9: CellGov runs the pass 7 to 89 cycles under
-///   the console. A ninth touch adds about 400 cycles in CellGov and 351
-///   on the console, and after a `dcbf` of the first touched line it adds
+/// - 0 to 3, 6 and 7: CellGov runs the pass 7 to 89 cycles under the
+///   console. A ninth touch adds about 400 cycles in CellGov and 351 on
+///   the console, and after a `dcbf` of the first touched line it adds
 ///   394 and 424, so the `dcbf` frees no queue entry in either.
 /// - 4 and 8: a load that misses the L1 after the 8 touches adds about
 ///   306 and 347 cycles to the console's pass, though nothing uses its
 ///   result. It adds 5 and 31 to CellGov's, which delays only the result.
 ///   CellGov runs the pass about 384 and 399 cycles under the console.
+/// - 5 and 9: CellGov runs the pass about 38 and 28 cycles under the
+///   console only because two errors cancel:
+///   - CellGov lacks the console's hold on the load, as in 4 and 8.
+///   - After the load, the ninth touch adds 394 and 368 cycles in
+///     CellGov but 47 and -3 on the console, which takes no full-queue
+///     hold for it.
 const RESIDUALS: [(usize, f64); 10] = [
     (0, -83.0),
     (1, -35.5),

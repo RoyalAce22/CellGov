@@ -1,0 +1,17 @@
+[test]
+name = "ppu_issue_store_class_barrier_kind"
+
+# A hardware probe of which barrier between a flush of two lines of one L2
+# congruence class and a third line of the next class, and the stores to
+# all three, makes the pair of store misses wait for its class: a sync, an
+# lwsync, an eieio or no barrier. The console capture is the answer;
+# ppu/main.c's header lists the cases and the payload layout.
+
+[observe]
+# 14 big-endian u32 words (56 bytes), as ppu/main.c lists.
+memory_regions = [
+  { name = "result", addr = 0, size = 56 },
+]
+
+[expect]
+outcome = "completed"

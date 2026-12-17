@@ -1,10 +1,11 @@
-//! The result latencies of the PPE's execution units, and the fetch cost
-//! of a branch.
+//! The time-base ratio, the fetch cost of a branch, and the add, multiply,
+//! divide and floating-point latencies of the `ppu_issue_timing` capture.
+//! The other unit latencies sit in the pipeline and vector modules.
 
 /// PPE core cycles per time-base tick.
 ///
 /// At this ratio the fastest run of the empty `bdnz` loop reads 8.015
-/// cycles an iteration, eight independent `addi` 12.04, and eight
+/// cycles per iteration, eight independent `addi` 12.04, and eight
 /// dependent L1 loads 40.04: whole cycles to half a percent. A ratio of
 /// 39 or 41 puts the empty loop at 7.8 or 8.2. The time base runs at
 /// 79.8 MHz, so the core clock is 3.192 GHz.
@@ -13,7 +14,7 @@ pub const PPU_CYCLES_PER_TB_TICK: u64 = 40;
 /// The cycles from the fetch that holds a predicted-taken branch to the
 /// fetch at its target.
 ///
-/// The empty `bdnz` loop measures it: one fetch an iteration.
+/// The empty `bdnz` loop measures it: one fetch per iteration.
 ///
 /// [CBE-Handbook p:299 s:10.2.3] starting the fetch of a new sequential
 /// stream after a predicted-taken branch requires eight cycles.
@@ -23,7 +24,7 @@ pub const PPU_TAKEN_BRANCH_FETCH_CYCLES: u64 = 8;
 /// the fetch of the instruction after it.
 ///
 /// Eight compares, each with a `bne` that falls through, and the loop's
-/// `bdnz` take 39.1 cycles an iteration: four cycles a branch, and the
+/// `bdnz` take 39.1 cycles per iteration: four cycles per branch, and the
 /// eight of the loop branch.
 pub const PPU_NOT_TAKEN_BRANCH_FETCH_CYCLES: u64 = 4;
 

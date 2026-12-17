@@ -128,7 +128,7 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it.
+/// The iterations that each replay times, after as many iterations that warm it.
 const LOOPS: u64 = 8;
 
 /// Each case's cycles an iteration in CellGov.

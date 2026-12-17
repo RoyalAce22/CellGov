@@ -1,0 +1,19 @@
+[test]
+name = "ppu_issue_store_class_flush_count"
+
+# A hardware probe of whether a pair of store misses in one L2 congruence
+# class, right after the sync behind their lines' dcbf, takes the class
+# first or waits for it when many dcbf come before the sync: six dcbf of
+# other classes before the pair, a dcbf of another class behind the pair,
+# a third dcbf of the pair's class, and an lwsync in place of the sync.
+# The console capture is the answer; ppu/main.c's header lists the cases
+# and the payload layout.
+
+[observe]
+# 22 big-endian u32 words (88 bytes), as ppu/main.c lists.
+memory_regions = [
+  { name = "result", addr = 0, size = 88 },
+]
+
+[expect]
+outcome = "completed"

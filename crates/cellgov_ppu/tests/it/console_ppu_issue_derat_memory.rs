@@ -63,7 +63,14 @@ const ACCESSES: [&[u32]; LOOPS] = [
     &[0x6000_0000, 0x3f39_0001, 0x5739_037e],
 ];
 
-/// Where the replay places the probe's buffers, each 64 KB aligned.
+/// Where the replay places the probe's buffers. Each buffer but A is 64 KB
+/// aligned, as on the console.
+///
+/// A sits 16 KB below a 64 KB boundary. That keeps H in L1 set 5 and puts
+/// H's block in ERAT class 28, where the console's H is in class 0 or 16
+/// and can share a class with XN's first blocks. Every pass loads H twice,
+/// and one other block of H's class at most comes between, so H hits the
+/// ERAT in both.
 const A: u64 = 0x7f_c000;
 const SK: u64 = 0x81_0000;
 const SJ: u64 = 0x89_0000;
@@ -98,7 +105,8 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it.
+/// The iterations that each replay times. The same number of iterations
+/// runs first, to warm the caches.
 const ITERATIONS: u64 = 64;
 
 /// The console's payload as big-endian words.
@@ -121,12 +129,12 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Loop `k`'s fastest run, in core cycles an iteration.
+/// Loop `k`'s fastest run, in core cycles per iteration.
 fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// CellGov's cycles an iteration for loop `k`.
+/// CellGov's cycles per iteration for loop `k`.
 fn cellgov_cycles(k: usize) -> f64 {
     let mut words = [&P[..], ACCESSES[k], &P, &[MULLD; 40]].concat();
     words.push(0x4200_0000 | ((4 * words.len() as u32).wrapping_neg() & 0xfffc));
@@ -154,7 +162,7 @@ fn assert_added(miss: usize, hit: usize, name: &str) {
 }
 
 /// Each row is a case: its name, the loop that misses the ERAT and the
-/// loop that hits it. Rows are sorted by the missing loop.
+/// loop that hits it. The rows follow the order of the missing loop.
 #[test]
 fn an_erat_miss_adds_the_console_cost_in_each_access() {
     const ROWS: &[(&str, usize, usize)] = &[
@@ -169,8 +177,7 @@ fn an_erat_miss_adds_the_console_cost_in_each_access() {
 
 /// The ERAT miss of a store to a line no cache holds costs the console
 /// more than one of a store to an L2 line, which `ppu_issue_derat_access`
-/// shows, and CellGov charges both alike. This test names the difference.
-/// It goes red when CellGov charges the two apart.
+/// shows, and CellGov charges both alike.
 #[test]
 fn cellgov_charges_a_store_to_a_line_no_cache_holds_less_than_the_console() {
     let w = console_words();

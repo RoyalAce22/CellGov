@@ -143,11 +143,14 @@ const TIMED: u64 = 4;
 /// - 3 to 8, 10, 12 and 14: a load waits for the last touch's request.
 ///   After 128 touches, CellGov sends those requests 70 cycles apart
 ///   from the first, and the console about 76 apart past the sixth.
-///   CellGov runs the pass 260 to 478 cycles under the console.
+///   CellGov runs the pass 260 to 504 cycles under the console.
+/// - 9: the load of the last of 32 touched lines waits no longer than
+///   its own trip with the ERAT holding its block. CellGov runs the pass
+///   10 cycles under the console.
 /// - 11 and 13: after 32 touches, CellGov's last request goes later
 ///   than the console's, and CellGov runs the pass 255 and 176 cycles
 ///   over the console.
-const RESIDUALS: [(usize, f64); 13] = [
+const RESIDUALS: [(usize, f64); 14] = [
     (0, -15.0),
     (1, -27.5),
     (3, -285.0),
@@ -155,7 +158,8 @@ const RESIDUALS: [(usize, f64); 13] = [
     (5, -270.0),
     (6, -316.0),
     (7, -300.0),
-    (8, -478.0),
+    (8, -505.0),
+    (9, -12.0),
     (10, -331.0),
     (11, 255.0),
     (12, -408.0),

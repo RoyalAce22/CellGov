@@ -325,8 +325,9 @@ impl<'a> ExecutionContext<'a> {
         self.ppe_siblings
     }
 
-    /// The largest [`ExecutionUnit::ppe_issue_pressure`] of the other
-    /// PPE hardware threads runnable at the start of the step.
+    /// The [`ExecutionUnit::ppe_issue_pressure`] values of the other PPE
+    /// hardware threads runnable at the start of the step, merged by
+    /// [`PpeIssuePressure::max`].
     ///
     /// [`ExecutionUnit::ppe_issue_pressure`]: crate::ExecutionUnit::ppe_issue_pressure
     #[inline]
@@ -337,10 +338,15 @@ impl<'a> ExecutionContext<'a> {
         }
     }
 
-    /// The largest issue pressure of the other PPE hardware threads
-    /// runnable at the start of the step, field by field, with the issue
-    /// interval only from those that outrank this one. None for a unit
+    /// The issue pressures of the other PPE hardware threads runnable at
+    /// the start of the step, merged by [`PpeIssuePressure::max`], with the
+    /// issue interval only from those that outrank this one. None for a unit
     /// that is not a PPE thread.
+    ///
+    /// With no sibling runnable, it holds only the data ERAT entries of
+    /// the blocked thread named by [`ExecutionUnit::ppe_derat_source`].
+    ///
+    /// [`ExecutionUnit::ppe_derat_source`]: crate::ExecutionUnit::ppe_derat_source
     #[inline]
     pub const fn ppe_sibling_pressure(&self) -> PpeIssuePressure {
         self.ppe_sibling_pressure

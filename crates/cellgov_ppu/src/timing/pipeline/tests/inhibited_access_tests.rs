@@ -60,16 +60,19 @@ fn a_caching_inhibited_store_leaves_no_line_in_the_caches_and_fetches_none() {
 }
 
 #[test]
-fn a_sync_after_a_caching_inhibited_store_waits_for_no_line_fetch() {
+fn a_sync_after_a_caching_inhibited_store_waits_for_the_store_on_the_bus_and_no_line_fetch() {
     let cycles = retire(
         &mut PpeTiming::new(),
         &[(STW, true), (SYNC, false), (USE_R3, false)],
     );
     assert_eq!(cycles.len(), 3);
-    assert!(
-        cycles[2] < cycles[0] + k::PPU_STORE_MISS_FETCH_CYCLES,
-        "the instruction after the sync issues {} cycles after the store",
+    // The store misses the fresh model's data ERAT.
+    assert_eq!(
         cycles[2] - cycles[0],
+        k::PPU_CACHE_OP_DERAT_MISS_CYCLES
+            + k::PPU_INHIBITED_STORE_DONE_CYCLES
+            + k::PPU_SYNC_CYCLES
+            + k::PPU_SYNC_STORE_CYCLES,
     );
 }
 

@@ -11,8 +11,11 @@
 //! of the other PPE thread is a sibling way: it never hits, and a miss
 //! can replace it. At the start of a batch, the thread takes the other
 //! thread's entries from its issue pressure ([`DataErat::share`]).
-//! Every load, store, touch and cache-block instruction loads the array,
-//! `icbi` included.
+//! These load the array:
+//! - each load, store and cache-block instruction, `icbi` included;
+//! - each touch that runs or that a caching-inhibited page cancels.
+//!
+//! A touch that a fault cancels and a stream form of `dcbt` do not.
 //!
 //! An entry hits only an access whose [`Context`] has the MSR bits of the
 //! access that loaded it. The handbook does not name the D-ERAT's bits.
@@ -30,14 +33,16 @@
 //! loads a block of another class.
 //!
 //! An entry that a cancelled touch loads serves a later load or store of
-//! its block, and a later touch misses it. In the
-//! `ppu_issue_derat_inhibited_pairs` capture, two cancelled touches of one
-//! block each wait for the ERAT. A cancelled touch after a store to its
-//! block waits for none, and a store after a cancelled touch waits for
-//! none. In the `ppu_issue_derat_cancelled_mixed` capture, a cancelled
-//! touch, a store and a cancelled touch of one block wait 30 cycles in
-//! all, as the first two do, so the store ends the entry's mark.
+//! its block, and a later cancelled touch misses it. In the
+//! `ppu_issue_derat_cancelled_touch` capture, two cancelled touches of one
+//! block each wait for the ERAT. In the `ppu_issue_derat_inhibited_pairs`
+//! capture, a cancelled touch after a store to its block waits for none,
+//! and a store after a cancelled touch waits for none. In the
+//! `ppu_issue_derat_cancelled_mixed` capture, a cancelled touch, a store
+//! and a cancelled touch of one block wait 30 cycles in all, as the first
+//! two do, so the store ends the entry's mark.
 
+use cellgov_event::UnitId;
 use cellgov_exec::DeratClass;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 use cellgov_ps3_abi::hw::ppu_mmu::SMALL_PAGE_LOG2;
@@ -55,8 +60,13 @@ const MODE_BITS: u64 = MSR_SF | MSR_DR | MSR_PR | MSR_HV;
 pub(crate) struct Context {
     /// MSR\[SF\], MSR\[DR\], MSR\[PR\] and MSR\[HV\], in their MSR places.
     mode: u64,
-    /// The class bit of the SLB entry that translates the access, or
-    /// `None` for an access in real mode.
+    /// The class bit of the SLB entry that translates the access, `false`
+    /// for an access in real mode. `None` for a thread with no supervisor
+    /// registers, and for an access with no valid SLB entry. Such an
+    /// access loads no entry. A load, a store or a cache-block instruction
+    /// takes a segment interrupt and never retires. A touch is cancelled.
+    ///
+    /// [CBE-Handbook p:145 s:6.1.6.2] A segment fault cancels a touch with no exception.
     segment_class: Option<bool>,
 }
 
@@ -137,11 +147,15 @@ pub(crate) struct DataErat {
     ways: [[Way; k::PPU_DERAT_WAYS]; k::PPU_DERAT_CLASSES],
     /// The way of each class that the class used less recently.
     next: [usize; k::PPU_DERAT_CLASSES],
-    /// This thread's lookups in each class, and its invalidations of its
-    /// own entries there, as a count that wraps.
-    uses: [u16; k::PPU_DERAT_CLASSES],
+    /// This thread's lookups in each class, as a count that wraps.
+    uses: [u32; k::PPU_DERAT_CLASSES],
+    /// This thread's invalidations of its own entries in each class, as a
+    /// count that wraps.
+    drops: [u32; k::PPU_DERAT_CLASSES],
     /// The other thread's entries as the last [`Self::share`] took them.
     seen: [DeratClass; k::PPU_DERAT_CLASSES],
+    /// The thread that gave [`Self::seen`].
+    seen_source: Option<UnitId>,
     /// The context of the next lookup ([`Self::set_context`]).
     context: Context,
 }
@@ -158,7 +172,9 @@ impl DataErat {
             ways: [[Way::Empty; k::PPU_DERAT_WAYS]; k::PPU_DERAT_CLASSES],
             next: [0; k::PPU_DERAT_CLASSES],
             uses: [0; k::PPU_DERAT_CLASSES],
+            drops: [0; k::PPU_DERAT_CLASSES],
             seen: [DeratClass::EMPTY; k::PPU_DERAT_CLASSES],
+            seen_source: None,
             context: Context::DEFAULT,
         }
     }
@@ -172,8 +188,8 @@ impl DataErat {
     /// Drops the entries that `what` invalidates.
     ///
     /// A miss in a class then fills an empty way first. A class that loses
-    /// an entry of this thread counts one use, so that the other thread
-    /// takes the class's ways again ([`Self::share`]).
+    /// an entry of this thread counts one drop, so that the other thread
+    /// can fill the freed ways ([`Self::share`]).
     pub(crate) fn invalidate(&mut self, what: Invalidation) {
         for class in 0..k::PPU_DERAT_CLASSES {
             let mut own = false;
@@ -189,7 +205,7 @@ impl DataErat {
                 self.next[class] = w;
             }
             if own {
-                self.uses[class] = self.uses[class].wrapping_add(1);
+                self.drops[class] = self.drops[class].wrapping_add(1);
             }
         }
     }
@@ -229,29 +245,80 @@ impl DataErat {
                 .filter(|w| matches!(w, Way::Own { .. }))
                 .count() as u8,
             uses: self.uses[c],
+            drops: self.drops[c],
         })
     }
 
-    /// Takes the other PPE thread's entries, as [`Self::published`] gives
-    /// them.
+    /// Takes the other PPE thread's entries, as [`Self::published`] of
+    /// thread `source` gives them.
     ///
-    /// A class whose use count in `sibling` changed since the last call
-    /// gets the ways `sibling` gives it as sibling ways, the ways most
-    /// recently used. They replace this thread's less recently used
-    /// entries first. Every other class keeps its ways.
+    /// When `source` is not the thread of the last call, the counts of
+    /// `sibling` become the counts seen, and no way changes. The counts of
+    /// two threads tell nothing about the lookups of either.
+    ///
+    /// Otherwise each class of `sibling` changes this thread's ways by what
+    /// changed in it since the last call:
+    /// - with a new use count, the class takes as sibling ways the ways
+    ///   that `sibling` gives it. These are the most recently used ways,
+    ///   and they replace this thread's less recently used entries first;
+    /// - with a new drop count alone, the class empties the sibling ways
+    ///   past the ways that `sibling` gives it, and keeps the recency of
+    ///   the other ways;
+    /// - a class with neither keeps its ways.
     ///
     /// [CBE-Handbook p:82 s:4.2.4.2] The ERATs replace by a 1-bit least recently used policy.
     /// Only a lookup makes the other thread's entry the more recent. Its
-    /// ways fall without a lookup only when this thread's entries took
-    /// them, and this thread's array already holds that.
-    pub(crate) fn share(&mut self, sibling: &[DeratClass; k::PPU_DERAT_CLASSES]) {
+    /// ways fall without a lookup or a drop only when this thread's entries
+    /// take them, and this thread's array already shows that.
+    ///
+    /// A new use count shows only lookups made after the last call. The
+    /// caller therefore calls `share` at each batch, also while `source` is
+    /// blocked, with the counts that `source` last published.
+    pub(crate) fn share(
+        &mut self,
+        sibling: &[DeratClass; k::PPU_DERAT_CLASSES],
+        source: Option<UnitId>,
+    ) {
+        if source != self.seen_source {
+            self.seen_source = source;
+            self.seen = *sibling;
+            return;
+        }
         for (class, &theirs) in sibling.iter().enumerate() {
-            let used = theirs.uses != self.seen[class].uses;
+            let seen = self.seen[class];
             self.seen[class] = theirs;
-            if !used {
+            let ways = usize::from(theirs.ways).min(k::PPU_DERAT_WAYS);
+            if theirs.uses != seen.uses {
+                self.take_ways(class, ways);
+            } else if theirs.drops != seen.drops {
+                self.free_ways(class, ways);
+            }
+        }
+    }
+
+    /// The thread whose entries the last [`Self::share`] took, or `None`.
+    pub(crate) fn seen_source(&self) -> Option<UnitId> {
+        self.seen_source
+    }
+
+    /// Empties the sibling ways of `class` past `count`, and points the
+    /// class's next miss at the first way it empties.
+    fn free_ways(&mut self, class: usize, count: usize) {
+        let mut left = count;
+        let mut emptied = None;
+        for (w, way) in self.ways[class].iter_mut().enumerate() {
+            if *way != Way::Sibling {
                 continue;
             }
-            self.take_ways(class, usize::from(theirs.ways).min(k::PPU_DERAT_WAYS));
+            if left > 0 {
+                left -= 1;
+            } else {
+                *way = Way::Empty;
+                emptied.get_or_insert(w);
+            }
+        }
+        if let Some(w) = emptied {
+            self.next[class] = w;
         }
     }
 

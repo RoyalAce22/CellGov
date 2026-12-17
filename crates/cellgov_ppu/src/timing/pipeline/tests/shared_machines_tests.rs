@@ -6,7 +6,7 @@
 use crate::instruction::PpuInstruction as I;
 use crate::state::PpuState;
 use crate::timing::{classify, PpeTiming};
-use cellgov_exec::{L2Task, PpeIssuePressure};
+use cellgov_exec::{L2Task, L2TaskKind, PpeIssuePressure};
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
 /// The first line the sibling stores to, in L2 congruence class 0.
@@ -226,6 +226,7 @@ fn the_pressure_carries_each_pending_task_longest_first() {
     let task = |issue: u64, class| L2Task {
         remaining: (issue + k::PPU_STORE_MISS_FETCH_CYCLES - now) as u32,
         class,
+        kind: L2TaskKind::Store,
     };
     let mut want = [L2Task::FREE; k::PPU_L2_RC_MACHINES];
     want[0] = task(cycles[0] + k::PPU_L2_MISS_REQUEST_CYCLES, 1);
@@ -235,34 +236,92 @@ fn the_pressure_carries_each_pending_task_longest_first() {
 }
 
 #[test]
+fn the_pressure_carries_the_six_longest_of_the_six_machines_and_the_spare_machine_s_load() {
+    let mut timing = PpeTiming::new();
+    retire(&mut timing, LINE, &[ADDI]);
+    let now = timing.now();
+    let task = |remaining: u64, class: u32, kind| L2Task {
+        remaining: remaining as u32,
+        class,
+        kind,
+    };
+    // Each row: the spare machine's remaining cycles, and the six tasks
+    // the pressure carries, longest first. The machines hold touches of
+    // 10 to 60 cycles, and the spare machine a load.
+    let machines = [60, 50, 40, 30, 20, 10].map(|r| task(r, r as u32 / 10, L2TaskKind::Touch));
+    let rows = [
+        (5, machines),
+        (
+            100,
+            [
+                task(100, 7, L2TaskKind::Reload),
+                machines[0],
+                machines[1],
+                machines[2],
+                machines[3],
+                machines[4],
+            ],
+        ),
+    ];
+    for (spare, want) in rows {
+        let t = &mut *timing.tables;
+        let machines = t.rc_free.iter_mut().zip(&mut t.classes).zip(&mut t.tasks);
+        for (i, ((free, class), kind)) in machines.enumerate() {
+            *free = now + 10 * (i as u64 + 1);
+            *class = i as u64 + 1;
+            *kind = L2TaskKind::Touch;
+        }
+        t.spare_free = now + spare;
+        t.spare_class = 7;
+        assert_eq!(timing.pressure().l2_tasks, want, "spare {spare} ahead");
+    }
+}
+
+#[test]
 fn the_pressure_carries_at_most_one_tasks_cycles_of_a_machine_far_ahead_and_the_cycle_it_cut_at() {
     let longest = super::super::LONGEST_RC_TASK;
     let mut timing = PpeTiming::new();
     retire(&mut timing, LINE, &[ADDI]);
     let now = timing.now();
     assert!(now > 0);
-    // Each row: the cycles the machine's time lies past the thread's, the
+    // Each row: whether the task is the spare machine's load rather than
+    // the first machine's, the cycles its time lies past the thread's, the
     // remaining cycles the pressure carries, and whether the pressure's
     // L2 epoch is the thread's cycle.
     let rows = [
-        (longest - 1, longest - 1, false),
-        (longest, longest, false),
-        (longest + 1, longest, true),
-        (1_000_000, longest, true),
+        (false, longest - 1, longest - 1, false),
+        (false, longest, longest, false),
+        (false, longest + 1, longest, true),
+        (false, 1_000_000, longest, true),
+        (true, longest, longest, false),
+        (true, longest + 1, longest, true),
     ];
-    for (ahead, remaining, cut) in rows {
-        timing.tables.rc_free[0] = now + ahead;
-        timing.tables.classes[0] = 3;
+    for (spare, ahead, remaining, cut) in rows {
+        let t = &mut *timing.tables;
+        let (machine, spare_free) = if spare {
+            (0, now + ahead)
+        } else {
+            (now + ahead, 0)
+        };
+        t.rc_free[0] = machine;
+        t.classes[0] = 3;
+        t.spare_free = spare_free;
+        t.spare_class = 3;
         let want = L2Task {
             remaining: remaining as u32,
             class: 3,
+            kind: if spare {
+                L2TaskKind::Reload
+            } else {
+                L2TaskKind::Flush
+            },
         };
         let p = timing.pressure();
-        assert_eq!(p.l2_tasks[0], want, "{ahead} cycles ahead");
+        assert_eq!(p.l2_tasks[0], want, "spare {spare}, {ahead} cycles ahead");
         assert_eq!(
             p.l2_epoch,
             if cut { now } else { 0 },
-            "{ahead} cycles ahead"
+            "spare {spare}, {ahead} cycles ahead"
         );
     }
 }

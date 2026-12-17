@@ -146,6 +146,10 @@ pub trait RegisteredUnit: 'static {
     /// [`ExecutionUnit::ppe_issue_pressure`].
     fn ppe_issue_pressure(&self) -> cellgov_exec::PpeIssuePressure;
 
+    /// The PPE thread whose data ERAT entries this thread took last. See
+    /// [`ExecutionUnit::ppe_derat_source`].
+    fn ppe_derat_source(&self) -> Option<UnitId>;
+
     /// Shadow hit/miss counters. See [`ExecutionUnit::shadow_stats`].
     fn shadow_stats(&self) -> (u64, u64);
 
@@ -442,6 +446,11 @@ impl<U: ExecutionUnit + Clone + 'static> RegisteredUnit for U {
     #[inline]
     fn ppe_issue_pressure(&self) -> cellgov_exec::PpeIssuePressure {
         ExecutionUnit::ppe_issue_pressure(self)
+    }
+
+    #[inline]
+    fn ppe_derat_source(&self) -> Option<UnitId> {
+        ExecutionUnit::ppe_derat_source(self)
     }
 
     #[inline]

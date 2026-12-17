@@ -157,6 +157,8 @@ pub struct FakeIsaUnit {
     faulted: bool,
     ppe: bool,
     ppe_pressure: PpeIssuePressure,
+    /// The last named [`PpeIssuePressure::derat_source`] a step received.
+    derat_source: Option<UnitId>,
 }
 
 impl FakeIsaUnit {
@@ -171,6 +173,7 @@ impl FakeIsaUnit {
             faulted: false,
             ppe: false,
             ppe_pressure: PpeIssuePressure::NONE,
+            derat_source: None,
         }
     }
 
@@ -207,6 +210,10 @@ impl ExecutionUnit for FakeIsaUnit {
         self.ppe_pressure
     }
 
+    fn ppe_derat_source(&self) -> Option<UnitId> {
+        self.derat_source
+    }
+
     fn status(&self) -> UnitStatus {
         if self.faulted {
             UnitStatus::Faulted
@@ -225,6 +232,9 @@ impl ExecutionUnit for FakeIsaUnit {
     ) -> ExecutionStepResult {
         if let Some(&msg) = ctx.received_messages().first() {
             self.acc = msg;
+        }
+        if let Some(source) = ctx.ppe_sibling_pressure().derat_source {
+            self.derat_source = Some(source);
         }
 
         if self.pc >= self.program.len() {

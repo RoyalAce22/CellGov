@@ -186,6 +186,13 @@ pub(crate) struct Replay {
 
 pub(crate) const BDNZ_8: u32 = 0x4200_ffe0;
 
+/// Half the window a `sync` closes an L2 congruence class for after two
+/// `dcbf` of modified lines in it, as the `ppu_issue_store_class_sep`
+/// capture times it (135 to 176 cycles an iteration). A step in cycles an
+/// iteration above it waits for a closed class, and a step below it does
+/// not.
+pub(crate) const CLASS_WINDOW_HALF: f64 = 75.0;
+
 const REPLAYS: [Replay; 20] = [
     Replay {
         loop_index: 0,
@@ -750,9 +757,9 @@ pub(crate) fn replay_warmed_for(r: &Replay, warm: u64, timed: u64) -> Option<f64
 /// and the one data line.
 const LONG_CODE: u64 = 0x4000;
 
-/// [`replay_warmed_for`], with the loop at `LONG_CODE`. A replay refuses
-/// a loop of more than 512 words at `CODE`, because the loop overlaps the
-/// sibling's code.
+/// [`replay_warmed_for`], with the loop at `LONG_CODE`. A loop of more
+/// than 512 words at `CODE` overlaps the sibling's code, and the replay
+/// refuses it.
 pub(crate) fn replay_long_for(r: &Replay, warm: u64, timed: u64) -> Option<f64> {
     replay_window(r, 0, &PROBE_SIBLING, warm, timed, false, LONG_CODE).map(|m| m.cycles)
 }
@@ -785,8 +792,8 @@ enum Region {
     Link(u64),
 }
 
-/// The first region that overlaps a loop of `words` words at `at`, or
-/// `None` when the loop overlaps no region.
+/// The region at the lowest address that overlaps a loop of `words`
+/// words at `at`, or `None` when the loop overlaps no region.
 fn loop_overlap(at: u64, words: usize, seeds: &[Seed], sibling_words: usize) -> Option<Region> {
     let end = at + 4 * words as u64;
     let mut regions = vec![
@@ -806,6 +813,7 @@ fn loop_overlap(at: u64, words: usize, seeds: &[Seed], sibling_words: usize) -> 
             Seed::Gpr(..) | Seed::Fpr(..) | Seed::Counter(_) | Seed::Inhibited(..) => {}
         }
     }
+    regions.sort_by_key(|&(_, base, _)| base);
     // Two half-open ranges meet only when the later start is below the
     // earlier end, so an empty region, such as a sibling with no words
     // that the replay never writes, meets no loop.
@@ -819,6 +827,7 @@ mod placement_tests {
     use super::{loop_overlap, replay_warmed_for, Region, Replay, Seed, CODE, LONG_CODE};
 
     const LINKS: [u64; 2] = [0x3000, 0x3100];
+    const LINK_BELOW_RING: [u64; 1] = [0x4100];
 
     /// The loop's address and words, the sibling's words, the seeds, and
     /// the region the loop overlaps.
@@ -826,10 +835,11 @@ mod placement_tests {
 
     #[test]
     fn a_loop_overlaps_the_first_region_its_words_reach() {
-        let rows: [Row; 9] = [
+        let rows: [Row; 11] = [
             (CODE, 512, 17, &[], None),
             (CODE, 513, 0, &[], None),
             (CODE, 513, 17, &[], Some(Region::Sibling(0x1800))),
+            (CODE, 0x401, 17, &[], Some(Region::Sibling(0x1800))),
             (CODE + 0xF80, 64, 17, &[], Some(Region::OneLine(0x2000))),
             (CODE + 0x1080, 64, 17, &[], None),
             (
@@ -853,6 +863,16 @@ mod placement_tests {
                 17,
                 &[Seed::Ring(9, 0x4900, 128, false)],
                 Some(Region::Ring(0x4900)),
+            ),
+            (
+                LONG_CODE,
+                610,
+                17,
+                &[
+                    Seed::Ring(9, 0x4900, 128, false),
+                    Seed::Links(12, &LINK_BELOW_RING),
+                ],
+                Some(Region::Link(0x4100)),
             ),
         ];
         for (at, words, sibling_words, seeds, overlap) in rows {
@@ -1237,6 +1257,61 @@ pub(crate) fn tick_per(iterations: f64) -> f64 {
 /// times below the fastest run lies less than 8 ticks below it, or 35
 /// ticks or more below it.
 const RESOLUTION_TICKS: f64 = 8.0;
+
+/// The fastest run and the spread of the rounds that agree.
+///
+/// `rounds` holds each round's fastest run. The slowest round is disturbed
+/// when it lies farther above the next slowest round than that round lies
+/// above the fastest. The spread then reaches the next slowest round only.
+///
+/// # Panics
+///
+/// Panics when `rounds` has fewer than 3 entries.
+pub(crate) fn agreeing(rounds: &[f64]) -> (f64, f64) {
+    let mut sorted = rounds.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let [fastest, .., next, slowest] = sorted[..] else {
+        panic!("agreeing rounds need at least 3 rounds: {rounds:?}");
+    };
+    let top = if slowest - next > next - fastest {
+        next
+    } else {
+        slowest
+    };
+    (fastest, top - fastest)
+}
+
+#[cfg(test)]
+mod agreeing_tests {
+    use super::agreeing;
+
+    #[test]
+    fn the_spread_reaches_the_slowest_round_unless_it_is_disturbed() {
+        // The fastest run is 10 in every row, and the rounds are given
+        // out of order. A slowest round farther above the next slowest
+        // than the next slowest lies above the fastest is disturbed, so
+        // the spread then reaches the next slowest only.
+        let rows: [(&[f64], (f64, f64)); 5] = [
+            // The slowest lies as far above the next as the next above the
+            // fastest: it agrees.
+            (&[12.0, 10.0, 11.0], (10.0, 2.0)),
+            (&[13.0, 10.0, 11.0], (10.0, 1.0)),
+            // The middle rounds do not set the spread.
+            (&[11.0, 20.0, 10.0, 10.5], (10.0, 1.0)),
+            (&[11.5, 11.0, 10.0, 10.5], (10.0, 1.5)),
+            (&[10.0, 10.0, 10.0], (10.0, 0.0)),
+        ];
+        for (rounds, expected) in rows {
+            assert_eq!(agreeing(rounds), expected, "rounds {rounds:?}");
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "agreeing rounds need at least 3 rounds")]
+    fn two_rounds_are_too_few_to_tell_a_disturbed_one() {
+        agreeing(&[10.0, 11.0]);
+    }
+}
 
 /// Whether `model` lies in the console's window: at most the capture's
 /// resolution below its fastest run, and at most `spread` above it.

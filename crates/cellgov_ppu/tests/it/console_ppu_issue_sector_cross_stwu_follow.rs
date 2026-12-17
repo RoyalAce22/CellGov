@@ -59,7 +59,7 @@ const PROBE: [(Body, u16); LOOPS] = [
 /// One loop of the console's payload.
 #[derive(Clone, Copy, Debug)]
 struct Console {
-    /// The fastest run, in core cycles an iteration.
+    /// The fastest run, in core cycles per iteration.
     fastest: f64,
     /// The effective address of the loop's line.
     line: u64,
@@ -97,8 +97,8 @@ fn line_at(console_line: u64) -> u64 {
     0x10_0000 + console_line % 0x1_0000
 }
 
-/// Iterations the replay times. It runs as many before them, which leave
-/// the line in the L1 as the probe's earlier runs do.
+/// The iterations that the replay times. The same number runs first and
+/// leaves the line in the L1, as the probe's earlier runs do.
 const ITERATIONS: u64 = 128;
 
 /// `addi r7,r7,1`.
@@ -108,6 +108,9 @@ const ADDI_Q: u32 = 0x38e7_0001;
 /// the count.
 fn program(body: Body, offset: u16) -> (Vec<u32>, usize) {
     let mut w = vec![0x7c89_03a6]; // mtctr r4
+                                   // No-ops place the head on a 32-byte boundary, as the probe's
+                                   // `.p2align 5` does.
+    w.resize(8, 0x6000_0000); // nop
     let head = w.len();
     match body {
         Body::Chain => {
@@ -136,7 +139,7 @@ fn program(body: Body, offset: u16) -> (Vec<u32>, usize) {
     (w, head)
 }
 
-/// CellGov's core cycles an iteration for loop `l` with its line at `line`.
+/// CellGov's core cycles per iteration for loop `l` with its line at `line`.
 fn cellgov(l: usize, line: u64) -> f64 {
     let (body, offset) = PROBE[l];
     let (words, head) = program(body, offset);
@@ -203,12 +206,13 @@ fn cellgov(l: usize, line: u64) -> f64 {
 }
 
 /// How far CellGov's loop may lie from the console's fastest run and
-/// still agree with it, in cycles a store. The console's fastest runs of
-/// the loops are within 0.02 cycles of whole numbers an iteration.
+/// still agree with it, in cycles per store. The console's fastest run of
+/// each loop but loop 4 is within 0.02 cycles of a whole number an
+/// iteration. Loop 4, whose stores stay inside one sector, takes 17.22.
 const AGREE: f64 = 0.5;
 
 #[test]
-fn the_issue_model_times_an_stwu_with_an_independent_follower_as_the_console_does() {
+fn the_issue_model_times_each_stwu_and_stwx_loop_within_half_a_cycle_a_store_of_the_console() {
     let console = console();
     assert_eq!(console.len(), LOOPS);
     let mut disagree = Vec::new();

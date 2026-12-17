@@ -13,8 +13,9 @@ use cellgov_effects::Effect;
 use cellgov_event::UnitId;
 use cellgov_exec::{ExecutionContext, ExecutionStepResult, ExecutionUnit};
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory};
+use cellgov_ps3_abi::hw::ppu_issue as k;
 use cellgov_ps3_abi::hw::ppu_mmu::{
-    PTE_BYTES, PTE_C, PTE_G, PTE_I, PTE_R, PTE_R_BYTE, PTE_R_BYTE_MASK,
+    PTE_BYTES, PTE_C, PTE_G, PTE_I, PTE_R, PTE_R_BYTE, PTE_R_BYTE_MASK, SMALL_PAGE_LOG2,
 };
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_DR, MSR_IR, MSR_ME, MSR_SF, SLB_VALID};
 use cellgov_time::Budget;
@@ -164,6 +165,12 @@ fn assert_no_reload(unit: &PpuExecutionUnit, ea: u64, ra: u64) {
     assert_eq!(caches.touch_free(), 0, "no touch request");
 }
 
+/// The entries that this thread holds in the data ERAT class of `ea`.
+fn erat_ways(unit: &PpuExecutionUnit, ea: u64) -> u8 {
+    let class = (ea >> SMALL_PAGE_LOG2) % k::PPU_DERAT_CLASSES as u64;
+    unit.timing.caches().erat_entries()[class as usize].ways
+}
+
 /// [CBE-Handbook p:145 s:6.1.6.2] A touch that misses the TLB in hardware table-lookup mode reloads it and sets the R bit of the matching entry.
 #[test]
 fn an_untranslated_touch_reloads_its_translation_and_fills_the_real_line() {
@@ -186,6 +193,7 @@ fn a_touch_that_takes_a_segment_or_page_fault_is_cancelled_with_no_interrupt() {
         let (r, effects) = run(&mut unit, &mem, 1);
         assert_retired_without_interrupt(&unit, &r);
         assert_no_reload(&unit, touched, touched);
+        assert_eq!(erat_ways(&unit, touched), 0, "no ERAT entry");
         assert!(reference_writes(&effects, PAGE).is_empty());
     }
 }
@@ -207,7 +215,7 @@ fn a_touch_of_a_caching_inhibited_page_is_cancelled() {
 /// No storage holds the page's real address, so no region view marks the
 /// touch caching-inhibited, and only the table lookup can cancel it.
 #[test]
-fn a_touch_of_a_caching_inhibited_page_that_no_storage_holds_is_cancelled() {
+fn a_touch_of_a_caching_inhibited_page_that_no_storage_holds_is_cancelled_and_loads_the_erat() {
     const UNBACKED_RA: u64 = 0x10_0000;
     let d1 = read_write(UNBACKED_RA) | PTE_I;
     let mem = memory(&[dcbt_r7()], &[(PAGE, d1)]);
@@ -215,6 +223,7 @@ fn a_touch_of_a_caching_inhibited_page_that_no_storage_holds_is_cancelled() {
     let (r, effects) = run(&mut unit, &mem, 1);
     assert_retired_without_interrupt(&unit, &r);
     assert_no_reload(&unit, TOUCH_EA, UNBACKED_RA + 0x80);
+    assert_eq!(erat_ways(&unit, TOUCH_EA), 1, "the ERAT entry of the block");
     assert_eq!(reference_writes(&effects, PAGE), r_set(d1));
 }
 

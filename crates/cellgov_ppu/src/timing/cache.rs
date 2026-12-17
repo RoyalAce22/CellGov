@@ -8,7 +8,9 @@
 //! cache, write-back, and allocates on a store miss.
 
 use super::erat::{Context, DataErat, Invalidation};
+use super::ncu::Ncu;
 use super::op::Tail;
+use cellgov_event::UnitId;
 use cellgov_exec::DeratClass;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 use cellgov_ps3_abi::hw::ppu_mmu::SMALL_PAGE_LOG2;
@@ -61,8 +63,9 @@ pub(crate) struct Touched {
     /// The cycle the touch took its request. A later load waits for it
     /// ([`Caches::touch_wait`]).
     pub(crate) accepted: u64,
-    /// The cycle the thread waits for: the arrival of the first queued
-    /// line when the touch queue is full, else the touch's own cycle.
+    /// The cycle the thread waits for. A touch that finds the touch queue
+    /// free waits for its own cycle. [`Caches::touch_after`] gives the
+    /// hold of a touch that finds it full.
     pub(crate) held: u64,
     /// The cycle the touch sent its request for a line from memory, or
     /// `None` when it fetched no line from memory.
@@ -730,9 +733,9 @@ pub(crate) struct Caches {
     /// The turn of the last touch that sent a request.
     last_turn: u64,
     /// The cycle each of the last [`k::PPU_TOUCH_QUEUE_ENTRIES`] touches
-    /// that sent a request lets go of its entry: the cycle its line arrives.
+    /// that sent a request releases its entry: the cycle its line arrives.
     touch_queue: [u64; k::PPU_TOUCH_QUEUE_ENTRIES],
-    /// The cycle a full touch queue let go of the last touch that sent a
+    /// The cycle a full touch queue released the last touch that sent a
     /// request, or 0 when that touch found the queue with a free entry.
     full_hold: u64,
     /// The cycles from the hold of the last touch that sent a request to
@@ -740,6 +743,8 @@ pub(crate) struct Caches {
     /// queue full, else 0. The next load waits as long after it issues,
     /// however late it comes ([`Self::touch_wait`]).
     owed: u64,
+    /// The order of the thread's caching-inhibited loads and stores.
+    pub(crate) ncu: Ncu,
     /// The first cycle each L1 set can take the next reload.
     ///
     /// A touch that reloads a line holds its L1 set until its trip ends,
@@ -783,8 +788,12 @@ pub(crate) struct Caches {
     held: LineCycles,
     /// The cycle each flush or store-back finishes with its real line.
     busy: LineCycles,
-    /// The data ERAT. Each load, store, touch and cache-block instruction
-    /// fills it, and waits when it misses.
+    /// The data ERAT. These fill it and wait when they miss:
+    /// - each load, store and cache-block instruction;
+    /// - each touch that runs or that a caching-inhibited page cancels.
+    ///
+    /// A touch that a fault cancels and a stream form of `dcbt` use no
+    /// entry.
     erat: DataErat,
 }
 
@@ -801,6 +810,7 @@ impl Caches {
             touch_queue: [0; k::PPU_TOUCH_QUEUE_ENTRIES],
             full_hold: 0,
             owed: 0,
+            ncu: Ncu::default(),
             reload_free: [0; k::PPU_L1D_SETS],
             reload_from_memory: [false; k::PPU_L1D_SETS],
             held: LineCycles::new(),
@@ -933,9 +943,12 @@ impl Caches {
         } else {
             self.fill_l2(t, line.real);
             // [CBE-Handbook p:146 s:6.1.6.3] the L2 ends a prefetch when a
-            // demand load of the same address is ahead of it. The touch
-            // keeps its touch queue entry until the line's arrival, as
-            // after a `dcbf` of the line ([`Self::flush`]).
+            // demand load of the same address is ahead of it. CellGov keeps
+            // the touch's queue entry until the line's arrival, as after a
+            // `dcbf` of the line ([`Self::flush`]). The
+            // `ppu_issue_touch_kill_entry` capture settles the `dcbf` case.
+            // It does not settle a load's: there the load itself holds the
+            // thread, so the ninth touch's wait does not show the entry.
             self.touched.forget(line.real);
             self.held.forget(line.real);
             Level::Memory
@@ -1080,9 +1093,16 @@ impl Caches {
     ///   [`k::PPU_TOUCH_FULL_INTERVAL_CYCLES`] after that touch's hold;
     /// - takes its request at its turn.
     ///
-    /// The hold is the same when the touches share one L1 set, whose
-    /// lines arrive one trip apart. In the `ppu_issue_touch_set_run`
-    /// capture, 16 touches in one set add about 340 cycles to a pass of 8.
+    /// CellGov holds a run of touches in one L1 set the same way. A touch
+    /// in that set past the eighth does not hold the thread one memory
+    /// trip. In the `ppu_issue_touch_set_run_memory` capture, each touch
+    /// reaches memory, and:
+    /// - 16 touches in one set add about 680 cycles to a pass of 8 there;
+    /// - 16 touches spread over sets add about 750 to a pass of 8.
+    ///
+    /// In the `ppu_issue_touch_set_run` capture, all but one of a pass's
+    /// touches in one set find their lines in the L2. There, 16 such
+    /// touches add about 340 cycles to a pass of 8.
     ///
     /// A touch that finds the queue full after a touch that also found it
     /// full leaves the next load a wait ([`Self::touch_wait`]).
@@ -1169,26 +1189,37 @@ impl Caches {
     /// - the cycle the last touch that sent a request took it;
     /// - the cycles from the hold of the last touch to its turn, counted
     ///   from `t`, when that touch and the touch before it found the
-    ///   touch queue full.
+    ///   touch queue full, and `t` is at least
+    ///   [`k::PPU_TOUCH_FULL_INTERVAL_CYCLES`] after that hold.
     ///
-    /// The load then owes nothing, and the next load waits only for the
-    /// last touch's request.
+    /// A load issued sooner after that hold is in the run, where the next
+    /// touch could still come. Its wait for the last touch's request
+    /// already holds the cycles from the hold to the turn, so it waits for
+    /// nothing more.
+    ///
+    /// Each call clears the debt, so the next load waits only for the last
+    /// touch's request.
     ///
     /// In the `ppu_issue_touch_run_distance` capture, a load of a line
     /// that the L1 holds after a run of 128 touches adds about 4000
     /// cycles to the pass. It adds as much whether 0 or 800 dependent
     /// `mulld`, or 2000 no-ops, come between the run and the load. After
-    /// 32 touches the load adds 335 to 470 cycles at each distance. In
-    /// the `ppu_issue_touch_run` capture, a load of the last touched line
-    /// after the 800 `mulld` costs about what a load of an L1 line costs
-    /// there, so the run's lines arrive during the chain.
+    /// 32 touches the load adds 335 to 470 cycles at each distance.
+    ///
+    /// In the `ppu_issue_touch_run` capture, a load of the last touched
+    /// line after the 800 `mulld` adds about 3950 cycles to a pass of 128
+    /// touches. That is about what the load of an L1 line at that distance
+    /// adds in the `ppu_issue_touch_run_distance` capture, so the run's
+    /// lines arrive during the chain.
     ///
     /// No capture times a load long after a run with only one touch that
     /// found the queue full. In the `ppu_issue_reload_return` capture, a
     /// load right after such a run of 9 touches costs the console less
     /// than it costs CellGov, so CellGov leaves that run nothing to owe.
     pub(crate) fn touch_wait(&mut self, t: u64) -> u64 {
-        let wait = self.taken.max(t + self.owed);
+        let in_run = t < self.full_hold + k::PPU_TOUCH_FULL_INTERVAL_CYCLES;
+        let owed = if in_run { 0 } else { self.owed };
+        let wait = self.taken.max(t + owed);
         self.owed = 0;
         wait
     }
@@ -1200,29 +1231,40 @@ impl Caches {
     }
 
     /// The cycles a touch of effective address `ea` waits for the data
-    /// ERAT: [`k::PPU_TOUCH_DERAT_MISS_CYCLES`] on a miss, else 0. A
-    /// cancelled touch (`ra` is `None`) misses an entry that a cancelled
-    /// touch loaded ([`DataErat::translate_cancelled`]).
+    /// ERAT on a miss, else 0:
+    /// - [`k::PPU_TOUCH_DERAT_MISS_CYCLES`] for a touch that runs;
+    /// - [`k::PPU_CANCELLED_TOUCH_DERAT_MISS_CYCLES`] for a cancelled
+    ///   touch (`ra` is `None`).
+    ///
+    /// A cancelled touch misses an entry that a cancelled touch loaded
+    /// ([`DataErat::translate_cancelled`]).
     pub(crate) fn touch_translation(&mut self, ea: u64, ra: Option<u64>) -> u64 {
-        let hit = match ra {
-            Some(_) => self.erat.translate(ea),
-            None => self.erat.translate_cancelled(ea),
-        };
-        if hit {
-            0
-        } else {
-            k::PPU_TOUCH_DERAT_MISS_CYCLES
+        match ra {
+            Some(_) if !self.erat.translate(ea) => k::PPU_TOUCH_DERAT_MISS_CYCLES,
+            None if !self.erat.translate_cancelled(ea) => k::PPU_CANCELLED_TOUCH_DERAT_MISS_CYCLES,
+            _ => 0,
         }
     }
 
     /// The cycles that a cache-block instruction or a caching-inhibited
-    /// access at effective address `ea` waits for the data ERAT:
+    /// store at effective address `ea` waits for the data ERAT:
     /// [`k::PPU_CACHE_OP_DERAT_MISS_CYCLES`] on a miss, else 0.
     pub(crate) fn block_translation(&mut self, ea: u64) -> u64 {
         if self.erat.translate(ea) {
             0
         } else {
             k::PPU_CACHE_OP_DERAT_MISS_CYCLES
+        }
+    }
+
+    /// The cycles that a caching-inhibited load at effective address `ea`
+    /// waits for the data ERAT: [`k::PPU_DERAT_MISS_CYCLES`] on a miss,
+    /// else 0.
+    pub(crate) fn inhibited_load_translation(&mut self, ea: u64) -> u64 {
+        if self.erat.translate(ea) {
+            0
+        } else {
+            k::PPU_DERAT_MISS_CYCLES
         }
     }
 
@@ -1233,7 +1275,9 @@ impl Caches {
     /// last byte that misses.
     ///
     /// The documents do not say what an access across two blocks costs.
-    /// CellGov reloads each translation in turn.
+    /// CellGov reloads each translation in turn, since
+    /// [CBE-Handbook p:319 s:10.7.2.3] the PPE allows one outstanding D-ERAT
+    /// miss.
     pub(crate) fn access_translation(&mut self, at: Operand) -> u64 {
         let (first, last) = Self::lines(at);
         let ea = |line: Line| line.index * k::PPU_CACHE_LINE_BYTES;
@@ -1276,8 +1320,11 @@ impl Caches {
     /// - the cycle a touched line's L1 set let its request go;
     /// - an L1 set's next free reload;
     /// - the cycle a reload writes its line into the L1;
-    /// - the cycle a full touch queue let go of the last touch.
+    /// - the cycle a full touch queue released the last touch;
+    /// - the NCU's cycles of the caching-inhibited loads and stores
+    ///   ([`Ncu::stretch`]).
     pub(crate) fn stretch_touches(&mut self, began: u64, stalled: u64) {
+        self.ncu.stretch(began, stalled);
         for free in &mut self.touch_queue {
             if *free > began {
                 *free += stalled;
@@ -1307,11 +1354,13 @@ impl Caches {
     /// capture, a ninth touch after 8 touches adds about 350 cycles to a
     /// pass. After a `dcbf` of the first touched line, it adds about 425.
     ///
-    /// The result is whether the L2 held the line.
-    pub(crate) fn flush(&mut self, t: u64, ra: u64) -> bool {
+    /// The result is a pair: whether the L2 held the line, and whether a
+    /// store modified it.
+    pub(crate) fn flush(&mut self, t: u64, ra: u64) -> (bool, bool) {
         let line = Self::line(ra);
         let held = self.l2.find(line).is_some();
-        let cycles = if self.l2.is_modified(line) {
+        let modified = self.l2.is_modified(line);
+        let cycles = if modified {
             k::PPU_DCBF_MODIFIED_LINE_BUSY_CYCLES
         } else {
             k::PPU_DCBF_LINE_BUSY_CYCLES
@@ -1321,7 +1370,7 @@ impl Caches {
         self.touched.forget(line);
         self.held.forget(line);
         self.busy.record(t, line, t + cycles);
-        held
+        (held, modified)
     }
 
     /// A `dcbst` at cycle `t`: the line at real address `ra` stays valid.
@@ -1346,20 +1395,24 @@ impl Caches {
         self.erat.published()
     }
 
-    /// Takes the other PPE thread's entries in the data ERAT
-    /// ([`DataErat::share`]).
-    pub(crate) fn share_erat(&mut self, sibling: &[DeratClass; k::PPU_DERAT_CLASSES]) {
-        self.erat.share(sibling);
+    pub(crate) fn share_erat(
+        &mut self,
+        sibling: &[DeratClass; k::PPU_DERAT_CLASSES],
+        source: Option<UnitId>,
+    ) {
+        self.erat.share(sibling, source);
     }
 
-    /// Sets the context of the data ERAT's next lookups
-    /// ([`DataErat::set_context`]).
+    /// The thread whose data ERAT entries the last [`Self::share_erat`]
+    /// took, or `None`.
+    pub(crate) fn erat_source(&self) -> Option<UnitId> {
+        self.erat.seen_source()
+    }
+
     pub(crate) fn set_erat_context(&mut self, context: Context) {
         self.erat.set_context(context);
     }
 
-    /// Drops the data ERAT entries that `what` invalidates
-    /// ([`DataErat::invalidate`]).
     pub(crate) fn invalidate_erat(&mut self, what: Invalidation) {
         self.erat.invalidate(what);
     }

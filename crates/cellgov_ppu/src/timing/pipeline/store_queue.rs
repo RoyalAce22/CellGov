@@ -2,12 +2,19 @@
 //! for, and the bytes each entry keeps until it writes them into the
 //! cache.
 
-use super::{Barrier, Core, Kind, Op, Operand, Queued, RcTask, Tables, NO_REG, PENDING_ENTRIES};
+use super::{
+    Barrier, ClassBusy, Core, Kind, L2TaskKind, Op, Operand, Queued, Tables, NO_REG,
+    PENDING_ENTRIES,
+};
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
 #[cfg(test)]
 #[path = "tests/store_miss_sync_tests.rs"]
 mod store_miss_sync_tests;
+
+#[cfg(test)]
+#[path = "tests/class_window_tests.rs"]
+mod class_window_tests;
 
 #[cfg(test)]
 #[path = "tests/flush_miss_sync_tests.rs"]
@@ -33,9 +40,9 @@ mod shared_machines_tests;
 #[path = "tests/touch_machine_limit_tests.rs"]
 mod touch_machine_limit_tests;
 
-/// Holds the register an `stwu` across a sector updates
-/// [`k::PPU_SECTOR_CROSS_STWU_ADDRESS_CYCLES`] past the end of its split
-/// as an address, and leaves it ready as data.
+/// Holds RA, the register that an `stwu` across a sector updates, as an
+/// address for [`k::PPU_SECTOR_CROSS_STWU_ADDRESS_CYCLES`] past the end of
+/// the split. RA stays ready as data.
 pub(super) fn hold_stwu_address(c: &mut Core, op: &Op, split_end: u64) {
     for &(r, _) in &op.dsts {
         if r != NO_REG {
@@ -87,6 +94,7 @@ pub(super) fn hold_stwu_address(c: &mut Core, op: &Op, split_end: u64) {
 pub(super) fn barrier_start(tables: &Tables, t: u64, barrier: Barrier) -> u64 {
     match barrier {
         Barrier::Sync => t
+            .max(tables.caches.ncu.store_done())
             .max(tables.rc_done())
             .max(tables.l2_request)
             .max(tables.sibling_rc_done()),
@@ -131,10 +139,11 @@ impl Tables {
 /// - the cycle each other machine completes a task on a line of the same
 ///   L2 congruence class.
 ///
-/// A load's fetch while this thread's touches keep more machines busy
-/// than their limit ([`touches_past_limit`]) takes the machine the limit
-/// leaves free instead. That machine's task is kept apart from the six
-/// records (`spare_free`), so each touch still running keeps its record.
+/// A load's fetch that starts while the two threads' touches keep more
+/// machines busy than their limit ([`touches_past_limit`]) takes the
+/// machine the limit leaves free instead. CellGov keeps that machine's
+/// task apart from the six records (`spare_free`), so each touch still
+/// running keeps its record.
 ///
 /// So the seventh task of a run waits for the first, and so does a task
 /// one L2 set stride after the one before it. The
@@ -158,10 +167,10 @@ pub(super) fn claim_rc_machine(
     last: u64,
     ra: u64,
     cycles: u64,
-    task: RcTask,
+    task: L2TaskKind,
 ) -> u64 {
     let start = last.max(rc_free_for(tables, last, ra, task));
-    if task == RcTask::Reload && touches_past_limit(tables, last) {
+    if task == L2TaskKind::Reload && touches_past_limit(tables, start) {
         tables.spare_free = start + cycles;
         tables.spare_class = l2_class(ra);
         return start;
@@ -206,19 +215,32 @@ fn hold_requests(tables: &mut Tables, full: bool, start: u64) {
     }
 }
 
-/// Holds the L2 store queue for [`PPU_L2_CLASS_HOLD_CYCLES`] past `start`,
-/// the cycle the task of a store miss starts, when `class` is true.
+/// Holds the L2 store queue until [`PPU_L2_MISS_REQUEST_CYCLES`] past
+/// `start`, the cycle the task of a store miss starts, when `class` is
+/// true.
 ///
 /// `class` tells whether the task waited for this thread's fetch of a
 /// line for a store in its line's L2 congruence class
 /// ([`class_store_free`]). The request waits at the head of the queue for
-/// that store, so the requests behind it wait too. A wait for a `dcbf`
-/// holds no request. In the `ppu_issue_flush_miss_machines` capture, a
-/// `sync` between six `dcbf` and six store misses to the same lines costs
-/// 260 cycles an iteration. A hold behind each `dcbf` takes the issue
-/// model's cost down to 112.
+/// that store, so the requests behind it wait too, and the next one goes
+/// a request's length after it. A wait for a `dcbf` holds no request. In
+/// the `ppu_issue_flush_miss_machines` capture, a `sync` between six
+/// `dcbf` and six store misses to the same lines costs 260 cycles an
+/// iteration. With a hold behind each `dcbf`, the issue model's cost
+/// falls to 112.
 ///
-/// [`PPU_L2_CLASS_HOLD_CYCLES`]: k::PPU_L2_CLASS_HOLD_CYCLES
+/// No capture shows a longer hold. With any instruction between a
+/// `sync` and the stores, a store miss behind such a wait adds:
+/// - 26 to 52 cycles per iteration in the `ppu_issue_store_class_sep`
+///   capture;
+/// - 7 to 35 in the `ppu_issue_store_class_lockstep` capture. When the
+///   wait is for the sibling's store, it adds 27 to 48, and that wait
+///   holds no request here either.
+///
+/// The cost of a pair in a class right after its `dcbf` is the class's
+/// own window ([`close_flushed_classes`]).
+///
+/// [`PPU_L2_MISS_REQUEST_CYCLES`]: k::PPU_L2_MISS_REQUEST_CYCLES
 ///
 /// [CBE-Handbook p:144 s:6.1.5.7] the L2 store queue unloads first in,
 /// first out. It sometimes does not dispatch until a read-and-claim
@@ -226,9 +248,100 @@ fn hold_requests(tables: &mut Tables, full: bool, start: u64) {
 /// one congruence class at once.
 fn hold_queue(tables: &mut Tables, class: bool, start: u64) {
     if class {
-        let resumes = start + k::PPU_L2_CLASS_HOLD_CYCLES;
+        let resumes = start + k::PPU_L2_MISS_REQUEST_CYCLES;
         tables.l2_request_free = tables.l2_request_free.max(resumes);
     }
+}
+
+/// Notes a `dcbf` of the line at real address `ra` for the next `sync`
+/// ([`close_flushed_classes`]). `modified` tells whether a store had
+/// modified the line. A `dcbf` past the first [`SYNC_FLUSHES`] keeps no
+/// entry, but still counts, so the `sync` knows which `dcbf` was last.
+///
+/// [`SYNC_FLUSHES`]: super::SYNC_FLUSHES
+pub(super) fn note_sync_flush(tables: &mut Tables, ra: u64, modified: bool) {
+    if let Some(slot) = tables.sync_flushes.get_mut(tables.sync_flush_count) {
+        *slot = (l2_class(ra), modified);
+    }
+    tables.sync_flush_count = tables.sync_flush_count.saturating_add(1);
+}
+
+/// Closes each L2 congruence class that two `dcbf` of modified lines
+/// since the last `sync` hit, for [`PPU_DCBF_CLASS_PAIR_BUSY_CYCLES`] past
+/// `back`, the cycle this `sync` releases the instructions after it.
+///
+/// A store miss to the class that issues in that window waits for its end
+/// ([`class_busy_until`]). When the class's second such `dcbf` is the
+/// last `dcbf` before the `sync`, a store miss that issues within
+/// [`PPU_DCBF_CLASS_PAIR_RACE_CYCLES`] of `back` takes the class first.
+///
+/// The documents name no such window. [CBE-Handbook p:143 s:6.1.5.6] a
+/// castout machine can still work after its read-and-claim machine
+/// finishes. In the `ppu_issue_store_class_sep` capture, a pair of store
+/// misses in one class right after its flush runs 135 to 176 cycles an
+/// iteration faster than with any instruction between. In the
+/// `ppu_issue_store_class_race` capture it runs fast after a flush of A,
+/// B, A' and slow after A, A', B. The `ppu_issue_store_class_flush_count`
+/// capture shows the same behind six more `dcbf` of other classes, and the
+/// `ppu_issue_store_class_barrier_kind` capture shows that an `lwsync`, an
+/// `eieio` or no barrier in place of the `sync` closes no class.
+///
+/// [`PPU_DCBF_CLASS_PAIR_BUSY_CYCLES`]: k::PPU_DCBF_CLASS_PAIR_BUSY_CYCLES
+/// [`PPU_DCBF_CLASS_PAIR_RACE_CYCLES`]: k::PPU_DCBF_CLASS_PAIR_RACE_CYCLES
+pub(super) fn close_flushed_classes(tables: &mut Tables, back: u64) {
+    let count = tables.sync_flush_count;
+    let flushes = &tables.sync_flushes[..count.min(tables.sync_flushes.len())];
+    for (i, &(class, modified)) in flushes.iter().enumerate() {
+        // Each class once, at its second modified `dcbf`.
+        let earlier = flushes[..i]
+            .iter()
+            .filter(|&&(c, m)| c == class && m)
+            .count();
+        if !modified || earlier != 1 {
+            continue;
+        }
+        // A `dcbf` that kept no entry can still be the last one.
+        let last = i + 1 == count;
+        let from = if last {
+            back + k::PPU_DCBF_CLASS_PAIR_RACE_CYCLES
+        } else {
+            back
+        };
+        let record = ClassBusy {
+            class,
+            from,
+            until: back + k::PPU_DCBF_CLASS_PAIR_BUSY_CYCLES,
+        };
+        let slot = tables
+            .class_busy
+            .iter_mut()
+            .min_by_key(|r| r.until)
+            .expect("a const assertion keeps CLASS_BUSY_RECORDS above zero");
+        *slot = record;
+    }
+    tables.sync_flush_count = 0;
+}
+
+/// The cycle the L2 congruence class of real address `ra` opens to a
+/// store miss that issues at `issue`, or 0 when it is open
+/// ([`close_flushed_classes`]).
+///
+/// A store miss that issues before the record's `from` takes the class,
+/// and the record ends.
+fn class_busy_until(tables: &mut Tables, ra: u64, issue: u64) -> u64 {
+    let class = l2_class(ra);
+    let Some(record) = tables
+        .class_busy
+        .iter_mut()
+        .find(|r| r.until > issue && r.class == class)
+    else {
+        return 0;
+    };
+    if issue < record.from {
+        record.until = 0;
+        return 0;
+    }
+    record.until
 }
 
 /// The cycles `op`, ready at `t`, waits for an older request of this
@@ -295,7 +408,7 @@ pub(super) fn queue_flush_miss(tables: &mut Tables, t: u64, ra: u64) {
         sent,
         ra,
         k::PPU_DCBF_MISS_SYNC_CYCLES + wait,
-        RcTask::Flush,
+        L2TaskKind::Flush,
     );
     tables.flush_queued = tables.flush_queued.max(t + k::PPU_DCBF_MISS_QUEUE_CYCLES);
     hold_requests(tables, own, start);
@@ -315,7 +428,7 @@ pub(super) fn queue_flush_miss(tables: &mut Tables, t: u64, ra: u64) {
 fn store_miss_wait(tables: &Tables, at: u64) -> u64 {
     match full_behind(tables, at) {
         None => 0,
-        Some(RcTask::Store) => k::PPU_STORE_MISS_RC_FULL_STORE_CYCLES,
+        Some(L2TaskKind::Store) => k::PPU_STORE_MISS_RC_FULL_STORE_CYCLES,
         Some(_) => k::PPU_STORE_MISS_RC_FULL_CYCLES,
     }
 }
@@ -324,10 +437,11 @@ fn store_miss_wait(tables: &Tables, at: u64) -> u64 {
 /// read-and-claim machine of the L2 is busy at `at`, or `None` while one
 /// is free.
 ///
-/// The siblings' tasks keep machines busy ([`first_free`]) but carry no
-/// kind, so the kind is always that of a machine of this thread, which
-/// can be free already when a sibling's tasks fill the L2.
-fn full_behind(tables: &Tables, at: u64) -> Option<RcTask> {
+/// The siblings' tasks keep machines busy ([`first_free`]). The kind is
+/// always that of a machine of this thread, even when a sibling's tasks
+/// fill the L2 and that machine is free already. No capture times a wait
+/// behind a sibling's task by the task's kind.
+fn full_behind(tables: &Tables, at: u64) -> Option<L2TaskKind> {
     if first_free(tables) <= at {
         return None;
     }
@@ -353,8 +467,8 @@ fn full_behind(tables: &Tables, at: u64) -> Option<RcTask> {
 /// - a load miss alone takes 1762, and after 5 store misses 1987.
 ///
 /// [`PPU_STORE_MISS_FETCH_CYCLES`]: k::PPU_STORE_MISS_FETCH_CYCLES
-fn fetches_done(tables: &Tables, at: u64, kinds: &[RcTask]) -> u64 {
-    let spare = (&tables.spare_free, &RcTask::Reload);
+fn fetches_done(tables: &Tables, at: u64, kinds: &[L2TaskKind]) -> u64 {
+    let spare = (&tables.spare_free, &L2TaskKind::Reload);
     tables
         .rc_free
         .iter()
@@ -379,14 +493,14 @@ fn fetches_done(tables: &Tables, at: u64, kinds: &[RcTask]) -> u64 {
 /// [`PPU_LOAD_MISS_RC_FULL_STORE_CYCLES`] later still.
 ///
 /// [`PPU_LOAD_MISS_RC_FULL_STORE_CYCLES`]: k::PPU_LOAD_MISS_RC_FULL_STORE_CYCLES
-pub(super) fn reload_free_for(tables: &Tables, t: u64, ra: u64, task: RcTask) -> u64 {
+pub(super) fn reload_free_for(tables: &Tables, t: u64, ra: u64, task: L2TaskKind) -> u64 {
     let start = fetches_done(
         tables,
         t.max(rc_free_for(tables, t, ra, task)),
-        &[RcTask::Store],
+        &[L2TaskKind::Store],
     );
     let full = first_free_for(tables, t, task) > t;
-    if full && full_behind(tables, t) == Some(RcTask::Store) {
+    if full && full_behind(tables, t) == Some(L2TaskKind::Store) {
         start + k::PPU_LOAD_MISS_RC_FULL_STORE_CYCLES
     } else {
         start
@@ -396,36 +510,46 @@ pub(super) fn reload_free_for(tables: &Tables, t: u64, ra: u64, task: RcTask) ->
 /// The first cycle a read-and-claim machine of the L2 is free for a task
 /// of kind `task` at cycle `at`.
 ///
-/// A load's fetch while this thread's touches keep more machines busy
-/// than their limit ([`touches_past_limit`]) waits only for the machine
-/// the limit leaves free (`spare_free`). Every other task waits for the
-/// first free machine ([`first_free`]).
-fn first_free_for(tables: &Tables, at: u64, task: RcTask) -> u64 {
-    if task == RcTask::Reload && touches_past_limit(tables, at) {
-        tables.spare_free
+/// A load's fetch while the touches keep more machines busy than their
+/// limit ([`touches_past_limit`]) waits for the machine the
+/// limit leaves free (`spare_free`), or for the first free machine
+/// ([`first_free`]) when that comes sooner. Every other task waits for
+/// the first free machine.
+fn first_free_for(tables: &Tables, at: u64, task: L2TaskKind) -> u64 {
+    if task == L2TaskKind::Reload && touches_past_limit(tables, at) {
+        tables.spare_free.min(first_free(tables))
     } else {
         first_free(tables)
     }
 }
 
-/// Whether this thread's touches keep more than [`PPU_TOUCH_RC_MACHINES`]
-/// read-and-claim machines busy at cycle `at`.
+/// Whether the touches of this thread and of a runnable sibling thread
+/// together keep more than [`PPU_TOUCH_RC_MACHINES`] read-and-claim
+/// machines busy at cycle `at`.
 ///
 /// [CBE-Handbook p:143 s:6.1.5.6] The CIU_ModeSetup register limits the read-and-claim machines that prefetches use.
 ///
-/// CellGov still lets the touches take all six machines: their own
-/// timing fits the `ppu_issue_touch_run_loads` and
-/// `ppu_issue_touch_flush` captures only so. In the
+/// CellGov still lets the touches take all six machines, because their
+/// own timing fits the `ppu_issue_touch_run_loads` and
+/// `ppu_issue_touch_flush` captures only that way. In the
 /// `ppu_issue_touch_miss_wait` capture, a load from memory after eight
 /// touches of memory lines waits for no machine.
 ///
+/// The limit is one setting of the L2, and
+/// [CBE-Handbook p:131 s:6.1] the two threads share the L2. In the
+/// `ppu_issue_touch_sibling_limit` capture, a load from memory with no
+/// touch before it takes about 100 cycles a pass more beside a sibling
+/// that touches memory lines than beside a sibling of `addi`. That is
+/// less than one task of a machine, so the sibling's touches leave the
+/// load a free machine.
+///
 /// [`PPU_TOUCH_RC_MACHINES`]: k::PPU_TOUCH_RC_MACHINES
 fn touches_past_limit(tables: &Tables, at: u64) -> bool {
-    let touches = tables
-        .rc_free
-        .iter()
-        .zip(&tables.tasks)
-        .filter(|&(&free, &kind)| kind == RcTask::Touch && free > at)
+    let own = tables.rc_free.iter().zip(&tables.tasks);
+    let sibling = tables.sibling_rc_free.iter().zip(&tables.sibling_kinds);
+    let touches = own
+        .chain(sibling)
+        .filter(|&(&free, &kind)| kind == L2TaskKind::Touch && free > at)
         .count();
     touches > k::PPU_TOUCH_RC_MACHINES
 }
@@ -444,7 +568,7 @@ fn l2_class(ra: u64) -> u64 {
 ///
 /// [`claim_rc_machine`] starts the task no earlier. The machines count the
 /// tasks of this thread and the tasks of a runnable sibling together.
-pub(super) fn rc_free_for(tables: &Tables, at: u64, ra: u64, task: RcTask) -> u64 {
+pub(super) fn rc_free_for(tables: &Tables, at: u64, ra: u64, task: L2TaskKind) -> u64 {
     let class = l2_class(ra);
     let own = tables.rc_free.iter().zip(&tables.classes);
     let spare = (&tables.spare_free, &tables.spare_class);
@@ -463,7 +587,7 @@ pub(super) fn rc_free_for(tables: &Tables, at: u64, ra: u64, task: RcTask) -> u6
 /// task of this thread on a store to a line of the congruence class of
 /// real address `ra`, or 0.
 ///
-/// A sibling's tasks carry no kind, so they count none.
+/// A sibling's stores count none ([`hold_queue`]).
 fn class_store_free(tables: &Tables, ra: u64) -> u64 {
     let class = l2_class(ra);
     let own = tables
@@ -471,7 +595,7 @@ fn class_store_free(tables: &Tables, ra: u64) -> u64 {
         .iter()
         .zip(&tables.classes)
         .zip(&tables.tasks);
-    own.filter(|&((_, &owner), &task)| owner == class && task == RcTask::Store)
+    own.filter(|&((_, &owner), &task)| owner == class && task == L2TaskKind::Store)
         .map(|((&free, _), _)| free)
         .max()
         .unwrap_or(0)
@@ -638,17 +762,29 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
 /// When every read-and-claim machine is busy at the cycle the fetch can
 /// start, after those load and touch fetches, the fetch takes more
 /// ([`store_miss_wait`]), and the thread's next store or `dcbf` waits for
-/// the fetch to start ([`hold_requests`]). When the fetch waits for a
-/// machine on its line's congruence class, the L2 store queue holds the
-/// requests behind it ([`hold_queue`]).
+/// the fetch to start ([`hold_requests`]). When the fetch waits for this
+/// thread's fetch for a store in its line's congruence class, the L2
+/// store queue holds the requests behind it ([`hold_queue`]). A wait for
+/// a `dcbf` holds no request, and a wait for a sibling's store holds none
+/// either. [CBE-Handbook p:131 s:6.1] The two threads share the L2 store
+/// queue, but in the `ppu_issue_store_class_lockstep` capture a store
+/// miss behind a wait for the sibling's store adds no hold. The fetch
+/// also waits while a `sync` keeps the line's class closed after two
+/// `dcbf` of modified lines in it ([`close_flushed_classes`]).
 ///
 /// [`PPU_STORE_MISS_FETCH_CYCLES`]: k::PPU_STORE_MISS_FETCH_CYCLES
 ///
 /// [CBE-Handbook p:144 s:6.1.5.7] A CIU store queue request goes to the L2 as its address and then its data, and the L2 store queue gives it to a read-and-claim machine.
 ///
 /// When `inhibited` is true, the store changes no cache tag and fetches
-/// no line. A `sync` waits for the store's own EIB operation, but the
-/// documents do not give its time. So CellGov adds no wait for it.
+/// no line. It holds the next caching-inhibited load ([`Ncu::store`]).
+/// A `sync` waits for the store's own EIB operation, but the documents
+/// do not give its time. In the `ppu_issue_inhibited_store_done`
+/// capture, a store of RSX local memory adds 146 cycles to a `sync` after
+/// it, which the `sync` waits for ([`Ncu::store_done`]).
+///
+/// [`Ncu::store`]: crate::timing::ncu::Ncu::store
+/// [`Ncu::store_done`]: crate::timing::ncu::Ncu::store_done
 ///
 /// [CBE-Handbook p:134 s:6.1.2.2] The CIU sends an access to the NCU or to the L2 by the page's I bit.
 /// [CBE-Handbook p:208 s:8.4.1.1] A caching-inhibited store is an EIB operation of the instruction's own length, and only a cacheable L2 miss reads a 128-byte line.
@@ -668,7 +804,9 @@ pub(super) fn queue_store(
     operand: Operand,
     inhibited: bool,
 ) {
-    if !inhibited {
+    if inhibited {
+        tables.caches.ncu.store(issue);
+    } else {
         let last = t + u64::from(op.span.saturating_sub(1));
         let misses = tables.caches.store_misses(issue, operand);
         let cycles = if misses.iter().any(Option::is_some) {
@@ -677,12 +815,13 @@ pub(super) fn queue_store(
             k::PPU_L2_REQUEST_CYCLES
         };
         let sent = send_l2_request(tables, last, operand.ra, cycles);
-        let start = fetches_done(tables, sent, &[RcTask::Reload, RcTask::Touch]);
+        let start = fetches_done(tables, sent, &[L2TaskKind::Reload, L2TaskKind::Touch]);
         for ra in misses.into_iter().flatten() {
+            let start = start.max(class_busy_until(tables, ra, issue));
             let own = own_full(tables, start);
             let class = class_store_free(tables, ra) > start;
             let cycles = k::PPU_STORE_MISS_FETCH_CYCLES + store_miss_wait(tables, start);
-            let began = claim_rc_machine(tables, start, ra, cycles, RcTask::Store);
+            let began = claim_rc_machine(tables, start, ra, cycles, L2TaskKind::Store);
             hold_requests(tables, own, began);
             hold_queue(tables, class, began);
         }

@@ -93,7 +93,8 @@ const ALONE: Sibling = Sibling {
     seeds: &[],
 };
 
-/// Iterations each replay times, after as many that warm it.
+/// The iterations that each replay times. The same number of iterations
+/// runs first, to warm the caches.
 const ITERATIONS: u64 = 64;
 
 /// The console's payload as big-endian words.
@@ -116,12 +117,12 @@ fn console_words() -> Vec<u64> {
     words
 }
 
-/// Loop `k`'s fastest run, in core cycles an iteration.
+/// Loop `k`'s fastest run, in core cycles per iteration.
 fn console_cycles(words: &[u64], k: usize) -> f64 {
     (words[2 * k] * PPU_CYCLES_PER_TB_TICK) as f64 / (1u64 << ITERATIONS_LOG2) as f64
 }
 
-/// CellGov's cycles an iteration for loop `k`.
+/// CellGov's cycles per iteration for loop `k`.
 fn cellgov_cycles(k: usize) -> f64 {
     let (pair, advance) = access(k);
     let mut words = [&P[..], &pair, &advance, &P, &[MULLD; 40]].concat();
@@ -139,7 +140,7 @@ fn cellgov_cycles(k: usize) -> f64 {
 const ADDED_GAP: f64 = 4.0;
 
 /// Each row is a case: its name, the loop that misses the ERAT and the
-/// loop that hits it. Rows are sorted by the missing loop.
+/// loop that hits it. The rows follow the order of the missing loop.
 #[test]
 fn an_erat_miss_adds_the_console_cost_to_each_cache_block_instruction() {
     const ROWS: &[(&str, usize, usize)] = &[
