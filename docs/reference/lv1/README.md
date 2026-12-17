@@ -30,7 +30,7 @@ The firmware, PUP and kernel tables are the LV2 archive's:
 from there. Run the SQLite build command from this directory so its
 relative paths resolve.
 
-Archive schema version: **5**. `sql/schema.sql` records the
+Archive schema version: **6**. `sql/schema.sql` records the
 same value in SQLite's `user_version`, so a column change cannot pass as
 an unchanged archive.
 
@@ -184,7 +184,9 @@ under CellGov's hypervisor: 1.50, 1.94, 3.70, 4.93. Each row is
 one key of one boot: the partition and the four raw key words, the key
 as text, the position of the boot's first read of it, the read site of
 that first read (`pc`, the address of its `sc`, and `lr`, its link
-register), and whether the hypervisor answered or refused it. `basis`
+register), `registered`, the storage devices that lv1 had registered at
+that first read (bit n set for device id n), and whether the hypervisor
+answered or refused it. `basis`
 names what gave the first read's answer, or why the hypervisor refused
 it:
 
@@ -222,10 +224,12 @@ and its source. Each row is one of these nodes:
 - a node that `cellgov_ps3_abi::lv1::repository::NODES` serves;
 - a node that lv1's storage registration writes and a logged boot reads
   with an answer. Its values come from
-  `cellgov_ps3_abi::lv1::storage_registration`, the registration after lv1
-  registered each device of the captured bus table. The hypervisor
-  answers such a node only after the registration, so a logged refusal
-  of it needs no row.
+  `cellgov_ps3_abi::lv1::storage_registration`, after lv1 registered the
+  devices that the read's `registered` names. Before a device registers,
+  a read of its nodes gets the placeholders of lv1's one-time
+  initializer, and the row cites the placeholder capture. The
+  hypervisor answers such a node only after the first registration, so
+  a logged refusal of it needs no row.
 
 The source can be of another firmware: the psdevwiki dump is of 3.41. A read at a
 firmware that no row of its key names is a refusal, except for a key of
@@ -246,7 +250,7 @@ from any other site is a refusal. These cases fail the generator:
   does not keep;
 - an absent key that lv1's storage registration writes;
 - a logged read whose state or basis the table no longer agrees with,
-  at the read's firmware and site;
+  at the read's firmware, site and registered devices;
 - a logged answer whose values differ from the values that the
   hypervisor answers the key with now;
 - a logged `unlisted_site` refusal that the hypervisor still makes: the
@@ -254,8 +258,8 @@ from any other site is a refusal. These cases fail the generator:
   second value.
 
 `cellgov dev repository-census` refuses a boot that answers one key at
-one read and refuses it at another, because one row holds one state per
-key.
+one read and refuses it at another, or answers it twice with different
+values, because one row holds one state and one answer per key.
 
 ## Table rules
 
