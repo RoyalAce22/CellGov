@@ -62,6 +62,8 @@ fn the_doubleword_1_refusal_covers_both_reserved_fields() {
 }
 
 /// [CBE-Handbook p:86 s:4.2.6.2] Table 4-2: PTE bits 0:14 are reserved.
+/// lv1 refuses when `79 - cntlzd(doubleword 0 & !0x7F)` is signed
+/// greater than or equal to 65 [OFW-4.93 lv1 a:0x2ED4A8-0x2ED4BC].
 #[test]
 fn the_doubleword_0_refusal_covers_bits_0_to_14() {
     let mut reserved = 0;
@@ -70,6 +72,22 @@ fn the_doubleword_0_refusal_covers_bits_0_to_14() {
     }
     assert_eq!(reserved.count_ones(), 15);
     assert_eq!(WRITE_HTAB_DOUBLEWORD0_RESERVED, reserved);
+    let lv1_refuses = |doubleword: u64| {
+        let count = (doubleword & !0x7F).leading_zeros() as i32;
+        79 - count >= 65
+    };
+    let cases = [
+        (doubleword_bit(13), true),
+        (doubleword_bit(14), true),
+        (doubleword_bit(15), false),
+        (doubleword_bit(15) | 0x7F, false),
+    ];
+    assert_eq!(cases.len(), 4);
+    for (doubleword, refused) in cases {
+        assert_eq!(lv1_refuses(doubleword), refused, "{doubleword:#x}");
+        let masked = doubleword & WRITE_HTAB_DOUBLEWORD0_RESERVED != 0;
+        assert_eq!(masked, refused, "{doubleword:#x}");
+    }
 }
 
 #[test]

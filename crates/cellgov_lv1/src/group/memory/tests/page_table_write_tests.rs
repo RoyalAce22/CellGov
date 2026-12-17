@@ -1,6 +1,7 @@
 use super::*;
 use crate::AddressSpaceChange;
 use cellgov_event::UnitId;
+use cellgov_ps3_abi::hw::ppu_interrupt::doubleword_bit;
 use cellgov_ps3_abi::hw::ppu_mmu::{PPE_PTE_LP, PTE_C, PTE_G, PTE_H, PTE_I, PTE_L, PTE_PP, PTE_R};
 use cellgov_ps3_abi::lv1::address_space::game_os_boot_vas_id;
 use cellgov_ps3_abi::lv1::call::WRITE_HTAB_ENTRY;
@@ -135,6 +136,8 @@ fn large_page_entries_store_the_large_page_bit_of_their_size_index() {
 #[test]
 fn each_failed_check_answers_its_marked_r3_in_lv1_order() {
     let bad_d0 = D0 | (1 << 63);
+    let bit_13_d0 = D0 | doubleword_bit(13);
+    let bit_14_d0 = D0 | doubleword_bit(14);
     let bad_d1 = 0x4000_0000_0001_0000;
     let full_field = 0x0000_0000_0017_F000;
     let cases = [
@@ -144,11 +147,13 @@ fn each_failed_check_answers_its_marked_r3_in_lv1_order() {
         (0, bad_d0, 0x1000 | 0x800, WRITE_HTAB_DOUBLEWORD1_R3),
         (0, D0, 0x1000 | 0x400, WRITE_HTAB_DOUBLEWORD1_R3),
         (0, bad_d0, 0x1_0000, WRITE_HTAB_DOUBLEWORD0_R3),
+        (0, bit_13_d0, 0x1_0000, WRITE_HTAB_DOUBLEWORD0_R3),
+        (0, bit_14_d0, 0x1_0000, WRITE_HTAB_DOUBLEWORD0_R3),
         (0, D0 | PTE_L, 0x0010_3000, WRITE_HTAB_PAGE_SIZE_R3),
         (0, D0 | PTE_L, 0x0001_8000, WRITE_HTAB_ALIGNMENT_R3),
         (0, D0 | PTE_L, 0x0018_1000, WRITE_HTAB_ALIGNMENT_R3),
     ];
-    assert_eq!(cases.len(), 9);
+    assert_eq!(cases.len(), 11);
     for (index, d0, d1, r3) in cases {
         assert_eq!(
             write(d0, d1, index, &storage()),
