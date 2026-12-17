@@ -95,6 +95,7 @@ mod console_ppu_issue_store_queue_full;
 mod console_ppu_issue_timing;
 mod console_ppu_issue_touch_flush;
 mod console_ppu_issue_touch_forms;
+mod console_ppu_issue_touch_hit_count;
 mod console_ppu_issue_touch_queue;
 mod console_ppu_issue_touch_reload;
 mod console_ppu_issue_touch_revisit;

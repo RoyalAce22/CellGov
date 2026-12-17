@@ -126,6 +126,9 @@ pub const PPU_LOAD_MISS_ENTRY_REUSE_CYCLES: u64 = 7;
 ///   the load waits for its line's touch alone;
 /// - touches in other sets do not count, and the spacing of the touches
 ///   does not change the count.
+///
+/// In the `ppu_issue_touch_hit_count` capture, a touch that finds its
+/// line in the L1 set does not count.
 pub const PPU_L1_SET_TOUCH_LIMIT: usize = 8;
 
 /// The cycles from a `dcbf` to a load of the same line that can start.

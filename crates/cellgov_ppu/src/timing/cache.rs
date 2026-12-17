@@ -294,8 +294,6 @@ struct Reload {
     /// The touches that wait for this reload: 0 for a load's reload, and
     /// 1 for a touch's reload, plus 1 for each later touch of its line.
     touches: usize,
-    /// Whether a later touch of its set found its line in the L1.
-    hit: bool,
 }
 
 impl Reload {
@@ -304,7 +302,6 @@ impl Reload {
         at: 0,
         way: 0,
         touches: 0,
-        hit: false,
     };
 }
 
@@ -389,20 +386,22 @@ impl L1 {
     }
 
     /// Records a touch of `line` that sends no request because its set
-    /// holds the line or a reload brings it:
-    /// - a reload that brings the line gets one more touch;
-    /// - otherwise, each reload of the set records that a touch hit.
+    /// holds the line or a reload brings it. A reload that brings the
+    /// line gets one more touch. A touch of a line that its set holds
+    /// records nothing.
+    ///
+    /// The `ppu_issue_touch_hit_count` capture times a load of a touched
+    /// line after touches that find their lines in its set. These hits
+    /// do not count toward [`k::PPU_L1_SET_TOUCH_LIMIT`], and the load
+    /// still waits for the later reloads of its set. In that capture:
+    /// - a hit and 7 touches that miss cost what the 7 misses cost;
+    /// - 3 hits and 5 misses cost more than 4 misses and less than 7
+    ///   misses cost;
+    /// - 4 hits on lines whose ways reloads have taken, after 4 misses,
+    ///   cost about what the 4 misses cost.
     fn touch_present(&mut self, line: Line) {
-        match self.reload_of(line) {
-            Some(i) => self.reloads[i].touches += 1,
-            None => {
-                let set = Self::set_of(line);
-                for r in &mut self.reloads[..self.pending] {
-                    if Self::set_of(r.line) == set {
-                        r.hit = true;
-                    }
-                }
-            }
+        if let Some(i) = self.reload_of(line) {
+            self.reloads[i].touches += 1;
         }
     }
 
@@ -412,21 +411,9 @@ impl L1 {
     /// The result is `None` in each of these cases:
     /// - no reload brings `line`, or no reload of its set comes after;
     /// - the reloads of its set wait for [`k::PPU_L1_SET_TOUCH_LIMIT`]
-    ///   touches or more;
-    /// - a later touch of its set found its line in the L1.
-    ///
-    /// The `ppu_issue_touch_queue` capture counts touches that miss the
-    /// L1. It does not show whether a touch that hits the L1 counts. The
-    /// `ppu_issue_touch_reload` capture fits neither answer. On each pass
-    /// of it, 8 touches visit the same lines, and some of them hit. In it:
-    /// - a touch of the load's line, the 8 touches, and the load wait for
-    ///   the later reloads;
-    /// - a second touch of the load's line before the load ends the wait.
+    ///   touches or more.
     fn behind(&self, line: Line) -> Option<u64> {
         let first = self.reload_of(line)?;
-        if self.reloads[first].hit {
-            return None;
-        }
         let set = Self::set_of(line);
         let in_set = || {
             self.reloads[..self.pending]
@@ -469,7 +456,6 @@ impl L1 {
             at,
             way,
             touches,
-            hit: false,
         };
         self.pending += 1;
     }

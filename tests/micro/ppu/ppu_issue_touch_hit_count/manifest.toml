@@ -1,0 +1,22 @@
+[test]
+name = "ppu_issue_touch_hit_count"
+
+# A hardware probe of whether a touch that finds its line in the L1
+# counts toward the touches of an L1 set that a load of a touched line
+# waits behind: hits on lines no pending reload has taken, repeated hits,
+# and hits on lines that pending reloads have taken, beside touches that
+# all miss, each with and without a second touch of the load's line,
+# timed with mftb. The console capture is the answer; ppu/main.c's
+# header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 320 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 320 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
