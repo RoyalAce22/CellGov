@@ -48,6 +48,6 @@ pub use step_result::{
 };
 pub use stop::{RestartError, StopRegisters};
 pub use unit::{
-    ExecutionUnit, L2Task, PpeIssuePressure, PpuFingerprint, SpuFingerprint, UnitStatus,
+    DeratClass, ExecutionUnit, L2Task, PpeIssuePressure, PpuFingerprint, SpuFingerprint, UnitStatus,
 };
 pub use yield_reason::YieldReason;

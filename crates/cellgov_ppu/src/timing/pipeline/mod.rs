@@ -621,8 +621,13 @@ impl PpeTiming {
     ///
     /// The siblings' L2 tasks start from this thread's cycle ([`Self::now`]).
     /// When the tasks equal the last ones, no sibling ran since, so the
-    /// tasks keep the cycles they complete at.
+    /// tasks keep the cycles they complete at. A runnable sibling's data
+    /// ERAT entries take ways of this thread's data ERAT. With no sibling
+    /// runnable, the entries the last one left keep their ways.
     pub(crate) fn set_siblings(&mut self, siblings: u32, pressure: PpeIssuePressure) {
+        if siblings > 0 {
+            self.tables.caches.share_erat(&pressure.derat);
+        }
         let tasks = if siblings == 0 {
             PpeIssuePressure::NONE.l2_tasks
         } else {
@@ -733,6 +738,7 @@ impl PpeTiming {
                 0
             },
             l2_tasks: self.l2_tasks(),
+            derat: self.tables.caches.erat_entries(),
         }
     }
 

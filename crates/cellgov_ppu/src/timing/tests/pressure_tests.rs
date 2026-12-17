@@ -43,14 +43,16 @@ fn pressure(
         issue_interval: 0,
         window_cycles: 0,
         l2_tasks: PpeIssuePressure::NONE.l2_tasks,
+        derat: PpeIssuePressure::NONE.derat,
     }
 }
 
 /// The stalls `timing` presses a sibling by, without the issue interval
-/// an outranking thread also passes.
+/// an outranking thread also passes and without its data ERAT entries.
 fn stalls(timing: &PpeTiming) -> PpeIssuePressure {
     PpeIssuePressure {
         issue_interval: 0,
+        derat: PpeIssuePressure::NONE.derat,
         ..timing.pressure()
     }
 }

@@ -9,6 +9,7 @@
 
 use super::erat::DataErat;
 use super::op::Tail;
+use cellgov_exec::DeratClass;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 use cellgov_ps3_abi::hw::ppu_mmu::SMALL_PAGE_LOG2;
 
@@ -1218,6 +1219,18 @@ impl Caches {
             k::PPU_DCBST_LINE_BUSY_CYCLES
         };
         self.busy.record(t, line, t + cycles);
+    }
+
+    /// This thread's entries in each class of the data ERAT, for the other
+    /// PPE thread.
+    pub(crate) fn erat_entries(&self) -> [DeratClass; k::PPU_DERAT_CLASSES] {
+        self.erat.published()
+    }
+
+    /// Takes the other PPE thread's entries in the data ERAT
+    /// ([`DataErat::share`]).
+    pub(crate) fn share_erat(&mut self, sibling: &[DeratClass; k::PPU_DERAT_CLASSES]) {
+        self.erat.share(sibling);
     }
 }
 

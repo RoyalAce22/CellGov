@@ -21,6 +21,10 @@ pub const FAKE_FAULT_CODE: u32 = 0xfa11;
 /// The atomic opcodes (`ReservationAcquire`, `ConditionalStore`) pass
 /// through to their effects; the unit carries no local reservation
 /// register, so the harness drives the committed reservation table.
+#[allow(
+    clippy::large_enum_variant,
+    reason = "a test program holds few opcodes, and boxing the pressure would change every test that builds one"
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FakeOp {
     /// Load `value` into the accumulator. No effect emitted.

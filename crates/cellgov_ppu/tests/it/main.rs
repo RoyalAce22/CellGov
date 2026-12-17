@@ -42,6 +42,7 @@ mod console_ppu_issue_derat_cacheops;
 mod console_ppu_issue_derat_cross;
 mod console_ppu_issue_derat_inhibited;
 mod console_ppu_issue_derat_memory;
+mod console_ppu_issue_derat_shared;
 mod console_ppu_issue_divide_forms;
 mod console_ppu_issue_divide_overflow;
 mod console_ppu_issue_divide_window_forms;

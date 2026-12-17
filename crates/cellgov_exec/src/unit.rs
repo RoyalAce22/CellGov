@@ -5,7 +5,7 @@ use crate::interrupt_return::{BoundaryRegisters, SaveRestore};
 use crate::step_result::ExecutionStepResult;
 use cellgov_effects::Effect;
 use cellgov_event::UnitId;
-use cellgov_ps3_abi::hw::ppu_issue::PPU_L2_RC_MACHINES;
+use cellgov_ps3_abi::hw::ppu_issue::{PPU_DERAT_CLASSES, PPU_L2_RC_MACHINES};
 use cellgov_time::Budget;
 
 /// Coarse runnability state queried by the scheduler.
@@ -45,7 +45,7 @@ pub enum UnitStatus {
 
 /// What a PPE thread's recent work costs another PPE thread.
 ///
-/// The fields hold four kinds of cost:
+/// The fields hold five kinds of cost:
 ///
 /// - the cycles the thread's stalls at the shared issue point add to each
 ///   instruction of the other thread, past the cycle it is ready;
@@ -53,7 +53,9 @@ pub enum UnitStatus {
 /// - the thread's share of recent cycles in LV2 calls, which slows the
 ///   other thread's LV2 calls;
 /// - the tasks the thread's misses keep on the read-and-claim machines of
-///   the shared L2, which the other thread's misses wait for.
+///   the shared L2, which the other thread's misses wait for;
+/// - the thread's entries in the shared data ERAT, which take ways from
+///   the other thread's entries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PpeIssuePressure {
     /// Added to each instruction other than a multiply or a VSU
@@ -130,6 +132,29 @@ pub struct PpeIssuePressure {
     ///
     /// A receiving thread has only the machines these tasks leave free.
     pub l2_tasks: [L2Task; PPU_L2_RC_MACHINES],
+    /// The thread's entries in each class of the data ERAT that both PPE
+    /// threads share, by class.
+    ///
+    /// A receiving thread cannot hit on these entries, but they take ways
+    /// of the class from its own entries.
+    pub derat: [DeratClass; PPU_DERAT_CLASSES],
+}
+
+/// A PPE thread's entries in one class of the shared data ERAT.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub struct DeratClass {
+    /// The ways of the class that hold the thread's entries.
+    pub ways: u8,
+    /// The thread's lookups in the class, as a count that wraps.
+    ///
+    /// When the count changes, the thread used the class after the
+    /// receiving thread last saw it, so its entries are the more recent.
+    pub uses: u16,
+}
+
+impl DeratClass {
+    /// A class that holds none of the thread's entries.
+    pub const EMPTY: Self = Self { ways: 0, uses: 0 };
 }
 
 /// One task of a read-and-claim machine of the L2.
@@ -168,6 +193,7 @@ impl PpeIssuePressure {
         issue_interval: 0,
         window_cycles: 0,
         l2_tasks: [L2Task::FREE; PPU_L2_RC_MACHINES],
+        derat: [DeratClass::EMPTY; PPU_DERAT_CLASSES],
     };
 
     /// The larger of each field, with the divide stall taken whole.
@@ -176,6 +202,13 @@ impl PpeIssuePressure {
     /// so the two come from the pressure whose divide stall is the larger.
     /// [`Self::l2_tasks`] keeps the longest tasks of the two, because
     /// the L2 has no more machines than one list holds.
+    ///
+    /// [`Self::derat`] comes whole from one pressure: the one whose entries
+    /// take more ways, and on a tie the larger array. The PPE has one other
+    /// hardware thread, so one thread's entries stand for it. A sum or a
+    /// mix of several threads' use counts would change when a thread
+    /// blocks or wakes, and the receiving thread would read that change as
+    /// a lookup.
     #[must_use]
     pub fn max(self, other: Self) -> Self {
         // The producer splits one divide stall, in 1/256 cycle, into whole
@@ -202,7 +235,22 @@ impl PpeIssuePressure {
             issue_interval: self.issue_interval.max(other.issue_interval),
             window_cycles: self.window_cycles.max(other.window_cycles),
             l2_tasks: longest_tasks(&self.l2_tasks, &other.l2_tasks),
+            derat: larger_erat(self.derat, other.derat),
         }
+    }
+}
+
+/// Of `a` and `b`, the entries that take more ways of the data ERAT, and
+/// on a tie the larger array.
+fn larger_erat(
+    a: [DeratClass; PPU_DERAT_CLASSES],
+    b: [DeratClass; PPU_DERAT_CLASSES],
+) -> [DeratClass; PPU_DERAT_CLASSES] {
+    let ways = |e: &[DeratClass]| e.iter().map(|c| u32::from(c.ways)).sum::<u32>();
+    if (ways(&b), b) > (ways(&a), a) {
+        b
+    } else {
+        a
     }
 }
 
