@@ -737,6 +737,16 @@ pub(crate) fn replay_warmed_for(r: &Replay, warm: u64, timed: u64) -> Option<f64
     replay_window(r, 0, &PROBE_SIBLING, warm, timed, false, CODE).map(|m| m.cycles)
 }
 
+/// Where [`replay_long_for`] places its loop: past the sibling's code
+/// and the one data line.
+const LONG_CODE: u64 = 0x4000;
+
+/// [`replay_warmed_for`], with the loop at `LONG_CODE`. A loop of more
+/// than 512 words at `CODE` runs into the sibling's code.
+pub(crate) fn replay_long_for(r: &Replay, warm: u64, timed: u64) -> Option<f64> {
+    replay_window(r, 0, &PROBE_SIBLING, warm, timed, false, LONG_CODE).map(|m| m.cycles)
+}
+
 /// [`replay_measured`], with the loop run twice `iterations` times from
 /// `at`. With `shadowed`, the loop's unit runs from a predecoded shadow
 /// of the loop.

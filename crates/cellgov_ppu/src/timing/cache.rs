@@ -834,6 +834,13 @@ impl Caches {
     ///   memory also waits until `machine_free`, the first cycle a
     ///   read-and-claim machine of the L2 can fetch the line.
     ///
+    /// In the `ppu_issue_touch_miss_wait` capture, a load of an L2 line in
+    /// another set comes 0, 32 or 128 instructions after eight memory
+    /// touches. Each such pass takes 1681 to 1687 cycles, so the load
+    /// waits until a fixed cycle. At distance 0 that is about 465 cycles
+    /// more than a pass with one touch. A load from memory waits the same
+    /// way.
+    ///
     /// `skip_l1` misses the L1 and leaves it as it was. A load that misses
     /// the L1 writes its line there when its reload returns. A load of a
     /// line that a touch still brings returns with that touch.

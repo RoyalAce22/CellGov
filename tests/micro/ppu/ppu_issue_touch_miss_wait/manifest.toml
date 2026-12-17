@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_touch_miss_wait"
+
+# A hardware probe of whether a load that misses the L1 waits for the
+# turns of one or eight touches of memory lines: a load of an L2 line
+# in another set at four distances, a load of a memory line in another
+# set, and a load of an L2 line in a touched set, in two rounds in
+# opposite orders, timed with mftb. The console capture is the answer;
+# ppu/main.c's header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 608 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 608 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
