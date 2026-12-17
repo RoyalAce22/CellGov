@@ -210,7 +210,7 @@ it:
 for a refused key. In the text, a
 named word's index follows a `+` and a numeric word reads in hex, so
 `bi.pu+1` and `bi.pu.0x1` are two keys. A refused read stops the boot,
-so it is the boot's last. The refused nodes: none.
+so it is the boot's last. The refused nodes: `bi.spun`.
 
 `cellgov dev repository-census` writes one kernel's rows.
 `CELLGOV_REGENERATE=1 cargo test -p cellgov_cli --features installed-firmware-tests --test repository_census_firmware` boots every logged firmware's stored kernel
