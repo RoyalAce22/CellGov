@@ -510,7 +510,14 @@ fn htabsize_takes_more_hash_bits_into_the_group_index() {
 fn partition_new_refuses_what_the_architecture_does_not_allow() {
     use PartitionRefusal as R;
     let lb = Partition::INITIAL.lb();
-    assert_eq!(Partition::new(0, 1 << 38, 0, lb), Ok(Partition::INITIAL));
+    assert_eq!(
+        Partition::without_page_table(1 << 38, 0, lb),
+        Ok(Partition::INITIAL)
+    );
+    assert_eq!(
+        Partition::new(0, 1 << 38, 0, lb).map(|p| p.sdr1()),
+        Ok(Some(0))
+    );
     assert_eq!(
         Partition::new(1 << 62, 1 << 62, 0, lb),
         Err(R::Sdr1(1 << 62))
@@ -524,7 +531,7 @@ fn partition_new_refuses_what_the_architecture_does_not_allow() {
     );
     assert_eq!(
         Partition::new(0x8_0001, 1 << 62, 0, lb).map(|p| p.sdr1()),
-        Ok(0x8_0001)
+        Ok(Some(0x8_0001))
     );
     for limit in [0, 3 << 20, 1 << 11, 1 << 63] {
         assert_eq!(
@@ -554,12 +561,15 @@ fn partition_new_refuses_what_the_architecture_does_not_allow() {
 fn partition_new_refuses_a_page_table_past_the_ppes_42_bit_real_space() {
     use PartitionRefusal as R;
     let lb = Partition::INITIAL.lb();
-    assert_eq!(Partition::new(24, 1 << 62, 0, lb).map(|p| p.sdr1()), Ok(24));
+    assert_eq!(
+        Partition::new(24, 1 << 62, 0, lb).map(|p| p.sdr1()),
+        Ok(Some(24))
+    );
     assert_eq!(Partition::new(25, 1 << 62, 0, lb), Err(R::Sdr1(25)));
     let top = 0xFF_FFFF << 18;
     assert_eq!(
         Partition::new(top, 1 << 62, 0, lb).map(|p| p.sdr1()),
-        Ok(top)
+        Ok(Some(top))
     );
     assert_eq!(
         Partition::new(1 << 42, 1 << 62, 0, lb),
@@ -588,12 +598,12 @@ fn real_mode_drops_the_real_address_bits_past_the_ppes_42() {
 
 /// [CBE-Handbook p:336 s:11.2] Table 11-1: RMLS 0000 selects the 256 GB limit.
 #[test]
-fn the_initial_partition_has_sdr1_0_real_mode_256_gb_at_0_and_large_pages_16_mb_and_64_kb() {
+fn the_initial_partition_has_no_page_table_real_mode_256_gb_at_0_and_large_pages_16_mb_and_64_kb() {
     assert_eq!(Partition::INITIAL.large_page_log2(false), 24);
     assert_eq!(Partition::INITIAL.large_page_log2(true), 16);
     assert_eq!(Partition::INITIAL.rm_limit(), 256 << 30);
     assert_eq!(Partition::INITIAL.rm_offset(), 0);
-    assert_eq!(Partition::INITIAL.sdr1(), 0);
+    assert_eq!(Partition::INITIAL.sdr1(), None);
 }
 
 /// [CBE-Handbook p:89 s:4.2.6.6] LB bits 0:1 size the pages with LP = 0 and bits 2:3 those with LP = 1.

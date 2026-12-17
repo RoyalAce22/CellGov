@@ -1,11 +1,19 @@
 //! The supervisor registers of one PPE hardware thread.
 
+use cellgov_ps3_abi::hw::ppu_mmu::{SDR1_HTABORG, SDR1_HTABSIZE};
 use cellgov_ps3_abi::hw::ppu_supervisor::{MSR_PR, PPE_SLB_ENTRIES, SLB_VALID};
 
 use crate::mmu::Partition;
 use crate::multilinear::{supervisor_lane, SUPERVISOR_WORDS};
 
 const _: () = assert!(SUPERVISOR_WORDS == 11 + 2 * PPE_SLB_ENTRIES + 4 + 1);
+
+/// The SDR1 word of a partition that holds no page table.
+///
+/// [`Partition::new`] refuses an SDR1 with a 1 bit outside HTABORG and
+/// HTABSIZE, so no loaded SDR1 has this value.
+const NO_SDR1_WORD: u64 = u64::MAX;
+const _: () = assert!(NO_SDR1_WORD & !(SDR1_HTABORG | SDR1_HTABSIZE) != 0);
 
 /// One SLB entry: the effective half `slbmte` takes from RB and the
 /// virtual half it takes from RS.
@@ -125,7 +133,7 @@ impl SupervisorState {
     /// Each SLB entry gives its effective half, then its virtual half. The
     /// partition gives four words:
     ///
-    /// 1. SDR1
+    /// 1. SDR1, or `u64::MAX` while the partition holds no page table
     /// 2. the real mode limit
     /// 3. the real mode offset
     /// 4. HID6\[LB\]
@@ -154,7 +162,7 @@ impl SupervisorState {
         }
         let p = &self.partition;
         let tail = [
-            p.sdr1(),
+            p.sdr1().unwrap_or(NO_SDR1_WORD),
             p.rm_limit(),
             p.rm_offset(),
             u64::from(p.lb()),

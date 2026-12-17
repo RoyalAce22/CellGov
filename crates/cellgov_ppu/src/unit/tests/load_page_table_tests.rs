@@ -10,8 +10,8 @@ const LB: u8 = 0b1001;
 
 fn supervisor_unit(rm_limit: u64, rm_offset: u64) -> PpuExecutionUnit {
     let mut sup = SupervisorState::new(MSR_SF);
-    sup.partition =
-        Partition::new(0, rm_limit, rm_offset, Partition::INITIAL.lb()).expect("partition");
+    sup.partition = Partition::without_page_table(rm_limit, rm_offset, Partition::INITIAL.lb())
+        .expect("partition");
     let mut unit = PpuExecutionUnit::new(UnitId::new(0));
     unit.state_mut().set_supervisor(Some(sup));
     unit
@@ -27,7 +27,7 @@ fn a_supervisor_thread_takes_sdr1_and_lb_and_keeps_its_real_mode_block() {
     let before = unit.state().state_hash();
     assert!(unit.load_page_table(SDR1, LB));
     let p = partition(&unit);
-    assert_eq!((p.sdr1(), p.lb()), (SDR1, LB));
+    assert_eq!((p.sdr1(), p.lb()), (Some(SDR1), LB));
     assert_eq!((p.rm_limit(), p.rm_offset()), (1 << 28, 1 << 28));
     assert!(unit.state().hash_is_current());
     assert_ne!(unit.state().state_hash(), before);

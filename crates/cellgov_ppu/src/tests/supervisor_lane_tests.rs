@@ -89,7 +89,7 @@ fn supervisor_lane_wire_format_golden() {
     );
     assert_eq!(
         SupervisorState::new(0).digest(),
-        0xCF68_A661_5791_8C6F,
+        0xA306_9F01_C331_17EE,
         "written by hand in the same commit as the change that moves it"
     );
     assert_eq!(
@@ -211,6 +211,7 @@ fn each_partition_field_moves_the_state_hash() {
     let initial = Partition::INITIAL;
     let lb = initial.lb();
     let changed = [
+        ("page table", Partition::new(0, initial.rm_limit(), 0, lb)),
         (
             "sdr1",
             Partition::new(0x0100_0000, initial.rm_limit(), 0, lb),
@@ -235,5 +236,5 @@ fn each_partition_field_moves_the_state_hash() {
     }
     seen.sort_unstable();
     seen.dedup();
-    assert_eq!(seen.len(), 5, "two partitions share a hash");
+    assert_eq!(seen.len(), 6, "two partitions share a hash");
 }

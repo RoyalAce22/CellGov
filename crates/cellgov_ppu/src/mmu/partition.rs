@@ -17,7 +17,7 @@ use cellgov_ps3_abi::hw::ppu_mmu::{
 /// [CBE-Handbook p:89 s:4.2.6.6] Each partition can have its own HID6\[LB\], which the hypervisor changes only when it creates or switches to a partition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Partition {
-    sdr1: u64,
+    sdr1: Option<u64>,
     rm_limit: u64,
     rm_offset: u64,
     lb: u8,
@@ -57,14 +57,17 @@ pub enum PartitionRefusal {
 impl Partition {
     /// The resources a partition starts with, until the hypervisor sets its own.
     ///
-    /// - SDR1 = 0.
+    /// - The hypervisor has loaded no page table, so the partition holds
+    ///   no SDR1.
     /// - Real mode covers EA bits 2:63 below [`PPE_RM_LIMIT_MAX`], at
     ///   offset 0. This is the limit of LPCR\[RMLS\] = 0000.
     /// - Large pages are 16 MB (LP = 0) and 64 KB (LP = 1).
     ///
+    /// The partition holds no SDR1 value in place of 0, because SDR1 = 0
+    /// names a table in the partition's own memory.
     /// [PPC-Book3 p:37 s:4.5.2] SDR1 = 0 names the smallest page table, 256 KB at real address 0.
     pub const INITIAL: Self = Self {
-        sdr1: 0,
+        sdr1: None,
         rm_limit: PPE_RM_LIMIT_MAX,
         rm_offset: 0,
         lb: 0b0010,
@@ -96,6 +99,24 @@ impl Partition {
         {
             return Err(PartitionRefusal::Sdr1(sdr1));
         }
+        Ok(Self {
+            sdr1: Some(sdr1),
+            ..Self::without_page_table(rm_limit, rm_offset, lb)?
+        })
+    }
+
+    /// The partition with these real mode and large page resources, and
+    /// no page table that the hypervisor loaded.
+    ///
+    /// # Errors
+    ///
+    /// The [`PartitionRefusal`] of the first resource that fails the
+    /// check of [`Self::new`].
+    pub fn without_page_table(
+        rm_limit: u64,
+        rm_offset: u64,
+        lb: u8,
+    ) -> Result<Self, PartitionRefusal> {
         let (lo, hi) = RMLR_LIMIT_LOG2;
         if !rm_limit.is_power_of_two() || !(lo..=hi).contains(&rm_limit.trailing_zeros()) {
             return Err(PartitionRefusal::RealModeLimit(rm_limit));
@@ -111,15 +132,16 @@ impl Partition {
             return Err(PartitionRefusal::LargePages(lb));
         }
         Ok(Self {
-            sdr1,
+            sdr1: None,
             rm_limit,
             rm_offset,
             lb,
         })
     }
 
-    /// SDR1: the page table's real address and size.
-    pub fn sdr1(&self) -> u64 {
+    /// SDR1: the page table's real address and size, or `None` when the
+    /// hypervisor has loaded no page table.
+    pub fn sdr1(&self) -> Option<u64> {
         self.sdr1
     }
 

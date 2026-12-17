@@ -36,3 +36,7 @@ mod hypervisor_real_mode_tests;
 #[cfg(test)]
 #[path = "tests/initial_real_mode_tests.rs"]
 mod initial_real_mode_tests;
+
+#[cfg(test)]
+#[path = "tests/no_page_table_tests.rs"]
+mod no_page_table_tests;

@@ -11,7 +11,7 @@
 //! version. So two changes that each add a surface never edit the tag.
 
 /// The tag that the checkpoint scheme id hashes.
-pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v47";
+pub const CHECKPOINT_TAG: &[u8] = b"cellgov-checkpoint-fnv1a/v48";
 
 /// The version that [`CHECKPOINT_TAG`] ends with.
 pub const CHECKPOINT_VERSION: u32 = tag_version(CHECKPOINT_TAG);
@@ -117,6 +117,11 @@ pub const RUNTIME_SURFACES: &[HashedSurface] = &[
         name: "the RSX context window's driver-info and reports blocks as two regions",
         source: None,
         stamp: Stamp::Version(45),
+    },
+    HashedSurface {
+        name: "whether each PPE thread's partition holds a page table that the hypervisor loaded",
+        source: None,
+        stamp: Stamp::Version(48),
     },
 ];
 

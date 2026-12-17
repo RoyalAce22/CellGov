@@ -136,6 +136,8 @@ fn authority(key: bool, pp: u64) -> Authority {
 /// - a real mode access at or past the real mode limit: the storage
 ///   interrupt with the protection cause;
 /// - no SLB entry for the segment: the segment interrupt;
+/// - an SLB entry while the partition holds no page table: the
+///   unmodelled stop [`NO_LOADED_PAGE_TABLE`];
 /// - no page table entry for the page: the storage interrupt with the
 ///   not-found cause;
 /// - a page the access may not reach: the storage interrupt with the
@@ -151,8 +153,7 @@ pub fn translate_entry(
         Access::Load | Access::Store => MSR_DR,
     };
     if sup.msr & relocate != 0 {
-        let (result, hit) = virtual_mode(ea, access, sup, pteg);
-        (result.map_err(PpuFault::from), hit)
+        virtual_mode(ea, access, sup, pteg)
     } else if sup.msr & MSR_HV != 0 {
         (Err(PpuFault::Unmodelled(HYPERVISOR_REAL_MODE)), None)
     } else {
@@ -171,6 +172,15 @@ pub fn translate_entry(
 /// [PPC-Book3 p:29 s:4.2.6] With MSR\[HV\] = 1, the HRMOR offsets an access with EA bit 0 = 0, and an access with EA bit 0 = 1 uses EA bits 2:63 as the real address.
 /// [CBE-Handbook p:99 s:4.2.8.1] Table 4-8: the PPE's hypervisor offset mode ORs the HRMOR into the EA, and its hypervisor real mode uses EA bits 22:63 as the real address.
 pub(crate) const HYPERVISOR_REAL_MODE: &str = "real addressing mode in hypervisor state";
+
+/// The unmodelled stop of a page table search while the partition holds
+/// no page table that the hypervisor loaded.
+///
+/// Until the kernel selects an address space, the hypervisor's page table
+/// for the thread is in the hypervisor's own memory. The model holds no
+/// address and no entries for that table.
+pub(crate) const NO_LOADED_PAGE_TABLE: &str =
+    "a page table search while the partition holds no page table that the hypervisor loaded";
 
 /// The interrupt for a refused access at `ea`.
 fn refusal(ea: u64, access: Access, cause: Refusal) -> PpuInterrupt {
@@ -262,16 +272,19 @@ fn virtual_mode(
     access: Access,
     sup: &SupervisorState,
     pteg: impl Fn(u64, PtegHalf) -> Option<[u8; PTEG_HALF_BYTES]>,
-) -> (Result<Translation, PpuInterrupt>, Option<EntryHit>) {
+) -> (Result<Translation, PpuFault>, Option<EntryHit>) {
     let Some(slbe) = segment(sup, ea) else {
-        return (Err(refusal(ea, access, Refusal::Segment)), None);
+        return (Err(refusal(ea, access, Refusal::Segment).into()), None);
+    };
+    let Some(sdr1) = sup.partition.sdr1() else {
+        return (Err(PpuFault::Unmodelled(NO_LOADED_PAGE_TABLE)), None);
     };
     let p = page_log2(sup, slbe);
-    let Some(hit) = search(sup.partition.sdr1(), slbe, ea, p, &pteg) else {
-        return (Err(refusal(ea, access, Refusal::NotFound)), None);
+    let Some(hit) = search(sdr1, slbe, ea, p, &pteg) else {
+        return (Err(refusal(ea, access, Refusal::NotFound).into()), None);
     };
     (
-        entry_translation(ea, access, sup, slbe, p, hit.d1),
+        entry_translation(ea, access, sup, slbe, p, hit.d1).map_err(PpuFault::from),
         Some(hit),
     )
 }
@@ -357,7 +370,7 @@ pub fn no_access_page(
     }
     let slbe = segment(sup, ea)?;
     let p = page_log2(sup, slbe);
-    let hit = search(sup.partition.sdr1(), slbe, ea, p, &pteg)?;
+    let hit = search(sup.partition.sdr1()?, slbe, ea, p, &pteg)?;
     (entry_authority(sup, slbe, hit.d1) == Authority::None)
         .then(|| page_translation(ea, p, hit.d1, false))
 }
