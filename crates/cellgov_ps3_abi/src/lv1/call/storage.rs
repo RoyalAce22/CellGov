@@ -54,3 +54,19 @@ pub const STORAGE_SEND_DEVICE_COMMAND: u64 = 248;
 /// The lv1 handler [OFW-4.93 lv1 a:0x3093AC] reads r3 at
 /// [OFW-4.93 lv1 a:0x3093C0]; see [`crate::lv1::storage_status`].
 pub const STORAGE_GET_ASYNC_STATUS: u64 = 249;
+
+/// `storage_create_region`: five inputs and two outputs.
+/// - r3 is the id of a device of the storage bus, or -1 for the
+///   notification device.
+/// - r4 is the start sector.
+/// - r5 is the sector count.
+/// - r6 must be 0.
+/// - r7 is the `ss.laid` value that the region's first access entry
+///   names.
+/// - The output r4 is the id of the new region.
+/// - The output r5 is the tag of the request.
+///
+/// The lv1 handler [OFW-4.93 lv1 a:0x3090F4] reads the inputs in this
+/// form [OFW-4.93 lv1 a:0x30912C-0x3091D8]; see
+/// [`crate::lv1::storage_region`].
+pub const STORAGE_CREATE_REGION: u64 = 250;

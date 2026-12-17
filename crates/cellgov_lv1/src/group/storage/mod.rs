@@ -7,8 +7,11 @@
 //! - `storage_get_async_status` (hypercall 249), which gives the
 //!   partition a completed request.
 //!
-//! It also answers `storage_send_device_command` (hypercall 248), which
-//! starts a command on a storage device.
+//! It also answers two calls to storage devices:
+//! - `storage_send_device_command` (hypercall 248), which starts a
+//!   command on a storage device;
+//! - `storage_create_region` (hypercall 250), whose checks of a new
+//!   region it answers.
 //!
 //! It keeps these values:
 //! - the notification requests that lv1 holds for the partition;
@@ -22,6 +25,7 @@
 mod command;
 pub(crate) mod device_registration;
 mod read;
+mod region;
 mod registration;
 mod status;
 mod write;

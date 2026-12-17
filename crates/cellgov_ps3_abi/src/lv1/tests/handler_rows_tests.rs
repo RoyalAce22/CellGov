@@ -3,7 +3,7 @@ use crate::lv1::table::{table_entry, TableEntry};
 use crate::lv1::{
     address_space, device_bus, end_of_interrupt, event_port, gpu, interrupt, interrupt_mask,
     io_irq_outlet, irq_plug, network, page_table, pause, ppe, send_event, spe, storage,
-    storage_command, storage_read, storage_status, uart,
+    storage_command, storage_read, storage_region, storage_status, uart,
 };
 
 /// The firmware whose lv1 the handler rows read.
@@ -95,6 +95,7 @@ fn handler_rows() -> Vec<HandlerRow> {
         row!(STORAGE_WRITE, storage::STORAGE_WRITE_HANDLERS, storage::storage_write_handler, handler, 0x308A08),
         row!(STORAGE_SEND_DEVICE_COMMAND, storage_command::STORAGE_COMMAND_HANDLERS, storage_command::storage_command_handler, handler, 0x3094E4),
         row!(STORAGE_GET_ASYNC_STATUS, storage_status::STORAGE_STATUS_HANDLERS, storage_status::storage_status_handler, handler, 0x3093AC),
+        row!(STORAGE_CREATE_REGION, storage_region::CREATE_REGION_HANDLERS, storage_region::create_region_handler, handler, 0x3090F4),
     ]
 }
 

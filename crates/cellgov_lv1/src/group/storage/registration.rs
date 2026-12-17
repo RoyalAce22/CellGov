@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use cellgov_mem::lanes::{self, LaneValue, ObjectLanes};
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 
-use super::{command, read, status, write};
+use super::{command, read, region, status, write};
 use crate::group::state::StateChange;
 use crate::group::table::Group;
 
@@ -18,6 +18,7 @@ pub(crate) const GROUP: Group = Group {
         write::HYPERCALLS,
         command::HYPERCALLS,
         status::HYPERCALLS,
+        region::HYPERCALLS,
     ],
     lanes: &[208..=215],
     hashed_surfaces: &[
