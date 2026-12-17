@@ -120,6 +120,15 @@ lv1_storage_controller_query/peek/cech20-cex-493/ring.tsv	lv1
 lv1_storage_controller_query/peek/cech20-cex-493/table.tsv	lv1
 lv1_storage_controller_query/peek/cech20-cex-493/walk_next.tsv	lv1
 lv1_storage_controller_query/peek/cech20-cex-493/walk_words.tsv	lv1
+lv1_storage_create_region/peek/cech20-cex-493/bus.tsv	lv1
+lv1_storage_create_region/peek/cech20-cex-493/byte.tsv	lv1
+lv1_storage_create_region/peek/cech20-cex-493/entry.tsv	lv1
+lv1_storage_create_region/peek/cech20-cex-493/manager.tsv	lv1
+lv1_storage_create_region/peek/cech20-cex-493/object.tsv	lv1
+lv1_storage_create_region/peek/cech20-cex-493/pointer.tsv	lv1
+lv1_storage_create_region/peek/cech20-cex-493/records.tsv	lv1
+lv1_storage_create_region/peek/cech20-cex-493/region.tsv	lv1
+lv1_storage_create_region/peek/cech20-cex-493/table.tsv	lv1
 lv1_storage_device_open/peek/cech20-cex-493/gate.tsv	lv1
 lv1_storage_device_open/peek/cech20-cex-493/open_flag.tsv	lv1
 lv1_storage_device_open/peek/cech20-cex-493/owner.tsv	lv1
