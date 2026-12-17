@@ -17,7 +17,7 @@ mod vector;
 pub(crate) use classify::classify;
 #[cfg(test)]
 pub(super) use model::XER;
-pub(super) use model::{is_fpr, is_vr};
+pub(super) use model::{address_extra, is_fpr, is_vr};
 pub(crate) use model::{
     unit, Barrier, Kind, LoadClass, LoadSplit, Op, StoreSplit, Tail, Target, NO_REG, REGS,
 };

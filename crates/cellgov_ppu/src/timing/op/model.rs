@@ -13,6 +13,19 @@ pub(crate) const REGS: usize = 108;
 pub(super) const fn gpr(n: u8) -> Reg {
     n
 }
+const fn is_gpr(r: Reg) -> bool {
+    r < 32
+}
+/// The cycles past its latency that register `r` takes to reach a load's
+/// or store's address: [`k::PPU_ADDRESS_USE_EXTRA_CYCLES`] for a GPR,
+/// and none for another register.
+pub(in crate::timing) const fn address_extra(r: Reg) -> u64 {
+    if is_gpr(r) {
+        k::PPU_ADDRESS_USE_EXTRA_CYCLES
+    } else {
+        0
+    }
+}
 pub(super) const fn fpr(n: u8) -> Reg {
     32 + n
 }

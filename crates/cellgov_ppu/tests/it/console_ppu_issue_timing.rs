@@ -9,9 +9,11 @@
 //! holds each loop's cycles an iteration no more than the capture's
 //! resolution below the fastest run and no farther above it than the
 //! slowest run, except the loops `RESIDUALS` names. Loops 20 to 22 run
-//! beside a busy second hardware thread. `the_issue_model_times_each_loop_beside_a_busy_sibling_within_the_console_s_spread`
+//! beside a busy second hardware thread.
+//! `the_issue_model_times_each_loop_beside_a_busy_sibling_just_below_the_console_s_window`
 //! replays them beside a second PPU unit that runs the probe's sibling
-//! loop.
+//! loop, and holds each below the window by no more than its
+//! `SIBLING_RESIDUALS` bound.
 //!
 //! The `ppu_issue_table` probe times twenty-one more loops the same way,
 //! one per latency the model takes from the handbook's instruction table.
@@ -159,6 +161,9 @@ pub(crate) enum Seed {
     /// A GPR holding the head of a ring of `bytes` at `base`, shuffled or
     /// strided as the probe builds it.
     Ring(usize, u64, u64, bool),
+    /// A GPR holding the first of these lines. Doubleword 1 of each line
+    /// holds the next line's address, and the last line's holds the first.
+    Links(usize, &'static [u64]),
     /// The GPR that counts the loop's iterations down, for a loop that
     /// does not count in CTR.
     Counter(usize),
@@ -777,6 +782,7 @@ fn replay_window(
         .iter()
         .filter_map(|s| match s {
             Seed::Ring(_, base, bytes, _) => Some(base + bytes),
+            Seed::Links(_, lines) => lines.iter().max().map(|l| l + LINE),
             _ => None,
         })
         .fold(L1_RING, u64::max);
@@ -791,8 +797,17 @@ fn replay_window(
     }
     let mut gprs = Vec::new();
     for seed in r.seeds {
-        if let Seed::Ring(reg, base, bytes, shuffle) = *seed {
-            gprs.push((reg, build_ring(&mut mem, base, bytes, shuffle)));
+        match *seed {
+            Seed::Ring(reg, base, bytes, shuffle) => {
+                gprs.push((reg, build_ring(&mut mem, base, bytes, shuffle)));
+            }
+            Seed::Links(reg, lines) => {
+                for (i, &line) in lines.iter().enumerate() {
+                    write_u64(&mut mem, line + 8, lines[(i + 1) % lines.len()]);
+                }
+                gprs.push((reg, lines[0]));
+            }
+            _ => {}
         }
     }
     let exit = at + 4 * words.len() as u64;
@@ -819,7 +834,7 @@ fn replay_window(
             match *seed {
                 Seed::Gpr(k, v) => state.set_gpr(k, v),
                 Seed::Fpr(k, v) => state.set_fpr(k, v),
-                Seed::Ring(..) | Seed::Counter(_) => {}
+                Seed::Ring(..) | Seed::Links(..) | Seed::Counter(_) => {}
             }
         }
         for &(k, v) in &gprs {
@@ -838,7 +853,7 @@ fn replay_window(
                     match *seed {
                         Seed::Gpr(k, v) => state.set_gpr(k, v),
                         Seed::Fpr(k, v) => state.set_fpr(k, v),
-                        Seed::Ring(..) | Seed::Counter(_) => {}
+                        Seed::Ring(..) | Seed::Links(..) | Seed::Counter(_) => {}
                     }
                 }
                 ppu
@@ -1115,6 +1130,41 @@ mod spread_window_tests {
     }
 
     #[test]
+    #[should_panic(expected = "no longer lies on the side")]
+    fn a_residual_refuses_a_model_farther_below_the_window_than_its_bound() {
+        // The model lies 3 cycles below the fastest run, and the residual
+        // holds it 2.5.
+        assert_within_spread_or_residual(&[(0, 47.0, 50.0, 0.5, 0.01)], &[(0, -2.5)]);
+    }
+
+    #[test]
+    #[should_panic(expected = "now lands within the console's spread")]
+    fn a_residual_of_a_loop_inside_the_window_is_refused() {
+        assert_within_spread_or_residual(&[(0, 50.0, 50.0, 0.5, 0.01)], &[(0, -2.5)]);
+    }
+
+    #[test]
+    #[should_panic(expected = "with a spread of")]
+    fn a_loop_outside_the_window_with_no_residual_is_refused() {
+        assert_within_spread_or_residual(&[(0, 47.0, 50.0, 0.5, 0.01)], &[]);
+    }
+
+    #[test]
+    #[should_panic(expected = "the check has no rows")]
+    fn a_check_with_no_rows_is_refused() {
+        assert_within_spread_or_residual(&[], &[]);
+    }
+
+    #[test]
+    fn a_residual_holds_a_model_on_its_side_of_the_window_within_its_bound() {
+        // Loop 0 lies 2 cycles below the window and loop 1 lies 2 above it.
+        assert_within_spread_or_residual(
+            &[(0, 48.0, 50.0, 0.5, 0.01), (1, 52.0, 50.0, 0.5, 0.01)],
+            &[(0, -2.5), (1, 2.5)],
+        );
+    }
+
+    #[test]
     fn the_window_reaches_the_resolution_below_the_fastest_run_and_the_spread_above_it() {
         // A fastest run of 50 cycles, a spread of 20 and a resolution of
         // 8 ticks of 0.01 cycles.
@@ -1329,6 +1379,12 @@ fn the_issue_model_times_each_table_loop_within_the_console_s_spread() {
         rows.push((r.loop_index, cellgov, fastest, spread, tick));
     }
     assert_eq!(rows.len(), 21, "every table loop replays");
+    for &(k, _) in &TABLE_RESIDUALS {
+        assert!(
+            rows.iter().any(|r| r.0 == k),
+            "the residual of table loop {k} names no row: {rows:?}",
+        );
+    }
     for &(k, cellgov, fastest, spread, tick) in &rows {
         let within = within_spread(cellgov, fastest, spread, tick);
         match TABLE_RESIDUALS.iter().find(|r| r.0 == k) {
@@ -1459,7 +1515,7 @@ pub(crate) fn replay_of(k: usize) -> &'static Replay {
 }
 
 #[test]
-fn the_issue_model_times_each_loop_beside_a_busy_sibling_within_the_console_s_spread() {
+fn the_issue_model_times_each_loop_beside_a_busy_sibling_just_below_the_console_s_window() {
     let w = console_words();
     let mut rows = Vec::new();
     for (k, body) in SIBLING_LOOPS {

@@ -20,7 +20,7 @@
 //! cycles, 23 more than with one touch. A load from memory or in the
 //! first touch's set also waits until a fixed cycle. CellGov's load
 //! waits for the turn of the last touch that sent a request, and lands
-//! 6 to 12 cycles after the console's fixed cycle.
+//! 11 to 17 cycles after the console's fixed cycle.
 
 use crate::console_ppu_issue_timing::{
     assert_within_spread_or_residual, replay_long_for, tick_per, Replay, Seed, SpreadRow,
@@ -171,39 +171,39 @@ const TIMED: u64 = 32;
 /// The bodies whose replay lies outside the console's window, with the
 /// signed gap the model stays inside, in cycles an iteration. Each gap
 /// is open work:
-/// - 0, 2, 4, 6 and 16: CellGov runs a pass with one touch 11 to 17
+/// - 0, 2, 4, 6 and 16: CellGov runs a pass with one touch 6 to 12
 ///   cycles under the console.
-/// - 1 and 7: after eight touches, CellGov is 6 and 16 cycles over the
+/// - 1 and 7: after eight touches, CellGov is 11 and 21 cycles over the
 ///   console.
 /// - 17: in CellGov each touch after the first holds the thread 8
 ///   cycles, so eight touches add 56 to the pass. They add nothing to
 ///   the console's pass.
-/// - 8 and 10: a load from memory costs 23 cycles more in CellGov.
+/// - 8 and 10: a load from memory costs 28 cycles more in CellGov.
 /// - 9 and 11: after eight touches, CellGov's load from memory waits for
 ///   a free read-and-claim machine, 52 cycles past the last touch's turn.
 ///   On the console it waits for the turn, as the load of an L2 line
 ///   does.
 /// - 12 and 14: after one touch, a load in the touch's set waits for
-///   the set 38 cycles longer in CellGov.
-/// - 13 and 15: after eight touches, the same load waits 7 cycles
+///   the set 43 cycles longer in CellGov.
+/// - 13 and 15: after eight touches, the same load waits 12 cycles
 ///   longer in CellGov.
 const RESIDUALS: [(usize, f64); 16] = [
-    (0, -12.0),
-    (1, 7.0),
-    (2, -15.0),
-    (4, -14.0),
-    (6, -17.5),
-    (7, 17.0),
-    (8, 24.0),
-    (9, 98.0),
-    (10, 24.0),
-    (11, 91.0),
-    (12, 39.0),
-    (13, 8.5),
-    (14, 40.0),
-    (15, 7.5),
-    (16, -12.0),
-    (17, 46.0),
+    (0, -6.5),
+    (1, 11.5),
+    (2, -10.0),
+    (4, -8.5),
+    (6, -12.0),
+    (7, 21.5),
+    (8, 28.0),
+    (9, 102.0),
+    (10, 28.5),
+    (11, 94.5),
+    (12, 43.5),
+    (13, 13.0),
+    (14, 44.0),
+    (15, 12.0),
+    (16, -6.5),
+    (17, 50.0),
 ];
 
 /// Each body's spread row: CellGov's cycles, the console's fastest run,
@@ -225,6 +225,7 @@ fn rows() -> Vec<SpreadRow> {
 }
 
 #[test]
-fn a_load_that_misses_the_l1_after_a_burst_of_touches_replays_within_the_console_s_window() {
+fn a_load_after_a_burst_of_touches_replays_within_the_console_s_window_or_on_the_side_its_named_residual_gives(
+) {
     assert_within_spread_or_residual(&rows(), &RESIDUALS);
 }

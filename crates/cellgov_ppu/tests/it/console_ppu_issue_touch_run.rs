@@ -122,25 +122,29 @@ const TIMED: u64 = 4;
 /// The bodies whose replay lies outside the console's window, with the
 /// signed gap the model stays inside, in cycles an iteration. Each gap
 /// is open work:
-/// - 0 to 2: with 8 touches or fewer, CellGov runs the pass 9 to 21
+/// - 0 to 2: with 8 touches or fewer, CellGov runs the pass 7 to 19
 ///   cycles under the console.
 /// - 3 to 9 and 11: past the eighth touch, each touch costs CellGov
 ///   about 70 cycles, the interval of its requests to memory. It costs
 ///   the console about 44.
+/// - 10: after 8 touches, CellGov's pass with the load of the last
+///   touched line runs 4 cycles over the console. Each touch's address
+///   waits for the `addi` that forms it.
 /// - 12: after 128 touches, the console's load of the last touched line
 ///   adds about 3950 cycles to the pass. CellGov's load hits the L1.
-const RESIDUALS: [(usize, f64); 12] = [
+const RESIDUALS: [(usize, f64); 13] = [
     (0, -12.5),
-    (1, -20.5),
-    (2, -9.0),
-    (3, 74.0),
-    (4, 164.5),
-    (5, 176.0),
-    (6, 393.5),
-    (7, 440.0),
-    (8, 1740.0),
-    (9, 3392.0),
-    (11, 174.0),
+    (1, -18.5),
+    (2, -7.0),
+    (3, 75.5),
+    (4, 166.0),
+    (5, 178.0),
+    (6, 395.5),
+    (7, 441.5),
+    (8, 1742.0),
+    (9, 3394.0),
+    (10, 4.0),
+    (11, 175.5),
     (12, -545.5),
 ];
 
@@ -163,6 +167,6 @@ fn rows() -> Vec<SpreadRow> {
 }
 
 #[test]
-fn a_run_of_touches_past_the_queue_depth_replays_within_the_console_s_window() {
+fn a_run_of_touches_replays_within_the_console_s_window_or_on_the_side_its_named_residual_gives() {
     assert_within_spread_or_residual(&rows(), &RESIDUALS);
 }

@@ -273,15 +273,14 @@ const AGAIN: [usize; 26] = [
 ///   than on the console;
 /// - loops 15 to 17: the console's fastest run of these freed loops is
 ///   12 to 60 cycles slower than in the probe's two earlier runs;
-/// - loops 26 to 34: a load after L is 0.4% to 4% faster than on the
+/// - loops 28 to 34: a load after L is 0.4% to 4% faster than on the
 ///   console with or without a second touch.
-const RESIDUALS: [(usize, f64); 11] = [
+const RESIDUALS: [(usize, f64); 10] = [
     (13, -30.0),
     (14, -55.0),
     (15, -20.0),
     (16, -30.0),
     (17, -70.0),
-    (26, -5.0),
     (28, -45.0),
     (29, -15.0),
     (30, -10.0),

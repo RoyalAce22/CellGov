@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_miss_chain"
+
+# A hardware probe of where a GPR result reaches the address of a load
+# or a store on L1 hits, and of what a chain of loads that miss the L1
+# and hit the L2 costs a link: in one L1 set, in two sets, in eight
+# sets, and with nops between a load and the add that uses its result,
+# timed with mftb. The console capture is the answer; ppu/main.c's
+# header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 448 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 448 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

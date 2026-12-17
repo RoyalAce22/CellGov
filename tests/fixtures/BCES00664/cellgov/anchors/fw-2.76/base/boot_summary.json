@@ -3,7 +3,7 @@
     "kind": "first_rsx_write"
   },
   "outcome": "RsxWriteCheckpoint",
-  "steps": 38363,
+  "steps": 38364,
   "budget": 256,
   "host_invariant_breaks": 0,
   "witnesses": {

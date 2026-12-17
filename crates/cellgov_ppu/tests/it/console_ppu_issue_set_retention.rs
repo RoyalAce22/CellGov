@@ -7,15 +7,20 @@
 //! - loop 6: loop 1 in another set;
 //! - loops 9 and 10: B0 to B3, B0 again, B4, then B1 to B3 in order or
 //!   in reverse, which a true LRU and a tree pseudo-LRU replace apart;
-//! - loop 11: B0 to B3, a load of B4 off the chain, then B0 to B3.
+//! - loop 11: B0 to B3, a load of B4 off the chain, then B0 to B3;
+//! - loops 7 and 8: B0 to B3 in set 37 or set 10, 56 dependent `mulld`,
+//!   then B0;
+//! - loop 17: B0 to B3, then a nop.
 //!
-//! CellGov's chain takes 4 cycles a link that hits the L1 and 48 a link
-//! that misses to the L2. The console takes 7 and 70. So the tests
-//! compare the misses a pass, which each side gives in its own cycles.
+//! Loops 0, 1, 2, 6, 7, 8 and 17 hit the L1 at each load, and a test
+//! asserts their cycles. CellGov's chain takes 7 cycles a link that hits
+//! the L1, as the console's does. It takes 48 a link that misses to the
+//! L2, and the console takes 70. So another test compares the misses a
+//! pass, which each side gives in its own cycles.
 //!
-//! The tests do not assert loops 7, 8 and 12 to 21. They time the chain
-//! after a multiply chain or a touch, or loads off the chain, and those
-//! cycles depend on the cycles of a link.
+//! The tests do not assert loops 12 to 16 and 18 to 21. They time the
+//! chain after a touch or loads off the chain, and those cycles depend
+//! on the cycles of a link that misses.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
@@ -40,6 +45,10 @@ const ADD_10: u32 = 0x7d90_5a14;
 const LD_R11: u32 = 0xe96c_0000;
 /// `ld r9, 0(r10)`: B4, off the chain.
 const LD_B4_OFF_CHAIN: u32 = 0xe92a_0000;
+/// `mulld r12, r12, r15`, with r15 = 1.
+const MULLD: u32 = 0x7d8c_79d2;
+/// `ori 0, 0, 0`.
+const NOP: u32 = 0x6000_0000;
 
 /// Where the replay places the 64 KB conflict buffer.
 const CONFLICT: u64 = 0x80_0000;
@@ -50,6 +59,7 @@ const B4_10: u64 = CONFLICT + 32 * 1024 + 10 * 128;
 const SEEDS: &[Seed] = &[
     Seed::Gpr(10, B4_37),
     Seed::Gpr(12, B4_37),
+    Seed::Gpr(15, 1),
     Seed::Gpr(16, B4_10),
     // Sizes the replay's memory past the conflict buffer.
     Seed::Ring(30, 0x100_0000, 0x10_0000, false),
@@ -59,9 +69,15 @@ const SEEDS: &[Seed] = &[
 const SEEDS_10: &[Seed] = &[
     Seed::Gpr(10, B4_37),
     Seed::Gpr(12, B4_10),
+    Seed::Gpr(15, 1),
     Seed::Gpr(16, B4_10),
     Seed::Ring(30, 0x100_0000, 0x10_0000, false),
 ];
+
+/// Whether loop `k`'s chain runs in set 10.
+fn in_set_10(k: usize) -> bool {
+    k == 6 || k == 8
+}
 
 /// The console's payload as big-endian words.
 fn console_words() -> Vec<u64> {
@@ -107,33 +123,36 @@ fn chain(ls: &[u32], add: u32) -> Vec<u32> {
         .collect()
 }
 
-/// The chain lines of loop `k`, and whether a load of B4 off the chain
-/// comes after the first four.
-fn lines(k: usize) -> (&'static [u32], bool) {
+/// The chain lines of loop `k`.
+fn lines(k: usize) -> &'static [u32] {
     match k {
-        0 => (&[0; 8], false),
-        1 | 6 => (&[0, 1, 2, 3, 0, 1, 2, 3], false),
-        2 => (&[0, 1, 2, 0, 1, 2, 0, 1], false),
-        3 => (&[0, 1, 2, 3, 4, 0, 0, 0], false),
-        4 => (&[0, 1, 2, 3, 4, 5, 0, 0], false),
-        5 => (&[0, 1, 2, 3, 4, 5, 6, 7], false),
-        9 => (&[0, 1, 2, 3, 0, 4, 1, 2, 3], false),
-        10 => (&[0, 1, 2, 3, 0, 4, 3, 2, 1], false),
-        11 => (&[0, 1, 2, 3, 0, 1, 2, 3], true),
+        0 => &[0; 8],
+        1 | 6 | 11 => &[0, 1, 2, 3, 0, 1, 2, 3],
+        2 => &[0, 1, 2, 0, 1, 2, 0, 1],
+        3 => &[0, 1, 2, 3, 4, 0, 0, 0],
+        4 => &[0, 1, 2, 3, 4, 5, 0, 0],
+        5 => &[0, 1, 2, 3, 4, 5, 6, 7],
+        7 | 8 => &[0, 1, 2, 3, 0],
+        9 => &[0, 1, 2, 3, 0, 4, 1, 2, 3],
+        10 => &[0, 1, 2, 3, 0, 4, 3, 2, 1],
+        17 => &[0, 1, 2, 3],
         _ => panic!("loop {k} is not replayed"),
     }
 }
 
-/// Loop `k`'s body, in the probe's order.
+/// Loop `k`'s body, in the probe's order: the chain's first four links,
+/// what loop `k` runs after them, the rest of the chain, then a nop for
+/// loop 17.
 fn body(k: usize) -> Vec<u32> {
-    let add = if k == 6 { ADD_10 } else { ADD_37 };
-    let (ls, off_chain) = lines(k);
-    if off_chain {
-        let (first, last) = ls.split_at(4);
-        [chain(first, add), vec![LD_B4_OFF_CHAIN], chain(last, add)].concat()
-    } else {
-        chain(ls, add)
-    }
+    let add = if in_set_10(k) { ADD_10 } else { ADD_37 };
+    let (first, last) = lines(k).split_at(4);
+    let between = match k {
+        7 | 8 => vec![MULLD; 56],
+        11 => vec![LD_B4_OFF_CHAIN],
+        _ => Vec::new(),
+    };
+    let tail = if k == 17 { vec![NOP] } else { Vec::new() };
+    [chain(first, add), between, chain(last, add), tail].concat()
 }
 
 /// CellGov's cycles a pass for loop `k`.
@@ -141,9 +160,29 @@ fn cellgov_cycles(k: usize) -> f64 {
     let r = Replay {
         loop_index: k,
         words: looped(&body(k)),
-        seeds: if k == 6 { SEEDS_10 } else { SEEDS },
+        seeds: if in_set_10(k) { SEEDS_10 } else { SEEDS },
     };
     replay(&r, 0).expect("the loop replays")
+}
+
+/// The loops whose loads each hit the L1.
+const HITS: [usize; 7] = [0, 1, 2, 6, 7, 8, 17];
+
+/// The most cycles a pass by which CellGov's loop of L1 hits may lie
+/// from the console's fastest run. The model counts whole cycles, and
+/// loop 7's fastest run is 819.5 cycles.
+const HIT_GAP: f64 = 1.0;
+
+#[test]
+fn a_chain_of_l1_hits_through_one_set_takes_the_console_s_cycles() {
+    let w = console_words();
+    for k in HITS {
+        let (ours, theirs) = (cellgov_cycles(k), console_cycles(&w, k));
+        assert!(
+            (ours - theirs).abs() <= HIT_GAP,
+            "loop {k}: CellGov {ours:.2} cycles a pass, the console's fastest {theirs:.2}",
+        );
+    }
 }
 
 /// The loop whose chain loads one line: every link hits.
@@ -177,7 +216,7 @@ fn a_chain_of_loads_through_one_l1_set_misses_as_often_as_on_the_console() {
         console_cycles(&w, EIGHT_LINES),
     );
     for k in COMPARED {
-        let links = lines(k).0.len();
+        let links = lines(k).len();
         let ours = misses(cellgov_cycles(k), links, ours_base);
         let theirs = misses(console_cycles(&w, k), links, theirs_base);
         assert!(

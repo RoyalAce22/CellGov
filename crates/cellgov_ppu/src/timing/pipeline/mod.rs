@@ -37,7 +37,8 @@
 
 use super::cache::{Caches, Level, Operand};
 use super::op::{
-    is_fpr, is_vr, unit, Barrier, Kind, LoadClass, LoadSplit, Op, StoreSplit, Target, NO_REG, REGS,
+    address_extra, is_fpr, is_vr, unit, Barrier, Kind, LoadClass, LoadSplit, Op, StoreSplit,
+    Target, NO_REG, REGS,
 };
 use super::predictor::Predictor;
 use cellgov_exec::{L2Task, PpeIssuePressure};
@@ -1800,20 +1801,20 @@ fn note_store_done(c: &mut Core, op: &Op, t: u64, last: u64) {
     c.store_dwords = dwords;
 }
 
-/// Marks the data and address of every register `op` writes ready
-/// at `t` plus its latency.
+/// Marks every register `op` writes ready at `t` plus its latency, and
+/// ready as an address [`address_extra`] cycles later.
 #[inline]
 fn mark_destinations(c: &mut Core, op: &Op, t: u64) {
     for &(r, lat) in &op.dsts {
         if r != NO_REG {
             c.ready[r as usize] = t + u64::from(lat);
-            c.addr_ready[r as usize] = t + u64::from(lat);
+            c.addr_ready[r as usize] = t + u64::from(lat) + address_extra(r);
         }
     }
     if let Some((_, _, lat)) = op.range {
         for r in op.range_targets() {
             c.ready[r as usize] = t + u64::from(lat);
-            c.addr_ready[r as usize] = t + u64::from(lat);
+            c.addr_ready[r as usize] = t + u64::from(lat) + address_extra(r);
         }
     }
     let written = op.writes().fold(0u128, |bits, r| bits | 1 << r);

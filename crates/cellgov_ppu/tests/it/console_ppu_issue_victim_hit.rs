@@ -14,15 +14,17 @@
 //! R3, and loops 39 to 42 hit the line a pass loaded last, right after a
 //! touch.
 //!
-//! The tests assert only the loops with no touch. In this capture, a hit
-//! on B0 before the touch's reload returns adds no cycles (loop 10
-//! against loop 9), and a hit on R0 adds 196 (loop 33 against 32). The
-//! `ppu_issue_victim_layout` capture repeats both layouts in two rounds,
-//! and there the hit adds none in each.
+//! The test asserts the loops of L1 hits with no touch that `NO_TOUCH`
+//! lists. In this capture, a hit on B0 before the touch's reload returns
+//! adds no cycles (loop 10 against loop 9), and a hit on R0 adds 196
+//! (loop 33 against 32). The `ppu_issue_victim_layout` capture repeats
+//! both layouts in two rounds, and there the hit adds none in each.
 //!
-//! CellGov's link of a load and an `add` takes 4 cycles. The console's
-//! takes 7: 2 from the load to the `add`, and 5 from the `add` to the
-//! next load's address (loops 18, 20 and 23).
+//! The console's link of a load and an `add` takes 7 cycles: 2 from the
+//! load to the `add`, and 5 from the `add` to the next load's address
+//! (loops 18, 20 and 26). CellGov's takes 7 too. Two nops between the
+//! load and the `add` add 1 cycle a link on the console (loop 23) and
+//! none in CellGov, so the test leaves loop 23 out.
 
 use crate::console_ppu_issue_timing::{replay, Replay, Seed};
 use crate::console_ppu_issue_touch_reload::{assert_within, IN_ORDER_CHASE_GAP};
@@ -208,15 +210,20 @@ fn cellgov_cycles(k: usize) -> f64 {
     replay(&r, 0).expect("the loop replays")
 }
 
-/// The loops with no touch: nops before or after a multiply chain.
-const NO_TOUCH: [usize; 10] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 31];
+/// The loops of L1 hits with no touch that the test asserts, sorted:
+/// - loops 0 to 8 and 31: nops before or after a multiply chain;
+/// - loops 18, 20 to 22, 24 to 26 and 30: load-and-add links and their
+///   parts. The replay has no loop 19, and the test leaves out loop 23.
+const NO_TOUCH: [usize; 18] = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 18, 20, 21, 22, 24, 25, 26, 30, 31,
+];
 
 /// The most the loops with no touch lie from the console's fastest run,
-/// as a share of it. CellGov is 1.8% to 2.4% under the console in them.
-const NO_TOUCH_GAP: f64 = 0.03;
+/// as a share of it. CellGov is 0% to 0.7% under the console in them.
+const NO_TOUCH_GAP: f64 = 0.01;
 
 #[test]
-fn a_multiply_chain_after_nops_and_four_hits_replays_within_the_chase_spread() {
+fn the_loops_of_l1_hits_with_no_touch_replay_within_one_percent_of_the_console() {
     const _: () = assert!(NO_TOUCH_GAP < IN_ORDER_CHASE_GAP);
     let w = console_words();
     for k in NO_TOUCH {

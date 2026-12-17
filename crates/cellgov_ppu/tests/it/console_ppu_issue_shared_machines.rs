@@ -438,18 +438,23 @@ fn a_sibling_of_six_store_misses_slows_six_store_misses_on_the_console_and_most_
         other > same,
         "other classes {other:.0}, same classes {same:.0}"
     );
-    // The model orders the sibling's two placements as the console does.
     let (m_addi, m_other, m_same) = (
         cellgov(SIX_SYNC, Some(&ADDI)),
         cellgov(SIX_SYNC, Some(&flushing_sibling(OTHER_OFFSET, true))),
         cellgov(SIX_SYNC, Some(&flushing_sibling(SAME_OFFSET, true))),
     );
     assert!(
-        m_same > m_addi,
-        "same classes {m_same:.0}, addi {m_addi:.0}"
+        m_same > m_addi && m_other > m_addi,
+        "same classes {m_same:.0}, other classes {m_other:.0}, addi {m_addi:.0}"
     );
+    // The model's known difference: it orders the sibling's two placements
+    // the other way. Each `dcbf` of the sibling waits for the `addi` that
+    // forms its address, which spaces the sibling's flushes. This
+    // assertion goes red once the model orders the placements as the
+    // console does; assert `m_other > m_same` then.
     assert!(
-        m_other > m_same,
-        "other classes {m_other:.0}, same classes {m_same:.0}"
+        m_same > m_other,
+        "the model now orders the placements as the console does (other classes \
+         {m_other:.0}, same classes {m_same:.0}); assert other above same instead"
     );
 }

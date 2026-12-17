@@ -282,19 +282,20 @@ fn rows() -> Vec<(f64, Console)> {
 ///   split into microcode.
 /// - Loops 6 and 11: the model's trip to memory comes from a shuffled
 ///   chase, and this probe chases its nodes in address order.
-/// - Loops 8 and 9: `lmw` takes a few cycles more on the console than the
-///   handbook's microword counts give, as in the `ppu_issue_multiple`
-///   capture. Loop 10, the `lmw` at 96 with its second line cold, takes 3.2
-///   cycles more, which lies inside the resolution of its few iterations.
+/// - Loop 8: the warm `lmw` at 96 takes the model 1 cycle an iteration
+///   more than the console's fastest run. Its `mr` forms the next `lmw`'s
+///   address, which waits `PPU_ADDRESS_USE_EXTRA_CYCLES` past the `mr`'s
+///   latency. Loop 9, the `lmw` at 120, lies within its wide spread.
+///   Loop 10, the `lmw` at 96 with its second line cold, lies within the
+///   console's window.
 /// - Loop 13: the `stmw` at offset 120 takes the console 0.09 cycles an
 ///   iteration more than the model gives. This gap is open work.
-const RESIDUALS: [(usize, f64); 7] = [
+const RESIDUALS: [(usize, f64); 6] = [
     (5, 12.0),
     (6, 43.0),
     (7, 52.0),
-    (8, -3.0),
-    (9, -3.0),
-    (11, 30.0),
+    (8, 1.5),
+    (11, 33.0),
     (13, -0.5),
 ];
 
