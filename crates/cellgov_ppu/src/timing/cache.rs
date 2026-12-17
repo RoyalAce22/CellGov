@@ -16,6 +16,9 @@ use cellgov_ps3_abi::hw::ppu_mmu::SMALL_PAGE_LOG2;
 #[path = "tests/cancelled_touch_tests.rs"]
 mod cancelled_touch_tests;
 #[cfg(test)]
+#[path = "tests/erat_warm_tests.rs"]
+mod erat_warm_tests;
+#[cfg(test)]
 #[path = "tests/machine_wait_tests.rs"]
 mod machine_wait_tests;
 #[cfg(test)]
@@ -30,6 +33,9 @@ mod reload_write_tests;
 #[cfg(test)]
 #[path = "tests/store_miss_tests.rs"]
 mod store_miss_tests;
+#[cfg(test)]
+#[path = "tests/stretch_touches_tests.rs"]
+mod stretch_touches_tests;
 #[cfg(test)]
 #[path = "tests/touch_queue_tests.rs"]
 mod touch_queue_tests;
@@ -613,9 +619,15 @@ impl L1 {
 /// In the `ppu_issue_touch_forms` capture, a chase sends two touches to
 /// memory for each load and loses none of them. In the
 /// `ppu_issue_reload_return` capture, no touch of 33 in a pass is lost.
-/// The thread does not wait for a touch's turn, so all 33 can be on their
-/// way at once. CellGov keeps 64.
+/// A touch waits for a free entry of [`k::PPU_TOUCH_QUEUE_ENTRIES`], so
+/// no more touched lines than that are on their way at once. CellGov
+/// keeps 64.
 const LINE_CYCLES: usize = 64;
+
+const _: () = assert!(
+    LINE_CYCLES >= k::PPU_TOUCH_QUEUE_ENTRIES,
+    "the table holds every touched line on its way"
+);
 
 /// The most recent lines with an operation still under way, each with the
 /// cycle that operation completes.
@@ -704,6 +716,9 @@ pub(crate) struct Caches {
     accept_free: u64,
     /// The turn of the last touch that sent a request.
     last_turn: u64,
+    /// The cycle each of the last [`k::PPU_TOUCH_QUEUE_ENTRIES`] touches
+    /// that sent a request lets go of its entry: the cycle its line arrives.
+    touch_queue: [u64; k::PPU_TOUCH_QUEUE_ENTRIES],
     /// The first cycle each L1 set can take the next reload.
     ///
     /// A touch that reloads a line holds its L1 set until its trip ends,
@@ -749,6 +764,7 @@ impl Caches {
             touch_free: 0,
             accept_free: 0,
             last_turn: 0,
+            touch_queue: [0; k::PPU_TOUCH_QUEUE_ENTRIES],
             reload_free: [0; k::PPU_L1D_SETS],
             held: LineCycles::new(),
             busy: LineCycles::new(),
@@ -1007,6 +1023,9 @@ impl Caches {
     ///
     /// A touch that sends a request takes it no earlier than
     /// [`k::PPU_TOUCH_ISSUE_INTERVAL_CYCLES`] after the touch before it.
+    /// When the lines of [`k::PPU_TOUCH_QUEUE_ENTRIES`] touches are on
+    /// their way, it takes the request no earlier than the first of those
+    /// lines arrives.
     /// The accepted cycle in the result is the cycle it takes the request,
     /// or `t` for a touch that sends no request. The request itself goes
     /// at the touch's turn, which can be later.
@@ -1029,7 +1048,10 @@ impl Caches {
             self.l1.touch_present(line);
             return sent_none;
         }
-        let accepted = t.max(self.accept_free);
+        let entry = (0..k::PPU_TOUCH_QUEUE_ENTRIES)
+            .min_by_key(|&i| self.touch_queue[i])
+            .unwrap_or(0);
+        let accepted = t.max(self.accept_free).max(self.touch_queue[entry]);
         self.accept_free = accepted + k::PPU_TOUCH_ISSUE_INTERVAL_CYCLES;
         let slot = accepted.max(self.touch_free);
         self.last_turn = slot;
@@ -1058,6 +1080,7 @@ impl Caches {
         let arrival = (sent + trip).max(earlier);
         self.l1.fill(t, line, arrival, 1, from_memory);
         self.touched.record(t, line.real, arrival);
+        self.touch_queue[entry] = arrival;
         Touched {
             accepted,
             fetch: from_memory.then_some(sent),
@@ -1107,6 +1130,11 @@ impl Caches {
     /// - an L1 set's next free reload;
     /// - the cycle a reload writes its line into the L1.
     pub(crate) fn stretch_touches(&mut self, began: u64, stalled: u64) {
+        for free in &mut self.touch_queue {
+            if *free > began {
+                *free += stalled;
+            }
+        }
         self.touched.stretch(began, stalled);
         self.held.stretch(began, stalled);
         self.l1.stretch(began, stalled);

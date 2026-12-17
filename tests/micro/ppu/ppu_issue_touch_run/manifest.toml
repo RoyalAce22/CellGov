@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_touch_run"
+
+# A hardware probe of whether a run of N touches of memory lines holds
+# the thread once a queue of pending touches is full, for N from 0 to
+# 128, and whether a load of the last touched line after the run hits
+# the L1, in two rounds in opposite orders, timed with mftb. The console
+# capture is the answer; ppu/main.c's header lists the loops and the
+# payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 448 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 448 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

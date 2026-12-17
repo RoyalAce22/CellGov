@@ -114,6 +114,19 @@ pub const PPU_TOUCH_L2_INTERVAL_CYCLES: u64 = 9;
 /// such touch adds at most 5.
 pub const PPU_TOUCH_ISSUE_INTERVAL_CYCLES: u64 = 9;
 
+/// The touches whose requests can be on their way at once. A touch that
+/// sends a request when that many are on their way holds the thread
+/// until the line of the first of them arrives.
+///
+/// [CBE-Handbook p:134 s:6.1.2.2] The data prefetch engine holds 8 `dcbt` instructions.
+///
+/// In the `ppu_issue_touch_run` capture, a pass of N touches of memory
+/// lines in a row costs, in each round's fastest run:
+/// - with N of 4 or 8, less than 100 cycles more than with no touch;
+/// - with N of 10, about 370 cycles more than with N of 8: the ninth
+///   touch waits for the first touch's line from memory.
+pub const PPU_TOUCH_QUEUE_ENTRIES: usize = 8;
+
 /// The cycles after the last beat of a reload before its load-miss queue
 /// entry can take another request.
 ///
