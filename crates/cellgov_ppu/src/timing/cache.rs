@@ -79,7 +79,7 @@ impl Operand {
 
 /// One line an access reaches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Line {
+pub(crate) struct Line {
     /// The line number of the effective address, which picks the L1 set.
     index: u64,
     /// The line number of the real address, which tags the line in both
@@ -93,6 +93,11 @@ impl Line {
             index: ea / k::PPU_CACHE_LINE_BYTES,
             real: ra / k::PPU_CACHE_LINE_BYTES,
         }
+    }
+
+    /// The real address of the line's first byte.
+    pub(crate) fn address(self) -> u64 {
+        self.real * k::PPU_CACHE_LINE_BYTES
     }
 }
 
@@ -791,34 +796,17 @@ impl Caches {
         }
     }
 
-    /// A load at cycle `t` of the bytes of `at`. It returns:
-    /// - the level of the farthest line it reads;
-    /// - the first cycle its L1 misses can go to the L2, or 0.
+    /// The lines a load of the bytes of `at` reads, in order: the first
+    /// byte's line, then the last byte's line when it is another line.
     ///
-    /// `skip_l1` misses the L1 and leaves it as it was.
-    ///
-    /// In the `ppu_issue_line_cross` capture, an `ld` or `lmw` whose bytes
+    /// A load reads each line with [`Self::load_line`]. In the
+    /// `ppu_issue_line_cross` capture, an `ld` or `lmw` whose bytes
     /// reach a flushed line waits for that line from memory. With the
     /// second line in the L1, an `lmw` across two lines costs what it
     /// costs on one line.
-    ///
-    /// A line from memory goes no earlier than `machine_free`, the first
-    /// cycle a read-and-claim machine of the L2 can fetch it.
-    pub(crate) fn load_after(
-        &mut self,
-        t: u64,
-        at: Operand,
-        skip_l1: bool,
-        machine_free: u64,
-    ) -> (Level, u64) {
+    pub(crate) fn load_lines(at: Operand) -> impl Iterator<Item = Line> {
         let (first, last) = Self::lines(at);
-        let (level, queued) = self.load_line(t, first, skip_l1, machine_free);
-        if last == first {
-            (level, queued)
-        } else {
-            let (last_level, last_queued) = self.load_line(t, last, skip_l1, machine_free);
-            (level.max(last_level), queued.max(last_queued))
-        }
+        std::iter::once(first).chain((last != first).then_some(last))
     }
 
     /// A load at cycle `t` of `line`, and the first cycle its L1 miss can
@@ -838,12 +826,19 @@ impl Caches {
     /// - an L1 miss, or a load that skips the L1, waits for the turn of
     ///   the last touch that sent a request and for the reloads that its
     ///   L1 set holds. It then holds the set as a touch does. A miss to
-    ///   memory also waits until `machine_free`.
+    ///   memory also waits until `machine_free`, the first cycle a
+    ///   read-and-claim machine of the L2 can fetch the line.
     ///
-    /// A load that misses the L1 writes its line there when its reload
-    /// returns. A load of a line that a touch still brings returns with
-    /// that touch.
-    fn load_line(&mut self, t: u64, line: Line, skip_l1: bool, machine_free: u64) -> (Level, u64) {
+    /// `skip_l1` misses the L1 and leaves it as it was. A load that misses
+    /// the L1 writes its line there when its reload returns. A load of a
+    /// line that a touch still brings returns with that touch.
+    pub(crate) fn load_line(
+        &mut self,
+        t: u64,
+        line: Line,
+        skip_l1: bool,
+        machine_free: u64,
+    ) -> (Level, u64) {
         let arrival = self.touched.after(t, line.real);
         let in_flight = !skip_l1 && arrival > t;
         let held = if in_flight {
@@ -1158,6 +1153,23 @@ impl Caches {
         } else {
             Level::L2
         }
+    }
+
+    /// A load at cycle `t` of the bytes of `at`, each line of it read with
+    /// [`Self::load_line`]. It returns:
+    /// - the level of the farthest line it reads;
+    /// - the first cycle its L1 misses can go to the L2, or 0.
+    pub(crate) fn load_after(
+        &mut self,
+        t: u64,
+        at: Operand,
+        skip_l1: bool,
+        machine_free: u64,
+    ) -> (Level, u64) {
+        Self::load_lines(at).fold((Level::L1, 0), |(level, queued), line| {
+            let (l, q) = self.load_line(t, line, skip_l1, machine_free);
+            (level.max(l), queued.max(q))
+        })
     }
 
     /// [`Self::load_after`] with every read-and-claim machine free.

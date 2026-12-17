@@ -138,7 +138,7 @@ const BAND: f64 = 0.20;
 /// load takes about one trip from memory more than the loop with no load,
 /// 477 to 540 cycles each, so no two overlap, and a run of them never
 /// holds more than one read-and-claim machine at a time. The model
-/// overlaps their trips and times each at 92 to 166 cycles.
+/// overlaps their trips, so each costs it a fraction of a trip.
 const CROSS: [Body; 4] = [
     Body::Cross(3),
     Body::Cross(4),

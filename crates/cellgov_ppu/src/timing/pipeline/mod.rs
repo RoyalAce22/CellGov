@@ -1226,7 +1226,7 @@ impl PpeTiming {
                 // The thread waits for the touch to take its request, and
                 // not for the touch's turn to send it. A later load waits
                 // for the turn of the last touch that sent a request
-                // (`Caches::load_after`) in two cases:
+                // (`Caches::load_line`) in two cases:
                 // - it misses the L1 for a line no touch still brings;
                 // - it hits a set that a touch reload from memory will write.
                 let machine_free = ra.map_or(0, |ra| rc_free_for(&self.tables, ra));
@@ -1422,11 +1422,7 @@ impl PpeTiming {
     /// the real address.
     ///
     /// A miss to memory keeps a read-and-claim machine for
-    /// [`k::PPU_LOAD_MISS_RC_CYCLES`] from its start. A load across two
-    /// lines takes one machine, in the class of its first byte. In the
-    /// `ppu_issue_load_cross_machines` capture, the console takes a full
-    /// trip from memory for each such load, so no run of them holds a
-    /// second machine.
+    /// [`k::PPU_LOAD_MISS_RC_CYCLES`] from its start ([`load_lines`]).
     ///
     /// When `inhibited` is true, the load reads no cache and changes no
     /// tag. CellGov charges it the trip of a load from memory. The
@@ -1447,24 +1443,19 @@ impl PpeTiming {
     /// L2, and 59 to 60 when each load hits the L1.
     fn load(&mut self, t: u64, exec: u64, op: &Op, at: Operand, class: LoadClass, inhibited: bool) {
         let tables = &mut *self.tables;
+        // The load starts when its L1 set can take its reload, and when a
+        // flush or store-back still busy with its lines finishes.
+        let busy = tables.caches.busy(t, at);
         let (level, queued) = if inhibited {
             (Level::Memory, 0)
         } else {
-            let machine_free = rc_free_for(tables, at.ra);
-            tables
-                .caches
-                .load_after(t, at, class == LoadClass::Reserve, machine_free)
+            load_lines(tables, t, at, class == LoadClass::Reserve, busy)
         };
         let arrival = match level {
             Level::Memory => 0,
             Level::L1 | Level::L2 => tables.caches.arrival(t, at),
         };
-        // The load starts when its L1 set can take its reload, and when a
-        // flush or store-back still busy with its lines finishes.
-        let start = t.max(queued).max(tables.caches.busy(t, at));
-        if level == Level::Memory && !inhibited {
-            claim_rc_machine(tables, start, at.ra, k::PPU_LOAD_MISS_RC_CYCLES);
-        }
+        let start = t.max(queued).max(busy);
         let Operand { ra, len, .. } = at;
         let hit_lat = match class {
             LoadClass::Fixed | LoadClass::Reserve => k::PPU_LOAD_FX_USE_CYCLES,
@@ -1788,6 +1779,39 @@ fn barrier_cycles(barrier: Barrier, queued: bool) -> u64 {
     } else {
         alone
     }
+}
+
+/// A cacheable load at cycle `t` of the bytes of `at`, read line by line.
+/// It returns:
+/// - the level of the farthest line it reads;
+/// - the first cycle its L1 misses can go to the L2, or 0.
+///
+/// Each line the L2 does not hold waits for a read-and-claim machine in
+/// its own L2 congruence class. It then takes that machine from the
+/// later of its own start and `busy`, the cycle a flush or store-back of
+/// the load's lines finishes. So a load across two such lines takes two
+/// machines, and a first line the L2 holds takes none.
+///
+/// The `ppu_issue_load_cross_class` capture shows each wait. A load of a
+/// line in the class of either line of an `ld` across two missing lines
+/// makes the `sync` after them wait for a second fetch. With the first
+/// line in the L2, only a load in the second line's class does.
+///
+/// [CBE-Handbook p:140 s:6.1.5.1] Each entry of the L2's read-and-claim queue holds one 128-byte cache line.
+fn load_lines(tables: &mut Tables, t: u64, at: Operand, skip_l1: bool, busy: u64) -> (Level, u64) {
+    let (mut level, mut queued) = (Level::L1, 0);
+    for line in Caches::load_lines(at) {
+        let ra = line.address();
+        let machine_free = rc_free_for(tables, ra);
+        let (got, goes) = tables.caches.load_line(t, line, skip_l1, machine_free);
+        if got == Level::Memory {
+            let start = t.max(goes).max(busy);
+            claim_rc_machine(tables, start, ra, k::PPU_LOAD_MISS_RC_CYCLES);
+        }
+        level = level.max(got);
+        queued = queued.max(goes);
+    }
+    (level, queued)
 }
 
 /// The cycles of an integer load's split across an L1 sector, or 0.

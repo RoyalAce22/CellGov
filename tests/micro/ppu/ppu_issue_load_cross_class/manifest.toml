@@ -1,0 +1,24 @@
+[test]
+name = "ppu_issue_load_cross_class"
+
+# A hardware probe: whether a load that crosses into a second line the L2
+# does not hold waits for a read-and-claim machine in that line's L2
+# congruence class, and whether a first line the L2 holds waits for one.
+# Each loop flushes five lines, optionally loads the first line of the
+# crossing load, loads a line S in no class, the first line's class or
+# the second line's class, loads 8 bytes across the first and second
+# line, then runs a sync and a chain of dependent addi. A crossing line
+# in the class of S's machine waits for it, so the sync waits for a
+# second fetch. The console capture is the answer; ppu/main.c's header
+# lists the cases and the payload layout.
+
+[observe]
+# 17 big-endian u32 words (68 bytes), as ppu/main.c lists: REPS, ITER,
+# CHAIN, X's low word, the smallest and the largest time base ticks a
+# run of each of the 6 cases, and the end mark.
+memory_regions = [
+  { name = "result", addr = 0, size = 68 },
+]
+
+[expect]
+outcome = "completed"
