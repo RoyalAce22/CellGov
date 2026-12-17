@@ -808,7 +808,7 @@ impl GuestMemory {
     ///   ([`Self::declare_register_writer`]);
     /// - the rule accepts the store;
     /// - each other register file settles the bytes that the store makes
-    ///   the device own ([`Self::settle_claim`]).
+    ///   the device own (`settle_claim`).
     ///
     /// The commit gives the rule each such bit as passed back, whichever
     /// instruction made the store. The first condition makes the rule judge
@@ -841,11 +841,13 @@ impl GuestMemory {
     ///
     /// The device writes its owned bytes with no write that the memory
     /// sees. So a fact of another file that rests on such a byte holds only
-    /// until the claim, and the claim is a write of `claimed` to that
-    /// file's expiry. The change ends the generation in `generations` of
-    /// each window that overlaps `claimed`, and it gives no window a new
-    /// generation. When no window overlaps `claimed`, no device reads the
-    /// bytes, so no file rests on them and the claim settles.
+    /// until the claim. The claim is a write of `claimed` to that file's
+    /// expiry.
+    ///
+    /// The change ends the generation in `generations` of each window that
+    /// overlaps `claimed`. It gives no window a new generation. When no
+    /// window overlaps `claimed`, no device reads the bytes, so no file
+    /// rests on them and the claim settles.
     ///
     /// `words[f]` holds the words of file `f` after the earlier changes of
     /// the batch, or `None` for its installed words. The claimant's own rule

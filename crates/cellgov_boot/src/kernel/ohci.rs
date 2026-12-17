@@ -45,7 +45,7 @@
 //!
 //! After the registers, each file holds a walk record: the bytes that a
 //! walk of the periodic schedule read. A write that changes a recorded
-//! byte, a start of another controller that makes it own a recorded byte,
+//! byte, a start of another controller that claims a recorded byte,
 //! or a change to the device's DMA windows, forgets the walk. A
 //! software reset, or a store that sets USBRESET, empties the record.
 //!
@@ -535,12 +535,25 @@ fn rule_of(firmware: &str, bus: u64, device: u64) -> Option<RegisterRule> {
 /// [`OHCI_CONTROLLERS`]. The
 /// rule refuses every store to a file of another length. Before each
 /// store, the rule expires a walk record that no longer holds
-/// ([`record::expire_record`]).
+/// ([`record::expire_record`]). The rule reads the machine configuration
+/// of the run ([`MACHINE`]).
 fn store_register<const C: usize>(
     words: &mut [RegisterWord],
     index: usize,
     store: RegisterStore,
     dma: DmaView<'_>,
+) -> bool {
+    store_register_under::<C>(words, index, store, dma, MACHINE)
+}
+
+/// The rule of [`store_register`] under the machine configuration
+/// `machine`.
+fn store_register_under<const C: usize>(
+    words: &mut [RegisterWord],
+    index: usize,
+    store: RegisterStore,
+    dma: DmaView<'_>,
+    machine: MachineConfiguration,
 ) -> bool {
     let Ok(words) = <&mut [RegisterWord; WORDS]>::try_from(words) else {
         return false;
@@ -553,14 +566,14 @@ fn store_register<const C: usize>(
     };
     record::expire_record(words, dma);
     match index {
-        CONTROL => store_control(words, store, memory),
-        COMMAND => store_command(words, store),
+        CONTROL => store_control(words, store, memory, machine),
+        COMMAND => store_command(words, store, machine),
         ENABLE => store_enable(words, store),
         DISABLE => store_disable(words, store),
         HCCA | CONTROL_HEAD | BULK_HEAD => store_pointer(words, index, store),
         RH_A | RH_B => store_root_hub(words, index, store),
         FM_INTERVAL | PERIODIC_START => store_frame(words, index, store),
-        STATUS => store_status(words, store),
+        STATUS => store_status(words, store, machine),
         _ => false,
     }
 }
@@ -574,12 +587,16 @@ fn store_register<const C: usize>(
 /// bits only, so it raises no interrupt.
 ///
 /// [OHCI p:113 s:7.1.4] HCD clears a bit by a write of 1 to it, and HCD cannot set a bit.
-fn store_status(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
+fn store_status(
+    words: &mut [RegisterWord; WORDS],
+    store: RegisterStore,
+    machine: MachineConfiguration,
+) -> bool {
     if store.own != u32::MAX {
         return false;
     }
     let cleared = store.value & HC_INTERRUPT_STATUS_DEFINED;
-    let settable = settable_status(words, MACHINE.ports);
+    let settable = settable_status(words, machine);
     let status = words[STATUS];
     words[STATUS] = RegisterWord {
         value: status.value & !cleared,
@@ -595,7 +612,7 @@ fn store_status(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool
 const FRAME_SOURCES: u32 = HC_INTERRUPT_SF | HC_INTERRUPT_FNO;
 
 /// The status bits that the controller can set with no store by the code,
-/// while each Root Hub port is in the state `ports`. They are:
+/// under the machine configuration `machine`. They are:
 /// - no bit, while the functional state is a known USBRESET or a known
 ///   USBSUSPEND. The controller then processes no list and sends no SOF;
 /// - otherwise, [`FRAME_SOURCES`];
@@ -605,8 +622,11 @@ const FRAME_SOURCES: u32 = HC_INTERRUPT_SF | HC_INTERRUPT_FNO;
 /// - otherwise, while ControlListFilled or BulkListFilled is not a known
 ///   0, also the sources that a Control or Bulk list sets
 ///   ([`LIST_SOURCES`]). The walk covers only the periodic schedule;
-/// - in each functional state, RD and RHSC while `ports` is not idle
-///   ([`PORT_SOURCES`]).
+/// - in each functional state, RD and RHSC while the ports of `machine`
+///   are not idle ([`port_sources`]);
+/// - in each functional state, UE while `machine` declares that an
+///   unrecoverable error can occur before the kernel's software reset,
+///   and the words show no software reset yet ([`reset_seen`]).
 ///
 /// The controller does not set OC: OC follows only a store that sets
 /// OwnershipChangeRequest, and the HcCommandStatus rule accepts
@@ -616,8 +636,12 @@ const FRAME_SOURCES: u32 = HC_INTERRUPT_SF | HC_INTERRUPT_FNO;
 /// [OHCI p:89 s:6.2.2] In USBRESET, HC processes no list and sends no SOF.
 /// [OHCI p:89 s:6.2.3] In USBSUSPEND, list processing is off.
 /// [OHCI p:113 s:7.1.4] HC sets a status bit when its event occurs.
-fn settable_status(words: &[RegisterWord; WORDS], ports: PortState) -> u32 {
-    let port_sources = if ports.is_idle() { 0 } else { PORT_SOURCES };
+fn settable_status(words: &[RegisterWord; WORDS], machine: MachineConfiguration) -> u32 {
+    let error_before_reset = if machine.companion_error_before_reset && !reset_seen(words) {
+        HC_INTERRUPT_UE
+    } else {
+        0
+    };
     let frame_sources = if processes_no_list(words) {
         0
     } else if !record::holds_walk(words) {
@@ -627,7 +651,26 @@ fn settable_status(words: &[RegisterWord; WORDS], ports: PortState) -> u32 {
     } else {
         FRAME_SOURCES | LIST_SOURCES
     };
-    frame_sources | port_sources
+    frame_sources | port_sources(machine.ports) | error_before_reset
+}
+
+/// The status bits that the Root Hub ports in the state `ports` can set:
+/// [`PORT_SOURCES`] while a port is not idle, and no bit otherwise.
+const fn port_sources(ports: PortState) -> u32 {
+    if ports.is_idle() {
+        0
+    } else {
+        PORT_SOURCES
+    }
+}
+
+/// Whether the words show a software reset of the controller.
+///
+/// HostControllerReset starts unknown, and only the software reset makes
+/// it a known 0. The HcCommandStatus rule accepts no other store, so no
+/// later store makes it unknown again.
+fn reset_seen(words: &[RegisterWord; WORDS]) -> bool {
+    known_zero(words[COMMAND], HC_COMMAND_STATUS_HCR)
 }
 
 /// The bits of HcCommandStatus that let the controller start to process
@@ -864,7 +907,10 @@ fn store_disable(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 ///   RemoteWakeupConnected keep their state;
 /// - HcCommandStatus: each defined bit to 0;
 /// - HcInterruptStatus: each defined bit except UnrecoverableError to 0.
-///   UnrecoverableError keeps its state;
+///   UnrecoverableError keeps its state. Each bit that the controller can
+///   set after the reset becomes unknown ([`settable_status`]). The reset
+///   does not reset the Root Hub, so a port that is not idle can set RD
+///   and RHSC again;
 /// - HcInterruptEnable: each interrupt source enable to 0, and
 ///   MasterInterruptEnable to an unknown value;
 /// - each pointer register: back to its declared state. The reset value
@@ -890,6 +936,7 @@ fn store_disable(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 /// [OHCI p:112 s:7.1.3] In any functional state, a software reset moves HC to USBSUSPEND and resets most operational registers. The bit clears when the reset completes, within 10 us.
 /// [OHCI p:112 s:7.1.3] A software reset should not reset the Root Hub or signal reset on its downstream ports.
 /// [OHCI p:114 s:7.1.4] Each status bit has the reset value 0b, and HCD clears UE after HC has been reset.
+/// [OHCI p:107 s:6.5.7] HC sets RHSC on each change of a bit of HcRhStatus or HcRhPortStatus.
 /// [OHCI p:117 s:7.2.1] HCCA has the reset value 0h.
 /// [OHCI p:118 s:7.2.3] CHED has the reset value 0h.
 /// [OHCI p:119 s:7.2.5] BHED has the reset value 0h.
@@ -897,7 +944,11 @@ fn store_disable(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
 /// [OHCI p:116 s:7.1.6] MIE has the reset value 0, but the text also says that the field is set after a software reset.
 /// [OHCI p:121 s:7.3.1] A set HostControllerReset resets FI to its nominal value.
 /// [OHCI p:122 s:7.3.4] PS is cleared after a hardware reset.
-fn store_command(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> bool {
+fn store_command(
+    words: &mut [RegisterWord; WORDS],
+    store: RegisterStore,
+    machine: MachineConfiguration,
+) -> bool {
     if store.own != u32::MAX || store.value != HC_COMMAND_STATUS_HCR {
         return false;
     }
@@ -912,9 +963,10 @@ fn store_command(words: &mut [RegisterWord; WORDS], store: RegisterStore) -> boo
     };
     let status = words[STATUS];
     let reset = HC_INTERRUPT_STATUS_DEFINED & !HC_INTERRUPT_UE;
+    let settable = settable_status(words, machine);
     words[STATUS] = RegisterWord {
-        value: status.value & HC_INTERRUPT_UE,
-        known: (status.known & HC_INTERRUPT_UE) | reset,
+        value: status.value & HC_INTERRUPT_UE & !settable,
+        known: ((status.known & HC_INTERRUPT_UE) | reset) & !settable,
     };
     let enables = RegisterWord {
         value: 0,
@@ -1016,16 +1068,17 @@ fn store_control(
     words: &mut [RegisterWord; WORDS],
     store: RegisterStore,
     memory: CompanionMemory<'_>,
+    machine: MachineConfiguration,
 ) -> bool {
     let own = store.own;
     let state = own & HC_CONTROL_HCFS;
     if state == HC_CONTROL_HCFS && store.value & HC_CONTROL_HCFS == HCFS_USB_OPERATIONAL {
-        return start_controller(words, store, memory);
+        return start_controller(words, store, memory, machine);
     }
     let enables = words[ENABLE];
     let disabled = enables.known & HC_INTERRUPT_SOURCES == HC_INTERRUPT_SOURCES
         && enables.value & HC_INTERRUPT_SOURCES == 0;
-    let reset_done = known_zero(words[COMMAND], HC_COMMAND_STATUS_HCR);
+    let reset_done = reset_seen(words);
     let state_ok = state == 0
         || (state == HC_CONTROL_HCFS
             && store.value & HC_CONTROL_HCFS == HCFS_USB_RESET
@@ -1076,7 +1129,9 @@ fn known_zero(word: RegisterWord, bits: u32) -> bool {
 /// - HcControl: each defined bit that the store sets itself takes the
 ///   stored bit. Each bit that the store passes back keeps its state;
 /// - HcInterruptStatus: StartofFrame and FrameNumberOverflow become
-///   unknown, because the run has no frame clock ([`FRAME_SOURCES`]);
+///   unknown, because the run has no frame clock ([`FRAME_SOURCES`]).
+///   RD and RHSC also become unknown while the ports of `machine` are
+///   not idle ([`port_sources`]);
 /// - the walk record: the words that the walk read;
 /// - the owned-range words: the real address of the HCCA. The controller
 ///   owns its bytes from this store on ([`owned`]).
@@ -1088,6 +1143,7 @@ fn start_controller(
     words: &mut [RegisterWord; WORDS],
     store: RegisterStore,
     memory: CompanionMemory<'_>,
+    machine: MachineConfiguration,
 ) -> bool {
     let idle_lists = HC_COMMAND_STATUS_HCR | FILLED_LISTS;
     let other_bits = store.value & store.own & !(LIST_BITS | HC_CONTROL_HCFS);
@@ -1115,9 +1171,10 @@ fn start_controller(
         known: (control.known & !store.own) | set,
     };
     let status = started[STATUS];
+    let unknown = FRAME_SOURCES | port_sources(machine.ports);
     started[STATUS] = RegisterWord {
-        value: status.value & !FRAME_SOURCES,
-        known: status.known & !FRAME_SOURCES,
+        value: status.value & !unknown,
+        known: status.known & !unknown,
     };
     if !enabled_sources_quiet(&started) {
         return false;

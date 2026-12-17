@@ -1,7 +1,7 @@
-//! The start of one companion controller against the HCCA bytes that the
-//! other controller owns: a walk that would read them is refused, and a
-//! start that claims bytes the other controller's walk read expires that
-//! walk.
+//! The start of one companion controller against the HCCA bytes of the
+//! other controller. The memory refuses a start whose walk reads a byte
+//! that the other controller owns. A start that claims a byte that the
+//! other controller's walk read expires that walk.
 
 use cellgov_mem::{ByteRange, DmaWindow, DmaWindowChange, GuestAddr, GuestMemory, MemError};
 use cellgov_ps3_abi::hw::ohci::{
@@ -9,9 +9,8 @@ use cellgov_ps3_abi::hw::ohci::{
     HC_INTERRUPT_WDH,
 };
 
-use super::declare_device_mmio;
 use super::ehci_setup_tests::store;
-use super::ohci_declare_tests::{step, DISABLE_STORE};
+use super::ohci_declare_tests::{declared, step, DISABLE_STORE};
 use super::ohci_start_memory_tests::{prepare_at, start, window_at, HCCA_BUS};
 
 /// The real address of the HCCA of the controller that starts second. The
@@ -40,13 +39,6 @@ const WALKED: u32 = HC_INTERRUPT_SO | HC_INTERRUPT_WDH | HC_INTERRUPT_UE;
 fn put(mem: &mut GuestMemory, real: u64, value: u32) {
     let range = ByteRange::new(GuestAddr::new(real), 4).unwrap();
     mem.apply_commit(range, &value.to_be_bytes()).unwrap();
-}
-
-/// A declared 4.93 memory of 4 KiB.
-fn declared() -> GuestMemory {
-    let mut mem = GuestMemory::new(0x1000);
-    declare_device_mmio(&mut mem, "4.93").unwrap();
-    mem
 }
 
 /// The HcControl word of the kernel's start store on the controller at
@@ -99,6 +91,7 @@ fn first_reads((first, second): (usize, usize), ed: u64, quiet: bool) -> (GuestM
 #[test]
 fn a_walk_that_reads_an_hcca_byte_the_other_controller_owns_refuses_the_start() {
     // [OHCI p:34 s:4.4.1] the first controller owns 80h to FCh of its HCCA.
+    // [OHCI p:35 s:4.4.2.2] At each frame the controller writes HccaFrameNumber before it reads an ED, so an ED there does not stay as the walk read it.
     for order in ORDERS {
         for (ed, accepted) in [(0x40, true), (0x70, true), (0x80, false), (0xF0, false)] {
             let (mut mem, second) = second_reads(order, ed);

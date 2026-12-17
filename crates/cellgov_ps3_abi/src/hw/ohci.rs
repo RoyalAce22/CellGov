@@ -696,8 +696,7 @@ pub const OHCI_ENABLED_SOURCES: u32 =
 /// The second store is no declared writer of HcInterruptEnable, so the
 /// memory refuses it. So each other source has a known 0 enable bit once
 /// the handler can read the enable word, and the result of the AND does
-/// not depend on its status bit. A declaration of the second store must
-/// also make the status load keep SF.
+/// not depend on its status bit.
 pub const OHCI_INTERRUPT_READERS: &[OhciRegisterRead] = &[
     OhciRegisterRead {
         firmware: "4.93",

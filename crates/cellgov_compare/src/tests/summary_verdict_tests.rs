@@ -50,6 +50,11 @@ fn validate_and_load_refuse_a_byte_parity_verdict_summarize_never_writes() {
         assert_eq!(bad.validate(), Err(expected.clone()), "{byte_parity:?}");
         let value = serde_json::to_value(&bad).unwrap();
         let refused = serde_json::from_value::<CrossRunnerSummary>(value).unwrap_err();
+        assert_eq!(
+            refused.classify(),
+            serde_json::error::Category::Data,
+            "{byte_parity:?}"
+        );
         assert_eq!(refused.to_string(), expected.to_string(), "{byte_parity:?}");
     }
 }

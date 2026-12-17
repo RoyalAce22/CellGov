@@ -76,7 +76,7 @@ fn mapped(window: DmaWindow) -> GuestMemory {
 }
 
 /// A memory that holds the kernel's schedule in [`WINDOW`] ([`tree_in`]).
-fn kernel_tree() -> GuestMemory {
+pub(super) fn kernel_tree() -> GuestMemory {
     tree_in(WINDOW)
 }
 
@@ -106,7 +106,7 @@ fn tree_words() -> std::collections::BTreeSet<u64> {
     table.chain(eds).collect()
 }
 
-fn own(value: u32) -> RegisterStore {
+pub(super) fn own(value: u32) -> RegisterStore {
     RegisterStore {
         value,
         own: u32::MAX,
@@ -123,7 +123,7 @@ fn apply(mem: &GuestMemory, words: &mut [RegisterWord; WORDS], index: usize, sto
 /// The words after the kernel's stores before the start: the software
 /// reset, the store of USBRESET that passes InterruptRouting and
 /// RemoteWakeupConnected back, the HcHCCA store and the enable store.
-fn before_start(mem: &GuestMemory) -> [RegisterWord; WORDS] {
+pub(super) fn before_start(mem: &GuestMemory) -> [RegisterWord; WORDS] {
     let mut words = INITIAL;
     apply(mem, &mut words, COMMAND, own(HC_COMMAND_STATUS_HCR));
     let reset = RegisterStore {
@@ -139,7 +139,7 @@ fn before_start(mem: &GuestMemory) -> [RegisterWord; WORDS] {
 /// The kernel's start store: the loaded HcControl word with
 /// [`START_BITS`] set. The code sets each known bit and each bit of the
 /// ori itself, and passes each other bit back.
-fn start_of(words: &[RegisterWord; WORDS]) -> RegisterStore {
+pub(super) fn start_of(words: &[RegisterWord; WORDS]) -> RegisterStore {
     let control = words[CONTROL];
     RegisterStore {
         value: control.value | START_BITS,

@@ -78,8 +78,7 @@ fn divergence_class_is_non_semantic_for_four_known_classes_only() {
 fn identity_ranges_classify_before_every_non_semantic_class() {
     // The word at 0x40 holds each runner's kernel-id shape, which
     // classifies SyncPrimitiveId with no populated range. Each context
-    // has overlapping ranges, as a release build can, and the test does
-    // not call the debug-only disjointness check.
+    // has overlapping ranges, as a release build can.
     // The OPD slots at 0x0 and 0x4 hold in-window pointers, so a run
     // there classifies HleOpdSlot with no identity range.
     let mut a = region_with_word(0x860000, 0x40, CELLGOV_MUTEX_ID);
@@ -98,7 +97,7 @@ fn identity_ranges_classify_before_every_non_semantic_class() {
         identity_ranges: Vec::new(),
     };
     // (name, identity range, run offset, run length, expected class)
-    let cases: [(&str, Range<u64>, u64, u64, DivergenceClass); 10] = [
+    let cases: [(&str, Range<u64>, u64, u64, DivergenceClass); 13] = [
         (
             "elf header holds a run inside identity",
             0x860090..0x860098,
@@ -112,6 +111,20 @@ fn identity_ranges_classify_before_every_non_semantic_class() {
             0x94,
             8,
             DivergenceClass::Unclassified,
+        ),
+        (
+            "elf header run ending where identity starts",
+            0x860094..0x86009c,
+            0x90,
+            4,
+            DivergenceClass::ElfHeader,
+        ),
+        (
+            "elf header run starting where identity ends",
+            0x860090..0x860098,
+            0x98,
+            4,
+            DivergenceClass::ElfHeader,
         ),
         (
             "hle opd holds a run inside identity",
@@ -147,6 +160,13 @@ fn identity_ranges_classify_before_every_non_semantic_class() {
             0x40,
             5,
             DivergenceClass::Unclassified,
+        ),
+        (
+            "sync id range holds a run inside identity",
+            0x860020..0x860024,
+            0x20,
+            4,
+            DivergenceClass::Identity,
         ),
         (
             "sync id range part in identity",

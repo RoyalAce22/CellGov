@@ -42,7 +42,9 @@ fn a_started_controller_answers_both_handler_loads_while_sf_and_fno_are_unknown(
 #[test]
 fn a_controller_before_the_halt_answers_neither_handler_load() {
     let mem = declared();
-    for base in bases() {
+    let bases = bases();
+    assert_eq!(bases.len(), 2);
+    for base in bases {
         let status = base + HC_INTERRUPT_STATUS;
         let enable = base + HC_INTERRUPT_ENABLE;
         assert_eq!(mem.register_read(status, STATUS_READ), None, "{base:x}");

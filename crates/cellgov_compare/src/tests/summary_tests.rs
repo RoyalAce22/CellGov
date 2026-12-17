@@ -709,6 +709,11 @@ fn validate_and_load_reject_unclassified_runs_that_do_not_sum_to_the_field() {
         assert_eq!(bad.validate(), Err(expected.clone()), "runs {runs:?}");
         let value = serde_json::to_value(&bad).unwrap();
         let refused = serde_json::from_value::<CrossRunnerSummary>(value).unwrap_err();
+        assert_eq!(
+            refused.classify(),
+            serde_json::error::Category::Data,
+            "runs {runs:?}"
+        );
         assert_eq!(refused.to_string(), expected.to_string(), "runs {runs:?}");
     }
 }

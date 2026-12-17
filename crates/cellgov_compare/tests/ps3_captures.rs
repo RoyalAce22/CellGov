@@ -392,9 +392,9 @@ fn check_peer(
 }
 
 /// [`check_peer`] for one decoder's baseline `peer` against the
-/// `console` capture, once the volatile ranges of `m` are blanked in
-/// `peer` and its identity ranges are waived on both sides. The caller
-/// blanks the volatile ranges of `console`.
+/// `console` capture. The function blanks the volatile ranges of `m` in
+/// `peer` and waives the identity ranges of `m` on both sides. The
+/// caller blanks the volatile ranges of `console`.
 fn check_baseline(
     name: &str,
     decoder: &str,

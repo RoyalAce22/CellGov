@@ -105,6 +105,7 @@ fn each_port_count_row_names_a_distinct_companion_controller_in_the_specified_ra
         OHCI_ROOT_HUB_PORTS.len(),
         "{OHCI_ROOT_HUB_PORTS:?}"
     );
+    assert!(!OHCI_ROOT_HUB_PORTS.is_empty());
     for row in OHCI_ROOT_HUB_PORTS {
         let named = OHCI_CONTROLLERS
             .iter()

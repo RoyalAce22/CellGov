@@ -22,7 +22,7 @@ const ALL_SET: RegisterWord = RegisterWord::known(0x4000_007F);
 const RUNNING_NO_WALK: u32 = 0x37;
 
 /// SF and FNO: the bits that a running controller with a walk on record
-/// can set again.
+/// and no list that can run can set again.
 const RUNNING_WALK: u32 = 0x24;
 
 /// `words` with HCFS a known `state` and every status bit a known 1.
@@ -37,6 +37,9 @@ fn in_state(state: u32) -> [RegisterWord; WORDS] {
 }
 
 /// WDH and UE: the bits that a Control or Bulk list can set.
+///
+/// [OHCI p:112 s:7.1.3] As long as ControlListFilled is 0, HC does not start to process the Control list. HC sets it to 1 only when it finds a TD on the list.
+/// [OHCI p:114 s:7.1.4] HC sets WDH after it writes HcDoneHead to HccaDoneHead, and UE when it detects a system error not related to USB.
 const LISTS: u32 = 0x12;
 
 /// `words` with the interrupt table at real address 0x1000 on record, and

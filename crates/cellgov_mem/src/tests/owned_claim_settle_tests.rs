@@ -198,6 +198,47 @@ fn a_claim_beside_the_recorded_word_keeps_the_record() {
 }
 
 #[test]
+fn a_claim_that_no_window_overlaps_runs_no_expiry_of_the_other_file() {
+    // The claims end at the window start and begin at the window end, so
+    // no byte of either is a byte of the window. The recorder's expiry
+    // settles no change, so it must not run.
+    let claims = [
+        WINDOW.real - u64::from(OWNED_LEN),
+        WINDOW.real + WINDOW.length,
+    ];
+    assert_eq!(claims.len(), 2);
+    for claim in claims {
+        let mut mem = recorded(refuse_all);
+        let claim = claim as u32;
+        assert!(
+            mem.register_store_accepted(CLAIMANT, claim, 0),
+            "{claim:#x}"
+        );
+        assert_eq!(drain(&mut mem, CLAIMANT, claim), Ok(1), "{claim:#x}");
+        assert_eq!(
+            mem.register_word(RECORDER),
+            Some(RegisterWord::known(1)),
+            "{claim:#x}"
+        );
+    }
+}
+
+#[test]
+fn a_store_that_leaves_the_owned_bytes_unchanged_claims_nothing() {
+    // The first store claims the recorded word, so the recorder forgets
+    // it. The recorder then records it again, and the same store changes
+    // no owned byte, so the record stays.
+    let mut mem = recorded(forget_written::<true>);
+    let claim = READ as u32 - 4;
+    assert_eq!(drain(&mut mem, CLAIMANT, claim), Ok(1));
+    assert_eq!(mem.register_word(RECORDER), Some(RegisterWord::UNKNOWN));
+    assert_eq!(drain(&mut mem, RECORDER, 1), Ok(1));
+    assert_eq!(mem.register_word(RECORDER), Some(RegisterWord::known(1)));
+    assert_eq!(drain(&mut mem, CLAIMANT, claim), Ok(1));
+    assert_eq!(mem.register_word(RECORDER), Some(RegisterWord::known(1)));
+}
+
+#[test]
 fn the_view_of_a_rule_sees_each_owned_byte_and_no_other() {
     let mut mem = recorded(forget_written::<false>);
     let claim = WINDOW.real + 0x200;

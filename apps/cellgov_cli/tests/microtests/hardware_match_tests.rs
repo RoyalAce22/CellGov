@@ -83,8 +83,9 @@ fn every_microtest_matches_its_hardware_capture() {
 /// regions `ours`, once the volatile and identity ranges of `m` are
 /// blanked on both sides. The result is `None` when the regions match.
 ///
-/// Only the regions are compared: the console's observation is the
-/// frame alone, with no outcome or events to hold against a boot's.
+/// This function compares only the regions: the console's observation
+/// is the frame alone, with no outcome or events to hold against a
+/// boot's.
 pub(super) fn region_difference(
     mut console: Observation,
     ours: Vec<NamedMemoryRegion>,
