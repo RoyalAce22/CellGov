@@ -118,6 +118,7 @@ pub fn build_classifier_context(
         sys_proc_param_range,
         hle_opd_ranges,
         sync_primitive_id_ranges,
+        identity_ranges: Vec::new(),
     };
     ctx.debug_assert_disjoint();
     Ok(ctx)

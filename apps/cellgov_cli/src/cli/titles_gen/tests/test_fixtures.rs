@@ -182,6 +182,7 @@ pub(crate) fn converged_pending(non_semantic: u64, unclassified: u64) -> CrossRu
         convergence: Convergence::Yes,
         byte_parity: ByteParity::Pending {
             non_semantic_bytes: non_semantic,
+            identity_bytes: 0,
             unclassified_bytes: unclassified,
         },
         per_class_bytes: BTreeMap::from([

@@ -47,7 +47,9 @@ convert implicitly.
 **Byte parity.** At a converged checkpoint, whether the captured
 regions are byte-identical modulo classified non-semantic
 divergences: `equivalent`, `N non-semantic`, `M non-semantic + N
-pending`, or `--` when convergence is `No`.
+pending`, `M non-semantic + I identity + N pending`, or `--` when
+convergence is `No`. Identity bytes derive from the console identity
+and are never non-semantic, because guest code can branch on them.
 [README.md](README.md#two-independent-verdicts-convergence-and-byte-parity)
 
 **Cell.** One title at one firmware version and one game version --

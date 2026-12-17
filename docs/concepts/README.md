@@ -252,7 +252,8 @@ The matrix is a frontier map of the unimplemented syscall surface,
 not a pass/fail scoreboard.
 
 The reasons a `No` can carry, and the byte-parity values (`equivalent`,
-`N non-semantic`, `M non-semantic + N pending`, `--`), are the
+`N non-semantic`, `M non-semantic + N pending`,
+`M non-semantic + I identity + N pending`, `--`), are the
 `ConvergenceFailure` and `ByteParity` types in
 [cellgov_compare's summary module](../../crates/cellgov_compare/src/summary.rs).
 Pending bytes wait for a new structurally grounded `DivergenceClass`;

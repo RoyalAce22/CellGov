@@ -5,6 +5,7 @@
   "byte_parity": {
     "kind": "pending",
     "non_semantic_bytes": 953,
+    "identity_bytes": 0,
     "unclassified_bytes": 7
   },
   "per_class_bytes": {

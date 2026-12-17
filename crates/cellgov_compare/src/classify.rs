@@ -1,5 +1,5 @@
 //! Divergence classifier: maps each [`ByteDivergence`] to a known
-//! non-semantic class or `Unclassified`.
+//! class or `Unclassified`.
 
 use std::ops::Range;
 
@@ -14,8 +14,8 @@ pub use cellgov_ps3_abi::format::elf::ELF_HEADER_SIZE;
 ///
 /// [McKeeman1998 p:101 s:Differential Testing] Two implementations may
 /// differ and both be correct where the value is unspecified or
-/// implementation-defined; the classes below name the byte ranges
-/// where that holds for the two runners.
+/// implementation-defined; the non-semantic classes below name the
+/// byte ranges where that holds for the two runners.
 ///
 /// Display strings are part of the on-disk fixture wire form
 /// (`compare_report.txt`, `NOTES.md`); pinned by
@@ -70,6 +70,12 @@ pub enum DivergenceClass {
     /// which covers the by-value handles a title stores anywhere.
     #[error("SyncPrimitiveId")]
     SyncPrimitiveId,
+    /// Bytes that derive from the console identity, such as the served
+    /// MAC address or the dispatcher identity data. Two runs that serve
+    /// different identities hold different bytes here. The class is not
+    /// non-semantic: guest code can branch on an identity value.
+    #[error("Identity")]
+    Identity,
     /// No populated context range contained this divergence run.
     /// Counted in the byte-parity Pending bucket and enumerated in
     /// `cross_runner_summary.json`'s `unclassified_runs`.
@@ -79,18 +85,37 @@ pub enum DivergenceClass {
 
 impl DivergenceClass {
     /// True for classes whose bytes are known not to influence
-    /// guest-observable behavior; the [`Unclassified`](Self::Unclassified)
-    /// catch-all returns false.
+    /// guest-observable behavior. [`Identity`](Self::Identity) and the
+    /// [`Unclassified`](Self::Unclassified) catch-all return false.
     ///
     /// [Martignoni2009 p:126 s:2] A deviation confined to state no
     /// guest instruction can observe cannot change the emulated
     /// program's execution.
     pub fn is_non_semantic(&self) -> bool {
+        self.parity_bucket() == ParityBucket::NonSemantic
+    }
+
+    /// The byte-parity counter that holds this class's bytes.
+    pub(crate) fn parity_bucket(&self) -> ParityBucket {
         match self {
-            Self::ElfHeader | Self::SysProcParam | Self::HleOpdSlot | Self::SyncPrimitiveId => true,
-            Self::Unclassified => false,
+            Self::ElfHeader | Self::SysProcParam | Self::HleOpdSlot | Self::SyncPrimitiveId => {
+                ParityBucket::NonSemantic
+            }
+            Self::Identity => ParityBucket::Identity,
+            Self::Unclassified => ParityBucket::Unclassified,
         }
     }
+}
+
+/// The byte-parity counter a [`DivergenceClass`] adds its bytes to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ParityBucket {
+    /// Bytes no guest instruction can observe.
+    NonSemantic,
+    /// Console-identity bytes, which guest code can branch on.
+    Identity,
+    /// Bytes no class explains.
+    Unclassified,
 }
 
 /// Pre-computed guest-address ranges the classifier checks for
@@ -115,6 +140,9 @@ pub struct ClassifierContext {
     /// of the sync-primitive struct. Empty until a populator slice
     /// fills it in.
     pub sync_primitive_id_ranges: Vec<Range<u64>>,
+    /// Guest-address ranges that hold console-identity bytes. Empty
+    /// until a populator slice fills it in.
+    pub identity_ranges: Vec<Range<u64>>,
 }
 
 /// Errors from [`ClassifierContext::from_observation`]. Only fires
@@ -173,6 +201,7 @@ impl ClassifierContext {
             sys_proc_param_range: None,
             hle_opd_ranges: Vec::new(),
             sync_primitive_id_ranges: Vec::new(),
+            identity_ranges: Vec::new(),
         };
         ctx.debug_assert_disjoint();
         Ok(ctx)
@@ -195,6 +224,9 @@ impl ClassifierContext {
             }
             for r in &self.sync_primitive_id_ranges {
                 all.push(("sync_primitive_id_ranges", r));
+            }
+            for r in &self.identity_ranges {
+                all.push(("identity_ranges", r));
             }
             for (n, r) in &all {
                 assert!(
@@ -306,6 +338,11 @@ pub fn classify(
     for r in &ctx.sync_primitive_id_ranges {
         if r.start <= start && end <= r.end {
             return DivergenceClass::SyncPrimitiveId;
+        }
+    }
+    for r in &ctx.identity_ranges {
+        if r.start <= start && end <= r.end {
+            return DivergenceClass::Identity;
         }
     }
     if let Some((a, b)) = word_pair_containing(start, end, region_addr, a_data, b_data) {

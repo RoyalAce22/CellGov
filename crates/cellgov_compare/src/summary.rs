@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::classify::DivergenceClass;
+use crate::classify::{DivergenceClass, ParityBucket};
 use crate::identity::{BootOverrides, FirmwareIdentity, GameIdentity, RunIdentity};
 use crate::observation::ObservedOutcome;
 use crate::observation_compare::{ObservationCompareResult, RegionPairOutcome};
@@ -173,31 +173,49 @@ pub enum CrossRunnerSummaryError {
         /// Count read from the top-level `unclassified_bytes` field.
         unclassified_bytes_field: u64,
     },
-    /// `byte_parity == Equivalent` requires zero non-semantic bytes
-    /// and zero unclassified bytes.
+    /// The `per_class_bytes` entries of one byte-parity counter sum
+    /// past `u64::MAX`, so no byte-parity count can agree with them.
+    #[error("per_class_bytes entries of one byte-parity counter sum past u64::MAX")]
+    ByteParityTotalOverflow,
+    /// `byte_parity == Equivalent` requires zero non-semantic,
+    /// identity and unclassified bytes.
     #[error("byte_parity == Equivalent but byte totals are non-zero")]
     ByteParityEquivalentButTotalsNonZero,
     /// `byte_parity == NonSemantic { bytes }` carries a count that
-    /// disagrees with the sum of non-Unclassified entries in
+    /// disagrees with the sum of the non-semantic entries in
     /// `per_class_bytes`.
     #[error("byte_parity == NonSemantic {{ bytes: {variant} }} disagrees with computed non-semantic total {computed}")]
     ByteParityNonSemanticBytesMismatch {
         /// Count read from the `NonSemantic { bytes }` variant.
         variant: u64,
-        /// Sum recomputed from non-`Unclassified` `per_class_bytes` entries.
+        /// Sum recomputed from the non-semantic `per_class_bytes` entries.
         computed: u64,
     },
     /// `byte_parity == NonSemantic { .. }` requires `unclassified_bytes == 0`.
     #[error("byte_parity == NonSemantic with non-zero unclassified_bytes (expected Pending)")]
     ByteParityNonSemanticButUnclassifiedNonZero,
+    /// `byte_parity == NonSemantic { .. }` requires zero `Identity`
+    /// bytes in `per_class_bytes`, because identity bytes can steer
+    /// guest code.
+    #[error("byte_parity == NonSemantic with non-zero Identity bytes (expected Pending)")]
+    ByteParityNonSemanticButIdentityNonZero,
     /// `byte_parity == Pending { non_semantic_bytes: a, .. }` carries
-    /// a count that disagrees with the sum of non-Unclassified
+    /// a count that disagrees with the sum of the non-semantic
     /// entries in `per_class_bytes`.
     #[error("byte_parity == Pending non_semantic_bytes ({variant}) disagrees with computed total {computed}")]
     ByteParityPendingNonSemanticMismatch {
         /// Count read from `Pending { non_semantic_bytes, .. }`.
         variant: u64,
-        /// Sum recomputed from non-`Unclassified` `per_class_bytes` entries.
+        /// Sum recomputed from the non-semantic `per_class_bytes` entries.
+        computed: u64,
+    },
+    /// `byte_parity == Pending { identity_bytes: a, .. }` carries a
+    /// count that disagrees with `per_class_bytes[Identity]`.
+    #[error("byte_parity == Pending identity_bytes ({variant}) disagrees with computed total {computed}")]
+    ByteParityPendingIdentityMismatch {
+        /// Count read from `Pending { identity_bytes, .. }`.
+        variant: u64,
+        /// Count read from `per_class_bytes[Identity]`.
         computed: u64,
     },
     /// `byte_parity == Pending { unclassified_bytes: a, .. }` carries
@@ -247,9 +265,10 @@ impl CrossRunnerSummary {
     /// # Panics
     ///
     /// Panics on `u64` overflow when summing
-    /// `unclassified_runs[i].length` or non-Unclassified
-    /// `per_class_bytes` entries; both are contract violations
-    /// (mirrors `summarize`'s overflow policy).
+    /// `unclassified_runs[i].length`, a contract violation (mirrors
+    /// `summarize`'s overflow policy). An overflowing `per_class_bytes`
+    /// counter returns
+    /// [`CrossRunnerSummaryError::ByteParityTotalOverflow`].
     pub fn validate(&self) -> Result<(), CrossRunnerSummaryError> {
         self.validate_firmware()?;
         match (&self.convergence, &self.byte_parity) {
@@ -307,15 +326,17 @@ impl CrossRunnerSummary {
             });
         }
 
-        let computed_non_semantic = self
-            .per_class_bytes
-            .iter()
-            .filter(|(c, _)| **c != DivergenceClass::Unclassified)
-            .try_fold(0u64, |acc, (_, n)| acc.checked_add(*n))
-            .expect("validate: non-semantic byte total overflowed u64");
+        // A loaded file carries any counts, so an overflow is a refusal.
+        let computed_non_semantic = bucket_total(&self.per_class_bytes, ParityBucket::NonSemantic)
+            .ok_or(CrossRunnerSummaryError::ByteParityTotalOverflow)?;
+        let computed_identity = bucket_total(&self.per_class_bytes, ParityBucket::Identity)
+            .ok_or(CrossRunnerSummaryError::ByteParityTotalOverflow)?;
         match &self.byte_parity {
             ByteParity::Equivalent => {
-                if computed_non_semantic != 0 || self.unclassified_bytes != 0 {
+                if computed_non_semantic != 0
+                    || computed_identity != 0
+                    || self.unclassified_bytes != 0
+                {
                     return Err(CrossRunnerSummaryError::ByteParityEquivalentButTotalsNonZero);
                 }
             }
@@ -333,9 +354,13 @@ impl CrossRunnerSummary {
                         CrossRunnerSummaryError::ByteParityNonSemanticButUnclassifiedNonZero,
                     );
                 }
+                if computed_identity != 0 {
+                    return Err(CrossRunnerSummaryError::ByteParityNonSemanticButIdentityNonZero);
+                }
             }
             ByteParity::Pending {
                 non_semantic_bytes,
+                identity_bytes,
                 unclassified_bytes,
             } => {
                 if *non_semantic_bytes != computed_non_semantic {
@@ -345,6 +370,12 @@ impl CrossRunnerSummary {
                             computed: computed_non_semantic,
                         },
                     );
+                }
+                if *identity_bytes != computed_identity {
+                    return Err(CrossRunnerSummaryError::ByteParityPendingIdentityMismatch {
+                        variant: *identity_bytes,
+                        computed: computed_identity,
+                    });
                 }
                 if *unclassified_bytes != self.unclassified_bytes {
                     return Err(
@@ -518,11 +549,17 @@ pub enum ByteParity {
         /// Total non-semantic divergent bytes.
         bytes: u64,
     },
-    /// Some bytes classified, some still `Unclassified`.
-    #[error("{non_semantic_bytes} non-semantic + {unclassified_bytes} pending")]
+    /// Some bytes are `Unclassified` or derive from the console
+    /// identity, so they can steer guest code.
+    ///
+    /// The Display string names the identity count only when it is not
+    /// zero.
+    #[error("{}", pending_display(*non_semantic_bytes, *identity_bytes, *unclassified_bytes))]
     Pending {
         /// Bytes classified into a non-semantic class.
         non_semantic_bytes: u64,
+        /// Bytes classified [`DivergenceClass::Identity`].
+        identity_bytes: u64,
         /// Bytes still left `Unclassified`.
         unclassified_bytes: u64,
     },
@@ -532,6 +569,23 @@ pub enum ByteParity {
         /// Convergence failure that disqualified byte parity.
         reason: ByteParityDivergeReason,
     },
+}
+
+fn pending_display(non_semantic: u64, identity: u64, unclassified: u64) -> String {
+    if identity == 0 {
+        format!("{non_semantic} non-semantic + {unclassified} pending")
+    } else {
+        format!("{non_semantic} non-semantic + {identity} identity + {unclassified} pending")
+    }
+}
+
+/// Sum of the `per_class` byte counts whose class adds to `bucket`, or
+/// `None` when the sum overflows `u64`.
+fn bucket_total(per_class: &BTreeMap<DivergenceClass, u64>, bucket: ParityBucket) -> Option<u64> {
+    per_class
+        .iter()
+        .filter(|(c, _)| c.parity_bucket() == bucket)
+        .try_fold(0u64, |acc, (_, n)| acc.checked_add(*n))
 }
 
 /// Summarize a cross-runner comparison.
@@ -622,14 +676,16 @@ pub fn summarize(
         "summarize: classes vector is longer than the byte-divergence count",
     );
 
-    let non_semantic_bytes: u64 = per_class
-        .iter()
-        .filter(|(c, _)| **c != DivergenceClass::Unclassified)
-        .try_fold(0u64, |acc, (_, n)| acc.checked_add(*n))
+    let non_semantic_bytes = bucket_total(&per_class, ParityBucket::NonSemantic)
         .expect("summarize: non-semantic byte total overflowed u64");
-    let byte_parity = if unclassified_bytes > 0 {
+    // One class feeds the identity counter, and the loop above summed
+    // its slot with checked_add, so this total always fits.
+    let identity_bytes = bucket_total(&per_class, ParityBucket::Identity)
+        .expect("summarize: identity byte total overflowed u64");
+    let byte_parity = if unclassified_bytes > 0 || identity_bytes > 0 {
         ByteParity::Pending {
             non_semantic_bytes,
+            identity_bytes,
             unclassified_bytes,
         }
     } else if non_semantic_bytes == 0 {
@@ -751,3 +807,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/summary_firmware_tests.rs"]
 mod firmware_tests;
+
+#[cfg(test)]
+#[path = "tests/summary_identity_tests.rs"]
+mod identity_tests;

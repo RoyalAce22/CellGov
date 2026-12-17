@@ -426,11 +426,15 @@ fn render_summary_section(
         }
         ByteParity::Pending {
             non_semantic_bytes,
+            identity_bytes,
             unclassified_bytes,
         } => {
             out.push_str(&format!(
                 "Classified non-semantic bytes: {non_semantic_bytes}\n"
             ));
+            if *identity_bytes != 0 {
+                out.push_str(&format!("Console-identity bytes: {identity_bytes}\n"));
+            }
             out.push_str(&format!(
                 "Pending bytes: {unclassified_bytes} across {} run(s)\n",
                 summary.unclassified_runs.len(),

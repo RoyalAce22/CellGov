@@ -282,6 +282,7 @@ fn classifier_context_overlap_panics_in_debug() {
         sys_proc_param_range: Some(0x1500..0x2500),
         hle_opd_ranges: Vec::new(),
         sync_primitive_id_ranges: Vec::new(),
+        identity_ranges: Vec::new(),
     };
     ctx.debug_assert_disjoint();
 }

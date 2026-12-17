@@ -60,16 +60,40 @@ fn divergence_class_display_strings_are_stable() {
         format!("{}", DivergenceClass::SyncPrimitiveId),
         "SyncPrimitiveId",
     );
+    assert_eq!(format!("{}", DivergenceClass::Identity), "Identity");
     assert_eq!(format!("{}", DivergenceClass::Unclassified), "Unclassified");
 }
 
 #[test]
-fn divergence_class_is_non_semantic_for_four_known_classes() {
+fn divergence_class_is_non_semantic_for_four_known_classes_only() {
     assert!(DivergenceClass::ElfHeader.is_non_semantic());
     assert!(DivergenceClass::SysProcParam.is_non_semantic());
     assert!(DivergenceClass::HleOpdSlot.is_non_semantic());
     assert!(DivergenceClass::SyncPrimitiveId.is_non_semantic());
+    assert!(!DivergenceClass::Identity.is_non_semantic());
     assert!(!DivergenceClass::Unclassified.is_non_semantic());
+}
+
+#[test]
+fn identity_range_classifies_before_the_kernel_handle_scan() {
+    // The word holds each runner's kernel-id shape, which classifies
+    // SyncPrimitiveId with no populated range.
+    let a = region_with_word(0x860000, 0x40, CELLGOV_MUTEX_ID);
+    let b = region_with_word(0x860000, 0x40, RUNNER_MUTEX_ID);
+    let identity: Range<u64> = 0x860040..0x860044;
+    let ctx = ClassifierContext {
+        identity_ranges: vec![identity],
+        ..ClassifierContext::default()
+    };
+    assert_eq!(
+        classify(&div(0x40, 4), a.addr, &ctx, &a.data, &b.data),
+        DivergenceClass::Identity,
+    );
+    assert_eq!(
+        classify(&div(0x40, 5), a.addr, &ctx, &a.data, &b.data),
+        DivergenceClass::Unclassified,
+        "a run that leaves the identity range is not contained"
+    );
 }
 
 #[test]
@@ -408,6 +432,21 @@ fn overlapping_ranges_panic_disjoint_check_in_debug() {
         sys_proc_param_range: Some(0x10020..0x10080),
         hle_opd_ranges: Vec::new(),
         sync_primitive_id_ranges: Vec::new(),
+        identity_ranges: Vec::new(),
+    };
+    ctx.debug_assert_disjoint();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+#[should_panic(expected = "identity_ranges")]
+fn an_identity_range_overlapping_a_handle_slot_panics_disjoint_check_in_debug() {
+    let handle: Range<u64> = 0x862000..0x862004;
+    let identity: Range<u64> = 0x862002..0x862008;
+    let ctx = ClassifierContext {
+        sync_primitive_id_ranges: vec![handle],
+        identity_ranges: vec![identity],
+        ..ClassifierContext::default()
     };
     ctx.debug_assert_disjoint();
 }
@@ -419,6 +458,7 @@ fn abutting_ranges_pass_disjoint_check() {
         sys_proc_param_range: Some(0x10040..0x10080),
         hle_opd_ranges: Vec::new(),
         sync_primitive_id_ranges: Vec::new(),
+        identity_ranges: Vec::new(),
     };
     ctx.debug_assert_disjoint();
 }
@@ -436,6 +476,7 @@ fn inverted_range_panics_disjoint_check_in_debug() {
         sys_proc_param_range: None,
         hle_opd_ranges: Vec::new(),
         sync_primitive_id_ranges: Vec::new(),
+        identity_ranges: Vec::new(),
     };
     ctx.debug_assert_disjoint();
 }

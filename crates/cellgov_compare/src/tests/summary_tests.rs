@@ -131,6 +131,7 @@ fn mixed_classes_yields_pending_byte_parity_with_split_counts() {
         s.byte_parity,
         ByteParity::Pending {
             non_semantic_bytes: 1,
+            identity_bytes: 0,
             unclassified_bytes: 8,
         }
     );
@@ -663,6 +664,7 @@ fn validate_rejects_unclassified_denormalization_mismatch() {
     let bad = bad_summary(
         ByteParity::Pending {
             non_semantic_bytes: 0,
+            identity_bytes: 0,
             unclassified_bytes: 10,
         },
         &[(DivergenceClass::Unclassified, 5)],
@@ -683,6 +685,7 @@ fn validate_rejects_unclassified_runs_sum_mismatch() {
     let bad = bad_summary(
         ByteParity::Pending {
             non_semantic_bytes: 0,
+            identity_bytes: 0,
             unclassified_bytes: 10,
         },
         &[(DivergenceClass::Unclassified, 10)],
@@ -751,6 +754,7 @@ fn validate_rejects_pending_non_semantic_disagreement() {
     let bad = bad_summary(
         ByteParity::Pending {
             non_semantic_bytes: 10,
+            identity_bytes: 0,
             unclassified_bytes: 2,
         },
         &[
@@ -774,6 +778,7 @@ fn validate_rejects_pending_unclassified_disagreement() {
     let bad = bad_summary(
         ByteParity::Pending {
             non_semantic_bytes: 3,
+            identity_bytes: 0,
             unclassified_bytes: 10,
         },
         &[
