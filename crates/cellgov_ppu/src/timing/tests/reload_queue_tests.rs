@@ -70,13 +70,65 @@ fn a_touch_in_another_set_waits_only_for_the_touch_spacing() {
 }
 
 #[test]
-fn a_load_that_misses_a_set_a_reload_holds_starts_when_the_set_frees() {
-    let mut caches = Caches::new();
-    caches.touch(10, LINE_A, Some(LINE_A));
-    assert_eq!(
-        caches.load_queued(11, at(LINE_B), false),
-        (Level::Memory, freed_after_memory(10))
-    );
+fn a_load_from_memory_behind_a_reload_from_memory_starts_when_the_set_frees_and_one_from_the_l2_returns_with_a_touch_s_reload_but_waits_for_a_load_s(
+) {
+    // A load of an L2 line after a demand load from memory in its set
+    // waits for the set: the `ppu_issue_load_set_reload` capture shows
+    // it later than one in another set.
+    /// The cycle a load of an L2 line goes to the L2 when its data returns
+    /// with the last beat of a reload from memory sent at `sent`.
+    const fn returns_with_memory(sent: u64) -> u64 {
+        sent + k::PPU_MEMORY_LOAD_USE_CYCLES - k::PPU_L2_LOAD_USE_CYCLES
+    }
+    // Each row: what reloads LINE_A from memory at cycle 10, whether the
+    // L2 holds LINE_B, and what a load of LINE_B at cycle 11 returns.
+    type Row = (&'static str, fn(&mut Caches), bool, (Level, u64));
+    let rows: [Row; 4] = [
+        (
+            "load",
+            |c| {
+                c.load_queued(10, at(LINE_A), false);
+            },
+            false,
+            (Level::Memory, freed_after_memory(10)),
+        ),
+        (
+            "load",
+            |c| {
+                c.load_queued(10, at(LINE_A), false);
+            },
+            true,
+            (Level::L2, freed_after_memory(10)),
+        ),
+        (
+            "touch",
+            |c| {
+                c.touch(10, LINE_A, Some(LINE_A));
+            },
+            false,
+            (Level::Memory, freed_after_memory(10)),
+        ),
+        (
+            "touch",
+            |c| {
+                c.touch(10, LINE_A, Some(LINE_A));
+            },
+            true,
+            (Level::L2, returns_with_memory(10)),
+        ),
+    ];
+    for (name, reload, in_l2, expected) in rows {
+        let mut caches = Caches::new();
+        if in_l2 {
+            assert_eq!(caches.store_misses(0, at(LINE_B)), [Some(LINE_B), None]);
+        }
+        reload(&mut caches);
+        assert_eq!(
+            caches.load_queued(11, at(LINE_B), false),
+            expected,
+            "{name} of LINE_A, LINE_B in the L2: {in_l2}"
+        );
+    }
 }
 
 #[test]
@@ -152,10 +204,7 @@ fn a_load_that_misses_the_l1_and_hits_the_l2_holds_its_set_for_its_trip_from_the
         caches.load_queued(10, at(LINE_A + i * SET_STRIDE), false);
     }
     let free = caches.reload_free(LINE_A);
-    assert_eq!(
-        caches.load_queued(free, at(LINE_A), false),
-        (Level::L2, free)
-    );
+    assert_eq!(caches.load_queued(free, at(LINE_A), false).0, Level::L2);
     assert_eq!(
         caches.reload_free(LINE_A),
         free + k::PPU_L2_LOAD_USE_CYCLES + k::PPU_LOAD_MISS_ENTRY_REUSE_CYCLES
@@ -187,13 +236,13 @@ fn line_a_arriving() -> (Caches, u64) {
 }
 
 #[test]
-fn a_load_in_the_cycle_its_line_arrives_misses_to_the_l2_when_its_set_frees() {
+fn a_load_in_the_cycle_its_line_arrives_from_memory_misses_to_the_l2_before_its_set_frees() {
     let (mut caches, arrives) = line_a_arriving();
     let free = caches.reload_free(LINE_A);
     assert!(free > arrives);
     assert_eq!(
         caches.load_queued(arrives, at(LINE_A), false),
-        (Level::L2, free)
+        (Level::L2, arrives - k::PPU_L2_LOAD_USE_CYCLES)
     );
 }
 

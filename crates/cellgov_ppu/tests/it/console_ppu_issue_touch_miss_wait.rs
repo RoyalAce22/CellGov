@@ -171,8 +171,8 @@ const TIMED: u64 = 32;
 /// The bodies whose replay lies outside the console's window, with the
 /// signed gap the model stays inside, in cycles an iteration. Each gap
 /// is open work:
-/// - 0, 2, 4, 6 and 16: CellGov runs a pass with one touch 6 to 12
-///   cycles under the console.
+/// - 0, 2, 4, 6, 12, 14 and 16: CellGov runs a pass with one touch 4 to
+///   12 cycles under the console.
 /// - 1: after eight touches, CellGov is 11 cycles over the console.
 /// - 7: eight touches add 23 cycles to the console's pass whose load
 ///   comes 512 instructions after them. They add none to CellGov's pass,
@@ -185,10 +185,9 @@ const TIMED: u64 = 32;
 ///   a free read-and-claim machine, 52 cycles past the last touch's turn.
 ///   On the console it waits for the turn, as the load of an L2 line
 ///   does.
-/// - 12 and 14: after one touch, a load in the touch's set waits for
-///   the set 43 cycles longer in CellGov.
-/// - 13 and 15: after eight touches, the same load waits 12 cycles
-///   longer in CellGov.
+/// - 13 and 15: after eight touches, a load in the first touch's set
+///   waits for the last touch's turn, and CellGov is 12 cycles over the
+///   console, as in 1.
 const RESIDUALS: [(usize, f64); 16] = [
     (0, -6.5),
     (1, 11.5),
@@ -200,9 +199,9 @@ const RESIDUALS: [(usize, f64); 16] = [
     (9, 102.0),
     (10, 28.5),
     (11, 94.5),
-    (12, 43.5),
+    (12, -5.5),
     (13, 13.0),
-    (14, 44.0),
+    (14, -5.0),
     (15, 12.0),
     (16, -6.5),
     (17, -6.5),

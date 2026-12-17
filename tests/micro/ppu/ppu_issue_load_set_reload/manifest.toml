@@ -1,0 +1,22 @@
+[test]
+name = "ppu_issue_load_set_reload"
+
+# A hardware probe of whether a load of an L2 line in an L1 set waits less
+# when the set's last reload came from a demand load of a memory line: a
+# load of a memory line, then a load of an L2 line in its set at two
+# distances, no second load, and a load of an L2 line in another set at
+# two distances, in two rounds in opposite orders, timed with mftb. The
+# console capture is the answer; ppu/main.c's header lists the loops and
+# the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 192 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 192 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

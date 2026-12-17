@@ -755,6 +755,18 @@ pub(crate) struct Caches {
     ///   CellGov does not model, so the 408 does not tell the set's hold
     ///   from that wait.
     reload_free: [u64; k::PPU_L1D_SETS],
+    /// Whether the last reload that each L1 set holds is a touch of a
+    /// memory line.
+    ///
+    /// A load of an L2 line in such a set goes to the L2 early enough that
+    /// its data returns with that reload's last beat. In the
+    /// `ppu_issue_touch_miss_wait` capture, such a load after one memory
+    /// touch in its set adds about 437 cycles to a pass. A load of an L2
+    /// line in another set adds 44. A demand load of a memory line does
+    /// not do this: in the `ppu_issue_load_set_reload` capture, a load of
+    /// an L2 line in its set takes 19 cycles longer than one in another
+    /// set.
+    reload_from_memory: [bool; k::PPU_L1D_SETS],
     /// The cycle each touched real line's L1 set let its request go, for
     /// a touch that waited for its set.
     held: LineCycles,
@@ -777,6 +789,7 @@ impl Caches {
             last_turn: 0,
             touch_queue: [0; k::PPU_TOUCH_QUEUE_ENTRIES],
             reload_free: [0; k::PPU_L1D_SETS],
+            reload_from_memory: [false; k::PPU_L1D_SETS],
             held: LineCycles::new(),
             busy: LineCycles::new(),
             erat: DataErat::new(),
@@ -861,6 +874,10 @@ impl Caches {
     ///   memory also waits until `machine_free`, the first cycle a
     ///   read-and-claim machine of the L2 can fetch the line.
     ///
+    /// A load of an L2 line in a set whose last reload is a touch of a
+    /// memory line goes to the L2 early, so its data returns with that
+    /// touch's last beat.
+    ///
     /// In the `ppu_issue_touch_miss_wait` capture, a load of an L2 line in
     /// another set comes 0, 32 or 128 instructions after eight memory
     /// touches. Each such pass takes 1681 to 1687 cycles, so the load
@@ -896,13 +913,6 @@ impl Caches {
             return (Level::L1, held.max(behind));
         }
         let set = L1::set_of(line);
-        let queued = if in_flight {
-            held
-        } else if self.last_turn > t {
-            self.reload_free[set].max(self.last_turn)
-        } else {
-            self.reload_free[set]
-        };
         let level = if self.l2.lookup(line.real) {
             Level::L2
         } else {
@@ -912,6 +922,19 @@ impl Caches {
             self.touched.forget(line.real);
             self.held.forget(line.real);
             Level::Memory
+        };
+        let set_free = if level == Level::L2 && self.reload_from_memory[set] {
+            self.reload_free[set]
+                .saturating_sub(k::PPU_LOAD_MISS_ENTRY_REUSE_CYCLES + k::PPU_L2_LOAD_USE_CYCLES)
+        } else {
+            self.reload_free[set]
+        };
+        let queued = if in_flight {
+            held
+        } else if self.last_turn > t {
+            set_free.max(self.last_turn)
+        } else {
+            set_free
         };
         let queued = if level == Level::Memory {
             queued.max(machine_free)
@@ -927,6 +950,7 @@ impl Caches {
             };
             let back = t.max(queued) + trip;
             self.reload_free[set] = back + k::PPU_LOAD_MISS_ENTRY_REUSE_CYCLES;
+            self.reload_from_memory[set] = false;
             back
         };
         if !skip_l1 {
@@ -1084,6 +1108,7 @@ impl Caches {
         } else {
             let sent = slot.max(self.reload_free[set]).max(machine);
             self.reload_free[set] = sent + trip + k::PPU_LOAD_MISS_ENTRY_REUSE_CYCLES;
+            self.reload_from_memory[set] = from_memory;
             if sent > slot {
                 self.held.record(t, line.real, sent);
             }

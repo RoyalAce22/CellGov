@@ -63,6 +63,7 @@ mod console_ppu_issue_load_cross_machines;
 mod console_ppu_issue_load_hit_store;
 mod console_ppu_issue_load_hit_store_sibling;
 mod console_ppu_issue_load_miss_machines;
+mod console_ppu_issue_load_set_reload;
 mod console_ppu_issue_loop_shape;
 mod console_ppu_issue_mffs_align;
 mod console_ppu_issue_mffs_far;
