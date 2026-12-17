@@ -71,6 +71,15 @@ lv1_io_irq_outlet_ids/peek/cech20-cex-493/entries.tsv	lv1
 lv1_io_irq_outlet_ids/peek/cech20-cex-493/object_table.tsv	lv1
 lv1_io_irq_outlet_ids/peek/cech20-cex-493/outlets.tsv	lv1
 lv1_io_irq_outlet_ids/peek/cech20-cex-493/table.tsv	lv1
+lv1_io_segment/peek/cech20-cex-493/bitmap.tsv	lv1
+lv1_io_segment/peek/cech20-cex-493/chunk.tsv	lv1
+lv1_io_segment/peek/cech20-cex-493/count.tsv	lv1
+lv1_io_segment/peek/cech20-cex-493/globals.tsv	lv1
+lv1_io_segment/peek/cech20-cex-493/iost.tsv	lv1
+lv1_io_segment/peek/cech20-cex-493/segment.tsv	lv1
+lv1_io_segment/peek/cech20-cex-493/segment_shift.tsv	lv1
+lv1_io_segment/peek/cech20-cex-493/slot.tsv	lv1
+lv1_io_segment/peek/cech20-cex-493/table.tsv	lv1
 lv1_network_control/peek/cech20-cex-493/net_control.tsv	lv1
 lv1_network_port_id/peek/cech20-cex-493/network_port.tsv	lv1
 lv1_network_vlan_fields/peek/cech20-cex-493/fields.tsv	lv1
