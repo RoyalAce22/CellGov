@@ -30,7 +30,7 @@ The firmware, PUP and kernel tables are the LV2 archive's:
 from there. Run the SQLite build command from this directory so its
 relative paths resolve.
 
-Archive schema version: **2**. `sql/schema.sql` records the
+Archive schema version: **3**. `sql/schema.sql` records the
 same value in SQLite's `user_version`, so a column change cannot pass as
 an unchanged archive.
 
