@@ -35,6 +35,9 @@ use host_scan::host_leaks;
 #[path = "ps3_captures/family_captures.rs"]
 mod family_captures;
 
+#[path = "ps3_captures/identity_captures.rs"]
+mod identity_captures;
+
 /// The ledger, under the microtest root.
 const LEDGER: &str = "ps3_gaps.tsv";
 
@@ -388,6 +391,25 @@ fn check_peer(
     }
 }
 
+/// [`check_peer`] for one decoder's baseline `peer` against the
+/// `console` capture, once the volatile ranges of `m` are blanked in
+/// `peer` and its identity ranges are waived on both sides. The caller
+/// blanks the volatile ranges of `console`.
+fn check_baseline(
+    name: &str,
+    decoder: &str,
+    console: &Observation,
+    mut peer: Observation,
+    m: &manifest::ConsoleManifest,
+    rows: &[PeerRow],
+    problems: &mut Vec<String>,
+) {
+    blank_volatile(&mut peer, &m.ps3.volatile);
+    let mut hardware = console.clone();
+    waive_declared_identity(&mut hardware, &mut peer, m);
+    check_peer(name, decoder, &hardware, &peer, rows, problems);
+}
+
 /// The reference profile's capture of every microtest that has one.
 fn reference_captures(profiles: &ConsoleProfiles) -> Vec<(String, PathBuf)> {
     microtests()
@@ -519,17 +541,14 @@ fn every_emulator_disagreement_with_hardware_is_classified() {
             Vec::new()
         };
         let mut decoders = Vec::new();
-        for (file, mut peer) in baseline::load_dir(&baselines)
+        for (file, peer) in baseline::load_dir(&baselines)
             .unwrap_or_else(|e| panic!("{}: {e}", baselines.display()))
         {
             let Some(decoder) = decoder_of(&file) else {
                 continue;
             };
             compared += 1;
-            blank_volatile(&mut peer, &m.ps3.volatile);
-            let mut hardware = console.clone();
-            waive_declared_identity(&mut hardware, &mut peer, &m);
-            check_peer(&name, &decoder, &hardware, &peer, &rows, &mut problems);
+            check_baseline(&name, &decoder, &console, peer, &m, &rows, &mut problems);
             decoders.push(decoder);
         }
         for orphan in rows.iter().filter(|r| !decoders.contains(&r.decoder)) {

@@ -1,10 +1,17 @@
-//! The capture check of a known defect's case against a capture whose
-//! `[ps3] identity` ranges the console runner zeroed.
+//! The capture checks against a capture whose `[ps3] identity` ranges
+//! the console runner zeroed: a known defect's case, and a case that
+//! must match.
 
+use cellgov_compare::console_profile::ConsoleProfiles;
+use cellgov_compare::hardware_capture;
 use cellgov_compare::manifest;
 
-use super::hardware_match_tests::capture_frame_problems;
+use super::hardware_match_tests::{capture_frame_problems, region_difference};
 use super::*;
+
+/// The microtest whose committed capture declares an identity range:
+/// the open PSID that `sys_ss_get_open_psid` writes.
+const OPEN_PSID: &str = "lv2_ss_open_psid";
 
 /// A one-region manifest of 28 payload bytes with synthetic identity
 /// ranges: half of word 1, all of word 2 and all of word 3.
@@ -68,4 +75,49 @@ fn a_known_defect_capture_check_leaves_out_the_zeroed_identity_words() {
                 .to_string()
         ]
     );
+}
+
+#[test]
+fn the_open_psid_capture_check_waives_its_identity_range_and_no_byte_past_it() {
+    let suite = cellgov_micro_suite::micro_suite!();
+    let profiles =
+        ConsoleProfiles::load(&suite.profiles_path()).expect("the tracked profiles load");
+    let capture = suite
+        .reference_capture_dir(OPEN_PSID)
+        .unwrap_or_else(|e| panic!("{e}"))
+        .expect("the open PSID capture is committed");
+    let m = manifest::load_console(&manifest_path(OPEN_PSID)).expect("the manifest parses");
+    let console = hardware_capture::load(&capture, &profiles)
+        .unwrap_or_else(|e| panic!("{}: {e}", capture.display()))
+        .observation;
+    let [range] = m.ps3.identity.as_slice() else {
+        panic!(
+            "{OPEN_PSID} declares one identity range: {:?}",
+            m.ps3.identity
+        );
+    };
+    let span = range.offset as usize..(range.offset + range.size) as usize;
+    assert_eq!(console.memory_regions.len(), 1);
+    assert_eq!(
+        console.memory_regions[0].data[span.clone()],
+        vec![0; span.len()]
+    );
+    // The probe pre-fills the PSID buffer with 0xEE.
+    let with_fill = |at: std::ops::Range<usize>| {
+        let mut ours = console.memory_regions.clone();
+        ours[0].data[at].fill(0xEE);
+        ours
+    };
+
+    assert_eq!(
+        region_difference(console.clone(), with_fill(span.clone()), &m),
+        None
+    );
+    // One byte on each side, so a waiver one byte too wide is caught.
+    for at in [span.start - 1, span.end] {
+        assert!(
+            region_difference(console.clone(), with_fill(at..at + 1), &m).is_some(),
+            "byte {at}"
+        );
+    }
 }

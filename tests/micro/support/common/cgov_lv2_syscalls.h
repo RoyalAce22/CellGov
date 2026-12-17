@@ -346,5 +346,7 @@
 #define SYS_FS_CHMOD 834
 /* sys_ss_access_control_engine [OFW-4.93 lv2_kernel a:0x8000000000365718] */
 #define SYS_SS_ACCESS_CONTROL 871
+/* sys_ss_get_open_psid [OFW-4.93 lv2_kernel a:0x8000000000365720] */
+#define SYS_SS_GET_OPEN_PSID 872
 
 #endif /* CGOV_LV2_SYSCALLS_H */

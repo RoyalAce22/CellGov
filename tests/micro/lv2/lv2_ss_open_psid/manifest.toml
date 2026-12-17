@@ -1,0 +1,20 @@
+[test]
+name = "lv2_ss_open_psid"
+
+# A hardware probe: sys_ss_get_open_psid from a game process.
+# The console capture is the answer; no emulator runs it.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 32 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 32 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+# The open PSID: the console derives it from its own identity.
+identity = [
+  { region = "result", offset = 8, size = 16, reason = "open PSID" },
+]
