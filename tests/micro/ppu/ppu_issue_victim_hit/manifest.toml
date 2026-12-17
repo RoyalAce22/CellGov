@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_victim_hit"
+
+# A hardware probe of what a hit on the line a touch reload will evict
+# costs before the reload returns, in two layouts of the set's lines, of
+# what nops before a dependent multiply chain cost, and of where the
+# cycles of a load-and-add link go on L1 and L2 hits, timed with mftb.
+# The console capture is the answer; ppu/main.c's header lists the loops
+# and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 720 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 720 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

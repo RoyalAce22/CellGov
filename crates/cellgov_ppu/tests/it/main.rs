@@ -108,6 +108,7 @@ mod console_ppu_issue_touch_set_pressure;
 mod console_ppu_issue_touch_set_split;
 mod console_ppu_issue_touch_turn;
 mod console_ppu_issue_units;
+mod console_ppu_issue_victim_hit;
 mod console_ppu_issue_viq_depth;
 mod console_ppu_issue_viq_layout;
 mod console_ppu_issue_viq_spaced;
