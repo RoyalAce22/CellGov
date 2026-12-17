@@ -1,7 +1,9 @@
 use super::*;
 use crate::Hypervisor;
 use cellgov_event::UnitId;
-use cellgov_ps3_abi::lv1::call::{LOGICAL_CONSOLE_CONSTRUCT, LOGICAL_CONSOLE_DESTRUCT};
+use cellgov_ps3_abi::lv1::call::{
+    LOGICAL_CONSOLE_CONSTRUCT, LOGICAL_CONSOLE_DESTRUCT, LOGICAL_CONSOLE_TRY_FLUSH,
+};
 use cellgov_time::GuestTicks;
 
 /// The address of the 4.93 kernel's `sc` for hypercall 106
@@ -29,31 +31,52 @@ fn gate_off_answer() -> HypercallDisposition {
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(0, [0; 7]))
 }
 
+/// The calls whose workers lv1 makes a no-op with the gate off, ascending:
+/// 106, and 231 [OFW-4.93 lv1 a:0x313258-0x313264].
+const GATE_OFF_CALLS: [u64; 2] = [LOGICAL_CONSOLE_DESTRUCT, LOGICAL_CONSOLE_TRY_FLUSH];
+
+/// The disposition of the call `number` with r3 = `console`, through the
+/// registration, at the firmware `firmware`.
+fn dispatch_at(firmware: Option<&str>, number: u64, console: u64) -> HypercallDisposition {
+    let mut hv = Hypervisor::new();
+    if let Some(firmware) = firmware {
+        hv.set_firmware(firmware);
+    }
+    hv.dispatch(&request(number, console))
+}
+
 #[test]
-fn a_4_93_destruct_answers_0_in_r3_and_clears_r4_to_r10_for_any_console_id() {
-    for console in [0, 1, 0xFFF, 0x1000, u64::MAX] {
-        let r = request(LOGICAL_CONSOLE_DESTRUCT, console);
-        assert_eq!(destruct(&r, Some("4.93")), gate_off_answer(), "{console}");
+fn a_4_93_gate_off_call_answers_0_in_r3_and_clears_r4_to_r10_for_any_console_id() {
+    for number in GATE_OFF_CALLS {
+        for console in [0, 1, 0xFFF, 0x1000, u64::MAX] {
+            assert_eq!(
+                dispatch_at(Some("4.93"), number, console),
+                gate_off_answer(),
+                "{number}: {console}"
+            );
+        }
     }
 }
 
 #[test]
-fn a_destruct_at_a_firmware_with_no_gate_capture_is_a_refusal() {
+fn a_gate_off_call_at_a_firmware_with_no_gate_capture_is_a_refusal() {
     let r = request(LOGICAL_CONSOLE_DESTRUCT, 1);
-    for firmware in [None, Some("4.92"), Some("3.55")] {
-        let d = destruct(&r, firmware);
-        assert!(
-            matches!(
-                d,
-                HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
-                    number: LOGICAL_CONSOLE_DESTRUCT,
-                    unit,
-                    pc,
-                    ..
-                }) if unit == r.unit && pc == r.pc
-            ),
-            "{firmware:?}: {d:?}"
-        );
+    for number in GATE_OFF_CALLS {
+        for firmware in [None, Some("4.92"), Some("3.55")] {
+            let d = dispatch_at(firmware, number, 1);
+            assert!(
+                matches!(
+                    d,
+                    HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
+                        number: refused,
+                        unit,
+                        pc,
+                        ..
+                    }) if refused == number && unit == r.unit && pc == r.pc
+                ),
+                "{number}: {firmware:?}: {d:?}"
+            );
+        }
     }
 }
 

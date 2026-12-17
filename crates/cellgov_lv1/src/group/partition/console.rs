@@ -1,5 +1,5 @@
-//! The logical console: the guest TTY sink that hypercalls 105 to 107
-//! and 109 reach.
+//! The logical console: the guest TTY sink that hypercalls 105 to 107,
+//! 109 and 231 reach.
 //!
 //! CellGov's console holds no buffer. A send gives the sink the bytes it
 //! takes at once, so a flush has nothing left to move. The console takes bytes
@@ -12,7 +12,7 @@
 
 use cellgov_ps3_abi::lv1::call::{
     LOGICAL_CONSOLE_CONSTRUCT, LOGICAL_CONSOLE_DESTRUCT, LOGICAL_CONSOLE_FLUSH,
-    LOGICAL_CONSOLE_SEND, LOGICAL_CONSOLE_SEND_MAX,
+    LOGICAL_CONSOLE_SEND, LOGICAL_CONSOLE_SEND_MAX, LOGICAL_CONSOLE_TRY_FLUSH,
 };
 use cellgov_ps3_abi::lv1::console::console_gate_off;
 use cellgov_ps3_abi::lv1::status::{zero_extended, LV1_SUCCESS};
@@ -21,9 +21,10 @@ use crate::answer::{ConsoleWrite, HypercallAnswer, HypercallDisposition, Hyperca
 use crate::group::hypercall::Hypercall;
 use crate::request::HypercallRequest;
 
-/// The hypercalls this module answers. The call table names each one
+/// The hypercalls this module answers. The call table names 105 to 109
 /// only `undocumented_function_N`, so each takes the name psdevwiki
-/// gives it [PS3DEVWIKI-HV-SYSCALLS s:HV_Syscalls].
+/// gives it [PS3DEVWIKI-HV-SYSCALLS s:HV_Syscalls]. The call table does
+/// not list 231, so 231 takes CellGov's name.
 pub(crate) const HYPERCALLS: &[Hypercall] = &[
     Hypercall {
         number: LOGICAL_CONSOLE_CONSTRUCT,
@@ -48,6 +49,12 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[
         name: "comm_dev_logical_console_flush",
         cost: None,
         handler: |_, _| flush(),
+    },
+    Hypercall {
+        number: LOGICAL_CONSOLE_TRY_FLUSH,
+        name: "comm_dev_logical_console_try_flush",
+        cost: None,
+        handler: |request, input| try_flush(request, input.firmware),
     },
 ];
 
@@ -113,12 +120,42 @@ pub(crate) fn flush() -> HypercallDisposition {
 /// The call is a refusal at a firmware where no console capture shows the
 /// gate off.
 pub(crate) fn destruct(request: &HypercallRequest, firmware: Option<&str>) -> HypercallDisposition {
+    gate_off_status(
+        request,
+        firmware,
+        "a console destruct at a firmware whose console gate no capture gives",
+    )
+}
+
+/// Hypercall 231: with the gate off, lv1 puts 0 in r3 for any console id
+/// and does nothing else; see [`cellgov_ps3_abi::lv1::console_try_flush`].
+///
+/// r4 to r10 get 0, as for 106. The call is a refusal at a firmware where
+/// no console capture shows the gate off.
+pub(crate) fn try_flush(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+) -> HypercallDisposition {
+    gate_off_status(
+        request,
+        firmware,
+        "a console try-flush at a firmware whose console gate no capture gives",
+    )
+}
+
+/// The answer 0 in r3 and in r4 to r10 when a console capture shows the
+/// gate off at `firmware`, and otherwise the refusal `what`.
+fn gate_off_status(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+    what: &'static str,
+) -> HypercallDisposition {
     if !firmware.is_some_and(console_gate_off) {
         return HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
             number: request.number,
             unit: request.unit,
             pc: request.pc,
-            what: "a console destruct at a firmware whose console gate no capture gives",
+            what,
         });
     }
     HypercallDisposition::Answered(HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []))

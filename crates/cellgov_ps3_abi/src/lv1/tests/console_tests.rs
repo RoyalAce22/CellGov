@@ -1,5 +1,6 @@
 use super::*;
-use crate::lv1::call::{lookup, LOGICAL_CONSOLE_DESTRUCT};
+use crate::lv1::call::{lookup, LOGICAL_CONSOLE_DESTRUCT, LOGICAL_CONSOLE_TRY_FLUSH};
+use crate::lv1::console_try_flush::console_try_flush_worker;
 use crate::lv1::table::{table_entry, TableEntry, LIVE_TABLE_CAPTURE};
 
 /// The memory call thunk [OFW-4.93 lv1 a:0x2C89CC], the live 4.93 table
@@ -23,24 +24,40 @@ fn hex(cell: &str) -> u64 {
     u64::from_str_radix(cell.trim_start_matches("0x"), 16).unwrap_or_else(|e| panic!("{cell}: {e}"))
 }
 
+/// The descriptor of each console worker the module records, keyed by
+/// its hypercall number: `None` when no lv1 image read shows it.
+fn console_worker_descriptor(number: u64, firmware: &str) -> Option<u32> {
+    match number {
+        LOGICAL_CONSOLE_DESTRUCT => console_destruct_worker(firmware).map(|w| w.descriptor),
+        LOGICAL_CONSOLE_TRY_FLUSH => console_try_flush_worker(firmware).map(|w| w.descriptor),
+        _ => None,
+    }
+}
+
+/// The hypercalls whose console workers the lv1 modules record, ascending.
+const CONSOLE_WORKER_CALLS: [u64; 2] = [LOGICAL_CONSOLE_DESTRUCT, LOGICAL_CONSOLE_TRY_FLUSH];
+
 #[test]
-fn the_4_93_destruct_descriptor_is_the_captured_memory_call_entry_of_106() {
-    let worker = console_destruct_worker("4.93").expect("the 4.93 worker");
-    assert_eq!(
-        table_entry("4.93", LOGICAL_CONSOLE_DESTRUCT),
-        Some(TableEntry::Handler(MEMORY_CALL_THUNK))
-    );
+fn each_4_93_console_worker_descriptor_is_the_captured_memory_call_entry_of_its_number() {
     let rows = capture_rows(
         LIVE_TABLE_CAPTURE,
         "memory_call_table.tsv",
         "number\tdescriptor",
     );
-    let row = rows
-        .iter()
-        .find(|row| row[0] == LOGICAL_CONSOLE_DESTRUCT.to_string())
-        .expect("a row for 106");
-    assert_eq!(hex(&row[1]), u64::from(worker.descriptor));
-    assert_eq!(console_destruct_worker("4.92"), None);
+    for number in CONSOLE_WORKER_CALLS {
+        let descriptor = console_worker_descriptor(number, "4.93").expect("the 4.93 worker");
+        assert_eq!(
+            table_entry("4.93", number),
+            Some(TableEntry::Handler(MEMORY_CALL_THUNK)),
+            "{number}"
+        );
+        let row = rows
+            .iter()
+            .find(|row| row[0] == number.to_string())
+            .unwrap_or_else(|| panic!("a row for {number}"));
+        assert_eq!(hex(&row[1]), u64::from(descriptor), "{number}");
+        assert_eq!(console_worker_descriptor(number, "4.92"), None, "{number}");
+    }
 }
 
 #[test]
@@ -63,10 +80,15 @@ fn the_reference_console_holds_the_4_93_gate_off() {
 }
 
 #[test]
-fn each_firmware_with_the_gate_off_has_its_worker_read() {
+fn each_firmware_with_the_gate_off_has_its_workers_read() {
     assert!(!CONSOLE_GATE_OFF_FIRMWARE.is_empty());
     for firmware in CONSOLE_GATE_OFF_FIRMWARE {
-        assert!(console_destruct_worker(firmware).is_some(), "{firmware}");
+        for number in CONSOLE_WORKER_CALLS {
+            assert!(
+                console_worker_descriptor(number, firmware).is_some(),
+                "{firmware}: {number}"
+            );
+        }
     }
 }
 

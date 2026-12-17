@@ -34,6 +34,8 @@
 //!   [OFW-4.93 lv1 a:0x312FA8-0x312FB4].
 //! - 109 puts 0 in r3 [OFW-4.93 lv1 a:0x313314-0x313320].
 //!
+//! The worker of 231 also reads the byte; see [`super::console_try_flush`].
+//!
 //! The thunk copies r4 to r10 from its frame
 //! [OFW-4.93 lv1 a:0x2C8B14-0x2C8B34]. The 106 worker writes no word
 //! there, so r4 to r10 hold data that lv1 does not set.
@@ -85,6 +87,8 @@ pub const CONSOLE_GATE_CAPTURE: &str = "lv1_console_gate";
 ///
 /// The capture reads the gate at the address that the worker gives, so
 /// [`CONSOLE_DESTRUCT_WORKERS`] holds each firmware listed here.
+/// [`super::console_try_flush::CONSOLE_TRY_FLUSH_WORKERS`] also holds
+/// each of them.
 pub const CONSOLE_GATE_OFF_FIRMWARE: &[&str] = &["4.93"];
 
 /// Whether a console capture shows the gate off at the firmware version

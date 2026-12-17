@@ -14,7 +14,7 @@
 //!   [`event_port`], [`irq_plug`], [`io_irq_outlet`], [`pause`],
 //!   [`send_event`], [`end_of_interrupt`];
 //! - partition, console and time: [`partition`], [`ppe`],
-//!   [`repository`], [`console`], [`dabr`];
+//!   [`repository`], [`console`], [`console_try_flush`], [`dabr`];
 //! - device bus: [`device_bus`];
 //! - logical SPE: [`spe`];
 //! - storage: [`storage`], [`storage_read`], [`storage_status`],
@@ -32,6 +32,7 @@
 pub mod address_space;
 pub mod call;
 pub mod console;
+pub mod console_try_flush;
 pub mod dabr;
 pub mod device_bus;
 pub mod dispatch;

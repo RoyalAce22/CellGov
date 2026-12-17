@@ -71,6 +71,17 @@ pub const LOGICAL_CONSOLE_SEND: u64 = 107;
 /// the console id in r3, and reads r3 alone after the call.
 pub const LOGICAL_CONSOLE_FLUSH: u64 = 109;
 
+/// `lv1_comm_dev_logical_console_try_flush`, by CellGov's name for 231.
+/// Neither header lists 231.
+///
+/// The kernel's wrapper [OFW-4.93 lv2_kernel a:0x800000000000FD04] puts
+/// 231 in r11 [OFW-4.93 lv2_kernel a:0x800000000000FD14], passes the
+/// console id in r3 [OFW-4.93 lv2_kernel a:0x800000000000FD58-0x800000000000FD60],
+/// and reads r3 alone after the call
+/// [OFW-4.93 lv2_kernel a:0x800000000000FD64-0x800000000000FD9C]; see
+/// [`crate::lv1::console_try_flush`].
+pub const LOGICAL_CONSOLE_TRY_FLUSH: u64 = 231;
+
 /// The most bytes one [`LOGICAL_CONSOLE_SEND`] carries: the four
 /// doublewords r5 to r8.
 pub const LOGICAL_CONSOLE_SEND_MAX: usize = 32;
