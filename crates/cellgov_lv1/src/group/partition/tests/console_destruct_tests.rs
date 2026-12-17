@@ -2,7 +2,8 @@ use super::*;
 use crate::Hypervisor;
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::{
-    LOGICAL_CONSOLE_CONSTRUCT, LOGICAL_CONSOLE_DESTRUCT, LOGICAL_CONSOLE_TRY_FLUSH,
+    LOGICAL_CONSOLE_CONSTRUCT, LOGICAL_CONSOLE_DESTRUCT, LOGICAL_CONSOLE_FLUSH,
+    LOGICAL_CONSOLE_SEND, LOGICAL_CONSOLE_TRY_FLUSH,
 };
 use cellgov_time::GuestTicks;
 
@@ -32,8 +33,26 @@ fn gate_off_answer() -> HypercallDisposition {
 }
 
 /// The calls whose workers lv1 makes a no-op with the gate off, ascending:
-/// 106, and 231 [OFW-4.93 lv1 a:0x313258-0x313264].
-const GATE_OFF_CALLS: [u64; 2] = [LOGICAL_CONSOLE_DESTRUCT, LOGICAL_CONSOLE_TRY_FLUSH];
+/// - 105 [OFW-4.93 lv1 a:0x312800-0x312814];
+/// - 106;
+/// - 109 [OFW-4.93 lv1 a:0x313314-0x313320];
+/// - 231 [OFW-4.93 lv1 a:0x313258-0x313264].
+const GATE_OFF_CALLS: [u64; 4] = [
+    LOGICAL_CONSOLE_CONSTRUCT,
+    LOGICAL_CONSOLE_DESTRUCT,
+    LOGICAL_CONSOLE_FLUSH,
+    LOGICAL_CONSOLE_TRY_FLUSH,
+];
+
+/// The calls whose workers read the console gate, ascending: each no-op
+/// call and the send.
+const GATED_CALLS: [u64; 5] = [
+    LOGICAL_CONSOLE_CONSTRUCT,
+    LOGICAL_CONSOLE_DESTRUCT,
+    LOGICAL_CONSOLE_SEND,
+    LOGICAL_CONSOLE_FLUSH,
+    LOGICAL_CONSOLE_TRY_FLUSH,
+];
 
 /// The disposition of the call `number` with r3 = `console`, through the
 /// registration, at the firmware `firmware`.
@@ -59,9 +78,9 @@ fn a_4_93_gate_off_call_answers_0_in_r3_and_clears_r4_to_r10_for_any_console_id(
 }
 
 #[test]
-fn a_gate_off_call_at_a_firmware_with_no_gate_capture_is_a_refusal() {
+fn a_gated_call_at_a_firmware_with_no_gate_capture_is_a_refusal() {
     let r = request(LOGICAL_CONSOLE_DESTRUCT, 1);
-    for number in GATE_OFF_CALLS {
+    for number in GATED_CALLS {
         for firmware in [None, Some("4.92"), Some("3.55")] {
             let d = dispatch_at(firmware, number, 1);
             assert!(

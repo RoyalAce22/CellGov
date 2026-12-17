@@ -1,6 +1,8 @@
 //! The logical console calls of lv1:
 //! - the worker of `lv1_comm_dev_logical_console_destruct` (hypercall
 //!   106);
+//! - the workers of the construct (105), the send (107) and the flush
+//!   (109);
 //! - the console gate that the workers of the family read;
 //! - the gate on the reference console.
 //!
@@ -27,8 +29,22 @@
 //!   the worker sets the gate to 2 and takes that path
 //!   [OFW-4.93 lv1 a:0x313014-0x31306C]. Otherwise it sets the gate to 1.
 //!
-//! The workers of 105, 107 and 109 read the same byte and take the same
-//! paths. With the gate at 2:
+//! Hypercalls 105, 107 and 109 also reach the thunk. The console family's
+//! array gives each its descriptor:
+//! - 105: [OFW-4.93 lv1 a:0x363980-0x36398F], which names the worker
+//!   [OFW-4.93 lv1 a:0x350C88-0x350C8F].
+//! - 107: [OFW-4.93 lv1 a:0x3639A0-0x3639AF], which names the worker
+//!   [OFW-4.93 lv1 a:0x350D30-0x350D37].
+//! - 109: [OFW-4.93 lv1 a:0x3639C0-0x3639CF], which names the worker
+//!   [OFW-4.93 lv1 a:0x350D90-0x350D97].
+//!
+//! Each of the three workers reads the gate byte through the TOC slot of
+//! the 106 worker, and takes the same paths:
+//! - 105 reads it at [OFW-4.93 lv1 a:0x312720-0x312778].
+//! - 107 reads it at [OFW-4.93 lv1 a:0x312EF0-0x312F30].
+//! - 109 reads it at [OFW-4.93 lv1 a:0x313288-0x3132B0].
+//!
+//! With the gate at 2:
 //! - 105 puts 0 in r3 [OFW-4.93 lv1 a:0x312800-0x312814].
 //! - 107 puts 0 in r3 and its input r4 in r4
 //!   [OFW-4.93 lv1 a:0x312FA8-0x312FB4].
@@ -37,8 +53,11 @@
 //! The worker of 231 also reads the byte; see [`super::console_try_flush`].
 //!
 //! The thunk copies r4 to r10 from its frame
-//! [OFW-4.93 lv1 a:0x2C8B14-0x2C8B34]. The 106 worker writes no word
-//! there, so r4 to r10 hold data that lv1 does not set.
+//! [OFW-4.93 lv1 a:0x2C8B14-0x2C8B34]. With the gate at 2, the 105, 106
+//! and 109 workers write no word there, and the 107 worker writes only
+//! the word of r4. The other registers hold data that lv1 does not set.
+
+use super::call::{LOGICAL_CONSOLE_CONSTRUCT, LOGICAL_CONSOLE_FLUSH, LOGICAL_CONSOLE_SEND};
 
 /// The hypercall 106 worker in one firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,6 +91,53 @@ pub fn console_destruct_worker(firmware: &str) -> Option<&'static ConsoleDestruc
         .find(|worker| worker.firmware == firmware)
 }
 
+/// The worker of hypercall 105, 107 or 109 in one firmware's lv1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConsoleCallWorker {
+    /// The firmware version, such as `"4.93"`.
+    pub firmware: &'static str,
+    /// The hypercall number.
+    pub number: u64,
+    /// The memory call descriptor of the hypercall.
+    pub descriptor: u32,
+    /// The address of the worker that the descriptor names.
+    pub worker: u32,
+}
+
+/// Each worker of 105, 107 and 109 that an lv1 image read shows, by
+/// firmware and then by number, ascending.
+///
+/// Each descriptor is the entry of its number in the live 4.93 memory
+/// call table ([`super::table::LIVE_TABLE_CAPTURE`]).
+pub const CONSOLE_CALL_WORKERS: &[ConsoleCallWorker] = &[
+    ConsoleCallWorker {
+        firmware: "4.93",
+        number: LOGICAL_CONSOLE_CONSTRUCT,
+        descriptor: 0x350C88,
+        worker: 0x312714,
+    },
+    ConsoleCallWorker {
+        firmware: "4.93",
+        number: LOGICAL_CONSOLE_SEND,
+        descriptor: 0x350D30,
+        worker: 0x312EE4,
+    },
+    ConsoleCallWorker {
+        firmware: "4.93",
+        number: LOGICAL_CONSOLE_FLUSH,
+        descriptor: 0x350D90,
+        worker: 0x31327C,
+    },
+];
+
+/// The worker of hypercall `number` in the firmware version `firmware`,
+/// or `None` when no lv1 image read shows it.
+pub fn console_call_worker(firmware: &str, number: u64) -> Option<&'static ConsoleCallWorker> {
+    CONSOLE_CALL_WORKERS
+        .iter()
+        .find(|worker| worker.firmware == firmware && worker.number == number)
+}
+
 /// The gate value that makes each console call a no-op: the value the
 /// worker stores when the name lookup fails.
 pub const CONSOLE_GATE_OFF: u8 = 2;
@@ -87,7 +153,8 @@ pub const CONSOLE_GATE_CAPTURE: &str = "lv1_console_gate";
 ///
 /// The capture reads the gate at the address that the worker gives, so
 /// [`CONSOLE_DESTRUCT_WORKERS`] holds each firmware listed here.
-/// [`super::console_try_flush::CONSOLE_TRY_FLUSH_WORKERS`] also holds
+/// [`CONSOLE_CALL_WORKERS`] and
+/// [`super::console_try_flush::CONSOLE_TRY_FLUSH_WORKERS`] also hold
 /// each of them.
 pub const CONSOLE_GATE_OFF_FIRMWARE: &[&str] = &["4.93"];
 

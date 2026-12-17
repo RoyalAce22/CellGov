@@ -30,7 +30,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[
         number: LOGICAL_CONSOLE_CONSTRUCT,
         name: "comm_dev_logical_console_construct",
         cost: None,
-        handler: |_, _| construct(),
+        handler: |request, input| construct(request, input.firmware),
     },
     Hypercall {
         number: LOGICAL_CONSOLE_DESTRUCT,
@@ -48,7 +48,7 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[
         number: LOGICAL_CONSOLE_FLUSH,
         name: "comm_dev_logical_console_flush",
         cost: None,
-        handler: |_, _| flush(),
+        handler: |request, input| flush(request, input.firmware),
     },
     Hypercall {
         number: LOGICAL_CONSOLE_TRY_FLUSH,
@@ -58,28 +58,42 @@ pub(crate) const HYPERCALLS: &[Hypercall] = &[
     },
 ];
 
-/// Hypercall 105: the console exists, so the construct succeeds.
-pub(crate) fn construct() -> HypercallDisposition {
-    HypercallDisposition::Answered(HypercallAnswer::success([]))
+/// Hypercall 105: with the gate off, lv1 puts 0 in r3 for any input and
+/// does nothing else [OFW-4.93 lv1 a:0x312800-0x312814].
+///
+/// r4 to r10 get 0, as for 106. The call is a refusal at a firmware where
+/// no console capture shows the gate off.
+pub(crate) fn construct(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+) -> HypercallDisposition {
+    gate_off_status(
+        request,
+        firmware,
+        "a console construct at a firmware whose console gate no capture gives",
+    )
 }
 
-/// Hypercall 107: the answer puts 0 in r3 and the count from r4 in r4,
-/// and the sink takes the first r4 bytes of r5 to r8.
+/// Hypercall 107: with the gate off, lv1 puts 0 in r3 and the count from
+/// r4 in r4 for any count, and moves no byte
+/// [OFW-4.93 lv1 a:0x312FA8-0x312FB4].
 ///
-/// With the gate off, lv1 gives that answer for any count and moves no
-/// byte [OFW-4.93 lv1 a:0x312FA8-0x312FB4]. The sink takes at most the
-/// [`LOGICAL_CONSOLE_SEND_MAX`] bytes that r5 to r8 hold. It records the
-/// count, and it adds no byte past those.
+/// r5 to r10 get 0, as for 106. The sink takes the first r4 bytes of r5
+/// to r8, and at most the [`LOGICAL_CONSOLE_SEND_MAX`] bytes that they
+/// hold. It records the count, and it adds no byte past those.
 ///
-/// A count above [`LOGICAL_CONSOLE_SEND_MAX`] is a refusal at a firmware
-/// where no console capture shows the gate off.
+/// The call is a refusal at a firmware where no console capture shows the
+/// gate off.
 pub(crate) fn send(request: &HypercallRequest, firmware: Option<&str>) -> HypercallDisposition {
+    if let Some(refused) = gate_refusal(
+        request,
+        firmware,
+        "a console send at a firmware whose console gate no capture gives",
+    ) {
+        return refused;
+    }
     let count = request.r(4);
-    let len = match u8::try_from(count) {
-        Ok(n) if usize::from(n) <= LOGICAL_CONSOLE_SEND_MAX => n,
-        _ if firmware.is_some_and(console_gate_off) => SEND_MAX_LEN,
-        _ => return too_long(request),
-    };
+    let len = u8::try_from(count).map_or(SEND_MAX_LEN, |n| n.min(SEND_MAX_LEN));
     let mut data = [0u8; LOGICAL_CONSOLE_SEND_MAX];
     for (chunk, reg) in data.chunks_exact_mut(8).zip(5..=8) {
         chunk.copy_from_slice(&request.r(reg).to_be_bytes());
@@ -97,18 +111,17 @@ pub(crate) fn send(request: &HypercallRequest, firmware: Option<&str>) -> Hyperc
 const SEND_MAX_LEN: u8 = LOGICAL_CONSOLE_SEND_MAX as u8;
 const _: () = assert!(LOGICAL_CONSOLE_SEND_MAX <= u8::MAX as usize);
 
-fn too_long(request: &HypercallRequest) -> HypercallDisposition {
-    HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
-        number: LOGICAL_CONSOLE_SEND,
-        unit: request.unit,
-        pc: request.pc,
-        what: "a console send longer than the 32 bytes r5 to r8 hold, at a firmware whose console gate no capture gives",
-    })
-}
-
-/// Hypercall 109: the console holds no bytes, so the flush succeeds.
-pub(crate) fn flush() -> HypercallDisposition {
-    HypercallDisposition::Answered(HypercallAnswer::success([]))
+/// Hypercall 109: with the gate off, lv1 puts 0 in r3 for any console id
+/// and does nothing else [OFW-4.93 lv1 a:0x313314-0x313320].
+///
+/// r4 to r10 get 0, as for 106. The call is a refusal at a firmware where
+/// no console capture shows the gate off.
+pub(crate) fn flush(request: &HypercallRequest, firmware: Option<&str>) -> HypercallDisposition {
+    gate_off_status(
+        request,
+        firmware,
+        "a console flush at a firmware whose console gate no capture gives",
+    )
 }
 
 /// Hypercall 106: with the gate off, lv1 puts 0 in r3 for any console id
@@ -150,15 +163,29 @@ fn gate_off_status(
     firmware: Option<&str>,
     what: &'static str,
 ) -> HypercallDisposition {
-    if !firmware.is_some_and(console_gate_off) {
-        return HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
+    gate_refusal(request, firmware, what).unwrap_or_else(|| {
+        HypercallDisposition::Answered(HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []))
+    })
+}
+
+/// The refusal `what` when no console capture shows the gate off at
+/// `firmware`, and otherwise `None`.
+fn gate_refusal(
+    request: &HypercallRequest,
+    firmware: Option<&str>,
+    what: &'static str,
+) -> Option<HypercallDisposition> {
+    if firmware.is_some_and(console_gate_off) {
+        return None;
+    }
+    Some(HypercallDisposition::Refused(
+        HypercallRefusal::UnmodelledInput {
             number: request.number,
             unit: request.unit,
             pc: request.pc,
             what,
-        });
-    }
-    HypercallDisposition::Answered(HypercallAnswer::lv1_status(zero_extended(LV1_SUCCESS), []))
+        },
+    ))
 }
 
 #[cfg(test)]

@@ -225,6 +225,7 @@ fn an_unmodelled_hypercall_or_a_shutdown_answers_nothing_and_stops_the_run() {
 fn a_console_send_reaches_the_trace_and_the_sink_and_no_guest_memory() {
     let text = u64::from_be_bytes(*b"lv2(0): ");
     let (mut rt, received) = runtime(107, [1, 5, text, 0, 0, 0, 0, 0]);
+    rt.set_hypervisor_firmware("4.93");
     let before = rt.memory().content_hash();
     step(&mut rt).expect("the hypercall step");
     assert_eq!(rt.memory().content_hash(), before);

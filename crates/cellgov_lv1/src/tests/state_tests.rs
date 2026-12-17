@@ -51,6 +51,7 @@ fn the_null_backend_counts_each_numbers_hits_and_first_tick_and_keeps_the_first_
 #[test]
 fn the_sink_holds_every_console_byte_in_order() {
     let mut hv = Hypervisor::new();
+    hv.set_firmware("4.93");
     let word = |s: &[u8; 8]| u64::from_be_bytes(*s);
     hv.dispatch(&request(107, 1, [1, 4, word(b"lv2(0): "), 0, 0, 0, 0, 0]));
     hv.dispatch(&request(109, 2, [1, 0, 0, 0, 0, 0, 0, 0]));

@@ -1,5 +1,8 @@
 use super::*;
-use crate::lv1::call::{lookup, LOGICAL_CONSOLE_DESTRUCT, LOGICAL_CONSOLE_TRY_FLUSH};
+use crate::lv1::call::{
+    lookup, LOGICAL_CONSOLE_CONSTRUCT, LOGICAL_CONSOLE_DESTRUCT, LOGICAL_CONSOLE_FLUSH,
+    LOGICAL_CONSOLE_SEND, LOGICAL_CONSOLE_TRY_FLUSH,
+};
 use crate::lv1::console_try_flush::console_try_flush_worker;
 use crate::lv1::table::{table_entry, TableEntry, LIVE_TABLE_CAPTURE};
 
@@ -30,12 +33,18 @@ fn console_worker_descriptor(number: u64, firmware: &str) -> Option<u32> {
     match number {
         LOGICAL_CONSOLE_DESTRUCT => console_destruct_worker(firmware).map(|w| w.descriptor),
         LOGICAL_CONSOLE_TRY_FLUSH => console_try_flush_worker(firmware).map(|w| w.descriptor),
-        _ => None,
+        _ => console_call_worker(firmware, number).map(|w| w.descriptor),
     }
 }
 
 /// The hypercalls whose console workers the lv1 modules record, ascending.
-const CONSOLE_WORKER_CALLS: [u64; 2] = [LOGICAL_CONSOLE_DESTRUCT, LOGICAL_CONSOLE_TRY_FLUSH];
+const CONSOLE_WORKER_CALLS: [u64; 5] = [
+    LOGICAL_CONSOLE_CONSTRUCT,
+    LOGICAL_CONSOLE_DESTRUCT,
+    LOGICAL_CONSOLE_SEND,
+    LOGICAL_CONSOLE_FLUSH,
+    LOGICAL_CONSOLE_TRY_FLUSH,
+];
 
 #[test]
 fn each_4_93_console_worker_descriptor_is_the_captured_memory_call_entry_of_its_number() {
