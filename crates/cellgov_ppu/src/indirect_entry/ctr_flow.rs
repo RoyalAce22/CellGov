@@ -8,9 +8,11 @@ use cellgov_ps3_abi::hw::ppu_supervisor::{SPR_HSRR0, SPR_SRR0};
 
 use super::cells::{cell_writes, read_cells, Cells};
 use super::constants::{ctr_flow_spr_move, never_falls_through, GprStep, SprMove, Step, Value};
-use super::fp_vector::{address_into_vector, cr_writes, vector_at_r1, Access, VECTOR_SPAN};
+use super::fp_vector::{address_into_vector, cr_writes, vector_access, Access, VECTOR_SPAN};
 use super::reach::Reach;
 use super::slot_set::{Slot, SlotSet};
+use super::stack_access::{r1_move, Indexed, Load, Part, StackAccess, SLOT_REACH};
+use super::stack_ref::{Place, StackRef, StackRefs};
 use super::toc::FunctionSteps;
 use crate::caller_census::surely_written_gprs;
 use crate::hypercall_cfg::{branch_target, direct_reach, next_words, Code, CodeSegment};
@@ -460,33 +462,68 @@ impl SlotCopies {
         }
     }
 
-    /// The copies after r1 moves by `by`, without each slot that the move
-    /// takes out of [`SLOT_REACH`].
+    /// Whether a slot holds a copy.
+    fn hold_any(&self) -> bool {
+        !self.known.is_empty() || !self.lost.is_empty()
+    }
+
+    /// Writes bytes that the flow cannot place, with a copy that the scan
+    /// cannot prove when `lost` is set.
+    ///
+    /// Each slot with constants then holds a copy that the scan cannot
+    /// prove. A copy that the store writes makes each byte of the stack
+    /// hold a copy that the scan cannot prove.
+    fn store_unplaced(&mut self, lost: bool) {
+        for slot in std::mem::take(&mut self.known).into_keys() {
+            self.lost.insert(slot);
+        }
+        if lost {
+            self.lost = SlotSet::bytes(&SLOT_REACH);
+        }
+    }
+
+    /// The copies after a word writes r1 with a value that the flow cannot
+    /// place.
+    ///
+    /// A copy that a slot held can then lie at any offset from r1, so
+    /// each byte of the stack holds a copy that the scan cannot prove.
+    fn unprovable(&self) -> Self {
+        Self {
+            known: BTreeMap::new(),
+            lost: if self.hold_any() {
+                SlotSet::bytes(&SLOT_REACH)
+            } else {
+                SlotSet::default()
+            },
+        }
+    }
+
+    /// The copies after r1 moves by `by`.
+    ///
+    /// A copy in a slot that the move takes out of [`SLOT_REACH`] can come
+    /// back with a later move. So the flow keeps it as a copy that the
+    /// scan cannot prove, in the slots from the end of the reach on that
+    /// side, as [`SlotSet::moved_open`] gives.
     fn moved(&self, by: i64) -> Self {
-        let known = self
-            .known
-            .iter()
-            .filter_map(|(&(offset, width), known)| {
-                let offset = offset.checked_sub(by)?;
-                SLOT_REACH
-                    .contains(&offset)
-                    .then(|| ((offset, width), known.clone()))
-            })
-            .collect();
+        let mut lost = self.lost.clone();
+        let mut known = BTreeMap::new();
+        for (&(offset, width), constants) in &self.known {
+            match offset
+                .checked_sub(by)
+                .filter(|offset| SLOT_REACH.contains(offset))
+            {
+                Some(offset) => {
+                    known.insert((offset, width), constants.clone());
+                }
+                None => lost.insert((offset, width)),
+            }
+        }
         Self {
             known,
-            lost: self.lost.moved(by, &SLOT_REACH),
+            lost: lost.moved_open(by, &SLOT_REACH),
         }
     }
 }
-
-/// The offsets from r1 that a displacement can reach.
-///
-/// A move of r1 drops each slot that it takes out of this range, so a
-/// loop that moves r1 keeps a finite set of slots.
-///
-/// [PPC-Book1 p:37 s:3.3.2] `lwz` computes EA as (RA|0) + EXTS(D), with D a 16-bit field.
-pub(super) const SLOT_REACH: std::ops::Range<i64> = -(1 << 15)..(1 << 15);
 
 /// What the paths to one word bring in CTR and in the registers and stack
 /// slots that hold a copy of CTR.
@@ -519,6 +556,9 @@ struct CtrState {
     /// One mark covers each of these registers and keeps no constant. So a
     /// store of any FPR or VR writes a copy that the scan cannot prove.
     fp_vector: bool,
+    /// The GPRs and the stack doublewords that can hold an address in the
+    /// stack, which place a load or a store through another base than r1.
+    stack: StackRefs,
 }
 
 impl CtrState {
@@ -551,7 +591,8 @@ impl CtrState {
         self.moved = self.moved.union(other.moved);
         let fp_vector = other.fp_vector && !self.fp_vector;
         self.fp_vector |= other.fp_vector;
-        self.slots.join(&other.slots) || ctr || copies || lr || srrs || moved || fp_vector
+        let stack = self.stack.join(&other.stack);
+        self.slots.join(&other.slots) || ctr || copies || lr || srrs || moved || fp_vector || stack
     }
 
     /// Joins the copies in SRR0 and HSRR0 of `other` into `self`, and
@@ -571,17 +612,18 @@ impl CtrState {
     /// - a word that the scan follows a constant through, from a GPR
     ///   that holds a copy;
     /// - a move out of CR, XER or an SPR, as [`Self::moved_out`] gives;
-    /// - a load at a constant offset from r1, from the slots that hold a
-    ///   copy there.
+    /// - a load from the stack, as [`Self::memory_step`] gives.
     ///
     /// Each other word that surely writes a GPR removes its copy. A word can
     /// also copy into a GPR that it does not surely write, such as an
     /// invalid form of a load. That word joins the copy into the copy of
-    /// the GPR. A store at a constant offset from r1 writes its slot, as
-    /// [`SlotCopies::store`] gives. A word that moves r1 by a constant
-    /// moves each slot, and each other word that surely writes r1 removes
-    /// each slot. [`Self::lr_after`] gives LR, [`Self::srr_after`] gives
-    /// SRR0 and HSRR0, and [`Self::moved_after`] gives the cells.
+    /// the GPR. A store into the stack writes the slots, as
+    /// [`Self::memory_step`] gives. A word that writes r1 with an address
+    /// that the flow places moves each slot, as [`Self::r1_after`] gives.
+    /// After each other word that surely writes r1, a slot that held a
+    /// copy can lie at any offset, as [`SlotCopies::unprovable`] gives.
+    /// [`Self::lr_after`] gives LR, [`Self::srr_after`] gives SRR0 and
+    /// HSRR0, and [`Self::moved_after`] gives the cells.
     ///
     /// These words set the mark of the FPRs and the VRs:
     /// - a floating-point or vector load that reads a byte of a slot that
@@ -609,17 +651,11 @@ impl CtrState {
             },
         };
         let mut slots = self.slots.clone();
-        let mut fp_vector =
-            self.fp_vector || address_into_vector(decoded) & self.copies.mask() != 0;
-        let access = StackAccess::of(decoded);
-        if let Some(access) = &access {
-            fp_vector |= self.stack_step(access, &mut slots, &mut copied);
-        }
-        match vector_at_r1(decoded) {
-            Some(Access::Load) => fp_vector |= self.slots.holds_copy(VECTOR_SPAN),
-            Some(Access::Store) => slots.store_within(VECTOR_SPAN, self.fp_vector),
-            None => {}
-        }
+        let mut stack = self.stack.clone();
+        let memory = self.memory_step(decoded, &mut slots, &mut stack, &mut copied);
+        let fp_vector = self.fp_vector
+            || address_into_vector(decoded) & self.copies.mask() != 0
+            || memory.fp_vector;
         let written = surely_written_gprs(decoded);
         let mut copies = self.copies.clone();
         copies.remove(written);
@@ -633,11 +669,19 @@ impl CtrState {
                 copies.set(gpr, copy);
             }
         }
+        let r1 = self.r1_after(decoded, memory.loaded);
+        stack.written(decoded, memory.loaded, memory.update);
         if written & 1 << 1 != 0 {
-            slots = match r1_move(decoded, access.as_ref()) {
-                Some(by) => slots.moved(by),
-                None => SlotCopies::default(),
-            };
+            match r1 {
+                Some(by) => {
+                    slots = slots.moved(by);
+                    stack.moved(by);
+                }
+                None => {
+                    slots = slots.unprovable();
+                    stack.unprovable();
+                }
+            }
         }
         Self {
             ctr: Ctr::default(),
@@ -648,7 +692,136 @@ impl CtrState {
             hsrr0: self.srr_after(decoded, SPR_HSRR0, &self.hsrr0),
             moved: self.moved_after(decoded),
             fp_vector,
+            stack,
         }
+    }
+
+    /// The constant that the word `decoded` adds to r1, when it writes r1
+    /// with an address that the flow places.
+    ///
+    /// `loaded` holds what a load of eight bytes gives its GPR. These words
+    /// write such an address:
+    /// - a word that moves r1 by a constant, as [`r1_move`] gives;
+    /// - a step of a GPR that holds r1 plus a constant, such as
+    ///   `mr r1,r31` or `addi r1,r31,N`;
+    /// - a load of a doubleword that holds r1 plus a constant, such as
+    ///   the back chain `ld r1,0(r1)`.
+    ///
+    /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
+    fn r1_after(&self, decoded: &PpuInstruction, loaded: Option<(u8, StackRef)>) -> Option<i64> {
+        if let Some(by) = r1_move(decoded, StackAccess::of(decoded).as_ref()) {
+            return Some(by);
+        }
+        let value = match (GprStep::of(*decoded), *decoded) {
+            (
+                Some(GprStep {
+                    rt: 1,
+                    source: Some(source),
+                    step,
+                }),
+                _,
+            ) => match step {
+                Step::Add(by) => self.stack.gpr(source).added(by),
+                step if step.keeps_value() => self.stack.gpr(source),
+                _ => return None,
+            },
+            (_, PpuInstruction::Mr { ra: 1, rs }) => self.stack.gpr(rs),
+            _ => loaded.filter(|&(gpr, _)| gpr == 1)?.1,
+        };
+        value.exact()
+    }
+
+    /// Steps the slots and the stack doublewords through the load or the
+    /// store of `decoded`, and adds to `copied` the copy that a load gives
+    /// each GPR.
+    ///
+    /// [`StackRefs::place`] places the EA, and [`Self::access_step`] steps
+    /// the slots. An access through a base that holds no address in the
+    /// stack reaches no slot. These words can reach any byte of a block:
+    /// - a vector load or store, as [`VECTOR_SPAN`] gives;
+    /// - a `dcbz`, which writes no copy;
+    /// - an `lswx` or an `stswx`, whose bytes the flow cannot place.
+    ///
+    /// [PPC-Book1 p:48 s:3.3.6] `lswx` loads the number of bytes that XER 57:63 gives, from EA = (RA|0) + (RB).
+    /// [PPC-Book1 p:49 s:3.3.6] `stswx` stores the number of bytes that XER 57:63 gives, at EA = (RA|0) + (RB).
+    /// [PPC-Book2 p:20 s:3.2] `dcbz` sets each byte of the block that holds the byte at EA to 0.
+    fn memory_step(
+        &self,
+        decoded: &PpuInstruction,
+        slots: &mut SlotCopies,
+        stack: &mut StackRefs,
+        copied: &mut Vec<(u8, Ctr)>,
+    ) -> MemoryStep {
+        let mut step = MemoryStep::default();
+        if let Some((ra, access)) = StackAccess::displaced(decoded) {
+            let Some(place) = self.stack.place(ra, None) else {
+                return step;
+            };
+            step.fp_vector = self.access_step(&access, place, false, slots, copied);
+            step.loaded = self.stack_ref_step(&access, place, false, stack);
+            if let (Some(by), true) = (access.moves_r1, ra != 1) {
+                step.update = Some((ra, self.stack.gpr(ra).added(by)));
+            }
+            return step;
+        }
+        if let Some(indexed) = Indexed::of(decoded) {
+            let Some(place) = self.stack.place(indexed.ra, Some(indexed.rb)) else {
+                return step;
+            };
+            // [PPC-Book2 p:25 s:3.3] `stwcx.` and `stdcx.` store only while a reservation holds, and otherwise leave storage as it was.
+            let place = match (decoded, place) {
+                (
+                    PpuInstruction::Stwcx { .. } | PpuInstruction::Stdcx { .. },
+                    Place::At { by, .. },
+                ) => Place::At { by, surely: false },
+                _ => place,
+            };
+            let (access, reversed) = (&indexed.access, indexed.reversed);
+            step.fp_vector = self.access_step(access, place, reversed, slots, copied);
+            step.loaded = self.stack_ref_step(access, place, reversed, stack);
+            return step;
+        }
+        let (block, load, ra, rb) = match *decoded {
+            PpuInstruction::Dcbz { ra, rb } => (Some((-127, 255)), Load::None, ra, rb),
+            PpuInstruction::Lswx { ra, rb, .. } => (None, Load::Zero, ra, rb),
+            PpuInstruction::Stswx { ra, rb, .. } => (None, Load::None, ra, rb),
+            _ => match vector_access(decoded) {
+                Some((access, ra, rb)) => {
+                    let load = match access {
+                        Access::Load => Load::Zero,
+                        Access::Store => Load::None,
+                    };
+                    (Some(VECTOR_SPAN), load, ra, rb)
+                }
+                None => return step,
+            },
+        };
+        let Some(place) = self.stack.place(ra, Some(rb)) else {
+            return step;
+        };
+        let lost = match decoded {
+            PpuInstruction::Dcbz { .. } => false,
+            PpuInstruction::Lswx { .. } | PpuInstruction::Stswx { .. } => self.copies.mask() != 0,
+            _ => self.fp_vector,
+        };
+        let span = match (place, block) {
+            (Place::At { by, .. }, Some((offset, width))) => Some((offset + by, width)),
+            _ => None,
+        };
+        if load == Load::None {
+            block_store(span, lost, slots, stack);
+            return step;
+        }
+        let reads = match span {
+            Some(span) => self.slots.holds_copy(span),
+            None => self.slots.hold_any(),
+        };
+        if !matches!(decoded, PpuInstruction::Lswx { .. }) {
+            step.fp_vector = reads;
+        } else if reads {
+            copied.extend((0..32).map(|gpr| (gpr, Ctr::lost())));
+        }
+        step
     }
 
     /// The copy that `decoded` gives a GPR when it moves a cell that holds
@@ -739,36 +912,152 @@ impl CtrState {
         }
     }
 
-    /// Writes into `slots` each slot that the store `access` writes, or
-    /// adds to `copied` the copy that the load `access` gives each GPR.
+    /// Writes into `slots` each slot that the store `access` writes at
+    /// `place`, or adds to `copied` the copy that the load `access` gives
+    /// each GPR.
     ///
     /// Returns whether a floating-point load reads a byte of a copy. A
     /// floating-point store writes a copy that the scan cannot prove while
-    /// the mark of the FPRs and the VRs is set.
-    fn stack_step(
+    /// the mark of the FPRs and the VRs is set. A word that reverses its
+    /// bytes, as `reversed` gives, moves a copy as one that the scan cannot
+    /// prove.
+    ///
+    /// These accesses write a slot as [`SlotCopies::store_within`] gives:
+    /// - a store at a place that it reaches only on some paths;
+    /// - a store whose base can also hold an address out of the stack.
+    ///
+    /// An access that the flow cannot place steps as
+    /// [`Self::unplaced_step`] gives. So does an access with a slot that
+    /// starts out of [`SLOT_REACH`], such as one through a base near an
+    /// end of the reach. A move of r1 keeps no slot out of the reach at
+    /// its offset, so the flow keeps no slot there that a later access
+    /// could find.
+    fn access_step(
         &self,
         access: &StackAccess,
+        place: Place,
+        reversed: bool,
         slots: &mut SlotCopies,
         copied: &mut Vec<(u8, Ctr)>,
     ) -> bool {
+        let Place::At { by, surely } = place else {
+            return self.unplaced_step(access, slots, copied);
+        };
+        if access
+            .parts
+            .iter()
+            .any(|part| !SLOT_REACH.contains(&(part.slot.0 + by)))
+        {
+            return self.unplaced_step(access, slots, copied);
+        }
         let mut fp_vector = false;
+        let store = |slots: &mut SlotCopies, slot: Slot, copy: Option<Ctr>| {
+            if surely {
+                slots.store(slot, copy.as_ref());
+            } else {
+                slots.store_within(slot, copy.is_some());
+            }
+        };
         for part in &access.parts {
+            let slot = (part.slot.0 + by, part.slot.1);
             match (part.gpr, access.load) {
-                (None, Load::None) => {
-                    slots.store(part.slot, self.fp_vector.then(Ctr::lost).as_ref());
-                }
-                (None, _) => fp_vector |= self.slots.holds_copy(part.slot),
+                (None, Load::None) => store(slots, slot, self.fp_vector.then(Ctr::lost)),
+                (None, _) => fp_vector |= self.slots.holds_copy(slot),
                 (Some(gpr), Load::None) => {
-                    let copy = self.copies.get(gpr).map(|copy| part.stored(copy));
-                    slots.store(part.slot, copy.as_ref());
+                    let copy = self.copies.get(gpr).map(|copy| {
+                        if reversed {
+                            Ctr::lost()
+                        } else {
+                            part.stored(copy)
+                        }
+                    });
+                    store(slots, slot, copy);
                 }
                 (Some(gpr), load) => {
-                    copied.push((gpr, part.loaded(self.slots.loaded(part.slot, load))));
+                    let loaded = part.loaded(self.slots.loaded(slot, load));
+                    let loaded = if reversed && loaded != Ctr::default() {
+                        Ctr::lost()
+                    } else {
+                        loaded
+                    };
+                    copied.push((gpr, loaded));
                 }
             }
         }
         fp_vector
     }
+
+    /// Steps `slots` through the access `access` at an offset that the
+    /// flow cannot place, and adds to `copied` the copy that a load gives
+    /// each GPR.
+    ///
+    /// A load gets a copy that the scan cannot prove when a slot holds a
+    /// copy. A store writes such a copy when its register holds a copy, as
+    /// [`SlotCopies::store_unplaced`] gives. Returns whether a
+    /// floating-point load can read a byte of a copy.
+    fn unplaced_step(
+        &self,
+        access: &StackAccess,
+        slots: &mut SlotCopies,
+        copied: &mut Vec<(u8, Ctr)>,
+    ) -> bool {
+        let held = self.slots.hold_any();
+        let mut fp_vector = false;
+        for part in &access.parts {
+            match (part.gpr, access.load) {
+                (None, Load::None) => slots.store_unplaced(self.fp_vector),
+                (None, _) => fp_vector |= held,
+                (Some(gpr), Load::None) => slots.store_unplaced(self.copies.get(gpr).is_some()),
+                (Some(gpr), _) if held => copied.push((gpr, Ctr::lost())),
+                (Some(_), _) => {}
+            }
+        }
+        fp_vector
+    }
+
+    /// Steps `stack` through the access `access` at `place`, and returns
+    /// what a load of eight bytes gives its GPR.
+    ///
+    /// A store of all eight bytes of a GPR keeps the address that the GPR
+    /// holds. Each other store keeps none.
+    fn stack_ref_step(
+        &self,
+        access: &StackAccess,
+        place: Place,
+        reversed: bool,
+        stack: &mut StackRefs,
+    ) -> Option<(u8, StackRef)> {
+        let mut loaded = None;
+        for part in &access.parts {
+            let (offset, width) = part.slot;
+            let whole = width == 8 && part.shift == 0 && !reversed;
+            match (part.gpr, access.load) {
+                (gpr, Load::None) => {
+                    let stored = gpr
+                        .filter(|_| whole)
+                        .map(|gpr| self.stack.gpr(gpr))
+                        .unwrap_or_default();
+                    stack.store(place, offset, width, stored);
+                }
+                (Some(gpr), _) if whole => loaded = Some((gpr, self.stack.loaded(place, offset))),
+                _ => {}
+            }
+        }
+        loaded
+    }
+}
+
+/// What the load or the store of a word does, as [`CtrState::memory_step`]
+/// gives it.
+#[derive(Debug, Default)]
+struct MemoryStep {
+    /// Whether a floating-point or vector load reads a byte of a copy.
+    fp_vector: bool,
+    /// The GPR that a load of eight bytes writes, with what it gets.
+    loaded: Option<(u8, StackRef)>,
+    /// The RA that an update form with a displacement writes, with the
+    /// address that it gets.
+    update: Option<(u8, StackRef)>,
 }
 
 /// The registers and the stack slots that hold a copy at a return, which
@@ -841,68 +1130,27 @@ impl Returned {
     }
 }
 
-/// The constant that `decoded` adds to r1, for a word that moves r1 by a
-/// constant.
+/// Writes into `slots` and `stack` a store that can reach any byte of the
+/// slot `span`, or any byte that the flow cannot place when `span` is
+/// `None`.
 ///
-/// [PPC-Book1 p:51 s:3.3.8] `addi` and `addis` add EXTS(SI) or EXTS(SI || 0x0000) to RA, or to 0 when RA is 0.
-/// [PPC-Book1 p:40 s:3.3.3] A store with update places EA into RA.
-pub(super) fn r1_move(decoded: &PpuInstruction, access: Option<&StackAccess>) -> Option<i64> {
-    if let Some(by) = access.and_then(|access| access.moves_r1) {
-        return Some(by);
-    }
-    match GprStep::of(*decoded)? {
-        GprStep {
-            rt: 1,
-            source: Some(1),
-            step: Step::Add(by),
-        } => Some(by),
-        _ => None,
-    }
-}
-
-/// How a load fills the bytes of RT that it does not load, or
-/// [`Load::None`] for a store.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Load {
-    /// A store, which loads no GPR.
-    None,
-    /// A load that sets the other bytes to 0.
-    Zero,
-    /// A load that copies the high-order bit of the loaded bytes into the
-    /// other bytes.
-    Sign,
-}
-
-impl Load {
-    /// The 64-bit value of the low-order `width` bytes of `value`.
-    fn extend(self, value: u64, width: u8) -> u64 {
-        let bits = 8 * u32::from(width);
-        if bits >= 64 {
-            return value;
+/// The store writes a copy that the scan cannot prove when `lost` is set,
+/// and no address in the stack.
+fn block_store(span: Option<Slot>, lost: bool, slots: &mut SlotCopies, stack: &mut StackRefs) {
+    match span {
+        Some(span) => {
+            slots.store_within(span, lost);
+            let place = Place::At {
+                by: span.0,
+                surely: false,
+            };
+            stack.store(place, 0, span.1, StackRef::default());
         }
-        let low = value & ((1 << bits) - 1);
-        if self == Self::Sign && low >> (bits - 1) & 1 != 0 {
-            low | (u64::MAX << bits)
-        } else {
-            low
+        None => {
+            slots.store_unplaced(lost);
+            stack.store(Place::Unplaced, 0, 1, StackRef::default());
         }
     }
-}
-
-/// The slot of one register that a word loads or stores at a constant
-/// offset from r1.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Part {
-    pub(super) slot: Slot,
-    /// The GPR, or `None` for the FPR of a floating-point load or store.
-    pub(super) gpr: Option<u8>,
-    /// The number of low-order bits of the GPR below the bytes that the
-    /// word moves.
-    ///
-    /// The value is 0 for each word other than a string word. A string
-    /// word moves the high-order bytes of the low-order word of its last
-    /// GPR.
-    pub(super) shift: u32,
 }
 
 impl Part {
@@ -925,137 +1173,6 @@ impl Part {
         } else {
             loaded.part(|value| value << self.shift)
         }
-    }
-}
-
-/// A load or a store that a word makes at a constant offset from r1.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct StackAccess {
-    pub(super) load: Load,
-    /// The slot of each register that the word loads or stores.
-    pub(super) parts: Vec<Part>,
-    /// The constant that the update form adds to r1.
-    moves_r1: Option<i64>,
-}
-
-impl StackAccess {
-    /// The access of `decoded`, or `None` for a word that makes no load
-    /// or store at a constant offset from r1.
-    ///
-    /// [PPC-Book1 p:33 s:3.3.2] A load writes RT, and its update form also writes the EA into RA.
-    /// [PPC-Book1 p:36 s:3.3.2] `lha` loads the halfword at EA and extends its sign into RT.
-    /// [PPC-Book1 p:38 s:3.3.2] `lwa` loads the word at EA and extends its sign into RT.
-    /// [PPC-Book1 p:40 s:3.3.3] A store writes no GPR, and its update form writes the EA into RA.
-    /// [PPC-Book1 p:46 s:3.3.5] `lmw` and `stmw` load or store the low-order words of the GPRs from RT or RS through 31.
-    /// [PPC-Book1 p:104 s:4.6.2] `lfs` loads the word at EA = (RA|0) + D, converted to double format, into FRT.
-    /// [PPC-Book1 p:105 s:4.6.2] `lfd` loads the doubleword at EA = (RA|0) + D into FRT.
-    /// [PPC-Book1 p:104 s:4.6.2] `lfsu` loads an FPR and places the EA into RA.
-    /// [PPC-Book1 p:105 s:4.6.2] `lfdu` loads an FPR and places the EA into RA.
-    /// [PPC-Book1 p:107 s:4.6.3] `stfs` stores a word at EA.
-    /// [PPC-Book1 p:108 s:4.6.3] `stfd` stores a doubleword at EA.
-    ///
-    /// An indexed floating-point load or store with RA at 0 and RB at 1
-    /// has EA = (r1), so it reads or writes the slot at 0 from r1.
-    ///
-    /// [PPC-Book1 p:104 s:4.6.2] `lfsx` loads the word at EA = (RA|0) + (RB) into FRT.
-    /// [PPC-Book1 p:105 s:4.6.2] `lfdx` loads the doubleword at EA = (RA|0) + (RB) into FRT.
-    /// [PPC-Book1 p:107 s:4.6.3] `stfsx` stores FRS in single format into the word at EA = (RA|0) + (RB).
-    /// [PPC-Book1 p:108 s:4.6.3] `stfdx` stores FRS into the doubleword at EA = (RA|0) + (RB).
-    /// [PPC-Book1 p:109 s:4.6.3] `stfiwx` stores FRS 32:63 into the word at EA = (RA|0) + (RB).
-    pub(super) fn of(decoded: &PpuInstruction) -> Option<Self> {
-        use PpuInstruction as I;
-        let (load, ra, imm, width, gpr, update) = match *decoded {
-            I::Lbz { rt, ra, imm } => (Load::Zero, ra, imm, 1, Some(rt), false),
-            I::Lbzu { rt, ra, imm } => (Load::Zero, ra, imm, 1, Some(rt), true),
-            I::Lhz { rt, ra, imm } => (Load::Zero, ra, imm, 2, Some(rt), false),
-            I::Lhzu { rt, ra, imm } => (Load::Zero, ra, imm, 2, Some(rt), true),
-            I::Lha { rt, ra, imm } => (Load::Sign, ra, imm, 2, Some(rt), false),
-            I::Lhau { rt, ra, imm } => (Load::Sign, ra, imm, 2, Some(rt), true),
-            I::Lwz { rt, ra, imm } => (Load::Zero, ra, imm, 4, Some(rt), false),
-            I::Lwzu { rt, ra, imm } => (Load::Zero, ra, imm, 4, Some(rt), true),
-            I::Lwa { rt, ra, imm } => (Load::Sign, ra, imm, 4, Some(rt), false),
-            I::Ld { rt, ra, imm } => (Load::Zero, ra, imm, 8, Some(rt), false),
-            I::Ldu { rt, ra, imm } => (Load::Zero, ra, imm, 8, Some(rt), true),
-            I::Lfs { ra, imm, .. } => (Load::Zero, ra, imm, 4, None, false),
-            I::Lfsu { ra, imm, .. } => (Load::Zero, ra, imm, 4, None, true),
-            I::Lfd { ra, imm, .. } => (Load::Zero, ra, imm, 8, None, false),
-            I::Lfdu { ra, imm, .. } => (Load::Zero, ra, imm, 8, None, true),
-            I::Stb { rs, ra, imm } => (Load::None, ra, imm, 1, Some(rs), false),
-            I::Stbu { rs, ra, imm } => (Load::None, ra, imm, 1, Some(rs), true),
-            I::Sth { rs, ra, imm } => (Load::None, ra, imm, 2, Some(rs), false),
-            I::Sthu { rs, ra, imm } => (Load::None, ra, imm, 2, Some(rs), true),
-            I::Stw { rs, ra, imm } => (Load::None, ra, imm, 4, Some(rs), false),
-            I::Stwu { rs, ra, imm } => (Load::None, ra, imm, 4, Some(rs), true),
-            I::Std { rs, ra, imm } => (Load::None, ra, imm, 8, Some(rs), false),
-            I::Stdu { rs, ra, imm } => (Load::None, ra, imm, 8, Some(rs), true),
-            I::Stfs { ra, imm, .. } => (Load::None, ra, imm, 4, None, false),
-            I::Stfsu { ra, imm, .. } => (Load::None, ra, imm, 4, None, true),
-            I::Stfd { ra, imm, .. } => (Load::None, ra, imm, 8, None, false),
-            I::Stfdu { ra, imm, .. } => (Load::None, ra, imm, 8, None, true),
-            I::Lfsx { ra: 0, rb: 1, .. } => (Load::Zero, 1, 0, 4, None, false),
-            I::Lfdx { ra: 0, rb: 1, .. } => (Load::Zero, 1, 0, 8, None, false),
-            I::Stfsx { ra: 0, rb: 1, .. } | I::Stfiwx { ra: 0, rb: 1, .. } => {
-                (Load::None, 1, 0, 4, None, false)
-            }
-            I::Stfdx { ra: 0, rb: 1, .. } => (Load::None, 1, 0, 8, None, false),
-            I::Lmw { rt, ra, imm } => return Self::multiple(Load::Zero, rt, ra, imm),
-            I::Stmw { rs, ra, imm } => return Self::multiple(Load::None, rs, ra, imm),
-            I::Lswi { rt, ra, nb } => return Self::string(Load::Zero, rt, ra, nb),
-            I::Stswi { rs, ra, nb } => return Self::string(Load::None, rs, ra, nb),
-            _ => return None,
-        };
-        let offset = i64::from(imm);
-        (ra == 1).then(|| Self {
-            load,
-            parts: vec![Part {
-                slot: (offset, width),
-                gpr,
-                shift: 0,
-            }],
-            moves_r1: update.then_some(offset),
-        })
-    }
-
-    /// The access of an `lmw` or an `stmw` of the GPRs from `first`
-    /// through 31 at `imm` from RA.
-    fn multiple(load: Load, first: u8, ra: u8, imm: i16) -> Option<Self> {
-        (ra == 1).then(|| Self {
-            load,
-            parts: (first..32)
-                .map(|gpr| Part {
-                    slot: (i64::from(imm) + 4 * i64::from(gpr - first), 4),
-                    gpr: Some(gpr),
-                    shift: 0,
-                })
-                .collect(),
-            moves_r1: None,
-        })
-    }
-
-    /// The access of an `lswi` or an `stswi` of `nb` bytes from the GPRs
-    /// from `first` up at 0 from RA.
-    ///
-    /// Each GPR takes four bytes, and the last GPR can take fewer. A GPR
-    /// moves the high-order bytes of its low-order word, from the left.
-    ///
-    /// [PPC-Book1 p:48 s:3.3.6] `lswi` loads n bytes from EA = (RA|0) into the low-order words of RT onward, left to right, with GPR 0 after GPR 31, and sets the high-order word and the unfilled bytes to 0.
-    /// [PPC-Book1 p:49 s:3.3.6] `stswi` stores n bytes from the low-order words of RS onward, left to right, to EA = (RA|0).
-    fn string(load: Load, first: u8, ra: u8, nb: u8) -> Option<Self> {
-        let bytes = if nb == 0 { 32 } else { u32::from(nb) };
-        (ra == 1).then(|| Self {
-            load,
-            parts: (0..bytes.div_ceil(4))
-                .map(|n| {
-                    let width = (bytes - 4 * n).min(4);
-                    Part {
-                        slot: (i64::from(4 * n), width as u8),
-                        gpr: Some(((u32::from(first) + n) % 32) as u8),
-                        shift: 8 * (4 - width),
-                    }
-                })
-                .collect(),
-            moves_r1: None,
-        })
     }
 }
 
@@ -1094,7 +1211,8 @@ impl StackAccess {
 ///
 /// The flow also follows each copy through these registers and slots, as
 /// [`CtrState::after`] gives:
-/// - a stack slot at a constant offset from r1;
+/// - a stack slot at a constant offset from r1, which a load or a store
+///   through r1 or through a GPR that holds r1 plus a constant reaches;
 /// - LR, from an `mtlr` into a `bclr` or an `mflr`;
 /// - SRR0 and HSRR0, from an `mtspr` into an `rfid` or an `hrfid`;
 /// - the cells of CR, XER and the SPRs of [`ctr_flow_spr_move`], which
@@ -1156,13 +1274,16 @@ impl<'a> CtrFlow<'a> {
             .enumerate()
             .map(|(index, segment)| {
                 (0..segment.words.len())
-                    .map(|word| CtrState {
-                        ctr: if reach.started(index, word) {
-                            Ctr::unwritten()
+                    .map(|word| {
+                        if reach.started(index, word) {
+                            CtrState {
+                                ctr: Ctr::unwritten(),
+                                stack: StackRefs::started(),
+                                ..CtrState::default()
+                            }
                         } else {
-                            Ctr::default()
-                        },
-                        ..CtrState::default()
+                            CtrState::default()
+                        }
                     })
                     .collect()
             })
@@ -1193,11 +1314,13 @@ impl<'a> CtrFlow<'a> {
     /// most 32 times for the GPRs, once each for LR, SRR0 and HSRR0, once
     /// for each of the 11 cells, once for the mark of the FPRs and the VRs,
     /// and at most four times for each width and residue of a slot in
-    /// [`SLOT_REACH`]. An `lmw` or an `stmw` near
-    /// the top of the displacements can put a slot past the end of
-    /// [`SLOT_REACH`], and each such slot can add one more growth. The
-    /// displacement and the 32 GPRs bound those slots, so the set grows a
-    /// finite number of times.
+    /// [`SLOT_REACH`]. An `lmw` or an `stmw` near the top of the
+    /// displacements can reach a word that starts past the end of
+    /// [`SLOT_REACH`], and the flow steps that access as one it cannot
+    /// place. The block of a `dcbz` or a vector word near the start of
+    /// [`SLOT_REACH`] can put a slot past that end, and each such slot can
+    /// add one more growth. The block width bounds those slots, so the set
+    /// grows a finite number of times.
     ///
     /// [PPC-Book1 p:46 s:3.3.5] `lmw` and `stmw` move consecutive words from EA up, with EA = (RA|0) + EXTS(D).
     pub(super) fn run(&mut self) -> usize {
@@ -1346,6 +1469,7 @@ impl<'a> CtrFlow<'a> {
             hsrr0: state.hsrr0.clone(),
             moved: state.moved,
             fp_vector: state.fp_vector,
+            stack: StackRefs::default(),
         })
     }
 
@@ -1378,14 +1502,16 @@ impl<'a> CtrFlow<'a> {
             ctr,
             ..after.clone()
         };
+        let call = calls(address, raw);
         let taken = taken.map(|(target, ctr)| {
-            let state = if calls(address, raw) {
+            let state = if call {
                 CtrState {
                     ctr,
                     srr0: after.srr0.clone(),
                     hsrr0: after.hsrr0.clone(),
                     moved: after.moved,
                     fp_vector: after.fp_vector,
+                    stack: StackRefs::started(),
                     ..CtrState::default()
                 }
             } else {
@@ -1393,7 +1519,14 @@ impl<'a> CtrFlow<'a> {
             };
             (target, state)
         });
-        (next.map(with), taken)
+        let next = next.map(|ctr| {
+            let mut state = with(ctr);
+            if call {
+                state.stack.called();
+            }
+            state
+        });
+        (next, taken)
     }
 
     /// The CTR that the word `decoded` at `address` passes to the next

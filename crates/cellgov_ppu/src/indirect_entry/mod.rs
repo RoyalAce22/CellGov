@@ -44,12 +44,16 @@
 //! named address, also when no segment holds the address itself.
 //!
 //! Real mode also ignores EA bits 0 and 1. So an indirect branch in real
-//! mode can reach the word at the real address of a named address. For
-//! each doubleword and each 32-bit word of the file bytes, and for each
-//! constant that the code builds, the bound keeps that word. It keeps the
-//! word also when no segment holds the address itself. For a jump table
-//! entry it keeps each word at the real address of the target, whatever
-//! mode the `bcctr` runs in.
+//! mode can reach the word at the real address of a named address. The
+//! bound keeps that word for these values:
+//! - each doubleword and each 32-bit word of the file bytes;
+//! - each constant that the code builds and that can escape, as
+//!   `escape.rs` states.
+//!
+//! It keeps the word also when no segment holds the address itself. A
+//! built constant that cannot escape keeps only its own word and the word
+//! at its low-order 32 bits. For a jump table entry it keeps each word at
+//! the real address of the target, whatever mode the `bcctr` runs in.
 //!
 //! A `bcctr` or a `bclr` in real mode with a target that the scan does
 //! not hold can enter any such real-address word. So the flows take these
@@ -230,6 +234,8 @@ mod reach;
 mod real_mode;
 mod slot_set;
 mod srr_restore;
+mod stack_access;
+mod stack_ref;
 mod toc;
 
 pub(crate) use bound::{

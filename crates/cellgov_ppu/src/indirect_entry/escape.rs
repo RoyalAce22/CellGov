@@ -16,7 +16,8 @@
 //! - a store of the GPR, in any form;
 //! - a move of the GPR into an SPR, CR, XER or the MSR;
 //! - a word that computes a value from the GPR other than by a
-//!   [`GprStep`], or that places bits of its EA into a VR;
+//!   [`GprStep`] or as the EA that an update form places into RA;
+//! - a word that places bits of its EA into a VR;
 //! - a trap that compares the GPR;
 //! - a `popcntb` that writes the GPR: the PPE does not implement it, and
 //!   the handler of its interrupt can leave the GPR as it was;
@@ -24,6 +25,8 @@
 //!   `bcctr`, a `bclr` outside a followed call or after the routine wrote
 //!   LR, an `sc`, an `rfid`, a privileged word, or a word that does not
 //!   decode;
+//! - a load or store multiple or string word, an illegal word, or a trap
+//!   that always traps;
 //! - a branch target or a next word that no segment holds.
 //!
 //! A routine writes LR with an `mtlr`, a branch that links, or a call. A
@@ -37,6 +40,14 @@
 //! same GPR. An interrupt can save a held GPR into storage on any word.
 //! The rule is sound only if the kernel loads a saved GPR into CTR or LR
 //! solely to restore the context that the interrupt saved.
+//!
+//! A load or a store through a held base or index can take a Data Storage
+//! or an Alignment interrupt. The interrupt sets DAR to the EA, a value
+//! computed from the constant. The rule is also sound only if the kernel
+//! never moves a DAR value into CTR, LR, SRR0 or HSRR0.
+//!
+//! [PPC-Book3 p:67 s:5.5.3] A Data Storage interrupt sets DAR to the effective address of the storage element.
+//! [PPC-Book3 p:70 s:5.5.8] An Alignment interrupt sets DAR to the effective address that the instruction computed.
 //!
 //! [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR, and a branch with LK = 1 sets LR to CIA + 4.
 //! [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00, and `bcctr` reaches CTR0:61 || 0b00.

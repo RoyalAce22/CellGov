@@ -233,17 +233,52 @@ impl SlotSet {
         }
     }
 
-    /// The set after r1 moves by `by`, without each slot whose new offset
-    /// lies out of `reach`.
-    pub(super) fn moved(&self, by: i64, reach: &Range<i64>) -> Self {
+    /// The set that holds each byte of `reach` as a slot of width 1.
+    pub(super) fn bytes(reach: &Range<i64>) -> Self {
+        let runs = (0..STRIDE)
+            .map(|residue| {
+                let run = Run {
+                    width: 1,
+                    residue,
+                    start: 0,
+                    end: 0,
+                };
+                let numbers = run.in_reach(reach);
+                Run {
+                    start: numbers.start,
+                    end: numbers.end,
+                    ..run
+                }
+            })
+            .collect();
+        Self::from_runs(runs)
+    }
+
+    /// The set after r1 moves by `by`, with each slot that leaves `reach`
+    /// kept at the end of `reach` that it leaves by.
+    ///
+    /// A run that holds a slot past an end of `reach`, or the last slot of
+    /// its width and residue at that end, holds each slot from there to
+    /// that end after the move. So the set keeps a slot that a move takes
+    /// past an end, and a later move back finds it there.
+    pub(super) fn moved_open(&self, by: i64, reach: &Range<i64>) -> Self {
         let stride = i128::from(STRIDE);
         let runs = self.runs().iter().filter_map(|run| {
+            let held = run.in_reach(reach);
             let first = i128::from(run.residue) + stride * i128::from(run.start) - i128::from(by);
-            let start = first.div_euclid(stride);
-            let end = start + i128::from(run.end - run.start);
+            let mut start = first.div_euclid(stride);
+            let mut end = start + i128::from(run.end - run.start);
             let residue = first.rem_euclid(stride);
             let low = (i128::from(reach.start) - residue + stride - 1).div_euclid(stride);
             let after = (i128::from(reach.end) - 1 - residue).div_euclid(stride) + 1;
+            if run.start <= held.start || start < low {
+                start = low;
+                end = end.max(low + 1);
+            }
+            if run.end >= held.end || end > after {
+                end = after;
+                start = start.min(after - 1);
+            }
             Some(Run {
                 width: run.width,
                 residue: i64::try_from(residue).ok()?,

@@ -48,6 +48,57 @@ fn run_starts(slots: &BTreeSet<Slot>) -> usize {
         .count()
 }
 
+/// The lowest and the highest offset in [`REACH`] of a slot whose offset
+/// is `residue` modulo 16.
+fn class_ends(residue: i64) -> (i64, i64) {
+    let low = REACH.start + (residue - REACH.start).rem_euclid(16);
+    let high = REACH.end - 1 - (REACH.end - 1 - residue).rem_euclid(16);
+    (low, high)
+}
+
+/// `slots` after r1 moves by `by`. Each run of slots 16 bytes apart that
+/// holds a slot past an end of [`REACH`], or the slot of its width and
+/// residue nearest that end, reaches that end after the move.
+fn moved_open(slots: &BTreeSet<Slot>, by: i64) -> BTreeSet<Slot> {
+    let mut moved = BTreeSet::new();
+    for &(first, width) in slots {
+        if slots.contains(&(first - 16, width)) {
+            continue;
+        }
+        let mut last = first;
+        while slots.contains(&(last + 16, width)) {
+            last += 16;
+        }
+        let (low, high) = class_ends(first.rem_euclid(16));
+        let (mut start, mut end) = (first - by, last - by);
+        let (new_low, new_high) = class_ends(start.rem_euclid(16));
+        if first <= low || start < new_low {
+            start = new_low;
+            end = end.max(new_low);
+        }
+        if last >= high || end > new_high {
+            end = new_high;
+            start = start.min(new_high);
+        }
+        let mut offset = start.max(new_low);
+        while offset <= end.min(new_high) {
+            moved.insert((offset, width));
+            offset += 16;
+        }
+    }
+    moved
+}
+
+#[test]
+fn a_move_keeps_a_slot_that_it_takes_out_of_reach_at_that_end() {
+    let leaving = SlotSet::of([(-56, 8)]).moved_open(16, &REACH);
+    assert_eq!(leaving, SlotSet::of([(-56, 8)]));
+    let back = leaving.moved_open(-48, &REACH);
+    assert_eq!(back, SlotSet::of([(-8, 8), (-24, 8), (-40, 8), (-56, 8)]));
+    let inside = SlotSet::of([(8, 8)]).moved_open(16, &REACH);
+    assert_eq!(inside, SlotSet::of([(-8, 8)]));
+}
+
 #[test]
 fn each_operation_of_a_slot_set_matches_the_same_operation_on_its_slots_and_runs() {
     let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
@@ -69,14 +120,8 @@ fn each_operation_of_a_slot_set_matches_the_same_operation_on_its_slots_and_runs
             }
             3 => {
                 let by = MOVES[usize::try_from(rng.below(8)).expect("small")];
-                set = set.moved(by, &REACH);
-                model = model
-                    .iter()
-                    .filter_map(|&(offset, width)| {
-                        let offset = offset.checked_sub(by)?;
-                        REACH.contains(&offset).then_some((offset, width))
-                    })
-                    .collect();
+                set = set.moved_open(by, &REACH);
+                model = moved_open(&model, by);
             }
             _ => {
                 let other = rng.slots(6);

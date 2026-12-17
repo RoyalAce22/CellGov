@@ -13,12 +13,12 @@ use cellgov_ps3_abi::lv1::dispatch::{HRFID_EARLY_LR, HRFID_LR};
 use super::cells::{
     cell_writes, computed_cells, read_cells, vector_write, CellMarks, CellWrite, Cells,
 };
-use super::ctr_flow::{r1_move, Load, Part, StackAccess, SLOT_REACH};
 use super::lost::{join_origins, LostGprs, Origins};
 use super::msr_bits::{MsrBits, MsrValues};
 use super::real_mode::{fetch_address, MsrWord, Switch};
 use super::slot_set::Slot;
 use super::srr_restore::SrrRestore;
+use super::stack_access::{r1_move, Load, Part, StackAccess, SLOT_REACH};
 use super::toc::{FunctionToc, WordToc};
 use crate::caller_census::{surely_written_gprs, written_gprs};
 use crate::instruction::{spr_number, PpuInstruction};
@@ -1293,7 +1293,7 @@ impl Step {
     }
 
     /// Whether the step gives each value unchanged.
-    fn keeps_value(self) -> bool {
+    pub(super) fn keeps_value(self) -> bool {
         matches!(
             self,
             Self::Add(0)

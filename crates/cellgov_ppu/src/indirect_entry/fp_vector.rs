@@ -20,12 +20,12 @@ use super::constants::gpr_bit;
 use super::slot_set::Slot;
 use crate::instruction::PpuInstruction;
 
-/// The bytes that a vector load or store with EA = r1 can reach, as a
-/// slot from r1.
+/// The bytes that a vector load or store can reach, as a slot from its
+/// EA.
 ///
 /// The word aligns EA down within the quadword that holds the byte at
-/// r1, and the flow does not know the alignment of r1. So the word
-/// reaches bytes from 15 below r1 to 15 above it, and the flow can place
+/// EA, and the flow does not know the alignment of EA. So the word
+/// reaches bytes from 15 below EA to 15 above it, and the flow can place
 /// no byte that it surely writes.
 ///
 /// [AltiVec-PEM p:6-21 s:6.2] `lvx` loads the quadword at EA = ((RA|0) + (RB)) & ~0xF.
@@ -41,14 +41,15 @@ pub(super) enum Access {
     Store,
 }
 
-/// The access of a vector load or store whose EA is r1, with RA at 0
-/// and RB at 1, or `None` for any other word.
+/// The access of a vector load or store with its RA and RB, or `None`
+/// for any other word.
 ///
-/// A vector load or store has no displacement, so this is the only form
-/// whose EA the flow can place on the stack.
+/// A vector load or store has no displacement. So the flow places its
+/// EA on the stack only when RA is 0 and RB holds an address that the
+/// flow places, such as r1.
 ///
 /// [AltiVec-PEM p:6-21 s:6.2] `lvx` computes EA from (RA|0) + (RB).
-pub(super) fn vector_at_r1(decoded: &PpuInstruction) -> Option<Access> {
+pub(super) fn vector_access(decoded: &PpuInstruction) -> Option<(Access, u8, u8)> {
     use PpuInstruction as I;
     let (access, ra, rb) = match *decoded {
         I::Lvx { ra, rb, .. }
@@ -71,7 +72,7 @@ pub(super) fn vector_at_r1(decoded: &PpuInstruction) -> Option<Access> {
         | I::Stvrxl { ra, rb, .. } => (Access::Store, ra, rb),
         _ => return None,
     };
-    (ra == 0 && rb == 1).then_some(access)
+    Some((access, ra, rb))
 }
 
 /// The GPRs whose bits `decoded` places into its VR through its EA, as a

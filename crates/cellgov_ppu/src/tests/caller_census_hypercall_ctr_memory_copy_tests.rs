@@ -35,6 +35,41 @@ fn lhz(rt: u8, ra: u8, imm: i16) -> u32 {
     word(PpuInstruction::Lhz { rt, ra, imm })
 }
 
+/// `addi rt,ra,imm`, or `li rt,imm` when `ra` is 0.
+fn addi(rt: u8, ra: u8, imm: i16) -> u32 {
+    word(PpuInstruction::Addi { rt, ra, imm })
+}
+
+/// `addis rt,ra,imm`.
+fn addis(rt: u8, ra: u8, imm: i16) -> u32 {
+    word(PpuInstruction::Addis { rt, ra, imm })
+}
+
+/// `stdu rs,imm(ra)`.
+fn stdu(rs: u8, ra: u8, imm: i16) -> u32 {
+    word(PpuInstruction::Stdu { rs, ra, imm })
+}
+
+/// `stdux rs,ra,rb`.
+fn stdux(rs: u8, ra: u8, rb: u8) -> u32 {
+    word(PpuInstruction::Stdux { rs, ra, rb })
+}
+
+/// `ldx rt,ra,rb`.
+fn ldx(rt: u8, ra: u8, rb: u8) -> u32 {
+    word(PpuInstruction::Ldx { rt, ra, rb })
+}
+
+/// `stdx rs,ra,rb`.
+fn stdx(rs: u8, ra: u8, rb: u8) -> u32 {
+    word(PpuInstruction::Stdx { rs, ra, rb })
+}
+
+/// `lfd frt,imm(ra)`.
+fn lfd(frt: u8, ra: u8, imm: i16) -> u32 {
+    word(PpuInstruction::Lfd { frt, ra, imm })
+}
+
 /// `stswi rs,ra,nb`.
 fn stswi(rs: u8, ra: u8, nb: u8) -> u32 {
     word(PpuInstruction::Stswi { rs, ra, nb })
@@ -66,6 +101,171 @@ fn a_store_without_a_copy_of_ctr_and_a_load_through_another_base_keep_each_site_
         RESOLVED
     );
     assert_eq!(after_a_call_copies_ctr(&[ld(0, 9, 0)]), RESOLVED);
+}
+
+/// The sites when the copy of CTR in r0 goes into memory and back into r0
+/// in each way of the table. Each row names the way, the words, and
+/// whether a site stays resolved.
+///
+/// A row that keeps each site resolved loads a doubleword that holds no
+/// copy, so the flow places that load apart from the copy.
+///
+/// A frame pointer near the end of the reach stores the copy past the
+/// offsets that a displacement from r1 reaches, and the copy stays there
+/// when r1 then moves.
+///
+/// A store conditional with no reservation leaves the copy in its slot.
+///
+/// [PPC-Book2 p:25 s:3.3] `stdcx.` stores RS at EA = (RA|0) + (RB) only while a reservation holds, and otherwise leaves storage as it was.
+/// [PPC-Book1 p:15 s:1.12.2] An effective address is the sum of an address and a signed offset, so two bases that hold the same address reach the same doubleword.
+/// [PPC-Book1 p:39 s:3.3.2] `ld` and `ldx` load the doubleword at EA into RT, with EA = (RA|0) + D or (RA|0) + (RB).
+/// [PPC-Book1 p:43 s:3.3.3] `std` and `stdx` store RS into the doubleword at EA, and `stdu` and `stdux` also place EA into RA.
+/// [PPC-Book1 p:51 s:3.3.8] `addi` and `addis` add EXTS(SI) or EXTS(SI || 0x0000) to RA, or to 0 when RA is 0.
+/// [PPC-Book1 p:67 s:3.3.11] `or` ORs RS with RB and places the result into RA.
+/// [PPC-Book1 p:108 s:4.6.3] `stfdx` stores FRS into the doubleword at EA = (RA|0) + (RB).
+/// [AltiVec-PEM p:6-28 s:6.2] `stvx` stores VS into the quadword at EA = ((RA|0) + (RB)) & ~0xF.
+#[test]
+fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_back() {
+    let stfdx = word(PpuInstruction::Stfdx {
+        frs: 1,
+        ra: 1,
+        rb: 9,
+    });
+    let stvx = word(PpuInstruction::Stvx {
+        vs: 0,
+        ra: 1,
+        rb: 9,
+    });
+    let stdcx = word(PpuInstruction::Stdcx {
+        rs: 3,
+        ra: 0,
+        rb: 9,
+    });
+    type Row = (&'static str, Vec<u32>, [(u64, Option<u16>); 2]);
+    let rows: [Row; 18] = [
+        (
+            "a back chain load of r1",
+            vec![stdu(1, 1, -112), std(0, 1, 128), ld(1, 1, 0), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "a back chain load of r1 and another slot",
+            vec![std(0, 1, 24), stdu(1, 1, -112), ld(1, 1, 0), ld(0, 1, 16)],
+            RESOLVED,
+        ),
+        (
+            "a frame pointer near the end of the reach",
+            vec![
+                addi(31, 1, 0x7000),
+                std(0, 31, 0x2000),
+                stdu(1, 1, -112),
+                ld(0, 31, 0x2000),
+            ],
+            UNRESOLVED,
+        ),
+        (
+            "a frame pointer plus a constant",
+            vec![addi(31, 1, 8), std(0, 31, 8), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "a frame pointer that loads",
+            vec![std(0, 1, 16), mr(31, 1), ld(0, 31, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "a frame pointer that restores r1",
+            vec![
+                mr(31, 1),
+                stdu(1, 1, -112),
+                std(0, 1, 128),
+                mr(1, 31),
+                ld(0, 1, 16),
+            ],
+            UNRESOLVED,
+        ),
+        (
+            "a frame pointer that restores r1 and another slot",
+            vec![
+                std(0, 1, 24),
+                mr(31, 1),
+                stdu(1, 1, -112),
+                mr(1, 31),
+                ld(0, 1, 16),
+            ],
+            RESOLVED,
+        ),
+        (
+            "a frame pointer that stores",
+            vec![mr(31, 1), std(0, 31, 16), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "a store conditional over the copy",
+            vec![std(0, 1, 16), addi(9, 1, 16), stdcx, ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "an indexed floating-point store",
+            vec![
+                std(0, 1, 16),
+                lfd(1, 1, 16),
+                addi(9, 0, 32),
+                stfdx,
+                ld(0, 1, 32),
+            ],
+            UNRESOLVED,
+        ),
+        (
+            "an indexed load",
+            vec![std(0, 1, 16), addi(9, 0, 16), ldx(0, 1, 9)],
+            UNRESOLVED,
+        ),
+        (
+            "an indexed load at r1",
+            vec![std(0, 1, 0), ldx(0, 0, 1)],
+            UNRESOLVED,
+        ),
+        (
+            "an indexed store",
+            vec![addi(9, 0, 16), stdx(0, 1, 9), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "an indexed vector store",
+            vec![
+                std(0, 1, 16),
+                lfd(1, 1, 16),
+                addi(9, 0, 32),
+                stvx,
+                ld(0, 1, 32),
+            ],
+            UNRESOLVED,
+        ),
+        (
+            "an r1 that a load gives",
+            vec![std(0, 1, 16), ld(1, 1, 8), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "an r1 that an indexed update moves and a back chain load restores",
+            vec![std(0, 1, 16), stdux(1, 1, 9), ld(1, 1, 0), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "an r1 that moves out of reach and back",
+            vec![std(0, 1, 16), addis(1, 1, 1), addis(1, 1, -1), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "an r1 that stays and another base",
+            vec![std(0, 1, 16), ld(0, 9, 16)],
+            RESOLVED,
+        ),
+    ];
+    for (way, between, expected) in rows {
+        assert_eq!(after_a_call_copies_ctr(&between), expected, "{way}");
+    }
 }
 
 /// The `stfd` writes an FPR over the copy of CTR at 16(r1), so the `ld`
