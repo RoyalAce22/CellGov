@@ -5,7 +5,7 @@ mod exec;
 mod facility;
 mod state;
 
-pub(crate) use exec::{execute, moves_decrementer};
+pub(crate) use exec::{execute, moves_decrementer, reserved_spr_move};
 pub(crate) use facility::unavailable;
 pub use state::{SlbEntry, SupervisorState};
 
@@ -24,6 +24,10 @@ mod hypervisor_spr_tests;
 #[cfg(test)]
 #[path = "tests/pir_tests.rs"]
 mod pir_tests;
+
+#[cfg(test)]
+#[path = "tests/reserved_spr_tests.rs"]
+mod reserved_spr_tests;
 
 #[cfg(test)]
 #[path = "tests/facility_tests.rs"]

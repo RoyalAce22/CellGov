@@ -597,7 +597,8 @@ pub enum PpuInstruction {
     /// A defined PowerPC instruction the PPE does not implement and
     /// CellGov has no other variant for. `raw` is the whole word, and
     /// [`super::ppe_illegal_mnemonic`] names it. Execution faults as an
-    /// illegal instruction.
+    /// illegal instruction. An mfspr or mtspr of a reserved SPR with
+    /// MSR\[PR\] = 0 is a CellGov stop instead.
     ///
     /// [CBE-Handbook p:738 s:A.2.4.1] fre(.) is a Book I instruction the PPE does not implement.
     /// [CBE-Handbook p:739 s:A.2.4.1] frsqrtes(.) is a Book I instruction the PPE does not implement.

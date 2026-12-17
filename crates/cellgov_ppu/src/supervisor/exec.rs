@@ -96,6 +96,28 @@ fn moves_hypervisor_spr(raw: u32) -> bool {
     class == SprClass::Hypervisor
 }
 
+/// The stop for an `mfspr` or `mtspr` of a reserved SPR with MSR\[PR\] = 0,
+/// or `None` for any other word or state.
+///
+/// [CBEA p:312 s:Appendix E] E.4: in privileged state an mtspr or mfspr of an inaccessible SPR runs as a no-op.
+/// [CBE-Handbook p:254 s:9.5.9] An mtspr or mfspr of a reserved SPR takes an illegal-instruction interrupt.
+///
+/// The documents disagree, so CellGov refuses the move.
+pub(crate) fn reserved_spr_move(raw: u32, state: &PpuState) -> Option<ExecuteVerdict> {
+    if state.supervisor().is_none_or(|s| s.problem_state()) || raw >> 26 != 31 {
+        return None;
+    }
+    let spr = spr_number(raw);
+    let class = match (raw >> 1) & 0x3FF {
+        339 => spr_read_class(spr),
+        467 => spr_write_class(spr),
+        _ => return None,
+    };
+    (class == SprClass::Reserved).then_some(ExecuteVerdict::Fault(PpuFault::Unmodelled(
+        "an SPR move of a reserved SPR with MSR[PR] = 0",
+    )))
+}
+
 /// The CellGov stop for a privileged form that supervisor state runs on
 /// the console and the PPU does not model.
 fn unmodelled(mnemonic: &'static str) -> ExecuteVerdict {

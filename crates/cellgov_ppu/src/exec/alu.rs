@@ -471,10 +471,15 @@ pub(crate) fn execute(insn: &PpuInstruction, state: &mut PpuState) -> ExecuteVer
         }
         // [CBE-Handbook p:739 s:A.2.4.1] The PPE does not implement mcrxr.
         PpuInstruction::Mcrxr { bf: _ } => ExecuteVerdict::Fault(PpuFault::illegal("mcrxr")),
-        PpuInstruction::PpeIllegal { raw } => match crate::instruction::ppe_illegal_mnemonic(raw) {
-            Some(mnemonic) => ExecuteVerdict::Fault(PpuFault::illegal(mnemonic)),
-            None => ExecuteVerdict::Fault(PpuFault::illegal("ppe-illegal word")),
-        },
+        PpuInstruction::PpeIllegal { raw } => {
+            if let Some(verdict) = crate::supervisor::reserved_spr_move(raw, state) {
+                return verdict;
+            }
+            match crate::instruction::ppe_illegal_mnemonic(raw) {
+                Some(mnemonic) => ExecuteVerdict::Fault(PpuFault::illegal(mnemonic)),
+                None => ExecuteVerdict::Fault(PpuFault::illegal("ppe-illegal word")),
+            }
+        }
         PpuInstruction::PpePrivileged { raw } => {
             if let Some(verdict) = crate::supervisor::execute(raw, state) {
                 return verdict;
