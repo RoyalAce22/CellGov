@@ -40,20 +40,7 @@ struct Capture {
     done: u64,
     /// Each loop's store and offset into the line.
     loops: &'static [(Store, u16)],
-    /// The loops that the model times more than [`AGREE`] above the
-    /// console's fastest run, each with the most cycles an iteration it
-    /// may lie above it.
-    residuals: &'static [(usize, f64)],
 }
-
-/// The bound of an `stdux` loop across a sector.
-///
-/// The model gives each such loop 2 cycles more than the console. Its
-/// `subf` reaches the next store's address 3 cycles after its data
-/// latency, as on the console. An `stdux` has the microword count of an
-/// `std`, so the model adds no cycles to its split, and the 2 cycles
-/// stay open.
-const STDUX_ACROSS: f64 = 2.5;
 
 /// The captures, sorted by probe name.
 const CAPTURES: [Capture; 2] = [
@@ -74,7 +61,6 @@ const CAPTURES: [Capture; 2] = [
             (Store::Stfdux, 16),
             (Store::Stfdux, 28),
         ],
-        residuals: &[(8, STDUX_ACROSS), (9, STDUX_ACROSS)],
     },
     Capture {
         probe: "ppu_issue_sector_cross_store_forms_offsets",
@@ -87,13 +73,6 @@ const CAPTURES: [Capture; 2] = [
             (Store::Stdux, 29),
             (Store::Stdux, 30),
             (Store::Stdux, 31),
-        ],
-        residuals: &[
-            (2, STDUX_ACROSS),
-            (3, STDUX_ACROSS),
-            (4, STDUX_ACROSS),
-            (5, STDUX_ACROSS),
-            (6, STDUX_ACROSS),
         ],
     },
 ];
@@ -243,22 +222,20 @@ fn rows(capture: &Capture) -> Vec<(f64, Console)> {
 const AGREE: f64 = 0.5;
 
 #[test]
-fn the_issue_model_times_each_loop_within_half_a_cycle_of_the_console_but_each_stdux_across_a_sector_above_it(
-) {
+fn the_issue_model_times_each_loop_within_half_a_cycle_of_the_console() {
     for capture in &CAPTURES {
         let rows = rows(capture);
         assert_eq!(rows.len(), capture.loops.len(), "{}", capture.probe);
         for (l, (cellgov, c)) in rows.iter().enumerate() {
             let gap = cellgov - c.fastest;
-            let agrees = match capture.residuals.iter().find(|r| r.0 == l) {
-                Some(&(_, bound)) => gap > AGREE && gap <= bound,
-                None => gap.abs() <= AGREE,
-            };
             assert!(
-                agrees,
+                gap.abs() <= AGREE,
                 "{}: loop {l} ({:?} at {}): CellGov {cellgov:.3} cycles an iteration, the \
                  console's fastest {:.3}",
-                capture.probe, capture.loops[l].0, capture.loops[l].1, c.fastest,
+                capture.probe,
+                capture.loops[l].0,
+                capture.loops[l].1,
+                c.fastest,
             );
         }
     }

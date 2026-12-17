@@ -356,6 +356,7 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
                 .index(rb))
         }
         I::Stdx { rs, ra, rb } => one(store(INT_STORE, ea_x(state, ra, rb), 8)
+            .split(StoreSplit::Indexed)
             .src(gpr(rs))
             .base(ra)
             .index(rb)),

@@ -1976,12 +1976,12 @@ fn store_width_split_cycles(len: u8, word_aligned: bool, split: StoreSplit) -> u
             } else {
                 0
             };
-            let stdu = if split == StoreSplit::Stdu {
-                k::PPU_SECTOR_CROSS_STDU_CYCLES
-            } else {
-                0
+            let form = match split {
+                StoreSplit::Indexed | StoreSplit::Byte => k::PPU_SECTOR_CROSS_INDEXED_STORE_CYCLES,
+                StoreSplit::Stdu => k::PPU_SECTOR_CROSS_STDU_CYCLES,
+                StoreSplit::Word | StoreSplit::IndexedUpdate => 0,
             };
-            k::PPU_SECTOR_CROSS_STORE_CYCLES + retry + stdu
+            k::PPU_SECTOR_CROSS_STORE_CYCLES + retry + form
         }
         4 => k::PPU_SECTOR_CROSS_WORD_STORE_CYCLES,
         2 => k::PPU_SECTOR_CROSS_HALFWORD_STORE_CYCLES,

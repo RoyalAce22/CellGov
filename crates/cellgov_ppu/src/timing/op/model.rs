@@ -123,16 +123,19 @@ impl LoadSplit {
 /// [CBE-Handbook p:731] Table A-5 gives the microword counts of each form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StoreSplit {
-    /// By word, then by byte when a word half still crosses: `std` and
-    /// `stdx`.
+    /// By word, then by byte when a word half still crosses: `std`.
     ///
     /// Each other store that no variant names also takes this value, and
     /// the pipeline charges it by its width alone. [CBE-Handbook p:731]
     /// and [CBE-Handbook p:732] Table A-5 has the PPE handle `sth` and
-    /// `stw` by byte. No capture times `stwu`, `sthu` or `stfdu` across a
-    /// sector, so they take the cost of their plain forms.
+    /// `stw` by byte. `stwu`, `sthu` and `stfdu` take the cost of their
+    /// plain forms. In the `ppu_issue_sector_cross_store_dforms` capture,
+    /// a loop of each with its `addi` across a sector takes more cycles
+    /// than the loop of its plain form.
     Word,
-    /// By byte at once: `stdbrx`.
+    /// As [`StoreSplit::Word`], with the cost of an X-form: `stdx`.
+    Indexed,
+    /// By byte at once, with the cost of an X-form: `stdbrx`.
     Byte,
     /// As [`StoreSplit::Word`], with 3 more microwords: `stdu`.
     Stdu,

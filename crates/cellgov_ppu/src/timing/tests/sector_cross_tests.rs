@@ -169,6 +169,7 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
     });
     let word_split = k::PPU_SECTOR_CROSS_STORE_CYCLES;
     let byte_retry = word_split + k::PPU_SECTOR_CROSS_STORE_BYTE_RETRY_CYCLES;
+    let indexed = k::PPU_SECTOR_CROSS_INDEXED_STORE_CYCLES;
     let float = k::PPU_SECTOR_CROSS_FLOAT_STORE_CYCLES;
     let half = k::PPU_SECTOR_CROSS_HALFWORD_STORE_CYCLES;
     let word = k::PPU_SECTOR_CROSS_WORD_STORE_CYCLES;
@@ -177,11 +178,13 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
     let stfdux_more = k::PPU_SECTOR_CROSS_STFDUX_CYCLES;
     let sthux_more = k::PPU_SECTOR_CROSS_STHUX_CYCLES;
     let stwux_more = k::PPU_SECTOR_CROSS_STWUX_CYCLES;
-    let rows: [(&str, u64, u64); 28] = [
+    let rows: [(&str, u64, u64); 30] = [
         ("std 24", store_gap(&std, 24), store_gap(&std, 16)),
+        ("std 25", store_gap_based(&std, 24, 1), byte_retry),
         ("std 28", store_gap(&std, 28), word_split),
+        ("std 29", store_gap_based(&std, 28, 1), byte_retry),
         ("stdbrx 24", store_gap(&stdbrx, 24), store_gap(&stdbrx, 16)),
-        ("stdbrx 28", store_gap(&stdbrx, 28), byte_retry),
+        ("stdbrx 28", store_gap(&stdbrx, 28), byte_retry + indexed),
         ("stdu 24", store_gap(&stdu, 24), store_gap(&stdu, 16)),
         ("stdu 28", store_gap(&stdu, 28), word_split + stdu_more),
         (
@@ -191,12 +194,12 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
         ),
         ("stdux 25", store_gap(&stdux, 25), byte_retry + stdux_more),
         ("stdux 28", store_gap(&stdux, 28), word_split + stdux_more),
-        ("stdx 25", store_gap(&stdx, 25), byte_retry),
-        ("stdx 26", store_gap(&stdx, 26), byte_retry),
-        ("stdx 27", store_gap(&stdx, 27), byte_retry),
-        ("stdx 28", store_gap(&stdx, 28), word_split),
-        ("stdx 29", store_gap(&stdx, 29), byte_retry),
-        ("stdx 31", store_gap(&stdx, 31), byte_retry),
+        ("stdx 25", store_gap(&stdx, 25), byte_retry + indexed),
+        ("stdx 26", store_gap(&stdx, 26), byte_retry + indexed),
+        ("stdx 27", store_gap(&stdx, 27), byte_retry + indexed),
+        ("stdx 28", store_gap(&stdx, 28), word_split + indexed),
+        ("stdx 29", store_gap(&stdx, 29), byte_retry + indexed),
+        ("stdx 31", store_gap(&stdx, 31), byte_retry + indexed),
         ("stfd 25", store_gap(&stfd, 25), store_gap(&stfd, 16)),
         ("stfd 28", store_gap(&stfd, 28), float),
         ("stfdux 25", store_gap(&stfdux, 25), store_gap(&stfdux, 16)),
