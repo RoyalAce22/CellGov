@@ -3,7 +3,9 @@
 //! The `ppu_issue_load_miss_machines` capture shows that such loads and
 //! touches take the L2's read-and-claim machines that store misses take:
 //! - the seventh of a run of such loads waits for a machine;
-//! - a load miss after six store misses waits for a machine.
+//! - a load miss after six store misses waits for a machine;
+//! - the fetch of a store miss and the fetch of a load or touch miss wait
+//!   for each other.
 
 use crate::instruction::PpuInstruction as I;
 use crate::state::PpuState;
@@ -96,8 +98,8 @@ fn a_sync_waits_for_the_machine_of_a_load_or_touch_that_misses_the_l2() {
     // from that instruction's issue before the `sync` can start its hold.
     let load = k::PPU_LOAD_MISS_RC_CYCLES;
     let flush = k::PPU_DCBF_MISS_SYNC_CYCLES;
-    let store = k::PPU_STORE_MISS_FETCH_CYCLES + k::PPU_STORE_MISS_RC_FULL_CYCLES;
-    let rows: [(Vec<I>, usize, u64); 4] = [
+    let store = k::PPU_STORE_MISS_FETCH_CYCLES;
+    let rows: [(Vec<I>, usize, u64); 6] = [
         // A touch miss alone.
         (vec![dcbt(0)], 0, load),
         // The touch waits for the first `dcbf`'s machine, and the `sync`
@@ -110,9 +112,13 @@ fn a_sync_waits_for_the_machine_of_a_load_or_touch_that_misses_the_l2() {
             0,
             flush + k::PPU_MEMORY_LOAD_USE_CYCLES,
         ),
-        // The store waits for the first load's machine, and finds every
-        // machine busy.
-        ((1..7).map(lwz).chain([stw(0)]).collect(), 0, load + store),
+        // The store's fetch waits for the load's fetch.
+        (vec![lwz(1), stw(0)], 0, load + store),
+        // The store's fetch waits for the last load's fetch, and then finds
+        // a machine free.
+        ((1..7).map(lwz).chain([stw(0)]).collect(), 5, load + store),
+        // The load's fetch waits for the store's fetch.
+        (vec![stw(0), lwz(1)], 0, store + load),
     ];
     for (body, waited, wait) in rows {
         let insns: Vec<I> = body.into_iter().chain([SYNC, ADDI]).collect();

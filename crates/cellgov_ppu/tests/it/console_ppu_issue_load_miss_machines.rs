@@ -204,19 +204,33 @@ fn a_seventh_load_miss_waits_for_a_machine() {
     }
 }
 
-/// Six store misses take the six machines, so a load miss after them waits
-/// for the first one's fetch. After five, a machine is free.
 #[test]
-fn a_load_miss_after_six_store_misses_waits_for_a_machine() {
+fn a_store_miss_and_a_load_or_touch_miss_wait_for_each_other_s_fetch_that_started_before_it() {
     let (console, cellgov) = (console(), cellgov());
-    let seen = step(&console, Body::Stores(6), Body::Stores(5));
-    for (who, cycles) in [("console", &console), ("CellGov", &cellgov)] {
-        let more = step(cycles, Body::Stores(6), Body::Stores(5));
-        assert!(
-            more > MACHINE_WAIT && more > seen / 2.0,
-            "{who}: a load miss after 6 store misses takes {more:.0} cycles more than after 5, \
-             the console {seen:.0}",
-        );
+    // Each row: a body, the body without the later miss, and whether that
+    // miss waits for an earlier fetch. A store miss after 8 load misses
+    // waits for none: it fetches beside the seventh and the eighth, which
+    // wait for machines. A load miss after 6 store misses also waits for a
+    // machine, so it takes a step more than after 5.
+    let rows = [
+        (Body::Loads(1, true), Body::Touches(0, true), true),
+        (Body::Loads(6, true), Body::Loads(6, false), true),
+        (Body::Loads(8, true), Body::Loads(8, false), false),
+        (Body::Stores(5), Body::Stores(0), true),
+        (Body::Stores(6), Body::Stores(0), true),
+        (Body::Stores(6), Body::Stores(5), true),
+        (Body::Touches(1, true), Body::Touches(0, true), true),
+    ];
+    for (more, fewer, waits) in rows {
+        let seen = step(&console, more, fewer);
+        for (who, cycles) in [("console", &console), ("CellGov", &cellgov)] {
+            let took = step(cycles, more, fewer);
+            let waited = took > MACHINE_WAIT && took > seen / 2.0;
+            assert_eq!(
+                waited, waits,
+                "{who}: {more:?} takes {took:.0} cycles more than {fewer:?}, the console {seen:.0}",
+            );
+        }
     }
 }
 

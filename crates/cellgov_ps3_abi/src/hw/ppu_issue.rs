@@ -404,9 +404,11 @@ pub const PPU_ISYNC_STORE_CYCLES: u64 = 17;
 pub const PPU_STORE_MISS_FETCH_CYCLES: u64 = PPU_MEMORY_LOAD_USE_CYCLES - PPU_L2_LOAD_USE_CYCLES;
 
 /// The cycles a store to a line the L2 does not hold adds to its fetch
-/// when every read-and-claim machine of the L2 is busy at the cycle the L2
-/// takes its request, and the machine free first does not fetch a line
-/// for a store.
+/// when every read-and-claim machine of the L2 is busy at the cycle its
+/// fetch can start, and the machine free first does not fetch a line for
+/// a store. That cycle is the cycle the L2 takes its request, or the end
+/// of each fetch for a load or a touch that started by then, whichever is
+/// later.
 ///
 /// [CBE-Handbook p:143 s:6.1.5.6] An RC state machine does not acknowledge a miss while the castout machine is busy, and the CIU reissues the access.
 ///
@@ -418,9 +420,9 @@ pub const PPU_STORE_MISS_FETCH_CYCLES: u64 = PPU_MEMORY_LOAD_USE_CYCLES - PPU_L2
 pub const PPU_STORE_MISS_RC_FULL_CYCLES: u64 = 80;
 
 /// The cycles a store to a line the L2 does not hold adds to its fetch
-/// when every read-and-claim machine of the L2 is busy at the cycle the L2
-/// takes its request, and the machine free first fetches a line for a
-/// store.
+/// when every read-and-claim machine of the L2 is busy at the cycle its
+/// fetch can start ([`PPU_STORE_MISS_RC_FULL_CYCLES`]), and the machine
+/// free first fetches a line for a store.
 ///
 /// In the `ppu_issue_store_miss_machines` capture, a `sync` after a run of
 /// seven store misses takes about 382 cycles an iteration more than after
@@ -429,6 +431,17 @@ pub const PPU_STORE_MISS_RC_FULL_CYCLES: u64 = 80;
 /// longer than one that waits for a `dcbf`
 /// ([`PPU_STORE_MISS_RC_FULL_CYCLES`]). The documents do not say why.
 pub const PPU_STORE_MISS_RC_FULL_STORE_CYCLES: u64 = 200;
+
+/// The cycles a load or a touch of a line the L2 does not hold adds to its
+/// fetch when every read-and-claim machine of the L2 is busy at its issue,
+/// and the machine free first fetches a line for a store.
+///
+/// The documents do not say what a miss does when every RC machine is
+/// busy. In the `ppu_issue_load_miss_machines` capture, a load miss after
+/// six store misses takes about 243 cycles an iteration more than after
+/// five. Without this wait the issue model gives 114, and the value is the
+/// difference.
+pub const PPU_LOAD_MISS_RC_FULL_STORE_CYCLES: u64 = 129;
 
 /// The cycles a `dcbf` of a line the L2 does not hold adds to its task
 /// when every read-and-claim machine of the L2 is busy at the cycle the L2

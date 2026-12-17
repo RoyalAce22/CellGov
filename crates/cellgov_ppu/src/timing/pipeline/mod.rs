@@ -46,7 +46,7 @@ use cellgov_ps3_abi::hw::ppu_issue as k;
 use pressure::{divides, note_divide, note_pressure, sibling_stall, stretch_pending, weigh_over};
 use store_queue::{
     barrier_start, bytes_in, claim_rc_machine, queue_flush_miss, queue_room, queue_store,
-    rc_free_for,
+    reload_free_for,
 };
 
 mod pressure;
@@ -335,6 +335,18 @@ const PRESSURE_WINDOW_INSTRUCTIONS: u32 = 8;
 /// the cache.
 const PENDING_ENTRIES: usize = k::PPU_STORE_QUEUE_ENTRIES + k::PPU_STORE_WRITE_BACK_ENTRIES;
 
+/// The kind of task a read-and-claim machine of the L2 does.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum RcTask {
+    /// A `dcbf` of a line the L2 does not hold, or no task.
+    #[default]
+    Flush,
+    /// The fetch of a line from memory for a load or a touch.
+    Reload,
+    /// The fetch of a line from memory for a store.
+    Store,
+}
+
 /// One pending store entry: the bytes stores wrote to one 16-byte block.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Queued {
@@ -380,9 +392,9 @@ struct Tables {
     /// The L2 congruence class of the line of each read-and-claim
     /// machine's last task, beside that machine's cycle in `rc_free`.
     classes: [u64; k::PPU_L2_RC_MACHINES],
-    /// Whether the last task of each read-and-claim machine is the fetch
-    /// of a line for a store, beside that machine's cycle in `rc_free`.
-    store_fetches: [bool; k::PPU_L2_RC_MACHINES],
+    /// The kind of the last task of each read-and-claim machine, beside
+    /// that machine's cycle in `rc_free`.
+    tasks: [RcTask; k::PPU_L2_RC_MACHINES],
     /// The cycle each task that a runnable sibling thread keeps on a
     /// read-and-claim machine completes, or 0. [`PpeTiming::set_siblings`]
     /// sets them from [`PpeIssuePressure::l2_tasks`].
@@ -581,7 +593,7 @@ impl PpeTiming {
                 l2_request_free: 0,
                 rc_free: [0; k::PPU_L2_RC_MACHINES],
                 classes: [0; k::PPU_L2_RC_MACHINES],
-                store_fetches: [false; k::PPU_L2_RC_MACHINES],
+                tasks: [RcTask::Flush; k::PPU_L2_RC_MACHINES],
                 sibling_rc_free: [0; k::PPU_L2_RC_MACHINES],
                 sibling_classes: [0; k::PPU_L2_RC_MACHINES],
                 sibling_tasks: [L2Task::FREE; k::PPU_L2_RC_MACHINES],
@@ -1245,7 +1257,7 @@ impl PpeTiming {
                 // (`Caches::load_line`) in two cases:
                 // - it misses the L1 for a line no touch still brings;
                 // - it hits a set that a touch reload from memory will write.
-                let machine_free = ra.map_or(0, |ra| rc_free_for(&self.tables, ra));
+                let machine_free = ra.map_or(0, |ra| reload_free_for(&self.tables, t, ra));
                 let touched = self.tables.caches.touch_after(t, ea, ra, machine_free);
                 if let (Some(sent), Some(ra)) = (touched.fetch, ra) {
                     claim_rc_machine(
@@ -1253,7 +1265,7 @@ impl PpeTiming {
                         sent,
                         ra,
                         k::PPU_LOAD_MISS_RC_CYCLES,
-                        false,
+                        RcTask::Reload,
                     );
                 }
                 let c = &mut self.core;
@@ -1825,7 +1837,10 @@ fn barrier_cycles(barrier: Barrier, queued: bool) -> u64 {
 /// - the first cycle its L1 misses can go to the L2, or 0.
 ///
 /// Each line the L2 does not hold waits for a read-and-claim machine in
-/// its own L2 congruence class. It then takes that machine from the
+/// its own L2 congruence class, and for each fetch for a store that
+/// started by the cycle a machine can take it ([`reload_free_for`]). An
+/// older store's fetch that starts later holds no load. It then takes
+/// that machine from the
 /// later of its own start and `busy`, the cycle a flush or store-back of
 /// the load's lines finishes. So a load across two such lines takes two
 /// machines, and a first line the L2 holds takes none.
@@ -1840,11 +1855,17 @@ fn load_lines(tables: &mut Tables, t: u64, at: Operand, skip_l1: bool, busy: u64
     let (mut level, mut queued) = (Level::L1, 0);
     for line in Caches::load_lines(at) {
         let ra = line.address();
-        let machine_free = rc_free_for(tables, ra);
+        let machine_free = reload_free_for(tables, t, ra);
         let (got, goes) = tables.caches.load_line(t, line, skip_l1, machine_free);
         if got == Level::Memory {
             let start = t.max(goes).max(busy);
-            claim_rc_machine(tables, start, ra, k::PPU_LOAD_MISS_RC_CYCLES, false);
+            claim_rc_machine(
+                tables,
+                start,
+                ra,
+                k::PPU_LOAD_MISS_RC_CYCLES,
+                RcTask::Reload,
+            );
         }
         level = level.max(got);
         queued = queued.max(goes);

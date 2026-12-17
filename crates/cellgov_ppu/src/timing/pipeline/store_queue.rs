@@ -2,7 +2,7 @@
 //! for, and the bytes each entry keeps until it writes them into the
 //! cache.
 
-use super::{Barrier, Op, Operand, Queued, Tables, PENDING_ENTRIES};
+use super::{Barrier, Op, Operand, Queued, RcTask, Tables, PENDING_ENTRIES};
 use cellgov_ps3_abi::hw::ppu_issue as k;
 
 #[cfg(test)]
@@ -102,17 +102,17 @@ impl Tables {
 ///
 /// [CBE-Handbook p:143 s:6.1.5.6] the L2 has six read-and-claim state machines, and two of them never work on one congruence class at once.
 /// [CBE-Handbook p:140 s:6.1.5.1] the L2 has a real-address index.
-pub(super) fn claim_rc_machine(tables: &mut Tables, last: u64, ra: u64, cycles: u64, store: bool) {
+pub(super) fn claim_rc_machine(tables: &mut Tables, last: u64, ra: u64, cycles: u64, task: RcTask) {
     let start = last.max(rc_free_for(tables, ra));
     let machines = tables
         .rc_free
         .iter_mut()
         .zip(&mut tables.classes)
-        .zip(&mut tables.store_fetches);
-    if let Some(((free, owner), fetch)) = machines.min_by_key(|((free, _), _)| **free) {
+        .zip(&mut tables.tasks);
+    if let Some(((free, owner), kind)) = machines.min_by_key(|((free, _), _)| **free) {
         *free = start + cycles;
         *owner = l2_class(ra);
-        *fetch = store;
+        *kind = task;
     }
 }
 
@@ -148,27 +148,94 @@ pub(super) fn queue_flush_miss(tables: &mut Tables, t: u64, ra: u64) {
     } else {
         0
     };
-    claim_rc_machine(tables, sent, ra, k::PPU_DCBF_MISS_SYNC_CYCLES + wait, false);
+    claim_rc_machine(
+        tables,
+        sent,
+        ra,
+        k::PPU_DCBF_MISS_SYNC_CYCLES + wait,
+        RcTask::Flush,
+    );
     tables.flush_queued = tables.flush_queued.max(t + k::PPU_DCBF_MISS_QUEUE_CYCLES);
 }
 
-/// The cycles a store miss whose request the L2 takes at `sent` adds to
-/// its fetch:
-/// - none while a read-and-claim machine is free at `sent`;
+/// The cycles a store miss whose fetch can start at `at` adds to its
+/// fetch. `at` is the cycle the L2 takes the store's request, or the end
+/// of each fetch for a load or a touch that started by then
+/// ([`fetches_done`]), whichever is later:
+/// - none while a read-and-claim machine is free at `at`;
 /// - [`PPU_STORE_MISS_RC_FULL_CYCLES`] when every machine is busy;
 /// - [`PPU_STORE_MISS_RC_FULL_STORE_CYCLES`] when every machine is busy
 ///   and the machine that is free first fetches a line for a store.
 ///
 /// [`PPU_STORE_MISS_RC_FULL_CYCLES`]: k::PPU_STORE_MISS_RC_FULL_CYCLES
 /// [`PPU_STORE_MISS_RC_FULL_STORE_CYCLES`]: k::PPU_STORE_MISS_RC_FULL_STORE_CYCLES
-fn store_miss_wait(tables: &Tables, sent: u64) -> u64 {
-    if first_free(tables) <= sent {
-        return 0;
+fn store_miss_wait(tables: &Tables, at: u64) -> u64 {
+    match full_behind(tables, at) {
+        None => 0,
+        Some(RcTask::Store) => k::PPU_STORE_MISS_RC_FULL_STORE_CYCLES,
+        Some(_) => k::PPU_STORE_MISS_RC_FULL_CYCLES,
     }
-    let first = tables.rc_free.iter().zip(&tables.store_fetches);
-    match first.min_by_key(|(free, _)| **free) {
-        Some((_, true)) => k::PPU_STORE_MISS_RC_FULL_STORE_CYCLES,
-        _ => k::PPU_STORE_MISS_RC_FULL_CYCLES,
+}
+
+/// The kind of task of this thread's machine free first when every
+/// read-and-claim machine of the L2 is busy at `at`, or `None` while one
+/// is free.
+///
+/// The siblings' tasks keep machines busy ([`first_free`]) but carry no
+/// kind, so the kind is always that of a machine of this thread, which
+/// can be free already when a sibling's tasks fill the L2.
+fn full_behind(tables: &Tables, at: u64) -> Option<RcTask> {
+    if first_free(tables) <= at {
+        return None;
+    }
+    let first = tables.rc_free.iter().zip(&tables.tasks);
+    first.min_by_key(|(free, _)| **free).map(|(_, &task)| task)
+}
+
+/// The later of `at` and the cycle each fetch of kind `kind` that started
+/// by `at` completes.
+///
+/// A fetch of a line from memory for a store waits for each fetch for a
+/// load or a touch that started before it, and the other way round. A
+/// fetch that waits for a machine past `at` holds no fetch of the other
+/// kind. CellGov takes the last [`PPU_STORE_MISS_FETCH_CYCLES`] of a task
+/// as its fetch.
+///
+/// The documents give no such wait. In the `ppu_issue_load_miss_machines`
+/// capture, cycles an iteration:
+/// - a store miss alone takes 1778, and after one load or touch miss of
+///   another line about 2170;
+/// - 6 load misses take 1759, and 6 then a store miss 2086;
+/// - 8 load misses take 2046, and 8 then a store miss 2050;
+/// - a load miss alone takes 1762, and after 5 store misses 1987.
+///
+/// [`PPU_STORE_MISS_FETCH_CYCLES`]: k::PPU_STORE_MISS_FETCH_CYCLES
+fn fetches_done(tables: &Tables, at: u64, kind: RcTask) -> u64 {
+    tables
+        .rc_free
+        .iter()
+        .zip(&tables.tasks)
+        .filter(|&(&free, &task)| {
+            task == kind && free.saturating_sub(k::PPU_STORE_MISS_FETCH_CYCLES) <= at
+        })
+        .map(|(&free, _)| free)
+        .fold(at, u64::max)
+}
+
+/// The first cycle the fetch of the line at real address `ra` for a load
+/// or a touch at cycle `t` can start: once a read-and-claim machine can
+/// take it ([`rc_free_for`]), and each fetch for a store that started by
+/// then completes ([`fetches_done`]). When every machine is busy at `t`
+/// and the machine free first fetches a line for a store, the fetch starts
+/// [`PPU_LOAD_MISS_RC_FULL_STORE_CYCLES`] later still.
+///
+/// [`PPU_LOAD_MISS_RC_FULL_STORE_CYCLES`]: k::PPU_LOAD_MISS_RC_FULL_STORE_CYCLES
+pub(super) fn reload_free_for(tables: &Tables, t: u64, ra: u64) -> u64 {
+    let start = fetches_done(tables, t.max(rc_free_for(tables, ra)), RcTask::Store);
+    if full_behind(tables, t) == Some(RcTask::Store) {
+        start + k::PPU_LOAD_MISS_RC_FULL_STORE_CYCLES
+    } else {
+        start
     }
 }
 
@@ -338,15 +405,19 @@ pub(super) fn queue_room(tables: &Tables, t: u64, ea: u64, len: u8) -> u64 {
 /// line from memory, [`PPU_STORE_MISS_FETCH_CYCLES`] after the cycle the
 /// L2 takes the store's request or after a read-and-claim machine is free
 /// and no machine works on the line's L2 congruence class, whichever is
-/// later.
+/// later. The fetch also waits for each fetch for a load or a touch that
+/// started by the cycle the L2 takes the store's request
+/// ([`fetches_done`]). An older load's fetch that waits for a machine
+/// past that cycle holds no store.
 /// A store that crosses into a second line the L2 does not hold takes a
 /// second machine, in that line's class. In the
 /// `ppu_issue_store_cross_machines` capture, a `sync` after 4 such stores
 /// waits a round more than after 3, as after 8 store misses of one line
 /// each. The entries keep their drain times. The request
 /// takes its data to the L2, so it is ready from `t` as the entries are.
-/// When every read-and-claim machine is busy at the cycle the L2
-/// takes the request, the fetch takes more ([`store_miss_wait`]).
+/// When every read-and-claim machine is busy at the cycle the fetch can
+/// start, after those load and touch fetches, the fetch takes more
+/// ([`store_miss_wait`]).
 ///
 /// [`PPU_STORE_MISS_FETCH_CYCLES`]: k::PPU_STORE_MISS_FETCH_CYCLES
 ///
@@ -383,9 +454,10 @@ pub(super) fn queue_store(
             k::PPU_L2_REQUEST_CYCLES
         };
         let sent = send_l2_request(tables, last, operand.ra, cycles);
+        let start = fetches_done(tables, sent, RcTask::Reload);
         for ra in misses.into_iter().flatten() {
-            let cycles = k::PPU_STORE_MISS_FETCH_CYCLES + store_miss_wait(tables, sent);
-            claim_rc_machine(tables, sent, ra, cycles, true);
+            let cycles = k::PPU_STORE_MISS_FETCH_CYCLES + store_miss_wait(tables, start);
+            claim_rc_machine(tables, start, ra, cycles, RcTask::Store);
         }
     }
     let Operand { ra, len, .. } = operand;
