@@ -75,6 +75,7 @@ fn doubleword_0_for_a_small_page_is_the_vsid_above_the_offsets_five_high_bits() 
     assert_eq!(d0(0x123, 0x1004_5678), 0x0012_3001);
 }
 
+/// [PPC-Book3 p:30 s:4.2.6.3] A real mode access out of hypervisor state is not Caching Inhibited and not Guarded.
 #[test]
 fn real_mode_reaches_ea_bits_2_to_63_plus_the_offset_for_either_high_bit_pattern() {
     let mut s = SupervisorState::new(MSR_SF);

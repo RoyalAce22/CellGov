@@ -164,8 +164,10 @@ pub fn translate_entry(
 ///
 /// The PPU runs no hypervisor code, because CellGov is the hypervisor. So
 /// the model holds no HRMOR and does not model the two hypervisor real
-/// modes.
+/// modes. The model also holds no HID6\[RMSC\] and no LPCR\[RMI\], which
+/// set the guarded and caching-inhibited attributes only in these modes.
 ///
+/// [PPC-Book3 p:90 s:8.2] The Real Mode Storage Control facility marks storage as non-Guarded only in hypervisor real addressing mode.
 /// [PPC-Book3 p:29 s:4.2.6] With MSR\[HV\] = 1, the HRMOR offsets an access with EA bit 0 = 0, and an access with EA bit 0 = 1 uses EA bits 2:63 as the real address.
 /// [CBE-Handbook p:99 s:4.2.8.1] Table 4-8: the PPE's hypervisor offset mode ORs the HRMOR into the EA, and its hypervisor real mode uses EA bits 22:63 as the real address.
 pub(crate) const HYPERVISOR_REAL_MODE: &str = "real addressing mode in hypervisor state";
@@ -226,6 +228,7 @@ enum Refusal {
 /// [PPC-Book3 p:46 s:4.10.2] Figure 31: with LPES1 = 1 and MSR\[HV\] = 0, an access below the limit is read/write and any other access is not permitted.
 /// [CBE-Handbook p:98 s:4.2.8] Real mode ignores the EA bits above the real address range when it forms the RA.
 /// [CBE-Handbook p:99 s:4.2.8.1] Table 4-9: a real mode access has PP 10 and C = 1.
+/// [PPC-Book3 p:30 s:4.2.6.3] A real mode access out of hypervisor state is not Caching Inhibited and not Guarded.
 fn real_mode(ea: u64, access: Access, sup: &SupervisorState) -> Result<Translation, PpuInterrupt> {
     let part = &sup.partition;
     if ea & !REAL_MODE_IGNORED_EA >= part.rm_limit() {
