@@ -164,8 +164,9 @@ pub type RegisterLine = fn(words: &[RegisterWord]) -> Line;
 /// `words` holds the words of the file, then its record words, as the
 /// rule gets them. The memory reads the range from the words that the
 /// last commit installed, and refuses each load, store and host write that
-/// touches it ([`MemError::OwnedByDevice`]). The result must depend only
-/// on `words`.
+/// touches it ([`MemError::OwnedByDevice`]). For a write of a staging
+/// batch, it reads the words that the earlier writes of the batch leave.
+/// The result must depend only on `words`.
 ///
 /// The memory refuses each change of the words that gives
 /// [`OwnedBytes::Unnamed`]. It also refuses each change that releases or
@@ -506,14 +507,26 @@ impl GuestMemory {
     /// Compute the owned ranges again from the words of each register file
     /// that has an owner.
     fn refresh_owned(&mut self) {
+        self.owned_ranges = self.owned_ranges_of(&[]);
+    }
+
+    /// The owned ranges, sorted, as `(start, stop, first word)`. The words
+    /// of file `f` are `shadow[f]` when it is `Some`, and its installed
+    /// words otherwise.
+    fn owned_ranges_of(&self, shadow: &[Option<Vec<RegisterWord>>]) -> Vec<(u64, u64, u64)> {
         let mut owned: Vec<(u64, u64, u64)> = self
             .register_files
             .iter()
-            .filter_map(|file| {
+            .enumerate()
+            .filter_map(|(f, file)| {
+                let words = shadow
+                    .get(f)
+                    .and_then(Option::as_deref)
+                    .unwrap_or(&file.words);
                 // An empty range names no owned byte. The memory refuses
                 // unnamed bytes at the declaration and at each change, so
-                // no installed words give them.
-                let OwnedBytes::Range(range) = (file.owned?)(&file.words) else {
+                // no installed or settled words give them.
+                let OwnedBytes::Range(range) = (file.owned?)(words) else {
                     return None;
                 };
                 if range.is_empty() {
@@ -525,20 +538,14 @@ impl GuestMemory {
             })
             .collect();
         owned.sort_unstable();
-        self.owned_ranges = owned;
+        owned
     }
 
     /// The first byte of `[addr, addr + length)` that a device owns, with
     /// the real address of the first word of the owner's register file, or
     /// `None` when no device owns a byte of the range.
     pub fn owned_in(&self, addr: u64, length: u64) -> Option<(u64, u64)> {
-        let end = addr.saturating_add(length);
-        // An empty range holds no byte, so no device owns a byte of it.
-        self.owned_ranges
-            .iter()
-            .filter(|&&(start, stop, _)| addr < end && start < end && addr < stop)
-            .map(|&(start, _, owner)| (start.max(addr), owner))
-            .min()
+        first_owned(&self.owned_ranges, addr, length)
     }
 
     /// The real address of the first word of each register file that owns
@@ -560,24 +567,38 @@ impl GuestMemory {
     /// The number of register files that own the byte at `byte`, which is
     /// the length of [`Self::owners_of`] without the list.
     pub fn owner_count(&self, byte: u64) -> u32 {
-        let count = self
-            .owned_ranges
-            .iter()
-            .filter(|&&(start, stop, _)| start <= byte && byte < stop)
-            .count();
-        u32::try_from(count).unwrap_or(u32::MAX)
+        count_owners(&self.owned_ranges, byte)
     }
 
     /// [`MemError::OwnedByDevice`] for the first byte of
     /// `[addr, addr + length)` that a device owns, or `None` when no
     /// device owns a byte of the range.
     pub(crate) fn owned_error(&self, addr: u64, length: u64) -> Option<MemError> {
-        let (addr, real) = self.owned_in(addr, length)?;
-        Some(MemError::OwnedByDevice {
-            addr,
-            real,
-            owners: self.owner_count(addr),
-        })
+        owned_error_in(&self.owned_ranges, addr, length)
+    }
+
+    /// [`MemError::OwnedByDevice`] for the first byte of
+    /// `[addr, addr + length)` that a device owns after the earlier writes
+    /// of a batch, or `None` when no device owns a byte of the range.
+    ///
+    /// The owner of file `f` reads `shadow[f]` when the batch changed the
+    /// words of the file, so a register store of the batch that names a
+    /// range refuses each later write of the batch into it.
+    fn batch_owned_error(
+        &self,
+        shadow: &[Option<Vec<RegisterWord>>],
+        addr: u64,
+        length: u64,
+    ) -> Option<MemError> {
+        let changed = self
+            .register_files
+            .iter()
+            .zip(shadow)
+            .any(|(file, words)| file.owned.is_some() && words.is_some());
+        if !changed {
+            return self.owned_error(addr, length);
+        }
+        owned_error_in(&self.owned_ranges_of(shadow), addr, length)
     }
 
     /// Declare the instruction at the effective address `reader` a reader
@@ -823,7 +844,7 @@ impl GuestMemory {
     ///   store to a register word;
     /// - each error of [`Self::validate_write`] for any other write;
     /// - [`MemError::OwnedByDevice`] when a device owns a byte of the
-    ///   write ([`RegisterOwned`]);
+    ///   write after the earlier writes of the batch ([`RegisterOwned`]);
     /// - [`MemError::RegisterChangeUnsettled`] when a register file cannot
     ///   settle the DMA windows that the write changes.
     pub(crate) fn settle_batch(
@@ -855,7 +876,7 @@ impl GuestMemory {
             }
             self.validate_write(w.range, w.bytes.len())?;
             let (start, length) = (addr, w.range.length());
-            if let Some(owned) = self.owned_error(start, length) {
+            if let Some(owned) = self.batch_owned_error(&words, start, length) {
                 return Err(owned);
             }
             if !self
@@ -1034,4 +1055,36 @@ impl GuestMemory {
         }
         self.refresh_owned();
     }
+}
+
+/// The first byte of `[addr, addr + length)` that a range of `ranges`
+/// holds, with the first word of that range's file.
+fn first_owned(ranges: &[(u64, u64, u64)], addr: u64, length: u64) -> Option<(u64, u64)> {
+    let end = addr.saturating_add(length);
+    // An empty range holds no byte, so no device owns a byte of it.
+    ranges
+        .iter()
+        .filter(|&&(start, stop, _)| addr < end && start < end && addr < stop)
+        .map(|&(start, _, owner)| (start.max(addr), owner))
+        .min()
+}
+
+/// The number of ranges of `ranges` that hold the byte at `byte`.
+fn count_owners(ranges: &[(u64, u64, u64)], byte: u64) -> u32 {
+    let count = ranges
+        .iter()
+        .filter(|&&(start, stop, _)| start <= byte && byte < stop)
+        .count();
+    u32::try_from(count).unwrap_or(u32::MAX)
+}
+
+/// [`MemError::OwnedByDevice`] for the first byte of `[addr, addr + length)`
+/// that a range of `ranges` holds.
+fn owned_error_in(ranges: &[(u64, u64, u64)], addr: u64, length: u64) -> Option<MemError> {
+    let (addr, real) = first_owned(ranges, addr, length)?;
+    Some(MemError::OwnedByDevice {
+        addr,
+        real,
+        owners: count_owners(ranges, addr),
+    })
 }

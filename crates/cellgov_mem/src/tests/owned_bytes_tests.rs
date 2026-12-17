@@ -130,18 +130,58 @@ fn the_file_cannot_settle_a_host_write_of_an_owned_byte() {
     assert_eq!(mem.unsettled_by(&[range(OWNED_AT - 1, 1)], &[]), None);
 }
 
+/// Drain `writes` as one staging batch.
+fn drain_batch(mem: &mut GuestMemory, writes: &[StagedWrite]) -> Result<usize, MemError> {
+    let mut staging = StagingMemory::new();
+    for write in writes {
+        staging.stage(write.clone());
+    }
+    let drained = staging.drain_into(mem);
+    staging.clear();
+    drained
+}
+
 #[test]
 fn a_staged_write_that_touches_an_owned_byte_is_refused_by_name() {
-    let mut mem = owning();
-    let write = StagedWrite::new(range(OWNED_AT + 2, 2), &[0xAA; 2]);
-    assert_eq!(
-        drain(&mut mem, write),
-        Err(MemError::OwnedByDevice {
-            addr: OWNED_AT + 2,
-            real: FILE,
-            owners: 1
-        })
-    );
+    let store = || StagedWrite::new(range(FILE, 4), &(OWNED_AT as u32).to_be_bytes());
+    let write = || StagedWrite::new(range(OWNED_AT + 2, 2), &[0xAA; 2]);
+    let refused = Err(MemError::OwnedByDevice {
+        addr: OWNED_AT + 2,
+        real: FILE,
+        owners: 1,
+    });
+    // Each case drains its batches in order; the last batch gives the result.
+    type Case = (&'static str, Vec<Vec<StagedWrite>>, Result<usize, MemError>);
+    let cases: [Case; 3] = [
+        (
+            "store_then_write_in_one_batch",
+            vec![vec![store(), write()]],
+            refused,
+        ),
+        (
+            "store_then_write_in_two_batches",
+            vec![vec![store()], vec![write()]],
+            refused,
+        ),
+        (
+            "write_then_store_in_one_batch",
+            vec![vec![write(), store()]],
+            Ok(2),
+        ),
+    ];
+    for (name, batches, expected) in cases {
+        let mut mem = memory();
+        let (last, earlier) = batches.split_last().unwrap();
+        for batch in earlier {
+            drain_batch(&mut mem, batch).unwrap();
+        }
+        let before = mem.content_hash();
+        let drained = drain_batch(&mut mem, last);
+        assert_eq!(drained, expected, "{name}");
+        if drained.is_err() {
+            assert_eq!(mem.content_hash(), before, "{name}");
+        }
+    }
 }
 
 #[test]
