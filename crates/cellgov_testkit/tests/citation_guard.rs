@@ -24,8 +24,10 @@
 //! The guard checks a firmware fact in prose one paragraph at a time, so a
 //! fact that wraps onto a second comment line is still found.
 
+mod citation_prose;
 mod common;
 
+use citation_prose::{prose_paragraphs, sentences};
 use common::{files_under, workspace_root};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -843,79 +845,6 @@ fn scan_line(line: &str) -> (usize, Vec<Fault>) {
         rest = &after[close + 1..];
     }
     (valid, faults)
-}
-
-/// The comment marker that opens `line`: `//!`, `///` or `//`, or `""`
-/// for a line that no Rust comment opens.
-fn comment_marker(line: &str) -> &'static str {
-    let s = line.trim_start();
-    ["//!", "///", "//"]
-        .into_iter()
-        .find(|m| s.starts_with(m))
-        .unwrap_or("")
-}
-
-/// The prose paragraphs of `source`.
-///
-/// A paragraph is a run of lines that share one comment marker and carry
-/// text after it. A blank line or a bare marker ends the run. In Rust, a
-/// line that no comment opens is a paragraph of its own. In Markdown,
-/// every line has the empty marker, so a paragraph runs to a blank line.
-fn prose_paragraphs(source: &str, markdown: bool) -> Vec<Paragraph> {
-    let mut paragraphs: Vec<Paragraph> = Vec::new();
-    let mut open: Option<&str> = None;
-    for (n, line) in source.lines().enumerate() {
-        let marker = if markdown { "" } else { comment_marker(line) };
-        let text = line.trim_start()[marker.len()..].trim();
-        let code_line = !markdown && marker.is_empty();
-        if text.is_empty() {
-            open = None;
-            continue;
-        }
-        match paragraphs.last_mut() {
-            Some(p) if open == Some(marker) && !code_line => {
-                p.last = n + 1;
-                p.text.push(' ');
-                p.text.push_str(text);
-            }
-            _ => paragraphs.push(Paragraph {
-                first: n + 1,
-                last: n + 1,
-                text: text.to_string(),
-            }),
-        }
-        open = Some(marker);
-    }
-    paragraphs
-}
-
-/// One paragraph of [`prose_paragraphs`].
-struct Paragraph {
-    /// The 1-based first line.
-    first: usize,
-    /// The 1-based last line.
-    last: usize,
-    /// The text of the lines, without their comment markers, joined by
-    /// single spaces.
-    text: String,
-}
-
-/// The sentences of `paragraph`. A sentence ends at a word that ends
-/// with a full stop.
-fn sentences(paragraph: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut current: Vec<&str> = Vec::new();
-    for word in paragraph.split_whitespace() {
-        current.push(word);
-        if word.ends_with('.') {
-            found.push(current.join(" "));
-            current.clear();
-        }
-    }
-    if !current.is_empty() {
-        found.push(current.join(" "));
-    }
-    found
 }
 
 /// Each firmware fact that `source` cites in prose: a 1-based line and
@@ -1761,6 +1690,46 @@ fn a_firmware_fact_cited_in_prose_is_a_fault_and_its_tag_form_is_not() {
             "    // Firmware reading: the wrapper\n    // passes r3 in 4.93.",
             plain("Firmware reading:"),
         ),
+        (
+            "trailing comment",
+            "let n = 1; // The 4.93 kernel's `sc`\n// at 0x800000000005dcf4 passes r5.",
+            plain("4.93 kernel's"),
+        ),
+        (
+            "trailing comment",
+            "let q = '\"'; // The 4.93 kernel's `sc`\n// at 0x800000000005dcf4 passes r5.",
+            plain("4.93 kernel's"),
+        ),
+        (
+            "trailing comment",
+            "fn f<'a>(x: &'a u8) { // The 4.93 kernel's `sc`\n// at 0x800000000005dcf4 passes r5.",
+            plain("4.93 kernel's"),
+        ),
+        (
+            "trailing comment",
+            "let n = f(/* \"x */ 1); // The 4.93 kernel's `sc`\n// at 0x800000000005dcf4 passes r5.",
+            plain("4.93 kernel's"),
+        ),
+        (
+            "trailing comment",
+            "let s = \"a // The 4.93 kernel's sc\";\n// at 0x800000000005dcf4 passes r5.",
+            None,
+        ),
+        (
+            "trailing comment",
+            "let s = \"a \\\" // The 4.93 kernel's sc\";\n// at 0x800000000005dcf4 passes r5.",
+            None,
+        ),
+        (
+            "trailing comment",
+            "let s = r#\"a \"// The 4.93 kernel's sc\"#;\n// at 0x800000000005dcf4 passes r5.",
+            None,
+        ),
+        (
+            "trailing comment",
+            "let n = 1; // The 4.93 kernel's `sc` passes r5.\nlet sc = 0x800000000005dcf4;",
+            None,
+        ),
     ];
     for form in [
         "stock",
@@ -1769,6 +1738,7 @@ fn a_firmware_fact_cited_in_prose_is_a_fault_and_its_tag_form_is_not() {
         "image and address",
         "at version",
         "split lines",
+        "trailing comment",
     ] {
         let rows: Vec<_> = cases.iter().filter(|(f, _, _)| *f == form).collect();
         assert!(
