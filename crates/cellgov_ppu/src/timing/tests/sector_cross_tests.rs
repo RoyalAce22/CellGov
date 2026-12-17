@@ -75,11 +75,6 @@ const fn lhz(imm: i16) -> I {
     I::Lhz { rt: 4, ra: 3, imm }
 }
 
-/// [`use_gap`] for `ldx r4,r3,r7` with r7 = `off`.
-fn ldx_gap(off: u64) -> u64 {
-    use_gap_with(ldx(), off)
-}
-
 #[test]
 fn an_integer_load_across_a_sector_pays_the_split_of_its_width() {
     assert_eq!(
@@ -221,16 +216,49 @@ fn a_store_across_a_sector_holds_the_next_instruction_for_the_split_of_its_form(
     }
 }
 
+/// [`use_gap`] for `ld r4,imm(r3)` with r3 = [`LINE`] + `skew`, less the
+/// gap of an aligned `ld`.
+fn ld_split(imm: i16, skew: u64) -> u64 {
+    use_gap_at(ld(imm), LINE + skew, 0) - use_gap(ld(16))
+}
+
+/// [`use_gap`] for the X-form load `insn` with r7 = `off`, less its gap
+/// at the aligned offset 16.
+fn x_split(insn: I, off: u64) -> u64 {
+    use_gap_with(insn, off) - use_gap_with(insn, 16)
+}
+
 #[test]
-fn a_doubleword_whose_word_half_still_crosses_pays_the_byte_retry() {
-    let word_split = ldx_gap(28);
-    assert_eq!(word_split, ldx_gap(16) + k::PPU_SECTOR_CROSS_LOAD_CYCLES);
-    for off in [25, 26, 27, 29, 30, 31] {
-        assert_eq!(
-            ldx_gap(off),
-            word_split + k::PPU_SECTOR_CROSS_BYTE_RETRY_CYCLES,
-            "ldx of bytes {off} to {}",
-            off + 7,
-        );
+fn a_doubleword_load_across_a_sector_pays_the_split_of_its_form() {
+    let ldbrx = I::Ldbrx {
+        rt: 4,
+        ra: 3,
+        rb: 7,
+    };
+    let ldux = I::Ldux {
+        rt: 4,
+        ra: 3,
+        rb: 7,
+    };
+    let split = k::PPU_SECTOR_CROSS_LOAD_CYCLES;
+    let indexed = split + k::PPU_SECTOR_CROSS_INDEXED_LOAD_CYCLES;
+    let retry = k::PPU_SECTOR_CROSS_BYTE_RETRY_CYCLES;
+    let rows: [(&str, u64, u64); 13] = [
+        ("ld 25", ld_split(24, 1), split + retry),
+        ("ld 28", ld_split(28, 0), split),
+        ("ld 29", ld_split(28, 1), split + retry),
+        ("ldbrx 28", x_split(ldbrx, 28), indexed + retry),
+        ("ldux 28", x_split(ldux, 28), split),
+        ("ldux 29", x_split(ldux, 29), split + retry),
+        ("ldx 25", x_split(ldx(), 25), indexed + retry),
+        ("ldx 26", x_split(ldx(), 26), indexed + retry),
+        ("ldx 27", x_split(ldx(), 27), indexed + retry),
+        ("ldx 28", x_split(ldx(), 28), indexed),
+        ("ldx 29", x_split(ldx(), 29), indexed + retry),
+        ("ldx 30", x_split(ldx(), 30), indexed + retry),
+        ("ldx 31", x_split(ldx(), 31), indexed + retry),
+    ];
+    for (load, got, want) in rows {
+        assert_eq!(got, want, "{load}: the split over an aligned load");
     }
 }

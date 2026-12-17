@@ -307,7 +307,10 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         I::Lhzx { rt, ra, rb } | I::Lhbrx { rt, ra, rb } => {
             one(int_load(ea_x(state, ra, rb), 2, rt).base(ra).index(rb))
         }
-        I::Ldx { rt, ra, rb } => one(int_load(ea_x(state, ra, rb), 8, rt).base(ra).index(rb)),
+        I::Ldx { rt, ra, rb } => one(int_load(ea_x(state, ra, rb), 8, rt)
+            .load_split(LoadSplit::Indexed)
+            .base(ra)
+            .index(rb)),
         I::Ldbrx { rt, ra, rb } => one(int_load(ea_x(state, ra, rb), 8, rt)
             .load_split(LoadSplit::Byte)
             .base(ra)

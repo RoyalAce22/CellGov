@@ -1897,8 +1897,7 @@ fn load_lines(tables: &mut Tables, t: u64, at: Operand, skip_l1: bool, busy: u64
 /// The cycles of an integer load's split across an L1 sector, or 0.
 ///
 /// A load multiple, and a load whose bytes stay inside one sector, cost 0.
-/// A doubleword pays the byte retry when a word half crosses too, or when
-/// the op's split is [`LoadSplit::Byte`].
+/// A doubleword pays what [`LoadSplit::doubleword_cycles`] gives.
 ///
 /// [CBE-Handbook p:730 s:A.1.3.2] a misaligned integer load that stays
 /// inside one 32-byte sector performs as an aligned one.
@@ -1910,21 +1909,14 @@ fn sector_split_cycles(op: &Op, ea: u64, len: u8, class: LoadClass) -> u64 {
     {
         return 0;
     }
-    let by_byte = matches!(
-        op.kind,
-        Kind::Load {
-            split: LoadSplit::Byte,
-            ..
-        }
-    );
+    let split = match op.kind {
+        Kind::Load { split, .. } => split,
+        _ => LoadSplit::Word,
+    };
     match len {
-        // A word half crosses unless the sector ends between the halves.
-        8 if by_byte || !first.is_multiple_of(4) => {
-            k::PPU_SECTOR_CROSS_LOAD_CYCLES + k::PPU_SECTOR_CROSS_BYTE_RETRY_CYCLES
-        }
         4 => k::PPU_SECTOR_CROSS_WORD_LOAD_CYCLES,
         2 => k::PPU_SECTOR_CROSS_HALFWORD_LOAD_CYCLES,
-        _ => k::PPU_SECTOR_CROSS_LOAD_CYCLES,
+        _ => split.doubleword_cycles(first),
     }
 }
 

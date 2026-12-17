@@ -79,18 +79,43 @@ pub(crate) enum LoadClass {
 
 /// How the microcode splits a doubleword integer load across an L1 sector.
 ///
-/// [CBE-Handbook p:731] Table A-5 gives the microword counts of each form.
+/// [CBE-Handbook p:730] and [CBE-Handbook p:731] Table A-5 gives the
+/// microword counts of each form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LoadSplit {
     /// By word, then by byte when a word half still crosses: `ld` and
-    /// `ldx`.
+    /// `ldux`.
     ///
+    /// Table A-5 gives `ldux` the microword count of an `ldx`, but in the
+    /// `ppu_issue_sector_cross_ldux` capture it costs what an `ld` costs.
     /// Each other load also takes this value, and the pipeline charges it
     /// by its width alone.
     Word,
+    /// As [`LoadSplit::Word`], with 1 more microword: `ldx`.
+    Indexed,
     /// By byte at once: `ldbrx`, which Table A-5 gives the microword
     /// count of an `ldx` split by byte.
     Byte,
+}
+
+impl LoadSplit {
+    /// The cycles of a doubleword load's split across an L1 sector, when
+    /// the load's first byte is at sector offset `first`.
+    ///
+    /// The load pays the byte retry when one of its word halves also
+    /// crosses, or when the split is [`LoadSplit::Byte`].
+    pub(in crate::timing) fn doubleword_cycles(self, first: u64) -> u64 {
+        let indexed = match self {
+            LoadSplit::Word => 0,
+            LoadSplit::Indexed | LoadSplit::Byte => k::PPU_SECTOR_CROSS_INDEXED_LOAD_CYCLES,
+        };
+        let retry = if self == LoadSplit::Byte || !first.is_multiple_of(4) {
+            k::PPU_SECTOR_CROSS_BYTE_RETRY_CYCLES
+        } else {
+            0
+        };
+        k::PPU_SECTOR_CROSS_LOAD_CYCLES + indexed + retry
+    }
 }
 
 /// How the microcode splits a store across an L1 sector.
