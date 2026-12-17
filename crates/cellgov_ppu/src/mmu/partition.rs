@@ -57,8 +57,8 @@ pub enum PartitionRefusal {
 impl Partition {
     /// The resources a partition starts with, until the hypervisor sets its own.
     ///
-    /// - The hypervisor has loaded no page table, so the partition holds
-    ///   no SDR1.
+    /// - The partition holds no page table that the hypervisor loaded, so
+    ///   it holds no SDR1.
     /// - Real mode covers EA bits 2:63 below [`PPE_RM_LIMIT_MAX`], at
     ///   offset 0. This is the limit of LPCR\[RMLS\] = 0000.
     /// - Large pages are 16 MB (LP = 0) and 64 KB (LP = 1).
@@ -140,7 +140,7 @@ impl Partition {
     }
 
     /// SDR1: the page table's real address and size, or `None` when the
-    /// hypervisor has loaded no page table.
+    /// partition holds no page table that the hypervisor loaded.
     pub fn sdr1(&self) -> Option<u64> {
         self.sdr1
     }

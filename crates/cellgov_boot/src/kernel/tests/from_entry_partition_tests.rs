@@ -28,6 +28,18 @@ const fn lis_r4(imm: u16) -> u32 {
     0x3C80_0000 | imm as u32
 }
 
+/// The `lis` immediate that loads exactly `addr`.
+///
+/// [PPC-Book1 p:51 s:3.3] `addis` sign-extends its shifted immediate.
+///
+/// # Panics
+///
+/// Panics when `addr` is 0x8000_0000 or above, or not 64 KB aligned.
+const fn lis_high(addr: u64) -> u16 {
+    assert!(addr < 0x8000_0000 && addr & 0xFFFF == 0);
+    (addr >> 16) as u16
+}
+
 /// The key `bi.pu.1.<name>` of the GameOS partition.
 fn pu_1(name: &[u8]) -> RepositoryKey {
     RepositoryKey {
@@ -168,13 +180,13 @@ fn a_real_mode_size_past_the_page_table_storage_is_refused() {
 #[test]
 fn a_real_mode_store_to_the_page_table_storage_takes_the_data_storage_interrupt_on_both_threads() {
     const { assert!(PAGE_TABLE_STORAGE_BASE >= RM_SIZE_4_93) };
-    let elf = store_elf((PAGE_TABLE_STORAGE_BASE >> 16) as u16, 0);
+    let elf = store_elf(const { lis_high(PAGE_TABLE_STORAGE_BASE) }, 0);
     assert_eq!(pcs_after(&elf), (VECTOR_DATA_STORAGE, VECTOR_DATA_STORAGE));
 }
 
 #[test]
 fn a_real_mode_store_at_the_rm_size_takes_the_data_storage_interrupt() {
-    let elf = store_elf((RM_SIZE_4_93 >> 16) as u16, 0);
+    let elf = store_elf(const { lis_high(RM_SIZE_4_93) }, 0);
     assert_eq!(pcs_after(&elf), (VECTOR_DATA_STORAGE, VECTOR_DATA_STORAGE));
 }
 

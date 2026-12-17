@@ -423,7 +423,7 @@ fn route_device_lines(rt: &mut Runtime, firmware: &str) -> Result<(), KernelRunE
 /// - The real mode limit is `bi.pu.1.rm_size` from the repository rows.
 /// - The real mode offset is the partition address of the region,
 ///   `bi.pu.1.rm_addr` from the repository rows. A CellGov real address
-///   is a partition address, so only the offset 0 is modelled.
+///   is a partition address, so CellGov models only the offset 0.
 /// - HID6\[LB\] is that of [`Partition::INITIAL`].
 /// - The partition holds no page table. Until the kernel selects an
 ///   address space, lv1's page table for the PPE is in lv1's own memory.
