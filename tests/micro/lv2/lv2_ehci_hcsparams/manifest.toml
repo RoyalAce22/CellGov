@@ -1,0 +1,21 @@
+[test]
+name = "lv2_ehci_hcsparams"
+
+# A hardware probe: one read of the structural parameters word (HCSPARAMS) of the
+# EHCI host controller of bus 1 device 1, through the CFW's lv2 peek of the running
+# kernel's mapping of the controller's registers, after eleven kernel words that
+# confirm the mapping. The console capture is the answer; no emulator runs it.
+
+[observe]
+# per read, the address and the doubleword there: 12 reads, 192 bytes. The reads are
+# the eleven locator words of lv2_device_register_copies (the TOC word, the TOC slot,
+# the manager pointer, the kind 1 controller, its device object, kind word and register
+# address, the device's mapping, and the mapping's bus address, effective address and
+# length), then the doubleword at the region's first byte: CAPLENGTH, a reserved byte,
+# HCIVERSION and HCSPARAMS. A skipped read holds address 0 and doubleword 0.
+memory_regions = [
+  { name = "result", addr = 0, size = 192 },
+]
+
+[expect]
+outcome = "completed"

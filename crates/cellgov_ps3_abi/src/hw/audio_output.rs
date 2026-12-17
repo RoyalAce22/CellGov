@@ -407,8 +407,13 @@ pub const AUDIO_PATH: &[AudioPathRow] = &[
     hypercall(212, 0x8000_0000_0011_9FAC),
     // gpu_device_unmap of page 1 by the close.
     hypercall(213, 0x8000_0000_0011_9EB4),
-    // allocate_io_segment: I/O space 0, the size, and 4 KB pages
-    // [OFW-4.93 lv2_kernel a:0x800000000007D13C-0x800000000007D148].
+    // allocate_io_segment: I/O space 0, 0x20000 bytes and pages of 4 KB.
+    // - The open passes the size and the flag of pages of 4 KB
+    //   [OFW-4.93 lv2_kernel a:0x800000000011A108-0x800000000011A118].
+    // - The flag selects page shift 12
+    //   [OFW-4.93 lv2_kernel a:0x800000000007D188-0x800000000007D1A4].
+    // - The call sets I/O space 0
+    //   [OFW-4.93 lv2_kernel a:0x800000000007D13C-0x800000000007D148].
     hypercall(116, 0x8000_0000_0007_D14C),
     // release_io_segment.
     hypercall(117, 0x8000_0000_0007_CE34),
