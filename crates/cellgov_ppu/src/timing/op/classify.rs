@@ -8,7 +8,8 @@ use super::model::{
     XER,
 };
 use super::storage::{
-    ea_d, ea_x, fx, int_load, load, load_algebraic, multiple, store, update, INT_STORE, VSU_MEM,
+    ea_d, ea_x, fx, int_load, ldu, load, load_algebraic, multiple, store, update, INT_STORE,
+    VSU_MEM,
 };
 use super::vector::{vector, vx_class};
 use crate::instruction::ops::VaOp;
@@ -30,7 +31,7 @@ pub(crate) fn classify(insn: &I, state: &PpuState) -> ([Op; 2], usize) {
         I::Lwzu { rt, ra, imm } => one(update(int_load(ea_d(state, ra, imm), 4, rt).base(ra), ra)),
         I::Lbzu { rt, ra, imm } => one(update(int_load(ea_d(state, ra, imm), 1, rt).base(ra), ra)),
         I::Lhzu { rt, ra, imm } => one(update(int_load(ea_d(state, ra, imm), 2, rt).base(ra), ra)),
-        I::Ldu { rt, ra, imm } => one(update(int_load(ea_d(state, ra, imm), 8, rt).base(ra), ra)),
+        I::Ldu { rt, ra, imm } => one(ldu(ea_d(state, ra, imm), rt, ra)),
         I::Lha { rt, ra, imm } => {
             one(load_algebraic(ea_d(state, ra, imm), 2, rt, k::PPU_LHA_MICROWORDS).base(ra))
         }

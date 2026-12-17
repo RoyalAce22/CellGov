@@ -62,6 +62,12 @@ pub(super) fn update(op: Op, ra: u8) -> Op {
     op
 }
 
+/// An `ldu` of `rt` at `ea` with base `ra`, alone or as half of a fused
+/// pair.
+pub(super) fn ldu(ea: u64, rt: u8, ra: u8) -> Op {
+    update(int_load(ea, 8, rt).load_split(LoadSplit::Ldu).base(ra), ra)
+}
+
 pub(super) const INT_STORE: u8 = unit::FXU | unit::LSU;
 pub(super) const VSU_MEM: u8 = unit::LSU | unit::VSU2;
 

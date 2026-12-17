@@ -96,6 +96,8 @@ pub(crate) enum LoadSplit {
     /// By byte at once: `ldbrx`, which Table A-5 gives the microword
     /// count of an `ldx` split by byte.
     Byte,
+    /// As [`LoadSplit::Word`], with 3 more microwords: `ldu`.
+    Ldu,
 }
 
 impl LoadSplit {
@@ -108,6 +110,7 @@ impl LoadSplit {
         let indexed = match self {
             LoadSplit::Word => 0,
             LoadSplit::Indexed | LoadSplit::Byte => k::PPU_SECTOR_CROSS_INDEXED_LOAD_CYCLES,
+            LoadSplit::Ldu => k::PPU_SECTOR_CROSS_LDU_CYCLES,
         };
         let retry = if self == LoadSplit::Byte || !first.is_multiple_of(4) {
             k::PPU_SECTOR_CROSS_BYTE_RETRY_CYCLES

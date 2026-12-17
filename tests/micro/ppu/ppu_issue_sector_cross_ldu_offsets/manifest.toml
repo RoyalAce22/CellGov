@@ -1,0 +1,21 @@
+[test]
+name = "ppu_issue_sector_cross_ldu_offsets"
+
+# A hardware probe of what an ld and an ldu cost when a word half of the
+# load crosses from one 32-byte L1 sector into the next inside one line,
+# at each sector offset the ppu_issue_sector_cross_load_forms capture did
+# not send an ldu to: warm chases of `ld; mr` and `ldu; mr` at the same
+# offsets and in the same ring. The console capture is the answer;
+# ppu/main.c's header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 536 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 536 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 120000

@@ -1486,9 +1486,9 @@ pub const PPU_L1_SECTOR_BYTES: u64 = 32;
 ///
 /// The cost applies when each word half of the load stays inside one
 /// sector. An `ldx` or `ldbrx` adds
-/// [`PPU_SECTOR_CROSS_INDEXED_LOAD_CYCLES`] to it; an `ldux` does not. It
-/// delays the load's
-/// result and the issue of the instructions after it.
+/// [`PPU_SECTOR_CROSS_INDEXED_LOAD_CYCLES`] to it, and an `ldu` adds
+/// [`PPU_SECTOR_CROSS_LDU_CYCLES`]; an `ldux` adds nothing. It delays the
+/// load's result and the issue of the instructions after it.
 /// [CBE-Handbook p:730 s:A.1.3.2] the pipeline is flushed when such a
 /// load reaches EX7. The load is then refetched and split into microcode.
 ///
@@ -1520,6 +1520,24 @@ pub const PPU_SECTOR_CROSS_LOAD_CYCLES: u64 = 49;
 /// The replay of each chase through the issue model takes the console's
 /// cycles at this cost.
 pub const PPU_SECTOR_CROSS_INDEXED_LOAD_CYCLES: u64 = 2;
+
+/// The cycles an `ldu` across an L1 sector adds to the split of an `ld` at
+/// the same sector offset.
+///
+/// [CBE-Handbook p:730] and [CBE-Handbook p:731] Table A-5 gives `ldu` 3
+/// more microwords than `ld`, split by word or by byte. The console
+/// charges 2 cycles for them, as it charges an `ldx` for its 1 more
+/// microword.
+///
+/// A warm chase of `ldu; mr` takes 2 cycles an iteration more than the
+/// same chase of `ld; mr`:
+/// - `ppu_issue_sector_cross_load_forms`: 58 against 56 at sector offset
+///   28, and 72 against 70 at 25;
+/// - `ppu_issue_sector_cross_ldu_offsets`: 72 against 70 at 26, 27, 29,
+///   30 and 31.
+///
+/// The replay of each chase takes the console's cycles at this cost.
+pub const PPU_SECTOR_CROSS_LDU_CYCLES: u64 = 2;
 
 /// The cycles a doubleword integer load across an L1 sector adds to its
 /// word split when one of its word halves also crosses the sector, or

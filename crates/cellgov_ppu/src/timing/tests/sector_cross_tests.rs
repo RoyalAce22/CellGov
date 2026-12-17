@@ -225,6 +225,13 @@ fn ld_split(imm: i16, skew: u64) -> u64 {
     use_gap_at(ld(imm), LINE + skew, 0) - use_gap(ld(16))
 }
 
+/// [`use_gap`] for `ldu r4,imm(r3)` with r3 = [`LINE`] + `skew`, less the
+/// gap of an aligned `ldu`.
+fn ldu_split(imm: i16, skew: u64) -> u64 {
+    let ldu = |imm| I::Ldu { rt: 4, ra: 3, imm };
+    use_gap_at(ldu(imm), LINE + skew, 0) - use_gap(ldu(16))
+}
+
 /// [`use_gap`] for the X-form load `insn` with r7 = `off`, less its gap
 /// at the aligned offset 16.
 fn x_split(insn: I, off: u64) -> u64 {
@@ -245,12 +252,15 @@ fn a_doubleword_load_across_a_sector_pays_the_split_of_its_form() {
     };
     let split = k::PPU_SECTOR_CROSS_LOAD_CYCLES;
     let indexed = split + k::PPU_SECTOR_CROSS_INDEXED_LOAD_CYCLES;
+    let ldu = split + k::PPU_SECTOR_CROSS_LDU_CYCLES;
     let retry = k::PPU_SECTOR_CROSS_BYTE_RETRY_CYCLES;
-    let rows: [(&str, u64, u64); 13] = [
+    let rows: [(&str, u64, u64); 15] = [
         ("ld 25", ld_split(24, 1), split + retry),
         ("ld 28", ld_split(28, 0), split),
         ("ld 29", ld_split(28, 1), split + retry),
         ("ldbrx 28", x_split(ldbrx, 28), indexed + retry),
+        ("ldu 25", ldu_split(24, 1), ldu + retry),
+        ("ldu 28", ldu_split(28, 0), ldu),
         ("ldux 28", x_split(ldux, 28), split),
         ("ldux 29", x_split(ldux, 29), split + retry),
         ("ldx 25", x_split(ldx(), 25), indexed + retry),

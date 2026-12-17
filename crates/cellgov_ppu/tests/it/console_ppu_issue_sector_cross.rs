@@ -3,7 +3,9 @@
 //! into the next inside one line. The `ppu_issue_sector_cross_ldbrx`
 //! capture adds an `ldbrx` beside an `ldx` at the same offsets, the
 //! `ppu_issue_sector_cross_ldux` capture an `ldux` beside an `ldx`, and the
-//! `ppu_issue_sector_cross_load_forms` capture an `ld` and an `ldu`.
+//! `ppu_issue_sector_cross_load_forms` capture an `ld` and an `ldu`. The
+//! `ppu_issue_sector_cross_ldu_offsets` capture an `ld` and an `ldu` at the
+//! sector offsets that capture did not send an `ldu` to.
 
 use crate::console_ppu_issue_timing::{assert_within_spread_or_residual_labelled, SpreadRow};
 use cellgov_core::Runtime;
@@ -115,8 +117,9 @@ struct Capture {
     /// Each loop whose load ends at its sector's end or is misaligned
     /// inside one sector, with the aligned loop of the same load.
     in_sector_pairs: &'static [(usize, usize)],
-    /// The `ldx` loop whose word halves each stay in one sector.
-    word_split: usize,
+    /// The `ldx` loop whose word halves each stay in one sector, when the
+    /// probe has one.
+    word_split: Option<usize>,
     /// The doubleword loops that pay the byte retry.
     byte_retry: &'static [usize],
     /// The loops whose ring has nodes of two lines.
@@ -133,9 +136,6 @@ struct Capture {
 /// - Loops 10 and 11 are an `ld` or `ldu` inside one sector whose result
 ///   an `mr` moves to the next load's base. The console runs the chase in
 ///   8 cycles an iteration, and the model in 10.
-/// - Loops 13 and 15 are an `ldu` across a sector. The console takes 2
-///   cycles an iteration more than for the `ld` at the same offset, and
-///   the model charges the `ld`'s split.
 ///
 /// In the first capture, loops 12, 13 and 15 are an `lhzx` inside one
 /// sector whose result an `add` uses to form the next address. The
@@ -147,7 +147,7 @@ struct Capture {
 /// `ldx` or `ldux` inside one sector whose result an `mr` moves to the
 /// next load's base. The console runs the chase in 8 cycles an iteration,
 /// and the model in 10.
-const CAPTURES: [Capture; 4] = [
+const CAPTURES: [Capture; 5] = [
     Capture {
         probe: "ppu_issue_sector_cross",
         done: 0x5050_5358,
@@ -183,7 +183,7 @@ const CAPTURES: [Capture; 4] = [
             (14, 12),
         ],
         in_sector_pairs: &[(1, 0), (8, 7), (13, 12), (15, 12)],
-        word_split: 2,
+        word_split: Some(2),
         byte_retry: &[3, 4, 5, 6],
         wide: &[],
         gaps: &[(3, 2), (4, 2), (5, 2), (6, 2)],
@@ -207,10 +207,34 @@ const CAPTURES: [Capture; 4] = [
         residuals: &[],
         cross_pairs: &[(2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (8, 7), (9, 7)],
         in_sector_pairs: &[(1, 0)],
-        word_split: 8,
+        word_split: Some(8),
         byte_retry: &[2, 3, 4, 5, 6, 9],
         wide: &[],
         gaps: &[(2, 8), (9, 8)],
+    },
+    Capture {
+        probe: "ppu_issue_sector_cross_ldu_offsets",
+        done: 0x5050_5355,
+        layout: SIXTEEN_LOOPS,
+        loops: &[
+            (Load::LdMr, 90),
+            (Load::LduMr, 90),
+            (Load::LdMr, 91),
+            (Load::LduMr, 91),
+            (Load::LdMr, 93),
+            (Load::LduMr, 93),
+            (Load::LdMr, 94),
+            (Load::LduMr, 94),
+            (Load::LdMr, 95),
+            (Load::LduMr, 95),
+        ],
+        residuals: &[],
+        cross_pairs: &[],
+        in_sector_pairs: &[],
+        word_split: None,
+        byte_retry: &[],
+        wide: &[],
+        gaps: &[(1, 0), (3, 2), (5, 4), (7, 6), (9, 8)],
     },
     Capture {
         probe: "ppu_issue_sector_cross_ldux",
@@ -229,7 +253,7 @@ const CAPTURES: [Capture; 4] = [
         residuals: &[(0, 2.5), (1, 2.5)],
         cross_pairs: &[(2, 0), (3, 1), (4, 0), (5, 1), (6, 0), (7, 1)],
         in_sector_pairs: &[],
-        word_split: 2,
+        word_split: Some(2),
         byte_retry: &[4, 5, 6, 7],
         wide: &[],
         gaps: &[(2, 3), (4, 5), (6, 7), (4, 2), (5, 3), (6, 2), (7, 3)],
@@ -256,7 +280,7 @@ const CAPTURES: [Capture; 4] = [
             (Load::LdMr, 89),
             (Load::LduMr, 89),
         ],
-        residuals: &[(10, 2.5), (11, 2.5), (13, -3.0), (15, -3.0)],
+        residuals: &[(10, 2.5), (11, 2.5)],
         cross_pairs: &[
             (2, 0),
             (3, 1),
@@ -272,10 +296,20 @@ const CAPTURES: [Capture; 4] = [
             (15, 11),
         ],
         in_sector_pairs: &[],
-        word_split: 3,
+        word_split: Some(3),
         byte_retry: &[4, 5, 6, 7, 14, 15],
         wide: &[8, 9],
-        gaps: &[(3, 2), (4, 2), (5, 4), (6, 2), (7, 6), (9, 8), (14, 12)],
+        gaps: &[
+            (3, 2),
+            (4, 2),
+            (5, 4),
+            (6, 2),
+            (7, 6),
+            (9, 8),
+            (13, 12),
+            (14, 12),
+            (15, 14),
+        ],
     },
 ];
 
@@ -536,8 +570,11 @@ fn a_load_pays_the_split_only_when_its_bytes_cross_a_sector() {
 #[test]
 fn a_doubleword_split_by_byte_pays_the_byte_retry() {
     for capture in &CAPTURES {
+        let Some(word_split) = capture.word_split else {
+            assert!(capture.byte_retry.is_empty(), "{}", capture.probe);
+            continue;
+        };
         let rows = rows(capture);
-        let word_split = capture.word_split;
         let (load, off) = capture.loops[word_split];
         assert!(
             matches!(load, Load::Ldx | Load::LdxMr) && off == 92,

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 3e2ed284bcebc0de0001ecfbab57c98e1ee500d8c5384b9805fafd64fab2a0ba # shrinks to (a, b) = (Ldu { rt: 0, ra: 1, imm: 0 }, Ldu { rt: 0, ra: 1, imm: 0 }), seed = StateSeed { gpr: [65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536], cr: 0, lr: 0, ctr: 0, xer: 0, memory: 0 }

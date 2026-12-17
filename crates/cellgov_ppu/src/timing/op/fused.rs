@@ -2,7 +2,7 @@
 
 use super::fixed::{add_form, branch, branches, cmp, fused_branches, logical};
 use super::model::{gpr, unit, Op, Target, LR};
-use super::storage::{ea_d, fx, int_load, store, update, INT_STORE};
+use super::storage::{ea_d, fx, int_load, ldu, store, update, INT_STORE};
 use crate::instruction::FusedPair;
 use crate::state::PpuState;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_ALWAYS;
@@ -138,11 +138,8 @@ pub(super) fn classify_fused(pair: FusedPair, state: &PpuState) -> ([Op; 2], usi
             let ea1 = ea_d(state, ra1, off1);
             let base2 = if ra2 == ra1 { ea1 } else { g(ra2) };
             two(
-                update(int_load(ea1, 8, rt1).base(ra1), ra1),
-                update(
-                    int_load(base2.wrapping_add(off2 as i64 as u64), 8, rt2).base(ra2),
-                    ra2,
-                ),
+                ldu(ea1, rt1, ra1),
+                ldu(base2.wrapping_add(off2 as i64 as u64), rt2, ra2),
             )
         }
         FusedPair::CmpdNor {
