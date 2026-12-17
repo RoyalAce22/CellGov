@@ -130,8 +130,9 @@ fn a_node_row_lists_the_firmware_the_node_names() {
         read_row(1, bi(b"pun", 0), 0, true),
         read_row(1, bi(b"pu", 1), 1, false),
     ];
+    // No read row names 3.70, so its boot logs no read.
     let rows = repository_rows(
-        &[node_at(bi(b"pun", 0), 1, &["1.50", "4.93"])],
+        &[node_at(bi(b"pun", 0), 1, &["1.50", "3.70", "4.93"])],
         &[],
         &reads,
         &pups,
@@ -144,7 +145,7 @@ fn a_node_row_lists_the_firmware_the_node_names() {
             node: "bi.pun".to_string(),
             v1: 1,
             v2: Some(0),
-            fw: vec!["1.50".to_string(), "4.93".to_string()],
+            fw: vec!["1.50".to_string(), "3.70".to_string(), "4.93".to_string()],
             source: "psdevwiki",
             citation: "PS3DEVWIKI-REPO",
             section: Some("3.41_GameOS".to_string()),

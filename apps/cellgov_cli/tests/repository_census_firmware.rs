@@ -60,7 +60,7 @@ fn firmware_boots_reextract_byte_identical_repository_reads() {
     let stored = stored_kernels(root);
     let output = scratch_labeled("repository_census_firmware");
 
-    assert_eq!(REPOSITORY_LOGGED_FIRMWARE.len(), 4);
+    assert_eq!(REPOSITORY_LOGGED_FIRMWARE.len(), 1);
     for fw in REPOSITORY_LOGGED_FIRMWARE {
         let (pup_sha256, kernel) = stored.get(*fw).unwrap_or_else(|| {
             panic!("firmware {fw}: no installed entry stores a kernel; install that firmware")

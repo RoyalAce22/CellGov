@@ -1,4 +1,4 @@
-//! Checks the hypercall census of each logged firmware's stored kernel
+//! Checks the hypercall census of each run firmware's stored kernel
 //! against the hypercalls that the kernel makes when it runs from its
 //! entry.
 //!
@@ -13,7 +13,7 @@
 //!
 //! Requires:
 //! - the `installed-firmware-tests` feature;
-//! - an installed entry with a stored kernel for each logged firmware;
+//! - an installed entry with a stored kernel for each run firmware;
 //! - the operator's LV2 keys.
 
 #![allow(
@@ -28,12 +28,18 @@ use cellgov_boot::kernel::{run_kernel_from_entry, KernelRun};
 use cellgov_install::keys::KeyVault;
 use cellgov_install::self_image::{into_plaintext_elf, KeyPolicy};
 use cellgov_install::store::{ArtifactKind, InstallRecord, StoreLayout, DEFAULT_VFS_ROOT};
-use cellgov_lv1_archive::REPOSITORY_LOGGED_FIRMWARE;
 use cellgov_ppu::caller_census::scan_hypercalls;
 use cellgov_ps3_abi::hw::ppu_mmu::REAL_MODE_IGNORED_EA;
 
 #[path = "common/installed_firmware.rs"]
 mod installed_firmware;
+
+/// The firmware versions whose stored kernel the test runs.
+///
+/// The list keeps the 1.50, 1.94 and 3.70 kernels that the repository
+/// read log drops. Their runs stop at the console construct, and each
+/// hypercall that they make before it still checks the census.
+const RUN_FIRMWARE: &[&str] = &["1.50", "1.94", "3.70", "4.93"];
 
 /// The step cap of each run: the cap that `cellgov dev repository-census`
 /// takes by default for the boots that it logs.
@@ -178,15 +184,15 @@ fn check_kernel(
 }
 
 #[test]
-fn each_hypercall_that_a_logged_kernel_makes_is_a_census_site_of_the_same_number() {
+fn each_hypercall_that_a_run_kernel_makes_is_a_census_site_of_the_same_number() {
     let store = installed_firmware::workspace_root().join(DEFAULT_VFS_ROOT);
     let kernels = stored_kernels(&store);
     let vault =
         KeyVault::load_for_vfs(&store).unwrap_or_else(|e| panic!("installed-firmware-tests: {e}"));
 
     let mut findings = BTreeSet::new();
-    assert_eq!(REPOSITORY_LOGGED_FIRMWARE.len(), 4);
-    for fw in REPOSITORY_LOGGED_FIRMWARE {
+    assert_eq!(RUN_FIRMWARE.len(), 4);
+    for fw in RUN_FIRMWARE {
         let path = kernels.get(*fw).unwrap_or_else(|| {
             panic!("firmware {fw}: no installed entry stores a kernel; install that firmware")
         });

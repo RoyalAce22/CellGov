@@ -59,7 +59,7 @@ pub struct RepositoryRow {
     /// observe it.
     pub v2: Option<u64>,
     /// The firmware versions CellGov serves the node's values to,
-    /// ascending. The logged boot of each one reads the node. The source
+    /// ascending. The boot of each logged one reads the node. The source
     /// can be of another firmware: the psdevwiki dump is of 3.41.
     pub fw: Vec<String>,
     /// The class of the values' source.
@@ -394,8 +394,12 @@ fn check_absent(absent: &[AbsentNode]) -> Result<(), RepositoryTableError> {
 ///   devices;
 /// - an answered read whose logged values differ from the values that
 ///   `nodes`, `absent` and the storage registration give;
-/// - an absent key that names a firmware whose read rows do not name it;
-/// - a node that names a firmware whose read rows do not name it.
+/// - an absent key that names a logged firmware whose read rows do not
+///   name it;
+/// - a node that names a logged firmware whose read rows do not name it.
+///
+/// A logged firmware is one that a row of `reads` names. A node or an
+/// absent key can name another firmware, whose boot logs no read.
 pub fn repository_rows(
     nodes: &[RepositoryNode],
     absent: &[AbsentNode],
@@ -408,6 +412,7 @@ pub fn repository_rows(
         .map(|row| (row.pup_sha256.as_str(), row.fw.as_str()))
         .collect();
     let mut read_at: BTreeSet<(RepositoryKey, &str)> = BTreeSet::new();
+    let mut logged: BTreeSet<&str> = BTreeSet::new();
     let mut registered: WrittenReads = BTreeMap::new();
     for read in reads {
         let fw = fw_of.get(read.pup_sha256.as_str()).ok_or_else(|| {
@@ -444,12 +449,15 @@ pub fn repository_rows(
                 .insert(fw);
         }
         read_at.insert((read.key, fw));
+        logged.insert(fw);
     }
+    let unread =
+        |key: RepositoryKey, fw: &&str| logged.contains(fw) && !read_at.contains(&(key, *fw));
     let unread_absent = absent.iter().find_map(|absent| {
         absent
             .firmware
             .iter()
-            .find(|fw| !read_at.contains(&(absent.key, **fw)))
+            .find(|fw| unread(absent.key, fw))
             .map(|fw| (absent.key, fw))
     });
     if let Some((key, fw)) = unread_absent {
@@ -460,11 +468,7 @@ pub fn repository_rows(
     }
     let mut rows = Vec::with_capacity(nodes.len());
     for node in nodes {
-        if let Some(fw) = node
-            .firmware
-            .iter()
-            .find(|fw| !read_at.contains(&(node.key, **fw)))
-        {
+        if let Some(fw) = node.firmware.iter().find(|fw| unread(node.key, fw)) {
             return Err(RepositoryTableError::UnreadNode {
                 key: node.key,
                 fw: (*fw).to_string(),

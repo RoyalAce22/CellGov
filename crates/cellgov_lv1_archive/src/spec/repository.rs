@@ -13,7 +13,16 @@ pub const REPOSITORY_REGENERATE: &str = "CELLGOV_REGENERATE=1 cargo test -p cell
 pub const REPOSITORY_GATE: &str = "repository_rows_are_well_formed";
 
 /// The firmware versions whose kernel boots `repository_read.tsv` logs.
-pub const REPOSITORY_LOGGED_FIRMWARE: &[&str] = &["1.50", "1.94", "3.70", "4.93"];
+///
+/// The 1.50, 1.94 and 3.70 kernels call the console construct, hypercall
+/// 105, before their first repository read. CellGov refuses that call
+/// there, so those boots log no read:
+/// - At 3.70, lv1's image holds the console gate at 0. The worker then
+///   looks up a name in a table that lv1 fills at run time, so the image
+///   does not give the answer.
+/// - At 1.50 and 1.94, lv1's worker reads no gate. It constructs a
+///   console from the state of the partition, which CellGov does not model.
+pub const REPOSITORY_LOGGED_FIRMWARE: &[&str] = &["4.93"];
 
 /// Labels of `repository_read.state`.
 pub const REPOSITORY_READ_STATES: &[&str] = &["answered", "refused"];

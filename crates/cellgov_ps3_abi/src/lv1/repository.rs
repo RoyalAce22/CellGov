@@ -418,9 +418,10 @@ const fn node(
 /// Every node whose values a source gives, ascending by key and then by
 /// firmware.
 ///
-/// The table holds only the nodes that a logged kernel boot reads, at
-/// the firmware whose boot reads them. Two nodes with one key name no
-/// firmware in common.
+/// At a firmware whose kernel boot the repository read log holds, that
+/// boot reads each node of the firmware. The 1.50, 1.94 and 3.70 boots
+/// stop before their first read, so no logged boot reads their nodes.
+/// Two nodes with one key name no firmware in common.
 ///
 /// The psdevwiki dump records no partition. CellGov keys a `bi` node
 /// under [`LPAR_ID_GAME_OS`], the partition the dump comes from and the

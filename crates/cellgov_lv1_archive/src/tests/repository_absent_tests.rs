@@ -90,12 +90,37 @@ fn a_read_of_a_key_absent_at_4_93_is_a_stale_read_unless_answered_at_4_93() {
 }
 
 #[test]
-fn an_absent_key_that_no_logged_boot_reads_is_refused() {
-    assert_eq!(
-        repository_rows(&[], &[absent_at(&["4.93"])], &[], &[pup_row(1, "4.93")]),
-        Err(RepositoryTableError::UnreadAbsentKey {
-            key: region_2(),
-            fw: "4.93".to_string(),
-        })
-    );
+fn an_absent_key_needs_a_read_only_at_a_logged_firmware() {
+    let other = RepositoryKey {
+        lpar: 2,
+        n1: first_field(b"bi", 0),
+        n2: field(b"pun", 0),
+        n3: 0,
+        n4: 0,
+    };
+    let other_read = RepositoryReadRow {
+        key: other,
+        node: other.path(),
+        ..read_row(1, false)
+    };
+    let unread = Err(RepositoryTableError::UnreadAbsentKey {
+        key: region_2(),
+        fw: "4.93".to_string(),
+    });
+    // (case, reads, result)
+    let cases: [(&str, Vec<RepositoryReadRow>, _); 2] = [
+        (
+            "a 4.93 boot that reads another key",
+            vec![other_read],
+            unread,
+        ),
+        ("no 4.93 boot logged", Vec::new(), Ok(Vec::new())),
+    ];
+    for (case, reads, result) in cases {
+        assert_eq!(
+            repository_rows(&[], &[absent_at(&["4.93"])], &reads, &[pup_row(1, "4.93")]),
+            result,
+            "{case}"
+        );
+    }
 }

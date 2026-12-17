@@ -92,6 +92,20 @@ fn prose_list(items: &[String]) -> String {
     }
 }
 
+/// The refused nodes of `reads` as a comma list, or `none` when every
+/// read was answered.
+fn refused_nodes(reads: &[archive::RepositoryReadRow]) -> String {
+    let refused: BTreeSet<String> = reads
+        .iter()
+        .filter(|row| !row.answered())
+        .map(|row| format!("`{}`", row.node))
+        .collect();
+    if refused.is_empty() {
+        return "none".to_string();
+    }
+    refused.into_iter().collect::<Vec<_>>().join(", ")
+}
+
 fn readme(
     hypercalls: &[archive::HypercallRow],
     repository: &[archive::RepositoryRow],
@@ -190,17 +204,7 @@ fn readme(
                 "repository_logged_firmware",
                 REPOSITORY_LOGGED_FIRMWARE.join(", "),
             ),
-            (
-                "repository_refused",
-                repository_reads
-                    .iter()
-                    .filter(|row| !row.answered())
-                    .map(|row| format!("`{}`", row.node))
-                    .collect::<BTreeSet<_>>()
-                    .into_iter()
-                    .collect::<Vec<_>>()
-                    .join(", "),
-            ),
+            ("repository_refused", refused_nodes(repository_reads)),
             ("repository_gate", REPOSITORY_GATE.to_string()),
             ("repository_regenerate", REPOSITORY_REGENERATE.to_string()),
             ("repository_unobserved", REPOSITORY_UNOBSERVED.to_string()),
