@@ -5,12 +5,16 @@
 //!   next;
 //! - n loads of one such line each;
 //! - nothing.
+//!
+//! On the console each crossing load takes about one trip to memory more
+//! than the loop with no load, 477 to 540 cycles. So the trips of
+//! independent crossing loads do not overlap, as the trips of loads of one
+//! line each do.
 
 use crate::console_ppu_issue_timing::{
-    assert_known_differences, assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
-    Side,
+    assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
 };
-use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
+use cellgov_ps3_abi::hw::ppu_issue::{PPU_CYCLES_PER_TB_TICK, PPU_STORE_MISS_FETCH_CYCLES};
 
 /// The probe whose capture this file replays.
 const PROBE: &str = "ppu_issue_load_cross_machines";
@@ -134,40 +138,36 @@ fn cellgov() -> Vec<f64> {
 /// The largest share of the console's cycles that the model may differ by.
 const BAND: f64 = 0.20;
 
-/// The cases of loads that each cross two lines. On the console each such
-/// load takes about one trip from memory more than the loop with no load,
-/// 477 to 540 cycles each, so no two overlap, and a run of them never
-/// holds more than one read-and-claim machine at a time. The model
-/// overlaps their trips, so each costs it a fraction of a trip.
-const CROSS: [Body; 4] = [
-    Body::Cross(3),
-    Body::Cross(4),
-    Body::Cross(6),
-    Body::Cross(7),
-];
+#[test]
+fn each_loop_comes_within_the_band_of_the_console() {
+    let (console, cellgov) = (console(), cellgov());
+    assert_loops_within_band(0..CASES.len(), BAND, |c| cellgov[c], |c| console[c]);
+}
 
-/// The index in [`CASES`] of `body`.
-fn index(body: Body) -> usize {
-    CASES
+#[test]
+fn each_load_that_crosses_into_a_second_missing_line_takes_its_own_trip_to_memory() {
+    let fetch = PPU_STORE_MISS_FETCH_CYCLES as f64;
+    let none = CASES
         .iter()
-        .position(|c| *c == body)
-        .expect("the probe has the case")
-}
-
-#[test]
-fn each_loop_without_a_crossing_load_comes_within_the_band_of_the_console() {
-    let (console, cellgov) = (console(), cellgov());
-    let held = (0..CASES.len()).filter(|&c| !CROSS.contains(&CASES[c]));
-    assert_loops_within_band(held, BAND, |c| cellgov[c], |c| console[c]);
-}
-
-#[test]
-fn loads_that_cross_into_a_second_line_take_the_console_longer_than_cellgov() {
-    let (console, cellgov) = (console(), cellgov());
-    assert_known_differences(
-        CROSS.map(|body| (index(body), Side::Under)),
-        BAND,
-        |c| cellgov[c],
-        |c| console[c],
-    );
+        .position(|c| *c == Body::None)
+        .expect("the probe has the case");
+    let crossing: Vec<(usize, usize)> = CASES
+        .iter()
+        .enumerate()
+        .filter_map(|(c, body)| match body {
+            Body::Cross(n) => Some((c, *n)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(crossing.len(), 4, "the probe's crossing cases");
+    for (who, cycles) in [("console", console()), ("CellGov", cellgov())] {
+        for &(c, n) in &crossing {
+            let each = (cycles[c] - cycles[none]) / n as f64;
+            assert!(
+                each > fetch,
+                "{who}: each of {n} crossing loads adds {each:.0} cycles, no more \
+                 than a fetch of {fetch} from memory"
+            );
+        }
+    }
 }

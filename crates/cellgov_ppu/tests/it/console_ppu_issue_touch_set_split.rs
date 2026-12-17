@@ -11,10 +11,8 @@
 //! its L1 set first, it holds them for that wait too: loop 0 less loop 1
 //! is about the 2 touches' hold more than loop 2 less loop 3.
 //!
-//! On the console a sector-crossing load that misses the L1 costs more
-//! than CellGov charges, and the 128 `addi` take longer than CellGov
-//! gives. The tests therefore compare differences of loops, and a second
-//! test names the sector cost.
+//! On the console the 128 `addi` take longer than CellGov gives. The
+//! tests therefore compare differences of loops.
 
 use crate::console_ppu_issue_timing::{replay_warmed_for, Replay, Seed};
 use crate::console_ppu_issue_touch_set_forms::{console_cycles, console_words, touches};
@@ -107,8 +105,12 @@ fn a_sector_crossing_load_that_waits_for_its_set_holds_the_instructions_after_it
     );
 }
 
+/// The largest share of the console's figure that the sector's cost to a
+/// load that misses the L1 may differ by.
+const MISS_GAP: f64 = 0.10;
+
 #[test]
-fn a_sector_crossing_load_that_misses_the_l1_costs_the_console_more_than_cellgov_charges() {
+fn a_sector_crossing_load_that_misses_the_l1_costs_what_the_console_charges() {
     let w = console_words(PROBE, LOOPS, DONE);
     let sector = PPU_SECTOR_CROSS_LOAD_CYCLES as f64;
     let console = console_cycles(&w, 2) - console_cycles(&w, 3);
@@ -119,10 +121,8 @@ fn a_sector_crossing_load_that_misses_the_l1_costs_the_console_more_than_cellgov
     );
     let cellgov = cellgov_cycles(2) - cellgov_cycles(3);
     assert!(
-        cellgov < 1.25 * sector,
-        "CellGov: the sector costs a load that misses the L1 {cellgov:.2} cycles. \
-         CellGov charges a miss what the sector costs a load that hits, and the \
-         console charges more; this test pins CellGov's charge until the model \
-         charges a miss more",
+        (cellgov - console).abs() <= MISS_GAP * console,
+        "the sector costs a load that misses the L1 {cellgov:.2} cycles in CellGov, \
+         {console:.2} on the console, more than {MISS_GAP} of it apart",
     );
 }

@@ -1,0 +1,22 @@
+[test]
+name = "ppu_issue_load_cross_hold"
+
+# A hardware probe of whether an integer load across a 32-byte sector
+# holds the instructions after it for the load's data in two cases the
+# earlier probes leave open: the load's line is already on its way from a
+# touch, and an earlier store to some of the load's bytes forwards to it.
+# Each case is timed with the line from memory and from the L2, beside a
+# load that crosses no sector, with mftb. The console capture is the
+# answer; ppu/main.c's header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 224 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 224 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 120000

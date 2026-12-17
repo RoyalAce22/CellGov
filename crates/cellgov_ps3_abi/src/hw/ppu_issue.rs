@@ -1415,6 +1415,22 @@ pub const PPU_SECTOR_CROSS_LOAD_CYCLES: u64 = 49;
 /// 31. The replay of that chase takes 70 at this cost.
 pub const PPU_SECTOR_CROSS_BYTE_RETRY_CYCLES: u64 = 16;
 
+/// The cycles an integer load across an L1 sector that misses the L1
+/// holds the instructions after it, past the cycle its data arrives.
+///
+/// [CBE-Handbook p:730 s:A.1.3.2] the microcode splits such a load and
+/// merges the parts into one register. [CBE-Handbook p:319 s:10.7.2.1]
+/// an instruction that depends on a load that missed the L1 is flushed
+/// with all younger instructions. Dispatch then stalls until the data is
+/// in the L1. So the merge holds the instructions after the load until
+/// the data arrives, and their refetch adds these cycles.
+///
+/// In the `ppu_issue_touch_set_split` capture, an `ld` across a sector
+/// of a line the L2 holds costs 121 cycles an iteration more than an
+/// `ld` in one sector of that line. The model's split and L2 load-use
+/// cycles give 89 of them.
+pub const PPU_SECTOR_CROSS_MISS_REFETCH_CYCLES: u64 = 32;
+
 /// The cycles a word integer load across an L1 sector costs.
 ///
 /// The cost delays the load's result and the issue of the instructions

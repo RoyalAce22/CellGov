@@ -273,8 +273,11 @@ fn rows() -> Vec<(f64, Console)> {
 /// - Loops 5 and 7: each loop chases an `ld` across two 32-byte sectors
 ///   into a flushed line. Over loop 6's trip to memory, the console adds
 ///   120 cycles with the second line flushed and 80 with both lines
-///   flushed. CellGov adds `PPU_SECTOR_CROSS_LOAD_CYCLES` to its own trip,
-///   and loop 6 shows that this trip runs high.
+///   flushed. CellGov adds 88 cycles to its own trip: 81 of them are
+///   `PPU_SECTOR_CROSS_LOAD_CYCLES` and
+///   `PPU_SECTOR_CROSS_MISS_REFETCH_CYCLES`, and the loop's own
+///   instructions issue behind the hold. Loop 6 shows that this trip runs
+///   43 cycles high.
 ///   [CBE-Handbook p:730 s:A.1.3.2] such a load is flushed, refetched and
 ///   split into microcode.
 /// - Loops 6 and 11: the model's trip to memory comes from a shuffled
@@ -286,9 +289,9 @@ fn rows() -> Vec<(f64, Console)> {
 /// - Loop 13: the `stmw` at offset 120 takes the console 0.09 cycles an
 ///   iteration more than the model gives. This gap is open work.
 const RESIDUALS: [(usize, f64); 7] = [
-    (5, -31.0),
+    (5, 12.0),
     (6, 43.0),
-    (7, 14.0),
+    (7, 52.0),
     (8, -3.0),
     (9, -3.0),
     (11, 30.0),

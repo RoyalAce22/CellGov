@@ -1515,7 +1515,8 @@ impl PpeTiming {
         // The flush comes after the load's wait for its L1 set. In the
         // `ppu_issue_touch_set_split` capture the sector costs a load
         // behind 2 touches of its set 85 cycles more than it costs one
-        // that waits for no set.
+        // that waits for no set. That load misses the L1, so the hold past
+        // its data below comes later than this floor and carries the wait.
         let split = sector_split_cycles(op, ra, len, class);
         if split != 0 && start + split > c.floor {
             c.floor = start + split;
@@ -1559,6 +1560,24 @@ impl PpeTiming {
         } else {
             (data, addr)
         };
+        // The microcode merges the parts of a split load that misses the
+        // L1 only when its data arrives. So the instructions after it wait
+        // for that data and for their refetch. In the
+        // `ppu_issue_load_cross_machines` capture, independent `ld` that
+        // each cross into a second line the L2 does not hold take one
+        // trip to memory each.
+        //
+        // A load of a line that a touch has in flight waits for the line
+        // and holds them the same, and so does a load that a store forwards
+        // to. In the `ppu_issue_load_cross_hold` capture the first costs
+        // the sector 336 cycles an iteration in a loop of 128 `addi` after
+        // a touch of a memory line, and the model gives 320. A forwarded
+        // load costs 202 to 216, and the model gives 93.
+        let held = data + k::PPU_SECTOR_CROSS_MISS_REFETCH_CYCLES;
+        if split != 0 && (miss_lat.is_some() || waits) && held > c.floor {
+            c.floor = held;
+            c.older = None;
+        }
         for r in targets {
             c.ready[r as usize] = data;
             c.addr_ready[r as usize] = addr;

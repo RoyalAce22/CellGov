@@ -51,6 +51,7 @@ mod console_ppu_issue_lha_place;
 mod console_ppu_issue_lhs_distance;
 mod console_ppu_issue_line_cross;
 mod console_ppu_issue_line_cross_waits;
+mod console_ppu_issue_load_cross_hold;
 mod console_ppu_issue_load_cross_machines;
 mod console_ppu_issue_load_hit_store;
 mod console_ppu_issue_load_hit_store_sibling;
