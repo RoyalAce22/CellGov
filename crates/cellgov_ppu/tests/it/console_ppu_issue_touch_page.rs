@@ -9,8 +9,9 @@
 //! - loops 4 and 5: a load of an L2 line in a new 4 KB block, or in a
 //!   block the data ERAT holds.
 //!
-//! The test asserts loops 1 to 3 against loop 0. The model charges no
-//! ERAT miss to a load, so it does not assert loops 4 and 5.
+//! The test asserts loops 1 to 3 against loop 0. It does not assert
+//! loops 4 and 5: `console_ppu_issue_derat_access` asserts the ERAT miss
+//! of a load against a capture of its own.
 
 use crate::console_ppu_issue_timing::{replay_beside_for, Replay, Seed, Sibling};
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;

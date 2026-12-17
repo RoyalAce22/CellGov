@@ -35,10 +35,9 @@
 //! [`PPU_BRANCH_MISS_CYCLES`]: k::PPU_BRANCH_MISS_CYCLES
 //! [`PPU_FETCH_AHEAD_INSTRUCTIONS`]: k::PPU_FETCH_AHEAD_INSTRUCTIONS
 
-use super::cache::{Caches, Level, Operand};
+use super::cache::{Caches, Operand};
 use super::op::{
-    address_extra, is_fpr, is_vr, unit, Barrier, Kind, LoadClass, LoadSplit, Op, StoreSplit,
-    Target, NO_REG, REGS,
+    address_extra, is_fpr, is_vr, unit, Barrier, Kind, Op, StoreSplit, Target, NO_REG, REGS,
 };
 use super::predictor::Predictor;
 use cellgov_exec::{L2Task, PpeIssuePressure};
@@ -46,10 +45,11 @@ use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_ALWAYS;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 use pressure::{divides, note_divide, note_pressure, sibling_stall, stretch_pending, weigh_over};
 use store_queue::{
-    barrier_start, bytes_in, claim_rc_machine, hold_stwu_address, queue_flush_miss, queue_room,
-    queue_store, reload_free_for, request_wait,
+    barrier_start, claim_rc_machine, hold_stwu_address, queue_flush_miss, queue_room, queue_store,
+    reload_free_for, request_wait,
 };
 
+mod load;
 mod pressure;
 mod store_queue;
 
@@ -1256,6 +1256,8 @@ impl PpeTiming {
                 ..
             } => {
                 let at = Operand { ea, ra, len, tail };
+                let erat = self.translate(t, at, inhibited);
+                let (t, exec) = (t + erat, exec + erat);
                 queue_store(&mut self.tables, t, exec, op, at, inhibited);
                 // [CBE-Handbook p:730 s:A.1.3.2] the PPE flushes and
                 // refetches a store across a 32-byte sector and splits it
@@ -1465,184 +1467,6 @@ impl PpeTiming {
         self.core.next_block = next_block;
     }
 
-    /// Sets the ready cycles of a load's targets from:
-    /// - the level where the load found its line;
-    /// - a touch of the line still on its way;
-    /// - the reloads that the L1 set of a missed line holds;
-    /// - the read-and-claim machine of the L2 that a miss to memory takes;
-    /// - a flush or store-back still busy with the line;
-    /// - a store to the same bytes still in the store queue.
-    ///
-    /// A load that waits for such a store also holds the issue of the
-    /// instructions after it. The store queue and the sector check use
-    /// the real address.
-    ///
-    /// A miss to memory keeps a read-and-claim machine for
-    /// [`k::PPU_LOAD_MISS_RC_CYCLES`] from its start ([`load_lines`]).
-    ///
-    /// When `inhibited` is true, the load reads no cache and changes no
-    /// tag. CellGov charges it the trip of a load from memory. The
-    /// documents do not give the trip of a caching-inhibited load.
-    ///
-    /// [CBE-Handbook p:134 s:6.1.2.2] The CIU sends an access to the NCU or to the L2 by the page's I bit.
-    /// [CBE-Handbook p:208 s:8.4.1.1] A caching-inhibited load is an EIB operation of the instruction's own length.
-    ///
-    /// The load reads the caches at its issue cycle `t`. Its targets are
-    /// ready no earlier than the latency of the level it found its line
-    /// in after `exec`, the cycle the VSU issue queue lets the op go.
-    ///
-    /// [CBE-Handbook p:757 s:A.6.2] A VXU or FPU load goes to the LSU for the L1 at issue, and its data waits in a load target buffer until the VSU issue queue issues the load.
-    ///
-    /// The `ppu_issue_vscr_miss` capture shows that a miss does not hide
-    /// the queue's wait. An `mtvscr` before an `lfd` or `lvx` in a pointer
-    /// chase adds 55 to 58 cycles an iteration when each load misses the
-    /// L2, and 59 to 60 when each load hits the L1.
-    fn load(&mut self, t: u64, exec: u64, op: &Op, at: Operand, class: LoadClass, inhibited: bool) {
-        let tables = &mut *self.tables;
-        // The load starts when its L1 set can take its reload, and when a
-        // flush or store-back still busy with its lines finishes.
-        let busy = tables.caches.busy(t, at);
-        let (level, queued) = if inhibited {
-            (Level::Memory, 0)
-        } else {
-            load_lines(tables, t, at, class == LoadClass::Reserve, busy)
-        };
-        let arrival = match level {
-            Level::Memory => 0,
-            Level::L1 | Level::L2 => tables.caches.arrival(t, at),
-        };
-        let start = t.max(queued).max(busy);
-        let Operand { ra, len, .. } = at;
-        let hit_lat = match class {
-            LoadClass::Fixed | LoadClass::Reserve => k::PPU_LOAD_FX_USE_CYCLES,
-            LoadClass::Float => k::PPU_FP_LOAD_LATENCY_CYCLES,
-            LoadClass::Vector => k::PPU_VMX_LOAD_LATENCY_CYCLES,
-        };
-        let miss_lat = match level {
-            Level::L1 => None,
-            Level::L2 => Some(k::PPU_L2_LOAD_USE_CYCLES),
-            Level::Memory => Some(k::PPU_MEMORY_LOAD_USE_CYCLES),
-        };
-        let end = ra.wrapping_add(u64::from(len.max(1)));
-        // [CBE-Handbook p:762 s:A.7.4] a load that hits a store still in
-        // the store queue waits until the store has written its data into
-        // the cache, and is then recycled.
-        //
-        // The same note says the PPU recycles the load after all older
-        // stores complete. The load waits only for the entries it overlaps:
-        // - In the `ppu_issue_multiple` capture an `lwz` of the first word
-        //   of an 8-word `stmw` takes 71 cycles an iteration. A wait for
-        //   the second entry too gives 100.
-        // - In the `ppu_issue_load_hit_store` capture three stores to
-        //   other lines before or after the store to the loaded line add
-        //   at most 3 cycles to a 46-cycle chain.
-        // - In the `ppu_issue_store_gather_hit` capture a load of bytes in
-        //   a stored 16-byte block that no store wrote takes 8 cycles an
-        //   iteration, as a load of a line no store writes does.
-        let forwarded = tables
-            .stores
-            .iter()
-            .filter(|s| s.mask & bytes_in(s.block, ra, end) != 0)
-            .map(|s| s.done)
-            .filter(|done| *done > t)
-            .max()
-            .map(|done| {
-                // A recycled microcoded load runs its microcode again.
-                if op.words == 0 {
-                    done
-                } else {
-                    done + k::PPU_MICROCODE_ROM_CYCLES + u64::from(op.span)
-                }
-            });
-        let c = &mut self.core;
-        // The recycled load holds the instructions after it until the
-        // store writes the cache, and gets its data later.
-        if let Some(f) = forwarded {
-            let release = f - (k::PPU_LOAD_HIT_STORE_CYCLES - k::PPU_LOAD_HIT_STORE_RELEASE_CYCLES);
-            if release > c.floor {
-                c.floor = release;
-                c.older = None;
-            }
-        }
-        // [CBE-Handbook p:730 s:A.1.3.2] an integer load across a 32-byte
-        // sector is flushed, refetched and split into microcode, so the
-        // instructions after it issue again behind it.
-        //
-        // The flush comes after the load's wait for its L1 set. In the
-        // `ppu_issue_touch_set_split` capture the sector costs a load
-        // behind 2 touches of its set 85 cycles more than it costs one
-        // that waits for no set. That load misses the L1, so the hold past
-        // its data below comes later than this floor and carries the wait.
-        let split = sector_split_cycles(op, ra, len, class);
-        if split != 0 && start + split > c.floor {
-            c.floor = start + split;
-            c.older = None;
-        }
-        let micro = u64::from(op.span) + split;
-        let targets = op
-            .dsts
-            .iter()
-            .map(|d| d.0)
-            .filter(|r| *r != NO_REG && !is_update_target(op, *r))
-            .chain(op.range_targets());
-        let (data, addr) = match miss_lat {
-            None => {
-                let addr = if class == LoadClass::Fixed {
-                    k::PPU_L1_LOAD_USE_CYCLES
-                } else {
-                    hit_lat
-                };
-                (start + micro + hit_lat, start + micro + addr)
-            }
-            Some(lat) => (start + micro + lat, start + micro + lat),
-        };
-        // The load can find a touched line in the cache before the line
-        // arrives from memory. The load then waits for the line, but no
-        // longer than its own trip to memory. That trip starts no earlier
-        // than the touch's request when the touch waited for its L1 set.
-        //
-        // [CBE-Handbook p:146 s:6.1.6.2] by default, data prefetch has the
-        // lowest priority of any queue in the load subunit.
-        let arrival = arrival.min(start + micro + k::PPU_MEMORY_LOAD_USE_CYCLES);
-        let waits = arrival > data;
-        let (data, addr) = (data.max(arrival), addr.max(arrival));
-        let (data, addr) = match forwarded {
-            Some(f) => (data.max(f), addr.max(f)),
-            None => (data, addr),
-        };
-        let (data, addr) = if exec > t {
-            let queued_data = exec + micro + miss_lat.unwrap_or(hit_lat);
-            (data.max(queued_data), addr.max(queued_data))
-        } else {
-            (data, addr)
-        };
-        // The microcode merges the parts of a split load that misses the
-        // L1 only when its data arrives. So the instructions after it wait
-        // for that data and for their refetch. In the
-        // `ppu_issue_load_cross_machines` capture, independent `ld` that
-        // each cross into a second line the L2 does not hold take one
-        // trip to memory each.
-        //
-        // A load of a line that a touch has in flight waits for the line
-        // and holds them the same, and so does a load that a store forwards
-        // to. In the `ppu_issue_load_cross_hold` capture the first costs
-        // the sector 336 cycles an iteration in a loop of 128 `addi` after
-        // a touch of a memory line, and the model gives 320. A forwarded
-        // load costs 202 to 216, and the model gives 93.
-        let held = data + k::PPU_SECTOR_CROSS_MISS_REFETCH_CYCLES;
-        if split != 0 && (miss_lat.is_some() || waits) && held > c.floor {
-            c.floor = held;
-            c.older = None;
-        }
-        for r in targets {
-            c.ready[r as usize] = data;
-            c.addr_ready[r as usize] = addr;
-            if miss_lat.is_some() || waits {
-                c.miss[r as usize] = data;
-            }
-        }
-    }
-
     #[allow(clippy::too_many_arguments)]
     fn branch(
         &mut self,
@@ -1828,19 +1652,6 @@ fn mark_destinations(c: &mut Core, op: &Op, t: u64) {
     }
 }
 
-/// Whether `r` is the address register a load with update writes, which
-/// the FXU produces apart from the load's data.
-///
-/// The instruction updates only RA, the first address register. An
-/// indexed form may load into its RB, and that target still waits for
-/// the load.
-///
-/// [PPC-Book1 p:37 s:3.3.2] `lwzux` is an invalid form only for `RA = 0`
-/// or `RA = RT`, so `RT = RB` is valid.
-fn is_update_target(op: &Op, r: u8) -> bool {
-    op.units & unit::FXU != 0 && op.addr[0] == r && op.words == 0
-}
-
 /// The cycles `barrier` holds the instructions after it once it issues,
 /// with `queued` set while an older store is still in the store queue.
 fn barrier_cycles(barrier: Barrier, queued: bool) -> u64 {
@@ -1853,73 +1664,6 @@ fn barrier_cycles(barrier: Barrier, queued: bool) -> u64 {
         alone + store
     } else {
         alone
-    }
-}
-
-/// A cacheable load at cycle `t` of the bytes of `at`, read line by line.
-/// It returns:
-/// - the level of the farthest line it reads;
-/// - the first cycle its L1 misses can go to the L2, or 0.
-///
-/// Each line the L2 does not hold waits for a read-and-claim machine in
-/// its own L2 congruence class, and for each fetch for a store that
-/// started by the cycle a machine can take it ([`reload_free_for`]). An
-/// older store's fetch that starts later holds no load. The load then
-/// takes that machine from the later of its own start and `busy`, the
-/// cycle a flush or store-back of the load's lines finishes. So a load across two such lines takes two
-/// machines, and a first line the L2 holds takes none.
-///
-/// The `ppu_issue_load_cross_class` capture shows each wait. A load of a
-/// line in the class of either line of an `ld` across two missing lines
-/// makes the `sync` after them wait for a second fetch. With the first
-/// line in the L2, only a load in the second line's class does.
-///
-/// [CBE-Handbook p:140 s:6.1.5.1] Each entry of the L2's read-and-claim queue holds one 128-byte cache line.
-fn load_lines(tables: &mut Tables, t: u64, at: Operand, skip_l1: bool, busy: u64) -> (Level, u64) {
-    let (mut level, mut queued) = (Level::L1, 0);
-    for line in Caches::load_lines(at) {
-        let ra = line.address();
-        let machine_free = reload_free_for(tables, t, ra);
-        let (got, goes) = tables.caches.load_line(t, line, skip_l1, machine_free);
-        if got == Level::Memory {
-            let start = t.max(goes).max(busy);
-            claim_rc_machine(
-                tables,
-                start,
-                ra,
-                k::PPU_LOAD_MISS_RC_CYCLES,
-                RcTask::Reload,
-            );
-        }
-        level = level.max(got);
-        queued = queued.max(goes);
-    }
-    (level, queued)
-}
-
-/// The cycles of an integer load's split across an L1 sector, or 0.
-///
-/// A load multiple, and a load whose bytes stay inside one sector, cost 0.
-/// A doubleword pays what [`LoadSplit::doubleword_cycles`] gives.
-///
-/// [CBE-Handbook p:730 s:A.1.3.2] a misaligned integer load that stays
-/// inside one 32-byte sector performs as an aligned one.
-fn sector_split_cycles(op: &Op, ea: u64, len: u8, class: LoadClass) -> u64 {
-    let first = ea % k::PPU_L1_SECTOR_BYTES;
-    if class != LoadClass::Fixed
-        || op.words != 0
-        || first + u64::from(len) <= k::PPU_L1_SECTOR_BYTES
-    {
-        return 0;
-    }
-    let split = match op.kind {
-        Kind::Load { split, .. } => split,
-        _ => LoadSplit::Word,
-    };
-    match len {
-        4 => k::PPU_SECTOR_CROSS_WORD_LOAD_CYCLES,
-        2 => k::PPU_SECTOR_CROSS_HALFWORD_LOAD_CYCLES,
-        _ => split.doubleword_cycles(first),
     }
 }
 

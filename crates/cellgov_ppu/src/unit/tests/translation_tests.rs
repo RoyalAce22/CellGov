@@ -1154,7 +1154,7 @@ fn a_search_after_ptesync_sees_the_page_table_entry_the_thread_stored() {
 /// The two aliases agree in effective address bit 12, so both pick one
 /// L1 set.
 #[test]
-fn a_load_through_a_second_alias_of_a_line_costs_what_a_load_through_the_first_costs() {
+fn a_load_through_a_second_alias_of_a_line_costs_a_load_through_the_first_and_an_erat_miss() {
     // lwz r4 from page 1 at DATA_RA, then lwz r6 through r7: page 7, a
     // second alias of DATA_RA, or page 1 again. The addi waits for r6.
     let addi_r8_r6 = (14 << 26) | (8 << 21) | (6 << 16) | 1;
@@ -1174,7 +1174,12 @@ fn a_load_through_a_second_alias_of_a_line_costs_what_a_load_through_the_first_c
         assert_eq!(unit.state().gpr[6], 0xDEAD_BEEF);
         r.consumed_cost.raw()
     };
-    assert_eq!(cost(SEGMENT + 0x7000), cost(DATA_EA));
+    // The second alias is another effective 4 KB block, so its load also
+    // misses the data ERAT.
+    assert_eq!(
+        cost(SEGMENT + 0x7000),
+        cost(DATA_EA) + cellgov_ps3_abi::hw::ppu_issue::PPU_DERAT_MISS_CYCLES
+    );
 }
 
 /// `sth rs,d(ra)`.

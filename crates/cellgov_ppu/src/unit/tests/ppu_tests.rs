@@ -250,8 +250,11 @@ fn a_batch_charges_the_cycles_its_instruction_advances_the_issue_model() {
                 .raw()
         })
         .collect();
-    // The load issues in its pair's cycle, so its step costs nothing.
-    assert_eq!(costs, [1, 0, 1, 0]);
+    // Each load issues in its pair's cycle. The first load misses the
+    // data ERAT, so its step costs the cycles the miss holds the thread
+    // past that cycle. The second load's step costs nothing.
+    let miss = cellgov_ps3_abi::hw::ppu_issue::PPU_DERAT_MISS_CYCLES;
+    assert_eq!(costs, [1, miss - 1, 1, 0]);
 }
 
 #[test]

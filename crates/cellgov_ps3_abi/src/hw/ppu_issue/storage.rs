@@ -125,6 +125,50 @@ pub const PPU_L1_SET_TOUCH_LIMIT: usize = 8;
 /// the reload returns adds 1.
 pub const PPU_TOUCH_DERAT_MISS_CYCLES: u64 = 32;
 
+/// The cycles that a cacheable load or store whose effective address
+/// misses the data ERAT holds itself and the instructions after it.
+///
+/// [CBE-Handbook p:82 s:4.2.4.2] A load or store that misses the ERAT flushes all later instructions while the ERAT reloads the translation.
+///
+/// The documents do not give the cycles. In the `ppu_issue_derat_access`
+/// capture, an access in a 4 KB block that the ERAT does not hold adds
+/// these cycles to a pass of an L1-hit chain, against the same access in
+/// a block that the ERAT holds:
+/// - a load of an L1 line, on the chain: 30;
+/// - a load of an L2 line, on the chain or off it: 24;
+/// - a store to an L2 line: 23.
+///
+/// The `ppu_issue_derat_memory` capture times three more accesses, in the
+/// same way:
+/// - a store to an L1 line: 23;
+/// - a load of a line no cache holds, whose result nothing uses: 26;
+/// - a store to a line no cache holds: 28.
+///
+/// A load that misses the L2 does not take these cycles after its trip.
+/// In the `ppu_issue_timing` capture, a chase over a shuffled 8 MB ring
+/// takes [`PPU_MEMORY_LOAD_USE_CYCLES`] a load, though nearly every load
+/// misses the 64-entry ERAT. With these cycles after the trip of each
+/// such load, the replays of the `ppu_issue_line_cross`,
+/// `ppu_issue_touch_flush` and `ppu_issue_vscr_miss` chases through
+/// memory take 30 to 163 cycles an iteration more than the console. The
+/// documents do not say why the miss costs such a load nothing.
+pub const PPU_DERAT_MISS_CYCLES: u64 = 27;
+
+/// The cycles that a cacheable load or store across a 4 KB block boundary
+/// holds itself and the instructions after it, for each of its two blocks
+/// that misses the data ERAT.
+///
+/// The documents do not give the cycles. In the `ppu_issue_derat_memory`
+/// capture, an `ld` across the boundary adds 119 to a pass of an L1-hit
+/// chain when the ERAT holds neither block, against the same access when
+/// it holds both. In the `ppu_issue_derat_cross` capture, three plain
+/// loads that miss add 60 together, and a block of a crossing `ld` that
+/// misses adds 50 to the pass, the first or the second alike. A crossing
+/// `ld` that misses both adds 94 there. The captures differ because the
+/// console overlaps ERAT misses that follow each other closely, and
+/// CellGov does not.
+pub const PPU_DERAT_CROSS_MISS_CYCLES: u64 = 60;
+
 /// The cycles from a `dcbf` to a load of the same line that can start.
 ///
 /// [CBE-Handbook p:147 s:6.1.6.5] `dcbf` can complete before the

@@ -751,7 +751,7 @@ pub(crate) struct Caches {
     /// The cycle each flush or store-back finishes with its real line.
     busy: LineCycles,
     /// The data ERAT. Cacheable loads and stores and the touches that run
-    /// fill it; only a touch that misses it waits.
+    /// fill it, and each of them waits when it misses.
     erat: DataErat,
 }
 
@@ -867,7 +867,6 @@ impl Caches {
         skip_l1: bool,
         machine_free: u64,
     ) -> (Level, u64) {
-        self.erat.translate(line.index * k::PPU_CACHE_LINE_BYTES);
         let arrival = self.touched.after(t, line.real);
         let in_flight = !skip_l1 && arrival > t;
         let held = if in_flight {
@@ -956,7 +955,6 @@ impl Caches {
     /// congruence class on an access. CellGov applies that rule to a store,
     /// without the reload.
     fn store_line(&mut self, t: u64, line: Line) -> Level {
-        self.erat.translate(line.index * k::PPU_CACHE_LINE_BYTES);
         self.l1.drop_alias(t, line);
         let level = if self.l2.lookup(line.real) {
             Level::L2
@@ -1096,6 +1094,25 @@ impl Caches {
         } else {
             k::PPU_TOUCH_DERAT_MISS_CYCLES
         }
+    }
+
+    /// The cycles a cacheable load or store of the bytes of `at` waits for
+    /// the data ERAT: [`k::PPU_DERAT_MISS_CYCLES`] when its bytes are in
+    /// one 4 KB block that misses. An access across two blocks pays
+    /// [`k::PPU_DERAT_CROSS_MISS_CYCLES`] for each block of its first and
+    /// last byte that misses.
+    ///
+    /// The documents do not say what an access across two blocks costs.
+    /// CellGov reloads each translation in turn.
+    pub(crate) fn access_translation(&mut self, at: Operand) -> u64 {
+        let (first, last) = Self::lines(at);
+        let ea = |line: Line| line.index * k::PPU_CACHE_LINE_BYTES;
+        let mut misses = u64::from(!self.erat.translate(ea(first)));
+        if ea(last) >> SMALL_PAGE_LOG2 == ea(first) >> SMALL_PAGE_LOG2 {
+            return misses * k::PPU_DERAT_MISS_CYCLES;
+        }
+        misses += u64::from(!self.erat.translate(ea(last)));
+        misses * k::PPU_DERAT_CROSS_MISS_CYCLES
     }
 
     /// The latest cycle a touched line of the bytes of `at` arrives.

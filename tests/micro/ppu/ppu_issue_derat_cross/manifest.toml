@@ -1,0 +1,19 @@
+[test]
+name = "ppu_issue_derat_cross"
+
+# A hardware probe of what a load across a 4 KB block boundary costs when
+# the data ERAT holds neither, the first, the second or both of its
+# blocks, timed with mftb. The console capture is the answer; ppu/main.c's
+# header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 160 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 160 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000

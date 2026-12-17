@@ -6,7 +6,7 @@ developer: thatgamecompany
 engine: PhyreEngine
 distribution: PSN HDD
 checkpoint: ProcessExit
-steps: 6578
+steps: 6579
 convergence: No (outcome: ProcessExit vs Completed)
 byte_parity: --
 ---
@@ -14,8 +14,8 @@ byte_parity: --
 Does not converge with RPCS3 at the manifest's `process-exit`
 checkpoint: outcomes are distinct.
 
-CellGov reaches `process-exit` at step 6,578 (cumulative
-1,683,968 instructions at the default budget of 256 per step).
+CellGov reaches `process-exit` at step 6,579 (cumulative
+1,684,224 instructions at the default budget of 256 per step).
 The `_sys_process_get_paramsfo` record now carries the console's bytes
 (the title id, no parental level), which moved this run from step 6,604
 to step 6,578. The step numbers below that name the abort and the

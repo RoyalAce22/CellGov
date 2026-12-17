@@ -393,7 +393,15 @@ fn a_dcbz_drops_the_line_from_the_l1_set_of_its_effective_line() {
 #[test]
 fn a_crossing_lds_second_line_takes_the_l1_set_of_its_effective_line() {
     let at = NEXT_EA - 4;
-    let warm_with = |second: u64| [(warm(), LAST_LINE_EA), (warm(), second)];
+    // The load of NEXT_EA's second half-page fills the data ERAT with
+    // NEXT_EA's block, so no variant's `ld` misses the ERAT.
+    let warm_with = |second: u64| {
+        [
+            (warm(), LAST_LINE_EA),
+            (warm(), NEXT_EA + PAGE / 2),
+            (warm(), second),
+        ]
+    };
     let adjacent = reload_gap(ADJACENT_RA, &warm_with(NEXT_EA), at);
     let same_set = reload_gap(FAR_RA, &warm_with(FAR_HIGH_EA), at);
     let other_set = reload_gap(FAR_RA, &warm_with(FAR_LOW_EA), at);
@@ -415,9 +423,19 @@ fn a_real_contiguous_crossing_lds_second_line_takes_the_l1_set_of_its_effective_
         unit(ADJACENT_RA).real_operand(at, 8, false),
         (CONTIG_NEXT_RA - 4, None)
     );
-    let pair = |first: u64, second: u64| [(warm(), first), (warm(), second)];
-    let adjacent = reload_gap(ADJACENT_RA, &pair(LAST_LINE_EA, NEXT_EA), NEXT_EA - 4);
-    let crossing = |second: u64| reload_gap(ADJACENT_RA, &pair(CONTIG_LAST_LINE_EA, second), at);
+    // `first` is the last line of its page, so `first + 0x80` starts the
+    // page the `ld` crosses into. The load of that page's second half
+    // fills the data ERAT with its block, so no variant's `ld` misses the
+    // ERAT, and only an L1 miss makes `real_set` exceed `effective_set`.
+    let warms = |first: u64, second: u64| {
+        [
+            (warm(), first),
+            (warm(), first + 0x80 + PAGE / 2),
+            (warm(), second),
+        ]
+    };
+    let adjacent = reload_gap(ADJACENT_RA, &warms(LAST_LINE_EA, NEXT_EA), NEXT_EA - 4);
+    let crossing = |second: u64| reload_gap(ADJACENT_RA, &warms(CONTIG_LAST_LINE_EA, second), at);
     let effective_set = crossing(CONTIG_NEXT_EA);
     let real_set = crossing(CONTIG_ALIAS_EA);
     assert_eq!(effective_set, adjacent);

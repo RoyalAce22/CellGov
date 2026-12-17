@@ -45,8 +45,12 @@ fn state() -> PpuState {
 }
 
 /// Retires `insns` once as straight-line code into `timing`, and returns
-/// the issue cycle of each op.
+/// the issue cycle of each op. The data ERAT holds the 4 KB blocks of
+/// both stored lines first, so no store waits for a translation.
 fn retire(timing: &mut PpeTiming, insns: &[I]) -> Vec<u64> {
+    for ea in [LINE, LINE + L2_SET_STRIDE] {
+        timing.caches_mut().touch_translation(ea, Some(ea));
+    }
     let state = state();
     let mut cycles = Vec::new();
     for (i, insn) in insns.iter().enumerate() {

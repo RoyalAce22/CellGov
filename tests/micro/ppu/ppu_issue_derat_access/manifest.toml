@@ -1,0 +1,19 @@
+[test]
+name = "ppu_issue_derat_access"
+
+# A hardware probe of what a load or a store in a 4 KB block that the
+# data ERAT does not hold costs, against the same access in a block it
+# holds, timed with mftb. The console capture is the answer; ppu/main.c's
+# header lists the loops and the payload layout.
+
+[observe]
+# Big-endian u64 words at the offsets ppu/main.c lists: 192 bytes.
+memory_regions = [
+  { name = "result", addr = 0, size = 192 },
+]
+
+[expect]
+outcome = "completed"
+
+[ps3]
+timeout_ms = 60000
