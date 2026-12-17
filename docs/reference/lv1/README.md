@@ -180,9 +180,9 @@ that the table calls `answered` when no handler answers it.
 
 `tables/repository_read.tsv` logs the repository reads, hypercall 91,
 that each logged firmware's kernel makes when it boots from its entry
-under CellGov's hypervisor: 4.93. The 1.50,
-1.94 and 3.70 kernels call the console construct, hypercall 105, before
-their first read. Their lv1 images do not give its answer, so CellGov
+under CellGov's hypervisor: 4.93. The
+1.50, 1.94 and 3.70 kernels call the console construct,
+hypercall 105, before their first read. Their lv1 images do not give its answer, so CellGov
 refuses it there and those boots log no read. Each row is
 one key of one boot: the partition and the four raw key words, the key
 as text, the position of the boot's first read of it, the read site of
