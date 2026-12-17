@@ -741,6 +741,9 @@ pub struct OhciRootHubPorts {
 /// The controllers of [`OHCI_CONTROLLERS`] whose NumberDownstreamPorts a
 /// source gives, from the capture [`OHCI_ROOT_HUB_CAPTURE`].
 ///
+/// Each controller has one row at most, because the boot uses the first row
+/// of a controller.
+///
 /// No source gives the count of the controller of device 2, so it has no
 /// row here.
 pub const OHCI_ROOT_HUB_PORTS: &[OhciRootHubPorts] = &[OhciRootHubPorts {

@@ -1,7 +1,7 @@
 //! The Root Hub port counts of the companion controllers, held to the
 //! console captures of the kernel's controller objects.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::*;
 use crate::hw::device_register::DEVICE_REGISTER_CAPTURE;
@@ -95,8 +95,16 @@ fn the_device_1_root_hub_object_holds_the_port_count_in_both_copies() {
 }
 
 #[test]
-fn each_port_count_row_names_a_companion_controller_in_the_specified_range() {
-    assert_eq!(OHCI_ROOT_HUB_PORTS.len(), 1);
+fn each_port_count_row_names_a_distinct_companion_controller_in_the_specified_range() {
+    let keys = OHCI_ROOT_HUB_PORTS
+        .iter()
+        .map(|row| (row.firmware, row.bus, row.device))
+        .collect::<BTreeSet<_>>();
+    assert_eq!(
+        keys.len(),
+        OHCI_ROOT_HUB_PORTS.len(),
+        "{OHCI_ROOT_HUB_PORTS:?}"
+    );
     for row in OHCI_ROOT_HUB_PORTS {
         let named = OHCI_CONTROLLERS
             .iter()
