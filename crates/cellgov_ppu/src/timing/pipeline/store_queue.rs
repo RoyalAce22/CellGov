@@ -30,12 +30,16 @@ mod shared_machines_tests;
 ///   task: the fetch of a line from memory for an older store, load or
 ///   touch, or an older `dcbf` of a line the L2 did not hold.
 ///
-/// An `lwsync` or an `isync` holds them from `t`. No capture times an
-/// `lwsync` after such a `dcbf`. The model's `sync` waits only for the
-/// tasks of its own thread. On the console it waits for a sibling's tasks
-/// too: in the `ppu_issue_shared_kinds` capture a bare `sync` takes about
-/// 3 times as long beside a sibling whose stores miss the L2 as beside a
-/// sibling of `addi`, though that sibling issues no `sync`.
+/// An `lwsync` or an `isync` holds them from the later of `t` and the
+/// cycle the request of an older `dcbf` of a line the L2 did not hold
+/// leaves the store queue ([`PPU_DCBF_MISS_QUEUE_CYCLES`]). It does not
+/// wait for that `dcbf`'s read-and-claim machine.
+///
+/// The model's `sync` waits only for the tasks of its own thread. On the
+/// console it waits for a sibling's tasks too: in the
+/// `ppu_issue_shared_kinds` capture a bare `sync` takes about 3 times as
+/// long beside a sibling whose stores miss the L2 as beside a sibling of
+/// `addi`, though that sibling issues no `sync`.
 ///
 /// [CBE-Handbook p:795 s:C.3.5] a `sync` or an `lwsync` at the bottom of
 /// the store queue waits for the L2's `sync_done` signal.
@@ -46,12 +50,18 @@ mod shared_machines_tests;
 ///
 /// In the `ppu_issue_store_miss_barriers` capture, a store miss adds
 /// about 325 cycles to a `sync` and none to an `lwsync`.
+///
+/// [`PPU_DCBF_MISS_QUEUE_CYCLES`]: k::PPU_DCBF_MISS_QUEUE_CYCLES
 pub(super) fn barrier_start(tables: &Tables, t: u64, barrier: Barrier) -> u64 {
     match barrier {
         Barrier::Sync => t.max(tables.rc_done()),
-        Barrier::Lwsync | Barrier::Isync => t,
+        Barrier::Lwsync | Barrier::Isync => t.max(tables.flush_queued),
     }
 }
+
+// The request of a `dcbf` leaves the store queue no later than its
+// read-and-claim machine completes, which a `sync` waits for.
+const _: () = assert!(k::PPU_DCBF_MISS_QUEUE_CYCLES <= k::PPU_DCBF_MISS_SYNC_CYCLES);
 
 impl Tables {
     /// The latest cycle a read-and-claim machine of the L2 completes its

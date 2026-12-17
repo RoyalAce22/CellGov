@@ -203,6 +203,29 @@ pub const PPU_DCBST_MODIFIED_LINE_BUSY_CYCLES: u64 = 52;
 /// twelve. With an `lwsync` barrier, each of those steps is about 96 cycles.
 pub const PPU_DCBF_MISS_SYNC_CYCLES: u64 = 110;
 
+/// The cycles from the issue of a `dcbf` of a line the L2 does not hold
+/// to the cycle its request leaves the store queue.
+///
+/// [CBE-Handbook p:143 s:6.1.5.7] the L2 store queue takes requests that
+/// are not stores, such as a `dcbz`, and does not gather them.
+///
+/// In the `ppu_issue_dcbf_miss_sync` capture, cycles an iteration:
+/// - an `lwsync` right after such a `dcbf` takes 194.38, and alone 181.88;
+/// - an `isync` right after such a `dcbf` takes 190.62, and alone 178.12.
+///
+/// In the `ppu_issue_dcbf_miss_barrier_near` capture, the cycles such a
+/// `dcbf` adds to an `lwsync` fall with the dependent `addi` between them:
+///
+/// | `addi` between | 0 | 2 | 4 | 6 | 8 |
+/// | --- | --- | --- | --- | --- | --- |
+/// | cycles added | 12.5 | 8.1 | 4.4 | 0.6 | 0 |
+///
+/// The `ppu_issue_dcbf_miss_barrier_gap` capture adds none for 20 or more
+/// `addi`, for an `lwsync` and for an `isync`. So an `lwsync` or an
+/// `isync` holds the instructions after it from the cycle this `dcbf`'s
+/// request leaves the store queue, and not for longer than that.
+pub const PPU_DCBF_MISS_QUEUE_CYCLES: u64 = 13;
+
 /// The cycles from a store to the load of the same bytes after it,
 /// while the store is still in the store queue.
 ///

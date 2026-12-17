@@ -29,6 +29,7 @@ const STW: I = I::Stw {
     imm: 0,
 };
 const SYNC: I = I::Sync { l: 0 };
+const LWSYNC: I = I::Sync { l: 1 };
 const ADDI: I = I::Addi {
     rt: 3,
     ra: 4,
@@ -88,6 +89,41 @@ fn a_sync_after_a_dcbf_waits_for_the_flush_only_when_the_l2_did_not_hold_the_lin
             cycles[n - 1],
             start + k::PPU_SYNC_CYCLES,
             "the sync after the dcbf at index {dcbf} of {n} instructions",
+        );
+    }
+}
+
+#[test]
+fn an_lwsync_after_a_dcbf_holds_from_the_cycle_the_flush_request_leaves_the_store_queue() {
+    // Each row: the loop, and the index of the `dcbf` whose request is
+    // queued, if the L2 did not hold its line. The `lwsync` is second from
+    // last, and an `addi` follows it.
+    let spaced = |gap: usize| {
+        [DCBF]
+            .into_iter()
+            .chain(std::iter::repeat_n(ADDI, gap))
+            .chain([LWSYNC, ADDI])
+            .collect::<Vec<_>>()
+    };
+    let queue = k::PPU_DCBF_MISS_QUEUE_CYCLES as usize;
+    let rows = [
+        (vec![LWSYNC, ADDI], None),
+        (vec![DCBF, LWSYNC, ADDI], Some(0)),
+        (spaced(4), Some(0)),
+        // Two `addi` can issue in one cycle: this gap outlasts the request.
+        (spaced(4 * queue), Some(0)),
+        (vec![STW, SYNC, DCBF, LWSYNC, ADDI], None),
+    ];
+    for (insns, queued) in rows {
+        let n = insns.len();
+        let cycles = retire(&mut PpeTiming::new(), &insns);
+        assert_eq!(cycles.len(), n);
+        let leaves = queued.map_or(0, |i| cycles[i] + k::PPU_DCBF_MISS_QUEUE_CYCLES);
+        assert_eq!(
+            cycles[n - 1],
+            cycles[n - 2].max(leaves) + k::PPU_LWSYNC_CYCLES,
+            "the lwsync at index {} of {n} instructions",
+            n - 2,
         );
     }
 }

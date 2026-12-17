@@ -360,6 +360,9 @@ struct Tables {
     slots: [u64; k::PPU_STORE_QUEUE_ENTRIES],
     /// The ring index of the oldest slot, which the next new entry takes.
     next_slot: usize,
+    /// The cycle the request of the last `dcbf` of a line the L2 did not
+    /// hold leaves the store queue, or 0.
+    flush_queued: u64,
     /// The cycle each read-and-claim machine of the L2 completes its last
     /// task, or 0. A task is one of these:
     /// - the fetch of a line from memory for a store, a load or a touch;
@@ -561,6 +564,7 @@ impl PpeTiming {
                 next_store: 0,
                 slots: [0; k::PPU_STORE_QUEUE_ENTRIES],
                 next_slot: 0,
+                flush_queued: 0,
                 rc_free: [0; k::PPU_L2_RC_MACHINES],
                 classes: [0; k::PPU_L2_RC_MACHINES],
                 sibling_rc_free: [0; k::PPU_L2_RC_MACHINES],
@@ -1238,6 +1242,8 @@ impl PpeTiming {
                 if !self.tables.caches.flush(t, ra) {
                     let cycles = k::PPU_DCBF_MISS_SYNC_CYCLES;
                     claim_rc_machine(&mut self.tables, t, ra, cycles);
+                    let queued = &mut self.tables.flush_queued;
+                    *queued = (*queued).max(t + k::PPU_DCBF_MISS_QUEUE_CYCLES);
                 }
             }
             Kind::StoreBack { ra, .. } => self.tables.caches.store_back(t, ra),

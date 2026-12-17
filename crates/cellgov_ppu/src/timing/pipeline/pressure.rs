@@ -138,6 +138,8 @@ pub(super) fn weigh_over(share: u32, w: u64, counts: bool, window: u64) -> u32 {
 /// - each result and each outstanding load miss;
 /// - each unit's release;
 /// - each queued store's write into the cache;
+/// - the cycle the request of a `dcbf` of a line the L2 did not hold
+///   leaves the store queue;
 /// - the cycle the L2 has a line that a store found missing;
 /// - the cycle a `dcbf` of a line the L2 did not hold lets a `sync` start;
 /// - the cycle a sibling's task on a read-and-claim machine completes,
@@ -193,6 +195,7 @@ pub(super) fn stretch_pending(c: &mut Core, tables: &mut Tables, began: u64, sta
     stretch_after(&mut c.unit_free, began, stalled);
     let stores = tables.stores.iter_mut().map(|s| &mut s.done);
     stretch_after(stores, began, stalled);
+    stretch_after([&mut tables.flush_queued], began, stalled);
     stretch_after(&mut tables.rc_free, began, stalled);
     stretch_after(&mut tables.sibling_rc_free, began, stalled);
 }

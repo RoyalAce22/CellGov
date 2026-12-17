@@ -32,6 +32,8 @@ mod console_ppu_issue_barrier_forms;
 mod console_ppu_issue_barrier_multiple;
 mod console_ppu_issue_barrier_smt;
 mod console_ppu_issue_chain;
+mod console_ppu_issue_dcbf_miss_barrier_gap;
+mod console_ppu_issue_dcbf_miss_barrier_near;
 mod console_ppu_issue_dcbf_miss_sync;
 mod console_ppu_issue_divide_forms;
 mod console_ppu_issue_divide_overflow;

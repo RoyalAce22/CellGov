@@ -7,13 +7,13 @@
 //! `sync` after it, from the `dcbf`, by about a hundred cycles. The wait
 //! is the same for the `dcbfl` form and for two such lines, and an
 //! `lwsync` or an `isync` does not wait for it. The `addi` between the
-//! `dcbf` and the `sync` count towards the wait. The `dcbf` itself costs
-//! the console about 12 cycles before an `lwsync` or an `isync`, which
-//! CellGov does not charge.
+//! `dcbf` and the `sync` count towards the wait. An `lwsync` or an
+//! `isync` right after the `dcbf` takes about 12 cycles longer: it holds
+//! the instructions after it from the cycle the `dcbf`'s request leaves
+//! the store queue (see `console_ppu_issue_dcbf_miss_barrier_near`).
 
 use crate::console_ppu_issue_timing::{
-    assert_known_differences, assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
-    Side,
+    assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
 };
 use cellgov_ps3_abi::hw::ppu_issue::PPU_CYCLES_PER_TB_TICK;
 
@@ -143,34 +143,20 @@ fn added(cycles: &[f64], with: usize, without: usize) -> f64 {
 /// The largest share of the console's cycles that the model may differ by.
 const BAND: f64 = 0.05;
 
-/// The loops the model holds below the console by more than [`BAND`]: the
-/// console takes about 12 cycles an iteration more for a `dcbf` before an
-/// `lwsync` or an `isync` than for the barrier alone. The model gives the
-/// `dcbf` one.
-const UNDER: [usize; 2] = [LWSYNC_AFTER_DCBF, ISYNC_AFTER_DCBF];
-
 #[test]
-fn each_other_loop_comes_within_the_band_of_the_console() {
+fn each_loop_comes_within_the_band_of_the_console() {
     let (console, cellgov) = (console(), cellgov());
-    let held = (0..CASES.len()).filter(|k| !UNDER.contains(k));
-    assert_loops_within_band(held, BAND, |k| cellgov[k], |k| console[k]);
-}
-
-#[test]
-fn a_dcbf_before_an_lwsync_or_an_isync_takes_the_console_longer_than_cellgov() {
-    let (console, cellgov) = (console(), cellgov());
-    assert_known_differences(
-        UNDER.map(|k| (k, Side::Under)),
-        BAND,
-        |k| cellgov[k],
-        |k| console[k],
-    );
+    assert_loops_within_band(0..CASES.len(), BAND, |k| cellgov[k], |k| console[k]);
 }
 
 /// The fewest cycles a `dcbf` must add to a `sync` loop to count as a
 /// wait, and the most it may add to a loop that does not wait.
 const WAIT: f64 = 80.0;
 const NO_WAIT: f64 = 30.0;
+
+/// The fewest cycles a `dcbf` must add to an `lwsync` or an `isync` loop
+/// right after it: its request is still in the store queue.
+const QUEUED: f64 = 8.0;
 
 #[test]
 fn a_sync_waits_for_a_dcbf_of_a_line_the_l2_does_not_hold_by_the_same_cycles_for_each_form() {
@@ -200,7 +186,8 @@ fn a_sync_waits_for_a_dcbf_of_a_line_the_l2_does_not_hold_by_the_same_cycles_for
 }
 
 #[test]
-fn an_lwsync_or_an_isync_does_not_wait_for_a_dcbf_of_a_line_the_l2_does_not_hold() {
+fn an_lwsync_or_an_isync_waits_for_the_request_of_a_dcbf_of_a_line_the_l2_does_not_hold_but_not_for_the_line(
+) {
     for (who, cycles) in [("console", console()), ("CellGov", cellgov())] {
         for (with, without, what) in [
             (LWSYNC_AFTER_DCBF, LWSYNC_ALONE, "lwsync"),
@@ -208,7 +195,7 @@ fn an_lwsync_or_an_isync_does_not_wait_for_a_dcbf_of_a_line_the_l2_does_not_hold
         ] {
             let more = added(&cycles, with, without);
             assert!(
-                more < NO_WAIT,
+                QUEUED < more && more < NO_WAIT,
                 "{who}: a dcbf adds {more:.0} cycles to an {what}"
             );
         }
