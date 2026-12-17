@@ -4,6 +4,7 @@
 use cellgov_mem::scheme::{HashedSurface, Stamp};
 
 use super::address_space::{self, AddressSpaceChange, AddressSpaceState};
+use super::invalidate;
 use super::page_table;
 use super::region::{self, MemoryRegion, MemoryState};
 use crate::group::state::StateChange;
@@ -16,6 +17,7 @@ pub(crate) const GROUP: Group = Group {
         region::HYPERCALLS,
         address_space::HYPERCALLS,
         page_table::HYPERCALLS,
+        invalidate::HYPERCALLS,
     ],
     lanes: &[77..=80, 128..=143],
     hashed_surfaces: &[

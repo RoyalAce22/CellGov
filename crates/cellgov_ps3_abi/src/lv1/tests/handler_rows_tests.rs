@@ -49,6 +49,7 @@ fn handler_rows() -> Vec<HandlerRow> {
     vec![
         row!(WRITE_HTAB_ENTRY, page_table::PAGE_TABLE_HANDLERS, page_table::page_table_handlers, write, 0x2ED1C0),
         row!(CONSTRUCT_VIRTUAL_ADDRESS_SPACE, address_space::ADDRESS_SPACE_HANDLERS, address_space::address_space_handlers, construct, 0x2EC554),
+        row!(INVALIDATE_HTAB_ENTRIES, page_table::PAGE_TABLE_HANDLERS, page_table::page_table_handlers, invalidate, 0x2ECDE8),
         row!(SELECT_VIRTUAL_ADDRESS_SPACE, address_space::ADDRESS_SPACE_HANDLERS, address_space::address_space_handlers, select, 0x2EAFE4),
         row!(PAUSE, pause::PAUSE_HANDLERS, pause::pause_handler, handler, 0x2EB618),
         row!(CONFIGURE_IRQ_STATE_BITMAP, interrupt::IRQ_STATE_BITMAP_HANDLERS, interrupt::irq_state_bitmap_handler, handler, 0x2EA35C),

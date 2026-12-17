@@ -47,6 +47,10 @@ pub(super) fn mr(ra: u32, rs: u32) -> u32 {
     0x7C00_0378 | (rs << 21) | (ra << 16) | (rs << 11)
 }
 
+/// The hypercall that ends a test program: `shutdown_logical_partition`,
+/// which the hypervisor does not answer, so the run stops refused.
+pub(super) const STOP_CALL: u64 = 44;
+
 pub(super) fn hypercall(number: u64) -> [u32; 2] {
     [li(11, number as u32), SC_1]
 }
@@ -111,7 +115,7 @@ fn program() -> Vec<u32> {
         0x4C00_012C,
     ]);
     code.extend(read_and_send());
-    code.extend(hypercall(3));
+    code.extend(hypercall(STOP_CALL));
     code
 }
 
@@ -121,7 +125,10 @@ fn read_htab_entries_returns_the_r_and_c_bits_that_a_translated_load_and_store_s
     assert!(
         matches!(
             run.stop,
-            KernelRunStop::Refused(HypercallRefusal::Unmodelled { number: 3, .. })
+            KernelRunStop::Refused(HypercallRefusal::Unmodelled {
+                number: STOP_CALL,
+                ..
+            })
         ),
         "the run stopped at {:?}",
         run.stop

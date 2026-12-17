@@ -3,6 +3,7 @@
 
 pub(crate) mod address_space;
 pub(crate) mod allocator;
+mod invalidate;
 mod mmio_page;
 pub(crate) mod page_table;
 pub(crate) mod region;

@@ -2,6 +2,8 @@
 //! - the checks and outputs of `read_htab_entries` (hypercall 95);
 //! - the checks of `write_htab_entry` (hypercall 1), and the entry that
 //!   it stores;
+//! - the checks of `invalidate_htab_entries` (hypercall 3), and the
+//!   entries that it clears;
 //! - the mapping that `map_htab` (hypercall 122) gives the partition;
 //! - the SDR1 and HID6\[LB\] values that a selection of a virtual
 //!   address space loads.
@@ -10,7 +12,7 @@
 //! with `cellgov dev disasm`. The repository holds no byte of lv1, only
 //! these facts.
 //!
-//! Both handlers find the address space from r3 in the same way:
+//! The handlers find the address space from r3 in the same way:
 //! - A vas id of 0 names the address space of the PPE object that the
 //!   calling thread's lv1 context names [OFW-4.93 lv1 a:0x2D1C90]. A thread on the
 //!   partition's default address space gets [`HTAB_NO_ENTRY_R3`].
@@ -28,14 +30,16 @@ use crate::hw::ppu_mmu::{
 use crate::lv1::address_space::HTAB_SIZE_EXP_MIN;
 use crate::lv1::status::{zero_extended, LV1_DUPLICATE_ENTRY, LV1_RESOURCE_SHORTAGE};
 
-/// The functions that answer hypercalls 1, 95 and 122 in one firmware's
-/// lv1.
+/// The functions that answer hypercalls 1, 3, 95 and 122 in one
+/// firmware's lv1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PageTableHandlers {
     /// The firmware version, such as `"4.93"`.
     pub firmware: &'static str,
     /// The address of the `write_htab_entry` handler.
     pub write: u32,
+    /// The address of the `invalidate_htab_entries` handler.
+    pub invalidate: u32,
     /// The address of the `read_htab_entries` handler.
     pub read: u32,
     /// The address of the `map_htab` worker, which the memory call thunk
@@ -43,14 +47,15 @@ pub struct PageTableHandlers {
     pub map: u32,
 }
 
-/// Each firmware whose lv1 image shows the three functions, ascending.
+/// Each firmware whose lv1 image shows the four functions, ascending.
 ///
-/// The `write` and `read` addresses are the entries of hypercalls 1 and
-/// 95 in the live 4.93 hypercall table
+/// The `write`, `invalidate` and `read` addresses are the entries of
+/// hypercalls 1, 3 and 95 in the live 4.93 hypercall table
 /// ([`super::table::LIVE_TABLE_HANDLERS`]).
 pub const PAGE_TABLE_HANDLERS: &[PageTableHandlers] = &[PageTableHandlers {
     firmware: "4.93",
     write: 0x2ED1C0,
+    invalidate: 0x2ECDE8,
     read: 0x2ECAF8,
     map: 0x2DDB20,
 }];
@@ -63,9 +68,10 @@ pub fn page_table_handlers(firmware: &str) -> Option<&'static PageTableHandlers>
         .find(|handlers| handlers.firmware == firmware)
 }
 
-/// The r3 of hypercalls 1 and 95 for a vas id that names no address
+/// The r3 of hypercalls 1, 3 and 95 for a vas id that names no address
 /// space of the partition: `LV1_NO_ENTRY` (-6), with r3 marked in the
-/// high word [OFW-4.93 lv1 a:0x2ED38C] [OFW-4.93 lv1 a:0x2ECCB4].
+/// high word [OFW-4.93 lv1 a:0x2ED38C] [OFW-4.93 lv1 a:0x2ECFBC-0x2ECFC8]
+/// [OFW-4.93 lv1 a:0x2ECCB4].
 ///
 /// As with `allocate_memory`, bit 32 marks r3, bit 33 r4, bit 34 r5 and
 /// bit 35 r6.
@@ -345,6 +351,179 @@ pub const fn read_only(doubleword1: u64) -> bool {
     doubleword1 & PTE_PP == PTE_PP
 }
 
+/// The r3 of `invalidate_htab_entries` for an r4 with a 1 in
+/// [`INVALIDATE_HTAB_HIGH_RESERVED`]: -17, with r4 marked
+/// [OFW-4.93 lv1 a:0x2ED1AC-0x2ED1B8].
+///
+/// The handler at [OFW-4.93 lv1 a:0x2ECDE8] makes its checks in this
+/// order, and the first failure is the answer:
+/// 1. the address space, [`HTAB_NO_ENTRY_R3`];
+/// 2. the virtual address bits in r4;
+/// 3. the size in r6, [`INVALIDATE_HTAB_SIZE_R3`];
+/// 4. the address in r5, [`INVALIDATE_HTAB_ADDRESS_R3`];
+/// 5. the page shift in r7, [`INVALIDATE_HTAB_SHIFT_R3`].
+///
+/// A call that passes each check gets r3 = 0, whatever the worker
+/// does [OFW-4.93 lv1 a:0x2ED0EC-0x2ED0F4]. See
+/// [`invalidate_primary_group`] for the worker.
+pub const INVALIDATE_HTAB_HIGH_R3: u64 = 0x0000_0002_FFFF_FFEF;
+
+/// The bits of r4 that `invalidate_htab_entries` refuses: bits 0:14.
+///
+/// For a nonzero r4, the handler compares 79 less the leading zero
+/// count of r4 with 65, the value of the function at
+/// [OFW-4.93 lv1 a:0x2B9CE8] [OFW-4.93 lv1 a:0x2ED198-0x2ED1A8].
+pub const INVALIDATE_HTAB_HIGH_RESERVED: u64 = 0xFFFE_0000_0000_0000;
+
+/// The r3 of `invalidate_htab_entries` for a size in r6 that is not a
+/// multiple of the page size: -17, with r6 and r7 marked
+/// [OFW-4.93 lv1 a:0x2ED0B8-0x2ED0C0] [OFW-4.93 lv1 a:0x2ED184-0x2ED190].
+/// See [`invalidate_offset_mask`].
+pub const INVALIDATE_HTAB_SIZE_R3: u64 = 0x0000_0018_FFFF_FFEF;
+
+/// The r3 of `invalidate_htab_entries` for an address in r5 that is not
+/// a multiple of the page size: -17, with r5 and r7 marked
+/// [OFW-4.93 lv1 a:0x2ED0C4-0x2ED0CC] [OFW-4.93 lv1 a:0x2ED170-0x2ED17C].
+/// See [`invalidate_offset_mask`].
+pub const INVALIDATE_HTAB_ADDRESS_R3: u64 = 0x0000_0014_FFFF_FFEF;
+
+/// The r3 of `invalidate_htab_entries` for a page shift in r7 that is
+/// not 12 and not one of the address space's page shifts: -17, with r7
+/// marked [OFW-4.93 lv1 a:0x2ED15C-0x2ED168]. See [`invalidate_pages`].
+pub const INVALIDATE_HTAB_SHIFT_R3: u64 = 0x0000_0010_FFFF_FFEF;
+
+/// 1 shifted left by the low 7 bits of `amount`, as `sld` gives it.
+///
+/// [PPC-Book1 p:77 s:3.3.12.2] sld: shift left doubleword; bit 57 of RB selects 64+ -> zero.
+const fn sld_one(amount: u64) -> u64 {
+    let amount = amount & 0x7F;
+    if amount < 64 {
+        1 << amount
+    } else {
+        0
+    }
+}
+
+/// The mask that the handler checks r5 and r6 against: 2^r7 less 1
+/// [OFW-4.93 lv1 a:0x2ED0A8-0x2ED0B4].
+///
+/// The handler makes this check before the check of r7. An r7 whose low
+/// 7 bits are 64 or more therefore gives a mask with each bit set.
+pub const fn invalidate_offset_mask(r7: u64) -> u64 {
+    sld_one(r7).wrapping_sub(1)
+}
+
+/// The pages that `invalidate_htab_entries` searches for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InvalidatePages {
+    /// 4 KB pages: an r7 of 12.
+    Small,
+    /// Large pages of the page size at `index` in the address space's
+    /// page shifts.
+    Large {
+        /// The index of the first page shift equal to r7.
+        index: u32,
+    },
+}
+
+/// The pages of an r7 of `r7` in an address space with `count` page
+/// sizes and the page shifts `shifts`, or `None` when r7 fails the
+/// check.
+///
+/// The handler takes an r7 of 12 [OFW-4.93 lv1 a:0x2ED0D0-0x2ED0D4], or an
+/// r7 equal to one of the first `count` page shifts
+/// [OFW-4.93 lv1 a:0x2ED10C-0x2ED158]. The worker finds the index of the
+/// first page shift equal to r7 [OFW-4.93 lv1 a:0x2D1BD4-0x2D1C14].
+///
+/// Each accepted page shift is above 12; see
+/// [`super::address_space::PAGE_SHIFTS`]. So the worker takes the large
+/// page path for each r7 other than 12 [OFW-4.93 lv1 a:0x2D1894].
+pub const fn invalidate_pages(r7: u64, count: u64, shifts: u64) -> Option<InvalidatePages> {
+    if r7 == SMALL_PAGE_LOG2 as u64 {
+        return Some(InvalidatePages::Small);
+    }
+    let mut index = 0;
+    while index < count && index < 8 {
+        if (shifts >> (56 - 8 * index)) & 0xFF == r7 {
+            return Some(InvalidatePages::Large {
+                index: index as u32,
+            });
+        }
+        index += 1;
+    }
+    None
+}
+
+/// Doubleword 0 that the worker matches in the primary group, for the
+/// page at the address `address` with the virtual address bits `high`
+/// above it, and a large page when `large` is set.
+///
+/// The worker builds it in this form
+/// [OFW-4.93 lv1 a:0x2D1910-0x2D192C] [OFW-4.93 lv1 a:0x2D1A1C]
+/// [OFW-4.93 lv1 a:0x2D1B94]:
+/// - bits 0:15 hold the low 16 bits of `high`;
+/// - bits 16:56 hold bits 0:40 of `address`;
+/// - V is set, H is clear, and L is `large`.
+///
+/// For the secondary group, the worker also sets H
+/// [OFW-4.93 lv1 a:0x2D1A64].
+pub const fn invalidate_match(high: u64, address: u64, large: bool) -> u64 {
+    let avpn = (high << 48) | ((address >> 16) & !0x7F);
+    avpn | PTE_V | if large { PTE_L } else { 0 }
+}
+
+/// The bits of doubleword 0 that the worker ignores: bits 57:60, the
+/// software bits.
+///
+/// The worker clears them from each entry's doubleword 0 before it
+/// compares it with [`invalidate_match`]
+/// [OFW-4.93 lv1 a:0x2D1A3C-0x2D1A4C].
+pub const INVALIDATE_IGNORED: u64 = 0x78;
+
+/// The index of the first entry of the primary group that the worker
+/// searches, for the page at the address `address` of 2^`shift` bytes,
+/// with the virtual address bits `high` above it, in a page table of
+/// 2^`exp` bytes.
+///
+/// The worker XORs two values and keeps the low bits that index a group
+/// [OFW-4.93 lv1 a:0x2D190C-0x2D1954]:
+/// - the page's index in its 256 MB segment, `address` shifted right by
+///   `shift` and cut to 28 less `shift` bits;
+/// - bits 0:51 of the virtual address that [`invalidate_match`] holds,
+///   the VSID.
+///
+/// The worker searches the 8 entries of the primary group, then the 8
+/// of the other group of [`other_group`]
+/// [OFW-4.93 lv1 a:0x2D1A24-0x2D1AB0]. It clears doubleword 0 of each
+/// entry that matches, and continues the search
+/// [OFW-4.93 lv1 a:0x2D1B80-0x2D1B90]. It does not change doubleword 1.
+/// A large page entry also needs [`invalidate_large_size`].
+///
+/// The worker searches each page of the range in turn. A page whose end
+/// wraps to address 0 adds 1 to `high` for the next page
+/// [OFW-4.93 lv1 a:0x2D1AB4-0x2D1AD4]. A size of 0 searches no page
+/// [OFW-4.93 lv1 a:0x2D1908].
+pub const fn invalidate_primary_group(high: u64, address: u64, shift: u32, exp: u64) -> u64 {
+    let group_mask = sld_one(exp.wrapping_sub(7)).wrapping_sub(1);
+    let segment_mask = sld_one(28u64.wrapping_sub(shift as u64)).wrapping_sub(1);
+    let page = if shift < 64 { address >> shift } else { 0 };
+    let vsid = invalidate_match(high, address, false) >> 12;
+    let hash = (page & group_mask & segment_mask) ^ (vsid & group_mask);
+    hash.wrapping_mul(PTES_PER_PTEG as u64)
+}
+
+/// Whether the worker clears a large page entry whose doubleword 0
+/// matches, for the doubleword 1 `doubleword1` and the page size index
+/// `index` of [`InvalidatePages::Large`].
+///
+/// The worker finds the lowest 0 bit of [`LARGE_PAGE_FIELD`] in
+/// doubleword 1 and compares its distance from bit 51 with `index`
+/// [OFW-4.93 lv1 a:0x2D1C24-0x2D1C48]. A field with each bit set gives no
+/// 0 bit, and no index matches it.
+pub const fn invalidate_large_size(doubleword1: u64, index: u32) -> bool {
+    doubleword1 & LARGE_PAGE_FIELD != LARGE_PAGE_FIELD && large_page_index(doubleword1) == index
+}
+
 /// The r3 of `map_htab` when lv1 cannot allocate the mapping:
 /// `LV1_RESOURCE_SHORTAGE` (-2), zero-extended [OFW-4.93 lv1 a:0x2DDDF0].
 ///
@@ -411,3 +590,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/page_table_io_wimg_tests.rs"]
 mod io_wimg_tests;
+
+#[cfg(test)]
+#[path = "tests/page_table_invalidate_tests.rs"]
+mod invalidate_tests;

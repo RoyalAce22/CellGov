@@ -8,7 +8,7 @@ use cellgov_ps3_abi::lv1::page_table::PTE_M;
 
 use super::page_table::{
     hypercall, li, lis, mr, ori, oris, read_and_send, send_r8, vas_id, DATA_PAGE, ESID_EA,
-    PP_READ_WRITE, SLOT, VSID,
+    PP_READ_WRITE, SLOT, STOP_CALL, VSID,
 };
 use super::*;
 
@@ -82,7 +82,7 @@ fn program() -> Vec<u32> {
     code.push(ISYNC);
     code.push(mr(8, 11));
     code.extend(send_r8());
-    code.extend(hypercall(3));
+    code.extend(hypercall(STOP_CALL));
     code
 }
 
@@ -92,7 +92,10 @@ fn a_page_of_an_allocated_region_holds_a_translated_store() {
     assert!(
         matches!(
             run.stop,
-            KernelRunStop::Refused(HypercallRefusal::Unmodelled { number: 3, .. })
+            KernelRunStop::Refused(HypercallRefusal::Unmodelled {
+                number: STOP_CALL,
+                ..
+            })
         ),
         "the run stopped at {:?}",
         run.stop

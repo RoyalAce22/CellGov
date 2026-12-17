@@ -149,7 +149,7 @@ pub(crate) fn load(space: &AddressSpace, table: u64) -> PageTableLoad {
     }
 }
 
-fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
+pub(super) fn refuse(request: &HypercallRequest, what: &'static str) -> HypercallDisposition {
     HypercallDisposition::Refused(HypercallRefusal::UnmodelledInput {
         number: request.number,
         unit: request.unit,
@@ -220,13 +220,13 @@ pub(crate) fn named_space<'a>(
 
 /// The real address of entry `index` of the page table at the real
 /// address `table`.
-fn entry_address(table: u64, index: u64) -> u64 {
+pub(super) fn entry_address(table: u64, index: u64) -> u64 {
     table + index * PTE_BYTES as u64
 }
 
 /// Why a page table call reads no bytes of a table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum TableUnread {
+pub(super) enum TableUnread {
     /// No storage holds a byte of the read.
     NoStorage,
     /// A device owns the byte at the real address `addr`. `owner` is the
@@ -239,7 +239,7 @@ impl TableUnread {
     /// The refusal of `request`, whose access `what` reads the table.
     ///
     /// `no_storage` names the refusal for a read that no storage holds.
-    fn refusal(
+    pub(super) fn refusal(
         self,
         request: &HypercallRequest,
         what: &'static str,
@@ -268,7 +268,7 @@ impl TableUnread {
 /// entry `first`.
 ///
 /// `table` is `None` when the table has no storage.
-fn read_table(
+pub(super) fn read_table(
     storage: &GuestMemory,
     table: Option<u64>,
     first: u64,
@@ -413,7 +413,7 @@ fn doubleword_check(doubleword0: u64, doubleword1: u64) -> Option<u64> {
 /// `table`.
 ///
 /// `table` is `None` when the table has no storage.
-fn doubleword0_at(
+pub(super) fn doubleword0_at(
     storage: &GuestMemory,
     table: Option<u64>,
     index: u64,

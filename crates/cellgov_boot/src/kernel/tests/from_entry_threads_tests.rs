@@ -15,7 +15,7 @@ use cellgov_ps3_abi::lv1::pause::PAUSE_MODE_R3;
 use super::super::RECENT_PCS;
 use super::page_table::{
     hypercall, li, lis, mr, ori, oris, read_and_send, send_r8, vas_id, DATA_PAGE, DATA_RA_HIGH,
-    ESID_EA, PP_READ_WRITE, SLOT, VSID,
+    ESID_EA, PP_READ_WRITE, SLOT, STOP_CALL, VSID,
 };
 use super::*;
 
@@ -230,7 +230,7 @@ fn shared_page_table_program() -> Vec<u32> {
         0x4C00_012C,
     ]);
     thread1.extend(read_and_send());
-    thread1.extend(hypercall(3));
+    thread1.extend(hypercall(STOP_CALL));
 
     let skip = u32::try_from(thread0.len()).expect("a short program") + 1;
     let mut code = vec![MFCTRL_R3, ANDIS_R3_CT1, bne(skip)];
@@ -246,7 +246,7 @@ fn a_page_table_that_thread_0_selects_translates_thread_1s_accesses() {
     assert!(
         matches!(
             run.stop,
-            KernelRunStop::Refused(HypercallRefusal::Unmodelled { number: 3, unit, .. })
+            KernelRunStop::Refused(HypercallRefusal::Unmodelled { number: STOP_CALL, unit, .. })
                 if unit == UnitId::new(1)
         ),
         "the run stopped at {:?}",

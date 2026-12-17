@@ -6,7 +6,8 @@ use cellgov_ps3_abi::lv1::call::{
 use cellgov_ps3_abi::lv1::device_bus::{mmio_region, MMIO_REAL_BASE};
 
 use super::page_table::{
-    hypercall, li, lis, mr, ori, oris, vas_id, DATA_PAGE, ESID_EA, PP_READ_WRITE, SLOT, VSID,
+    hypercall, li, lis, mr, ori, oris, vas_id, DATA_PAGE, ESID_EA, PP_READ_WRITE, SLOT, STOP_CALL,
+    VSID,
 };
 use super::*;
 use crate::kernel::{DeviceMmioAccess, DeviceMmioCause};
@@ -72,7 +73,7 @@ pub(super) fn program(access: u32, offset: u32) -> (Vec<u32>, usize) {
     ]);
     let at = code.len();
     code.push(access | (10 << 21) | (20 << 16) | offset);
-    code.extend(hypercall(3));
+    code.extend(hypercall(STOP_CALL));
     (code, at)
 }
 

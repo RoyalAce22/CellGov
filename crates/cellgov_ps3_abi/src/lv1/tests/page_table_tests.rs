@@ -23,6 +23,16 @@ fn the_4_93_map_htab_and_allocate_memory_entries_share_the_memory_call_thunk() {
 fn each_status_marks_the_argument_its_check_reads() {
     let illegal = LV1_ILLEGAL_PARAMETER_VALUE;
     assert_eq!(HTAB_NO_ENTRY_R3, high_word_marked(0b0001, LV1_NO_ENTRY));
+    assert_eq!(
+        INVALIDATE_HTAB_ADDRESS_R3,
+        high_word_marked(0b1_0100, illegal)
+    );
+    assert_eq!(INVALIDATE_HTAB_HIGH_R3, high_word_marked(0b0010, illegal));
+    assert_eq!(
+        INVALIDATE_HTAB_SHIFT_R3,
+        high_word_marked(0b1_0000, illegal)
+    );
+    assert_eq!(INVALIDATE_HTAB_SIZE_R3, high_word_marked(0b1_1000, illegal));
     assert_eq!(READ_HTAB_INDEX_R3, high_word_marked(0b0010, illegal));
     assert_eq!(WRITE_HTAB_INDEX_R3, high_word_marked(0b0010, illegal));
     assert_eq!(WRITE_HTAB_DOUBLEWORD0_R3, high_word_marked(0b0100, illegal));

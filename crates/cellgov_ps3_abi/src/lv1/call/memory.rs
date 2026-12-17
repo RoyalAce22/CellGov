@@ -43,6 +43,20 @@ pub const WRITE_HTAB_ENTRY: u64 = 1;
 /// gives the same registers.
 pub const CONSTRUCT_VIRTUAL_ADDRESS_SPACE: u64 = 2;
 
+/// `invalidate_htab_entries`: invalidate the page table entries of a
+/// range of virtual pages.
+///
+/// The inputs:
+/// - r3 is the vas id, or 0 for the caller's address space.
+/// - r4 holds the virtual address bits above the low 64.
+/// - r5 is the low 64 bits of the first page's virtual address.
+/// - r6 is the size of the range in bytes.
+/// - r7 is the page shift.
+///
+/// There is no output. The lv1 handler [OFW-4.93 lv1 a:0x2ECDE8] reads the
+/// inputs in this form; see [`crate::lv1::page_table::INVALIDATE_HTAB_HIGH_R3`].
+pub const INVALIDATE_HTAB_ENTRIES: u64 = 3;
+
 /// `select_virtual_address_space`: the vas id in r3, and no output.
 /// Linux `ps3_mm_vas_create` makes the call with the id that
 /// [`CONSTRUCT_VIRTUAL_ADDRESS_SPACE`] returned.
