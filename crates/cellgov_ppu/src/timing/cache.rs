@@ -933,7 +933,9 @@ impl Caches {
         } else {
             self.fill_l2(t, line.real);
             // [CBE-Handbook p:146 s:6.1.6.3] the L2 ends a prefetch when a
-            // demand load of the same address is ahead of it.
+            // demand load of the same address is ahead of it. The touch
+            // keeps its touch queue entry until the line's arrival, as
+            // after a `dcbf` of the line ([`Self::flush`]).
             self.touched.forget(line.real);
             self.held.forget(line.real);
             Level::Memory
@@ -1295,6 +1297,11 @@ impl Caches {
     ///
     /// [CBE-Handbook p:147 s:6.1.6.5] `dcbf` writes a modified line back
     /// and invalidates it in all caches.
+    ///
+    /// A touch that still brings the line keeps its touch queue entry
+    /// until the line's arrival. In the `ppu_issue_touch_kill_entry`
+    /// capture, a ninth touch after 8 touches adds about 350 cycles to a
+    /// pass. After a `dcbf` of the first touched line, it adds about 425.
     ///
     /// The result is whether the L2 held the line.
     pub(crate) fn flush(&mut self, t: u64, ra: u64) -> bool {
