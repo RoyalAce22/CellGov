@@ -44,10 +44,14 @@ type Read = (&'static str, &'static str, bool);
 fn refused_nodes_names_each_refused_node_once_in_order_or_none() {
     let cases: &[(&str, &[Read], &str)] = &[
         ("no rows", &[], "none"),
-        ("zero refused", &[("a", "bi.pun", false)], "none"),
         (
             "one refused",
             &[("a", "bi.pun", false), ("a", "bi.rgntotal", true)],
+            "`bi.rgntotal`",
+        ),
+        (
+            "two refused rows of one node",
+            &[("a", "bi.rgntotal", true), ("b", "bi.rgntotal", true)],
             "`bi.rgntotal`",
         ),
         (
@@ -59,11 +63,7 @@ fn refused_nodes_names_each_refused_node_once_in_order_or_none() {
             ],
             "`be.0.clock`, `bi.rgntotal`",
         ),
-        (
-            "two refused rows of one node",
-            &[("a", "bi.rgntotal", true), ("b", "bi.rgntotal", true)],
-            "`bi.rgntotal`",
-        ),
+        ("zero refused", &[("a", "bi.pun", false)], "none"),
     ];
     assert_eq!(cases.len(), 5);
     for (name, rows, expected) in cases {

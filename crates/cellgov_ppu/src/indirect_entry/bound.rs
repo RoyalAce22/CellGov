@@ -8,7 +8,7 @@ use cellgov_ps3_abi::format::elf::ppc64_function_descriptor as descriptor;
 
 use super::constants::{Constants, Value};
 use super::ctr_flow::{CtrFlow, CtrWrites};
-use super::escape;
+use super::escape::{self, Escape};
 use super::join_flow::{Bounds, EntryWords, JoinFlow, JoinWords};
 use super::lost::Origins;
 use super::progression::Residue;
@@ -350,6 +350,13 @@ pub(crate) struct IndirectBound {
     ///
     /// [PPC-Book3 p:4 s:1.6.1] `mtmsr` and `mtmsrd` with L = 0 are context synchronizing, so the words that follow them are fetched and run in the context that they establish.
     pub(crate) translation_on: BTreeSet<u64>,
+    /// The address of each word whose built constant the bound takes to
+    /// escape because the walk of [`escape::escapes`] stopped at a limit
+    /// before any stepped path let it escape, as [`Escape::CutOff`] states.
+    ///
+    /// The bound names the real-mode words of such a constant, which is
+    /// sound but can be wider than needed.
+    pub(crate) cut_off_walks: BTreeSet<u64>,
 }
 
 /// The joins that dropped the constants of one lost value.
@@ -451,6 +458,7 @@ pub(crate) fn indirect_entries(
         target_aliases: BTreeSet::new(),
         return_aliases: return_aliases(code, |_| true).collect(),
         escapes: BTreeMap::new(),
+        cut_off_walks: BTreeSet::new(),
     };
     // A real-mode branch to a loaded value enters the word at its real
     // address too.
@@ -668,7 +676,9 @@ pub(super) struct Bound<'a> {
     return_aliases: BTreeSet<u64>,
     /// Whether the constant that each word builds can escape, as
     /// [`escape::escapes`] gives it, by segment index and word index.
-    escapes: BTreeMap<(usize, usize), bool>,
+    escapes: BTreeMap<(usize, usize), Escape>,
+    /// The [`IndirectBound::cut_off_walks`].
+    cut_off_walks: BTreeSet<u64>,
 }
 
 /// How an `mtctr` or a `bclr` takes a lost value.
@@ -743,6 +753,7 @@ impl Bound<'_> {
                 targets: self.targets.clone(),
                 lost_targets,
                 closed_branches,
+                cut_off_walks: self.cut_off_walks.clone(),
                 ..IndirectBound::default()
             };
             let switches = Switches::find(code, &words.tocs, every, &indirect, reach);
@@ -1272,12 +1283,15 @@ impl Bound<'_> {
                 continue;
             };
             let code = self.code;
-            let escapes = *self
+            let escape = *self
                 .escapes
                 .entry((index, word))
                 .or_insert_with(|| escape::escapes(code, address, raw));
+            if escape == Escape::CutOff {
+                self.cut_off_walks.insert(address);
+            }
             for &constant in built.constants() {
-                if escapes {
+                if escape.can_escape() {
                     self.name(constant);
                 } else {
                     self.name_unescaped(constant);

@@ -25,9 +25,15 @@
 //!   `bcctr`, a `bclr` outside a followed call or after the routine wrote
 //!   LR, an `sc`, an `rfid`, a privileged word, or a word that does not
 //!   decode;
-//! - a load or store multiple or string word, an illegal word, or a trap
-//!   that always traps;
+//! - an `lmw`, a load or store string word, an illegal word, or a trap
+//!   that always traps; an `stmw` escapes only as a store of a held GPR;
 //! - a branch target or a next word that no segment holds.
+//!
+//! A walk that reaches a limit takes the constant to escape, and gives
+//! [`Escape::CutOff`] so that the bound can record the word. These are the
+//! limits:
+//! - the walk steps more than [`ESCAPE_WALK_LIMIT`] states;
+//! - a followed call nests deeper than [`CALL_DEPTH`].
 //!
 //! A routine writes LR with an `mtlr`, a branch that links, or a call. A
 //! call writes LR also in its caller, so a `bclr` of the caller after the
@@ -71,23 +77,45 @@ const ESCAPE_WALK_LIMIT: usize = 2048;
 /// Most direct calls that one walk follows, one inside another.
 const CALL_DEPTH: usize = 8;
 
+/// What the walk of [`escapes`] found for one built constant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Escape {
+    /// No path lets the constant escape.
+    Contained,
+    /// A word that the walk stepped lets the constant escape.
+    Escapes,
+    /// The walk stopped before it ended, and took the constant to escape.
+    ///
+    /// The walk stops at one of these limits:
+    /// - it steps more than [`ESCAPE_WALK_LIMIT`] states;
+    /// - a followed call nests deeper than [`CALL_DEPTH`].
+    CutOff,
+}
+
+impl Escape {
+    /// Whether the bound names the real-mode words of the constant.
+    pub(super) fn can_escape(self) -> bool {
+        self != Self::Contained
+    }
+}
+
 /// Whether the constant that the word `raw` at `address` builds in a GPR
 /// can escape, as the module states.
 ///
 /// A word that builds no constant in a GPR escapes.
-pub(super) fn escapes(code: &Code, address: u64, raw: u32) -> bool {
+pub(super) fn escapes(code: &Code, address: u64, raw: u32) -> Escape {
     let Ok(decoded) = crate::decode::decode(raw) else {
-        return true;
+        return Escape::Escapes;
     };
     let rt = match decoded {
         PpuInstruction::Mflr { rt } => rt,
         _ => match GprStep::of(decoded) {
             Some(step) => step.rt,
-            None => return true,
+            None => return Escape::Escapes,
         },
     };
     let Some(pending) = fall_through(code, address, gpr_bit(rt), &[]) else {
-        return true;
+        return Escape::Escapes;
     };
     let mut walk = Walk {
         code,
@@ -147,15 +175,23 @@ fn fall_through(code: &Code, address: u64, held: u32, calls: &[Frame]) -> Option
 enum Next {
     /// The constant escapes at the word.
     Escapes,
+    /// The word is a call that would nest deeper than [`CALL_DEPTH`].
+    /// Control also goes to these words when the call is not taken.
+    TooDeep(Vec<State>),
     /// Control goes to these words, with these held GPRs and call stacks.
     To(Vec<State>),
 }
 
 impl Walk<'_> {
     /// Steps the pending words until the constant escapes or no held GPR
-    /// remains, and returns whether it escaped.
-    fn run(&mut self) -> bool {
+    /// remains, and returns what the walk found.
+    ///
+    /// A call past [`CALL_DEPTH`] ends only its own path. The walk steps
+    /// the other paths, and gives [`Escape::CutOff`] at the end when no
+    /// path lets the constant escape.
+    fn run(&mut self) -> Escape {
         let mut stepped = 0;
+        let mut cut_off = false;
         while let Some((address, held, calls)) = self.pending.pop() {
             if held == 0 {
                 continue;
@@ -167,27 +203,39 @@ impl Walk<'_> {
             *seen |= held;
             stepped += 1;
             if stepped > ESCAPE_WALK_LIMIT {
-                return true;
+                return Escape::CutOff;
             }
-            // A word that runs in real mode goes on at the real address of
-            // its next word or target, so the walk steps each word there.
             let code = self.code;
-            let words: Vec<(u64, u32)> = code
-                .real_aliases(address)
-                .flat_map(|alias| code.words_at(alias).map(move |raw| (alias, raw)))
-                .collect();
+            let words = real_words(code, address);
             if words.is_empty() {
-                return true;
+                return Escape::Escapes;
             }
             for (alias, raw) in words {
-                match step(code, alias, raw, held, &calls) {
-                    Next::Escapes => return true,
-                    Next::To(states) => self.pending.extend(states),
+                let next = step(code, alias, raw, held, &calls);
+                cut_off |= matches!(next, Next::TooDeep(_));
+                match next {
+                    Next::Escapes => return Escape::Escapes,
+                    Next::TooDeep(states) | Next::To(states) => self.pending.extend(states),
                 }
             }
         }
-        false
+        if cut_off {
+            Escape::CutOff
+        } else {
+            Escape::Contained
+        }
     }
+}
+
+/// Each word that the code holds at `address`, with the real address
+/// that it sits at.
+///
+/// A word that runs in real mode goes on at the real address of its next
+/// word or target, so the walk steps each word there.
+fn real_words(code: &Code, address: u64) -> Vec<(u64, u32)> {
+    code.real_aliases(address)
+        .flat_map(|alias| code.words_at(alias).map(move |raw| (alias, raw)))
+        .collect()
 }
 
 /// Where control goes after the word `raw` at `address`, which runs with
@@ -252,21 +300,7 @@ fn branch(
         ),
         PpuInstruction::Bclr {
             bo, link: false, ..
-        } => {
-            let Some((&(call, false), outer)) = calls.split_last() else {
-                return Some(Next::Escapes);
-            };
-            let Some(mut to) = fall_through(code, call, held, outer) else {
-                return Some(Next::Escapes);
-            };
-            if !is_unconditional(bo) {
-                let Some(not_taken) = fall_through(code, address, held, calls) else {
-                    return Some(Next::Escapes);
-                };
-                to.extend(not_taken);
-            }
-            return Some(Next::To(to));
-        }
+        } => return Some(return_to_caller(code, address, bo, held, calls)),
         PpuInstruction::Bclr { .. } | PpuInstruction::Bcctr { .. } | PpuInstruction::Sc { .. } => {
             return Some(Next::Escapes);
         }
@@ -289,16 +323,17 @@ fn branch(
         calls.to_vec()
     };
     let calls_routine = link && !links_to_next_word(address, raw);
+    // A call past the depth ends only its taken path: a conditional call
+    // still falls through when it is not taken.
+    let too_deep = calls_routine && calls.len() >= CALL_DEPTH;
     let inner = if calls_routine {
-        if calls.len() >= CALL_DEPTH {
-            return Some(Next::Escapes);
-        }
         [calls.as_slice(), &[(address, false)]].concat()
     } else {
         calls.clone()
     };
     let mut to: Vec<State> = target
         .into_iter()
+        .filter(|_| !too_deep)
         .flat_map(|target| direct_reach(address, target))
         .map(|next| (next, held, inner.clone()))
         .collect();
@@ -310,7 +345,32 @@ fn branch(
         };
         to.extend(not_taken);
     }
+    if too_deep {
+        return Some(Next::TooDeep(to));
+    }
     Some(Next::To(to))
+}
+
+/// Where control goes after the `bclr` at `address` that does not link,
+/// whose BO field is `bo`.
+///
+/// It returns to the word after the innermost followed call, and a
+/// conditional one also falls through. With no followed call, or with a
+/// call whose routine wrote LR, the constant escapes.
+fn return_to_caller(code: &Code, address: u64, bo: u8, held: u32, calls: &[Frame]) -> Next {
+    let Some((&(call, false), outer)) = calls.split_last() else {
+        return Next::Escapes;
+    };
+    let Some(mut to) = fall_through(code, call, held, outer) else {
+        return Next::Escapes;
+    };
+    if !is_unconditional(bo) {
+        let Some(not_taken) = fall_through(code, address, held, calls) else {
+            return Next::Escapes;
+        };
+        to.extend(not_taken);
+    }
+    Next::To(to)
 }
 
 /// How a word that is not a branch reads the GPRs, for the walk.

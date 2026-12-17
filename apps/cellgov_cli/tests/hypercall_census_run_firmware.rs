@@ -12,7 +12,10 @@
 //!   test prints it with the numbers that the run gave there.
 //!
 //! A run of a firmware that the repository read log does not log must
-//! read no repository key. Otherwise the log misses that boot's reads.
+//! read no repository key. A key that such a run read would be missing
+//! from the log. The run must also stop at the refused console
+//! construct, hypercall 105, which the README names as the reason for
+//! the missing reads.
 //!
 //! Requires:
 //! - the `installed-firmware-tests` feature;
@@ -27,13 +30,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use cellgov_boot::kernel::{run_kernel_from_entry, KernelRun};
+use cellgov_boot::kernel::{run_kernel_from_entry, KernelRun, KernelRunStop};
 use cellgov_install::keys::KeyVault;
 use cellgov_install::self_image::{into_plaintext_elf, KeyPolicy};
 use cellgov_install::store::{ArtifactKind, InstallRecord, StoreLayout, DEFAULT_VFS_ROOT};
+use cellgov_lv1::HypercallRefusal;
 use cellgov_lv1_archive::REPOSITORY_LOGGED_FIRMWARE;
 use cellgov_ppu::caller_census::scan_hypercalls;
 use cellgov_ps3_abi::hw::ppu_mmu::REAL_MODE_IGNORED_EA;
+use cellgov_ps3_abi::lv1::call::LOGICAL_CONSOLE_CONSTRUCT;
 
 #[path = "common/installed_firmware.rs"]
 mod installed_firmware;
@@ -216,6 +221,21 @@ fn each_run_kernel_hypercall_is_a_census_site_of_its_number_and_an_unlogged_run_
                 reads.is_empty(),
                 "firmware {fw}: the run reads the repository keys {reads:?}, and the \
                  repository read log does not log this firmware; log it and regenerate"
+            );
+            // The console gate refusal is an unmodelled input of 105. Any
+            // other refusal of 105, such as no handler or a call from
+            // problem state, is not the stop that the README names.
+            assert!(
+                matches!(
+                    &run.stop,
+                    KernelRunStop::Refused(HypercallRefusal::UnmodelledInput {
+                        number: LOGICAL_CONSOLE_CONSTRUCT,
+                        ..
+                    })
+                ),
+                "firmware {fw}: the unlogged run stopped at {:?}, not at the refused \
+                 console construct that the README names",
+                run.stop
             );
         }
         let observed = observed_sites(&run);

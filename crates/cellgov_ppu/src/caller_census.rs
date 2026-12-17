@@ -181,6 +181,27 @@ pub fn scan_syscalls(elf: &[u8]) -> Result<Vec<CallerSite>, CallerScanError> {
 /// - a relative jump table runs past the most entries the scan reads
 ///   from one table.
 pub fn scan_hypercalls(elf: &[u8]) -> Result<Vec<CallerSite>, CallerScanError> {
+    scan_hypercalls_with_cut_offs(elf).map(|scan| scan.sites)
+}
+
+/// The sites of one hypercall scan, and where its escape walks stopped
+/// at a limit.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HypercallScan {
+    /// The sites that [`scan_hypercalls`] gives.
+    pub sites: Vec<CallerSite>,
+    /// The [`HypercallLosses::cut_off_walks`] of the same scan.
+    pub cut_off_walks: Vec<u64>,
+}
+
+/// Runs the scan of [`scan_hypercalls`] once, and gives its sites with
+/// the built constants whose escape walk stopped at a limit.
+///
+/// # Errors
+///
+/// Returns [`CallerScanError`] in the cases that [`scan_hypercalls`]
+/// does.
+pub fn scan_hypercalls_with_cut_offs(elf: &[u8]) -> Result<HypercallScan, CallerScanError> {
     let segments = pt_load_segments(elf)?;
     let code = Code::new(executable_segments(
         elf,
@@ -193,7 +214,10 @@ pub fn scan_hypercalls(elf: &[u8]) -> Result<Vec<CallerSite>, CallerScanError> {
     let bound = indirect_entries(elf, &files, &code)?;
     let mut sites = crate::hypercall_cfg::scan(&code, &bound, &real_mode_entries(elf, &code));
     sites.sort_by_key(|site| site.address);
-    Ok(sites)
+    Ok(HypercallScan {
+        sites,
+        cut_off_walks: bound.cut_off_walks.into_iter().collect(),
+    })
 }
 
 /// A register whose constants a join of the hypercall scan drops.
@@ -233,7 +257,8 @@ pub struct DroppedValue {
     pub more: bool,
 }
 
-/// Why the hypercall scan of an ELF leaves every site unresolved.
+/// Why the hypercall scan of an ELF leaves every site unresolved, and
+/// where its escape walks stopped at a limit.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HypercallLosses {
     /// Guest address of each `bcctr`, `bclr` or `rfid` that can reach an
@@ -243,11 +268,18 @@ pub struct HypercallLosses {
     /// Each word that takes a value whose constants the scan dropped,
     /// by address. The list is empty when `lost_targets` is empty.
     pub dropped: Vec<DroppedValue>,
+    /// Guest address of each word whose built constant the scan takes to
+    /// escape because its escape walk stopped at a step or call-depth
+    /// limit before any stepped path let the constant escape. The scan
+    /// then enters the real-mode words of that constant, which is sound
+    /// but can be wider than needed.
+    pub cut_off_walks: Vec<u64>,
 }
 
 /// Find each `bcctr`, `bclr` or `rfid` whose target the LV1 hypercall
-/// scan of `elf` cannot bound, and the branch targets where the scan
-/// dropped the constants that it can reach.
+/// scan of `elf` cannot bound, the branch targets where the scan
+/// dropped the constants that it can reach, and the built constants
+/// whose escape walk stopped at a limit.
 ///
 /// The scan is the one that [`scan_hypercalls`] runs.
 ///
@@ -278,6 +310,7 @@ pub fn hypercall_losses(elf: &[u8]) -> Result<HypercallLosses, CallerScanError> 
     Ok(HypercallLosses {
         lost_targets: bound.lost_targets.into_iter().collect(),
         dropped,
+        cut_off_walks: bound.cut_off_walks.into_iter().collect(),
     })
 }
 
@@ -1042,6 +1075,14 @@ mod hypercall_constant_join_tests;
 #[cfg(test)]
 #[path = "tests/caller_census_hypercall_constant_escape_tests.rs"]
 mod hypercall_constant_escape_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_cut_off_walk_tests.rs"]
+mod hypercall_cut_off_walk_tests;
+
+#[cfg(test)]
+#[path = "tests/caller_census_hypercall_ctr_callee_stack_tests.rs"]
+mod hypercall_ctr_callee_stack_tests;
 
 #[cfg(test)]
 #[path = "tests/caller_census_invalid_form_tests.rs"]

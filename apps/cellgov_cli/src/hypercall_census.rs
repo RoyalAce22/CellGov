@@ -4,7 +4,8 @@
 //! `cellgov_ppu` finds the sites; `cellgov_lv1_archive` holds the rows
 //! and renders the tables. The command replaces the rows of the named
 //! PUP and keeps every other PUP's rows. It scans only the kernel ELF
-//! that `kernel.tsv` names for that PUP.
+//! that `kernel.tsv` names for that PUP. It also prints the escape walks
+//! of the scan that stopped at a limit, which the tables do not hold.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -14,7 +15,9 @@ use cellgov_lv1_archive::{
     HYPERCALL_UNRESOLVED,
 };
 use cellgov_lv2_archive::{self as archive, ExtractionError};
-use cellgov_ppu::caller_census::{scan_hypercalls, CallerScanError, CallerSite};
+use cellgov_ppu::caller_census::{
+    scan_hypercalls_with_cut_offs, CallerScanError, CallerSite, HypercallScan,
+};
 use cellgov_ps3_abi::hw::ppu_mmu::REAL_MODE_IGNORED_EA;
 
 use crate::cli::exit::CommandError;
@@ -85,14 +88,38 @@ pub(crate) fn run(args: &HypercallCensusArgs, vfs_flag: Option<&Path>) -> Result
         summary.unresolved,
         args.output_dir.display()
     );
+    println!("{}", cut_off_report(&args.fw, &summary.cut_off_walks));
     Ok(())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct EmitSummary {
     numbers: usize,
     resolved: usize,
     unresolved: usize,
+    /// Guest address of each word whose built constant the scan takes to
+    /// escape because its escape walk stopped at a limit, in ascending
+    /// order.
+    cut_off_walks: Vec<u64>,
+}
+
+/// The report line of the escape walks of one kernel that stopped at a
+/// step or call-depth limit: their count and the address of each word
+/// that built the constant.
+fn cut_off_report(fw: &str, cut_off_walks: &[u64]) -> String {
+    let addresses: Vec<String> = cut_off_walks
+        .iter()
+        .map(|address| format!("0x{address:x}"))
+        .collect();
+    let list = if addresses.is_empty() {
+        "none".to_string()
+    } else {
+        addresses.join(", ")
+    };
+    format!(
+        "hypercall-census: firmware {fw}: {} escape walks stopped at a limit: {list}",
+        cut_off_walks.len()
+    )
 }
 
 fn emit(args: &HypercallCensusArgs, elf: &[u8]) -> Result<EmitSummary, HypercallCensusError> {
@@ -108,11 +135,16 @@ fn write_census(
     args: &HypercallCensusArgs,
     elf: &[u8],
 ) -> Result<EmitSummary, HypercallCensusError> {
-    let scan = census_of(&args.pup_sha256, &scan_hypercalls(elf)?);
+    let HypercallScan {
+        sites,
+        cut_off_walks,
+    } = scan_hypercalls_with_cut_offs(elf)?;
+    let scan = census_of(&args.pup_sha256, &sites);
     let summary = EmitSummary {
         numbers: scan.sites.len(),
         resolved: scan.sites.iter().map(|row| row.sites.len()).sum(),
         unresolved: scan.unresolved.iter().map(|row| row.sites.len()).sum(),
+        cut_off_walks,
     };
     let mut census = load_existing(&args.output_dir)?;
     census.replace_pup(&args.pup_sha256, scan);

@@ -76,6 +76,13 @@ pub const DCBZ_BLOCK_BYTES: usize = 128;
 /// storage is 32 General Purpose Registers, each 64 bits wide.
 pub const GPR_COUNT: usize = 32;
 
+/// r0 and r3 through r12, the GPRs that a routine of the 64-bit PowerPC
+/// ELF ABI need not keep, as a mask with bit `n` set for GPR `n`.
+///
+/// The other GPRs, r1, r2 and r13 through r31, are the ones that such a
+/// routine keeps.
+pub const VOLATILE_GPR_MASK: u32 = 0x1FF9;
+
 /// Number of PPU floating-point registers (f0..f31).
 ///
 /// [PPC-Book1 p:86 s:4.2.1] Implementations provide 32 floating-point registers

@@ -30,6 +30,11 @@ fn lwz(rt: u8, ra: u8, imm: i16) -> u32 {
     word(PpuInstruction::Lwz { rt, ra, imm })
 }
 
+/// `stw rs,imm(ra)`.
+fn stw(rs: u8, ra: u8, imm: i16) -> u32 {
+    word(PpuInstruction::Stw { rs, ra, imm })
+}
+
 /// `lhz rt,imm(ra)`.
 fn lhz(rt: u8, ra: u8, imm: i16) -> u32 {
     word(PpuInstruction::Lhz { rt, ra, imm })
@@ -80,6 +85,16 @@ fn lswi(rt: u8, ra: u8, nb: u8) -> u32 {
     word(PpuInstruction::Lswi { rt, ra, nb })
 }
 
+/// `lq rt,dq(ra)`, which decode gives as a privileged word.
+pub(super) fn lq(rt: u8, ra: u8, dq: i16) -> u32 {
+    56 << 26 | u32::from(rt) << 21 | u32::from(ra) << 16 | u32::from(dq as u16) & 0xFFF0
+}
+
+/// `stq rs,ds(ra)`, which decode gives as a privileged word.
+pub(super) fn stq(rs: u8, ra: u8, ds: i16) -> u32 {
+    62 << 26 | u32::from(rs) << 21 | u32::from(ra) << 16 | u32::from(ds as u16) & 0xFFFC | 2
+}
+
 /// The sites when a stub copies a CTR that a call leaves at any value
 /// into r0, runs `between`, and moves r0 into CTR.
 fn after_a_call_copies_ctr(between: &[u32]) -> Vec<(u64, Option<u16>)> {
@@ -115,7 +130,12 @@ fn a_store_without_a_copy_of_ctr_and_a_load_through_another_base_keep_each_site_
 /// when r1 then moves.
 ///
 /// A store conditional with no reservation leaves the copy in its slot.
+/// So does an `stq`, which the PPE does not implement and its error
+/// handler need not emulate. An `lq` gives RT the address in the stack
+/// that its first doubleword holds, so a store through RT reaches it.
 ///
+/// [PPC-Book3 p:92 s:8.4] `lq` loads the quadword at EA into RT and RT+1, and `stq` stores RS and RS+1 into the quadword at EA.
+/// [CBE-Handbook p:738 s:A.2.3.2] The optional Book III words that the PPE implements are `tlbie`, `tlbiel`, `tlbsync` and `mtmsr`.
 /// [PPC-Book2 p:25 s:3.3] `stdcx.` stores RS at EA = (RA|0) + (RB) only while a reservation holds, and otherwise leaves storage as it was.
 /// [PPC-Book1 p:15 s:1.12.2] An effective address is the sum of an address and a signed offset, so two bases that hold the same address reach the same doubleword.
 /// [PPC-Book1 p:39 s:3.3.2] `ld` and `ldx` load the doubleword at EA into RT, with EA = (RA|0) + D or (RA|0) + (RB).
@@ -125,7 +145,8 @@ fn a_store_without_a_copy_of_ctr_and_a_load_through_another_base_keep_each_site_
 /// [PPC-Book1 p:108 s:4.6.3] `stfdx` stores FRS into the doubleword at EA = (RA|0) + (RB).
 /// [AltiVec-PEM p:6-28 s:6.2] `stvx` stores VS into the quadword at EA = ((RA|0) + (RB)) & ~0xF.
 #[test]
-fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_back() {
+fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_back_only_from_its_slot(
+) {
     let stfdx = word(PpuInstruction::Stfdx {
         frs: 1,
         ra: 1,
@@ -141,8 +162,18 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
         ra: 0,
         rb: 9,
     });
+    let ori_r1_r31 = word(PpuInstruction::Ori {
+        ra: 1,
+        rs: 31,
+        imm: 8,
+    });
+    let sdbrx_of_r31 = word(PpuInstruction::Sdbrx {
+        rs: 31,
+        ra: 0,
+        rb: 10,
+    });
     type Row = (&'static str, Vec<u32>, [(u64, Option<u16>); 2]);
-    let rows: [Row; 18] = [
+    let rows: [Row; 32] = [
         (
             "a back chain load of r1",
             vec![stdu(1, 1, -112), std(0, 1, 128), ld(1, 1, 0), ld(0, 1, 16)],
@@ -151,6 +182,18 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
         (
             "a back chain load of r1 and another slot",
             vec![std(0, 1, 24), stdu(1, 1, -112), ld(1, 1, 0), ld(0, 1, 16)],
+            RESOLVED,
+        ),
+        (
+            "a byte-reversed store of a frame pointer",
+            vec![
+                mr(31, 1),
+                mr(10, 1),
+                sdbrx_of_r31,
+                ld(9, 1, 0),
+                std(0, 9, 8),
+                ld(0, 1, 8),
+            ],
             RESOLVED,
         ),
         (
@@ -166,6 +209,11 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
         (
             "a frame pointer plus a constant",
             vec![addi(31, 1, 8), std(0, 31, 8), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "a frame pointer plus a constant out of reach",
+            vec![addis(31, 1, 1), std(0, 31, 0), ld(0, 1, 16)],
             UNRESOLVED,
         ),
         (
@@ -201,9 +249,62 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
             UNRESOLVED,
         ),
         (
+            "a frame pointer that updates",
+            vec![mr(31, 1), stdu(9, 31, 16), std(0, 31, 8), ld(0, 1, 16)],
+            RESOLVED,
+        ),
+        (
+            "a quadword load of a frame pointer into its first GPR",
+            vec![
+                addi(9, 1, 32),
+                std(9, 1, 16),
+                lq(8, 1, 16),
+                std(0, 8, 0),
+                ld(0, 1, 32),
+            ],
+            UNRESOLVED,
+        ),
+        (
+            "a quadword load of the copy",
+            vec![std(0, 1, 16), lq(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "a quadword store of the copy",
+            vec![stq(0, 1, 16), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "a quadword store that can leave the copy",
+            vec![std(0, 1, 16), stq(2, 1, 16), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
             "a store conditional over the copy",
             vec![std(0, 1, 16), addi(9, 1, 16), stdcx, ld(0, 1, 16)],
             UNRESOLVED,
+        ),
+        (
+            "a word load of a frame pointer",
+            vec![
+                mr(31, 1),
+                std(31, 1, 32),
+                lwz(9, 1, 32),
+                std(0, 9, 8),
+                ld(0, 1, 8),
+            ],
+            RESOLVED,
+        ),
+        (
+            "a word store of a frame pointer",
+            vec![
+                mr(31, 1),
+                stw(31, 1, 32),
+                ld(9, 1, 32),
+                std(0, 9, 8),
+                ld(0, 1, 8),
+            ],
+            RESOLVED,
         ),
         (
             "an indexed floating-point store",
@@ -227,8 +328,23 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
             UNRESOLVED,
         ),
         (
+            "an indexed load at r1 of another slot",
+            vec![std(0, 1, 16), ldx(0, 0, 1)],
+            RESOLVED,
+        ),
+        (
+            "an indexed load through GPRs that hold no address",
+            vec![std(0, 1, 16), ldx(0, 9, 10)],
+            RESOLVED,
+        ),
+        (
             "an indexed store",
             vec![addi(9, 0, 16), stdx(0, 1, 9), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "an indexed store and a load below r1",
+            vec![addi(9, 0, 16), stdx(0, 1, 9), ld(0, 1, -16)],
             UNRESOLVED,
         ),
         (
@@ -248,8 +364,18 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
             UNRESOLVED,
         ),
         (
+            "an r1 that an addi of a frame pointer moves",
+            vec![std(0, 1, 16), mr(31, 1), addi(1, 31, -32), ld(0, 1, 16)],
+            RESOLVED,
+        ),
+        (
             "an r1 that an indexed update moves and a back chain load restores",
             vec![std(0, 1, 16), stdux(1, 1, 9), ld(1, 1, 0), ld(0, 1, 16)],
+            UNRESOLVED,
+        ),
+        (
+            "an r1 that an ori of a frame pointer moves",
+            vec![std(0, 1, 16), mr(31, 1), ori_r1_r31, ld(0, 1, 24)],
             UNRESOLVED,
         ),
         (
@@ -265,6 +391,122 @@ fn a_copy_of_ctr_through_memory_that_another_base_or_a_moved_r1_reaches_comes_ba
     ];
     for (way, between, expected) in rows {
         assert_eq!(after_a_call_copies_ctr(&between), expected, "{way}");
+    }
+}
+
+/// The copy of 0x8000000000008000 at 16(r1) goes through memory or a call
+/// in each way of the table, and comes back as a copy that the scan
+/// cannot prove. So the `bctr` leaves both sites unresolved. A copy that
+/// the flow dropped would keep the `sc` at 0x8004 resolved, and an exact
+/// copy would leave the quiet window resolved.
+///
+/// A routine at the `bcl` link returns to it with the frame pointer r31
+/// moved from 24(r1) to 32(r1). The called routine of a `bl` is out of the
+/// image.
+///
+/// [CBE-Handbook p:733 s:A.2.1] `ldbrx` loads the doubleword at EA into RT in little-endian order.
+/// [CBE-Handbook p:734 s:A.2.1] `sdbrx` stores RS into the doubleword at EA in little-endian order.
+/// [PPC-Book2 p:20 s:3.2] `dcbz` sets each byte of the block that holds the byte at EA to 0.
+/// [CBE-Handbook p:147 s:6.1.6.4] The CBE line that `dcbz` clears is 128 bytes.
+/// [PPC-Book1 p:24 s:2.4] A branch with LK = 1 sets LR to CIA + 4.
+/// [PPC-Book1 p:25 s:2.4] `bclr` branches to LR 0:61 || 0b00.
+/// [PPC-Book1 p:48 s:3.3.6] `lswx` loads the number of bytes that XER 57:63 gives, from EA = (RA|0) + (RB).
+/// [PPC-Book1 p:49 s:3.3.6] `stswx` stores the number of bytes that XER 57:63 gives, at EA = (RA|0) + (RB).
+/// [AltiVec-PEM p:6-28 s:6.2] `stvx` stores VS into the quadword at EA = ((RA|0) + (RB)) & ~0xF.
+#[test]
+fn a_built_copy_of_ctr_that_memory_or_a_call_can_change_comes_back_lost() {
+    const LOST: [(u64, Option<u16>); 2] = [(0x8004, None), (QUIET_SC, None)];
+    let bcl = word(PpuInstruction::Bc {
+        bo: 20,
+        bi: 31,
+        offset: 4,
+        aa: false,
+        link: true,
+    });
+    let beqlr = word(PpuInstruction::Bclr {
+        bo: 0b01100,
+        bi: 2,
+        link: false,
+    });
+    let ldbrx = word(PpuInstruction::Ldbrx {
+        rt: 0,
+        ra: 0,
+        rb: 9,
+    });
+    let sdbrx = word(PpuInstruction::Sdbrx {
+        rs: 0,
+        ra: 0,
+        rb: 9,
+    });
+    let dcbz = word(PpuInstruction::Dcbz { ra: 0, rb: 9 });
+    let lswx = word(PpuInstruction::Lswx {
+        rt: 0,
+        ra: 1,
+        rb: 9,
+    });
+    let stswx = word(PpuInstruction::Stswx {
+        rs: 0,
+        ra: 1,
+        rb: 9,
+    });
+    let lvx = word(PpuInstruction::Lvx {
+        vt: 0,
+        ra: 0,
+        rb: 9,
+    });
+    let stvx = word(PpuInstruction::Stvx {
+        vs: 0,
+        ra: 0,
+        rb: 9,
+    });
+    let rows: [(&str, Vec<u32>); 9] = [
+        (
+            "a byte-reversed load at an exact place",
+            vec![addi(9, 1, 16), ldbrx],
+        ),
+        (
+            "a byte-reversed store at an exact place",
+            vec![addi(9, 1, 24), sdbrx, ld(0, 1, 24)],
+        ),
+        (
+            "a dcbz over the slot",
+            vec![addi(9, 1, 16), dcbz, ld(0, 1, 16)],
+        ),
+        (
+            "a frame pointer across a call",
+            vec![mr(31, 1), call(), std(4, 31, 16), ld(0, 1, 16)],
+        ),
+        (
+            "a link to the next word that a routine returns to",
+            vec![
+                addi(31, 1, 24),
+                bcl,
+                std(0, 31, 0),
+                addi(31, 1, 32),
+                beqlr,
+                ld(0, 1, 32),
+            ],
+        ),
+        ("a string load indexed through r1", vec![lswx]),
+        (
+            "a string store indexed through r1",
+            vec![stswx, ld(0, 1, 32)],
+        ),
+        (
+            "a vector load of the slot and a vector store",
+            vec![addi(9, 1, 16), lvx, addi(9, 1, 32), stvx, ld(0, 1, 32)],
+        ),
+        (
+            "a volatile GPR across a call",
+            vec![addi(3, 1, 8), call(), ld(0, 3, 16)],
+        ),
+    ];
+    for (way, between) in rows {
+        assert_eq!(
+            after_a_load_of_part_of_a_copy(0x8000, 0x8000, &between),
+            LOST,
+            "{way}"
+        );
     }
 }
 

@@ -34,6 +34,7 @@ fn lost(target: u64, taker: u64, drops: &[JoinDrop]) -> HypercallLosses {
             drops: drops.to_vec(),
             more: false,
         }],
+        cut_off_walks: vec![],
     }
 }
 

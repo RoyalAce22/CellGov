@@ -97,9 +97,9 @@ fn prose_list(items: &[String]) -> String {
 ///
 /// The 1.50, 1.94 and 3.70 kernels call the console construct before
 /// their first repository read, and CellGov refuses that call there.
-/// `repository_rows` checks a node's reads only at a logged firmware, so
-/// this list is the one other firmware that a node or an absent key can
-/// name.
+/// `repository_rows` checks the reads of a node only at a logged
+/// firmware. A node or an absent key can name a firmware of this list
+/// as well.
 const REPOSITORY_UNLOGGED_FIRMWARE: &[&str] = &["1.50", "1.94", "3.70"];
 
 /// Checks the firmware that the repository nodes and absent keys name.

@@ -3,7 +3,8 @@ use super::hypercall_entry_tests::{code, data_bytes, ordinals, pointers, word, S
 use super::hypercall_jump_table_alias_tests::{window as table_window, END};
 use super::hypercall_tests::{li, KERNEL};
 use super::*;
-use cellgov_ps3_abi::hw::ppc_isa::PPC_BLR;
+use crate::hypercall_cfg::LAST_LOW_WORD;
+use cellgov_ps3_abi::hw::ppc_isa::{PPC_BLR, PPC_NOP};
 
 /// The routine that builds the constant, which a code pointer names.
 pub(super) const BUILDER: u64 = KERNEL + 0x6000;
@@ -83,6 +84,24 @@ fn real_alias_rows() -> Vec<EscapeRow> {
     let kill = |rt: u8| li(rt, 0);
     vec![
         (
+            "a branch to a return",
+            built(
+                9,
+                0x3005,
+                &[
+                    word(PpuInstruction::B {
+                        offset: 8,
+                        aa: false,
+                        link: false,
+                    }),
+                    kill(9),
+                    blr,
+                ],
+            ),
+            vec![],
+            true,
+        ),
+        (
             "a branch to an address that no segment holds",
             built(
                 9,
@@ -159,6 +178,28 @@ fn real_alias_rows() -> Vec<EscapeRow> {
         (
             "a compare",
             built(9, 0x3005, &[cmpd(3, 9), kill(9), blr]),
+            vec![],
+            false,
+        ),
+        (
+            "a conditional branch whose two paths overwrite the GPR",
+            built(
+                9,
+                0x3005,
+                &[
+                    word(PpuInstruction::Bc {
+                        bo: 0b01100,
+                        bi: 2,
+                        offset: 12,
+                        aa: false,
+                        link: false,
+                    }),
+                    kill(9),
+                    blr,
+                    kill(9),
+                    blr,
+                ],
+            ),
             vec![],
             false,
         ),
@@ -286,7 +327,7 @@ fn real_alias_rows() -> Vec<EscapeRow> {
 #[test]
 fn a_constant_names_its_real_address_only_when_it_can_escape() {
     let rows = real_alias_rows();
-    assert_eq!(rows.len(), 17);
+    assert_eq!(rows.len(), 19);
     for (name, builder, routine, escapes) in rows {
         let mut segments = vec![
             loaded_bctr(),
@@ -344,36 +385,93 @@ fn a_constant_starts_a_jump_table_only_when_it_can_escape() {
     }
 }
 
-/// A builder below 4 GiB, whose `b` reaches 0x1_0000_6000 in 64-bit mode
-/// and 0x6000 in 32-bit mode.
+/// A builder below 4 GiB, whose `b` reaches `target` in 64-bit mode and
+/// its low-order 32 bits in 32-bit mode.
 const LOW_BUILDER: u64 = 0xFFFF_F000;
 
-/// The builder branches to 0x1_0000_6000, which a segment holds. In 32-bit
-/// mode the branch reaches 0x6000, which no segment holds, so the walk
-/// does not know that code and the constant escapes. A segment holds
+/// The builder branches to a target at or above 4 GiB, or to one below.
+///
+/// The target 0x1_0000_6000 lies above 4 GiB. A segment holds it, but in
+/// 32-bit mode the branch reaches 0x6000, which no segment holds, so the
+/// walk does not know that code and the constant escapes. A segment holds
 /// KERNEL + 0x6000, a real form of 0x6000, and the walk does not take it
 /// for 0x6000.
+///
+/// The target above [`LOW_BUILDER`] lies below 4 GiB, so a segment holds
+/// the word that the branch reaches in either mode, and the walk follows
+/// it to a `li` that overwrites the GPR.
 ///
 /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 #[test]
-fn a_constant_escapes_at_a_branch_whose_32_bit_target_no_segment_holds() {
-    let to = 0x1_0000_6000u64;
-    let from = LOW_BUILDER + 8;
-    let offset = i32::try_from(to.wrapping_sub(from).cast_signed()).expect("in reach");
-    let mut builder = build(9, 0x3005).to_vec();
-    builder.push(word(PpuInstruction::B {
-        offset,
-        aa: false,
-        link: false,
-    }));
-    let segments = [
-        loaded_bctr(),
-        window(&[]),
-        code(LOW_BUILDER, &builder),
-        code(to, &[li(9, 0), PPC_BLR]),
-        code(BUILDER, &[li(9, 0), PPC_BLR]),
-        pointers(&[LOW_BUILDER]),
+fn a_constant_escapes_at_a_branch_from_below_4_gib_only_when_no_segment_holds_its_32_bit_target() {
+    let rows: [(&str, u64, Option<u16>); 2] = [
+        (
+            "a target above 4 GiB whose 32-bit form no segment holds",
+            0x1_0000_6000,
+            None,
+        ),
+        (
+            "a target below 4 GiB that a segment holds",
+            LOW_BUILDER + 0x100,
+            Some(75),
+        ),
     ];
-    assert_eq!(ordinals(0, &segments), [(SC, None)]);
+    for (name, to, expected) in rows {
+        let from = LOW_BUILDER + 8;
+        let offset = i32::try_from(to.wrapping_sub(from).cast_signed()).expect("in reach");
+        let mut builder = build(9, 0x3005).to_vec();
+        builder.push(word(PpuInstruction::B {
+            offset,
+            aa: false,
+            link: false,
+        }));
+        let segments = [
+            loaded_bctr(),
+            window(&[]),
+            code(LOW_BUILDER, &builder),
+            code(to, &[li(9, 0), PPC_BLR]),
+            code(BUILDER, &[li(9, 0), PPC_BLR]),
+            pointers(&[LOW_BUILDER]),
+        ];
+        assert_eq!(ordinals(0, &segments), [(SC, expected)], "{name}");
+    }
+}
+
+/// The builder builds 0x3005 and its last word before 4 GiB is a `nop`.
+/// In 32-bit mode that `nop` falls through to the word at 0, and in
+/// 64-bit mode to the word at 4 GiB. A segment holds the word at 4 GiB in
+/// each row. A segment holds the word at 0 only in the second row, so the
+/// walk knows the word that 32-bit mode runs only there; each of those
+/// words overwrites the GPR.
+///
+/// [PPC-Book1 p:15 s:1.12] In 32-bit mode the effective address arithmetic wraps from 2^32 - 1 to 0.
+/// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
+#[test]
+fn a_constant_escapes_at_the_last_low_word_only_when_no_segment_holds_the_word_it_wraps_to() {
+    let builder = [build(9, 0x3005).as_slice(), &[PPC_NOP]].concat();
+    let from = LAST_LOW_WORD - 8;
+    let above = [li(9, 0), PPC_BLR];
+    let rows: [(&str, Vec<Segment>, Option<u16>); 2] = [
+        (
+            "a wrap to a word that no segment holds",
+            vec![code(LAST_LOW_WORD + 4, &above)],
+            None,
+        ),
+        (
+            "a wrap to a word that a segment holds",
+            vec![code(LAST_LOW_WORD + 4, &above), code(0, &above)],
+            Some(75),
+        ),
+    ];
+    for (name, mut more, expected) in rows {
+        let mut segments = vec![
+            loaded_bctr(),
+            window(&[]),
+            code(from, &builder),
+            pointers(&[from]),
+        ];
+        segments.append(&mut more);
+        assert_eq!(ordinals(0, &segments), [(SC, expected)], "{name}");
+    }
 }

@@ -251,6 +251,7 @@ impl StackAccess {
             I::Stmw { rs, ra, imm } => return Self::multiple(Load::None, rs, ra, imm),
             I::Lswi { rt, ra, nb } => return Self::string(Load::Zero, rt, ra, nb),
             I::Stswi { rs, ra, nb } => return Self::string(Load::None, rs, ra, nb),
+            I::PpePrivileged { raw } => return Self::quadword(raw),
             _ => return None,
         };
         let offset = i64::from(imm);
@@ -275,6 +276,37 @@ impl StackAccess {
                 .map(|gpr| Part {
                     slot: (i64::from(imm) + 4 * i64::from(gpr - first), 4),
                     gpr: Some(gpr),
+                    shift: 0,
+                })
+                .collect(),
+            moves_r1: None,
+        };
+        Some((ra, access))
+    }
+
+    /// The access of the `lq` or the `stq` `raw`, or `None` for any other
+    /// privileged word.
+    ///
+    /// The word moves two doublewords: RT or RS at the EA, and the next
+    /// GPR at the EA plus 8. The PPE does not implement either word, but
+    /// its error handler can emulate it, so the flow follows both.
+    ///
+    /// [PPC-Book3 p:92 s:8.4] `lq` (primary opcode 56) loads the quadword at EA = (RA|0) + EXTS(DQ || 0b0000) into RT and RT+1, and `stq` (primary opcode 62, XO 2) stores RS and RS+1 at EA = (RA|0) + EXTS(DS || 0b00).
+    /// [CBE-Handbook p:738 s:A.2.3.2] The optional Book III words that the PPE implements are `tlbie`, `tlbiel`, `tlbsync` and `mtmsr`.
+    fn quadword(raw: u32) -> Option<(u8, Self)> {
+        let (load, offset) = match (raw >> 26, raw & 3) {
+            (56, _) => (Load::Zero, (raw & 0xFFF0) as u16 as i16),
+            (62, 2) => (Load::None, (raw & 0xFFFC) as u16 as i16),
+            _ => return None,
+        };
+        let first = ((raw >> 21) & 0x1F) as u8;
+        let ra = ((raw >> 16) & 0x1F) as u8;
+        let access = Self {
+            load,
+            parts: (0..2u8)
+                .map(|n| Part {
+                    slot: (i64::from(offset) + 8 * i64::from(n), 8),
+                    gpr: Some((first + n) % 32),
                     shift: 0,
                 })
                 .collect(),

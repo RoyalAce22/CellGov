@@ -2,10 +2,11 @@ use super::*;
 use crate::census_support;
 use crate::cli::parse::{Command, DevCommand};
 use cellgov_ps3_abi::format::elf::{
-    ELFCLASS64, ELFDATA2MSB, ELF_EI_CLASS, ELF_EI_DATA, ELF_HEADER_SIZE, ELF_MAGIC, ELF_PHENTSIZE,
-    ELF_PHENTSIZE_OFFSET, ELF_PHNUM_OFFSET, ELF_PHOFF_OFFSET, PF_X, PHDR_P_FILESZ_OFFSET,
-    PHDR_P_MEMSZ_OFFSET, PHDR_P_OFFSET_OFFSET, PHDR_P_VADDR_OFFSET, PT_LOAD,
+    ELF64_E_ENTRY, ELFCLASS64, ELFDATA2MSB, ELF_EI_CLASS, ELF_EI_DATA, ELF_HEADER_SIZE, ELF_MAGIC,
+    ELF_PHENTSIZE, ELF_PHENTSIZE_OFFSET, ELF_PHNUM_OFFSET, ELF_PHOFF_OFFSET, PF_X,
+    PHDR_P_FILESZ_OFFSET, PHDR_P_MEMSZ_OFFSET, PHDR_P_OFFSET_OFFSET, PHDR_P_VADDR_OFFSET, PT_LOAD,
 };
+use cellgov_ps3_abi::hw::ppc_isa::{PPC_BLR, PPC_NOP};
 use cellgov_testkit::scratch::scratch_labeled;
 
 const KERNEL: u64 = 0x8000_0000_0000_0000;
@@ -15,11 +16,19 @@ fn li_r11(value: u16) -> u32 {
     (14 << 26) | (11 << 21) | u32::from(value)
 }
 
+/// The first word of the segment of [`kernel_elf`].
+const SEGMENT: u64 = KERNEL + 0x3100;
+
 /// A kernel-shaped ELF with one executable segment that holds `words`.
 ///
-/// The segment starts at `KERNEL + 0x3100`, above the interrupt vector
-/// pages. An interrupt can enter every word of those pages.
+/// The segment starts at [`SEGMENT`], above the interrupt vector pages.
+/// An interrupt can enter every word of those pages.
 fn kernel_elf(words: &[u32]) -> Vec<u8> {
+    kernel_elf_from(0, words)
+}
+
+/// [`kernel_elf`] with the ELF entry `entry`.
+fn kernel_elf_from(entry: u64, words: &[u32]) -> Vec<u8> {
     const PAYLOAD: usize = ELF_HEADER_SIZE + ELF_PHENTSIZE;
     let size = 4 * words.len() as u64;
     let mut elf = vec![0; PAYLOAD];
@@ -29,6 +38,7 @@ fn kernel_elf(words: &[u32]) -> Vec<u8> {
     elf[6] = 1;
     elf[18..20].copy_from_slice(&21u16.to_be_bytes());
     let mut put = |at: usize, bytes: &[u8]| elf[at..at + bytes.len()].copy_from_slice(bytes);
+    put(ELF64_E_ENTRY, &entry.to_be_bytes());
     put(ELF_PHOFF_OFFSET, &(ELF_HEADER_SIZE as u64).to_be_bytes());
     put(ELF_PHENTSIZE_OFFSET, &(ELF_PHENTSIZE as u16).to_be_bytes());
     put(ELF_PHNUM_OFFSET, &1u16.to_be_bytes());
@@ -40,7 +50,7 @@ fn kernel_elf(words: &[u32]) -> Vec<u8> {
     );
     put(
         ELF_HEADER_SIZE + PHDR_P_VADDR_OFFSET,
-        &(KERNEL + 0x3100).to_be_bytes(),
+        &SEGMENT.to_be_bytes(),
     );
     put(ELF_HEADER_SIZE + PHDR_P_FILESZ_OFFSET, &size.to_be_bytes());
     put(ELF_HEADER_SIZE + PHDR_P_MEMSZ_OFFSET, &size.to_be_bytes());
@@ -260,6 +270,7 @@ fn the_emitter_replaces_its_pups_rows_and_keeps_another_pups() {
             numbers: 2,
             resolved: 3,
             unresolved: 2,
+            cut_off_walks: vec![],
         }
     );
     let census = load_existing(output.as_ref()).expect("reload");
@@ -288,6 +299,63 @@ fn the_emitter_replaces_its_pups_rows_and_keeps_another_pups() {
     ];
     expected.sort();
     assert_eq!(unresolved, expected);
+}
+
+/// `lis r9,0; ori r9,r9,0x3005`, then `tail`.
+///
+/// [PPC-Book1 p:51 s:3.3.8] `addis` adds SI || 0x0000 to RA, or to 0 when RA is 0.
+/// [PPC-Book1 p:66 s:3.3.11] `ori` ORs RS with 48 zeros || UI.
+fn built_r9(tail: &[u32]) -> Vec<u32> {
+    let lis = (15 << 26) | (9 << 21);
+    let ori = (24 << 26) | (9 << 21) | (9 << 16) | 0x3005;
+    [&[lis, ori], tail].concat()
+}
+
+#[test]
+fn the_emitter_reports_each_escape_walk_that_stopped_at_a_limit() {
+    let pups = crate::lv2_tables::committed_pup_rows().expect("compiled PUP table");
+    let li_r9_0 = (14 << 26) | (9 << 21);
+    let nops = vec![PPC_NOP; 2050];
+    type Row = (&'static str, Vec<u32>, Vec<u64>, String);
+    let rows: [Row; 2] = [
+        (
+            "a run of words past the step limit",
+            built_r9(&[nops, vec![li_r9_0, PPC_BLR]].concat()),
+            vec![SEGMENT, SEGMENT + 4],
+            format!(
+                "hypercall-census: firmware {}: 2 escape walks stopped at a limit: \
+                 0x{SEGMENT:x}, 0x{:x}",
+                pups[0].fw,
+                SEGMENT + 4
+            ),
+        ),
+        (
+            "a walk that ends with the GPR overwritten",
+            built_r9(&[li_r9_0, PPC_BLR]),
+            vec![],
+            format!(
+                "hypercall-census: firmware {}: 0 escape walks stopped at a limit: none",
+                pups[0].fw
+            ),
+        ),
+    ];
+    for (name, words, expected, line) in rows {
+        let output = scratch_labeled("hypercall_census_cut_off");
+        let args = HypercallCensusArgs {
+            path: "kernel.elf".into(),
+            fw: pups[0].fw.clone(),
+            pup_sha256: pups[0].pup_sha256.clone(),
+            output_dir: output.as_ref().to_path_buf(),
+        };
+        let summary =
+            write_census(&args, &kernel_elf_from(SEGMENT, &words)).expect("write the census");
+        assert_eq!(summary.cut_off_walks, expected, "{name}");
+        assert_eq!(
+            cut_off_report(&args.fw, &summary.cut_off_walks),
+            line,
+            "{name}"
+        );
+    }
 }
 
 #[test]

@@ -120,8 +120,19 @@ fn each_operation_of_a_slot_set_matches_the_same_operation_on_its_slots_and_runs
             }
             3 => {
                 let by = MOVES[usize::try_from(rng.below(8)).expect("small")];
+                let stays: BTreeSet<Slot> = model
+                    .iter()
+                    .filter_map(|&(offset, width)| {
+                        let offset = offset.checked_sub(by)?;
+                        REACH.contains(&offset).then_some((offset, width))
+                    })
+                    .collect();
                 set = set.moved_open(by, &REACH);
                 model = moved_open(&model, by);
+                assert!(
+                    stays.is_subset(&model),
+                    "a move by {by} lost a slot that stays in reach"
+                );
             }
             _ => {
                 let other = rng.slots(6);

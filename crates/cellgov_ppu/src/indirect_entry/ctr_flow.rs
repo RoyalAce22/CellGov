@@ -93,8 +93,9 @@ struct Ctr {
     ///
     /// The bound takes such a CTR to hold a named address, or in real
     /// mode a word of [`IndirectBound::real_named`]. So a `bcctr` of it
-    /// adds no target. A step that changes it gives a value that the
-    /// scan cannot prove.
+    /// adds no target. An unlinked `bcctr` of it can still leave the held
+    /// code, as [`CtrFlow::open_tail_branch`] gives. A step that changes
+    /// it gives a value that the scan cannot prove.
     ///
     /// Only CTR itself holds such a value. The state records no copy of
     /// it.
@@ -748,9 +749,7 @@ impl CtrState {
     /// - a `dcbz`, which writes no copy;
     /// - an `lswx` or an `stswx`, whose bytes the flow cannot place.
     ///
-    /// [PPC-Book1 p:48 s:3.3.6] `lswx` loads the number of bytes that XER 57:63 gives, from EA = (RA|0) + (RB).
-    /// [PPC-Book1 p:49 s:3.3.6] `stswx` stores the number of bytes that XER 57:63 gives, at EA = (RA|0) + (RB).
-    /// [PPC-Book2 p:20 s:3.2] `dcbz` sets each byte of the block that holds the byte at EA to 0.
+    /// [`block_access`] gives the block of each of these words.
     fn memory_step(
         &self,
         decoded: &PpuInstruction,
@@ -761,20 +760,8 @@ impl CtrState {
             let (access, place, reversed) = (&placed.access, placed.place, placed.reversed);
             return self.access_step(access, place, reversed, slots, copied);
         }
-        let (block, load, ra, rb) = match *decoded {
-            PpuInstruction::Dcbz { ra, rb } => (Some((-127, 255)), Load::None, ra, rb),
-            PpuInstruction::Lswx { ra, rb, .. } => (None, Load::Zero, ra, rb),
-            PpuInstruction::Stswx { ra, rb, .. } => (None, Load::None, ra, rb),
-            _ => match vector_access(decoded) {
-                Some((access, ra, rb)) => {
-                    let load = match access {
-                        Access::Load => Load::Zero,
-                        Access::Store => Load::None,
-                    };
-                    (Some(VECTOR_SPAN), load, ra, rb)
-                }
-                None => return false,
-            },
+        let Some((block, load, ra, rb)) = block_access(decoded) else {
+            return false;
         };
         let Some(place) = self.stack.place(ra, Some(rb)) else {
             return false;
@@ -974,8 +961,8 @@ impl CtrState {
     ///
     /// A load gets a copy that the scan cannot prove when a slot holds a
     /// copy. A store writes such a copy when its register holds a copy, as
-    /// [`SlotCopies::store_unplaced`] gives. Returns whether a
-    /// floating-point load can read a byte of a copy.
+    /// [`SlotCopies::store_unplaced`] gives. The function returns
+    /// whether a floating-point load can read a byte of a copy.
     fn unplaced_step(
         &self,
         access: &StackAccess,
@@ -995,6 +982,32 @@ impl CtrState {
         }
         fp_vector
     }
+}
+
+/// The block of bytes that `decoded` can reach, with whether it loads
+/// and its RA and RB, or `None` for any other word.
+///
+/// The block is a slot from the EA, or `None` when the flow cannot place
+/// its bytes.
+///
+/// [PPC-Book1 p:48 s:3.3.6] `lswx` loads the number of bytes that XER 57:63 gives, from EA = (RA|0) + (RB).
+/// [PPC-Book1 p:49 s:3.3.6] `stswx` stores the number of bytes that XER 57:63 gives, at EA = (RA|0) + (RB).
+/// [PPC-Book2 p:20 s:3.2] `dcbz` sets each byte of the block that holds the byte at EA to 0.
+/// [CBE-Handbook p:147 s:6.1.6.4] The CBE line that `dcbz` clears is 128 bytes, so its block runs from 127 bytes before EA to 127 bytes after it.
+fn block_access(decoded: &PpuInstruction) -> Option<(Option<Slot>, Load, u8, u8)> {
+    Some(match *decoded {
+        PpuInstruction::Dcbz { ra, rb } => (Some((-127, 255)), Load::None, ra, rb),
+        PpuInstruction::Lswx { ra, rb, .. } => (None, Load::Zero, ra, rb),
+        PpuInstruction::Stswx { ra, rb, .. } => (None, Load::None, ra, rb),
+        _ => {
+            let (access, ra, rb) = vector_access(decoded)?;
+            let load = match access {
+                Access::Load => Load::Zero,
+                Access::Store => Load::None,
+            };
+            (Some(VECTOR_SPAN), load, ra, rb)
+        }
+    })
 }
 
 /// The registers and the stack slots that hold a copy at a return, which
@@ -1107,12 +1120,13 @@ impl Part {
 /// - the target of an indirect branch, an `rfid` or an interrupt.
 ///
 /// A path to one of these words brings a CTR that no word of the scan
-/// writes, which the bound takes to hold a named address. So each such
-/// word, and each word that [`Reach::started`] gives, starts a path with
-/// that CTR. The word after a call gets a CTR that the scan cannot
-/// prove. The word after an `sc` with LEV = 1 gets the CTR before the
-/// `sc` and also a CTR that the scan cannot prove, because lv1 can write
-/// CTR. The word after each other `sc` gets the CTR before the `sc`.
+/// writes, which the bound takes to hold a named address, except that an
+/// unlinked `bcctr` of it can leave the held code. So each such word, and
+/// each word that [`Reach::started`] gives, starts a path with that CTR.
+/// The word after a call gets a CTR that the scan cannot prove. The word
+/// after an `sc` with LEV = 1 gets the CTR before the `sc` and also a CTR
+/// that the scan cannot prove, because lv1 can write CTR. The word after
+/// each other `sc` gets the CTR before the `sc`.
 ///
 /// A `b` or a `bc` that links to the next word calls no routine, so the
 /// next word gets the CTR before the branch. A return can reach that

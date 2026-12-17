@@ -321,17 +321,45 @@ fn lost_ctr_copy_in_r3(tail: &[u32]) -> Vec<u32> {
     words
 }
 
+/// [`lost_ctr`], then `mfctr r4`, then `rlwinm r3,r4`, then `tail`. r3
+/// holds a value that a word computed from a copy of a CTR that the scan
+/// cannot prove, and holds no copy and no lost mark of the loop.
+///
+/// [PPC-Book1 p:82 s:3.3.13] `mfctr`, a form of `mfspr`, copies CTR into RT.
+/// [PPC-Book1 p:71 s:3.3.12] A rotate or shift instruction returns its result to a GPR, RA.
+fn computed_from_lost_ctr_copy_in_r3(tail: &[u32]) -> Vec<u32> {
+    let mut words = lost_ctr();
+    words.extend([
+        mfctr(4),
+        word(PpuInstruction::Rlwinm {
+            ra: 3,
+            rs: 4,
+            sh: 0,
+            mb: 0,
+            me: 31,
+            rc: false,
+        }),
+    ]);
+    words.extend_from_slice(tail);
+    words
+}
+
 /// A named builder that puts a value of r3 before its `tail`.
 type Source = (&'static str, fn(&[u32]) -> Vec<u32>);
 
-/// The builders of an r3 that holds a lost GPR after the loop, or a copy
-/// of a lost CTR.
-const LOST_SOURCES: [Source; 2] = [
+/// The builders of an r3 that holds a lost GPR after the loop, a copy of
+/// a lost CTR, or a value that a word computed from such a copy.
+const LOST_SOURCES: [Source; 3] = [
     ("lost gpr", after_loop),
     ("lost ctr copy", lost_ctr_copy_in_r3),
+    (
+        "computed from lost ctr copy",
+        computed_from_lost_ctr_copy_in_r3,
+    ),
 ];
 
-/// r3 holds a lost GPR after the loop, or a copy of a lost CTR.
+/// r3 holds a lost GPR after the loop, a copy of a lost CTR, or a value
+/// that a word computed from such a copy.
 ///
 /// [PPC-Book1 p:81 s:3.3.13] `mtlr` and `mtctr` copy RS into LR or CTR.
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
@@ -354,7 +382,8 @@ fn a_bctr_of_each_unfollowed_word_computed_from_a_lost_gpr_or_ctr_copy_leaves_ev
 
 /// Each word computes its result from GPRs that hold no lost mark and no
 /// copy of CTR, or loads it from storage. r3 holds a lost GPR after the
-/// loop, or a copy of a lost CTR.
+/// loop, a copy of a lost CTR, or a value that a word computed from such a
+/// copy. A word that writes r3 from other GPRs clears that mark.
 ///
 /// [PPC-Book1 p:52 s:3.3.8] `add` places the sum of RA and RB into RT.
 /// [PPC-Book1 p:33 s:3.3.2] A load with update loads RT from storage and places the EA into RA.
@@ -413,6 +442,7 @@ fn a_bctr_of_an_unfollowed_word_computed_from_a_loop_gpr_names_the_loop_join() {
             }],
             more: false,
         }],
+        cut_off_walks: vec![],
     };
     assert_eq!(losses, expected);
 }

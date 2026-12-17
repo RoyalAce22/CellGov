@@ -1018,6 +1018,7 @@ impl Constants {
     ///
     /// [PPC-Book1 p:39 s:3.3.2] `ld` loads the doubleword at EA into RT.
     /// [PPC-Book1 p:44 s:3.3.4] `lhbrx` and `lwbrx` load the bytes of the halfword or the word at EA in reverse order.
+    /// [CBE-Handbook p:733 s:A.2] The PPE adds `ldbrx`, which loads the doubleword at EA into RT with its bytes in reverse order.
     fn loaded_lr_copies(&self, decoded: &PpuInstruction) -> LrCopyWrites {
         let mut writes = LrCopyWrites::default();
         if self.marks.lr_copy_slots.is_empty() && self.marks.lr_stepped_slots.is_empty() {
@@ -1075,10 +1076,11 @@ impl Constants {
     /// The update reads the copies in the GPRs before the step.
     /// [`StackRefs::placed`] places a store, through r1 or through a GPR
     /// that holds r1 plus a constant. A store at an offset that the flow
-    /// cannot place changes neither set. A write of r1 that
+    /// cannot place changes neither set. A sure write of r1 that
     /// [`StackRefs::step`] places moves each slot, and drops each slot that
-    /// the move takes out of [`SLOT_REACH`]. Each other write of r1 clears
-    /// both sets.
+    /// the move takes out of [`SLOT_REACH`]. Each other sure write of r1
+    /// clears both sets. A word that can leave r1 unchanged, such as `sc`,
+    /// keeps both sets, as [`StackRefs::step`] keeps r1.
     ///
     /// [PPC-Book1 p:40 s:3.3.3] A store with update places EA into RA.
     fn step_lr_copy_slots(&mut self, decoded: &PpuInstruction) {
@@ -1099,7 +1101,7 @@ impl Constants {
             }
         }
         let by = self.marks.stack.step(decoded);
-        if !tracked || written_gprs(decoded) & gpr_bit(1) == 0 {
+        if !tracked || surely_written_gprs(decoded) & gpr_bit(1) == 0 {
             return;
         }
         for slots in [
@@ -1136,6 +1138,7 @@ impl Constants {
     /// [PPC-Book1 p:42 s:3.3.3] `stw` stores RS 32:63 into the word at EA.
     /// [PPC-Book1 p:43 s:3.3.3] `std` stores RS into the doubleword at EA.
     /// [PPC-Book1 p:45 s:3.3.4] `sthbrx` and `stwbrx` store the bytes of RS in reverse order.
+    /// [CBE-Handbook p:734 s:A.2] The PPE adds `sdbrx`, which stores the doubleword of RS at EA with its bytes in reverse order.
     fn store_lr_copy_slot(&mut self, gpr: Option<u8>, slot: Slot, surely: bool, reversed: bool) {
         let bit = gpr.map_or(0, gpr_bit);
         let marks = &mut self.marks;
