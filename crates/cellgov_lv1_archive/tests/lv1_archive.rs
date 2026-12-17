@@ -107,12 +107,18 @@ const REPOSITORY_UNLOGGED_FIRMWARE: &[&str] = &["1.50", "1.94", "3.70"];
 /// # Panics
 ///
 /// Panics when one of these is true:
+/// - [`REPOSITORY_UNLOGGED_FIRMWARE`] is empty, so the README sentence
+///   that names it names no firmware;
 /// - a firmware of [`REPOSITORY_UNLOGGED_FIRMWARE`] is also logged, or no
 ///   committed PUP row names it;
 /// - a node or an absent key names a firmware that is neither logged nor
 ///   unlogged.
 fn check_repository_firmware(pups: &[PupRow]) {
     let known: BTreeSet<&str> = pups.iter().map(|row| row.fw.as_str()).collect();
+    assert!(
+        !REPOSITORY_UNLOGGED_FIRMWARE.is_empty(),
+        "no firmware is unlogged; remove the README sentence that names the unlogged firmware"
+    );
     for fw in REPOSITORY_UNLOGGED_FIRMWARE {
         assert!(
             !REPOSITORY_LOGGED_FIRMWARE.contains(fw),
@@ -153,6 +159,9 @@ fn refused_nodes(reads: &[archive::RepositoryReadRow]) -> String {
     }
     refused.into_iter().collect::<Vec<_>>().join(", ")
 }
+
+#[path = "lv1_archive/refused_nodes_tests.rs"]
+mod refused_nodes_tests;
 
 fn readme(
     hypercalls: &[archive::HypercallRow],
@@ -251,6 +260,15 @@ fn readme(
             (
                 "repository_logged_firmware",
                 REPOSITORY_LOGGED_FIRMWARE.join(", "),
+            ),
+            (
+                "repository_unlogged_firmware",
+                prose_list(
+                    &REPOSITORY_UNLOGGED_FIRMWARE
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>(),
+                ),
             ),
             ("repository_refused", refused_nodes(repository_reads)),
             ("repository_gate", REPOSITORY_GATE.to_string()),

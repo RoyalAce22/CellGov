@@ -11,6 +11,9 @@
 //! - a site that the census leaves unresolved is never a resolve. The
 //!   test prints it with the numbers that the run gave there.
 //!
+//! A run of a firmware that the repository read log does not log must
+//! read no repository key. Otherwise the log misses that boot's reads.
+//!
 //! Requires:
 //! - the `installed-firmware-tests` feature;
 //! - an installed entry with a stored kernel for each run firmware;
@@ -28,6 +31,7 @@ use cellgov_boot::kernel::{run_kernel_from_entry, KernelRun};
 use cellgov_install::keys::KeyVault;
 use cellgov_install::self_image::{into_plaintext_elf, KeyPolicy};
 use cellgov_install::store::{ArtifactKind, InstallRecord, StoreLayout, DEFAULT_VFS_ROOT};
+use cellgov_lv1_archive::REPOSITORY_LOGGED_FIRMWARE;
 use cellgov_ppu::caller_census::scan_hypercalls;
 use cellgov_ps3_abi::hw::ppu_mmu::REAL_MODE_IGNORED_EA;
 
@@ -37,8 +41,9 @@ mod installed_firmware;
 /// The firmware versions whose stored kernel the test runs.
 ///
 /// The list keeps the 1.50, 1.94 and 3.70 kernels that the repository
-/// read log drops. Their runs stop at the console construct, and each
-/// hypercall that they make before it still checks the census.
+/// read log drops. Their runs stop at the console construct before
+/// their first repository read, and each hypercall that they make before
+/// it still checks the census.
 const RUN_FIRMWARE: &[&str] = &["1.50", "1.94", "3.70", "4.93"];
 
 /// The step cap of each run: the cap that `cellgov dev repository-census`
@@ -184,7 +189,7 @@ fn check_kernel(
 }
 
 #[test]
-fn each_hypercall_that_a_run_kernel_makes_is_a_census_site_of_the_same_number() {
+fn each_run_kernel_hypercall_is_a_census_site_of_its_number_and_an_unlogged_run_reads_no_key() {
     let store = installed_firmware::workspace_root().join(DEFAULT_VFS_ROOT);
     let kernels = stored_kernels(&store);
     let vault =
@@ -201,6 +206,18 @@ fn each_hypercall_that_a_run_kernel_makes_is_a_census_site_of_the_same_number() 
             .unwrap_or_else(|e| panic!("firmware {fw}: decrypt {}: {e}", path.display()));
         let run = run_kernel_from_entry(&elf, fw, MAX_STEPS)
             .unwrap_or_else(|e| panic!("firmware {fw}: run from entry: {e}"));
+        if !REPOSITORY_LOGGED_FIRMWARE.contains(fw) {
+            let reads: Vec<String> = run
+                .repository_reads
+                .iter()
+                .map(|read| read.key.path())
+                .collect();
+            assert!(
+                reads.is_empty(),
+                "firmware {fw}: the run reads the repository keys {reads:?}, and the \
+                 repository read log does not log this firmware; log it and regenerate"
+            );
+        }
         let observed = observed_sites(&run);
         assert!(
             !observed.is_empty(),
