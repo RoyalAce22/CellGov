@@ -681,24 +681,36 @@ fn validate_rejects_unclassified_denormalization_mismatch() {
 }
 
 #[test]
-fn validate_rejects_unclassified_runs_sum_mismatch() {
-    let bad = bad_summary(
-        ByteParity::Pending {
-            non_semantic_bytes: 0,
-            identity_bytes: 0,
-            unclassified_bytes: 10,
-        },
-        &[(DivergenceClass::Unclassified, 10)],
-        10,
-        &[7],
-    );
-    assert!(matches!(
-        bad.validate().unwrap_err(),
-        CrossRunnerSummaryError::UnclassifiedRunsSumMismatch {
-            runs_length_sum: 7,
-            unclassified_bytes_field: 10,
-        }
-    ));
+fn validate_and_load_reject_unclassified_runs_that_do_not_sum_to_the_field() {
+    let cases: [(&[u64], CrossRunnerSummaryError); 2] = [
+        (
+            &[7],
+            CrossRunnerSummaryError::UnclassifiedRunsSumMismatch {
+                runs_length_sum: 7,
+                unclassified_bytes_field: 10,
+            },
+        ),
+        (
+            &[u64::MAX, 1],
+            CrossRunnerSummaryError::UnclassifiedRunsSumOverflow,
+        ),
+    ];
+    for (runs, expected) in cases {
+        let bad = bad_summary(
+            ByteParity::Pending {
+                non_semantic_bytes: 0,
+                identity_bytes: 0,
+                unclassified_bytes: 10,
+            },
+            &[(DivergenceClass::Unclassified, 10)],
+            10,
+            runs,
+        );
+        assert_eq!(bad.validate(), Err(expected.clone()), "runs {runs:?}");
+        let value = serde_json::to_value(&bad).unwrap();
+        let refused = serde_json::from_value::<CrossRunnerSummary>(value).unwrap_err();
+        assert_eq!(refused.to_string(), expected.to_string(), "runs {runs:?}");
+    }
 }
 
 #[test]

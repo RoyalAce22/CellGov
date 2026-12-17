@@ -173,6 +173,10 @@ pub enum CrossRunnerSummaryError {
         /// Count read from the top-level `unclassified_bytes` field.
         unclassified_bytes_field: u64,
     },
+    /// The `unclassified_runs[i].length` values sum past `u64::MAX`,
+    /// so no `unclassified_bytes` count can agree with them.
+    #[error("unclassified_runs lengths sum past u64::MAX")]
+    UnclassifiedRunsSumOverflow,
     /// The `per_class_bytes` entries of one byte-parity counter sum
     /// past `u64::MAX`, so no byte-parity count can agree with them.
     #[error("per_class_bytes entries of one byte-parity counter sum past u64::MAX")]
@@ -199,6 +203,17 @@ pub enum CrossRunnerSummaryError {
     /// guest code.
     #[error("byte_parity == NonSemantic with non-zero Identity bytes (expected Pending)")]
     ByteParityNonSemanticButIdentityNonZero,
+    /// `byte_parity == NonSemantic { bytes: 0 }` has no divergent byte,
+    /// so the summary must say `Equivalent`.
+    #[error("byte_parity == NonSemantic with zero bytes (expected Equivalent)")]
+    ByteParityNonSemanticButZero,
+    /// `byte_parity == Pending { .. }` requires a non-zero identity count
+    /// or a non-zero unclassified count.
+    #[error(
+        "byte_parity == Pending with zero identity and zero unclassified bytes \
+         (expected NonSemantic or Equivalent)"
+    )]
+    ByteParityPendingButNothingPending,
     /// `byte_parity == Pending { non_semantic_bytes: a, .. }` carries
     /// a count that disagrees with the sum of the non-semantic
     /// entries in `per_class_bytes`.
@@ -261,14 +276,6 @@ impl CrossRunnerSummary {
     /// # Errors
     ///
     /// See [`CrossRunnerSummaryError`] for the rejected cases.
-    ///
-    /// # Panics
-    ///
-    /// Panics on `u64` overflow when summing
-    /// `unclassified_runs[i].length`, a contract violation (mirrors
-    /// `summarize`'s overflow policy). An overflowing `per_class_bytes`
-    /// counter returns
-    /// [`CrossRunnerSummaryError::ByteParityTotalOverflow`].
     pub fn validate(&self) -> Result<(), CrossRunnerSummaryError> {
         self.validate_firmware()?;
         match (&self.convergence, &self.byte_parity) {
@@ -318,7 +325,7 @@ impl CrossRunnerSummary {
             .unclassified_runs
             .iter()
             .try_fold(0u64, |acc, run| acc.checked_add(run.length))
-            .expect("validate: unclassified_runs length sum overflowed u64");
+            .ok_or(CrossRunnerSummaryError::UnclassifiedRunsSumOverflow)?;
         if runs_length_sum != self.unclassified_bytes {
             return Err(CrossRunnerSummaryError::UnclassifiedRunsSumMismatch {
                 runs_length_sum,
@@ -357,6 +364,9 @@ impl CrossRunnerSummary {
                 if computed_identity != 0 {
                     return Err(CrossRunnerSummaryError::ByteParityNonSemanticButIdentityNonZero);
                 }
+                if *bytes == 0 {
+                    return Err(CrossRunnerSummaryError::ByteParityNonSemanticButZero);
+                }
             }
             ByteParity::Pending {
                 non_semantic_bytes,
@@ -384,6 +394,9 @@ impl CrossRunnerSummary {
                             field: self.unclassified_bytes,
                         },
                     );
+                }
+                if *identity_bytes == 0 && *unclassified_bytes == 0 {
+                    return Err(CrossRunnerSummaryError::ByteParityPendingButNothingPending);
                 }
             }
             ByteParity::Diverge { .. } => {
@@ -811,3 +824,7 @@ mod firmware_tests;
 #[cfg(test)]
 #[path = "tests/summary_identity_tests.rs"]
 mod identity_tests;
+
+#[cfg(test)]
+#[path = "tests/summary_verdict_tests.rs"]
+mod verdict_tests;
