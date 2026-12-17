@@ -75,6 +75,7 @@ lv1_io_segment/peek/cech20-cex-493/bitmap.tsv	lv1
 lv1_io_segment/peek/cech20-cex-493/chunk.tsv	lv1
 lv1_io_segment/peek/cech20-cex-493/count.tsv	lv1
 lv1_io_segment/peek/cech20-cex-493/globals.tsv	lv1
+lv1_io_segment/peek/cech20-cex-493/iopt.tsv	lv1
 lv1_io_segment/peek/cech20-cex-493/iost.tsv	lv1
 lv1_io_segment/peek/cech20-cex-493/segment.tsv	lv1
 lv1_io_segment/peek/cech20-cex-493/segment_shift.tsv	lv1
