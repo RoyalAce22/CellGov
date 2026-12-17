@@ -39,6 +39,7 @@ mod console_ppu_issue_divide_window_forms;
 mod console_ppu_issue_eieio_load_split;
 mod console_ppu_issue_fdiv_sibling_forms;
 mod console_ppu_issue_fdiv_window;
+mod console_ppu_issue_flush_miss_machines;
 mod console_ppu_issue_fp_store_barrier;
 mod console_ppu_issue_fp_store_drain;
 mod console_ppu_issue_fp_store_vscr;

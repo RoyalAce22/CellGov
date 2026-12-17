@@ -42,7 +42,7 @@ use cellgov_exec::PpeIssuePressure;
 use cellgov_ps3_abi::hw::ppc_isa::PPC_BO_ALWAYS;
 use cellgov_ps3_abi::hw::ppu_issue as k;
 use pressure::{divides, note_divide, note_pressure, sibling_stall, stretch_pending, weigh_over};
-use store_queue::{barrier_start, bytes_in, queue_room, queue_store};
+use store_queue::{barrier_start, bytes_in, claim_rc_machine, queue_room, queue_store};
 
 mod pressure;
 mod store_queue;
@@ -358,15 +358,13 @@ struct Tables {
     slots: [u64; k::PPU_STORE_QUEUE_ENTRIES],
     /// The ring index of the oldest slot, which the next new entry takes.
     next_slot: usize,
-    /// The cycle each read-and-claim machine of the L2 has from memory
-    /// the last line that a store found missing, or 0.
-    fetched: [u64; k::PPU_L2_RC_MACHINES],
-    /// The L2 congruence class of the last line each read-and-claim
-    /// machine fetched, beside that machine's cycle in `fetched`.
+    /// The cycle each read-and-claim machine of the L2 completes its last
+    /// task, or 0. A task is the fetch of a line that a store found
+    /// missing, or a `dcbf` of a line the L2 did not hold.
+    rc_free: [u64; k::PPU_L2_RC_MACHINES],
+    /// The L2 congruence class of the line of each read-and-claim
+    /// machine's last task, beside that machine's cycle in `rc_free`.
     classes: [u64; k::PPU_L2_RC_MACHINES],
-    /// The latest cycle a `dcbf` of a line the L2 did not hold lets a
-    /// `sync` start its hold, or 0.
-    flushed: u64,
 }
 
 /// The issue model of one PPU thread.
@@ -535,9 +533,8 @@ impl PpeTiming {
                 next_store: 0,
                 slots: [0; k::PPU_STORE_QUEUE_ENTRIES],
                 next_slot: 0,
-                fetched: [0; k::PPU_L2_RC_MACHINES],
+                rc_free: [0; k::PPU_L2_RC_MACHINES],
                 classes: [0; k::PPU_L2_RC_MACHINES],
-                flushed: 0,
             }),
             hold: 0,
             shared_stall: PpeIssuePressure::NONE,
@@ -1150,8 +1147,8 @@ impl PpeTiming {
             }
             Kind::Flush { ra, .. } => {
                 if !self.tables.caches.flush(t, ra) {
-                    let tables = &mut self.tables;
-                    tables.flushed = tables.flushed.max(t + k::PPU_DCBF_MISS_SYNC_CYCLES);
+                    let cycles = k::PPU_DCBF_MISS_SYNC_CYCLES;
+                    claim_rc_machine(&mut self.tables, t, ra, cycles);
                 }
             }
             Kind::StoreBack { ra, .. } => self.tables.caches.store_back(t, ra),

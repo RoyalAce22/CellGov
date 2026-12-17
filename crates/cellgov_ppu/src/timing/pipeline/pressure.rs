@@ -191,8 +191,7 @@ pub(super) fn stretch_pending(c: &mut Core, tables: &mut Tables, began: u64, sta
     stretch_after(&mut c.unit_free, began, stalled);
     let stores = tables.stores.iter_mut().map(|s| &mut s.done);
     stretch_after(stores, began, stalled);
-    stretch_after(&mut tables.fetched, began, stalled);
-    stretch_after([&mut tables.flushed], began, stalled);
+    stretch_after(&mut tables.rc_free, began, stalled);
 }
 
 /// Adds `stalled` to each time in `times` that is later than `began`.

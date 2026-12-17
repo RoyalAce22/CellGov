@@ -1,0 +1,24 @@
+[test]
+name = "ppu_issue_flush_miss_machines"
+
+# A hardware probe: whether a stw to a line the L2 does not hold waits for
+# the dcbf of a line the L2 does not hold that comes before it with no
+# sync between. Each loop flushes the stored lines, runs a sync, flushes
+# a run of lines the L2 does not hold, runs the stw to the stored lines,
+# one sync and a chain of dependent addi. The flushed lines are other
+# lines than the stored ones, or the stored lines again. A loop with a
+# sync between the second flush and the stw is the same loop with no
+# overlap. The console capture is the answer; ppu/main.c's header lists
+# the cases and the payload layout.
+
+[observe]
+# 26 big-endian u32 words (104 bytes), as ppu/main.c lists: REPS, ITER,
+# CHAIN, X's low word, the smallest and the largest time base ticks a
+# run of each of the ten cases, whether every stored word held after the
+# runs, and the end mark.
+memory_regions = [
+  { name = "result", addr = 0, size = 104 },
+]
+
+[expect]
+outcome = "completed"

@@ -5,12 +5,16 @@
 //! stores are a run of one to thirteen consecutive lines or a pair of
 //! lines that share an L2 congruence class or do not. The miss probe
 //! flushes the lines the stores write, so each store misses the L2. The
-//! hit probe flushes other lines of the same count, so each store hits.
+//! hit probe flushes other lines of the same count, which the L2 does not
+//! hold, so each store hits.
 //!
 //! The L2 has six read-and-claim machines, so the fetches of a run of
-//! store misses queue past the sixth line. A sync waits for the last
-//! fetch. The cycles a miss run adds to the same hit run are the
-//! fetches' rounds.
+//! store misses queue past the sixth line. The hit probe's flushes queue
+//! on the same machines. A sync waits for the last task of each machine.
+//! A store miss that finds all six machines busy takes longer to fetch
+//! its line than one that finds a free machine.
+//! The cycles a miss run adds to the same hit run are the rounds of the
+//! fetches, less the rounds of the hit run's flushes.
 
 use crate::console_ppu_issue_timing::{
     assert_known_differences, assert_loops_within_band, replay_beside_for, Replay, Seed, Sibling,
@@ -263,7 +267,7 @@ fn a_run_of_store_misses_waits_one_more_fetch_for_each_six_lines() {
 const STEP_BAND: f64 = 0.15;
 
 #[test]
-fn each_round_of_store_miss_fetches_takes_the_cycles_the_console_adds() {
+fn the_seventh_and_the_thirteenth_store_miss_take_the_cycles_the_console_adds() {
     let (console, cellgov) = (console(), cellgov());
     for (from, to) in [(FIRST, SEVENTH), (TWELFTH, THIRTEENTH)] {
         let (run, model) = (step(&console, from, to), step(&cellgov, from, to));
@@ -295,18 +299,15 @@ const BAND: f64 = 0.20;
 
 /// The loops the model holds within [`BAND`] of the console.
 fn held() -> Vec<usize> {
-    let miss = [0, 1, 2, 3, 5, 7, 9, 10, 11, 12, 13].map(miss_loop);
-    let hit = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(hit_loop);
+    let miss = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13].map(miss_loop);
+    let hit = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(hit_loop);
     [miss.to_vec(), hit.to_vec()].concat()
 }
 
-/// The loops the model holds below the console by more than [`BAND`]: some
-/// runs of seven or more lines, whose stores take the console longer to
-/// issue than CellGov's.
+/// The loops the model holds below the console by more than [`BAND`]: the
+/// `lwsync` loop of twelve store misses.
 fn under() -> Vec<usize> {
-    let miss = [4, 6, 8].map(miss_loop);
-    let hit = [9].map(hit_loop);
-    [miss.to_vec(), hit.to_vec()].concat()
+    [6].map(miss_loop).to_vec()
 }
 
 #[test]
@@ -316,7 +317,7 @@ fn each_held_loop_comes_within_the_band_of_the_console() {
 }
 
 #[test]
-fn some_runs_of_seven_or_more_stores_take_the_console_longer_than_cellgov() {
+fn the_lwsync_loop_of_twelve_store_misses_takes_the_console_longer_than_cellgov() {
     let (console, cellgov) = (console(), cellgov());
     assert_known_differences(
         under().into_iter().map(|k| (k, Side::Under)),

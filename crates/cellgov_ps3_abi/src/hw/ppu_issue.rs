@@ -194,6 +194,13 @@ pub const PPU_DCBST_MODIFIED_LINE_BUSY_CYCLES: u64 = 52;
 /// access of the loop reaches before the `sync`, it takes 381.1. A `dcbf`
 /// of a line the L2 holds adds no such wait in the same capture. The
 /// documents do not say why the two differ.
+///
+/// CellGov gives each such `dcbf` a read-and-claim machine of the L2 for
+/// these cycles. In the `ppu_issue_store_hit_machines` capture, each loop
+/// has a `sync` after its run of such `dcbf`. With a `sync` barrier after
+/// the stores, a loop of seven such `dcbf` takes 110 cycles an iteration
+/// more than a loop of six, and a loop of thirteen 110 more than a loop of
+/// twelve. With an `lwsync` barrier, each of those steps is about 96 cycles.
 pub const PPU_DCBF_MISS_SYNC_CYCLES: u64 = 110;
 
 /// The cycles from a store to the load of the same bytes after it,
@@ -326,6 +333,27 @@ pub const PPU_ISYNC_STORE_CYCLES: u64 = 17;
 /// `stw` to a flushed line takes 312 cycles an iteration more than after
 /// a `stw` to a line the L2 holds.
 pub const PPU_STORE_MISS_FETCH_CYCLES: u64 = PPU_MEMORY_LOAD_USE_CYCLES - PPU_L2_LOAD_USE_CYCLES;
+
+/// The cycles a store to a line the L2 does not hold adds to its fetch
+/// when every read-and-claim machine of the L2 is busy at the store's last
+/// cycle.
+///
+/// [CBE-Handbook p:143 s:6.1.5.6] An RC state machine does not acknowledge a miss while the castout machine is busy, and the CIU reissues the access.
+///
+/// The documents do not say what a miss does when every RC machine is
+/// busy, and give no time for a reissue. CellGov fits these cycles to two
+/// console captures:
+/// - `ppu_issue_store_miss_machines`: a `sync` after a run of seven store
+///   misses takes about 382 cycles an iteration more than after six, less
+///   the same step of the run of hits. A fetch alone gives 304.
+/// - `ppu_issue_flush_miss_machines`: six store misses right after six
+///   `dcbf` of lines the L2 does not hold take 1632 cycles an iteration.
+///   A fetch alone gives 1553.
+///
+/// A `dcbf` of a line the L2 does not hold pays no such wait: in the
+/// `ppu_issue_store_hit_machines` capture its seventh takes about
+/// [`PPU_DCBF_MISS_SYNC_CYCLES`].
+pub const PPU_STORE_MISS_RC_FULL_CYCLES: u64 = 80;
 
 /// The cycles from an `sc` to the earliest issue of the instruction
 /// after it: the LV2 round trip of `sys_time_get_timebase_frequency`,
@@ -1580,7 +1608,8 @@ pub const PPU_L2_WAYS: usize = 8;
 pub const PPU_L2_SETS: usize = 512;
 
 /// The read-and-claim (RC) state machines of the L2. Each one works on
-/// one reload or store miss at a time.
+/// one reload, store miss or `dcbf` of a line the L2 does not hold at a
+/// time.
 ///
 /// [CBE-Handbook p:143 s:6.1.5.6] the L2 has six RC state machines.
 pub const PPU_L2_RC_MACHINES: usize = 6;

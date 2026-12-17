@@ -77,17 +77,20 @@ fn store_misses(n: usize) -> Vec<I> {
 #[test]
 fn a_sync_after_store_misses_holds_until_six_machines_have_fetched_every_line() {
     assert_eq!(k::PPU_L2_RC_MACHINES, 6);
-    // Each row: the stores before the sync, the store whose fetch the
-    // last fetch to complete waits behind, and the fetches in that chain.
+    // Each row:
+    // - the stores before the sync;
+    // - the store whose fetch the last fetch to complete waits behind;
+    // - the fetches in that chain;
+    // - the fetches of the chain that found every machine busy.
     let rows = [
-        (store_misses(1), 0, 1),
-        (vec![STW, STW_SAME_CLASS], 0, 2),
-        (store_misses(6), 5, 1),
-        (store_misses(7), 0, 2),
-        (store_misses(12), 5, 2),
-        (store_misses(13), 0, 3),
+        (store_misses(1), 0, 1, 0),
+        (vec![STW, STW_SAME_CLASS], 0, 2, 0),
+        (store_misses(6), 5, 1, 0),
+        (store_misses(7), 0, 2, 1),
+        (store_misses(12), 5, 2, 1),
+        (store_misses(13), 0, 3, 2),
     ];
-    for (mut insns, first, fetches) in rows {
+    for (mut insns, first, fetches, full) in rows {
         let n = insns.len();
         insns.extend([SYNC, ADDI]);
         let cycles = issued(&insns);
@@ -96,6 +99,7 @@ fn a_sync_after_store_misses_holds_until_six_machines_have_fetched_every_line() 
             cycles[n + 1],
             cycles[first]
                 + fetches * k::PPU_STORE_MISS_FETCH_CYCLES
+                + full * k::PPU_STORE_MISS_RC_FULL_CYCLES
                 + k::PPU_SYNC_CYCLES
                 + k::PPU_SYNC_STORE_CYCLES,
             "{n} store misses before the sync",
@@ -150,7 +154,7 @@ fn a_microcoded_store_miss_has_its_line_fetch_cycles_after_its_last_issue_cycle(
     let cycles = retire(&mut timing, &[stmw]);
     assert_eq!(cycles.len(), 1);
     assert_eq!(
-        timing.tables.line_fetched(),
+        timing.tables.rc_done(),
         cycles[0] + span - 1 + k::PPU_STORE_MISS_FETCH_CYCLES
     );
 }
@@ -160,7 +164,7 @@ fn a_siblings_stall_delays_the_cycle_the_l2_has_a_store_missed_line() {
     let mut timing = PpeTiming::new();
     let cycles = retire(&mut timing, &[STW]);
     let fetched = cycles[0] + k::PPU_STORE_MISS_FETCH_CYCLES;
-    assert_eq!(timing.tables.line_fetched(), fetched);
+    assert_eq!(timing.tables.rc_done(), fetched);
     stretch_pending(&mut timing.core, &mut timing.tables, cycles[0], 100);
-    assert_eq!(timing.tables.line_fetched(), fetched + 100);
+    assert_eq!(timing.tables.rc_done(), fetched + 100);
 }
