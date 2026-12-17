@@ -356,6 +356,21 @@ fn a_crossing_load_waits_for_its_next_pages_real_line_flushed_through_either_add
     }
 }
 
+/// The largest share of the console's split that CellGov's may differ by.
+const SPLIT_BAND: f64 = 0.15;
+
+/// Case 1 of `ppu_issue_page_cross_store` runs a crossing `std` and case
+/// 3 a plain `stw`, each after a flush of a line no store reaches.
+#[test]
+fn a_store_across_a_sector_costs_its_split_over_a_plain_store() {
+    let (console, cellgov) = (console(&STORE), cellgov(&STORE));
+    let (run, model) = (console[1] - console[3], cellgov[1] - cellgov[3]);
+    assert!(
+        (model - run).abs() <= SPLIT_BAND * run,
+        "the crossing std adds {model:.2} cycles in CellGov, {run:.2} on the console",
+    );
+}
+
 /// The load after the store costs what case 5 or 6 of
 /// `ppu_issue_page_cross_alias` adds to case 0 or 1 of
 /// `ppu_issue_page_cross_store`, which run the same loop without it.

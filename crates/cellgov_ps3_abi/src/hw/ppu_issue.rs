@@ -1339,6 +1339,23 @@ pub const PPU_SECTOR_CROSS_WORD_LOAD_CYCLES: u64 = 57;
 /// cycles at this cost.
 pub const PPU_SECTOR_CROSS_HALFWORD_LOAD_CYCLES: u64 = 54;
 
+/// The cycles a doubleword integer store across an L1 sector costs.
+///
+/// The cost is that of a store whose word halves each stay inside one
+/// sector. It delays the issue of the instructions after the store.
+/// [CBE-Handbook p:730 s:A.1.3.2] such a store is flushed, refetched and
+/// split into microcode, as a load is.
+///
+/// In the `ppu_issue_page_cross_store` capture, a loop of a `dcbf`, a
+/// `sync`, an `std` at sector offset 28 and a `sync` takes 634.8 cycles
+/// an iteration. With an aligned `stw` in place of the `std`, it takes
+/// 583.1. That `std` is at the last 4 bytes of a page, so it also
+/// crosses a line and a page. In the `ppu_issue_sector_cross_store`
+/// capture, a loop of one `std` across a sector inside one line takes
+/// 48.0 to 56.5 cycles an iteration, and an aligned `std` takes 8.0.
+/// CellGov's loop of the same `std` takes 53.0, inside that spread.
+pub const PPU_SECTOR_CROSS_STORE_CYCLES: u64 = 52;
+
 /// The cycles before the first microword of a microcoded instruction
 /// issues.
 ///

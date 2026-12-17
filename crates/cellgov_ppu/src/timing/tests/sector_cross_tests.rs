@@ -1,5 +1,5 @@
-//! What the issue model charges a load whose bytes reach the next L1
-//! sector.
+//! What the issue model charges a load or a store whose bytes reach the
+//! next L1 sector.
 
 use super::{classify, PpeTiming};
 use crate::instruction::PpuInstruction as I;
@@ -92,6 +92,44 @@ fn an_integer_load_across_a_sector_pays_the_split_of_its_width() {
         use_gap(lhz(16)) + k::PPU_SECTOR_CROSS_HALFWORD_LOAD_CYCLES,
         "lhz of bytes 31 to 32",
     );
+}
+
+const fn std(imm: i16) -> I {
+    I::Std { rs: 4, ra: 3, imm }
+}
+
+/// [`use_gap`] for `stdx r4,r3,r7` with r7 = `off`.
+fn stdx_gap(off: u64) -> u64 {
+    use_gap_with(
+        I::Stdx {
+            rs: 4,
+            ra: 3,
+            rb: 7,
+        },
+        off,
+    )
+}
+
+/// [CBE-Handbook p:730 s:A.1.3.2] a doubleword whose word half still
+/// crosses is split by word before it is split by byte, so it pays at
+/// least the word split.
+#[test]
+fn a_doubleword_store_across_a_sector_holds_the_next_instruction_for_its_split() {
+    let aligned = use_gap(std(16));
+    assert_eq!(use_gap(std(24)), aligned, "std of bytes 24 to 31");
+    let word_split = use_gap(std(28));
+    assert_eq!(
+        word_split,
+        k::PPU_SECTOR_CROSS_STORE_CYCLES,
+        "std of bytes 28 to 35",
+    );
+    for off in [25, 26, 27, 29, 30, 31] {
+        assert!(
+            stdx_gap(off) >= word_split,
+            "stdx of bytes {off} to {}",
+            off + 7,
+        );
+    }
 }
 
 #[test]
