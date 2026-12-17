@@ -129,6 +129,7 @@ lv1_storage_create_region/peek/cech20-cex-493/pointer.tsv	lv1
 lv1_storage_create_region/peek/cech20-cex-493/records.tsv	lv1
 lv1_storage_create_region/peek/cech20-cex-493/region.tsv	lv1
 lv1_storage_create_region/peek/cech20-cex-493/table.tsv	lv1
+lv1_storage_delete_region/peek/cech20-cex-493/bus.tsv	lv1
 lv1_storage_device_open/peek/cech20-cex-493/gate.tsv	lv1
 lv1_storage_device_open/peek/cech20-cex-493/open_flag.tsv	lv1
 lv1_storage_device_open/peek/cech20-cex-493/owner.tsv	lv1
