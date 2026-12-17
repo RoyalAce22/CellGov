@@ -72,7 +72,7 @@ use cellgov_ps3_abi::hw::ohci::{
     HC_HEAD_ED_POINTER, HC_INTERRUPT_DISABLE, HC_INTERRUPT_ENABLE, HC_INTERRUPT_FNO,
     HC_INTERRUPT_MIE, HC_INTERRUPT_OC, HC_INTERRUPT_RD, HC_INTERRUPT_RHSC, HC_INTERRUPT_SF,
     HC_INTERRUPT_SOURCES, HC_INTERRUPT_STATUS, HC_INTERRUPT_STATUS_DEFINED, HC_INTERRUPT_UE,
-    HC_PERIODIC_START, HC_RH_DESCRIPTOR_A, HC_RH_DESCRIPTOR_B, OHCI_CONTROLLERS,
+    HC_INTERRUPT_WDH, HC_PERIODIC_START, HC_RH_DESCRIPTOR_A, HC_RH_DESCRIPTOR_B, OHCI_CONTROLLERS,
     OHCI_ENABLE_STORES, OHCI_FRAME_STORES, OHCI_HALT_READERS, OHCI_HALT_STORES,
     OHCI_INTERRUPT_READERS, OHCI_OPERATIONAL_READERS, OHCI_POINTER_STORES, OHCI_ROOT_HUB_PORTS,
     OHCI_ROOT_HUB_READERS, OHCI_ROOT_HUB_STORES, OHCI_START_STORES, OHCI_STATUS_STORES,
@@ -601,6 +601,9 @@ const FRAME_SOURCES: u32 = HC_INTERRUPT_SF | HC_INTERRUPT_FNO;
 /// - otherwise, while the walk record holds no range, also the walked
 ///   sources ([`record::WALKED_SOURCES`]). A walk on record shows that
 ///   the periodic schedule is idle and does not change;
+/// - otherwise, while ControlListFilled or BulkListFilled is not a known
+///   0, also the sources that a Control or Bulk list sets
+///   ([`LIST_SOURCES`]). The walk covers only the periodic schedule;
 /// - in each functional state, RD and RHSC while `ports` is not idle
 ///   ([`PORT_SOURCES`]).
 ///
@@ -616,13 +619,32 @@ fn settable_status(words: &[RegisterWord; WORDS], ports: PortState) -> u32 {
     let port_sources = if ports.is_idle() { 0 } else { PORT_SOURCES };
     let frame_sources = if processes_no_list(words) {
         0
-    } else if record::holds_walk(words) {
+    } else if !record::holds_walk(words) {
+        FRAME_SOURCES | record::WALKED_SOURCES
+    } else if known_zero(words[COMMAND], FILLED_LISTS) {
         FRAME_SOURCES
     } else {
-        FRAME_SOURCES | record::WALKED_SOURCES
+        FRAME_SOURCES | LIST_SOURCES
     };
     frame_sources | port_sources
 }
+
+/// The bits of HcCommandStatus that let the controller start to process
+/// the Control list and the Bulk list: ControlListFilled and
+/// BulkListFilled. The controller does not start a list while its bit is
+/// 0, and sets the bit only while it processes that list. So a known 0
+/// from a software reset holds until a store sets it.
+///
+/// [OHCI p:112 s:7.1.3] As long as ControlListFilled is 0, HC does not start to process the Control list. HC sets it to 1 only when it finds a TD on the list.
+/// [OHCI p:113 s:7.1.3] As long as BulkListFilled is 0, HC does not start to process the Bulk list. HC sets it to 1 only when it finds a TD on the list.
+const FILLED_LISTS: u32 = HC_COMMAND_STATUS_CLF | HC_COMMAND_STATUS_BLF;
+
+/// The status bits that the processing of a Control or Bulk list can set:
+/// WritebackDoneHead, after a TD of the list retires, and
+/// UnrecoverableError, after a fetch of the list meets a system error.
+///
+/// [OHCI p:114 s:7.1.4] HC sets WDH after it writes HcDoneHead to HccaDoneHead, and UE when it detects a system error not related to USB.
+const LIST_SOURCES: u32 = HC_INTERRUPT_WDH | HC_INTERRUPT_UE;
 
 /// The status bits that a Root Hub port with a device or an over-current
 /// can set. A change of the port's status sets RootHubStatusChange, and
@@ -1066,7 +1088,7 @@ fn start_controller(
     store: RegisterStore,
     memory: CompanionMemory<'_>,
 ) -> bool {
-    let idle_lists = HC_COMMAND_STATUS_HCR | HC_COMMAND_STATUS_CLF | HC_COMMAND_STATUS_BLF;
+    let idle_lists = HC_COMMAND_STATUS_HCR | FILLED_LISTS;
     let other_bits = store.value & store.own & !(LIST_BITS | HC_CONTROL_HCFS);
     if !known_zero(words[COMMAND], idle_lists) || !in_usb_reset(words) || other_bits != 0 {
         return false;

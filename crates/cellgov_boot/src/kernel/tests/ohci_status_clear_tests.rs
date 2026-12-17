@@ -36,10 +36,21 @@ fn in_state(state: u32) -> [RegisterWord; WORDS] {
     words
 }
 
-/// `words` with the interrupt table at real address 0x1000 on record.
-fn walked(mut words: [RegisterWord; WORDS]) -> [RegisterWord; WORDS] {
+/// WDH and UE: the bits that a Control or Bulk list can set.
+const LISTS: u32 = 0x12;
+
+/// `words` with the interrupt table at real address 0x1000 on record, and
+/// each bit of HcCommandStatus a known 0, as the start leaves them.
+fn walked(words: [RegisterWord; WORDS]) -> [RegisterWord; WORDS] {
+    walked_with(words, RegisterWord::known(0))
+}
+
+/// `words` with the interrupt table at real address 0x1000 on record, and
+/// HcCommandStatus `command`.
+fn walked_with(mut words: [RegisterWord; WORDS], command: RegisterWord) -> [RegisterWord; WORDS] {
     let read: BTreeSet<u64> = (0..32).map(|slot| 0x1000 + 4 * slot).collect();
     assert!(record::record_walk(&mut words, &read));
+    words[COMMAND] = command;
     words
 }
 
@@ -83,15 +94,40 @@ fn a_running_controller_with_no_walk_keeps_the_walked_and_frame_bits_unknown() {
 }
 
 #[test]
-fn a_running_controller_with_a_walk_keeps_only_the_frame_bits_unknown() {
-    let status = cleared(walked(in_state(HCFS_USB_OPERATIONAL)), u32::MAX);
-    assert_eq!(
-        status,
-        RegisterWord {
-            value: 0,
-            known: !RUNNING_WALK,
-        }
-    );
+fn a_running_controller_with_a_walk_keeps_wdh_and_ue_unknown_only_while_a_list_can_run() {
+    let clf = HC_COMMAND_STATUS_CLF;
+    let blf = HC_COMMAND_STATUS_BLF;
+    let cases = [
+        (RegisterWord::known(0), RUNNING_WALK),
+        (RegisterWord::known(blf), RUNNING_WALK | LISTS),
+        (RegisterWord::known(clf), RUNNING_WALK | LISTS),
+        (
+            RegisterWord {
+                value: 0,
+                known: !blf,
+            },
+            RUNNING_WALK | LISTS,
+        ),
+        (
+            RegisterWord {
+                value: 0,
+                known: !clf,
+            },
+            RUNNING_WALK | LISTS,
+        ),
+        (RegisterWord::UNKNOWN, RUNNING_WALK | LISTS),
+    ];
+    for (command, unknown) in cases {
+        let words = walked_with(in_state(HCFS_USB_OPERATIONAL), command);
+        assert_eq!(
+            cleared(words, u32::MAX),
+            RegisterWord {
+                value: 0,
+                known: !unknown,
+            },
+            "{command:?}"
+        );
+    }
 }
 
 #[test]
