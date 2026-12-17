@@ -1,17 +1,13 @@
 use super::INTERRUPT_MASK_HANDLERS;
 use crate::lv1::interrupt::IRQ_STATE_BITMAP_HANDLERS;
 use crate::lv1::irq_plug::IRQ_PLUG_HANDLERS;
-use crate::lv1::ppe::game_os_logical_ppe_id;
+use crate::lv1::ppe::{game_os_logical_ppe_id, LOGICAL_PPE_ID_HANDLERS};
 
-/// While this holds, none of the three handlers reaches its refusal of a
+/// While this holds, none of the four handlers reaches its refusal of a
 /// firmware whose logical PPE id no source gives.
 #[test]
-fn every_firmware_with_a_mask_bitmap_or_plug_handler_row_has_a_logical_ppe_id() {
-    let tables: [(&str, Vec<&str>); 3] = [
-        (
-            "did_update_interrupt_mask",
-            INTERRUPT_MASK_HANDLERS.iter().map(|r| r.firmware).collect(),
-        ),
+fn every_firmware_with_a_mask_bitmap_plug_or_ppe_id_handler_row_has_a_logical_ppe_id() {
+    let tables: [(&str, Vec<&str>); 4] = [
         (
             "configure_irq_state_bitmap",
             IRQ_STATE_BITMAP_HANDLERS
@@ -22,6 +18,14 @@ fn every_firmware_with_a_mask_bitmap_or_plug_handler_row_has_a_logical_ppe_id() 
         (
             "connect_irq_plug_ext",
             IRQ_PLUG_HANDLERS.iter().map(|r| r.firmware).collect(),
+        ),
+        (
+            "did_update_interrupt_mask",
+            INTERRUPT_MASK_HANDLERS.iter().map(|r| r.firmware).collect(),
+        ),
+        (
+            "get_logical_ppe_id",
+            LOGICAL_PPE_ID_HANDLERS.iter().map(|r| r.firmware).collect(),
         ),
     ];
     for (call, firmwares) in &tables {
