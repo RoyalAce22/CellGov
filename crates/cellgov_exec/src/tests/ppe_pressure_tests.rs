@@ -20,7 +20,7 @@ fn derat(list: &[(usize, u8, u16)]) -> [DeratClass; 32] {
 }
 
 #[test]
-fn the_larger_of_two_pressures_takes_each_field_from_either() {
+fn the_larger_of_two_pressures_takes_each_field_from_either_and_adds_their_l2_epochs() {
     let a = PpeIssuePressure {
         cycles: 1,
         vsu_cycles: 4,
@@ -36,6 +36,7 @@ fn the_larger_of_two_pressures_takes_each_field_from_either() {
         issue_interval: 700,
         window_cycles: 0,
         l2_tasks: tasks(&[(400, 7), (300, 9), (90, 2), (10, 4)]),
+        l2_epoch: u64::MAX - 99,
         derat: derat(&[(0, 1, 5), (3, 2, u16::MAX), (5, 1, 0)]),
     };
     let b = PpeIssuePressure {
@@ -53,6 +54,7 @@ fn the_larger_of_two_pressures_takes_each_field_from_either() {
         issue_interval: 300,
         window_cycles: 98,
         l2_tasks: tasks(&[(350, 1), (300, 11), (200, 5), (90, 3), (20, 6)]),
+        l2_epoch: 250,
         derat: derat(&[(0, 2, 3), (3, 0, 2), (7, 1, 1)]),
     };
     let want = PpeIssuePressure {
@@ -74,6 +76,8 @@ fn the_larger_of_two_pressures_takes_each_field_from_either() {
         // The six longest tasks of the nine, longest first; on equal
         // cycles the larger class first.
         l2_tasks: tasks(&[(400, 7), (350, 1), (300, 11), (300, 9), (200, 5), (90, 3)]),
+        // The epochs add and wrap, so a step of either thread changes them.
+        l2_epoch: 150,
         // The ERAT entries come whole from a: 4 ways against b's 3.
         derat: a.derat,
     };
@@ -92,11 +96,13 @@ fn the_larger_of_two_pressures_takes_each_field_from_either() {
     let c = PpeIssuePressure {
         divide_fraction: 200,
         l2_tasks: PpeIssuePressure::NONE.l2_tasks,
+        l2_epoch: 0,
         derat: PpeIssuePressure::NONE.derat,
         ..b
     };
     let want = PpeIssuePressure {
         l2_tasks: b.l2_tasks,
+        l2_epoch: b.l2_epoch,
         derat: b.derat,
         ..c
     };

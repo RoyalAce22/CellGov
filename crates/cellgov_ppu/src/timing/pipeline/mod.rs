@@ -435,6 +435,9 @@ struct Tables {
     /// The siblings' tasks that `sibling_rc_free` holds, as the last
     /// pressure gave them.
     sibling_tasks: [L2Task; k::PPU_L2_RC_MACHINES],
+    /// The [`PpeIssuePressure::l2_epoch`] the last pressure gave with
+    /// `sibling_tasks`.
+    sibling_epoch: u64,
 }
 
 /// The cycles of the longest task a read-and-claim machine takes: a store
@@ -627,6 +630,7 @@ impl PpeTiming {
                 sibling_rc_free: [0; k::PPU_L2_RC_MACHINES],
                 sibling_classes: [0; k::PPU_L2_RC_MACHINES],
                 sibling_tasks: [L2Task::FREE; k::PPU_L2_RC_MACHINES],
+                sibling_epoch: 0,
             }),
             hold: 0,
             shared_stall: PpeIssuePressure::NONE,
@@ -638,25 +642,30 @@ impl PpeTiming {
     /// gives it, for the instructions retired from here on.
     ///
     /// The siblings' L2 tasks start from this thread's cycle ([`Self::now`]).
-    /// When the tasks equal the last ones, no sibling ran since, so the
-    /// tasks keep the cycles they complete at. A runnable sibling's data
-    /// ERAT entries take ways of this thread's data ERAT. With no sibling
-    /// runnable, the entries the last one left keep their ways.
+    /// When the tasks and their [`PpeIssuePressure::l2_epoch`] equal the
+    /// last ones, no sibling ran since, so the tasks keep the cycles they
+    /// complete at. A runnable sibling's data ERAT entries take ways of
+    /// this thread's data ERAT. With no sibling runnable, the entries the
+    /// last one left keep their ways.
     pub(crate) fn set_siblings(&mut self, siblings: u32, pressure: PpeIssuePressure) {
         if siblings > 0 {
             self.tables.caches.share_erat(&pressure.derat);
         }
-        let tasks = if siblings == 0 {
-            PpeIssuePressure::NONE.l2_tasks
+        let (tasks, epoch) = if siblings == 0 {
+            (
+                PpeIssuePressure::NONE.l2_tasks,
+                PpeIssuePressure::NONE.l2_epoch,
+            )
         } else {
-            pressure.l2_tasks
+            (pressure.l2_tasks, pressure.l2_epoch)
         };
         let now = self.core.floor;
         let t = &mut *self.tables;
-        if tasks == t.sibling_tasks {
+        if tasks == t.sibling_tasks && epoch == t.sibling_epoch {
             return self.set_sibling_stalls(siblings, pressure);
         }
         t.sibling_tasks = tasks;
+        t.sibling_epoch = epoch;
         let slots = t.sibling_rc_free.iter_mut().zip(&mut t.sibling_classes);
         for ((free, class), task) in slots.zip(tasks) {
             *free = match task.remaining {
@@ -756,7 +765,24 @@ impl PpeTiming {
                 0
             },
             l2_tasks: self.l2_tasks(),
+            l2_epoch: self.l2_epoch(),
             derat: self.tables.caches.erat_entries(),
+        }
+    }
+
+    /// This thread's cycle when [`Self::l2_tasks`] cuts a task to
+    /// [`LONGEST_RC_TASK`], or 0.
+    fn l2_epoch(&self) -> u64 {
+        let now = self.core.floor;
+        let cut = self
+            .tables
+            .rc_free
+            .iter()
+            .any(|&free| free.saturating_sub(now) > LONGEST_RC_TASK);
+        if cut {
+            now
+        } else {
+            0
         }
     }
 

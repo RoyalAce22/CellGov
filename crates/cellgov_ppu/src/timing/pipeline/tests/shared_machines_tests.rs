@@ -149,36 +149,71 @@ fn without_tasks(p: PpeIssuePressure) -> PpeIssuePressure {
     }
 }
 
+/// The pressure of a sibling whose six machines lie far past its cycle,
+/// before and after it retires one more `addi`.
+fn backlog() -> (PpeIssuePressure, PpeIssuePressure) {
+    let mut timing = PpeTiming::new();
+    retire(&mut timing, LINE, &[ADDI]);
+    let now = timing.now();
+    let t = &mut *timing.tables;
+    for (class, (free, slot)) in t.rc_free.iter_mut().zip(&mut t.classes).enumerate() {
+        *free = now + 1_000_000;
+        *slot = class as u64;
+    }
+    let before = timing.pressure();
+    retire(&mut timing, LINE, &[ADDI]);
+    assert!(timing.now() > now);
+    (before, timing.pressure())
+}
+
 #[test]
 fn a_sync_waits_for_the_longest_task_of_a_runnable_sibling() {
-    let p = sibling(6);
-    let longest = p.l2_tasks.iter().map(|t| u64::from(t.remaining)).max();
-    let longest = longest.expect("the sibling keeps six tasks");
-    // Each row: the runnable siblings when the sync retires, after one
-    // sibling's tasks arrived; and whether the sync waits for them.
-    let rows = [(0, false), (1, true)];
-    for (siblings, waits) in rows {
-        let run = |pressure| {
+    let six = sibling(6);
+    let (before, after) = backlog();
+    assert_eq!(before.l2_tasks, after.l2_tasks, "the cut tasks repeat");
+    assert_ne!(before.l2_epoch, after.l2_epoch);
+    let longest = |p: &PpeIssuePressure| p.l2_tasks.iter().map(|t| u64::from(t.remaining)).max();
+    // The `addi` that take this thread past a task's cycles.
+    let gap = 2 * super::super::LONGEST_RC_TASK as usize;
+    // Each row:
+    // - the sibling's pressure at the first arrival and at the second;
+    // - the `addi` this thread retires between the two arrivals;
+    // - the runnable siblings at the second arrival;
+    // - whether the tasks start again from the second arrival;
+    // - whether the sync waits for them.
+    let rows = [
+        (six, six, 0, 0, false, false),
+        (six, six, 0, 1, false, true),
+        (before, before, gap, 1, false, false),
+        (before, after, gap, 1, true, true),
+    ];
+    for (first, second, lead, siblings, again, waits) in rows {
+        let run = |first, second| {
             let mut timing = PpeTiming::new();
-            let arrival = timing.now();
-            timing.set_siblings(1, pressure);
-            timing.set_siblings(siblings, pressure);
-            (arrival, retire(&mut timing, OTHER_CLASS, &[SYNC, ADDI]))
+            let first_at = timing.now();
+            timing.set_siblings(1, first);
+            retire(&mut timing, OTHER_CLASS, &vec![ADDI; lead]);
+            let second_at = timing.now();
+            timing.set_siblings(siblings, second);
+            let cycles = retire(&mut timing, OTHER_CLASS, &[SYNC, ADDI]);
+            (first_at, second_at, cycles)
         };
-        let (arrival, held) = run(p);
-        let (_, free) = run(without_tasks(p));
+        let (first_at, second_at, held) = run(first, second);
+        let (.., free) = run(without_tasks(first), without_tasks(second));
         assert_eq!(held.len(), 2);
         assert_eq!(held[0], free[0]);
-        assert!(
-            arrival + longest > free[0],
-            "the task outlasts the sync's issue"
-        );
-        let wait = if waits {
-            arrival + longest - free[0]
+        let longest = longest(&second).expect("the sibling keeps six tasks");
+        if lead > 0 {
+            assert!(second_at > first_at + longest, "the first tasks end first");
+        }
+        let start = if again { second_at } else { first_at };
+        let wait = if siblings > 0 {
+            (start + longest).saturating_sub(free[0])
         } else {
             0
         };
-        assert_eq!(held[1], free[1] + wait, "{siblings} siblings");
+        assert_eq!(wait > 0, waits, "{lead} addi, {siblings} siblings");
+        assert_eq!(held[1], free[1] + wait, "{lead} addi, {siblings} siblings");
     }
 }
 
@@ -200,25 +235,34 @@ fn the_pressure_carries_each_pending_task_longest_first() {
 }
 
 #[test]
-fn the_pressure_carries_at_most_one_tasks_cycles_of_a_machine_far_ahead() {
+fn the_pressure_carries_at_most_one_tasks_cycles_of_a_machine_far_ahead_and_the_cycle_it_cut_at() {
     let longest = super::super::LONGEST_RC_TASK;
     let mut timing = PpeTiming::new();
+    retire(&mut timing, LINE, &[ADDI]);
     let now = timing.now();
-    // Each row: the cycles the machine's time lies past the thread's, and
-    // the remaining cycles the pressure carries.
+    assert!(now > 0);
+    // Each row: the cycles the machine's time lies past the thread's, the
+    // remaining cycles the pressure carries, and whether the pressure's
+    // L2 epoch is the thread's cycle.
     let rows = [
-        (longest - 1, longest - 1),
-        (longest, longest),
-        (longest + 1, longest),
-        (1_000_000, longest),
+        (longest - 1, longest - 1, false),
+        (longest, longest, false),
+        (longest + 1, longest, true),
+        (1_000_000, longest, true),
     ];
-    for (ahead, remaining) in rows {
+    for (ahead, remaining, cut) in rows {
         timing.tables.rc_free[0] = now + ahead;
         timing.tables.classes[0] = 3;
         let want = L2Task {
             remaining: remaining as u32,
             class: 3,
         };
-        assert_eq!(timing.pressure().l2_tasks[0], want, "{ahead} cycles ahead");
+        let p = timing.pressure();
+        assert_eq!(p.l2_tasks[0], want, "{ahead} cycles ahead");
+        assert_eq!(
+            p.l2_epoch,
+            if cut { now } else { 0 },
+            "{ahead} cycles ahead"
+        );
     }
 }

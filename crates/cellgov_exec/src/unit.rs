@@ -132,6 +132,14 @@ pub struct PpeIssuePressure {
     ///
     /// A receiving thread has only the machines these tasks leave free.
     pub l2_tasks: [L2Task; PPU_L2_RC_MACHINES],
+    /// The thread's cycle when [`Self::l2_tasks`] cut a task's remaining
+    /// cycles to the longest task a machine takes, or zero.
+    ///
+    /// A thread whose machines stay that far ahead sends the same tasks
+    /// after each step. The receiving thread reads a change of this cycle
+    /// as a step of the thread, and counts the tasks from its own cycle
+    /// again.
+    pub l2_epoch: u64,
     /// The thread's entries in each class of the data ERAT that both PPE
     /// threads share, by class.
     ///
@@ -193,6 +201,7 @@ impl PpeIssuePressure {
         issue_interval: 0,
         window_cycles: 0,
         l2_tasks: [L2Task::FREE; PPU_L2_RC_MACHINES],
+        l2_epoch: 0,
         derat: [DeratClass::EMPTY; PPU_DERAT_CLASSES],
     };
 
@@ -202,6 +211,14 @@ impl PpeIssuePressure {
     /// so the two come from the pressure whose divide stall is the larger.
     /// [`Self::l2_tasks`] keeps the longest tasks of the two, because
     /// the L2 has no more machines than one list holds.
+    ///
+    /// [`Self::l2_epoch`] is the wrapping sum of the two. Each thread's
+    /// cycle only grows, so the sum changes when either thread steps with a
+    /// task cut. The larger of the two would miss a step of the thread with
+    /// the smaller cycle. A thread with a task cut that blocks or wakes
+    /// changes the sum as well, and the receiving thread then counts the
+    /// tasks from its own cycle again. Two changes between two reads can
+    /// cancel: one thread's cycle grows by the cycle another drops to 0.
     ///
     /// [`Self::derat`] comes whole from one pressure: the one whose entries
     /// take more ways, and on a tie the larger array. The PPE has one other
@@ -235,6 +252,7 @@ impl PpeIssuePressure {
             issue_interval: self.issue_interval.max(other.issue_interval),
             window_cycles: self.window_cycles.max(other.window_cycles),
             l2_tasks: longest_tasks(&self.l2_tasks, &other.l2_tasks),
+            l2_epoch: self.l2_epoch.wrapping_add(other.l2_epoch),
             derat: larger_erat(self.derat, other.derat),
         }
     }
