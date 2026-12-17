@@ -75,6 +75,10 @@ mod ohci_declare_tests;
 mod ohci_start_memory_tests;
 
 #[cfg(test)]
+#[path = "tests/ohci_handler_read_tests.rs"]
+mod ohci_handler_read_tests;
+
+#[cfg(test)]
 #[path = "tests/ohci_pointer_tests.rs"]
 mod ohci_pointer_tests;
 

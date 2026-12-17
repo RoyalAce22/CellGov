@@ -656,6 +656,73 @@ pub const OHCI_STATUS_STORES: &[OhciRegisterStore] = &[
     },
 ];
 
+/// The interrupt sources that the enable store of the kernel's controller
+/// setup enables: SchedulingOverrun, WritebackDoneHead,
+/// UnrecoverableError and RootHubStatusChange ([`OHCI_ENABLE_STORES`]).
+///
+/// The kernel's interrupt handler acts on a status bit only when its
+/// enable bit is set ([`OHCI_INTERRUPT_READERS`]), so it keeps only these
+/// status bits.
+pub const OHCI_ENABLED_SOURCES: u32 =
+    HC_INTERRUPT_SO | HC_INTERRUPT_WDH | HC_INTERRUPT_UE | HC_INTERRUPT_RHSC;
+
+/// The loads of the kernel's interrupt handler of a controller, at each
+/// controller of [`OHCI_CONTROLLERS`]: HcInterruptStatus, then
+/// HcInterruptEnable.
+///
+/// The handler [OFW-4.93 lv2_kernel a:0x800000000024F62C] takes the
+/// register base from the doubleword at offset 136 of the controller's
+/// record [OFW-4.93 lv2_kernel a:0x800000000024F690]. It ANDs the two
+/// words [OFW-4.93 lv2_kernel a:0x800000000024F69C], and each branch tests
+/// one source bit of the result:
+/// - SO [OFW-4.93 lv2_kernel a:0x800000000024F6A0-0x800000000024F6A8];
+/// - WDH [OFW-4.93 lv2_kernel a:0x800000000024F6AC-0x800000000024F6B4];
+/// - SF [OFW-4.93 lv2_kernel a:0x800000000024F6B8-0x800000000024F6C0];
+/// - RD [OFW-4.93 lv2_kernel a:0x800000000024F748-0x800000000024F750];
+/// - UE [OFW-4.93 lv2_kernel a:0x800000000024F754-0x800000000024F75C];
+/// - FNO [OFW-4.93 lv2_kernel a:0x800000000024F760-0x800000000024F768];
+/// - RHSC [OFW-4.93 lv2_kernel a:0x800000000024F76C-0x800000000024F774];
+/// - OC [OFW-4.93 lv2_kernel a:0x800000000024F778-0x800000000024F780].
+///
+/// No other instruction uses either loaded word. Two stores of the kernel
+/// set an enable bit:
+/// - the setup's ([`OHCI_ENABLE_STORES`]), which sets
+///   [`OHCI_ENABLED_SOURCES`] and MIE;
+/// - the store of SF by the function that links an endpoint on the list at
+///   offset 208 of the controller's record, the list that the handler's
+///   SF branch walks [OFW-4.93 lv2_kernel a:0x800000000024F088]
+///   [OFW-4.93 lv2_kernel a:0x800000000024F150-0x800000000024F15C].
+///
+/// The second store is no declared writer of HcInterruptEnable, so the
+/// memory refuses it. So each other source has a known 0 enable bit once
+/// the handler can read the enable word, and the result of the AND does
+/// not depend on its status bit. A declaration of the second store must
+/// also make the status load keep SF.
+pub const OHCI_INTERRUPT_READERS: &[OhciRegisterRead] = &[
+    OhciRegisterRead {
+        firmware: "4.93",
+        register: HC_INTERRUPT_STATUS,
+        // [OFW-4.93 lv2_kernel a:0x800000000024F694] lwz r11,12(r10); the
+        // and at +0x69C is the only use of r11 before the mr at +0x6FC or
+        // the ld at +0x8C0 overwrites it.
+        reader: 0x8000_0000_0024_F694,
+        kept: OHCI_ENABLED_SOURCES,
+        passes: 0,
+        writer: None,
+    },
+    OhciRegisterRead {
+        firmware: "4.93",
+        register: HC_INTERRUPT_ENABLE,
+        // [OFW-4.93 lv2_kernel a:0x800000000024F698] lwz r0,16(r10); the
+        // and at +0x69C is the only use of r0 before the rlwinm at +0x6AC
+        // or the li at +0x830 overwrites it.
+        reader: 0x8000_0000_0024_F698,
+        kept: HC_INTERRUPT_SOURCES,
+        passes: 0,
+        writer: None,
+    },
+];
+
 /// The store of the kernel's controller setup that enables the
 /// controller's interrupts, at each controller of [`OHCI_CONTROLLERS`].
 ///

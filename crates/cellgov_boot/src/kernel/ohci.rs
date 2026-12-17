@@ -74,9 +74,9 @@ use cellgov_ps3_abi::hw::ohci::{
     HC_INTERRUPT_SOURCES, HC_INTERRUPT_STATUS, HC_INTERRUPT_STATUS_DEFINED, HC_INTERRUPT_UE,
     HC_PERIODIC_START, HC_RH_DESCRIPTOR_A, HC_RH_DESCRIPTOR_B, OHCI_CONTROLLERS,
     OHCI_ENABLE_STORES, OHCI_FRAME_STORES, OHCI_HALT_READERS, OHCI_HALT_STORES,
-    OHCI_OPERATIONAL_READERS, OHCI_POINTER_STORES, OHCI_ROOT_HUB_PORTS, OHCI_ROOT_HUB_READERS,
-    OHCI_ROOT_HUB_STORES, OHCI_START_STORES, OHCI_STATUS_STORES, PERIODIC_START_WRITABLE, RH_A_DT,
-    RH_A_NDP, RH_A_WRITABLE, RH_B_WRITABLE,
+    OHCI_INTERRUPT_READERS, OHCI_OPERATIONAL_READERS, OHCI_POINTER_STORES, OHCI_ROOT_HUB_PORTS,
+    OHCI_ROOT_HUB_READERS, OHCI_ROOT_HUB_STORES, OHCI_START_STORES, OHCI_STATUS_STORES,
+    PERIODIC_START_WRITABLE, RH_A_DT, RH_A_NDP, RH_A_WRITABLE, RH_B_WRITABLE,
 };
 use cellgov_ps3_abi::lv1::partition::LPAR_ID_PME;
 use cellgov_ps3_abi::lv1::repository::{field, first_field, lookup, RepositoryKey, SecondValue};
@@ -390,8 +390,8 @@ fn device_interrupt(firmware: &str, bus: u64, device: u64) -> Option<u64> {
 /// ([`Companion::expiry`]).
 ///
 /// The function also declares these at `firmware`:
-/// - the readers of [`OHCI_HALT_READERS`], [`OHCI_ROOT_HUB_READERS`] and
-///   [`OHCI_OPERATIONAL_READERS`];
+/// - the readers of [`OHCI_HALT_READERS`], [`OHCI_ROOT_HUB_READERS`],
+///   [`OHCI_OPERATIONAL_READERS`] and [`OHCI_INTERRUPT_READERS`];
 /// - the store of each row of [`OHCI_HALT_STORES`], as a writer of its
 ///   register that overwrites [`CONTROL_OVERWRITES`] of HcControl;
 /// - the store of each row of [`OHCI_POINTER_STORES`],
@@ -441,6 +441,7 @@ pub(super) fn declare_ohci(
             .iter()
             .chain(OHCI_ROOT_HUB_READERS)
             .chain(OHCI_OPERATIONAL_READERS)
+            .chain(OHCI_INTERRUPT_READERS)
             .filter(|r| r.firmware == firmware);
         for read in reads {
             let pass_back = read.writer.map(|store| RegisterPassBack {
