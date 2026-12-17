@@ -3,9 +3,7 @@
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::lv1::call::READ_REPOSITORY_NODE;
-use cellgov_ps3_abi::lv1::repository::{
-    lookup, lookup_absent, ReadSite, RepositoryKey, SecondValue, NO_NODE_R3,
-};
+use cellgov_ps3_abi::lv1::repository::{lookup, lookup_absent, RepositoryKey, NO_NODE_R3};
 
 use crate::answer::{HypercallAnswer, HypercallDisposition, HypercallRefusal};
 use crate::group::hypercall::Hypercall;
@@ -81,8 +79,8 @@ pub(crate) fn read_node_after_registrations(
 /// cases:
 /// - no source gives the node's values or its absence for `firmware`;
 /// - `firmware` is `None`;
-/// - the source does not observe the second value, and the read site is
-///   not one that discards it.
+/// - the source does not observe the second value, and no site that
+///   discards it has the read's firmware, `sc` and link register.
 ///
 /// At a site that discards an unobserved second value, r5 gets 0.
 pub(crate) fn read_node(
@@ -99,25 +97,14 @@ pub(crate) fn read_node(
         }
         return unsourced(key, request);
     };
-    let site = ReadSite {
-        sc: request.pc,
-        lr: request.lr,
-    };
-    match node.v2 {
-        SecondValue::Given(v2) => {
-            HypercallDisposition::Answered(HypercallAnswer::success([node.v1, v2]))
-        }
-        SecondValue::Unobserved { discarded_by } if discarded_by.contains(&site) => {
-            HypercallDisposition::Answered(HypercallAnswer::success([node.v1, 0]))
-        }
-        SecondValue::Unobserved { .. } => {
-            HypercallDisposition::Refused(HypercallRefusal::RepositorySecondValueUnobserved {
-                key,
-                unit: request.unit,
-                pc: request.pc,
-                lr: request.lr,
-            })
-        }
+    match node.v2.at(firmware, request.pc, request.lr) {
+        Some(v2) => HypercallDisposition::Answered(HypercallAnswer::success([node.v1, v2])),
+        None => HypercallDisposition::Refused(HypercallRefusal::RepositorySecondValueUnobserved {
+            key,
+            unit: request.unit,
+            pc: request.pc,
+            lr: request.lr,
+        }),
     }
 }
 

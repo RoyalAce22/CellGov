@@ -21,7 +21,11 @@ fn captured_node() -> RepositoryNode {
         key: rgntotal(),
         v1: 0x0f9a_0000,
         v2: SecondValue::Unobserved {
-            discarded_by: &[ReadSite { sc: 0x40, lr: 0x44 }],
+            discarded_by: &[ReadSite {
+                firmware: "4.93",
+                sc: 0x40,
+                lr: 0x44,
+            }],
         },
         firmware: &["4.93"],
         source: NodeSource::ConsoleCapture {

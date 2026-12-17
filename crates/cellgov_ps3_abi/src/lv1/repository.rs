@@ -176,8 +176,14 @@ impl NodeSource {
 }
 
 /// A place in a kernel that makes a repository read.
+///
+/// Kernel code addresses differ between firmware versions, so a site
+/// names the firmware of its kernel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReadSite {
+    /// The firmware version of the kernel that holds the site, such as
+    /// `"4.93"`.
+    pub firmware: &'static str,
     /// The address of the `sc`.
     pub sc: u64,
     /// The link register at the `sc`: the return address into the
@@ -196,6 +202,24 @@ pub enum SecondValue {
         /// back. A static analysis of the kernel shows this for each site.
         discarded_by: &'static [ReadSite],
     },
+}
+
+impl SecondValue {
+    /// The r5 of a read at the firmware version `firmware` whose `sc` is
+    /// at `sc` and whose link register is `lr`.
+    ///
+    /// An unobserved value gives 0 only at a site of `discarded_by` with
+    /// the same firmware, `sc` and `lr`. At each other site it gives
+    /// `None`.
+    pub fn at(&self, firmware: &str, sc: u64, lr: u64) -> Option<u64> {
+        match self {
+            Self::Given(v2) => Some(*v2),
+            Self::Unobserved { discarded_by } => discarded_by
+                .iter()
+                .any(|site| site.firmware == firmware && site.sc == sc && site.lr == lr)
+                .then_some(0),
+        }
+    }
 }
 
 /// A repository node, its two values and the firmware CellGov serves them to.
@@ -278,6 +302,7 @@ pub const READ_WRAPPER_SC_4_93: u64 = 0x8000_0000_0000_ce3c;
 /// wrapper's fourth argument and does not load that slot again.
 const fn boot_read_4_93(lr: u64) -> ReadSite {
     ReadSite {
+        firmware: "4.93",
         sc: READ_WRAPPER_SC_4_93,
         lr,
     }
@@ -983,6 +1008,10 @@ mod console_tests;
 #[cfg(test)]
 #[path = "tests/repository_second_value_tests.rs"]
 mod second_value_tests;
+
+#[cfg(test)]
+#[path = "tests/repository_read_site_tests.rs"]
+mod read_site_tests;
 
 #[cfg(test)]
 #[path = "tests/repository_debug_support_tests.rs"]
