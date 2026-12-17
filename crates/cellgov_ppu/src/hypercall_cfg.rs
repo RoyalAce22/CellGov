@@ -362,7 +362,7 @@ pub(crate) fn low_word(address: u64) -> u64 {
 /// at or below this address, and the word after it is the word at 0.
 ///
 /// [PPC-Book1 p:15 s:1.12] In 32-bit mode, the low-order 32 bits of the 64-bit result comprise the effective address, and the effective address arithmetic wraps from 2^32 - 1 to 0.
-const LAST_LOW_WORD: u64 = 0xFFFF_FFFC;
+pub(crate) const LAST_LOW_WORD: u64 = 0xFFFF_FFFC;
 
 /// Whether the word at `address` lies above 4 GiB and has a real address
 /// at or below [`LAST_LOW_WORD`].

@@ -1040,6 +1040,10 @@ mod hypercall_sign_extended_word_tests;
 mod hypercall_constant_join_tests;
 
 #[cfg(test)]
+#[path = "tests/caller_census_hypercall_constant_escape_tests.rs"]
+mod hypercall_constant_escape_tests;
+
+#[cfg(test)]
 #[path = "tests/caller_census_invalid_form_tests.rs"]
 mod invalid_form_tests;
 

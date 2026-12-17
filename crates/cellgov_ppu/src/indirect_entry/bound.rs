@@ -8,6 +8,7 @@ use cellgov_ps3_abi::format::elf::ppc64_function_descriptor as descriptor;
 
 use super::constants::{Constants, Value};
 use super::ctr_flow::{CtrFlow, CtrWrites};
+use super::escape;
 use super::join_flow::{Bounds, EntryWords, JoinFlow, JoinWords};
 use super::lost::Origins;
 use super::progression::Residue;
@@ -267,7 +268,7 @@ pub(crate) struct IndirectBound {
     pub(crate) entries: BTreeSet<u64>,
     /// Each word that [`Code::real_branch_aliases`] gives for a doubleword
     /// or a 32-bit word of the file bytes, or for a constant that the code
-    /// builds.
+    /// builds and that can escape, as [`escape::escapes`] gives it.
     ///
     /// A `bcctr` or a `bclr` in real mode can reach these words with a
     /// CTR or LR that the scan does not record. A branch in virtual mode
@@ -449,6 +450,7 @@ pub(crate) fn indirect_entries(
         switched: BTreeSet::new(),
         target_aliases: BTreeSet::new(),
         return_aliases: return_aliases(code, |_| true).collect(),
+        escapes: BTreeMap::new(),
     };
     // A real-mode branch to a loaded value enters the word at its real
     // address too.
@@ -664,6 +666,9 @@ pub(super) struct Bound<'a> {
     /// A `bclr` in real mode that returns from a call enters these words,
     /// also when the bound takes the `bclr` as closed.
     return_aliases: BTreeSet<u64>,
+    /// Whether the constant that each word builds can escape, as
+    /// [`escape::escapes`] gives it, by segment index and word index.
+    escapes: BTreeMap<(usize, usize), bool>,
 }
 
 /// How an `mtctr` or a `bclr` takes a lost value.
@@ -1108,7 +1113,8 @@ impl Bound<'_> {
     }
 
     /// Records a named address: a doubleword or a 32-bit word of the file
-    /// bytes, or a constant that the code builds. For this address:
+    /// bytes, or a constant that the code builds and that can escape. For
+    /// this address:
     /// - an indirect branch can reach it;
     /// - an indirect branch in real mode can reach each word that
     ///   [`Code::real_branch_aliases`] gives, also when no segment holds
@@ -1128,26 +1134,41 @@ impl Bound<'_> {
     /// [PPC-Book1 p:20 s:2.4.1] In 32-bit mode a branch sets the high-order 32 bits of its target address to 0.
     /// [PPC-Book1 p:15 s:1.12.2] In 32-bit mode the high-order 32 bits of a computed effective address are set to 0 for a data access.
     fn name(&mut self, address: u64) {
-        self.enter(address);
+        self.name_unescaped(address);
         let code = self.code;
         self.real_named.extend(code.real_branch_aliases(address));
-        let low = low_word(address);
-        if code.holds(low) {
-            self.low_named.insert(low);
-        }
         if !address.is_multiple_of(4) {
             return;
         }
         let files = self.files;
-        let starts = [(address, Width::Full), (low, Width::Low)]
+        let starts = [(address, Width::Full), (low_word(address), Width::Low)]
             .into_iter()
             .flat_map(|(read, width)| real_forms(read).map(move |start| (start, width)))
             .filter(|&(start, _)| files.iter().any(|file| file.read::<4>(start).is_some()));
         self.tables.extend(starts);
     }
 
+    /// Records a constant that the code builds and that cannot escape, as
+    /// [`escape`] states:
+    /// - an indirect branch can reach the word at the address itself;
+    /// - an indirect branch in 32-bit mode can reach the word at its
+    ///   low-order 32 bits.
+    ///
+    /// No branch reaches the value, so the constant names no word at a
+    /// real address and starts no relative jump table. The bound keeps
+    /// the two words above, which errs wide.
+    fn name_unescaped(&mut self, address: u64) {
+        self.enter(address);
+        let low = low_word(address);
+        if self.code.holds(low) {
+            self.low_named.insert(low);
+        }
+    }
+
     /// Does these steps for the code of `segment`:
-    /// - names each constant that the code builds in a GPR;
+    /// - names each constant that the code builds in a GPR, as
+    ///   [`Self::name`] states when it can escape and as
+    ///   [`Self::name_unescaped`] states when it cannot;
     /// - keeps the target of each `bclr` whose LR the code builds;
     /// - keeps each constant that an `mtctr` copies;
     /// - keeps each `mtctr` and each `bclr` that takes a lost value, as
@@ -1242,12 +1263,20 @@ impl Bound<'_> {
             if let Some(origins) = constants.translated_hrfid_lost(raw) {
                 note(&mut self.lost_rfids, address, &origins);
             }
-            for &constant in constants
-                .step(address, raw)
-                .iter()
-                .flat_map(Value::constants)
-            {
-                self.name(constant);
+            let Some(built) = constants.step(address, raw) else {
+                continue;
+            };
+            let code = self.code;
+            let escapes = *self
+                .escapes
+                .entry((index, word))
+                .or_insert_with(|| escape::escapes(code, address, raw));
+            for &constant in built.constants() {
+                if escapes {
+                    self.name(constant);
+                } else {
+                    self.name_unescaped(constant);
+                }
             }
         }
     }
