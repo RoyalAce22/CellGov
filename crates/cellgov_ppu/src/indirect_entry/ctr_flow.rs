@@ -1552,6 +1552,42 @@ impl<'a> CtrFlow<'a> {
         closed
     }
 
+    /// Whether a path reaches a `bcctr` that does not link with a CTR that
+    /// the scan does not know.
+    ///
+    /// The paths bring such a CTR in these cases:
+    /// - no word of the scan writes CTR;
+    /// - a writer in `open_writers` writes CTR.
+    ///
+    /// The `bcctr` can go to code that no segment holds, such as code
+    /// that the kernel loads at run time. That code can write r2 and
+    /// return through LR to the return point of an earlier call.
+    ///
+    /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
+    pub(super) fn open_tail_branch(&self, open_writers: &BTreeSet<u64>) -> bool {
+        self.code
+            .segments()
+            .iter()
+            .zip(&self.at)
+            .enumerate()
+            .any(|(index, (segment, states))| {
+                segment
+                    .addressed()
+                    .zip(states)
+                    .enumerate()
+                    .any(|(word, ((_, raw), state))| {
+                        let tail = matches!(
+                            crate::decode::decode(raw),
+                            Ok(PpuInstruction::Bcctr { link: false, .. })
+                        );
+                        let ctr = &state.ctr;
+                        let open =
+                            ctr.unwritten || ctr.known.keys().any(|by| open_writers.contains(by));
+                        tail && open && self.reach.contains(index, word)
+                    })
+            })
+    }
+
     /// Adds to `targets` the constants that `register` gives at each
     /// branch for which `branch` holds, by the word that wrote each one,
     /// and returns the address of each such branch whose value the scan

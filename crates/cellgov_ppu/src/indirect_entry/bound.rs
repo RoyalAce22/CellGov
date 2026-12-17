@@ -724,6 +724,7 @@ impl Bound<'_> {
             lost_targets.extend(self.lost_rfids.keys());
             let mut closed_branches = flow.closed_bcctrs(&self.open_ctr_writes);
             closed_branches.extend(&self.closed_bclrs);
+            let open_tail = flow.open_tail_branch(&self.open_ctr_writes);
             let mut entries = self.real_mode.clone();
             entries.extend(&self.named);
             // The switch scan takes a word of `real_named` or `low_named`
@@ -757,7 +758,7 @@ impl Bound<'_> {
             let grew = reach.grow(starts);
             let switched = self.switch(&switches);
             let aliased = self.alias_targets();
-            let left = self.leaves_code(&switches) && words.leave();
+            let left = self.leaves_code(&switches, open_tail) && words.leave();
             if grew || switched || aliased || left {
                 continue;
             }
@@ -966,18 +967,22 @@ impl Bound<'_> {
     ///   real address;
     /// - a 32-bit switch with MSR\[IR\] at 1 to such an address;
     /// - a word above 4 GiB that runs in 32-bit real mode and steps to
-    ///   such a real address, as [`leaves_in_real_mode32`] finds it.
+    ///   such a real address, as [`leaves_in_real_mode32`] finds it;
+    /// - a `bcctr` that does not link, with a CTR that the scan does not
+    ///   know, when `open_tail` is set.
     ///
     /// The routine at that address can write r2 and then return through
     /// LR to the return point of an earlier call.
     ///
-    /// A branch or a switch to a value that the scan does not know enters
-    /// a word that the bound names, as the entry words take it.
+    /// A `bclr`, a linking `bcctr` or a switch to a value that the scan
+    /// does not know enters a word that the bound names, as the entry
+    /// words take it.
     ///
     /// [PPC-Book1 p:24 s:2.4] A branch alters only CTR and LR, so r2 at the target of a branch is r2 at the branch.
-    fn leaves_code(&self, switches: &Switches) -> bool {
+    fn leaves_code(&self, switches: &Switches, open_tail: bool) -> bool {
         let code = self.code;
-        self.unheld_rfid_target
+        open_tail
+            || self.unheld_rfid_target
             || switches.unheld_mode32
             || self
                 .targets

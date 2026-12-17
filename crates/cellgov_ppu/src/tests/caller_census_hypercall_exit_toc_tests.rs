@@ -134,13 +134,39 @@ fn an_mtmsrd_of_r2_after_a_call_to_a_routine_with_a_conditional_branch_out_of_th
     assert_eq!(call_site(&[bc(0b01100, offset), PPC_BLR]), [(SC, None)]);
 }
 
+/// A case of a routine that ends in a `bcctr`: its name, the routine's
+/// words, the other functions that descriptors name, and the site's
+/// number.
+type BctrRow<'a> = (&'a str, Vec<u32>, &'a [u64], Option<u16>);
+
 /// [PPC-Book1 p:25 s:2.4] `bcctr` reaches CTR0:61 || 0b00.
 /// [PPC-Book3 p:22 s:3.4] `mtmsrd` with L = 0 sets MSR\[IR\] to RS\[IR\] | RS\[PR\].
 #[test]
-fn an_mtmsrd_of_r2_after_a_call_to_a_routine_that_bctrs_out_of_the_code_can_enter_real_mode() {
-    let mut leaf = kernel_address(UNHELD & 0xFFFF).to_vec();
-    leaf.extend([mtctr(5), bctr()]);
-    assert_eq!(call_site(&leaf), [(SC, None)]);
+fn an_mtmsrd_of_r2_after_a_call_to_a_routine_that_bctrs_keeps_the_mode_only_for_a_held_target() {
+    let to = |target: u64| [&kernel_address(target & 0xFFFF)[..], &[mtctr(5), bctr()]].concat();
+    let ld = |rt: u8| word(PpuInstruction::Ld { rt, ra: 9, imm: 0 });
+    let held = [to(LEAF + 20), vec![PPC_BLR]].concat();
+    // The `bc` skips the constant, so r5 holds it or the loaded value.
+    let joined = [vec![ld(5), bc(0b01100, 16)], to(LEAF + 28), vec![PPC_BLR]].concat();
+    // A function named at LEAF + 4 calls through a CTR that no word writes
+    // and then loops. Only its own return point takes the mark.
+    let bctrl = word(PpuInstruction::Bcctr {
+        bo: 0b10100,
+        bi: 0,
+        link: true,
+    });
+    let linked = vec![PPC_BLR, bctrl, branch(LEAF + 8, LEAF + 8, false)];
+    let rows: [BctrRow<'_>; 6] = [
+        ("a held constant", held, &[], Some(75)),
+        ("a held constant or a loaded value", joined, &[], None),
+        ("a linking bctrl elsewhere", linked, &[LEAF + 4], Some(75)),
+        ("a loaded value", vec![ld(0), mtctr(0), bctr()], &[], None),
+        ("an unheld constant", to(UNHELD), &[], None),
+        ("an unwritten CTR", vec![bctr()], &[], None),
+    ];
+    for (case, leaf, functions, site) in rows {
+        assert_eq!(call_site_with(&leaf, functions), [(SC, site)], "{case}");
+    }
 }
 
 /// [PPC-Book1 p:25 s:2.4] `bclr` reaches LR0:61 || 0b00.
