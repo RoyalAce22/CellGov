@@ -42,20 +42,34 @@ test "$(basename "$ps3_vfs_root")" = "dev_hdd0" || {
 test -d "$operator_vfs_root/.cellgov/installs" || {
   echo "external-data tests: operator store has no install records"; exit 2;
 }
-test ! -e "$workspace_vfs" || {
-  echo "external-data tests: checkout VFS path already exists"; exit 2;
+# Removes the checkout's junction without touching the files behind it. A
+# killed run runs no EXIT trap, so the next run calls this before it mounts.
+# Anything at the path that is not a junction is left alone and fails the run.
+unmount_operator_vfs() {
+  powershell.exe -NoLogo -NoProfile -NonInteractive -Command '
+    $ErrorActionPreference = "Stop"
+    $path = $env:CELLGOV_CI_WORKSPACE_VFS
+    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    if ($null -eq $item) { exit 0 }
+    if ($item.LinkType -ne "Junction") { exit 3 }
+    [System.IO.Directory]::Delete($path, $false)
+    if (Test-Path -LiteralPath $path) { exit 4 }' >/dev/null 2>&1
+  case $? in
+    0) return 0 ;;
+    3) echo "external-data tests: checkout VFS path exists and is not a junction" ;;
+    *) echo "external-data tests: operator VFS junction removal failed" ;;
+  esac
+  return 1
 }
+
+unmount_operator_vfs || exit 2
 
 powershell.exe -NoLogo -NoProfile -NonInteractive -Command \
   '$ErrorActionPreference = "Stop"; New-Item -ItemType Junction -Path $env:CELLGOV_CI_WORKSPACE_VFS -Target $env:CELLGOV_CI_OPERATOR_VFS | Out-Null' || {
     echo "external-data tests: operator VFS mount failed"; exit 2;
   }
 
-cleanup_operator_vfs() {
-  fsutil.exe reparsepoint delete "$CELLGOV_CI_WORKSPACE_VFS" >/dev/null 2>&1 || return
-  rmdir "$workspace_vfs"
-}
-trap cleanup_operator_vfs EXIT
+trap 'unmount_operator_vfs || exit 2' EXIT
 
 tests_status=0
 cargo test --workspace --locked --features "$external_data_features" \
