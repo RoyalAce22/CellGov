@@ -83,6 +83,8 @@ jobs:
     if: needs.changed.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
+    env:
+      RUSTUP_TOOLCHAIN: stable
     strategy:
       fail-fast: false
       matrix:
@@ -97,6 +99,9 @@ jobs:
         uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de
         with:
           toolchain: stable
+
+      - name: Require the stable toolchain
+        run: bash .github/ci.sh toolchain stable
 
       # Restores the dependency artifacts the `ci` workflow's stable test
       # leg saved on this OS, and saves nothing: a weekly entry of its own

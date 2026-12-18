@@ -282,6 +282,21 @@ deny() {
     timed deny cargo deny check advisories bans licenses sources
 }
 
+# toolchain <name>: fails unless `rustc` in the checkout is the
+# toolchain <name>, the toolchain the workflow job names. The
+# rust-toolchain.toml pin outranks the default that an install step
+# sets, so a job that does not export RUSTUP_TOOLCHAIN runs the pin.
+toolchain_check() {
+    local name=$1 active named
+    active=$(rustc --version)
+    named=$(rustup run "$name" rustc --version)
+    echo "ci.sh: toolchain: $active; $name is $named"
+    if [ "$active" != "$named" ]; then
+        echo "ci.sh: toolchain: cargo here does not run $name; set RUSTUP_TOOLCHAIN=$name on the job" >&2
+        return 1
+    fi
+}
+
 # Runs each tests/micro/<subsystem>/<name>/build.sh in <image>, with the
 # test directory at /src and tests/micro/support/common at /common. The
 # ELFs go to its gitignored build/ directory, which the microtest suites
@@ -558,6 +573,7 @@ case "${1:-full}" in
     local) run_group local test_local ;;
     smoke-artifacts) run_group smoke-artifacts smoke_artifacts ;;
     deny) run_group deny deny ;;
+    toolchain) toolchain_check "${2:?usage: $0 toolchain <name>}" ;;
     micro-build) run_group micro-build micro_build ;;
     micro-build-key) micro_build_key "${2:-HEAD}" ;;
     microtests) run_group microtests microtests ;;
@@ -579,7 +595,7 @@ case "${1:-full}" in
         run_group local test_local
         ;;
     *)
-        echo "usage: $0 {lint|check|test|test-linux|local|smoke-artifacts|deny|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
+        echo "usage: $0 {lint|check|test|test-linux|local|smoke-artifacts|deny|toolchain <name>|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
         exit 2
         ;;
 esac

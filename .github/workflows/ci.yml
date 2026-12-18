@@ -92,6 +92,7 @@ jobs:
         toolchain: ["1.95.0"]
     env:
       RUSTFLAGS: -D warnings
+      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -102,6 +103,9 @@ jobs:
         with:
           toolchain: ${{ matrix.toolchain }}
           components: rustfmt, clippy
+
+      - name: Require the ${{ matrix.toolchain }} toolchain
+        run: bash .github/ci.sh toolchain '${{ matrix.toolchain }}'
 
       # See the note on the test job's cache step.
       - name: Cache cargo
@@ -121,6 +125,7 @@ jobs:
     timeout-minutes: 40
     env:
       RUSTFLAGS: -D warnings
+      RUSTUP_TOOLCHAIN: stable
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -131,6 +136,9 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
+
+      - name: Require the stable toolchain
+        run: bash .github/ci.sh toolchain stable
 
       - name: repository lint
         run: bash .github/ci.sh lint
@@ -152,8 +160,15 @@ jobs:
         with:
           persist-credentials: false
 
+      # The action's entrypoint installs the toolchain rust-toolchain.toml
+      # pins, about 20 s, unless RUSTUP_TOOLCHAIN names one it has. 1.85.0
+      # is the Rust of the action's image at this commit (its Dockerfile);
+      # cargo-deny compiles nothing, so any toolchain that reads the
+      # manifests serves.
       - name: cargo deny check
         uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2
+        env:
+          RUSTUP_TOOLCHAIN: 1.85.0
         with:
           command: check advisories bans licenses sources
 
@@ -166,6 +181,8 @@ jobs:
     needs: config
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      RUSTUP_TOOLCHAIN: ${{ needs.config.outputs.msrv }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -175,6 +192,9 @@ jobs:
         uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de
         with:
           toolchain: ${{ needs.config.outputs.msrv }}
+
+      - name: Require the ${{ needs.config.outputs.msrv }} toolchain
+        run: bash .github/ci.sh toolchain '${{ needs.config.outputs.msrv }}'
 
       - name: repository check
         run: bash .github/ci.sh check
@@ -198,8 +218,11 @@ jobs:
     timeout-minutes: 40
     # nextest gives each test a timeout and records its duration; the
     # beta leg keeps plain `cargo test` (see .config/nextest.toml).
+    # RUSTUP_TOOLCHAIN outranks rust-toolchain.toml; the install step only
+    # sets rustup's default, which the file outranks.
     env:
       CELLGOV_TEST_RUNNER: nextest
+      RUSTUP_TOOLCHAIN: stable
     strategy:
       fail-fast: false
       matrix:
@@ -210,11 +233,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # Exports RUSTUP_TOOLCHAIN, which outranks rust-toolchain.toml.
       - name: Install stable toolchain
         uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de
         with:
           toolchain: stable
+
+      - name: Require the stable toolchain
+        run: bash .github/ci.sh toolchain stable
 
       # Third-party dependency artifacts only. A checkout resets source
       # mtimes, so every workspace crate rebuilds whatever a cache holds;
@@ -282,6 +307,8 @@ jobs:
     name: test (beta, ubuntu-latest, informational)
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      RUSTUP_TOOLCHAIN: beta
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -291,6 +318,9 @@ jobs:
         uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de
         with:
           toolchain: beta
+
+      - name: Require the beta toolchain
+        run: bash .github/ci.sh toolchain beta
 
       - name: repository tests
         run: bash .github/ci.sh test
@@ -308,6 +338,8 @@ jobs:
     name: microtests (stable, ubuntu-latest, blocking)
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      RUSTUP_TOOLCHAIN: stable
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -317,6 +349,9 @@ jobs:
         uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de
         with:
           toolchain: stable
+
+      - name: Require the stable toolchain
+        run: bash .github/ci.sh toolchain stable
 
       # Restores the stable test leg's entry and saves nothing; see the
       # test job's cache step.
