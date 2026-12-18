@@ -1,4 +1,5 @@
-# Matches the blocking `lint` job in .github/workflows/ci.yml. Not the
+# The pinned toolchain, and the one place its version is written. The
+# workflows and the pre-push gate read it with `.github/ci.sh`. Not the
 # MSRV -- that is [workspace.package] rust-version, which CI checks builds.
 [toolchain]
 channel = "1.95.0"

@@ -298,6 +298,45 @@ toolchain_check() {
     fi
 }
 
+# toml_value <file> <table> <key>: the string that <key> holds in the
+# [<table>] table of <file>. It fails unless that table assigns <key>
+# exactly once. A key of the same name in another table does not count.
+toml_value() {
+    awk -v file="$1" -v want="[$2]" -v key="$3" '
+        /^[[:space:]]*\[/ {
+            table = $0
+            sub(/^[[:space:]]*/, "", table)
+            sub(/[[:space:]]*(#.*)?$/, "", table)
+            next
+        }
+        table == want && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") {
+            count++
+            value = $0
+            if (!(sub(/^[^=]*=[[:space:]]*"/, "", value) && sub(/".*$/, "", value))) value = ""
+        }
+        END {
+            if (count != 1 || value == "") {
+                printf "ci.sh: %s assigns %s in %s %d times, and one string is the rule\n", file, key, want, count > "/dev/stderr"
+                exit 1
+            }
+            print value
+        }' "$1"
+}
+
+# The pinned toolchain and the MSRV, each from its one source.
+pinned_toolchain() { toml_value rust-toolchain.toml toolchain channel; }
+workspace_msrv() { toml_value Cargo.toml workspace.package rust-version; }
+
+# versions: one `name=value` line per toolchain version the workflows
+# install, for $GITHUB_OUTPUT. The nightly comes from .github/ci.env.
+versions() {
+    local pinned msrv
+    pinned=$(pinned_toolchain)
+    msrv=$(workspace_msrv)
+    test -n "$FUZZ_NIGHTLY"
+    printf 'pinned=%s\nmsrv=%s\nnightly=%s\n' "$pinned" "$msrv" "$FUZZ_NIGHTLY"
+}
+
 # Runs each tests/micro/<subsystem>/<name>/build.sh in <image>, with the
 # test directory at /src and tests/micro/support/common at /common. The
 # ELFs go to its gitignored build/ directory, which the microtest suites
@@ -445,7 +484,7 @@ data() {
 # job. It prints the image's tag and the two versions.
 microtests_image() {
     local toolchain nextest
-    toolchain=$(sed -n 's/^channel = "\([^"]*\)"/\1/p' rust-toolchain.toml)
+    toolchain=$(pinned_toolchain) || return 1
     # Each workflow job that installs cargo-nextest pins the same version.
     nextest=$(sed -n 's/^ *tool: cargo-nextest@//p' .github/workflows/ci.yml | sort -u)
     # A command substitution does not inherit `set -e`, so the check returns.
@@ -539,8 +578,7 @@ push_gate() {
         git worktree add -q --detach "$wt" "$commit"
     fi
     cd "$wt"
-    msrv=$(sed -n 's/^rust-version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)
-    test -n "$msrv"
+    msrv=$(workspace_msrv)
     case "$msrv" in
         *.*.*) docker_toolchain=$msrv ;;
         *) docker_toolchain=$msrv.0 ;;
@@ -589,6 +627,7 @@ case "${1:-full}" in
     smoke-artifacts) run_group smoke-artifacts smoke_artifacts ;;
     deny) run_group deny deny ;;
     toolchain) toolchain_check "${2:?usage: $0 toolchain <name>}" ;;
+    versions) versions ;;
     micro-build) run_group micro-build micro_build ;;
     micro-build-key) micro_build_key "${2:-HEAD}" ;;
     microtests) run_group microtests microtests ;;
@@ -610,7 +649,7 @@ case "${1:-full}" in
         run_group local test_local
         ;;
     *)
-        echo "usage: $0 {lint|check|test|test-linux|local|smoke-artifacts|deny|toolchain <name>|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
+        echo "usage: $0 {lint|check|test|test-linux|local|smoke-artifacts|deny|toolchain <name>|versions|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
         exit 2
         ;;
 esac

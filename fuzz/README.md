@@ -41,8 +41,9 @@ cargo install cargo-fuzz --version 0.13.2 --locked
 # Seed the input set and fuzz one target for fifteen minutes.
 bash .github/loader_fuzz.sh run parse_prx
 
-# Shorter, or a different nightly.
-FUZZ_SECONDS=60 FUZZ_TOOLCHAIN=nightly-2026-08-22 bash .github/loader_fuzz.sh run funcmap_build
+# Shorter, on the dated nightly the workflow runs.
+. .github/ci.env
+FUZZ_SECONDS=60 FUZZ_TOOLCHAIN=$FUZZ_NIGHTLY bash .github/loader_fuzz.sh run funcmap_build
 ```
 
 On a Windows host the binaries link against the MSVC AddressSanitizer

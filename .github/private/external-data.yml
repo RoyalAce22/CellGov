@@ -37,10 +37,15 @@ jobs:
           }
           $bashDirectory | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
+      - name: Read the toolchain versions
+        id: versions
+        shell: bash
+        run: bash .github/ci.sh versions | tee -a "$GITHUB_OUTPUT"
+
       - name: Install pinned Rust toolchain
         uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de
         with:
-          toolchain: "1.95.0"
+          toolchain: ${{ steps.versions.outputs.pinned }}
 
       - name: Run external-data and anchor gates
         shell: bash

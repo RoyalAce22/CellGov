@@ -47,28 +47,50 @@ env:
   # key matches this workflow's.
   CARGO_PROFILE_DEV_DEBUG: "0"
 
+# The toolchain of every job, and the reason for it. Each version has one
+# source, and `ci.sh versions` reads all three:
+# - the pin: `channel` of rust-toolchain.toml;
+# - the MSRV: `rust-version` of [workspace.package] in Cargo.toml;
+# - the nightly: FUZZ_NIGHTLY in .github/ci.env.
+#
+# | Job                              | Toolchain | Reason                                          |
+# |----------------------------------|-----------|-------------------------------------------------|
+# | ci: config, CI                   | none      | they build no Rust                              |
+# | ci: lint                         | pin       | the only job that denies warnings, so a new     |
+# |                                  |           | lint lands only when the pin moves              |
+# | ci: lint-stable                  | stable    | shows a new upstream lint before the pin moves  |
+# | ci: deny                         | 1.85.0    | the Rust of the cargo-deny action's image; it   |
+# |                                  |           | compiles nothing                                |
+# | ci: msrv; the push gate's check  | MSRV      | the MSRV promise is that the workspace builds   |
+# | and Linux allocation gate        |           | on it                                           |
+# | ci: test, microtests;            | stable    | a test result does not depend on the toolchain, |
+# | fuzz.yml; sweeps.yml             |           | and stable is what a user builds with           |
+# | ci: test-beta                    | beta      | shows a toolchain regression before stable      |
+# | decoder-sweep.yml;               | pin       | a weekly run that changes only when the tree    |
+# | private/external-data.yml        |           | does, so a red run names a commit               |
+# | loader-fuzz.yml                  | nightly   | libFuzzer needs a nightly; a dated one makes a  |
+# |                                  |           | toolchain change a commit                       |
+# | the push gate's microtests image | pin       | the image tag names a fixed version, so the     |
+# |                                  |           | gate's pass record can key on it                |
+
 jobs:
-  # `strategy.matrix` cannot read `env`, so the MSRV reaches the msrv job
-  # as a job output rather than a second copy of the number. Only the
-  # output is consumed downstream; nothing assumes which runner read it.
+  # The pin and the MSRV reach the jobs that install them as outputs of
+  # this job, read from their sources rather than copied.
   config:
     name: config
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       msrv: ${{ steps.read.outputs.msrv }}
+      pinned: ${{ steps.read.outputs.pinned }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
-      - name: Read MSRV from [workspace.package]
+      - name: Read the toolchain versions
         id: read
-        run: |
-          msrv=$(grep -m1 '^rust-version = ' Cargo.toml | cut -d'"' -f2)
-          test -n "$msrv" || { echo "no rust-version in Cargo.toml"; exit 1; }
-          echo "msrv=$msrv" >> "$GITHUB_OUTPUT"
-          echo "MSRV is $msrv"
+        run: bash .github/ci.sh versions | tee -a "$GITHUB_OUTPUT"
 
       - name: Validate workflow and shell syntax
         run: |
@@ -87,31 +109,29 @@ jobs:
 
   # The only job that denies warnings, on a version that moves only when
   # this file does. Linux only: fmt and clippy output does not vary by
-  # platform. The pinned version is written once, in the matrix; the job
-  # name is derived from it so the number is not copied.
+  # platform. The pinned version comes from the config job; the job name
+  # is derived from it so the number is not copied.
   lint:
-    name: lint (pinned ${{ matrix.toolchain }}, blocking)
+    name: lint (pinned ${{ needs.config.outputs.pinned }}, blocking)
+    needs: config
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy:
-      matrix:
-        toolchain: ["1.95.0"]
     env:
       RUSTFLAGS: -D warnings
-      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
+      RUSTUP_TOOLCHAIN: ${{ needs.config.outputs.pinned }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
-      - name: Install ${{ matrix.toolchain }} toolchain
+      - name: Install ${{ needs.config.outputs.pinned }} toolchain
         uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de
         with:
-          toolchain: ${{ matrix.toolchain }}
+          toolchain: ${{ needs.config.outputs.pinned }}
           components: rustfmt, clippy
 
-      - name: Require the ${{ matrix.toolchain }} toolchain
-        run: bash .github/ci.sh toolchain '${{ matrix.toolchain }}'
+      - name: Require the ${{ needs.config.outputs.pinned }} toolchain
+        run: bash .github/ci.sh toolchain '${{ needs.config.outputs.pinned }}'
 
       # See the note on the test job's cache step.
       - name: Cache cargo
