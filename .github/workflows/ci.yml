@@ -117,7 +117,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      RUSTFLAGS: -D warnings
       RUSTUP_TOOLCHAIN: ${{ needs.config.outputs.pinned }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -150,7 +149,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      RUSTFLAGS: -D warnings
       RUSTUP_TOOLCHAIN: stable
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

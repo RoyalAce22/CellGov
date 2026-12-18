@@ -65,8 +65,10 @@ run_group() {
     group_line "" 0
 }
 
+# Clippy's `-- -D warnings` denies rustc's warnings as well as its own,
+# so lint sets no RUSTFLAGS. An export here would deny warnings in every
+# later group of `ci.sh full`, and the workflow's test job denies none.
 lint() {
-    export RUSTFLAGS='-D warnings'
     timed fmt cargo fmt --check
     timed clippy cargo clippy --workspace --all-targets --locked -- -D warnings
     timed clippy-external-data cargo clippy --workspace --all-targets --locked --features "$external_data_features" -- -D warnings
