@@ -40,7 +40,6 @@ graph BT
 
   ps3_abi --> time
   time --> event
-  time --> mem
   event --> dma
   mem --> dma
   event --> sync
@@ -48,7 +47,7 @@ graph BT
   dma --> effects
   sync --> effects
   effects --> exec
-  effects --> trace
+  event --> trace
   effects --> lv1
   effects --> lv2
   exec --> ppu
@@ -65,6 +64,7 @@ graph BT
   core --> testkit
   micro_suite --> testkit
   ppu --> testkit
+  mem --> observation
   micro_suite --> observation
   trace --> observation
   observation --> compare

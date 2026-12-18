@@ -430,7 +430,6 @@ name = "cellgov_mem"
 version = "0.0.0"
 dependencies = [
  "cellgov_ps3_abi",
- "cellgov_time",
  "criterion",
  "derive_more",
  "serde",
@@ -579,7 +578,6 @@ dependencies = [
 name = "cellgov_trace"
 version = "0.0.0"
 dependencies = [
- "cellgov_effects",
  "cellgov_event",
  "cellgov_time",
  "num_enum",
