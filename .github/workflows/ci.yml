@@ -95,9 +95,26 @@ jobs:
         id: read
         run: bash .github/ci.sh versions | tee -a "$GITHUB_OUTPUT"
 
+      # The release binary, checked against the sha256 that the release's
+      # actionlint_<version>_checksums.txt records for the asset.
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.7
+          ACTIONLINT_SHA256: 023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757
+        run: |
+          name="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          dir="$RUNNER_TEMP/actionlint"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/$name" \
+            "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/$name"
+          echo "$ACTIONLINT_SHA256  $dir/$name" | sha256sum -c -
+          tar -xzf "$dir/$name" -C "$dir" actionlint
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/actionlint" -version
+
       - name: Validate workflow and shell syntax
         run: |
-          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          actionlint
           # bash -n checks only its first argument, so each script gets
           # its own command. The list is every tracked .sh under .github/.
           status=0
