@@ -167,6 +167,7 @@ jobs:
       - name: Require the stable toolchain
         run: bash .github/ci.sh toolchain stable
 
+      # No cargo cache: clippy reuses little of the stable test builds, and no verdict waits here.
       - name: repository lint
         run: bash .github/ci.sh lint
 
@@ -223,6 +224,7 @@ jobs:
       - name: Require the ${{ needs.config.outputs.msrv }} toolchain
         run: bash .github/ci.sh toolchain '${{ needs.config.outputs.msrv }}'
 
+      # No cargo cache: no saved entry is keyed to the MSRV, and the cold check ends before the test legs.
       - name: repository check
         run: bash .github/ci.sh check
 
@@ -378,6 +380,7 @@ jobs:
       - name: Require the beta toolchain
         run: bash .github/ci.sh toolchain beta
 
+      # No cargo cache: no saved entry is keyed to beta, and no verdict waits on this job.
       - name: repository check-external-data
         run: bash .github/ci.sh check-external-data
 
