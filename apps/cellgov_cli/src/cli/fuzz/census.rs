@@ -1,6 +1,5 @@
 //! The exhaustive PPU decoder census and the merge of its shards.
 
-use std::io::Write;
 use std::sync::mpsc;
 use std::time::Instant;
 
@@ -159,7 +158,7 @@ fn finish(
         elapsed_seconds,
         output: output.map(std::path::Path::to_path_buf),
     };
-    let json = serde_json::to_vec_pretty(&artifact)?;
+    let json = serde_json::to_string_pretty(&artifact)?;
     if let Some(path) = output {
         std::fs::write(path, json).map_err(|source| FuzzCliError::Write {
             path: path.to_path_buf(),
@@ -167,11 +166,8 @@ fn finish(
         })?;
         write_stdout(&render_census_summary(&summary))?;
     } else {
-        let mut stdout = std::io::stdout().lock();
-        stdout
-            .write_all(&json)
-            .and_then(|()| stdout.write_all(b"\n"))
-            .map_err(FuzzCliError::Stdout)?;
+        write_stdout(&json)?;
+        write_stdout("\n")?;
     }
     Ok(summary.exit_code())
 }

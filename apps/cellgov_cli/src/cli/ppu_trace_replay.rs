@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::io::Write as _;
+use std::io::Write;
 
 use cellgov_fuzz::ppu_trace::{
     console_vectors, differing_fields, replay_trace, PpuTraceClass, PpuTraceFailure,
@@ -39,12 +39,25 @@ pub(crate) fn run(
     args: &PpuTraceReplayArgs,
     format: OutputFormat,
 ) -> Result<CommandExitCode, CommandError> {
+    run_to(args, format, &mut std::io::stdout())
+}
+
+/// Replays the trace and writes the report to `out`.
+///
+/// # Errors
+///
+/// The same errors as [`run`], with a write to `out` in place of stdout.
+fn run_to(
+    args: &PpuTraceReplayArgs,
+    format: OutputFormat,
+    out: &mut impl Write,
+) -> Result<CommandExitCode, CommandError> {
     let report = replay(args)?;
     let text = match format {
         OutputFormat::Human => render_human(&report, args.max_failures),
         OutputFormat::Json => render_json(&report, args.max_failures),
     };
-    match std::io::stdout().lock().write_all(text.as_bytes()) {
+    match out.write_all(text.as_bytes()) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => {
             return Ok(CommandExitCode::new(exit_codes::BROKEN_PIPE));

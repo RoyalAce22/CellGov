@@ -257,9 +257,9 @@ build_suite() {
 test_debug_half() {
     if [ "${CELLGOV_TEST_RUNNER:-cargo}" = nextest ]; then
         timed test-debug cargo nextest run --workspace --locked --profile ci
-        timed test-doc cargo test --workspace --locked --doc
+        timed test-doc cargo test --quiet --workspace --locked --doc
     else
-        timed test-debug cargo test --workspace --locked
+        timed test-debug cargo test --quiet --workspace --locked
     fi
 }
 
@@ -268,7 +268,7 @@ test_release_half() {
         timed test-release-decrypt cargo nextest run --workspace --release --locked \
             --features cellgov_cli/decrypt --profile ci-release
     else
-        timed test-release-decrypt cargo test --workspace --release --locked --features cellgov_cli/decrypt
+        timed test-release-decrypt cargo test --quiet --workspace --release --locked --features cellgov_cli/decrypt
     fi
 }
 
@@ -333,7 +333,7 @@ skipped_reasons() {
 }
 
 test_linux() {
-    timed test-compare-no-default cargo test -p cellgov_compare --locked --no-default-features
+    timed test-compare-no-default cargo test --quiet -p cellgov_compare --locked --no-default-features
     # The microtest post-link patcher tests. -B keeps __pycache__ out of
     # the tree.
     timed patch-toc python3 -B -m unittest discover -s tests/micro/support/common -p 'test_*.py'
@@ -351,8 +351,8 @@ bench_build() {
 }
 
 test_local() {
-    timed test-release cargo test --workspace --release --locked
-    timed test-decrypt-debug cargo test -p cellgov_cli -p cellgov_install --locked --features cellgov_cli/decrypt
+    timed test-release cargo test --quiet --workspace --release --locked
+    timed test-decrypt-debug cargo test --quiet -p cellgov_cli -p cellgov_install --locked --features cellgov_cli/decrypt
 }
 
 # The operator's per-branch gate, local only: `gate-tests` is the
@@ -415,8 +415,8 @@ gate_release_build() {
 
 gate_debug_tests() {
     gate_debug_env
-    timed test-decrypt-debug cargo test -p cellgov_cli -p cellgov_install --locked --features cellgov_cli/decrypt
-    timed test-doc cargo test --workspace --locked --doc
+    timed test-decrypt-debug cargo test --quiet -p cellgov_cli -p cellgov_install --locked --features cellgov_cli/decrypt
+    timed test-doc cargo test --quiet --workspace --locked --doc
     timed test-debug cargo nextest run --workspace --locked --profile ci
     # The release lane builds without `decrypt`, so only this lane's
     # listing builds nothing; `full` checks the release half too.
@@ -425,7 +425,7 @@ gate_debug_tests() {
 
 gate_release_tests() {
     gate_release_env
-    timed test-decrypt-release cargo test -p cellgov_cli -p cellgov_install --release --locked \
+    timed test-decrypt-release cargo test --quiet -p cellgov_cli -p cellgov_install --release --locked \
         --features cellgov_cli/decrypt
     timed test-release cargo nextest run --workspace --release --locked --profile ci-release
 }
@@ -847,7 +847,7 @@ push_allocations() {
         --env CARGO_INCREMENTAL=0 \
         --env "RUSTUP_TOOLCHAIN=$1" \
         "$image" \
-        cargo test -p cellgov_core --release --locked --test allocation_counts
+        cargo test --quiet -p cellgov_core --release --locked --test allocation_counts
 }
 
 # The pre-push gate, local only, on the pushed commit: every workflow

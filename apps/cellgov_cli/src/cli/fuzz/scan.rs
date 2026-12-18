@@ -1,6 +1,5 @@
 //! Descriptor-derived semantic enumeration and raw decoder scans.
 
-use std::io::Write;
 use std::time::Instant;
 
 use cellgov_fuzz::raw_decode::{
@@ -157,7 +156,7 @@ pub(super) fn run_raw(args: &FuzzRawArgs, quiet: bool) -> Result<CommandExitCode
         args.cancel_after,
         &mut host,
     )?;
-    let json = serde_json::to_vec_pretty(&artifact)?;
+    let json = serde_json::to_string_pretty(&artifact)?;
     let summary = RawSummary {
         decoder,
         status: artifact.status,
@@ -176,11 +175,8 @@ pub(super) fn run_raw(args: &FuzzRawArgs, quiet: bool) -> Result<CommandExitCode
         })?;
         write_stdout(&render_raw_summary(&summary))?;
     } else {
-        let mut output = std::io::stdout().lock();
-        output
-            .write_all(&json)
-            .and_then(|()| output.write_all(b"\n"))
-            .map_err(FuzzCliError::Stdout)?;
+        write_stdout(&json)?;
+        write_stdout("\n")?;
     }
     Ok(summary.exit_code())
 }

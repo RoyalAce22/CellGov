@@ -6,8 +6,8 @@ use cellgov_ppu::differential::rpcs3_capture::{
 };
 use cellgov_ppu::differential::{execute_state, PpuStateSnapshot};
 
-use super::{render_human, render_json, replay, run, EXIT_NOTHING_REPLAYED};
-use crate::cli::exit::CommandExitCode;
+use super::{render_human, render_json, replay, run_to, EXIT_NOTHING_REPLAYED};
+use crate::cli::exit::{CommandError, CommandExitCode};
 use crate::cli::exit_codes;
 use crate::cli::parse::{try_parse, Command, DevCommand, OutputFormat, PpuTraceReplayArgs};
 
@@ -64,6 +64,25 @@ fn step(
     let mut post = execute_state(word, &pre).expect("CellGov runs the word");
     change(&mut post);
     (word, pre, post)
+}
+
+/// Runs the command with its report written to a buffer. The test
+/// harness does not capture a write to the process's stdout.
+fn run(args: &PpuTraceReplayArgs, format: OutputFormat) -> Result<CommandExitCode, CommandError> {
+    run_to(args, format, &mut Vec::new())
+}
+
+/// A writer whose every write fails with the kind it holds.
+struct Refusing(std::io::ErrorKind);
+
+impl std::io::Write for Refusing {
+    fn write(&mut self, _bytes: &[u8]) -> std::io::Result<usize> {
+        Err(self.0.into())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 fn divide_by_zero() -> PpuStateSnapshot {
@@ -204,9 +223,49 @@ fn a_trace_needing_no_triage_exits_zero_and_one_needing_it_exits_one() {
         trace(&[step(LI, PpuStateSnapshot::zero(), |post| post.gpr[3] = 8)]),
     )
     .expect("writes");
+    // The writer receives the whole report in the format asked for.
+    let wrong_args = args(&wrong);
+    let report = replay(&wrong_args).expect("replays");
+    let mut human = Vec::new();
     assert_eq!(
-        run(&args(&wrong), OutputFormat::Human).expect("runs"),
+        run_to(&wrong_args, OutputFormat::Human, &mut human).expect("runs"),
         CommandExitCode::new(exit_codes::FAILED)
+    );
+    assert_eq!(
+        String::from_utf8(human).expect("a UTF-8 report"),
+        render_human(&report, wrong_args.max_failures)
+    );
+    let mut json = Vec::new();
+    assert_eq!(
+        run_to(&wrong_args, OutputFormat::Json, &mut json).expect("runs"),
+        CommandExitCode::new(exit_codes::FAILED)
+    );
+    assert_eq!(
+        String::from_utf8(json).expect("a UTF-8 report"),
+        render_json(&report, wrong_args.max_failures)
+    );
+    // A closed pipe is a status that outranks the triage status, and
+    // any other write failure is an error.
+    assert_eq!(
+        run_to(
+            &wrong_args,
+            OutputFormat::Human,
+            &mut Refusing(std::io::ErrorKind::BrokenPipe)
+        )
+        .expect("a closed pipe is a status"),
+        CommandExitCode::new(exit_codes::BROKEN_PIPE)
+    );
+    let Err(unwritten) = run_to(
+        &wrong_args,
+        OutputFormat::Human,
+        &mut Refusing(std::io::ErrorKind::PermissionDenied),
+    ) else {
+        panic!("a write that fails for another reason is an error");
+    };
+    let unwritten = unwritten.to_string();
+    assert!(
+        unwritten.starts_with("ppu-trace-replay: stdout write: "),
+        "{unwritten}"
     );
     let absent = dir.join("absent.bin");
     let Err(refused) = run(&args(&absent), OutputFormat::Human) else {
