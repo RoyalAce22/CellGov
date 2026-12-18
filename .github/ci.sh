@@ -689,7 +689,41 @@ microtests_image() {
         echo "ci.sh: $MICROTESTS_TOOLCHAIN on the host is not a release version ($toolchain), or the workflow has not one cargo-nextest version" >&2
         return 1
     fi
+    rust_image "$toolchain" >/dev/null || return 1
+    nextest_sha256 "$nextest" >/dev/null || return 1
     echo "cellgov-microtests:$toolchain-nextest-$nextest $toolchain $nextest"
+}
+
+# rust_image <version>: the rust image of one release version, named by
+# its index digest. A version with no row fails the pre-push gate.
+rust_image() {
+    local digest
+    # When the MSRV or the host's stable toolchain moves, add a row with
+    # the digest from `docker buildx imagetools inspect rust:<version>`.
+    case $1 in
+        1.89.0) digest=57407b378b2b6e07b48a6135a20c87cc22ea6e249c0acf6cb1833ead3cf116e9 ;;
+        1.100.1) digest=197e079cca950a0a98a9f397bc58ba4a2f5880904437a92cd43c02bf42245401 ;;
+        *)
+            echo "ci.sh: rust_image has no digest for rust:$1" >&2
+            return 1
+            ;;
+    esac
+    echo "rust:$1@sha256:$digest"
+}
+
+# nextest_sha256 <version>: the sha256 of the x86_64-unknown-linux-gnu
+# archive of one cargo-nextest release.
+nextest_sha256() {
+    # When the workflow's cargo-nextest version moves, add a row from the
+    # release's `.sha256` asset, listed by
+    # `gh api repos/nextest-rs/nextest/releases/tags/cargo-nextest-<version>`.
+    case $1 in
+        0.9.146) echo 682c21b777c333e96fd532e114d3a5a894e0729ab88d94c0a9f20f8419695428 ;;
+        *)
+            echo "ci.sh: nextest_sha256 has no checksum for cargo-nextest $1" >&2
+            return 1
+            ;;
+    esac
 }
 
 # The workflow's microtests job, for the pre-push gate, on the commit's
@@ -706,7 +740,7 @@ microtests_image() {
 #   as the runner's 4 CPUs allow. Docker's VM can hold less memory than
 #   the runner, and a Linux boot touches little of what it commits.
 push_microtests() {
-    local cache spec image toolchain nextest
+    local cache spec image toolchain nextest base sha archive
     cache=$CARGO_TARGET_DIR/micro-build/$(micro_build_key).tar
     if [ -f "$cache" ]; then
         timed restore-elfs tar --force-local -xf "$cache"
@@ -719,8 +753,15 @@ push_microtests() {
     fi
     spec=$(microtests_image)
     read -r image toolchain nextest <<<"$spec"
-    printf 'FROM rust:%s\nRUN curl -LsSf https://get.nexte.st/%s/linux | tar zxf - -C /usr/local/cargo/bin\n' \
-        "$toolchain" "$nextest" >"$CARGO_TARGET_DIR/microtests.Dockerfile"
+    base=$(rust_image "$toolchain")
+    sha=$(nextest_sha256 "$nextest")
+    archive=cargo-nextest-$nextest-x86_64-unknown-linux-gnu.tar.gz
+    # sha256sum -c fails the build before tar unpacks a changed archive.
+    printf '%s\n' "FROM $base" \
+        "RUN curl -fLsS -o /tmp/$archive https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-$nextest/$archive \\" \
+        " && echo '$sha  /tmp/$archive' | sha256sum -c - \\" \
+        " && tar zxf /tmp/$archive -C /usr/local/cargo/bin && rm /tmp/$archive" \
+        >"$CARGO_TARGET_DIR/microtests.Dockerfile"
     # A Dockerfile on stdin builds with no context.
     timed image docker build -q -t "$image" - <"$CARGO_TARGET_DIR/microtests.Dockerfile"
     timed microtests env MSYS_NO_PATHCONV=1 docker run --rm --cpus 4 \
@@ -735,12 +776,14 @@ push_microtests() {
         "$image" bash .github/ci.sh microtests
 }
 
-# push_allocations <msrv> <toolchain>: the Linux allocation gate of the
+# push_allocations <toolchain>: the Linux allocation gate of the
 # pre-push gate, on the MSRV image. Its target dir is the Docker volume
 # cellgov-push-allocations-target, kept between runs; `docker volume rm`
 # of it forces a cold build. Release builds stay non-incremental, so a
 # kept target dir leaves the allocations LLVM removes as a cold one does.
 push_allocations() {
+    local image
+    image=$(rust_image "$1")
     timed allocation-counts env MSYS_NO_PATHCONV=1 docker run --rm \
         --mount "type=bind,source=$(pwd -W 2>/dev/null || pwd),target=/workspace" \
         --mount "type=volume,source=cellgov-cargo-registry,target=/usr/local/cargo/registry" \
@@ -748,8 +791,8 @@ push_allocations() {
         --workdir /workspace \
         --env CARGO_TARGET_DIR=/target \
         --env CARGO_INCREMENTAL=0 \
-        --env "RUSTUP_TOOLCHAIN=$2" \
-        "rust:$1" \
+        --env "RUSTUP_TOOLCHAIN=$1" \
+        "$image" \
         cargo test -p cellgov_core --release --locked --test allocation_counts
 }
 
@@ -769,7 +812,7 @@ push_allocations() {
 push_gate_key() {
     printf '%s\n' "$1" "$(rustc --version)" "$(rustup run "$2" rustc --version)" \
         "$(cargo nextest --version | head -n 1)" \
-        "$(docker image inspect "rust:$2" --format '{{.Id}}' 2>/dev/null || true)" \
+        "$(docker image inspect "$(rust_image "$3")" --format '{{.Id}}' 2>/dev/null || true)" \
         "$(docker image inspect "$(microtests_image | cut -d' ' -f1)" --format '{{.Id}}' 2>/dev/null || true)" |
         sha256sum | cut -c1-16
 }
@@ -799,8 +842,11 @@ push_gate() {
         *) docker_toolchain=$msrv.0 ;;
     esac
     docker info >/dev/null
+    # An image with no pin fails here, before the workflow groups run.
+    rust_image "$docker_toolchain" >/dev/null
+    microtests_image >/dev/null
     tree=$(git rev-parse "$commit^{tree}")
-    record=$td/passed/$tree-$(push_gate_key "$tree" "$msrv")
+    record=$td/passed/$tree-$(push_gate_key "$tree" "$msrv" "$docker_toolchain")
     # No debuginfo, as in the workflow: debug test builds link several
     # times faster.
     export CARGO_TARGET_DIR=$td CELLGOV_RUSTDOC_CHECK=1 CARGO_PROFILE_DEV_DEBUG=0
@@ -815,10 +861,10 @@ push_gate() {
     # missing toolchain fails here first.
     RUSTUP_TOOLCHAIN=$msrv bash .github/ci.sh check
     # Windows cannot show Linux-only allocator or filesystem behavior.
-    run_group allocations-linux push_allocations "$msrv" "$docker_toolchain"
+    run_group allocations-linux push_allocations "$docker_toolchain"
     # The key includes the image ids, and the runs build or pull a missing
     # image, so the key comes after the runs.
-    record=$td/passed/$tree-$(push_gate_key "$tree" "$msrv")
+    record=$td/passed/$tree-$(push_gate_key "$tree" "$msrv" "$docker_toolchain")
     mkdir -p "$td/passed"
     echo "at $(date -u +%Y-%m-%dT%H:%M:%SZ) as $commit" >"$record"
 }
