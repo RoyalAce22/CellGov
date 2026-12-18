@@ -2,9 +2,8 @@
 # Self-hosted external-data gate. Command logs stay on the runner; Actions sees
 # only statuses and the aggregate anchor tally.
 #
-# The workflow `.github/private/external-data.yml` runs this script. It sits
-# outside `.github/workflows/` and runs only in the private repository, on the
-# self-hosted Windows runner: on each push to `main`, weekly, and on dispatch.
+# The workflow `.github/private/external-data.yml` runs this script on the
+# self-hosted Windows runner, in the private repository only.
 #
 # The runner sets three environment variables:
 # - CELLGOV_CI_LOG_DIR: the directory that keeps each run's command logs.

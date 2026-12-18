@@ -1,10 +1,8 @@
 name: sweeps
 
-# The exhaustive instruction sweeps: each one runs a float operation or
-# an SPU instruction over its whole input space, 2^23 to 2^32 inputs.
-# The continuous build runs the bounded form of each, the operand
-# classes and a fixed-seed sample; these jobs run the full spaces.
-# .github/sweeps.sh names each job's tests and their measured times.
+# The exhaustive sweeps of .github/sweeps.sh, which names each job's
+# tests: a float operation or an SPU instruction over its whole input
+# space, 2^23 to 2^32 inputs.
 on:
   schedule:
     # Weekly, Saturday 03:47 UTC.
@@ -24,15 +22,13 @@ defaults:
 
 env:
   CARGO_TERM_COLOR: always
-  # The `ci` workflow's value. The release builds here ignore it; the
-  # cache key reads every CARGO* variable, so it has to match for the
-  # restore to hit.
+  # The `ci` workflow's value. The release builds ignore it, but the
+  # cache key reads it, so it must match for the restore to hit.
   CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
-  # Every sweep is deterministic, so a scheduled run on the commit and
-  # the toolchain the last successful scheduled run tested repeats it
-  # exactly. That run is skipped; a run started by hand always runs.
+  # Every sweep is deterministic, so a scheduled run that repeats the
+  # last successful one can be skipped.
   changed:
     uses: ./.github/workflows/scheduled-skip.yml
     permissions:
@@ -42,8 +38,6 @@ jobs:
       workflow: sweeps.yml
       toolchain: stable
 
-  # Every sweep runs on both runners: the oracles use host f64 arithmetic,
-  # so a result that depends on the platform is a finding.
   sweep:
     name: ${{ matrix.job }} (${{ matrix.os }})
     needs: changed
@@ -70,19 +64,16 @@ jobs:
       - name: Require the stable toolchain
         run: bash .github/ci.sh toolchain stable
 
-      # Every build here is a release build, so this restores the release
-      # dependency artifacts the `ci` workflow's stable release test leg
-      # saved on this OS. It saves nothing: a weekly entry of its own
-      # would evict one the `ci` workflow needs from the 10 GB pool.
+      # Every build here is a release build. Saves nothing
+      # (docs/architecture/ci.md, "Caches").
       - name: Restore the ci cargo cache
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           shared-key: test-release
           save-if: false
 
-      # The step stops itself 10 minutes inside the job's bound, so a
-      # run that outlasts its budget is named a timeout below instead of
-      # being cut off with no summary.
+      # Stops 10 minutes inside the job's bound, so the next step names a
+      # timeout.
       - name: ${{ matrix.job }}
         id: run
         run: |

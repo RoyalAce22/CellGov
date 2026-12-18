@@ -1,11 +1,7 @@
 name: fuzz
 
-# The long fuzz runs: full-budget campaigns, repeated-trial evaluations,
-# and the engine reach tests and SPU and PPU
-# sweeps whose campaigns scale with the descriptor registry. None of these belongs in the continuous
-# build, which runs only the bounded smoke set from ci.sh. Every job here
-# reads the same library, result and artifact contracts as that set.
-# Decoder word scans run in decoder-sweep.yml, over all 2^32 words.
+# The long fuzz runs of .github/fuzz.sh. Decoder word scans run in
+# decoder-sweep.yml.
 on:
   schedule:
     # Weekly, Monday 03:17 UTC.
@@ -21,8 +17,6 @@ on:
         default: 10
         type: number
 
-# Nothing here writes to the repository. A finding is an uploaded artifact
-# and a red job, never a commit or a comment.
 permissions:
   contents: read
 
@@ -36,17 +30,15 @@ defaults:
 
 env:
   CARGO_TERM_COLOR: always
-  # The `ci` workflow's value. The release builds here ignore it; the
-  # cache key reads every CARGO* variable, so it has to match for the
-  # restore to hit.
+  # The `ci` workflow's value. The release builds ignore it, but the
+  # cache key reads it, so it must match for the restore to hit.
   CARGO_PROFILE_DEV_DEBUG: "0"
   FUZZ_CASES: ${{ inputs.cases || '20000' }}
   FUZZ_TRIALS: ${{ inputs.trials || '10' }}
 
 jobs:
-  # Every job below uses a fixed seed, so a scheduled run on the commit
-  # and the toolchain the last successful scheduled run tested repeats it
-  # exactly. That run is skipped; a run started by hand always runs.
+  # Every job below uses a fixed seed, so a scheduled run that repeats
+  # the last successful one can be skipped.
   changed:
     uses: ./.github/workflows/scheduled-skip.yml
     permissions:
@@ -73,8 +65,6 @@ jobs:
           done
           exit "$bad"
 
-  # Every job runs on both runners: a finding that depends on the platform
-  # is a finding about the platform.
   scheduled:
     name: ${{ matrix.job }} (${{ matrix.os }})
     needs: [changed, check-inputs]
@@ -101,19 +91,16 @@ jobs:
       - name: Require the stable toolchain
         run: bash .github/ci.sh toolchain stable
 
-      # Every build here is a release build, so this restores the release
-      # dependency artifacts the `ci` workflow's stable release test leg
-      # saved on this OS. It saves nothing: a weekly entry of its own
-      # would evict one the `ci` workflow needs from the 10 GB pool.
+      # Every build here is a release build. Saves nothing
+      # (docs/architecture/ci.md, "Caches").
       - name: Restore the ci cargo cache
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           shared-key: test-release
           save-if: false
 
-      # The step stops itself 10 minutes inside the job's bound, so a
-      # run that outlasts its budget is named a timeout below instead of
-      # being cut off with no summary.
+      # Stops 10 minutes inside the job's bound, so the next step names a
+      # timeout.
       - name: ${{ matrix.job }}
         id: run
         run: |
@@ -130,8 +117,6 @@ jobs:
           bash .github/fuzz.sh outcome '${{ matrix.job }}' "$STATUS" 'fuzz-${{ matrix.job }}-${{ matrix.os }}' \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # Findings, raw results and evaluations are the run's output whether
-      # or not a job went red; a finding's artifact names its exact replay.
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

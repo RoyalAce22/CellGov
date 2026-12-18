@@ -44,14 +44,11 @@ evaluate() {
 
 # The engine's reach claims whose campaigns scale with the descriptor
 # registry: too long for the continuous build, so they are ignored there
-# and run here. The SPU DMA-put claim runs 768 cases per SPU descriptor;
-# at 194 descriptors (149,000 cases) its release run took 20 s on Linux
-# and 25 s on Windows on one workstation (2026-10-21).
+# and run here.
 #
-# A filter that matches no test passes with "0 passed", so the job
-# requires each test named here to have passed, and no other test to have
-# run. A rename or a new ignored reach test turns it red until this list
-# follows. The log is kept in the job's output, as the sweeps' logs are.
+# The job requires each test named here to have passed, and no other
+# test to have run. A rename or a new ignored reach test turns it red
+# until this list follows.
 reach_tests=(
     structured_spu_state_bias_reaches_a_dma_put_and_a_conditional_store
 )
@@ -84,15 +81,10 @@ smoke() {
 
 # The long SPU sweep: every SPU engine and strategy at a budget that scales
 # with the descriptor registry, held to the smoke floors and the promoted
-# regressions. A filter that matches no test passes with "0 passed", so the
-# job requires the one sweep test to have run. The log is a file in the
-# job's output, not /dev/stderr, which Git Bash on the Windows runner does
-# not have; the artifact then keeps the sweep's output.
-#
-# The sweep runs 1024 cases per SPU descriptor on each instruction engine
-# and 256 on each sequence engine. At 194 descriptors (496,640 cases) its
-# release run took 107 s on Linux and 124 s on Windows on one workstation
-# (2026-10-21), against the step's 170 minutes.
+# regressions. The job requires the one sweep test to have run. The log
+# is a file in the job's output, because Git Bash on the Windows runner
+# has no /dev/stderr; the artifact then keeps the sweep's output. Its
+# measured time is in docs/architecture/ci.md.
 spu() {
     fresh "$out/spu"
     cargo test --release -p cellgov_fuzz --locked --test it -- --ignored spu_sweep:: 2>&1 \
@@ -100,10 +92,7 @@ spu() {
     tests_passed "$out/spu/sweep.log" 1 || { echo "fuzz spu: the sweep test did not run" >&2; return 1; }
 }
 
-# The long PPU sweep, as the SPU one: 1024 cases per PPU descriptor on
-# each instruction engine and 256 on each sequence engine. At 396
-# descriptors (1,013,760 cases) its release run took 47 s on Windows on
-# one workstation (2026-10-29).
+# The long PPU sweep, as the SPU one.
 ppu() {
     fresh "$out/ppu"
     cargo test --release -p cellgov_fuzz --locked --test it -- --ignored ppu_sweep:: 2>&1 \

@@ -49,6 +49,7 @@ flowchart LR
 | [comparison.md](comparison.md) | How are two runs compared and the first divergence found? |
 | [title_harness.md](title_harness.md) | How are titles declared, anchored and checked? |
 | [microtests.md](microtests.md) | How do the microtests check CellGov against the console? |
+| [ci.md](ci.md) | How do the CI workflows and the local gates check a commit? |
 
 The [documentation map](../README.md) lists the other parts of `docs/`.
 For per-crate detail and module layout, run

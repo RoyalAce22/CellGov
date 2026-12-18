@@ -1,15 +1,9 @@
 name: loader-fuzz
 
-# The coverage-guided jobs over the parsers that take attacker-shaped
-# input: the ELF loader, the PRX parser, the import walk, the
-# function-map builder and the two SPU image loaders. Each target asserts one property, that the
-# parser returns with a value or its typed error on any bytes, and a
-# panic is the finding. libFuzzer needs a nightly toolchain, so the
-# jobs run here on a schedule rather than in the continuous build; the
-# bounded stable sample of the same property runs in
-# `cargo test -p cellgov_fuzz`. The input set a run on `main` grows is
-# kept as an artifact for the next run, seeded from the committed images
-# under fuzz/seeds.
+# cargo-fuzz over the parsers that take attacker-shaped input. Each
+# target asserts that the parser returns a value or its typed error on
+# any bytes; a panic is the finding. The input set grows across the runs
+# on `main` (docs/architecture/ci.md, "Scheduled workflows").
 on:
   schedule:
     # Weekly, Sunday 05:17 UTC.
@@ -44,8 +38,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # A dated nightly, FUZZ_NIGHTLY in .github/ci.env, so a toolchain
-      # change is a commit.
       - name: Read the toolchain versions
         id: versions
         run: bash .github/ci.sh versions | tee -a "$GITHUB_OUTPUT"
@@ -57,10 +49,7 @@ jobs:
       - name: Install cargo-fuzz
         run: bash .github/loader_fuzz.sh install
 
-      # The inputs travel as an artifact, not a cache entry: an artifact
-      # keeps 90 days and nothing evicts it, while a cache entry shares
-      # GitHub's 10 GB pool with the `ci` workflow and did not survive a week
-      # of pushes. The log prints the count restored.
+      # The inputs travel as an artifact (docs/architecture/ci.md, "Caches").
       - name: Restore the inputs the last main run grew
         env:
           GH_TOKEN: ${{ github.token }}
@@ -93,8 +82,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-      # Crash, timeout/out-of-memory, or clean, from libFuzzer's own
-      # artifact names; a red job no longer reads the same for all three.
       - name: Name the outcome
         if: always()
         env:

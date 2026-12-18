@@ -1,32 +1,18 @@
 #!/usr/bin/env bash
 # Prints one Markdown row per job of a workflow run: its result, and for a
 # job that is not green, the class of its failure. The class comes from the
-# jobs API's step conclusions and timestamps, never from log text:
-#
-#   infrastructure  timed out, cancelled by hand, or failed in a setup,
-#                   cache, upload or post step
-#   test            a `repository tests ...` step (or a step named
-#                   `cargo test ...` / `cargo nextest ...`) failed
-#   compile/lint    any other `repository ...` or `cargo ...` step, or
-#                   a `Validate workflow ...` step, failed
-#   superseded      cancelled, on a ref where a newer run cancels an older
-#                   one, no more than 5 minutes after the first newer run
-#                   of the same workflow, branch and event was created
-#   running         not finished when this script read it
-#
-# The step names are the interface: a new check step in a workflow is
-# named `repository <group>` so this script classes its failure.
+# jobs API's step conclusions and timestamps, never from log text.
+# docs/architecture/ci.md, "Failure classes", defines each class and
+# the step names that the classes read.
 #
 # A timed-out job, a job cancelled by hand and a superseded one all end
-# `cancelled`. A newer run cancels the older one when it is created, and
-# the cancelled job ends seconds later: 4 to 13 s for the jobs of run
-# 35499362189 (2026-09-20). A job that ends more than 5 minutes after that
-# creation ended for another reason, so it is not `superseded`. A newer run
-# of another event is in another concurrency group and cancels nothing.
-# A timeout and a cancel by hand share `infrastructure`; the minutes column
-# tells them apart, since a timeout runs to the job's `timeout-minutes`.
-# Where a newer run cancels nothing (the caller says so), every cancel is
-# `infrastructure`.
+# `cancelled`. A newer run's cancel ends the older run's jobs seconds
+# after the newer run is created: 4 to 13 s for the jobs of run
+# 35499362189 (2026-09-20). A job that ends more than 5 minutes after
+# that creation ended for another reason. A newer run of another event
+# is in another concurrency group and cancels nothing. The minutes
+# column tells a timeout from a cancel by hand: a timeout runs to the
+# job's `timeout-minutes`.
 #
 # usage: ci_verdict.sh <owner/repo> <run id> [attempt] [job name to skip]
 #                      [true|false: a newer run cancels this one (default true)]

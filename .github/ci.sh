@@ -5,16 +5,8 @@
 # group prints `ci.sh: <group> <seconds>s`. Under GitHub Actions the same
 # lines go to the step summary.
 #
-# The workflow and a local run differ only in:
-# - CARGO_PROFILE_DEV_DEBUG=0 in the workflow, and CARGO_INCREMENTAL=0,
-#   which Swatinem/rust-cache sets in the jobs that use it; neither
-#   changes a check;
-# - the toolchain each job installs;
-# - the test runner of the blocking test legs (see test_suite);
-# - `rustdoc --check` in the pre-push gate (see rustdoc_lint);
-# - the microtests group, which the pre-push gate runs in a Linux
-#   container with 4 CPUs and at most 4 boots at once, on the host's
-#   version of MICROTESTS_TOOLCHAIN (see push_microtests).
+# A local run differs from the workflow only in the points that
+# docs/architecture/ci.md lists under "Local gates"; keep that list true.
 
 set -euo pipefail
 
@@ -147,9 +139,8 @@ lint() {
 
 # rustdoc_lint <label> [cargo doc args...]: the workspace rustdoc lints.
 # CELLGOV_RUSTDOC_CHECK=1 runs them through `rustdoc --check`: the same
-# lint passes with no HTML. The HTML build costs 21 s of one core per
-# crate on average and 72 s at most (one workstation, 2026-12-17), to
-# merge the search index. RUSTC_BOOTSTRAP=1 enables
+# lint passes with no HTML, which saves the HTML build's time
+# (docs/architecture/ci.md, "Measurements"). RUSTC_BOOTSTRAP=1 enables
 # the unstable `--check` for this command only, in a target dir of its own.
 # A toolchain that refuses the flag fails the command; rustdoc_check_probe
 # fails the gate when the flag is accepted but the lints no longer run.
@@ -191,34 +182,8 @@ rustdoc_check_probe() {
 }
 
 # The test groups. Each distinct feature and package selection recompiles
-# the crates whose features change, so each group runs where it costs least:
-#
-#   check-external-data  the workspace build check with the external-data
-#               features; the debug legs run it before their tests
-#   test        both platforms: the debug workspace tests, and the
-#               release workspace tests with `cellgov_cli/decrypt`; each
-#               half builds its tests first, on a line of its own
-#   build       the test builds of both halves, with `--no-run`; the
-#               beta leg's step before `test`
-#   build-debug, build-release
-#               the test build of one half; the step before its leg's
-#               tests, so a compile error fails a build step
-#   test-debug  the first half of `test` (debug tests, doctests); the
-#               blocking job's debug leg
-#   test-release the second half of `test` (release tests with
-#               `cellgov_cli/decrypt`); the blocking job's release leg
-#   skipped-debug, skipped-release
-#               the tests that one half skips, with the reason for each
-#               from .github/ignored-tests.txt; the step after its tests
-#   test-linux  the Linux stable leg: tests with no platform dependence
-#   bench-build the Linux stable leg: builds the bench targets with
-#               `--no-run`
-#   local       the pre-push gate only: the decrypt-off release tests and
-#               the decrypt-on debug tests of the two crates that declare
-#               the feature, so every pairing of profile and `decrypt`
-#               runs before a push. Plain `cargo test` runs a binary's
-#               tests as threads of one process, so a race over
-#               process-global state stays visible.
+# the crates whose features change, so each group runs where it costs
+# least; docs/architecture/ci.md, "Test legs", lists where each runs.
 #
 # CELLGOV_TEST_RUNNER=nextest runs the workspace tests through the `ci`
 # and `ci-release` profiles of .config/nextest.toml, with a per-test
@@ -256,9 +221,8 @@ build_suite() {
     build_release_half
 }
 
-# The two halves of test_suite. The blocking test job runs them as two
-# legs per runner: each half builds every workspace crate cold in its own
-# profile, and the two in series passed the 40-minute timeout on Windows.
+# The two halves of test_suite: one workflow leg each, since the two in
+# series pass the job's timeout on Windows.
 test_debug_half() {
     if [ "${CELLGOV_TEST_RUNNER:-cargo}" = nextest ]; then
         timed test-debug cargo nextest run --workspace --locked --profile ci
@@ -355,6 +319,8 @@ bench_build() {
     timed bench-build cargo bench --workspace --no-run --benches --locked
 }
 
+# Plain `cargo test` runs a binary's tests as threads of one process, so
+# a race over process-global state stays visible.
 test_local() {
     timed test-release cargo test --quiet --workspace --release --locked
     timed test-decrypt-debug cargo test --quiet -p cellgov_cli -p cellgov_install --locked --features cellgov_cli/decrypt
@@ -362,24 +328,15 @@ test_local() {
 
 # The operator's per-branch gate, local only: `gate-tests` is the
 # compiled-output checkpoint, `gate-docs` the closing proof when only
-# comments and prose changed since it, and `gate-full` both.
+# comments and prose changed since it, and `gate-full` both. Why each
+# lane builds as it does: docs/architecture/ci.md, "Local gates".
 #
-# - The gate and the operator's interactive builds use separate target
-#   dirs, so neither invalidates the other.
-# - The debug lane links with rust-lld and no debuginfo. After a
-#   `cellgov_core` edit its test builds link in 12 s, against 136 s with
-#   link.exe and full debuginfo. The linker variable applies on MSVC only.
-# - The release lane builds as the workflow does, with incremental
-#   compilation off. Incremental compilation changes which allocations
-#   LLVM removes, and `allocation_counts` reads them.
-# - The two lanes build side by side. The release tail is a few crates
-#   at opt-level 3 that leave most cores idle.
+# - The release lane keeps incremental compilation off: it changes which
+#   allocations LLVM removes, and `allocation_counts` reads them.
 # - No test runs before both builds end, and the suites run one at a
-#   time. Tests beside the release build stalled 20 s at 35 GB of commit
-#   on a 32 GB host, and hit the per-test timeout.
+#   time: tests beside the release build hit the per-test timeout.
 # - Each lane tests the decrypt side first, the side its build ends on.
-#   A switch of `decrypt` in one target dir recompiles the `cellgov`
-#   binary, about 20 s in release.
+# - The linker variable applies on MSVC only.
 gate_root=${CARGO_TARGET_DIR:-target}
 
 gate_debug_env() {
@@ -502,8 +459,7 @@ smoke_run() {
 }
 
 # The MSRV build check. The workflow's msrv job and the pre-push gate run
-# this group on the MSRV toolchain. Tests run on the pinned and stable
-# toolchains.
+# this group on the MSRV toolchain.
 check() {
     timed check cargo check --workspace --all-targets --locked
     timed check-external-data cargo check --workspace --all-targets --locked --features "$external_data_features"

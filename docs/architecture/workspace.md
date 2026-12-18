@@ -197,7 +197,8 @@ both include the bounded fuzz smoke set (`cellgov dev fuzz smoke`). On
 Linux, CI also tests `cellgov_compare` with `--no-default-features`. A
 weekly workflow runs the `cargo fuzz` targets over the ELF, PRX and SPU
 image parsers from [fuzz/](../../fuzz/README.md) on a nightly
-toolchain.
+toolchain. [ci.md](ci.md) describes each workflow, its toolchain and its
+cache, and the local gates.
 
 ### Direct external dependencies
 

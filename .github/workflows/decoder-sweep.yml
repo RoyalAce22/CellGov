@@ -1,11 +1,8 @@
 name: decoder-sweep
 
-# The exhaustive decoder jobs: every one of the 2^32 PPU words classified
-# against the decoder, the encoder and the gap tables, and every SPU word
-# scanned for a decoder panic. Neither belongs in the continuous build,
-# which runs only bounded samples. The PPU census takes about two minutes
-# on one core for the whole space; each of the sixteen shards here is a
-# fraction of that, and the merge job proves the shards tile the space.
+# The exhaustive decoder jobs, in shards: every one of the 2^32 PPU words
+# classified against the decoder, the encoder and the gap tables, and
+# every SPU word scanned for a decoder panic.
 on:
   schedule:
     # Weekly, Sunday 04:31 UTC.
@@ -24,9 +21,8 @@ defaults:
     shell: bash
 
 jobs:
-  # Every job below is deterministic, so a scheduled run on the commit
-  # and the toolchain the last successful scheduled run tested repeats it
-  # exactly. That run is skipped; a run started by hand always runs.
+  # Every job below is deterministic, so a scheduled run that repeats the
+  # last successful one can be skipped.
   changed:
     uses: ./.github/workflows/scheduled-skip.yml
     permissions:
@@ -36,13 +32,10 @@ jobs:
       workflow: decoder-sweep.yml
       toolchain: pinned
 
-  # The one release build of the CLI. Every job below that runs the CLI
-  # downloads this binary instead of compiling it: a shard's own work
-  # took 1 to 43 seconds, and the compile about two minutes in each of
-  # 33 jobs (run 49152501298, 2026-12-13). Every job uses the build's
-  # runner label, so it gets the Ubuntu release and glibc the binary was
-  # linked against. An artifact does not keep the execute bit, so each
-  # job sets it again.
+  # The one release build of the CLI; every job below that runs the CLI
+  # downloads it (docs/architecture/ci.md gives the cost saved). Each
+  # such job uses this runner label, for the same glibc, and sets the
+  # execute bit again, which an artifact does not keep.
   build:
     needs: changed
     if: needs.changed.outputs.run == 'true'
@@ -84,14 +77,12 @@ jobs:
           name: cellgov-cli
           path: target/release/cellgov
           if-no-files-found: error
-          # Only this run's later jobs read the binary.
           retention-days: 1
 
   # One shard of the PPU census. A shard fails on its own findings: a
   # decoded word that does not round-trip, a rejection that names a
   # mnemonic outside the gap tables, a decoded word under primary 0, or
-  # a panic. Its artifact carries the per-opcode histogram and the first
-  # finding words.
+  # a panic.
   ppu-census:
     needs: build
     runs-on: ubuntu-latest
@@ -108,9 +99,8 @@ jobs:
           name: cellgov-cli
           path: bin
 
-      # The step stops itself 10 minutes inside the job's bound, so a
-      # shard that outlasts its budget is named a timeout below instead
-      # of being cut off with no summary.
+      # Stops 10 minutes inside the job's bound, so the next step names a
+      # timeout.
       - name: Classify one shard of the PPU word space
         id: run
         run: |
@@ -144,16 +134,11 @@ jobs:
           name: ppu-census-${{ matrix.shard }}
           path: target/decoder-sweep/ppu-census-*.json
           if-no-files-found: warn
-          # The merged census below keeps the shards' result for 90 days.
           retention-days: 14
 
-  # The sixteen shards must tile the whole space: a shard that was lost
-  # or covered twice fails the merge, and the merged histogram is the
-  # one map of how much of the ISA the decoder implements. A job with
-  # `needs` is skipped when any needed job did not succeed, so without
-  # the condition a shard that exits 1 on a finding would skip the merge
-  # instead of failing it, and a lost shard would never reach the
-  # tiling check. A failed build leaves no binary to merge with.
+  # Merges the shards; fails if any part of the space is missing or
+  # covered twice. `!cancelled()` makes it run when a shard fails; GitHub
+  # would otherwise skip it. A failed build leaves no binary to merge with.
   ppu-census-merge:
     needs: [build, ppu-census]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
@@ -257,16 +242,12 @@ jobs:
           name: spu-raw-${{ matrix.shard }}
           path: target/decoder-sweep/spu-raw-*.json
           if-no-files-found: warn
-          # The SPU scan has no merged artifact, so its shards are its result.
           retention-days: 90
 
-  # The SPU scan has no merge, so this job checks its shards instead:
-  # each artifact must be a complete SPU scan, and together they must
-  # tile the whole word space. A shard lost from the matrix, or one
-  # whose artifact never arrived, leaves a gap and fails the job. The
-  # condition lets a shard that exits 1 on a finding still reach the
-  # check, as in the PPU merge. A build that did not run leaves no shard
-  # to check, so the job is skipped with it.
+  # Checks that each SPU shard is a complete scan and that together they
+  # tile the word space; a lost shard leaves a gap and fails the job.
+  # The condition is the PPU merge's: it runs when a shard fails, and
+  # not without a build.
   spu-raw-coverage:
     needs: [build, spu-raw]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
