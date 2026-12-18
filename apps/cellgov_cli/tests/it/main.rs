@@ -5,6 +5,7 @@
 mod registry;
 
 mod anchor_structure;
+mod bench_all_tally;
 mod boot_firmware_floor_warning;
 mod cli_reference;
 mod compare_baseline_round_trip;
