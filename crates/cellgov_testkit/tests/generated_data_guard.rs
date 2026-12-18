@@ -93,7 +93,9 @@ fn parse_check_attr(bytes: &[u8]) -> BTreeMap<String, String> {
         "check-attr output is path/attr/value triples"
     );
     fields
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|t| (t[0].clone(), t[2].clone()))
         .collect()
 }

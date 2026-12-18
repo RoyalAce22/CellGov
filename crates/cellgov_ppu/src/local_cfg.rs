@@ -102,8 +102,10 @@ pub(crate) fn words_at(
     let offset = file_offset_at(segments, address, count.checked_mul(4)?)?;
     Some(
         elf.get(offset..offset.checked_add(count.checked_mul(4)?)?)?
-            .chunks_exact(4)
-            .map(|bytes| u32::from_be_bytes(bytes.try_into().expect("four-byte chunk")))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|bytes| u32::from_be_bytes(*bytes))
             .collect(),
     )
 }

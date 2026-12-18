@@ -46,7 +46,9 @@ fn nonzero_words(instance: &RelationInstance) -> usize {
     (0..SPU_REG_COUNT)
         .flat_map(|register| {
             instance.start.regs[register]
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .collect::<Vec<_>>()
         })
         .filter(|word| word.iter().any(|&byte| byte != 0))

@@ -30,8 +30,10 @@ const SKIP: u64 = 0xDEAD_D00D;
 /// The probe's payload words.
 fn console() -> Vec<u64> {
     console_payload("lv2_mmapper_allocate")
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect()
 }
 

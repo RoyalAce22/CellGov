@@ -50,7 +50,7 @@ pub struct FirmwareIdentity {
 impl cellgov_mem::lanes::LaneValue for FirmwareIdentity {
     fn lanes(&self, lanes: &mut cellgov_mem::lanes::ObjectLanes) {
         lanes.lane(1, 0, self.image_version_hash);
-        for (slot, chunk) in self.pup_sha256_bytes.chunks_exact(8).enumerate() {
+        for (slot, chunk) in self.pup_sha256_bytes.as_chunks::<8>().0.iter().enumerate() {
             let mut word = [0u8; 8];
             word.copy_from_slice(chunk);
             lanes.lane(2, slot as u64, u64::from_le_bytes(word));

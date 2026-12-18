@@ -186,7 +186,7 @@ pub(super) fn maps_mmio(
             .and_then(|table| ByteRange::new(GuestAddr::new(table), htab_size(space.htab_size_exp)))
             .and_then(|range| storage.read(range));
         bytes.is_some_and(|bytes| {
-            bytes.chunks_exact(PTE_BYTES).any(|entry| {
+            bytes.as_chunks::<PTE_BYTES>().0.iter().any(|entry| {
                 let real = read_u64(entry, 8) & PTE_RPN;
                 valid(read_u64(entry, 0)) && real >= base && real - base < mapping.size
             })

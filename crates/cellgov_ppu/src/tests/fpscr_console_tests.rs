@@ -13,8 +13,10 @@ pub(super) fn captured(probe: &str) -> Vec<u32> {
     let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u32> = payload
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect();
     assert_eq!(words[0], 0, "{probe} ran to its end");
     words

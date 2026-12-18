@@ -274,7 +274,9 @@ pub fn parse(data: &[u8]) -> Result<Pup, PupError> {
     let (entry_table, rest) = tables_and_payload.split_at(table_len);
     let hash_table = &rest[..table_len];
     let entries = entry_table
-        .chunks_exact(PUP_RECORD_SIZE)
+        .as_chunks::<PUP_RECORD_SIZE>()
+        .0
+        .iter()
         .map(|record| PupFileEntry {
             entry_id: read_be_u64(record, 0),
             data_offset: read_be_u64(record, 0x08),
@@ -285,7 +287,9 @@ pub fn parse(data: &[u8]) -> Result<Pup, PupError> {
         })
         .collect();
     let hashes = hash_table
-        .chunks_exact(PUP_RECORD_SIZE)
+        .as_chunks::<PUP_RECORD_SIZE>()
+        .0
+        .iter()
         .map(|record| PupHashEntry {
             index: read_be_u64(record, 0),
             hash: record[0x08..0x1C]

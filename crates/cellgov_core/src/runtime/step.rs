@@ -496,7 +496,7 @@ impl Runtime {
                 srr0,
                 reservation_line,
             });
-            for (block, chunk) in regs.chunks_exact(16).enumerate() {
+            for (block, chunk) in regs.as_chunks::<16>().0.iter().enumerate() {
                 let mut block_regs = [0u128; 16];
                 block_regs.copy_from_slice(chunk);
                 self.zoom_trace.record(&TraceRecord::SpuRegisters {

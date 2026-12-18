@@ -96,8 +96,10 @@ fn console_words() -> Vec<u32> {
     let payload = cellgov_micro_suite::frame_payload(&path);
     assert_eq!(payload.len(), 4 * WORDS);
     payload
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect()
 }
 

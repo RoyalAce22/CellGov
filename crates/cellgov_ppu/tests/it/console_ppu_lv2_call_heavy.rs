@@ -67,8 +67,10 @@ fn console_payload() -> (Vec<u64>, Vec<Vec<u64>>) {
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 2048);
     let w: Vec<u64> = p[..512]
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect();
     assert_eq!(w[60], DONE, "the probe wrote every word");
     assert_eq!(w[58], ROUNDS as u64, "rounds");
@@ -81,10 +83,14 @@ fn console_payload() -> (Vec<u64>, Vec<Vec<u64>>) {
     assert_eq!(w[19], ROUNDS as u64, "every thread ran");
     assert_eq!(w[20], EXIT_VALUE, "the join returned the exit value");
     let samples = p[512..]
-        .chunks_exact(4 * ROUNDS)
+        .as_chunks::<{ 4 * ROUNDS }>()
+        .0
+        .iter()
         .map(|call| {
-            call.chunks_exact(4)
-                .map(|s| u64::from(u32::from_be_bytes(s.try_into().expect("4 bytes"))))
+            call.as_chunks::<4>()
+                .0
+                .iter()
+                .map(|s| u64::from(u32::from_be_bytes(*s)))
                 .collect()
         })
         .collect();

@@ -156,8 +156,10 @@ fn console_words() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!("ppu_sched_third", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u64> = payload
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect();
     assert_eq!(words[151], 0x5050_5354, "the probe wrote every word");
     words

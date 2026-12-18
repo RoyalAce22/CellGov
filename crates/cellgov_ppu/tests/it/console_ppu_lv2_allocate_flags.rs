@@ -53,8 +53,10 @@ fn console_allocation_trips() -> Vec<u64> {
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 512 + 4 * CALLS * ROUNDS);
     let w: Vec<u64> = p[..512]
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect();
     assert_eq!(w[60], DONE, "the probe wrote every word");
     assert_eq!(w[56], ROUNDS as u64, "rounds");
@@ -72,11 +74,15 @@ fn console_allocation_trips() -> Vec<u64> {
     }
     assert_eq!(w[48], w[1 + 2 * WIDE], "the wide allocation's first answer");
     let medians: Vec<u64> = p[512..]
-        .chunks_exact(4 * ROUNDS)
+        .as_chunks::<{ 4 * ROUNDS }>()
+        .0
+        .iter()
         .map(|call| {
             let mut s: Vec<u64> = call
-                .chunks_exact(4)
-                .map(|s| u64::from(u32::from_be_bytes(s.try_into().expect("4 bytes"))))
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|s| u64::from(u32::from_be_bytes(*s)))
                 .collect();
             s.sort_unstable();
             s[(s.len() - 1) / 2] * PPU_CYCLES_PER_TB_TICK

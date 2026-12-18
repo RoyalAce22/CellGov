@@ -316,7 +316,9 @@ impl RelationCounterexample {
         let local_store = instance
             .start
             .ls
-            .chunks_exact(LINE)
+            .as_chunks::<LINE>()
+            .0
+            .iter()
             .enumerate()
             .filter(|(_, line)| line.iter().any(|&byte| byte != 0))
             .map(|(index, line)| {

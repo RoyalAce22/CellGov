@@ -46,8 +46,10 @@ fn frame(bytes: &[u8]) -> Vec<u32> {
 /// The payload as big-endian words.
 fn words(payload: &[u8]) -> Vec<u32> {
     payload
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().unwrap()))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect()
 }
 

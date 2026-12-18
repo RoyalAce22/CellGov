@@ -56,8 +56,10 @@ fn console_words() -> Vec<u32> {
     let path =
         cellgov_micro_suite::required_capture!("rsx_semaphore_offset_classes", "cgov_frame.bin");
     cellgov_micro_suite::frame_payload(&path)
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect()
 }
 

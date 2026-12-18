@@ -51,8 +51,10 @@ fn console() -> (Vec<u64>, Vec<u64>) {
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 1024 + 4 * TIMED * ROUNDS);
     let w: Vec<u64> = p[..1024]
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect();
     assert_eq!(w[127], DONE, "the probe wrote every word");
     assert_eq!(w[96], 0, "every setup and teardown step returned 0");
@@ -60,11 +62,15 @@ fn console() -> (Vec<u64>, Vec<u64>) {
         assert_eq!(w[word], 0, "word {word}");
     }
     let medians = p[1024..]
-        .chunks_exact(4 * ROUNDS)
+        .as_chunks::<{ 4 * ROUNDS }>()
+        .0
+        .iter()
         .map(|call| {
             let mut s: Vec<u64> = call
-                .chunks_exact(4)
-                .map(|s| u64::from(u32::from_be_bytes(s.try_into().expect("4 bytes"))))
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|s| u64::from(u32::from_be_bytes(*s)))
                 .collect();
             s.sort_unstable();
             s[(s.len() - 1) / 2] * PPU_CYCLES_PER_TB_TICK

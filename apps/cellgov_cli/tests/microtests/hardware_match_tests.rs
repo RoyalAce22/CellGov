@@ -169,8 +169,8 @@ pub(super) fn unjudged_payload_ranges(
         )
     });
     let mut unjudged = volatile_payload_ranges(m);
-    for (index, word) in probe[CGOV_HEADER..].chunks_exact(4).enumerate() {
-        if word == [0; 4] {
+    for (index, word) in probe[CGOV_HEADER..].as_chunks::<4>().0.iter().enumerate() {
+        if *word == [0; 4] {
             let at = 4 * index as u64;
             unjudged.push(at..at + 4);
         }

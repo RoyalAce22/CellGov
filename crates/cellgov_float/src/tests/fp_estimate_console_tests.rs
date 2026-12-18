@@ -35,8 +35,10 @@ fn results() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!("ppu_fp_estimate_readout", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     payload
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect()
 }
 

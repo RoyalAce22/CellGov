@@ -18,7 +18,9 @@ fn records_of(probe: &str, count: usize) -> Vec<(u64, u64)> {
     let payload = console_payload(probe);
     assert_eq!(payload.len(), count * 16);
     payload
-        .chunks_exact(16)
+        .as_chunks::<16>()
+        .0
+        .iter()
         .map(|r| {
             (
                 u64::from_be_bytes(r[..8].try_into().expect("r3")),

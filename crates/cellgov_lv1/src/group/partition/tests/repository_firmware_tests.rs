@@ -17,7 +17,9 @@ fn captured_rgntotal() -> u64 {
     assert_eq!(len, BOOT_RECORD_READS * 16, "{BOOT_RECORD_READS} reads");
     let word = |b: &[u8]| u64::from_be_bytes(b.try_into().expect("8 bytes"));
     let hits: Vec<u64> = payload
-        .chunks_exact(16)
+        .as_chunks::<16>()
+        .0
+        .iter()
         .filter(|pair| word(&pair[..8]) == BOOT_RECORD_4_93 + 0x68)
         .map(|pair| word(&pair[8..]))
         .collect();

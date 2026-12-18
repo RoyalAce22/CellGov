@@ -158,7 +158,7 @@ pub fn parse_table(image: &[u8]) -> Result<CoreOsTable, CoreOsTableError> {
     let rows = &image[CORE_OS_HEADER_SIZE..table_bytes];
 
     let mut entries = Vec::with_capacity(usize_from_u32(count));
-    for (index, row) in rows.chunks_exact(CORE_OS_ENTRY_SIZE).enumerate() {
+    for (index, row) in rows.as_chunks::<CORE_OS_ENTRY_SIZE>().0.iter().enumerate() {
         let offset = read_be_u64(row, CORE_OS_ENTRY_OFFSET_FIELD);
         let size = read_be_u64(row, CORE_OS_ENTRY_SIZE_FIELD);
         let name_raw = &row[CORE_OS_ENTRY_NAME_FIELD..][..CORE_OS_ENTRY_NAME_SIZE];

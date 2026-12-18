@@ -7,7 +7,6 @@
 //! verbatim into the `u128` representation that
 //! [`crate::state::PpuState::vr`] uses (`u128::from_be_bytes`).
 
-use cellgov_ps3_abi::hw::ppu::{FPR_COUNT, GPR_COUNT, VR_COUNT};
 use thiserror::Error;
 
 use super::{ControlRegisters, InstructionCase, MemorySnapshot, OracleSource, PpuStateSnapshot};
@@ -144,17 +143,17 @@ fn read_state(
     use cellgov_sync::ReservedLine;
 
     let mut state = PpuStateSnapshot::capture(&PpuState::new());
-    for i in 0..GPR_COUNT {
-        state.gpr[i] = cursor.read_u64("gpr")?;
+    for gpr in &mut state.gpr {
+        *gpr = cursor.read_u64("gpr")?;
     }
-    for i in 0..FPR_COUNT {
-        state.fpr[i] = cursor.read_u64("fpr")?;
+    for fpr in &mut state.fpr {
+        *fpr = cursor.read_u64("fpr")?;
     }
-    for i in 0..VR_COUNT {
+    for vr in &mut state.vr {
         let bytes = cursor.read_bytes(16, "vr")?;
         let mut arr = [0u8; 16];
         arr.copy_from_slice(bytes);
-        state.vr[i] = u128::from_be_bytes(arr);
+        *vr = u128::from_be_bytes(arr);
     }
     state.cr = cursor.read_u32("cr")?;
     state.lr = cursor.read_u64("lr")?;

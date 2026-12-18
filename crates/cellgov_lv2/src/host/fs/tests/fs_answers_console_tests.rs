@@ -297,8 +297,10 @@ fn console_words() -> Vec<u64> {
     let payload = console_payload("lv2_fs_answers");
     assert_eq!(payload.len(), WORDS * 8, "payload size");
     payload
-        .chunks_exact(8)
-        .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|c| u64::from_be_bytes(*c))
         .collect()
 }
 

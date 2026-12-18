@@ -10,6 +10,10 @@ use crate::group::state::StateChange;
 use crate::group::table::Group;
 
 /// The network device group's registration.
+#[allow(
+    clippy::single_range_in_vec_init,
+    reason = "`lanes` is the list of the group's lane ranges, and this group has one range"
+)]
 pub(crate) const GROUP: Group = Group {
     name: "network",
     hypercalls: &[

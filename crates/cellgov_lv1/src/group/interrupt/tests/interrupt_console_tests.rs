@@ -39,7 +39,9 @@ fn console_reads() -> Vec<(u64, u64)> {
     let len = payload.len();
     assert_eq!(len, READS * 16, "{READS} reads");
     let reads = payload
-        .chunks_exact(16)
+        .as_chunks::<16>()
+        .0
+        .iter()
         .map(|pair| {
             let word = |b: &[u8]| u64::from_be_bytes(b.try_into().expect("8 bytes"));
             (word(&pair[..8]), word(&pair[8..]))

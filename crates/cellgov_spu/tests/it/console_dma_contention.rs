@@ -29,8 +29,10 @@ fn console_words() -> Vec<u32> {
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 384);
     let w: Vec<u32> = p
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect();
     assert_eq!((w[0], w[1]), (0, 0), "no step failed");
     for k in 0..6 {

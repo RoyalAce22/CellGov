@@ -465,8 +465,10 @@ const MODE_CLEAR_REQ: u64 = 0x10;
 /// Panics when the probe has no capture under the reference profile.
 fn flag_slots(probe: &str) -> Vec<u64> {
     console_payload(probe)
-        .chunks_exact(8)
-        .map(|s| u64::from_be_bytes(s.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|s| u64::from_be_bytes(*s))
         .collect()
 }
 

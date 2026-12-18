@@ -88,6 +88,10 @@ fn lane_faults<'a>(groups: &[Lanes<'a>], reserved: &[RangeInclusive<u8>]) -> Vec
 type Case<'a> = (&'a str, &'a [Lanes<'a>], &'a [LaneFault<'a>]);
 
 #[test]
+#[allow(
+    clippy::single_range_in_vec_init,
+    reason = "`ranges` is the list of a group's lane ranges, and most cases give a group one range"
+)]
 fn the_lane_source_guard_refuses_each_broken_rule() {
     let reserved = [10..=20, 30..=39];
     let cases: &[Case<'_>] = &[

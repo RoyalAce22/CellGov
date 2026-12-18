@@ -64,7 +64,9 @@ fn frame_pairs(name: &str, payload: &[u8], reads: usize) -> Vec<(u64, u64)> {
         "{name}: {reads} whole (address, doubleword) pairs"
     );
     payload
-        .chunks_exact(PAIR)
+        .as_chunks::<PAIR>()
+        .0
+        .iter()
         .map(|pair| {
             let (at, value) = pair.split_at(8);
             let word = |bytes: &[u8]| u64::from_be_bytes(bytes.try_into().expect("8 bytes"));

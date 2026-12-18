@@ -431,8 +431,10 @@ fn cgov_words(case: &Case, tty: &[u8]) -> Vec<u32> {
 /// The big-endian `u32` words of a whole-word `payload`.
 fn payload_words(payload: &[u8]) -> Vec<u32> {
     payload
-        .chunks_exact(4)
-        .map(|c| u32::from_be_bytes(c.try_into().unwrap()))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| u32::from_be_bytes(*c))
         .collect()
 }
 

@@ -421,7 +421,7 @@ fn search(
             for (slot, pte) in half
                 .slots()
                 .into_iter()
-                .zip(entries.chunks_exact(PTE_BYTES))
+                .zip(entries.as_chunks::<PTE_BYTES>().0.iter())
             {
                 let d0 = u64::from_be_bytes(pte[..8].try_into().unwrap_or_default());
                 let d1 = u64::from_be_bytes(pte[8..].try_into().unwrap_or_default());
@@ -468,7 +468,12 @@ impl PtegHalf {
     #[cfg(test)]
     pub(crate) fn of(self, group: &[u8; PTEG_BYTES]) -> [u8; PTEG_HALF_BYTES] {
         let mut half = [0; PTEG_HALF_BYTES];
-        for (out, slot) in half.chunks_exact_mut(PTE_BYTES).zip(self.slots()) {
+        for (out, slot) in half
+            .as_chunks_mut::<PTE_BYTES>()
+            .0
+            .iter_mut()
+            .zip(self.slots())
+        {
             out.copy_from_slice(&group[slot * PTE_BYTES..(slot + 1) * PTE_BYTES]);
         }
         half

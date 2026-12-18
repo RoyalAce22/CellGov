@@ -19,8 +19,10 @@ fn frame_words(probe: &str) -> Vec<u32> {
     let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     payload
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect()
 }
 
@@ -57,9 +59,12 @@ fn run(op: VxOp, nj: bool, b: [u32; 4]) -> u128 {
 fn compare_sweep(op: VxOp, nj: bool, sign: u32, console: &[u32]) -> usize {
     let inputs = sweep_inputs(sign);
     assert_eq!(console.len(), inputs.len());
-    for (x, r) in inputs.chunks_exact(4).zip(console.chunks_exact(4)) {
-        let x: [u32; 4] = x.try_into().expect("4 slots");
-        let r: [u32; 4] = r.try_into().expect("4 slots");
+    for (&x, &r) in inputs
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(console.as_chunks::<4>().0.iter())
+    {
         assert_eq!(run(op, nj, x), pack_u32x4(r), "{op:?} nj={nj} {x:#010x?}");
     }
     inputs.len()
@@ -69,7 +74,7 @@ fn compare_sweep(op: VxOp, nj: bool, sign: u32, console: &[u32]) -> usize {
 fn every_positive_sweep_word_matches_the_console_in_both_modes() {
     let words = frame_words("ppu_vmx_estimate_readout");
     assert_eq!(words.len(), 45_056);
-    let mut tail = words[45_056 - 4096..].chunks_exact(512);
+    let mut tail = words[45_056 - 4096..].as_chunks::<512>().0.iter();
     let mut compared = 0;
     for nj in [false, true] {
         for op in OPS {
@@ -86,7 +91,7 @@ fn every_negative_sweep_word_matches_the_console_in_both_modes() {
     let mut compared = 0;
     for (half, nj) in [false, true].into_iter().enumerate() {
         let end = (half + 1) * 18_432;
-        let mut tail = words[end - 2048..end].chunks_exact(512);
+        let mut tail = words[end - 2048..end].as_chunks::<512>().0.iter();
         for op in OPS {
             compared += compare_sweep(op, nj, 0x8000_0000, tail.next().expect("a sweep"));
         }

@@ -67,8 +67,10 @@ pub(crate) fn words(probe: &str, len: usize) -> Vec<u64> {
         .unwrap_or_else(|| panic!("{}: no memory region", path.display()))
         .data;
     assert_eq!(p.len(), len, "{}: the payload's bytes", path.display());
-    p.chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+    p.as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect()
 }
 

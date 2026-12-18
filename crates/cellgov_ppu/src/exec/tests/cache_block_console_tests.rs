@@ -33,8 +33,10 @@ fn console_words() -> Vec<u32> {
     let path = cellgov_micro_suite::required_capture!("ppu_cache_block", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let words: Vec<u32> = payload
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect();
     assert_eq!(words.len(), 2 + READ_BACK.len() + HINTS.len());
     assert_eq!(words[0], 0, "the probe ran to its end");
@@ -45,7 +47,7 @@ fn console_words() -> Vec<u32> {
 fn the_cache_block_probes_leave_the_lines_the_console_read_back() {
     let console = console_words();
     let mut page = vec![0u8; 0x1000];
-    for (i, word) in page.chunks_exact_mut(4).take(64).enumerate() {
+    for (i, word) in page.as_chunks_mut::<4>().0.iter_mut().take(64).enumerate() {
         word.copy_from_slice(&(PATTERN ^ i as u32).to_be_bytes());
     }
     let views = [cellgov_mem::RegionView::plain(LINES_BASE, &page)];

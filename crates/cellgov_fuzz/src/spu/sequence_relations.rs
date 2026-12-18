@@ -177,7 +177,7 @@ fn instantiate_in(
     let float_row = relation.sequence.iter().any(|word| is_float(word.kind));
     for &register in &assignment {
         let mut value = [0u8; 16];
-        for lane in value.chunks_exact_mut(4) {
+        for lane in value.as_chunks_mut::<4>().0.iter_mut() {
             let word = draw_lane_word(rng, float_row)?;
             lane.copy_from_slice(&word.to_be_bytes());
         }
@@ -201,7 +201,7 @@ fn instantiate_in(
                 value[0..4].copy_from_slice(&SEQUENCE_TAKEN_LANDING.to_be_bytes());
             }
             SpuSequencePin::Word(word) => {
-                for lane in value.chunks_exact_mut(4) {
+                for lane in value.as_chunks_mut::<4>().0.iter_mut() {
                     lane.copy_from_slice(&word.to_be_bytes());
                 }
             }

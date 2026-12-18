@@ -128,12 +128,12 @@ impl CountBits {
         let mut out = [0xFF; 16];
         match self {
             Self::Word(kept) => {
-                for word in out.chunks_exact_mut(4) {
+                for word in out.as_chunks_mut::<4>().0.iter_mut() {
                     word.copy_from_slice(&(!kept).to_be_bytes());
                 }
             }
             Self::Halfword(kept) => {
-                for half in out.chunks_exact_mut(2) {
+                for half in out.as_chunks_mut::<2>().0.iter_mut() {
                     half.copy_from_slice(&(!kept).to_be_bytes());
                 }
             }
@@ -201,13 +201,13 @@ impl Splat {
         match self {
             Self::WordI10 | Self::WordI7 => {
                 let word = if self == Self::WordI10 { i10 } else { i7 };
-                for slot in out.chunks_exact_mut(4) {
+                for slot in out.as_chunks_mut::<4>().0.iter_mut() {
                     slot.copy_from_slice(&word.to_be_bytes());
                 }
             }
             Self::HalfwordI10 | Self::HalfwordI7 => {
                 let half = (if self == Self::HalfwordI10 { i10 } else { i7 }) as u16;
-                for slot in out.chunks_exact_mut(2) {
+                for slot in out.as_chunks_mut::<2>().0.iter_mut() {
                     slot.copy_from_slice(&half.to_be_bytes());
                 }
             }

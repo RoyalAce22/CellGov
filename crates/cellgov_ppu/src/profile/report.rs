@@ -27,7 +27,7 @@ pub struct Coverage {
 /// The words of `text` that decode, counted by class.
 pub fn static_counts(text: &[u8]) -> BTreeMap<InsnClass, u64> {
     let mut counts = BTreeMap::new();
-    for word in text.chunks_exact(4) {
+    for word in text.as_chunks::<4>().0.iter() {
         let word = u32::from_be_bytes([word[0], word[1], word[2], word[3]]);
         if let Some(class) = InsnClass::of(word) {
             *counts.entry(class).or_insert(0) += 1;

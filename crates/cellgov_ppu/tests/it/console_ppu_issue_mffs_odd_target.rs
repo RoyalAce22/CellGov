@@ -26,8 +26,10 @@ fn console_words() -> Vec<u64> {
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let words: Vec<u64> = observation.memory_regions[0]
         .data
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect();
     assert_eq!(words.len(), 2 * LOOPS + 3);
     assert_eq!(words[2 * LOOPS + 2], DONE, "the probe wrote every word");

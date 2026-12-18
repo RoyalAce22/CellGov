@@ -99,7 +99,9 @@ fn parse_inner_elf(data: &[u8]) -> Result<InnerElf, SceError> {
     };
 
     let segments = phdr_table
-        .chunks_exact(ELF_PHENTSIZE)
+        .as_chunks::<ELF_PHENTSIZE>()
+        .0
+        .iter()
         .map(|row| {
             usize_from_header(read_be_u64(row, 0x08))
                 .zip(usize_from_header(read_be_u64(row, 0x20)))

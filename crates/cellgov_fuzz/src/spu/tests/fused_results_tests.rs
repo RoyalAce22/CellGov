@@ -30,7 +30,9 @@ fn registers(state: &SpuState) -> Value {
 fn lines(state: &SpuState) -> Value {
     let map: Map<String, Value> = state
         .ls
-        .chunks_exact(16)
+        .as_chunks::<16>()
+        .0
+        .iter()
         .enumerate()
         .filter(|(_, line)| line.iter().any(|&byte| byte != 0))
         .map(|(index, line)| {

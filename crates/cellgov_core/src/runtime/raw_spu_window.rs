@@ -230,7 +230,7 @@ impl Runtime {
                 format_args!("a {}-byte store is not whole aligned words", bytes.len()),
             );
         }
-        for (i, word) in bytes.chunks_exact(4).enumerate() {
+        for (i, word) in bytes.as_chunks::<4>().0.iter().enumerate() {
             let register = first + 4 * i as u64;
             if !register.is_multiple_of(4) {
                 continue;

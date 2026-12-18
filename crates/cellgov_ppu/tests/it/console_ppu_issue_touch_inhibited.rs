@@ -74,8 +74,10 @@ fn console_words(probe: &str, loops: usize, done: u64) -> Vec<u64> {
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 8 * (2 * loops + 6), "{probe}");
     let words: Vec<u64> = p
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect();
     assert_eq!(
         &words[2 * loops..],

@@ -223,8 +223,10 @@ fn console_words() -> Vec<u64> {
     let payload = console_payload("lv2_fs_constants");
     assert_eq!(payload.len(), WORDS * 8, "payload size");
     payload
-        .chunks_exact(8)
-        .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|c| u64::from_be_bytes(*c))
         .collect()
 }
 
@@ -242,8 +244,10 @@ const COMPARED: [usize; 41] = [
 fn a_long_path_is_taken_or_too_long_as_on_the_console() {
     let words = |probe: &str| -> Vec<u64> {
         console_payload(probe)
-            .chunks_exact(8)
-            .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|c| u64::from_be_bytes(*c))
             .collect()
     };
     let path_of = |base: &str, len: usize| {

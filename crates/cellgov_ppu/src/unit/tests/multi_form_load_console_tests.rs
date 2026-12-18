@@ -42,8 +42,10 @@ fn console_words() -> Vec<u32> {
         cellgov_micro_suite::required_capture!("ppu_multi_form_load_pairs", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     payload
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect()
 }
 

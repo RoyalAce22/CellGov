@@ -156,7 +156,7 @@ impl PpuCensus {
         let (ranges, _) = elf_text_ranges(elf)?;
         let before = self.words();
         for (lo, hi) in ranges {
-            for word in elf[lo..hi].chunks_exact(4) {
+            for word in elf[lo..hi].as_chunks::<4>().0.iter() {
                 self.add(u32::from_be_bytes([word[0], word[1], word[2], word[3]]));
             }
         }

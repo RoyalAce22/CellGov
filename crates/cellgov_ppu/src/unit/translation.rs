@@ -174,7 +174,9 @@ fn read_pteg_half(
 ) -> Option<[u8; PTEG_HALF_BYTES]> {
     let mut entries = [0; PTEG_HALF_BYTES];
     for (out, range) in entries
-        .chunks_exact_mut(PTE_BYTES)
+        .as_chunks_mut::<PTE_BYTES>()
+        .0
+        .iter_mut()
         .zip(half_entry_ranges(addr, half))
     {
         let range = range?;

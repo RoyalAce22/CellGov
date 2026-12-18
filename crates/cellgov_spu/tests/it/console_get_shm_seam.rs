@@ -38,8 +38,10 @@ fn console() -> Vec<u32> {
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 192);
-    p.chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4")))
+    p.as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect()
 }
 

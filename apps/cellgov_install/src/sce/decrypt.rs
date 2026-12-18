@@ -407,7 +407,9 @@ pub(crate) fn decrypt_sections_from_envelope(
     let mut sections: Vec<(EncryptedSectionDescriptor, Vec<u8>)> = Vec::new();
 
     for (i, row) in descriptors
-        .chunks_exact(SCE_SECTION_DESCRIPTOR_SIZE)
+        .as_chunks::<SCE_SECTION_DESCRIPTOR_SIZE>()
+        .0
+        .iter()
         .enumerate()
     {
         let sec = EncryptedSectionDescriptor {

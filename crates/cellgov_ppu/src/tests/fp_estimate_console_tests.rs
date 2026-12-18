@@ -10,8 +10,10 @@ fn words() -> Vec<u32> {
     let path = cellgov_micro_suite::required_capture!("ppu_estimate_specials", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     payload
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect()
 }
 
@@ -116,8 +118,10 @@ fn readout() -> Vec<u64> {
     let path = cellgov_micro_suite::required_capture!("ppu_fp_estimate_readout", "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     payload
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect()
 }
 

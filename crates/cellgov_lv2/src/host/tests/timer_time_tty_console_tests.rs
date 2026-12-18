@@ -23,8 +23,10 @@ const UNMAPPED: u32 = 0xDEAD_0000;
 /// The probe's payload words.
 fn console() -> Vec<u64> {
     console_payload("lv2_timer_time_tty")
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect()
 }
 

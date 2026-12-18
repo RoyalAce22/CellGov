@@ -55,8 +55,10 @@ fn run_at(
 /// The big-endian words of `bytes`.
 fn words(bytes: &[u8]) -> Vec<u32> {
     bytes
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect()
 }
 

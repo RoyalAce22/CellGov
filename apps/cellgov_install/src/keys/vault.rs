@@ -164,7 +164,6 @@ impl fmt::Debug for KeyVault {
 impl KeyVault {
     /// Every preserved record. An `lv1` row under a version range also
     /// files an LV1 keyset; no decrypt path reads the other rows.
-    #[must_use]
     pub fn material(&self) -> impl ExactSizeIterator<Item = &CryptoMaterial> {
         self.material.iter().map(|(material, _)| material)
     }

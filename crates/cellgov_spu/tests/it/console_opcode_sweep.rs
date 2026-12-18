@@ -87,8 +87,10 @@ fn console() -> Vec<[u32; 3]> {
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let p = &observation.memory_regions[0].data;
     let w: Vec<u32> = p
-        .chunks_exact(4)
-        .map(|b| u32::from_be_bytes(b.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| u32::from_be_bytes(*b))
         .collect();
     assert_eq!((w[0], w[1]), (0, 0), "the probe ran every step");
     (0..PREFIXES)

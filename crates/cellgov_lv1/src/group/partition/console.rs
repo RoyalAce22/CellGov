@@ -95,7 +95,7 @@ pub(crate) fn send(request: &HypercallRequest, firmware: Option<&str>) -> Hyperc
     let count = request.r(4);
     let len = u8::try_from(count).map_or(SEND_MAX_LEN, |n| n.min(SEND_MAX_LEN));
     let mut data = [0u8; LOGICAL_CONSOLE_SEND_MAX];
-    for (chunk, reg) in data.chunks_exact_mut(8).zip(5..=8) {
+    for (chunk, reg) in data.as_chunks_mut::<8>().0.iter_mut().zip(5..=8) {
         chunk.copy_from_slice(&request.r(reg).to_be_bytes());
     }
     let mut answer = HypercallAnswer::success([count]);

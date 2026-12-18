@@ -18,7 +18,7 @@ impl LaneValue for PpuThread {
         if let Some(reason) = reason {
             lanes.lane(3, 0, u64::from(reason.stable_tag()));
             let payload = block_reason_payload(reason);
-            for (i, chunk) in payload.chunks_exact(8).enumerate() {
+            for (i, chunk) in payload.as_chunks::<8>().0.iter().enumerate() {
                 let mut word = [0u8; 8];
                 word.copy_from_slice(chunk);
                 lanes.lane(4, i as u64, u64::from_le_bytes(word));

@@ -63,7 +63,9 @@ fn console_reads() -> Vec<(u64, u64)> {
     let len = payload.len();
     assert_eq!(len, READS * 16, "{READS} reads");
     let reads = payload
-        .chunks_exact(16)
+        .as_chunks::<16>()
+        .0
+        .iter()
         .map(|pair| {
             let word = |b: &[u8]| u64::from_be_bytes(b.try_into().expect("8 bytes"));
             (word(&pair[..8]), word(&pair[8..]))
@@ -217,8 +219,10 @@ fn the_kernels_connections_leave_the_maps_and_bitmaps_the_console_holds_after_bo
 
         assert_eq!(map, console.map, "record {record}: the used-plug map");
         let console_mask: Vec<u64> = console.bitmap[MASK_START * 8..]
-            .chunks_exact(8)
-            .map(|b| u64::from_be_bytes(b.try_into().expect("8 bytes")))
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|b| u64::from_be_bytes(*b))
             .collect();
         assert_eq!(
             map.to_vec(),

@@ -22,7 +22,9 @@ fn results(probe: &str) -> Vec<u32> {
     let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     payload
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|w| u32::from_be_bytes([w[0], w[1], w[2], w[3]]))
         .collect()
 }

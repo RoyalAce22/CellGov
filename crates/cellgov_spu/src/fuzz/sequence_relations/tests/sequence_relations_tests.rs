@@ -189,7 +189,7 @@ fn normal_words(count: usize) -> Vec<u32> {
 #[test]
 fn the_integer_division_and_square_root_round_as_the_host_does() {
     let words = normal_words(20_000);
-    for pair in words.chunks_exact(2) {
+    for pair in words.as_chunks::<2>().0.iter() {
         let (a, b) = (pair[0], pair[1]);
         let host = (f32::from_bits(a) / f32::from_bits(b)).to_bits();
         // The model covers normal quotients, the division row's domain.

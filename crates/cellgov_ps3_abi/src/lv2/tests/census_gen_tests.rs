@@ -32,7 +32,7 @@ fn render_table() -> String {
             .unwrap_or_else(|| panic!("kernel PUP {pup} has no provenance row"));
         let census = table_rows(&archive.join(format!("census/fw-{firmware}.tsv")));
         out.push_str("    PupCensus { pup_sha256: [");
-        for (index, byte) in pup.as_bytes().chunks_exact(2).enumerate() {
+        for (index, byte) in pup.as_bytes().as_chunks::<2>().0.iter().enumerate() {
             if index != 0 {
                 out.push_str(", ");
             }
@@ -58,7 +58,10 @@ fn render_table() -> String {
 
 fn pup_digest(hex: &str) -> [u8; 32] {
     let mut digest = [0; 32];
-    for (slot, pair) in digest.iter_mut().zip(hex.as_bytes().chunks_exact(2)) {
+    for (slot, pair) in digest
+        .iter_mut()
+        .zip(hex.as_bytes().as_chunks::<2>().0.iter())
+    {
         *slot = u8::from_str_radix(std::str::from_utf8(pair).expect("PUP hash is ASCII"), 16)
             .expect("PUP hash is hexadecimal");
     }

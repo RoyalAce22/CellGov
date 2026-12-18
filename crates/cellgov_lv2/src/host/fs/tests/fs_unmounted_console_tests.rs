@@ -50,8 +50,10 @@ const FD_WORD: u32 = 0x2_0000;
 /// The probe's payload words.
 fn words(probe: &str) -> Vec<u64> {
     console_payload(probe)
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect()
 }
 

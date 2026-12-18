@@ -24,7 +24,9 @@ fn captured_doubleword(address: u64) -> u64 {
     assert_eq!(body.len() % 16, 0, "{name}: whole pairs");
     let word = |bytes: &[u8]| u64::from_be_bytes(bytes.try_into().expect("8 bytes"));
     let hits: Vec<u64> = body
-        .chunks_exact(16)
+        .as_chunks::<16>()
+        .0
+        .iter()
         .filter(|pair| word(&pair[..8]) == address)
         .map(|pair| word(&pair[8..]))
         .collect();

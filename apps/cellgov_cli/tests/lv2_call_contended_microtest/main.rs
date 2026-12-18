@@ -71,8 +71,10 @@ fn cgov_words(tty: &[u8]) -> Vec<u64> {
         .expect("the run wrote a CGOV frame");
     let len = u32::from_be_bytes(tty[at + 4..at + 8].try_into().unwrap()) as usize;
     tty[at + 8..at + 8 + len]
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect()
 }
 
@@ -167,8 +169,10 @@ fn console_words(probe: &str) -> Option<Vec<u64>> {
         .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let words = observation.memory_regions[0]
         .data
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect();
     Some(words)
 }

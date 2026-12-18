@@ -52,7 +52,9 @@ pub(super) fn expiry_of(firmware: &str, bus: u64, device: u64) -> Option<Registe
 /// of their start.
 fn recorded(words: &[RegisterWord; WORDS]) -> impl Iterator<Item = ByteRange> + '_ {
     words[RECORD..OWNED]
-        .chunks_exact(SLOT_WORDS)
+        .as_chunks::<SLOT_WORDS>()
+        .0
+        .iter()
         .map(|slot| {
             let start = (u64::from(slot[0].value) << 32) | u64::from(slot[1].value);
             (start, u64::from(slot[2].value))
@@ -101,7 +103,12 @@ pub(super) fn record_walk(words: &mut [RegisterWord; WORDS], read: &BTreeSet<u64
         slots.push((start, length));
     }
     clear_record(words);
-    for (slot, (start, length)) in words[RECORD..OWNED].chunks_exact_mut(SLOT_WORDS).zip(slots) {
+    for (slot, (start, length)) in words[RECORD..OWNED]
+        .as_chunks_mut::<SLOT_WORDS>()
+        .0
+        .iter_mut()
+        .zip(slots)
+    {
         // Each half of the start fills one word.
         slot[0] = RegisterWord::known((start >> 32) as u32);
         slot[1] = RegisterWord::known(start as u32);

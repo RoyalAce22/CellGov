@@ -27,8 +27,10 @@ pub(super) fn cases(probe: &str, count: usize) -> Vec<Case> {
     let path = cellgov_micro_suite::required_capture!(probe, "cgov_frame.bin");
     let payload = cellgov_micro_suite::frame_payload(&path);
     let w: Vec<u32> = payload
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect();
     assert_eq!((w[0], w[1]), (0, 0), "{probe} stopped at a step");
     assert_eq!(w[2] as usize, count, "{probe} case count");

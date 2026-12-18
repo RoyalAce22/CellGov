@@ -141,7 +141,9 @@ pub fn first_passive_only_load(
     for (range, executable) in segments {
         let base = range.start;
         let words: Vec<u32> = elf[range]
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|w| u32::from_be_bytes([w[0], w[1], w[2], w[3]]))
             .collect();
         for (i, &word) in words.iter().enumerate() {

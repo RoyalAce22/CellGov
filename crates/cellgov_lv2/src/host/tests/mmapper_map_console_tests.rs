@@ -32,8 +32,10 @@ const FREE_ADDR: u64 = syscall::MMAPPER_FREE_ADDRESS;
 /// The probe's payload words.
 fn console(name: &str) -> Vec<u64> {
     console_payload(name)
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect()
 }
 

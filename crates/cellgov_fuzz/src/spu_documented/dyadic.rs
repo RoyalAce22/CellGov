@@ -124,9 +124,9 @@ impl Natural {
         debug_assert!(self.cmp(other) != Ordering::Less);
         let mut limbs = Vec::with_capacity(self.0.len());
         let mut borrow = false;
-        for i in 0..self.0.len() {
+        for (i, &a) in self.0.iter().enumerate() {
             let b = other.0.get(i).copied().unwrap_or(0);
-            let (diff, b1) = self.0[i].overflowing_sub(b);
+            let (diff, b1) = a.overflowing_sub(b);
             let (diff, b2) = diff.overflowing_sub(u64::from(borrow));
             limbs.push(diff);
             borrow = b1 || b2;

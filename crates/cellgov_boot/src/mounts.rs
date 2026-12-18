@@ -370,10 +370,7 @@ fn looks_non_posix_absolute(host: &str) -> bool {
     }
     // Drive-letter form: alpha + `:` at offsets 0..=1.
     let bytes = host.as_bytes();
-    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
-        return true;
-    }
-    false
+    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
 }
 
 /// Reject `override_env = Some("")`.

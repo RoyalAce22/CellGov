@@ -390,8 +390,10 @@ fn executable_segments(
         code.push(CodeSegment {
             vaddr: segment.vaddr,
             words: bytes
-                .chunks_exact(4)
-                .map(|bytes| u32::from_be_bytes(bytes.try_into().expect("four-byte chunk")))
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|bytes| u32::from_be_bytes(*bytes))
                 .collect(),
         });
     }

@@ -265,7 +265,7 @@ pub fn parse(data: &[u8]) -> Result<ParamSfo, SfoError> {
     let key_region = &data[usize_from_u32(off_key_table)..data_table_start];
 
     let mut entries: BTreeMap<String, SfoValue> = BTreeMap::new();
-    for (i, rec) in index_table.chunks_exact(INDEX_LEN).enumerate() {
+    for (i, rec) in index_table.as_chunks::<INDEX_LEN>().0.iter().enumerate() {
         let key_off = read_le_u16(rec, 0);
         let param_fmt = read_le_u16(rec, 0x02);
         let param_len = read_le_u32(rec, 0x04);

@@ -42,8 +42,10 @@ fn payload(probe: &str, bytes: usize) -> Vec<u32> {
     let p = &payload;
     assert_eq!(p.len(), bytes, "{probe}");
     let words: Vec<u32> = p
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect();
     assert_eq!(words[0], 0, "{probe}: no step failed");
     words

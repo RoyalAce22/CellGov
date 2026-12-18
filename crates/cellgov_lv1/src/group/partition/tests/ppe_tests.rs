@@ -41,7 +41,9 @@ fn captured_id() -> u64 {
     let word = |b: &[u8]| u64::from_be_bytes(b.try_into().expect("8 bytes"));
     let read_at = |address: u64| {
         let hits: Vec<u64> = payload
-            .chunks_exact(16)
+            .as_chunks::<16>()
+            .0
+            .iter()
             .filter(|pair| word(&pair[..8]) == address)
             .map(|pair| word(&pair[8..]))
             .collect();

@@ -87,10 +87,10 @@ fn a_change_to_each_vectors_expected_pc_lr_or_stop_reason_fails_its_replay() {
         let PpuReferenceFile::Set(set) = parse_reference_file(&json).expect("parses") else {
             panic!("{file}: the directory holds vector sets");
         };
-        for index in 0..set.vectors.len() {
+        for vector in &set.vectors {
             // Only the changed vector is copied: copying the whole set
             // for each of its vectors costs the square of the set's size.
-            let mut mutated = set.vectors[index].clone();
+            let mut mutated = vector.clone();
             let expected = &mut mutated.expected;
             // A vector that stops at a system call leaves its PC open;
             // its LR is a value. A vector whose console run ended the
@@ -107,14 +107,14 @@ fn a_change_to_each_vectors_expected_pc_lr_or_stop_reason_fails_its_replay() {
                 }
                 _ => panic!(
                     "{file} {}: none of the expected PC, LR and stop reason is a value",
-                    set.vectors[index].name
+                    vector.name
                 ),
             }
             let replay = replay_reference(&mutated.to_artifact()).expect("replays");
             assert!(
                 !replay.is_match(),
                 "{file} {}: the changed PC, LR or stop reason still matches",
-                set.vectors[index].name
+                vector.name
             );
             broken += 1;
         }

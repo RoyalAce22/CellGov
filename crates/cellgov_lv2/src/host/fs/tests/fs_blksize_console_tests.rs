@@ -64,7 +64,9 @@ fn console() -> Vec<Stat> {
     let payload = console_payload("lv2_fs_blksize");
     assert_eq!(payload.len(), PROBE_PATHS.len() * 32, "payload size");
     payload
-        .chunks_exact(32)
+        .as_chunks::<32>()
+        .0
+        .iter()
         .map(|r| {
             let word = |k: usize| u64::from_be_bytes(r[k * 8..k * 8 + 8].try_into().unwrap());
             Stat {

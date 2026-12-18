@@ -97,8 +97,10 @@ fn console_words() -> Vec<u32> {
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 96);
     let words: Vec<u32> = p
-        .chunks_exact(4)
-        .map(|b| u32::from_be_bytes(b.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| u32::from_be_bytes(*b))
         .collect();
     assert_eq!((words[0], words[1]), (0, 0), "the probe ran every step");
     words

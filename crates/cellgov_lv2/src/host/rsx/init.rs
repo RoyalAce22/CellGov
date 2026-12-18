@@ -85,7 +85,12 @@ pub fn write_rsx_reports_init(buf: &mut [u8]) {
     buf.fill(0);
 
     let notify_base = driver_info_init::REPORTS_NOTIFY_OFFSET as usize;
-    for (k, word) in buf[..notify_base].chunks_exact_mut(4).enumerate() {
+    for (k, word) in buf[..notify_base]
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .enumerate()
+    {
         word.copy_from_slice(&reports::SEMAPHORE_FILL[k % 4].to_be_bytes());
     }
 

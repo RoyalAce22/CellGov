@@ -38,8 +38,10 @@ fn console_words() -> Vec<u64> {
     let p = &observation.memory_regions[0].data;
     assert_eq!(p.len(), 6584);
     let w: Vec<u64> = p
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect();
     assert_eq!(w[822], DONE, "the probe wrote every word");
     assert_eq!(w[820], REPS as u64, "fifteen runs that count a phase");

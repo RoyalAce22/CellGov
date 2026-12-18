@@ -337,7 +337,7 @@ pub(crate) fn read_entries(
     };
     let mut outputs = [0u64; READ_HTAB_ENTRY_COUNT as usize + 1];
     let mut doubleword1 = [0u64; READ_HTAB_ENTRY_COUNT as usize];
-    for (slot, entry) in bytes.chunks_exact(PTE_BYTES).enumerate() {
+    for (slot, entry) in bytes.as_chunks::<PTE_BYTES>().0.iter().enumerate() {
         outputs[slot] = read_u64(entry, 0);
         doubleword1[slot] = read_u64(entry, 8);
     }

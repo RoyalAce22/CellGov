@@ -37,8 +37,10 @@ const UNKNOWN: u32 = 0xDEAD_BEEF;
 /// The probe's payload words.
 fn words(probe: &str) -> Vec<u64> {
     console_payload(probe)
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect()
 }
 

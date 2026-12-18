@@ -127,10 +127,7 @@ fn parse_hex_lines(region: &str, lines: &[String]) -> Result<Vec<u8>, RegionData
             if digits.is_empty() || digits.len() % 2 != 0 {
                 return Err(bad());
             }
-            for pair in digits.chunks_exact(2) {
-                let &[high, low] = pair else {
-                    return Err(bad());
-                };
+            for &[high, low] in digits.as_chunks::<2>().0 {
                 let (Some(high), Some(low)) = (hex_digit(high), hex_digit(low)) else {
                     return Err(bad());
                 };

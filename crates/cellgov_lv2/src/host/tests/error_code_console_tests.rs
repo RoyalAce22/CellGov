@@ -53,8 +53,10 @@ const FS_SETUP: usize = 5;
 
 fn words(payload: &[u8]) -> Vec<u64> {
     payload
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect()
 }
 

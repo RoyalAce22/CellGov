@@ -98,8 +98,10 @@ fn console_words() -> Vec<u32> {
     let path = cellgov_micro_suite::reference_capture!(PROBE, "cgov_frame.bin")
         .unwrap_or_else(|| panic!("{PROBE}: no capture under the reference profile"));
     cellgov_micro_suite::frame_payload(&path)
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect()
 }
 
@@ -414,8 +416,10 @@ fn rw_select_console_words(probe: &str) -> Vec<u32> {
     let path = cellgov_micro_suite::reference_capture!(probe, "cgov_frame.bin")
         .unwrap_or_else(|| panic!("{probe}: no capture under the reference profile"));
     cellgov_micro_suite::frame_payload(&path)
-        .chunks_exact(4)
-        .map(|w| u32::from_be_bytes(w.try_into().expect("4 bytes")))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|w| u32::from_be_bytes(*w))
         .collect()
 }
 

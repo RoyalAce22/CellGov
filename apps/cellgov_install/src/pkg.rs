@@ -386,7 +386,7 @@ pub fn extract(data: &[u8], keys: &KeyVault) -> Result<PkgArchive, PkgError> {
     };
 
     let mut files = Vec::new();
-    for (i, rec) in entry_table.chunks_exact(ENTRY_LEN).enumerate() {
+    for (i, rec) in entry_table.as_chunks::<ENTRY_LEN>().0.iter().enumerate() {
         let name_offset = read_be_u32(rec, 0);
         let name_size = read_be_u32(rec, 0x04);
         let file_offset = read_be_u64(rec, 0x08);

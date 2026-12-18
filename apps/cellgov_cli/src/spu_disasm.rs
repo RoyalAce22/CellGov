@@ -155,7 +155,7 @@ fn write_words<W: Write>(
 ) -> std::io::Result<usize> {
     let mut invalid = 0;
     let first = (start - span.lsa) as usize;
-    let mut words = span.bytes[first..].chunks_exact(4);
+    let mut words = span.bytes[first..].as_chunks::<4>().0.iter();
     for n in 0..count {
         let lsa = start + 4 * n as u32;
         let Some(bytes) = words.next() else {

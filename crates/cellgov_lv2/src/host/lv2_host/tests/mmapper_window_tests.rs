@@ -20,8 +20,10 @@ fn words() -> Vec<u64> {
     let payload = console_payload("lv2_mmapper_rsx_window");
     assert_eq!(payload.len(), 34 * 8);
     payload
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect()
 }
 
@@ -96,8 +98,10 @@ fn with_a_context_the_window_s_granule_is_skipped_as_on_the_console() {
 fn the_window_opens_in_the_lowest_free_granule_as_on_the_console() {
     let payload = console_payload("lv2_rsx_window_held");
     let w: Vec<u64> = payload
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect();
     assert_eq!(w.len(), 24);
     let mut host = Lv2Host::new();

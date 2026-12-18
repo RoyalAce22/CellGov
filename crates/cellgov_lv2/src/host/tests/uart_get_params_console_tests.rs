@@ -17,8 +17,10 @@ const PARAMS_PTR: u32 = 0x100;
 /// The probe's payload words.
 fn console() -> Vec<u64> {
     console_payload("lv2_uart_get_params")
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect()
 }
 

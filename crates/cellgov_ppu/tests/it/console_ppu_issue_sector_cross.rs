@@ -329,8 +329,10 @@ fn console(capture: &Capture) -> Vec<Console> {
     let layout = capture.layout;
     assert_eq!(p.len(), 8 * layout.words);
     let w: Vec<u64> = p
-        .chunks_exact(8)
-        .map(|w| u64::from_be_bytes(w.try_into().expect("8 bytes")))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
         .collect();
     assert_eq!(
         w[layout.words - 1],

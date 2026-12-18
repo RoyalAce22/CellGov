@@ -49,7 +49,7 @@ impl SpuCensus {
     /// Count every big-endian word of `bytes`; a trailing partial word
     /// is not counted.
     pub fn add_bytes(&mut self, bytes: &[u8]) {
-        for word in bytes.chunks_exact(4) {
+        for word in bytes.as_chunks::<4>().0.iter() {
             self.add(u32::from_be_bytes([word[0], word[1], word[2], word[3]]));
         }
     }

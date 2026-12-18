@@ -100,7 +100,7 @@ impl LaneValue for PendingRequest {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         lanes.lane(1, 0, self.port);
         lanes.lane(2, 0, self.sent);
-        for (field, chunk) in (3u8..).zip(self.prefix.chunks_exact(8)) {
+        for (field, chunk) in (3u8..).zip(self.prefix.as_chunks::<8>().0.iter()) {
             let mut doubleword = [0; 8];
             doubleword.copy_from_slice(chunk);
             lanes.lane(field, 0, u64::from_be_bytes(doubleword));

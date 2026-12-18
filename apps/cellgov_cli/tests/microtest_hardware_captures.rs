@@ -45,7 +45,9 @@ fn table_misses(case: &Case, payload: &[u8]) -> Vec<String> {
         )];
     }
     payload
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .zip(case.fields)
         .filter_map(|(bytes, &(field, expect))| {
             let word = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
