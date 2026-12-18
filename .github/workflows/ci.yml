@@ -499,4 +499,10 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: |
-          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")'
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$RESULTS")
+          if [ -n "$failed" ]; then
+            echo "Blocking jobs that did not succeed (the table above classes each matrix leg):"
+            printf '%s\n' "$failed"
+            exit 1
+          fi
+          echo "All $(jq length <<<"$RESULTS") blocking jobs succeeded."
