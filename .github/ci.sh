@@ -39,12 +39,25 @@ group_line() {
 # Under GitHub Actions the command's output goes in a collapsed
 # `<group>/<label>` section that closes before the timing line, and a
 # failure also prints an `::error::` line that names the command.
+# A `<group>/<label> started` line and a "started" step-summary row come
+# first, so a job killed by its timeout still names the command. On
+# SIGINT or SIGTERM the command's lines end it as `killed` with its time.
 timed() {
-    local label=$1 start=$SECONDS status=0 message command
+    local label=$1 start=$SECONDS status
     shift
+    echo "ci.sh: $group/$label started"
+    timed_summary_size=0
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "$GITHUB_STEP_SUMMARY" ]; then
+        timed_summary_size=$(wc -c <"$GITHUB_STEP_SUMMARY")
+    fi
+    summary "| \`$group/$label\` | started | |"
     if [ -n "${GITHUB_ACTIONS:-}" ]; then
         echo "::group::$group/$label"
     fi
+    # Bash runs a trap once the running command has ended, here when the
+    # signal that cancels the job has ended it too.
+    trap 'timed_end 130 killed "$@"' INT
+    trap 'timed_end 143 killed "$@"' TERM
     # The subshell keeps `set -e` on inside a function: on the left of
     # `||` bash would turn it off for every command in the function.
     set +e
@@ -54,16 +67,29 @@ timed() {
     )
     status=$?
     set -e
+    timed_end "$status" failed "$@"
+}
+
+# timed_end <status> <failed|killed> <command...>: ends the command that
+# `timed` started. It reads `timed`'s label and start, and replaces the
+# command's "started" row of the step summary with its final row.
+timed_end() {
+    local status=$1 outcome=$2 note="" message command
+    shift 2
+    trap - INT TERM
+    if [ "$outcome" = killed ]; then
+        note=", killed"
+    fi
     if [ -n "${GITHUB_ACTIONS:-}" ]; then
         echo "::endgroup::"
     fi
     if [ "$status" -eq 0 ]; then
         echo "ci.sh: $group/$label $((SECONDS - start))s"
     else
-        echo "ci.sh: $group/$label $((SECONDS - start))s (exit $status)"
+        echo "ci.sh: $group/$label $((SECONDS - start))s (exit $status$note)"
         if [ -n "${GITHUB_ACTIONS:-}" ]; then
             # A workflow command's message escapes %, CR and LF.
-            message="ci.sh: $group/$label failed (exit $status): $*"
+            message="ci.sh: $group/$label $outcome (exit $status): $*"
             message=${message//%/%25}
             message=${message//$'\r'/%0D}
             message=${message//$'\n'/%0A}
@@ -74,9 +100,12 @@ timed() {
         printf -v command '%q ' "$@"
         printf '%s\t%s\t%s\t%s\n' "$group/$label" "$((SECONDS - start))" "$status" "${command% }" >>"$CELLGOV_TIMING_RECORD"
     fi
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+        truncate -s "$timed_summary_size" "$GITHUB_STEP_SUMMARY"
+    fi
     summary "| \`$group/$label\` | $((SECONDS - start)) | $status |"
     if [ "$status" -ne 0 ]; then
-        group_line " (failed)" "$status"
+        group_line " ($outcome)" "$status"
         exit "$status"
     fi
 }
