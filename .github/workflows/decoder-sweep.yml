@@ -33,7 +33,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      shards: ${{ steps.shards.outputs.shards }}
+      shard_list: ${{ steps.shards.outputs.list }}
     steps:
+      # The one place the shard count is written. Both shard matrices
+      # and both --shards flags read it from this step's outputs, so a
+      # matrix and its flag cannot disagree.
+      - name: Write the shard count
+        id: shards
+        run: |
+          shards=16
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          echo "list=[$(seq -s, 0 $((shards - 1)))]" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
@@ -70,7 +83,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shard: ${{ fromJSON(needs.build.outputs.shard_list) }}
     steps:
       - name: Fetch the decoder commands
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
@@ -83,7 +96,7 @@ jobs:
           chmod +x bin/cellgov
           mkdir -p target/decoder-sweep
           bin/cellgov dev fuzz census \
-            --full --shard '${{ matrix.shard }}' --shards 16 \
+            --full --shard '${{ matrix.shard }}' --shards '${{ needs.build.outputs.shards }}' \
             --output 'target/decoder-sweep/ppu-census-${{ matrix.shard }}.json'
 
       - name: Preserve the shard's replayable evidence
@@ -146,7 +159,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shard: ${{ fromJSON(needs.build.outputs.shard_list) }}
     steps:
       - name: Fetch the decoder commands
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
@@ -159,7 +172,7 @@ jobs:
           chmod +x bin/cellgov
           mkdir -p target/decoder-sweep
           bin/cellgov dev fuzz raw spu \
-            --full --shard '${{ matrix.shard }}' --shards 16 \
+            --full --shard '${{ matrix.shard }}' --shards '${{ needs.build.outputs.shards }}' \
             --output 'target/decoder-sweep/spu-raw-${{ matrix.shard }}.json'
 
       - name: Preserve the shard's replayable evidence
@@ -170,3 +183,54 @@ jobs:
           path: target/decoder-sweep/spu-raw-*.json
           if-no-files-found: warn
           retention-days: 14
+
+  # The SPU scan has no merge, so this job checks its shards instead:
+  # each artifact must be a complete SPU scan, and together they must
+  # tile the whole word space. A shard lost from the matrix, or one
+  # whose artifact never arrived, leaves a gap and fails the job. The
+  # condition lets a shard that exits 1 on a finding still reach the
+  # check, as in the PPU merge.
+  spu-raw-coverage:
+    needs: spu-raw
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: spu-raw-*
+          path: target/decoder-sweep/shards
+          merge-multiple: true
+
+      - name: Check that the shards cover the SPU word space
+        run: |
+          shopt -s nullglob
+          shards=(target/decoder-sweep/shards/spu-raw-*.json)
+          if [ "${#shards[@]}" -eq 0 ]; then
+            echo "::error::no SPU shard artifact arrived"
+            exit 1
+          fi
+          jq -s -r '
+            (.[] | select(.decoder != "spu" or .status != "complete"
+                          or .processed != .domain.count)
+              | "the shard at word \(.domain.first) is not a complete SPU scan"),
+            (sort_by(.domain.first)
+              | reduce .[] as $s ({next: 0, lines: []};
+                  if $s.domain.first > .next then
+                    .lines += ["words \(.next) to \($s.domain.first - 1) were not scanned"]
+                  elif $s.domain.first < .next then
+                    .lines += ["words \($s.domain.first) to \([.next, $s.domain.first + $s.domain.count] | min - 1) were scanned twice"]
+                  else . end
+                  | .next = ([.next, $s.domain.first + $s.domain.count] | max))
+              | .lines[],
+                (if .next < 4294967296
+                 then "words \(.next) to 4294967295 were not scanned"
+                 else empty end))
+          ' "${shards[@]}" > spu-coverage.txt
+          if [ -s spu-coverage.txt ]; then
+            while IFS= read -r line; do
+              echo "::error::$line"
+            done < spu-coverage.txt
+            exit 1
+          fi
+          echo "${#shards[@]} SPU shards cover all 2^32 words"
