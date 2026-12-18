@@ -277,10 +277,11 @@ jobs:
       # run on main saves, and only from the pinned lint leg and the four
       # stable test legs: five entries. The key names the OS, the
       # toolchain, Cargo.lock and the CARGO*/RUST* environment.
-      # `shared-key` drops the job name, so `fuzz.yml`, `sweeps.yml` and
-      # the microtests job restore the debug half's entry (`test`) by the
-      # same key and save nothing. The release half builds the release
-      # profile's dependencies, so it keeps an entry of its own.
+      # `shared-key` drops the job name, so the microtests job restores
+      # the debug half's entry (`test`) by the same key and saves nothing.
+      # The release half builds the release profile's dependencies, so it
+      # keeps an entry of its own (`test-release`); the release builds of
+      # `fuzz.yml` and `sweeps.yml` restore that one and save nothing.
       - name: Cache cargo
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:

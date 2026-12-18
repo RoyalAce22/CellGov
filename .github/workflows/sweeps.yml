@@ -85,13 +85,14 @@ jobs:
       - name: Require the stable toolchain
         run: bash .github/ci.sh toolchain stable
 
-      # Restores the dependency artifacts the `ci` workflow's stable test
-      # leg saved on this OS, and saves nothing: a weekly entry of its own
+      # Every build here is a release build, so this restores the release
+      # dependency artifacts the `ci` workflow's stable release test leg
+      # saved on this OS. It saves nothing: a weekly entry of its own
       # would evict one the push gate needs from the 10 GB pool.
       - name: Restore the ci cargo cache
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
-          shared-key: test
+          shared-key: test-release
           save-if: false
 
       - name: ${{ matrix.job }}
