@@ -1,0 +1,116 @@
+name: scheduled-skip
+
+# The skip check of the deterministic scheduled workflows. A scheduled
+# run is skipped when its key matches the key of the last successful
+# scheduled run of the same workflow. The key is:
+# - the commit;
+# - the toolchain name the jobs install;
+# - the exact rustc version that name resolves to today, read from the
+#   channel manifest on static.rust-lang.org without an install.
+# A run started by hand always runs. A key that cannot be read, or a
+# last run that left no key, makes the run go ahead.
+on:
+  workflow_call:
+    inputs:
+      workflow:
+        description: The caller's workflow file, as `fuzz.yml`
+        required: true
+        type: string
+      toolchain:
+        description: The toolchain the caller's jobs install, as a rustup name or as a line name of `ci.sh versions`
+        required: true
+        type: string
+    outputs:
+      run:
+        description: "`true` when the caller's jobs run, `false` when the run repeats the last one"
+        value: ${{ jobs.check.outputs.run }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: the commit or the toolchain moved since the last scheduled run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      # `ci.sh versions` reads .github and two files at the root, which
+      # a cone-mode sparse checkout always includes.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - name: Write the run's key
+        id: key
+        env:
+          TOOLCHAIN: ${{ inputs.toolchain }}
+          SHA: ${{ github.sha }}
+        run: |
+          name=$(bash .github/ci.sh versions | sed -n "s/^$TOOLCHAIN=//p")
+          name=${name:-$TOOLCHAIN}
+          channel=${name%-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]}
+          if [ "$channel" = "$name" ]; then
+            url="https://static.rust-lang.org/dist/channel-rust-$name.toml"
+          else
+            url="https://static.rust-lang.org/dist/${name#"$channel"-}/channel-rust-$channel.toml"
+          fi
+          rustc=
+          if curl -fsSL --retry 3 -o "$RUNNER_TEMP/channel.toml" "$url"; then
+            rustc=$(awk '/^\[pkg\.rustc\]$/ {f = 1; next} f && /^version = / {print; exit}' "$RUNNER_TEMP/channel.toml" \
+              | sed 's/^version = "\(.*\)"$/\1/')
+          fi
+          if [ -z "$rustc" ]; then
+            echo "::warning::no rustc version for $name at $url; the run goes ahead"
+            exit 0
+          fi
+          key="commit=$SHA toolchain=$name rustc=$rustc"
+          hash=$(printf '%s\n' "$key" | sha256sum | cut -c1-64)
+          printf '%s\n' "$key" > "$RUNNER_TEMP/run-key.txt"
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+          echo "run key: $key" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The key travels as an artifact named by its hash, so the next
+      # scheduled run reads it from the artifact list without a download.
+      - name: Compare with the last successful scheduled run
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          WORKFLOW: ${{ inputs.workflow }}
+          HASH: ${{ steps.key.outputs.hash }}
+        run: |
+          last=
+          names=
+          if [ "$EVENT" = schedule ] && [ -n "$HASH" ]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW/runs?event=schedule&status=success&per_page=1" \
+              --jq '.workflow_runs[0].id // ""') || last=
+          fi
+          if [ -n "$last" ]; then
+            names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$last/artifacts?per_page=100" \
+              --jq '.artifacts[].name') || names=
+          fi
+          if grep -qx "run-key-$HASH" <<<"$names"; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "the last successful scheduled run, $last, had this key; skipping" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Keep the key for the next run
+        if: steps.key.outputs.hash != ''
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: run-key-${{ steps.key.outputs.hash }}
+          path: ${{ runner.temp }}/run-key.txt
+          if-no-files-found: error
+          retention-days: 30

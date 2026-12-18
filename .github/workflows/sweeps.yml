@@ -30,32 +30,17 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
-  # Every sweep is deterministic, so a scheduled run on the commit the
-  # last successful scheduled run tested repeats it exactly. That run is
-  # skipped; a run started by hand always runs.
+  # Every sweep is deterministic, so a scheduled run on the commit and
+  # the toolchain the last successful scheduled run tested repeats it
+  # exactly. That run is skipped; a run started by hand always runs.
   changed:
-    name: main moved since the last scheduled run
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    uses: ./.github/workflows/scheduled-skip.yml
     permissions:
+      contents: read
       actions: read
-    outputs:
-      run: ${{ steps.check.outputs.run }}
-    steps:
-      - id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          SHA: ${{ github.sha }}
-        run: |
-          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/sweeps.yml/runs?event=schedule&status=success&per_page=1" \
-            --jq '.workflow_runs[0].head_sha // ""')
-          if [ "$EVENT" = schedule ] && [ "$last" = "$SHA" ]; then
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "main is still $SHA, which the last successful scheduled run tested; skipping" | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
+    with:
+      workflow: sweeps.yml
+      toolchain: stable
 
   # Every sweep runs on both runners: the oracles use host f64 arithmetic,
   # so a result that depends on the platform is a finding.
