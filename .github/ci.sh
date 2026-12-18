@@ -145,10 +145,16 @@ lint() {
 # lint passes with no HTML. The HTML build costs most of a minute of one
 # core per crate, to merge the search index. RUSTC_BOOTSTRAP=1 enables
 # the unstable `--check` for this command only, in a target dir of its own.
+# A toolchain that refuses the flag fails the command; rustdoc_check_probe
+# fails the gate when the flag is accepted but the lints no longer run.
 rustdoc_lint() {
     local label=$1
     shift
     if [ "${CELLGOV_RUSTDOC_CHECK:-0}" = 1 ]; then
+        if [ -z "${rustdoc_check_probed:-}" ]; then
+            timed rustdoc-check-probe rustdoc_check_probe
+            rustdoc_check_probed=1
+        fi
         timed "$label" env RUSTC_BOOTSTRAP=1 RUSTDOCFLAGS='-D warnings -Z unstable-options --check' \
             CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/rustdoc-check" \
             cargo doc --workspace --no-deps --document-private-items --locked "$@"
@@ -156,6 +162,26 @@ rustdoc_lint() {
         timed "$label" env RUSTDOCFLAGS='-D warnings' \
             cargo doc --workspace --no-deps --document-private-items --locked "$@"
     fi
+}
+
+# rustdoc_check_probe: documents a seeded crate with one unresolved
+# intra-doc link and one undocumented item through `rustdoc --check`,
+# and fails unless rustdoc denies both.
+rustdoc_check_probe() {
+    local dir=${CARGO_TARGET_DIR:-target}/rustdoc-check/probe out
+    rm -rf "$dir"
+    mkdir -p "$dir"
+    printf '%s\n' '//! Links to [`NoSuchItem`].' 'pub fn undocumented() {}' >"$dir/probe.rs"
+    if out=$(env RUSTC_BOOTSTRAP=1 "${RUSTDOC:-rustdoc}" -Z unstable-options --check \
+        -D warnings -D missing_docs --crate-type lib --crate-name probe \
+        -o "$dir/out" "$dir/probe.rs" 2>&1); then
+        echo "ci.sh: rustdoc --check passed a crate with two seeded lint errors" >&2
+        return 1
+    fi
+    printf '%s\n' "$out" | grep -q 'unresolved link to `NoSuchItem`' ||
+        { printf '%s\n' "$out" >&2; echo "ci.sh: rustdoc --check reported no broken intra-doc link" >&2; return 1; }
+    printf '%s\n' "$out" | grep -q 'missing documentation for a function' ||
+        { printf '%s\n' "$out" >&2; echo "ci.sh: rustdoc --check reported no missing doc" >&2; return 1; }
 }
 
 # The test groups. Each distinct feature and package selection recompiles
