@@ -28,6 +28,7 @@ mod run_game_preflight;
 mod scheme_mismatch_exit;
 mod snapshot_effects_tripwire;
 mod spu_disasm_cli;
+mod stdout_reports;
 mod store_exit_codes;
 mod store_refusal_text;
 mod titles_gen_refusals;
