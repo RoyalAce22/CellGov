@@ -232,7 +232,8 @@ jobs:
   # assumption only fails on the other one.
   #
   # Each runner runs two legs, one per half of `ci.sh test`: the debug
-  # half (external-data check, debug tests, doctests) and the release
+  # half (debug tests, doctests; its leg runs the external-data check
+  # first) and the release
   # half (release tests with decrypt). Each builds every workspace crate
   # cold in its own profile; in one job the two passed the 40-minute
   # timeout on Windows (main 0a8ad5a0d).
@@ -288,6 +289,12 @@ jobs:
         with:
           tool: cargo-nextest@0.9.146
 
+      # A build check runs in a step of its own, so ci_verdict.sh classes
+      # its failure `compile/lint`.
+      - name: repository check-external-data
+        if: matrix.half == 'debug'
+        run: bash .github/ci.sh check-external-data
+
       - name: repository tests
         id: tests
         run: bash .github/ci.sh test-${{ matrix.half }}
@@ -306,6 +313,10 @@ jobs:
       - name: repository tests (Linux-only builds)
         if: matrix.os == 'ubuntu-latest' && matrix.half == 'debug'
         run: bash .github/ci.sh test-linux
+
+      - name: repository bench-build
+        if: matrix.os == 'ubuntu-latest' && matrix.half == 'debug'
+        run: bash .github/ci.sh bench-build
 
       # A red test step may be the fuzz smoke set. Its finding artifacts
       # name their exact replay, and the test's scratch copy is gone, so
@@ -345,6 +356,9 @@ jobs:
 
       - name: Require the beta toolchain
         run: bash .github/ci.sh toolchain beta
+
+      - name: repository check-external-data
+        run: bash .github/ci.sh check-external-data
 
       - name: repository tests
         run: bash .github/ci.sh test

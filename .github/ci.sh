@@ -98,14 +98,17 @@ rustdoc_lint() {
 # The test groups. Each distinct feature and package selection recompiles
 # the crates whose features change, so each group runs where it costs least:
 #
-#   test        both platforms: the external-data check, the debug
-#               workspace tests, and the release workspace tests with
-#               `cellgov_cli/decrypt`
-#   test-debug  the first half of `test` (external-data check, debug
-#               tests, doctests); the blocking job's debug leg
+#   check-external-data  the workspace build check with the external-data
+#               features; the debug legs run it before their tests
+#   test        both platforms: the debug workspace tests, and the
+#               release workspace tests with `cellgov_cli/decrypt`
+#   test-debug  the first half of `test` (debug tests, doctests); the
+#               blocking job's debug leg
 #   test-release the second half of `test` (release tests with
 #               `cellgov_cli/decrypt`); the blocking job's release leg
-#   test-linux  the Linux stable leg: builds with no platform dependence
+#   test-linux  the Linux stable leg: tests with no platform dependence
+#   bench-build the Linux stable leg: builds the bench targets with
+#               `--no-run`
 #   local       the pre-push gate only: the decrypt-off release tests and
 #               the decrypt-on debug tests of the two crates that declare
 #               the feature, so every pairing of profile and `decrypt`
@@ -125,7 +128,6 @@ test_suite() {
 # legs per runner: each half builds every workspace crate cold in its own
 # profile, and the two in series passed the 40-minute timeout on Windows.
 test_debug_half() {
-    timed check-external-data cargo check --workspace --all-targets --locked --features "$external_data_features"
     if [ "${CELLGOV_TEST_RUNNER:-cargo}" = nextest ]; then
         timed test-debug cargo nextest run --workspace --locked --profile ci
         timed test-doc cargo test --workspace --locked --doc
@@ -145,10 +147,20 @@ test_release_half() {
 
 test_linux() {
     timed test-compare-no-default cargo test -p cellgov_compare --locked --no-default-features
-    timed bench-build cargo bench --workspace --no-run --benches --locked
     # The microtest post-link patcher tests. -B keeps __pycache__ out of
     # the tree.
     timed patch-toc python3 -B -m unittest discover -s tests/micro/support/common -p 'test_*.py'
+}
+
+# The build-only commands run as groups of their own, so the workflow
+# runs each as a `repository <group>` step, and ci_verdict.sh classes
+# its failure `compile/lint`.
+check_external_data() {
+    timed check-external-data cargo check --workspace --all-targets --locked --features "$external_data_features"
+}
+
+bench_build() {
+    timed bench-build cargo bench --workspace --no-run --benches --locked
 }
 
 test_local() {
@@ -642,6 +654,8 @@ case "${1:-full}" in
     test-debug) run_group test-debug test_debug_half ;;
     test-release) run_group test-release test_release_half ;;
     test-linux) run_group test-linux test_linux ;;
+    check-external-data) run_group check-external-data check_external_data ;;
+    bench-build) run_group bench-build bench_build ;;
     local) run_group local test_local ;;
     smoke-artifacts)
         smoke_profile=${2:-both}
@@ -673,12 +687,14 @@ case "${1:-full}" in
     full)
         run_group lint lint
         run_group deny deny
+        run_group check-external-data check_external_data
         CELLGOV_TEST_RUNNER=nextest run_group test test_suite
         run_group test-linux test_linux
+        run_group bench-build bench_build
         run_group local test_local
         ;;
     *)
-        echo "usage: $0 {lint|check|test|test-linux|local|smoke-artifacts [debug|release]|deny|toolchain <name>|versions|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
+        echo "usage: $0 {lint|check|check-external-data|test|test-linux|bench-build|local|smoke-artifacts [debug|release]|deny|toolchain <name>|versions|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
         exit 2
         ;;
 esac
