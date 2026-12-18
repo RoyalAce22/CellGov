@@ -1,11 +1,44 @@
 #!/usr/bin/env bash
 # Self-hosted external-data gate. Command logs stay on the runner; Actions sees
 # only statuses and the aggregate anchor tally.
+#
+# The workflow `.github/private/external-data.yml` runs this script. It sits
+# outside `.github/workflows/` and runs only in the private repository, on the
+# self-hosted Windows runner: on each push to `main`, weekly, and on dispatch.
+#
+# The runner sets three environment variables:
+# - CELLGOV_CI_LOG_DIR: the directory that keeps each run's command logs.
+# - CELLGOV_PS3_VFS_ROOT: the operator store's `dev_hdd0` directory.
+# - CELLGOV_DUMPS_DIR: the dump root that holds the LV2 kernel fixtures.
+# The feature list comes from EXTERNAL_DATA_FEATURES in `.github/ci.env`.
+#
+# The test step is its own `cargo test --workspace` with every external-data
+# feature but the live-console one. It runs every test of every crate, so it
+# also runs the feature-gated unit tests that the nextest filter of
+# `ci.sh data` leaves out. `ci.sh data` runs the data suites only and records
+# each run in the operator's ledger.
 
 set -uo pipefail
 
-external_data_features="$(. .github/ci.env && printf '%s' "${EXTERNAL_DATA_FEATURES//[[:space:]]/}")"
-test -n "$external_data_features" || { echo "external-data tests: configuration failed"; exit 2; }
+listed_features="$(. .github/ci.env && printf '%s' "${EXTERNAL_DATA_FEATURES//[[:space:]]/}")"
+test -n "$listed_features" || { echo "external-data tests: configuration failed"; exit 2; }
+# The live-console suite drives the PS3, so it runs only on the operator's
+# request, as in `ci.sh data`. A renamed feature fails the run, so the suite
+# never comes back on unnoticed.
+live_console_feature=runner_ps3/ps3-hardware
+external_data_features=
+live_console_listed=0
+IFS=, read -ra feature_list <<<"$listed_features"
+for feature in "${feature_list[@]}"; do
+    if [ "$feature" = "$live_console_feature" ]; then
+        live_console_listed=1
+    else
+        external_data_features+=${external_data_features:+,}$feature
+    fi
+done
+test "$live_console_listed" = 1 || {
+    echo "external-data tests: $live_console_feature is not in EXTERNAL_DATA_FEATURES"; exit 2;
+}
 test -n "${CELLGOV_CI_LOG_DIR:-}" || { echo "external-data tests: runner log directory is not configured"; exit 2; }
 test -n "${CELLGOV_PS3_VFS_ROOT:-}" || { echo "anchor regression check: VFS root is not configured"; exit 2; }
 test -n "${CELLGOV_DUMPS_DIR:-}" || { echo "external-data tests: dump root is not configured"; exit 2; }
@@ -13,14 +46,14 @@ test -n "${CELLGOV_DUMPS_DIR:-}" || { echo "external-data tests: dump root is no
 dumps_root="$(cygpath -u "$CELLGOV_DUMPS_DIR")"
 missing_kernels=0
 while IFS=$'\t' read -r pup_sha256 _; do
-  [ "$pup_sha256" = "pup_sha256" ] && continue
-  if [ ! -f "$dumps_root/lv2-census/$pup_sha256/lv2_kernel.elf" ]; then
-    missing_kernels=$((missing_kernels + 1))
-  fi
+    [ "$pup_sha256" = "pup_sha256" ] && continue
+    if [ ! -f "$dumps_root/lv2-census/$pup_sha256/lv2_kernel.elf" ]; then
+        missing_kernels=$((missing_kernels + 1))
+    fi
 done < docs/reference/lv2/tables/kernel.tsv
 if [ "$missing_kernels" -ne 0 ]; then
-  echo "external-data setup: $missing_kernels required LV2 kernel fixtures are missing"
-  exit 2
+    echo "external-data setup: $missing_kernels required LV2 kernel fixtures are missing"
+    exit 2
 fi
 
 run_dir="$CELLGOV_CI_LOG_DIR/${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}"
@@ -37,69 +70,69 @@ export CELLGOV_CI_WORKSPACE_VFS="$(cygpath -w "$workspace_vfs")"
 export CELLGOV_CI_OPERATOR_VFS="$(cygpath -w "$operator_vfs_root")"
 
 test "$(basename "$ps3_vfs_root")" = "dev_hdd0" || {
-  echo "external-data tests: PS3 VFS root must name dev_hdd0"; exit 2;
+    echo "external-data tests: PS3 VFS root must name dev_hdd0"; exit 2;
 }
 test -d "$operator_vfs_root/.cellgov/installs" || {
-  echo "external-data tests: operator store has no install records"; exit 2;
+    echo "external-data tests: operator store has no install records"; exit 2;
 }
 # Removes the checkout's junction without touching the files behind it. A
 # killed run runs no EXIT trap, so the next run calls this before it mounts.
 # Anything at the path that is not a junction is left alone and fails the run.
 unmount_operator_vfs() {
-  powershell.exe -NoLogo -NoProfile -NonInteractive -Command '
-    $ErrorActionPreference = "Stop"
-    $path = $env:CELLGOV_CI_WORKSPACE_VFS
-    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-    if ($null -eq $item) { exit 0 }
-    if ($item.LinkType -ne "Junction") { exit 3 }
-    [System.IO.Directory]::Delete($path, $false)
-    if (Test-Path -LiteralPath $path) { exit 4 }' >/dev/null 2>&1
-  case $? in
-    0) return 0 ;;
-    3) echo "external-data tests: checkout VFS path exists and is not a junction" ;;
-    *) echo "external-data tests: operator VFS junction removal failed" ;;
-  esac
-  return 1
+    powershell.exe -NoLogo -NoProfile -NonInteractive -Command '
+        $ErrorActionPreference = "Stop"
+        $path = $env:CELLGOV_CI_WORKSPACE_VFS
+        $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        if ($null -eq $item) { exit 0 }
+        if ($item.LinkType -ne "Junction") { exit 3 }
+        [System.IO.Directory]::Delete($path, $false)
+        if (Test-Path -LiteralPath $path) { exit 4 }' >/dev/null 2>&1
+    case $? in
+        0) return 0 ;;
+        3) echo "external-data tests: checkout VFS path exists and is not a junction" ;;
+        *) echo "external-data tests: operator VFS junction removal failed" ;;
+    esac
+    return 1
 }
 
 unmount_operator_vfs || exit 2
 
 powershell.exe -NoLogo -NoProfile -NonInteractive -Command \
-  '$ErrorActionPreference = "Stop"; New-Item -ItemType Junction -Path $env:CELLGOV_CI_WORKSPACE_VFS -Target $env:CELLGOV_CI_OPERATOR_VFS | Out-Null' || {
-    echo "external-data tests: operator VFS mount failed"; exit 2;
-  }
+    '$ErrorActionPreference = "Stop"; New-Item -ItemType Junction -Path $env:CELLGOV_CI_WORKSPACE_VFS -Target $env:CELLGOV_CI_OPERATOR_VFS | Out-Null' || {
+        echo "external-data tests: operator VFS mount failed"; exit 2;
+    }
 
 trap 'unmount_operator_vfs || exit 2' EXIT
 
 tests_status=0
 cargo test --workspace --locked --features "$external_data_features" \
-  >"$run_dir/external-data-tests.log" 2>&1 || tests_status=$?
+    >"$run_dir/external-data-tests.log" 2>&1 || tests_status=$?
 if [ "$tests_status" -eq 0 ]; then
-  echo "external-data tests: pass"
+    echo "external-data tests: pass"
 else
-  echo "external-data tests: fail (exit $tests_status)"
+    echo "external-data tests: fail (exit $tests_status)"
 fi
 
 build_status=0
 cargo build --release --locked -p cellgov_cli --features decrypt \
-  >"$run_dir/anchor-build.log" 2>&1 || build_status=$?
+    >"$run_dir/anchor-build.log" 2>&1 || build_status=$?
 
 anchor_status=0
 if [ "$build_status" -eq 0 ]; then
-  target/release/cellgov.exe --vfs-root "$CELLGOV_PS3_VFS_ROOT" \
-    --no-color --no-progress --no-input boot bench --all --runs 1 \
-    >"$run_dir/anchor-sweep.log" 2>&1 || anchor_status=$?
-  tally=$(grep -E '^boot bench --all:' "$run_dir/anchor-sweep.log" | tail -n 1)
-  if [ -n "$tally" ]; then
-    echo "$tally"
-  else
-    echo "boot bench --all: no tally (exit $anchor_status)"
-  fi
+    target/release/cellgov.exe --vfs-root "$CELLGOV_PS3_VFS_ROOT" \
+        --no-color --no-progress --no-input boot bench --all --runs 1 \
+        >"$run_dir/anchor-sweep.log" 2>&1 || anchor_status=$?
+    tally=$(grep -E '^boot bench --all:' "$run_dir/anchor-sweep.log" | tail -n 1)
+    if [ -n "$tally" ]; then
+        echo "$tally"
+    else
+        echo "boot bench --all: no tally (exit $anchor_status)"
+    fi
 else
-  anchor_status=$build_status
-  echo "boot bench --all: build failed (exit $build_status)"
+    anchor_status=$build_status
+    echo "boot bench --all: build failed (exit $build_status)"
 fi
 
 if [ "$tests_status" -ne 0 ] || [ "$anchor_status" -ne 0 ]; then
-  exit 1
+    exit 1
 fi
