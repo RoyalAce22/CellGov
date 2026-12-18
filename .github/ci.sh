@@ -261,13 +261,30 @@ gate() {
 # after a red test step. The set is deterministic, so this run finds
 # what the failed test found. The directory starts empty: a stored
 # artifact refuses a later finding with different evidence at its path.
+#
+# `smoke-artifacts debug` and `smoke-artifacts release` run one profile,
+# the one a test leg has built; the other profile would build cold and
+# can push the leg past its timeout. With no profile both run.
 smoke_artifacts() {
     rm -rf target/fuzz-smoke
-    timed fuzz-smoke-debug cargo run -p cellgov_cli --locked -- dev fuzz smoke \
-        --artifacts-dir target/fuzz-smoke/debug --regressions crates/cellgov_fuzz/regressions \
-        --spu-references crates/cellgov_fuzz/tests/fixtures/spu_reference
-    timed fuzz-smoke-release cargo run -p cellgov_cli --locked --release -- dev fuzz smoke \
-        --artifacts-dir target/fuzz-smoke/release --regressions crates/cellgov_fuzz/regressions \
+    case $smoke_profile in
+        debug) smoke_run debug ;;
+        release) smoke_run release --release --features cellgov_cli/decrypt ;;
+        both)
+            smoke_run debug
+            smoke_run release --release --features cellgov_cli/decrypt
+            ;;
+    esac
+}
+
+# smoke_run <profile> [cargo flags...]: the smoke set in one profile. The
+# release run turns on `decrypt`, as the release test half does, so it
+# does not rebuild the CLI without that feature.
+smoke_run() {
+    local profile=$1
+    shift
+    timed "fuzz-smoke-$profile" cargo run -p cellgov_cli --locked "$@" -- dev fuzz smoke \
+        --artifacts-dir "target/fuzz-smoke/$profile" --regressions crates/cellgov_fuzz/regressions \
         --spu-references crates/cellgov_fuzz/tests/fixtures/spu_reference
 }
 
@@ -624,7 +641,17 @@ case "${1:-full}" in
     test-release) run_group test-release test_release_half ;;
     test-linux) run_group test-linux test_linux ;;
     local) run_group local test_local ;;
-    smoke-artifacts) run_group smoke-artifacts smoke_artifacts ;;
+    smoke-artifacts)
+        smoke_profile=${2:-both}
+        case $smoke_profile in
+            debug | release | both) ;;
+            *)
+                echo "usage: $0 smoke-artifacts [debug|release]" >&2
+                exit 2
+                ;;
+        esac
+        run_group smoke-artifacts smoke_artifacts
+        ;;
     deny) run_group deny deny ;;
     toolchain) toolchain_check "${2:?usage: $0 toolchain <name>}" ;;
     versions) versions ;;
@@ -649,7 +676,7 @@ case "${1:-full}" in
         run_group local test_local
         ;;
     *)
-        echo "usage: $0 {lint|check|test|test-linux|local|smoke-artifacts|deny|toolchain <name>|versions|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
+        echo "usage: $0 {lint|check|test|test-linux|local|smoke-artifacts [debug|release]|deny|toolchain <name>|versions|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
         exit 2
         ;;
 esac

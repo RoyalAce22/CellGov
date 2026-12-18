@@ -316,7 +316,7 @@ jobs:
       - name: Store fuzz smoke artifacts
         if: failure() && steps.tests.outcome == 'failure'
         continue-on-error: true
-        run: bash .github/ci.sh smoke-artifacts
+        run: bash .github/ci.sh smoke-artifacts ${{ matrix.half }}
 
       - name: Upload fuzz smoke artifacts
         if: failure() && steps.tests.outcome == 'failure'
