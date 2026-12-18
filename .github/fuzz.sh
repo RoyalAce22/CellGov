@@ -57,8 +57,32 @@ evaluate() {
 # and run here. The SPU DMA-put claim runs 768 cases per SPU descriptor;
 # at 194 descriptors (149,000 cases) its release run took 20 s on Linux
 # and 25 s on Windows on one workstation (2026-10-21).
+#
+# A filter that matches no test passes with "0 passed", so the job
+# requires each test named here to have passed, and no other test to have
+# run. A rename or a new ignored reach test turns it red until this list
+# follows. The log is kept in the job's output, as the sweeps' logs are.
+reach_tests=(
+    structured_spu_state_bias_reaches_a_dma_put_and_a_conditional_store
+)
+
 reach() {
-    cargo test --release -p cellgov_fuzz --locked --test it -- --ignored engine_tests::
+    fresh "$out/reach"
+    cargo test --release -p cellgov_fuzz --locked --test it -- --ignored engine_tests:: 2>&1 \
+        | tee "$out/reach/reach.log"
+    local log name missing=0
+    log=$(< "$out/reach/reach.log")
+    for name in "${reach_tests[@]}"; do
+        case "$log" in
+            *"test engine_tests::$name ... ok"*) ;;
+            *) echo "fuzz reach: engine_tests::$name did not pass" >&2; missing=1 ;;
+        esac
+    done
+    case "$log" in
+        *"test result: ok. ${#reach_tests[@]} passed"*) ;;
+        *) echo "fuzz reach: expected ${#reach_tests[@]} test(s) to run and pass" >&2; missing=1 ;;
+    esac
+    return "$missing"
 }
 
 smoke() {
