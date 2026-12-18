@@ -48,10 +48,11 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
 
 # The toolchain of every job, and the reason for it. Each version has one
-# source, and `ci.sh versions` reads all three:
+# source, and `ci.sh versions` reads all four:
 # - the pin: `channel` of rust-toolchain.toml;
 # - the MSRV: `rust-version` of [workspace.package] in Cargo.toml;
-# - the nightly: FUZZ_NIGHTLY in .github/ci.env.
+# - the nightly: FUZZ_NIGHTLY in .github/ci.env;
+# - the microtests job's toolchain: MICROTESTS_TOOLCHAIN in .github/ci.env.
 #
 # | Job                              | Toolchain | Reason                                          |
 # |----------------------------------|-----------|-------------------------------------------------|
@@ -64,18 +65,19 @@ env:
 # | ci: msrv; the push gate's check  | MSRV      | the MSRV promise is that the workspace builds   |
 # | and Linux allocation gate        |           | on it                                           |
 # | ci: test, microtests;            | stable    | a test result does not depend on the toolchain, |
-# | fuzz.yml; sweeps.yml             |           | and stable is what a user builds with           |
+# | the push gate's microtests image;|           | and stable is what a user builds with; the      |
+# | fuzz.yml; sweeps.yml             |           | image takes the host's stable version, so its   |
+# |                                  |           | tag names a fixed version                       |
 # | ci: test-beta                    | beta      | shows a toolchain regression before stable      |
 # | decoder-sweep.yml;               | pin       | a weekly run that changes only when the tree    |
 # | private/external-data.yml        |           | does, so a red run names a commit               |
 # | loader-fuzz.yml                  | nightly   | libFuzzer needs a nightly; a dated one makes a  |
 # |                                  |           | toolchain change a commit                       |
-# | the push gate's microtests image | pin       | the image tag names a fixed version, so the     |
-# |                                  |           | gate's pass record can key on it                |
 
 jobs:
-  # The pin and the MSRV reach the jobs that install them as outputs of
-  # this job, read from their sources rather than copied.
+  # The pin, the MSRV and the microtests job's toolchain reach the jobs
+  # that install them as outputs of this job, read from their sources
+  # rather than copied.
   config:
     name: config
     runs-on: ubuntu-latest
@@ -83,6 +85,7 @@ jobs:
     outputs:
       msrv: ${{ steps.read.outputs.msrv }}
       pinned: ${{ steps.read.outputs.pinned }}
+      microtests: ${{ steps.read.outputs.microtests }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -395,23 +398,24 @@ jobs:
   # on main saves an entry. Linux only: the build needs Docker
   # with Linux containers, which the Windows runner does not run.
   microtests:
-    name: microtests (stable, ubuntu-latest, blocking)
+    name: microtests (${{ needs.config.outputs.microtests }}, ubuntu-latest, blocking)
+    needs: config
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      RUSTUP_TOOLCHAIN: stable
+      RUSTUP_TOOLCHAIN: ${{ needs.config.outputs.microtests }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
-      - name: Install stable toolchain
+      - name: Install ${{ needs.config.outputs.microtests }} toolchain
         uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d9714d64511d8e1b74de
         with:
-          toolchain: stable
+          toolchain: ${{ needs.config.outputs.microtests }}
 
-      - name: Require the stable toolchain
-        run: bash .github/ci.sh toolchain stable
+      - name: Require the ${{ needs.config.outputs.microtests }} toolchain
+        run: bash .github/ci.sh toolchain '${{ needs.config.outputs.microtests }}'
 
       # Restores the stable test leg's entry and saves nothing; see the
       # test job's cache step.

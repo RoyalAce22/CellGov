@@ -460,13 +460,16 @@ pinned_toolchain() { toml_value rust-toolchain.toml toolchain channel; }
 workspace_msrv() { toml_value Cargo.toml workspace.package rust-version; }
 
 # versions: one `name=value` line per toolchain version the workflows
-# install, for $GITHUB_OUTPUT. The nightly comes from .github/ci.env.
+# install, for $GITHUB_OUTPUT. The nightly and the microtests job's
+# toolchain come from .github/ci.env.
 versions() {
     local pinned msrv
     pinned=$(pinned_toolchain)
     msrv=$(workspace_msrv)
     test -n "$FUZZ_NIGHTLY"
-    printf 'pinned=%s\nmsrv=%s\nnightly=%s\n' "$pinned" "$msrv" "$FUZZ_NIGHTLY"
+    test -n "$MICROTESTS_TOOLCHAIN"
+    printf 'pinned=%s\nmsrv=%s\nnightly=%s\nmicrotests=%s\n' \
+        "$pinned" "$msrv" "$FUZZ_NIGHTLY" "$MICROTESTS_TOOLCHAIN"
 }
 
 # Runs each tests/micro/<subsystem>/<name>/build.sh in <image>, with the
@@ -611,17 +614,20 @@ data() {
     timed data-suites data_suites
 }
 
-# The image the pre-push gate runs the microtests group in: the pinned
-# toolchain, with the cargo-nextest version of the workflow's microtests
-# job. It prints the image's tag and the two versions.
+# The image the pre-push gate runs the microtests group in: the version
+# of MICROTESTS_TOOLCHAIN installed on the host, with the cargo-nextest
+# version of the workflow's microtests job. The tag names both versions.
+# It prints the image's tag and the two versions.
 microtests_image() {
     local toolchain nextest
-    toolchain=$(pinned_toolchain) || return 1
+    toolchain=$(rustup run "$MICROTESTS_TOOLCHAIN" rustc --version | cut -d' ' -f2) || return 1
     # Each workflow job that installs cargo-nextest pins the same version.
     nextest=$(sed -n 's/^ *tool: cargo-nextest@//p' .github/workflows/ci.yml | sort -u)
     # A command substitution does not inherit `set -e`, so the check returns.
-    if [ -z "$toolchain" ] || [ -z "$nextest" ] || [ "$(printf '%s\n' "$nextest" | wc -l)" -ne 1 ]; then
-        echo "ci.sh: no pinned toolchain, or not one cargo-nextest version, in the workflow" >&2
+    # The rust image publishes a tag per release version only.
+    if ! [[ $toolchain =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || [ -z "$nextest" ] ||
+        [ "$(printf '%s\n' "$nextest" | wc -l)" -ne 1 ]; then
+        echo "ci.sh: $MICROTESTS_TOOLCHAIN on the host is not a release version ($toolchain), or the workflow has not one cargo-nextest version" >&2
         return 1
     fi
     echo "cellgov-microtests:$toolchain-nextest-$nextest $toolchain $nextest"
