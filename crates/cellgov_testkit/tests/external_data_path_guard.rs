@@ -199,36 +199,61 @@ fn defines_the_boundary(path: &Path) -> bool {
         .is_some_and(|n| n.to_string_lossy().ends_with("_guard.rs"))
 }
 
-/// The external-data features, read from the CI workflow's `EXTERNAL_DATA_FEATURES`.
+/// The external-data features, read from `EXTERNAL_DATA_FEATURES` in `.github/ci.env`.
 ///
 /// CI type-checks exactly that list, so this guard reads it there and
 /// cannot drift from the workflow. Entries arrive as `crate/feature`;
 /// only the feature half appears in a `cfg`.
 fn external_data_features(root: &Path) -> Vec<String> {
-    let ci = root.join(".github").join("workflows").join("ci.yml");
-    let text =
-        fs::read_to_string(&ci).unwrap_or_else(|e| panic!("cannot read {}: {e}", ci.display()));
-    let after = text
-        .split_once("EXTERNAL_DATA_FEATURES:")
-        .map(|(_, rest)| rest)
-        .expect("ci.yml declares EXTERNAL_DATA_FEATURES");
-    let list: String = after
-        .lines()
-        .skip_while(|l| l.trim().is_empty() || l.trim() == ">-")
-        .take_while(|l| l.contains('/'))
-        .collect();
-    let features: Vec<String> = list
-        .split(',')
-        .filter_map(|entry| entry.trim().split_once('/'))
-        .map(|(_, feature)| feature.trim().to_string())
-        .filter(|f| !f.is_empty())
-        .collect();
+    let ci_env = root.join(".github").join("ci.env");
+    let text = fs::read_to_string(&ci_env)
+        .unwrap_or_else(|e| panic!("cannot read {}: {e}", ci_env.display()));
+    let features = parse_external_data_features(&text);
     assert!(
         !features.is_empty(),
         "no external-data features parsed from {}",
-        ci.display()
+        ci_env.display()
     );
     features
+}
+
+/// The feature halves of the double-quoted `EXTERNAL_DATA_FEATURES` value in `ci.env` text.
+///
+/// The value may run over several lines. The function drops the
+/// whitespace in it, as the scripts that source the file do.
+///
+/// # Panics
+///
+/// Panics when the text assigns the key more than once. The scripts
+/// source the file with bash, which keeps the last assignment and
+/// appends on `+=`, while this function reads the first.
+fn parse_external_data_features(text: &str) -> Vec<String> {
+    let assignments = text
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .filter(|l| l.contains("EXTERNAL_DATA_FEATURES=") || l.contains("EXTERNAL_DATA_FEATURES+="))
+        .count();
+    assert!(
+        assignments <= 1,
+        "ci.env assigns EXTERNAL_DATA_FEATURES {assignments} times, and once is the limit: \
+         the scripts that source it use the last assignment and this guard reads the first"
+    );
+    let start = text
+        .lines()
+        .position(|l| l.starts_with("EXTERNAL_DATA_FEATURES=\""))
+        .expect("ci.env assigns EXTERNAL_DATA_FEATURES=\"...\" at the start of a line");
+    let value = text.lines().skip(start).collect::<Vec<_>>().join("\n");
+    let list = value
+        .split_once('"')
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map(|(list, _)| list)
+        .expect("the EXTERNAL_DATA_FEATURES value in ci.env closes its double quotes");
+    let list: String = list.chars().filter(|c| !c.is_whitespace()).collect();
+    list.split(',')
+        .filter_map(|entry| entry.split_once('/'))
+        .map(|(_, feature)| feature.to_string())
+        .filter(|f| !f.is_empty())
+        .collect()
 }
 
 /// Whether the file declares an external-data feature in a `cfg`.
@@ -525,6 +550,38 @@ fn ci_yields_the_external_data_features_the_exemption_reads() {
         "#[cfg(test)]",
         &features
     ));
+}
+
+#[test]
+fn ci_env_feature_list_reads_the_same_however_it_is_wrapped() {
+    let expected = ["decrypt", "microtests", "ps3-hardware"];
+    for text in [
+        "# EXTERNAL_DATA_FEATURES=\"x/comment\"\nEXTERNAL_DATA_FEATURES=\"a/decrypt,b/microtests,c/ps3-hardware\"\n",
+        "EXTERNAL_DATA_FEATURES=\"a/decrypt,b/micro\ntests,\n  c/ps3-hardware\n\"\nOTHER=\"d/other\"\n",
+        "EXTERNAL_DATA_FEATURES=\"\r\na/decrypt \t,\r\nb/microtests,\r\nc/ps3-hardware\r\n\"\r\n",
+    ] {
+        assert_eq!(parse_external_data_features(text), expected, "{text}");
+    }
+}
+
+/// A refusal is a panic, so these rows cannot join the table above.
+#[test]
+fn ci_env_feature_list_assigned_a_second_time_is_refused() {
+    for second in [
+        "EXTERNAL_DATA_FEATURES+=\",c/ps3-hardware\"",
+        "EXTERNAL_DATA_FEATURES=\"a/decrypt\"",
+        "export EXTERNAL_DATA_FEATURES=\"a/decrypt\"",
+    ] {
+        let text = format!("EXTERNAL_DATA_FEATURES=\"a/decrypt,b/microtests\"\n{second}\n");
+        let Err(refusal) = std::panic::catch_unwind(|| parse_external_data_features(&text)) else {
+            panic!("{second:?} changes the list the scripts read and was accepted");
+        };
+        let message = refusal.downcast_ref::<String>().map_or("", String::as_str);
+        assert!(
+            message.contains("assigns EXTERNAL_DATA_FEATURES 2 times"),
+            "{second:?} was refused for another reason: {message:?}"
+        );
+    }
 }
 
 #[test]

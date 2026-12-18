@@ -14,7 +14,8 @@
 
 set -euo pipefail
 
-external_data_features="${EXTERNAL_DATA_FEATURES:-$(sed -n '/^[[:space:]]*EXTERNAL_DATA_FEATURES: >-/{n;p;}' .github/workflows/ci.yml | tr -d '[:space:]')}"
+. .github/ci.env
+external_data_features=${EXTERNAL_DATA_FEATURES//[[:space:]]/}
 test -n "$external_data_features"
 
 summary() {
@@ -370,7 +371,21 @@ microtests() {
 # `cellgov_install` target. The testkit guard
 # `data_group_targets_guard` fails when a gated target is missing from
 # its list.
-data_features=${external_data_features//,runner_ps3\/ps3-hardware/}
+live_console_feature=runner_ps3/ps3-hardware
+data_features=
+live_console_listed=0
+IFS=, read -ra listed_features <<<"$external_data_features"
+for feature in "${listed_features[@]}"; do
+    if [ "$feature" = "$live_console_feature" ]; then
+        live_console_listed=1
+    else
+        data_features+=${data_features:+,}$feature
+    fi
+done
+if [ "$live_console_listed" != 1 ]; then
+    echo "ci.sh: $live_console_feature is not in EXTERNAL_DATA_FEATURES (.github/ci.env)" >&2
+    exit 1
+fi
 data_targets="firmware_set_load lv2_census_firmware lv2_kernel_of_record repository_census_firmware hypercall_census_run_firmware region_counter_boot_firmware process_spawn_microtest microtests lv2_call_contended_microtest spurs_microtest title_witnesses obs_null_sink authority_id bench_stdout_purity system_ver_floor"
 install_data_targets="npdrm_oracle_vectors parity_pkg parity_disc parity_title_digests firmware_pipeline_end_to_end parity_firmware_decrypt"
 

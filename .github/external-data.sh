@@ -4,7 +4,7 @@
 
 set -uo pipefail
 
-external_data_features="${EXTERNAL_DATA_FEATURES:-$(sed -n '/^[[:space:]]*EXTERNAL_DATA_FEATURES: >-/{n;p;}' .github/workflows/ci.yml | tr -d '[:space:]')}"
+external_data_features="$(. .github/ci.env && printf '%s' "${EXTERNAL_DATA_FEATURES//[[:space:]]/}")"
 test -n "$external_data_features" || { echo "external-data tests: configuration failed"; exit 2; }
 test -n "${CELLGOV_CI_LOG_DIR:-}" || { echo "external-data tests: runner log directory is not configured"; exit 2; }
 test -n "${CELLGOV_PS3_VFS_ROOT:-}" || { echo "anchor regression check: VFS root is not configured"; exit 2; }
