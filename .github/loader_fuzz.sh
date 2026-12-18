@@ -26,7 +26,18 @@ cargo_fuzz_sha256=b5b704018b63e0f151c17a057ac53b5111e1db545d1b9f72fee79f08a54593
 seed() {
     local target=$1
     mkdir -p "fuzz/inputs/$target"
-    cp fuzz/seeds/*.bin "fuzz/inputs/$target/"
+    copy_seeds "fuzz/inputs/$target"
+}
+
+# With no .bin file the glob stays unexpanded, so the run stops here and
+# names the empty seed directory instead of a file called `*.bin`.
+copy_seeds() {
+    local seeds=(fuzz/seeds/*.bin)
+    if [ ! -e "${seeds[0]}" ]; then
+        echo "loader-fuzz: the seed directory fuzz/seeds is empty (no .bin file)" >&2
+        return 1
+    fi
+    cp "${seeds[@]}" "$1/"
 }
 
 count() {
@@ -105,7 +116,7 @@ minimize() {
     echo "loader-fuzz: $target: $(count "$target") inputs before minimizing"
     rm -rf "$merged"
     mkdir -p "$merged"
-    cp fuzz/seeds/*.bin "$merged/"
+    copy_seeds "$merged"
     cargo "+$toolchain" fuzz run --fuzz-dir fuzz --target "$(host)" -s "$sanitizer" "$target" "$merged" "$dir" -- \
         -merge=1 "-timeout=$timeout_s" "-rss_limit_mb=$rss_mb"
     rm -rf "$dir"
@@ -114,8 +125,9 @@ minimize() {
 }
 
 # Names a run's outcome from the fuzz step's result and the files libFuzzer
-# left under fuzz/artifacts/<target>: a crash, a timeout or out-of-memory
-# input, or clean. The prefixes are libFuzzer's own artifact names.
+# left under fuzz/artifacts/<target>: a crash, a leak, a timeout or
+# out-of-memory input, or clean. The prefixes are libFuzzer's own
+# artifact names.
 outcome() {
     local target=$1 result=$2 dir="fuzz/artifacts/$1" kind file
     case "$result" in
@@ -133,7 +145,8 @@ outcome() {
         for file in "$dir/$kind-"*; do
             [ -e "$file" ] || continue
             case "$kind" in
-                crash | leak) echo "loader-fuzz $target: crash, input $(basename "$file") in artifact loader-fuzz-$target" ;;
+                crash) echo "loader-fuzz $target: crash, input $(basename "$file") in artifact loader-fuzz-$target" ;;
+                leak) echo "loader-fuzz $target: leak, input $(basename "$file") in artifact loader-fuzz-$target" ;;
                 *) echo "loader-fuzz $target: timeout/out-of-memory, input $(basename "$file") in artifact loader-fuzz-$target" ;;
             esac
             return 0

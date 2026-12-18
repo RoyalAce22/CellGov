@@ -140,8 +140,8 @@ outcome() {
         137) echo "fuzz $job: killed, most likely out of memory (exit 137)" ;;
         *)
             files=0
-            if [ -d "$out" ]; then
-                files=$(find "$out" -type f | wc -l | tr -d '[:space:]')
+            if [ -d "$out/$job" ]; then
+                files=$(find "$out/$job" -type f | wc -l | tr -d '[:space:]')
             fi
             echo "fuzz $job: finding or refusal (exit $status); $files file(s) in artifact $artifact"
             ;;

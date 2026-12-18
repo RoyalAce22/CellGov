@@ -18,9 +18,13 @@
 # `ci.sh data` leaves out. `ci.sh data` runs the data suites only and records
 # each run in the operator's ledger.
 
-set -uo pipefail
+set -euo pipefail
 
-listed_features="$(. .github/ci.env && printf '%s' "${EXTERNAL_DATA_FEATURES//[[:space:]]/}")"
+# Each gate command below runs as `command || status=$?`, which `set -e`
+# does not stop on, so a failed test run still reaches the anchor sweep
+# and the script reports each command's result.
+listed_features="$(. .github/ci.env && printf '%s' "${EXTERNAL_DATA_FEATURES//[[:space:]]/}")" ||
+    listed_features=
 test -n "$listed_features" || { echo "external-data tests: configuration failed"; exit 2; }
 # The live-console suite drives the PS3, so it runs only on the operator's
 # request, as in `ci.sh data`. A renamed feature fails the run, so the suite
@@ -79,6 +83,7 @@ test -d "$operator_vfs_root/.cellgov/installs" || {
 # killed run runs no EXIT trap, so the next run calls this before it mounts.
 # Anything at the path that is not a junction is left alone and fails the run.
 unmount_operator_vfs() {
+    local status=0
     powershell.exe -NoLogo -NoProfile -NonInteractive -Command '
         $ErrorActionPreference = "Stop"
         $path = $env:CELLGOV_CI_WORKSPACE_VFS
@@ -86,8 +91,8 @@ unmount_operator_vfs() {
         if ($null -eq $item) { exit 0 }
         if ($item.LinkType -ne "Junction") { exit 3 }
         [System.IO.Directory]::Delete($path, $false)
-        if (Test-Path -LiteralPath $path) { exit 4 }' >/dev/null 2>&1
-    case $? in
+        if (Test-Path -LiteralPath $path) { exit 4 }' >/dev/null 2>&1 || status=$?
+    case $status in
         0) return 0 ;;
         3) echo "external-data tests: checkout VFS path exists and is not a junction" ;;
         *) echo "external-data tests: operator VFS junction removal failed" ;;
@@ -122,7 +127,7 @@ if [ "$build_status" -eq 0 ]; then
     target/release/cellgov.exe --vfs-root "$CELLGOV_PS3_VFS_ROOT" \
         --no-color --no-progress --no-input boot bench --all --runs 1 \
         >"$run_dir/anchor-sweep.log" 2>&1 || anchor_status=$?
-    tally=$(grep -E '^boot bench --all:' "$run_dir/anchor-sweep.log" | tail -n 1)
+    tally=$(grep -E '^boot bench --all:' "$run_dir/anchor-sweep.log" | tail -n 1) || tally=
     if [ -n "$tally" ]; then
         echo "$tally"
     else
