@@ -137,9 +137,12 @@ impl Store {
             .arg(self.root.join("title.toml"))
             .args(["--max-steps", "1", "--no-progress", "--vfs-root"])
             .arg(self.root.join("dev_hdd0"))
-            // An operator's exported root would swap the store under
-            // the run.
+            // `--vfs-root` outranks an exported root; the removal keeps
+            // the operator's shell out of the run all the same.
             .env_remove("CELLGOV_PS3_VFS_ROOT")
+            // An exported switch would boot with no firmware, and so
+            // with no floor warning.
+            .env_remove("CELLGOV_NO_FIRMWARE_DIR")
             .current_dir(workspace_root())
             .output()
             .expect("spawn cellgov boot run");
