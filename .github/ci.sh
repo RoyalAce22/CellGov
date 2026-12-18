@@ -33,14 +33,31 @@ group_line() {
 # A failure also prints the group line and exits with the command's
 # status. CELLGOV_TIMING_RECORD=<file> appends one tab-separated row per
 # command: `<group>/<label>`, seconds, exit status, the command.
+# Under GitHub Actions the command's output goes in a collapsed
+# `<group>/<label>` section that closes before the timing line, and a
+# failure also prints an `::error::` line that names the command.
 timed() {
-    local label=$1 start=$SECONDS status=0
+    local label=$1 start=$SECONDS status=0 message
     shift
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then
+        echo "::group::$group/$label"
+    fi
     "$@" || status=$?
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then
+        echo "::endgroup::"
+    fi
     if [ "$status" -eq 0 ]; then
         echo "ci.sh: $group/$label $((SECONDS - start))s"
     else
         echo "ci.sh: $group/$label $((SECONDS - start))s (exit $status)"
+        if [ -n "${GITHUB_ACTIONS:-}" ]; then
+            # A workflow command's message escapes %, CR and LF.
+            message="ci.sh: $group/$label failed (exit $status): $*"
+            message=${message//%/%25}
+            message=${message//$'\r'/%0D}
+            message=${message//$'\n'/%0A}
+            echo "::error::$message"
+        fi
     fi
     if [ -n "${CELLGOV_TIMING_RECORD:-}" ]; then
         printf '%s\t%s\t%s\t%s\n' "$group/$label" "$((SECONDS - start))" "$status" "$*" >>"$CELLGOV_TIMING_RECORD"
@@ -343,7 +360,8 @@ gate_release_tests() {
 
 # side_by_side <log> <first> <second>: runs both lanes at once and fails
 # with the first failure. The second lane writes to <log>, which prints
-# after both end.
+# after both end. Only the first lane writes to the job log while both
+# run, so each lane's GitHub Actions sections stay whole.
 side_by_side() {
     local log=$1 first_pid second_pid status=0 second_status=0
     mkdir -p "$gate_root"
