@@ -71,6 +71,16 @@ jobs:
           FUZZ_TOOLCHAIN: ${{ steps.versions.outputs.nightly }}
         run: bash .github/loader_fuzz.sh run '${{ matrix.target }}'
 
+      # Drops the inputs a later one made redundant, so the set and its
+      # artifact grow only with coverage. Runs after a crash too; a
+      # failed or timed-out merge leaves the grown set for the save.
+      - name: Minimize the inputs
+        if: ${{ !cancelled() && (steps.fuzz.outcome == 'success' || steps.fuzz.outcome == 'failure') }}
+        timeout-minutes: 10
+        env:
+          FUZZ_TOOLCHAIN: ${{ steps.versions.outputs.nightly }}
+        run: bash .github/loader_fuzz.sh minimize '${{ matrix.target }}'
+
       # Saved on failure too: the inputs that reached the crash are the
       # set the next run should start from.
       - name: Save the inputs for the next run
@@ -93,7 +103,7 @@ jobs:
             | tee -a "$GITHUB_STEP_SUMMARY"
 
       # A crash artifact replays with
-      # `cargo +nightly fuzz run --fuzz-dir fuzz <target> <artifact>`.
+      # `cargo +nightly fuzz run --fuzz-dir fuzz --target x86_64-unknown-linux-gnu <target> <artifact>`.
       - name: Preserve the crash artifacts
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

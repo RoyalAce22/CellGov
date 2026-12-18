@@ -70,8 +70,16 @@ install() {
     cargo fuzz --version
 }
 
+# The fuzz targets' triple: the host of the fuzz toolchain. cargo-fuzz
+# otherwise builds for the triple it was built for, and the release
+# binary of the install is a musl build: musl has no address sanitizer
+# and the nightly no musl std.
+host() {
+    rustc "+$toolchain" -vV | sed -n 's/^host: //p'
+}
+
 build() {
-    cargo "+$toolchain" fuzz build --fuzz-dir fuzz -s "$sanitizer" "$@"
+    cargo "+$toolchain" fuzz build --fuzz-dir fuzz --target "$(host)" -s "$sanitizer" "$@"
 }
 
 # Prints the input count before and after, so two runs in a row show
@@ -80,10 +88,29 @@ run() {
     local target=$1 status=0
     seed "$target"
     echo "loader-fuzz: $target: $(count "$target") inputs at start"
-    cargo "+$toolchain" fuzz run --fuzz-dir fuzz -s "$sanitizer" "$target" "fuzz/inputs/$target" -- \
+    cargo "+$toolchain" fuzz run --fuzz-dir fuzz --target "$(host)" -s "$sanitizer" "$target" "fuzz/inputs/$target" -- \
         "-max_total_time=$seconds" "-timeout=$timeout_s" "-rss_limit_mb=$rss_mb" || status=$?
     echo "loader-fuzz: $target: $(count "$target") inputs at end"
     return "$status"
+}
+
+# The workflow's minimize, between the fuzz step and the save: libFuzzer's
+# merge starts a new set from the committed seeds and adds from the grown
+# set only the inputs that bring new coverage. The seeds stay whatever
+# they cover. The grown set is replaced only when the merge succeeds, so
+# a failed merge leaves it whole for the save. Prints the count before and
+# after.
+minimize() {
+    local target=$1 dir="fuzz/inputs/$1" merged="fuzz/inputs/$1.min"
+    echo "loader-fuzz: $target: $(count "$target") inputs before minimizing"
+    rm -rf "$merged"
+    mkdir -p "$merged"
+    cp fuzz/seeds/*.bin "$merged/"
+    cargo "+$toolchain" fuzz run --fuzz-dir fuzz --target "$(host)" -s "$sanitizer" "$target" "$merged" "$dir" -- \
+        -merge=1 "-timeout=$timeout_s" "-rss_limit_mb=$rss_mb"
+    rm -rf "$dir"
+    mv "$merged" "$dir"
+    echo "loader-fuzz: $target: $(count "$target") inputs after minimizing"
 }
 
 # Names a run's outcome from the fuzz step's result and the files libFuzzer
@@ -121,9 +148,10 @@ case "${1:-}" in
     restore) restore "${2:?target}" ;;
     build) shift; build "$@" ;;
     run) run "${2:?target}" ;;
+    minimize) minimize "${2:?target}" ;;
     outcome) outcome "${2:?target}" "${3:-}" ;;
     *)
-        echo "usage: $0 {install|seed <target>|restore <target>|build [args]|run <target>|outcome <target> <step result>}" >&2
+        echo "usage: $0 {install|seed <target>|restore <target>|build [args]|run <target>|minimize <target>|outcome <target> <step result>}" >&2
         exit 2
         ;;
 esac
