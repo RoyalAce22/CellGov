@@ -36,6 +36,24 @@ round_trip() {
     ignored cellgov_float lib round_tests::every_single_precision_pattern_round_trips
 }
 
+# 1701 s (this workstation, 2026-12-18): the single-precision square
+# root in the four rounding modes over every positive finite operand.
+divsqrt() {
+    ignored cellgov_float lib ppc_divsqrt_tests::every_single_operand_root_rounds_like_the_oracle
+}
+
+# 458 s (this workstation, 2026-12-18): the four VMX word conversions
+# over every word at scales 0 and 31.
+vmx_convert() {
+    ignored cellgov_float lib vmx_convert_tests::every_word_converts_like_the_host_at_scales_0_and_31
+}
+
+# 1419 s (this workstation, 2026-12-18): VMX multiply-add over every vA
+# word, two vB/vC pairs, every mode.
+vmx_madd() {
+    ignored cellgov_float lib vmx_madd_tests::every_va_word_matches_the_oracle
+}
+
 # 241 s: the four integer and float conversions over every operand.
 conversion() {
     ignored cellgov_spu lib exec::dispatch::conversion_tests::every_operand_at_scale_0_matches_the_oracle
@@ -81,13 +99,16 @@ outcome() {
 case "${1:-}" in
     outcome) outcome "${2:?job}" "${3:-}" "${4:?artifact name}" ;;
     round-trip) round_trip ;;
+    divsqrt) divsqrt ;;
+    vmx-convert) vmx_convert ;;
+    vmx-madd) vmx_madd ;;
     conversion) conversion ;;
     estimates) estimates ;;
     compare) compare ;;
     fesd) fesd ;;
     fm) fm ;;
     *)
-        echo "usage: $0 {round-trip|conversion|estimates|compare|fesd|fm|outcome <job> <status> <artifact>}" >&2
+        echo "usage: $0 {round-trip|divsqrt|vmx-convert|vmx-madd|conversion|estimates|compare|fesd|fm|outcome <job> <status> <artifact>}" >&2
         exit 2
         ;;
 esac
