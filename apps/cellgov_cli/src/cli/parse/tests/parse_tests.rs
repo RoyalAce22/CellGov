@@ -178,7 +178,7 @@ fn an_attribute_query_names_a_mode() {
 }
 
 #[test]
-fn boot_bench_all_stands_in_for_the_title_selector() {
+fn boot_bench_all_stands_in_for_the_title_selector_and_alone_takes_a_save_tally() {
     assert!(parse(&["boot", "bench", "--all"]).is_ok());
     assert!(parse(&[
         "boot",

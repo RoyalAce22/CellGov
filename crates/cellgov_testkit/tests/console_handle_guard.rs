@@ -14,6 +14,7 @@
 mod common;
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use common::{assert_scan_contains_guard, read, workspace_root, workspace_rs_files};
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
@@ -21,8 +22,12 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 /// How a listed site keeps the in-process tests off its handle.
 #[derive(Clone, Copy)]
 enum Shield {
-    /// Every handle call sits in an item under `#[cfg(not(test))]`,
-    /// which the test build does not compile. The scan checks it.
+    /// Every handle call sits in an item under `#[cfg(not(test))]`.
+    ///
+    /// Only the crate built as a test harness drops that item. A
+    /// library keeps it in its integration tests and its dependents'
+    /// tests, so the scan accepts this shield only in a package with no
+    /// library target. The scan checks both facts.
     NonTestItem,
     /// The reason states it. The scan checks the count, and prints the
     /// reason when the count moves.
@@ -144,11 +149,13 @@ fn is_cfg_not_test(trees: &[TokenTree], i: usize) -> bool {
 
 /// Keywords that open an item or a `let` statement, once its attributes
 /// and visibility are past. Such a target ends at a `;` or a brace
-/// group. Two item keywords are left out, since each also opens a
-/// target that ends sooner: `const` a generic parameter, ahead of the
-/// function body, and `async` a closure in a list. `union` and
-/// `macro_rules` are plain names outside their own items, and are left
-/// out too.
+/// group. The list leaves out these keywords:
+///
+/// - `const`, which also opens a generic parameter that ends ahead of
+///   the function body;
+/// - `async`, which also opens a closure in a list that ends at a `,`;
+/// - `union` and `macro_rules`, which are plain names outside their own
+///   items.
 const ITEM_KEYWORDS: [&str; 12] = [
     "enum", "extern", "fn", "impl", "let", "mod", "static", "struct", "trait", "type", "unsafe",
     "use",
@@ -269,6 +276,64 @@ fn handle_calls(source: &str, label: &str) -> Vec<(usize, bool)> {
     out
 }
 
+/// Whether a manifest gives its package a `lib` table, in any spelling
+/// Cargo builds a library target from.
+///
+/// Those spellings are:
+///
+/// - a `[lib]` header, which may carry space inside the brackets, a
+///   quoted key or a comment after it;
+/// - a `lib` key of the root table, as an inline table or a dotted key.
+///
+/// The match reads line by line. It reads no escape in a quoted key. In
+/// a string or an array that spans lines, a line that reads `[lib]`
+/// counts as the header, and a line that starts with `[` ends the root
+/// table.
+fn declares_lib_table(manifest: &str) -> bool {
+    let mut in_root_table = true;
+    manifest.lines().any(|line| {
+        // A `#` opens a comment unless a string holds it. A `lib` header
+        // or key holds none, so all of it stands ahead of the first `#`.
+        let head: String = line
+            .split('#')
+            .next()
+            .unwrap_or_default()
+            .chars()
+            .filter(|c| !c.is_whitespace() && !matches!(c, '"' | '\''))
+            .collect();
+        if head.starts_with('[') {
+            in_root_table = false;
+            return head == "[lib]";
+        }
+        in_root_table && (head.starts_with("lib=") || head.starts_with("lib."))
+    })
+}
+
+/// The manifest of the package that holds `rel`, when that package has a
+/// library target.
+///
+/// The package is the nearest directory above `rel` with a `Cargo.toml`.
+/// It has a library target when it has a `src/lib.rs` or its manifest
+/// has a `lib` table, which [`declares_lib_table`] reads.
+fn library_manifest(root: &Path, rel: &str) -> Option<String> {
+    let file = root.join(rel);
+    let package = file
+        .ancestors()
+        .skip(1)
+        .take_while(|dir| dir.starts_with(root))
+        .find(|dir| dir.join("Cargo.toml").is_file())
+        .unwrap_or_else(|| panic!("{rel}: no Cargo.toml above it inside the workspace"));
+    let manifest = package.join("Cargo.toml");
+    let lib_table = declares_lib_table(&read(&manifest));
+    (lib_table || package.join("src/lib.rs").is_file()).then(|| {
+        manifest
+            .strip_prefix(root)
+            .unwrap_or(&manifest)
+            .to_string_lossy()
+            .replace('\\', "/")
+    })
+}
+
 /// Every call spelling a source produces, and the near misses the
 /// matcher must ignore.
 const MATCHER_SAMPLE: &str = r#"
@@ -314,6 +379,18 @@ fn k(kind: Kind) {
 pub(crate) fn p() { std::io::stdout().flush().unwrap(); }
 fn q<#[cfg(not(test))] const N: usize>() { std::io::stderr().flush().unwrap(); }
 fn r(stderr: u8) -> impl Sized + use<> { stderr as u16 }
+fn s(stdout: bool) { if stdout {} }
+[cfg(not(test))] fn w() { std::io::stderr(); }
+#[cfg(not(test))] enum E { A = std::io::stdout().len() }
+#[cfg(not(test))] extern "C" fn x() { std::io::stdout(); }
+#[cfg(not(test))] impl T { fn m() { std::io::stdout(); } }
+#[cfg(not(test))] mod m { fn n() { std::io::stdout(); } }
+#[cfg(not(test))] static S: fn() = { std::io::stdout(); f };
+#[cfg(not(test))] struct S([u8; { std::io::stdout(); 1 }]);
+#[cfg(not(test))] trait T { fn d() { std::io::stdout(); } }
+#[cfg(not(test))] type A = [u8; { std::io::stdout(); 1 }];
+#[cfg(not(test))] unsafe fn u() { std::io::stdout(); }
+#[cfg(not(test))] use std::io::stdout as o;
 "#;
 
 #[test]
@@ -337,8 +414,83 @@ fn the_matcher_sees_every_call_spelling_and_leaves_the_near_misses_alone() {
             (37, false),
             (41, true),
             (42, false),
+            (45, false),
+            (46, true),
+            (47, true),
+            (48, true),
+            (49, true),
+            (50, true),
+            (51, true),
+            (52, true),
+            (53, true),
+            (54, true),
+            (55, true),
         ]
     );
+}
+
+/// Manifest lines, and whether they give the package a `lib` table.
+/// Cargo builds a library target from the lines of a `true` row, and
+/// none from the lines of a `false` row.
+const LIB_TABLE_SAMPLES: [(&str, bool); 13] = [
+    ("# [lib]\n[package]", false),
+    ("[ lib ]", true),
+    (r#"["lib"]"#, true),
+    ("['lib']", true),
+    ("[[bin]]\nname = \"lib\"", false),
+    ("[features]\nlib = []", false),
+    ("[lib]", true),
+    ("[lib] # the library half", true),
+    ("[package.metadata.lib]", false),
+    ("[package]\nlib = { path = \"src/a.rs\" }", false),
+    ("libs = []\n[package]", false),
+    ("lib = { path = \"src/a.rs\" }\n[package]", true),
+    ("lib.path = \"src/a.rs\"\n[package]", true),
+];
+
+#[test]
+fn a_library_target_is_read_from_the_root_file_or_any_spelling_of_the_lib_table() {
+    for (manifest, declared) in LIB_TABLE_SAMPLES {
+        assert_eq!(declares_lib_table(manifest), declared, "{manifest:?}");
+    }
+
+    // Each package's manifest, whether it has a `src/lib.rs`, and
+    // whether Cargo builds a library from it. `moved` declares its
+    // library in the manifest alone, and `rooted` by the root file alone.
+    let packages = [
+        (
+            "binary",
+            "[[bin]]\nname = \"binary\"\npath = \"src/main.rs\"\n",
+            false,
+            false,
+        ),
+        (
+            "moved",
+            "[lib] # the library half\npath = \"src/root.rs\"\n",
+            false,
+            true,
+        ),
+        ("rooted", "[package]\nname = \"rooted\"\n", true, true),
+    ];
+    let scratch = cellgov_testkit::scratch::scratch_labeled("console_handle_library_target");
+    let write = |path: &Path, text: &str| {
+        std::fs::write(path, text)
+            .unwrap_or_else(|e| panic!("cannot write {}: {e}", path.display()));
+    };
+    for (package, manifest, root_file, library) in packages {
+        let src = scratch.join(package).join("src");
+        std::fs::create_dir_all(&src)
+            .unwrap_or_else(|e| panic!("cannot create {}: {e}", src.display()));
+        write(&scratch.join(package).join("Cargo.toml"), manifest);
+        if root_file {
+            write(&src.join("lib.rs"), "");
+        }
+        assert_eq!(
+            library_manifest(&scratch, &format!("{package}/src/cli/entry.rs")),
+            library.then(|| format!("{package}/Cargo.toml")),
+            "{package}"
+        );
+    }
 }
 
 #[test]
@@ -382,6 +534,14 @@ fn every_stdout_or_stderr_handle_sits_at_a_listed_site() {
             ));
         }
         if let Shield::NonTestItem = site.shield {
+            if let Some(manifest) = library_manifest(root, rel) {
+                violations.push(format!(
+                    "  {rel}: SITES shields it as a `#[cfg(not(test))]` item, but its \
+                     package ({manifest}) has a library target, whose integration tests and \
+                     dependents' tests compile that item. State a reason instead: {}\n",
+                    site.reason
+                ));
+            }
             let open: Vec<usize> = calls
                 .iter()
                 .filter(|&&(_, non_test)| !non_test)

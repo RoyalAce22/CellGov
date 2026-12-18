@@ -203,7 +203,7 @@ fn the_flags_parse_into_the_arguments() {
 }
 
 #[test]
-fn a_trace_needing_no_triage_exits_zero_and_one_needing_it_exits_one() {
+fn the_report_goes_to_the_writer_and_the_run_ends_in_the_status_its_outcome_names() {
     let scratch = cellgov_testkit::scratch::scratch_labeled("cli_ppu_trace_replay");
     let dir: &Path = &scratch;
     let clean = dir.join("clean.bin");
