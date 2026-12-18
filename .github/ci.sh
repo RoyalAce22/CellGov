@@ -31,7 +31,8 @@ group_line() {
 
 # timed <label> <command...>: runs one command and prints its wall time.
 # A failure also prints the group line and exits with the command's
-# status. CELLGOV_TIMING_RECORD=<file> appends one tab-separated row per
+# status; in a side_by_side lane, side_by_side prints a failure's group
+# line. CELLGOV_TIMING_RECORD=<file> appends one tab-separated row per
 # command: `<group>/<label>`, seconds, exit status, and the command with
 # each argument quoted as `printf %q` does, so the shell reads it back.
 # A function runs in a subshell with `set -e` on, so it stops at its
@@ -105,7 +106,10 @@ timed_end() {
     fi
     summary "| \`$group/$label\` | $((SECONDS - start)) | $status |"
     if [ "$status" -ne 0 ]; then
-        group_line " ($outcome)" "$status"
+        # In a side_by_side lane, side_by_side prints a failed group's line.
+        if [ "$outcome" = killed ] || [ -z "${in_lane:-}" ]; then
+            group_line " ($outcome)" "$status"
+        fi
         exit "$status"
     fi
 }
@@ -399,16 +403,20 @@ gate_release_tests() {
     timed test-release cargo nextest run --workspace --release --locked --profile ci-release
 }
 
-# side_by_side <log> <first> <second>: runs both lanes at once and fails
-# with the first failure. The second lane writes to <log>, which prints
-# after both end. Only the first lane writes to the job log while both
-# run, so each lane's GitHub Actions sections stay whole.
+# side_by_side <log> <first> <second>: runs both lanes at once. When a
+# lane fails, it prints the group's one "(failed)" line and exits with
+# the first lane's status, or with the second's when only that lane
+# failed. The second lane writes to <log>, which prints after both end.
+# Only the first lane writes to the job log while both run, so each
+# lane's GitHub Actions sections stay whole.
 side_by_side() {
     local log=$1 first_pid second_pid status=0 second_status=0
     mkdir -p "$gate_root"
-    "$3" >"$log" 2>&1 &
+    # `in_lane` tells timed_end to leave the group's "(failed)" line to
+    # this function.
+    in_lane=1 "$3" >"$log" 2>&1 &
     second_pid=$!
-    "$2" &
+    in_lane=1 "$2" &
     first_pid=$!
     wait "$first_pid" || status=$?
     wait "$second_pid" || second_status=$?
@@ -656,7 +664,8 @@ data_suites() {
     log=target/nextest/ci-data.log
     mkdir -p target/nextest "$(dirname "$ledger")"
     commit=$(git rev-parse --short=12 HEAD)
-    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+    # An untracked file that is not ignored can change the build too.
+    if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
         commit="$commit+dirty"
     fi
     cargo nextest run --locked --profile ci-data \
@@ -869,6 +878,33 @@ push_gate() {
     echo "at $(date -u +%Y-%m-%dT%H:%M:%SZ) as $commit" >"$record"
 }
 
+# usage: prints the usage line, with every group the case below accepts.
+# It reads the groups from the case's labels, so the two cannot drift. A
+# label line's trailing `# args: <args>` comment names the group's
+# arguments.
+usage() {
+    local groups
+    groups=$(awk '
+        $0 == "case \"${1:-full}\" in" { on = 1; next }
+        on && $0 == "esac" { exit }
+        on && /^    [a-z][-a-z0-9 |]*\)/ {
+            label = $0
+            sub(/^    /, "", label)
+            sub(/\).*/, "", label)
+            gsub(/ /, "", label)
+            args = ""
+            if (match($0, /# args: .*$/)) args = " " substr($0, RSTART + 8)
+            n = split(label, names, "|")
+            for (i = 1; i <= n; i++) out = out (out == "" ? "" : "|") names[i] args
+        }
+        END { print out }' "${BASH_SOURCE[0]}")
+    if [ -z "$groups" ]; then
+        echo "ci.sh: usage found no case labels in ${BASH_SOURCE[0]}" >&2
+        return 2
+    fi
+    echo "usage: $0 {$groups}" >&2
+}
+
 case "${1:-full}" in
     lint) run_group lint lint ;;
     check) run_group check check ;;
@@ -884,7 +920,7 @@ case "${1:-full}" in
     check-external-data) run_group check-external-data check_external_data ;;
     bench-build) run_group bench-build bench_build ;;
     local) run_group local test_local ;;
-    smoke-artifacts)
+    smoke-artifacts) # args: [debug|release]
         smoke_profile=${2:-both}
         case $smoke_profile in
             debug | release | both) ;;
@@ -896,13 +932,13 @@ case "${1:-full}" in
         run_group smoke-artifacts smoke_artifacts
         ;;
     deny) run_group deny deny ;;
-    toolchain) toolchain_check "${2:?usage: $0 toolchain <name>}" ;;
+    toolchain) toolchain_check "${2:?usage: $0 toolchain <name>}" ;; # args: <name>
     versions) versions ;;
     micro-build) run_group micro-build micro_build ;;
-    micro-build-key) micro_build_key "${2:-HEAD}" ;;
+    micro-build-key) micro_build_key "${2:-HEAD}" ;; # args: [<rev>]
     microtests) run_group microtests microtests ;;
     data) run_group data data ;;
-    push-gate) push_gate "${2:?usage: $0 push-gate <commit>}" ;;
+    push-gate) push_gate "${2:?usage: $0 push-gate <commit>}" ;; # args: <commit>
     gate-tests | gate-docs | gate-full)
         gate_mode=${1#gate-}
         run_group "$1" gate
@@ -923,7 +959,7 @@ case "${1:-full}" in
         run_group local test_local
         ;;
     *)
-        echo "usage: $0 {lint|check|check-external-data|build|build-debug|build-release|test|skipped-debug|skipped-release|test-linux|bench-build|local|smoke-artifacts [debug|release]|deny|toolchain <name>|versions|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
+        usage
         exit 2
         ;;
 esac
