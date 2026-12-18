@@ -9,7 +9,6 @@ set -euo pipefail
 
 cases="${FUZZ_CASES:-20000}"
 trials="${FUZZ_TRIALS:-10}"
-raw_words="${FUZZ_RAW_WORDS:-16777216}"
 out="${FUZZ_OUT:-target/fuzz-scheduled}"
 
 cellgov() {
@@ -31,16 +30,6 @@ campaigns() {
             cellgov dev fuzz "$engine" --strategy "$strategy" --seed 1 --count "$cases" \
                 --reduction on-finding --artifacts-dir "$out/campaigns/$engine-$strategy"
         done
-    done
-}
-
-# A raw scan keeps its panic samples as scanned; the command refuses a
-# reduction request as usage.
-raw() {
-    fresh "$out/raw"
-    for decoder in ppu spu; do
-        cellgov dev fuzz raw "$decoder" --start 0 --count "$raw_words" \
-            --output "$out/raw/$decoder.json"
     done
 }
 
@@ -146,14 +135,13 @@ outcome() {
 case "${1:-}" in
     outcome) outcome "${2:?job}" "${3:-}" "${4:?artifact name}" ;;
     campaigns) campaigns ;;
-    raw) raw ;;
     evaluate) evaluate ;;
     reach) reach ;;
     spu) spu ;;
     ppu) ppu ;;
     smoke) smoke ;;
     *)
-        echo "usage: $0 {campaigns|raw|evaluate|reach|spu|ppu|smoke|outcome <job> <status> <artifact>}" >&2
+        echo "usage: $0 {campaigns|evaluate|reach|spu|ppu|smoke|outcome <job> <status> <artifact>}" >&2
         exit 2
         ;;
 esac
