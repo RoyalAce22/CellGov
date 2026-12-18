@@ -128,6 +128,7 @@ Usage: cellgov boot bench [OPTIONS] <--title <NAME>|--content-id <ID>|--title-ma
 | `--no-anchor-check` | -- | Drop the anchor gate for a measurement-only run. |
 | `--runs` | `N` | Subprocess measurements to take. With `1` the determinism gate compares nothing, and the set reports that. Default `3`. |
 | `--strict-perf` | -- | Fail when the runs reach no throughput verdict. Use it only on a host that runs nothing else; elsewhere the spread measures the host. |
+| `--save-tally` | `PATH` | With `--all`, write the sweep's tally here as tab-separated rows: a `cells`, `verdict` header, then one count per verdict. |
 
 ```
 Exit codes particular to this command:
