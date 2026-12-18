@@ -735,6 +735,24 @@ push_microtests() {
         "$image" bash .github/ci.sh microtests
 }
 
+# push_allocations <msrv> <toolchain>: the Linux allocation gate of the
+# pre-push gate, on the MSRV image. Its target dir is the Docker volume
+# cellgov-push-allocations-target, kept between runs; `docker volume rm`
+# of it forces a cold build. Release builds stay non-incremental, so a
+# kept target dir leaves the allocations LLVM removes as a cold one does.
+push_allocations() {
+    timed allocation-counts env MSYS_NO_PATHCONV=1 docker run --rm \
+        --mount "type=bind,source=$(pwd -W 2>/dev/null || pwd),target=/workspace" \
+        --mount "type=volume,source=cellgov-cargo-registry,target=/usr/local/cargo/registry" \
+        --mount "type=volume,source=cellgov-push-allocations-target,target=/target" \
+        --workdir /workspace \
+        --env CARGO_TARGET_DIR=/target \
+        --env CARGO_INCREMENTAL=0 \
+        --env "RUSTUP_TOOLCHAIN=$2" \
+        "rust:$1" \
+        cargo test -p cellgov_core --release --locked --test allocation_counts
+}
+
 # The pre-push gate, local only, on the pushed commit: every workflow
 # group plus `local`, `check` on the MSRV, and the Linux allocation gate
 # in Docker. The microtests job's groups run on Linux (see
@@ -797,15 +815,7 @@ push_gate() {
     # missing toolchain fails here first.
     RUSTUP_TOOLCHAIN=$msrv bash .github/ci.sh check
     # Windows cannot show Linux-only allocator or filesystem behavior.
-    echo "ci.sh: push-gate: Linux MSRV allocation gate"
-    MSYS_NO_PATHCONV=1 docker run --rm \
-        --mount "type=bind,source=$(pwd -W 2>/dev/null || pwd),target=/workspace" \
-        --mount "type=volume,source=cellgov-cargo-registry,target=/usr/local/cargo/registry" \
-        --workdir /workspace \
-        --env CARGO_TARGET_DIR=/tmp/cellgov-target \
-        --env "RUSTUP_TOOLCHAIN=$docker_toolchain" \
-        "rust:$msrv" \
-        cargo test -p cellgov_core --release --locked --test allocation_counts
+    run_group allocations-linux push_allocations "$msrv" "$docker_toolchain"
     # The key includes the image ids, and the runs build or pull a missing
     # image, so the key comes after the runs.
     record=$td/passed/$tree-$(push_gate_key "$tree" "$msrv")
