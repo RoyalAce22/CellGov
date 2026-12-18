@@ -32,17 +32,28 @@ group_line() {
 # timed <label> <command...>: runs one command and prints its wall time.
 # A failure also prints the group line and exits with the command's
 # status. CELLGOV_TIMING_RECORD=<file> appends one tab-separated row per
-# command: `<group>/<label>`, seconds, exit status, the command.
+# command: `<group>/<label>`, seconds, exit status, and the command with
+# each argument quoted as `printf %q` does, so the shell reads it back.
+# A function runs in a subshell with `set -e` on, so it stops at its
+# first failed command; it cannot set the caller's variables.
 # Under GitHub Actions the command's output goes in a collapsed
 # `<group>/<label>` section that closes before the timing line, and a
 # failure also prints an `::error::` line that names the command.
 timed() {
-    local label=$1 start=$SECONDS status=0 message
+    local label=$1 start=$SECONDS status=0 message command
     shift
     if [ -n "${GITHUB_ACTIONS:-}" ]; then
         echo "::group::$group/$label"
     fi
-    "$@" || status=$?
+    # The subshell keeps `set -e` on inside a function: on the left of
+    # `||` bash would turn it off for every command in the function.
+    set +e
+    (
+        set -e
+        "$@"
+    )
+    status=$?
+    set -e
     if [ -n "${GITHUB_ACTIONS:-}" ]; then
         echo "::endgroup::"
     fi
@@ -60,7 +71,8 @@ timed() {
         fi
     fi
     if [ -n "${CELLGOV_TIMING_RECORD:-}" ]; then
-        printf '%s\t%s\t%s\t%s\n' "$group/$label" "$((SECONDS - start))" "$status" "$*" >>"$CELLGOV_TIMING_RECORD"
+        printf -v command '%q ' "$@"
+        printf '%s\t%s\t%s\t%s\n' "$group/$label" "$((SECONDS - start))" "$status" "${command% }" >>"$CELLGOV_TIMING_RECORD"
     fi
     summary "| \`$group/$label\` | $((SECONDS - start)) | $status |"
     if [ "$status" -ne 0 ]; then
