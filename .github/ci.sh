@@ -15,6 +15,7 @@
 set -euo pipefail
 
 . .github/ci.env
+. "$(dirname "${BASH_SOURCE[0]}")/ci-common.sh"
 external_data_features=${EXTERNAL_DATA_FEATURES//[[:space:]]/}
 test -n "$external_data_features"
 
@@ -489,11 +490,10 @@ smoke_artifacts() {
 # release run turns on `decrypt`, as the release test half does, so it
 # does not rebuild the CLI without that feature.
 smoke_run() {
-    local profile=$1
+    local profile=$1 smoke_args
     shift
-    timed "fuzz-smoke-$profile" cargo run -p cellgov_cli --locked "$@" -- dev fuzz smoke \
-        --artifacts-dir "target/fuzz-smoke/$profile" --regressions crates/cellgov_fuzz/regressions \
-        --spu-references crates/cellgov_fuzz/tests/fixtures/spu_reference
+    smoke_set_args "target/fuzz-smoke/$profile"
+    timed "fuzz-smoke-$profile" cargo run -p cellgov_cli --locked "$@" -- "${smoke_args[@]}"
 }
 
 # The MSRV build check. The workflow's msrv job and the pre-push gate run
@@ -621,8 +621,14 @@ microtests() {
     timed test-microtests cargo nextest run --locked --profile ci-microtests \
         -p cellgov_ppu -p cellgov_spu -p cellgov_cli \
         --features cellgov_ppu/ppu-microtests,cellgov_spu/spu-microtests,cellgov_cli/microtests \
-        -E 'package(cellgov_ppu) & kind(lib) | package(cellgov_spu) & (kind(lib) | test(/^spu_float_edges::/)) | binary_id(cellgov_cli::microtests) | binary_id(cellgov_cli::lv2_call_contended_microtest) | binary_id(cellgov_cli::bin/cellgov) & test(=cli::scenarios::tests::explore_micro_runs_for_elf_microtests)'
+        -E "$microtest_filter | binary_id(cellgov_cli::microtests) | binary_id(cellgov_cli::lv2_call_contended_microtest)"
 }
+
+# The microtest-gated tests outside a `cellgov_cli` test target of their
+# own: the PPU and SPU libraries, the SPU float-edge tests and the CLI's
+# ELF explore test. `microtests` and `data_suites` both run them.
+microtest_filter='package(cellgov_ppu) & kind(lib) | package(cellgov_spu) & (kind(lib) | test(/^spu_float_edges::/))'
+microtest_filter+=' | binary_id(cellgov_cli::bin/cellgov) & test(=cli::scenarios::tests::explore_micro_runs_for_elf_microtests)'
 
 # The data-feature suites, on the operator's machine: every target and
 # test behind an external-data feature, through nextest's `ci-data`
@@ -677,8 +683,7 @@ store_summary() {
 
 data_suites() {
     local filter target ledger log commit status=0
-    filter='package(cellgov_ppu) & kind(lib) | package(cellgov_spu) & (kind(lib) | test(/^spu_float_edges::/))'
-    filter+=' | binary_id(cellgov_cli::bin/cellgov) & test(=cli::scenarios::tests::explore_micro_runs_for_elf_microtests)'
+    filter=$microtest_filter
     filter+=' | package(cellgov_install) & kind(lib) & test(/^sce::tests::/)'
     for target in $data_targets; do
         filter+=" | binary_id(cellgov_cli::$target)"

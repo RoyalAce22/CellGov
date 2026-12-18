@@ -5,12 +5,12 @@
 
 set -euo pipefail
 
+. "$(dirname "${BASH_SOURCE[0]}")/ci-common.sh"
+
 cases="${FUZZ_CASES:-20000}"
 trials="${FUZZ_TRIALS:-10}"
 raw_words="${FUZZ_RAW_WORDS:-16777216}"
 out="${FUZZ_OUT:-target/fuzz-scheduled}"
-regressions=crates/cellgov_fuzz/regressions
-spu_references=crates/cellgov_fuzz/tests/fixtures/spu_reference
 
 cellgov() {
     cargo run --release -p cellgov_cli --locked -- "$@"
@@ -78,17 +78,18 @@ reach() {
             *) echo "fuzz reach: engine_tests::$name did not pass" >&2; missing=1 ;;
         esac
     done
-    case "$log" in
-        *"test result: ok. ${#reach_tests[@]} passed"*) ;;
-        *) echo "fuzz reach: expected ${#reach_tests[@]} test(s) to run and pass" >&2; missing=1 ;;
-    esac
+    if ! tests_passed "$out/reach/reach.log" "${#reach_tests[@]}"; then
+        echo "fuzz reach: expected ${#reach_tests[@]} test(s) to run and pass" >&2
+        missing=1
+    fi
     return "$missing"
 }
 
 smoke() {
+    local smoke_args
     fresh "$out/smoke"
-    cellgov dev fuzz smoke --artifacts-dir "$out/smoke" --regressions "$regressions" \
-        --spu-references "$spu_references"
+    smoke_set_args "$out/smoke"
+    cellgov "${smoke_args[@]}"
 }
 
 # The long SPU sweep: every SPU engine and strategy at a budget that scales
@@ -106,10 +107,7 @@ spu() {
     fresh "$out/spu"
     cargo test --release -p cellgov_fuzz --locked --test it -- --ignored spu_sweep:: 2>&1 \
         | tee "$out/spu/sweep.log"
-    case "$(< "$out/spu/sweep.log")" in
-        *"test result: ok. 1 passed"*) ;;
-        *) echo "fuzz spu: the sweep test did not run" >&2; return 1 ;;
-    esac
+    tests_passed "$out/spu/sweep.log" 1 || { echo "fuzz spu: the sweep test did not run" >&2; return 1; }
 }
 
 # The long PPU sweep, as the SPU one: 1024 cases per PPU descriptor on
@@ -120,10 +118,7 @@ ppu() {
     fresh "$out/ppu"
     cargo test --release -p cellgov_fuzz --locked --test it -- --ignored ppu_sweep:: 2>&1 \
         | tee "$out/ppu/sweep.log"
-    case "$(< "$out/ppu/sweep.log")" in
-        *"test result: ok. 1 passed"*) ;;
-        *) echo "fuzz ppu: the sweep test did not run" >&2; return 1 ;;
-    esac
+    tests_passed "$out/ppu/sweep.log" 1 || { echo "fuzz ppu: the sweep test did not run" >&2; return 1; }
 }
 
 # Names a job's outcome from its exit status: clean, a timeout, killed

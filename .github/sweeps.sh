@@ -8,6 +8,8 @@
 
 set -euo pipefail
 
+. "$(dirname "${BASH_SOURCE[0]}")/ci-common.sh"
+
 out="${SWEEPS_OUT:-target/sweeps}"
 
 # Runs the ignored test `$3` of package `$1` (target `$2`: `lib` or an
@@ -22,10 +24,7 @@ ignored() {
     else
         cargo test --release -p "$package" --locked --test "$target" -- --ignored --exact "$test" 2>&1 | tee "$log"
     fi
-    case "$(< "$log")" in
-        *"test result: ok. 1 passed"*) ;;
-        *) echo "sweeps: $test did not run" >&2; return 1 ;;
-    esac
+    tests_passed "$log" 1 || { echo "sweeps: $test did not run" >&2; return 1; }
 }
 
 # The release times beside each job are one run on a Windows workstation
