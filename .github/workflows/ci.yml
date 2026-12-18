@@ -28,8 +28,13 @@ concurrency:
 # every command group; those lines show which group took the time. Raise
 # the budget here, in this one comment and those timeouts, not per job.
 #
-# Every job name ends in `blocking` or `informational`. A blocking job
-# is in the `CI` job's `needs`; an informational one is not.
+# Every job name but `CI` ends in `blocking` or `informational`. A
+# blocking job is in the `CI` job's `needs`; an informational one is
+# not. The config job's `Validate workflow job names` step checks both.
+# `CI` is the verdict, the one check a branch protection rule requires.
+# A name gives its parts in one order: the job, its toolchain when it
+# installs one, the runner, the matrix half, the class. The scheduled
+# workflows have no verdict job, so their job names carry no class.
 
 defaults:
   run:
@@ -79,7 +84,7 @@ jobs:
   # that install them as outputs of this job, read from their sources
   # rather than copied.
   config:
-    name: config
+    name: config (ubuntu-latest, blocking)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -127,12 +132,51 @@ jobs:
           test "$count" -gt 0 || { echo "no .sh files under .github/"; exit 1; }
           exit "$status"
 
+      # The rule stated above `defaults`. The step reads this file by its
+      # indentation: a job id at two spaces under `jobs:`, its `name:` at
+      # four, and the `CI` job's `needs` as one flow list. A job with no
+      # `name:` line reads as an empty name and fails.
+      - name: Validate workflow job names
+        run: |
+          file=.github/workflows/ci.yml
+          needs=$(sed -n '/^  success:$/,/^  [a-z]/s/^    needs: \[\(.*\)\]$/\1/p' "$file" | tr -d ' ')
+          test -n "$needs" || { echo "no needs list read for the CI job in $file"; exit 1; }
+          needs=" ${needs//,/ } "
+          status=0
+          count=0
+          while IFS=$'\t' read -r id name; do
+            count=$((count + 1))
+            case "$name" in
+              *", blocking)" | *"(blocking)") class=blocking ;;
+              *", informational)" | *"(informational)") class=informational ;;
+              *) echo "$id: '$name' ends in neither blocking nor informational"; status=1; continue ;;
+            esac
+            case "$needs" in *" $id "*) listed=blocking ;; *) listed=informational ;; esac
+            if [ "$class" != "$listed" ]; then
+              echo "$id: '$name' is $class, but the CI job's needs make it $listed"
+              status=1
+            fi
+          done < <(awk '
+            /^jobs:$/ { injobs = 1; next }
+            !injobs { next }
+            /^  [A-Za-z0-9_-]+:$/ {
+              if (id != "" && id != "success") print id "\t"
+              id = substr($1, 1, length($1) - 1); next
+            }
+            /^    name: / && id != "" {
+              sub(/^    name: /, ""); if (id != "success") print id "\t" $0; id = ""
+            }
+            END { if (id != "" && id != "success") print id "\t" }
+          ' "$file")
+          test "$count" -gt 0 || { echo "no jobs read from $file"; exit 1; }
+          exit "$status"
+
   # The only job that denies warnings, on a version that moves only when
   # this file does. Linux only: fmt and clippy output does not vary by
   # platform. The pinned version comes from the config job; the job name
   # is derived from it so the number is not copied.
   lint:
-    name: lint (pinned ${{ needs.config.outputs.pinned }}, blocking)
+    name: lint (pinned ${{ needs.config.outputs.pinned }}, ubuntu-latest, blocking)
     needs: config
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -165,7 +209,7 @@ jobs:
   # bumped. Not in the `CI` job's `needs`, so neither a failure nor a
   # timeout here turns the run red.
   lint-stable:
-    name: lint (stable, informational)
+    name: lint (stable, ubuntu-latest, informational)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -197,7 +241,7 @@ jobs:
   # in one run. A new advisory fails this job with no change to the
   # tree; deny.toml says how to answer it.
   deny:
-    name: deny (blocking)
+    name: deny (ubuntu-latest, blocking)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
