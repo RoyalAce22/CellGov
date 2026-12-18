@@ -77,7 +77,17 @@ jobs:
       - name: Validate workflow and shell syntax
         run: |
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          bash -n .github/ci.sh .github/ci_verdict.sh .github/external-data.sh .github/fuzz.sh .github/loader_fuzz.sh
+          # bash -n checks only its first argument, so each script gets
+          # its own command. The list is every tracked .sh under .github/.
+          status=0
+          count=0
+          while IFS= read -r -d '' script; do
+            count=$((count + 1))
+            echo "bash -n $script"
+            bash -n "$script" || status=1
+          done < <(git ls-files -z -- '.github/*.sh')
+          test "$count" -gt 0 || { echo "no .sh files under .github/"; exit 1; }
+          exit "$status"
 
   # The only job that denies warnings, on a version that moves only when
   # this file does. Linux only: fmt and clippy output does not vary by
