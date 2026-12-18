@@ -295,6 +295,12 @@ jobs:
         if: matrix.half == 'debug'
         run: bash .github/ci.sh check-external-data
 
+      # The test build has a step and a timing line of its own, so a
+      # compile error fails this step and a slow leg shows which part is
+      # slow. The tests step finds the build's output and compiles nothing.
+      - name: repository build-${{ matrix.half }}
+        run: bash .github/ci.sh build-${{ matrix.half }}
+
       - name: repository tests
         id: tests
         run: bash .github/ci.sh test-${{ matrix.half }}
@@ -360,6 +366,11 @@ jobs:
       - name: repository check-external-data
         run: bash .github/ci.sh check-external-data
 
+      - name: repository build
+        run: bash .github/ci.sh build
+
+      # `test` builds each half again first; that line times only
+      # cargo's check that the build is fresh.
       - name: repository tests
         run: bash .github/ci.sh test
 

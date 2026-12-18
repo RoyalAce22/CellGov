@@ -101,7 +101,13 @@ rustdoc_lint() {
 #   check-external-data  the workspace build check with the external-data
 #               features; the debug legs run it before their tests
 #   test        both platforms: the debug workspace tests, and the
-#               release workspace tests with `cellgov_cli/decrypt`
+#               release workspace tests with `cellgov_cli/decrypt`; each
+#               half builds its tests first, on a line of its own
+#   build       the test builds of both halves, with `--no-run`; the
+#               beta leg's step before `test`
+#   build-debug, build-release
+#               the test build of one half; the step before its leg's
+#               tests, so a compile error fails a build step
 #   test-debug  the first half of `test` (debug tests, doctests); the
 #               blocking job's debug leg
 #   test-release the second half of `test` (release tests with
@@ -120,8 +126,36 @@ rustdoc_lint() {
 # and `ci-release` profiles of .config/nextest.toml, with a per-test
 # timeout. nextest runs no doctests, so `cargo test --doc` runs them.
 test_suite() {
+    build_debug_half
     test_debug_half
+    build_release_half
     test_release_half
+}
+
+# The test targets of each half, built with `--no-run` and the same
+# arguments as the run, so the run finds them built and its line times
+# only the tests. The doctests still compile inside `test-doc`: rustdoc
+# builds them only when it runs them.
+build_debug_half() {
+    if [ "${CELLGOV_TEST_RUNNER:-cargo}" = nextest ]; then
+        timed build-debug cargo nextest run --workspace --locked --profile ci --no-run
+    else
+        timed build-debug cargo test --workspace --locked --no-run
+    fi
+}
+
+build_release_half() {
+    if [ "${CELLGOV_TEST_RUNNER:-cargo}" = nextest ]; then
+        timed build-release-decrypt cargo nextest run --workspace --release --locked \
+            --features cellgov_cli/decrypt --profile ci-release --no-run
+    else
+        timed build-release-decrypt cargo test --workspace --release --locked --features cellgov_cli/decrypt --no-run
+    fi
+}
+
+build_suite() {
+    build_debug_half
+    build_release_half
 }
 
 # The two halves of test_suite. The blocking test job runs them as two
@@ -651,6 +685,9 @@ case "${1:-full}" in
     lint) run_group lint lint ;;
     check) run_group check check ;;
     test) run_group test test_suite ;;
+    build) run_group build build_suite ;;
+    build-debug) run_group build-debug build_debug_half ;;
+    build-release) run_group build-release build_release_half ;;
     test-debug) run_group test-debug test_debug_half ;;
     test-release) run_group test-release test_release_half ;;
     test-linux) run_group test-linux test_linux ;;
@@ -694,7 +731,7 @@ case "${1:-full}" in
         run_group local test_local
         ;;
     *)
-        echo "usage: $0 {lint|check|check-external-data|test|test-linux|bench-build|local|smoke-artifacts [debug|release]|deny|toolchain <name>|versions|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
+        echo "usage: $0 {lint|check|check-external-data|build|build-debug|build-release|test|test-linux|bench-build|local|smoke-artifacts [debug|release]|deny|toolchain <name>|versions|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
         exit 2
         ;;
 esac
