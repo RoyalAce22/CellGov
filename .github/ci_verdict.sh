@@ -5,10 +5,10 @@
 #
 #   infrastructure  timed out, cancelled by hand, or failed in a setup,
 #                   cache, upload or post step
-#   test            the `repository tests` step (or a step named
+#   test            a `repository tests ...` step (or a step named
 #                   `cargo test ...` / `cargo nextest ...`) failed
 #   compile/lint    any other `repository ...` or `cargo ...` step, or
-#                   the workflow syntax check, failed
+#                   a `Validate workflow ...` step, failed
 #   superseded      cancelled, on a ref where a newer run cancels an older
 #                   one, no more than 5 minutes after the first newer run
 #                   of the same workflow, branch and event was created

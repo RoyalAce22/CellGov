@@ -7,15 +7,15 @@ name: loader-fuzz
 # panic is the finding. libFuzzer needs a nightly toolchain, so the
 # jobs run here on a schedule rather than in the continuous build; the
 # bounded stable sample of the same property runs in
-# `cargo test -p cellgov_fuzz`. The input set a run grows is kept as
-# an artifact for the next one, seeded from the committed images under
-# fuzz/seeds.
+# `cargo test -p cellgov_fuzz`. The input set a run on `main` grows is
+# kept as an artifact for the next run, seeded from the committed images
+# under fuzz/seeds.
 on:
   schedule:
     # Weekly, Sunday 05:17 UTC.
     - cron: "17 5 * * 0"
   workflow_dispatch:
-  # No scheduled-skip.yml check: a run grows the last run's inputs, so no run repeats one.
+  # No scheduled-skip.yml check: a run grows the last main run's inputs, so no run repeats one.
 
 # Read-only. `actions: read` lets a run find and download the inputs
 # artifact an earlier run uploaded.
@@ -59,9 +59,9 @@ jobs:
 
       # The inputs travel as an artifact, not a cache entry: an artifact
       # keeps 90 days and nothing evicts it, while a cache entry shares
-      # GitHub's 10 GB pool with the push gate and did not survive a week
+      # GitHub's 10 GB pool with the `ci` workflow and did not survive a week
       # of pushes. The log prints the count restored.
-      - name: Restore the inputs the last run grew
+      - name: Restore the inputs the last main run grew
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/loader_fuzz.sh restore '${{ matrix.target }}'

@@ -15,9 +15,10 @@ cellgov() {
     cargo run --release -p cellgov_cli --locked -- "$@"
 }
 
-# Each job's output starts empty. The workflow restores `target` from its
-# cache, and a stored artifact refuses a later finding at the same path
-# whose evidence differs; a stale result would also upload as this run's.
+# Each job's output starts empty. A run in a used checkout, such as a
+# local one, finds the last run's output under `target`: a stored
+# artifact refuses a later finding at the same path whose evidence
+# differs, and a stale result would read as this run's.
 fresh() {
     rm -rf "$1"
     mkdir -p "$1"

@@ -48,8 +48,8 @@ env:
   # or sets RUST_BACKTRACE, and a panic message carries its file and line
   # without it. A cold debug test build at 4 jobs took 378 s with none,
   # 423 s with line tables and 538 s with the full debuginfo Cargo.toml
-  # keeps for local builds. `fuzz.yml` sets the same value, so its cache
-  # key matches this workflow's.
+  # keeps for local builds. `fuzz.yml` and `sweeps.yml` set the same
+  # value, so their cache keys match this workflow's.
   CARGO_PROFILE_DEV_DEBUG: "0"
 
 # The toolchain of every job, and the reason for it. Each version has one
@@ -62,8 +62,8 @@ env:
 # | Job                              | Toolchain | Reason                                          |
 # |----------------------------------|-----------|-------------------------------------------------|
 # | ci: config, CI                   | none      | they build no Rust                              |
-# | ci: lint                         | pin       | the only job that denies warnings, so a new     |
-# |                                  |           | lint lands only when the pin moves              |
+# | ci: lint                         | pin       | the only blocking job that denies warnings, so  |
+# |                                  |           | a new lint blocks only when the pin moves       |
 # | ci: lint-stable                  | stable    | shows a new upstream lint before the pin moves  |
 # | ci: deny                         | 1.85.0    | the Rust of the cargo-deny action's image; it   |
 # |                                  |           | compiles nothing                                |
@@ -171,8 +171,8 @@ jobs:
           test "$count" -gt 0 || { echo "no jobs read from $file"; exit 1; }
           exit "$status"
 
-  # The only job that denies warnings, on a version that moves only when
-  # this file does. Linux only: fmt and clippy output does not vary by
+  # The only blocking job that denies warnings, on a version that moves
+  # only when the pin does. Linux only: fmt and clippy output does not vary by
   # platform. The pinned version comes from the config job; the job name
   # is derived from it so the number is not copied.
   lint:
@@ -394,9 +394,9 @@ jobs:
           # Every push uploads its own durations, so old ones go after two weeks.
           retention-days: 14
 
-      # Builds whose result does not depend on the platform or the
-      # toolchain run once, on one leg.
-      - name: repository tests (Linux-only builds)
+      # Tests and builds whose result does not depend on the platform or
+      # the toolchain run once, on one leg.
+      - name: repository tests (Linux only)
         if: matrix.os == 'ubuntu-latest' && matrix.half == 'debug'
         run: bash .github/ci.sh test-linux
 

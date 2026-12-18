@@ -28,8 +28,8 @@ ignored() {
 }
 
 # The release times beside each job are one run on a Windows workstation
-# (2026-10-21). None comes near the step's 170-minute bound, so no job is
-# sharded.
+# (2026-10-21), unless the job names another date. None comes near the
+# step's 170-minute bound, so no job is sharded.
 
 # 78 s: unpack then round_pack over every single-precision pattern.
 round_trip() {

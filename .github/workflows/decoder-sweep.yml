@@ -36,13 +36,13 @@ jobs:
       workflow: decoder-sweep.yml
       toolchain: pinned
 
-  # The one release build of the CLI. Every job below downloads this
-  # binary instead of compiling it: a shard's own work took 1 to 43
-  # seconds, and the compile about two minutes in each of 33 jobs (run
-  # 49152501298, 2026-12-13). Every job uses the build's runner label,
-  # so it gets the Ubuntu release and glibc the binary was linked
-  # against. An artifact does not keep the execute bit, so each job
-  # sets it again.
+  # The one release build of the CLI. Every job below that runs the CLI
+  # downloads this binary instead of compiling it: a shard's own work
+  # took 1 to 43 seconds, and the compile about two minutes in each of
+  # 33 jobs (run 49152501298, 2026-12-13). Every job uses the build's
+  # runner label, so it gets the Ubuntu release and glibc the binary was
+  # linked against. An artifact does not keep the execute bit, so each
+  # job sets it again.
   build:
     needs: changed
     if: needs.changed.outputs.run == 'true'

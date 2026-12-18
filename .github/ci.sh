@@ -6,11 +6,15 @@
 # lines go to the step summary.
 #
 # The workflow and a local run differ only in:
-# - CARGO_PROFILE_DEV_DEBUG=0 and CARGO_INCREMENTAL=0 in the workflow,
-#   which change no check;
+# - CARGO_PROFILE_DEV_DEBUG=0 in the workflow, and CARGO_INCREMENTAL=0,
+#   which Swatinem/rust-cache sets in the jobs that use it; neither
+#   changes a check;
 # - the toolchain each job installs;
 # - the test runner of the blocking test legs (see test_suite);
-# - `rustdoc --check` in the pre-push gate (see rustdoc_lint).
+# - `rustdoc --check` in the pre-push gate (see rustdoc_lint);
+# - the microtests group, which the pre-push gate runs in a Linux
+#   container with 4 CPUs and at most 4 boots at once, on the host's
+#   version of MICROTESTS_TOOLCHAIN (see push_microtests).
 
 set -euo pipefail
 
@@ -143,8 +147,9 @@ lint() {
 
 # rustdoc_lint <label> [cargo doc args...]: the workspace rustdoc lints.
 # CELLGOV_RUSTDOC_CHECK=1 runs them through `rustdoc --check`: the same
-# lint passes with no HTML. The HTML build costs most of a minute of one
-# core per crate, to merge the search index. RUSTC_BOOTSTRAP=1 enables
+# lint passes with no HTML. The HTML build costs 21 s of one core per
+# crate on average and 72 s at most (one workstation, 2026-12-17), to
+# merge the search index. RUSTC_BOOTSTRAP=1 enables
 # the unstable `--check` for this command only, in a target dir of its own.
 # A toolchain that refuses the flag fails the command; rustdoc_check_probe
 # fails the gate when the flag is accepted but the lints no longer run.
