@@ -122,16 +122,40 @@ build_status=0
 cargo build --release --locked -p cellgov_cli --features decrypt \
     >"$run_dir/anchor-build.log" 2>&1 || build_status=$?
 
+# Prints the sweep's tally line from the file `--save-tally` wrote: a
+# `cells`, `verdict` header, then one count per verdict. A missing,
+# malformed or empty file fails with a message.
+anchor_tally() {
+    local file=$1 header cells verdict declared=0 parts=
+    [ -f "$file" ] || { echo "boot bench --all: the sweep wrote no tally"; return 1; }
+    {
+        IFS= read -r header || header=
+        [ "$header" = $'cells\tverdict' ] || {
+            echo "boot bench --all: the tally file has no header"; return 1;
+        }
+        while IFS=$'\t' read -r cells verdict; do
+            [[ $cells =~ ^[1-9][0-9]*$ ]] && [ -n "$verdict" ] || {
+                echo "boot bench --all: malformed tally row: $cells $verdict"; return 1;
+            }
+            declared=$((declared + cells))
+            parts+="${parts:+, }$cells $verdict"
+        done
+    } <"$file"
+    [ "$declared" -gt 0 ] || { echo "boot bench --all: the tally counts no cell"; return 1; }
+    echo "boot bench --all: $declared declared cell(s): $parts"
+}
+
 anchor_status=0
 if [ "$build_status" -eq 0 ]; then
+    tally_file="$run_dir/anchor-tally.tsv"
+    rm -f "$tally_file"
     target/release/cellgov.exe --vfs-root "$CELLGOV_PS3_VFS_ROOT" \
         --no-color --no-progress --no-input boot bench --all --runs 1 \
+        --save-tally "$tally_file" \
         >"$run_dir/anchor-sweep.log" 2>&1 || anchor_status=$?
-    tally=$(grep -E '^boot bench --all:' "$run_dir/anchor-sweep.log" | tail -n 1) || tally=
-    if [ -n "$tally" ]; then
-        echo "$tally"
-    else
+    if ! anchor_tally "$tally_file"; then
         echo "boot bench --all: no tally (exit $anchor_status)"
+        [ "$anchor_status" -ne 0 ] || anchor_status=1
     fi
 else
     anchor_status=$build_status

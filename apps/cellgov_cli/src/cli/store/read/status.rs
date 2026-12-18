@@ -195,3 +195,7 @@ fn next_step(doc: &StatusDoc) -> Option<String> {
 #[cfg(test)]
 #[path = "tests/status_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests/status_json_tests.rs"]
+mod json_tests;

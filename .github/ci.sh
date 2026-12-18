@@ -663,26 +663,36 @@ data_targets="firmware_set_load lv2_census_firmware lv2_kernel_of_record reposit
 install_data_targets="npdrm_oracle_vectors parity_pkg parity_disc parity_title_digests firmware_pipeline_end_to_end parity_firmware_decrypt"
 
 # The installed firmware count and newest version, and the installed
-# title ids, from `cellgov status`.
+# title ids, from the JSON document of `cellgov status`. A title counts
+# as installed when the store holds its base or an update, or when it
+# ships inside the firmware. The newest version is the last one the
+# document lists. A document of another format version, or a store with
+# no firmware or no installed title, fails with a message and prints
+# nothing.
 store_summary() {
-    cargo run -q -p cellgov_cli --locked -- status --no-color --no-progress 2>/dev/null | awk '
-        /^firmware/ { section = "fw" }
-        /^titles/   { section = "titles" }
-        /^anchors/  { section = "" }
-        section == "fw" && NF {
-            version = ($1 == "firmware") ? $2 : $1
-            count++
-            newest = version
-        }
-        section == "titles" && NF {
-            id = ($1 == "titles") ? $2 : $1
-            if ($0 !~ /nothing installed/) titles = titles (titles == "" ? "" : ",") id
-        }
-        END { printf "firmware=%d newest=%s\ttitles=%s\n", count, newest, titles }'
+    local doc
+    doc=$(cargo run -q -p cellgov_cli --locked -- status --format json --no-progress) || {
+        echo "ci.sh: data: cellgov status failed" >&2
+        return 1
+    }
+    python3 -c '
+import json, sys
+doc = json.loads(sys.stdin.buffer.read())
+if doc.get("format_version") != 2:
+    sys.exit("ci.sh: data: cellgov status wrote format_version %r; the ledger reads 2" % doc.get("format_version"))
+firmware = [f["version"] for f in doc["firmware"]]
+titles = [t["title_id"] for t in doc["titles"]
+          if "base" in t or t["updates"] or t["ships_in_firmware"]]
+if not firmware:
+    sys.exit("ci.sh: data: cellgov status lists no installed firmware")
+if not titles:
+    sys.exit("ci.sh: data: cellgov status lists no installed title")
+sys.stdout.write("firmware=%d newest=%s\ttitles=%s" % (len(firmware), firmware[-1], ",".join(titles)))
+' <<<"$doc"
 }
 
 data_suites() {
-    local filter target ledger log commit status=0
+    local filter target ledger log commit store status=0
     filter=$microtest_filter
     filter+=' | package(cellgov_install) & kind(lib) & test(/^sce::tests::/)'
     for target in $data_targets; do
@@ -702,8 +712,12 @@ data_suites() {
     cargo nextest run --locked --profile ci-data \
         -p cellgov_ppu -p cellgov_spu -p cellgov_cli -p cellgov_install \
         --features "$data_features" -E "$filter" 2>&1 | tee "$log" || status=$?
+    store=$(store_summary) || {
+        echo "ci.sh: data run not recorded in $ledger" >&2
+        return 1
+    }
     [ -f "$ledger" ] || printf 'utc\tcommit\tfirmware\ttitles\tnextest\n' >"$ledger"
-    printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$commit" "$(store_summary)" \
+    printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$commit" "$store" \
         "$(sed -n 's/^ *Summary \[[^]]*\] *//p' "$log" | tail -1)" >>"$ledger"
     echo "ci.sh: data run recorded in $ledger"
     return "$status"

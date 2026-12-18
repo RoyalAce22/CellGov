@@ -219,9 +219,9 @@ pub(super) fn nothing_ran_line(verdicts: &[CellVerdict]) -> String {
     )
 }
 
-/// The tally line: every verdict kind the sweep saw, with its count,
-/// in first-seen order.
-pub(super) fn tally_line(verdicts: &[CellVerdict]) -> String {
+/// Every verdict kind the sweep saw, with its count, in first-seen
+/// order.
+fn tally_counts(verdicts: &[CellVerdict]) -> Vec<(&'static str, usize)> {
     let mut counts: Vec<(&'static str, usize)> = Vec::new();
     for v in verdicts {
         let word = v.tally_word();
@@ -230,7 +230,26 @@ pub(super) fn tally_line(verdicts: &[CellVerdict]) -> String {
             None => counts.push((word, 1)),
         }
     }
-    let parts: Vec<String> = counts
+    counts
+}
+
+/// The tally as `--save-tally` writes it, for a script to read.
+///
+/// The first row is the `cells`, `verdict` header. Each further row
+/// holds one verdict kind's count and its tally word, tab-separated, in
+/// the tally line's order.
+pub(super) fn tally_tsv(verdicts: &[CellVerdict]) -> String {
+    let mut out = String::from("cells\tverdict\n");
+    for (word, n) in tally_counts(verdicts) {
+        out.push_str(&format!("{n}\t{word}\n"));
+    }
+    out
+}
+
+/// The tally line: every verdict kind the sweep saw, with its count,
+/// in first-seen order.
+pub(super) fn tally_line(verdicts: &[CellVerdict]) -> String {
+    let parts: Vec<String> = tally_counts(verdicts)
         .iter()
         .map(|(word, n)| format!("{n} {word}"))
         .collect();
@@ -460,6 +479,14 @@ pub(crate) fn run(
     }
 
     println!("{}", tally_line(&verdicts));
+    if let Some(path) = &gate_args.save_tally {
+        std::fs::write(path, tally_tsv(&verdicts)).map_err(|e| {
+            CommandError::failed(format!(
+                "{COMMAND}: cannot write the tally to {}: {e}",
+                path.display()
+            ))
+        })?;
+    }
     // A sweep over a machine that holds none of its cells gated
     // nothing, and must not exit 0.
     if !verdicts.iter().any(CellVerdict::ran) {

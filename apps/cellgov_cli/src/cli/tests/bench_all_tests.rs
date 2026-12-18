@@ -281,6 +281,10 @@ fn the_tally_counts_each_kind_once_in_first_seen_order() {
         tally_line(&verdicts),
         "boot bench --all: 5 declared cell(s): 2 matched, 1 not installed, 1 pending, 1 moved"
     );
+    assert_eq!(
+        tally_tsv(&verdicts),
+        "cells\tverdict\n2\tmatched\n1\tnot installed\n1\tpending\n1\tmoved\n"
+    );
 }
 
 #[test]

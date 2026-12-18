@@ -345,6 +345,14 @@ pub(crate) struct BenchGateArgs {
     /// the host.
     #[arg(long, help_heading = None::<&'static str>)]
     pub strict_perf: bool,
+    /// With `--all`, write the sweep's tally here as tab-separated
+    /// rows: a `cells`, `verdict` header, then one count per verdict.
+    // `requires = "all"` would let a named title through: clap waives a
+    // requirement on an arg that conflicts with one the invocation
+    // gives, as `--all` does with each selector of its group. So the
+    // arg refuses the three single-title selectors itself.
+    #[arg(long, value_name = "PATH", conflicts_with_all = ["title", "content_id", "title_manifest"], help_heading = None::<&'static str>)]
+    pub save_tally: Option<PathBuf>,
 }
 
 #[cfg(test)]

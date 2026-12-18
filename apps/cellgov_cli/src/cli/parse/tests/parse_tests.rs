@@ -206,6 +206,19 @@ fn boot_bench_all_stands_in_for_the_title_selector() {
         err_kind(&["boot", "bench"]),
         clap::error::ErrorKind::MissingRequiredArgument
     );
+    assert!(parse(&["boot", "bench", "--all", "--save-tally", "t.tsv"]).is_ok());
+    for named in [
+        ["--title", "synthetic"],
+        ["--content-id", "CG_TEST"],
+        ["--title-manifest", "t.toml"],
+    ] {
+        let argv = [&["boot", "bench", "--save-tally", "t.tsv"][..], &named[..]].concat();
+        assert_eq!(
+            err_kind(&argv),
+            clap::error::ErrorKind::ArgumentConflict,
+            "{argv:?}: only a sweep has a tally"
+        );
+    }
     for other in [&["boot", "run"][..], &["boot", "bench-once"][..]] {
         let argv = [other, &["--all"][..]].concat();
         assert_eq!(
