@@ -8,14 +8,15 @@ name: decoder-sweep
 # fraction of that, and the merge job proves the shards tile the space.
 on:
   schedule:
-    - cron: '31 4 * * 0'
+    # Weekly, Sunday 04:31 UTC.
+    - cron: "31 4 * * 0"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: decoder-sweep-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 defaults:
@@ -46,6 +47,7 @@ jobs:
     needs: changed
     if: needs.changed.outputs.run == 'true'
     runs-on: ubuntu-latest
+    # No inner timeout: the build sweeps nothing, so its log is its outcome.
     timeout-minutes: 30
     outputs:
       shards: ${{ steps.shards.outputs.shards }}
@@ -82,6 +84,7 @@ jobs:
           name: cellgov-cli
           path: target/release/cellgov
           if-no-files-found: error
+          # Only this run's later jobs read the binary.
           retention-days: 1
 
   # One shard of the PPU census. A shard fails on its own findings: a
@@ -105,13 +108,34 @@ jobs:
           name: cellgov-cli
           path: bin
 
+      # The step stops itself 10 minutes inside the job's bound, so a
+      # shard that outlasts its budget is named a timeout below instead
+      # of being cut off with no summary.
       - name: Classify one shard of the PPU word space
+        id: run
         run: |
           chmod +x bin/cellgov
           mkdir -p target/decoder-sweep
-          bin/cellgov dev fuzz census \
+          status=0
+          timeout 20m bin/cellgov dev fuzz census \
             --full --shard '${{ matrix.shard }}' --shards '${{ needs.build.outputs.shards }}' \
-            --output 'target/decoder-sweep/ppu-census-${{ matrix.shard }}.json'
+            --output 'target/decoder-sweep/ppu-census-${{ matrix.shard }}.json' || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Name the outcome
+        if: always()
+        env:
+          STATUS: ${{ steps.run.outputs.status }}
+          JOB: ppu-census shard ${{ matrix.shard }}
+          ARTIFACT: ppu-census-${{ matrix.shard }}
+        run: |
+          case "$STATUS" in
+            "") echo "$JOB: did not finish (no exit status recorded)" ;;
+            0) echo "$JOB: clean" ;;
+            124) echo "$JOB: timeout (the step's time budget ran out)" ;;
+            *) echo "$JOB: finding or failure (exit $STATUS); evidence in artifact $ARTIFACT" ;;
+          esac | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Preserve the shard's replayable evidence
         if: always()
@@ -120,6 +144,7 @@ jobs:
           name: ppu-census-${{ matrix.shard }}
           path: target/decoder-sweep/ppu-census-*.json
           if-no-files-found: warn
+          # The merged census below keeps the shards' result for 90 days.
           retention-days: 14
 
   # The sixteen shards must tile the whole space: a shard that was lost
@@ -147,12 +172,29 @@ jobs:
           path: target/decoder-sweep/shards
           merge-multiple: true
 
+      # Bounded 10 minutes inside the job's bound, as each shard is.
       - name: Merge the shards into one census
+        id: run
         run: |
           chmod +x bin/cellgov
-          bin/cellgov dev fuzz census-merge --full \
+          status=0
+          timeout 20m bin/cellgov dev fuzz census-merge --full \
             target/decoder-sweep/shards/ppu-census-*.json \
-            --output target/decoder-sweep/ppu-census.json
+            --output target/decoder-sweep/ppu-census.json || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Name the outcome
+        if: always()
+        env:
+          STATUS: ${{ steps.run.outputs.status }}
+        run: |
+          case "$STATUS" in
+            "") echo "ppu-census merge: did not finish (no exit status recorded)" ;;
+            0) echo "ppu-census merge: clean" ;;
+            124) echo "ppu-census merge: timeout (the step's time budget ran out)" ;;
+            *) echo "ppu-census merge: a gap, an overlap or a failure (exit $STATUS); the job log names it" ;;
+          esac | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Preserve the merged census
         if: always()
@@ -181,13 +223,32 @@ jobs:
           name: cellgov-cli
           path: bin
 
+      # Bounded 10 minutes inside the job's bound, as each PPU shard is.
       - name: Scan one shard of the SPU word space
+        id: run
         run: |
           chmod +x bin/cellgov
           mkdir -p target/decoder-sweep
-          bin/cellgov dev fuzz raw spu \
+          status=0
+          timeout 35m bin/cellgov dev fuzz raw spu \
             --full --shard '${{ matrix.shard }}' --shards '${{ needs.build.outputs.shards }}' \
-            --output 'target/decoder-sweep/spu-raw-${{ matrix.shard }}.json'
+            --output 'target/decoder-sweep/spu-raw-${{ matrix.shard }}.json' || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Name the outcome
+        if: always()
+        env:
+          STATUS: ${{ steps.run.outputs.status }}
+          JOB: spu-raw shard ${{ matrix.shard }}
+          ARTIFACT: spu-raw-${{ matrix.shard }}
+        run: |
+          case "$STATUS" in
+            "") echo "$JOB: did not finish (no exit status recorded)" ;;
+            0) echo "$JOB: clean" ;;
+            124) echo "$JOB: timeout (the step's time budget ran out)" ;;
+            *) echo "$JOB: finding or failure (exit $STATUS); evidence in artifact $ARTIFACT" ;;
+          esac | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Preserve the shard's replayable evidence
         if: always()
@@ -196,7 +257,8 @@ jobs:
           name: spu-raw-${{ matrix.shard }}
           path: target/decoder-sweep/spu-raw-*.json
           if-no-files-found: warn
-          retention-days: 14
+          # The SPU scan has no merged artifact, so its shards are its result.
+          retention-days: 90
 
   # The SPU scan has no merge, so this job checks its shards instead:
   # each artifact must be a complete SPU scan, and together they must
@@ -209,6 +271,7 @@ jobs:
     needs: [build, spu-raw]
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
+    # No inner timeout: the check reads 16 small files and sweeps nothing.
     timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0

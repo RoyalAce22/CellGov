@@ -13,16 +13,16 @@ on:
     inputs:
       cases:
         description: Case indices each campaign considers
-        default: "20000"
-        type: string
+        default: 20000
+        type: number
       trials:
         description: Trials each evaluation runs
-        default: "10"
-        type: string
+        default: 10
+        type: number
       raw_words:
         description: Words each raw decoder scan classifies
-        default: "16777216"
-        type: string
+        default: 16777216
+        type: number
 
 # Nothing here writes to the repository. A finding is an uploaded artifact
 # and a red job, never a commit or a comment.
@@ -60,11 +60,28 @@ jobs:
       workflow: fuzz.yml
       toolchain: stable
 
+  # GitHub does not promise to refuse a `type: number` input that is not
+  # a number, so this job refuses it before any fuzz job starts.
+  check-inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse an input that is not a whole number
+        run: |
+          bad=0
+          for input in "cases=$FUZZ_CASES" "trials=$FUZZ_TRIALS" "raw_words=$FUZZ_RAW_WORDS"; do
+            if ! [[ ${input#*=} =~ ^[1-9][0-9]*$ ]]; then
+              echo "::error::input ${input%%=*} is '${input#*=}', not a whole number above 0"
+              bad=1
+            fi
+          done
+          exit "$bad"
+
   # Every job runs on both runners: a finding that depends on the platform
   # is a finding about the platform.
   scheduled:
     name: ${{ matrix.job }} (${{ matrix.os }})
-    needs: changed
+    needs: [changed, check-inputs]
     if: needs.changed.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
@@ -126,3 +143,4 @@ jobs:
           name: fuzz-${{ matrix.job }}-${{ matrix.os }}
           path: target/fuzz-scheduled/
           if-no-files-found: ignore
+          retention-days: 90

@@ -63,7 +63,23 @@ fm() {
     ignored cellgov_spu lib exec::dispatch::single_float_tests::fm_over_every_first_operand_matches_the_exact_host_product
 }
 
+# Names a job's outcome from its exit status: clean, a timeout, killed
+# (out of memory), or a failed or missing test with its log in the
+# uploaded artifact.
+outcome() {
+    local job=$1 status=$2 artifact=$3
+    case "$status" in
+        "") echo "sweeps $job: did not finish (no exit status recorded)" ;;
+        0) echo "sweeps $job: clean" ;;
+        124) echo "sweeps $job: timeout (the step's time budget ran out)" ;;
+        127) echo "sweeps $job: did not start (exit 127, a command was not found)" ;;
+        137) echo "sweeps $job: killed, most likely out of memory (exit 137)" ;;
+        *) echo "sweeps $job: a test failed or did not run (exit $status); its log is in artifact $artifact" ;;
+    esac
+}
+
 case "${1:-}" in
+    outcome) outcome "${2:?job}" "${3:-}" "${4:?artifact name}" ;;
     round-trip) round_trip ;;
     conversion) conversion ;;
     estimates) estimates ;;
@@ -71,7 +87,7 @@ case "${1:-}" in
     fesd) fesd ;;
     fm) fm ;;
     *)
-        echo "usage: $0 {round-trip|conversion|estimates|compare|fesd|fm}" >&2
+        echo "usage: $0 {round-trip|conversion|estimates|compare|fesd|fm|outcome <job> <status> <artifact>}" >&2
         exit 2
         ;;
 esac

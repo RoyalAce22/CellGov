@@ -113,4 +113,5 @@ jobs:
           name: run-key-${{ steps.key.outputs.hash }}
           path: ${{ runner.temp }}/run-key.txt
           if-no-files-found: error
+          # Only the next weekly scheduled run reads the key.
           retention-days: 30

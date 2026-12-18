@@ -391,6 +391,8 @@ jobs:
             target/nextest/*/junit.xml
             target/nextest/*/skipped.txt
           if-no-files-found: warn
+          # Every push uploads its own durations, so old ones go after two weeks.
+          retention-days: 14
 
       # Builds whose result does not depend on the platform or the
       # toolchain run once, on one leg.
@@ -418,6 +420,7 @@ jobs:
           name: fuzz-smoke-stable-${{ matrix.os }}-${{ matrix.half }}
           path: target/fuzz-smoke/
           if-no-files-found: ignore
+          retention-days: 90
 
   # Informational: a toolchain regression shows up here before it reaches
   # stable. Linux only. Not in the `CI` job's `needs`, so neither a failure
@@ -527,6 +530,8 @@ jobs:
           name: junit-microtests
           path: target/nextest/ci-microtests/junit.xml
           if-no-files-found: warn
+          # Every push uploads its own durations, so old ones go after two weeks.
+          retention-days: 14
 
   # The verdict. `needs` lists the blocking jobs and nothing else, so
   # each informational job's result, including a timeout, stays out of

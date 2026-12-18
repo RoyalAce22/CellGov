@@ -80,8 +80,24 @@ jobs:
           shared-key: test-release
           save-if: false
 
+      # The step stops itself 10 minutes inside the job's bound, so a
+      # run that outlasts its budget is named a timeout below instead of
+      # being cut off with no summary.
       - name: ${{ matrix.job }}
-        run: timeout 170m bash .github/sweeps.sh '${{ matrix.job }}'
+        id: run
+        run: |
+          status=0
+          timeout 170m bash .github/sweeps.sh '${{ matrix.job }}' || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - name: Name the outcome
+        if: always()
+        env:
+          STATUS: ${{ steps.run.outputs.status }}
+        run: |
+          bash .github/sweeps.sh outcome '${{ matrix.job }}' "$STATUS" 'sweeps-${{ matrix.job }}-${{ matrix.os }}' \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the logs
         if: always()
@@ -90,3 +106,4 @@ jobs:
           name: sweeps-${{ matrix.job }}-${{ matrix.os }}
           path: target/sweeps/
           if-no-files-found: ignore
+          retention-days: 90

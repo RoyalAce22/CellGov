@@ -4,14 +4,17 @@ on:
   push:
     branches: [main]
   schedule:
+    # Weekly, Monday 09:17 UTC.
     - cron: "17 9 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# No ref in the group: every run checks out main on the one self-hosted
+# runner, whichever ref started it.
 concurrency:
-  group: external-data
+  group: ${{ github.workflow }}
   cancel-in-progress: false
 
 jobs:
