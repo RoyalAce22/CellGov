@@ -1,0 +1,72 @@
+# Every test that the blocking test legs skip, with the reason it is
+# skipped. `ci.sh skipped-debug` and `ci.sh skipped-release` fail when a
+# leg skips a test this file does not list, or does not skip one it
+# lists, so a skipped count changes only by an edit of this file.
+#
+# A row is `<reason> <binary-id> <test>`, sorted by binary id and test.
+# Each reason says where the test does run:
+#   sweeps            the scheduled sweeps workflow (.github/sweeps.sh)
+#   fuzz              the scheduled fuzz workflow (.github/fuzz.sh)
+#   microtests        the microtests job, with the microtest features on
+#   installed-titles  the operator's data run (`ci.sh data`), with
+#                     `installed-title-tests` on
+#   release-leg       the release leg; only the debug leg skips it
+#   by-hand           no workflow; `cargo test --release -- --ignored`
+by-hand cellgov_float ppc_divsqrt_tests::every_single_operand_root_rounds_like_the_oracle
+sweeps cellgov_float round_tests::every_single_precision_pattern_round_trips
+by-hand cellgov_float vmx_convert_tests::every_word_converts_like_the_host_at_scales_0_and_31
+by-hand cellgov_float vmx_madd_tests::every_va_word_matches_the_oracle
+fuzz cellgov_fuzz::it engine_tests::structured_spu_state_bias_reaches_a_dma_put_and_a_conditional_store
+fuzz cellgov_fuzz::it ppu_sweep::the_ppu_sweep_reaches_the_smoke_floors_and_every_finding_is_promoted
+fuzz cellgov_fuzz::it spu_sweep::the_spu_sweep_reaches_the_smoke_floors_and_every_finding_is_promoted
+installed-titles cellgov_install sce::tests::parse_control_flags1_matches_known_data_values
+installed-titles cellgov_install sce::tests::parse_program_authority_id_matches_known_data_values
+microtests cellgov_ppu loader::tests::find_symbol_locates_result_in_ppu_elf
+microtests cellgov_ppu loader::tests::find_symbol_returns_none_for_missing
+microtests cellgov_ppu loader::tests::loads_real_ppu_elf
+microtests cellgov_ppu unit::tests::atomic_reservation_lv2_matches_its_reference
+microtests cellgov_ppu unit::tests::atomic_reservation_runs_to_process_exit
+microtests cellgov_ppu unit::tests::barrier_wakeup_lv2_matches_its_reference
+microtests cellgov_ppu unit::tests::barrier_wakeup_runs_to_process_exit
+microtests cellgov_ppu unit::tests::cross_unit_atomic_conflict_ppu_vs_spu_counter_sums_cleanly
+microtests cellgov_ppu unit::tests::dma_completion_lv2_matches_its_reference
+microtests cellgov_ppu unit::tests::dma_completion_runs_to_process_exit
+microtests cellgov_ppu unit::tests::ls_to_shared_lv2_matches_its_reference
+microtests cellgov_ppu unit::tests::ls_to_shared_runs_to_process_exit
+microtests cellgov_ppu unit::tests::lv2_driven_dma_completion_is_deterministic
+microtests cellgov_ppu unit::tests::mailbox_roundtrip_lv2_matches_its_reference
+microtests cellgov_ppu unit::tests::mailbox_roundtrip_runs_to_process_exit
+microtests cellgov_ppu unit::tests::spu_fixed_value_image_open_writes_handle_to_guest_memory
+microtests cellgov_ppu unit::tests::spu_fixed_value_lv2_matches_its_reference
+microtests cellgov_ppu unit::tests::spu_fixed_value_runs_through_scenario_runner
+microtests cellgov_ppu unit::tests::spu_fixed_value_runs_to_process_exit
+sweeps cellgov_spu exec::dispatch::conversion_tests::every_operand_at_scale_0_matches_the_oracle
+sweeps cellgov_spu exec::dispatch::estimate_tests::both_sequences_meet_their_bounds_for_every_fraction
+sweeps cellgov_spu exec::dispatch::estimate_tests::the_frsqest_zero_threshold_holds_for_every_fraction
+sweeps cellgov_spu exec::dispatch::float_compare_tests::every_first_operand_orders_as_its_value
+sweeps cellgov_spu exec::dispatch::precision_conversion_tests::fesd_matches_the_oracle_for_every_single
+sweeps cellgov_spu exec::dispatch::single_float_tests::fm_over_every_first_operand_matches_the_exact_host_product
+microtests cellgov_spu loader::tests::loads_real_spu_elf
+microtests cellgov_spu tests::atomic_reservation_matches_its_reference
+microtests cellgov_spu tests::barrier_wakeup_matches_its_reference
+microtests cellgov_spu tests::dma_completion_matches_its_reference
+microtests cellgov_spu tests::dma_completion_payloads_are_correct
+microtests cellgov_spu tests::ls_to_shared_matches_its_reference
+microtests cellgov_spu tests::mailbox_roundtrip_matches_its_reference
+microtests cellgov_spu tests::run_spu_fixed_value_binary
+microtests cellgov_spu tests::spu_atomic_cross_spu_counter_is_exactly_2n
+microtests cellgov_spu tests::spu_atomic_misaligned_lsa_matches_its_reference
+microtests cellgov_spu tests::spu_dma_list_matches_its_reference
+microtests cellgov_spu tests::spu_fixed_value_matches_its_reference
+microtests cellgov_spu tests::spu_in_mbox_overrun_matches_its_reference
+microtests cellgov_spu tests::spu_lluc_publish_matches_its_reference
+microtests cellgov_spu tests::spu_lr_event_matches_its_reference
+microtests cellgov_spu tests::spu_ls_alias_matches_its_reference
+release-leg cellgov_spu::it console_issue_fetch::a_longer_run_gives_the_short_runs_cycles_an_iteration
+release-leg cellgov_spu::it console_issue_runout::a_longer_run_gives_the_short_runs_cycles_an_iteration
+release-leg cellgov_spu::it console_issue_timing::the_full_length_run_gives_the_short_runs_cycles_an_iteration
+sweeps cellgov_spu::it spu_fi_datapath::both_sequences_match_the_console_digest_over_every_fraction
+release-leg cellgov_spu::it spu_fi_datapath::fi_matches_the_formula_on_every_random_pair
+release-leg cellgov_spu::it spu_fi_datapath::fi_matches_the_formula_on_every_table_entry_at_every_y
+microtests cellgov_spu::it spu_float_edges::the_built_program_stores_every_expected_result
+release-leg cellgov_sync registry::tests::register_at_returns_false_on_double_registration_in_release

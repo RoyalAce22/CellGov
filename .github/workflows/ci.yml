@@ -299,19 +299,30 @@ jobs:
       # compile error fails this step and a slow leg shows which part is
       # slow. The tests step finds the build's output and compiles nothing.
       - name: repository build-${{ matrix.half }}
+        id: build
         run: bash .github/ci.sh build-${{ matrix.half }}
 
       - name: repository tests
         id: tests
         run: bash .github/ci.sh test-${{ matrix.half }}
 
-      # Every test's duration, on a red run too.
+      # The skipped tests by reason, on a red test run too. A test skipped
+      # but not in .github/ignored-tests.txt, or listed there but run,
+      # fails the step.
+      - name: repository tests (skipped)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: bash .github/ci.sh skipped-${{ matrix.half }}
+
+      # Every test's duration and the list of skipped tests, on a red run
+      # too.
       - name: Upload test durations
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: junit-stable-${{ matrix.os }}-${{ matrix.half }}
-          path: target/nextest/*/junit.xml
+          path: |
+            target/nextest/*/junit.xml
+            target/nextest/*/skipped.txt
           if-no-files-found: warn
 
       # Builds whose result does not depend on the platform or the

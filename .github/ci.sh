@@ -52,16 +52,17 @@ timed() {
     fi
 }
 
-# run_group <name> <function>: runs one command group under a timing table.
-# Keep <function> out of `||` and `if`: there, bash disables `set -e` for
-# every command inside it.
+# run_group <name> <function> [args...]: runs one command group under a
+# timing table. Keep <function> out of `||` and `if`: there, bash disables
+# `set -e` for every command inside it.
 run_group() {
     group=$1
+    shift
     group_start=$SECONDS
     summary ""
     summary "| \`ci.sh\` command | seconds | exit |"
     summary "|---|---|---|"
-    "$2"
+    "$@"
     group_line "" 0
 }
 
@@ -112,6 +113,9 @@ rustdoc_lint() {
 #               blocking job's debug leg
 #   test-release the second half of `test` (release tests with
 #               `cellgov_cli/decrypt`); the blocking job's release leg
+#   skipped-debug, skipped-release
+#               the tests that one half skips, with the reason for each
+#               from .github/ignored-tests.txt; the step after its tests
 #   test-linux  the Linux stable leg: tests with no platform dependence
 #   bench-build the Linux stable leg: builds the bench targets with
 #               `--no-run`
@@ -177,6 +181,66 @@ test_release_half() {
     else
         timed test-release-decrypt cargo test --workspace --release --locked --features cellgov_cli/decrypt
     fi
+}
+
+# skipped_half <half>: lists the tests that the half's nextest run skips
+# in target/nextest/<profile>/skipped.txt, which the workflow uploads,
+# and prints the count of each reason with where those tests run. Every
+# skipped test is an ignored one, since no profile sets a default filter.
+skipped_half() {
+    local half=$1 profile dir
+    local -a args
+    case $half in
+        debug) profile=ci args=(--profile ci) ;;
+        release) profile=ci-release args=(--release --features cellgov_cli/decrypt --profile ci-release) ;;
+    esac
+    dir=${CARGO_TARGET_DIR:-target}/nextest/$profile
+    mkdir -p "$dir"
+    timed "list-$half" list_ignored "$dir/skipped.txt" "${args[@]}"
+    timed "reasons-$half" skipped_reasons "$half" "$dir/skipped.txt"
+}
+
+# list_ignored <file> <nextest args...>: the ignored tests of the
+# workspace as `<binary-id> <test>` lines, sorted. The arguments match the
+# half's build, so the listing builds nothing.
+list_ignored() {
+    local file=$1
+    shift
+    cargo nextest list --workspace --locked "$@" --run-ignored only -T oneline |
+        tr -d '\r' | LC_ALL=C sort >"$file"
+}
+
+# skipped_reasons <half> <list>: prints the count of each reason that
+# .github/ignored-tests.txt gives the half's skipped tests, and fails
+# when that file and <list> name different tests or the file names a
+# reason this function does not know.
+skipped_reasons() {
+    local half=$1 list=$2 recorded count reason where status=0 line
+    recorded=$(tr -d '\r' <.github/ignored-tests.txt |
+        awk -v half="$half" '!/^#/ && NF && !(half == "release" && $1 == "release-leg")')
+    while read -r count reason; do
+        case $reason in
+            sweeps) where="the scheduled sweeps workflow runs them" ;;
+            fuzz) where="the scheduled fuzz workflow runs them" ;;
+            microtests) where="the microtests job runs them" ;;
+            installed-titles) where="the operator's data run runs them" ;;
+            release-leg) where="the release leg runs them" ;;
+            by-hand) where="no workflow runs them" ;;
+            *) where="an unknown reason"; status=1 ;;
+        esac
+        echo "ci.sh: $group: $count skipped ($reason): $where"
+        summary "| $count skipped ($reason): $where | | |"
+    done < <(awk '{ print $1 }' <<<"$recorded" | LC_ALL=C sort | uniq -c)
+    echo "ci.sh: $group: $(wc -l <"$list") skipped in all, listed in $list"
+    while read -r line; do
+        echo "ci.sh: $group: skipped, not in .github/ignored-tests.txt: $line" >&2
+        status=1
+    done < <(cut -d' ' -f2- <<<"$recorded" | LC_ALL=C sort | LC_ALL=C comm -23 "$list" -)
+    while read -r line; do
+        echo "ci.sh: $group: in .github/ignored-tests.txt, not skipped: $line" >&2
+        status=1
+    done < <(cut -d' ' -f2- <<<"$recorded" | LC_ALL=C sort | LC_ALL=C comm -13 "$list" -)
+    return "$status"
 }
 
 test_linux() {
@@ -265,6 +329,9 @@ gate_debug_tests() {
     timed test-decrypt-debug cargo test -p cellgov_cli -p cellgov_install --locked --features cellgov_cli/decrypt
     timed test-doc cargo test --workspace --locked --doc
     timed test-debug cargo nextest run --workspace --locked --profile ci
+    # The release lane builds without `decrypt`, so only this lane's
+    # listing builds nothing; `full` checks the release half too.
+    skipped_half debug
 }
 
 gate_release_tests() {
@@ -690,6 +757,8 @@ case "${1:-full}" in
     build-release) run_group build-release build_release_half ;;
     test-debug) run_group test-debug test_debug_half ;;
     test-release) run_group test-release test_release_half ;;
+    skipped-debug) run_group skipped-debug skipped_half debug ;;
+    skipped-release) run_group skipped-release skipped_half release ;;
     test-linux) run_group test-linux test_linux ;;
     check-external-data) run_group check-external-data check_external_data ;;
     bench-build) run_group bench-build bench_build ;;
@@ -726,12 +795,14 @@ case "${1:-full}" in
         run_group deny deny
         run_group check-external-data check_external_data
         CELLGOV_TEST_RUNNER=nextest run_group test test_suite
+        run_group skipped-debug skipped_half debug
+        run_group skipped-release skipped_half release
         run_group test-linux test_linux
         run_group bench-build bench_build
         run_group local test_local
         ;;
     *)
-        echo "usage: $0 {lint|check|check-external-data|build|build-debug|build-release|test|test-linux|bench-build|local|smoke-artifacts [debug|release]|deny|toolchain <name>|versions|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
+        echo "usage: $0 {lint|check|check-external-data|build|build-debug|build-release|test|skipped-debug|skipped-release|test-linux|bench-build|local|smoke-artifacts [debug|release]|deny|toolchain <name>|versions|micro-build|micro-build-key [<rev>]|microtests|data|full|gate-tests|gate-docs|gate-full|push-gate <commit>}" >&2
         exit 2
         ;;
 esac
