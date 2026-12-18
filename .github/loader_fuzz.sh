@@ -29,20 +29,25 @@ count() {
 }
 
 # The workflow's restore: the newest unexpired `loader-fuzz-inputs-<target>`
-# artifact, unpacked into the target's input directory. Having none yet is
-# not an error; the seeds start the set. Needs `gh` with `actions: read`
-# and GITHUB_REPOSITORY.
+# artifact that a run on `main` saved, unpacked into the target's input
+# directory. A run on any branch restores from `main` only, so inputs grown
+# against a feature branch never reach `main`. A branch run still uploads
+# its own artifact; no restore reads it. Having none yet is not an error;
+# the seeds start the set. Needs `gh` with `actions: read` and
+# GITHUB_REPOSITORY.
 restore() {
-    local target=$1 name="loader-fuzz-inputs-$1" run_id
-    run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=20" \
-        --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .workflow_run.id // empty')
+    local target=$1 name="loader-fuzz-inputs-$1" branch=main run_id
+    run_id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=100" \
+        --jq ".artifacts[] | select((.expired | not) and .workflow_run.head_branch == \"$branch\")
+            | \"\(.created_at) \(.workflow_run.id)\"" |
+        sort | tail -n 1 | cut -d ' ' -f 2)
     if [ -z "$run_id" ]; then
-        echo "loader-fuzz: $target: no earlier inputs artifact; the seeds start the set"
+        echo "loader-fuzz: $target: no earlier inputs artifact from $branch; the seeds start the set"
         return 0
     fi
     mkdir -p "fuzz/inputs/$target"
     gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "fuzz/inputs/$target"
-    echo "loader-fuzz: $target: restored $(count "$target") inputs from run $run_id"
+    echo "loader-fuzz: $target: restored $(count "$target") inputs from run $run_id on $branch"
 }
 
 build() {
