@@ -54,7 +54,7 @@ jobs:
           toolchain: ${{ steps.versions.outputs.nightly }}
 
       - name: Install cargo-fuzz
-        run: cargo install cargo-fuzz --version 0.13.2 --locked
+        run: bash .github/loader_fuzz.sh install
 
       # The inputs travel as an artifact, not a cache entry: an artifact
       # keeps 90 days and nothing evicts it, while a cache entry shares

@@ -15,6 +15,11 @@ toolchain="${FUZZ_TOOLCHAIN:-nightly}"
 # toolchain's `clang_rt.asan_dynamic-x86_64.dll` on the path.
 sanitizer="${FUZZ_SANITIZER:-address}"
 
+# The prebuilt cargo-fuzz of the workflow's install, with the sha256
+# that GitHub records for the release asset.
+cargo_fuzz_version=0.13.2
+cargo_fuzz_sha256=b5b704018b63e0f151c17a057ac53b5111e1db545d1b9f72fee79f08a545931c
+
 # The committed seeds start every target's input set; libFuzzer adds
 # what it finds beside them, and the workflow keeps the directory
 # between runs as an artifact.
@@ -48,6 +53,21 @@ restore() {
     mkdir -p "fuzz/inputs/$target"
     gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "fuzz/inputs/$target"
     echo "loader-fuzz: $target: restored $(count "$target") inputs from run $run_id on $branch"
+}
+
+# The workflow's install: the x86_64 Linux release binary of cargo-fuzz,
+# checked against its digest before it goes into cargo's bin directory.
+# taiki-e/install-action does not carry the tool, and its fallback
+# installs through cargo-binstall with no digest.
+install() {
+    local name="cargo-fuzz-$cargo_fuzz_version-x86_64-unknown-linux-musl.tar.gz" dir
+    dir=$(mktemp -d)
+    curl -fsSL --retry 3 -o "$dir/$name" \
+        "https://github.com/rust-fuzz/cargo-fuzz/releases/download/$cargo_fuzz_version/$name"
+    echo "$cargo_fuzz_sha256  $dir/$name" | sha256sum -c -
+    tar -xzf "$dir/$name" -C "${CARGO_HOME:-$HOME/.cargo}/bin" cargo-fuzz
+    rm -rf "$dir"
+    cargo fuzz --version
 }
 
 build() {
@@ -96,13 +116,14 @@ outcome() {
 }
 
 case "${1:-}" in
+    install) install ;;
     seed) seed "${2:?target}" ;;
     restore) restore "${2:?target}" ;;
     build) shift; build "$@" ;;
     run) run "${2:?target}" ;;
     outcome) outcome "${2:?target}" "${3:-}" ;;
     *)
-        echo "usage: $0 {seed <target>|restore <target>|build [args]|run <target>|outcome <target> <step result>}" >&2
+        echo "usage: $0 {install|seed <target>|restore <target>|build [args]|run <target>|outcome <target> <step result>}" >&2
         exit 2
         ;;
 esac
