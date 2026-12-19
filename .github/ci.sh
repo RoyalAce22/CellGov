@@ -260,11 +260,12 @@ skipped_half() {
 
 # list_ignored <file> <nextest args...>: the ignored tests of the
 # workspace as `<binary-id> <test>` lines, sorted. The arguments match the
-# half's build, so the listing builds nothing.
+# half's build, so the listing builds nothing. The lines are uncoloured,
+# as .github/ignored-tests.txt is, even where CARGO_TERM_COLOR=always.
 list_ignored() {
     local file=$1
     shift
-    cargo nextest list --workspace --locked "$@" --run-ignored only -T oneline |
+    cargo nextest list --workspace --locked "$@" --run-ignored only -T oneline --color never |
         tr -d '\r' | LC_ALL=C sort >"$file"
 }
 
