@@ -20,7 +20,7 @@
 //! `the_issue_model_times_each_table_loop_within_the_console_s_spread`
 //! replays them.
 
-use cellgov_core::Runtime;
+use cellgov_core::{Runtime, RuntimeMode};
 use cellgov_exec::UnitStatus;
 use cellgov_mem::{ByteRange, GuestAddr, GuestMemory, PageSize};
 use cellgov_ppu::PpuExecutionUnit;
@@ -975,6 +975,9 @@ fn replay_window(
         _ => None,
     });
     let mut rt = Runtime::new(mem, Budget::new(1), usize::MAX);
+    // The replay reads clocks and registers, never the trace, so it
+    // records no trace and hashes no instruction.
+    rt.set_mode(RuntimeMode::FaultDriven);
     let seeds = r.seeds;
     let code: Vec<u8> = words.iter().flat_map(|w| w.to_be_bytes()).collect();
     let unit = rt.register_unit_with(|id| {
