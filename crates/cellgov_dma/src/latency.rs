@@ -1,4 +1,4 @@
-//! Policy seam for modeled DMA completion timing.
+//! Timing models for DMA completion and invalid commands.
 
 use crate::queue::DmaQueue;
 use crate::request::DmaRequest;
@@ -20,10 +20,7 @@ impl FixedLatency {
 impl DmaLatencyModel for FixedLatency {
     /// # Panics
     ///
-    /// Panics if `now + ticks` overflows `u64`. Under the deterministic
-    /// time model `now` is bounded by `GuestTicks` advances against a
-    /// step-budget cap, so saturation is unreachable in any test or
-    /// title-boot flow that completes in finite steps.
+    /// Panics if `now + ticks` overflows `u64`.
     fn completion_time(
         &self,
         _req: &DmaRequest,
@@ -34,8 +31,7 @@ impl DmaLatencyModel for FixedLatency {
             .expect("completion time within u64 range")
     }
 
-    /// Saturates at the end of guest time: the command moves no bytes,
-    /// so a clamped time loses nothing.
+    /// Saturates at the end of guest time.
     fn invalid_command_time(&self, now: GuestTicks, _queued: &DmaQueue) -> GuestTicks {
         now.saturating_add(GuestTicks::new(self.ticks))
     }
@@ -52,15 +48,14 @@ impl DmaLatencyModel for FixedLatency {
 /// `queued` holds every command already enqueued and not yet complete,
 /// so a model can charge a request for the transfers ahead of it.
 pub trait DmaLatencyModel {
-    /// Guest tick at which `req` is considered complete, given issue at
-    /// `now` behind the commands in `queued`. Must satisfy `>= now`.
+    /// Completion tick of `req` if it issues at `now` behind the commands in `queued`.
+    ///
+    /// Return a tick at or after `now`.
     fn completion_time(&self, req: &DmaRequest, now: GuestTicks, queued: &DmaQueue) -> GuestTicks;
 
     /// Guest tick at which the queue reaches a refused command issued at `now`.
     ///
-    /// The command moves no bytes. A model places it where a transfer
-    /// issued at `now` completes. The result is at least `now`, and the
-    /// default returns `now`.
+    /// Return a tick at or after `now`. The default is `now`.
     fn invalid_command_time(&self, now: GuestTicks, _queued: &DmaQueue) -> GuestTicks {
         now
     }

@@ -1,15 +1,9 @@
-//! Sourced words: words of an unmodelled span whose value a source gives
-//! for the loads of one instruction.
+//! Sourced words provide a value in an unmodelled span for one load instruction.
 //!
-//! A sourced word adds no bytes to the span. An execution unit asks
-//! [`GuestMemory::sourced_word`] for the word only at a load that stops at
-//! the span, and only for the reader that the source names. Every other
-//! access stops at the span. A source can give only some bits of a word.
-//! The loader then declares the word for a reader whose code keeps only
-//! those bits.
+//! An execution unit checks [`GuestMemory::sourced_word`] when the span stops
+//! a load. If the source gives only some bits, the reader must use only those bits.
 //!
-//! A sourced word is not guest state: only a loader declares one, and no
-//! store changes one. So the content hash leaves the sourced words out.
+//! Loaders declare sourced words. Stores and the content hash skip them.
 
 use super::{GuestMemory, MemError};
 

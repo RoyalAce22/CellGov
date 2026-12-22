@@ -1,11 +1,7 @@
 //! Big-endian integer reads from byte slices.
 //!
-//! Shared by the ELF / PRX / firmware parsers that walk `&[u8]` file
-//! images. Callers bounds-check the containing structure once; an
-//! out-of-range offset is a caller bug caught by a debug assertion.
-//! Release builds read the missing bytes as zero instead of panicking.
+//! Callers check the bounds of the containing structure before reading its fields.
 
-/// Fetches `N` bytes at `offset`, zero-filling on out-of-range reads.
 #[inline]
 fn read_array<const N: usize>(data: &[u8], offset: usize) -> [u8; N] {
     let mut bytes = [0u8; N];
@@ -22,10 +18,11 @@ fn read_array<const N: usize>(data: &[u8], offset: usize) -> [u8; N] {
 
 /// Reads a big-endian `u16` at `offset`.
 ///
+/// In release builds, returns zero if any byte of the value is outside the slice.
+///
 /// # Panics
 ///
-/// Panics in debug builds if `data` is shorter than `offset + 2`;
-/// release builds read the missing bytes as zero.
+/// Panics in debug builds if the slice does not contain the full read.
 #[inline]
 #[must_use]
 pub fn read_u16(data: &[u8], offset: usize) -> u16 {
@@ -34,10 +31,11 @@ pub fn read_u16(data: &[u8], offset: usize) -> u16 {
 
 /// Reads a big-endian `u32` at `offset`.
 ///
+/// In release builds, returns zero if any byte of the value is outside the slice.
+///
 /// # Panics
 ///
-/// Panics in debug builds if `data` is shorter than `offset + 4`;
-/// release builds read the missing bytes as zero.
+/// Panics in debug builds if the slice does not contain the full read.
 #[inline]
 #[must_use]
 pub fn read_u32(data: &[u8], offset: usize) -> u32 {
@@ -46,10 +44,11 @@ pub fn read_u32(data: &[u8], offset: usize) -> u32 {
 
 /// Reads a big-endian `u64` at `offset`.
 ///
+/// In release builds, returns zero if any byte of the value is outside the slice.
+///
 /// # Panics
 ///
-/// Panics in debug builds if `data` is shorter than `offset + 8`;
-/// release builds read the missing bytes as zero.
+/// Panics in debug builds if the slice does not contain the full read.
 #[inline]
 #[must_use]
 pub fn read_u64(data: &[u8], offset: usize) -> u64 {

@@ -1,21 +1,11 @@
 //! Pending shared-write batch awaiting commit.
 //!
-//! [`StagingMemory`] preserves the order in which [`StagingMemory::stage`]
-//! is called and applies writes in that order at [`StagingMemory::drain_into`]
-//! time. It does not sort, deduplicate, or otherwise interpret the writes;
-//! emission-order determinism (the "ordering key" the rest of the runtime
-//! relies on for `sync_state_hash`) is the caller's invariant. Overlap
-//! policy is "last-staged-wins" by plain in-order overwrite.
+//! The caller stages writes in emission order. A later write replaces the bytes that it overlaps.
 //!
-//! Zero-length staged writes are accepted: their region is resolved like
-//! any other write, so a zero-length write to a `ReadWrite` region is a
-//! no-op and a zero-length write to a reserved region still faults with
-//! [`MemError::ReservedWrite`]. Region resolution at an exact boundary
-//! address picks the region whose base equals that address (half-open
-//! `[base, end)` intuition).
+//! A zero-length write still needs a writable region. At a boundary, the
+//! write uses the region that starts at the address.
 //!
-//! A faulting step commits nothing: the runtime calls [`StagingMemory::clear`]
-//! before draining when the originating step yielded a fault.
+//! If the step faults, the runtime discards the batch with [`StagingMemory::clear`].
 
 use crate::guest::RegisterSettlement;
 use crate::guest::{BatchDryRun, GuestMemory, MemError};
@@ -77,8 +67,7 @@ impl StagedBytes {
 
 /// A single staged write awaiting commit.
 ///
-/// `bytes.len() as u64 == range.length()` is the caller's invariant; drain
-/// rechecks it and rejects the whole batch on mismatch.
+/// If the byte count differs from the range length, the drain refuses the batch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StagedWrite {
     /// Target byte range in committed memory.
@@ -196,24 +185,14 @@ impl StagingMemory {
         &self.pending
     }
 
-    /// Apply every staged write to `target` in stage order, draining the buffer.
+    /// Apply every staged write to `target` in stage order and empty the buffer.
     ///
-    /// Atomic: validation runs once over the whole batch via
-    /// `Self::validate_pending`; on any failure both the staging buffer
-    /// and `target` are untouched.
-    ///
-    /// # Reservation clear-sweep contract
-    ///
-    /// Successful drain commits bytes to main memory but does **not**
-    /// fire the reservation clear-sweep. Every caller must clear any
-    /// `ReservationTable` entries that overlap the committed ranges
-    /// (per [PPC-Book2 p:23 s:3.3.2] lock-line reservation semantics)
-    /// or cross-unit `LL/SC` will silently lose the snoop.
+    /// After success, clear every `ReservationTable` entry that overlaps a committed range.
+    /// [PPC-Book2 p:23 s:3.3.2]
     ///
     /// # Errors
     ///
-    /// Returns the [`MemError`] that validation returns for the first
-    /// write that it refuses.
+    /// Returns the first [`MemError`] from batch validation. The buffer and `target` stay unchanged.
     pub fn drain_into(&mut self, target: &mut GuestMemory) -> Result<usize, MemError> {
         self.drain_into_observed(target, |_, _| {})
     }

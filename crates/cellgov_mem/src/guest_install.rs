@@ -1,9 +1,9 @@
-//! Region installs, and the check that decides whether an install
-//! succeeds.
+//! Region installation and validation.
 //!
-//! [`GuestMemory::check_install_region`] owns every reason an install
-//! refuses a range. A caller that installs several regions as one unit
-//! asks it for each range first, so a refusal installs nothing.
+//! To install several regions as one unit, check each range with
+//! [`GuestMemory::check_install_region`] before the first install.
+//! Pass the already checked ranges as `pending` to detect overlap
+//! within the group.
 
 use super::{GuestMemory, MemError, PageHashes, PageSize, Region, RegionAccess, RESET_PAGE_SIZE};
 
@@ -148,7 +148,6 @@ impl GuestMemory {
         if blocked {
             return Err(MemError::OverlappingRegions);
         }
-        // An unmodelled span holds no bytes, so no region may give it some.
         let spanned = self
             .unmodelled_spans
             .iter()

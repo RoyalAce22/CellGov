@@ -1,8 +1,4 @@
-//! Immutable DMA request packet and direction enum.
-//!
-//! Completion timing is decided later by an implementation of
-//! [`crate::DmaLatencyModel`]; the transfer itself is applied through the
-//! commit pipeline.
+//! DMA requests that the latency model times and the commit pipeline applies.
 
 use cellgov_event::UnitId;
 use cellgov_mem::{ByteRange, GuestAddr};
@@ -210,15 +206,13 @@ impl DmaRequest {
         self.destination
     }
 
-    /// Unit that issued the request. Used to route the completion wake
-    /// event back to the right waiter.
+    /// Unit that issued the request. The runtime uses this ID to route the completion wake event.
     #[inline]
     pub const fn issuer(self) -> UnitId {
         self.issuer
     }
 
-    /// The main-storage range the transfer writes: a put's destination.
-    /// A get writes the issuer's local store, which is not main storage.
+    /// The main-storage range a put writes.
     #[inline]
     pub const fn main_storage_write(self) -> Option<ByteRange> {
         match self.direction {
@@ -266,18 +260,17 @@ impl DmaRequest {
     /// The transfer as its bus requests, front to back, each with the
     /// count of the transfer's bytes through its end.
     ///
-    /// A part moves up to `line` bytes. Every part except the last ends on
-    /// a `line` boundary of the destination. Each part keeps the issuer,
-    /// tag and command word. Of the other fields:
+    /// Each part moves up to `line` bytes and keeps the issuer, tag and
+    /// command word. Every part except the last ends on a destination
+    /// `line` boundary.
     ///
     /// - Only the first part keeps the ordering.
     /// - Only the last part keeps the slot and the stall-and-notify flag.
     ///
     /// A transfer of no bytes has no parts. A `line` of 0 gives no parts.
     ///
-    /// The first part keeps the ordering so that a tag barrier holds the
-    /// later commands of its group behind the commands queued before the
-    /// transfer. The transfer's own parts are not among those commands.
+    /// A tag barrier on the first part orders later commands of its tag
+    /// group after commands that precede the whole transfer.
     /// [CBEA p:69 s:7.9] a tag-specific barrier orders the command and every later command of its tag group after every preceding command in the group.
     pub fn bus_requests(self, line: u64) -> impl Iterator<Item = (u64, Self)> {
         let len = self.length();

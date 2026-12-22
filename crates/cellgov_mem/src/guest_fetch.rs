@@ -1,17 +1,9 @@
-//! The unmapped floor, below which the memory refuses every access, and
-//! the code spans, the only bytes a restricted memory fetches.
+//! The unmapped floor and code spans that loaders use to restrict access.
 //!
-//! A memory starts with no floor and no restriction, so every byte of
-//! a read-write region outside a window fetches. The boot sets both for
-//! a title's address space, since the console refuses each case:
-//! - a load from 0x0 or 0x8000 ends the process (captures
-//!   `ppu_may_trap_lwz_null`, `ppu_may_trap_lwz_low`);
-//! - a call to 0x0, into a stack buffer, or into a page from
-//!   `sys_memory_allocate` ends the process (captures
-//!   `ppu_code_call_null`, `ppu_code_call_stack`, `ppu_code_call_heap`).
+//! A memory starts with no floor or code restriction. Title boot sets both.
+//! The content hash excludes these loader settings.
 //!
-//! Neither attribute is guest state: only the loaders change them, so
-//! the content hash leaves them out.
+//! Facts: `hw.ppu.access.null_load`, `hw.ppu.access.low_load`, `hw.ppu.fetch.null`, `hw.ppu.fetch.stack`, `hw.ppu.fetch.heap`.
 
 use super::{GuestMemory, RegionAccess};
 
@@ -73,10 +65,11 @@ impl GuestMemory {
     ///   region, or in a region that refuses reads.
     /// - [`FetchRefusal::NoExecute`] when a region maps `pc` but a fetch
     ///   cannot read it:
-    ///   - the region is zero-readable, or is a window onto another unit
-    ///     (the capture `ppu_code_call_raw_spu` shows that the console
-    ///     ends the thread at a branch into a Raw SPU's window);
+    ///   - the region is zero-readable;
+    ///   - the region is a window onto another unit;
     ///   - the memory is restricted and no code span holds `pc`.
+    ///
+    /// Facts: `hw.ppu.fetch.raw_spu`.
     pub fn fetch_code(&self, pc: u64) -> Result<FetchCode<'_>, FetchRefusal> {
         let region = self
             .containing_region(pc, 1)

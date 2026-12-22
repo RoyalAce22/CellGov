@@ -7,9 +7,8 @@ use cellgov_time::GuestTicks;
 
 /// A modeled DMA completion event.
 ///
-/// `Ord` is not derived because [`crate::DmaQueue`] orders completions
-/// by `(completion_time, queue-assigned sequence)`, and the sequence is
-/// not part of this value.
+/// [`crate::DmaQueue`] supplies the sequence number that resolves ties
+/// between completions at the same tick.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DmaCompletion {
     request: DmaRequest,

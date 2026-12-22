@@ -1,5 +1,5 @@
-//! DMA request/completion value types, a deterministic completion queue,
-//! and a pluggable latency-model trait.
+//! DMA requests, completion events, and the queue that orders them by
+//! guest time using a latency model.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

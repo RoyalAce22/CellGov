@@ -168,6 +168,8 @@ hw.ehci.schedule_that_the_kernel_builds.2	4.93	lv2_kernel	0x8000000000245c5c-0x8
 hw.ehci.schedule_that_the_kernel_builds.3	4.93	lv2_kernel	0x8000000000245c5c-0x8000000000245ec8	disasm	current	none	The entries of the kernel's periodic frame list reach a tree of 511 queue heads.
 hw.ehci.schedule_that_the_kernel_builds.4	4.93	lv2_kernel	0x8000000000245c5c-0x8000000000245ec8	disasm	current	none	The kernel programs a periodic frame list of 256 entries.
 hw.ehci.schedule_that_the_kernel_builds.5	4.93	lv2_kernel	0x8000000000245818-0x8000000000245f40	disasm	current	none	The kernel does not read HCCPARAMS.
+hw.mfc.list_fault.bad_ea	none	none	none	capture	current	none	The first list element completes before the group stops at an element with an invalid effective address.
+hw.mfc.list_fault.bad_size	none	none	none	capture	current	none	The first list element completes before the group stops at an element with an invalid size.
 hw.mfc.mfc_commands.1	none	none	none	capture	current	none	From one raw SPU's queue, the nine put and get forms that need no list move their bytes.
 hw.mfc.mfc_commands.2	none	none	none	capture	current	none	Every SPU-queue form that needs no list runs as `MFC_COMMANDS` describes it.
 hw.mfc.mfc_commands.3	none	none	none	capture	current	none	From one raw SPU's queue, barrier, mfceieio, mfcsync and putqlluc complete under their tag.
@@ -180,6 +182,7 @@ hw.mfc.mfc_commands.9	none	none	none	capture	current	none	A raw SPU destroyed wh
 hw.mfc.mfc_rdatomicstat.1	none	none	none	capture	current	none	After a getllar, the status reads `MFC_ATOMIC_STAT_G` alone.
 hw.mfc.mfc_rdatomicstat.2	none	none	none	capture	current	none	After a putllc that keeps its reservation, the status reads 0.
 hw.mfc.mfc_rdatomicstat.3	none	none	none	capture	current	none	After a putlluc, the status reads `MFC_ATOMIC_STAT_U` alone.
+hw.mfc.proxy_command_queue.depth	none	none	none	document	current	none	Each MFC has an eight-entry proxy queue for commands from the PPE.
 hw.mfc.shared_bus.1	none	none	none	capture	current	none	One SPU's 16 KB get beside 2 to 5 SPUs that stream 16 KB gets takes the latency of a get alone plus its share of 323 to 338 bytes per tick.
 hw.mfc.shared_bus.2	none	none	none	capture	current	none	Each 128-byte element of a list of up to sixteen elements adds 1.43 ticks.
 hw.mfc.shared_bus.3	none	none	none	capture	current	none	The bytes of a 128-byte element take 0.72 ticks at a get's rate.
@@ -193,6 +196,8 @@ hw.mfc.transfer_times.1	none	none	none	capture	current	none	The `spu_dma_timing`
 hw.mfc.transfer_times.2	none	none	none	capture	current	none	The SPU decrementer runs at the time-base frequency, 79.8 MHz.
 hw.mfc.transfer_times.3	none	none	none	capture	current	none	One SPU alone moves a get's bytes at about 177 per time-base tick.
 hw.mfc.transfer_times.4	none	none	none	capture	current	none	One SPU alone moves a put's bytes at about 286 per time-base tick.
+hw.mfc.translation.segment_without_spu_flag	none	none	none	capture	current	none	An MFC put or get in a PPU-writable program segment without an SPU flag raises a data-segment fault.
+hw.mfc.translation.unmapped_page	none	none	none	capture	current	none	An MFC get on an unmapped page within a translated effective segment raises a data-storage fault.
 hw.ohci.controller_halt.1	4.93	lv2_kernel	0x800000000024a7f4	disasm	current	none	The halt function starts at this address.
 hw.ohci.controller_halt.10	4.93	lv2_kernel	0x800000000024a824-0x800000000024a830	disasm	current	none	The `rlwinm r0,r0,26,4,31` at +0x828 and the `rlwinm r0,r0,6,0,31` at +0x82C clear bits 5:2 and keep bits 1:0.
 hw.ohci.controller_halt.11	none	none	none	document	current	none	`rlwinm` rotates the low word left by SH and ANDs it with a mask of ones from bit MB+32 to bit ME+32.
@@ -276,6 +281,10 @@ hw.ohci.register_space.2	none	none	none	outside	current	none	Linux names the reg
 hw.ohci.register_space.3	4.93	lv2_kernel	0x800000000024a818-0x800000000024a820	disasm	current	none	The kernel stores to the offsets of HcInterruptDisable, HcCommandStatus and HcControl from the region base in the order of a controller halt.
 hw.ohci.register_space.4	4.93	lv2_kernel	0x800000000024a824	disasm	current	none	The kernel accesses each register as a big-endian word.
 hw.ohci.register_space.5	none	none	none	outside	current	none	Linux sets the big-endian MMIO quirk for these controllers.
+hw.ppu.access.low_load	none	none	none	capture	current	none	The reference console probe records progress before a load from 0x8000 and records no completion.
+hw.ppu.access.null_load	none	none	none	capture	current	none	The reference console probe records progress before a load from 0x0 and records no completion.
+hw.ppu.address.real_mode_range	none	none	none	document	current	none	The real-mode storage attribute diagram shows the PPE real-address space ending at 2^42 - 1.
+hw.ppu.address.sf0_access	none	none	none	document	current	none	In 32-bit mode the PPE calculates a 64-bit effective address and uses its low 32 bits for instruction and data accesses.
 hw.ppu.cell_bp_vr.1	none	none	none	capture	current	none	The 4.93 kernel stores the word that its boot `mfspr` of BP_VR reads at offset 0xb8 of its boot repository record.
 hw.ppu.cell_bp_vr.2	none	none	none	capture	current	none	The console capture reads `CELL_BP_VR` at offset 0xb8 of that record.
 hw.ppu.cell_ppu_timebase_hz.1	none	none	none	capture	current	none	The reference console's `sys_time_get_timebase_frequency` returns `CELL_PPU_TIMEBASE_HZ`.
@@ -292,6 +301,10 @@ hw.ppu.dispatch.creation_order	none	none	none	capture	current	none	The later-cre
 hw.ppu.dispatch.priority	none	none	none	document	current	none	With `TSCR[DISP_CNT]` equal to one and unequal `TSRL[TP]` priorities, the higher-priority thread receives any dispatch slot it can use.
 hw.ppu.enabled_threads.1	none	none	none	document	current	none	The PPE ignores a write of the CTRL TE bits outside hypervisor state.
 hw.ppu.enabled_threads.2	none	none	none	capture	current	none	On the reference console, hardware thread 1 runs kernel code during the boot.
+hw.ppu.fetch.heap	none	none	none	capture	current	none	The reference console probe records progress before a call to a page from `sys_memory_allocate` and records no completion.
+hw.ppu.fetch.null	none	none	none	capture	current	none	The reference console probe records progress before a call to address zero and records no completion.
+hw.ppu.fetch.raw_spu	none	none	none	capture	current	none	The reference console probe records that the child reaches a branch into the Raw SPU local-store window without returning a result.
+hw.ppu.fetch.stack	none	none	none	capture	current	none	The reference console probe records progress before a call to a stack buffer and records no completion.
 hw.ppu.floating_point.1	none	none	none	capture	current	none	On the reference console, `fadd` and `fmadd` on an SNaN return it with `PPC_F64_QUIET_BIT` set and its sign and payload kept.
 hw.ppu.floating_point.2	none	none	none	capture	current	none	Under the process's default FPSCR, the reference console returns `PPC_GENERATED_QNAN_F64` for these double-precision operations: `0/0`, `inf/inf`, `inf-inf`, `inf+-inf`, `0*inf`, the square root of -1 and `inf*0+1`.
 hw.ppu.floating_point.3	none	none	none	capture	current	none	Under the process's default FPSCR, the reference console returns `PPC_GENERATED_QNAN_F64` for these single-precision operations: `0/0`, `inf+-inf` and the square root of -1.
@@ -366,6 +379,7 @@ hw.ppu.sc.2	none	none	none	document	current	none	LEV values above 1 are reserved
 hw.ppu.sc.3	none	none	none	document	current	none	Bits 0:5 of the LEV field are a reserved field.
 hw.ppu.sc.4	none	none	none	document	current	none	The processor ignores a reserved field.
 hw.ppu.sc.5	none	none	none	document	current	none	Bit 30 of `sc` is 1, and bit 31 is a reserved field.
+hw.ppu.storage.virtual_page_mapping	none	none	none	document	current	none	PowerPC maps each virtual page to a real page or to a contiguous sequence of real pages before storage access.
 hw.ppu.time_base_frequency	none	none	none	capture	stated	none	The time base counts at 79.8 MHz.
 hw.ppu.unaligned_vector_accesses.1	none	none	none	document	current	none	Table A-9 lists `lvlx` and `stvlx` as the VXU load and store left and `lvrx` and `stvrx` as the VXU load and store right, each with an `l` form.
 hw.ppu.unaligned_vector_accesses.2	none	none	none	capture	current	none	On the reference console, the primary-31 words with the extended opcodes 583, 711, 839 and 967 end the process.
@@ -3746,3 +3760,7 @@ lv2.ppu_placement.equal_priority_wait	none	none	none	capture	current	none	A thir
 lv2.ppu_placement.higher_priority	none	none	none	capture	current	none	In the graded-priority phase, the two highest-priority spinners complete rounds and the third completes none.
 lv2.ppu_placement.runnable_order	none	none	none	capture	current	none	At equal priority without yields or sleeps, the first two spinners created complete rounds while the main thread sleeps.
 lv2.ppu_placement.yield_or_wake	none	none	none	capture	current	none	The third spinner begins completing rounds after the first spinner yields or sleeps.
+math.multilinear.key_independence	none	none	none	document	current	none	Choosing the input after the hash function preserves the error bound when the choice of input is independent of the function.
+math.multilinear.output_subset	none	none	none	document	current	none	Strong universality over an output also holds for any subset of its bits.
+math.multilinear.universal_output	none	none	none	document	current	none	Theorem 3.1 gives strong universality over fixed-length Multilinear lane vectors when the keys are uniformly drawn and the result keeps the high K - L + 1 bits.
+math.nh.addition	none	none	none	document	current	none	The NH construction uses addition for both its inner and outer operations.

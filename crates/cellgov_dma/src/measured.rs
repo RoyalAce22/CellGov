@@ -1,23 +1,4 @@
-//! The MFC transfer times a retail console measures, as a latency model.
-//!
-//! [`MeasuredMfcLatency`] charges a transfer an MFC command issued the
-//! time the `spu_dma_timing` capture measured for its direction and size
-//! (`cellgov_ps3_abi::hw::mfc_timing`), converted from the time base to
-//! guest ticks. Between two measured sizes the time is linear in the
-//! size. A transfer with either address off a 128-byte line takes the
-//! table measured 16 bytes past a line. A transfer no MFC command issued
-//! keeps the fixed latency of [`FixedLatency`].
-//!
-//! The `spu_dma_contention` capture shows how transfers share the bus.
-//! A transfer's time is a latency and its bytes. The latency of
-//! transfers queued back to back under one tag overlaps, but each one's
-//! bytes follow the bytes of its MFC's transfers before it; the model
-//! applies the same order across tags, which no capture times. Beside
-//! SPUs streaming gets, every SPU with a transfer in flight takes an
-//! equal share of [`MFC_SHARED_BYTES_PER_TB`], and the model shares
-//! puts the same way. A transfer behind another holds the queue no less
-//! than [`MFC_TRANSFER_MIN_TB_SUM`]. The share is fixed when a transfer
-//! issues, from the SPUs with bytes in flight then.
+//! DMA timing from the retail console's MFC measurements.
 
 use cellgov_event::UnitId;
 use cellgov_ps3_abi::hw::mfc_timing::{
@@ -32,6 +13,14 @@ use crate::queue::DmaQueue;
 use crate::request::{DmaDirection, DmaRequest};
 
 /// Latency from the console's measured MFC transfer times.
+///
+/// The model overlaps transfer latency and orders bytes after earlier
+/// transfers from the same MFC, across tags. At issue it limits a transfer
+/// to its own rate and its SPU's share of the bus. The same sharing rule
+/// applies to gets and puts. Transfers without an MFC command use
+/// [`FixedLatency`].
+///
+/// Facts: `unit:mfc`.
 pub struct MeasuredMfcLatency {
     fallback: FixedLatency,
 }
@@ -64,7 +53,6 @@ fn transfer_tb_sum(direction: DmaDirection, off_line: bool, size: u64) -> u64 {
     if size >= sizes[last] {
         return own(last);
     }
-    // The measured size at or below `size`; the next one is above it.
     let i = sizes.iter().rposition(|&s| s <= size).unwrap_or(0);
     let (lo, hi) = (sizes[i], sizes[i + 1]);
     let (t_lo, t_hi) = (own(i), own(i + 1));

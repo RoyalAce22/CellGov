@@ -3,9 +3,6 @@
 use crate::addr::GuestAddr;
 
 /// Half-open byte range `[start, start + length)` in the guest address space.
-///
-/// Length rather than end address is stored so a zero-length range at a
-/// particular start is unambiguously representable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ByteRange {
     start: GuestAddr,
@@ -23,13 +20,7 @@ impl ByteRange {
         }
     }
 
-    /// Construct a `ByteRange` for a 32-bit guest address plus a u32
-    /// length. Infallible: `u32::MAX + u32::MAX < u64::MAX`, so the
-    /// overflow path `new` guards against is unreachable here.
-    ///
-    /// Use this in dispatch handlers that source their pointer from a
-    /// classified `Lv2Request` u32 slot -- it removes the option/expect
-    /// pair the call site would otherwise carry.
+    /// Construct a range from a 32-bit guest address and a 32-bit byte count.
     #[inline]
     pub const fn contiguous_u32(addr: u32, len: u32) -> Self {
         Self {
@@ -50,17 +41,14 @@ impl ByteRange {
         self.length
     }
 
-    /// Exclusive end as `u64`. The `new` precondition guarantees the
-    /// addition does not overflow; `wrapping_add` keeps a future bug
-    /// here a wrong number rather than UB in `const` contexts, and the
-    /// `debug_assert` keeps tests honest.
     #[inline]
     const fn end_raw(self) -> u64 {
+        // Both constructors guarantee that the end fits in u64.
         debug_assert!(self.start.raw().checked_add(self.length).is_some());
         self.start.raw().wrapping_add(self.length)
     }
 
-    /// Exclusive upper bound. Infallible because `new` validated non-overflow.
+    /// Exclusive upper bound.
     #[inline]
     pub const fn end(self) -> GuestAddr {
         GuestAddr::new(self.end_raw())
@@ -84,8 +72,7 @@ impl ByteRange {
 
     /// Whether this range and `other` share at least one byte.
     ///
-    /// Any range involving an empty range returns false. Adjacent ranges
-    /// (one ending exactly where the next begins) do not overlap.
+    /// Empty ranges and ranges that only touch at an endpoint do not overlap.
     #[inline]
     pub const fn overlaps(self, other: ByteRange) -> bool {
         if self.length == 0 || other.length == 0 {

@@ -1,26 +1,10 @@
-//! Device DMA windows: the ranges of guest memory that a device reads and
-//! writes at bus addresses.
+//! DMA windows map a device's bus addresses to real addresses in its partition.
 //!
-//! The hypervisor maps memory of the partition at bus addresses of a
-//! device. Each mapping is one window from a range of bus addresses of
-//! one device to the real addresses of the same length. The windows are
-//! guest state, so the content hash covers them. Only the hypervisor's
-//! answers change them ([`GuestMemory::apply_dma_window_change`]).
-//!
-//! Each window carries a generation. The memory gives a window a new
-//! generation in these cases:
-//! - a committed write overlaps the real addresses of the window;
-//! - the hypervisor changes a window of the same device.
-//!
-//! The removal of a window ends its generation. No two windows share a
-//! generation, and the memory never gives the same generation twice
-//! between two calls of [`GuestMemory::reset_for_reuse`]. So
-//! a rule that records a generation can later tell whether the memory
-//! behind the window changed. In the same change, the memory gives each
-//! generation that it ended to the expiry of each register file.
-//!
-//! A register rule gets a [`DmaView`]. The view reads committed memory
-//! through the windows, as the device reads it. It changes nothing.
+//! The content hash covers the windows and their generations. An overlapping
+//! committed write or a [mapping change](GuestMemory::apply_dma_window_change)
+//! can end a generation and trigger register expiry. A removed window's
+//! generation also ends. Generations are unique between calls to
+//! [`GuestMemory::reset_for_reuse`].
 
 use std::collections::BTreeMap;
 
@@ -83,9 +67,8 @@ pub enum DmaWindowChange {
 
 /// A read-only view of committed memory through the DMA windows.
 ///
-/// The view of a store that the commit validates also holds the earlier
-/// writes of the store's batch, and the generation that each of them gives
-/// a window. So the view reads the memory that the store lands on.
+/// During store validation, the view includes earlier writes from the same
+/// batch and their effects on window generations.
 #[derive(Debug, Clone, Copy)]
 pub struct DmaView<'a> {
     mem: &'a GuestMemory,
@@ -114,7 +97,6 @@ impl DmaView<'_> {
             .get(at..at.checked_add(4)?)?
             .try_into()
             .ok()?;
-        // A later write of the batch lands over an earlier one.
         for w in self.earlier {
             let start = w.range.start().raw();
             for (byte, addr) in word.iter_mut().zip(real..) {
@@ -163,10 +145,9 @@ impl DmaView<'_> {
     /// Whether a device owns a byte of the `length` bytes at the real
     /// address `real` ([`crate::RegisterOwned`]).
     ///
-    /// A device writes its owned bytes with no write that ends a window's
-    /// generation. So a rule cannot rest a fact on the value of such a byte.
-    /// The view reads the owned ranges of the words that the last commit
-    /// installed.
+    /// Device writes to owned bytes leave window generations unchanged.
+    /// A generation therefore gives no guarantee about the value of an owned byte.
+    /// The view uses the ownership from the last commit.
     pub fn owned(&self, real: u64, length: u64) -> bool {
         self.mem.owned_in(real, length).is_some()
     }

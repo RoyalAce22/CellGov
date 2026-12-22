@@ -1,9 +1,5 @@
-//! What a transfer reaches inside one slot of the SPU thread window.
-//!
-//! Each slot holds one thread's local store, then its problem-state
-//! registers. Of those registers, a 4-byte put reaches the two
-//! signal-notification registers and the inbound mailbox. The caller
-//! resolves the slot to a unit; this module classifies the offset.
+//! DMA destinations in one slot of the SPU thread window. The caller
+//! resolves the slot to an SPU unit.
 //!
 //! [CBEA p:37 s:3.2] a local store can be aliased into the main storage domain.
 //! [CBEA p:38 s:3.2.1] an MFC effective address can name an aliased local store, its own included.

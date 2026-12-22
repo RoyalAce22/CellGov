@@ -1,15 +1,8 @@
-//! Committed globally visible memory.
-//!
-//! The commit pipeline in `cellgov_core` changes this memory through
-//! [`StagingMemory::drain_into_observed`](crate::StagingMemory::drain_into_observed).
-//! The drain checks the batch with `settle_batch`, applies each write with
-//! `apply_settled`, then installs the register words that the check
-//! computed. [`GuestMemory::apply_commit`] writes
-//! region bytes. It refuses these writes:
-//! - a write to a register word;
-//! - a write that a register file cannot settle.
-//!
-//! Execution units must not call either directly.
+//! Committed guest memory for the commit pipeline in `cellgov_core`.
+//! The pipeline publishes staged writes through
+//! [`StagingMemory::drain_with_aliases_observed`](crate::StagingMemory::drain_with_aliases_observed)
+//! and host writes through [`GuestMemory::apply_commit`].
+//! Execution units stage their writes for the pipeline.
 
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
@@ -449,10 +442,6 @@ pub struct ProvisionalRead {
 }
 
 /// Committed globally visible guest memory.
-///
-/// Out-of-region reads via [`GuestMemory::read`] return `None` rather than
-/// panicking: a boundary miss is a guest-induced fault, not a runtime
-/// invariant violation.
 #[derive(Debug, Clone)]
 pub struct GuestMemory {
     regions: Vec<Region>,
@@ -1081,16 +1070,12 @@ impl GuestMemory {
         }
     }
 
-    /// Shared resolver behind [`GuestMemory::read`] and
-    /// [`GuestMemory::read_checked`]: applies access-mode dispatch
-    /// (`ReservedZeroReadable` bumps the provisional counter,
-    /// `ReservedStrict` faults).
+    /// Resolve a read across adjacent regions.
     ///
-    /// The range may run across regions that sit end to end, as a load
-    /// runs across adjacent pages that are each translated on their own
-    /// [PPC-Book2 p:3 s:1.3]. A range in one region borrows its bytes; a
-    /// range across regions returns an owned copy, and each
-    /// `ReservedZeroReadable` piece notes its own read.
+    /// Each `ReservedZeroReadable` piece logs its own provisional read
+    /// when read logging is enabled.
+    ///
+    /// Facts: `hw.ppu.storage.virtual_page_mapping`.
     fn resolve_read(&self, range: ByteRange) -> Result<Cow<'_, [u8]>, MemError> {
         let start = range.start().raw();
         let length = range.length();
@@ -1125,18 +1110,16 @@ impl GuestMemory {
         Ok(Cow::Owned(pieces.flatten().copied().collect()))
     }
 
-    /// Returns `None` if a byte of the range lies in no region, a region
-    /// the range reaches is `ReservedStrict`, or a device owns a byte of
-    /// the range. Outside [`GuestMemory::with_reads_unlogged`], a read from
-    /// a `ReservedZeroReadable` region bumps
-    /// [`GuestMemory::provisional_read_count`]. Use
-    /// [`GuestMemory::read_checked`] for typed errors.
+    /// Read guest bytes, returning `None` on any error from [`Self::read_checked`].
     pub fn read(&self, range: ByteRange) -> Option<Cow<'_, [u8]>> {
         self.resolve_read(range).ok()
     }
 
-    /// The range may run across regions that sit end to end; such a read
-    /// returns an owned copy.
+    /// Read bytes across adjacent regions.
+    ///
+    /// A read within one region borrows its bytes. A read across regions
+    /// returns an owned copy. Each `ReservedZeroReadable` piece counts as
+    /// a provisional read unless [`Self::with_reads_unlogged`] disables logging.
     ///
     /// # Errors
     ///
@@ -1151,13 +1134,12 @@ impl GuestMemory {
         self.resolve_read(range)
     }
 
-    /// Write `bytes` to the regions over `range`. An error leaves the
-    /// memory and the cached hash unchanged.
+    /// Commit a host write to guest memory.
     ///
-    /// A register word holds no bytes, so this function refuses a write
-    /// to one as an unmapped write. Only
+    /// An error leaves memory and the cached hash unchanged.
+    /// This method treats register words as unmapped.
     /// [`StagingMemory::drain_into_observed`](crate::StagingMemory::drain_into_observed)
-    /// applies a store to a register word, after it validates the batch.
+    /// applies register stores from a validated batch.
     ///
     /// # Errors
     ///
@@ -1186,12 +1168,10 @@ impl GuestMemory {
         Ok(())
     }
 
-    /// Write `bytes` to the regions over `range` for a staged write that
-    /// [`Self::settle_batch`] accepted. An error leaves the memory and the
-    /// cached hash unchanged.
+    /// Write region bytes for a batch that [`Self::settle_batch`] accepted.
     ///
-    /// The check of the batch computed the register words, and the drain
-    /// installs them. So this function changes no register word.
+    /// An error leaves memory and the cached hash unchanged.
+    /// The drain installs register words separately.
     ///
     /// # Errors
     ///
@@ -1233,12 +1213,9 @@ impl GuestMemory {
         self.cached_hash.set(None);
     }
 
-    /// Validate that the regions take a `byte_len`-byte write at `range`.
-    /// `apply_commit` runs the same check first, then judges the register
-    /// files, then writes the regions that the check found.
+    /// Validate a write against the region map and its access modes.
     ///
-    /// The range may run across regions that sit end to end, as a store
-    /// runs across adjacent pages.
+    /// The range may span adjacent regions.
     ///
     /// # Errors
     ///

@@ -1,16 +1,7 @@
 //! MFC command parameters and the checks the MFC makes on them.
 //!
-//! The MFC latches a command's parameters when the SPU writes the
-//! command, and checks them when it processes the command, asynchronous
-//! to the instruction stream. A failed check suspends the queue and
-//! raises one of two class 0 interrupts:
-//!
-//! - a DMA alignment error
-//! - an invalid DMA command
-//!
-//! The checks are a pure function of the latched parameters, so
-//! [`validate`] runs them once, and the queue acts on the verdict when it
-//! processes the command.
+//! [`validate`] checks the parameters that the MFC latches at issue.
+//! The queue acts on the result when it reaches the command.
 //!
 //! [CBEA p:57 s:7.2] an unaligned DMA suspends queue processing and raises a DMA alignment interrupt; Table 7-6 lists the command and alignment errors.
 //! [CBEA p:113 s:9.1.1] the parameters' validity is checked asynchronous to the instruction stream.
@@ -237,10 +228,8 @@ pub struct InvalidMfcCommand {
 
 /// Checks `params` against the Table 7-6 rows that apply to `class`.
 ///
-/// The tag check runs first, because the MFC need not report an
-/// alignment error beside a command error. Atomic and synchronization
-/// commands take none of the alignment checks, and this function does
-/// not check their tag.
+/// Tag errors take precedence over alignment errors. Atomic and
+/// synchronization commands bypass both checks.
 ///
 /// [CBEA p:57 s:7.2 Table 7-6] footnote 1: the alignment checks do not apply to mfcsync, mfceieio, barrier and the atomic commands; footnote 2: an alignment error might not be reported if a command error is present.
 /// [CBEA p:116 s:9.1.4] a transfer size is 0, 1, 2, 4, 8, 16 or a multiple of 16, up to 16 KB.
@@ -308,9 +297,6 @@ pub fn validate(class: MfcCommandClass, params: MfcParameters) -> Result<(), Mfc
             Ok(())
         }
         // [CBEA p:57 s:7.2 Table 7-6] the size and address requirements of the SL1 commands are implementation specific.
-        // No document gives the CBE's, so the model checks the reserved
-        // bits and the 16 KB limit of every sized command, and no
-        // alignment.
         MfcCommandClass::StorageControl => Ok(()),
         MfcCommandClass::Atomic | MfcCommandClass::Synchronization => Ok(()),
     }

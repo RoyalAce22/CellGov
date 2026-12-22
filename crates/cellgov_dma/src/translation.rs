@@ -42,22 +42,11 @@ pub fn translation_fault(
 /// - `memory` has a region for it that the access may not use (a
 ///   data-storage fault).
 ///
-/// The console captures show these faults:
-///
-/// - `spu_ea_bound`: a data-segment fault for an access to an effective
-///   segment that holds nothing that the MFC translates. This includes
-///   0x0F000000, in the segment of the program's text and PPU data, which
-///   carry no SPU flag;
-/// - `spu_mfc_segment_access`: a data-segment fault for a put or a get on
-///   a program segment with no SPU flag, which the PPU can write;
-/// - `spu_mfc_segment_edges`: a data-storage fault for a get on a page
-///   that nothing maps, in the effective segment of the SPU segments;
-/// - `spu_mfc_getllar_unmapped`: a data-storage fault for a getllar on
-///   such a page.
-///
 /// The probe read of the range does not enter the read log.
 ///
 /// [CBEA p:120 s:9.1.7] a segment fault raises the MFC data-segment interrupt; a mapping fault or a protection violation raises the MFC data-storage interrupt.
+///
+/// Facts: `hw.spu.atomic_read.unmapped_segment`, `hw.mfc.translation.segment_without_spu_flag`, `hw.mfc.translation.unmapped_page`, `hw.spu.atomic_read.unmapped_page`.
 pub fn range_fault(memory: &GuestMemory, range: ByteRange, write: bool) -> Option<MfcCommandError> {
     if range.length() == 0 {
         return None;

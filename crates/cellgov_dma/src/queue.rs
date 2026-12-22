@@ -1,39 +1,15 @@
-//! Deterministic priority queue of [`DmaCompletion`]s.
-//!
-//! Entries are keyed by `(completion_time, queue-assigned sequence)`,
-//! giving a total order that preserves enqueue order among equal times.
-//! `Effect::DmaEnqueue` flows through the commit pipeline into this
-//! queue; completions emit wake events as they drain.
-//!
-//! The queue is every SPU's MFC command queue at once: an issuer's
-//! entries are its commands enqueued and not yet complete, so its free
-//! slots are the queue depth less the slots those entries hold
-//! ([`DmaQueue::issuer_view`]). Commands complete in
-//! `(completion_time, sequence)` order, which with a fixed latency is
-//! issue order for each issuer. Commands without a fence or barrier may
-//! complete in any order, so the architecture allows this order. A
-//! fence or barrier raises a command's completion time to the floor its
-//! ordering sets ([`DmaQueue::ordering_floor`]), whatever the latency
-//! model gives.
-//!
-//! A command with a parameter the MFC refuses enters the queue as an
-//! invalid entry. The queue reaches it in the same order as a transfer
-//! and raises it. Then:
-//!
-//! - the issuer's queue suspends
-//! - the entry keeps its slot and its tag
-//! - no later command of that issuer completes
-//!
-//! A transfer whose address does not translate becomes an invalid entry
-//! when the queue reaches it, and raises the same way.
+//! Deterministic completion queue for all SPUs' MFC commands. The commit
+//! pipeline submits commands and drains completions. [`DmaQueue::issuer_view`]
+//! reports the slots and tags that an issuer's pending commands hold.
 //!
 //! [CBEA p:113 s:9.1.1] an invalid command or parameter suspends SPU command queue processing and raises an invalid-command interrupt.
 //!
 //! [CBEA p:53 s:7.1.1] unless a form says otherwise, data-transfer commands execute in any order.
+//!
+//! Facts: `hw.mfc.proxy_command_queue.depth`.
 //
 // [CBE-Handbook p:509 s:19] MFC command queues; out-of-order execution; tag-group ordering via fence/barrier.
 // [CBE-Handbook p:504 s:18.10.4] 16-entry MFC SPU command queue depth.
-// [CBE-Handbook p:522 s:19.3.3.2] 8-entry MFC proxy command queue for PPE-issued commands.
 
 use crate::command::{InvalidMfcCommand, MfcCommandError};
 use crate::completion::DmaCompletion;
@@ -165,11 +141,8 @@ impl LaneValue for InvalidEntry {
 
 /// The refused command that a queued transfer stands for, with `error`.
 ///
-/// The word is the command word the program issued. A transfer that no
-/// program command issued reports the plain put or get of its direction.
-/// The queue keeps a transfer as ranges, so this function rebuilds the
-/// two addresses from them. A put whose source is main storage names no
-/// local-store address, so its `lsa` is 0.
+/// A transfer without an MFC command word reports the plain put or get
+/// for its direction. A put from main storage reports an `lsa` of 0.
 fn refused_transfer(
     c: &DmaCompletion,
     payloaded: bool,
@@ -409,10 +382,10 @@ impl DmaQueue {
     /// The latest completion time of `issuer`'s queued transfers, or
     /// zero when it has none.
     ///
-    /// The queue reaches a command it refuses no earlier than this: the
-    /// `spu_list_bad_size` and `spu_list_bad_ea` console captures show
-    /// a list's elements ahead of a refused element land before the
-    /// group stops.
+    /// The commit pipeline schedules a command it already knows was
+    /// refused no earlier than this tick.
+    ///
+    /// Facts: `hw.mfc.list_fault.bad_size`, `hw.mfc.list_fault.bad_ea`.
     pub fn issuer_latest_completion(&self, issuer: UnitId) -> GuestTicks {
         self.entries
             .iter()
@@ -453,10 +426,7 @@ impl DmaQueue {
     /// For one issuer: the status bit of every tag group with a queued
     /// tag barrier, and whether the queue holds a barrier command.
     ///
-    /// [`DmaQueue::ordering_floor`] holds every later command, whatever
-    /// its own form:
-    /// - behind a barrier command
-    /// - behind the commands of its tag group that precede a tag barrier
+    /// See [`DmaQueue::ordering_floor`] for the effect of these barriers.
     pub fn issuer_barriers(&self, issuer: UnitId) -> (u32, bool) {
         self.entries
             .values()
@@ -501,9 +471,7 @@ impl DmaQueue {
     /// Every pending completion, in the order the queue drains them,
     /// each with whether an inline payload already carries its bytes.
     ///
-    /// A payloaded transfer never reads its source at completion, so a
-    /// caller that reasons about what the landing touches needs the
-    /// flag as well as the ranges.
+    /// A payloaded transfer reads no source range at completion.
     pub fn pending(&self) -> impl Iterator<Item = (&DmaCompletion, bool)> + '_ {
         self.entries
             .values()
@@ -713,11 +681,8 @@ impl DmaQueue {
         }
     }
 
-    /// The queue's partial of the sync-state sum, with the sequence
-    /// number of each queued command as its object.
-    ///
-    /// A queue that never held an invalid command has the partial of its
-    /// transfers alone: an empty lane map adds nothing.
+    /// The queue's partial of the sync-state sum. Each command's sequence
+    /// number is its lane object.
     #[inline]
     pub fn sync_partial(&self) -> u128 {
         self.entries.partial().wrapping_add(self.invalid.partial())

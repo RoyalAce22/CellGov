@@ -1,14 +1,9 @@
-//! The MFC-unmapped spans: bytes of the regions that an SPU's MFC does
-//! not translate.
+//! MFC-unmapped spans mark the bytes that an SPU's MFC cannot translate.
 //!
-//! The MFC and the PPU see the segments of a program in different ways.
-//! The loader records the pages of each program segment that carries
-//! neither SPU flag, and the MFC refuses a transfer that reaches one of
-//! them as a data-segment fault. A unit's own loads and stores, and the
-//! commit pipeline, do not read the spans.
+//! The loader records the pages of program segments with no SPU flags.
+//! An MFC transfer that reaches a recorded span takes a data-segment fault.
 //!
-//! The spans are not guest state: only the loaders change them, so the
-//! content hash leaves them out.
+//! The content hash excludes these loader settings.
 
 use super::read_only::merge_span;
 use super::GuestMemory;

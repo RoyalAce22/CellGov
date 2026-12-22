@@ -438,6 +438,8 @@ hw.ehci.schedule_that_the_kernel_builds.4	unit:ehci
 hw.ehci.schedule_that_the_kernel_builds.5	image:lv2_kernel
 hw.ehci.schedule_that_the_kernel_builds.5	topic:hw.ehci.schedule_that_the_kernel_builds
 hw.ehci.schedule_that_the_kernel_builds.5	unit:ehci
+hw.mfc.list_fault.bad_ea	unit:mfc
+hw.mfc.list_fault.bad_size	unit:mfc
 hw.mfc.mfc_commands.1	topic:hw.mfc.mfc_commands
 hw.mfc.mfc_commands.1	unit:mfc
 hw.mfc.mfc_commands.2	topic:hw.mfc.mfc_commands
@@ -462,6 +464,7 @@ hw.mfc.mfc_rdatomicstat.2	topic:hw.mfc.mfc_rdatomicstat
 hw.mfc.mfc_rdatomicstat.2	unit:mfc
 hw.mfc.mfc_rdatomicstat.3	topic:hw.mfc.mfc_rdatomicstat
 hw.mfc.mfc_rdatomicstat.3	unit:mfc
+hw.mfc.proxy_command_queue.depth	unit:mfc
 hw.mfc.shared_bus.1	topic:hw.mfc.shared_bus
 hw.mfc.shared_bus.1	unit:mfc
 hw.mfc.shared_bus.2	topic:hw.mfc.shared_bus
@@ -488,6 +491,8 @@ hw.mfc.transfer_times.3	topic:hw.mfc.transfer_times
 hw.mfc.transfer_times.3	unit:mfc
 hw.mfc.transfer_times.4	topic:hw.mfc.transfer_times
 hw.mfc.transfer_times.4	unit:mfc
+hw.mfc.translation.segment_without_spu_flag	unit:mfc
+hw.mfc.translation.unmapped_page	unit:mfc
 hw.ohci.controller_halt.1	image:lv2_kernel
 hw.ohci.controller_halt.1	topic:hw.ohci.controller_halt
 hw.ohci.controller_halt.1	unit:ohci
@@ -730,6 +735,10 @@ hw.ohci.register_space.4	topic:hw.ohci.register_space
 hw.ohci.register_space.4	unit:ohci
 hw.ohci.register_space.5	topic:hw.ohci.register_space
 hw.ohci.register_space.5	unit:ohci
+hw.ppu.access.low_load	unit:ppu_storage
+hw.ppu.access.null_load	unit:ppu_storage
+hw.ppu.address.real_mode_range	unit:ppu_translation
+hw.ppu.address.sf0_access	unit:ppu_translation
 hw.ppu.cell_bp_vr.1	topic:hw.ppu.cell_bp_vr
 hw.ppu.cell_bp_vr.1	unit:ppu
 hw.ppu.cell_bp_vr.2	topic:hw.ppu.cell_bp_vr
@@ -762,6 +771,10 @@ hw.ppu.enabled_threads.1	topic:hw.ppu.enabled_threads
 hw.ppu.enabled_threads.1	unit:ppu
 hw.ppu.enabled_threads.2	topic:hw.ppu.enabled_threads
 hw.ppu.enabled_threads.2	unit:ppu
+hw.ppu.fetch.heap	unit:ppu_storage
+hw.ppu.fetch.null	unit:ppu_storage
+hw.ppu.fetch.raw_spu	unit:ppu_storage
+hw.ppu.fetch.stack	unit:ppu_storage
 hw.ppu.floating_point.1	topic:hw.ppu.floating_point
 hw.ppu.floating_point.1	unit:ppu
 hw.ppu.floating_point.2	topic:hw.ppu.floating_point
@@ -913,6 +926,7 @@ hw.ppu.sc.4	topic:hw.ppu.sc
 hw.ppu.sc.4	unit:ppu
 hw.ppu.sc.5	topic:hw.ppu.sc
 hw.ppu.sc.5	unit:ppu
+hw.ppu.storage.virtual_page_mapping	unit:ppu_storage
 hw.ppu.time_base_frequency	topic:time_base
 hw.ppu.time_base_frequency	unit:ppu
 hw.ppu.unaligned_vector_accesses.1	topic:hw.ppu.unaligned_vector_accesses
@@ -10122,3 +10136,7 @@ lv2.ppu_placement.equal_priority_wait	topic:lv2_ppu_placement
 lv2.ppu_placement.higher_priority	topic:lv2_ppu_placement
 lv2.ppu_placement.runnable_order	topic:lv2_ppu_placement
 lv2.ppu_placement.yield_or_wake	topic:lv2_ppu_placement
+math.multilinear.key_independence	topic:state_hash
+math.multilinear.output_subset	topic:state_hash
+math.multilinear.universal_output	topic:state_hash
+math.nh.addition	topic:state_hash

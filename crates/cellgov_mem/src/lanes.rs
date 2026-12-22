@@ -1,50 +1,14 @@
-//! Multilinear-128 lanes of the runtime's sync-state hash.
+//! Contributions to the runtime's sync-state hash.
 //!
-//! The sync-state hash reads the committed sync state as one sparse
-//! vector of 64-bit lanes. A lane index names a source, an object, a
-//! field and a slot:
+//! Each source owns a disjoint range of lane indices. Its tables maintain
+//! partial sums in [`LaneMap`]. Empty tables and zero lanes add nothing.
+//! The additive key has index zero. A packed lane uses its index plus one.
 //!
-//! ```text
-//! index = source (8 bits) | object (32 bits) | field (8 bits) | slot (15 bits)
-//! acc   = key(Y, 0) + sum over nonzero lanes j of key(Y, index_j + 1) * lane_j   (mod 2^128)
-//! hash  = acc >> 64
-//! ```
+//! The sum adds mixer terms [Clarke2003 p:6 s:4]. Each term includes
+//! its entry key [Lewi2019 p:8 s:2.1]. An update recalculates only the
+//! affected entries [Lewi2019 p:5 s:1.2].
 //!
-//! `key(Y, k)` is [`indexed_key`] over
-//! [`SYNC_KEY_SEED`]. The key index `index + 1` stays below 2^63, where
-//! the key stream repeats, so no lane shares a key with another lane or
-//! with the additive key: the one tuple whose index is 2^63 - 1 does not
-//! pack. A zero lane adds nothing, so an absent object and an empty
-//! table contribute nothing with no special case.
-//!
-//! [LemireKaser2014 p:4 s:3] Theorem 3.1 with K = 128 and L = 64 bounds a
-//! collision between two distinct lane vectors at 2^-64 over the key
-//! draw, and [LemireKaser2014 p:2 s:1] the top 64 bits keep the bound.
-//! The keys are fixed, and the bound holds while no hash value steers
-//! which states the runtime produces [CarterWegman1979 p:147 s:Properties
-//! of Universal Classes].
-//!
-//! Each table keeps a **partial**: the sum of its own `key * lane` terms.
-//! Sources own disjoint index ranges through their tags, so the sum of
-//! the partials is one Multilinear hash over the union of the ranges.
-//! A table stores its entries in a [`LaneMap`], which keeps the partial
-//! on every change; the table defines only the lanes of one value.
-//!
-//! Two kinds of lane rest on the structural gate, not on the theorem:
-//!
-//! - A lane whose object id needs more than 32 bits or whose slot needs
-//!   more than 15 bits has no packed index. It contributes a mixer term
-//!   over the whole component tuple and the value.
-//! - Byte content (paths, names, data blobs) has no integer index. Each
-//!   entry contributes one mixer term over its tag, its key words and
-//!   its length-prefixed bytes.
-//!
-//! A mixer term is a Multilinear digest of the input words under
-//! [`DIGEST_KEY_SEED`], put through the SplitMix64 finalizer, and added
-//! into the high half of the sum. The sum adds the terms and does not
-//! combine them by XOR [Clarke2003 p:6 s:4]; the key is part of each term, so two
-//! entries cannot stand in for each other [Lewi2019 p:8 s:2.1]; and an
-//! update costs only the entries it changes [Lewi2019 p:5 s:1.2].
+//! Facts: `topic:state_hash`.
 
 use std::borrow::Borrow;
 use std::collections::BTreeMap;
@@ -96,7 +60,6 @@ pub mod source {
     pub const EVENT_PORT: u8 = 17;
     /// Event flags, one object per id.
     pub const EVENT_FLAG: u8 = 18;
-    // Tag 19 is unused.
     /// SPU thread groups, one object per group id.
     pub const THREAD_GROUP: u8 = 20;
     /// Live SPU units, one object per unit, valued by group.
@@ -113,8 +76,6 @@ pub mod source {
     pub const PPU_THREAD_UNIT: u8 = 26;
     /// The PPU thread id allocator's cursor.
     pub const PPU_THREAD_IDS: u8 = 27;
-    // Tag 28 is unused: it was the child-stack allocator's cursor,
-    // which the PPU threads' own stack lanes replaced.
     /// Processes, one object per pid.
     pub const PROCESS: u8 = 29;
     /// Unit-to-process bindings, one object per unit.
@@ -171,7 +132,6 @@ pub mod source {
     pub const KERNEL_CURSORS: u8 = 55;
     /// Pending DMA completions, one object per queue sequence number.
     pub const DMA_QUEUE: u8 = 56;
-    // Tags 57 and 58 are unused.
     /// The seeded RSX label base.
     pub const RSX_LABEL_BASE: u8 = 59;
     /// Spawned children that wait for their init pass, one object per
@@ -221,10 +181,8 @@ pub mod source {
     /// The inputs that commits queued for each unit's next step, one
     /// object per unit.
     pub const PENDING_UNIT_INPUT: u8 = 83;
-    /// The tags of the hypervisor's hypercall groups. `cellgov_lv1`
-    /// gives each group its own range inside these, and each group
-    /// declares its tags in its own module. No other source takes one of
-    /// these tags.
+    /// Tags reserved for the hypervisor's hypercall groups.
+    /// Each group in `cellgov_lv1` owns a disjoint range.
     pub const HYPERVISOR: [core::ops::RangeInclusive<u8>; 2] = [77..=82, 128..=255];
 }
 
@@ -502,13 +460,9 @@ impl<K: Clone> Shape<K> {
 
 /// An ordered map that keeps its partial of the sync-state sum.
 ///
-/// Each entry contributes a presence lane and the lanes of its
-/// [`LaneValue`], with the object id `object_of(key)` in the map's
-/// source. Every method that changes an entry updates the partial: it
-/// subtracts the entry's old contribution and adds the new one
-/// [WegmanCarter1981 p:277 s:5]. [`Self::get_mut`] returns a guard that
-/// does the same when it drops, so no path changes an entry without the
-/// partial.
+/// Each entry contributes a presence lane and its [`LaneValue`] lanes.
+/// An update subtracts the old contribution and adds the new contribution
+/// [WegmanCarter1981 p:277 s:5]. See [`LaneMap::get_mut`] for mutable borrows.
 #[derive(Debug, Clone)]
 pub struct LaneMap<K, V> {
     entries: BTreeMap<K, V>,
@@ -713,7 +667,7 @@ impl<K: Ord + Clone, V: LaneValue> LaneMap<K, V> {
 
     /// Call `change` on every entry in key order.
     ///
-    /// Computes two terms per entry, whether or not `change` changes it.
+    /// Computes two terms for every entry.
     pub fn for_each_mut(&mut self, mut change: impl FnMut(K, &mut V)) {
         self.retain(|key, value| {
             change(key, value);

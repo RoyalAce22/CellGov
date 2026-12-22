@@ -1,10 +1,7 @@
-//! Windows carved from a reserved region: a range of a reserved region
-//! that becomes a `ReadWrite` region of its own, and returns to the
-//! reserved region later.
+//! Windows let callers map and release writable parts of a reserved region.
 //!
-//! A Raw SPU's problem-state window is one. The reserved region stays
-//! whole in every memory that maps no window, so its region map and
-//! the content hash over it change only while the memory holds a window.
+//! Releasing the last window restores the reserved region's contribution to
+//! the region map and content hash.
 
 use super::{GuestMemory, MemError, PageHashes, Region, RegionAccess, RESET_PAGE_SIZE};
 
@@ -12,10 +9,8 @@ impl GuestMemory {
     /// Give the bytes `[base, base + size)` a zero-filled `ReadWrite`
     /// region of their own, labelled `label`.
     ///
-    /// The bytes must lie inside one reserved region, which no write
-    /// reaches, so its bytes are all zero. This call splits that region
-    /// around the window. Each piece keeps its label, page size and access.
-    /// Each piece and the window keep the region's caching attribute.
+    /// The call splits the reserved region around the window. Both reserved
+    /// pieces retain the region's metadata. The window retains its caching attribute.
     ///
     /// # Errors
     ///
@@ -70,14 +65,8 @@ impl GuestMemory {
 
     /// Return the window at `base` to the reserved region it came from.
     ///
-    /// The window:
-    ///
-    /// - goes back to zero bytes
-    /// - takes the label and access of that region again
-    /// - joins each adjacent piece of that region
-    ///
-    /// A window whose neighbours are both other windows stays a piece of
-    /// its own until they return too.
+    /// The returned range is zero-filled and gets its original region metadata.
+    /// It merges with adjacent reserved pieces of its original region.
     ///
     /// # Errors
     ///

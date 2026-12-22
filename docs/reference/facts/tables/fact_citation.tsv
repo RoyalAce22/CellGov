@@ -190,6 +190,8 @@ hw.ehci.schedule_that_the_kernel_builds.3	[OFW-4.93 lv2_kernel a:0x8000000000245
 hw.ehci.schedule_that_the_kernel_builds.4	[OFW-4.93 lv2_kernel a:0x8000000000245818-0x8000000000245F40]
 hw.ehci.schedule_that_the_kernel_builds.4	[OFW-4.93 lv2_kernel a:0x8000000000245C5C-0x8000000000245EC8]
 hw.ehci.schedule_that_the_kernel_builds.5	[OFW-4.93 lv2_kernel a:0x8000000000245818-0x8000000000245F40]
+hw.mfc.list_fault.bad_ea	`tests/micro/spu/spu_list_bad_ea/ps3/cech20-cex-493/observation.json`
+hw.mfc.list_fault.bad_size	`tests/micro/spu/spu_list_bad_size/ps3/cech20-cex-493/observation.json`
 hw.mfc.mfc_commands.1	`spu_tables`
 hw.mfc.mfc_commands.2	`spu_reserved_access`
 hw.mfc.mfc_commands.2	`spu_tables`
@@ -206,6 +208,7 @@ hw.mfc.mfc_commands.9	`tests/micro/console_crashes.md`
 hw.mfc.mfc_rdatomicstat.1	`spu_tables`
 hw.mfc.mfc_rdatomicstat.2	`spu_tables`
 hw.mfc.mfc_rdatomicstat.3	`spu_tables`
+hw.mfc.proxy_command_queue.depth	[CBE-Handbook p:522 s:19.3.3.2]
 hw.mfc.shared_bus.1	`spu_dma_contention`
 hw.mfc.shared_bus.2	`spu_dma_contention`
 hw.mfc.shared_bus.3	`MFC_GET_LINE_TB_SUM`
@@ -219,6 +222,8 @@ hw.mfc.transfer_times.1	`spu_dma_timing`
 hw.mfc.transfer_times.2	`spu_dma_timing`
 hw.mfc.transfer_times.3	`MFC_GET_LINE_TB_SUM`
 hw.mfc.transfer_times.4	`MFC_PUT_LINE_TB_SUM`
+hw.mfc.translation.segment_without_spu_flag	`tests/micro/spu/spu_mfc_segment_access/ps3/cech20-cex-493/observation.json`
+hw.mfc.translation.unmapped_page	`tests/micro/spu/spu_mfc_segment_edges/ps3/cech20-cex-493/observation.json`
 hw.ohci.controller_halt.1	[OFW-4.93 lv2_kernel a:0x800000000024A7F4]
 hw.ohci.controller_halt.10	[OFW-4.93 lv2_kernel a:0x800000000024A824-0x800000000024A830]
 hw.ohci.controller_halt.11	[PPC-Book1 p:73 s:3.3.12]
@@ -321,6 +326,10 @@ hw.ohci.register_space.3	[OFW-4.93 lv2_kernel a:0x800000000024A83C]
 hw.ohci.register_space.4	[OFW-4.93 lv2_kernel a:0x800000000024A824]
 hw.ohci.register_space.4	[OFW-4.93 lv2_kernel a:0x800000000024A830]
 hw.ohci.register_space.5	Linux `drivers/usb/host/ohci-ps3.c`, `ps3_ohci_hc_reset`
+hw.ppu.access.low_load	`tests/micro/ppu/ppu_may_trap/ps3/cech20-cex-493/ppu_may_trap_lwz_low/observation.json`
+hw.ppu.access.null_load	`tests/micro/ppu/ppu_may_trap/ps3/cech20-cex-493/ppu_may_trap_lwz_null/observation.json`
+hw.ppu.address.real_mode_range	[CBE-Handbook p:100]
+hw.ppu.address.sf0_access	[CBE-Handbook p:101 s:4.2.9]
 hw.ppu.cell_bp_vr.1	the README of `lv2_repository_boot_nodes`
 hw.ppu.cell_bp_vr.2	`lv2_repository_boot_nodes`
 hw.ppu.cell_ppu_timebase_hz.1	`lv2_timer_time_tty`
@@ -337,6 +346,10 @@ hw.ppu.dispatch.creation_order	`ppu_issue_priority`
 hw.ppu.dispatch.priority	[CBE-Handbook p:310 s:10.5]
 hw.ppu.enabled_threads.1	[CBE-Handbook p:321 s:10.8.1]
 hw.ppu.enabled_threads.2	`lv2_record_port_ids`
+hw.ppu.fetch.heap	`tests/micro/ppu/ppu_code_call_heap/ps3/cech20-cex-493/observation.json`
+hw.ppu.fetch.null	`tests/micro/ppu/ppu_code_call_null/ps3/cech20-cex-493/observation.json`
+hw.ppu.fetch.raw_spu	`tests/micro/ppu/ppu_code_call_raw_spu/ps3/cech20-cex-493/observation.json`
+hw.ppu.fetch.stack	`tests/micro/ppu/ppu_code_call_stack/ps3/cech20-cex-493/observation.json`
 hw.ppu.floating_point.1	`ppu_granule_nan`
 hw.ppu.floating_point.2	`ppu_granule_nan`
 hw.ppu.floating_point.3	`ppu_granule_nan`
@@ -415,6 +428,7 @@ hw.ppu.sc.2	[PPC-Book3 p:12 s:2.3.1]
 hw.ppu.sc.3	[PPC-Book3 p:12 s:2.3.1]
 hw.ppu.sc.4	[PPC-Book1 p:3 s:1.5.2]
 hw.ppu.sc.5	[PPC-Book1 p:8 s:1.7.3 SC-Form]
+hw.ppu.storage.virtual_page_mapping	[PPC-Book2 p:3 s:1.3]
 hw.ppu.unaligned_vector_accesses.1	[CBE-Handbook p:744 s:A.3.3]
 hw.ppu.unaligned_vector_accesses.2	`ppu_may_trap_vxo583`
 hw.ppu.unaligned_vector_accesses.2	`ppu_may_trap_vxo711`
@@ -4926,3 +4940,7 @@ lv2.ppu_placement.equal_priority_wait	`ppu_sched_third`
 lv2.ppu_placement.higher_priority	`ppu_sched_third`
 lv2.ppu_placement.runnable_order	`ppu_sched_third`
 lv2.ppu_placement.yield_or_wake	`ppu_sched_third`
+math.multilinear.key_independence	[CarterWegman1979 p:147 s:Properties of Universal Classes]
+math.multilinear.output_subset	[LemireKaser2014 p:2 s:1]
+math.multilinear.universal_output	[LemireKaser2014 p:4 s:3]
+math.nh.addition	[Black1999 p:13 s:4.3]

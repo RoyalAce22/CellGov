@@ -1,26 +1,7 @@
-//! Modelled registers: words of an unmodelled span that hold the state of
-//! a device's registers.
-//!
-//! A loader declares the words of one device as a register file, with the
-//! rule that applies a store to them. A word holds a value and the bits of
-//! the value that are known. A load gets the word only for a declared
-//! reader, and only while the bits that the reader keeps are known. Every
-//! other load stops at the span. The words are guest state, so the content
-//! hash covers them.
-//!
-//! A store of a whole aligned word commits through the commit pipeline,
-//! and the rule changes the words or refuses the store. Only the staging
-//! drain applies the store, after it validates the batch.
-//! [`GuestMemory::apply_commit`] refuses a register word, so a host write
-//! cannot change a device's state. The commit pipeline does not know
-//! which instruction made a store. So the unit that runs the store asks
-//! [`GuestMemory::register_store_accepted`] first, and stops at the span
-//! when the answer is `false`.
-//!
-//! A file can name bytes of guest memory that its device owns
-//! ([`RegisterOwned`]). The device writes them with no guest instruction
-//! behind the write, so the memory refuses every load, store and host
-//! write that touches them.
+//! Register files for devices whose memory spans are otherwise unmodelled.
+//! The loader declares each register file.
+//! Execution units check guest stores with [`GuestMemory::register_store_accepted`]
+//! before the commit pipeline applies them.
 
 use std::collections::BTreeMap;
 
@@ -79,21 +60,14 @@ pub struct RegisterPassBack {
     pub bits: u32,
 }
 
-/// The rule of a register file, which applies a store to its words.
+/// Callback that applies a store to a register file.
 ///
-/// The rule applies `store` to the word at `index` of `words`, which holds
-/// the words in the order of the declaration, then the record words of the
-/// file. It returns `false` when the device refuses the store. The memory
-/// gives the rule a copy of the words and keeps the copy only when the
-/// rule returns `true`.
+/// The rule applies `store` to the word at `index`.
+/// The slice contains the declared words in declaration order, then the
+/// record words. Return `false` to refuse a store.
 ///
-/// The rule can read the memory that a device reads by DMA through `dma`,
-/// which views committed memory.
-///
-/// The check of a staged batch calls the rule once for a store, and the
-/// drain installs the words that the call leaves. The `dma` of the call
-/// holds the writes of the batch before the store and the generations that
-/// they give the windows. The result must depend only on the arguments.
+/// The DMA view includes the earlier writes of the batch and their window
+/// generations. The result must depend only on the arguments.
 pub type RegisterRule =
     fn(words: &mut [RegisterWord], index: usize, store: RegisterStore, dma: DmaView<'_>) -> bool;
 
@@ -110,32 +84,17 @@ pub struct RegisterChange<'a> {
     pub remapped: &'a [(u64, u64)],
 }
 
-/// The expiry of a register file, which forgets the facts that its record
-/// words rest on when the change ends the generation of a DMA window.
+/// Callback that updates a register file when a change invalidates its record.
 ///
-/// `words` holds the words of the file, then its record words, as the
-/// rule gets them. The record can rest on generations, on bytes of guest
-/// memory, or on the windows of a device. The expiry changes the words
-/// only when the change ends what its record rests on. It returns `false`
-/// when the file cannot settle the change, because the device could then
-/// act with no later load or store to its words. This happens only when
-/// one of these holds:
-/// - its record names a generation of `ended`;
-/// - its record holds a byte of `written`;
-/// - its record rests on a window of a device of `remapped`.
+/// The slice contains the same words as for [`RegisterRule`].
+/// Change the words only when the record depends on one of these:
 ///
-/// The memory calls the expiry once for each change, on a copy of the
-/// words, before it changes anything. A staged write after an earlier
-/// write of its batch gets the generation that the earlier write gave the
-/// window. When the file settles the change, the apply installs the copy
-/// in the same commit, before the next content hash. So the stored words
-/// hold what a load returns, and a load stays a plain read. These callers
-/// refuse a change that the file cannot settle:
-/// - the check of a staged batch refuses such a write;
-/// - [`GuestMemory::apply_commit`] and
-///   [`GuestMemory::apply_dma_window_change`] refuse such a change;
-/// - [`GuestMemory::unsettled_by`] names such a hypervisor change.
+/// - a DMA window generation in `ended`
+/// - a byte in `written`
+/// - a window of a device in `remapped`
 ///
+/// Return `false` if the device could act on the invalid record before
+/// another load or store reaches its registers.
 /// The result must depend only on the arguments.
 pub type RegisterExpiry = fn(words: &mut [RegisterWord], change: &RegisterChange<'_>) -> bool;
 
@@ -158,21 +117,17 @@ pub enum Line {
 /// last commit installed. The result must depend only on `words`.
 pub type RegisterLine = fn(words: &[RegisterWord]) -> Line;
 
-/// The owner of a register file, which gives the bytes of guest memory
-/// that the device writes with no guest instruction behind the write.
+/// Callback that identifies the guest bytes a device can write on its own.
 ///
-/// `words` holds the words of the file, then its record words, as the
-/// rule gets them. The memory reads the range from the words that the
-/// last commit installed, and refuses each load, store and host write that
-/// touches it ([`MemError::OwnedByDevice`]). For a write of a staging
-/// batch, it reads the words that the earlier writes of the batch leave.
+/// The slice contains the same words as for [`RegisterRule`].
+/// For staged writes, the words include changes from earlier writes in
+/// the batch. Checked reads, staged writes, and host writes that touch
+/// owned bytes return [`MemError::OwnedByDevice`].
 /// The result must depend only on `words`.
 ///
-/// The memory refuses each change of the words that gives
-/// [`OwnedBytes::Unnamed`]. It also refuses each change that releases or
-/// moves a named range of one or more bytes. So such a range stays owned
-/// until a reset of the whole memory. A register store that names a new
-/// range gives that range as a write to the expiry of each other file.
+/// Memory refuses changes that give [`OwnedBytes::Unnamed`].
+/// A nonempty range stays owned at the same address until memory resets.
+/// A new claim counts as a write for other files' [`RegisterExpiry`] callbacks.
 pub type RegisterOwned = fn(words: &[RegisterWord]) -> OwnedBytes;
 
 /// The bytes of guest memory that the words of a register file give to
@@ -748,12 +703,10 @@ impl GuestMemory {
     /// word at `real`, as [`Self::declare_register_writer`] does. The store
     /// sets the bits of `overwrites` itself.
     ///
-    /// The commit does not know which instruction made a store. So it gives
-    /// the rule each unknown 0 bit that a reader's store passes back as
-    /// passed back, and the rule keeps the state of that bit. For a bit of
-    /// `overwrites`, [`Self::register_store_accepted`] accepts that form of
-    /// the store. The caller must make sure that the rule accepts the store
-    /// only when a change of such a bit has no effect that the run models.
+    /// The commit treats an unknown zero as a pass-back bit if any reader
+    /// passes that bit back. The rule then preserves the state of the bit.
+    /// Declare a bit in `overwrites` only if changing it has no effect
+    /// that the rule needs to model.
     ///
     /// # Errors
     ///
@@ -909,22 +862,15 @@ impl GuestMemory {
         })
     }
 
-    /// Run the expiry of each register file other than `claimant` for the
-    /// bytes of `claimed`, which a store makes the claimant's device own.
+    /// Let other register files settle a device's claim on guest bytes.
     ///
-    /// The device writes its owned bytes with no write that the memory
-    /// sees. So a fact of another file that rests on such a byte holds only
-    /// until the claim. The claim is a write of `claimed` to that file's
-    /// expiry.
+    /// A device may write its owned bytes without a guest instruction.
+    /// Treat the claim as a write of `claimed` for each other file's expiry.
+    /// The expiry sees the overlapping DMA window generations as ended.
+    /// The claim assigns no new generation.
     ///
-    /// The change ends the generation in `generations` of each window that
-    /// overlaps `claimed`. It gives no window a new generation. When no
-    /// window overlaps `claimed`, no device reads the bytes, so no file
-    /// rests on them and the claim settles.
-    ///
-    /// `words[f]` holds the words of file `f` after the earlier changes of
-    /// the batch, or `None` for its installed words. The claimant's own rule
-    /// judged its own facts when it accepted the store.
+    /// If the batch has already changed a file, use its words in `words`.
+    /// Otherwise, use its installed words.
     ///
     /// # Errors
     ///
@@ -967,25 +913,12 @@ impl GuestMemory {
         length == 4 && self.register_at(addr).is_some()
     }
 
-    /// Check a staged batch against the register files, and compute the
-    /// words that each file holds after the batch.
+    /// Check a staged batch and compute the resulting register words.
     ///
-    /// The check takes the writes of `pending` in stage order, as the drain
-    /// applies them. It keeps the words of each file and the generation of
-    /// each DMA window as the drain will leave them:
-    /// - a store to a register word goes through the device's rule. The
-    ///   rule gets a view that holds the earlier writes and the
-    ///   generations that they give the windows. When the store makes the
-    ///   device own bytes, the expiry of each other file gets them as a
-    ///   write ([`Self::settle_claim`]);
-    /// - each other write must land in `ReadWrite` regions. It gives each
-    ///   window that it overlaps a new generation. Then the expiry of each
-    ///   file gets the generations that the write ended and the range of
-    ///   the write.
-    ///
-    /// The drain installs the words that this check computes
-    /// ([`Self::install_settlement`]). It does not run a rule or an expiry
-    /// again.
+    /// The check follows stage order. A [`RegisterRule`] sees earlier
+    /// writes and their DMA window generations. A register store that
+    /// claims guest bytes also calls [`Self::settle_claim`].
+    /// The drain installs the result through [`Self::install_settlement`].
     ///
     /// # Errors
     ///
@@ -1244,12 +1177,8 @@ impl GuestMemory {
         ChangeSettlement::Settled(settlement)
     }
 
-    /// The real address of the first word of the first register file that
-    /// cannot settle a hypervisor answer, or `None` when each file settles
-    /// it.
-    ///
-    /// The answer writes `writes` and makes the DMA window changes of
-    /// `changes`, as `settle_change` states.
+    /// Find the address of the first register file that refuses a
+    /// hypervisor answer.
     pub fn unsettled_by(&self, writes: &[ByteRange], changes: &[DmaWindowChange]) -> Option<u64> {
         match self.settle_change(writes, changes) {
             ChangeSettlement::Settled(_) => None,

@@ -1,19 +1,12 @@
-//! Unmodelled spans: real addresses where the machine has storage that
-//! CellGov does not model, such as a device's MMIO registers.
+//! Unmodelled spans mark real addresses for storage such as device MMIO.
 //!
-//! A span holds no bytes. A load, a store, a fetch and the commit
-//! pipeline find no region there, as at an address no storage holds. So
-//! a span never reads as zeros and a write there never lands. Only
-//! [`GuestMemory::is_unmodelled`] tells the two cases apart. An execution
-//! unit asks it to stop at the access as an unmodelled stop, where an
-//! address no storage holds takes the processor's own fault. A sourced
-//! word or a register word of a span answers some accesses there instead
-//! ([`GuestMemory::declare_sourced_word`],
-//! [`GuestMemory::declare_registers`]). The memory refuses a word that is
-//! both a sourced word and a register word.
+//! An execution unit checks [`GuestMemory::is_unmodelled`] to report an
+//! unmodelled stop at an address with no backing region. A
+//! [sourced word](GuestMemory::declare_sourced_word) or a
+//! [register word](GuestMemory::declare_registers) can answer some accesses.
+//! The memory refuses a word that uses both declarations.
 //!
-//! A span is not guest state: only a loader declares one, so the content
-//! hash leaves the spans out.
+//! The content hash excludes the spans themselves.
 
 use super::{GuestMemory, MemError};
 

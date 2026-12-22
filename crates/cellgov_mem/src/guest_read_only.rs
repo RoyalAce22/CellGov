@@ -1,17 +1,13 @@
 //! The read-only spans: bytes of read-write regions that a protected
 //! memory refuses to write.
 //!
-//! A memory starts with no span and no protection. The loader records
-//! the pages of each read-only segment of a program, and the boot turns
-//! the protection on after its last write to them. A protected memory
-//! refuses these writes to a span:
-//! - a store of a unit, which sees the span as a view that refuses
-//!   writes;
-//! - a write through the commit pipeline;
-//! - a DMA put, which the MFC refuses as a data-storage fault.
+//! The loader records read-only pages before it finishes writing them.
+//! Boot enables protection after the last loader write. Protection applies to:
+//! - unit stores;
+//! - writes through the commit pipeline;
+//! - DMA puts, which then take an MFC data-storage fault.
 //!
-//! Neither attribute is guest state: only the loaders change them, so
-//! the content hash leaves them out.
+//! The content hash excludes these loader settings.
 
 use super::{GuestMemory, RegionView};
 
