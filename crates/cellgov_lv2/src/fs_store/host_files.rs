@@ -27,28 +27,23 @@ pub struct HostDirEntry {
     pub kind: HostEntryKind,
 }
 
-/// How a mount table reads its host roots.
+/// File source for a mount table's host roots.
 ///
-/// The program driving the runtime supplies the file source through
-/// [`super::FsMountTable::set_files`]. The mount layer maps each refused
-/// [`ErrorKind`] to a guest errno.
-///
-/// A successful `read` runs once per guest path per boot, because the
-/// mount layer caches its bytes. Every other lookup calls the file
-/// source again.
+/// Install it with [`super::FsMountTable::set_files`]. LV2 dispatch maps host
+/// errors to guest error codes and caches successful file reads by guest path
+/// for the boot. Each directory open takes a fresh snapshot.
 pub trait MountFiles: std::fmt::Debug {
-    /// What `path` names, following a symlink.
+    /// Identifies the entry at `path` and follows symlinks.
     ///
     /// # Errors
     ///
-    /// The host's refusal to describe `path`. The mount layer reads
-    /// these kinds as "nothing at `path`" and tries the next root:
+    /// The mount layer tries the next root on these errors:
     ///
     /// - `NotFound`
     /// - `NotADirectory`
     /// - `InvalidFilename`
     ///
-    /// Every other kind stops the lookup at this root.
+    /// Other errors stop the lookup.
     fn kind(&self, path: &Path) -> Result<HostEntryKind, ErrorKind>;
 
     /// Every byte of the file at `path`.

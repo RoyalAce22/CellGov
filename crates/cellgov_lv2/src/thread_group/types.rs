@@ -1,5 +1,4 @@
-//! The group and slot types, the SPU pool demand of a group, and the
-//! group's hash lanes.
+//! SPU group and slot state, with pool demand and sync-state hash lanes.
 
 use crate::dispatch::{SpuInitState, SpuLoadImage};
 use crate::image::SpuImageHandle;
@@ -10,14 +9,11 @@ use cellgov_ps3_abi::lv2::spu::event;
 use cellgov_ps3_abi::lv2::spu::{group_priority, group_type, pool, GROUP_MEMORY_PER_THREAD};
 use std::collections::BTreeMap;
 
-/// Cap on slots per group; the `group_id * 256 + slot` thread-id
-/// encoding aliases adjacent groups' ranges above this.
+/// Sets the exclusive limit on slot indices for `sys_spu_thread_initialize`.
 ///
-/// `sys_spu_thread_group_create` holds a group to the SPU pool, at most
-/// [`pool::USABLE_SPUS`] threads, so no group a create admits reaches
-/// this cap; it bounds the slot indices `sys_spu_thread_initialize`
-/// names. The `spu_group_init_limits` capture shows the console's slot
-/// ceiling at the same 256.
+/// In `group_id * 256 + slot`, slot 256 aliases the first thread id of the next group.
+///
+/// Facts: `lv2.spu.group_slot_last`, `lv2.spu.group_slot_past_end`.
 pub const MAX_SLOTS_PER_GROUP: u32 = 256;
 
 const _: () = assert!(pool::USABLE_SPUS <= MAX_SLOTS_PER_GROUP);
@@ -32,28 +28,23 @@ pub struct ThreadSlot {
     pub args: [u64; 4],
     /// `None` until `sys_spu_thread_group_start` resolves the image.
     pub init: Option<SpuInitState>,
-    /// The thread's `SPU_Cfg` signal configuration: bit 0 puts
-    /// signal-notification register 1 in OR mode, bit 1 register 2. 0,
-    /// both registers overwriting, until `sys_spu_thread_set_spu_cfg`.
+    /// Signal configuration that the kernel keeps for the thread between runs.
+    ///
+    /// Set bit 0 for OR mode on signal-notification register 1.
+    /// Set bit 1 for OR mode on register 2. Both registers start in overwrite mode.
     ///
     /// [CBEA p:239 s:16.4] each register either overwrites its contents or ORs the data written into them.
     ///
-    /// This is the configuration the kernel keeps for the thread. A
-    /// `sys_spu_thread_set_spu_cfg` while the group runs changes
-    /// [`Self::live_signal_config`] instead: the
-    /// `spu_signal_mbox_edges` capture reads a configuration set during
-    /// a run back during that run, and the earlier one after it.
+    /// A `sys_spu_thread_set_spu_cfg` call during a run changes
+    /// [`Self::live_signal_config`] for that run (`spu_signal_mbox_edges`).
     pub signal_config: u64,
-    /// The configuration the running SPU uses when a
-    /// `sys_spu_thread_set_spu_cfg` during the run replaced
-    /// [`Self::signal_config`]; `None` until then. Each start clears it.
+    /// Overrides [`Self::signal_config`] for the current run after a configuration change.
+    /// Each start clears the override.
     pub live_signal_config: Option<u64>,
-    /// The value the kernel keeps for each signal-notification register,
-    /// `None` until a `sys_spu_thread_write_snr` reaches the thread while
-    /// its group does not run. Each start loads the values present into
-    /// the new SPU. The SPU reading a register and a write during a run
-    /// leave them as they are, as the `spu_snr_outside_run` and
-    /// `spu_snr_run_save` captures show.
+    /// Signal-notification values that the kernel keeps between runs.
+    /// A `sys_spu_thread_write_snr` call outside a run saves a value for later starts.
+    /// Reads and writes of the live register leave these values intact
+    /// (`spu_snr_outside_run`, `spu_snr_run_save`).
     pub saved_signals: [Option<u32>; 2],
     /// The event queue each connected SPU event port delivers to, by
     /// port number below [`event::PORT_COUNT`].
@@ -99,21 +90,17 @@ pub struct ThreadGroup {
     pub event_queues: BTreeMap<u32, u32>,
     /// The `type` word of the group's attribute at create.
     pub group_type: u32,
-    /// The priority given at create or by
-    /// `sys_spu_thread_group_set_priority`. Served back, never a
-    /// scheduling input.
+    /// Priority that the group reports to the guest without using it for scheduling.
     pub priority: i32,
     /// Whether `sys_spu_thread_group_suspend` holds the running group.
     pub suspended: bool,
-    /// The status each thread gave `sys_spu_thread_exit` in an earlier
-    /// run of the group, by slot. A thread that has not exited in the
-    /// current run reports it.
+    /// Exit status from an earlier run, by slot.
+    /// The thread reports this value until its next `sys_spu_thread_exit`.
     pub previous_exit_status: BTreeMap<u32, u32>,
     /// The memory container the group's memory came from, for a type
     /// that takes it from one.
     pub container: Option<u32>,
-    /// The process that created the group. The SPU pool split and the
-    /// pool accounting are that process's own.
+    /// Process that created the group and owns its SPU pool accounting.
     pub pid: u32,
 }
 
@@ -128,8 +115,7 @@ pub struct GroupRequest {
     pub priority: i32,
 }
 
-/// Whether `priority` is one a process, with root permission when
-/// `root`, may give a group with a scheduler context.
+/// Checks the priority range for a group with a scheduler context and the caller's root permission.
 pub(super) fn priority_in_range(priority: i32, root: bool) -> bool {
     let min = if root {
         group_priority::MIN_ROOT
@@ -153,13 +139,11 @@ pub enum GroupKind {
 }
 
 impl GroupKind {
-    /// The memory a group of this kind with `num_threads` threads takes
-    /// from a memory container: a local-store save area per thread, and
-    /// one in all for a group that shares an SPU with the system. No
-    /// container type lacks a scheduler context, so a group without one
-    /// takes none.
-    // The console captures of tests/micro/spu/spu_group_container and
-    // tests/micro/spu/spu_group_container_coop fix the first two amounts.
+    /// Returns the bytes that this group takes from its memory container.
+    ///
+    /// - A group with a scheduler context takes one local-store save area per thread (`spu_group_container`).
+    /// - A group that shares an SPU with the system takes one save area in total (`spu_group_container_coop`).
+    /// - A group without a scheduler context takes no space from a container.
     pub fn container_memory(self, num_threads: u32) -> u64 {
         match self {
             Self::Context => u64::from(num_threads) * GROUP_MEMORY_PER_THREAD,
@@ -221,9 +205,7 @@ impl PoolDemand {
         }
     }
 
-    /// Whether the pool holds this demand with `spu_limit` SPUs for SPU
-    /// threads. The physical bound is strict: a demand that takes every
-    /// SPU is refused.
+    /// Checks whether the demand fits the pool and leaves at least one SPU free of physical demand.
     pub(super) fn fits(self, spu_limit: u32) -> bool {
         self.physical < spu_limit && self.controllable <= spu_limit && self.cooperating <= 1
     }

@@ -1,7 +1,5 @@
-//! Managed SPU thread group table.
-//!
-//! Owns group lifecycle from create through finish. Group ids are
-//! monotonic u32 tokens starting at 1; 0 is reserved.
+//! Manages SPU thread groups over their lifecycle.
+//! Group ids increase from 1. The table reserves 0.
 
 mod errors;
 mod table;

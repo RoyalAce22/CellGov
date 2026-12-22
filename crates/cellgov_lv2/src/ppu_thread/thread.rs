@@ -1,4 +1,4 @@
-//! Per-thread record: lifecycle state, creation attrs, join outcome.
+//! Holds the creation attributes, lifecycle state and join result for each PPU thread.
 
 use super::block_reason::GuestBlockReason;
 use super::id::PpuThreadId;
@@ -16,11 +16,8 @@ pub enum PpuThreadState {
 }
 
 impl PpuThreadState {
-    /// Whether this thread could still post / set an awaited condition.
-    /// An "alive" thread can be scheduled to run; a non-alive thread
-    /// cannot, so any peer waiting on it must trip its timeout rather
-    /// than block. Exhaustive: a new terminal variant must opt in to a
-    /// verdict at compile time.
+    /// Returns whether the thread has yet to finish.
+    /// An unstarted thread counts as alive.
     pub fn is_alive(&self) -> bool {
         match self {
             PpuThreadState::Runnable | PpuThreadState::Blocked(_) => true,
@@ -28,10 +25,7 @@ impl PpuThreadState {
         }
     }
 
-    /// Whether this thread is in the `Finished` state specifically (and
-    /// therefore has a populated `exit_value` joinable via
-    /// `sys_ppu_thread_join`). Exhaustive: a new variant must decide
-    /// whether its semantics include a populated `exit_value`.
+    /// Returns whether a thread reached the state that supplies an exit value to join.
     pub fn is_finished(&self) -> bool {
         match self {
             PpuThreadState::Finished => true,
@@ -55,10 +49,11 @@ pub struct PpuThreadAttrs {
     /// Scheduling priority, 0 the highest: the runtime gives the PPE's
     /// two hardware threads to the runnable threads it ranks first.
     pub priority: u32,
-    /// The thread's TLS base. For a `sys_ppu_thread_create` child it is
-    /// r13: the `tls` word of the guest's thread parameter block,
-    /// installed verbatim and unvalidated. The boot primary records the
-    /// ELF's PT_TLS address, and a spawned process's primary records 0.
+    /// The thread's TLS base.
+    ///
+    /// - A child from `sys_ppu_thread_create` takes r13 from the guest's `tls` word without validation.
+    /// - The boot primary records the ELF's `PT_TLS` address, or zero if it has no `PT_TLS` segment.
+    /// - A spawned process's primary records zero.
     pub tls_base: u32,
 }
 
@@ -90,14 +85,13 @@ pub struct PpuThread {
     pub attrs: PpuThreadAttrs,
     /// Exit value from `sys_ppu_thread_exit`.
     pub exit_value: Option<u64>,
-    /// Appended by `add_join_waiter`; drained by `mark_finished`.
+    /// `add_join_waiter` adds waiters. `mark_finished` drains them.
     pub join_waiters: Vec<PpuThreadId>,
-    /// Whether the thread may run. `sys_ppu_thread_create` makes a
-    /// thread that does not run until `sys_ppu_thread_start` names
-    /// it; a process's primary thread starts with the process.
+    /// Whether the thread has started.
+    /// A child waits for `sys_ppu_thread_start`. A primary thread starts with its process.
     pub started: bool,
-    /// Whether a join may collect the thread. The exit of a thread
-    /// created without the JOINABLE flag, or detached, collects it.
+    /// Whether a join may collect the thread.
+    /// Thread exit collects a detached or non-joinable thread.
     pub joinable: bool,
 }
 

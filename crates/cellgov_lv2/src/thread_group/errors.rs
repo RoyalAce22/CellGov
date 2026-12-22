@@ -12,7 +12,7 @@ pub enum BindQueueError {
     /// -> `CELL_ESRCH`: no initialized thread has the id.
     #[error("no initialized SPU thread with that id")]
     UnknownThread,
-    /// -> `CELL_EBUSY`: the number or the queue is already bound.
+    /// -> `CELL_EBUSY`: the thread already holds that queue number or queue.
     #[error("the queue number or the queue is already bound on the thread")]
     Busy,
     /// -> `CELL_EAGAIN`: the thread holds
@@ -38,16 +38,14 @@ pub enum InitializeThreadError {
     /// No group with this id.
     #[error("unknown thread group")]
     UnknownGroup,
-    /// Slots can only be populated while the group is
-    /// [`GroupState::Created`].
+    /// The group accepts new slots only in [`GroupState::Created`].
     #[error("thread group already started (state {state:?})")]
     GroupAlreadyStarted {
         /// Current group state.
         state: GroupState,
     },
-    /// Every one of the `num_threads` slots declared at create time
-    /// is already populated; the slot index itself may be any value
-    /// below [`MAX_SLOTS_PER_GROUP`].
+    /// The group already holds its declared count of initialized threads.
+    /// Valid slot indices remain below [`MAX_SLOTS_PER_GROUP`].
     #[error("thread group full (declared {num_threads} threads)")]
     GroupFull {
         /// The group's declared slot count.
@@ -67,12 +65,10 @@ pub enum RecordSpuError {
     /// No group with this id.
     #[error("unknown thread group")]
     UnknownGroup,
-    /// Registering against a finished group would inflate the
-    /// counter without triggering the terminal transition.
+    /// A finished group cannot count a new unit without losing its terminal state invariant.
     #[error("thread group already finished")]
     GroupAlreadyFinished,
-    /// `unit_id` is already registered in some group, or was
-    /// registered in one that has since finished.
+    /// A group already registered `unit_id`, including a group that later finishes.
     #[error("SPU unit already registered")]
     DuplicateUnit,
     /// `(group_id, slot)` already maps to a different unit.
@@ -89,14 +85,10 @@ pub enum RecordSpuError {
 /// Failure modes of [`ThreadGroupTable::notify_spu_finished`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum NotifySpuFinishedError {
-    /// `unit_id` was never registered as an SPU. Benign for
-    /// non-SPU units; callers iterating every unit can ignore.
+    /// No SPU registration exists for `unit_id`. A caller that visits all units can skip this refusal.
     #[error("unknown SPU unit")]
     UnknownUnit,
-    /// `unit_id` was registered and its notify already fired.
-    /// Distinct from [`Self::UnknownUnit`] so a double-notify
-    /// against a live unit does not masquerade as a
-    /// non-SPU-unit call.
+    /// The registration for this SPU unit is already marked finished.
     #[error("SPU notify already fired (group {group_id})")]
     AlreadyFinished {
         /// Group this unit belonged to.
@@ -129,13 +121,13 @@ pub enum DestroyGroupError {
 /// Failure modes of [`ThreadGroupTable::create_typed`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum CreateGroupError {
-    /// -> `CELL_EINVAL`: a type outside [`group_type::USER_TYPES`], and
-    /// for a process with root permission outside
-    /// [`group_type::ROOT_TYPES`] too; or a group that can never fit the
-    /// pool: more threads than [`pool::USABLE_SPUS`] (one for a root type
-    /// with a [`group_type::SINGLE_THREAD_MASK`] bit), a demand above the
-    /// SPU-thread limit, or a group sharing with the system of fewer than
-    /// two threads.
+    /// -> `CELL_EINVAL`: the request fails a validity check.
+    ///
+    /// - The type must be in [`group_type::USER_TYPES`] or, with root permission, [`group_type::ROOT_TYPES`].
+    /// - The group must fit [`pool::USABLE_SPUS`] and the SPU-thread limit.
+    /// - A root type with a [`group_type::SINGLE_THREAD_MASK`] bit permits one thread at most.
+    /// - A group that shares with the system needs at least two threads.
+    /// - A group with a scheduler context needs a priority in the caller's allowed range.
     #[error("the group type is refused or the group can never fit the SPU pool")]
     Invalid,
     /// -> `CELL_EBUSY`: the groups that exist leave no room for it.
@@ -153,8 +145,11 @@ pub enum RunControlError {
     /// -> `CELL_ESRCH`: no group has the id.
     #[error("unknown thread group")]
     Unknown,
-    /// -> `CELL_EINVAL`: the group has no scheduler context, shares an
-    /// SPU with the system, or its type takes no run control.
+    /// -> `CELL_EINVAL`: the group does not support run control.
+    ///
+    /// - The group has no scheduler context.
+    /// - The group shares an SPU with the system.
+    /// - The group type does not accept run control.
     #[error("the thread group takes no suspend or resume")]
     NoRunControl,
     /// -> `CELL_ESTAT`: the group is not in a state the call acts on.
@@ -168,8 +163,11 @@ pub enum SetPriorityError {
     /// -> `CELL_ESRCH`: no group has the id.
     #[error("unknown thread group")]
     Unknown,
-    /// -> `CELL_EINVAL`: the group has no scheduler context, shares an
-    /// SPU with the system, or the priority is out of range.
+    /// -> `CELL_EINVAL`: the group cannot use the requested priority.
+    ///
+    /// - The group has no scheduler context.
+    /// - The group shares an SPU with the system.
+    /// - The priority is out of range.
     #[error("the group takes no priority, or the priority is out of range")]
     Invalid,
 }

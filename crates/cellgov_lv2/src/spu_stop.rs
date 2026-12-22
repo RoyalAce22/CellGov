@@ -1,5 +1,4 @@
-//! What a stopped SPU thread asks of LV2, read from its `SPU_Status`
-//! word.
+//! Interprets SPU thread stops and errors for LV2.
 
 use cellgov_ps3_abi::hw::spu::{
     SPU_STATUS_C, SPU_STATUS_H, SPU_STATUS_I, SPU_STATUS_P, SPU_STATUS_STOP_CODE_SHIFT,
@@ -18,8 +17,8 @@ pub enum SpuThreadStop {
     GroupExit,
     /// `spu_thread_group_yield`: the thread resumes.
     Yield,
-    /// The stop is no request LV2 serves, and the thread group stops on
-    /// an error.
+    /// CellGov marks the stopped thread as faulted and leaves it unfinished.
+    /// The runtime keeps the first failure until a caller reads it.
     Error(SpuThreadError),
 }
 
@@ -37,8 +36,8 @@ pub enum SpuThreadError {
     /// serves.
     #[error("SPU_WrOutIntrMbox word 0x{0:08x} names no LV2 service CellGov serves")]
     UnservedInterruptMailbox(u32),
-    /// A user event whose `SPU_WrOutMbox` held no data word. No capture
-    /// shows what LV2 does then.
+    /// A user event whose `SPU_WrOutMbox` held no data word.
+    /// The console behavior for this case is unestablished.
     #[error("SPU_WrOutIntrMbox word 0x{0:08x} with an empty SPU_WrOutMbox")]
     InterruptMailboxWithoutData(u32),
     /// A halt instruction whose condition held.

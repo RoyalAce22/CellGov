@@ -1,9 +1,5 @@
-//! PPU thread table owned by the LV2 host.
-//!
-//! The runtime observes only `UnitStatus::Blocked`; the
-//! guest-semantic block reason lives here so the host can
-//! transition the unit back to runnable when its condition
-//! resolves.
+//! Owns PPU threads and their guest block reasons for LV2.
+//! The runtime sees `UnitStatus::Blocked`. LV2 uses the reason to decide when the thread can run again.
 
 mod block_reason;
 mod id;

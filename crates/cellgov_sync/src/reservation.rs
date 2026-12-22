@@ -1,17 +1,9 @@
-//! Atomic reservation table shared across PPU and SPU.
-//!
-//! Models PPU `lwarx`/`ldarx` + `stwcx`/`stdcx` and SPU `MFC_GETLLAR` +
-//! `MFC_PUTLLC` over a 128-byte cache-line granule. The commit
-//! pipeline clears every entry whose line overlaps a committed write
-//! from a *different* unit; a conditional store succeeds only if the
-//! unit's entry is still present at commit time. The table holds the
-//! global half of the verdict, ANDed with the unit's local
-//! reservation register.
-// [PPC-Book2 p:10 s:1.7.3.1] PPU lwarx/stwcx reservation + granule semantics; "another processor" stores clear the reservation.
-// [CBE-Handbook p:590 s:20.3] SPU getllar/putllc 128-byte lock-line atomics.
-//!
-//! Keys are canonical line addresses (low 7 bits zero). Callers pass
-//! byte-granular addresses; the table canonicalizes on insert.
+//! Holds committed reservations for PPU and SPU units.
+//! The commit pipeline clears reservations on overlapping writes from other units.
+//! At the start of a step, each unit uses the table to discard a lost local
+//! reservation. A conditional store checks the unit's local reservation.
+//! [PPC-Book2 p:10 s:1.7.3.1] PPU lwarx/stwcx reservation + granule semantics; "another processor" stores clear the reservation.
+//! [CBE-Handbook p:590 s:20.3] SPU getllar/putllc 128-byte lock-line atomics.
 
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
@@ -19,9 +11,7 @@ use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
 // [CBE-Handbook p:577 s:20.2] CBE reservation granule is 128 bytes = PPE cache line.
 pub use cellgov_ps3_abi::hw::ppu::RESERVATION_LINE_BYTES;
 
-// `containing()`'s line-mask arithmetic only aligns correctly when
-// the granule is a power of two; catch a future non-power-of-two
-// value at compile time.
+// Line-mask alignment requires a power-of-two granule.
 const _: () = assert!(
     RESERVATION_LINE_BYTES.is_power_of_two(),
     "line mask arithmetic requires power-of-two granule"
@@ -29,7 +19,7 @@ const _: () = assert!(
 
 use cellgov_ps3_abi::hw::ppu::CELL_EA_LIMIT;
 
-/// 128-byte-aligned guest address. Low 7 bits are always zero.
+/// Guest address aligned to a 128-byte reservation granule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ReservedLine {
     addr: u64,
@@ -40,9 +30,7 @@ impl ReservedLine {
     ///
     /// # Panics
     ///
-    /// Debug-asserts `byte_addr` is within the 42-bit Cell BE EA
-    /// space; beyond that, the saturating arithmetic regime makes
-    /// overlap checks unreliable.
+    /// In debug builds, panics if `byte_addr` exceeds the 42-bit Cell effective address space.
     #[inline]
     pub const fn containing(byte_addr: u64) -> Self {
         debug_assert!(
@@ -60,17 +48,15 @@ impl ReservedLine {
         self.addr
     }
 
-    /// Inclusive last byte of this line. Saturating arithmetic; the
-    /// `containing` debug-assert keeps in-spec call sites away from
-    /// the saturation regime.
+    /// Inclusive last byte of the reservation line.
     #[inline]
     pub const fn end_inclusive(self) -> u64 {
         self.addr.saturating_add(RESERVATION_LINE_BYTES - 1)
     }
 
-    /// Whether this line overlaps `[start, start + len)`. Zero-length
-    /// ranges never overlap. Uses saturating arithmetic; oversize
-    /// writes are rejected upstream.
+    /// Checks whether this line overlaps the given byte range.
+    ///
+    /// A zero-length range overlaps no line. The inclusive last byte saturates at `u64::MAX`.
     #[inline]
     pub const fn overlaps_range(self, start: u64, len: u64) -> bool {
         if len == 0 {
@@ -82,7 +68,6 @@ impl ReservedLine {
     }
 }
 
-/// Field 1 is the line address.
 impl LaneValue for ReservedLine {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         lanes.lane(1, 0, self.addr);
@@ -95,16 +80,12 @@ impl core::fmt::Display for ReservedLine {
     }
 }
 
-/// Committed atomic-reservation state, at most one entry per unit.
-/// A second `insert_or_replace` for the same unit drops the prior
-/// entry (a second reserve invalidates the first).
+/// Holds at most one committed reservation per unit.
 ///
 /// [PPC-Book2 p:10 s:1.7.3.1] "another lwarx/ldarx clears the first reservation".
 #[derive(Debug, Clone)]
 pub struct ReservationTable {
-    /// Walks unit ids in order, so `iter` is invariant under insertion
-    /// order. The unit is the lane object and the address space is the
-    /// slot base.
+    /// The unit id is the lane object. The address space is the slot base.
     entries: LaneMap<UnitId, ReservedLine>,
 }
 
@@ -172,15 +153,10 @@ impl ReservationTable {
         self.entries.iter().map(|(u, l)| (u, *l))
     }
 
-    /// Drop every entry whose line overlaps `[addr, addr + len)`,
-    /// except `except`'s own entry. Returns the count dropped. O(n)
-    /// over entries.
+    /// Removes overlapping reservations and returns the number removed.
     ///
-    /// `except = Some(writer)` matches the spec: a unit's own store
-    /// does not clear its own reservation. `None` means either the
-    /// emitter's entry was dropped before this call (commit-side
-    /// `ConditionalStore` path) or the writer is not a unit
-    /// (privileged / external snoop).
+    /// The scan takes O(n) time over the entries. `Some(writer)` preserves the writer's reservation.
+    /// Pass `None` for an external write or after the conditional store removes the writer's reservation.
     ///
     /// [PPC-Book2 p:10 s:1.7.3.1] "some other processor executes a Store" -- own-unit stores do not clear.
     /// [CBE-Handbook p:589 s:20.3] MFC atomic unit clears reservation on cross-processor snoop of granule.

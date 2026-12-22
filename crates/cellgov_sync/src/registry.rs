@@ -1,16 +1,10 @@
-//! Generic id-keyed registry shared by `MailboxRegistry` and
-//! `SignalRegistry`.
-//!
-//! Values live in a [`LaneMap`] keyed by `id.raw()`. The map iterates
-//! in id order and keeps a sync-state partial on every change.
-//! `next_id` advances under `checked_add` so a saturating wrap cannot
-//! mint an id that aliases an existing one.
+//! Stores mailbox and signal values in id order and maintains their sync-state partial.
 
 use core::marker::PhantomData;
 
 use cellgov_mem::lanes::{LaneEntryMut, LaneMap, LaneValue};
 
-/// Newtype-over-`u64` contract every registry id type must satisfy.
+/// Identifier contract for a [`Registry`] value.
 pub trait RegistryId: Copy + Eq {
     /// Construct from a raw `u64`.
     fn new(raw: u64) -> Self;
@@ -46,7 +40,7 @@ impl<I: RegistryId, V: LaneValue> Registry<I, V> {
         self.values.len()
     }
 
-    /// Whether the registry holds any values.
+    /// Whether the registry is empty.
     #[inline]
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
@@ -68,14 +62,15 @@ impl<I: RegistryId, V: LaneValue> Registry<I, V> {
         id
     }
 
-    /// Register `value` at `id`, advancing the next-id counter past
-    /// it. Returns `true` on vacant insert, `false` on collision
-    /// (existing value preserved).
+    /// Register `value` at `id` and advance the next id if needed.
+    ///
+    /// If the id is vacant, insert the value and return `true`.
+    /// In release builds, a collision keeps the existing value and returns `false`.
     ///
     /// # Panics
     ///
-    /// Panics if `id.raw() == u64::MAX`, or in debug builds if the
-    /// id is already registered.
+    /// - If `id.raw() == u64::MAX`.
+    /// - In debug builds, if the id already exists.
     #[must_use = "double-registration silently keeps the existing value; check the bool"]
     pub fn register_at(&mut self, id: I, value: V) -> bool {
         if id.raw() >= self.next_id {
@@ -99,8 +94,9 @@ impl<I: RegistryId, V: LaneValue> Registry<I, V> {
         self.values.get(id.raw())
     }
 
-    /// Mutably borrow a value by id, through a guard that updates the
-    /// registry's partial when it drops.
+    /// Borrow a value mutably by id.
+    ///
+    /// The guard updates the registry's sync-state partial when it drops.
     #[inline]
     pub fn get_mut(&mut self, id: I) -> Option<LaneEntryMut<'_, u64, V>> {
         self.values.get_mut(id.raw())

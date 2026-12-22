@@ -6,13 +6,11 @@ use super::{FsError, MountFiles, NoMountFiles};
 /// One read-only mount: a guest-path prefix served from an ordered
 /// list of host roots.
 ///
-/// `prefix` is normalized at construction (no trailing `/`, must
-/// start with `/`). `roots` is never empty. Writes / mkdir / unlink
-/// return CELL_EROFS from the dispatch layer regardless of host-side
-/// permissions.
+/// Construction requires a prefix that starts with `/` and at least one host root.
+/// Dispatch uses the mount to read host files and list directories.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FsMount {
-    /// Guest path prefix, e.g. `/app_home`. No trailing slash.
+    /// Guest path prefix. The constructor trims trailing slashes except for `/`.
     pub prefix: String,
     roots: Vec<PathBuf>,
 }
@@ -22,8 +20,7 @@ impl FsMount {
     ///
     /// # Errors
     ///
-    /// Returns `None` if `prefix` is empty, doesn't start with `/`,
-    /// or contains `..`.
+    /// Returns `None` for an invalid prefix. See [`Self::with_roots`].
     pub fn new(prefix: impl Into<String>, host_root: PathBuf) -> Option<Self> {
         Self::with_roots(prefix, vec![host_root])
     }
@@ -62,10 +59,8 @@ impl FsMount {
     }
 }
 
-/// Ordered set of [`FsMount`]s, with the [`MountFiles`] that reads their roots.
-///
-/// Mounts are consulted in registration order; the first whose
-/// prefix matches resolves the path.
+/// Mounts in registration order and the [`MountFiles`] backend for their roots.
+/// The first matching mount resolves the path.
 #[derive(Debug, Clone)]
 pub struct FsMountTable {
     mounts: Vec<FsMount>,
@@ -96,10 +91,11 @@ impl FsMountTable {
         self.files.as_ref()
     }
 
+    /// Registers a mount at the end of the probe order.
+    ///
     /// # Errors
     ///
-    /// - [`FsError::MountAlreadyRegistered`] if a mount with the
-    ///   same prefix is already in the table.
+    /// Returns [`FsError::MountAlreadyRegistered`] for a duplicate prefix.
     pub fn add(&mut self, mount: FsMount) -> Result<(), FsError> {
         if self.mounts.iter().any(|m| m.prefix == mount.prefix) {
             return Err(FsError::MountAlreadyRegistered);
@@ -108,22 +104,20 @@ impl FsMountTable {
         Ok(())
     }
 
-    /// Resolve a guest path to one host path per root of the first
-    /// matching mount, in probe order.
+    /// Returns one host path per root of the first matching mount, in probe order.
     ///
-    /// This reads no host directory. The candidate list is a function
-    /// of the guest path and the root list, so the caller decides
-    /// which candidate is a hit. Empty (`//`) and `.` segments drop
-    /// out.
+    /// The caller checks which candidate exists. Resolution skips empty and `.`
+    /// segments.
     ///
     /// # Errors
     ///
-    /// - [`FsError::PathTraversal`] for a `..` segment, or for a
-    ///   segment that carries `\` or `:`. Win32 reads them as a
-    ///   separator and a drive/stream marker, so the join would leave
-    ///   the root. A POSIX host reads them as filename characters.
-    ///   CellGov refuses them there too, so the result never depends
-    ///   on the host OS.
+    /// Returns [`FsError::PathTraversal`] for these segments on every host OS:
+    ///
+    /// - `..`
+    /// - A segment that contains `\`.
+    /// - A segment that contains `:`.
+    ///
+    /// The shared restriction keeps path resolution consistent across hosts.
     pub fn resolve_candidates(&self, guest_path: &str) -> Result<Option<Vec<PathBuf>>, FsError> {
         for mount in &self.mounts {
             let Some(rest) = strip_mount_prefix(guest_path, &mount.prefix) else {
@@ -146,12 +140,6 @@ impl FsMountTable {
     }
 }
 
-/// Split a mount-relative path into segments, without the empty and
-/// `.` segments.
-///
-/// [`FsMountTable::resolve_candidates`] states which segments this
-/// refuses and why. `cellgov_install`'s `tree_rel_path_is_safe`
-/// applies the same rule.
 fn split_segments(rest: &str) -> Result<Vec<&str>, FsError> {
     let mut segments = Vec::new();
     for segment in rest.split('/') {

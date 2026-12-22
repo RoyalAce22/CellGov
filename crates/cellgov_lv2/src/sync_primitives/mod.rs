@@ -1,6 +1,4 @@
-//! Per-primitive state tables and the shared FIFO waiter list.
-//!
-//! Wake order is strictly FIFO by enqueue order.
+//! LV2 synchronization tables and their shared FIFO waiter list.
 
 pub mod cond;
 mod errors;

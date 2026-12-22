@@ -1,13 +1,12 @@
-//! The `SPU_Cfg` signal configuration and the kept
-//! signal-notification values of a thread.
+//! Stores each SPU thread's `SPU_Cfg` signal configuration and saved signal values.
 
 use super::ThreadGroupTable;
 use crate::thread_group::GroupState;
 use cellgov_event::UnitId;
 
 impl ThreadGroupTable {
-    /// The signal configuration of an initialized thread: the running
-    /// SPU's while its group runs, the kept one otherwise.
+    /// Read the signal configuration of an initialized thread.
+    /// Outside `Running`, use the saved value. In `Running`, prefer the live value when present.
     pub fn signal_config(&self, thread_id: u32) -> Option<u64> {
         let (group_id, slot) = self.slot_of_thread(thread_id)?;
         let group = self.groups.get(group_id)?;
@@ -18,9 +17,9 @@ impl ThreadGroupTable {
         })
     }
 
-    /// Set the signal configuration of an initialized thread: the
-    /// running SPU's while its group runs, the kept one otherwise.
-    /// `false` when no initialized thread has the id.
+    /// Set the signal configuration of an initialized thread.
+    /// Update the live value in `Running` and the saved value otherwise.
+    /// An unknown thread ID returns `false`.
     pub fn set_signal_config(&mut self, thread_id: u32, value: u64) -> bool {
         let Some((group_id, slot)) = self.slot_of_thread(thread_id) else {
             return false;
@@ -42,10 +41,9 @@ impl ThreadGroupTable {
         }
     }
 
-    /// Keep `value` for signal-notification register `register`, 0 or 1,
-    /// of an initialized thread whose group does not run, in the mode its
-    /// kept configuration gives that register. `false` when no initialized
-    /// thread has the id or `register` names no register.
+    /// Save a signal value when the caller finds no live unit for the thread.
+    /// The saved configuration for this register selects OR mode or replacement.
+    /// An unknown thread ID or an index outside `0..=1` returns `false`.
     pub fn save_signal(&mut self, thread_id: u32, register: u8, value: u32) -> bool {
         let Some((group_id, slot)) = self.slot_of_thread(thread_id) else {
             return false;
@@ -68,8 +66,8 @@ impl ThreadGroupTable {
         true
     }
 
-    /// The signal configuration of the thread a registered SPU runs,
-    /// finished or not.
+    /// Read the signal configuration of a registered SPU unit, including a finished unit.
+    /// This scans the thread-to-unit table.
     pub fn signal_config_of_unit(&self, unit_id: UnitId) -> Option<u64> {
         let thread_id = self
             .thread_id_to_unit
@@ -79,9 +77,8 @@ impl ThreadGroupTable {
         self.signal_config(thread_id)
     }
 
-    /// The signal-notification values the kernel keeps for the thread a
-    /// registered SPU runs, register 1 first; a start loads the ones
-    /// present into the SPU.
+    /// Read the saved signals for a registered SPU unit, with register 1 at index zero.
+    /// This scans the thread-to-unit table. A group start uses each value that is present.
     pub fn saved_signals_of_unit(&self, unit_id: UnitId) -> [Option<u32>; 2] {
         let Some(thread_id) = self
             .thread_id_to_unit

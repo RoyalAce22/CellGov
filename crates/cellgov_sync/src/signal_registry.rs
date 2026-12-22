@@ -1,7 +1,4 @@
-//! Signal registry: thin wrapper over
-//! [`crate::Registry<SignalId, SignalRegister>`].
-//! `Effect::SignalUpdate` flows through the commit pipeline into
-//! here.
+//! Registers the signal-notification registers that the commit pipeline updates.
 
 use crate::registry::Registry;
 use crate::signal::{SignalId, SignalRegister};

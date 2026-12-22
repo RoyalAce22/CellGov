@@ -1,8 +1,8 @@
-//! Guest block-reason vocabulary and its fixed-width payload encoding.
+//! PPU thread park reasons and their fixed-width payloads.
 
 use super::id::PpuThreadId;
 
-/// Why a PPU thread is currently blocked.
+/// Reason a PPU thread is parked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GuestBlockReason {
     /// Waiting for `target` to call `sys_ppu_thread_exit`.
@@ -20,8 +20,7 @@ pub enum GuestBlockReason {
         /// Heavy mutex guest id.
         id: u32,
     },
-    /// Waiting for `sys_semaphore_post` on `id` to hand this
-    /// waiter a slot.
+    /// Waiting for a slot from `sys_semaphore_post` on `id`.
     WaitingOnSemaphore {
         /// Semaphore guest id.
         id: u32,
@@ -32,8 +31,7 @@ pub enum GuestBlockReason {
         /// Event queue guest id.
         id: u32,
     },
-    /// Waiting for `sys_event_flag_set` that satisfies `mask`
-    /// per `mode` on `id`.
+    /// Waiting for `sys_event_flag_set` on `id` to satisfy `mask` under `mode`.
     WaitingOnEventFlag {
         /// Event flag guest id.
         id: u32,
@@ -42,9 +40,8 @@ pub enum GuestBlockReason {
         /// Match plus clear-on-wake policy.
         mode: EventFlagWaitMode,
     },
-    /// Waiting for `sys_cond_signal` / `_signal_all` on
-    /// `cond_id`; the wake path re-acquires `mutex_id` or parks
-    /// on it if held.
+    /// Waiting for `sys_cond_signal` or `sys_cond_signal_all` on `cond_id`.
+    /// On a wake, the thread must reacquire `mutex_id` before it can continue.
     WaitingOnCond {
         /// Cond guest id.
         cond_id: u32,
@@ -54,11 +51,7 @@ pub enum GuestBlockReason {
 }
 
 impl GuestBlockReason {
-    /// Stable `u8` tag for determinism-sensitive hashing.
-    ///
-    /// Tags are 1..=7 so none coincide with the `Runnable`
-    /// lifecycle tag 0. The match is exhaustive: a new variant
-    /// that forgets to pick a tag fails to compile.
+    /// Distinct nonzero tag for each block reason in the sync-state hash.
     pub fn stable_tag(&self) -> u8 {
         match self {
             GuestBlockReason::WaitingOnJoin { .. } => 1,
@@ -72,26 +65,25 @@ impl GuestBlockReason {
     }
 }
 
-/// Event-flag wait policy: mask-match semantics (AND/OR) crossed
-/// with clear-on-wake.
+/// Mask match and bit clear policy for an event flag wait.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EventFlagWaitMode {
-    /// All bits in `mask` must be set; do not clear on wake.
+    /// Match when every bit in `mask` is set. Keep the flag bits.
     AndNoClear,
-    /// All bits in `mask` must be set; clear the matched bits.
+    /// Match when every bit in `mask` is set. Clear the matched bits.
     AndClear,
-    /// Any bit in `mask` must be set; do not clear on wake.
+    /// Match when any bit in `mask` is set. Keep the flag bits.
     OrNoClear,
-    /// Any bit in `mask` must be set; clear the matched bits.
+    /// Match when any bit in `mask` is set. Clear the matched bits.
     OrClear,
-    /// All bits in `mask` must be set; clear every bit of the flag.
+    /// Match when every bit in `mask` is set. Clear the entire flag.
     AndClearAll,
-    /// Any bit in `mask` must be set; clear every bit of the flag.
+    /// Match when any bit in `mask` is set. Clear the entire flag.
     OrClearAll,
 }
 
 impl EventFlagWaitMode {
-    /// Stable `u8` tag for determinism-sensitive hashing.
+    /// Stable tag for the event flag policy in the sync-state hash.
     pub fn stable_tag(self) -> u8 {
         match self {
             EventFlagWaitMode::AndNoClear => 0,
@@ -104,16 +96,11 @@ impl EventFlagWaitMode {
     }
 }
 
-/// Width budget for [`block_reason_payload`].
-///
-/// Per-variant usage: `WaitingOnJoin` 8; lw/heavy/sem/queue 4;
-/// `WaitingOnEventFlag` 4+8+1 = 13; `WaitingOnCond` 4+4 = 8. A
-/// variant exceeding this panics in `copy_from_slice`; bump the
-/// constant and propagate through the `[u8; N]` signature.
+/// Width in bytes of every encoded [`GuestBlockReason`] payload.
 pub(super) const BLOCK_REASON_PAYLOAD_WIDTH: usize = 24;
 
-/// Fixed-width payload encoding the non-tag fields of a
-/// [`GuestBlockReason`].
+/// Encodes the fields of a [`GuestBlockReason`] without its tag.
+/// Unused bytes remain zero.
 pub(super) fn block_reason_payload(reason: &GuestBlockReason) -> [u8; BLOCK_REASON_PAYLOAD_WIDTH] {
     let mut p = [0u8; BLOCK_REASON_PAYLOAD_WIDTH];
     match *reason {

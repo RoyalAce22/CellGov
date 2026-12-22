@@ -16,8 +16,8 @@ impl ThreadGroupTable {
             .copied()
     }
 
-    /// Connect group event type `event_type` to `queue`, or disconnect it
-    /// with `None`. Returns `false` when no group has the id.
+    /// Set the queue for a group event type.
+    /// Pass `None` to disconnect it. An unknown group ID returns `false`.
     pub fn set_group_event_queue(
         &mut self,
         group_id: u32,
@@ -46,9 +46,8 @@ impl ThreadGroupTable {
             .copied()
     }
 
-    /// Connect event port `port` of an initialized thread to `queue`, or
-    /// disconnect it with `None`. Returns `false` when no initialized
-    /// thread has the id.
+    /// Set the queue for the event port of an initialized thread.
+    /// Pass `None` to disconnect it. An unknown thread ID returns `false`.
     pub fn set_thread_port_queue(&mut self, thread_id: u32, port: u32, queue: Option<u32>) -> bool {
         let Some((group_id, slot)) = self.slot_of_thread(thread_id) else {
             return false;
@@ -66,9 +65,8 @@ impl ThreadGroupTable {
         true
     }
 
-    /// Connect event port `port` of every initialized thread of the group
-    /// to `queue`, or disconnect it with `None`. Returns `false` when no
-    /// group has the id.
+    /// Set the queue for an event port on every initialized thread in the group.
+    /// Pass `None` to disconnect the port. An unknown group ID returns `false`.
     pub fn set_group_port_queue(&mut self, group_id: u32, port: u32, queue: Option<u32>) -> bool {
         let Some(mut group) = self.groups.get_mut(group_id) else {
             return false;
@@ -82,7 +80,7 @@ impl ThreadGroupTable {
         true
     }
 
-    /// The queues an initialized thread names by number, by that number.
+    /// Queue IDs keyed by the numbers that an initialized thread binds.
     pub fn thread_queue_bindings(&self, thread_id: u32) -> Option<&BTreeMap<u32, u32>> {
         let (group_id, slot) = self.slot_of_thread(thread_id)?;
         Some(&self.groups.get(group_id)?.slots.get(&slot)?.queue_bindings)
@@ -92,7 +90,7 @@ impl ThreadGroupTable {
     ///
     /// # Errors
     ///
-    /// See [`BindQueueError`]; an error binds nothing.
+    /// See [`BindQueueError`]. A refusal leaves all bindings unchanged.
     pub fn bind_thread_queue(
         &mut self,
         thread_id: u32,
@@ -149,15 +147,10 @@ impl ThreadGroupTable {
             .ok_or(UnbindQueueError::NotBound)
     }
 
-    /// Drop every group event connection, thread port connection and
-    /// queue binding that targets `queue_id`.
+    /// Remove all references to `queue_id` from the thread group table.
     ///
-    /// # Cross-module contract
-    ///
-    /// The queue-destroy arm must call this, or a surviving connection
-    /// names a queue the queue table no longer knows.
-    ///
-    /// O(n) over every slot of every group.
+    /// The queue destroy handler calls this to clear stale connections and bindings.
+    /// This scans every group and each initialized thread's connections and bindings.
     pub fn unbind_event_queue(&mut self, queue_id: u32) {
         self.groups.for_each_mut(|_, group| {
             group.event_queues.retain(|_, &mut queue| queue != queue_id);

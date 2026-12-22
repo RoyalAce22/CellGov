@@ -1149,6 +1149,9 @@ hw.spu.own_put_timing.reservation_loss	none	none	none	capture	current	none	An SP
 hw.spu.problem_state_registers.1	none	none	none	capture	current	none	A raw SPU reads the words stored at `SPU_IN_MBOX_OFFSET` from `SPU_RdInMbox`.
 hw.spu.problem_state_registers.2	none	none	none	capture	current	none	A raw SPU reads the words stored at `SPU_SIG_NOTIFY_1_OFFSET` from `SPU_RdSigNotify1`.
 hw.spu.problem_state_registers.3	none	none	none	capture	current	none	A raw SPU reads the words stored at `SPU_SIG_NOTIFY_2_OFFSET` from `SPU_RdSigNotify2`.
+hw.spu.signal_notification.channel_count	none	none	none	document	current	none	The count for a signal notification channel saturates at one.
+hw.spu.signal_notification.facilities	none	none	none	document	current	none	Each of the SPU's two signal notification facilities consists of a 32-bit register and a channel.
+hw.spu.signal_notification.overwrite	none	none	none	document	current	none	Overwrite mode replaces the register value with the producer's signal.
 hw.spu.spu_clock.1	none	none	none	capture	current	none	The `spu_issue_timing` capture times loops of 65536 iterations with the SPU decrementer.
 hw.spu.spu_clock.2	none	none	none	capture	current	none	At `SPU_CYCLES_PER_TB_TICK`, every loop of the capture reads a whole number of cycles per iteration, to one part in a thousand.
 hw.spu.spu_clock.3	none	none	none	capture	current	none	Loops of the capture read 4, 21, 28 and 41 cycles per iteration.
@@ -3955,27 +3958,57 @@ lv2.ppu_placement.runnable_order	none	none	none	capture	current	none	At equal pr
 lv2.ppu_placement.yield_or_wake	none	none	none	capture	current	none	The third spinner begins completing rounds after the first spinner yields or sleeps.
 lv2.ppu_thread.create_param_check_order	none	none	none	capture	current	none	The thread-create call checks the parameter block before it checks priority.
 lv2.ppu_thread.create_privileged_priority	none	none	none	capture	current	none	A privileged process creates PPU threads at priorities rejected for an unprivileged process.
+lv2.ppu_thread.create_wrapper_r6	none	none	none	disasm	current	none	The liblv2 thread-create wrapper zeroes r6 immediately before syscall 52.
+lv2.ppu_thread.detached_join_after_exit	none	none	none	capture	current	none	A join on an exited nonjoinable PPU thread returns `CELL_ESRCH`.
+lv2.ppu_thread.detached_priority_after_exit	none	none	none	capture	current	none	A priority read on an exited nonjoinable PPU thread returns `CELL_ESRCH`.
+lv2.ppu_thread.detached_start_after_exit	none	none	none	capture	current	none	A start on an exited nonjoinable PPU thread returns `CELL_ESRCH`.
 lv2.ppu_thread.join_fault_reaps	none	none	none	capture	current	none	A join with a null status pointer waits for the target and reaps it before returning `CELL_EFAULT`.
 lv2.ppu_thread.join_refuses_nonjoinable	none	none	none	capture	current	none	A join on a non-joinable thread returns `CELL_EINVAL` whether the target runs or waits to start.
+lv2.ppu_thread.join_twice	none	none	none	capture	current	none	A second join on a collected PPU thread returns `CELL_ESRCH`.
 lv2.ppu_thread.joined_stack_reuse	none	none	none	capture	current	none	Four PPU threads created and joined in succession use the same stack address.
 lv2.ppu_thread.priority_low_word	none	none	none	capture	current	none	`sys_ppu_thread_set_priority` uses the low word of the priority register for both tested nonzero high words.
+lv2.ppu_thread.start_twice_finished	none	none	none	capture	current	none	A second `sys_ppu_thread_start` returns `CELL_EBUSY` after the joinable thread runs its entry point and before the probe joins it.
+lv2.ppu_thread.start_twice_running	none	none	none	capture	current	none	A second `sys_ppu_thread_start` returns `CELL_EBUSY` immediately after the probe starts a joinable thread whose entry point calls sleep.
+lv2.process.exit2_wrapper_r6	none	none	none	disasm	current	none	The liblv2 wrapper for syscall 26 forwards its incoming r6 to the kernel.
+lv2.process.exitspawn_word	none	none	none	disasm	current	none	Both exitspawn paths to the liblv2 syscall 26 wrapper pass `0x1000_0000` in r6.
 lv2.process.fd_count_after_close	none	none	none	capture	current	none	The file-descriptor object count remains one after the probe closes its one descriptor.
 lv2.process.guid_absent	none	none	none	capture	current	none	The PPU GUID query returns zero for the probe image that has no embedded GUID.
 lv2.process.paramsfo_extra_fields	none	none	none	capture	current	none	The returned record does not include the parental level, attributes or version strings set in the probe's `PARAM.SFO`.
 lv2.process.paramsfo_title_id	none	none	none	capture	current	none	`_sys_process_get_paramsfo` writes the title id immediately after the first byte of its record.
 lv2.process.sdk_version_absent	none	none	none	capture	current	none	The SDK version query returns the unknown-version sentinel for an ELF with no `process_param_t`.
 lv2.process.sdk_version_record	none	none	none	capture	current	none	The SDK version query returns the word held in the ELF's `process_param_t`.
+lv2.process.spawn_21_registers	none	none	none	disasm	current	none	The VSH syscall 21 wrapper passes both pair-block words directly in r8 and r9.
+lv2.process.spawn_21_sign_extension	none	none	none	disasm	current	none	The VSH syscall 21 wrapper sign-extends the primary thread priority before the trap.
+lv2.process.spawn_27_registers	none	none	none	disasm	current	none	The VSH syscall 27 wrapper passes a data word in r8, a configuration block pointer in r9 and a pair-block pointer in r10.
+lv2.process.spawn_27_sign_extension	none	none	none	disasm	current	none	The VSH syscall 27 wrapper sign-extends the primary thread priority before the trap.
+lv2.process.spawn_public_trailing_words	none	none	none	disasm	current	none	The VSH public spawn entry zeroes both trailing words for syscall 21.
+lv2.process.spawn_reserved_bits	none	none	none	disasm	current	none	The VSH spawn entry returns `0x80010002` for nonzero bits in mask `0x000ff000`.
+lv2.process.spawn_string_layout	none	none	none	disasm	current	none	The VSH spawn block packs the strings after the argv and envp pointer table.
+lv2.process.spawn_table_header	none	none	none	disasm	current	none	The VSH spawn helper puts the pointer-table offset in the first doubleword and places the table at byte 16.
 lv2.process.spu_initialize_zero	none	none	none	capture	current	none	The console accepts zero for both arguments of `sys_spu_initialize`.
 lv2.process.status_live	none	none	none	capture	current	none	A process status query returns the live sentinel for the caller and for its parent.
 lv2.process.status_unknown_pid	none	none	none	capture	current	none	A process status query for a pid that never existed returns `CELL_ESRCH`.
+lv2.prx.captured_id_prefix	none	none	none	capture	current	none	Each PRX module id in the captured process layout has high byte `0x23`.
 lv2.prx.load_fresh_id	none	none	none	capture	current	none	Successive loads of `libadec.sprx` return distinct module IDs.
 lv2.prx.start_command_nibble	none	none	none	capture	current	none	`_sys_prx_start_module` treats commands `0x11` and `0x21` as phase 1.
+lv2.raw_spu.first_two_ids	none	none	none	capture	current	none	The Raw SPU lifecycle capture allocates IDs 1 and 2 for its first two successful creates.
+lv2.raw_spu.interrupt_class_gate	none	none	none	capture	current	none	An interrupt tag or mask call with class 1 and an unknown Raw SPU id returns `CELL_EINVAL`.
+lv2.raw_spu.limit_below_live_count	none	none	none	capture	current	none	`sys_spu_initialize` returns `CELL_EBUSY` when it reduces the Raw SPU limit to one with two Raw SPUs live.
+lv2.raw_spu.puint_empty_read	none	none	none	capture	current	none	After a `sys_raw_spu_read_puint_mb` call takes the only queued word, the next call writes that same word to the output pointer.
+lv2.raw_spu.puint_initial_capture	none	none	none	capture	current	none	The first `sys_raw_spu_read_puint_mb` call in the Raw SPU lifecycle capture writes a nonzero word to the output pointer before the SPU runs.
+lv2.raw_spu.reused_id	none	none	none	capture	current	none	The Raw SPU lifecycle capture reuses ID 2 after destroying the second Raw SPU.
 lv2.rsx.attribute.flip_buffer_callers	none	none	none	image_search	stated	none	Firmware callers set bit 31 of the flip target and mask the buffer id to three bits.
 lv2.rsx.attribute.unsupported_cursor	none	none	none	image_search	stated	none	Firmware sends cursor package ids `0x10B` through `0x10D`.
 lv2.rsx.attribute.unsupported_tile	none	none	none	image_search	stated	none	Firmware sends tile package ids `0x300` through `0x302`.
 lv2.rsx.attribute_unknown_package	none	none	none	capture	current	none	`sys_rsx_attribute` returns `CELL_EINVAL` for the tested package IDs 0 and `0xDEAD`.
 lv2.rsx.control_block_atomic_fault	none	none	none	capture	current	none	An SPU `getllar` on a sampled control-block line raises a data-storage interrupt.
+lv2.rsx.device_map_perfmon_ids	none	none	none	disasm	current	none	`cellGcmInitPerfMon` requests device ids 7, 9, 10, 11 and 12.
+lv2.rsx.device_map_wrapper_success	none	none	none	disasm	current	none	The libgcm caller reads the low 32 bits of the returned map address only after `CELL_OK`.
+lv2.rsx.device_map_wrapper_unused_word	none	none	none	disasm	current	none	The libgcm caller passes a zeroed stack doubleword for the second output and leaves the result unread.
 lv2.rsx.driver_info_reservation	none	none	none	capture	current	none	A `lwarx` and `stwcx.` pair stores a value to a driver-info flag word.
+lv2.rsx.iomap_wrapper_alignment	none	none	none	disasm	current	none	The libgcm wrapper refuses an I/O offset, effective address or size with any of its low 20 bits set.
+lv2.rsx.iomap_wrapper_context	none	none	none	disasm	current	none	The libgcm wrapper takes the context id from its allocated context.
+lv2.rsx.iomap_wrapper_extent	none	none	none	disasm	current	none	The libgcm wrapper refuses a mapping whose end in MiB exceeds the region that backs I/O mappings.
 lv2.rsx.label_halfword_load	none	none	none	capture	current	none	A PPU thread ends on an aligned `lha` of an RSX label word.
 lv2.rsx.label_reservation	none	none	none	capture	current	none	A PPU thread ends on a `lwarx` of an RSX label word.
 lv2.rsx.label_unaligned_load	none	none	none	capture	current	none	A PPU thread ends on a `lwz` one byte past an RSX label word.
@@ -3990,15 +4023,23 @@ lv2.semaphore.create_nonpositive_max	none	none	none	capture	current	none	`sys_se
 lv2.semaphore.create_pshared_values	none	none	none	capture	current	none	`sys_semaphore_create` rejects all tested `pshared` values outside the two defined values.
 lv2.semaphore.destroy_busy	none	none	none	capture	current	none	`sys_semaphore_destroy` returns `CELL_EBUSY` and leaves a parked waiter in place.
 lv2.semaphore.get_value_id_order	none	none	none	capture	current	none	`sys_semaphore_get_value` returns `CELL_ESRCH` for a stale ID even when the output pointer is null.
+lv2.semaphore.negative_initial_readback	none	none	none	capture	current	none	`sys_semaphore_get_value` writes -1 before the first post on a semaphore created with initial count -1 and maximum 4.
 lv2.semaphore.post_id_order	none	none	none	capture	current	none	`sys_semaphore_post` returns `CELL_ESRCH` for zero or destroyed semaphore IDs with each tested post count.
 lv2.semaphore.post_nonpositive_count	none	none	none	capture	current	none	`sys_semaphore_post` returns `CELL_EINVAL` and preserves the semaphore count for a zero or negative post to a live semaphore.
+lv2.semaphore.post_over_max_keeps_waiter	none	none	none	capture	current	none	A post of four slots to a semaphore with count zero, maximum two, and one waiter returns `CELL_EBUSY` and leaves the waiter parked.
+lv2.semaphore.post_satisfies_waiters_above_max	none	none	none	capture	current	none	A post of two slots to a semaphore with count zero and maximum one wakes both parked waiters.
 lv2.semaphore.post_waiters	none	none	none	capture	current	none	`sys_semaphore_post` satisfies parked waiters before increasing the count.
+lv2.semaphore.post_wake_keeps_negative_count	none	none	none	capture	current	none	A one-slot post that wakes the sole waiter leaves the semaphore count at minus one.
+lv2.semaphore.post_without_waiters_raises_negative_count	none	none	none	capture	current	none	The next one-slot post raises the semaphore count from minus one to zero after the sole waiter wakes.
 lv2.spu.exception.data_segment	none	none	none	capture	current	none	The group exception event for a data-segment fault carries the cause and the faulting effective address.
 lv2.spu.exception.event_layout	none	none	none	capture	current	none	The group exception event carries `GROUP_EXCEPTION_KEY`, the group and thread ids in the high and low words of `data1`, the SPU program counter and cause in the high and low words of `data2`, and zero in `data3` for an alignment fault.
 lv2.spu.exception.terminate	none	none	none	capture	current	none	After an SPU alignment fault, group terminate succeeds and group join returns the terminate result.
 lv2.spu.fill_reads_zero	none	none	none	capture	current	none	Both FILL segments read as zero when the probe supplies a nonzero fill word.
 lv2.spu.group_container_cooperative	none	none	none	capture	current	none	An SPU group that cooperates with the system consumes one local-store save area.
 lv2.spu.group_container_release	none	none	none	capture	current	none	Destroying a four-thread group returns the occupied local-store save space to its container.
+lv2.spu.group_slot_above_count	none	none	none	capture	current	none	A one-thread group accepts its first SPU at slot 1.
+lv2.spu.group_slot_last	none	none	none	capture	current	none	An SPU group accepts initialization at slot 255.
+lv2.spu.group_slot_past_end	none	none	none	capture	current	none	An SPU group refuses initialization at slot 256.
 lv2.spu.join_all_threads_exit	none	none	none	capture	current	none	The all-threads-exit join cause carries status zero.
 lv2.spu.join_group_exit	none	none	none	capture	current	none	The group-exit join cause carries the group exit status.
 lv2.spu.join_terminated	none	none	none	capture	current	none	The terminated join cause carries the value passed to termination.

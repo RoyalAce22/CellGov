@@ -1,9 +1,6 @@
-//! Event ports: the send side of an LV2 event queue.
-//!
-//! A port is created unbound and later connected to exactly one queue,
-//! locally by queue id (136) or across processes by ipc key (140).
-//! Sends resolve through the binding, so an unconnected port cannot
-//! deliver.
+//! Stores LV2 event ports and their queue bindings.
+//! A port starts unbound and can send only while connected to a queue.
+//! A local connection supplies a queue id. An IPC connection supplies the queue's registered key.
 
 use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
 
@@ -98,7 +95,11 @@ impl EventPortTable {
         Self::default()
     }
 
-    /// Caller owns id allocation via `Lv2Host::alloc_id`.
+    /// The caller supplies a unique id from `Lv2Host::alloc_id`.
+    ///
+    /// # Panics
+    ///
+    /// In debug builds, panics if the id is already in the table.
     pub fn create_with_id(&mut self, id: u32, port_type: u64, name: u64) {
         let prior = self.ports.insert(
             id,
@@ -134,17 +135,17 @@ impl EventPortTable {
         self.ports.partial_from_scratch()
     }
 
-    /// Bind `id` to `queue_id`.
-    ///
-    /// `required_type` is the port type this connect form accepts;
-    /// a port of any other type is refused, matching the oracle's
-    /// per-form type gate.
+    /// Binds the port to a queue that the caller has already looked up.
     ///
     /// # Errors
     ///
-    /// [`EventPortConnectError::AlreadyConnected`] leaves the existing
-    /// binding intact -- a second connect never silently retargets a
-    /// port that is already delivering somewhere.
+    /// Checks these conditions in order.
+    ///
+    /// - [`EventPortConnectError::UnknownPort`] if the id is unknown.
+    /// - [`EventPortConnectError::WrongType`] if the port type differs from `required_type`.
+    /// - [`EventPortConnectError::AlreadyConnected`] if the port already has a binding.
+    ///
+    /// A refusal preserves the existing binding.
     pub fn connect(
         &mut self,
         id: u32,
@@ -165,10 +166,12 @@ impl EventPortTable {
         Ok(())
     }
 
+    /// Disconnects the port from its queue.
+    ///
     /// # Errors
     ///
-    /// [`EventPortDisconnectError::NotConnected`] when the port has no
-    /// binding to drop.
+    /// - [`EventPortDisconnectError::UnknownPort`] if the id is unknown.
+    /// - [`EventPortDisconnectError::NotConnected`] if the port has no binding.
     pub fn disconnect(&mut self, id: u32) -> Result<(), EventPortDisconnectError> {
         let mut port = self
             .ports
@@ -180,10 +183,12 @@ impl EventPortTable {
         Ok(())
     }
 
+    /// Destroys a disconnected port.
+    ///
     /// # Errors
     ///
-    /// [`EventPortDestroyError::Connected`] keeps the port alive; the
-    /// guest must disconnect first.
+    /// - [`EventPortDestroyError::UnknownPort`] if the id is unknown.
+    /// - [`EventPortDestroyError::Connected`] if the port still has a binding.
     pub fn destroy(&mut self, id: u32) -> Result<(), EventPortDestroyError> {
         match self.ports.get(id) {
             None => Err(EventPortDestroyError::UnknownPort),
@@ -195,15 +200,10 @@ impl EventPortTable {
         }
     }
 
-    /// Drop every binding that targets `queue_id`.
+    /// Drops every binding to `queue_id`.
     ///
-    /// # Cross-module contract
-    ///
-    /// The queue-destroy arm must call this, or a surviving port keeps
-    /// a binding to a dead queue and its next send resolves to an id
-    /// the queue table no longer knows.
-    ///
-    /// O(n) over the port table.
+    /// Call this when removing a queue to clear any surviving references to its id.
+    /// This method scans the port table in O(n) time.
     pub fn unbind_queue(&mut self, queue_id: u32) {
         self.ports.for_each_mut(|_, port| {
             if port.queue == Some(queue_id) {

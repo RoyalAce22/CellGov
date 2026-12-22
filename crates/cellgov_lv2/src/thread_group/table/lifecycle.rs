@@ -1,5 +1,4 @@
-//! Group create and destroy, the SPU pool split and limits, priority,
-//! and group lookup.
+//! Manages SPU group creation, priority, lookup and destruction within the process's SPU pool.
 
 use super::ThreadGroupTable;
 use crate::thread_group::types::{priority_in_range, PoolDemand};
@@ -28,12 +27,13 @@ impl ThreadGroupTable {
         )
     }
 
-    /// Create the group `request` describes for process `pid`, with root
-    /// permission when `root`, if that process's SPU pool has room for
-    /// it.
+    /// Creates an SPU group if the process has room in its SPU pool.
+    ///
+    /// Set `root` if the process has root permission.
     ///
     /// # Errors
-    /// See [`CreateGroupError`]; an error creates nothing.
+    ///
+    /// See [`CreateGroupError`]. A refusal leaves the group table unchanged.
     pub fn create_typed(
         &mut self,
         request: GroupRequest,
@@ -49,12 +49,13 @@ impl ThreadGroupTable {
             .ok_or(CreateGroupError::Exhausted)
     }
 
-    /// Whether process `pid`, with root permission when `root`, may
-    /// create the group `request` describes, and whether the group can
-    /// ever fit that process's pool, whatever groups exist.
+    /// Checks the request against the caller's permission and SPU limits.
+    ///
+    /// [`Self::create_typed`] checks whether the pool can admit the group.
     ///
     /// # Errors
-    /// [`CreateGroupError::Invalid`] when it cannot.
+    ///
+    /// Returns [`CreateGroupError::Invalid`] if the request fails validation.
     pub fn check_valid(
         &self,
         request: GroupRequest,
@@ -89,14 +90,14 @@ impl ThreadGroupTable {
         Ok(())
     }
 
-    /// Give the group `group_id` priority `priority`, as
-    /// `sys_spu_thread_group_set_priority` does for a process with root
-    /// permission when `root`. The priority is served back and is not a
-    /// scheduling input: CellGov runs every SPU thread as its own unit, so
-    /// the contest for SPUs it decides on the console never arises.
+    /// Sets the priority that [`Self::priority`] reports for a scheduler-context group.
+    ///
+    /// Set `root` if the process has root permission.
+    /// CellGov does not use this priority to schedule SPU threads.
     ///
     /// # Errors
-    /// See [`SetPriorityError`]; an error keeps the old priority.
+    ///
+    /// See [`SetPriorityError`]. A refusal keeps the old priority.
     pub fn set_priority(
         &mut self,
         group_id: u32,
@@ -114,11 +115,12 @@ impl ThreadGroupTable {
         Ok(())
     }
 
-    /// The priority `sys_spu_thread_group_get_priority` reads for the
-    /// group `group_id`: 0 for a group without a scheduler context,
-    /// [`group_priority::COOPERATING`] for one that shares an SPU with the
-    /// system, and the stored priority otherwise. `None` when no group
-    /// has the id.
+    /// Returns the priority for `sys_spu_thread_group_get_priority`.
+    ///
+    /// - A group without a scheduler context returns 0.
+    /// - A group that shares an SPU with the system returns [`group_priority::COOPERATING`].
+    /// - A group with a scheduler context returns its stored priority.
+    /// - An unknown id returns `None`.
     pub fn priority(&self, group_id: u32) -> Option<i32> {
         let group = self.groups.get(group_id)?;
         Some(match group.kind() {
@@ -139,13 +141,15 @@ impl ThreadGroupTable {
         self.raw_limits.get(pid).copied().unwrap_or(0)
     }
 
-    /// Set aside `max_raw` physical SPUs for process `pid`'s Raw SPUs, as
-    /// `sys_spu_initialize` does, while `live_raw` Raw SPUs exist.
+    /// Sets the limit on physical SPUs for the process's Raw SPUs.
+    ///
+    /// Pass the count of live Raw SPUs as `live_raw`.
     ///
     /// # Errors
-    /// See [`SetLimitsError`]; an error keeps the old split.
-    // The console capture of tests/micro/spu/spu_raw_lifecycle answers
-    // CELL_EBUSY to a limit of 1 while two Raw SPUs exist.
+    ///
+    /// See [`SetLimitsError`]. A refusal keeps the old split.
+    ///
+    /// Facts: `lv2.raw_spu.limit_below_live_count`.
     pub fn set_raw_limit(
         &mut self,
         pid: u32,
@@ -166,8 +170,7 @@ impl ThreadGroupTable {
         Ok(())
     }
 
-    /// What every group of process `pid` needs from its SPU pool. A
-    /// group keeps its share until its destroy.
+    /// Returns the process's current pool demand. Each group holds its share until destruction.
     fn occupied(&self, pid: u32) -> PoolDemand {
         self.groups
             .values()
@@ -219,14 +222,12 @@ impl ThreadGroupTable {
         self.groups.get_mut(group_id)
     }
 
-    /// Withdraw a group whose state allows destruction.
+    /// Destroys a group and removes the indexes for its threads.
     ///
-    /// Mirrors `sys_spu_thread_group_destroy`: a group in
-    /// [`GroupState::Running`] is in-flight and reports
-    /// [`DestroyGroupError::Busy`]; an unknown id reports
-    /// [`DestroyGroupError::Unknown`]. The unit / thread-id maps for
-    /// the group's slots are scrubbed so a future `create` reusing
-    /// the same id starts clean.
+    /// # Errors
+    ///
+    /// - [`DestroyGroupError::Unknown`] if the id is unknown.
+    /// - [`DestroyGroupError::Busy`] if the group is running.
     pub fn destroy(&mut self, group_id: u32) -> Result<(), DestroyGroupError> {
         match self.groups.get(group_id) {
             None => return Err(DestroyGroupError::Unknown),

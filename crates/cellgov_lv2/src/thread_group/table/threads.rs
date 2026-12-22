@@ -10,10 +10,15 @@ use cellgov_event::UnitId;
 use std::collections::BTreeMap;
 
 impl ThreadGroupTable {
-    /// Populate a slot in a group (from `sys_spu_thread_initialize`).
+    /// Initialize a slot in a group for `sys_spu_thread_initialize`.
+    ///
+    /// The group's declared thread count limits occupied slots.
+    /// [`MAX_SLOTS_PER_GROUP`] limits the SPU number.
     ///
     /// # Errors
     /// See [`InitializeThreadError`].
+    ///
+    /// Facts: `lv2.spu.group_slot_above_count`, `lv2.spu.group_slot_last`, `lv2.spu.group_slot_past_end`.
     pub fn initialize_thread(
         &mut self,
         group_id: u32,
@@ -34,12 +39,6 @@ impl ThreadGroupTable {
         if group.slots.contains_key(&slot) {
             return Err(InitializeThreadError::SlotAlreadyInitialized);
         }
-        // The slot index is the SPU number, unique within the group;
-        // its ceiling is MAX_SLOTS_PER_GROUP. Only the populated count
-        // is capped against the group's declared thread count, so any
-        // index below that ceiling is accepted: the
-        // spu_group_init_limits capture initializes slot 1 of a
-        // one-thread group and slot 255, and refuses slot 256.
         if group.slots.len() as u32 >= group.num_threads {
             return Err(InitializeThreadError::GroupFull {
                 num_threads: group.num_threads,
@@ -63,11 +62,8 @@ impl ThreadGroupTable {
 
     /// Register `unit_id` as an SPU in `group_id` at `slot`.
     ///
-    /// All validation runs before any insert, so `Err` leaves the
-    /// table untouched.
-    ///
     /// # Errors
-    /// See [`RecordSpuError`].
+    /// See [`RecordSpuError`]. Any error leaves the table unchanged.
     pub fn record_spu(
         &mut self,
         unit_id: UnitId,
@@ -166,11 +162,9 @@ impl ThreadGroupTable {
             .copied()
     }
 
-    /// Thread-id lookup filtered to [`GroupState::Running`].
+    /// Find the live unit for a thread in a [`GroupState::Running`] group.
     ///
-    /// Mailbox writes and other state-sensitive paths must use this
-    /// so writes to not-yet-started or already-finished threads
-    /// surface as `ESRCH` rather than queuing in a dead mailbox.
+    /// Use this lookup for mailbox writes so the caller can return `ESRCH` for a thread that cannot receive them.
     pub fn running_unit_for_thread(&self, thread_id: u32) -> Option<UnitId> {
         let unit_id = self.unit_for_thread(thread_id)?;
         let group_id = self.unit_to_group.get(unit_id)?;

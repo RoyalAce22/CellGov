@@ -1,8 +1,4 @@
-//! Event flag table.
-//!
-//! A CLEAR or CLEAR_ALL wake changes `bits` during the walk of the
-//! waiter list, so two waiters woken by one `set_and_wake` call can
-//! observe different patterns, and a later waiter may not wake.
+//! Table of event flags and their parked waiters.
 
 use crate::ppu_thread::{EventFlagWaitMode, PpuThreadId};
 use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
@@ -134,7 +130,7 @@ impl EventFlagEntry {
         self.init
     }
 
-    /// Read-only iterator over parked waiters in enqueue order.
+    /// Slice of parked waiters in park order.
     pub fn waiters(&self) -> &[EventFlagWaiter] {
         &self.waiters
     }
@@ -151,7 +147,6 @@ fn mask_matches(bits: u64, mask: u64, mode: EventFlagWaitMode) -> bool {
     }
 }
 
-/// The bits a satisfied wait under `mode` clears from the flag.
 fn cleared_bits(mask: u64, mode: EventFlagWaitMode) -> u64 {
     match mode {
         EventFlagWaitMode::AndNoClear | EventFlagWaitMode::OrNoClear => 0,
@@ -245,12 +240,14 @@ impl EventFlagTable {
         Ok(())
     }
 
-    /// Remove the entry; `None` if the id was unknown.
+    /// Removes the flag or returns `None` for an unknown id.
     ///
-    /// Caller contract: reject non-empty-waiters before calling
-    /// (`debug_assert!` fires on violation). If bypassed in
-    /// release, callers **must** drain `entry.waiters()` and wake
-    /// each parked thread; skipping this strands them forever.
+    /// The caller must refuse removal while the flag has parked waiters.
+    /// In release builds, the caller must wake any waiters on a removed flag.
+    ///
+    /// # Panics
+    ///
+    /// In debug builds, panics if the flag has parked waiters.
     pub fn destroy(&mut self, id: u32) -> Option<EventFlagEntry> {
         let entry = self.entries.remove(id)?;
         debug_assert!(
@@ -342,13 +339,11 @@ impl EventFlagTable {
         Ok(())
     }
 
-    /// OR `bits_to_set` into the flag and wake every matching waiter in
-    /// the flag's wake order; `None` if `id` is unknown.
+    /// ORs `bits_to_set` into the flag and returns matching waiters in wake order.
+    /// Returns `None` if the flag id is unknown.
     ///
-    /// `priority_of` gives a waiter's signed thread priority, where a
-    /// lower number is a higher priority and a root process's negative
-    /// priority outranks every other. Only a
-    /// [`EventFlagWakeOrder::Priority`] flag calls it.
+    /// Each wake applies its clear policy before the next waiter checks the bits.
+    /// Only priority flags call `priority_of`. Lower signed values have higher priority.
     pub fn set_and_wake(
         &mut self,
         id: u32,
@@ -386,10 +381,8 @@ impl EventFlagTable {
         Some(woken)
     }
 
-    /// Remove `thread`'s waiter record without mutating `bits`;
-    /// `None` if the id is unknown or the thread is not parked.
-    /// Timeout-expiry cancel, unlike the all-or-nothing
-    /// [`Self::cancel_waiters`].
+    /// Removes one parked waiter on timeout and leaves the flag bits intact.
+    /// Returns `None` if the flag or waiter is absent.
     pub fn remove_waiter(&mut self, id: u32, thread: PpuThreadId) -> Option<EventFlagWaiter> {
         let mut entry = self.entries.get_mut(id)?;
         let pos = entry.waiters.iter().position(|w| w.thread == thread)?;
@@ -429,16 +422,11 @@ impl EventFlagTable {
         Some(std::mem::take(&mut entry.waiters))
     }
 
-    /// `entry.bits &= mask` -- `sys_event_flag_clear` ANDs the flag
-    /// value with the caller's pattern, so a 1 bit keeps and a 0 bit
-    /// clears.
+    /// Clears each flag bit whose corresponding bit in the mask is zero.
     ///
-    /// The console capture of `tests/micro/lv2/lv2_event_flag_answers`
-    /// settles that reading: a flag holding `0xf0f0f0f00f0f0f0f`,
-    /// cleared with `0xffff0000ffff0000`, reads back
-    /// `0xf0f000000f0f0000`.
+    /// Returns false if the flag id is unknown.
     ///
-    /// Returns `false` if `id` is unknown.
+    /// Facts: `lv2.event_flag.clear_pattern`.
     pub fn clear_bits(&mut self, id: u32, mask: u64) -> bool {
         let Some(mut entry) = self.entries.get_mut(id) else {
             return false;

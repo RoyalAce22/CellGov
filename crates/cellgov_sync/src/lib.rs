@@ -1,6 +1,5 @@
-//! Mailboxes, signal registers, barrier ids, and the atomic
-//! reservation table. State machines only; the scheduler decides
-//! wake order.
+//! Synchronization state for mailboxes, signal registers, barriers, and reservations.
+//! The scheduler decides wake order.
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 #![cfg_attr(

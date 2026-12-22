@@ -163,10 +163,11 @@ impl PpuThreadTable {
         Some(id)
     }
 
-    /// Start a thread [`Self::create_unstarted`] made. A thread starts
-    /// once: the `lv2_ppu_thread_answers` capture shows a second
-    /// `sys_ppu_thread_start` answering CELL_EBUSY, on a running
-    /// thread and on one that exited.
+    /// Start a thread from [`Self::create_unstarted`] at most once.
+    /// A started thread still in the table returns [`StartThread::AlreadyStarted`]
+    /// even after it finishes.
+    ///
+    /// Facts: `lv2.ppu_thread.start_twice_running`, `lv2.ppu_thread.start_twice_finished`.
     pub fn start(&mut self, id: PpuThreadId) -> StartThread {
         let Some(mut thread) = self.threads.get_mut(id) else {
             return StartThread::UnknownTarget;
@@ -178,21 +179,15 @@ impl PpuThreadTable {
         StartThread::Started(thread.unit_id)
     }
 
-    /// Insert an explicit `unit_id -> existing_thread_id` alias.
+    /// Alias a transient PPU unit to an existing thread.
     ///
-    /// Cross-module contract: the bootstrap loop runs each PRX's
-    /// module_start on a transient PPU unit that has no thread
-    /// record of its own; real LV2 attributes those syscalls to
-    /// the calling (primary) thread. liblv2's `sys_prx_start_module`
-    /// takes the module lock, asks the kernel for the module's start
-    /// entry, and calls that entry through `bctrl` on the calling
-    /// thread. It creates no thread, so every syscall the entry
-    /// issues comes from the caller.
+    /// The bootstrap loop uses this alias to attribute a PRX `module_start` syscall to the primary thread.
     ///
     /// # Errors
-    /// Returns `false` if `existing` is not a known thread or
-    /// `unit_id` is already mapped (the caller is responsible
-    /// for not double-aliasing).
+    /// Returns `false` in either case:
+    ///
+    /// - `existing` names no thread.
+    /// - `unit_id` already maps to a thread.
     pub fn alias_unit(&mut self, unit_id: UnitId, existing: PpuThreadId) -> bool {
         if !self.threads.contains_key(existing) {
             return false;
@@ -204,12 +199,10 @@ impl PpuThreadTable {
         true
     }
 
-    /// Remove an alias previously installed via [`Self::alias_unit`].
+    /// Remove the alias from [`Self::alias_unit`] after the transient unit retires.
     ///
-    /// The `PpuThread` stays unchanged. The module_start loop drops the
-    /// alias of each transient unit once that unit retires. A later
-    /// lookup against that `UnitId` then falls through to the strict
-    /// ESRCH path, and [`Self::running_unit`] stops waking it.
+    /// Lookups by the retired unit fail. A later wake uses a remaining alias
+    /// or the thread's own unit.
     pub fn drop_alias(&mut self, unit_id: UnitId) -> bool {
         self.unit_to_thread.remove(unit_id).is_some()
     }
@@ -240,13 +233,10 @@ impl PpuThreadTable {
         self.threads.get_mut(id)
     }
 
-    /// The unit that runs thread `id` now: the newest unit aliased to it
-    /// ([`Self::alias_unit`]), else the thread's own unit.
+    /// Return the unit that should receive a wake for thread `id`.
     ///
-    /// The newest alias is the one with the highest `UnitId`, because the
-    /// runtime numbers units in registration order. While an alias maps
-    /// a module_start's transient unit to the thread, that unit runs the
-    /// thread, so a wake owed to the thread goes to that unit.
+    /// Use the thread's own unit until an alias is installed. With multiple
+    /// aliases, the highest `UnitId` wins because ids follow registration order.
     pub fn running_unit(&self, id: PpuThreadId) -> Option<UnitId> {
         let thread = self.threads.get(id)?;
         let alias = self
@@ -263,21 +253,12 @@ impl PpuThreadTable {
         self.unit_to_thread.get(unit_id).copied()
     }
 
-    /// Remove every thread in `threads` from every thread's
-    /// join-waiter list; returns `(target, waiter)` pairs in
-    /// ascending target order, and within a target in the order the
-    /// waiters were parked.
+    /// Remove matching join waiters and return `(target, waiter)` pairs.
     ///
-    /// Process-exit purge: a purged joiner must never be handed the
-    /// target's exit value on a later `mark_finished`.
-    ///
-    /// # Cross-module contract
-    ///
-    /// Join-side record only: nothing is woken and no
-    /// `SyscallResponseTable` entry is cleared, so every purged
-    /// waiter stays parked. The process-exit caller depends on that
-    /// -- its threads are being finished, not resumed -- so any other
-    /// caller owes each returned waiter a wake of its own.
+    /// Pairs follow ascending target id and park order within each target.
+    /// This removes join records and leaves pending responses and wakeups
+    /// to the caller.
+    /// At process exit the runtime retires those waiters.
     pub fn purge_join_waiters_of(
         &mut self,
         threads: &std::collections::BTreeSet<PpuThreadId>,
@@ -296,22 +277,18 @@ impl PpuThreadTable {
         removed
     }
 
-    /// Mark a thread finished and return its drained joiners.
+    /// Finish a thread and return its join waiters.
     ///
-    /// Caller must transition every returned unit back to
-    /// `Runnable` and clear its block state; leaking the list
-    /// leaks parked threads.
-    ///
-    /// Empty result if the thread does not exist or is already
-    /// terminal.
-    ///
-    /// A thread that is not joinable leaves the table here, so a later
-    /// call that names it answers as for an unknown id: the
-    /// `lv2_ppu_thread_joinable` capture reads CELL_ESRCH from a join,
-    /// a priority read and a start after such a thread exits.
+    /// The caller clears each returned waiter's block state and makes it runnable.
+    /// The table removes a non-joinable thread on exit.
+    /// An unknown thread returns an empty list. A duplicate finish does the
+    /// same in release builds.
     ///
     /// # Panics
-    /// Debug-only if called on a thread already `Finished`.
+    ///
+    /// In debug builds, panics if the thread is already finished.
+    ///
+    /// Facts: `lv2.ppu_thread.detached_join_after_exit`, `lv2.ppu_thread.detached_priority_after_exit`, `lv2.ppu_thread.detached_start_after_exit`.
     pub fn mark_finished(&mut self, id: PpuThreadId, exit_value: u64) -> Vec<PpuThreadId> {
         let Some(mut thread) = self.threads.get_mut(id) else {
             return Vec::new();
@@ -321,8 +298,7 @@ impl PpuThreadTable {
             "mark_finished on {id:?} which is already {:?}",
             thread.state,
         );
-        // Release guard: a second call must not overwrite
-        // exit_value. Joiners drained on the first call.
+        // Preserve the original exit value on a duplicate finish in release builds.
         if !thread.state.is_alive() {
             return Vec::new();
         }
@@ -337,12 +313,10 @@ impl PpuThreadTable {
         waiters
     }
 
-    /// Drop a finished thread that a join collected, so a later call
-    /// that names it answers as for an unknown id. `true` when the
-    /// table dropped a finished thread.
+    /// Collect a finished thread by removing it from the table.
+    /// Returns `true` if the table removed the thread.
     ///
-    /// The `lv2_ppu_thread_answers` capture shows a second join of a
-    /// joined thread answering CELL_ESRCH.
+    /// Facts: `lv2.ppu_thread.join_twice`.
     pub fn reap(&mut self, id: PpuThreadId) -> bool {
         if !self.threads.get(id).is_some_and(|t| t.state.is_finished()) {
             return false;
@@ -459,7 +433,6 @@ impl PpuThreadTable {
             .wrapping_add(self.allocator_term())
     }
 
-    /// The id allocator's term.
     fn allocator_term(&self) -> u128 {
         lanes::value_term(source::PPU_THREAD_IDS, 0, &self.allocator)
     }

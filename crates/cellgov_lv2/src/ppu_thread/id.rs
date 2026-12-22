@@ -23,13 +23,11 @@ impl PpuThreadId {
 /// Monotonic allocator for child-thread ids.
 #[derive(Debug, Clone)]
 pub struct PpuThreadIdAllocator {
-    /// `None` means exhausted. Storing the current slot (rather
-    /// than eagerly reserving `next + 1`) keeps `u64::MAX`
-    /// reachable as the last hand-out.
+    /// Next child id, or `None` after the allocator returns `u64::MAX`.
     next: Option<u64>,
 }
 
-/// Field 1 is 1 until the id space is exhausted; field 2 is the next id.
+/// Field 1 records whether another id exists. Field 2 records that id or zero.
 impl cellgov_mem::lanes::LaneValue for PpuThreadIdAllocator {
     fn lanes(&self, lanes: &mut cellgov_mem::lanes::ObjectLanes) {
         lanes.lane(1, 0, u64::from(self.next.is_some()));
@@ -38,16 +36,14 @@ impl cellgov_mem::lanes::LaneValue for PpuThreadIdAllocator {
 }
 
 impl PpuThreadIdAllocator {
-    /// Construct a fresh allocator; first `allocate` returns
-    /// `PpuThreadId(0x0100_0001)`.
+    /// Starts child-thread allocation at `PpuThreadId(0x0100_0001)`.
     pub fn new() -> Self {
         Self {
             next: Some(PpuThreadId::PRIMARY.raw() + 1),
         }
     }
 
-    /// Allocate the next thread id; `None` only after `u64::MAX`
-    /// has itself been handed out.
+    /// Allocates the next child id and returns `None` after it returns `u64::MAX`.
     pub fn allocate(&mut self) -> Option<PpuThreadId> {
         let cur = self.next?;
         self.next = cur.checked_add(1);

@@ -1,8 +1,7 @@
-//! Lightweight condition variable table.
-//!
-//! The kernel side of an lwcond is the id of the lwmutex it is bound
-//! to and a FIFO queue of waiters. The release of the lwmutex at wait
-//! and its hand-off at signal live in the dispatch layer.
+//! Keeps each lightweight condition variable's lwmutex id and FIFO waiter list.
+//! Syscall dispatch releases the lwmutex when it parks a waiter. Depending on
+//! the signal mode, dispatch wakes the waiter to acquire the mutex itself,
+//! moves it to the mutex's sleep queue, or starts a lock handoff.
 
 use crate::ppu_thread::PpuThreadId;
 use crate::sync_primitives::WaiterList;
@@ -69,12 +68,12 @@ impl LwCondTable {
         );
     }
 
-    /// Remove the entry; `None` if the id was unknown.
+    /// Removes the lightweight condition variable. The caller refuses removal while threads wait.
+    /// Returns `None` for an unknown id.
     ///
     /// # Panics
     ///
-    /// In a debug build, panics if the entry has waiters. The caller
-    /// rejects such an entry first.
+    /// In debug builds, panics if the entry has waiters.
     pub fn destroy(&mut self, id: u32) -> Option<LwCondEntry> {
         let entry = self.entries.remove(id)?;
         debug_assert!(
@@ -86,7 +85,7 @@ impl LwCondTable {
         Some(entry)
     }
 
-    /// Read-only lookup.
+    /// Finds a lightweight condition variable by kernel id.
     pub fn lookup(&self, id: u32) -> Option<&LwCondEntry> {
         self.entries.get(id)
     }

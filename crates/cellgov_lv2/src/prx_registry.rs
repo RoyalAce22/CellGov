@@ -1,21 +1,19 @@
-//! Loaded-PRX registry consulted by `_sys_prx_load_module`,
-//! `_sys_prx_get_module_list`, and `_sys_prx_get_module_info`.
-//! Populated at firmware-set boot; lookups resolve by path-stem
-//! or by kernel id.
+//! Registry of loaded PRXs for LV2 module syscalls. It indexes modules by kernel id and path stem.
 
 use cellgov_mem::lanes::{self, source, LaneMap, LaneValue, ObjectLanes};
 use std::collections::BTreeMap;
 
-/// First module id the registry hands out. The console mints module
-/// ids from the process's kernel-id table under class 0x23, as the
-/// `lv2_process_layout` capture reads; the registry keeps its own
-/// counter.
+/// First kernel id assigned by CellGov's PRX registry.
+///
+/// The PRX ids in the console process-layout capture have high byte `0x23`.
+/// CellGov allocates ids from its own counter.
+///
+/// Facts: `lv2.prx.captured_id_prefix`.
 pub const FIRST_KERNEL_ID: u32 = 0x4002_0000;
 
 /// LV2 module lifecycle states CellGov models.
 ///
-/// The model has no `DESTROYED` state: withdrawal removes the entry outright. The
-/// explicit discriminants are the module's state lane, less one.
+/// The state lane holds the discriminant plus one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum PrxState {
@@ -43,10 +41,7 @@ pub struct LoadedPrxEntry {
     toc: u32,
     start_opd: Option<u32>,
     stop_opd: Option<u32>,
-    /// Boot-loaded firmware modules are marked started by the boot
-    /// path; every other entry starts `Initialized`. sc 483 withdraws an
-    /// entry in any state and answers CELL_OK only for `Initialized` /
-    /// `Stopped`.
+    /// Entries start in `Initialized`. Boot marks firmware modules `Started` after registration.
     state: PrxState,
 }
 
@@ -112,21 +107,9 @@ impl LaneValue for LoadedPrxEntry {
     }
 }
 
-/// Table of loaded PRXs keyed by both kernel id and stem.
+/// Registry of loaded PRXs indexed by kernel id and path stem.
 ///
-/// Invariant: every key in `stem_to_id` resolves to a present
-/// `entries` row. [`register`](Self::register),
-/// [`register_instance`](Self::register_instance),
-/// [`begin_start`](Self::begin_start),
-/// [`mark_started`](Self::mark_started),
-/// [`begin_stop`](Self::begin_stop),
-/// [`finish_stop`](Self::finish_stop),
-/// [`stop_unstarted`](Self::stop_unstarted),
-/// [`cancel_stop`](Self::cancel_stop),
-/// [`withdraw_removable`](Self::withdraw_removable), and
-/// [`withdraw`](Self::withdraw) are the mutating surface;
-/// [`lookup_by_path`](Self::lookup_by_path) debug-asserts the
-/// invariant.
+/// Each `stem_to_id` entry points to a registered module with the same stem.
 #[derive(Debug, Clone)]
 pub struct LoadedPrxRegistry {
     entries: LaneMap<u32, LoadedPrxEntry>,
@@ -146,18 +129,18 @@ impl LoadedPrxRegistry {
         }
     }
 
-    /// Add a loaded PRX. Returns the freshly minted kernel id.
+    /// Registers a PRX under a new kernel id.
     ///
-    /// `stem` must already match [`extract_stem`] output: no
-    /// directory prefix, no `.prx`/`.sprx` suffix, non-empty.
-    /// Address invariants: `base <= data_end`, and `start_opd` /
-    /// `stop_opd` (when `Some`) fall inside `[base, data_end)`.
+    /// Pass a non-empty `stem` without a directory prefix or a `.prx` or `.sprx` suffix.
+    /// Each supplied OPD must fall in `[base, data_end)`. The base must not exceed the end.
     ///
     /// # Panics
     ///
-    /// Panics if `stem` is already registered. In debug builds also
-    /// panics on the invariant violations above and on id-space
-    /// exhaustion.
+    /// Panics in these cases:
+    ///
+    /// - The registry already contains `stem`.
+    /// - The kernel-id counter cannot advance.
+    /// - In debug builds, the stem or an address violates the conditions above.
     #[allow(clippy::too_many_arguments)]
     pub fn register(
         &mut self,
@@ -320,11 +303,9 @@ impl LoadedPrxRegistry {
         }
     }
 
-    /// Withdraw `id`'s module in any state, freeing its id. Returns the
-    /// removed entry, or `None` when `id` is unknown.
+    /// Removes the module at `id` in any lifecycle state.
     ///
-    /// When path lookup named `id`, it moves to the lowest-id instance
-    /// left of the same image, if any.
+    /// If path lookup points to `id`, it switches to the remaining instance with the lowest id, if any.
     pub fn withdraw(&mut self, id: u32) -> Option<LoadedPrxEntry> {
         let entry = self.entries.remove(id)?;
         if self.stem_to_id.get(&entry.stem) == Some(&id) {
@@ -345,10 +326,7 @@ impl LoadedPrxRegistry {
         Some(entry)
     }
 
-    /// Withdraw an `Initialized` or `Stopped` module, freeing its id.
-    /// Returns the removed entry, or `None` when `id` is unknown or
-    /// the module is `Started`, `Starting` or `Stopping` (LV2 withdraws
-    /// only `INITIALIZED` / `STOPPED` states with CELL_OK).
+    /// Removes the module at `id` only in `Initialized` or `Stopped`.
     pub fn withdraw_removable(&mut self, id: u32) -> Option<LoadedPrxEntry> {
         match self.entries.get(id)?.state {
             PrxState::Initialized | PrxState::Stopped => {}
@@ -357,8 +335,7 @@ impl LoadedPrxRegistry {
         self.withdraw(id)
     }
 
-    /// Look up an entry by guest-supplied path; matched on the
-    /// extracted stem. Empty stem returns `None`.
+    /// Finds a module by a non-empty [`extract_stem`] result.
     pub fn lookup_by_path(&self, path: &str) -> Option<&LoadedPrxEntry> {
         let stem = extract_stem(path);
         if stem.is_empty() {
@@ -417,12 +394,10 @@ impl Default for LoadedPrxRegistry {
     }
 }
 
-/// Strip directory prefix and a single trailing `.sprx` or `.prx`
-/// extension. Forward slashes and backslashes both terminate the
-/// basename so a Windows host path is treated the same as a PS3 VFS
-/// path. Matching is case-sensitive. Inputs that normalise to the
-/// empty string (`""`, `".sprx"`, `"foo/"`, ...) are returned as
-/// `""`; [`LoadedPrxRegistry::lookup_by_path`] rejects those.
+/// Removes the directory prefix and one trailing `.sprx` or `.prx` extension.
+///
+/// Both forward and backward slashes separate path components. Extension matching is case-sensitive.
+/// [`LoadedPrxRegistry::lookup_by_path`] ignores an empty result.
 pub fn extract_stem(path: &str) -> String {
     let basename = path.rsplit(['/', '\\']).next().unwrap_or(path);
     if let Some(stem) = basename.strip_suffix(".sprx") {

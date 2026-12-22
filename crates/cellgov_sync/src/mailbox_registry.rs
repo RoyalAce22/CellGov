@@ -1,8 +1,4 @@
-//! Mailbox registry: thin wrapper over
-//! [`crate::Registry<MailboxId, Mailbox>`] that threads
-//! [`Mailbox::with_capacity`] through the generic constructor.
-//! `Effect::MailboxSend` / `Effect::MailboxReceiveAttempt` flow
-//! through the commit pipeline into here.
+//! Registers the mailboxes that the commit pipeline reads and updates.
 
 use crate::mailbox::{Mailbox, MailboxId};
 use crate::registry::Registry;
@@ -41,8 +37,10 @@ impl MailboxRegistry {
         self.inner.is_empty()
     }
 
-    /// Register a fresh mailbox; `capacity` is the spec depth (1
-    /// for SPU outbound / outbound-interrupt, 4 for SPU inbound).
+    /// Registers a mailbox with a capacity in words.
+    ///
+    /// [CBE-Handbook p:533 s:19.6 Mailboxes Table 19-15] Each SPU outbound mailbox holds one word.
+    /// [CBE-Handbook p:533 s:19.6 Mailboxes Table 19-15] The SPU inbound mailbox holds four words.
     pub fn register(&mut self, capacity: usize) -> MailboxId {
         self.inner.register(Mailbox::with_capacity(capacity))
     }

@@ -35,9 +35,10 @@ pub struct SpuImageRecord {
     pub elf_bytes: Vec<u8>,
 }
 
-/// One resolved local-store segment of a user image: `bytes` land at
-/// `ls_start`. FILL segments are expanded to bytes when the record is
-/// built.
+/// One user-image segment with resolved local-store bytes.
+///
+/// The thread-initialize handler resolves each `FILL` segment to a
+/// zero-filled byte range before registration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LsSegment {
     /// Local-store destination.
@@ -46,9 +47,7 @@ pub struct LsSegment {
     pub bytes: Vec<u8>,
 }
 
-/// A user-type SPU image: the caller laid out its segments itself
-/// (`sys_spu_image` with `type == SYS_SPU_IMAGE_TYPE_USER`), so there
-/// is no ELF and no path, only the entry and the resolved segments.
+/// User-type SPU image with a local-store entry point and caller-supplied segments.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserSpuImage {
     /// Allocated at registration time; non-zero, disjoint from the
@@ -81,27 +80,20 @@ impl LaneValue for UserSpuImage {
 /// Store for registered SPU images.
 ///
 /// # Invariants
-/// - `by_path` and `by_handle` agree: every handle in either map
-///   resolves through both. Debug-asserts in `register`,
-///   `lookup_by_handle`, `len`, and `is_empty` guard the pairing.
-/// - No host filesystem access; lookup is byte-exact, so `/a.elf`,
-///   `/a.elf/`, and `//a.elf` are three distinct entries.
-/// - `user_images` handles come from the same counter as path-keyed
-///   handles, so a handle resolves in at most one of the two maps.
+///
+/// - The path and handle indexes resolve to the same ELF records.
+/// - Path lookup compares bytes exactly and performs no host filesystem access.
+/// - Both image types share a handle counter, so each handle identifies at most one image.
 #[derive(Debug, Clone)]
 pub struct ContentStore {
     /// Keyed by path; each image's lane object is the path's digest.
     by_path: LaneMap<Vec<u8>, SpuImageRecord>,
-    /// The inverse of `by_path`, derived from it and not hashed.
+    /// Derived handle index excluded from the sync-state sum.
     by_handle: BTreeMap<SpuImageHandle, Vec<u8>>,
     user_images: LaneMap<SpuImageHandle, UserSpuImage>,
     next_handle: u32,
-    /// Cumulative count of [`Self::register`] invocations.
-    /// Non-vacuity witness: the path-shape `debug_assert!`s in `register`
-    /// are conditional on register being called; this counter makes their silence
-    /// non-vacuous. Increments per call regardless of whether the
-    /// registration was novel or matched an existing path. Not
-    /// snapshot/restore-captured: instrument state only.
+    /// Counts each [`Self::register`] call, including reuse of an existing handle.
+    /// The sync-state sum excludes this diagnostic counter.
     register_invocations: u64,
 }
 
@@ -127,11 +119,11 @@ impl ContentStore {
         }
     }
 
-    /// Register a user-type image and return its handle. Every call
-    /// mints a new handle: user images carry no key to dedupe on.
+    /// Registers a user-type image under a fresh handle.
     ///
     /// # Panics
-    /// The monotonic handle counter wraps past `u32::MAX`.
+    ///
+    /// Panics when the handle counter cannot advance.
     pub fn register_user_image(&mut self, entry: u32, segments: Vec<LsSegment>) -> SpuImageHandle {
         let raw = self.next_handle;
         let handle = SpuImageHandle::new(raw)
@@ -159,9 +151,10 @@ impl ContentStore {
         self.user_images.get(handle)
     }
 
-    /// Drop a user-type image registered by [`Self::register_user_image`]
-    /// whose thread initialize was refused after registration. The
-    /// handle is not reused.
+    /// Removes a user image after refused thread initialization or when
+    /// its owning group is destroyed.
+    ///
+    /// The store never reuses the handle.
     pub fn withdraw_user_image(&mut self, handle: SpuImageHandle) -> Option<UserSpuImage> {
         self.user_images.remove(handle)
     }
@@ -171,19 +164,19 @@ impl ContentStore {
         self.user_images.len()
     }
 
-    /// Non-vacuity witness: cumulative count of `register` calls.
-    /// See the field doc on `register_invocations`.
+    /// Number of calls to [`Self::register`], including reuse of an existing handle.
     #[inline]
     pub fn register_invocations(&self) -> u64 {
         self.register_invocations
     }
 
-    /// Register an SPU image under `path`. Idempotent for identical
-    /// bytes; returns the existing handle.
+    /// Registers an SPU image under `path` or reuses its handle for identical bytes.
     ///
     /// # Panics
-    /// - `path` is already registered with different `elf_bytes`.
-    /// - The monotonic handle counter wraps past `u32::MAX`.
+    ///
+    /// - `path` already names a record with different `elf_bytes`.
+    /// - A new registration exhausts the handle counter.
+    /// - In debug builds, `path` lacks a leading slash or contains two adjacent slashes.
     pub fn register(&mut self, path: &[u8], elf_bytes: Vec<u8>) -> SpuImageHandle {
         self.register_invocations = self.register_invocations.wrapping_add(1);
         debug_assert!(
@@ -209,9 +202,7 @@ impl ContentStore {
             return existing.handle;
         }
         let raw = self.next_handle;
-        // next_handle seeds at 1 and the checked_add below panics on
-        // wrap, so raw == 0 is reachable only via `seeded_at(0)`,
-        // which exists to test this panic.
+        // The counter starts at 1 and checks for overflow before each increment.
         let handle =
             SpuImageHandle::new(raw).expect("ContentStore::register: next_handle reached 0");
         self.next_handle = raw

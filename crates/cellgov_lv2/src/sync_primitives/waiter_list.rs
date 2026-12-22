@@ -1,4 +1,4 @@
-//! Waiter queue shared by the LV2 sync-primitive tables.
+//! FIFO waiter list shared by LV2 synchronization tables.
 
 use std::collections::VecDeque;
 
@@ -7,8 +7,7 @@ use cellgov_mem::lanes::ObjectLanes;
 use crate::ppu_thread::PpuThreadId;
 use crate::sync_primitives::errors::DuplicateEnqueue;
 
-/// FIFO queue of PPU threads parked on a single primitive; wake
-/// order is strictly enqueue order.
+/// FIFO list of PPU threads parked on a single synchronization primitive.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WaiterList {
     queue: VecDeque<PpuThreadId>,
@@ -22,7 +21,9 @@ impl WaiterList {
         }
     }
 
-    /// Append `id` to the tail. O(n) scan for the duplicate check.
+    /// Append `id` to the waiter list.
+    ///
+    /// The duplicate check scans the list in O(n) time.
     ///
     /// # Errors
     /// [`DuplicateEnqueue`] if `id` is already parked.
@@ -35,7 +36,7 @@ impl WaiterList {
         Ok(())
     }
 
-    /// Pop the head, or `None` if empty.
+    /// Remove the first waiter in FIFO order.
     pub fn dequeue_one(&mut self) -> Option<PpuThreadId> {
         self.queue.pop_front()
     }
@@ -50,8 +51,9 @@ impl WaiterList {
         self.queue.iter().any(|&existing| existing == id)
     }
 
-    /// Remove every waiter in `threads`, preserving the order of the
-    /// remaining waiters; returns the removed ids in enqueue order.
+    /// Remove the waiters in `threads` and return their ids in enqueue order.
+    ///
+    /// The other waiters keep their order.
     #[must_use = "the removed ids are the only record that these waiters were unparked"]
     pub fn remove_set(
         &mut self,
@@ -69,7 +71,7 @@ impl WaiterList {
         removed
     }
 
-    /// Remove `id`, preserving the order of the remaining waiters.
+    /// Remove `id` and keep the other waiters in order.
     pub fn remove(&mut self, id: PpuThreadId) -> bool {
         if let Some(pos) = self.queue.iter().position(|&existing| existing == id) {
             self.queue.remove(pos);
@@ -89,7 +91,7 @@ impl WaiterList {
         self.queue.is_empty()
     }
 
-    /// Read-only iterator in enqueue order.
+    /// Iterate over waiters in enqueue order.
     pub fn iter(&self) -> impl Iterator<Item = PpuThreadId> + '_ {
         self.queue.iter().copied()
     }

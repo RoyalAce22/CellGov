@@ -1,9 +1,4 @@
-//! Counting semaphore table.
-//!
-//! Wake-or-increment: a post with a parked waiter hands the slot
-//! to the FIFO head rather than incrementing `count`. `max`
-//! therefore bounds `count` only in the quiescent state; posts
-//! consumed by waiters bypass the check.
+//! Counting semaphore table with FIFO waiter lists.
 
 use crate::ppu_thread::PpuThreadId;
 use crate::sync_primitives::WaiterList;
@@ -14,24 +9,22 @@ use cellgov_mem::lanes::{source, LaneMap, LaneValue, ObjectLanes};
 pub enum SemaphoreWait {
     /// Slot consumed.
     Acquired,
-    /// Count was 0 or negative.
+    /// No slot is available when the count is zero or negative.
     Empty,
 }
 
 /// Outcome of a `post_and_wake_n` call.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SemaphorePostN {
-    /// Up to `count` waiters were dequeued and the leftover was
-    /// added to `entry.count`.
+    /// The post satisfies waiters and adds leftover slots to the count.
     Posted {
-        /// FIFO-order ids of the threads that consumed slots and
-        /// must now be woken by the dispatcher.
+        /// FIFO-order thread ids that the dispatcher wakes.
         woken: Vec<PpuThreadId>,
         /// Number of slots that incremented the count.
         incremented: u32,
     },
-    /// Post would push count past `max` (after consuming waiters);
-    /// table unchanged.
+    /// Adding the leftover slots to the current count would exceed `max`.
+    /// The table stays unchanged.
     OverMax,
     /// Unknown id.
     Unknown,
@@ -61,11 +54,11 @@ pub enum SemaphoreEnqueueError {
     DuplicateWaiter,
 }
 
-/// A single counting semaphore.
+/// A counting semaphore with a signed count.
 ///
-/// Invariant: `count <= max` in the quiescent state. A negative initial
-/// count stays negative until posts raise it; the console capture of
-/// `tests/micro/lv2/lv2_semaphore_negative_initial` reads -1 back.
+/// The count stays at or below `max` and can start below zero.
+///
+/// Facts: `lv2.semaphore.create_negative_initial`, `lv2.semaphore.negative_initial_readback`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SemaphoreEntry {
     count: i32,
@@ -148,12 +141,14 @@ impl SemaphoreTable {
         Ok(())
     }
 
-    /// Remove the entry; `None` if the id was unknown.
+    /// Remove a semaphore or return `None` for an unknown id.
     ///
-    /// Caller contract: dispatch rejects non-empty destroy with
-    /// `CELL_EBUSY` (`debug_assert!` fires on violation). If
-    /// bypassed in release, callers **must** drain
-    /// `entry.waiters()` and wake each parked thread.
+    /// The caller must check that the waiter list is empty. Dispatch returns
+    /// `CELL_EBUSY` if waiters remain. If a release-build caller removes an
+    /// entry with waiters, it must wake them.
+    ///
+    /// # Panics
+    /// Debug-only if the semaphore has waiters.
     pub fn destroy(&mut self, id: u32) -> Option<SemaphoreEntry> {
         let entry = self.entries.remove(id)?;
         debug_assert!(
@@ -242,29 +237,19 @@ impl SemaphoreTable {
         entry.waiters.remove(waiter)
     }
 
-    /// Post `count` slots. Wakes up to `count` FIFO waiters
-    /// (without incrementing) and adds any leftover slots to
-    /// `entry.count`. Returns `OverMax` if the leftover would push
-    /// `count` past `max`.
+    /// Post slots to FIFO waiters before adding leftover slots to the count.
     ///
-    /// LV2 consults the post-increment view atomically: when
-    /// `count + slots_after_wake > max` nothing is woken and the
-    /// whole call fails. In the console capture of
-    /// `tests/micro/lv2/lv2_semaphore_refusals_wakes`, a post of 4 to a
-    /// `(0, 2)` semaphore that holds one waiter answers EBUSY and leaves
-    /// that waiter parked. A post of 2 to a `(0, 1)` semaphore that
-    /// holds two waiters wakes both. In the capture of
-    /// `tests/micro/lv2/lv2_semaphore_negative_initial_wake`, a post of
-    /// 1 to a `(-1, 4)` semaphore that holds one waiter wakes it and
-    /// leaves the count at -1; the next post raises it to 0.
+    /// If adding the leftover slots to the current count would exceed `max`,
+    /// returns [`SemaphorePostN::OverMax`] and preserves the count and all waiters.
+    ///
+    /// Facts: `lv2.semaphore.post_waiters`, `lv2.semaphore.post_over_max_keeps_waiter`, `lv2.semaphore.post_satisfies_waiters_above_max`, `lv2.semaphore.post_wake_keeps_negative_count`, `lv2.semaphore.post_without_waiters_raises_negative_count`.
     pub fn post_and_wake_n(&mut self, id: u32, count: u32) -> SemaphorePostN {
         let Some(mut entry) = self.entries.get_mut(id) else {
             return SemaphorePostN::Unknown;
         };
         let waiters_to_wake = (entry.waiters.len() as u32).min(count);
         let leftover = count - waiters_to_wake;
-        // A negative count from a negative initial count rises toward
-        // 0; the sum is taken in i64 so neither sign wraps.
+        // Widen before addition to compare the full sum with `max`.
         let new_count = i64::from(entry.count) + i64::from(leftover);
         if new_count > i64::from(entry.max) {
             return SemaphorePostN::OverMax;

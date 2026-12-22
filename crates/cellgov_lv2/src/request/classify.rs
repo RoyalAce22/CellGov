@@ -27,26 +27,25 @@ const I32_RANGE_REASONS: [&str; 8] = [
     "arg 7: not representable as i32",
 ];
 
-/// Syscall numbers the runtime answers on its timer path.
+/// Syscalls that the runtime handles on its timer path.
 ///
-/// A number here never reaches [`classify`] from a real `sc`.
-/// `cellgov_core` parks the caller until guest time reaches the
-/// requested interval, then returns `CELL_OK` itself. The archive's
-/// route table reads these as `runtime_fast_path` before it consults
-/// the classifier.
+/// For a PPU `sc` with LEV 0, the runtime bypasses the classifier. A zero
+/// interval returns `CELL_OK` immediately. A nonzero interval parks the
+/// caller until guest time reaches the deadline, then returns `CELL_OK`.
+/// The archive marks these syscalls as `runtime_fast_path`.
 pub const RUNTIME_FAST_PATH: &[u64] = &[syscall::TIMER_USLEEP, syscall::TIMER_SLEEP];
 
-/// LEV=0 wrapper around [`classify_with_lev`] for synthetic / fake-ISA
-/// test paths. Real PPU `sc` decode goes through `classify_with_lev`.
+/// Classify a synthetic syscall with LEV 0.
+///
+/// For a PPU `sc`, use [`classify_with_lev`].
 #[inline]
 pub fn classify(syscall_num: u64, args: &[u64; 8]) -> Lv2Request {
     classify_with_lev(0, syscall_num, args)
 }
 
-/// Build an [`Lv2Request`] from the `sc` LEV field, r11, and r3..=r10.
+/// Classify `sc` from its LEV field, r11 and r3 through r10.
 ///
-/// Non-zero `lev` routes to [`Lv2Request::Hypercall`]; LV2-syscall
-/// classification only runs for `lev == 0`.
+/// If `lev` is nonzero, return [`Lv2Request::Hypercall`].
 pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Request {
     if let Some(lev) = NonZeroU8::new(lev) {
         return Lv2Request::Hypercall {
@@ -69,10 +68,8 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
             }
         };
     }
-    // Reverses PPC64 sign extension: guest `int x = -1` arrives as
-    // 0xFFFF_FFFF_FFFF_FFFF and decodes to -1i64. Values that aren't
-    // a clean sign extension (e.g. 0x1_0000_0001 or 2^31) reject as
-    // Malformed rather than wrapping.
+    // A signed 32-bit argument must carry its sign through the high word.
+    // Otherwise, return `Lv2Request::Malformed`.
     macro_rules! s {
         ($idx:expr) => {
             match i32::try_from(args[$idx] as i64) {
@@ -88,9 +85,7 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
         };
     }
 
-    // Exhaustive match so a new SyscallNamespace variant forces a
-    // compile error. The UnresolvedImport namespace currently
-    // carries one entry; the NID rides in r4 (args[1]).
+    // The unresolved-import NID is in r4.
     match SyscallNamespace::of(syscall_num) {
         Some(SyscallNamespace::InvalidLv2) | None => {
             return Lv2Request::NoSuchSyscall {
@@ -158,14 +153,14 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
         },
         syscall::SPU_THREAD_WRITE_LS => Lv2Request::SpuThreadWriteLs {
             thread_id: p!(0),
-            // The kernel reads the low 32 bits (the spu_thread_ls capture).
+            // LV2 reads the low 32 bits of the local-store address (`spu_thread_ls` capture).
             lsa: args[1] as u32,
             value: args[2],
             size: args[3],
         },
         syscall::SPU_THREAD_READ_LS => Lv2Request::SpuThreadReadLs {
             thread_id: p!(0),
-            // The kernel reads the low 32 bits (the spu_thread_ls capture).
+            // LV2 reads the low 32 bits of the local-store address (`spu_thread_ls` capture).
             lsa: args[1] as u32,
             value_ptr: p!(2),
             size: args[3],
@@ -254,14 +249,8 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
             nwritten_ptr: p!(3),
         },
         syscall::PROCESS_EXIT => Lv2Request::ProcessExit { code: s!(0) },
-        // sc 21 and sc 27 share the marshalled-block family, and
-        // both carry payload past r7. sc 27 adds a data word (r8)
-        // plus config-block/pair-block pointers (r9/r10, vsh sc site
-        // 0x608b94); sc 21 instead takes the two pair-block values
-        // directly in r8/r9 and has no r10 slot (vsh sc site
-        // 0x608cc0). The extras ride in `data_word`/`unconsumed` so
-        // the dispatch path reports nonzero values instead of
-        // dropping them.
+        // The two spawn syscalls place their trailing words in different registers.
+        // Keep both sets for the dispatch diagnostic.
         syscall::PROCESS_SPAWN => Lv2Request::ProcessSpawn {
             pid_out_ptr: p!(0),
             prio: s!(1),
@@ -371,10 +360,7 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
         syscall::PPU_THREAD_EXIT => Lv2Request::PpuThreadExit {
             exit_value: args[0],
         },
-        // liblv2.prx's `sys_ppu_thread_create` wrapper fills r3-r10 for
-        // syscall 52: (thread_id, param, arg, unk, prio, stacksize,
-        // flags, threadname). It zeroes r6 immediately before the
-        // trap, so the 4th slot is reserved.
+        // Keep the reserved r6 value for the dispatch diagnostic.
         syscall::PPU_THREAD_CREATE => Lv2Request::PpuThreadCreate {
             id_ptr: p!(0),
             param_ptr: p!(1),
@@ -440,8 +426,7 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
         syscall::LWMUTEX_DESTROY => Lv2Request::LwMutexDestroy { id: p!(0) },
         syscall::LWMUTEX_LOCK => Lv2Request::LwMutexLock {
             id: p!(0),
-            // Raw syscall path: no user-space struct pointer (only
-            // the HLE wrapper carries one). See LwMutexLock docs.
+            // A raw syscall has no user-space mutex pointer. See `Lv2Request::LwMutexLock`.
             mutex_ptr: 0,
             timeout: args[1],
         },
@@ -639,9 +624,9 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
         },
         syscall::EVENT_FLAG_DESTROY => Lv2Request::EventFlagDestroy { id: p!(0) },
         syscall::EVENT_FLAG_WAIT => Lv2Request::EventFlagWait {
-            // The kernel names the flag by the low 32 bits
-            // [OFW-4.93 lv2_kernel a:0x8000000000034834] (the
-            // event_flag_id_high_word capture).
+            // LV2 reads the flag id from the low 32 bits.
+            // [OFW-4.93 lv2_kernel a:0x8000000000034834]
+            // The `lv2_event_flag_id_high_word` capture also records this behavior.
             id: args[0] as u32,
             bits: args[1],
             mode: args[2],
@@ -649,9 +634,9 @@ pub fn classify_with_lev(lev: u8, syscall_num: u64, args: &[u64; 8]) -> Lv2Reque
             timeout: args[4],
         },
         syscall::EVENT_FLAG_TRY_WAIT => Lv2Request::EventFlagTryWait {
-            // The kernel names the flag by the low 32 bits
-            // [OFW-4.93 lv2_kernel a:0x800000000003470C] (the
-            // event_flag_id_high_word capture).
+            // LV2 reads the flag id from the low 32 bits.
+            // [OFW-4.93 lv2_kernel a:0x800000000003470C]
+            // The `lv2_event_flag_id_high_word` capture also records this behavior.
             id: args[0] as u32,
             bits: args[1],
             mode: args[2],

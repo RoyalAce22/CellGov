@@ -1,17 +1,13 @@
-//! Sync-state lanes of the dispatch types that other tables store: a
-//! block reason and a pending response.
-//!
-//! Each variant takes a tag lane (its tag + 1, never 0) and one lane per
-//! payload field, so two variants whose payloads share values still
-//! differ.
+//! Encodes block reasons and pending responses as sync-state lanes. Each variant
+//! has a nonzero tag lane to distinguish variants with the same payload.
 
 use cellgov_mem::lanes::{LaneValue, ObjectLanes};
 
 use crate::dispatch::{Lv2BlockReason, PendingResponse};
 
 impl Lv2BlockReason {
-    /// Add the reason's lanes to `lanes`: the tag at `field`, the payload
-    /// at the fields after it. Returns the next free field.
+    /// Adds the block reason's lanes at `field` and returns the next free field.
+    /// The tag lane precedes the payload lanes.
     pub fn push_lanes(&self, lanes: &mut ObjectLanes, field: u8) -> u8 {
         let (tag, payload): (u64, [u64; 3]) = match *self {
             Lv2BlockReason::ThreadGroupJoin { group_id } => (0, [u64::from(group_id), 0, 0]),
@@ -43,7 +39,7 @@ impl Lv2BlockReason {
     }
 }
 
-/// Field 1 is the variant tag; fields 2 to 7 are the payload.
+/// Field 1 holds the variant tag. Fields 2 through 7 hold the payload.
 impl LaneValue for PendingResponse {
     fn lanes(&self, lanes: &mut ObjectLanes) {
         let payload: [u64; 6] = match *self {

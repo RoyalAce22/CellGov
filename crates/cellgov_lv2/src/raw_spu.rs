@@ -1,12 +1,5 @@
-//! Raw SPUs: SPUs a process drives itself through their problem-state
-//! window, outside any SPU thread group.
-//!
-//! The table holds what the Raw SPU calls read and write: each Raw SPU's
-//! unit, its interrupt tags, masks and status for the two classes a
-//! process may reach, its `SPU_Cfg` word, and the last word its PU
-//! interrupt mailbox register held. `sys_spu_initialize` sets how many
-//! Raw SPUs may exist; [`crate::thread_group::ThreadGroupTable`] keeps
-//! that limit.
+//! Tracks each Raw SPU's interrupt state, configuration and PU interrupt mailbox register.
+//! [`crate::thread_group::ThreadGroupTable`] keeps the limit that `sys_spu_initialize` sets.
 
 use cellgov_event::UnitId;
 use cellgov_mem::lanes::{self, source, LaneMap, LaneValue, ObjectLanes};
@@ -34,9 +27,7 @@ pub enum RawSpuError {
         /// The class the call named.
         class: u32,
     },
-    /// -> `CELL_EINVAL`: the Raw SPU's MFC is not stopped by a page
-    /// fault. CellGov raises no page fault, so this holds for every Raw
-    /// SPU.
+    /// Maps to `CELL_EINVAL` when the MFC has no page fault to recover.
     #[error("the Raw SPU is not stopped by a page fault")]
     NoPageFault,
 }
@@ -89,11 +80,11 @@ impl LaneValue for RawSpu {
     }
 }
 
-/// The index of `class` among the classes a process may reach.
+/// Maps a reachable class to its interrupt state index.
 ///
-/// Every call that takes a class checks it before the id.
-// The console capture answers CELL_EINVAL, not CELL_ESRCH, to class 1
-// with an id no Raw SPU has.
+/// The table checks the class before the Raw SPU id.
+///
+/// Facts: `lv2.raw_spu.interrupt_class_gate`.
 fn class_slot(class: u32) -> Result<usize, RawSpuError> {
     match class {
         raw_spu::CLASS_ERROR => Ok(0),
@@ -135,15 +126,15 @@ impl RawSpuTable {
         self.spus.is_empty()
     }
 
-    /// The id a new Raw SPU takes under `limit`: the lowest id no Raw
-    /// SPU has.
+    /// Returns the lowest free Raw SPU id.
+    ///
+    /// CellGov starts its search at 0. Destroying a Raw SPU frees its id for reuse.
     ///
     /// # Errors
-    /// [`RawSpuError::Exhausted`] when `limit` Raw SPUs already exist.
-    // The console hands out the lowest id the whole system leaves free:
-    // its captures run 0 then 1, or 1 then 2 with id 0 held, and a
-    // destroyed Raw SPU's id comes back. CellGov models one process, so
-    // its ids start at 0.
+    ///
+    /// Returns [`RawSpuError::Exhausted`] if the limit or id range has no room.
+    ///
+    /// Facts: `lv2.raw_spu.first_two_ids`, `lv2.raw_spu.reused_id`.
     pub fn free_id(&self, limit: u32) -> Result<u32, RawSpuError> {
         if self.len() >= limit {
             return Err(RawSpuError::Exhausted);
@@ -188,17 +179,19 @@ impl RawSpuTable {
         self.get(id).map(|_| ())
     }
 
-    /// Create the interrupt tag of `class` for the Raw SPU `id`.
+    /// Creates one interrupt tag per Raw SPU and class.
     ///
-    /// A tag's value carries [`raw_spu::INTERRUPT_TAG_KIND`] in its top
-    /// byte, and tags created in turn are [`raw_spu::INTERRUPT_TAG_STEP`]
-    /// apart. The console counts tags with a kernel object counter the
-    /// rest of the system also advances, so a console tag's low bits are
-    /// not CellGov's.
+    /// The high byte carries [`raw_spu::INTERRUPT_TAG_KIND`]. CellGov encodes its
+    /// tag counter in steps of [`raw_spu::INTERRUPT_TAG_STEP`]. The console uses
+    /// a kernel object counter that other objects also advance.
     ///
     /// # Errors
-    /// [`RawSpuError::InvalidClass`], then [`RawSpuError::Unknown`], then
-    /// [`RawSpuError::TagExists`].
+    ///
+    /// The checks report the first applicable error in this order:
+    ///
+    /// 1. [`RawSpuError::InvalidClass`] if the class is invalid.
+    /// 2. [`RawSpuError::Unknown`] if the id is unknown.
+    /// 3. [`RawSpuError::TagExists`] if the class already has a tag.
     pub fn create_interrupt_tag(&mut self, id: u32, class: u32) -> Result<u32, RawSpuError> {
         let slot = class_slot(class)?;
         let mut spu = self.spus.get_mut(id).ok_or(RawSpuError::Unknown)?;
@@ -232,13 +225,14 @@ impl RawSpuTable {
         Ok(self.get(id)?.masks[slot])
     }
 
-    /// Clear the interrupt status bits of `class` that `stat` sets, for
-    /// the Raw SPU `id`.
+    /// Clears the interrupt status bits that `stat` sets.
     ///
-    /// [CBEA p:273 s:21.7] software resets a status bit by writing 1 to it; writing 0 leaves the bit.
+    /// [CBEA p:273 s:21.7] Writing 1 clears the bit. Writing 0 leaves it unchanged.
     ///
     /// # Errors
-    /// [`RawSpuError::InvalidClass`], then [`RawSpuError::Unknown`].
+    ///
+    /// - [`RawSpuError::InvalidClass`] if the class is invalid.
+    /// - [`RawSpuError::Unknown`] if the id is unknown.
     pub fn clear_int_stat(&mut self, id: u32, class: u32, stat: u64) -> Result<(), RawSpuError> {
         let slot = class_slot(class)?;
         let mut spu = self.spus.get_mut(id).ok_or(RawSpuError::Unknown)?;
@@ -246,13 +240,14 @@ impl RawSpuTable {
         Ok(())
     }
 
-    /// Latch the interrupt status bits `stat` of `class` for the Raw SPU
-    /// `id`; they stay set until a clear.
+    /// Latches interrupt status bits until [`Self::clear_int_stat`] clears them.
     ///
-    /// [CBEA p:273 s:21.7] when an interrupt event occurs its status bit is set, and only a software write of 1 resets it.
+    /// [CBEA p:273 s:21.7] An interrupt event sets its status bit.
     ///
     /// # Errors
-    /// [`RawSpuError::InvalidClass`], then [`RawSpuError::Unknown`].
+    ///
+    /// - [`RawSpuError::InvalidClass`] if the class is invalid.
+    /// - [`RawSpuError::Unknown`] if the id is unknown.
     pub fn raise_int_stat(&mut self, id: u32, class: u32, stat: u64) -> Result<(), RawSpuError> {
         let slot = class_slot(class)?;
         let mut spu = self.spus.get_mut(id).ok_or(RawSpuError::Unknown)?;
@@ -260,12 +255,14 @@ impl RawSpuTable {
         Ok(())
     }
 
-    /// The interrupt status of `class` for the Raw SPU `id`: the bits
-    /// latched since the last clear, and in class 2 the mailbox
-    /// threshold bit, which a clear does not keep clear.
+    /// Returns the interrupt status for the class.
+    ///
+    /// CellGov includes the mailbox threshold bit in every class 2 read.
     ///
     /// # Errors
-    /// [`RawSpuError::InvalidClass`], then [`RawSpuError::Unknown`].
+    ///
+    /// - [`RawSpuError::InvalidClass`] if the class is invalid.
+    /// - [`RawSpuError::Unknown`] if the id is unknown.
     pub fn int_stat(&self, id: u32, class: u32) -> Result<u64, RawSpuError> {
         let slot = class_slot(class)?;
         let level = if class == raw_spu::CLASS_APPLICATION {
@@ -295,21 +292,17 @@ impl RawSpuTable {
         Ok(self.get(id)?.cfg)
     }
 
-    /// The word the PU interrupt mailbox register of the Raw SPU `id`
-    /// holds, which `sys_raw_spu_read_puint_mb` reads.
+    /// Returns the last word that the PU interrupt mailbox register held.
     ///
-    /// A read takes the mailbox's message when it has one and leaves the
-    /// register holding it, so a read of an empty mailbox returns the
-    /// last message again. A Raw SPU whose mailbox never held a message
-    /// reads 0: the console reads whatever the physical SPU's register
-    /// last held, which no model of one process can know.
+    /// The syscall reads this value when the mailbox is empty.
+    /// CellGov initializes the value to zero. The console capture reads a nonzero
+    /// word before the SPU starts.
     ///
     /// # Errors
-    /// [`RawSpuError::Unknown`].
-    // The console captures read an untouched Raw SPU's register as a word
-    // that changes between runs (0x21000000, then 0x10000000), and the
-    // message 0x1EEF twice: once as the read that took it, once from the
-    // empty mailbox after.
+    ///
+    /// Returns [`RawSpuError::Unknown`] if the id is unknown.
+    ///
+    /// Facts: `lv2.raw_spu.puint_initial_capture`, `lv2.raw_spu.puint_empty_read`.
     pub fn puint_mb(&self, id: u32) -> Result<u32, RawSpuError> {
         Ok(self.get(id)?.puint_mb)
     }
@@ -325,11 +318,12 @@ impl RawSpuTable {
         Ok(())
     }
 
-    /// Recover the Raw SPU `id` from a page fault.
+    /// Checks if the Raw SPU can recover from a page fault.
     ///
     /// # Errors
-    /// [`RawSpuError::Unknown`]; otherwise [`RawSpuError::NoPageFault`],
-    /// since CellGov stops no MFC on a page fault.
+    ///
+    /// - [`RawSpuError::Unknown`] if the id is unknown.
+    /// - [`RawSpuError::NoPageFault`] for a known id, since CellGov raises no MFC page faults.
     pub fn recover_page_fault(&self, id: u32) -> Result<(), RawSpuError> {
         self.get(id)?;
         Err(RawSpuError::NoPageFault)

@@ -1244,6 +1244,10 @@ hw.spu.own_put_timing.reservation_loss	`spu_own_put_timing`
 hw.spu.problem_state_registers.1	`spu_tables`
 hw.spu.problem_state_registers.2	`spu_raw_window_modes`
 hw.spu.problem_state_registers.3	`spu_raw_window_modes`
+hw.spu.signal_notification.channel_count	[CBE-Handbook p:547 s:19.7]
+hw.spu.signal_notification.facilities	[CBE-Handbook p:547 s:19.7]
+hw.spu.signal_notification.facilities	[CBEA p:101 s:8.7]
+hw.spu.signal_notification.overwrite	[CBE-Handbook p:546 s:19.7]
 hw.spu.spu_clock.1	`spu_issue_timing`
 hw.spu.spu_clock.2	`spu_issue_timing`
 hw.spu.spu_clock.3	`spu_issue_timing`
@@ -5145,25 +5149,55 @@ lv2.ppu_placement.runnable_order	`ppu_sched_third`
 lv2.ppu_placement.yield_or_wake	`ppu_sched_third`
 lv2.ppu_thread.create_param_check_order	`lv2_ppu_thread_answers`
 lv2.ppu_thread.create_privileged_priority	`lv2_ppu_thread_priority_bounds`
+lv2.ppu_thread.create_wrapper_r6	`liblv2.prx sys_ppu_thread_create`
+lv2.ppu_thread.detached_join_after_exit	`lv2_ppu_thread_joinable`
+lv2.ppu_thread.detached_priority_after_exit	`lv2_ppu_thread_joinable`
+lv2.ppu_thread.detached_start_after_exit	`lv2_ppu_thread_joinable`
 lv2.ppu_thread.join_fault_reaps	`lv2_ppu_thread_answers`
 lv2.ppu_thread.join_refuses_nonjoinable	`lv2_ppu_thread_joinable`
+lv2.ppu_thread.join_twice	`lv2_ppu_thread_answers`
 lv2.ppu_thread.joined_stack_reuse	`lv2_address_space`
 lv2.ppu_thread.priority_low_word	`lv2_arg_high_bits`
+lv2.ppu_thread.start_twice_finished	`lv2_ppu_thread_answers`
+lv2.ppu_thread.start_twice_running	`lv2_ppu_thread_answers`
+lv2.process.exit2_wrapper_r6	`liblv2.prx syscall-26 wrapper`
+lv2.process.exitspawn_word	`liblv2.prx exitspawn paths to the syscall-26 wrapper`
 lv2.process.fd_count_after_close	`lv2_process_object_counts`
 lv2.process.guid_absent	`lv2_process_queries`
 lv2.process.paramsfo_extra_fields	`lv2_paramsfo_fields`
 lv2.process.paramsfo_title_id	`lv2_process_object_counts`
 lv2.process.sdk_version_absent	`elf_no_process_param`
 lv2.process.sdk_version_record	`elf_process_param`
+lv2.process.spawn_21_registers	`vsh 0x608cb0 and 0x608cb4; syscall at 0x608cc0`
+lv2.process.spawn_21_sign_extension	`vsh 0x608ca4`
+lv2.process.spawn_27_registers	`vsh 0x608b84 and 0x608b8c; syscall at 0x608b94`
+lv2.process.spawn_27_sign_extension	`vsh 0x608b78`
+lv2.process.spawn_public_trailing_words	`vsh 0x608fd4`
+lv2.process.spawn_reserved_bits	`vsh 0x608fd4`
+lv2.process.spawn_string_layout	`vsh 0x608950`
+lv2.process.spawn_table_header	`vsh 0x608950`
 lv2.process.spu_initialize_zero	`spu_group_limits`
 lv2.process.status_live	`lv2_process_queries`
 lv2.process.status_unknown_pid	`lv2_process_queries`
+lv2.prx.captured_id_prefix	`tests/micro/lv2/lv2_process_layout`
 lv2.prx.load_fresh_id	`lv2_prx_load_cycle`
 lv2.prx.start_command_nibble	`lv2_prx_states`
+lv2.raw_spu.first_two_ids	`tests/micro/spu/spu_raw_lifecycle/ps3/cech20-cex-493/observation.json`
+lv2.raw_spu.interrupt_class_gate	`tests/micro/spu/spu_raw_lifecycle/ps3/cech20-cex-493/observation.json`
+lv2.raw_spu.limit_below_live_count	`tests/micro/spu/spu_raw_lifecycle/ps3/cech20-cex-493/observation.json`
+lv2.raw_spu.puint_empty_read	`tests/micro/spu/spu_raw_lifecycle/ps3/cech20-cex-493/observation.json`
+lv2.raw_spu.puint_initial_capture	`tests/micro/spu/spu_raw_lifecycle/ps3/cech20-cex-493/observation.json`
+lv2.raw_spu.reused_id	`tests/micro/spu/spu_raw_lifecycle/ps3/cech20-cex-493/observation.json`
 lv2.rsx.attribute_unknown_package	`lv2_rsx_attribute`
 lv2.rsx.control_block_atomic_fault	`spu_rsx_control_block_getllar`
 lv2.rsx.control_block_atomic_fault	`spu_rsx_control_getllar`
+lv2.rsx.device_map_perfmon_ids	`libgcm_sys.prx cellGcmInitPerfMon`
+lv2.rsx.device_map_wrapper_success	`libgcm_sys.prx call to sys_rsx_device_map`
+lv2.rsx.device_map_wrapper_unused_word	`libgcm_sys.prx call to sys_rsx_device_map`
 lv2.rsx.driver_info_reservation	`rsx_driver_queue_reservation`
+lv2.rsx.iomap_wrapper_alignment	`libgcm_sys.prx wrapper for sys_rsx_context_iomap`
+lv2.rsx.iomap_wrapper_context	`libgcm_sys.prx wrapper for sys_rsx_context_iomap`
+lv2.rsx.iomap_wrapper_extent	`libgcm_sys.prx wrapper for sys_rsx_context_iomap`
 lv2.rsx.label_halfword_load	`rsx_label_caching_inhibited`
 lv2.rsx.label_reservation	`rsx_label_write_reservation`
 lv2.rsx.label_unaligned_load	`rsx_label_caching_inhibited`
@@ -5178,9 +5212,14 @@ lv2.semaphore.create_nonpositive_max	`tests/micro/lv2/lv2_semaphore_refusals_wak
 lv2.semaphore.create_pshared_values	`tests/micro/lv2/lv2_sync_attr_values`
 lv2.semaphore.destroy_busy	`tests/micro/lv2/lv2_destroy_parked`
 lv2.semaphore.get_value_id_order	`tests/micro/lv2/lv2_semaphore_gates`
+lv2.semaphore.negative_initial_readback	`tests/micro/lv2/lv2_semaphore_negative_initial`
 lv2.semaphore.post_id_order	`tests/micro/lv2/lv2_semaphore_refusals_wakes`
 lv2.semaphore.post_nonpositive_count	`tests/micro/lv2/lv2_semaphore_gates`
+lv2.semaphore.post_over_max_keeps_waiter	`tests/micro/lv2/lv2_semaphore_refusals_wakes`
+lv2.semaphore.post_satisfies_waiters_above_max	`tests/micro/lv2/lv2_semaphore_refusals_wakes`
 lv2.semaphore.post_waiters	`tests/micro/lv2/lv2_semaphore_refusals_wakes`
+lv2.semaphore.post_wake_keeps_negative_count	`tests/micro/lv2/lv2_semaphore_negative_initial_wake`
+lv2.semaphore.post_without_waiters_raises_negative_count	`tests/micro/lv2/lv2_semaphore_negative_initial_wake`
 lv2.spu.exception.data_segment	`spu_ea_bound`
 lv2.spu.exception.event_layout	`spu_list_bad_ea`
 lv2.spu.exception.event_layout	`spu_list_bad_size`
@@ -5189,6 +5228,9 @@ lv2.spu.exception.terminate	`spu_list_bad_size`
 lv2.spu.fill_reads_zero	`spu_image_segments`
 lv2.spu.group_container_cooperative	`spu_group_container_coop`
 lv2.spu.group_container_release	`spu_group_container`
+lv2.spu.group_slot_above_count	`spu_group_init_limits`
+lv2.spu.group_slot_last	`spu_group_init_limits`
+lv2.spu.group_slot_past_end	`spu_group_init_limits`
 lv2.spu.join_all_threads_exit	`spu_stop_service_codes`
 lv2.spu.join_all_threads_exit	`spu_thread_window_slots`
 lv2.spu.join_group_exit	`spu_thread_window_slots`

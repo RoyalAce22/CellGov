@@ -1,22 +1,9 @@
-//! Signal notification register and its leaf identifier.
-//! Block/wake translation happens upstream.
+//! Signal notification identifiers and registers for OR updates in the commit pipeline.
+//! The SPU's channel state handles the configured hardware mode. The runtime handles block and wake decisions.
 //!
-//! Spec gap (deferred): the CBE-Handbook describes two notification
-//! modes, OR (bits accumulate) and overwrite (last writer wins),
-//! configured per-register via `SPU_Cfg` or `SPU_WrSigNotifyCfg`.
-//! Only OR mode is modeled; no current SPU exec path issues
-//! signal-channel writes, so the overwrite path has no producer.
-//! Wire it (and a `mode: SignalMode` field) when the SPU exec layer
-//! starts emitting `wrch SigNotify`; until then a guest configuring
-//! overwrite mode would silently get OR-mode behaviour.
-// [CBEA p:101 s:8.7] Two SPU signal-notification facilities (Sig_Notify_1, Sig_Notify_2), each one 32-bit register + channel.
-// [CBE-Handbook p:546 s:19.7] OR mode accumulates producer signals into a single 32-bit register; overwrite mode is the alternative.
-// [CBE-Handbook p:547 s:19.7] Channel count for signal-notification registers saturates at 1, so SPE software cannot count writes.
+//! Facts: `hw.spu.signal_notification.facilities`, `hw.spu.signal_notification.channel_count`, `hw.spu.signal_notification.overwrite`.
 
-/// Stable identifier for a signal notification register.
-///
-/// No `Default`/`Ord`: opaque handles. Use `Option<SignalId>` for
-/// "no signal." Storage lives in [`crate::Registry`].
+/// Opaque identifier for a signal notification register in [`crate::Registry`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, derive_more::Display)]
 #[display("{_0}")]
 pub struct SignalId(u64);
@@ -44,17 +31,16 @@ impl crate::registry::RegistryId for SignalId {
     }
 }
 
-/// Field 1 is the register value.
 impl cellgov_mem::lanes::LaneValue for SignalRegister {
     fn lanes(&self, lanes: &mut cellgov_mem::lanes::ObjectLanes) {
         lanes.lane(1, 0, u64::from(self.value));
     }
 }
 
-/// 32-bit OR-merge signal register. Idempotent, commutative,
-/// monotonic-in-bits-set across repeated [`or_in`](Self::or_in)
-/// calls. Overwrite mode is not modeled (see module doc); `Default`
-/// is the spec's reset value (zero-valued OR-mode register).
+/// A 32-bit signal notification register that accumulates set bits.
+///
+/// [CBE-Handbook p:546 s:19.7] OR mode accumulates producer bits in the register.
+/// The register starts at zero by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct SignalRegister {
     value: u32,
@@ -79,9 +65,7 @@ impl SignalRegister {
         self.value
     }
 
-    /// OR `bits` into the register, returning the post-update value.
-    /// OR mode only; overwrite mode is the spec's other notification
-    /// mode and has no producer in the runtime yet (see module doc).
+    /// Accumulate signals and return the full register value.
     #[inline]
     pub fn or_in(&mut self, bits: u32) -> u32 {
         self.value |= bits;

@@ -1,22 +1,11 @@
-//! Typed LV2 syscall requests decoded from PPU `sc` GPR state.
-//!
-//! [`classify()`] returns an [`Lv2Request`] for every input. Host dispatch
-//! can therefore match all variants without a classifier panic.
-//!
-//! # Cross-crate contract
-//!
-//! Pointer fields are guest effective addresses (u32, big-endian on
-//! the bus). The classifier rejects a u32-typed slot whose source
-//! GPR has non-zero high 32 bits rather than truncating; downstream
-//! `Lv2Host` handlers therefore never receive a silently-narrowed
-//! pointer. [`Lv2Request::Unsupported`] carries the raw GPRs past
-//! that gate, and each of its arms applies the same rule to the u32
-//! fields it binds.
-//!
-//! Out-pointers carry the convention that the kernel must commit
-//! `*out = id` before returning OK -- the runtime emits the write and
-//! the OK return as a single atomic effect batch so guests that race a
-//! sibling thread on the id never observe a stale slot.
+//! Decodes PPU `sc` register state into typed LV2 requests.
+//! [`classify()`] returns an [`Lv2Request`] for every input.
+//! Pointer fields hold 32-bit guest effective addresses.
+//! A checked unsigned 32-bit argument requires a zero high word. Some slots,
+//! such as SPU local-store addresses, take the low word directly.
+//! [`Lv2Request::Unsupported`] retains raw registers so its handlers can apply
+//! their own checks. For an ID out-pointer, the runtime must make the
+//! guest-memory write visible before the caller resumes with `CELL_OK`.
 
 mod classify;
 pub mod fidelity;

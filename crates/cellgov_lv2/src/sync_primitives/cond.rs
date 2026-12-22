@@ -1,9 +1,5 @@
-//! Condition variable table.
-//!
-//! Signals are non-sticky: `_signal` with no parked waiter is
-//! lost. The two-hop release/re-acquire of the associated mutex
-//! lives in the dispatch layer; this table only parks and
-//! dequeues cond waiters.
+//! Stores condition variables and their waiter lists. The dispatch layer releases
+//! and reacquires the associated mutex. A signal can dequeue only threads already waiting.
 
 use crate::dispatch::CondMutexKind;
 use crate::ppu_thread::PpuThreadId;
@@ -32,10 +28,9 @@ impl CondEntry {
         self.mutex_id
     }
 
-    /// Which mutex table holds the associated mutex.
+    /// Identifies the table that holds the associated mutex.
     ///
-    /// Heavy and lightweight mutex tables have distinct id
-    /// spaces; the wake-side re-acquire needs this to route.
+    /// Both tables use ids from the shared kernel-object allocator.
     pub fn mutex_kind(&self) -> CondMutexKind {
         self.mutex_kind
     }
@@ -46,17 +41,16 @@ impl CondEntry {
     }
 }
 
-/// Failure modes of [`CondTable::create_with_id`].
+/// Refusal from [`CondTable::create_with_id`].
 ///
-/// Both variants indicate a dispatch-layer bug and fire a
-/// `debug_assert!`. In release the existing entry is preserved
-/// and the caller's binding is dropped.
+/// Either variant indicates a dispatch error. A debug build panics.
+/// A release build keeps the existing entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum CondCreateError {
-    /// Same id, same binding.
+    /// The id already has the same mutex binding.
     #[error("cond create: redundant registration")]
     RedundantRegistration,
-    /// Same id, different binding.
+    /// The id already has a different mutex binding.
     #[error("cond create: {collision} (existing bound to mutex 0x{existing_mutex_id:08x} kind {existing_mutex_kind:?})")]
     IdCollision {
         /// Underlying id-collision diagnostic shared across primitives.
@@ -72,11 +66,11 @@ pub enum CondCreateError {
 /// Failure modes of [`CondTable::enqueue_waiter`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum CondEnqueueError {
-    /// No cond with this id.
+    /// No condition variable has this id.
     #[error("cond enqueue: unknown id")]
     UnknownId,
-    /// Thread is already parked on this cond; dispatch-layer bug
-    /// (fires `debug_assert!`).
+    /// The thread already waits on this condition variable. A debug build panics.
+    /// A duplicate wait indicates a dispatch invariant break.
     #[error("cond enqueue: duplicate waiter")]
     DuplicateWaiter,
 }
@@ -84,10 +78,10 @@ pub enum CondEnqueueError {
 /// Failure modes of [`CondTable::signal_to`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum CondSignalToError {
-    /// No cond with this id.
+    /// No condition variable has this id.
     #[error("cond signal-to: unknown id")]
     UnknownId,
-    /// Cond exists but `target` is not on the waiter list.
+    /// The waiter list does not contain `target`.
     #[error("cond signal-to: target not waiting")]
     TargetNotWaiting,
 }
@@ -120,8 +114,13 @@ impl CondTable {
         Self::default()
     }
 
-    /// Insert a fresh entry bound to `mutex_id` / `mutex_kind`.
-    /// See [`CondCreateError`].
+    /// Register a condition variable with its associated mutex.
+    ///
+    /// # Errors
+    /// In release builds, see [`CondCreateError`] for an id that already exists.
+    ///
+    /// # Panics
+    /// Panics in debug builds if the id already exists.
     pub fn create_with_id(
         &mut self,
         id: u32,
@@ -153,12 +152,13 @@ impl CondTable {
         Ok(())
     }
 
-    /// Remove the entry; `None` if the id was unknown.
+    /// Remove a condition variable by id.
     ///
-    /// Caller contract: reject non-empty-waiters before calling
-    /// (`debug_assert!` fires on violation). If bypassed in
-    /// release, callers **must** drain `entry.waiters()` and wake
-    /// each parked thread; skipping this strands them forever.
+    /// If the id is unknown, return `None`. The caller must refuse removal while the waiter list is nonempty.
+    /// In release builds, if the caller removes a nonempty entry, it must wake every thread in `entry.waiters()`.
+    ///
+    /// # Panics
+    /// Panics in debug builds if the entry holds waiters.
     pub fn destroy(&mut self, id: u32) -> Option<CondEntry> {
         let entry = self.entries.remove(id)?;
         debug_assert!(
@@ -175,7 +175,7 @@ impl CondTable {
         self.entries.get(id)
     }
 
-    /// Number of tracked conds.
+    /// Number of condition variables.
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -185,7 +185,13 @@ impl CondTable {
         self.entries.is_empty()
     }
 
-    /// Enqueue a waiter. See [`CondEnqueueError`].
+    /// Add a thread to the end of the waiter list.
+    ///
+    /// # Errors
+    /// See [`CondEnqueueError`].
+    ///
+    /// # Panics
+    /// Panics in debug builds if the waiter is already on the list.
     pub fn enqueue_waiter(&mut self, id: u32, waiter: PpuThreadId) -> Result<(), CondEnqueueError> {
         let mut entry = self
             .entries
@@ -198,26 +204,26 @@ impl CondTable {
         Ok(())
     }
 
-    /// Pop the head of the waiter list. `None` if the cond is
-    /// unknown or empty.
+    /// Remove the first waiter in FIFO order.
+    ///
+    /// Return `None` if the id is unknown or the waiter list is empty.
     pub fn signal_one(&mut self, id: u32) -> Option<PpuThreadId> {
         let mut entry = self.entries.get_mut(id)?;
         entry.waiters.dequeue_one()
     }
 
-    /// Drain all waiters in FIFO order.
+    /// Drain the waiter list in FIFO order.
     ///
-    /// `None` vs `Some(empty)` distinguishes unknown-id from
-    /// present-but-empty; the ABI surfaces different errors for
-    /// each.
+    /// An unknown id returns `None`. An empty waiter list returns `Some` with an empty vector.
     pub fn signal_all(&mut self, id: u32) -> Option<Vec<PpuThreadId>> {
         let mut entry = self.entries.get_mut(id)?;
         Some(entry.waiters.drain_all().collect())
     }
 
-    /// Remove every waiter in `threads` from every cond, preserving
-    /// the order of survivors; returns `(id, thread)` pairs in table
-    /// order. Process-exit purge.
+    /// Remove waiters for exiting threads from all condition variables.
+    ///
+    /// Return `(id, thread)` pairs in table order and FIFO order within each entry.
+    /// The other waiters keep their order.
     #[must_use = "the purged pairs are the only witness that these wakes were cancelled"]
     pub fn purge_waiters_of(
         &mut self,
@@ -233,6 +239,9 @@ impl CondTable {
     }
 
     /// Remove `target` from the waiter list.
+    ///
+    /// # Errors
+    /// See [`CondSignalToError`].
     pub fn signal_to(&mut self, id: u32, target: PpuThreadId) -> Result<(), CondSignalToError> {
         let mut entry = self
             .entries

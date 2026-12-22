@@ -1,12 +1,6 @@
-//! Barrier identifier. Shared id type for barrier-shaped primitives
-//! (barriers, mutexes, semaphores); the state machine behind the id
-//! lives at the registry that owns the primitive.
+//! Identifiers for barriers, mutexes, and semaphores owned by a registry.
 
-/// Stable identifier for a barrier-shaped sync primitive.
-///
-/// No `Default`: a derived default would alias the registry's
-/// first-issued id. Use `Option<BarrierId>` for "no barrier."
-/// No `Ord`: opaque handles, not creation-order keys.
+/// Opaque identifier for a barrier-shaped synchronization primitive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, derive_more::Display)]
 #[display("{_0}")]
 pub struct BarrierId(u64);
@@ -18,8 +12,7 @@ impl BarrierId {
         Self(raw)
     }
 
-    /// Underlying id value. Consumers: trace serialization and
-    /// diagnostic output.
+    /// Identifier value for trace records and diagnostic output.
     #[inline]
     pub const fn raw(self) -> u64 {
         self.0

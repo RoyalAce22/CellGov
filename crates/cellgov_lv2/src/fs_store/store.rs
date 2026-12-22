@@ -47,8 +47,7 @@ pub struct DirEntry {
 #[derive(Debug, Clone)]
 struct BlobEntry {
     bytes: Vec<u8>,
-    /// Digest of `bytes`, computed once at registration so a lane of
-    /// the blob does not re-read the whole blob.
+    /// The store computes the digest at registration to avoid rereading the blob for each lane.
     content_digest: u64,
 }
 
@@ -91,22 +90,15 @@ impl LaneValue for DirSnapshot {
     }
 }
 
-/// Path-indexed in-memory blob store with per-fd open-file and
-/// open-directory tables.
+/// In-memory file store indexed by path.
 ///
-/// File and directory fds share one allocator, which hands out the
-/// lowest fd from [`LV2_FS_OBJECT_ID_BASE`] that no open file or
-/// directory holds, up to [`LV2_FS_OBJECT_ID_LAST`]. The two
-/// open-tables stay distinct so `close_fd` on a dir fd (and vice
-/// versa) surfaces as CELL_EBADF.
+/// CellGov allocates the lowest free descriptor in
+/// [`LV2_FS_OBJECT_ID_BASE`] through [`LV2_FS_OBJECT_ID_LAST`] for both files
+/// and directories. The console's choice among several free descriptors is
+/// unestablished.
+/// Each close operation accepts only its own descriptor type.
 ///
-/// The `lv2_fs_answers` capture shows the console reusing a closed
-/// fd: three opens that each close come before opens that read 3, 4
-/// and 5. Which free fd the console picks when several are free is
-/// unestablished; the lowest is CellGov's choice.
-///
-/// [`Default`] is implemented manually because a derived `Default`
-/// would set `next_fd = 0`, below the first fd.
+/// Facts: `lv2.fs.descriptor_reuse`, `lv2.fs.descriptor_sequence`.
 #[derive(Debug, Clone)]
 pub struct FsStore {
     /// Keyed by path; each blob's lane object is the path's digest.
@@ -137,9 +129,8 @@ impl FsStore {
         }
     }
 
-    /// Register `bytes` under `path`. Single-write: the fd table
-    /// stores paths, not blob snapshots, so a silent replacement
-    /// would mutate bytes an open fd is mid-read on.
+    /// Register an immutable blob at `path`.
+    /// Open descriptors read the same bytes for as long as they hold the path.
     ///
     /// # Errors
     ///
@@ -160,9 +151,8 @@ impl FsStore {
         Ok(())
     }
 
-    /// Host-side introspection only. Guest reads must go through
-    /// [`Self::open_fd`] + [`Self::read_at`] so the sync partial sees
-    /// the offset advance.
+    /// Borrow a blob for host inspection.
+    /// Guest reads use [`Self::open_fd`] and [`Self::read_at`] to track the offset in the sync partial.
     pub fn lookup_blob(&self, path: &str) -> Option<&[u8]> {
         self.blobs.get_by(path).map(|b| b.bytes.as_slice())
     }
@@ -193,9 +183,8 @@ impl FsStore {
         self.open_dirs.len()
     }
 
-    /// Take the lowest free fd and move `next_fd` to the free fd after
-    /// it. Every fd below `next_fd` is held, so the next free one is
-    /// above the one taken.
+    /// Reserve the lowest free fd.
+    /// Every allocatable descriptor below `next_fd` is in use.
     ///
     /// # Errors
     ///
@@ -212,7 +201,6 @@ impl FsStore {
         Ok(fd)
     }
 
-    /// A freed `fd` below `next_fd` is the new lowest free one.
     fn release_fd(&mut self, fd: u32) {
         self.next_fd = self.next_fd.min(fd);
     }
@@ -239,7 +227,10 @@ impl FsStore {
         Ok(fd)
     }
 
-    /// Release the fd; subsequent ops on it return `UnknownFd`.
+    /// Release a file descriptor for reuse.
+    ///
+    /// # Errors
+    /// Returns [`FsError::UnknownFd`] if `fd` is not an open file.
     pub fn close_fd(&mut self, fd: u32) -> Result<(), FsError> {
         self.open_fds.remove(fd).ok_or(FsError::UnknownFd)?;
         self.release_fd(fd);
@@ -351,6 +342,8 @@ impl FsStore {
         Ok(Some(entry))
     }
 
+    /// Release a directory descriptor for reuse.
+    ///
     /// # Errors
     ///
     /// - [`FsError::UnknownDir`] if `fd` is not an open directory,

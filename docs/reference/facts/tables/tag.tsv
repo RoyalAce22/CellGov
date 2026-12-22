@@ -64,6 +64,7 @@ hcall:write_virtual_uart	The write_virtual_uart hypercall.
 image:lv1	The lv1.self image, the hypervisor.
 image:lv2_kernel	The lv2_kernel.self image, the LV2 kernel.
 syscall:128	LV2 syscall 128.
+syscall:26	LV2 syscall 26.
 syscall:324	LV2 syscall 324.
 syscall:337	LV2 syscall 337.
 syscall:368	The virtual UART syscall 368.
@@ -71,6 +72,7 @@ syscall:369	The virtual UART syscall 369.
 syscall:47	LV2 syscall 47.
 syscall:480	LV2 syscall 480.
 syscall:481	LV2 syscall 481.
+syscall:52	LV2 syscall 52.
 syscall:677	LV2 syscall 677.
 topic:core_os_file_table	CoreOS package file table and kernel ELF layout.
 topic:dev_flash_layout	Retail firmware directory layout and version records.
@@ -185,6 +187,7 @@ topic:hw.ppu_vector.vector_element_loads	The vector element loads
 topic:hw.rsx.command_headers	The command headers
 topic:hw.rsx.report_methods	The report methods
 topic:hw.rsx.semaphore_methods	The semaphore methods
+topic:hw.spu	Hardware facts about spu.
 topic:hw.spu.atomic_refusal	Fault responses to SPU atomic commands.
 topic:hw.spu.branch_costs	The branch costs
 topic:hw.spu.channel_retry	The channel retry
@@ -482,7 +485,15 @@ topic:lv1.uart.tag_of_a_system_manager_reply	The tag of a system manager reply
 topic:lv1.uart.write_function	The write function
 topic:lv2.config.libio_listeners	Configuration listeners registered by the libio module.
 topic:lv2.event_flag.host_dispatch	Event flag syscall results and waiter ordering.
+topic:lv2.ppu_thread	LV2 facts about ppu thread.
+topic:lv2.process_spawn_wrappers	VSH wrappers for LV2 process spawn.
+topic:lv2.prx	LV2 facts about prx.
+topic:lv2.raw_spu	LV2 facts about raw spu.
+topic:lv2.rsx_device_map_wrapper	libgcm calls to the RSX device mapping syscall.
+topic:lv2.rsx_iomap_wrapper	libgcm calls to the RSX I/O mapping syscall.
+topic:lv2.semaphore	LV2 facts about semaphore.
 topic:lv2.semaphore.host_dispatch	Semaphore syscall results and waiter delivery.
+topic:lv2.spu	LV2 facts about spu.
 topic:lv2_config_events	LV2 configuration service event and listener behavior.
 topic:lv2_file_descriptors	LV2 file descriptors and filesystem errors.
 topic:lv2_memory_geometry	LV2 address area and memory container granules.

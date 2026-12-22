@@ -1,25 +1,25 @@
-//! Shared error types raised by the sync-primitive tables.
+//! Shared error types for the sync-primitive tables.
 
 use crate::ppu_thread::PpuThreadId;
 
-/// [`super::WaiterList::enqueue`] rejection: `id` was already parked.
+/// [`super::WaiterList::enqueue`] refuses a thread that already waits on that list.
 ///
-/// Callers must route this to `record_invariant_break`; ignoring
-/// it drops the second wait's `PendingResponse`.
+/// Callers report this error through `record_invariant_break` to account for the
+/// second wait's `PendingResponse`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("thread {id:?} already parked")]
 pub struct DuplicateEnqueue {
-    /// Thread id that was already parked.
+    /// ID of the thread with a pending wait.
     pub id: PpuThreadId,
 }
 
-/// Shared `create_with_id` rejection across [`super::mutex`],
-/// [`super::event_flag`], [`super::semaphore`], and [`super::cond`].
-/// Signals an allocator bug: the dispatch layer handed out an id
-/// that was already live.
+/// `create_with_id` refuses an ID that already has a live table entry.
+///
+/// This error applies to [`super::mutex`], [`super::event_flag`],
+/// [`super::semaphore`], and [`super::cond`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("id 0x{id:08x} already allocated")]
 pub struct IdCollision {
-    /// The id the dispatch layer attempted to (re-)allocate.
+    /// ID that the dispatch layer tried to allocate again.
     pub id: u32,
 }
